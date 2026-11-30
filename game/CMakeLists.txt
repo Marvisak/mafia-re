@@ -32,6 +32,7 @@ add_executable(game WIN32
     actors/C_door.cpp
     ai/C_driver.cpp
     actors/C_drop_in_weapon.cpp
+    actors/C_DropOut.cpp
     input/C_ff_manager.cpp
     actors/C_grenade.cpp
     actors/C_irenka.cpp
@@ -69,6 +70,7 @@ add_executable(game WIN32
     ui/g_m_race.cpp
     ai/pathweb.cpp
     ui/racing.cpp
+    RamCompress.cpp
     ai/road_web.cpp
     tools.cpp
     mission/tshift.cpp
@@ -151,40 +153,17 @@ if (MSVC_VERSION EQUAL 1200)
     # Written functions whose callers aren't written yet, which /OPT:REF would drop; an entry goes once a written file
     # calls its function (the link line is close to cmd.exe's limit). The mission's FrmActBuff functions of an actor's
     # sound (Mission.cpp)
-    # C_Vehicle.cpp's functions that only C_car's, which aren't written yet, call (and those they call). As link items with
-    # a leading '-', which LINK takes for options as well, they go into the response file, not on cmd.exe's line
+    # C_car.cpp's and C_Vehicle.cpp's functions that only files not written yet call (C_human's, the traffic's, the
+    # racing's, the scripts', the vehicles' kernel). As link items with a leading '-', which LINK takes for options as
+    # well, they go into the response file, not on cmd.exe's line
     target_link_libraries(game PRIVATE
-        -INCLUDE:?Init@C_Vehicle@@QAE_NPAVI3D_frame@@@Z
-        -INCLUDE:?Reset@C_Vehicle@@QAEXM_N@Z
-        -INCLUDE:?GameInit@C_Vehicle@@QAEXXZ
-        -INCLUDE:?GameDone@C_Vehicle@@QAEXXZ
-        -INCLUDE:?GetInit@C_Vehicle@@QAE_NPAUS_CARINIT@@@Z
+        -INCLUDE:?SetDriver@C_car@@QAEX_N@Z
+        -INCLUDE:?SetTrafficCar@C_car@@QAEX_N@Z
+        -INCLUDE:?SetTransparency@C_car@@QAEXM@Z
+        -INCLUDE:?SetTimeParking@C_car@@QAEXXZ
+        -INCLUDE:?RefreshActivePlayer@C_car@@QAEXXZ
         -INCLUDE:?SetCutTime@C_Vehicle@@QAE_NH@Z
-        -INCLUDE:?ExternalForce@C_Vehicle@@QAEXABUS_vector@@0I0@Z
-        -INCLUDE:?DoCollision@C_Vehicle@@QAEXPBXMABUS_vector@@11M@Z
-        -INCLUDE:?GetRVelMassJ@C_Vehicle@@QAEXABUS_vector@@0PAU2@1PAM1@Z
-        -INCLUDE:?_GetMaxMomentByRot@C_Vehicle@@QAE_NMPAMH_N@Z
-        -INCLUDE:?unknown_4ccd20@C_Vehicle@@QAEIHH@Z
-        -INCLUDE:?unknown_4ccf20@C_Vehicle@@QAEHHIG_N@Z
-        -INCLUDE:?SetMaxDoorAngle@C_Vehicle@@QAEXHM@Z
-        -INCLUDE:?SetSpeedDoorOpen@C_Vehicle@@QAEMHM@Z
-        -INCLUDE:?UpdateImportantVariables@C_Vehicle@@QAEXXZ
-        -INCLUDE:?GetVehicleStateSize@C_Vehicle@@QAEIXZ
-        -INCLUDE:?SaveVehicleState@C_Vehicle@@QAE_NPAX@Z
-        -INCLUDE:?LoadVehicleState@C_Vehicle@@QAE_NPAX@Z
-        -INCLUDE:?SetCallbackACI@C_Vehicle@@QAEXP6I_NPBXABUS_vector@@1PAU2@2PAM23AA_N@Z@Z
-        -INCLUDE:?SetCallbackCC@C_Vehicle@@QAEXP6IXPBX0ABUS_vector@@11M@Z@Z
-        -INCLUDE:?SetCallbackCC1@C_Vehicle@@QAEXP6IXPBX0ABUS_vector@@11@Z@Z
-        -INCLUDE:?SetCallbackAF@C_Vehicle@@QAEXP6I_NPBX0AA_N@Z@Z
-        -INCLUDE:?SetCallbackWC@C_Vehicle@@QAEXP6IXPBXABUS_vector@@11M100_N@Z@Z
-        -INCLUDE:?SetCallbackPD@C_Vehicle@@QAEXP6I_NPBXHABUS_vector@@PBU2@@Z@Z
-        -INCLUDE:?SetCallbackPDW@C_Vehicle@@QAEXP6I_NPBXHABUS_vector@@PBU2@@Z@Z
-        -INCLUDE:?SetCallbackBG@C_Vehicle@@QAEXP6IXPBXHABUS_vector@@PBD@Z@Z
-        -INCLUDE:?SetCallbackWU@C_Vehicle@@QAEXP6IXPBX@Z@Z
-        -INCLUDE:?SetCallbackCFB@C_Vehicle@@QAEXP6IPBXPBX0ABUS_vector@@1@Z@Z
-        -INCLUDE:?SetCallbackCFW@C_Vehicle@@QAEXP6IPBXPBX0H@Z@Z
-        -INCLUDE:?SetCallbackDVP@C_Vehicle@@QAEXP6IXPBXPAVI3D_frame@@IABUS_vector@@2_N@Z@Z
-        -INCLUDE:?SetCallbackVR@C_Vehicle@@QAEXP6IXPBX@Z@Z)
+        -INCLUDE:?_GetMaxMomentByRot@C_Vehicle@@QAE_NMPAMH_N@Z)
     # The animations' Init of a model (C_animations.cpp)
     target_link_options(game PRIVATE /INCLUDE:?Init@C_animations_machine_de_luxe@@QAEXPAVI3D_model@@@Z)
     target_link_options(game PRIVATE /INCLUDE:?FrmActBuff_StoreActorSound@C_mission@@QAEXPAVC_actor@@HPAVI3D_sound@@@Z

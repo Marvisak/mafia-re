@@ -764,6 +764,18 @@ void C_shvestky::DriveCar(C_human *human, C_car *car)
     StubLog("C_shvestky::DriveCar");
 }
 
+// STUB: GAME 0x49cc90
+void C_shvestky::CarCollision(C_car *car, uint *coll, float force)
+{
+    StubLog("C_shvestky::CarCollision", this, car, coll);
+}
+
+// STUB: GAME 0x49cfd0
+void C_shvestky::CarIllegalPath(C_car *car)
+{
+    StubLog("C_shvestky::CarIllegalPath", this, car);
+}
+
 // STUB: GAME 0x49d130
 void C_shvestky::ForceArrest(C_human *human, bool a, bool b)
 {

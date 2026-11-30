@@ -61,3 +61,10 @@ int C_irenka::SaveGameGetSize()
 {
     return 0;
 }
+
+// STUB: GAME 0x445da0
+bool C_irenka::ZapichameSi(const S_vector &pos, const S_vector &dir)
+{
+    StubLog("C_irenka::ZapichameSi", this, &pos, &dir);
+    return false;
+}

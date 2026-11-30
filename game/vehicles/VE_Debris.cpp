@@ -104,3 +104,9 @@ void C_Debris::GenerateDebris(const S_vector &pos, int num, float size, float sp
 {
     StubLog("C_Debris::GenerateDebris");
 }
+
+// STUB: GAME 0x565720
+void C_Debris::GenerateFlash(S_FLASH_INIT *init)
+{
+    StubLog("C_Debris::GenerateFlash", this, init);
+}

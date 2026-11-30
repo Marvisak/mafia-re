@@ -46,6 +46,8 @@ public:
     // A count of the traffic's down by one, at least 0 (PS2 name, Czech slang; static: C_shvestky::TickDoRiciActors
     // calls it with nothing in ecx, PS2's with nothing in a0)
     static void ChlupatejVystrik();
+    // The traffic's other count down by one, at least 0 (PS2 name; static)
+    static void MafianVystrik();
     // The traffic's cars hidden or shown (PS2 name, Czech slang; static, the bool in cl): C_game::SetTrafficVisible's
     static void Scipni(bool hide);
     // The model of a traffic car's driver the player throws out of the car (PS2 name, Czech), which the traffic
@@ -60,6 +62,12 @@ public:
     // The model of a pedestrian walks to the car (PS2 name, Czech: "walk to the tail"; static, the model in ecx,
     // the car in edx)
     static void ChodDoRici(I3D_model *model, C_car *car);
+    // The traffic car's driver gets angry at the car that hit it (PS2 names, Czech, roughly "what are you doing,
+    // you driver"; static, the traffic's car in ecx, the actor in edx, the hit's strength on the stack)
+    static void CoDelasTyCuraku(C_car *car, C_actor *act, float f);
+    static void CoDelasTyCuraku1(C_car *car, C_actor *act, float f);
+    // A traffic car hit by a tile (PS2 name, Czech "I got hit by a tile"; static)
+    static void DostalJsemRanuKachlou(C_car *car, I3D_frame *frm);
 
     // A car of the traffic's lists (PS2 C_traffic_car::S_ELEMENT; the names are ours)
     struct S_ELEMENT

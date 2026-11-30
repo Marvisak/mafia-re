@@ -40,6 +40,12 @@ void C_Vehicle::EngineSndNFS()
     StubLog("C_Vehicle::EngineSndNFS", this);
 }
 
+// STUB: GAME 0x4edbe0
+void C_Vehicle::TyreBreakSnd(int wheel)
+{
+    StubLog("C_Vehicle::TyreBreakSnd", this);
+}
+
 // STUB: GAME 0x4eec80
 void C_Vehicle::SoundOff()
 {

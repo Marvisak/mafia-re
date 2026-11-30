@@ -44,10 +44,28 @@ void C_traffic_car::Scipni(bool hide)
     StubLog("C_traffic_car::Scipni");
 }
 
+// STUB: GAME 0x4b9460
+void C_traffic_car::CoDelasTyCuraku(C_car *car, C_actor *act, float f)
+{
+    StubLog("C_traffic_car::CoDelasTyCuraku", car, act);
+}
+
+// STUB: GAME 0x4b94d0
+void C_traffic_car::CoDelasTyCuraku1(C_car *car, C_actor *act, float f)
+{
+    StubLog("C_traffic_car::CoDelasTyCuraku1", car, act);
+}
+
 // STUB: GAME 0x4b9560
 void C_traffic_car::ChlupatejVystrik()
 {
     StubLog("C_traffic_car::ChlupatejVystrik");
+}
+
+// STUB: GAME 0x4b9580
+void C_traffic_car::MafianVystrik()
+{
+    StubLog("C_traffic_car::MafianVystrik");
 }
 
 // STUB: GAME 0x4bad30
@@ -61,6 +79,12 @@ C_car *C_traffic_car::ChcesMeSejmout(const S_vector &pos)
 void C_traffic_car::TakATedSiVasKupim_Vsecky()
 {
     StubLog("C_traffic_car::TakATedSiVasKupim_Vsecky");
+}
+
+// STUB: GAME 0x4badd0
+void C_traffic_car::DostalJsemRanuKachlou(C_car *car, I3D_frame *frm)
+{
+    StubLog("C_traffic_car::DostalJsemRanuKachlou", car, frm);
 }
 
 // STUB: GAME 0x4bbe90

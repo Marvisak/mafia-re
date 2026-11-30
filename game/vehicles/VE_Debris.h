@@ -33,6 +33,22 @@ struct S_FLASH
     float life_time;                    // 0x40 (PS2 0x54)
 };
 
+// What GenerateFlash takes (PS2 S_FLASH_INIT, 0x28 bytes on PC), the members' names are ours: how many flashes
+// come out at pos, from the direction dir; the other floats are limits of their speeds and times
+struct S_FLASH_INIT
+{
+    int count;                          // 0x0
+    const S_vector *pos;                // 0x4
+    const S_vector *unknown_8;          // 0x8, the collision's velocity where a car's hit makes them
+    const S_vector *dir;                // 0xc
+    float unknown_10;                   // 0x10, 1
+    float unknown_14;                   // 0x14, 0.2
+    float unknown_18;                   // 0x18
+    float unknown_1c;                   // 0x1c
+    float unknown_20;                   // 0x20
+    float unknown_24;                   // 0x24
+};
+
 // The explosions' debris (PS2 C_Debris, VE_Debris.cpp; the PC's file is the one at 0x564890-0x56615c, which has its
 // methods), the game's 0x240, 0x2c bytes. PS2's has its gravity before the vectors. Its constructor and destructor are
 // the compiler's.
@@ -47,6 +63,8 @@ public:
     void Tick(uint time);
     // Debris thrown at pos (PS2 name; the parameters' names are ours)
     void GenerateDebris(const S_vector &pos, int num, float size, float speed, float time, const S_vector *dir);
+    // Flashes (PS2 name; 0x565720)
+    void GenerateFlash(S_FLASH_INIT *init);
 
     std::vector<S_DEBRIS> debris;       // 0x0 (PS2 0x10, gif::vector<S_DEBRIS>)
     std::vector<S_FLASH> flashes;       // 0x10 (PS2 0x1c)

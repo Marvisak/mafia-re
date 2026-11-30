@@ -206,7 +206,7 @@ public:
 // The items' insert, which C_human's Do_WeaponDrop and the others' inlined push_backs call: the original kept the copy at
 // 0x438f00 of its folded group
 // TEMPLATE: GAME 0x438f00
-// ?insert@?$vector@UG_MISubtitleStruct@@V?$allocator@UG_MISubtitleStruct@@@std@@@std@@QAEXPAUG_MISubtitleStruct@@IABU3@@Z
+// ?insert@?$vector@Uraildummy@@V?$allocator@Uraildummy@@@std@@@std@@QAEXPAUraildummy@@IABU3@@Z
 
 // The items' erase, which C_using_object::FindNearObjects' clear calls: the original's copy is in jp_ai_entity.cpp's
 // range

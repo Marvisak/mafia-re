@@ -6,6 +6,13 @@
 
 #include "stub.h"
 
+// STUB: GAME 0x413f30
+void C_dyn_object::GetRVelMassJ(const S_vector &point, const S_vector &axis, S_vector *rel, S_vector *point_vel,
+    float *mass, S_vector *rot_response)
+{
+    StubLog("C_dyn_object::GetRVelMassJ", this, &point, &axis, rel, point_vel, mass, rot_response);
+}
+
 // STUB: GAME 0x418930
 C_dyn_object::C_dyn_object()
 {

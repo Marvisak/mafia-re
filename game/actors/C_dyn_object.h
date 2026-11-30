@@ -35,6 +35,11 @@ public:
     // parameters are placeholders)
     void unknown_414150(const S_vector &pos, S_vector &v1, S_vector &v2, float &f, S_matrix &m);
 
+    // A point's place from the object's centre, its velocity, the weight and the rotation an impulse along axis
+    // there makes, as C_PhThing's (0x413f30; the name and the parameters' names are C_PhThing's)
+    void GetRVelMassJ(const S_vector &point, const S_vector &axis, S_vector *rel, S_vector *point_vel,
+        float *mass, S_vector *rot_response);
+
     uchar unknown_70[0xc2c];            // 0x70
 };
 

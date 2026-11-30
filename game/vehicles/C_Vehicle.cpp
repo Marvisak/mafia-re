@@ -406,7 +406,6 @@ bool C_Vehicle::Init(I3D_frame *frm)
     }
 
     // The wheels: a list of them, then the array of them in pairs, left and right
-    // STRING: GAME 0x6323e8
     model_frame->EnumFrames(CbEnumObj, (uint)&wheel_list, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "WH*");
     if (!(unknown_c70 & 2) && !wheel_list)
         return false;
@@ -418,13 +417,11 @@ bool C_Vehicle::Init(I3D_frame *frm)
             return false;
         I3D_frame *axle = wheel->frame->GetParent();
         strcpy(buf, frame_name);
-        // STRING: GAME 0x6323e0
         strcat(buf, ".DWHR");
         int len = strlen(buf);
         if (strncmp(axle->GetName(), buf, len))
         {
             strcpy(buf, frame_name);
-            // STRING: GAME 0x6323d8
             strcat(buf, ".DWHL");
             if (strncmp(axle->GetName(), buf, len))
                 return false;
@@ -886,7 +883,6 @@ bool C_Vehicle::InitRest()
 void C_Vehicle::InitAxis()
 {
     std::vector<I3D_frame *> frames;
-    // STRING: GAME 0x6323d0
     model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "AXIS*");
     int base = strlen(frame_name) + 6;
     int i = frames.size();
@@ -908,7 +904,6 @@ void C_Vehicle::InitAxis()
                     n++;
                 if (n < len)
                 {
-                    // STRING: GAME 0x6323c4
                     sscanf(prop + n + 1, " %f %f %f", &axle.pos.x, &axle.pos.y, &axle.pos.z);
                     axle.pos *= 0.01f;
                 }
@@ -1147,7 +1142,6 @@ void C_Vehicle::InitLights()
     for (i = 0; i < frames.size(); i++)
     {
         std::vector<I3D_frame *> pair;
-        // STRING: GAME 0x6323ec
         frames[i]->EnumFrames(CbEnumObj6, (uint)&pair, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHT*");
         if (pair.size() != 2)
             continue;
@@ -1631,7 +1625,7 @@ void C_Vehicle::Reset(float speed, bool repair)
         if (repair)
         {
             unknown_14 = 30000;
-            w->flags &= ~(WHEELF_UNKNOWN_40000000 | WHEELF_UNKNOWN_80000000);
+            w->flags &= ~(WHEELF_DROPPED_OUT | WHEELF_PUNCTURED);
             w->frame->SetOn(true);
         }
         w->unknown_16c = 0;
@@ -1855,7 +1849,7 @@ void C_Vehicle::GameInit()
         special_coll_ptrs.push_back(&special_colls[i]);
 
     // The state it starts in
-    unknown_2c0 = false;
+    has_driver = false;
     unknown_f8 = 0;
     force_sum.Zero();
     torque_sum.Zero();
@@ -1938,8 +1932,8 @@ void C_Vehicle::GameInit()
         w->flags &= ~WHEELF_COLLISION;
         w->flags &= ~WHEELF_UNKNOWN_40;
         w->flags &= ~WHEELF_UNKNOWN_20;
-        w->flags &= ~WHEELF_UNKNOWN_80000000;
-        w->flags &= ~WHEELF_UNKNOWN_40000000;
+        w->flags &= ~WHEELF_PUNCTURED;
+        w->flags &= ~WHEELF_DROPPED_OUT;
         w->flags &= ~WHEELF_UNKNOWN_10000000;
         w->flags &= ~WHEELF_UNKNOWN_1000000;
         w->unknown_94 = 0.0f;
@@ -2679,9 +2673,9 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
         }
     }
     unknown_13d = init->unknown_620;
-    unknown_14c = 0;
+    forward_force_max = 0;
     for (i = 0; i < num_wheels; i++)
-        unknown_14c += wheels[i]->unknown_118;
+        forward_force_max += wheels[i]->unknown_118;
     unknown_42c = 0;
     for (i = 0; i < num_wheels; i++)
         if (wheels[i]->flags & WHEELF_DRIVE)
@@ -5213,7 +5207,7 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     state->unknown_1ec = unknown_1ec;
     state->unknown_224 = unknown_224;
     state->unknown_228 = unknown_228;
-    state->unknown_2c0 = unknown_2c0;
+    state->has_driver = has_driver;
     state->unknown_2e0 = unknown_2e0;
     state->unknown_350 = unknown_350;
     state->unknown_354 = unknown_354;
@@ -5445,7 +5439,7 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     unknown_1ec = s->unknown_1ec;
     unknown_224 = s->unknown_224;
     unknown_228 = s->unknown_228;
-    unknown_2c0 = s->unknown_2c0;
+    has_driver = s->has_driver;
     unknown_2e0 = s->unknown_2e0;
     unknown_350 = s->unknown_350;
     unknown_354 = s->unknown_354;
@@ -5542,7 +5536,7 @@ bool C_Vehicle::LoadVehicleState(void *buf)
         {
             deform_zones[zone].flags = z->flags;
             if (deform_zones[i].type == 3)
-                unknown_4d6670(i, S_vector(0.0f, 1.0f, 0.0f));
+                DeformGlass(i, S_vector(0.0f, 1.0f, 0.0f));
             if ((deform_zones[zone].flags & 1) && deform_zones[i].type != 1)
                 deform_zones[zone].frame->SetOn(false);
             deform_zones[zone].unknown_20 = z->unknown_20;
@@ -5860,7 +5854,6 @@ static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, uint user)
                     // STRING: GAME 0x634c64
                     else if (n >= 11 && !strncmp(p, "DEFORM DOOR", 11))
                         zone.type = DEFZONE_DOOR;
-                    // STRING: GAME 0x6323f4
                     else if (n >= 11 && !strncmp(p, "DEFORM ROOF", 11))
                         zone.type = DEFZONE_ROOF;
                     else if (!zone.type)

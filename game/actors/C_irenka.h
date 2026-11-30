@@ -28,6 +28,9 @@ public:
     virtual void GameInit();
     virtual void GameDone();
 
+    // The spikes, the point of a tyre and its direction: whether it hit them (PS2 name)
+    bool ZapichameSi(const S_vector &pos, const S_vector &dir);
+
     uchar unknown_70[0x9c];             // 0x70
 };
 

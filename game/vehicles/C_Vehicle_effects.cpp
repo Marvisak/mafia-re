@@ -44,9 +44,9 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
 }
 
 // STUB: GAME 0x4d6670
-void C_Vehicle::unknown_4d6670(int zone, const S_vector &dir)
+void C_Vehicle::DeformGlass(int zone, const S_vector &dir)
 {
-    StubLog("C_Vehicle::unknown_4d6670", this, &dir);
+    StubLog("C_Vehicle::DeformGlass", this, &dir);
 }
 
 // STUB: GAME 0x4d6720

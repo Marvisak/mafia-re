@@ -11,6 +11,7 @@
 // materials.def's "Kovove konstrukce" (metal structures), "Sklo" and "CRASH COLLISION"): the airplanes'
 // (C_airplane::GetMaterialID's) and those the shots treat apart
 #define MAT_METAL_STRUCTURE 0x13
+#define MAT_UNKNOWN_14 0x14             // Drop_Out's parts (a bumper, a light...) are made of it
 #define MAT_PASSENGER 0x23              // a rail vehicle's passenger or driver hit (the name is ours)
 #define MAT_GLASS 0x18
 #define MAT_WATER_DEATH 0x1f            // "Voda Death": MovementIntern drowns the human
@@ -19,6 +20,9 @@
 #define MAT_MASLOVKA 0x2b              // "Maslovka": a strike on it makes no debris (C_human::AI)
 // "Chodnik" (the sidewalk): the pedestrians wave at the player's taxi only on it (C_traffic_element::Tick)
 #define MAT_SIDEWALK 3
+// The only two C_car::ChcesMeSejmout takes under a wheel (the names are guesses, after C_car::LoadMaterials' list)
+#define MAT_ASPHALT 1
+#define MAT_RAILS 10
 
 // A material of the scene's surfaces (materials.def), 0x170 bytes. The cars take their part (C_car::LoadMaterials);
 // their meanings aren't known, C_car::LoadMaterials clamps them.

@@ -187,6 +187,11 @@ public:
     // The human firing (PS2 name; C_human::Shooting): SHVF_FIRE set, fire_time
     void Firing(C_human *human);
     void DriveCar(C_human *human, C_car *car);
+    // A car's collision, its first word the collision's flags (PS2 name): the police see it where the car runs into
+    // something, force its strength
+    void CarCollision(C_car *car, uint *coll, float force);
+    // PS2 name: the car on a surface it mustn't drive on (C_car::AI's)
+    void CarIllegalPath(C_car *car);
     // The human's car ran over another human (PS2 name, 0x49d220): C_human::Collision calls it with the car's
     // driver, which counts S_shvestky::run_over
     void NextNaSrackySoudruh(C_human *human);

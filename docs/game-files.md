@@ -41,7 +41,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 6 | `411be0–41234c` | 0x76c | `C_chunk.cpp` (ours), then `C_blood.cpp` | whole, whole | `C_chunk::OpenFile` (`411be0`), the chunks' one method that isn't inline, in a file without a marker; then PS2's C_blood.cpp from `C_blood::Tick` (`411e30`) |
 | 7 | `412350–413d8c` | 0x1a3c | `C_bottle.cpp` | whole | constructor `412350` (vtable `6233f0`) first |
 | 8 | `413d90–41bb4c` | 0x7dbc | `C_dyn_object.cpp` (ours) | stubs | a PC only actor (type 9): constructor `418930` (vtable `6234f8`) after the vector math it starts with |
-| 9 | `41bb50–42e23c` | 0x126ec | `C_car.cpp`? | part | the cars' tables (PS2's names) and `C_car`'s constructor `41bb80` (vtables `623618`, `6236b0`) |
+| 9 | `41bb50–42e23c` | 0x126ec | `C_car.cpp` | whole | PS2's file in PS2's order: the force feedback's velocity (the first `$E`), the constructor `41bb80` (vtables `623618`, `6236b0`), `Init`, the tables, the seats, the tuning levels, the force feedback effects (PC only), the actor's life, the collisions, the vehicle's callbacks, the saved structure, the car encyclopedia's models, the saved games and the cutscenes' records (PC only), `CbEnumRoof`; `C_actor::GetRecordRot`'s copy `42cc20` after `GetRecordPos`; the vector helpers last |
 | 10 | `42e240–4307cc` | 0x258c | `C_car_ex.cpp` | stubs | constructor `42e240` (vtable `6237d8`) first |
 | 11 | `4307d0–430b9c` | 0x3cc | `C_cartridge.cpp` | whole | the cartridge cases: constructor `4307d0` (vtable `623880`, a `C_bottle`) first |
 | 12 | `430ba0–43286c` | 0x1ccc | `C_crash_obj.cpp` | stubs | the pieces crashes break off: constructor `431b40` (vtable `623918`) after the helpers that create them |
@@ -50,7 +50,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 15 | `439240–43bd8c` | 0x2b4c | `C_door.cpp` | whole | constructor `439290` (vtable `623b20`), after `439240`, file 14's: a copy of the precompiled headers' inline functions that `/YX` puts after a file's marker. `43bce0` and `43bd30` are `I3D.h`'s `SetRot` and `GetHRBoundVolume(I3D_bvolume &)`, deferred by `/YX` |
 | 16 | `43bd90–4435ac` | 0x781c | `C_driver.cpp` | part | the cars' AI driver: constructor `43bd90` first |
 | 17 | `4435b0–443a2c` | 0x47c | `C_drop_in_weapon.cpp` | whole | the weapons put down: constructor `4435b0` first |
-| 18 | `443a30–44442c` | 0x9fc |  |  |  |
+| 18 | `443a30–44442c` | 0x9fc | `C_DropOut.cpp` | stubs | PS2's file after `C_drop_in_weapon.cpp`: the parts that fall off the cars, constructor `443a30` (vtable `623cc0`) first |
 | 19 | `444430–44525c` | 0xe2c | `C_ff_manager.cpp`? | whole | the force feedback: its effects' classes first (`S_effect`'s constructor `444440`, vtables `623d58`–`623d68`), then Main.cpp's `ff_manager` (constructor `444630`) |
 | 20 | `445260–44584c` | 0x5ec | `C_grenade.cpp` | whole | constructor `445260` (vtable `623d70`) first |
 | 21 | `445850–44602c` | 0x7dc | `C_irenka.cpp` | part | constructor `445850` (vtable `623e08`) first |
@@ -101,7 +101,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 66 | `549f60–549f8c` | 0x2c |  |  |  |
 | 67 | `549f90–54d31c` | 0x338c | `pathweb.cpp` | whole | PS2's file, after Mission.cpp as here: the walking web (`C_web_node`, `C_web_path`, vtable `6251f8`) and its pathfinding (`FindPath`, `FindPathCompFunc`, `nodeproc`); the node's destructor first, the inline constructors' copies last |
 | 68 | `54d320–55997c` | 0xc65c | `racing.cpp`? | part | `C_racing`'s constructor `551830` and destructor `551a70` |
-| 69 | `559980–559ccc` | 0x34c |  |  |  |
+| 69 | `559980–559ccc` | 0x34c | `RamCompress.cpp` | stubs | PS2's `Compress` (`559980`), the saved cars' compression, PS2's file name sorting between `racing.cpp` and `road_web.cpp` |
 | 70 | `559cd0–55cf3c` | 0x326c | `road_web.cpp` | whole | PS2's file, in PS2's order: `C_roads` (vtable `625370`), road.bin's crossings and nodes and the paths the traffic and the chases drive along them; the constructor first, `MergeData` (PC only) after `LoadData`, `FindPathBeweenCross`'s local `S_pathfind` constructor after it |
 | 71 | `55cf40–55cf9c` | 0x5c |  |  |  |
 | 72 | `55cfa0–56040c` | 0x346c | `tools.cpp` | whole | PS2's file: the direction tables, the logo videos, `C_fire`, `C_using_object`, `C_sound_table` and `soundArena` |

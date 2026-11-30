@@ -6825,7 +6825,7 @@ void C_human::Use_Actor(C_actor *act, int how, int b, int c)
                         act_mission->game->shvestky.DriveCar(this, NULL);
                 }
                 vehicle->SetOwner(NULL, seat, 0.0f);
-                vehicle->unknown_2108 = 2000;
+                vehicle->door_lock_time = 2000;
                 vehicle->SetEnterProtect1(seat, false);
                 car = NULL;
                 AIManager.police.PanoveKokotPremistujePrdel(this, vehicle, false);
@@ -8389,7 +8389,7 @@ void C_human::_intern_ThrowMeFromCar()
             act_mission->GetGame()->shvestky.DriveCar(this, NULL);
     }
     c->SetOwner(NULL, seat, 0.0f);
-    c->unknown_2108 = 2500;
+    c->door_lock_time = 2500;
     using_car = c;
     car = NULL;
     S_matrix m = c->frame->GetMatrix();

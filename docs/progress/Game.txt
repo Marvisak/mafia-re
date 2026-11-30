@@ -54,9 +54,9 @@
 0x00404290  100.00%   std::copy_backward(struct S_cache_base_block *, struct S_cache_base_block *, struct S_cache_base_block *)
 0x00404440  100.00%   std::fill(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set const &)
 0x004045f0  100.00%   std::copy_backward(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set *)
-0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
+0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
 0x00404810  100.00%   std::_Construct(struct S_cache_model_inbb *, struct S_cache_model_inbb const &)
-0x00404830  100.00%   std::_Construct(struct S_DYN_COLL_SETTINGS *, struct S_DYN_COLL_SETTINGS const &)
+0x00404830  100.00%   std::_Construct(struct S_cache_model_one *, struct S_cache_model_one const &)
 0x00404840  100.00%   std::_Construct(struct S_cache_base_block *, struct S_cache_base_block const &)
 0x00404990  100.00%   std::ctype<unsigned short>::id
 0x004049a0  100.00%   std::_Construct(struct S_cache_model_set *, struct S_cache_model_set const &)
@@ -127,8 +127,8 @@
 0x00409210  100.00%   C_actor::GetMaterialID
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
-0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
-0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
+0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
+0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
 0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
 0x00409360  missing   $CRT_CPP_Initializer(9)
 0x00409390  stub      C_airplane::C_airplane
@@ -200,7 +200,7 @@
 0x004116d0  100.00%   C_animations_machine_de_luxe::S_track::operator=
 0x00411900  100.00%   std::vector<S_vector,std::allocator<S_vector> >::operator=
 0x00411b60  100.00%   std::vector<S_vector,std::allocator<S_vector> >::capacity
-0x00411b80  100.00%   std::copy(struct C_game::S_find_actor *, struct C_game::S_find_actor *, struct C_game::S_find_actor *)
+0x00411b80  100.00%   std::copy(struct S_vector const *, struct S_vector const *, struct S_vector *)
 0x00411bb0  missing   $CRT_CPP_Initializer(13)
 0x00411be0  100.00%   C_chunk::OpenFile
 0x00411c50  100.00%   C_chunk::~C_chunk
@@ -230,6 +230,7 @@
 0x00413d60  missing   $CRT_CPP_Initializer(15)
 0x00413d90  missing   $CRT_CPP_Initializer(16)
 0x00413da0  missing   $CRT_CPP_Initializer(17)
+0x00413f30  stub      C_dyn_object::GetRVelMassJ
 0x00414150  stub      C_dyn_object::unknown_414150
 0x00414aa0  stub      C_dyn_object::Collision
 0x00414e00  stub      C_dyn_object::Hit
@@ -251,77 +252,110 @@
 0x0041bae0  stub      C_dyn_object::GetRecordPos
 0x0041bb00  stub      C_dyn_object::GetRecordRot
 0x0041bb20  missing   $CRT_CPP_Initializer(22)
-0x0041bb50  missing   $CRT_CPP_Initializer(23)
-0x0041bb60  missing   $CRT_CPP_Initializer(24)
-0x0041bb80  stub      C_car::C_car
+0x0041bb50  100.00%   $CRT_CPP_Initializer(23)
+0x0041bb60  100.00%   $CRT_CPP_Initializer(24)
+0x0041bb80  100.00%   C_car::C_car
 0x0041bc90  100.00%   C_car::`scalar deleting destructor'
-0x0041bcb0  stub      C_car::~C_car
-0x0041bd80  stub      C_car::Init
-0x0041c550  stub      C_car::GetPlacementFromTCK
-0x0041c680  stub      C_car::GetPlacementFromTCK1
-0x0041c790  stub      C_car::GetUSindex
+0x0041bcb0  100.00%   C_car::~C_car
+0x0041bd80  99.11%    C_car::Init
+0x0041c550  100.00%   C_car::GetPlacementFromTCK
+0x0041c680  100.00%   C_car::GetPlacementFromTCK1
+0x0041c790  100.00%   C_car::GetUSindex
 0x0041c7f0  100.00%   C_car::LoadMaterials
 0x0041ca80  72.34%    C_car::LoadParticles
 0x0041d480  100.00%   C_car::LoadTyres
 0x0041d770  100.00%   C_car::ConvertTyres
-0x0041d810  stub      C_car::SetOwner
-0x0041dc30  stub      C_car::GetSeatProperty
+0x0041d810  68.38%    C_car::SetOwner
+0x0041dc30  100.00%   C_car::GetSeatProperty
 0x0041dec0  100.00%   C_car::GetOwner
-0x0041df30  stub      C_car::DuplicateFrom
-0x0041df80  stub      C_car::SaveData
-0x0041e070  stub      C_car::LoadData
-0x0041e690  stub      C_car::_RepairPosition
+0x0041df20  100.00%   C_car::SetDriver
+0x0041df30  100.00%   C_car::DuplicateFrom
+0x0041df80  100.00%   C_car::SaveData
+0x0041e070  100.00%   C_car::LoadData
+0x0041e270  80.05%    C_car::LoadLevelTables
+0x0041e690  75.17%    C_car::_RepairPosition
+0x0041e9b0  100.00%   C_car::SetTrafficCar
 0x0041e9c0  100.00%   C_car::GetLevelsCount
 0x0041e9f0  100.00%   C_car::GetActualLevel
-0x0041ea00  stub      C_car::SetActualLevel
-0x0041eb00  stub      C_car::InitFFEffects
-0x0041eca0  stub      C_car::DoneFFEffects
-0x0041ed00  stub      C_car::GameInit
-0x0041f5e0  stub      C_car::GameDone
-0x0041f780  stub      C_car::AI
-0x0041fac0  stub      C_car::Update
-0x00421d60  stub      C_car::CarExplosion
-0x00422ad0  stub      C_car::DeactivateCar
-0x00422be0  stub      C_car::Reset
-0x00422ee0  stub      C_car::ResetCar
-0x004230e0  stub      C_car::ChcesMeSejmout
-0x00423540  stub      C_car::GetMaterialID
-0x00423600  stub      C_car::Hit
-0x004248e0  stub      C_car::IsPossibleColl
-0x00425040  stub      C_car::Collision
-0x004293e0  72.97%    C_car::GetInvModelMatrix
-0x00429450  stub      C_car::ShowCarEnergy
-0x00429510  stub      C_car::GetAIPos
-0x00429580  stub      C_car::SetEnterProtect
+0x0041ea00  100.00%*  C_car::SetActualLevel
+0x0041eb00  100.00%*  C_car::InitFFEffects
+0x0041eca0  100.00%   C_car::DoneFFEffects
+0x0041ed00  100.00%*  C_car::GameInit
+0x0041f5e0  100.00%   C_car::GameDone
+0x0041f780  100.00%   C_car::AI
+0x0041fac0  75.14%    C_car::Update
+0x00421b00  63.58%    C_car::UpdateFromRecord
+0x00421d60  67.48%    C_car::CarExplosion
+0x00422ad0  100.00%   C_car::DeactivateCar
+0x00422be0  100.00%   C_car::Reset
+0x00422ee0  100.00%   C_car::ResetCar
+0x004230e0  100.00%   C_car::ChcesMeSejmout
+0x00423340  100.00%   C_car::SetShadowsToMe
+0x004233e0  100.00%   C_car::SetTransparency
+0x00423540  100.00%   C_car::GetMaterialID
+0x00423600  95.35%    C_car::Hit
+0x00424730  100.00%   C_car::DetectWheel
+0x004248e0  62.85%    C_car::IsPossibleColl
+0x00425040  76.92%    C_car::Collision
+0x00425190  85.77%    C_car::Actor_Col_Info
+0x00425480  100.00%   C_car::Call_Collision
+0x004256b0  99.57%    C_car::Call_Collision1
+0x00425970  100.00%   C_car::Actor_Filter
+0x004259e0  91.42%    C_car::Was_Collision
+0x00426290  100.00%   C_car::Deform_Vehicle_Part
+0x004262c0  100.00%   C_car::Vehicle_Repair
+0x004262f0  77.78%    C_car::Break_Glass
+0x00426330  100.00%   C_car::Wake_Up
+0x00426340  79.50%    C_car::Collision_Filter_Body
+0x00426d90  100.00%   C_car::Collision_Filter_Wheel
+0x00426dd0  100.00%   C_car::Prepare_DropOut_Wheel
+0x00426ec0  100.00%   C_car::Prepare_DropOut
+0x00427010  100.00%   C_car::Drop_Out
+0x004272f0  100.00%   C_car::WriteSaveStruct
+0x00428380  100.00%   C_car::ReadSaveStruct
+0x004293e0  100.00%   C_car::GetInvModelMatrix
+0x00429450  100.00%   C_car::ShowCarEnergy
+0x00429510  100.00%   C_car::GetAIPos
+0x00429580  100.00%   C_car::SetEnterProtect
 0x00429770  100.00%   C_car::SetEnterProtect1
 0x004297b0  100.00%   C_car::GetCarWheelColl
 0x00429800  100.00%   C_car::SetCarWheelColl
-0x00429850  stub      C_car::IsCarUsable
-0x004299c0  stub      C_car::GetNavigationPoints
-0x00429a80  stub      C_car::ChangeState
-0x00429c60  stub      g_collision::TestSphereSphere
+0x00429850  100.00%   C_car::IsCarUsable
+0x004299c0  100.00%   C_car::GetNavigationPoints
+0x00429a80  100.00%   C_car::ChangeState
+0x00429bb0  100.00%   C_car::ShadowCarOn
+0x00429c60  100.00%   g_collision::TestSphereSphere
 0x00429dd0  100.00%   C_car::GetActorSpeed
-0x00429df0  stub      C_car::SoundsChange
+0x00429df0  100.00%   C_car::SoundsChange
+0x00429e30  100.00%   C_car::SetTimeParking
 0x00429e50  100.00%   C_car::GetTimeParking
-0x00429e70  stub      C_car::PrepareCarToShow
-0x0042ba10  stub      C_car::IsSeatLeft
-0x0042ba70  stub      C_car::OdjebajTuStrechu
+0x00429e70  61.36%    C_car::PrepareCarToShow
+0x0042ba10  100.00%   C_car::IsSeatLeft
+0x0042ba70  100.00%   C_car::OdjebajTuStrechu
+0x0042bb30  100.00%   C_car::RefreshActivePlayer
 0x0042bb90  100.00%   C_car::SetForceFeedback
-0x0042bbd0  stub      C_car::SaveGameGetSize
-0x0042bbf0  stub      C_car::SaveGameSave
-0x0042bdc0  stub      C_car::SaveGameLoad
-0x0042c010  stub      C_car::RecordKey
-0x0042c220  stub      C_car::PlayRecord
-0x0042c3e0  stub      C_car::PlayStep
-0x0042c7b0  stub      C_car::AddToCutscene
-0x0042c7d0  stub      C_car::PlaceAtTime
-0x0042cad0  stub      C_car::GetRecordPos
+0x0042bbd0  100.00%   C_car::SaveGameGetSize
+0x0042bbf0  100.00%   C_car::SaveGameSave
+0x0042bdc0  100.00%   C_car::SaveGameLoad
+0x0042c010  83.91%    C_car::RecordKey
+0x0042c220  100.00%   C_car::PlayRecord
+0x0042c3e0  100.00%   C_car::PlayStep
+0x0042c7b0  100.00%   C_car::AddToCutscene
+0x0042c7d0  100.00%   C_car::PlaceAtTime
+0x0042cad0  100.00%   C_car::GetRecordPos
 0x0042cc20  100.00%*  C_actor::GetRecordRot
+0x0042cd80  100.00%   CbEnumRoof
+0x0042cfc0  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::size
+0x0042cff0  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert(struct S_EXHAUST *, struct S_EXHAUST const &)
 0x0042d1f0  100.00%   std::vector<S_VEH_PARTICLE,std::allocator<S_VEH_PARTICLE> >::insert
 0x0042d510  100.00%   std::vector<S_VEH_MATERIAL,std::allocator<S_VEH_MATERIAL> >::insert
 0x0042d800  100.00%   std::vector<S_TYRE,std::allocator<S_TYRE> >::insert
+0x0042db00  100.00%   std::vector<C_car::S_INPOINT,std::allocator<C_car::S_INPOINT> >::insert
 0x0042de10  100.00%   std::vector<S_SRFC,std::allocator<S_SRFC> >::insert
 0x0042e140  100.00%   std::vector<S_VEH_PARTICLE,std::allocator<S_VEH_PARTICLE> >::size
+0x0042e170  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ucopy
+0x0042e1b0  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ufill
+0x0042e1f0  100.00%   std::_Construct(struct C_game::S_sound_play *, struct C_game::S_sound_play const &)
 0x0042e210  missing   $CRT_CPP_Initializer(25)
 0x0042e240  stub      C_car_ex::C_car_ex
 0x0042e2e0  100.00%   C_car_ex::`scalar deleting destructor'
@@ -335,7 +369,7 @@
 0x0042f160  stub      C_car_ex::DCAddPerson
 0x0042f320  stub      C_car_ex::DCDelPerson
 0x0042f390  stub      C_car_ex::Update
-0x00430470  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert
+0x00430470  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert(struct S_AXLE *, unsigned int, struct S_AXLE const &)
 0x004307a0  missing   $CRT_CPP_Initializer(26)
 0x004307d0  100.00%   C_cartridge::C_cartridge
 0x00430800  100.00%   C_cartridge::`scalar deleting destructor'
@@ -444,7 +478,22 @@
 0x00443870  100.00%   C_drop_in_weapon::GameInit
 0x00443950  100.00%   C_drop_in_weapon::GameDone
 0x00443a00  missing   $CRT_CPP_Initializer(33)
+0x00443a30  stub      C_DropOut::C_DropOut
+0x00443ad0  100.00%   C_DropOut::`scalar deleting destructor'
+0x00443af0  stub      C_DropOut::~C_DropOut
+0x00443b30  stub      C_DropOut::Init
+0x00443d10  stub      C_DropOut::GameInit
+0x00443d30  stub      C_DropOut::GameDone
+0x00443d80  stub      C_DropOut::AI
+0x00443da0  stub      C_DropOut::Update
+0x00443dc0  stub      C_DropOut::ChangeState
+0x00443f30  stub      C_DropOut::InitWheel
+0x00443f40  stub      C_DropOut::InitBox
+0x00443f60  stub      C_DropOut::Collision
+0x00443fa0  stub      C_DropOut::Hit
 0x00443ff0  stub      C_dyn_object::PlayStep
+0x004442a0  stub      C_DropOut::AddToCutscene
+0x004442c0  stub      C_DropOut::RecordKey
 0x00444400  missing   $CRT_CPP_Initializer(34)
 0x00444430  100.00%   C_ff_manager::S_envelope::S_envelope
 0x00444440  100.00%   C_ff_manager::S_effect::S_effect
@@ -497,6 +546,7 @@
 0x004458b0  stub      C_irenka::AI
 0x004458c0  stub      C_irenka::GameInit
 0x00445b70  stub      C_irenka::GameDone
+0x00445da0  stub      C_irenka::ZapichameSi
 0x00446000  missing   $CRT_CPP_Initializer(37)
 0x00446ef0  missing   $CRT_CPP_Initializer(38)
 0x00446f20  100.00%   SpreadDir
@@ -540,7 +590,7 @@
 0x0044b1f0  100.00%   std::vector<int,C_chunk_allocator<int> >::~vector<int,C_chunk_allocator<int> >
 0x0044b220  100.00%   std::vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >::~vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >
 0x0044b240  100.00%   C_chunk_allocator<int>::C_chunk_allocator<int>
-0x0044b270  100.00%   std::vector<C_Particle *,std::allocator<C_Particle *> >::erase
+0x0044b270  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::erase
 0x0044b2a0  100.00%   std::vector<int,C_chunk_allocator<int> >::insert(int *, unsigned int, int const &)
 0x0044b4a0  missing   $CRT_CPP_Initializer(49)
 0x0044b4d0  83.43%    C_chunk::RAscend
@@ -1029,7 +1079,7 @@
 0x00498a80  100.00%   C_railway::GetActorSpeed
 0x00498f60  100.00%   std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::_Ucopy
 0x00499020  100.00%   std::copy(struct S_rail_light *, struct S_rail_light *, struct S_rail_light *)
-0x00499050  100.00%   std::_Construct(class I3D_sector **, class I3D_sector *const &)
+0x00499050  100.00%   std::_Construct(class I3D_frame **, class I3D_frame *const &)
 0x00499060  missing   $CRT_CPP_Initializer(77)
 0x00499090  50.00%    $CRT_CPP_Initializer(78)
 0x004990a0  100.00%   $CRT_CPP_Initializer(79)
@@ -1056,6 +1106,8 @@
 0x0049ca50  stub      C_shvestky::DelPerson
 0x0049cb20  stub      C_shvestky::Firing
 0x0049cbb0  stub      C_shvestky::DriveCar
+0x0049cc90  stub      C_shvestky::CarCollision
+0x0049cfd0  stub      C_shvestky::CarIllegalPath
 0x0049d030  stub      C_shvestky::HumanBoxing
 0x0049d0b0  stub      C_shvestky::CarSteal
 0x0049d130  stub      C_shvestky::ForceArrest
@@ -1171,13 +1223,17 @@
 0x004b8480  stub      C_traffic_car::Corovacka
 0x004b8540  100.00%   C_traffic_car::GetParkingCars
 0x004b8550  stub      C_traffic_car::ChodDoRici
+0x004b9460  stub      C_traffic_car::CoDelasTyCuraku
+0x004b94d0  stub      C_traffic_car::CoDelasTyCuraku1
 0x004b9560  stub      C_traffic_car::ChlupatejVystrik
+0x004b9580  stub      C_traffic_car::MafianVystrik
 0x004ba300  stub      C_traffic_car::SebraliMiKaaaruSvine
 0x004ba930  stub      C_traffic_car::GetBridgeCarCount
 0x004ba9c0  stub      C_traffic_car::IsPossibleColl
 0x004baad0  stub      C_traffic_car::Hit
 0x004bad30  stub      C_traffic_car::ChcesMeSejmout
 0x004bad80  stub      C_traffic_car::TakATedSiVasKupim_Vsecky
+0x004badd0  stub      C_traffic_car::DostalJsemRanuKachlou
 0x004bbe90  stub      C_traffic_car::VypraskeeeKaaaru
 0x004bc150  100.00%   C_traffic_car::SaveGameGetSize
 0x004bc160  stub      C_traffic_car::SaveGameSave
@@ -1214,7 +1270,7 @@
 0x004bd870  50.00%    $CRT_CPP_Initializer(108)
 0x004bd880  100.00%   $CRT_CPP_Initializer(109)
 0x004bd8f0  100.00%   C_Vehicle::C_Vehicle
-0x004bde30  88.35%    C_Vehicle::Init
+0x004bde30  88.40%    C_Vehicle::Init
 0x004bfa50  100.00%*  C_Vehicle::InitRest
 0x004c0f70  100.00%   C_Vehicle::InitAxis
 0x004c1420  99.27%    C_Vehicle::InitLights
@@ -1306,7 +1362,7 @@
 0x004d1f90  100.00%   C_Vehicle::SetCallbackVR
 0x004d2010  100.00%   std::vector<S_SRFC,std::allocator<S_SRFC> >::size
 0x004d2040  100.00%   std::vector<int,C_chunk_allocator<int> >::_Destroy
-0x004d2a70  100.00%   std::vector<S_EXHAUST,std::allocator<S_EXHAUST> >::_Ufill
+0x004d2a70  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::_Ufill
 0x004d2aa0  100.00%   std::vector<S_SRFC,std::allocator<S_SRFC> >::_Ufill
 0x004d3480  missing   $CRT_CPP_Initializer(110)
 0x004d4c90  stub      C_Vehicle::SlaifEnd
@@ -1315,7 +1371,7 @@
 0x004d51f0  stub      C_Vehicle::InitDeform
 0x004d54e0  stub      C_Vehicle::InitDamage
 0x004d5610  stub      C_Vehicle::Deform
-0x004d6670  stub      C_Vehicle::unknown_4d6670
+0x004d6670  stub      C_Vehicle::DeformGlass
 0x004d6720  stub      C_Vehicle::DamageVehicle
 0x004d6840  stub      C_Vehicle::UpdateAxis
 0x004d7750  stub      C_Vehicle::DoDoors
@@ -1327,6 +1383,7 @@
 0x004df9a0  stub      C_Vehicle::Tick
 0x004e0a70  stub      C_Vehicle::Update
 0x004e1830  stub      C_Vehicle::ComputeMoment
+0x004e6af0  stub      C_Vehicle::DoWheelsCollision
 0x004eaa00  100.00%   std::vector<S_vector2,std::allocator<S_vector2> >::insert
 0x004eac40  missing   $CRT_CPP_Initializer(112)
 0x004eac70  stub      C_Vehicle::InitSounds
@@ -1334,6 +1391,7 @@
 0x004eb5e0  stub      C_Vehicle::DeleteSoundsFromSectors
 0x004ebab0  stub      C_Vehicle::EngineSnd
 0x004ed9b0  stub      C_Vehicle::EngineSndNFS
+0x004edbe0  stub      C_Vehicle::TyreBreakSnd
 0x004eec80  stub      C_Vehicle::SoundOff
 0x004ef0d0  100.00%   C_Vehicle::SetSoundVolume
 0x004ef0e0  100.00%   C_Vehicle::OpenSnd
@@ -1529,7 +1587,7 @@
 0x00537130  100.00%   std::copy(struct ai_group_event *, struct ai_group_event *, struct ai_group_event *)
 0x00537650  99.42%    std::_Construct(struct ai_group *, struct ai_group const &)
 0x00537830  100.00%   std::_Construct(struct ai_follow_group *, struct ai_follow_group const &)
-0x00537910  100.00%   std::_Construct(struct ai_fight_member *, struct ai_fight_member const &)
+0x00537910  100.00%   std::_Construct(struct ai_group_event *, struct ai_group_event const &)
 0x00537930  100.00%   std::_Construct(struct ai_fight_followship *, struct ai_fight_followship const &)
 0x00537a50  99.49%    ai_group::operator=
 0x00537c70  100.00%   ai_follow_group::operator=
@@ -1651,7 +1709,7 @@
 0x00546d30  100.00%   std::vector<C_program::S_instruction,std::allocator<C_program::S_instruction> >::push_back
 0x00546ef0  missing   Unknown FUNCTION
 0x005470a0  100.00%   std::vector<S_vector,std::allocator<S_vector> >::size
-0x005470c0  100.00%   std::vector<S_EXHAUST,std::allocator<S_EXHAUST> >::size
+0x005470c0  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::size
 0x005470f0  100.00%   std::vector<S_road_node,std::allocator<S_road_node> >::clear
 0x00547120  100.00%   C_mission::GetTShift
 0x00547130  100.00%   SetFrameActor
@@ -1683,7 +1741,7 @@
 0x00548fe0  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::_Buynode
 0x00549000  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Dec
 0x00549060  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Inc
-0x005490b0  100.00%   std::_Construct(struct C_game::S_Telephone *, struct C_game::S_Telephone const &)
+0x005490b0  100.00%   std::_Construct(struct S_garage_item *, struct S_garage_item const &)
 0x005490d0  100.00%   std::_Construct(struct S_LPROJECTOR *, struct S_LPROJECTOR const &)
 0x005490f0  100.00%   std::_Construct(struct std::pair<class C_str const, class I3D_frame *> *, struct std::pair<class C_str const, class I3D_frame *> const &)
 0x00549110  missing   $CRT_CPP_Initializer(144)
@@ -1739,6 +1797,7 @@
 0x00555e40  stub      C_racing::Tick
 0x005571d0  stub      C_racing::LoadReplay
 0x00559950  missing   $CRT_CPP_Initializer(152)
+0x00559980  stub      Compress
 0x00559ca0  missing   $CRT_CPP_Initializer(153)
 0x00559cd0  100.00%   C_roads::C_roads
 0x00559d00  100.00%   C_roads::~C_roads
@@ -1833,12 +1892,13 @@
 0x00562170  stub      C_Break_plain_glass::BreakGlass
 0x00563b40  100.00%   std::vector<float,std::allocator<float> >::operator=
 0x00563cc0  100.00%   std::vector<int,C_chunk_allocator<int> >::_Ucopy
-0x00564750  100.00%   std::copy(struct g_collision_header **, struct g_collision_header **, struct g_collision_header **)
+0x00564750  100.00%   std::copy(class I3D_sector **, class I3D_sector **, class I3D_sector **)
 0x00564860  missing   $CRT_CPP_Initializer(170)
 0x00564890  100.00%   C_Debris::Init
 0x00564920  100.00%   C_Debris::Done
 0x005649d0  100.00%   C_Debris::Tick
 0x00565060  stub      C_Debris::GenerateDebris
+0x00565720  stub      C_Debris::GenerateFlash
 0x005660e0  100.00%   std::vector<S_DEBRIS,std::allocator<S_DEBRIS> >::erase
 0x00566130  missing   $CRT_CPP_Initializer(171)
 0x00566160  100.00%   WinMain
@@ -2314,7 +2374,7 @@
 0x005ac580  50.74%    C_game::NewGrenade
 0x005aca70  100.00%   C_game::Play3DSound(class I3D_frame *, char const *, enum I3D_SOUNDTYPE, struct S_vector, float, float, float, bool, float, bool)
 0x005acc00  100.00%   C_game::Stop3DSound
-0x005accb0  99.55%    C_game::Play3DSound(class I3D_sound *)
+0x005accb0  100.00%   C_game::Play3DSound(class I3D_sound *)
 0x005acf00  100.00%   C_game::ClearEffects
 0x005acfb0  100.00%   C_game::CompareShadows
 0x005acfe0  100.00%   C_game::AddShadowModel
@@ -2480,14 +2540,14 @@
 0x005bc740  100.00%   std::vector<S_LIGHT,std::allocator<S_LIGHT> >::_Ucopy
 0x005bc780  100.00%   std::vector<S_SRFC,std::allocator<S_SRFC> >::_Ucopy
 0x005bc7c0  100.00%   std::vector<S_VEH_PARTICLE,std::allocator<S_VEH_PARTICLE> >::_Ucopy
-0x005bc800  100.00%   std::vector<S_EXHAUST,std::allocator<S_EXHAUST> >::_Ucopy
+0x005bc800  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::_Ucopy
 0x005bc840  100.00%   std::copy(struct C_game::S_frame_placement *, struct C_game::S_frame_placement *, struct C_game::S_frame_placement *)
 0x005bc870  100.00%   std::copy(struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *)
 0x005bc8d0  100.00%   std::copy(struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *)
-0x005bc900  100.00%   std::copy(struct C_game::S_driver_man *, struct C_game::S_driver_man *, struct C_game::S_driver_man *)
+0x005bc900  100.00%   std::copy(struct S_GameItem *, struct S_GameItem *, struct S_GameItem *)
 0x005bc940  100.00%   std::_Construct(struct C_game::S_RoadBlock *, struct C_game::S_RoadBlock const &)
 0x005bc9e0  100.00%   std::_Construct(struct S_shoot *, struct S_shoot const &)
-0x005bca00  100.00%   std::_Construct(struct C_program::S_prog_change *, struct C_program::S_prog_change const &)
+0x005bca00  100.00%   std::_Construct(struct S_GameItem *, struct S_GameItem const &)
 0x005bca20  100.00%   C_game::S_RoadBlock::operator=
 0x005bcbc0  missing   Unknown FUNCTION
 0x005bcbe0  missing   $CRT_CPP_Initializer(205)
