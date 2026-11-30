@@ -6296,7 +6296,7 @@ bool C_human::Can_DropOutFromCar_Free(C_car *c, int s)
     off *= m;
     off.y = 0.0f;
     next_coll_owners.clear();
-    next_coll_owners.push_back((tDynamicCollObject *)c->dyn_coll);
+    next_coll_owners.push_back(&c->dyn_coll);
     gifCollision.DynSetNextCollOwnerMult(&next_coll_owners[0], next_coll_owners.size(), NULL);
     S_vector pos = c->v_seats[s].pos * c->GetFrame()->GetMatrix();
     S_vector hit;
@@ -6343,7 +6343,7 @@ bool C_human::Can_DropOutFromCar(int s)
     next_coll_owners.clear();
     for (int i = num_colls; i--; )
         next_coll_owners.push_back(colls[i]);
-    next_coll_owners.push_back((tDynamicCollObject *)c->dyn_coll);
+    next_coll_owners.push_back(&c->dyn_coll);
     gifCollision.DynSetNextCollOwnerMult(&next_coll_owners[0], next_coll_owners.size(), NULL);
     S_vector pos = frame->GetWorldPos();
     S_vector hit;
@@ -6389,7 +6389,7 @@ bool C_human::Can_EnterToCar(C_car *c, int s, bool test_line)
     next_coll_owners.clear();
     for (int i = num_colls; i--; )
         next_coll_owners.push_back(colls[i]);
-    next_coll_owners.push_back((tDynamicCollObject *)c->dyn_coll);
+    next_coll_owners.push_back(&c->dyn_coll);
     gifCollision.DynSetNextCollOwnerMult(&next_coll_owners[0], next_coll_owners.size(), NULL);
     S_vector hit;
     if (gifCollision.TestLineV(pos + off + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.0f, 0.0f), &hit, NULL,
@@ -6731,7 +6731,7 @@ void C_human::Use_Actor(C_actor *act, int how, int b, int c)
             bool s1, s2, s3, s4;
             if (!c2->GetSeatProperty(seat, s1, s2, s3, s4))
                 break;
-            int id = GetAnimIDForUseCar(s1, s2, s3, s4, false, c2->seats.size() && !c2->seats[0].unknown_20);
+            int id = GetAnimIDForUseCar(s1, s2, s3, s4, false, c2->seats.size() && !c2->seats[0].door);
             S_vector p, d;
             if (!c2->GetPlacementFromTCK(seat, id, p, d))
                 break;
@@ -6842,7 +6842,7 @@ void C_human::Use_Actor(C_actor *act, int how, int b, int c)
                 frame->LinkTo(act_mission->scene->primary_sector, 0);
                 act_mission->scene->SetFrameSectorPos(frame, base_frame->GetWorldPos());
                 next_anim_id = GetAnimIDForUseCar(s1, s2, s3, s4, true,
-                    vehicle->seats.size() && !vehicle->seats[0].unknown_20);
+                    vehicle->seats.size() && !vehicle->seats[0].door);
                 int index = GetAnimIndex(next_anim_id);
                 PersonAnim(0.0f, true, false);
                 vehicle_action = HUMAN_VEHICLE_CAR_OUT;

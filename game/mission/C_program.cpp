@@ -5386,7 +5386,7 @@ void C_program::Process(uint time)
                     car->Deactivate(0);
                     car->Reset(0.0f, true);
                     car->SetCarWheelColl(colls, car->GetNumWheels());
-                    car->Tick(1);
+                    car->C_actor::Tick(1);
                     human->Intern_FromCar(frame_regs[p[1]]);
                 }
             }

@@ -83,6 +83,8 @@ struct tgcPanak2;
 #define DYNCOLLF_UNKNOWN_100 0x100
 // The rail vehicles' and their passengers' (C_railway; the name is ours, by value)
 #define DYNCOLLF_UNKNOWN_2000 0x2000
+// The vehicles' second body collision (C_Vehicle::GameInit; by value)
+#define DYNCOLLF_UNKNOWN_200 0x200
 // A bottle's (C_bottle::GameInit)
 #define DYNCOLLF_UNKNOWN_400 0x400
 // A physical thing's (C_PhThing::GameInit)

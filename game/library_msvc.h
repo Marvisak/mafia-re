@@ -207,7 +207,7 @@
 // ?_JumpToContinuation@@YGXPAXPAUEHRegistrationNode@@@Z
 
 // LIBRARY: GAME 0x61030a
-// ?_CallMemberFunction0@@YGXPAX0@Z
+// ?_CallMemberFunction1@@YGXPAX00@Z
 
 // LIBRARY: GAME 0x610311
 // ?_CallMemberFunction2@@YGXPAX00H@Z
@@ -299,8 +299,17 @@
 // LIBRARY: GAME 0x610c00 SYMBOL
 // __chkstk
 
+// LIBRARY: GAME 0x610c2f SYMBOL
+// _sscanf
+
 // LIBRARY: GAME 0x610c70 SYMBOL
 // _strncmp
+
+// LIBRARY: GAME 0x610ca8 SYMBOL
+// _isalpha
+
+// LIBRARY: GAME 0x610cd6 SYMBOL
+// _isspace
 
 // LIBRARY: GAME 0x610cfe SYMBOL
 // _atof
@@ -544,6 +553,9 @@
 
 // LIBRARY: GAME 0x6147f4 SYMBOL
 // __isctype
+
+// LIBRARY: GAME 0x614869 SYMBOL
+// __input
 
 // LIBRARY: GAME 0x61531a SYMBOL
 // __fltin
@@ -949,6 +961,12 @@
 
 // LIBRARY: GAME 0x619901 SYMBOL
 // ___crtGetStringTypeA
+
+// LIBRARY: GAME 0x619a4a SYMBOL
+// _mbtowc
+
+// LIBRARY: GAME 0x619b12 SYMBOL
+// _ungetc
 
 // LIBRARY: GAME 0x619b80 SYMBOL
 // ___strgtold12

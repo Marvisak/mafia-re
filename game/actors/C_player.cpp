@@ -1601,7 +1601,7 @@ void C_player::Can_UseCar(C_car *car, int seat)
     bool b1, b2, b3, b4;
     if (!car->GetSeatProperty(seat, b1, b2, b3, b4))
         return;
-    int id = GetAnimIDForUseCar(b1, b2, b3, b4, false, car->seats.size() && !car->seats[0].unknown_20);
+    int id = GetAnimIDForUseCar(b1, b2, b3, b4, false, car->seats.size() && !car->seats[0].door);
     S_vector p, d;
     if (car->GetPlacementFromTCK(seat, id, p, d)) {
         d.Normalize();

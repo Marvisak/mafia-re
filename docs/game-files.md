@@ -74,9 +74,9 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 39 | `4aa2b0–4aa48c` | 0x1dc | `C_stone.cpp` (ours) | whole | the stones (PC only, a `C_bottle`): constructor `4aa2b0` (vtable `624c00`) first |
 | 40 | `4aa490–4bc35c` | 0x11ecc | `C_trf_c.cpp` | part | the traffic's `C_traffic_car`: constructor `4aa7a0` (vtable `624c98`) after the initializers of six vectors |
 | 41 | `4bc360–4bd64c` | 0x12ec | `C_turnout.cpp` | whole | the rails' switches, in PS2's order: constructor `4bc360` (vtable `624d58`) first |
-| 42 | `4bd650–4d34ac` | 0x15e5c | `C_Vehicle.cpp`? | part | PS2's C_Vehicle.cpp tables (`v_tyre`, `v_materials`, `v_particle`), whose initializers come first |
-| 43 | `4d34b0–4df99c` | 0xc4ec |  |  |  |
-| 44 | `4df9a0–4eac6c` | 0xb2cc |  |  |  |
+| 42 | `4bd650–4d34ac` | 0x15e5c | `C_Vehicle.cpp` | whole | the vehicles' shared part, in PS2's order: the tables' initializers (`v_tyre`, `v_materials`, `v_particle`, the sectors), constructor `4bd8f0` (vtable `624df0`), `Init` and `InitRest` (PC only, PS2's `Init` split in two), the axles, the lights, the destructor (PS2's `CloseVehicle`), the resets, `GameInit`, the tables, `InitCar`, the controls' setters, the forces and collisions, the seats' masses, the recordings' packed positions, the doors, the dynamic collisions, the sectors, `CalmVehicle`, the saved state, the frame enumerations' callbacks and the `SetCallback*` setters |
+| 43 | `4d34b0–4df99c` | 0xc4ec | `C_Vehicle_effects.cpp`? | stubs | PS2's `C_Vehicle_effects.cpp` by its functions' places (`SlaifEnd` `4d4c90` … `UpdateRotationWheels` `4de020`) |
+| 44 | `4df9a0–4eac6c` | 0xb2cc | `C_Vehicle_kernel.cpp`? | stubs | PS2's `C_Vehicle_kernel.cpp`: `Tick` (`4df9a0`) and `Update` (`4e0a70`) first, as PS2's |
 | 45 | `4eac70–4efb3c` | 0x4ecc | `C_Vehicle_sounds.cpp` | part | `C_Vehicle`'s sounds, in PS2's order from `InitSounds` (`4eac70`) |
 | 46 | `4efb40–4f1b4c` | 0x200c | `controls.cpp` (ours) | whole | the player's controls, Main.cpp's `controls` (PC only): constructor `4efb40` first |
 | 47 | `4f1b50–4f5dbc` | 0x426c | `C_wagon.cpp` | whole | the elevated railway's scripted train, in PS2's order: constructor `4f1b50` (vtable `624e78`) first, then C_railway's twins (`IsStopPoint` folded with C_railway's), GameInit's local `S_hlp::cbEnumFrame` after GameInit |
