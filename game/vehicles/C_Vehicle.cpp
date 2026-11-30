@@ -169,6 +169,8 @@ bool C_Vehicle::Init(I3D_frame *frm)
     int i;
     int j;
     char buf[0x74];
+    I3D_frame *centre;
+    int w;
     model_frame = frm;
     if (!model_frame)
         return false;
@@ -291,9 +293,10 @@ bool C_Vehicle::Init(I3D_frame *frm)
             door.flags |= 0xc;
         // The "I" flag among the frame's properties
         const char *prop = door.frame->GetProperty();
-        int k = 0;
+        int k;
         if (strlen(prop))
         {
+            k = 0;
             char c = prop[0];
             while (c != '[' && c)
                 c = prop[++k];
@@ -302,7 +305,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
                 do
                     c = prop[++k];
                 while (c != 'I' && c);
-                if (c != 'I')
+                if (prop[k] != 'I')
                     break;
                 if (prop[k - 1] == ',' || prop[k - 1] == '[')
                     break;
@@ -415,14 +418,14 @@ bool C_Vehicle::Init(I3D_frame *frm)
             return false;
         I3D_frame *axle = wheel->frame->GetParent();
         strcpy(buf, frame_name);
-        // STRING: GAME 0x6323d8
-        strcat(buf, ".DWHL");
+        // STRING: GAME 0x6323e0
+        strcat(buf, ".DWHR");
         int len = strlen(buf);
         if (strncmp(axle->GetName(), buf, len))
         {
             strcpy(buf, frame_name);
-            // STRING: GAME 0x6323e0
-            strcat(buf, ".DWHR");
+            // STRING: GAME 0x6323d8
+            strcat(buf, ".DWHL");
             if (strncmp(axle->GetName(), buf, len))
                 return false;
         }
@@ -436,14 +439,14 @@ bool C_Vehicle::Init(I3D_frame *frm)
         i++;
     }
     if (!(unknown_c70 & 2) && (i < 4 || (i % 2)))
-        return false;
+        goto centre_failed;
     num_wheels = i;
     num_axles = i / 2;
     wheels = new S_wheel *[i];
     if (!(unknown_c70 & 2) && !wheels)
         return false;
     offset = strlen(frame_name) + 3;
-    int w = 0;
+    w = 0;
     j = 0;
     while (w < num_wheels)
     {
@@ -465,11 +468,14 @@ bool C_Vehicle::Init(I3D_frame *frm)
     UpdateAxis();
 
     // The centre of the vehicle
-    I3D_frame *centre = NULL;
+    centre = NULL;
     // STRING: GAME 0x634b04
     model_frame->EnumFrames(CbEnumObj1, (uint)&centre, ENUMF_DUMMY, "CENTRE");
     if (!centre)
+    {
+    centre_failed:
         return false;
+    }
     centre_coll_settings.type = DYNCOLL_UNKNOWN_40;
     centre_coll_settings.on = true;
     if (unknown_31c)
@@ -2209,8 +2215,6 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
 {
     uchar force = flags & 1;
     int i, j, k;
-    int w;
-    uint z;
 
     unknown_2c4 = S_vector(init->unknown_610, init->unknown_614, init->unknown_618);
     unknown_2d0 = init->unknown_61c;
@@ -2429,7 +2433,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
             else
                 wheels[j]->unknown_a8 = init->unknown_1c0[i];
             for (k = C_Vehicle::v_tyre.size(); k--;)
-                if (C_Vehicle::v_tyre[k].id == wheels[j]->unknown_a8)
+                if (wheels[j]->unknown_a8 == C_Vehicle::v_tyre[k].id)
                     break;
             wheels[j]->tyre = k;
             if (k < 0)
@@ -3792,126 +3796,126 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
     unknown_1fc = (init->unknown_664 * (1.0f / 3.6f)) * mass;
     unknown_1f0 = init->unknown_668;
     unknown_1f4 = init->unknown_66c;
-    for (w = 0; w < num_wheels; w++)
+    for (i = 0; i < num_wheels; i++)
     {
-        wheels[w]->unknown_184 = init->unknown_680 * (PI / 180.0f);
-        wheels[w]->unknown_190 = init->unknown_678;
-        wheels[w]->unknown_1a0 = init->unknown_684;
-        wheels[w]->unknown_198 = (init->unknown_670 * (1.0f / 3.6f)) * mass;
-        wheels[w]->unknown_19c = (init->unknown_674 * (1.0f / 3.6f)) * mass;
-        wheels[w]->unknown_194 = init->unknown_67c;
+        wheels[i]->unknown_184 = init->unknown_680 * (PI / 180.0f);
+        wheels[i]->unknown_190 = init->unknown_678;
+        wheels[i]->unknown_1a0 = init->unknown_684;
+        wheels[i]->unknown_198 = (init->unknown_670 * (1.0f / 3.6f)) * mass;
+        wheels[i]->unknown_19c = (init->unknown_674 * (1.0f / 3.6f)) * mass;
+        wheels[i]->unknown_194 = init->unknown_67c;
     }
     unknown_c4 = (init->unknown_6fc * (1.0f / 3.6f)) * mass;
     unknown_c8 = (init->unknown_700 * (1.0f / 3.6f)) * mass;
     unknown_cc = init->unknown_704;
     unknown_d0 = init->unknown_708;
     unknown_d4 = init->unknown_70c;
-    for (z = 0; z < deform_zones.size(); z++)
+    for (i = 0; i < deform_zones.size(); i++)
     {
-        if (deform_zones_orig.size() > z)
+        if (deform_zones_orig.size() > i)
         {
-            switch (deform_zones[z].type)
+            switch (deform_zones[i].type)
             {
             case 1:
-                deform_zones[z].unknown_10 = deform_zones_orig[z].unknown_10 = (init->unknown_688 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_14 = deform_zones_orig[z].unknown_14 = (init->unknown_68c * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_18 = deform_zones_orig[z].unknown_18 = 100.0f;
-                deform_zones[z].unknown_24 = deform_zones_orig[z].unknown_24 = init->unknown_690;
-                deform_zones[z].unknown_28 = deform_zones_orig[z].unknown_28 = init->unknown_694 * 0.01f;
-                deform_zones[z].unknown_2c = deform_zones_orig[z].unknown_2c = init->unknown_698 * 0.01f;
-                deform_zones[z].unknown_30 = deform_zones_orig[z].unknown_30 = init->unknown_69c * 0.01f;
+                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
+                    (init->unknown_688 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
+                    (init->unknown_68c * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = 100.0f;
+                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_690;
+                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_694 * 0.01f;
+                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_698 * 0.01f;
+                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_69c * 0.01f;
                 break;
             case 2:
-                deform_zones[z].unknown_10 = deform_zones_orig[z].unknown_10 = (init->unknown_6a0 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_14 = deform_zones_orig[z].unknown_14 = (init->unknown_6a4 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_18 = deform_zones_orig[z].unknown_18 = init->unknown_6a8;
-                deform_zones[z].unknown_24 = deform_zones_orig[z].unknown_24 = init->unknown_6ac;
-                deform_zones[z].unknown_28 = deform_zones_orig[z].unknown_28 = init->unknown_6b0 * 0.01f;
-                deform_zones[z].unknown_2c = deform_zones_orig[z].unknown_2c = init->unknown_6b4 * 0.01f;
-                deform_zones[z].unknown_30 = deform_zones_orig[z].unknown_30 = init->unknown_6b8 * 0.01f;
+                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
+                    (init->unknown_6a0 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
+                    (init->unknown_6a4 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_6a8;
+                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_6ac;
+                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_6b0 * 0.01f;
+                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_6b4 * 0.01f;
+                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_6b8 * 0.01f;
                 break;
             case 3:
-                deform_zones[z].unknown_10 = deform_zones_orig[z].unknown_10 = (init->unknown_6bc * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_14 = deform_zones_orig[z].unknown_14 = (init->unknown_6c0 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_18 = deform_zones_orig[z].unknown_18 = init->unknown_6c4;
-                deform_zones[z].unknown_24 = deform_zones_orig[z].unknown_24 = init->unknown_6c8;
-                deform_zones[z].unknown_28 = deform_zones_orig[z].unknown_28 = init->unknown_6cc * 0.01f;
-                deform_zones[z].unknown_2c = deform_zones_orig[z].unknown_2c = init->unknown_6d0 * 0.01f;
-                deform_zones[z].unknown_30 = deform_zones_orig[z].unknown_30 = init->unknown_6d4 * 0.01f;
-                deform_zones[z].unknown_1c = deform_zones_orig[z].unknown_1c = init->unknown_6d8;
+                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
+                    (init->unknown_6bc * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
+                    (init->unknown_6c0 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_6c4;
+                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_6c8;
+                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_6cc * 0.01f;
+                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_6d0 * 0.01f;
+                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_6d4 * 0.01f;
+                deform_zones[i].unknown_1c = deform_zones_orig.begin()[i].unknown_1c = init->unknown_6d8;
                 break;
             case 5:
-                deform_zones[z].unknown_10 = deform_zones_orig[z].unknown_10 = (init->unknown_6fc * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_14 = deform_zones_orig[z].unknown_14 = (init->unknown_700 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_18 = deform_zones_orig[z].unknown_18 = init->unknown_704;
-                deform_zones[z].unknown_24 = deform_zones_orig[z].unknown_24 = init->unknown_70c;
-                deform_zones[z].unknown_28 = deform_zones_orig[z].unknown_28 = init->unknown_710 * 0.01f;
-                deform_zones[z].unknown_2c = deform_zones_orig[z].unknown_2c = init->unknown_714 * 0.01f;
-                deform_zones[z].unknown_30 = deform_zones_orig[z].unknown_30 = init->unknown_718 * 0.01f;
-                deform_zones[z].unknown_1c = deform_zones_orig[z].unknown_1c = init->unknown_708;
+                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
+                    (init->unknown_6fc * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
+                    (init->unknown_700 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_704;
+                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_70c;
+                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_710 * 0.01f;
+                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_714 * 0.01f;
+                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_718 * 0.01f;
+                deform_zones[i].unknown_1c = deform_zones_orig.begin()[i].unknown_1c = init->unknown_708;
                 break;
             case 7:
-                deform_zones[z].unknown_10 = deform_zones_orig[z].unknown_10 = (init->unknown_71c * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_14 = deform_zones_orig[z].unknown_14 = (init->unknown_720 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_18 = deform_zones_orig[z].unknown_18 = init->unknown_724;
-                deform_zones[z].unknown_24 = deform_zones_orig[z].unknown_24 = init->unknown_728;
-                deform_zones[z].unknown_28 = deform_zones_orig[z].unknown_28 = init->unknown_72c * 0.01f;
-                deform_zones[z].unknown_2c = deform_zones_orig[z].unknown_2c = init->unknown_730 * 0.01f;
-                deform_zones[z].unknown_30 = deform_zones_orig[z].unknown_30 = init->unknown_734 * 0.01f;
+                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
+                    (init->unknown_71c * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
+                    (init->unknown_720 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_724;
+                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_728;
+                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_72c * 0.01f;
+                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_730 * 0.01f;
+                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_734 * 0.01f;
                 break;
             case 4:
-                deform_zones[z].unknown_10 = deform_zones_orig[z].unknown_10 = (init->unknown_738 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_14 = deform_zones_orig[z].unknown_14 = (init->unknown_73c * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_18 = deform_zones_orig[z].unknown_18 = init->unknown_740;
-                deform_zones[z].unknown_24 = deform_zones_orig[z].unknown_24 = init->unknown_744;
-                deform_zones[z].unknown_28 = deform_zones_orig[z].unknown_28 = init->unknown_748 * 0.01f;
-                deform_zones[z].unknown_2c = deform_zones_orig[z].unknown_2c = init->unknown_74c * 0.01f;
-                deform_zones[z].unknown_30 = deform_zones_orig[z].unknown_30 = init->unknown_750 * 0.01f;
+                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
+                    (init->unknown_738 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
+                    (init->unknown_73c * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_740;
+                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_744;
+                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_748 * 0.01f;
+                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_74c * 0.01f;
+                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_750 * 0.01f;
                 break;
             case 6:
-                deform_zones[z].unknown_10 = deform_zones_orig[z].unknown_10 = (init->unknown_754 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_14 = deform_zones_orig[z].unknown_14 = (init->unknown_758 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_18 = deform_zones_orig[z].unknown_18 = init->unknown_75c;
-                deform_zones[z].unknown_24 = deform_zones_orig[z].unknown_24 = init->unknown_760;
-                deform_zones[z].unknown_28 = deform_zones_orig[z].unknown_28 = init->unknown_764 * 0.01f;
-                deform_zones[z].unknown_2c = deform_zones_orig[z].unknown_2c = init->unknown_768 * 0.01f;
-                deform_zones[z].unknown_30 = deform_zones_orig[z].unknown_30 = init->unknown_76c * 0.01f;
+                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
+                    (init->unknown_754 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
+                    (init->unknown_758 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_75c;
+                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_760;
+                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_764 * 0.01f;
+                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_768 * 0.01f;
+                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_76c * 0.01f;
                 break;
             case 8:
-                deform_zones[z].unknown_10 = deform_zones_orig[z].unknown_10 = (init->unknown_770 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_14 = deform_zones_orig[z].unknown_14 = (init->unknown_774 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_18 = deform_zones_orig[z].unknown_18 = init->unknown_778;
-                deform_zones[z].unknown_24 = deform_zones_orig[z].unknown_24 = init->unknown_77c;
-                deform_zones[z].unknown_28 = deform_zones_orig[z].unknown_28 = init->unknown_780 * 0.01f;
-                deform_zones[z].unknown_2c = deform_zones_orig[z].unknown_2c = init->unknown_784 * 0.01f;
-                deform_zones[z].unknown_30 = deform_zones_orig[z].unknown_30 = init->unknown_788 * 0.01f;
+                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
+                    (init->unknown_770 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
+                    (init->unknown_774 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_778;
+                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_77c;
+                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_780 * 0.01f;
+                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_784 * 0.01f;
+                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_788 * 0.01f;
                 break;
             case 9:
-                deform_zones[z].unknown_10 = deform_zones_orig[z].unknown_10 = (init->unknown_78c * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_14 = deform_zones_orig[z].unknown_14 = (init->unknown_790 * (1.0f / 3.6f)) *
-                    mass;
-                deform_zones[z].unknown_18 = deform_zones_orig[z].unknown_18 = init->unknown_794;
-                deform_zones[z].unknown_24 = deform_zones_orig[z].unknown_24 = init->unknown_798;
-                deform_zones[z].unknown_28 = deform_zones_orig[z].unknown_28 = init->unknown_79c * 0.01f;
-                deform_zones[z].unknown_2c = deform_zones_orig[z].unknown_2c = init->unknown_7a0 * 0.01f;
-                deform_zones[z].unknown_30 = deform_zones_orig[z].unknown_30 = init->unknown_7a4 * 0.01f;
+                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
+                    (init->unknown_78c * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
+                    (init->unknown_790 * (1.0f / 3.6f)) * mass;
+                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_794;
+                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_798;
+                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_79c * 0.01f;
+                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_7a0 * 0.01f;
+                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_7a4 * 0.01f;
                 break;
             }
         }
@@ -3921,9 +3925,9 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
     {
         I3D_frame *front = wheels[0]->parent;
         I3D_frame *rear = wheels[num_wheels - 2]->parent;
-        float dz = front->GetPos().z - rear->GetPos().z;
+        S_vector delta = front->GetPos() - rear->GetPos();
         S_vector scale = front->m_pParent->GetWorldScale();
-        float v = scale.z * dz;
+        float v = delta.z * scale.z;
         if (wheels[0]->flags & 1)
         {
             unknown_354 = (float)sqrt((v / cos(PI - (unknown_608 + PI / 2.0f))) * (v / cos(PI - (unknown_608 + PI /
@@ -4171,9 +4175,8 @@ bool C_Vehicle::SetEngineOn(bool on, bool immediate)
                     power_reverse = 0.0f;
                     unknown_5f0 = false;
                 }
+                return true;
             }
-            else if (sounds_enabled)
-                EngineSndNFS();
         }
         else
         {
@@ -4186,10 +4189,11 @@ bool C_Vehicle::SetEngineOn(bool on, bool immediate)
                     power_reverse = 0.0f;
                     unknown_5f0 = false;
                 }
+                return true;
             }
-            else if (sounds_enabled)
-                EngineSndNFS();
         }
+        if (sounds_enabled)
+            EngineSndNFS();
     }
     return true;
 }
@@ -4491,9 +4495,12 @@ S_vector C_Vehicle::DecodePos(int bits, uint code)
     uint y = code & mask;
     code >>= n;
     uint x = code & mask;
-    return S_vector((float)x / (float)mask * vehicle_size_2.x - pivot_pos_2.x,
-                    (float)y / (float)mask * vehicle_size_2.y - pivot_pos_2.y,
-                    (float)z / maskz * vehicle_size_2.z - pivot_pos_2.z);
+    S_vector v;
+    v.z = (float)z / maskz * vehicle_size_2.z;
+    v.y = (float)y / (float)mask * vehicle_size_2.y;
+    v.x = (float)x / (float)mask * vehicle_size_2.x;
+    v -= pivot_pos_2;
+    return v;
 }
 
 // The id of a part: its frame's name, after the last dot, taken four bytes at a time and xored (PS2 name)
@@ -5262,21 +5269,19 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     state->unknown_1fa9 = unknown_1fa9;
     state->special_dynamic_colls = special_dynamic_colls;
     state->dynamic_colls_off = !dynamic_colls_on;
-    uint num_doors = lamps.size();
-    state->num_doors = num_doors;
-    uint doors_size = 12 * lamps.size();
+    state->num_doors = lamps.size();
+    uint doors_size = 12 * state->num_doors;
     S_VEHICLE_STATE_DOOR *doors = (S_VEHICLE_STATE_DOOR *)(state + 1);
-    for (i = num_doors; i--;)
+    for (i = state->num_doors; i--;)
     {
         I3D_frame *frame = lamps[i].frame;
         doors[i].code = CodePos(0x20, frame->GetWorldPos() * inv_model_matrix);
         doors[i].flags = lamps[i].flags;
         doors[i].unknown_18 = lamps[i].unknown_18;
     }
-    int num_zones = deform_zones.size();
-    uint zones_size = 18 * num_zones;
+    state->num_zones = deform_zones.size();
+    uint zones_size = 18 * state->num_zones;
     S_VEHICLE_STATE_ZONE *zone = (S_VEHICLE_STATE_ZONE *)((uchar *)(state + 1) + doors_size);
-    state->num_zones = num_zones;
     for (z = 0; z < (int)state->num_zones; z++)
     {
         zone->code = CodeIndexDan(z);
@@ -5301,10 +5306,13 @@ bool C_Vehicle::SaveVehicleState(void *buf)
             S_vector d = vb[v].pos - va[v].pos;
             if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
             {
-                *--code = v << 6;
-                *code = (*code | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
-                *code = (*code | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
-                *code = *code | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
+                uint c = v << 6;
+                *--code = c;
+                c = (c | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
+                *code = c;
+                c = (c | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
+                *code = c;
+                *code = c | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
             }
         }
         a->UnlockVertices();
@@ -5328,10 +5336,13 @@ bool C_Vehicle::SaveVehicleState(void *buf)
             S_vector d = vb[v].pos - va[v].pos;
             if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
             {
-                *--code = v << 6;
-                *code = (*code | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
-                *code = (*code | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
-                *code = *code | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
+                uint c = v << 6;
+                *--code = c;
+                c = (c | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
+                *code = c;
+                c = (c | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
+                *code = c;
+                *code = c | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
             }
         }
         a->UnlockVertices();
@@ -5357,7 +5368,7 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     state->num_wheels = num_wheels;
     S_VEHICLE_STATE_WHEEL *wheel_out = (S_VEHICLE_STATE_WHEEL *)((uchar *)(state + 1) + doors_size + zones_size +
                                                                  seats_size);
-    for (i = num_wheels; i--;)
+    for (i = state->num_wheels; i--;)
     {
         wheel_out[i].unknown_34 = wheels[i]->unknown_34;
         wheel_out[i].unknown_40 = wheels[i]->unknown_40;
@@ -5492,11 +5503,13 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     SetDynamicCollsOn(!s->dynamic_colls_off, unknown_1fac);
 
     int i;
+    I3D_mesh_level *orig_level, *level;
+    I3D_vertex *orig_verts, *verts;
     int doors_size = s->num_doors * sizeof(S_VEHICLE_STATE_DOOR);
     S_VEHICLE_STATE_DOOR *door = (S_VEHICLE_STATE_DOOR *)(s + 1);
-    for (i = 0; i < s->num_doors; i++, door++)
+    for (i = 0; i < s->num_doors; i++)
     {
-        S_vector pos = DecodePos(0x20, door->code);
+        S_vector pos = DecodePos(0x20, door[i].code);
         uint best = lamps.size();
         float best_dist = 1e11f;
         for (int j = lamps.size(); j--;)
@@ -5510,8 +5523,8 @@ bool C_Vehicle::LoadVehicleState(void *buf)
         }
         if (best < lamps.size())
         {
-            lamps[best].flags = door->flags;
-            lamps[best].unknown_18 = door->unknown_18;
+            lamps[best].flags = door[i].flags;
+            lamps[best].unknown_18 = door[i].unknown_18;
         }
     }
 
@@ -5536,10 +5549,10 @@ bool C_Vehicle::LoadVehicleState(void *buf)
             uint *delta = (uint *)(zp + 0x12);
             {
                 int n = z->num_lod0;
-                I3D_mesh_level *orig_level = deform_zones_orig[i].mesh->GetLOD(0);
-                I3D_mesh_level *level = deform_zones[i].mesh->GetLOD(0);
-                I3D_vertex *orig_verts = orig_level->LockVertices(0);
-                I3D_vertex *verts = level->LockVertices(0);
+                orig_level = deform_zones_orig[i].mesh->GetLOD(0);
+                level = deform_zones[i].mesh->GetLOD(0);
+                orig_verts = orig_level->LockVertices(0);
+                verts = level->LockVertices(0);
                 while (n--)
                 {
                     uint idx = delta[n] >> 18;
@@ -5557,10 +5570,10 @@ bool C_Vehicle::LoadVehicleState(void *buf)
             {
                 uint *delta1 = delta + z->num_lod0;
                 int n = z->num_lod1;
-                I3D_mesh_level *orig_level = deform_zones_orig[i].mesh->GetLOD(1);
-                I3D_mesh_level *level = deform_zones[i].mesh->GetLOD(1);
-                I3D_vertex *orig_verts = orig_level->LockVertices(0);
-                I3D_vertex *verts = level->LockVertices(0);
+                orig_level = deform_zones_orig[i].mesh->GetLOD(1);
+                level = deform_zones[i].mesh->GetLOD(1);
+                orig_verts = orig_level->LockVertices(0);
+                verts = level->LockVertices(0);
                 while (n--)
                 {
                     uint idx = delta1[n] >> 18;
@@ -5855,7 +5868,7 @@ static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, uint user)
                     zone.mesh = driver->CreateMesh();
                     if (!zone.mesh)
                         return I3DENUMRET_CANCEL;
-                    I3D_mesh_object *src = ((I3D_object *)zone.frame)->mesh;
+                    I3D_mesh_object *src = ((I3D_object *)zone.frame)->GetMesh();
                     if (zone.mesh->Duplicate(src))
                         return I3DENUMRET_CANCEL;
                     if (zone.mesh)

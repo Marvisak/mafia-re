@@ -167,11 +167,11 @@ struct S_wheel
     float unknown_198;                  // 0x198, a speed in m/s
     float unknown_19c;                  // 0x19c, a speed in m/s
     float unknown_1a0;                  // 0x1a0
-    int unknown_1a4;                    // 0x1a4
-    int unknown_1a8;                    // 0x1a8
-    int unknown_1ac;                    // 0x1ac
-    int unknown_1b0;                    // 0x1b0
-    int unknown_1b4;                    // 0x1b4
+    float unknown_1a4;                  // 0x1a4
+    float unknown_1a8;                  // 0x1a8
+    float unknown_1ac;                  // 0x1ac
+    float unknown_1b0;                  // 0x1b0
+    float unknown_1b4;                  // 0x1b4
     S_vector unknown_1b8;               // 0x1b8
     uchar unknown_1c4[4];               // 0x1c4
     float unknown_1c8;                  // 0x1c8, 1000 from GameInit
@@ -595,7 +595,7 @@ struct S_STRIP
 {
     I3D_frame *frame;                   // 0x0
     float length;                       // 0x4, the frame's bounding box's size in z
-    short number;                       // 0x8, the number in the frame's name, twice, and 1 more for the right side's
+    ushort number;                      // 0x8, the number in the frame's name, twice, and 1 more for the right side's
     short kind;                         // 0xa, STRIPKIND_*, 0 for the L and R strips
 };
 #define STRIPKIND_MIDDLE 1              // STRIPML*, STRIPMR* (the names are ours)
@@ -1362,7 +1362,7 @@ public:
     S_vector unknown_8;                 // 0x8, the model's world position, GameInit's copy of model_pos
     // 0x14, 30000 from a repairing Reset (the vehicle's health most likely)
     short unknown_14;
-    int unknown_18;                     // 0x18
+    float unknown_18;                   // 0x18
     int unknown_1c;                     // 0x1c
     int unknown_20;                     // 0x20
     float unknown_24;                   // 0x24
@@ -1440,7 +1440,7 @@ public:
     float unknown_1c8;                    // 0x1c8
     float unknown_1cc;                    // 0x1cc
     float unknown_1d0;                    // 0x1d0
-    int unknown_1d4;                      // 0x1d4
+    float unknown_1d4;                    // 0x1d4
     int unknown_1d8;                      // 0x1d8
     int unknown_1dc;                      // 0x1dc
     // 0x1e0, the SMOKE_MOTOR dummy's place in body_frame's space, zero without one (InitRest)
@@ -1463,7 +1463,7 @@ public:
     int num_slaifs;                     // 0x2bc, the skid marks' pairs per wheel, 50 from the constructor (GameInit)
     bool unknown_2c0;                      // 0x2c0
     S_vector unknown_2c4;                    // 0x2c4, InitCar's
-    int unknown_2d0;                      // 0x2d0
+    float unknown_2d0;                    // 0x2d0
     S_vector head_pos;                  // 0x2d4 (car 0x344), the driver's head (GetHeadPos)
     bool unknown_2e0;                      // 0x2e0
     // 0x2e4 to 0x318, the callbacks C_car::Init sets through the SetCallback* functions (PS2's, the setters in PS2's
@@ -1827,7 +1827,7 @@ public:
 // ?_Ucopy@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEPAUS_seagull@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@US_tshift_elem@@V?$allocator@US_tshift_elem@@@std@@@std@@IAEPAUS_tshift_elem@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@IAEPAUS_shadow_item@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x604da0
 // ?_Ufill@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@IAEXPAUS_shadow_item@C_game@@IABU34@@Z
