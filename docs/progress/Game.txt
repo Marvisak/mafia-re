@@ -54,7 +54,7 @@
 0x00404290  100.00%   std::copy_backward(struct S_cache_base_block *, struct S_cache_base_block *, struct S_cache_base_block *)
 0x00404440  100.00%   std::fill(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set const &)
 0x004045f0  100.00%   std::copy_backward(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set *)
-0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
+0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
 0x00404810  100.00%   std::_Construct(struct C_sledovacka::S_ELEMENT *, struct C_sledovacka::S_ELEMENT const &)
 0x00404830  100.00%   std::_Construct(struct ai_group_member *, struct ai_group_member const &)
 0x00404840  100.00%   std::_Construct(struct S_cache_base_block *, struct S_cache_base_block const &)
@@ -116,18 +116,18 @@
 0x00408750  100.00%   DoneAnimIndex
 0x00408760  100.00%   GetAnimIndex
 0x004087b0  100.00%   UnlinkAllFrameChild
-0x004087e0  85.85%    C_I3D_cache<I3D_model>::Open
+0x004087e0  100.00%   C_I3D_cache<I3D_model>::Open
 0x00408c50  100.00%   C_str::C_rep::C_rep(char const *, int)
 0x00408c90  100.00%   C_str::C_rep::operator delete
 0x00408ca0  100.00%   C_str::ToUpper
 0x00408cc0  100.00%   C_fstr::C_fstr
-0x00408d90  80.51%    C_I3D_cache<I3D_sound>::Open
+0x00408d90  92.99%    C_I3D_cache<I3D_sound>::Open
 0x004091d0  100.00%   C_actor::Release
 0x004091f0  100.00%   C_actor::GetActorSpeed
 0x00409210  100.00%   C_actor::GetMaterialID
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
-0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
+0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
 0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
 0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
 0x00409360  missing   $CRT_CPP_Initializer(9)
@@ -369,7 +369,7 @@
 0x0042f160  stub      C_car_ex::DCAddPerson
 0x0042f320  stub      C_car_ex::DCDelPerson
 0x0042f390  stub      C_car_ex::Update
-0x00430470  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert(struct S_AXLE *, unsigned int, struct S_AXLE const &)
+0x00430470  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert(struct S_road_node *, unsigned int, struct S_road_node const &)
 0x004307a0  missing   $CRT_CPP_Initializer(26)
 0x004307d0  100.00%   C_cartridge::C_cartridge
 0x00430800  100.00%   C_cartridge::`scalar deleting destructor'
@@ -1014,7 +1014,7 @@
 0x00487d30  100.00%*  C_railway::SpringProcess
 0x00488140  88.94%    C_railway::AI
 0x004894d0  88.01%    C_railway::Update
-0x0048a390  62.86%    C_railway::GameInit
+0x0048a390  63.71%    C_railway::GameInit
 0x0048cfa0  99.25%    C_railway::GameDone
 0x0048d530  56.45%    C_railway::Collision
 0x0048d890  65.46%    C_railway::IsPossibleColl
@@ -2612,7 +2612,7 @@
 0x005a07a0  50.00%    $CRT_CPP_Initializer(203)
 0x005a07b0  100.00%   $CRT_CPP_Initializer(204)
 0x005a07e0  100.00%   C_game::SetHuman
-0x005a0810  74.36%    C_game::Init
+0x005a0810  74.41%    C_game::Init
 0x005a3960  100.00%   _show_progress_
 0x005a3990  100.00%   AddCheatCarDetector
 0x005a3b90  100.00%   C_game::S_hlp::cbEnumSectors
@@ -2641,7 +2641,7 @@
 0x005abb90  90.38%    C_game::NewSmallFires
 0x005abe10  100.00%   C_game::NewFire
 0x005abfb0  94.03%    C_game::NewCartidge
-0x005ac580  50.74%    C_game::NewGrenade
+0x005ac580  58.10%    C_game::NewGrenade
 0x005aca70  100.00%   C_game::Play3DSound(class I3D_frame *, char const *, enum I3D_SOUNDTYPE, struct S_vector, float, float, float, bool, float, bool)
 0x005acc00  100.00%   C_game::Stop3DSound
 0x005accb0  100.00%   C_game::Play3DSound(class I3D_sound *)
@@ -2664,7 +2664,7 @@
 0x005ae390  100.00%   C_game::GetFilmMusic
 0x005ae3d0  100.00%   C_game::StreamDestroyAll
 0x005ae430  100.00%   C_game::ClearFrameFromFireHole
-0x005ae480  73.19%    C_game::LoadDiffData
+0x005ae480  73.12%    C_game::LoadDiffData
 0x005af840  100.00%   NewFrameActor
 0x005af860  100.00%   C_game::ClearDiffData
 0x005afca0  100.00%   C_game::S_hlp::cbFreeFramePlacement
@@ -2883,7 +2883,7 @@
 0x005c1360  74.49%    C_I3D_cache<I3D_sound>::MakeRelative
 0x005c1650  100.00%   C_I3D_cache_base<I3D_sound>::~C_I3D_cache_base<I3D_sound>
 0x005c1660  100.00%   C_I3D_cache<I3D_animation_set>::SetCacheSize
-0x005c1670  78.74%    C_I3D_cache<I3D_animation_set>::Open
+0x005c1670  78.69%    C_I3D_cache<I3D_animation_set>::Open
 0x005c1aa0  94.44%    C_I3D_cache<I3D_animation_set>::DelDir
 0x005c1cb0  74.49%    C_I3D_cache<I3D_animation_set>::MakeRelative
 0x005c1fa0  100.00%   C_I3D_cache_base<I3D_animation_set>::~C_I3D_cache_base<I3D_animation_set>
