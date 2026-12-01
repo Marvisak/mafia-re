@@ -395,7 +395,10 @@ void C_traffic_car::DeactivateElem(int index, bool b)
 
 // The rest of the path's setup after the speed and position of each node: the lanes of every node, the crossings'
 // lanes, the last crossing's semaphore and the lanes' distances. A function of its own: the original calls size(),
-// the S_vector2 operators and Magnitude out of line in these loops, as the calls of an inlined body do
+// the S_vector2 operators and Magnitude out of line in these loops, as the calls of an inlined body do. AI's
+// RecompilePath is a second copy, not the same helper: the two originals share the lane offsets, the end direction,
+// the crossings' lanes, the semaphore and the distances, but AI's skips the nodes before the cut path's first crossing
+// (in both loops), which this one doesn't.
 inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn, int slot, int lane_choice)
 {
     uint i;
@@ -437,13 +440,10 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
             (*path)[i].fixed = true;
         if (i == path->size() - 1)
         {
-            ushort n = (*path)[i].road_node & NEARNODE_INDEX;
-            ushort m;
-            if (rn->nodes[n].conns[0] == (*path)[i].road_node)
-                m = rn->nodes[n].conns[1];
-            else
-                m = rn->nodes[n].conns[0];
-            S_vector dd = (*path)[i].pos[0] - rn->nodes[m & NEARNODE_INDEX].pos;
+            ushort prev = (*path)[i - 1].road_node & NEARNODE_INDEX;
+            ushort nb =
+                rn->nodes[prev].conns[0] == (*path)[i].road_node ? rn->nodes[prev].conns[1] : rn->nodes[prev].conns[0];
+            S_vector dd = rn->nodes[prev].pos - rn->nodes[nb & NEARNODE_INDEX].pos;
             end_dir = S_vector2(dd.x, dd.z);
         }
         for (k = 0; k < 2; k++)
@@ -1459,8 +1459,8 @@ inline bool C_traffic_car::CheckCameraDistance(int index, const S_vector &pos)
 // A driver's path recomputed after AI cut it: the speed, position and lanes of every node, the crossings' lanes, the
 // last crossing's semaphore and the distances, as C_sledovacka::RecompilePath does for the chases (the name is ours).
 // A function of its own: the original's AI calls size(), the S_vector and S_vector2 operators and Magnitude out of
-// line in it, as the calls of an inlined body. Open: ActivateElems' SetupLanes is the same code but for the second
-// loop's first node (i == 0 there, first_cross here), most likely one helper in the original.
+// line in it, as the calls of an inlined body. ActivateElems' SetupLanes is a second copy, not the same helper (see
+// there).
 static inline void RecompilePath(C_driver *drv)
 {
     int lane = drv->unknown_184;
@@ -1572,7 +1572,7 @@ static inline void RecompilePath(C_driver *drv)
                     (*path)[n].pos[num].x += off.x;
                     (*path)[n].pos[num].z += off.y;
                     (*path)[n].lane[num++] = k;
-                    offset += lanes->lane[k].width * 0.5f + offset;
+                    offset = lanes->lane[k].width * 0.5f + (lanes->lane[k].width * 0.5f + offset);
                     if (lanes->lane[k].type == 2)
                         num2++;
                 }

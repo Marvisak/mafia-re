@@ -1225,11 +1225,11 @@
 0x004ab130  100.00%   C_actor::DuplicateFrom
 0x004ab140  93.44%    C_traffic_car::DeactivateElem
 0x004ab900  100.00%   C_traffic_car::S_ELEMENT::~S_ELEMENT
-0x004ab910  20.26%    C_traffic_car::ActivateElems
+0x004ab910  20.74%    C_traffic_car::ActivateElems
 0x004af150  100.00%   S_vector2::Intersection
 0x004af1c0  100.00%   C_traffic_car::GetNewPosInfo
 0x004af6a0  40.26%    C_traffic_car::FindLastCrossing
-0x004afc40  50.24%    C_traffic_car::AI
+0x004afc40  50.03%    C_traffic_car::AI
 0x004b30b0  82.50%    C_traffic_car::PrepareNextDir
 0x004b3e10  missing   Unknown FUNCTION
 0x004b3ea0  26.16%    C_traffic_car::LockCrossing
