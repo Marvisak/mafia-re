@@ -256,4 +256,4 @@ public:
 // ?insert@?$vector@HV?$C_chunk_allocator@H@@@std@@QAEXPAHIABH@Z
 
 // TEMPLATE: GAME 0x598390
-// ?size@?$vector@PAVC_program@@V?$allocator@PAVC_program@@@std@@@std@@QBEIXZ
+// ?size@?$vector@MV?$allocator@M@std@@@std@@QBEIXZ

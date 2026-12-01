@@ -468,7 +468,7 @@ public:
 // (foldfix): DuplicateFrom's empty ret 4 of the out-of-line kind, GetActorSpeed, GetMaterialID's return of 0,
 // IsPossibleColl's and Collision's returns of false
 // SYNTHETIC: GAME 0x4ab130
-// ?NetDirect@C_wagon@@UAEXI@Z
+// ?DuplicateFrom@C_actor@@UAEXPAV1@@Z
 
 // SYNTHETIC: GAME 0x4091f0
 // ?GetActorSpeed@C_actor@@UAEXAAUS_vector@@@Z
@@ -488,7 +488,7 @@ public:
 // ?Hit@C_actor@@UAE_NHABUS_vector@@00MPAV1@IPAVI3D_frame@@@Z
 
 // SYNTHETIC: GAME 0x4aa440
-// ?LoadData@C_wagon@@UAE_NPAVC_chunk@@@Z
+// ?SaveData@C_wagon@@UAE_NPAVC_chunk@@@Z
 
 // SYNTHETIC: GAME 0x4aa490
 // ?SaveData@C_actor@@UAE_NPAVC_chunk@@@Z

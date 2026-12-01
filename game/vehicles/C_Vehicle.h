@@ -1991,10 +1991,10 @@ public:
 // ?size@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2010
-// ?size@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
-// ?_Ufill@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEXPAUS_SRFC@@IABU3@@Z
+// ?_Ufill@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEXPAUS_seagull@@IABU3@@Z
 
 // DoLights' out-of-line element accesses: it is so large that VC6 inlines nothing
 // TEMPLATE: GAME 0x4df940
@@ -2004,13 +2004,13 @@ public:
 // ??A?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@QAEAAUS_LPROJECTOR@@I@Z
 
 // TEMPLATE: GAME 0x5490d0
-// ?_Construct@std@@YIXPAUG_MIIntroSubtitles@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_tshift_elem@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
-// ?_Ucopy@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEPAUS_SRFC@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEPAUS_shoot@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@IAEPAUG_MIIntroSubtitles@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@IAEPAUS_VEH_PARTICLE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
 // ?_Ufill@?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@IAEXPAUS_LPROJECTOR@@IABU3@@Z

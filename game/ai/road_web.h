@@ -23,12 +23,17 @@ struct S_road_lanes
     // the name is ours)
     float angle;
     bool unknown_c;                     // 0xc, which the chases' path nodes take (S_car_node::unknown_54)
-    uchar unknown_d[7];                 // 0xd
+    uchar unknown_d;                    // 0xd
+    // 0xe, how many traffic cars the road takes before PrepareNextDir counts it full, and 0x10 how many drive it (the
+    // names are ours)
+    ushort capacity;
+    ushort count;
+    uchar unknown_12[2];                // 0x12
     // 0x14, the lanes, from the road's middle out: a type (0 none: DestroyAllOffPaths drops a road without any; the
     // chases drive on 2 and 3, else on 1) and a width
     struct S_lane
     {
-        ushort unknown_0;               // 0x0
+        uchar count[2];                 // 0x0, how many of the traffic's locks hold the lane (the name is ours)
         uchar type;                     // 0x2
         float width;                    // 0x4
     } lane[4];
@@ -69,6 +74,7 @@ struct S_road_node
 // Where the line through p1 along d1 meets the line through p2 along d2 (S_vector2's, the game's; the name is ours),
 // false (the vector unchanged) for parallel lines. The copy the linker kept is the traffic's (0x4af150), which
 // C_trf_c.cpp calls out of line; C_sledovacka::RecompilePath inlines it.
+// FUNCTION: GAME 0x4af150
 inline bool S_vector2::Intersection(const S_vector2 &p1, const S_vector2 &d1, const S_vector2 &p2, const S_vector2 &d2)
 {
     float cross = d1.x * d2.y - d1.y * d2.x;

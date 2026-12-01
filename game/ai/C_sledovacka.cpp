@@ -2188,8 +2188,8 @@ bool C_sledovacka::SaveGameSave(void **buf)
         rec->driver_188 = elements[i].driver->unknown_188;
         rec->driver_18a = elements[i].driver->unknown_18a;
         rec->driver_18c = elements[i].driver->unknown_18c;
-        rec->driver_190 = elements[i].driver->unknown_190;
-        rec->driver_194 = elements[i].driver->unknown_194;
+        rec->driver_190.x = elements[i].driver->unknown_190.x;
+        rec->driver_190.y = elements[i].driver->unknown_190.y;
         rec->driver_19c = elements[i].driver->unknown_19c;
         if (elements[i].driver->blocking_car)
             rec->driver_blocking_car = elements[i].driver->blocking_car->number;
@@ -2280,8 +2280,8 @@ bool C_sledovacka::SaveGameLoad(void **buf)
         e.driver->unknown_188 = rec->driver_188;
         e.driver->unknown_18a = rec->driver_18a;
         e.driver->unknown_18c = rec->driver_18c;
-        e.driver->unknown_190 = rec->driver_190;
-        e.driver->unknown_194 = rec->driver_194;
+        e.driver->unknown_190.x = rec->driver_190.x;
+        e.driver->unknown_190.y = rec->driver_190.y;
         e.driver->unknown_19c = rec->driver_19c;
         if (e.driver->blocking_car)
             e.driver->blocking_car = (C_car *)act_mission->game->GetActorFromGUID(rec->driver_blocking_car);

@@ -288,15 +288,15 @@ if (MSVC_VERSION EQUAL 1200)
         /INCLUDE:?FindPathCompFunc@C_web_path@@QAE_NIIPAV?$vector@IV?$allocator@I@std@@@std@@P6IMGGE@ZG@Z
         /INCLUDE:?FindPathCompFunc@C_web_path@@QAE_NIP6IHG@ZPAV?$vector@IV?$allocator@I@std@@@std@@P6IMGGE@ZG@Z
         /INCLUDE:?FindPathCompFuncJIPO@C_web_path@@QAE_NIP6IHG@ZPAV?$vector@IV?$allocator@I@std@@@std@@P6IMGGE@ZG@Z)
-    # road_web.cpp's functions that nothing written calls yet (the traffic's paths, C_trf_c.cpp)
+    # C_trf_c.cpp's functions whose callers aren't written yet: HulaaaaaMuf (0x49fbff, C_shvestky.cpp) and
+    # NoTakMiTedaDajTuPleckuJaJuOdvezu (0x539041,
+    # jp_ai_prislusnici.cpp)
     target_link_options(game PRIVATE
-        /INCLUDE:?NPC_FindPathFromNodeToCross@C_roads@@QAE_NGUS_vector@@PAV?$vector@US_car_node@@V?$allocator@US_car_node@@@std@@@std@@@Z
-        /INCLUDE:?NPC_FindPathToNextCross1@C_roads@@QAE_NGHPAV?$vector@US_car_node@@V?$allocator@US_car_node@@@std@@@std@@@Z)
-    # C_person_traffic.cpp's functions whose callers aren't written yet: C_traffic_car's AddFreePersonFromCar, the
-    # police's FizlosNamakatDoAkce (C_shvestky::VasekSelChlastatNaOslavu), the rail vehicles' NewPanic of a frame and
-    # RailwayInStation
+        /INCLUDE:?HulaaaaaMuf@C_traffic_car@@SIXPAVC_actor@@AAV?$vector@PAVC_car@@V?$allocator@PAVC_car@@@std@@@std@@H_NPAVC_car@@M@Z
+        /INCLUDE:?NoTakMiTedaDajTuPleckuJaJuOdvezu@C_traffic_car@@SI_NPAVC_car@@@Z)
+    # C_person_traffic.cpp's functions whose callers aren't written yet: the police's FizlosNamakatDoAkce
+    # (C_shvestky::VasekSelChlastatNaOslavu), the rail vehicles' NewPanic of a frame and RailwayInStation
     target_link_options(game PRIVATE
-        /INCLUDE:?AddFreePersonFromCar@C_traffic_generator@@SIXPAVI3D_model@@PAVC_actor@@AAUS_vector@@2@Z
         /INCLUDE:?FizlosNamakatDoAkce@C_traffic_generator@@SIXPAVC_human@@IAAV?$vector@PAVC_actor@@V?$allocator@PAVC_actor@@@std@@@std@@_NM2@Z
         /INCLUDE:?NewPanic@C_traffic_generator@@SIXPAVI3D_frame@@@Z
         /INCLUDE:?RailwayInStation@C_traffic_generator@@SIXPAVC_railway@@AAV?$vector@Urentry@@V?$allocator@Urentry@@@std@@@std@@@Z)

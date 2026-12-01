@@ -6,18 +6,31 @@
 
 #include "I3D/I3d_math.h"
 
-// A path's crossing the driver keeps (PS2 S_LOCKCROSS, C_driver's std::vector of them): what it holds and its PC size
-// aren't known yet
+// A path's crossing the driver keeps locked (PS2 S_LOCKCROSS, C_driver's std::vector of them), 0x22 bytes: the lanes it
+// holds, as counts it added to the lanes' S_road_lanes::S_lane::count (the names are ours)
 struct S_LOCKCROSS
 {
-    int unknown_0;                      // 0x0
+    uchar first[4][4];                  // 0x0, per road and lane of the crossing: ClearBlocking takes count[1] down
+    uchar second[4][4];                 // 0x10, likewise count[0]
+    ushort crossing;                    // 0x20, the crossing (an index of C_roads::crossings)
 };
 
 // C_driver::unknown_19c's bits (the names by value where the meaning isn't known)
+#define DRIVER19C_UNKNOWN_2 0x2          // the traffic's change of lane waits while it is set
 #define DRIVER19C_UNKNOWN_10 0x10        // AddCarMoveTo's straight to the place
+#define DRIVER19C_UNKNOWN_10000 0x10000  // the traffic's AI tests it before it counts the car's lane again
+// The turn the traffic's car signals at the path's end (the names are ours): ActivateElems and PrepareNextDir set one
+// and clear the other, left for the lane 0, right for the rightmost; shifted down they are the car's indicators
+#define DRIVER19C_TURN_LEFT 0x1000000
+#define DRIVER19C_TURN_RIGHT 0x2000000
 // A car is in the way (blocking_car): TickDriver drives around it; VypicujMiToyotu clears it where it forgets the
 // car or unknown_1a4 (the name is ours)
 #define DRIVER19C_BLOCKED 0x40000000
+
+// C_driver::unknown_1d8's bit the traffic's AI sets on a car that changes lane, and flags' bit at which its path's locks
+// are given back (the names by value)
+#define DRIVER1D8_UNKNOWN_2 0x2
+#define DRIVER_FLAGS_UNKNOWN_2 0x2
 
 // The AI that drives a car (PS2 C_driver, C_driver.cpp; the PC's file is the one at 0x43bd90-0x4435ac, which starts
 // with its constructor), at least 0x29c bytes: its constructor sets members up to 0x298. Only what its destructor uses
@@ -45,7 +58,11 @@ struct S_car_node
     float unknown_4c;                   // 0x4c
     uchar unknown_50[4];                // 0x50
     bool unknown_54;                    // 0x54
-    uchar unknown_55[0xb];              // 0x55
+    uchar unknown_55[3];                // 0x55
+    // 0x58 and 0x5c, the counts of the lane the node's road leaves the crossing by (S_road_lanes::S_lane::count[1] and
+    // [0]), which PrepareNextDir and ActivateElems set (the names are ours)
+    uchar *unknown_58;
+    uchar *unknown_5c;
     ushort road_node;                   // 0x60, a node of C_roads (the name is ours)
     // 0x64, the road's lanes from the last road node before it towards the next (PreparePath's; the name is ours)
     S_road_lanes *lanes;
@@ -72,15 +89,14 @@ public:
     std::vector<S_car_node> path;       // 0x160 (PS2 0x1bc, a gif::vector)
     uint next_node;                     // 0x170, the node of path the car drives to
     int unknown_174;                    // 0x174
-    uchar unknown_178[4];               // 0x178
+    bool unknown_178;                   // 0x178, the traffic's AI recomputes the path where it is set
     int unknown_17c;                    // 0x17c
     int unknown_180;                    // 0x180
     int unknown_184;                    // 0x184
     ushort unknown_188;                 // 0x188
     ushort unknown_18a;                 // 0x18a
     ushort unknown_18c;                 // 0x18c
-    int unknown_190;                    // 0x190
-    int unknown_194;                    // 0x194
+    S_vector2 unknown_190;              // 0x190, the direction of the path's last road (ActivateElems, AI)
     uchar unknown_198[4];               // 0x198
     uint unknown_19c;                   // 0x19c, DRIVER19C_* bits
     // 0x1a0, the car in the way (DRIVER19C_BLOCKED; the name is ours), and 0x1a4 an actor C_sledovacka::VypicujMiToyotu
@@ -90,9 +106,12 @@ public:
     uchar unknown_1a8[4];               // 0x1a8
     std::vector<S_LOCKCROSS> lock_crosses;  // 0x1ac (PS2 0x1f8; the name is ours)
     int unknown_1bc;                    // 0x1bc
-    uchar unknown_1c0[4];               // 0x1c0
+    float unknown_1c0;                  // 0x1c0
     int unknown_1c4;                    // 0x1c4
-    uchar unknown_1c8[0x10];            // 0x1c8
+    uchar unknown_1c8[4];               // 0x1c8
+    float unknown_1cc;                  // 0x1cc, ActivateElems: 3000 to 10999
+    uchar unknown_1d0[4];               // 0x1d0
+    float unknown_1d4;                  // 0x1d4, the traffic's AI sets it to a distance's share, at least 25
     int unknown_1d8;                    // 0x1d8
     uint flags;                         // 0x1dc
     int unknown_1e0;                    // 0x1e0
@@ -107,7 +126,8 @@ public:
     float unknown_218;                  // 0x218
     uchar unknown_21c[4];               // 0x21c
     uint unknown_220;                   // 0x220, a time in ms
-    uchar unknown_224[0x74];            // 0x224
+    int unknown_224;                    // 0x224, -1 from ActivateElems and DeactivateElem
+    uchar unknown_228[0x70];            // 0x228
     bool unknown_298;                   // 0x298
 
     // PS2's (a stub so far), which the chases' AddCarHunt, AddCarMoveTo and SaveGameLoad call through new
@@ -116,8 +136,9 @@ public:
     ~C_driver();
     // The car it drives (PS2 name; a stub so far), which the chases call after new
     void SetCar(C_car *car);
-    // PS2 name
-    void Tick(uint time);
+    // PS2 names
+    void Reset();
+    bool Tick(uint time);
 };
 
 // The path's vector helpers C_sledovacka::Tick calls out of line (that file's copies but insert(P, n, x), this

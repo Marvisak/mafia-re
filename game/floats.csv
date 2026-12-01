@@ -206,7 +206,10 @@ address|type|size
 0x624bf4|float|4
 0x624bf8|float|4
 0x624d34|float|4
+0x624d38|float|4
 0x624d40|float|8
+0x624d48|float|4
+0x624d50|float|8
 0x624df4|float|4
 0x624df8|float|4
 0x624dfc|float|4

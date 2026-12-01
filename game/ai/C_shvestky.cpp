@@ -849,6 +849,20 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
     StubLog("C_shvestky::CreateRoadBlock");
 }
 
+// STUB: GAME 0x49e240
+C_car *C_shvestky::MasVolnouPlecku(const char *name)
+{
+    StubLog("C_shvestky::MasVolnouPlecku");
+    return NULL;
+}
+
+// STUB: GAME 0x49e490
+bool C_shvestky::FreeTempCar(C_car *car)
+{
+    StubLog("C_shvestky::FreeTempCar");
+    return false;
+}
+
 // STUB: GAME 0x49e7e0
 bool C_shvestky::FreeMyTempActor(C_actor *act)
 {
@@ -1010,6 +1024,12 @@ void C_shvestky::VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, f
 void C_shvestky::DalJsemPochuzkariDoDrzky(C_human *human)
 {
     StubLog("C_shvestky::DalJsemPochuzkariDoDrzky");
+}
+
+// STUB: GAME 0x4a00a0
+void C_shvestky::StrcilJsemHoPoldumDoVyfuku(C_actor *act, C_car *car, float f)
+{
+    StubLog("C_shvestky::StrcilJsemHoPoldumDoVyfuku");
 }
 
 // STUB: GAME 0x49d0b0

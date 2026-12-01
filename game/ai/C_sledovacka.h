@@ -151,14 +151,14 @@ public:
 // What Init's inlined push_back calls out of line: the bridges' _Ucopy and _Ufill, folded with other vectors' of 8-byte
 // elements (the original kept g_indicators.cpp's copies)
 // TEMPLATE: GAME 0x604dd0
-// ?_Ucopy@?$vector@US_posscoll_frame@C_actor@@V?$allocator@US_posscoll_frame@C_actor@@@std@@@std@@IAEPAUS_posscoll_frame@C_actor@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_DYN_COLL_SETTINGS@@V?$allocator@US_DYN_COLL_SETTINGS@@@std@@@std@@IAEPAUS_DYN_COLL_SETTINGS@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604e00
-// ?_Ufill@?$vector@US_posscoll_frame@C_actor@@V?$allocator@US_posscoll_frame@C_actor@@@std@@@std@@IAEXPAUS_posscoll_frame@C_actor@@IABU34@@Z
+// ?_Ufill@?$vector@US_BRIDGE@C_sledovacka@@V?$allocator@US_BRIDGE@C_sledovacka@@@std@@@std@@IAEXPAUS_BRIDGE@C_sledovacka@@IABU34@@Z
 
 // What Tick's second pass calls out of line, its inline budget spent: the elements' size and operator[]
 // TEMPLATE: GAME 0x4a9940
-// ?size@?$vector@US_cache_model_inbb@@V?$allocator@US_cache_model_inbb@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4a9970
 // ??A?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEAAUS_ELEMENT@C_sledovacka@@I@Z
@@ -167,7 +167,7 @@ public:
 // and insert(P, n, x) (AddCarHunt's), and of the road nodes' vector its insert(P, x) (a push_back), insert(P, n, x), the
 // erase(P) of pop_back and the copy of erase's body (the last two another file's copies, which the linker kept)
 // TEMPLATE: GAME 0x4a9cb0
-// ?insert@?$vector@US_cache_model_inbb@@V?$allocator@US_cache_model_inbb@@@std@@@std@@QAEPAUS_cache_model_inbb@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEPAUS_ELEMENT@C_sledovacka@@PAU34@ABU34@@Z
 
 // TEMPLATE: GAME 0x4a9f10
 // ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEXPAUS_ELEMENT@C_sledovacka@@IABU34@@Z
@@ -216,8 +216,7 @@ struct S_sledovacka_savegame
     ushort driver_188;                  // 0x70
     ushort driver_18a;                  // 0x72
     ushort driver_18c;                  // 0x74
-    int driver_190;                     // 0x76
-    int driver_194;                     // 0x7a
+    S_vector2 driver_190;               // 0x76, C_driver::unknown_190
     uint driver_19c;                    // 0x7e
     int driver_blocking_car;            // 0x82
     int driver_1a4;                     // 0x86

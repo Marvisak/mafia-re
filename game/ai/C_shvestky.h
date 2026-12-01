@@ -203,6 +203,9 @@ public:
     // driver, which counts S_shvestky::run_over
     void NextNaSrackySoudruh(C_human *human);
     void DalJsemPochuzkariDoDrzky(C_human *human);
+    // PS2 name (Czech, rudely, "I shoved it up the cops' exhaust"): C_traffic_car::CoDelasTyCuraku's, the actor hit
+    // the traffic's car with the force
+    void StrcilJsemHoPoldumDoVyfuku(C_actor *act, C_car *car, float f);
     // PS2 name: POLICEMANAGER_FORCEARREST's (the parameters' names are ours)
     void ForceArrest(C_human *human, bool a, bool b);
     // A traffic sign the human destroyed (PS2 name), C_game::DestroyControlSignal's: SHVF_SIGNAL_MARK set, and
@@ -245,6 +248,11 @@ public:
     // policeman freed (PS2's FreeTempCar, FreeTempEnemy and FreeTempIris by its type): false for any other actor
     void GlobalDelNasrany(C_actor *act);
     bool FreeMyTempActor(C_actor *act);
+    // The road blocks' free car of the model name, taken (PS2 name, Czech, roughly "have you a free can"; the
+    // traffic's ChodDoRici calls it): NULL for none
+    C_car *MasVolnouPlecku(const char *name);
+    // A road block's car freed (PS2 name): false for a car not of the police's, the traffic's GameDone asks it
+    bool FreeTempCar(C_car *car);
     // More policemen for the human (PS2 name, Czech for "more guys to the party"): POLICE_SUPPORT's (the parameters'
     // names are ours)
     bool DalsiChalpiDoPartie(C_human *human, uint unknown, float unknown2);
