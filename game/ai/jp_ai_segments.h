@@ -45,13 +45,14 @@ struct check_seg_data_4
 struct check_seg_special_1
 {
     S_vector pos;                       // 0x0
-    uchar unknown_c[0x20];              // 0xc
-    int unknown_2c;                     // 0x2c
+    char name[0x20];                    // 0xc, an actor's (the names are ours)
+    C_actor *actor;                     // 0x2c, the actor of that name, found when a path reaches the point
     float radius;                       // 0x30
     int unknown_34;                     // 0x34
 };
 // The special of type 2 is a corner (PS2's name: PS2's ai_wayfind::FindCORNERNEAR and FindWayCORNERNEAR pass the
 // specials of type 2 to hasCornerVisHide as an ai_seg_corner)
+class C_entity;
 struct ai_seg_corner
 {
     S_vector pos;                       // 0x0
@@ -59,8 +60,8 @@ struct ai_seg_corner
     float radius;                       // 0x24
     float unknown_28;                   // 0x28
     int unknown_2c;                     // 0x2c
-    int unknown_30;                     // 0x30, cleared after it's read
-    int unknown_34;                     // 0x34, cleared after it's read
+    uint unknown_30;                    // 0x30, cleared after it's read
+    C_entity *unknown_34;               // 0x34, cleared after it's read
 };
 struct check_seg_special_4
 {

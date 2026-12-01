@@ -68,6 +68,13 @@ struct ai_group
     // Whether the entity is a member that can receive events (not of role 2) or cast them (not of role 1) (PS2 names)
     bool canReceive(C_entity *e);
     bool canCast(C_entity *e);
+    // Inline (the name is ours): the car and its factor
+    // FUNCTION: GAME 0x523390
+    void AddCar(C_car *car, float factor)
+    {
+        cars.push_back(car);
+        car_factors.push_back(factor);
+    }
 };
 
 // The length of a name in the groups' record, the members', attackers', cars' and free actors' (the name is ours)
@@ -87,6 +94,13 @@ public:
     // PS2 names
     void Init();
     void Destroy();
+    // The player's controls stay locked at least till the time (the name is ours; the game's actionTick)
+    // FUNCTION: GAME 0x51af80
+    void LockUntil(uint time)
+    {
+        if (unlock_time == -1 || unlock_time < time)
+            unlock_time = time;
+    }
     // A new group, the number of which it returns (PS2 name)
     uint NewGroup();
     // The group of that number, NULL for none (PS2 name)
@@ -297,16 +311,16 @@ public:
 // The helpers of the vectors of 0x14-byte elements, folded (the parties' members, the groups' events, the game's
 // streams, whose C_game::CreateIShow calls them, the semaphores): the copies the original kept are this file's
 // TEMPLATE: GAME 0x537050
-// ?_Ucopy@?$vector@UG_CameraDialog@@V?$allocator@UG_CameraDialog@@@std@@@std@@IAEPAUG_CameraDialog@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@Uai_group_event@@V?$allocator@Uai_group_event@@@std@@@std@@IAEPAUai_group_event@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x537090
-// ?_Ufill@?$vector@Uai_group_event@@V?$allocator@Uai_group_event@@@std@@@std@@IAEXPAUai_group_event@@IABU3@@Z
+// ?_Ufill@?$vector@UG_CameraDialog@@V?$allocator@UG_CameraDialog@@@std@@@std@@IAEXPAUG_CameraDialog@@IABU3@@Z
 
 // TEMPLATE: GAME 0x537130
-// ?copy@std@@YIPAUai_group_event@@PAU2@00@Z
+// ?copy@std@@YIPAUS_i_show@C_game@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x537910
-// ?_Construct@std@@YIXPAUS_i_show@C_game@@ABU23@@Z
+// ?_Construct@std@@YIXPAUai_group_event@@ABU2@@Z
 
 // The groups' and the following groups' insert(P, n, x), which NewGroup's and AddFollower's push_backs call
 // TEMPLATE: GAME 0x5366c0
@@ -354,4 +368,4 @@ public:
 
 // A copy of 4-byte elements, folded with every other one: the original kept a later file's copy
 // TEMPLATE: GAME 0x564750
-// ?copy@std@@YIPAPAVC_ParticleType@@PAPAV2@00@Z
+// ?copy@std@@YIPAPAVC_Particle@@PAPAV2@00@Z

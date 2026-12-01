@@ -219,7 +219,9 @@ struct S_item_def
     // are ours)
     uint ammo_max;                      // 0x60
     uint spare_max;                     // 0x64
-    uchar unknown_68[0xc];              // 0x68
+    uchar unknown_68[4];                // 0x68
+    int unknown_6c;                     // 0x6c
+    float unknown_70;                   // 0x70
     // The shot's (C_human::Shooting; the names are ours): its range, the length of the line C_game::NewShoot follows,
     // and its power, NewShoot's and a railway vehicle's hit's damage
     float range;                        // 0x74

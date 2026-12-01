@@ -144,6 +144,12 @@ C_shvestky::S_shvestky::~S_shvestky()
     StubLog("C_shvestky::S_shvestky::~S_shvestky");
 }
 
+// STUB: GAME 0x49ff80
+void C_shvestky::NabonzovalJsemHo(C_human *human)
+{
+    StubLog("C_shvestky::NabonzovalJsemHo");
+}
+
 // The semaphores' lights in each of their ten phases as numbers, the table game.cpp has as bitfields (red for five,
 // green for four, then orange): TestOverRed's test of a red light (the name is ours)
 // GLOBAL: GAME 0x624b60

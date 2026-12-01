@@ -54,7 +54,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 19 | `444430–44525c` | 0xe2c | `C_ff_manager.cpp`? | whole | the force feedback: its effects' classes first (`S_effect`'s constructor `444440`, vtables `623d58`–`623d68`), then Main.cpp's `ff_manager` (constructor `444630`) |
 | 20 | `445260–44584c` | 0x5ec | `C_grenade.cpp` | whole | constructor `445260` (vtable `623d70`) first |
 | 21 | `445850–44602c` | 0x7dc | `C_irenka.cpp` | part | constructor `445850` (vtable `623e08`) first |
-| 22 | `446030–446f1c` | 0xeec | `C_movement.cpp`? |  | PS2's file in this place if the order holds: quaternions, the frames' world matrices and the humans' movement |
+| 22 | `446030–446f1c` | 0xeec | `C_movement.cpp`? | stubs | PS2's file in this place if the order holds: quaternions, the frames' world matrices and the humans' movement |
 | 23 | `446f20–44856c` | 0x164c | `C_Particle.cpp`? | whole | the effects' particles (the class's name is PS2's) |
 | 24 | `448570–448efc` | 0x98c | `C_ParticleEmitter.cpp`? | whole | the effects' emitters: the destructor `448570` first |
 | 25 | `448f00–44b4cc` | 0x25cc | `C_effects.cpp` (ours) | whole | the effects of `tables\effects.tbl` (PC only), where PS2's C_ParticleManager.cpp sorts: the initializers of the free lists first |
@@ -83,9 +83,9 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 48 | `4f5dc0–4f6a2c` | 0xc6c | `console.cpp`? | whole | the console and its font (editfont.bmp, fnt_matrix.bin), PS2's functions in PS2's order |
 | 49 | `4f6a30–4f6a5c` | 0x2c |  |  |  |
 | 50 | `4f6a60–4f802c` | 0x15cc | `jp_ai_actor_history.cpp`? | stubs | `ai_logs`, whose PS2 functions fit its size |
-| 51 | `4f8030–4f848c` | 0x45c | `jp_ai_checkbuild.cpp`? |  | PS2's order |
+| 51 | `4f8030–4f848c` | 0x45c | `jp_ai_checkbuild.cpp`? | stubs | PS2's order |
 | 52 | `4f8490–5053fc` | 0xcf6c | `jp_ai_checkpoints.cpp`? | stubs | `ai_wayfind` and `ai_path` |
-| 53 | `505400–53038c` | 0x2af8c | `jp_ai_entity.cpp` | stubs | the AI's humans, `C_entity`: constructor `5071a0` (vtable `625090`) |
+| 53 | `505400–53038c` | 0x2af8c | `jp_ai_entity.cpp` | whole | the AI's humans, `C_entity`: constructor `5071a0` (vtable `625090`); its senses, logs, character, fights, talk and jobs |
 | 54 | `530390–53857c` | 0x81ec | `jp_ai_groups.cpp`? | whole | the AI's groups, following and fights, PS2's functions in PS2's order |
 | 55 | `538580–538c7c` | 0x6fc | `jp_ai_main.cpp`? | whole | only `AIManager`'s initializer, constructor and destructor |
 | 56 | `538c80–53e4ac` | 0x582c | `jp_ai_prislusnici.cpp`? | part | the police officers' board (`ai_police_nastenka`), in PS2's order |

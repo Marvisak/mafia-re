@@ -615,6 +615,13 @@ public:
     // A point of the car in world space: one of the model's two points (0x2080, 0x208c) times the model matrix,
     // kept in 0x2098 or 0x20a4 (PS2 name and parameter; which point the parameter picks isn't known)
     const S_vector &GetAIPos(bool b);
+    // The tank's place in the world (the name is ours): the AI's actionTick reads it for a burning car
+    // FUNCTION: GAME 0x51ad30
+    S_vector GetTankPos() const
+    {
+        S_vector pos = tank_pos * model_matrix;
+        return pos;
+    }
     // Keeps the humans from getting in or out (PS2 name)
     void SetEnterProtect(bool protect);
     // The same for one seat (PS2 name)
@@ -874,7 +881,7 @@ public:
 // ?_Ufill@?$vector@US_CARINIT_CAR@@V?$allocator@US_CARINIT_CAR@@@std@@@std@@IAEXPAUS_CARINIT_CAR@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e1f0
-// ?_Construct@std@@YIXPAUS_AXLE@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_sound_play@C_game@@ABU23@@Z
 
 // Set while the scripts' RECLOADFULL plays a cutscene's record; the cars read it (the names are ours)
 extern bool record_playing;

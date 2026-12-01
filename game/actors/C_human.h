@@ -38,6 +38,8 @@ class C_traffic_element;
 // angriest enemy); the police (C_shvestky::TickDoRiciActors dismisses type 4) give a kill's score without a bonus
 #define HUMAN_TYPE_FRIEND 2
 #define HUMAN_TYPE_POLICE 4
+#define HUMAN_TYPE_UNKNOWN_8 8
+#define HUMAN_TYPE_UNKNOWN_20 0x20
 // The types _intern_ThrowMeFromCar gives a traffic's driver it makes an entity of, armed and unarmed (the names
 // are ours, by value)
 #define HUMAN_TYPE_UNKNOWN_40 0x40
@@ -310,6 +312,7 @@ public:
 // The height of the ground below pos, from a metre above it down 6 metres, relative to pos: 0 for none (PS2 names, in
 // PS2's C_human.cpp after ai_blob_log; the second leaves the moving objects out). The player's file calls them too.
 float _get_delta_y_(S_vector &pos);
+
 float _get_delta_nodyn_y_(S_vector &pos);
 
 // SYNTHETIC: GAME 0x56f330
@@ -752,6 +755,22 @@ public:
     // weapon meanwhile; a shot or a strike started ends it (the name is ours)
     bool loading_shells;
     S_vector throw_dir;                 // 0x200, Do_ThrowGrenade's, the throw's direction (the name is ours)
+    // The AI's jobs' copies of the accessors (the names are ours)
+    // FUNCTION: GAME 0x51af40
+    void SetThrowDir(const S_vector &dir)
+    {
+        throw_dir = dir;
+    }
+    // FUNCTION: GAME 0x51af60
+    void ClearAnimSet()
+    {
+        anim_set = 0;
+    }
+    // FUNCTION: GAME 0x51af70
+    void SetAnimSetPanic()
+    {
+        anim_set = HUMAN_ANIMSET_PANIC;
+    }
     I3D_frame *cartridge_frame;         // 0x20c, where the weapon throws its cartridges out (NewCartidge's; the name is ours)
     // 0x210, ChangeWeaponModel's: Movement turns the car shots' animation by the angle from it to unknown_200 (the
     // name is a guess)
@@ -1199,7 +1218,7 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
 // The points' insert, which GetBoundPoints2D's inlined push_backs call: the original kept the copy at 0x4eaa00 of its
 // folded group (the vectors of 8-byte elements)
 // TEMPLATE: GAME 0x4eaa00
-// ?insert@?$vector@US_vector2@@V?$allocator@US_vector2@@@std@@@std@@QAEXPAUS_vector2@@IABU3@@Z
+// ?insert@?$vector@Uai_group_member@@V?$allocator@Uai_group_member@@@std@@@std@@QAEXPAUai_group_member@@IABU3@@Z
 
 // The animations' file names PersonAnim and RecompileDeathPos build in a static buffer each: VC6's PDB names both
 // buff, so the markers are by name and pair with ours in address order (RecompileDeathPos's first)

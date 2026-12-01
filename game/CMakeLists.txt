@@ -36,6 +36,7 @@ add_executable(game WIN32
     input/C_ff_manager.cpp
     actors/C_grenade.cpp
     actors/C_irenka.cpp
+    actors/C_movement.cpp
     mission/C_Particle.cpp
     mission/C_ParticleEmitter.cpp
     mission/C_effects.cpp
@@ -60,6 +61,7 @@ add_executable(game WIN32
     vehicles/C_wagon.cpp
     ui/console.cpp
     ai/jp_ai_actor_history.cpp
+    ai/jp_ai_checkbuild.cpp
     ai/jp_ai_checkpoints.cpp
     ai/jp_ai_entity.cpp
     ai/jp_ai_groups.cpp
@@ -163,6 +165,15 @@ if (MSVC_VERSION EQUAL 1200)
         -INCLUDE:?SetTimeParking@C_car@@QAEXXZ
         -INCLUDE:?RefreshActivePlayer@C_car@@QAEXXZ
         -INCLUDE:?SetCutTime@C_Vehicle@@QAE_NH@Z)
+    # jp_ai_entity.cpp's functions that only files not written yet call (the AI's checkpoints, its logs, the police's
+    # C_shvestky): as link items, which go into the response file
+    target_link_libraries(game PRIVATE
+        -INCLUDE:?Reset@C_entity@@QAEXXZ
+        -INCLUDE:?isSmellable@ai_sensors@@QAE_NPAVC_actor@@I@Z
+        -INCLUDE:?GetMoralka@ai_character@@QAEMXZ
+        -INCLUDE:?GetAgresivita@ai_character@@QAEMXZ
+        -INCLUDE:?Hit@ai_fight_modes@@QAEXM_N@Z
+        -INCLUDE:?AddHuman@ai_ghost@@QAEXPAVC_human@@IM@Z)
     # The animations' Init of a model (C_animations.cpp)
     target_link_options(game PRIVATE /INCLUDE:?Init@C_animations_machine_de_luxe@@QAEXPAVI3D_model@@@Z)
     target_link_options(game PRIVATE /INCLUDE:?FrmActBuff_StoreActorSound@C_mission@@QAEXPAVC_actor@@HPAVI3D_sound@@@Z

@@ -54,9 +54,9 @@
 0x00404290  100.00%   std::copy_backward(struct S_cache_base_block *, struct S_cache_base_block *, struct S_cache_base_block *)
 0x00404440  100.00%   std::fill(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set const &)
 0x004045f0  100.00%   std::copy_backward(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set *)
-0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
-0x00404810  100.00%   std::_Construct(struct C_sledovacka::S_ELEMENT *, struct C_sledovacka::S_ELEMENT const &)
-0x00404830  100.00%   std::_Construct(struct G_IndicatorsClass::G_RadarItem *, struct G_IndicatorsClass::G_RadarItem const &)
+0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
+0x00404810  100.00%   std::_Construct(struct S_cache_model_inbb *, struct S_cache_model_inbb const &)
+0x00404830  100.00%   std::_Construct(struct ai_group_member *, struct ai_group_member const &)
 0x00404840  100.00%   std::_Construct(struct S_cache_base_block *, struct S_cache_base_block const &)
 0x00404990  100.00%   std::ctype<unsigned short>::id
 0x004049a0  100.00%   std::_Construct(struct S_cache_model_set *, struct S_cache_model_set const &)
@@ -129,7 +129,7 @@
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
 0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
 0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
-0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
+0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
 0x00409360  missing   $CRT_CPP_Initializer(9)
 0x00409390  stub      C_airplane::C_airplane
 0x00409500  100.00%   C_airplane::`scalar deleting destructor'
@@ -200,7 +200,7 @@
 0x004116d0  100.00%   C_animations_machine_de_luxe::S_track::operator=
 0x00411900  100.00%   std::vector<S_vector,std::allocator<S_vector> >::operator=
 0x00411b60  100.00%   std::vector<S_vector,std::allocator<S_vector> >::capacity
-0x00411b80  100.00%   std::copy(struct C_game::S_find_actor *, struct C_game::S_find_actor *, struct C_game::S_find_actor *)
+0x00411b80  100.00%   std::copy(struct S_vector const *, struct S_vector const *, struct S_vector *)
 0x00411bb0  missing   $CRT_CPP_Initializer(13)
 0x00411be0  100.00%   C_chunk::OpenFile
 0x00411c50  100.00%   C_chunk::~C_chunk
@@ -355,7 +355,7 @@
 0x0042e140  100.00%   std::vector<S_VEH_PARTICLE,std::allocator<S_VEH_PARTICLE> >::size
 0x0042e170  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ucopy
 0x0042e1b0  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ufill
-0x0042e1f0  100.00%   std::_Construct(struct S_AXLE *, struct S_AXLE const &)
+0x0042e1f0  100.00%   std::_Construct(struct C_game::S_sound_play *, struct C_game::S_sound_play const &)
 0x0042e210  missing   $CRT_CPP_Initializer(25)
 0x0042e240  stub      C_car_ex::C_car_ex
 0x0042e2e0  100.00%   C_car_ex::`scalar deleting destructor'
@@ -369,7 +369,7 @@
 0x0042f160  stub      C_car_ex::DCAddPerson
 0x0042f320  stub      C_car_ex::DCDelPerson
 0x0042f390  stub      C_car_ex::Update
-0x00430470  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert(struct C_game::S_sound_play *, unsigned int, struct C_game::S_sound_play const &)
+0x00430470  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert(struct S_AXLE *, unsigned int, struct S_AXLE const &)
 0x004307a0  missing   $CRT_CPP_Initializer(26)
 0x004307d0  100.00%   C_cartridge::C_cartridge
 0x00430800  100.00%   C_cartridge::`scalar deleting destructor'
@@ -548,6 +548,8 @@
 0x00445b70  stub      C_irenka::GameDone
 0x00445da0  stub      C_irenka::ZapichameSi
 0x00446000  missing   $CRT_CPP_Initializer(37)
+0x00446030  stub      HumanLookTo
+0x00446470  stub      HumanMoveTo
 0x00446ef0  missing   $CRT_CPP_Initializer(38)
 0x00446f20  100.00%   SpreadDir
 0x00447150  100.00%   C_Particle::~C_Particle
@@ -1079,7 +1081,7 @@
 0x00498a80  100.00%   C_railway::GetActorSpeed
 0x00498f60  100.00%   std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::_Ucopy
 0x00499020  100.00%   std::copy(struct S_sound_group *, struct S_sound_group *, struct S_sound_group *)
-0x00499050  100.00%   std::_Construct(struct G_RaceCamera **, struct G_RaceCamera *const &)
+0x00499050  100.00%   std::_Construct(float *, float const &)
 0x00499060  missing   $CRT_CPP_Initializer(77)
 0x00499090  50.00%    $CRT_CPP_Initializer(78)
 0x004990a0  100.00%   $CRT_CPP_Initializer(79)
@@ -1132,6 +1134,7 @@
 0x0049f540  stub      C_shvestky::GlobalDelNasrany
 0x0049f850  stub      C_shvestky::DobreMiPokuril_MuzeJitDom
 0x0049f980  stub      C_shvestky::VasekSelChlastatNaOslavu
+0x0049ff80  stub      C_shvestky::NabonzovalJsemHo
 0x004a0040  stub      C_shvestky::DalJsemPochuzkariDoDrzky
 0x004a0230  stub      C_shvestky::RenamePoliceCar
 0x004a02a0  100.00%   C_roads::GetPos
@@ -1171,7 +1174,7 @@
 0x004a9c20  100.00%   C_Vehicle::GetSiren
 0x004a9c30  100.00%   C_Vehicle::GetVelocityRef
 0x004a9c40  100.00%   C_Vehicle::IsUnknown540
-0x004a9c70  missing   Unknown FUNCTION
+0x004a9c70  100.00%   C_Vehicle::GetUnknownC48
 0x004a9c80  100.00%   C_Vehicle::GetUp
 0x004a9c90  100.00%   C_Vehicle::GetWheel
 0x004a9ca0  100.00%   C_traffic_car::GetElems
@@ -1482,10 +1485,22 @@
 0x004f69b0  missing   $CRT_CPP_Initializer(119)
 0x004f6a00  missing   $CRT_CPP_Initializer(120)
 0x004f6a30  missing   $CRT_CPP_Initializer(121)
+0x004f6ac0  stub      ai_logs::Init
+0x004f6b10  stub      ai_logs::Tick
+0x004f6ea0  stub      ai_logs::Event
+0x004f7780  stub      ai_logs::hasLog
 0x004f77f0  stub      ai_logs::GetLog
 0x004f7850  stub      ai_logs::GetMaxAngryCharacter
+0x004f78e0  stub      ai_logs::GetMaxFearCharacter
+0x004f7970  stub      ai_logs::GetMaxDeathCharacter
+0x004f7a00  stub      ai_logs::GetMaxOhrozeni
+0x004f7a90  stub      ai_logs::Destroy
+0x004f7b30  stub      ai_logs::LooseDistant
 0x004f7cf0  100.00%   std::vector<G_Profile_FileHead,std::allocator<G_Profile_FileHead> >::insert
 0x004f8000  missing   $CRT_CPP_Initializer(122)
+0x004f8030  stub      ai_manager::TestSpace8RExt
+0x004f8330  stub      ai_manager::RotateVect
+0x004f8390  stub      ai_manager::GetOrientation
 0x004f8460  missing   $CRT_CPP_Initializer(123)
 0x004f8490  missing   $CRT_CPP_Initializer(124)
 0x004f84a0  missing   $CRT_CPP_Initializer(125)
@@ -1493,61 +1508,271 @@
 0x004f85b0  missing   $CRT_CPP_Initializer(127)
 0x004f86b0  missing   $CRT_CPP_Initializer(128)
 0x004f86c0  missing   $CRT_CPP_Initializer(129)
+0x004f9bb0  100.00%   S_vector::operator/=
+0x004f9be0  stub      ai_wayfind::GetOptimalPath
 0x004fbae0  stub      ai_wayfind::GetPosition
+0x004fbb20  stub      ai_wayfind::FindWaySHORTEST
+0x004fbd50  stub      ai_wayfind::FindWayCORNERNEAR
+0x004fc260  stub      ai_wayfind::FindWayRUNAWAY_V1
+0x004fc640  stub      ai_wayfind::FindWayFORWARD_V2
+0x004fcaf0  stub      ai_wayfind::FindWayFORWARD_V3
+0x004fcfd0  stub      ai_wayfind::FindWaySEARCH
+0x004fd330  stub      ai_wayfind::hasCornerVisHide
+0x004fd630  stub      ai_path::Destroy
+0x005010a0  stub      ai_path::UpdateSpec
+0x005019d0  stub      ai_path::GetNextNormalWaypoint
+0x00501c60  stub      ai_path::GetNormalWaypoint
+0x00501ef0  stub      ai_path::GetNextSpecWaypoint
+0x00501f90  stub      ai_path::isLastNormalWaypoint
 0x00501ff0  stub      ai_path::isInConnection
+0x005026c0  stub      ai_path::Tick
+0x005029f0  stub      ai_path::Update
+0x00503010  stub      ai_path::GetDestination
+0x00503060  stub      ai_path::DelayTest
+0x00503230  stub      ai_wayfind::FindCORNERNEAR
 0x00505020  100.00%   std::vector<g_collision::gcol_CurveSphereStruct,std::allocator<g_collision::gcol_CurveSphereStruct> >::erase
 0x005053d0  missing   $CRT_CPP_Initializer(130)
-0x00505400  missing   $CRT_CPP_Initializer(131)
-0x00505410  missing   $CRT_CPP_Initializer(132)
-0x005057c0  stub      ai_sensors::NewSoundCon
-0x005058c0  stub      ai_sensors::CancelSoundCon
-0x00505d20  stub      ai_sensors::Init
-0x00506340  stub      ai_vis_logs::Init
-0x005071a0  stub      C_entity::C_entity
+0x00505400  100.00%   $CRT_CPP_Initializer(131)
+0x00505410  100.00%   $CRT_CPP_Initializer(132)
+0x00505430  100.00%   ai_sensors::hasVisualCon
+0x00505460  100.00%   ai_sensors::hasSoundCon
+0x005054c0  100.00%   ai_sensors::hasSmellCon
+0x005054f0  100.00%   ai_sensors::NewVisualCon
+0x00505580  100.00%   ai_sensors::UpdateVisualCon
+0x005055d0  100.00%   ai_sensors::CancelVisualCon
+0x00505690  100.00%   ai_sensors::UpdateVIS
+0x005057c0  100.00%   ai_sensors::NewSoundCon
+0x00505850  100.00%   ai_sensors::UpdateSoundCon
+0x005058c0  100.00%   ai_sensors::CancelSoundCon
+0x00505900  100.00%   ai_sensors::UpdateSND
+0x00505a40  100.00%   ai_sensors::NewSmellCon
+0x00505b00  100.00%   ai_sensors::UpdateSmellCon
+0x00505b80  100.00%   ai_sensors::CancelSmellCon
+0x00505be0  100.00%   ai_sensors::UpdateSMELL
+0x00505d20  100.00%   ai_sensors::Init
+0x00505dc0  100.00%   ai_sensors::Destroy
+0x00505e80  100.00%   ai_sensors::isVisible
+0x00505ed0  100.00%   ai_sensors::isHearable
+0x00505f60  100.00%   ai_sensors::isSmellable
+0x00505fd0  100.00%   ai_sensors::Sniff
+0x00506270  98.08%    ai_sensors::Hear
+0x00506300  100.00%   ai_sensors::AnalyzeBlob
+0x00506340  100.00%   ai_vis_logs::Init
+0x00506390  100.00%   ai_vis_logs::AddEntity
+0x00506440  100.00%   ai_vis_logs::DelEntity
+0x005064a0  69.01%    ai_vis_logs::Tick
+0x005071a0  100.00%   C_entity::C_entity
 0x005072f0  100.00%   C_entity::`scalar deleting destructor'
-0x00507310  stub      C_entity::~C_entity
-0x00507470  stub      C_entity::Init
-0x00507490  stub      C_entity::DuplicateFrom
-0x005074d0  stub      C_entity::GameInit
-0x00507c80  stub      C_entity::ResetState
-0x00507d30  stub      C_entity::GameDone
-0x00507dd0  stub      C_entity::SaveData
-0x00507e20  stub      C_entity::LoadData
-0x00507ec0  stub      C_entity::Collision
-0x00507ed0  stub      C_entity::Hit
-0x005080e0  stub      C_entity::cbHitInfo
-0x00508150  stub      C_entity::AI
-0x0051adb0  missing   $CRT_CPP_Initializer(133)
-0x0051adc0  missing   $CRT_CPP_Initializer(134)
+0x00507310  100.00%   C_entity::~C_entity
+0x00507470  100.00%   C_entity::Init
+0x00507490  100.00%   C_entity::DuplicateFrom
+0x005074d0  98.39%    C_entity::GameInit
+0x00507b50  100.00%   C_entity::Reset
+0x00507c80  100.00%   C_entity::ResetState
+0x00507d10  100.00%   C_entity::unknown_507d10
+0x00507d30  100.00%   C_entity::GameDone
+0x00507dd0  100.00%   C_entity::SaveData
+0x00507e20  100.00%   C_entity::LoadData
+0x00507ec0  100.00%   C_entity::Collision
+0x00507ed0  92.55%    C_entity::Hit
+0x005080e0  100.00%   C_entity::cbHitInfo
+0x00508150  50.59%    C_entity::AI
+0x0050a2c0  31.60%    C_entity::actionTick
+0x0051ac60  100.00%   S_vector2::Square
+0x0051ac80  100.00%   UpCross
+0x0051acd0  100.00%   CrossUp
+0x0051ad20  100.00%   S_vector::Zero
+0x0051ad30  58.54%    C_car::GetTankPos
+0x0051ad70  100.00%   C_railway::SetSalinaVKine
+0x0051ad80  100.00%   C_shvestky::SetUnknown38
+0x0051ad90  100.00%   C_game::GetActiveActors
+0x0051ada0  100.00%   C_game::GetTelephones
+0x0051adb0  100.00%   $CRT_CPP_Initializer(133)
+0x0051adc0  100.00%   $CRT_CPP_Initializer(134)
+0x0051aec0  100.00%   ai_path::IsState3
+0x0051aed0  100.00%   ai_path::IsState4
+0x0051aee0  100.00%   ai_path::HasUnknown54
+0x0051aef0  100.00%   ai_path::GetState
+0x0051af00  100.00%   ai_wayfind::SetBlockedCons
+0x0051af10  100.00%   ai_wayfind::ClearBlockedCons
 0x0051af20  100.00%   C_human::GetActorSpeed
-0x0051b020  stub      C_entity::GetProgram
-0x0051b2f0  stub      C_entity::Update
-0x0051b3f0  stub      C_entity::Death
-0x0051b470  stub      C_entity::DecodeParams
-0x0051cdd0  stub      C_entity::DecodeInstruction
-0x0051f3e0  stub      C_entity::DecompileCommand
-0x0051fda0  stub      C_entity::Process
-0x00523c30  stub      C_entity::GetHearQuality
-0x00523f80  stub      C_entity::ForceScript
-0x00524070  stub      C_entity::CallBack
-0x005240a0  stub      C_entity::Event
-0x00524650  stub      ai_action_manager::Clear
-0x00527600  stub      ai_action_manager::GetBaseJob
-0x00527a50  stub      ai_action_manager::hasAction
-0x00528370  stub      C_entity::WeaponChoose
-0x00528610  stub      C_entity::WeaponGetInfo
-0x00528890  stub      C_entity::InvalidateActor
-0x005289b0  stub      C_entity::InvalidateSelf
-0x00529100  stub      C_entity::AddUsingObject
-0x005299d0  stub      C_entity::LockSubstate
-0x00529c70  stub      C_entity::UnlockSubstate
-0x00529da0  stub      C_entity::GetGroupPosition
-0x0052db20  stub      C_entity::SaveGameGetSize(void)
-0x0052db80  stub      C_entity::SaveGameSave(void **)
-0x0052dc40  stub      C_entity::SaveGameLoad(void **)
-0x0052f850  stub      C_entity::IsInDanger
-0x0052ff50  stub      C_entity::SedniNaPrdelASledujKino
-0x0052ffe0  stub      C_entity::VzbudSeUzSouTitulky
+0x0051af40  100.00%   C_human::SetThrowDir
+0x0051af60  100.00%   C_human::ClearAnimSet
+0x0051af70  100.00%   C_human::SetAnimSetPanic
+0x0051af80  100.00%   ai_groups::LockUntil
+0x0051afc0  missing   Unknown FUNCTION
+0x0051b020  100.00%   C_entity::GetProgram
+0x0051b030  100.00%   C_entity::GetUnknownF4C
+0x0051b040  100.00%   C_entity::GetFightModes
+0x0051b050  100.00%   C_entity::actionsTick
+0x0051b2f0  100.00%   C_entity::Update
+0x0051b3f0  100.00%   C_entity::Death
+0x0051b470  100.00%   C_entity::DecodeParams
+0x0051cdd0  100.00%   C_entity::DecodeInstruction
+0x0051f3e0  100.00%   C_entity::DecompileCommand
+0x0051fda0  56.89%    C_entity::Process
+0x00523370  missing   Unknown FUNCTION
+0x00523390  missing   Unknown FUNCTION
+0x00523540  86.34%    C_entity::scriptTick
+0x00523c10  100.00%   C_entity::GetVisibleRange
+0x00523c30  100.00%   C_entity::GetHearQuality
+0x00523c40  100.00%   C_entity::GetHeadDir
+0x00523c70  100.00%   C_entity::GetHeadPos
+0x00523ca0  100.00%   C_entity::ScriptSwitch
+0x00523d30  100.00%   C_entity::ForceAI
+0x00523ed0  100.00%   C_entity::isFakeScript
+0x00523f80  100.00%   C_entity::ForceScript
+0x00524070  100.00%   C_entity::CallBack
+0x005240a0  81.83%    C_entity::Event
+0x00524650  100.00%   ai_action_manager::Clear
+0x00524740  100.00%   ai_action_manager::GenUID
+0x00524750  31.76%    ai_action_manager::DestroyAction
+0x005249f0  100.00%   ai_action_manager::InvalidatePath
+0x00524c00  100.00%   ai_action_manager::Invalidate
+0x00524c80  100.00%   ai_action_manager::NewMove
+0x00524d30  100.00%   ai_action_manager::NewFollow
+0x00524dc0  100.00%   ai_action_manager::NewTurnTo
+0x00524e20  100.00%   ai_action_manager::NewFire
+0x00524ec0  100.00%   ai_action_manager::NewFollowLink
+0x00524f60  100.00%   ai_action_manager::NewBlockedWay
+0x00524fd0  100.00%   ai_action_manager::NewRunawayDist
+0x00525090  100.00%   ai_action_manager::NewSideLook
+0x00525120  100.00%   ai_action_manager::NewBackLook
+0x005252c0  100.00%   ai_action_manager::NewUnLink
+0x00525330  100.00%   ai_action_manager::NewRunCloserTo
+0x00525410  100.00%   ai_action_manager::NewFreeze
+0x00525480  100.00%   ai_action_manager::NewMoveToCar
+0x00525520  100.00%   ai_action_manager::NewStepAway
+0x00525580  100.00%   ai_action_manager::NewStrafe
+0x00525640  100.00%   ai_action_manager::NewJump
+0x005256b0  100.00%   ai_action_manager::NewCornerLook
+0x00525730  100.00%   ai_action_manager::NewCornerCoverFire
+0x005257b0  100.00%   ai_action_manager::NewCornerFire
+0x00525830  100.00%   ai_action_manager::NewCornerTakePos
+0x005258b0  100.00%   ai_action_manager::NewCornerFight
+0x005259b0  100.00%   ai_action_manager::NewCrouchFight
+0x00525b60  100.00%   ai_action_manager::NewNormalFight
+0x00525cb0  74.34%    ai_action_manager::NewBarricadeFight
+0x00525d70  100.00%   ai_action_manager::NewFollowInRail
+0x00525e30  100.00%   ai_action_manager::NewPoliceAction
+0x00525f30  100.00%   ai_action_manager::NewSearch
+0x00526000  100.00%   ai_action_manager::NewKickDriver
+0x005260f0  100.00%   ai_action_manager::NewHostileCoverage
+0x005263e0  93.94%    ai_action_manager::NewCarJump
+0x00526450  100.00%   ai_action_manager::NewCarStop
+0x005264e0  100.00%   ai_action_manager::NewCarAim
+0x00526570  72.07%    ai_action_manager::NewPoliceCall
+0x005269f0  100.00%   ai_action_manager::NewStrafeHim
+0x00526a70  100.00%   ai_action_manager::NewStrafeBeware
+0x00526af0  missing   Windows.h's AddJob is AddJobA (the decorated name shows it)
+0x00526ca0  100.00%   ai_action_manager::NewJob
+0x00526e50  100.00%   ai_action_manager::AddModifier
+0x00527000  100.00%   ai_action_manager::NewModifier
+0x005271b0  100.00%   ai_action_manager::AddIdle
+0x00527360  100.00%   ai_action_manager::NewIdle
+0x00527510  100.00%   ai_action_manager::AdoptModifiers
+0x00527550  100.00%   ai_action_manager::AdoptIdles
+0x00527590  96.55%    ai_action_manager::DeriveJob
+0x005275e0  100.00%   ai_action_manager::GetJobA(void)
+0x00527600  100.00%   ai_action_manager::GetBaseJob
+0x00527640  100.00%*  ai_action_manager::NextJob
+0x00527900  100.00%   ai_action_manager::NextModifier
+0x00527980  100.00%   ai_action_manager::NextIdle
+0x00527a00  100.00%   ai_action_manager::hasIdle
+0x00527a50  100.00%   ai_action_manager::hasAction
+0x00527b30  100.00%   ai_action_manager::GetJobA(unsigned int)
+0x00527b70  100.00%   ai_action_manager::SignalToChilds
+0x00527bf0  100.00%   ai_character::Init
+0x00527c20  100.00%   ai_character::GetMoralka
+0x00527c30  100.00%   ai_character::GetInteligence
+0x00527c40  100.00%   ai_character::GetAgresivita
+0x00527c50  100.00%   ai_character::GetZrak
+0x00527c60  100.00%   ai_character::GetSluch
+0x00527c70  74.61%    C_entity::WeaponChoose(void)
+0x00528370  90.38%    C_entity::WeaponChoose(unsigned int)
+0x005285c0  100.00%   C_entity::WeaponGetMaxRange
+0x005285d0  100.00%   C_entity::WeaponGetBestRange
+0x005285e0  100.00%   C_entity::WeaponGetRozptyl
+0x005285f0  100.00%   C_entity::WeaponGetReady
+0x00528600  100.00%   C_entity::WeaponIsArmed
+0x00528610  100.00%   C_entity::WeaponGetInfo
+0x00528680  100.00%   C_entity::Do_Shoot_Timed
+0x00528750  100.00%   C_entity::WeaponTimingSetup
+0x00528890  100.00%   C_entity::InvalidateActor
+0x005289b0  100.00%   C_entity::InvalidateSelf
+0x005289f0  100.00%   C_entity::CanSafeShoot
+0x00529030  100.00%   C_entity::TraceHuman
+0x00529100  100.00%   C_entity::AddUsingObject
+0x005291d0  63.62%    C_entity::StateSwitcher
+0x005297e0  93.85%    C_entity::SpawnPolice
+0x005299d0  100.00%   C_entity::LockSubstate
+0x00529c70  100.00%   C_entity::UnlockSubstate
+0x00529d00  100.00%   C_entity::hasLockedState
+0x00529d10  100.00%   C_entity::hasLockedSubstate
+0x00529da0  100.00%   C_entity::GetGroupPosition
+0x00529e00  100.00%   C_entity::GetVisLogsSize
+0x00529e10  100.00%   C_entity::SaveVisLogs
+0x00529ee0  100.00%   C_entity::LoadVisLogs
+0x00529f80  100.00%   C_entity::GetSensorsSize
+0x00529f90  86.39%    C_entity::SaveSensors
+0x0052a2b0  78.23%    C_entity::LoadSensors
+0x0052a540  100.00%   C_entity::GetLogsSize
+0x0052a5a0  94.67%    C_entity::SaveLogs
+0x0052a880  55.99%    C_entity::LoadLogs
+0x0052aab0  100.00%   C_entity::GetCharacterSize
+0x0052aac0  100.00%   C_entity::SaveCharacter
+0x0052ab80  100.00%   C_entity::LoadCharacter
+0x0052ac40  100.00%   C_entity::GetStateSize
+0x0052aca0  95.65%    C_entity::SaveState
+0x0052af90  95.97%    C_entity::LoadState
+0x0052b4a0  100.00%   C_entity::GetActionSize
+0x0052b600  100.00%   C_entity::GetActionManSize
+0x0052b6c0  58.06%    C_entity::SaveActionMan
+0x0052c400  90.71%    C_entity::LoadActionMan
+0x0052db20  100.00%   C_entity::SaveGameGetSize(void)
+0x0052db80  100.00%   C_entity::SaveGameSave(void **)
+0x0052dc40  100.00%   C_entity::SaveGameLoad(void **)
+0x0052dd00  99.19%    C_entity::isInEntityFireArea
+0x0052e060  97.59%    C_entity::isInPlayerFireArea
+0x0052e590  100.00%   C_entity::GetFireMetrics
+0x0052e5f0  100.00%   C_entity::GetPlayerFireMetrics
+0x0052e690  100.00%   C_entity::GetTarget
+0x0052e740  64.92%    C_entity::BewareCrossFire
+0x0052e9d0  100.00%   C_entity::isHearedShooting
+0x0052ea10  100.00%   ai_fight_modes::Init
+0x0052eb50  100.00%   ai_fight_modes::Destroy
+0x0052eb80  100.00%   ai_fight_modes::SetEnemy
+0x0052ebc0  100.00%   ai_fight_modes::Invalidate
+0x0052ec00  53.38%    ai_fight_modes::Tick
+0x0052f070  100.00%   ai_fight_modes::Hit
+0x0052f0b0  83.85%    ai_fight_modes::Select
+0x0052f2e0  100.00%   ai_fight_modes::GetHitStat
+0x0052f300  100.00%   ai_fight_modes::PrefferMode
+0x0052f340  100.00%   ai_fight_modes::FinishMode
+0x0052f360  100.00%   ai_fight_modes::RequestFinishMode
+0x0052f380  100.00%   ai_fight_modes::ModeMustFinish
+0x0052f3a0  100.00%   ai_fight_modes::ForceMode
+0x0052f3d0  100.00%   ai_talkman::Tick
+0x0052f4c0  45.74%    ai_talkman::Say
+0x0052f600  100.00%   ai_talkman::Init
+0x0052f640  100.00%   ai_talkman::NewFrame
+0x0052f660  100.00%   ai_space_coverage::Compute
+0x0052f6d0  100.00%   ai_space_coverage::Tick
+0x0052f7c0  100.00%   ai_space_coverage::GetLook
+0x0052f820  100.00%   ai_space_coverage::Preffer
+0x0052f850  100.00%   C_entity::IsInDanger
+0x0052f920  100.00%   C_entity::TickGhost
+0x0052fb30  100.00%   ai_ghost::Add
+0x0052fde0  100.00%   ai_ghost::AddHuman
+0x0052fe30  100.00%   ai_ghost::Init
+0x0052fe70  100.00%   ai_ghost::Reset
+0x0052feb0  100.00%   ai_ghost::Invalidate
+0x0052ff50  100.00%   C_entity::SedniNaPrdelASledujKino
+0x0052ffe0  100.00%   C_entity::VzbudSeUzSouTitulky
+0x00530080  100.00%   C_entity::AddBlockedCon
+0x00530310  100.00%   std::vector<blocked_con,std::allocator<blocked_con> >::operator[]
+0x00530320  100.00%   Min
+0x00530330  100.00%   std::copy(struct ai_character_log *, struct ai_character_log *, struct ai_character_log *)
 0x00530360  missing   $CRT_CPP_Initializer(135)
 0x00530390  100.00%   C_entity::`vector deleting destructor'
 0x005303a0  100.00%   C_entity::SaveGameGetSize(void)
@@ -1613,10 +1838,10 @@
 0x00536d10  100.00%   std::vector<ai_fight_followship,std::allocator<ai_fight_followship> >::insert
 0x00537050  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::_Ucopy
 0x00537090  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::_Ufill
-0x00537130  100.00%   std::copy(struct ai_group_event *, struct ai_group_event *, struct ai_group_event *)
+0x00537130  100.00%   std::copy(struct C_game::S_i_show *, struct C_game::S_i_show *, struct C_game::S_i_show *)
 0x00537650  99.42%    std::_Construct(struct ai_group *, struct ai_group const &)
 0x00537830  100.00%   std::_Construct(struct ai_follow_group *, struct ai_follow_group const &)
-0x00537910  100.00%   std::_Construct(struct C_game::S_i_show *, struct C_game::S_i_show const &)
+0x00537910  100.00%   std::_Construct(struct ai_group_event *, struct ai_group_event const &)
 0x00537930  100.00%   std::_Construct(struct ai_fight_followship *, struct ai_fight_followship const &)
 0x00537a50  99.49%    ai_group::operator=
 0x00537c70  100.00%   ai_follow_group::operator=
@@ -1625,7 +1850,7 @@
 0x005380e0  100.00%   std::vector<S_cache_model_one,std::allocator<S_cache_model_one> >::operator=
 0x00538280  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::operator=
 0x005384e0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::capacity
-0x00538520  100.00%   std::copy(struct ai_group_member *, struct ai_group_member *, struct ai_group_member *)
+0x00538520  100.00%   std::copy(struct C_mission::S_anim_model *, struct C_mission::S_anim_model *, struct C_mission::S_anim_model *)
 0x00538550  missing   $CRT_CPP_Initializer(136)
 0x00538580  50.00%    $CRT_CPP_Initializer(137)
 0x00538590  100.00%   $CRT_CPP_Initializer(138)
@@ -1643,11 +1868,21 @@
 0x00538c30  100.00%   ai_fight_followship::~ai_fight_followship
 0x00538c50  missing   $CRT_CPP_Initializer(139)
 0x00538df0  stub      ai_police_action::Tick
+0x0053b240  stub      ai_police_action::KolikatejSemSefe
+0x0053b750  stub      ai_police_action::TakZnovuDoToho
+0x0053b9a0  stub      ai_police_action::ZbavSeAutaSmrdi
 0x0053ba50  100.00%   ai_police_nastenka::ZacatekSmeny
+0x0053bb60  stub      ai_police_nastenka::CoVlastneRobimPlukovniku
+0x0053bbf0  stub      ai_police_nastenka::MamCisloDejAkci
 0x0053bc50  stub      ai_police_nastenka::MamProVasAkciHosi
 0x0053c550  stub      ai_police_nastenka::AkceDokoncenaPlukovniku
+0x0053c6f0  stub      ai_police_nastenka::ZinvalidujAktora
 0x0053c890  100.00%   ai_police_nastenka::Tick
 0x0053c900  100.00%   ai_police_nastenka::PlukovnikuMasVChladkuPlajeraFrafera
+0x0053c910  stub      ai_police_nastenka::PlukovnikuRadsiHoSejmemNebudemSeSrat
+0x0053ca30  stub      ai_police_nastenka::PlukovnikuRadsiHoZatknemNebudemSeSrat
+0x0053cb70  stub      ai_police_nastenka::MamHoZmrdaUzHoNechte
+0x0053cbe0  stub      ai_police_nastenka::PlukovnikuMamZmrdaPlayera
 0x0053cbf0  stub      ai_police_nastenka::PanoveZmenaZatkneteHoZmrda
 0x0053cc90  stub      ai_police_nastenka::PanoveZmenaZabijteHoZmrda
 0x0053cd20  stub      ai_police_nastenka::PanoveKokotPremistujePrdel
@@ -1655,11 +1890,17 @@
 0x0053d290  stub      ai_police_nastenka::PanoveVytahneteBlokyAZapisteSiZmrda
 0x0053d300  stub      ai_police_nastenka::PanoveMateOciNaZmrdoviNeboCumitePoBabach
 0x0053d3d0  stub      ai_police_nastenka::PanoveJdeteNekdoPoZmrdovi
+0x0053d420  stub      ai_police_nastenka::PanoveJaUzHoVarovalZmetka
 0x0053d480  100.00%   ai_police_nastenka::PanoveHrajeteSiNaPoldy
+0x0053d490  stub      ai_police_nastenka::MakamSefe
 0x0053d4a0  stub      ai_police_nastenka::SemTrefenaLocklaKurva
+0x0053d530  stub      ai_police_nastenka::VseckyUbozakyStopni
+0x0053d610  stub      ai_police_nastenka::VseckyUbozakyRozejdi
+0x0053d6e0  stub      ai_police_nastenka::HosiPrkynkujete
 0x0053d740  100.00%   ai_police_nastenka::TuMasZakaznika
 0x0053d750  100.00%   ai_police_nastenka::KonecSmeny
 0x0053d7b0  stub      ai_police_nastenka::ZastavMotorizovaneJednotky
+0x0053d8b0  stub      ai_police_nastenka::SrackyPryc
 0x0053d8c0  100.00%   ai_animitem_manager::Clear
 0x0053d9c0  100.00%   ai_animitem_manager::Init
 0x0053e480  missing   $CRT_CPP_Initializer(140)
@@ -1771,7 +2012,7 @@
 0x00549000  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Dec
 0x00549060  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Inc
 0x005490b0  100.00%   std::_Construct(struct S_con_register *, struct S_con_register const &)
-0x005490d0  100.00%   std::_Construct(struct S_tshift_elem *, struct S_tshift_elem const &)
+0x005490d0  100.00%   std::_Construct(struct G_MIIntroSubtitles *, struct G_MIIntroSubtitles const &)
 0x005490f0  100.00%   std::_Construct(struct std::pair<class C_str const, class I3D_frame *> *, struct std::pair<class C_str const, class I3D_frame *> const &)
 0x00549110  missing   $CRT_CPP_Initializer(144)
 0x005498f0  100.00%   GM_Menu::OnKey
@@ -1921,7 +2162,7 @@
 0x00562170  stub      C_Break_plain_glass::BreakGlass
 0x00563b40  100.00%   std::vector<float,std::allocator<float> >::operator=
 0x00563cc0  100.00%   std::vector<int,C_chunk_allocator<int> >::_Ucopy
-0x00564750  100.00%   std::copy(class C_ParticleType **, class C_ParticleType **, class C_ParticleType **)
+0x00564750  100.00%   std::copy(class C_Particle **, class C_Particle **, class C_Particle **)
 0x00564860  missing   $CRT_CPP_Initializer(170)
 0x00564890  100.00%   C_Debris::Init
 0x00564920  100.00%   C_Debris::Done
@@ -2573,9 +2814,9 @@
 0x005bc840  100.00%   std::copy(struct C_game::S_frame_placement *, struct C_game::S_frame_placement *, struct C_game::S_frame_placement *)
 0x005bc870  100.00%   std::copy(struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *)
 0x005bc8d0  100.00%   std::copy(struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *)
-0x005bc900  100.00%   std::copy(struct S_GameItem *, struct S_GameItem *, struct S_GameItem *)
+0x005bc900  100.00%   std::copy(struct C_game::S_i_show_fade *, struct C_game::S_i_show_fade *, struct C_game::S_i_show_fade *)
 0x005bc940  100.00%   std::_Construct(struct C_game::S_RoadBlock *, struct C_game::S_RoadBlock const &)
-0x005bc9e0  100.00%   std::_Construct(struct S_seagull *, struct S_seagull const &)
+0x005bc9e0  100.00%   std::_Construct(struct S_shoot *, struct S_shoot const &)
 0x005bca00  100.00%   std::_Construct(struct C_program::S_prog_change *, struct C_program::S_prog_change const &)
 0x005bca20  100.00%   C_game::S_RoadBlock::operator=
 0x005bcbc0  missing   Unknown FUNCTION
@@ -3590,11 +3831,11 @@
 0x0060e9d0  98.46%    G_LoadSaveClass::FreerideSetup
 0x0060eef0  100.00%   G_LoadSaveClass::FreerideSetupAfter
 0x0060ef50  100.00%   G_LoadSaveClass::~G_LoadSaveClass
-0x0060efa0  100.00%   std::vector<G_Profile_FileHead,std::allocator<G_Profile_FileHead> >::size
+0x0060efa0  100.00%   std::vector<ai_character_log,std::allocator<ai_character_log> >::size
 0x0060efd0  100.00%   std::vector<S_vector,std::allocator<S_vector> >::insert
 0x0060f1f0  100.00%   std::vector<S_STRIP,std::allocator<S_STRIP> >::insert
-0x0060f520  100.00%   std::vector<G_Profile_FileHead,std::allocator<G_Profile_FileHead> >::_Ucopy
-0x0060f560  100.00%   std::vector<G_Profile_FileHead,std::allocator<G_Profile_FileHead> >::_Ufill
+0x0060f520  100.00%   std::vector<ai_character_log,std::allocator<ai_character_log> >::_Ucopy
+0x0060f560  100.00%   std::vector<ai_character_log,std::allocator<ai_character_log> >::_Ufill
 0x0060f590  missing   $CRT_CPP_Initializer(366)
 0x0060f5c0  100.00%   LoadMaterialsFromBin
 0x0060f780  100.00%   UnloadMaterials

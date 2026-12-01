@@ -6,7 +6,9 @@
 #include <vector>
 
 class C_actor;
+class C_car;
 class C_entity;
+class C_human;
 class I3D_frame;
 
 // The police (PS2 jp_ai_prislusnici.cpp, "prislusnici" the police officers, most likely the PC's file at
@@ -43,13 +45,13 @@ struct ai_police_action
     // 0x18 (PS2 0x20), the officers: PS2's CoVlastneRobimPlukovniku finds the action an actor is in (the PC's 0x53bb60
     // the same), KolikatejSemSefe the actor's place in them
     std::vector<C_actor *> members;
-    int unknown_28;                     // 0x28
+    uint unknown_28;                    // 0x28
     int state;                          // 0x2c, 0 to 7: PS2's Tick switches on it, ZbavSeAutaSmrdi moves it on
     int id;                             // 0x30, the action's number (JaChcuCislo's), which MamCisloDejAkci finds
     int unknown_34;                     // 0x34
     int unknown_38;                     // 0x38
     int unknown_3c;                     // 0x3c
-    int unknown_40;                     // 0x40
+    uint unknown_40;                    // 0x40, a game time
     int unknown_44;                     // 0x44
     int unknown_48;                     // 0x48
     int unknown_4c;                     // 0x4c
@@ -58,13 +60,19 @@ struct ai_police_action
     int unknown_58;                     // 0x58
     // 0x5c, the action's car, which the shift's end stops (0x53d7b0, PS2's ZastavMotorizovaneJednotky, which puts
     // away the members in it) and PS2's ZbavSeAutaSmrdi ("get rid of the car, stinker") clears
-    C_actor *car;
-    int unknown_60;                     // 0x60
-    int unknown_64;                     // 0x64
+    C_car *car;
+    C_human *unknown_60;                // 0x60, the human the action is about
+    C_car *unknown_64;                  // 0x64
     bool unknown_68;                    // 0x68
 
     // The action by the time passed, which the board's Tick calls (PS2 name)
     void Tick(uint time);
+    // PS2 names (the parameters' names are ours): the officer's place in the action ("which boss am I"; 0x53b240), back
+    // to the start ("so, into it again"; 0x53b750: the members free again), and the car given up ("get rid of the car,
+    // stinker"; 0x53b9a0). PS2's ProhodteSiHodnosti has no PC function
+    uint KolikatejSemSefe(C_actor *actor);
+    void TakZnovuDoToho();
+    void ZbavSeAutaSmrdi(bool b);
 };
 
 // The police's notice board (PS2 ai_police_nastenka, "nastenka" Czech for a notice board), a member of AIManager, 0x34
@@ -82,41 +90,63 @@ public:
     uchar on_duty;
     C_entity *customer;                 // 0x30, PS2's TuMasZakaznika's ("here's a customer for you")
 
+    // The methods in PS2's order (PS2 names, Czech; the parameters' names are ours)
     // The shift's start
     void ZacatekSmeny();
+    // The action the actor is an officer of, NULL for none ("what am I doing, colonel"; 0x53bb60)
+    ai_police_action *CoVlastneRobimPlukovniku(C_actor *actor);
+    // The action of that number, NULL for none ("I have the number, give me the action"; 0x53bbf0)
+    ai_police_action *MamCisloDejAkci(uint id);
+    // The police told of the pedestrians made policemen (FizlosNamakatDoAkce's; PS2's parameters)
+    void MamProVasAkciHosi(C_actor *actor, uint u, std::vector<C_actor *> &actors, bool b, void *p);
     // An action done ("the action is finished, colonel")
     void AkceDokoncenaPlukovniku(ai_police_action *action);
-    // The actions by the time passed, which C_game::Tick calls (PS2 name)
+    // Forgets the actor ("invalidate the actor"; 0x53c6f0), which C_entity::Update calls for an entity without a frame
+    void ZinvalidujAktora(C_actor *actor);
+    // The actions by the time passed, which C_game::Tick calls
     void Tick(uint time);
-    // A customer for the police's taxi driver ("here's a customer for you"): customer is set
-    void TuMasZakaznika(C_entity *entity);
     // Whether unknown_24 is 0 ("colonel, you have the player in the cooler"), which CHANGE_MISSION asks
     bool PlukovnikuMasVChladkuPlajeraFrafera();
-    // Whether an action after the actor has seen it lately ("gentlemen, do you have your eyes on the bastard or are you
-    // staring at the girls")
-    bool PanoveMateOciNaZmrdoviNeboCumitePoBabach(C_actor *actor);
-    // Whether on_duty is set ("gentlemen, are you playing cops")
-    bool PanoveHrajeteSiNaPoldy();
-    // The police told of an actor's new state ("gentlemen, a change: arrest the bastard", "... kill the bastard") and
-    // to write him down ("gentlemen, take out your notepads and write the bastard down")
+    // The colonel told the officer takes the actor off or arrests him ("colonel, I'd rather take him off / arrest him,
+    // I won't be sorry"), that the officer has the dickhead and the others may leave him ("I have the dickhead, leave
+    // him"), and that he has the player ("colonel, I have the player's dickhead")
+    void PlukovnikuRadsiHoSejmemNebudemSeSrat(C_actor *actor);  // 0x53c910
+    void PlukovnikuRadsiHoZatknemNebudemSeSrat(C_actor *actor);  // 0x53ca30
+    void MamHoZmrdaUzHoNechte(C_actor *a, C_actor *b);  // 0x53cb70
+    void PlukovnikuMamZmrdaPlayera();   // 0x53cbe0
+    // The police told of an actor's new state ("gentlemen, a change: arrest the bastard", "... kill the bastard")
     void PanoveZmenaZatkneteHoZmrda(C_actor *actor);
     void PanoveZmenaZabijteHoZmrda(C_actor *actor);
-    void PanoveVytahneteBlokyAZapisteSiZmrda(C_actor *actor);
-    // The police told an actor moves on or off a car ("gentlemen, the dickhead is moving his ass"; the parameters'
-    // names are ours: the car he gets off, NULL for on)
+    // The police told an actor moves on or off a car ("gentlemen, the dickhead is moving his ass": the car he gets off,
+    // NULL for on)
     void PanoveKokotPremistujePrdel(C_actor *actor, C_actor *car, bool b);
-    // Whether someone goes after the actor ("gentlemen, is someone going after the bastard"; PS2's takes a bool more)
-    // and whether they see him ("gentlemen, do you see the bastard or are you dumb")
-    bool PanoveJdeteNekdoPoZmrdovi(C_actor *actor);
+    // Whether they see the actor ("gentlemen, do you see the bastard or are you dumb"), to write him down ("gentlemen,
+    // take out your notepads and write the bastard down"), whether an action after him has seen him lately
+    // ("gentlemen, do you have your eyes on the bastard or are you staring at the girls"), whether someone goes after
+    // him ("gentlemen, is someone going after the bastard"; PS2's takes a bool more)
     bool PanoveViditeZmrdaNeboSteTupci(C_actor *actor);
-    // Whether the actor may be hit (PS2 name, "I'm here, hit by the fuck"; the player's Collision and Hit ask it with
-    // his flag set; the meaning is a guess)
+    void PanoveVytahneteBlokyAZapisteSiZmrda(C_actor *actor);
+    bool PanoveMateOciNaZmrdoviNeboCumitePoBabach(C_actor *actor);
+    bool PanoveJdeteNekdoPoZmrdovi(C_actor *actor);
+    // "Gentlemen, I already warned the bastard" (0x53d420)
+    void PanoveJaUzHoVarovalZmetka(C_actor *a, C_actor *b);
+    // Whether on_duty is set ("gentlemen, are you playing cops"), and its setter ("I'm working, boss"; 0x53d490)
+    bool PanoveHrajeteSiNaPoldy();
+    void MakamSefe(bool on);
+    // Whether the actor may be hit ("I'm here, hit by the fuck"; the player's Collision and Hit ask it with his flag
+    // set; the meaning is a guess)
     bool SemTrefenaLocklaKurva(C_actor *actor);
-    // The police told of the pedestrians made policemen (FizlosNamakatDoAkce's; PS2's name and parameters, the
-    // names are ours)
-    void MamProVasAkciHosi(C_actor *actor, uint u, std::vector<C_actor *> &actors, bool b, void *p);
+    // "All the poor sods stop" and "... disperse" (0x53d530, 0x53d610); whether the officers give the actor a ticket
+    // ("lads, are you writing tickets"; 0x53d6e0, the meaning is a guess)
+    void VseckyUbozakyStopni(C_actor *a, C_actor *b);
+    void VseckyUbozakyRozejdi(C_actor *a, C_actor *b);
+    bool HosiPrkynkujete(C_actor *actor);
+    // A customer for the police's taxi driver ("here's a customer for you"): customer is set
+    void TuMasZakaznika(C_entity *entity);
     // The shift's end
     void KonecSmeny();
-    // Stops the motorized units (PS2's name, Czech)
+    // Stops the motorized units
     void ZastavMotorizovaneJednotky();
+    // "Crap away" (0x53d8b0)
+    void SrackyPryc();
 };

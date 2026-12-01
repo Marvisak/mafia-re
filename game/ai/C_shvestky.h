@@ -146,6 +146,13 @@ public:
     // (980000 by default, "You've been arrested")
     uint arrest_text;
     bool unknown_38;                    // 0x38
+
+    // The AI's jobs set it (the name is ours)
+    // FUNCTION: GAME 0x51ad80
+    void SetUnknown38(bool value)
+    {
+        unknown_38 = value;
+    }
     std::vector<S_shvestky *> records;  // 0x3c (PS2 0x40)
     std::vector<S_road_block_car> road_block_cars;  // 0x4c
     std::vector<S_road_block_iris> road_block_irises;  // 0x5c
@@ -207,6 +214,8 @@ public:
     // The human at a police car (PS2 name, Czech, roughly "he steals the police their car"): C_player::Can_UseCar
     // calls it while the police are active, for a car with police_car set
     void CorujuPoldumMasinu(C_human *human, C_car *car);
+    // The police are told the human is (PS2 name, Czech, "I snitched on him"): 0x49ff80
+    void NabonzovalJsemHo(C_human *human);
     // Gets rid of all the angry drivers thrown out of their cars (PS2 name, Czech; the player's refuelling calls it)
     void ZlikvidujVsechnyNasraneVyhozeneCuraky();
     // The human boxing (PS2 name): SHVF_BOXING set, boxing_time 5000 more

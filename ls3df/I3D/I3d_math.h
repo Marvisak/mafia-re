@@ -29,6 +29,7 @@ struct S_vector2 {
         return x * v.x + y * v.y;
     }
 
+    // FUNCTION: GAME 0x51ac60
     float Square() const
     {
         return x * x + y * y;
@@ -278,12 +279,27 @@ struct S_vector {
         return S_vector(x * f, y * f, z * f);
     }
 
+#ifndef LS3DF_EXPORTS
+    // The game's (the AI's): Insanity3D's, the reciprocal computed into the parameter as in operator/. Not declared
+    // for LS3DF, whose code doesn't use it (an inline body moves its files' deferred items)
+    // FUNCTION: GAME 0x4f9bb0
+    S_vector &operator/=(float f)
+    {
+        f = 1.0f / f;
+        x *= f;
+        y *= f;
+        z *= f;
+        return *this;
+    }
+#endif
+
     // Insanity3D's
     float Sum() const
     {
         return x + y + z;
     }
 
+    // FUNCTION: GAME 0x51ad20
     void Zero()
     {
         x = 0.0f;

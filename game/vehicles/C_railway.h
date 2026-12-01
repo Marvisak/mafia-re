@@ -436,6 +436,12 @@ public:
     // Set while the traffic is hidden (C_game::SetTrafficVisible's; PS2 name, Czech slang: "the tram in the
     // cinema"); the constructor and other functions of the file set it too
     static bool salina_v_kine;
+    // The AI's jobs set and clear it (the name is ours; the argument in a register)
+    // FUNCTION: GAME 0x51ad70
+    static void SetSalinaVKine(bool visible)
+    {
+        salina_v_kine = visible;
+    }
     // The nodes the vehicles stopped at lately (IsOnSchedule's), the semaphores along the rails (GameInit's) and the
     // vehicles (PS2 names)
     static std::vector<S_shedule_item *> shedule_table;

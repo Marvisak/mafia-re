@@ -6,6 +6,31 @@
 
 #include "stub.h"
 
+// STUB: GAME 0x4f6ac0
+void ai_logs::Init(void *owner)
+{
+    StubLog("ai_logs::Init");
+}
+
+// STUB: GAME 0x4f6b10
+void ai_logs::Tick()
+{
+    StubLog("ai_logs::Tick");
+}
+
+// STUB: GAME 0x4f6ea0
+void ai_logs::Event(C_actor *act, uint id, void *data)
+{
+    StubLog("ai_logs::Event");
+}
+
+// STUB: GAME 0x4f7780
+bool ai_logs::hasLog(C_actor *act, uint *kind)
+{
+    StubLog("ai_logs::hasLog");
+    return false;
+}
+
 // STUB: GAME 0x4f77f0
 ai_character_log *ai_logs::GetLog(C_actor *act)
 {
@@ -18,4 +43,37 @@ ai_character_log *ai_logs::GetMaxAngryCharacter()
 {
     StubLog("ai_logs::GetMaxAngryCharacter");
     return NULL;
+}
+
+// STUB: GAME 0x4f78e0
+ai_character_log *ai_logs::GetMaxFearCharacter()
+{
+    StubLog("ai_logs::GetMaxFearCharacter");
+    return NULL;
+}
+
+// STUB: GAME 0x4f7970
+ai_character_log *ai_logs::GetMaxDeathCharacter()
+{
+    StubLog("ai_logs::GetMaxDeathCharacter");
+    return NULL;
+}
+
+// STUB: GAME 0x4f7a00
+ai_character_log *ai_logs::GetMaxOhrozeni()
+{
+    StubLog("ai_logs::GetMaxOhrozeni");
+    return NULL;
+}
+
+// STUB: GAME 0x4f7a90
+void ai_logs::Destroy(C_actor *act)
+{
+    StubLog("ai_logs::Destroy");
+}
+
+// STUB: GAME 0x4f7b30
+void ai_logs::LooseDistant()
+{
+    StubLog("ai_logs::LooseDistant");
 }

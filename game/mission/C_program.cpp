@@ -7757,7 +7757,8 @@ void C_program::Process(uint time)
                 break;
             float_regs[p[1]] = 0.0f;
             ai_action *job = ((C_entity *)actor_regs[p[0]])->action_manager.GetBaseJob();
-            if (job && job->type == AIACTION_NORMALFIGHT && job->params->state == NORMALFIGHT_STATE_A)
+            if (job && job->type == AIACTION_NORMALFIGHT &&
+                ((ai_normal_fight_params *)job->params)->state == NORMALFIGHT_STATE_A)
                 float_regs[p[1]] = 1.0f;
         }
         break;
