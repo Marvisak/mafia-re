@@ -1199,7 +1199,7 @@ public:
 // The road blocks' destructors, which the constructor's unwinding and the destructor call: the original kept the copies
 // of the range at 0x401030 (docs/game-files.md) of their folded groups
 // TEMPLATE: GAME 0x4036f0
-// ??1?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAE@XZ
+// ??1?$vector@US_cache_model_set@@V?$allocator@US_cache_model_set@@@std@@@std@@QAE@XZ
 
 // SYNTHETIC: GAME 0x402090
 // ??1S_cache_model_set@@QAE@XZ
@@ -1212,7 +1212,7 @@ public:
 // std::vector<C_game::S_sound_play,std::allocator<C_game::S_sound_play> >::erase
 
 // TEMPLATE: GAME 0x5bc900
-// ?copy@std@@YIPAUS_driver_man@C_game@@PAU23@00@Z
+// ?copy@std@@YIPAUS_i_show_fade@C_game@@PAU23@00@Z
 
 // The templates and compiler-generated functions after the file's last function, in the original's order (folded
 // groups: the names are those of the copies our linker keeps). The original's 0x5bc8a0 is a std::copy no type of
@@ -1240,13 +1240,13 @@ public:
 // ?erase@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEPAUS_i_show@C_game@@PAU34@0@Z
 
 // TEMPLATE: GAME 0x5bc0f0
-// ?insert@?$vector@Uai_fight_member@@V?$allocator@Uai_fight_member@@@std@@@std@@QAEXPAUai_fight_member@@IABU3@@Z
+// ?insert@?$vector@US_stop_sounds@C_game@@V?$allocator@US_stop_sounds@C_game@@@std@@@std@@QAEXPAUS_stop_sounds@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x5bc3f0
 // ?insert@?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAEXPAUS_RoadBlock@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x5bc700
-// ?_Ucopy@?$vector@US_frame_placement@C_game@@V?$allocator@US_frame_placement@C_game@@@std@@@std@@IAEPAUS_frame_placement@C_game@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_DEFORM_ZONE@@V?$allocator@US_DEFORM_ZONE@@@std@@@std@@IAEPAUS_DEFORM_ZONE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc740
 // ?_Ucopy@?$vector@US_box_placement_temp@C_game@@V?$allocator@US_box_placement_temp@C_game@@@std@@@std@@IAEPAUS_box_placement_temp@C_game@@PBU34@0PAU34@@Z
@@ -1264,7 +1264,7 @@ public:
 // ?_Construct@std@@YIXPAUS_RoadBlock@C_game@@ABU23@@Z
 
 // TEMPLATE: GAME 0x5bc9e0
-// ?_Construct@std@@YIXPAUS_shoot@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_seagull@@ABU2@@Z
 
 // SYNTHETIC: GAME 0x5bca20
 // ??4S_RoadBlock@C_game@@QAEAAU01@ABU01@@Z

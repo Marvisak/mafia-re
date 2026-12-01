@@ -1,6 +1,7 @@
 // The traffic's cars (PS2 C_trf_c.cpp, C_traffic_car's; the PC's file is the one at 0x4aa490-0x4bc35c,
 // docs/game-files.md): the statics and the initializers of the six vectors, then the functions, in PS2's order but
-// for the inline ones the budget left out of line, whose copies follow their first caller.
+// for PrepareNextDir and ClearBlocking, which come after AI. ClearBlocking is inline: DeactivateElem inlines it, AI
+// calls its copy where the budget runs out.
 
 #include "vehicles/C_trf_c.h"
 #include "actors/C_animations.h"
@@ -390,209 +391,6 @@ void C_traffic_car::DeactivateElem(int index, bool b)
         delete elems[index];
     }
     elems[index] = NULL;
-}
-
-// The next road of an element's car at the crossing it drives to (PS2 name and parameters; b: count the car on the
-// road): of the crossing's other roads with a lane to drive in the one with the fewest cars (at random among the ones
-// not full), the lane the car takes there and the turn signal it gives, set into the driver's path. Inline: AI calls
-// the copy the budget left out of line.
-// FUNCTION: GAME 0x4b30b0
-inline bool C_traffic_car::PrepareNextDir(int index, bool b)
-{
-    std::vector<S_car_node> &path0 = elems[index]->driver->path;
-    ushort cross = path0[path0.size() - 1].road_node;
-    ushort prev = path0[path0.size() - 2].road_node;
-    C_roads *roads = act_mission->GetRoads();
-    ushort prev_idx;
-    ushort conn_idx[4];
-    ushort order[3];
-    ushort pos;
-    float angle[4];
-    S_vector2 dir;
-    S_vector2 v;
-    float ratio[4];
-    dir = S_vector2(roads->crossings[cross].pos.x - roads->nodes[prev & NEARNODE_INDEX].pos.x,
-                    roads->crossings[cross].pos.z - roads->nodes[prev & NEARNODE_INDEX].pos.z);
-    int n = 0;
-    for (int i = 0; i < 4; i++)
-    {
-        if (roads->crossings[cross].lanes[i].cross != NEARNODE_NONE && roads->crossings[cross].conns[i] != prev &&
-            roads->crossings[cross].conns[i] != NEARNODE_NONE)
-        {
-            int count = 0;
-            for (int j = 0; j < 4; j++)
-            {
-                if (roads->crossings[cross].lanes[i].lane[j].type == 2)
-                    count++;
-            }
-            if (count)
-            {
-                conn_idx[n] = i;
-                v = S_vector2(
-                    roads->nodes[roads->crossings[cross].conns[i] & NEARNODE_INDEX].pos.x -
-                        roads->crossings[cross].pos.x,
-                    roads->nodes[roads->crossings[cross].conns[i] & NEARNODE_INDEX].pos.z -
-                        roads->crossings[cross].pos.z);
-                angle[n] = AngleTo2(v, dir);
-                int used = roads->crossings[cross].lanes[i].count + 1;
-                int capacity = roads->crossings[cross].lanes[i].capacity;
-                if (used > capacity)
-                    ratio[n] = (float)used / capacity;
-                else
-                    ratio[n] = 0;
-                if (i > 0)
-                {
-                    int j;
-                    for (j = n; j--;)
-                    {
-                        if (ratio[order[j]] <= ratio[n])
-                            break;
-                    }
-                    pos = j + 1;
-                    for (int k = n; k > pos; k--)
-                        order[k] = order[k - 1];
-                    order[pos] = n;
-                }
-                else
-                    order[0] = 0;
-                n++;
-            }
-        }
-        else if (roads->crossings[cross].conns[i] == prev)
-            prev_idx = i;
-    }
-    if (n == 0)
-    {
-        int k;
-        for (k = 4; k--;)
-        {
-            if (roads->crossings[cross].conns[k] == prev)
-                break;
-        }
-        int count = 0;
-        elems[index]->driver->unknown_188 = k;
-        int lane = elems[index]->driver->path[elems[index]->driver->path.size() - 1].cur_lane;
-        S_road_lanes &rl = roads->crossings[cross].lanes[k];
-        for (int j = 0; j < 4; j++)
-        {
-            if (rl.lane[j].type == 2)
-                count++;
-        }
-        if (lane > count - 1)
-            lane = count - 1;
-        elems[index]->driver->unknown_184 = lane;
-        if (b)
-            roads->crossings[cross].lanes[elems[index]->driver->unknown_188].count++;
-        return true;
-    }
-    int z;
-    for (z = 0; z < n; z++)
-    {
-        if (ratio[order[z]] > 0.0f)
-            break;
-    }
-    int choice;
-    if (z == 0)
-        choice = order[0];
-    else
-        choice = order[rand() % z];
-    ushort conn = conn_idx[choice];
-    int count = 0;
-    elems[index]->driver->unknown_188 = conn;
-    int lane = elems[index]->driver->path[elems[index]->driver->path.size() - 1].cur_lane;
-    int lane_list[4];
-    S_road_lanes &rl2 = roads->crossings[cross].lanes[conn];
-    for (int j = 0; j < 4; j++)
-    {
-        if (rl2.lane[j].type == 2)
-            lane_list[count++] = j;
-    }
-    int score = 0;
-    if (n == 3)
-    {
-        for (int j = n; j--;)
-        {
-            if (j != choice)
-            {
-                if (angle[choice] <= angle[j])
-                    score--;
-                if (angle[choice] >= angle[j])
-                    score++;
-            }
-        }
-    }
-    else if (n == 2)
-    {
-        int other = 1 - choice;
-        if (fabs(angle[choice]) > fabs(angle[other]))
-            score = angle[choice] > angle[other] ? 1 : -1;
-        else if (fabs(fabs(angle[choice]) - fabs(angle[other])) < 0.35f)
-            score = angle[choice] > 0.0f ? 1 : -1;
-    }
-    if (score > 0)
-    {
-        int l = 3;
-        if (elems[index]->driver->path[elems[index]->driver->path.size() - 1].num_type2 - 1 < 3)
-        {
-            l = elems[index]->driver->path[elems[index]->driver->path.size() - 1].num_type2 - 1;
-            if (l < 0)
-                l = 0;
-        }
-        elems[index]->driver->path[elems[index]->driver->path.size() - 2].cur_lane = l;
-        elems[index]->driver->path[elems[index]->driver->path.size() - 1].cur_lane = l;
-        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_58 =
-            &roads->crossings[cross].lanes[prev_idx]
-                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[l]].count[1];
-        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_5c =
-            &roads->crossings[cross].lanes[prev_idx]
-                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[l]].count[0];
-        lane = 3;
-        elems[index]->driver->unknown_19c &= ~DRIVER19C_TURN_LEFT;
-        elems[index]->driver->unknown_19c |= DRIVER19C_TURN_RIGHT;
-    }
-    else if (score < 0)
-    {
-        lane = 0;
-        elems[index]->driver->path[elems[index]->driver->path.size() - 2].cur_lane = 0;
-        elems[index]->driver->path[elems[index]->driver->path.size() - 1].cur_lane = 0;
-        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_58 =
-            &roads->crossings[cross].lanes[prev_idx]
-                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[0]].count[1];
-        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_5c =
-            &roads->crossings[cross].lanes[prev_idx]
-                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[0]].count[0];
-        elems[index]->driver->unknown_19c &= ~DRIVER19C_TURN_RIGHT;
-        elems[index]->driver->unknown_19c |= DRIVER19C_TURN_LEFT;
-    }
-    else
-    {
-        elems[index]->driver->unknown_19c &= ~DRIVER19C_TURN_RIGHT;
-        elems[index]->driver->unknown_19c &= ~DRIVER19C_TURN_LEFT;
-        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_58 =
-            &roads->crossings[cross].lanes[prev_idx]
-                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[lane]].count[1];
-        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_5c =
-            &roads->crossings[cross].lanes[prev_idx]
-                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[lane]].count[0];
-        if (elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[lane] > lane_list[lane] &&
-            count - 1 > lane)
-        {
-            for (int k = lane + 1; k < count; k++)
-            {
-                if (elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[lane] == lane_list[k])
-                {
-                    lane = k;
-                    break;
-                }
-            }
-        }
-    }
-    if (lane > count - 1)
-        lane = count - 1;
-    elems[index]->driver->unknown_184 = lane;
-    if (b)
-        roads->crossings[cross].lanes[elems[index]->driver->unknown_188].count++;
-    return true;
 }
 
 // The traffic's car comes alive (PS2 ActivateElems): a free slot of elems, a car from the external list or the pool of
@@ -1476,7 +1274,7 @@ inline bool C_traffic_car::FindNodesIndex(ushort &node, ushort &crossing, int &d
 // heading points to and, past it, the node and crossing the car comes to next, false for none (PS2 name and parameters;
 // PS2's returns void). FindNodesIndex (PS2's) is inlined.
 // FUNCTION: GAME 0x4af1c0
-inline bool C_traffic_car::GetNewPosInfo(ushort &node, ushort &crossing)
+bool C_traffic_car::GetNewPosInfo(ushort &node, ushort &crossing)
 {
     ushort near_node = roads->GetNearNode(cam_pos) & NEARNODE_INDEX;
     S_vector from = roads->nodes[near_node].pos;
@@ -1521,7 +1319,7 @@ inline bool C_traffic_car::GetNewPosInfo(ushort &node, ushort &crossing)
 // camera: crossing becomes the last one and dir the road it was entered by, false for none (PS2 name and parameters;
 // PS2's returns void and counts 300 turns)
 // FUNCTION: GAME 0x4af6a0
-inline bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
+bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
 {
     std::vector<ushort> visited;
     visited.insert(visited.end(), crossing);
@@ -2533,6 +2331,209 @@ void C_traffic_car::AI(uint time)
 
 
 
+// The next road of an element's car at the crossing it drives to (PS2 name and parameters; b: count the car on the
+// road): of the crossing's other roads with a lane to drive in the one with the fewest cars (at random among the ones
+// not full), the lane the car takes there and the turn signal it gives, set into the driver's path. AI's (on the PC
+// after it: PS2's ActivateElems calls it too, where the PC's has the same code written out).
+// FUNCTION: GAME 0x4b30b0
+bool C_traffic_car::PrepareNextDir(int index, bool b)
+{
+    std::vector<S_car_node> &path0 = elems[index]->driver->path;
+    ushort cross = path0[path0.size() - 1].road_node;
+    ushort prev = path0[path0.size() - 2].road_node;
+    C_roads *roads = act_mission->GetRoads();
+    ushort prev_idx;
+    ushort conn_idx[4];
+    ushort order[3];
+    ushort pos;
+    float angle[4];
+    S_vector2 dir;
+    S_vector2 v;
+    float ratio[4];
+    dir = S_vector2(roads->crossings[cross].pos.x - roads->nodes[prev & NEARNODE_INDEX].pos.x,
+                    roads->crossings[cross].pos.z - roads->nodes[prev & NEARNODE_INDEX].pos.z);
+    int n = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        if (roads->crossings[cross].lanes[i].cross != NEARNODE_NONE && roads->crossings[cross].conns[i] != prev &&
+            roads->crossings[cross].conns[i] != NEARNODE_NONE)
+        {
+            int count = 0;
+            for (int j = 0; j < 4; j++)
+            {
+                if (roads->crossings[cross].lanes[i].lane[j].type == 2)
+                    count++;
+            }
+            if (count)
+            {
+                conn_idx[n] = i;
+                v = S_vector2(
+                    roads->nodes[roads->crossings[cross].conns[i] & NEARNODE_INDEX].pos.x -
+                        roads->crossings[cross].pos.x,
+                    roads->nodes[roads->crossings[cross].conns[i] & NEARNODE_INDEX].pos.z -
+                        roads->crossings[cross].pos.z);
+                angle[n] = AngleTo2(v, dir);
+                int used = roads->crossings[cross].lanes[i].count + 1;
+                int capacity = roads->crossings[cross].lanes[i].capacity;
+                if (used > capacity)
+                    ratio[n] = (float)used / capacity;
+                else
+                    ratio[n] = 0;
+                if (i > 0)
+                {
+                    int j;
+                    for (j = n; j--;)
+                    {
+                        if (ratio[order[j]] <= ratio[n])
+                            break;
+                    }
+                    pos = j + 1;
+                    for (int k = n; k > pos; k--)
+                        order[k] = order[k - 1];
+                    order[pos] = n;
+                }
+                else
+                    order[0] = 0;
+                n++;
+            }
+        }
+        else if (roads->crossings[cross].conns[i] == prev)
+            prev_idx = i;
+    }
+    if (n == 0)
+    {
+        int k;
+        for (k = 4; k--;)
+        {
+            if (roads->crossings[cross].conns[k] == prev)
+                break;
+        }
+        int count = 0;
+        elems[index]->driver->unknown_188 = k;
+        int lane = elems[index]->driver->path[elems[index]->driver->path.size() - 1].cur_lane;
+        S_road_lanes &rl = roads->crossings[cross].lanes[k];
+        for (int j = 0; j < 4; j++)
+        {
+            if (rl.lane[j].type == 2)
+                count++;
+        }
+        if (lane > count - 1)
+            lane = count - 1;
+        elems[index]->driver->unknown_184 = lane;
+        if (b)
+            roads->crossings[cross].lanes[elems[index]->driver->unknown_188].count++;
+        return true;
+    }
+    int z;
+    for (z = 0; z < n; z++)
+    {
+        if (ratio[order[z]] > 0.0f)
+            break;
+    }
+    int choice;
+    if (z == 0)
+        choice = order[0];
+    else
+        choice = order[rand() % z];
+    ushort conn = conn_idx[choice];
+    int count = 0;
+    elems[index]->driver->unknown_188 = conn;
+    int lane = elems[index]->driver->path[elems[index]->driver->path.size() - 1].cur_lane;
+    int lane_list[4];
+    S_road_lanes &rl2 = roads->crossings[cross].lanes[conn];
+    for (int j = 0; j < 4; j++)
+    {
+        if (rl2.lane[j].type == 2)
+            lane_list[count++] = j;
+    }
+    int score = 0;
+    if (n == 3)
+    {
+        for (int j = n; j--;)
+        {
+            if (j != choice)
+            {
+                if (angle[choice] <= angle[j])
+                    score--;
+                if (angle[choice] >= angle[j])
+                    score++;
+            }
+        }
+    }
+    else if (n == 2)
+    {
+        int other = 1 - choice;
+        if (fabs(angle[choice]) > fabs(angle[other]))
+            score = angle[choice] > angle[other] ? 1 : -1;
+        else if (fabs(fabs(angle[choice]) - fabs(angle[other])) < 0.35f)
+            score = angle[choice] > 0.0f ? 1 : -1;
+    }
+    if (score > 0)
+    {
+        int l = 3;
+        if (elems[index]->driver->path[elems[index]->driver->path.size() - 1].num_type2 - 1 < 3)
+        {
+            l = elems[index]->driver->path[elems[index]->driver->path.size() - 1].num_type2 - 1;
+            if (l < 0)
+                l = 0;
+        }
+        elems[index]->driver->path[elems[index]->driver->path.size() - 2].cur_lane = l;
+        elems[index]->driver->path[elems[index]->driver->path.size() - 1].cur_lane = l;
+        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_58 =
+            &roads->crossings[cross].lanes[prev_idx]
+                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[l]].count[1];
+        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_5c =
+            &roads->crossings[cross].lanes[prev_idx]
+                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[l]].count[0];
+        lane = 3;
+        elems[index]->driver->unknown_19c &= ~DRIVER19C_TURN_LEFT;
+        elems[index]->driver->unknown_19c |= DRIVER19C_TURN_RIGHT;
+    }
+    else if (score < 0)
+    {
+        lane = 0;
+        elems[index]->driver->path[elems[index]->driver->path.size() - 2].cur_lane = 0;
+        elems[index]->driver->path[elems[index]->driver->path.size() - 1].cur_lane = 0;
+        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_58 =
+            &roads->crossings[cross].lanes[prev_idx]
+                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[0]].count[1];
+        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_5c =
+            &roads->crossings[cross].lanes[prev_idx]
+                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[0]].count[0];
+        elems[index]->driver->unknown_19c &= ~DRIVER19C_TURN_RIGHT;
+        elems[index]->driver->unknown_19c |= DRIVER19C_TURN_LEFT;
+    }
+    else
+    {
+        elems[index]->driver->unknown_19c &= ~DRIVER19C_TURN_RIGHT;
+        elems[index]->driver->unknown_19c &= ~DRIVER19C_TURN_LEFT;
+        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_58 =
+            &roads->crossings[cross].lanes[prev_idx]
+                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[lane]].count[1];
+        elems[index]->driver->path[elems[index]->driver->path.size() - 2].unknown_5c =
+            &roads->crossings[cross].lanes[prev_idx]
+                 .lane[elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[lane]].count[0];
+        if (elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[lane] > lane_list[lane] &&
+            count - 1 > lane)
+        {
+            for (int k = lane + 1; k < count; k++)
+            {
+                if (elems[index]->driver->path[elems[index]->driver->path.size() - 2].lane[lane] == lane_list[k])
+                {
+                    lane = k;
+                    break;
+                }
+            }
+        }
+    }
+    if (lane > count - 1)
+        lane = count - 1;
+    elems[index]->driver->unknown_184 = lane;
+    if (b)
+        roads->crossings[cross].lanes[elems[index]->driver->unknown_188].count++;
+    return true;
+}
+
 // The counters of the crossing's roads a lock holds, put back (PS2 name and parameters: the element and the index of
 // its driver's lock). Inline: DeactivateElem inlines it, AI calls the copy.
 // FUNCTION: GAME 0x4b3e10
@@ -2598,10 +2599,9 @@ static inline void LockSecond(S_road_crossing *crossing, S_LOCKCROSS &lock, int 
 
 // The lanes of the crossing at a node of the car's path that the car holds while it drives through (PS2 name and
 // parameters: the element and the node's index in its driver's path): counted in the crossing's lanes and kept as a
-// lock of the driver, which ClearBlocking puts back. Only for crossings of three or four roads. Inline: AI calls the
-// copy.
+// lock of the driver, which ClearBlocking puts back. Only for crossings of three or four roads.
 // FUNCTION: GAME 0x4b3ea0
-inline void C_traffic_car::LockCrossing(int index, int i)
+void C_traffic_car::LockCrossing(int index, int i)
 {
     C_driver *driver = elems[index]->driver;
     int num_lanes = 0;

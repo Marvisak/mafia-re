@@ -19,7 +19,7 @@
 <rect class="track" x="24" y="50" width="352" height="8" rx="4"/>
 <rect class="bar" x="24" y="50" width="234.28" height="8" rx="4"/>
 <text class="muted" x="24" y="86" font-size="13">Implemented</text>
-<text x="376" y="86" font-size="13" text-anchor="end">68.47% (3,449 / 5,037)</text>
+<text x="376" y="86" font-size="13" text-anchor="end">68.49% (3,450 / 5,037)</text>
 <text class="muted" x="24" y="106" font-size="13">Accuracy</text>
-<text x="376" y="106" font-size="13" text-anchor="end">97.20%</text>
+<text x="376" y="106" font-size="13" text-anchor="end">97.17%</text>
 </svg>
