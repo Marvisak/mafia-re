@@ -343,16 +343,16 @@ void ShowProgress(C_chunk *chunk);
 // type: the elements' _Ucopy and _Ufill (the original kept the copies of C_animations.cpp's range), size and _Construct
 // (this file's copies)
 // TEMPLATE: GAME 0x411000
-// ?_Ucopy@?$vector@US_garage_item@@V?$allocator@US_garage_item@@@std@@@std@@IAEPAUS_garage_item@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_actor_sound_buffer@C_mission@@V?$allocator@US_actor_sound_buffer@C_mission@@@std@@@std@@IAEPAUS_actor_sound_buffer@C_mission@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x411040
-// ?_Ufill@?$vector@US_garage_item@@V?$allocator@US_garage_item@@@std@@@std@@IAEXPAUS_garage_item@@IABU3@@Z
+// ?_Ufill@?$vector@US_actor_sound_buffer@C_mission@@V?$allocator@US_actor_sound_buffer@C_mission@@@std@@@std@@IAEXPAUS_actor_sound_buffer@C_mission@@IABU34@@Z
 
 // TEMPLATE: GAME 0x5470a0
 // ?size@?$vector@US_con_register@@V?$allocator@US_con_register@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x5490b0
-// ?_Construct@std@@YIXPAUS_con_register@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_actor_sound_buffer@C_mission@@ABU23@@Z
 
 // What OpenBin calls out of line, its inline budget spent: the frames' map's destructor, operator[] and insert, its
 // tree's functions and the pair's, and the frames' vector's push_back, this file's copies; the 8-byte elements'
@@ -370,7 +370,7 @@ void ShowProgress(C_chunk *chunk);
 // ??A?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAEAAPAVI3D_frame@@ABVC_str@@@Z
 
 // TEMPLATE: GAME 0x548040
-// ?insert@?$vector@US_DYN_COLL_SETTINGS@@V?$allocator@US_DYN_COLL_SETTINGS@@@std@@@std@@QAEPAUS_DYN_COLL_SETTINGS@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_cache_model_one@@V?$allocator@US_cache_model_one@@@std@@@std@@QAEPAUS_cache_model_one@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x5481f0
 // ?insert@?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAE?AU?$pair@Viterator@?$_Tree@VC_str@@U?$pair@$$CBVC_str@@PAVI3D_frame@@@std@@U_Kfn@?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3282db0e2
