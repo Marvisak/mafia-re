@@ -200,6 +200,11 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 // Open: the rest differs in registers and in which later calls each copy inlines (the anim cache's second erase
 // copies through S_itm's assignment and calls _Destroy, the original calls std::copy and destroys through ??_G): the
 // model cache's 86%, the sound cache's 64%, the anim cache's 79%.
+// Open: where Open or Create is inlined, the original keeps an unwind state for Match's C_str temporary in some objects
+// and not in others: Match declared throw() drops it everywhere, which gives C_car::CarExplosion (67 -> 93%) but costs
+// C_mission::OpenBin, C_rail_generator::GameInit and C_player::AI_walk (11 to 16 points each). So it is per object,
+// most likely whether VC6 already knows Match's out-of-line callees can't throw there (their copies compiled before
+// the caller, which /YX decides).
 template<class T>
 LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
     void *reserved)
