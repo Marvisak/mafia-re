@@ -343,10 +343,10 @@ void ShowProgress(C_chunk *chunk);
 // type: the elements' _Ucopy and _Ufill (the original kept the copies of C_animations.cpp's range), size and _Construct
 // (this file's copies)
 // TEMPLATE: GAME 0x411000
-// ?_Ucopy@?$vector@US_Telephone@C_game@@V?$allocator@US_Telephone@C_game@@@std@@@std@@IAEPAUS_Telephone@C_game@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@Uai_substate_lock@@V?$allocator@Uai_substate_lock@@@std@@@std@@IAEPAUai_substate_lock@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x411040
-// ?_Ufill@?$vector@US_Telephone@C_game@@V?$allocator@US_Telephone@C_game@@@std@@@std@@IAEXPAUS_Telephone@C_game@@IABU34@@Z
+// ?_Ufill@?$vector@Uai_substate_lock@@V?$allocator@Uai_substate_lock@@@std@@@std@@IAEXPAUai_substate_lock@@IABU3@@Z
 
 // TEMPLATE: GAME 0x5470a0
 // ?size@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@QBEIXZ
@@ -361,7 +361,7 @@ void ShowProgress(C_chunk *chunk);
 // ??1?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAE@XZ
 
 // TEMPLATE: GAME 0x546d30
-// ?push_back@?$vector@US_anim_model@C_mission@@V?$allocator@US_anim_model@C_mission@@@std@@@std@@QAEXABUS_anim_model@C_mission@@@Z
+// ?push_back@?$vector@US_instruction@C_program@@V?$allocator@US_instruction@C_program@@@std@@@std@@QAEXABUS_instruction@C_program@@@Z
 
 // TEMPLATE: GAME 0x546ef0
 // ?push_back@?$vector@PAVI3D_frame@@V?$allocator@PAVI3D_frame@@@std@@@std@@QAEXABQAVI3D_frame@@@Z
@@ -370,7 +370,7 @@ void ShowProgress(C_chunk *chunk);
 // ??A?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAEAAPAVI3D_frame@@ABVC_str@@@Z
 
 // TEMPLATE: GAME 0x548040
-// ?insert@?$vector@US_car_snd@@V?$allocator@US_car_snd@@@std@@@std@@QAEPAUS_car_snd@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_DYN_COLL_SETTINGS@@V?$allocator@US_DYN_COLL_SETTINGS@@@std@@@std@@QAEPAUS_DYN_COLL_SETTINGS@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x5481f0
 // ?insert@?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAE?AU?$pair@Viterator@?$_Tree@VC_str@@U?$pair@$$CBVC_str@@PAVI3D_frame@@@std@@U_Kfn@?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3282db0e2

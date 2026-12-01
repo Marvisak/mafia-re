@@ -54,7 +54,7 @@
 0x00404290  100.00%   std::copy_backward(struct S_cache_base_block *, struct S_cache_base_block *, struct S_cache_base_block *)
 0x00404440  100.00%   std::fill(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set const &)
 0x004045f0  100.00%   std::copy_backward(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set *)
-0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
+0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
 0x00404810  100.00%   std::_Construct(struct S_cache_model_inbb *, struct S_cache_model_inbb const &)
 0x00404830  100.00%   std::_Construct(struct ai_group_member *, struct ai_group_member const &)
 0x00404840  100.00%   std::_Construct(struct S_cache_base_block *, struct S_cache_base_block const &)
@@ -127,9 +127,9 @@
 0x00409210  100.00%   C_actor::GetMaterialID
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
-0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
-0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
-0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
+0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
+0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
+0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
 0x00409360  missing   $CRT_CPP_Initializer(9)
 0x00409390  stub      C_airplane::C_airplane
 0x00409500  100.00%   C_airplane::`scalar deleting destructor'
@@ -1081,7 +1081,7 @@
 0x00498a70  100.00%   C_railway::GetMaterialID
 0x00498a80  100.00%   C_railway::GetActorSpeed
 0x00498f60  100.00%   std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::_Ucopy
-0x00499020  100.00%   std::copy(struct S_rail_light *, struct S_rail_light *, struct S_rail_light *)
+0x00499020  100.00%   std::copy(struct S_sound_group *, struct S_sound_group *, struct S_sound_group *)
 0x00499050  100.00%   std::_Construct(float *, float const &)
 0x00499060  missing   $CRT_CPP_Initializer(77)
 0x00499090  50.00%    $CRT_CPP_Initializer(78)
@@ -1225,35 +1225,35 @@
 0x004ab130  100.00%   C_actor::DuplicateFrom
 0x004ab140  93.44%    C_traffic_car::DeactivateElem
 0x004ab900  100.00%   C_traffic_car::S_ELEMENT::~S_ELEMENT
-0x004ab910  20.89%    C_traffic_car::ActivateElems
-0x004af150  missing   Unknown FUNCTION
-0x004af1c0  67.60%    C_traffic_car::GetNewPosInfo
-0x004af6a0  40.00%    C_traffic_car::FindLastCrossing
-0x004afc40  31.24%    C_traffic_car::AI
-0x004b30b0  80.06%    C_traffic_car::PrepareNextDir
+0x004ab910  20.26%    C_traffic_car::ActivateElems
+0x004af150  100.00%   S_vector2::Intersection
+0x004af1c0  100.00%   C_traffic_car::GetNewPosInfo
+0x004af6a0  40.26%    C_traffic_car::FindLastCrossing
+0x004afc40  50.24%    C_traffic_car::AI
+0x004b30b0  82.50%    C_traffic_car::PrepareNextDir
 0x004b3e10  missing   Unknown FUNCTION
 0x004b3ea0  26.16%    C_traffic_car::LockCrossing
 0x004b5270  100.00%   C_traffic_car::Update
-0x004b54a0  61.89%    C_traffic_car::GameInit
+0x004b54a0  62.77%    C_traffic_car::GameInit
 0x004b8000  100.00%   C_traffic_car::S_ELEMENT::S_ELEMENT
 0x004b8010  93.57%    C_traffic_car::GameDone
 0x004b8480  100.00%   C_traffic_car::Corovacka
 0x004b8540  100.00%   C_traffic_car::GetParkingCars
 0x004b8550  100.00%   C_traffic_car::ChodDoRici
-0x004b8940  68.59%    C_traffic_car::HulaaaaaMuf
+0x004b8940  76.92%    C_traffic_car::HulaaaaaMuf
 0x004b9460  100.00%   C_traffic_car::CoDelasTyCuraku
 0x004b94d0  100.00%   C_traffic_car::CoDelasTyCuraku1
 0x004b9560  100.00%   C_traffic_car::ChlupatejVystrik
 0x004b9580  100.00%   C_traffic_car::MafianVystrik
 0x004b95a0  80.49%    C_traffic_car::Krles
-0x004ba300  42.57%    C_traffic_car::SebraliMiKaaaruSvine
+0x004ba300  83.84%    C_traffic_car::SebraliMiKaaaruSvine
 0x004ba930  100.00%   C_traffic_car::GetBridgeCarCount
 0x004ba9c0  100.00%   C_traffic_car::IsPossibleColl
 0x004baad0  100.00%   C_traffic_car::Hit
 0x004bad30  100.00%   C_traffic_car::ChcesMeSejmout
 0x004bad80  100.00%   C_traffic_car::TakATedSiVasKupim_Vsecky
 0x004badd0  100.00%   C_traffic_car::DostalJsemRanuKachlou
-0x004baec0  73.64%    C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu
+0x004baec0  76.48%    C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu
 0x004bbe90  100.00%   C_traffic_car::VypraskeeeKaaaru
 0x004bc150  100.00%   C_traffic_car::SaveGameGetSize
 0x004bc160  100.00%   C_traffic_car::SaveGameSave
@@ -2833,7 +2833,7 @@
 0x005bc840  100.00%   std::copy(struct C_game::S_frame_placement *, struct C_game::S_frame_placement *, struct C_game::S_frame_placement *)
 0x005bc870  100.00%   std::copy(struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *)
 0x005bc8d0  100.00%   std::copy(struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *)
-0x005bc900  100.00%   std::copy(struct C_game::S_i_show_fade *, struct C_game::S_i_show_fade *, struct C_game::S_i_show_fade *)
+0x005bc900  100.00%   std::copy(struct S_GameItem *, struct S_GameItem *, struct S_GameItem *)
 0x005bc940  100.00%   std::_Construct(struct C_game::S_RoadBlock *, struct C_game::S_RoadBlock const &)
 0x005bc9e0  100.00%   std::_Construct(struct S_seagull *, struct S_seagull const &)
 0x005bca00  100.00%   std::_Construct(struct G_CameraPushPop *, struct G_CameraPushPop const &)

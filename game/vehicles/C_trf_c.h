@@ -7,6 +7,7 @@ class C_car;
 class C_driver;
 class C_human;
 class C_roads;
+struct S_car_node;
 class I3D_model;
 
 // The versions of C_traffic_car's data (LoadData reads 4 and 5) and of its savegame (the names are ours)
@@ -96,7 +97,9 @@ public:
     virtual void NetDirect(uint time);
     // PS2 names, the parameters' types PS2's (their names ours)
     void DeactivateElem(int index, bool b);
+    bool CheckCameraDistance(int index, const S_vector &pos);
     bool ActivateElems(bool b, int index);
+    void SetupLanes(std::vector<S_car_node> *path, C_roads *rn, int slot, int lane_choice);
     bool PrepareNextDir(int index, bool b);
     bool GetNewPosInfo(ushort &node, ushort &crossing);
     bool FindLastCrossing(ushort &crossing, int &dir);
@@ -181,7 +184,7 @@ public:
     uchar unknown_25c[4];               // 0x25c, GameInit writes a byte
     uint unknown_260;                   // 0x260, a time in ms, which AI counts to 350
     uchar unknown_264[4];               // 0x264
-    int unknown_268;                    // 0x268, a time in ms
+    uint unknown_268;                    // 0x268, a time in ms
 
     // The class's statics (PS2 names), the counts ChlupatejVystrik and MafianVystrik count down
     static int chlupac_count;
