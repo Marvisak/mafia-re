@@ -1895,214 +1895,187 @@ void C_traffic_car::AI(uint time)
                     elems[i]->car->LockVehicle(true);
                 }
             }
-        if (flag)
-        {
-            if (!elems[i]->unknown_14e && !elems[i]->police && !elems[i]->unknown_14f &&
-                !elems[i]->mafia)
+            if (flag)
             {
-                C_driver *drv = elems[i]->driver;
-                if (!(drv->unknown_1d8 & DRIVER1D8_UNKNOWN_2) && !(drv->unknown_19c & DRIVER19C_UNKNOWN_2))
+                if (!elems[i]->unknown_14e && !elems[i]->police && !elems[i]->unknown_14f &&
+                    !elems[i]->mafia)
                 {
-                    S_car_node *node = &drv->path[drv->next_node];
-                    if (drv->path[drv->next_node].cur_lane == drv->path[drv->next_node - 1].cur_lane &&
-                        (node->road_node & NEARNODE_FLAG) &&
-                        (drv->path[drv->next_node - 1].road_node & NEARNODE_FLAG) &&
-                        node->cur_lane < node->num_lanes - 1 &&
-                        node->lanes->lane[node->lane[node->cur_lane + 1]].type == 3)
+                    C_driver *drv = elems[i]->driver;
+                    if (!(drv->unknown_1d8 & DRIVER1D8_UNKNOWN_2) && !(drv->unknown_19c & DRIVER19C_UNKNOWN_2))
                     {
-                        S_vector d(node->pos[node->cur_lane].x - car_pos.x, node->pos[node->cur_lane].y - car_pos.y,
-                            node->pos[node->cur_lane].z - car_pos.z);
-                        float sq = d.Dot(d);
-                        float dist;
-                        if (IsMrgZeroLess(sq))
-                            dist = 0.0f;
-                        else if (fabs(sq - 1.0f) < MRG_ZERO)
-                            dist = 1.0f;
-                        else
-                            dist = (float)sqrt(sq);
-                        if (dist > 25.0f)
+                        S_car_node *node = &drv->path[drv->next_node];
+                        if (drv->path[drv->next_node].cur_lane == drv->path[drv->next_node - 1].cur_lane &&
+                            (node->road_node & NEARNODE_FLAG) &&
+                            (drv->path[drv->next_node - 1].road_node & NEARNODE_FLAG) &&
+                            node->cur_lane < node->num_lanes - 1 &&
+                            node->lanes->lane[node->lane[node->cur_lane + 1]].type == 3)
                         {
-                            elems[i]->driver->unknown_1d4 = (rand() % 40 + 20) * dist * 0.01f;
-                            if (elems[i]->driver->unknown_1d4 < 25.0f)
-                                elems[i]->driver->unknown_1d4 = 25.0f;
-                            node->cur_lane++;
-                            flag = false;
-                            elems[i]->driver->unknown_1d8 |= DRIVER1D8_UNKNOWN_2;
-                            unknown_268 = 0;
+                            S_vector d(node->pos[node->cur_lane].x - car_pos.x, node->pos[node->cur_lane].y - car_pos.y,
+                                node->pos[node->cur_lane].z - car_pos.z);
+                            float sq = d.Dot(d);
+                            float dist;
+                            if (IsMrgZeroLess(sq))
+                                dist = 0.0f;
+                            else if (fabs(sq - 1.0f) < MRG_ZERO)
+                                dist = 1.0f;
+                            else
+                                dist = (float)sqrt(sq);
+                            if (dist > 25.0f)
+                            {
+                                elems[i]->driver->unknown_1d4 = (rand() % 40 + 20) * dist * 0.01f;
+                                if (elems[i]->driver->unknown_1d4 < 25.0f)
+                                    elems[i]->driver->unknown_1d4 = 25.0f;
+                                node->cur_lane++;
+                                flag = false;
+                                elems[i]->driver->unknown_1d8 |= DRIVER1D8_UNKNOWN_2;
+                                unknown_268 = 0;
+                            }
                         }
                     }
                 }
             }
-        }
-        S_ELEMENT *elem = elems[i];
-        C_driver *drv = elem->driver;
-        if (drv->flags & DRIVER_FLAGS_UNKNOWN_2)
-        {
-            int n;
-            for (n = drv->lock_crosses.size(); n;)
-                ClearBlocking(i, --n);
-            elems[i]->driver->lock_crosses.clear();
-            elems[i]->car->SetMainLights(false);
-        }
-        else
-        {
-            int next = drv->next_node;
-            int first = next - 1;
-            int last = drv->unknown_1bc;
-            std::vector<S_car_node> &path = drv->path;
-            ushort locks[6];
-            int count;
-            if (first < 0)
-                first = 0;
-            if (first > path.size() - 1)
-                goto ai2_done;
-            if (last > path.size() - 1)
-                goto ai2_done;
-            if (last < first)
-                goto ai2_done;
-            int limit = last;
-            if (elem->car->speed < 0.5f && path.size() > last + 1)
-                limit = last + 1;
-            if (drv->unknown_1c0 < 0.001f)
+            S_ELEMENT *elem = elems[i];
+            C_driver *drv = elem->driver;
+            if (drv->flags & DRIVER_FLAGS_UNKNOWN_2)
             {
-                int lane = 4;
-                int num_cross;
-                if (path[first].unknown_54)
+                int n;
+                for (n = drv->lock_crosses.size(); n;)
+                    ClearBlocking(i, --n);
+                elems[i]->driver->lock_crosses.clear();
+                elems[i]->car->SetMainLights(false);
+            }
+            else
+            {
+                int next = drv->next_node;
+                int first = next - 1;
+                int last = drv->unknown_1bc;
+                std::vector<S_car_node> &path = drv->path;
+                ushort locks[6];
+                int count;
+                if (first < 0)
+                    first = 0;
+                if (first > path.size() - 1)
+                    goto ai2_done;
+                if (last > path.size() - 1)
+                    goto ai2_done;
+                if (last < first)
+                    goto ai2_done;
+                int limit = last;
+                if (elem->car->speed < 0.5f && path.size() > last + 1)
+                    limit = last + 1;
+                if (drv->unknown_1c0 < 0.001f)
                 {
-                    for (int j = next; j <= limit; j++)
+                    int lane = 4;
+                    int num_cross;
+                    if (path[first].unknown_54)
                     {
-                        if (!(path[j].road_node & NEARNODE_FLAG))
+                        for (int j = next; j <= limit; j++)
                         {
-                            S_road_crossing *cr = &roads->crossings[path[j].road_node];
-                            if (path.size() == j + 1)
-                                lane = drv->unknown_188;
-                            else
+                            if (!(path[j].road_node & NEARNODE_FLAG))
                             {
-                                for (lane = 4; lane--;)
+                                S_road_crossing *cr = &roads->crossings[path[j].road_node];
+                                if (path.size() == j + 1)
+                                    lane = drv->unknown_188;
+                                else
                                 {
-                                    if (cr->conns[lane] == path[j + 1].road_node)
-                                        break;
+                                    for (lane = 4; lane--;)
+                                    {
+                                        if (cr->conns[lane] == path[j + 1].road_node)
+                                            break;
+                                    }
+                                    if (lane < 0)
+                                        lane = 4;
                                 }
-                                if (lane < 0)
-                                    lane = 4;
-                            }
-                            if (lane < 4 && lane >= 0)
-                            {
-                                if (j > path.size() - 1)
-                                    goto ai2_done;
-                                if (cr->lanes[lane].unknown_c)
+                                if (lane < 4 && lane >= 0)
                                 {
-                                    int e;
-                                    for (e = 4; e--;)
+                                    if (j > path.size() - 1)
+                                        goto ai2_done;
+                                    if (cr->lanes[lane].unknown_c)
                                     {
-                                        if (cr->lanes[e].cross != NEARNODE_NONE)
-                                            break;
-                                    }
-                                    int in;
-                                    for (in = 4; in--;)
-                                    {
-                                        if (cr->conns[in] == path[j - 1].road_node)
-                                            break;
-                                    }
-                                    if (e == 2)
-                                    {
-                                        int nx = in + 1;
-                                        if (nx > e)
-                                            nx = 0;
-                                        if (nx == lane)
+                                        int e;
+                                        for (e = 4; e--;)
                                         {
-                                            int p = in - 1;
-                                            if (p < 0)
-                                                p = 2;
-                                            num_cross = roads->crossings.size();
-                                            if (cr->lanes[p].cross >= num_cross)
-                                                goto ai2_done;
-                                            S_road_crossing *cr2 = &roads->crossings[cr->lanes[p].cross];
-                                            int a;
-                                            for (a = 0; a < 4; a++)
-                                            {
-                                                if (cr2->lanes[a].cross == path[j].road_node)
-                                                    break;
-                                            }
-                                            if (!cr2->lanes[a].unknown_c)
-                                                lane = 4;
-                                            else if (fabs(cr->lanes[lane].angle - PI) < 0.35f)
-                                                lane = 4;
-                                            else
-                                                lane = 0;
+                                            if (cr->lanes[e].cross != NEARNODE_NONE)
+                                                break;
                                         }
-                                        else
+                                        int in;
+                                        for (in = 4; in--;)
                                         {
-                                            int q = in + 1;
-                                            if (q > 2)
-                                                q = 0;
-                                            num_cross = roads->crossings.size();
-                                            if (cr->lanes[q].cross >= num_cross)
-                                                goto ai2_done;
-                                            S_road_crossing *cr2 = &roads->crossings[cr->lanes[q].cross];
-                                            int a;
-                                            for (a = 0; a < 4; a++)
-                                            {
-                                                if (cr2->lanes[a].cross == path[j].road_node)
-                                                    break;
-                                            }
-                                            if (!cr2->lanes[a].unknown_c)
-                                                lane = 4;
-                                            else if (fabs(cr->lanes[q].angle + cr->lanes[lane].angle - PI) < 0.35f)
-                                                lane = 4;
-                                            else
-                                                lane = 0;
+                                            if (cr->conns[in] == path[j - 1].road_node)
+                                                break;
                                         }
-                                    }
-                                    else if (e == 3)
-                                    {
-                                        int others[2];
-                                        int *po = others;
-                                        int r = in + 1;
-                                        if (r > e)
-                                            r = 0;
-                                        while (r != in)
+                                        if (e == 2)
                                         {
-                                            if (r != lane)
-                                                *po++ = r;
-                                            r++;
-                                            if (r > 3)
+                                            int nx = in + 1;
+                                            if (nx > e)
+                                                nx = 0;
+                                            if (nx == lane)
+                                            {
+                                                int p = in - 1;
+                                                if (p < 0)
+                                                    p = 2;
+                                                num_cross = roads->crossings.size();
+                                                if (cr->lanes[p].cross >= num_cross)
+                                                    goto ai2_done;
+                                                S_road_crossing *cr2 = &roads->crossings[cr->lanes[p].cross];
+                                                int a;
+                                                for (a = 0; a < 4; a++)
+                                                {
+                                                    if (cr2->lanes[a].cross == path[j].road_node)
+                                                        break;
+                                                }
+                                                if (!cr2->lanes[a].unknown_c)
+                                                    lane = 4;
+                                                else if (fabs(cr->lanes[lane].angle - PI) < 0.35f)
+                                                    lane = 4;
+                                                else
+                                                    lane = 0;
+                                            }
+                                            else
+                                            {
+                                                int q = in + 1;
+                                                if (q > 2)
+                                                    q = 0;
+                                                num_cross = roads->crossings.size();
+                                                if (cr->lanes[q].cross >= num_cross)
+                                                    goto ai2_done;
+                                                S_road_crossing *cr2 = &roads->crossings[cr->lanes[q].cross];
+                                                int a;
+                                                for (a = 0; a < 4; a++)
+                                                {
+                                                    if (cr2->lanes[a].cross == path[j].road_node)
+                                                        break;
+                                                }
+                                                if (!cr2->lanes[a].unknown_c)
+                                                    lane = 4;
+                                                else if (fabs(cr->lanes[q].angle + cr->lanes[lane].angle - PI) < 0.35f)
+                                                    lane = 4;
+                                                else
+                                                    lane = 0;
+                                            }
+                                        }
+                                        else if (e == 3)
+                                        {
+                                            int others[2];
+                                            int *po = others;
+                                            int r = in + 1;
+                                            if (r > e)
                                                 r = 0;
-                                        }
-                                        if (((in - 1) & 3) == lane)
-                                        {
-                                            num_cross = roads->crossings.size();
-                                            if (cr->lanes[others[0]].cross >= num_cross)
-                                                goto ai2_done;
-                                            S_road_crossing *cr2 = &roads->crossings[cr->lanes[others[0]].cross];
-                                            int a;
-                                            for (a = 0; a < 4; a++)
+                                            while (r != in)
                                             {
-                                                if (cr2->lanes[a].cross == path[j].road_node)
-                                                    break;
+                                                if (r != lane)
+                                                    *po++ = r;
+                                                r++;
+                                                if (r > 3)
+                                                    r = 0;
                                             }
-                                            lane = cr2->lanes[a].unknown_c ? 0 : 4;
-                                        }
-                                        else if (((in + 1) & 3) == lane)
-                                        {
-                                            num_cross = roads->crossings.size();
-                                            if (cr->lanes[others[0]].cross >= num_cross)
-                                                goto ai2_done;
-                                            S_road_crossing *cr2 = &roads->crossings[cr->lanes[others[0]].cross];
-                                            int a;
-                                            for (a = 0; a < 4; a++)
-                                            {
-                                                if (cr2->lanes[a].cross == path[j].road_node)
-                                                    break;
-                                            }
-                                            if (cr2->lanes[a].unknown_c)
-                                                lane = 0;
-                                            else
+                                            if (((in - 1) & 3) == lane)
                                             {
                                                 num_cross = roads->crossings.size();
-                                                if (cr->lanes[others[1]].cross >= num_cross)
+                                                if (cr->lanes[others[0]].cross >= num_cross)
                                                     goto ai2_done;
-                                                cr2 = &roads->crossings[cr->lanes[others[1]].cross];
+                                                S_road_crossing *cr2 = &roads->crossings[cr->lanes[others[0]].cross];
+                                                int a;
                                                 for (a = 0; a < 4; a++)
                                                 {
                                                     if (cr2->lanes[a].cross == path[j].road_node)
@@ -2110,97 +2083,125 @@ void C_traffic_car::AI(uint time)
                                                 }
                                                 lane = cr2->lanes[a].unknown_c ? 0 : 4;
                                             }
+                                            else if (((in + 1) & 3) == lane)
+                                            {
+                                                num_cross = roads->crossings.size();
+                                                if (cr->lanes[others[0]].cross >= num_cross)
+                                                    goto ai2_done;
+                                                S_road_crossing *cr2 = &roads->crossings[cr->lanes[others[0]].cross];
+                                                int a;
+                                                for (a = 0; a < 4; a++)
+                                                {
+                                                    if (cr2->lanes[a].cross == path[j].road_node)
+                                                        break;
+                                                }
+                                                if (cr2->lanes[a].unknown_c)
+                                                    lane = 0;
+                                                else
+                                                {
+                                                    num_cross = roads->crossings.size();
+                                                    if (cr->lanes[others[1]].cross >= num_cross)
+                                                        goto ai2_done;
+                                                    cr2 = &roads->crossings[cr->lanes[others[1]].cross];
+                                                    for (a = 0; a < 4; a++)
+                                                    {
+                                                        if (cr2->lanes[a].cross == path[j].road_node)
+                                                            break;
+                                                    }
+                                                    lane = cr2->lanes[a].unknown_c ? 0 : 4;
+                                                }
+                                            }
+                                            else
+                                                lane = 4;
                                         }
-                                        else
-                                            lane = 4;
                                     }
                                 }
+                                break;
                             }
-                            break;
                         }
                     }
+                    if (path[first].unknown_54 && lane >= 4 && !path[drv->next_node].semaphore_phase)
+                        goto ai2_locks;
+                    for (int n = elems[i]->driver->lock_crosses.size(); n;)
+                        ClearBlocking(i, --n);
+                    elems[i]->driver->lock_crosses.clear();
+                    goto ai2_done;
                 }
-                if (path[first].unknown_54 && lane >= 4 && !path[drv->next_node].semaphore_phase)
-                    goto ai2_locks;
-                for (int n = elems[i]->driver->lock_crosses.size(); n;)
-                    ClearBlocking(i, --n);
-                elems[i]->driver->lock_crosses.clear();
-                goto ai2_done;
-            }
-        ai2_locks:
-            count = 0;
-            if (!(drv->unknown_1c0 > 0.0f) && !path[first].unknown_54)
-                goto ai2_done;
-            for (int k = last; k >= first; k--)
-            {
-                if (path[k].road_node == NEARNODE_NONE)
-                    continue;
-                if (!(path[k].road_node & NEARNODE_FLAG))
+            ai2_locks:
+                count = 0;
+                if (!(drv->unknown_1c0 > 0.0f) && !path[first].unknown_54)
+                    goto ai2_done;
+                for (int k = last; k >= first; k--)
                 {
-                    int idx = elems[i]->driver->lock_crosses.size();
-                    while (idx--)
+                    if (path[k].road_node == NEARNODE_NONE)
+                        continue;
+                    if (!(path[k].road_node & NEARNODE_FLAG))
                     {
-                        if (path[k].road_node == elems[i]->driver->lock_crosses[idx].crossing)
-                            break;
-                    }
-                    if (idx < 0)
-                        LockCrossing(i, k);
-                    locks[count++] = path[k].road_node;
-                }
-                else if (k == last)
-                {
-                    if (k + 1 < path.size())
-                    {
-                        bool next_flag;
-                        if (k + 2 < path.size())
-                            next_flag = path[k + 2].unknown_54;
-                        else
-                            next_flag =
-                                roads->crossings[path[k + 1].road_node].lanes[elems[i]->driver->unknown_188].unknown_c;
-                        S_road_node &nd = roads->nodes[path[k].road_node & NEARNODE_INDEX];
-                        ushort nn = nd.conns[0];
-                        if (k > 0)
+                        int idx = elems[i]->driver->lock_crosses.size();
+                        while (idx--)
                         {
-                            if (nn == path[k - 1].road_node)
-                                nn = nd.conns[1];
+                            if (path[k].road_node == elems[i]->driver->lock_crosses[idx].crossing)
+                                break;
                         }
-                        else if (nn != path[k + 1].road_node)
-                            nn = nd.conns[1];
-                        if (!(nn & NEARNODE_FLAG) && path[k].unknown_54 && next_flag &&
-                            (!path[k + 1].semaphore_phase || (*path[k + 1].semaphore_phase & 4)))
+                        if (idx < 0)
+                            LockCrossing(i, k);
+                        locks[count++] = path[k].road_node;
+                    }
+                    else if (k == last)
+                    {
+                        if (k + 1 < path.size())
                         {
-                            int idx = elems[i]->driver->lock_crosses.size();
-                            while (idx--)
+                            bool next_flag;
+                            if (k + 2 < path.size())
+                                next_flag = path[k + 2].unknown_54;
+                            else
+                                next_flag =
+                                    roads->crossings[path[k + 1].road_node]
+                                         .lanes[elems[i]->driver->unknown_188].unknown_c;
+                            S_road_node &nd = roads->nodes[path[k].road_node & NEARNODE_INDEX];
+                            ushort nn = nd.conns[0];
+                            if (k > 0)
                             {
-                                if (nn == elems[i]->driver->lock_crosses[idx].crossing)
-                                    break;
+                                if (nn == path[k - 1].road_node)
+                                    nn = nd.conns[1];
                             }
-                            if (idx < 0)
-                                LockCrossing(i, k + 1);
-                            locks[count++] = nn;
+                            else if (nn != path[k + 1].road_node)
+                                nn = nd.conns[1];
+                            if (!(nn & NEARNODE_FLAG) && path[k].unknown_54 && next_flag &&
+                                (!path[k + 1].semaphore_phase || (*path[k + 1].semaphore_phase & 4)))
+                            {
+                                int idx = elems[i]->driver->lock_crosses.size();
+                                while (idx--)
+                                {
+                                    if (nn == elems[i]->driver->lock_crosses[idx].crossing)
+                                        break;
+                                }
+                                if (idx < 0)
+                                    LockCrossing(i, k + 1);
+                                locks[count++] = nn;
+                            }
                         }
                     }
                 }
-            }
-            for (int n = elems[i]->driver->lock_crosses.size(); n--;)
-            {
-                int m;
-                for (m = count; m--;)
+                for (int n = elems[i]->driver->lock_crosses.size(); n--;)
                 {
-                    if (elems[i]->driver->lock_crosses[n].crossing == locks[m])
+                    int m;
+                    for (m = count; m--;)
                     {
-                        locks[m] = locks[--count];
-                        break;
+                        if (elems[i]->driver->lock_crosses[n].crossing == locks[m])
+                        {
+                            locks[m] = locks[--count];
+                            break;
+                        }
+                    }
+                    if (m < 0)
+                    {
+                        ClearBlocking(i, n);
+                        elems[i]->driver->lock_crosses.erase(elems[i]->driver->lock_crosses.begin() + n);
                     }
                 }
-                if (m < 0)
-                {
-                    ClearBlocking(i, n);
-                    elems[i]->driver->lock_crosses.erase(elems[i]->driver->lock_crosses.begin() + n);
-                }
             }
-        }
-    ai2_done:;
+        ai2_done:;
             // 0x4b1c80: the car's lane count down where it left a crossing's lane, its lane found again
             if (elems[i]->driver->unknown_19c & DRIVER19C_UNKNOWN_10000)
             {
