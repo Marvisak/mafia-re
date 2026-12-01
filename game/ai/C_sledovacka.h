@@ -151,10 +151,10 @@ public:
 // What Init's inlined push_back calls out of line: the bridges' _Ucopy and _Ufill, folded with other vectors' of 8-byte
 // elements (the original kept g_indicators.cpp's copies)
 // TEMPLATE: GAME 0x604dd0
-// ?_Ucopy@?$vector@US_invisible_actor@C_game@@V?$allocator@US_invisible_actor@C_game@@@std@@@std@@IAEPAUS_invisible_actor@C_game@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_anim_model@C_mission@@V?$allocator@US_anim_model@C_mission@@@std@@@std@@IAEPAUS_anim_model@C_mission@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x604e00
-// ?_Ufill@?$vector@US_invisible_actor@C_game@@V?$allocator@US_invisible_actor@C_game@@@std@@@std@@IAEXPAUS_invisible_actor@C_game@@IABU34@@Z
+// ?_Ufill@?$vector@US_anim_model@C_mission@@V?$allocator@US_anim_model@C_mission@@@std@@@std@@IAEXPAUS_anim_model@C_mission@@IABU34@@Z
 
 // What Tick's second pass calls out of line, its inline budget spent: the elements' size and operator[]
 // TEMPLATE: GAME 0x4a9940
@@ -167,7 +167,7 @@ public:
 // and insert(P, n, x) (AddCarHunt's), and of the road nodes' vector its insert(P, x) (a push_back), insert(P, n, x), the
 // erase(P) of pop_back and the copy of erase's body (the last two another file's copies, which the linker kept)
 // TEMPLATE: GAME 0x4a9cb0
-// ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEPAUS_ELEMENT@C_sledovacka@@PAU34@ABU34@@Z
+// ?insert@?$vector@US_cache_model_inbb@@V?$allocator@US_cache_model_inbb@@@std@@@std@@QAEPAUS_cache_model_inbb@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x4a9f10
 // ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEXPAUS_ELEMENT@C_sledovacka@@IABU34@@Z

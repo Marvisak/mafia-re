@@ -178,7 +178,7 @@ struct STCars
     float unknown_640;            // 0x640
     float unknown_644;            // 0x644
     float unknown_648;            // 0x648
-    float unknown_64c;            // 0x64c
+    int unknown_64c;              // 0x64c, S_CARINIT::unknown_658
     int unknown_650;              // 0x650
     float unknown_654;            // 0x654
     float unknown_658;            // 0x658
@@ -862,7 +862,7 @@ public:
 // ?size@?$vector@US_CARINIT_CAR@@V?$allocator@US_CARINIT_CAR@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x42cff0
-// ?insert@?$vector@US_EXHAUST@@V?$allocator@US_EXHAUST@@@std@@@std@@QAEPAUS_EXHAUST@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@QAEPAUS_AXLE@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x42db00
 // ?insert@?$vector@US_INPOINT@C_car@@V?$allocator@US_INPOINT@C_car@@@std@@@std@@QAEXPAUS_INPOINT@C_car@@IABU34@@Z
@@ -874,7 +874,7 @@ public:
 // ?_Ufill@?$vector@US_CARINIT_CAR@@V?$allocator@US_CARINIT_CAR@@@std@@@std@@IAEXPAUS_CARINIT_CAR@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e1f0
-// ?_Construct@std@@YIXPAUS_sound_play@C_game@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_AXLE@@ABU2@@Z
 
 // Set while the scripts' RECLOADFULL plays a cutscene's record; the cars read it (the names are ours)
 extern bool record_playing;

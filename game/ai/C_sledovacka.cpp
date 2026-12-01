@@ -2265,7 +2265,7 @@ bool C_sledovacka::SaveGameLoad(void **buf)
         e.vole_mode = rec->vole_mode;
         e.timer = rec->unknown_28;
         e.timer2 = rec->unknown_2c;
-        e.car->SetUnknownC68(-1);
+        e.car->SetDetailFlags(-1);
         e.car->unknown_bc = true;
         e.driver = new C_driver;
         e.driver->SetCar(e.car);

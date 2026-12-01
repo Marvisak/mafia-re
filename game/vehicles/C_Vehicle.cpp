@@ -75,17 +75,17 @@ C_Vehicle::C_Vehicle()
     unknown_b4 = 0;
     unknown_13c = false;
     unknown_13d = false;
-    unknown_124 = 0.4f;
-    unknown_128 = 0.3f;
-    unknown_12c = 0.0f;
-    unknown_130 = 0.2f;
-    unknown_138 = 0.0f;
-    unknown_134 = 0.3f;
+    blink_on_time = 0.4f;
+    blink_off_time = 0.3f;
+    blink_timer = 0.0f;
+    indicator_steer_min = 0.2f;
+    flash_timer = 0.0f;
+    flash_period = 0.3f;
     unknown_194 = 0.0f;
     unknown_200 = 0;
     unknown_350 = 0.0f;
-    unknown_490 = false;
-    unknown_491 = false;
+    inside_view = false;
+    inside_sounds = false;
     wheel_list = NULL;
     wheels = NULL;
     frame_name = NULL;
@@ -93,70 +93,70 @@ C_Vehicle::C_Vehicle()
     callback_context = NULL;
     num_slaifs = 0x32;
     cut_time = 0.028f;
-    unknown_c68 = 0xdfff;
-    unknown_c6c = 0xdfff;
+    detail_flags = 0xdfff;
+    old_detail_flags = 0xdfff;
     unknown_c70 = 0;
     steering_linearity = 0.5f;
     unknown_19c = 0.5f;
     for (i = 0; i < 2; i++)
-        unknown_64c[i] = NULL;
-    unknown_654 = NULL;
+        engine_switch_snd_a[i] = NULL;
+    engine_nfs_snd_a = NULL;
     for (i = 0; i < 5; i++)
-        unknown_658[i] = NULL;
+        engine_snd_1_a[i] = NULL;
     for (i = 0; i < 5; i++)
-        unknown_66c[i] = NULL;
+        engine_snd_2_a[i] = NULL;
     for (i = 0; i < 5; i++)
-        unknown_680[i] = NULL;
-    unknown_694 = NULL;
-    unknown_698 = NULL;
-    unknown_69c = NULL;
-    unknown_6a0 = NULL;
-    unknown_6a4 = NULL;
+        engine_snd_reverse_a[i] = NULL;
+    idle_snd_a = NULL;
+    environment_snd_a = NULL;
+    horn_snd_a = NULL;
+    siren_snd_a = NULL;
+    handbrake_snd_a = NULL;
     for (i = 0; i < 2; i++)
-        unknown_6a8[i] = NULL;
-    unknown_6b0 = NULL;
+        gear_snd_a[i] = NULL;
+    skid_snd_a = NULL;
     unknown_6b4 = NULL;
-    unknown_6b8 = NULL;
-    unknown_6bc = NULL;
+    wheel_snd_a = NULL;
+    tyre_break_snd_a = NULL;
     i = 4;
     while (i--)
     {
-        unknown_6c0[i] = NULL;
-        unknown_6d0[i] = NULL;
+        crash_snd_1_a[i] = NULL;
+        crash_snd_2_a[i] = NULL;
     }
-    unknown_6e0 = NULL;
-    unknown_6e4 = NULL;
-    unknown_6e8 = NULL;
+    door_open_snd_a = NULL;
+    door_close_snd_a = NULL;
+    puncture_snd_a = NULL;
     for (i = 0; i < 2; i++)
-        unknown_92c[i] = NULL;
-    unknown_934 = NULL;
+        engine_switch_snd_b[i] = NULL;
+    engine_nfs_snd_b = NULL;
     unknown_938 = NULL;
     for (i = 0; i < 5; i++)
-        unknown_93c[i] = NULL;
+        engine_snd_1_b[i] = NULL;
     for (i = 0; i < 5; i++)
-        unknown_950[i] = NULL;
+        engine_snd_2_b[i] = NULL;
     for (i = 0; i < 5; i++)
-        unknown_964[i] = NULL;
-    unknown_978 = NULL;
-    unknown_97c = NULL;
-    unknown_980 = NULL;
-    unknown_984 = NULL;
-    unknown_988 = NULL;
+        engine_snd_reverse_b[i] = NULL;
+    idle_snd_b = NULL;
+    environment_snd_b = NULL;
+    horn_snd_b = NULL;
+    siren_snd_b = NULL;
+    handbrake_snd_b = NULL;
     for (i = 0; i < 2; i++)
-        unknown_98c[i] = NULL;
-    unknown_994 = NULL;
+        gear_snd_b[i] = NULL;
+    skid_snd_b = NULL;
     unknown_998 = NULL;
-    unknown_99c = NULL;
-    unknown_9a0 = NULL;
+    wheel_snd_b = NULL;
+    tyre_break_snd_b = NULL;
     i = 4;
     while (i--)
     {
-        unknown_9a4[i] = NULL;
-        unknown_9b4[i] = NULL;
+        crash_snd_1_b[i] = NULL;
+        crash_snd_2_b[i] = NULL;
     }
-    unknown_9c4 = NULL;
-    unknown_9c8 = NULL;
-    unknown_9cc = NULL;
+    door_open_snd_b = NULL;
+    door_close_snd_b = NULL;
+    puncture_snd_b = NULL;
     model_frame = NULL;
 }
 
@@ -1693,7 +1693,7 @@ void C_Vehicle::GameInit()
     lock_count = 0;
     unknown_bc = false;
     lights = 0;
-    unknown_120 = lights;
+    old_lights = lights;
     unknown_5e8 = 0x20;
     model_frame->Update();
     model_matrix = model_frame->GetMatrix();
@@ -1926,7 +1926,7 @@ void C_Vehicle::GameInit()
     {
         S_wheel *w = wheels[i];
         w->world_pos = w->frame->GetWorldPos();
-        w->unknown_16c = 0.0f;
+        w->unknown_16c = 0;
         w->flags &= ~WHEELF_UNKNOWN_10;
         w->flags &= ~WHEELF_UNKNOWN_80;
         w->flags &= ~WHEELF_COLLISION;
@@ -1943,7 +1943,7 @@ void C_Vehicle::GameInit()
         w->material = 0;
         w->unknown_1b8.Zero();
         w->unknown_1c8 = 1000.0f;
-        w->unknown_124 = 0.0f;
+        w->unknown_124 = 0;
         w->frame->SetOn(true);
         w->unknown_1cc = 0.0f;
         w->surface = 0;
@@ -2060,8 +2060,8 @@ void C_Vehicle::GameInit()
     unknown_554 = 0.0f;
     steer_max = 0.0f;
     unknown_1fa9 = false;
-    unknown_1c = 0;
-    unknown_20 = 0;
+    strip_u_l = 0.0f;
+    strip_u_r = 0.0f;
     start_timer = 0.0f;
     UpdateAxis();
     unknown_4 = 0;
@@ -3966,7 +3966,7 @@ bool C_Vehicle::SetGear(int new_gear)
     {
         if (control_mode == 1 && new_gear < 0)
             return false;
-        if (unknown_c68 & 0x4000 && unknown_1ec > 0.0f || !(unknown_c68 & 0x4000))
+        if (detail_flags & VEHDETAIL_DAMAGE && unknown_1ec > 0.0f || !(detail_flags & VEHDETAIL_DAMAGE))
         {
             if (new_gear != -1)
             {
@@ -4158,7 +4158,7 @@ bool C_Vehicle::SetEngineOn(bool on, bool immediate)
     }
     else if (on != engine_on)
     {
-        if (unknown_c68 & 0x4000)
+        if (detail_flags & VEHDETAIL_DAMAGE)
         {
             if (!on || tank_fuel > 0.02f && unknown_1b4 > 0.0f)
             {
@@ -4326,9 +4326,9 @@ void C_Vehicle::DoCollision(const void *other, float unknown, const S_vector &po
     angular_velocity -= d;
     S_vector back = -move;
     float force = impuls.Magnitude();
-    if (unknown_c68 & 0x8000)
+    if (detail_flags & VEHDETAIL_DEFORM)
         Deform(pos, back, 0.45f, force, 0, NULL);
-    if (unknown_c68 & 0x4000)
+    if (detail_flags & VEHDETAIL_DAMAGE)
     {
         DamageVehicle(force);
         if (callback_WC)
@@ -5082,22 +5082,23 @@ void C_Vehicle::AddSectorForSounds(I3D_sector *sector)
         v_sound_sector.push_back(sector);
 }
 
-// Runs the vehicle's physics for up to time milliseconds on its own, with only the flags' 1 and 0x801 for
-// unknown_c68, until it touches something (flag 2): the vehicle settles. True if it did
+// Runs the vehicle's physics for up to time milliseconds on its own, with only VEHF_UNKNOWN_1 in its flags and
+// VEHDETAIL_AXLES and VEHDETAIL_UNKNOWN_800 in its details, until it comes to rest (VEHF_UNKNOWN_2): the vehicle
+// settles. True if it did
 // FUNCTION: GAME 0x4ce960
 bool C_Vehicle::CalmVehicle(uint time)
 {
     bool calm = false;
-    int old_c68 = unknown_c68;
-    unknown_c68 = 0x801;
+    int old_details = detail_flags;
+    detail_flags = VEHDETAIL_UNKNOWN_800 | VEHDETAIL_AXLES;
     uint old_flags = vehicle_flags;
     wake_request = true;
-    vehicle_flags = 1;
+    vehicle_flags = VEHF_UNKNOWN_1;
     uint start = timeGetTime();
     while (timeGetTime() - start < time)
     {
         Tick(0x53);
-        if (vehicle_flags & 2)
+        if (vehicle_flags & VEHF_UNKNOWN_2)
         {
             calm = true;
             break;
@@ -5110,7 +5111,7 @@ bool C_Vehicle::CalmVehicle(uint time)
     SetAngularVelocity(S_vector(0.0f, 0.0f, 0.0f));
     SetVelocity(S_vector(0.0f, 0.0f, 0.0f));
     speed = 0.0f;
-    unknown_c68 = old_c68;
+    detail_flags = old_details;
     return calm;
 }
 
@@ -5186,13 +5187,13 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     state->lock_count = lock_count;
     state->unknown_f8 = unknown_f8;
     state->lights = lights;
-    state->unknown_120 = unknown_120;
-    state->unknown_124 = unknown_124;
-    state->unknown_128 = unknown_128;
-    state->unknown_12c = unknown_12c;
-    state->unknown_130 = unknown_130;
-    state->unknown_134 = unknown_134;
-    state->unknown_138 = unknown_138;
+    state->old_lights = old_lights;
+    state->blink_on_time = blink_on_time;
+    state->blink_off_time = blink_off_time;
+    state->blink_timer = blink_timer;
+    state->indicator_steer_min = indicator_steer_min;
+    state->flash_period = flash_period;
+    state->flash_timer = flash_timer;
     state->unknown_140 = unknown_140;
     state->unknown_144 = unknown_144;
     state->unknown_148 = unknown_148;
@@ -5218,8 +5219,8 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     state->sounds_enabled = sounds_enabled;
     state->unknown_434 = unknown_434;
     state->inv_inertia = inv_inertia;
-    state->unknown_490 = unknown_490;
-    state->unknown_491 = unknown_491;
+    state->inside_view = inside_view;
+    state->inside_sounds = inside_sounds;
     state->unknown_494 = unknown_494;
     state->unknown_4a0 = unknown_4a0;
     state->speed_limit = speed_limit;
@@ -5254,8 +5255,8 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     state->tank_fuel = tank_fuel;
     state->wake_request = wake_request;
     state->velocity_angle = velocity_angle;
-    state->unknown_c68 = unknown_c68;
-    state->unknown_c6c = unknown_c6c;
+    state->detail_flags = detail_flags;
+    state->old_detail_flags = old_detail_flags;
     state->force_sum = force_sum;
     state->torque_sum = torque_sum;
     state->odometer = odometer;
@@ -5271,7 +5272,7 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         I3D_frame *frame = lamps[i].frame;
         doors[i].code = CodePos(0x20, frame->GetWorldPos() * inv_model_matrix);
         doors[i].flags = lamps[i].flags;
-        doors[i].unknown_18 = lamps[i].unknown_18;
+        doors[i].health = lamps[i].health;
     }
     state->num_zones = deform_zones.size();
     uint zones_size = 18 * state->num_zones;
@@ -5418,13 +5419,13 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     lock_count = s->lock_count;
     unknown_f8 = s->unknown_f8;
     lights = s->lights;
-    unknown_120 = s->unknown_120;
-    unknown_124 = s->unknown_124;
-    unknown_128 = s->unknown_128;
-    unknown_12c = s->unknown_12c;
-    unknown_130 = s->unknown_130;
-    unknown_134 = s->unknown_134;
-    unknown_138 = s->unknown_138;
+    old_lights = s->old_lights;
+    blink_on_time = s->blink_on_time;
+    blink_off_time = s->blink_off_time;
+    blink_timer = s->blink_timer;
+    indicator_steer_min = s->indicator_steer_min;
+    flash_period = s->flash_period;
+    flash_timer = s->flash_timer;
     unknown_140 = s->unknown_140;
     unknown_144 = s->unknown_144;
     unknown_148 = s->unknown_148;
@@ -5450,8 +5451,8 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     sounds_enabled = s->sounds_enabled;
     unknown_434 = s->unknown_434;
     inv_inertia = s->inv_inertia;
-    unknown_490 = s->unknown_490;
-    unknown_491 = s->unknown_491;
+    inside_view = s->inside_view;
+    inside_sounds = s->inside_sounds;
     unknown_494 = s->unknown_494;
     unknown_4a0 = s->unknown_4a0;
     speed_limit = s->speed_limit;
@@ -5486,8 +5487,8 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     tank_fuel = s->tank_fuel;
     wake_request = s->wake_request;
     velocity_angle = s->velocity_angle;
-    unknown_c68 = s->unknown_c68;
-    unknown_c6c = s->unknown_c6c;
+    detail_flags = s->detail_flags;
+    old_detail_flags = s->old_detail_flags;
     force_sum = s->force_sum;
     torque_sum = s->torque_sum;
     odometer = s->odometer;
@@ -5518,7 +5519,7 @@ bool C_Vehicle::LoadVehicleState(void *buf)
         if (best < lamps.size())
         {
             lamps[best].flags = door[i].flags;
-            lamps[best].unknown_18 = door[i].unknown_18;
+            lamps[best].health = door[i].health;
         }
     }
 
@@ -5663,7 +5664,7 @@ static I3DENUMRET __stdcall CbEnumObj(I3D_frame *frm, uint user)
 }
 
 // Takes the first frame (user points to a frame pointer)
-// FUNCTION: GAME 0x4d0ea0
+// FUNCTION: GAME 0x4d0ea0 FOLDED
 static I3DENUMRET __stdcall CbEnumObj1(I3D_frame *frm, uint user)
 {
     *(I3D_frame **)user = frm;
@@ -5671,7 +5672,7 @@ static I3DENUMRET __stdcall CbEnumObj1(I3D_frame *frm, uint user)
 }
 
 // Collects the frames into a vector (user points to it); C_car's identical callback is folded with this
-// FUNCTION: GAME 0x4d0eb0
+// FUNCTION: GAME 0x4d0eb0 FOLDED
 static I3DENUMRET __stdcall CbEnumObj6(I3D_frame *frm, uint user)
 {
     ((std::vector<I3D_frame *> *)user)->push_back(frm);

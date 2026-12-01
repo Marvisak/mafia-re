@@ -140,6 +140,7 @@ C_car::~C_car()
 }
 
 // Takes the first frame (user points to a frame pointer); the linker folds it with C_Vehicle.cpp's copy
+// FUNCTION: GAME 0x4d0ea0 FOLDED
 static I3DENUMRET __stdcall CbEnumObj1(I3D_frame *frm, uint user)
 {
     *(I3D_frame **)user = frm;
@@ -632,34 +633,34 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
                 ff_last_steering_offset = 0;
                 driven_by_player = true;
                 for (i = 0; i < 5; i++) {
-                    if (unknown_658[i])
-                        unknown_658[i]->priority = CAR_SOUND_PRIORITY_PLAYER;
+                    if (engine_snd_1_a[i])
+                        engine_snd_1_a[i]->priority = CAR_SOUND_PRIORITY_PLAYER;
                 }
                 for (i = 0; i < 5; i++) {
-                    if (unknown_66c[i])
-                        unknown_66c[i]->priority = CAR_SOUND_PRIORITY_PLAYER;
+                    if (engine_snd_2_a[i])
+                        engine_snd_2_a[i]->priority = CAR_SOUND_PRIORITY_PLAYER;
                 }
                 for (i = 0; i < 5; i++) {
-                    if (unknown_680[i])
-                        unknown_680[i]->priority = CAR_SOUND_PRIORITY_PLAYER;
+                    if (engine_snd_reverse_a[i])
+                        engine_snd_reverse_a[i]->priority = CAR_SOUND_PRIORITY_PLAYER;
                 }
-                if (unknown_694)
-                    unknown_694->priority = CAR_SOUND_PRIORITY_PLAYER;
+                if (idle_snd_a)
+                    idle_snd_a->priority = CAR_SOUND_PRIORITY_PLAYER;
             } else {
                 for (i = 0; i < 5; i++) {
-                    if (unknown_658[i])
-                        unknown_658[i]->priority = 0;
+                    if (engine_snd_1_a[i])
+                        engine_snd_1_a[i]->priority = 0;
                 }
                 for (i = 0; i < 5; i++) {
-                    if (unknown_66c[i])
-                        unknown_66c[i]->priority = 0;
+                    if (engine_snd_2_a[i])
+                        engine_snd_2_a[i]->priority = 0;
                 }
                 for (i = 0; i < 5; i++) {
-                    if (unknown_680[i])
-                        unknown_680[i]->priority = 0;
+                    if (engine_snd_reverse_a[i])
+                        engine_snd_reverse_a[i]->priority = 0;
                 }
-                if (unknown_694)
-                    unknown_694->priority = 0;
+                if (idle_snd_a)
+                    idle_snd_a->priority = 0;
                 driven_by_player = false;
             }
         }
@@ -682,19 +683,19 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
             horn = false;
             v_seats[0].using_object.item.ammo_loaded = USING_ACTION_GET_IN_FRONT;
             for (i = 0; i < 5; i++) {
-                if (unknown_658[i])
-                    unknown_658[i]->priority = 0;
+                if (engine_snd_1_a[i])
+                    engine_snd_1_a[i]->priority = 0;
             }
             for (i = 0; i < 5; i++) {
-                if (unknown_66c[i])
-                    unknown_66c[i]->priority = 0;
+                if (engine_snd_2_a[i])
+                    engine_snd_2_a[i]->priority = 0;
             }
             for (i = 0; i < 5; i++) {
-                if (unknown_680[i])
-                    unknown_680[i]->priority = 0;
+                if (engine_snd_reverse_a[i])
+                    engine_snd_reverse_a[i]->priority = 0;
             }
-            if (unknown_694)
-                unknown_694->priority = 0;
+            if (idle_snd_a)
+                idle_snd_a->priority = 0;
         } else {
             if (seat > 1)
                 v_seats[seat].using_object.item.ammo_loaded = USING_ACTION_GET_IN_BACK;
@@ -1280,7 +1281,7 @@ void C_car::AI(uint time)
         unknown_2174 = 83.0f / time;
         time = 83;
     }
-    unknown_130 = steer_max * 0.9f;
+    indicator_steer_min = steer_max * 0.9f;
     if (door_lock_time > 0)
     {
         door_lock_time -= time;
@@ -1351,37 +1352,39 @@ void C_car::Update(uint time)
     }
     if (time > 83)
         time = 83;
-    unknown_c68 &= 0xffff2430;
+    detail_flags &= ~(VEHDETAIL_AXLES | VEHDETAIL_STEERING_WHEEL | VEHDETAIL_ROTATION_WHEELS | VEHDETAIL_UNKNOWN_8 |
+                      VEHDETAIL_SLAIF | VEHDETAIL_LIGHTS | VEHDETAIL_PROJECTORS | VEHDETAIL_PARTICLES |
+                      VEHDETAIL_UNKNOWN_800 | VEHDETAIL_PROJECTOR_LIGHTS | VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM);
     // what is near the camera is what is worth working on
     S_vector camera_pos = C_Vehicle::scene->GetActiveCamera()->GetWorldPos();
     float dist = (pos - camera_pos).Square();
-    unknown_c68 |= 8;
-    unknown_c68 |= 0xc000;
+    detail_flags |= VEHDETAIL_UNKNOWN_8;
+    detail_flags |= VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM;
     if (dist < 600.0f)
-        unknown_c68 |= 4;
+        detail_flags |= VEHDETAIL_ROTATION_WHEELS;
     if (dist < 2500.0f)
-        unknown_c68 |= 1;
+        detail_flags |= VEHDETAIL_AXLES;
     if (dist < 100.0f)
-        unknown_c68 |= 2;
+        detail_flags |= VEHDETAIL_STEERING_WHEEL;
     if (dist < 6400.0f)
-        unknown_c68 |= 0x40;
+        detail_flags |= VEHDETAIL_SLAIF;
     if (dist < 10000.0f) {
-        unknown_c68 |= 0x200;
-        unknown_c68 |= 0x100;
+        detail_flags |= VEHDETAIL_PARTICLES;
+        detail_flags |= VEHDETAIL_PROJECTORS;
         if (v_seats.size() && driven_by_player && !unknown_20b3)
-            unknown_c68 |= 0x1000;
+            detail_flags |= VEHDETAIL_PROJECTOR_LIGHTS;
     }
     if (dist < 22500.0f)
-        unknown_c68 |= 0x80;
+        detail_flags |= VEHDETAIL_LIGHTS;
     if (rendered && dist < 400.0f)
-        unknown_c68 |= 0x800;
+        detail_flags |= VEHDETAIL_UNKNOWN_800;
     if (unknown_216c < 1000 || unknown_2208)
-        unknown_c68 |= 0x400;
+        detail_flags |= VEHDETAIL_UNKNOWN_400;
     unknown_216c += time;
     if (v_seats.size() && driven_by_player)
-        unknown_c68 |= 0x20;
-    unknown_c68 |= axis;
-    unknown_c68 &= ~unbreakable;
+        detail_flags |= VEHDETAIL_PLAYER;
+    detail_flags |= axis;
+    detail_flags &= ~unbreakable;
     if (v_seats.size() && v_seats[0].owner && driven_by_player) {
         C_Vehicle *veh = this;
         veh->unknown_a0 = 0;
@@ -1404,11 +1407,11 @@ void C_car::Update(uint time)
     else
         EnableSounds(false);
     if (!act_mission->options.game_effects)
-        unknown_c68 &= ~0x40;
+        detail_flags &= ~VEHDETAIL_SLAIF;
     if (!act_mission->options.particles)
-        unknown_c68 &= ~0x200;
+        detail_flags &= ~VEHDETAIL_PARTICLES;
     if (act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY))
-        unknown_c68 = ~0x1000;
+        detail_flags = ~VEHDETAIL_PROJECTOR_LIGHTS;
     ShadowCarOn((model_frame->m_FrmFlags & FRMFLAGS_ON) && !dead);
     unknown_2e0 = rendered;
     // section 2: the seats' using objects, where the player can get in
@@ -1785,7 +1788,7 @@ void C_car::Update(uint time)
         unknown_20e4 += time;
         if (horn || siren)
             unknown_20e4 = 0;
-        if (unknown_20e4 < 3000 && (!driven_by_player || speed > 18.0f) && unknown_980) {
+        if (unknown_20e4 < 3000 && (!driven_by_player || speed > 18.0f) && horn_snd_b) {
             std::vector<C_traffic_car::S_ELEMENT *> elems = C_traffic_car::v_elems;
             int k = elems.size();
             while (k--) {
@@ -1853,7 +1856,7 @@ void C_car::UpdateFromRecord(uint time)
         wheels[i]->unknown_108 = 0.0f;
     }
     S_vector g = -up;
-    DoWheelsCollision(g, dt, S_vector(g), false);
+    DoWheelsCollision(dt, g, false);
 }
 
 // A car blown up: the lights off, the explosion and its debris, a wreck (the car database's model of the car) put in
@@ -2227,6 +2230,7 @@ C_car *C_car::ChcesMeSejmout(const S_vector &pos, float range)
 }
 
 // Collects the frames into a vector (user points to it); the same callback as C_Vehicle's, folded with it
+// FUNCTION: GAME 0x4d0eb0 FOLDED
 static I3DENUMRET __stdcall CbEnumObj6(I3D_frame *frm, uint user)
 {
     ((std::vector<I3D_frame *> *)user)->push_back(frm);
@@ -2355,7 +2359,7 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         S_vector impuls = v1 * f * 2.0f;
         S_vector pos(world_pos.x, v2.y, world_pos.z);
         ExternalImpuls(impuls, pos, 1, S_vector(1.0f, 0.0f, 1.0f));
-        if (!(unknown_c68 & 0x4000))
+        if (!(detail_flags & VEHDETAIL_DAMAGE))
             break;
         int i;
         for (i = deform_zones.size(); i--;)
@@ -2456,7 +2460,7 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
                 DeformGlass(i, v1 * (f * 0.05f));
             }
         }
-        if (unknown_c68 & 0x4000)
+        if (detail_flags & VEHDETAIL_DAMAGE)
         {
             unknown_1b4 -= f - (unknown_1bc * 0.01f) * f;
             if (unknown_1b4 < 0.0f)
@@ -2490,7 +2494,7 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         m *= f * 20.0f;
         S_vector pos = v2;
         ExternalImpuls(m, pos, 1, S_vector(1.0f, 0.0f, 1.0f));
-        if ((unknown_c68 & 0x4000) && !unknown_20c8)
+        if ((detail_flags & VEHDETAIL_DAMAGE) && !unknown_20c8)
         {
             float e = mass * 4.0f;
             unknown_20c4 -= (e - (unknown_20c0 * 0.01f) * e) / unknown_20b4.x * unknown_20b4.z;
@@ -2503,7 +2507,7 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         break;
     }
     case HIT_FIRE:
-        if (!(unknown_c68 & 0x4000))
+        if (!(detail_flags & VEHDETAIL_DAMAGE))
             break;
         unknown_1b4 -= f - (unknown_1bc * 0.01f) * f;
         if (unknown_1b4 < 0.1f)
@@ -3296,7 +3300,7 @@ void C_car::WriteSaveStruct(STCars *save, S_CARINIT *init, bool b)
 {
     int i;
 
-    save->unknown_7c8 = !(((uint)unknown_c68 >> 5) & 1);
+    save->unknown_7c8 = !(((uint)detail_flags >> 5) & 1);
     save->unknown_0[0] = init->unknown_0[0];
     save->unknown_0[1] = init->unknown_0[1];
     save->unknown_0[2] = init->unknown_0[2];

@@ -162,8 +162,7 @@ if (MSVC_VERSION EQUAL 1200)
         -INCLUDE:?SetTransparency@C_car@@QAEXM@Z
         -INCLUDE:?SetTimeParking@C_car@@QAEXXZ
         -INCLUDE:?RefreshActivePlayer@C_car@@QAEXXZ
-        -INCLUDE:?SetCutTime@C_Vehicle@@QAE_NH@Z
-        -INCLUDE:?_GetMaxMomentByRot@C_Vehicle@@QAE_NMPAMH_N@Z)
+        -INCLUDE:?SetCutTime@C_Vehicle@@QAE_NH@Z)
     # The animations' Init of a model (C_animations.cpp)
     target_link_options(game PRIVATE /INCLUDE:?Init@C_animations_machine_de_luxe@@QAEXPAVI3D_model@@@Z)
     target_link_options(game PRIVATE /INCLUDE:?FrmActBuff_StoreActorSound@C_mission@@QAEXPAVC_actor@@HPAVI3D_sound@@@Z

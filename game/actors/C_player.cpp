@@ -1041,7 +1041,7 @@ void C_player::AI(uint time)
         if (frame)
             frame->SetOn(!hide);
         if (car && car->type == ACTOR_CAR)
-            car->unknown_490 = hide;
+            car->inside_view = hide;
     }
     if (values[CTRL_OBJECTIVES] > 0.25f)
         mafiaLoadSave.ObjectivesDisplay();

@@ -2095,7 +2095,7 @@ void C_human::Intern_UseCar(bool in)
         frame->LinkTo(car->frame, 0);
         action_state = HUMAN_ACTION_CAR;
         if (act_mission->game->player == this) {
-            c->unknown_490 = act_mission->game->camera.unknown_22;
+            c->inside_view = act_mission->game->camera.unknown_22;
             c->SetSteeringLinearity(mafiaLoadSave.settings.steering_linearity);
             if (!seat) {
                 mafiaIndicators.show_flags |= INDF_RADAR | INDF_TACHOMETR;
@@ -2482,7 +2482,7 @@ void C_human::Update(uint time)
                                 frame->Update();
                                 action_state = HUMAN_ACTION_CAR;
                                 if (act_mission->game->player == this) {
-                                    c->unknown_490 = act_mission->game->camera.unknown_22;
+                                    c->inside_view = act_mission->game->camera.unknown_22;
                                     c->SetSteeringLinearity(mafiaLoadSave.settings.steering_linearity);
                                     if (!seat) {
                                         mafiaIndicators.show_flags |= INDF_RADAR | INDF_TACHOMETR;
@@ -5609,7 +5609,7 @@ void C_human::Intern_UseCar(C_car *c, int s)
     action_state = HUMAN_ACTION_CAR;
     if (act_mission->game->player == this) {
         act_mission->game->camera.SetCar(c);
-        c->unknown_490 = act_mission->game->camera.unknown_22;
+        c->inside_view = act_mission->game->camera.unknown_22;
         c->SetSteeringLinearity(mafiaLoadSave.settings.steering_linearity);
         if (!seat) {
             mafiaIndicators.show_flags |= INDF_RADAR | INDF_TACHOMETR;

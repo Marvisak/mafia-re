@@ -148,17 +148,21 @@ struct S_wheel
     float unknown_11c;                  // 0x11c, a ratio of 0 to 1
     // 0x120, WHEELF_*; the chases also test 0x40000000 (the name is ours)
     uint flags;
-    float unknown_124;                  // 0x124
+    g_collision_header *unknown_124;    // 0x124, what the wheel's ray hit (DoWheelsCollision)
     std::vector<S_SLAIF> slaifs;        // 0x128, its skid marks (GameInit; the name is ours)
     // 0x138, Init's: the width of the frame's bound box in world space (the name is a guess); GameInit takes a number
     // in its parent's property times 0.01
     float width;
-    uchar unknown_13c[0x30];            // 0x13c
-    float unknown_16c;                  // 0x16c
+    S_vector unknown_13c;               // 0x13c
+    S_vector unknown_148;               // 0x148
+    S_vector unknown_154;               // 0x154
+    S_vector unknown_160;               // 0x160
+    uint unknown_16c;                   // 0x16c, the skid mark that is next (Slaif)
     float unknown_170;                  // 0x170, an angle in radians
     float unknown_174;                  // 0x174, an angle in radians
     float unknown_178;                  // 0x178, an angle in radians
-    uchar unknown_17c[8];               // 0x17c
+    float unknown_17c;                  // 0x17c
+    float unknown_180;                  // 0x180
     float unknown_184;                  // 0x184, an angle (InitCar)
     float unknown_188;                  // 0x188
     float unknown_18c;                  // 0x18c
@@ -173,7 +177,7 @@ struct S_wheel
     float unknown_1b0;                  // 0x1b0
     float unknown_1b4;                  // 0x1b4
     S_vector unknown_1b8;               // 0x1b8
-    uchar unknown_1c4[4];               // 0x1c4
+    float unknown_1c4;                  // 0x1c4
     float unknown_1c8;                  // 0x1c8, 1000 from GameInit
     float unknown_1cc;                  // 0x1cc
     S_wheel *next;                      // 0x1d0, CbEnumObj's list of the wheels (the name is ours)
@@ -191,11 +195,15 @@ struct S_wheel
 #define WHEELF_UNKNOWN_20 0x20
 #define WHEELF_UNKNOWN_40 0x40
 #define WHEELF_UNKNOWN_80 0x80
+#define WHEELF_UNKNOWN_100 0x100
 #define WHEELF_UNKNOWN_200 0x200
+#define WHEELF_UNKNOWN_10000 0x10000
 #define WHEELF_UNKNOWN_1000000 0x1000000
+#define WHEELF_UNKNOWN_20000000 0x20000000
 #define WHEELF_UNKNOWN_10000000 0x10000000
 #define WHEELF_DROPPED_OUT 0x40000000   // the wheel fell off (C_car::Prepare_DropOut_Wheel; the name is ours)
-#define WHEELF_PUNCTURED 0x80000000     // an irenka's spikes burst the tyre (C_car::Collision_Filter_Body; the name is ours)
+// an irenka's spikes burst the tyre (C_car::Collision_Filter_Body; the name is ours)
+#define WHEELF_PUNCTURED 0x80000000
 
 // An exhaust pipe (PS2 S_EXHAUST, 0x30 bytes there), 0x18: where it is in the vehicle and where it points
 struct S_EXHAUST
@@ -231,8 +239,14 @@ struct S_DOOR
     S_vector window_pos_2;              // 0x44, its x and y, and z set to y less 0.5
     float unknown_50;                   // 0x50, 0.3 with a window
     // 0x54, the window's deform zone, its index in C_Vehicle::deform_zones (InitRest)
-    short window_zone;
+    ushort window_zone;
+    bool window_moving;                 // 0x56, OpenWindow sets it, DoWindows runs the window until it is there
+    bool window_open;                   // 0x57, OpenWindow's: the window goes down (true) or up
 };
+// (the names are ours) OpenDoor sets it, DoDoors turns the door until it clears it
+#define DOORF_MOVING 2
+#define DOORF_I 4                       // the property list has "I"
+#define DOORF_BACK 8                    // the door's direction points back (its z is below 0)
 
 // A special collision's settings (PS2 S_DYN_COLL_SETTINGS, which has a third member), 8 bytes: the vehicle's centre has
 // one of its own at 0x1ff0
@@ -279,6 +293,10 @@ struct S_vehicle_seat
 #define VLIGHT_PROJECTOR_UNKNOWN_1000000 0x1000000 // kind 8 (the name is ours, by value)
 #define VLIGHT_PROJECTOR_UNKNOWN_2000000 0x2000000 // kind 9 (the name is ours, by value)
 #define VLIGHT_PROJECTORS 0xff00000
+// DoLights' phases (the names are ours): the indicators' blink, its timer at blink_timer; and the flasher's, which
+// alternates VLIGHT_UNKNOWN_10 and VLIGHT_UNKNOWN_20 while VLIGHT_LIGHT is on, its timer at flash_timer
+#define VLIGHT_BLINK 0x10000000
+#define VLIGHT_FLASH 0x20000000
 
 // C_Vehicle::vehicle_flags' bits (the names are ours)
 #define VEHF_UNKNOWN_1 0x1              // set by Reset (the name is ours)
@@ -286,6 +304,42 @@ struct S_vehicle_seat
 #define VEHF_UNSTABLE 0x8               // IsVehicleUnstable's
 #define VEHF_UNKNOWN_2000000 0x2000000 // C_human::TozNaselJsemTenNejvyssiMost looks for a bridge only with it
 #define VEHF_LOCKED 0x10000000          // while LockVehicle's count is above 0
+// Tick clears it, then sets it where an empty car has stood a second; Move sets it where the vehicle comes to rest (the
+// name is ours, by value)
+#define VEHF_UNKNOWN_2 0x2
+// MotorForce's: the engine strains, a gear in at a stand; the gearbox and Move test it (the name is ours, by value)
+#define VEHF_UNKNOWN_4 0x4
+
+// unknown_5e8's bits, the clutch and gear state Tick works (the names are ours, by value)
+#define GEARF_UNKNOWN_1 0x1
+#define GEARF_UNKNOWN_2 0x2
+#define GEARF_UNKNOWN_4 0x4
+#define GEARF_UNKNOWN_8 0x8
+#define GEARF_UNKNOWN_10 0x10
+#define GEARF_UNKNOWN_20 0x20
+
+// SoundInit's flags: an ambient sound at the scene's primary sector (none sets it)
+#define VEHSND_AMBIENT 0x3
+#define VEHSND_FULL_CONE 6.283185f        // a point sound's cone, all around
+
+// C_Vehicle::detail_flags' bits, what of the vehicle runs: C_car::Update sets them each tick by the camera's distance
+// and the game's options (the names are ours, after the functions that test them)
+#define VEHDETAIL_AXLES 0x1             // the axles (UpdateAxis), within 50 m
+#define VEHDETAIL_STEERING_WHEEL 0x2    // the steering wheel turns with the steering, within 10 m
+#define VEHDETAIL_ROTATION_WHEELS 0x4   // the wheels turn (UpdateRotationWheels), within 24.5 m
+#define VEHDETAIL_UNKNOWN_8 0x8         // Move's down forces (always set)
+// Move tests the body's collisions: Update sets it while a wheel is off the ground
+#define VEHDETAIL_BODY_COLLS 0x10
+#define VEHDETAIL_PLAYER 0x20           // the player drives the car: the sounds' outside set
+#define VEHDETAIL_SLAIF 0x40            // the skid marks (Slaif), within 80 m with the game's effects on
+#define VEHDETAIL_LIGHTS 0x80           // DoLights, within 150 m
+#define VEHDETAIL_PROJECTORS 0x100      // the lights' projectors, within 100 m
+#define VEHDETAIL_PARTICLES 0x200       // the particles, within 100 m with the particles option on
+#define VEHDETAIL_UNKNOWN_400 0x400     // Move keeps the matrices the body's collisions start from
+#define VEHDETAIL_UNKNOWN_800 0x800     // within 20 m while rendered (DoWheelsCollision tests it)
+#define VEHDETAIL_PROJECTOR_LIGHTS 0x1000 // the projectors' lights, for the player's car within 100 m
+#define VEHDETAIL_DAMAGE 0x4000         // the hits damage the vehicle and its wheels (cleared for an unbreakable car)
+#define VEHDETAIL_DEFORM 0x8000         // the hits deform the body (cleared for an unbreakable car)
 
 // One sound set's curves, five slots each (the names are guesses): the playback rate's range, two windows of the
 // engine's revolutions (in per cent in the init, in revolutions in the vehicle) and the volume's range; the sets with
@@ -425,7 +479,7 @@ struct S_CARINIT
     float unknown_64c;                      // 0x64c
     float unknown_650;                      // 0x650
     float unknown_654;                    // 0x654
-    float unknown_658;                      // 0x658
+    int unknown_658;                        // 0x658
     int unknown_65c;                      // 0x65c
     float unknown_660;                    // 0x660
     float unknown_664;                    // 0x664
@@ -578,9 +632,9 @@ struct S_COLBODY_HEAD
     std::vector<S_COLBODY_HEAD> children;  // 0x10
     I3D_frame *frame;                   // 0x20
     S_vector pos;                       // 0x24, the frame's position
-    uchar unknown_30[0xc];              // 0x30
+    S_vector unknown_30;                // 0x30, the way of the sphere (BodyCollision)
     S_vector unknown_3c;                // 0x3c, ClearBodyCollAddTrack zeroes it
-    uchar unknown_48[0xc];              // 0x48
+    S_vector unknown_48;                // 0x48, the position in the car's world (BodyCollision)
     float radius;                       // 0x54, half the box's height, scaled
     bool unknown_58;                    // 0x58, the name's character 7 after the prefix is 'B'
     I3D_bbox bbox;                      // 0x5c, scaled
@@ -608,9 +662,14 @@ struct S_STRIP
     ushort number;                      // 0x8, the number in the frame's name, twice, and 1 more for the right side's
     short kind;                         // 0xa, STRIPKIND_*, 0 for the L and R strips
 };
-#define STRIPKIND_MIDDLE 1              // STRIPML*, STRIPMR* (the names are ours)
-#define STRIPKIND_FRONT 3
-#define STRIPKIND_BACK 5
+// S_STRIP::kind's bits (the names are ours): UpdateStrips turns and stretches the strips with STRIPF_DYNAMIC, a
+// FRONT one from its own place to a wheel, a BACK one the other way round, a middle one between two wheels
+#define STRIPF_DYNAMIC 1
+#define STRIPF_FRONT 2
+#define STRIPF_BACK 4
+#define STRIPKIND_MIDDLE STRIPF_DYNAMIC         // STRIPML*, STRIPMR* (the names are ours)
+#define STRIPKIND_FRONT (STRIPF_DYNAMIC | STRIPF_FRONT)
+#define STRIPKIND_BACK (STRIPF_DYNAMIC | STRIPF_BACK)
 
 // A light of the vehicle (PS2 S_LIGHT, 0x40 bytes there), 0x20 bytes: a LIGHT* frame, its BILLBOARD* child and its
 // projector, which the destructor releases
@@ -620,12 +679,14 @@ struct S_LIGHT
     I3D_frame *billboard;               // 0x4, its child, off
     I3D_projector *projector;           // 0x8, CreateLightProjector's (or the pair's special one)
     I3D_light *projector_light;         // 0xc, the projector's light
-    short type;                         // 0x10, LIGHTTYPE_*
-    short deform_zone;                  // 0x12, the index of the deform zone it is in, -1 for none
-    // 0x14, LIGHTF_*; LoadVehicleState and SaveVehicleState keep it and unknown_18 as floats
+    ushort type;                        // 0x10, LIGHTTYPE_*
+    ushort deform_zone;                 // 0x12, the index of the deform zone it is in, 0x8000 and up for none (Deform)
+    // 0x14, LIGHTF_*; LoadVehicleState and SaveVehicleState keep it and health as floats
     uint flags;
-    int unknown_18;                     // 0x18
-    short projector_index;              // 0x1c, in the projectors (S_LPROJECTOR), for the special ones
+    // 0x18, the light's health: InitDamage sets it to the vehicle's, Deform lowers it by the damage, and the light
+    // breaks below the vehicle's unknown_d0 (the name is a guess)
+    float health;
+    ushort projector_index;             // 0x1c, in the projectors (S_LPROJECTOR), for the special ones
 };
 
 // S_LIGHT::type, by the frames' names (LIGHTRE*, LIGHTIN*, LIGHTBI*, LIGHTLI*, LIGHTBR*, LIGHTBA*; the names are
@@ -640,7 +701,9 @@ struct S_LIGHT
 #define LIGHTTYPE_REVERSE 7
 #define LIGHTTYPE_BRAKE 8
 #define LIGHTTYPE_BACK 9
-// S_LIGHT::flags: the pair of lights of a special projector (the name is a guess)
+// S_LIGHT::flags (the names are guesses): the light is broken (Deform sets it, the light stays off); the pair of
+// lights of a special projector
+#define LIGHTF_BROKEN 0x1
 #define LIGHTF_SPECIAL_PROJECTOR 0x80000000
 
 // A projector light (PS2 S_LPROJECTOR), 0x1c bytes: the frame it replaces the light of, and what
@@ -653,8 +716,12 @@ struct S_LPROJECTOR
     ITexture *texture_1;                // 0xc
     ITexture *texture_2;                // 0x10
     ITexture *texture_3;                // 0x14
-    int unknown_18;                     // 0x18
+    ushort flags;                       // 0x18, LPROJF_*
 };
+
+// S_LPROJECTOR::flags: the textures in use, 1 and 2 (SwitchSpecialProjectorTexture), and the pair's projector DoLights
+// placed this tick (cleared for all at its start; the name is a guess)
+#define LPROJF_PLACED 0x80
 
 // A deform zone (PS2 S_DEFORM_ZONE, 0x3c bytes there), 0x34 bytes: what CbEnumDeform makes for each "[DEFORM xxx]"
 // frame. C_Vehicle keeps them twice: the zones as they are (0x214) and as they were (0x204, PS2's
@@ -663,7 +730,7 @@ struct S_DEFORM_ZONE
 {
     I3D_frame *frame;                   // 0x0
     I3D_mesh_object *mesh;              // 0x4, the copy of the frame's mesh that the zone deforms
-    I3D_mesh_object *unknown_8;         // 0x8
+    I3D_material *unknown_8;            // 0x8, the zone's material (a copy for the glass)
     ushort type;                        // 0xc, DEFZONE_*
     ushort flags;                       // 0xe, 1: hidden (LoadVehicleState)
     float unknown_10;                   // 0x10
@@ -678,9 +745,14 @@ struct S_DEFORM_ZONE
 };
 #define DEFZONEF_HIDDEN 1
 #define DEFZONEF_DAMAGED 2
+#define VEHDAMAGEF_UNKNOWN_1 1
+// Deform's flags (the names are guesses): the force counts however small it is; no damage to the zones' state
+#define DEFORMF_FORCE 1
+#define DEFORMF_NO_DAMAGE 2
 #define VEHDAMAGEF_UNKNOWN_2 2
 #define VEHDAMAGEF_UNKNOWN_4 4
 #define VEHDAMAGEF_UNKNOWN_8 8
+#define LIGHT_NO_DEFORM_ZONE 0x8000     // S_LIGHT::deform_zone's bit of "none" (the name is ours)
 #define DEFZONE_BODY 1                  // (the names are ours, from the strings)
 #define DEFZONE_BUMPER 2
 #define DEFZONE_GLASS 3
@@ -750,13 +822,13 @@ struct S_VEHICLE_STATE
     int       lock_count; // 0x3d
     int       unknown_f8; // 0x41
     uint      lights; // 0x45
-    int       unknown_120; // 0x49
-    float     unknown_124; // 0x4d
-    float     unknown_128; // 0x51
-    float     unknown_12c; // 0x55
-    float     unknown_130; // 0x59
-    float     unknown_134; // 0x5d
-    float     unknown_138; // 0x61
+    int       old_lights; // 0x49
+    float     blink_on_time; // 0x4d
+    float     blink_off_time; // 0x51
+    float     blink_timer; // 0x55
+    float     indicator_steer_min; // 0x59
+    float     flash_period; // 0x5d
+    float     flash_timer; // 0x61
     int       unknown_140; // 0x65
     float     unknown_144; // 0x69
     float     unknown_148; // 0x6d
@@ -776,7 +848,7 @@ struct S_VEHICLE_STATE
     float     unknown_350; // 0x9c
     float     unknown_354; // 0xa0
     float     unknown_3bc; // 0xa4
-    int       unknown_3c0; // 0xa8
+    float     unknown_3c0; // 0xa8
     float     unknown_3cc; // 0xac
     // 0x3f8, with the seats' and ballasts' masses (SetSeatMass); world_pos is it times model_matrix
     S_vector  center_of_mass;
@@ -784,8 +856,8 @@ struct S_VEHICLE_STATE
     float     unknown_434; // 0xbd
     // 0x438, the inverse inertia per axis with the load, between the matrices at 0xda8 and 0xd68
     S_vector  inv_inertia;
-    bool      unknown_490; // 0xcd
-    bool      unknown_491; // 0xce
+    bool      inside_view; // 0xcd
+    bool      inside_sounds; // 0xce
     float     unknown_494; // 0xcf
     float     unknown_4a0; // 0xd3
     float     speed_limit; // 0xd7
@@ -820,8 +892,8 @@ struct S_VEHICLE_STATE
     float     tank_fuel; // 0x130
     bool      wake_request; // 0x134
     float     velocity_angle; // 0x135
-    int       unknown_c68; // 0x139
-    int       unknown_c6c; // 0x13d
+    int       detail_flags; // 0x139
+    int       old_detail_flags; // 0x13d
     S_vector  force_sum;                // 0xcd0, ExternalForce's sum of the forces
     S_vector  torque_sum;               // 0xcdc, and of their moments
     float     odometer; // 0x159
@@ -840,7 +912,7 @@ struct S_VEHICLE_STATE_DOOR
 {
     uint code;
     uint flags;                         // S_LIGHT::flags
-    int unknown_18;                     // S_LIGHT::unknown_18
+    float health;                       // S_LIGHT::health
 };
 
 // A deform zone's record, 0x12 bytes, then the vertices' deltas of the first level of detail and of the second
@@ -962,7 +1034,7 @@ public:
     void Deactivate(uint flags);
     // PC's takes the gravity's direction twice (PS2's has the time, the direction and a bool); true wheels
     // settled on the ground
-    void DoWheelsCollision(const S_vector &dir1, float time, const S_vector &dir2, bool unknown);
+    S_vector DoWheelsCollision(float time, const S_vector &gravity, bool settle);
     // Fills the tank up to fuel, at most its size (PS2 name); true
     bool SetFuel(float fuel);
     // Counts the locks up or down, the vehicle locked while there are any (PS2 name)
@@ -1204,9 +1276,9 @@ public:
             wake_up(callback_context);
     }
     // The member at 0xc68, waking the vehicle up (the name is ours): the chases' SaveGameLoad sets -1
-    void SetUnknownC68(int value)
+    void SetDetailFlags(int value)
     {
-        unknown_c68 = value;
+        detail_flags = value;
         if (wake_up)
             wake_up(callback_context);
     }
@@ -1390,36 +1462,71 @@ public:
     void SetCallbackDVP(VEH_CALLBACK_DVP cb);
     void SetCallbackVR(VEH_CALLBACK_VR cb);
 
-    // The next files' functions this file calls (PS2 names but where said), stubs until they are written: the
-    // effects', the kernel's and the sounds'
+    // The next files' functions (PS2 names but where said), in their order: the effects'
+    // (C_Vehicle_effects.cpp), the kernel's and the sounds'
+    void Slaif(int wheel);
     void SlaifEnd(int wheel);
-    void PrepareDeformZone();
-    void InitDeformGlassTexture(const char *a, const char *b);
-    void InitDeform(bool unknown);
+    bool PrepareDeformZone();
+    bool InitDeformGlassTexture(const char *a, const char *b);
+    void InitDeform(bool init);
     void InitDamage();
     void Deform(const S_vector &pos, const S_vector &dir, float f1, float f2, uint flags, const S_vector *p);
+    bool SwitchSpecialProjectorTexture(I3D_frame *frm, ushort texture);
     // A glass deform zone broken by a hit from dir (PS2 name)
     void DeformGlass(int zone, const S_vector &dir);
     void DamageVehicle(float damage);
     void UpdateAxis();
     void DoDoors(float time);
+    void DoWindows(float time);
     void DoLights(float time);
+    void UpdateStrips(float time);
+    // PS2's takes no parameter
+    bool UpdateMotorParticles(uint time);
+    void UpdateSteeringWheels(float time);
     void UpdateRotationWheels(float time);
-    // The vehicle's physics step and the update after it
+    // PS2's take no parameter
+    void UpdateWheelParticles(uint time);
+    void UpdateExhaustParticles(uint time);
+    bool UpdateBodyParticles(uint time, const S_vector *pos, int material);
+    // The vehicle's physics step and the update after it (C_Vehicle_kernel.cpp)
     void Tick(uint time);
     int Update(uint time);
+    float MotorForce(float a, float b);
     float ComputeMoment(float rpm, float throttle);
-    void InitSounds(S_CARINIT *init);
+    // PS2's takes three floats
+    void MotorRot(float a, float b);
+    bool Engine(float dt, float a, float b);
+    bool Move(float a, float b, float c, float d, float e, float f);
+    bool BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &level_push, S_vector &actor_push,
+                       float &max_force, S_vector &max_dir, S_vector &box_pos, uint time);
+    // The sounds (C_Vehicle_sounds.cpp)
+    bool InitSounds(S_CARINIT *init);
+    void EngineFreq(float time);
+    void EnvironmentalSnd();
+    void CrashTyreSnd(bool on);
+    void SkidSnd(float time);
+    void GearSnd();
+    void HandBrake();
+    void HornSnd(bool on);
+    void SirenSnd(bool on);
+    void CrashSnd(float force, bool muted);
+    // PS2's takes a float
+    void WheelSnd();
+    void DoorSnd(int door, bool open);
+    // PS2's takes a bool
+    void MotorSoundOff();
+    void SoundInit(char *name, I3D_sound **snd, uint flags, float a, float b, float c, float d, bool loop,
+                   bool at_smoke);
     void ReleaseSounds();
 
     // Our names are guesses after the members' uses. The vtable is at 0x0 (car 0x70).
-    int unknown_4;                      // 0x4, the vtable at 0x0 (car 0x70)
+    uint unknown_4;                     // 0x4, the vtable at 0x0 (car 0x70)
     S_vector unknown_8;                 // 0x8, the model's world position, GameInit's copy of model_pos
     // 0x14, 30000 from a repairing Reset (the vehicle's health most likely)
-    short unknown_14;
+    ushort unknown_14;
     float unknown_18;                   // 0x18
-    int unknown_1c;                     // 0x1c
-    int unknown_20;                     // 0x20
+    float strip_u_l;                    // 0x1c, the left strips' texture offset (UpdateStrips)
+    float strip_u_r;                    // 0x20, the right strips'
     float unknown_24;                   // 0x24
     bool unknown_28;                    // 0x28
     float unknown_2c;                   // 0x2c
@@ -1430,7 +1537,13 @@ public:
     bool unknown_48;                    // 0x48
     S_vector unknown_4c;                // 0x4c
     S_vector unknown_58;                // 0x58
-    uchar unknown_64[0x34];             // 0x64
+    // 0x64 to 0x98, Engine's and Move's (Engine stores both shorts and passes the vectors' addresses on)
+    ushort unknown_64;                  // 0x64
+    ushort unknown_66;                  // 0x66
+    S_vector unknown_68;                // 0x68
+    S_vector unknown_74;                // 0x74
+    S_vector unknown_80;                // 0x80
+    S_vector unknown_8c;                // 0x8c
     bool unknown_98;                       // 0x98
     bool unknown_99;                       // 0x99
     int unknown_9c;                       // 0x9c
@@ -1439,7 +1552,7 @@ public:
     int unknown_a8;                       // 0xa8
     I3D_frame *unknown_ac;                // 0xac, the model frame's parent, the sector it is in
     float unknown_b0;                     // 0xb0
-    int unknown_b4;                       // 0xb4
+    uint unknown_b4;                      // 0xb4
     // 0xb8, 0 and 2 normal, 1 the mode where SetPower takes -1 to 1 and SetBrake and reverse refuse (the name is a
     // guess)
     int control_mode;
@@ -1456,13 +1569,13 @@ public:
     std::vector<S_LIGHT> lamps;         // 0xfc, the LIGHT* frames (InitLights; the name is ours, lights being the bits)
     std::vector<S_LPROJECTOR> light_projectors; // 0x10c, the special projectors (CreateSpecialLightProjector)
     uint lights;                        // 0x11c (car 0x18c, PS2 0x578), VLIGHT_*
-    int unknown_120;                      // 0x120
-    float unknown_124;                    // 0x124
-    float unknown_128;                    // 0x128
-    float unknown_12c;                    // 0x12c
-    float unknown_130;                    // 0x130
-    float unknown_134;                    // 0x134
-    float unknown_138;                    // 0x138
+    int old_lights;                      // 0x120
+    float blink_on_time;                    // 0x124
+    float blink_off_time;                    // 0x128
+    float blink_timer;                    // 0x12c
+    float indicator_steer_min;                    // 0x130
+    float flash_period;                    // 0x134
+    float flash_timer;                    // 0x138
     bool unknown_13c;                      // 0x13c
     bool unknown_13d;                      // 0x13d
     int unknown_140;                      // 0x140
@@ -1484,7 +1597,7 @@ public:
     float unknown_19c;                    // 0x19c
     int unknown_1a0;                      // 0x1a0
     uint vehicle_flags;                 // 0x1a4 (car 0x214, PS2 0x5c8), VEHF_*
-    int unknown_1a8;                      // 0x1a8
+    uint unknown_1a8;                     // 0x1a8
     float unknown_1ac;                    // 0x1ac
     float unknown_1b0;                    // 0x1b0
     float unknown_1b4;                    // 0x1b4
@@ -1495,7 +1608,7 @@ public:
     float unknown_1c8;                    // 0x1c8
     float unknown_1cc;                    // 0x1cc
     float unknown_1d0;                    // 0x1d0
-    float unknown_1d4;                    // 0x1d4
+    int unknown_1d4;                      // 0x1d4, the particle table's entry of the engine's smoke
     int unknown_1d8;                      // 0x1d8
     int unknown_1dc;                      // 0x1dc
     // 0x1e0, the SMOKE_MOTOR dummy's place in body_frame's space, zero without one (InitRest)
@@ -1563,7 +1676,7 @@ public:
     float unknown_3b4;                    // 0x3b4
     float unknown_3b8;                    // 0x3b8
     float unknown_3bc;                    // 0x3bc
-    int unknown_3c0;                      // 0x3c0
+    float unknown_3c0;                    // 0x3c0
     float unknown_3c4;                    // 0x3c4
     float unknown_3c8;                    // 0x3c8
     float unknown_3cc;                    // 0x3cc
@@ -1605,8 +1718,8 @@ public:
     float unknown_488;                    // 0x488
     float unknown_48c;                    // 0x48c
     // 0x490 (car 0x500, PS2 0x229f), what C_human::Update copies from the camera's unknown_22 for the player's car
-    bool unknown_490;
-    bool unknown_491;                      // 0x491
+    bool inside_view;
+    bool inside_sounds;                      // 0x491
     float unknown_494;                    // 0x494
     float unknown_498;                    // 0x498
     float gravity;                      // 0x49c, the init's 0x114 (InitCar)
@@ -1646,7 +1759,7 @@ public:
     // 0x548 (car 0x5b8, PS2 0x80c), the engine's revolutions a second most likely (the name is a guess): GetRotations
     // gives 60 times it while the engine runs
     float rotations;
-    int unknown_54c;                      // 0x54c
+    float unknown_54c;                    // 0x54c
     bool unknown_550;                      // 0x550
     float unknown_554;                    // 0x554
     float unknown_558;                    // 0x558
@@ -1660,8 +1773,8 @@ public:
     float gear_ratios[11];
     float speed;                        // 0x59c (car 0x60c), in m/s: velocity's magnitude (SetVelocity)
     float unknown_5a0;                    // 0x5a0
-    int unknown_5a4;                      // 0x5a4
-    int unknown_5a8;                      // 0x5a8
+    float unknown_5a4;                    // 0x5a4
+    float unknown_5a8;                    // 0x5a8
     float unknown_5ac;                    // 0x5ac
     float unknown_5b0;                    // 0x5b0
     float unknown_5b4;                    // 0x5b4
@@ -1706,26 +1819,26 @@ public:
     float unknown_640;                    // 0x640
     float unknown_644;                    // 0x644
     float unknown_648;                    // 0x648
-    I3D_sound *unknown_64c[2];            // 0x64c
-    I3D_sound *unknown_654;               // 0x654
-    I3D_sound *unknown_658[5];            // 0x658
-    I3D_sound *unknown_66c[5];            // 0x66c
-    I3D_sound *unknown_680[5];            // 0x680
-    I3D_sound *unknown_694;               // 0x694
-    I3D_sound *unknown_698;               // 0x698
-    I3D_sound *unknown_69c;               // 0x69c
-    I3D_sound *unknown_6a0;               // 0x6a0
-    I3D_sound *unknown_6a4;               // 0x6a4
-    I3D_sound *unknown_6a8[2];            // 0x6a8
-    I3D_sound *unknown_6b0;               // 0x6b0
+    I3D_sound *engine_switch_snd_a[2];            // 0x64c
+    I3D_sound *engine_nfs_snd_a;               // 0x654
+    I3D_sound *engine_snd_1_a[5];            // 0x658
+    I3D_sound *engine_snd_2_a[5];            // 0x66c
+    I3D_sound *engine_snd_reverse_a[5];            // 0x680
+    I3D_sound *idle_snd_a;               // 0x694
+    I3D_sound *environment_snd_a;               // 0x698
+    I3D_sound *horn_snd_a;               // 0x69c
+    I3D_sound *siren_snd_a;               // 0x6a0
+    I3D_sound *handbrake_snd_a;               // 0x6a4
+    I3D_sound *gear_snd_a[2];            // 0x6a8
+    I3D_sound *skid_snd_a;               // 0x6b0
     I3D_sound *unknown_6b4;               // 0x6b4
-    I3D_sound *unknown_6b8;               // 0x6b8
-    I3D_sound *unknown_6bc;               // 0x6bc
-    I3D_sound *unknown_6c0[4];            // 0x6c0
-    I3D_sound *unknown_6d0[4];            // 0x6d0
-    I3D_sound *unknown_6e0;               // 0x6e0
-    I3D_sound *unknown_6e4;               // 0x6e4
-    I3D_sound *unknown_6e8;               // 0x6e8
+    I3D_sound *wheel_snd_a;               // 0x6b8
+    I3D_sound *tyre_break_snd_a;               // 0x6bc
+    I3D_sound *crash_snd_1_a[4];            // 0x6c0
+    I3D_sound *crash_snd_2_a[4];            // 0x6d0
+    I3D_sound *door_open_snd_a;               // 0x6e0
+    I3D_sound *door_close_snd_a;               // 0x6e4
+    I3D_sound *puncture_snd_a;               // 0x6e8
     S_CAR_SND_CURVES_F curves_a[2];     // 0x6ec
     S_CAR_SND_CURVES curves_a2;         // 0x83c
     float unknown_8dc;                    // 0x8dc
@@ -1745,27 +1858,27 @@ public:
     float unknown_914;                    // 0x914
     float unknown_918[4];                 // 0x918
     uchar unknown_928[4];
-    I3D_sound *unknown_92c[2];            // 0x92c
-    I3D_sound *unknown_934;               // 0x934
+    I3D_sound *engine_switch_snd_b[2];            // 0x92c
+    I3D_sound *engine_nfs_snd_b;               // 0x934
     I3D_sound *unknown_938;               // 0x938
-    I3D_sound *unknown_93c[5];            // 0x93c
-    I3D_sound *unknown_950[5];            // 0x950
-    I3D_sound *unknown_964[5];            // 0x964
-    I3D_sound *unknown_978;               // 0x978
-    I3D_sound *unknown_97c;               // 0x97c
-    I3D_sound *unknown_980;               // 0x980
-    I3D_sound *unknown_984;               // 0x984
-    I3D_sound *unknown_988;               // 0x988
-    I3D_sound *unknown_98c[2];            // 0x98c
-    I3D_sound *unknown_994;               // 0x994
+    I3D_sound *engine_snd_1_b[5];            // 0x93c
+    I3D_sound *engine_snd_2_b[5];            // 0x950
+    I3D_sound *engine_snd_reverse_b[5];            // 0x964
+    I3D_sound *idle_snd_b;               // 0x978
+    I3D_sound *environment_snd_b;               // 0x97c
+    I3D_sound *horn_snd_b;               // 0x980
+    I3D_sound *siren_snd_b;               // 0x984
+    I3D_sound *handbrake_snd_b;               // 0x988
+    I3D_sound *gear_snd_b[2];            // 0x98c
+    I3D_sound *skid_snd_b;               // 0x994
     I3D_sound *unknown_998;               // 0x998
-    I3D_sound *unknown_99c;               // 0x99c
-    I3D_sound *unknown_9a0;               // 0x9a0
-    I3D_sound *unknown_9a4[4];            // 0x9a4
-    I3D_sound *unknown_9b4[4];            // 0x9b4
-    I3D_sound *unknown_9c4;               // 0x9c4
-    I3D_sound *unknown_9c8;               // 0x9c8
-    I3D_sound *unknown_9cc;               // 0x9cc
+    I3D_sound *wheel_snd_b;               // 0x99c
+    I3D_sound *tyre_break_snd_b;               // 0x9a0
+    I3D_sound *crash_snd_1_b[4];            // 0x9a4
+    I3D_sound *crash_snd_2_b[4];            // 0x9b4
+    I3D_sound *door_open_snd_b;               // 0x9c4
+    I3D_sound *door_close_snd_b;               // 0x9c8
+    I3D_sound *puncture_snd_b;               // 0x9cc
     float unknown_9d0;                    // 0x9d0
     float unknown_9d4;                    // 0x9d4
     float unknown_9d8;                    // 0x9d8
@@ -1810,8 +1923,8 @@ public:
     // 0xc64 (car 0xcd4), the angle between the velocity and the car's direction most likely (the name is a guess):
     // below pi/2 the car goes forward
     float velocity_angle;
-    int unknown_c68;                    // 0xc68 (car 0xcd8, PS2 0xf94), -1 from the chases' SaveGameLoad
-    int unknown_c6c;                      // 0xc6c
+    int detail_flags;                    // 0xc68 (car 0xcd8, PS2 0xf94), -1 from the chases' SaveGameLoad
+    int old_detail_flags;                      // 0xc6c
     int unknown_c70;                      // 0xc70
     const void *callback_context;       // 0xc74 (car 0xce4, PS2 0xf20), what the callbacks get
     int unknown_c78[10];                // 0xc78, GameInit clears it (PS2's too, in a loop)
@@ -1863,13 +1976,13 @@ public:
 // the parts of it the inlined copies call. The size, copy, fill and construct helpers have a copy for each element
 // size, so the linker folded them with other vectors' of that size; the original kept other files' copies of most.
 // TEMPLATE: GAME 0x42d1f0
-// ?insert@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@QAEXPAUS_shadow_item@C_game@@IABU34@@Z
+// ?insert@?$vector@US_BALLAST@@V?$allocator@US_BALLAST@@@std@@@std@@QAEXPAUS_BALLAST@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d510
 // ?insert@?$vector@US_VEH_MATERIAL@@V?$allocator@US_VEH_MATERIAL@@@std@@@std@@QAEXPAUS_VEH_MATERIAL@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d800
-// ?insert@?$vector@US_TYRE@@V?$allocator@US_TYRE@@@std@@@std@@QAEXPAUS_TYRE@@IABU3@@Z
+// ?insert@?$vector@US_npc_kill_event@C_game@@V?$allocator@US_npc_kill_event@C_game@@@std@@@std@@QAEXPAUS_npc_kill_event@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x42de10
 // ?insert@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QAEXPAUS_SRFC@@IABU3@@Z
@@ -1878,19 +1991,26 @@ public:
 // ?size@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2010
-// ?size@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
-// ?_Ufill@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEXPAUS_shoot@@IABU3@@Z
+// ?_Ufill@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEXPAUS_seagull@@IABU3@@Z
+
+// DoLights' out-of-line element accesses: it is so large that VC6 inlines nothing
+// TEMPLATE: GAME 0x4df940
+// ??A?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEAAUS_LIGHT@@I@Z
+
+// TEMPLATE: GAME 0x4df950
+// ??A?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@QAEAAUS_LPROJECTOR@@I@Z
 
 // TEMPLATE: GAME 0x5490d0
-// ?_Construct@std@@YIXPAUS_LPROJECTOR@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_tshift_elem@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
-// ?_Ucopy@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEPAUS_shoot@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEPAUS_SRFC@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@IAEPAUS_shadow_item@C_game@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@IAEPAUS_LPROJECTOR@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
-// ?_Ufill@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@IAEXPAUG_MIIntroSubtitles@@IABU3@@Z
+// ?_Ufill@?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@IAEXPAUS_LPROJECTOR@@IABU3@@Z
