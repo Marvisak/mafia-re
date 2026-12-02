@@ -40,11 +40,12 @@ C_VBuffer::C_VBuffer()
 }
 
 // Clears the COMPLETE_VB_STRUCT of every block still given out
-// Not matching yet: the original's inlined ~multiset calls its last begin() out of line (a little inline budget short).
-// An empty destructor declared in S_VB_block gives that (and the registers), with either loop's delete going
-// through it, but then VC6 tests the pointer before each delete, which the original doesn't. An inline call of about
-// 4 dead statements at the start or the end gives it too; zero-cost inline calls, Unlock() for the if (data) block and
-// the loops' spellings don't.
+// As IBManager.cpp's: the last locked buffer is read through used_size (through size(), VC6 loads lock_index before
+// the list, the original after it), and the used blocks' list is cleared behind a debug switch that is off (the switch
+// is ours, a guess): the original's inlined ~multiset calls its last begin() out of line, which needs one more inline
+// call's worth of source after the if (data) block.
+#define VB_DEBUG 0
+
 // FUNCTION: LS3DF 0x10068af0
 // FUNCTION: LS3DF11 0x10065c80
 C_VBuffer::~C_VBuffer()
@@ -63,10 +64,12 @@ C_VBuffer::~C_VBuffer()
     if (data) {
         vb->Unlock();
         data = NULL;
-        cVBMan.locked_buffers[cVBMan.locked_buffers.size() - 1]->lock_index = lock_index;
+        cVBMan.locked_buffers[cVBMan.locked_buffers.used_size - 1]->lock_index = lock_index;
         cVBMan.locked_buffers.erase(lock_index);
         lock_index = -1;
     }
+    if (VB_DEBUG)
+        used_blocks.clear();
 #else
     // Both loops with ++, the free blocks' as a for: it++ or the while inline _Inc's _Min and leave the inlined
     // ~multiset's erase out of line
