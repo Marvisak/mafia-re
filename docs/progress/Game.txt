@@ -116,12 +116,12 @@
 0x00408750  100.00%   DoneAnimIndex
 0x00408760  100.00%   GetAnimIndex
 0x004087b0  100.00%   UnlinkAllFrameChild
-0x004087e0  85.85%    C_I3D_cache<I3D_model>::Open
+0x004087e0  100.00%   C_I3D_cache<I3D_model>::Open
 0x00408c50  100.00%   C_str::C_rep::C_rep(char const *, int)
 0x00408c90  100.00%   C_str::C_rep::operator delete
 0x00408ca0  100.00%   C_str::ToUpper
 0x00408cc0  100.00%   C_fstr::C_fstr
-0x00408d90  80.51%    C_I3D_cache<I3D_sound>::Open
+0x00408d90  92.99%    C_I3D_cache<I3D_sound>::Open
 0x004091d0  100.00%   C_actor::Release
 0x004091f0  100.00%   C_actor::GetActorSpeed
 0x00409210  100.00%   C_actor::GetMaterialID
@@ -1015,7 +1015,7 @@
 0x00487d30  100.00%*  C_railway::SpringProcess
 0x00488140  88.94%    C_railway::AI
 0x004894d0  88.01%    C_railway::Update
-0x0048a390  62.86%    C_railway::GameInit
+0x0048a390  63.71%    C_railway::GameInit
 0x0048cfa0  99.25%    C_railway::GameDone
 0x0048d530  56.45%    C_railway::Collision
 0x0048d890  65.46%    C_railway::IsPossibleColl
@@ -1240,7 +1240,7 @@
 0x004b8480  100.00%   C_traffic_car::Corovacka
 0x004b8540  100.00%   C_traffic_car::GetParkingCars
 0x004b8550  100.00%   C_traffic_car::ChodDoRici
-0x004b8940  76.92%    C_traffic_car::HulaaaaaMuf
+0x004b8940  66.05%    C_traffic_car::HulaaaaaMuf
 0x004b9460  100.00%   C_traffic_car::CoDelasTyCuraku
 0x004b94d0  100.00%   C_traffic_car::CoDelasTyCuraku1
 0x004b9560  100.00%   C_traffic_car::ChlupatejVystrik
@@ -2631,7 +2631,7 @@
 0x005a07a0  50.00%    $CRT_CPP_Initializer(203)
 0x005a07b0  100.00%   $CRT_CPP_Initializer(204)
 0x005a07e0  100.00%   C_game::SetHuman
-0x005a0810  74.36%    C_game::Init
+0x005a0810  74.41%    C_game::Init
 0x005a3960  100.00%   _show_progress_
 0x005a3990  100.00%   AddCheatCarDetector
 0x005a3b90  100.00%   C_game::S_hlp::cbEnumSectors
@@ -2660,7 +2660,7 @@
 0x005abb90  90.38%    C_game::NewSmallFires
 0x005abe10  100.00%   C_game::NewFire
 0x005abfb0  94.03%    C_game::NewCartidge
-0x005ac580  50.74%    C_game::NewGrenade
+0x005ac580  58.10%    C_game::NewGrenade
 0x005aca70  100.00%   C_game::Play3DSound(class I3D_frame *, char const *, enum I3D_SOUNDTYPE, struct S_vector, float, float, float, bool, float, bool)
 0x005acc00  100.00%   C_game::Stop3DSound
 0x005accb0  100.00%   C_game::Play3DSound(class I3D_sound *)
@@ -2683,7 +2683,7 @@
 0x005ae390  100.00%   C_game::GetFilmMusic
 0x005ae3d0  100.00%   C_game::StreamDestroyAll
 0x005ae430  100.00%   C_game::ClearFrameFromFireHole
-0x005ae480  73.19%    C_game::LoadDiffData
+0x005ae480  73.12%    C_game::LoadDiffData
 0x005af840  100.00%   NewFrameActor
 0x005af860  100.00%   C_game::ClearDiffData
 0x005afca0  100.00%   C_game::S_hlp::cbFreeFramePlacement
@@ -2902,7 +2902,7 @@
 0x005c1360  74.49%    C_I3D_cache<I3D_sound>::MakeRelative
 0x005c1650  100.00%   C_I3D_cache_base<I3D_sound>::~C_I3D_cache_base<I3D_sound>
 0x005c1660  100.00%   C_I3D_cache<I3D_animation_set>::SetCacheSize
-0x005c1670  78.74%    C_I3D_cache<I3D_animation_set>::Open
+0x005c1670  78.69%    C_I3D_cache<I3D_animation_set>::Open
 0x005c1aa0  94.44%    C_I3D_cache<I3D_animation_set>::DelDir
 0x005c1cb0  74.49%    C_I3D_cache<I3D_animation_set>::MakeRelative
 0x005c1fa0  100.00%   C_I3D_cache_base<I3D_animation_set>::~C_I3D_cache_base<I3D_animation_set>
