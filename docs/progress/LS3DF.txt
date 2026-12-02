@@ -1020,7 +1020,7 @@
 0x100688a0  100.00%   $E9(2)
 0x100688b0  100.00%   C_VBuffer::C_VBuffer
 0x10068a00  100.00%   std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::~multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >
-0x10068af0  65.68%    C_VBuffer::~C_VBuffer
+0x10068af0  100.00%   C_VBuffer::~C_VBuffer
 0x10068cf0  100.00%   C_VBuffer::m_Init
 0x10068f10  100.00%   C_VBuffer::m_Alloc
 0x100690d0  100.00%   C_VBuffer::m_Free
