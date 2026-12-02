@@ -767,7 +767,7 @@
 0x10050c60  100.00%   I3D_shadow::Duplicate
 0x10050d30  100.00%   $CRT_CPP_Initializer(54)
 0x10050d60  100.00%   $E18(3)
-0x10050d80  96.14%    I3D_shadow::SetTo
+0x10050d80  99.12%    I3D_shadow::SetTo
 0x10051260  100.00%   FindParts
 0x100513d0  100.00%   I3D_shadow::LinkTo
 0x10051400  100.00%   I3D_shadow::SetShadowLock

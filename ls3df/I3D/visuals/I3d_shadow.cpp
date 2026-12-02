@@ -148,6 +148,10 @@ static inline void FindParts(I3D_frame *frame);
 
 // Takes the geometry's parts whose frames are found under frame: their vertices, and their faces with the indices
 // moved by the vertices before them. NULL leaves the scene. The vertices' 2D points aren't freed (the original's too).
+// The frame's count is stored before base is moved on: the other way round VC6 keeps base in memory through the add.
+// Open: the original loads base into edi right after the memcpy and stores it back at the bottom of the loop, ours
+// adds in edx and stores it at once (no order of the loop's last statements, nor base's or n's type or place, moves
+// it).
 // FUNCTION: LS3DF 0x10050d80
 // FUNCTION: LS3DF11 0x1004ec00
 void I3D_shadow::SetTo(I3D_frame *frame)
@@ -225,8 +229,8 @@ void I3D_shadow::SetTo(I3D_frame *frame)
         memcpy(v, &def->verts[first_vert], p->num_verts * sizeof(S_vector));
         int n = p->num_verts;
         v += n;
-        base += n;
         sf->num_verts = n;
+        base += n;
         sf->frame = m->frame;
         m->frame->m_FrmFlags |= FRMFLAGS_SHADOW;
     }
