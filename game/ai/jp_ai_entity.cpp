@@ -664,7 +664,7 @@ void ai_vis_logs::Tick()
         if (!e.actor || e.next_time >= time)
             continue;
         ai_character_log *log = self->logs.GetLog(e.actor);
-        if (log && !log->unknown_8)
+        if (log && !log->relation)
             continue;
         C_actor *act = e.actor;
         ai_visual_contact con;
@@ -672,7 +672,7 @@ void ai_vis_logs::Tick()
         e.distance = diff.Magnitude();
         uint next = time + 167;
         e.next_time = next;
-        if (log && log->unknown_8 == 3) {
+        if (log && log->relation == LOGREL_UNKNOWN_3) {
             next += 200;
             e.next_time = next;
         }
@@ -791,20 +791,20 @@ void ai_vis_logs::Tick()
             if (!visible)
                 continue;
             ai_character_log *log = self->logs.GetLog(corpse);
-            if (log && log->unknown_4 == VISLOG_NONE)
+            if (log && log->encounters == VISLOG_NONE)
                 continue;
             if (self->GetAIState() != 3 && self->GetAIState() != 4)
                 self->talkman.Say(3, 0, 0, 0, 0, 0x32, 2);
             if (!self->logs.hasLog(corpse, NULL)) {
-                self->unknown_f34.time = 10000;
-                self->unknown_f34.value = 2.0f;
-                self->unknown_f34.rate = -0.0001f;
+                self->ohrozeni_scale.time = 10000;
+                self->ohrozeni_scale.value = 2.0f;
+                self->ohrozeni_scale.rate = -0.0001f;
                 self->Event(corpse, ENTITY_EVENT_SEE_CORPSE, NULL);
             }
             log = self->logs.GetLog(((C_human *)corpse)->killer);
-            if (log && log->unknown_8) {
-                if (time - log->seen_time < 3000 || time - log->unknown_28 < 2000)
-                    log->unknown_14 += 50.0f;
+            if (log && log->relation) {
+                if (time - log->seen_time < 3000 || time - log->heard_time < 2000)
+                    log->provocation += 50.0f;
             }
         }
     }
@@ -926,15 +926,15 @@ void C_entity::GameInit()
     unknown_10c4 = ENTITY_STATE_666;
     unknown_10c8 = 0;
     substate_locks.clear();
-    unknown_f1c = 1.0f;
-    unknown_f20 = 0.0f;
-    unknown_f24 = 0;
-    unknown_f28.value = 1.0f;
-    unknown_f28.rate = 0.0f;
-    unknown_f28.time = 0;
-    unknown_f34.value = 1.0f;
-    unknown_f34.rate = 0.0f;
-    unknown_f34.time = 0;
+    anger_scale = 1.0f;
+    anger_scale_rate = 0.0f;
+    anger_scale_time = 0;
+    fear_scale.value = 1.0f;
+    fear_scale.rate = 0.0f;
+    fear_scale.time = 0;
+    ohrozeni_scale.value = 1.0f;
+    ohrozeni_scale.rate = 0.0f;
+    ohrozeni_scale.time = 0;
     talkman.Init(this);
     PoseNullRotate();
     inventory.SetCanHaveBigWeapon(true, NULL);
@@ -1053,7 +1053,7 @@ bool C_entity::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
         case ACTOR_PLAYER:
         case ACTOR_ENTITY: {
             ai_character_log *log = logs.GetLog(act);
-            if (log && !log->unknown_8)
+            if (log && !log->relation)
                 return true;
             Event(act, ENTITY_EVENT_ATTACKED, &damage);
             if (unknown_f4c == 2) {
@@ -1118,9 +1118,9 @@ void C_entity::cbHitInfo(int type, float f, C_actor *act)
     float damage = f;
     ai_character_log *log = logs.GetLog(act);
     if (log) {
-        switch (log->unknown_8) {
-        case 1:
-            Event(act, ENTITY_EVENT_UNKNOWN_2, &damage);
+        switch (log->relation) {
+        case LOGREL_ENEMY:
+            Event(act, ENTITY_EVENT_HIT_ENEMY, &damage);
             if (f > 25.0f)
                 talkman.Say(12, 0, 0, 1000, 0, 30, 70);
             break;
@@ -1142,9 +1142,9 @@ static __forceinline void SensesTick(C_entity *e)
 static __forceinline void FightModesTick(C_entity *e, ai_character_log *log)
 {
     float info[4];
-    info[0] = log->unknown_4c;
-    info[1] = log->unknown_50;
-    info[2] = log->unknown_48;
+    info[0] = log->anger;
+    info[1] = log->fear;
+    info[2] = log->ohrozeni;
     info[3] = e->character.GetInteligence();
     e->fight_modes.SetEnemy(log->character);
     e->fight_modes.Tick(info);
@@ -1219,23 +1219,23 @@ void C_entity::AI(uint time)
     C_human::AI(time);
     talkman.NewFrame();
     TickGhost(act_mission->GetGame()->game_time);
-    if (unknown_f24)
+    if (anger_scale_time)
     {
         float dt;
-        if (unknown_f24 <= time)
+        if (anger_scale_time <= time)
         {
-            dt = (float)unknown_f24;
-            unknown_f24 = 0;
+            dt = (float)anger_scale_time;
+            anger_scale_time = 0;
         }
         else
         {
-            unknown_f24 -= time;
+            anger_scale_time -= time;
             dt = (float)time;
         }
-        unknown_f1c += dt * unknown_f20;
+        anger_scale += dt * anger_scale_rate;
     }
-    unknown_f28.Tick(time);
-    unknown_f34.Tick(time);
+    fear_scale.Tick(time);
+    ohrozeni_scale.Tick(time);
     ai_character_log *log;
     ai_action *job;
     ai_action *new_job;
@@ -1519,7 +1519,7 @@ void C_entity::AI(uint time)
                     break;
                 log = logs.GetLog(unknown_1284);
                 if (log)
-                    log->unknown_14 += 20.0f;
+                    log->provocation += 20.0f;
                 Use_Actor(car, 2, 0, 0);
                 StateSwitcher();
                 return;
@@ -1813,7 +1813,7 @@ void C_entity::AI(uint time)
                     uint now = act_mission->GetGame()->game_time;
                     if (now - log->seen_time < 5000)
                         act->flags |= 2;
-                    if (now - log->unknown_28 < 5000)
+                    if (now - log->heard_time < 5000)
                         act->flags |= 2;
                 }
             }
@@ -4198,23 +4198,23 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             Do_CornerBreath(p->unknown_3c);
             if (act_mission->GetGame()->GetGameTime() - p->unknown_30 < 2000)
                 return 3;
-            p->unknown_34 = p->unknown_44->unknown_18;
+            p->unknown_34 = p->unknown_44->contact_time;
             if (p->unknown_44->seen_time > p->unknown_34)
                 p->unknown_34 = p->unknown_44->seen_time;
             float k_wait = ((float)(uint)act_mission->GetGame()->GetGameTime() - p->unknown_38) * 0.0001f + 0.25f;
             float k_state = ((float)(uint)act_mission->GetGame()->GetGameTime() - p->unknown_30) * 0.0001f;
             float k_last = ((float)(uint)act_mission->GetGame()->GetGameTime() - p->unknown_34) * 0.0001f;
             float k_hit = GetFightModes()->GetHitStat(2);
-            float k_log_4c = p->unknown_44->unknown_4c;
-            float k_log_50 = p->unknown_44->unknown_50;
+            float k_anger = p->unknown_44->anger;
+            float k_fear = p->unknown_44->fear;
             float k_ready = WeaponGetReady();
             float k_base = k_ready * 2.1f;
-            float best = k_hit * 0.65f + k_last * 0.0f + k_state * 0.7f + k_log_50 * 0.8f + k_log_4c * 1.0f +
+            float best = k_hit * 0.65f + k_last * 0.0f + k_state * 0.7f + k_fear * 0.8f + k_anger * 1.0f +
                 k_dist * 1.0f + k_base;
             int pick = 0;
             if (p->unknown_28 == 0)
                 best -= k_wait * 0.25f;
-            float score = k_hit * 0.75f + k_last * 0.05f + k_state * 0.85f + k_log_50 * 1.0f + k_log_4c * 0.9f +
+            float score = k_hit * 0.75f + k_last * 0.05f + k_state * 0.85f + k_fear * 1.0f + k_anger * 0.9f +
                 k_dist * 0.9f + k_base;
             if (p->unknown_28 == 1)
                 score -= k_wait * 0.5f;
@@ -4222,21 +4222,21 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 best = score;
                 pick = 1;
             }
-            score = 0.2f * k_hit + k_last * 1.0f + k_state * 1.0f + k_log_50 * 0.7f + k_log_4c * 0.7f + 0.5f * k_dist + k_base;
+            score = 0.2f * k_hit + k_last * 1.0f + k_state * 1.0f + k_fear * 0.7f + k_anger * 0.7f + 0.5f * k_dist + k_base;
             if (p->unknown_28 == 2)
                 score -= 1.5f * k_wait;
             if (score > best) {
                 best = score;
                 pick = 2;
             }
-            score = 0.7f * k_hit + 0.75f * k_last + 0.35f * k_state + 1.0f * k_log_50 + 0.7f * k_log_4c + 0.45f * k_dist + k_base;
+            score = 0.7f * k_hit + 0.75f * k_last + 0.35f * k_state + 1.0f * k_fear + 0.7f * k_anger + 0.45f * k_dist + k_base;
             if (p->unknown_28 == 3)
                 score -= 1.0f * k_wait;
             if (score > best) {
                 best = score;
                 pick = 3;
             }
-            score = 0.0f * k_ready + 0.92f * k_hit + 0.9f * k_last + 0.7f * k_state + 0.75f * k_log_50 + 0.85f * k_log_4c + 1.0f * k_dist;
+            score = 0.0f * k_ready + 0.92f * k_hit + 0.9f * k_last + 0.7f * k_state + 0.75f * k_fear + 0.85f * k_anger + 1.0f * k_dist;
             if (p->unknown_28 == 9)
                 score -= 1.0f * k_wait;
             if (score > best)
@@ -6817,7 +6817,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                             v_2c -= pos;
                             v_2c.y = 0.0f;
                             v_2c.Normalize();
-                            params->coverage.Preffer(v_2c, log ? log->unknown_48 : 1.0f, true);
+                            params->coverage.Preffer(v_2c, log ? log->ohrozeni : 1.0f, true);
                         }
                         v_2c = (*params->actors)[i]->GetFrame()->GetWorldPos() - pos;
                         v_2c.y = 0.0f;
@@ -11401,7 +11401,7 @@ void C_entity::ForceAI(uint state, uint unknown, uint flags, float unknown2)
             ai_group *group = AIManager.groups.GetGroup(group_id);
             if (group) {
                 ai_character_log *log = logs.GetLog(unknown_127c);
-                if (log && log->unknown_8 == 1)
+                if (log && log->relation == LOGREL_ENEMY)
                     group->UnderAttack(this, unknown_127c, 1.0f);
             }
         }
@@ -12779,7 +12779,7 @@ ai_action *ai_action_manager::NewHostileCoverage(C_actor *act, uint unknown, std
             dir -= head;
             dir.Normalize();
             if (log)
-                ((ai_space_coverage *)params)->Preffer(dir, log->unknown_48, true);
+                ((ai_space_coverage *)params)->Preffer(dir, log->ohrozeni, true);
             else
                 ((ai_space_coverage *)params)->Preffer(dir, 1.0f, true);
         }
@@ -13746,14 +13746,14 @@ void C_entity::StateSwitcher()
     switch (unknown_f4c) {
     case 1:
         if (fear) {
-            if (fear->unknown_50 > 1.0f) {
+            if (fear->fear > 1.0f) {
                 if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
                     ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
                 else
                     ForceAI(ENTITY_STATE_PANIC, 0, 0, 0.0f);
                 return;
             }
-            if (fear->unknown_50 > 0.4f) {
+            if (fear->fear > 0.4f) {
                 if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
                     ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
                 else
@@ -13761,7 +13761,7 @@ void C_entity::StateSwitcher()
                 return;
             }
         }
-        if (!(script_flags & 0x100000) && death && death->unknown_48 > 0.5f) {
+        if (!(script_flags & 0x100000) && death && death->ohrozeni > 0.5f) {
             unknown_127c = death->character;
             if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
                 ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
@@ -13777,18 +13777,18 @@ void C_entity::StateSwitcher()
     case 5:
     case 6:
         if (fear && angry) {
-            diff = angry->unknown_4c - fear->unknown_50;
-            switch (angry->unknown_8) {
-            case 1:
+            diff = angry->anger - fear->fear;
+            switch (angry->relation) {
+            case LOGREL_ENEMY:
                 hi = 0.0f;
                 lo = 0.0f;
                 break;
-            case 2:
-            case 3:
+            case LOGREL_UNKNOWN_2:
+            case LOGREL_UNKNOWN_3:
                 hi = 0.1f;
                 lo = -0.1f;
                 break;
-            case 0:
+            case LOGREL_FRIEND:
                 hi = 666.0f;
                 lo = -666.0f;
                 break;
@@ -13815,7 +13815,7 @@ void C_entity::StateSwitcher()
             ForceScript(true);
             return;
         }
-        if (!(script_flags & 0x100000) && death && death->unknown_48 > 0.5f) {
+        if (!(script_flags & 0x100000) && death && death->ohrozeni > 0.5f) {
             if (hasLockedSubstate(ENTITY_STATE_HOSTILE, &substate, &lock_time)) {
                 if (lock_time < 1000000.0f)
                     ForceAI(ENTITY_STATE_HOSTILE, substate, 0, lock_time);
@@ -13830,24 +13830,24 @@ void C_entity::StateSwitcher()
         return;
     case 3:
         if (fear && angry) {
-            diff = angry->unknown_4c - fear->unknown_50;
-            uint type = angry->unknown_8;
+            diff = angry->anger - fear->fear;
+            uint type = angry->relation;
             switch (type) {
-            case 1:
+            case LOGREL_ENEMY:
                 hi = 0.0f;
                 lo = 0.0f;
                 break;
-            case 2:
-            case 3:
+            case LOGREL_UNKNOWN_2:
+            case LOGREL_UNKNOWN_3:
                 hi = 0.1f;
                 lo = -0.1f;
                 break;
-            case 0:
+            case LOGREL_FRIEND:
                 hi = 666.0f;
                 lo = -666.0f;
                 break;
             }
-            if (diff > hi && type != 0) {
+            if (diff > hi && type != LOGREL_FRIEND) {
                 substate = 0;
                 lock_time = 0.0f;
                 hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
@@ -13870,24 +13870,24 @@ void C_entity::StateSwitcher()
             ForceAI(ENTITY_STATE_HOSTILE, substate, 0, lock_time);
             return;
         }
-        if (!(script_flags & 0x100000) && death && death->unknown_48 > 0.5f)
+        if (!(script_flags & 0x100000) && death && death->ohrozeni > 0.5f)
             ForceAI(ENTITY_STATE_HOSTILE, 0, 0, 40.0f);
         ForceScript(true);
         return;
     case 0:
         if (fear && angry) {
-            diff = angry->unknown_4c - fear->unknown_50;
-            switch (angry->unknown_8) {
-            case 1:
+            diff = angry->anger - fear->fear;
+            switch (angry->relation) {
+            case LOGREL_ENEMY:
                 hi = 0.0f;
                 lo = 0.0f;
                 break;
-            case 2:
-            case 3:
+            case LOGREL_UNKNOWN_2:
+            case LOGREL_UNKNOWN_3:
                 hi = 0.1f;
                 lo = -0.1f;
                 break;
-            case 0:
+            case LOGREL_FRIEND:
                 hi = 666.0f;
                 lo = -666.0f;
                 break;
@@ -14260,26 +14260,26 @@ bool C_entity::SaveLogs(void **buf)
         {
             sprintf(name, logs.logs[i].character->frame->GetName());
             MemWrite(buf, name, ENTITY_NAME_LEN, 1);
-            MemWrite(buf, &logs.logs[i].unknown_4, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_8, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_c, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_10, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_14, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_18, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_1c, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_20, 1, 4);
+            MemWrite(buf, &logs.logs[i].encounters, 1, 4);
+            MemWrite(buf, &logs.logs[i].relation, 1, 4);
+            MemWrite(buf, &logs.logs[i].damage_dealt, 1, 4);
+            MemWrite(buf, &logs.logs[i].damage_taken, 1, 4);
+            MemWrite(buf, &logs.logs[i].provocation, 1, 4);
+            MemWrite(buf, &logs.logs[i].contact_time, 1, 4);
+            MemWrite(buf, &logs.logs[i].contact_end, 1, 4);
+            MemWrite(buf, &logs.logs[i].event_time, 1, 4);
             MemWrite(buf, &logs.logs[i].seen_time, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_28, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_2c, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_30, 1, 4);
+            MemWrite(buf, &logs.logs[i].heard_time, 1, 4);
+            MemWrite(buf, &logs.logs[i].smelled_time, 1, 4);
+            MemWrite(buf, &logs.logs[i].armed_time, 1, 4);
             MemWrite(buf, &logs.logs[i].shot_time, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_38, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_3c, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_40, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_44, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_48, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_4c, 1, 4);
-            MemWrite(buf, &logs.logs[i].unknown_50, 1, 4);
+            MemWrite(buf, &logs.logs[i].tick_time, 1, 4);
+            MemWrite(buf, &logs.logs[i].damage_rate, 1, 4);
+            MemWrite(buf, &logs.logs[i].damage_rate_avg, 1, 4);
+            MemWrite(buf, &logs.logs[i].hostility, 1, 4);
+            MemWrite(buf, &logs.logs[i].ohrozeni, 1, 4);
+            MemWrite(buf, &logs.logs[i].anger, 1, 4);
+            MemWrite(buf, &logs.logs[i].fear, 1, 4);
         }
     }
     MemWrite(buf, &logs, 8, 4);
@@ -14298,26 +14298,26 @@ bool C_entity::LoadLogs(void **buf)
     for (uint i = n; i > 0; i--)
     {
         MemRead(buf, name, ENTITY_NAME_LEN, 1);
-        MemRead(buf, &log.unknown_4, 1, 4);
-        MemRead(buf, &log.unknown_8, 1, 4);
-        MemRead(buf, &log.unknown_c, 1, 4);
-        MemRead(buf, &log.unknown_10, 1, 4);
-        MemRead(buf, &log.unknown_14, 1, 4);
-        MemRead(buf, &log.unknown_18, 1, 4);
-        MemRead(buf, &log.unknown_1c, 1, 4);
-        MemRead(buf, &log.unknown_20, 1, 4);
+        MemRead(buf, &log.encounters, 1, 4);
+        MemRead(buf, &log.relation, 1, 4);
+        MemRead(buf, &log.damage_dealt, 1, 4);
+        MemRead(buf, &log.damage_taken, 1, 4);
+        MemRead(buf, &log.provocation, 1, 4);
+        MemRead(buf, &log.contact_time, 1, 4);
+        MemRead(buf, &log.contact_end, 1, 4);
+        MemRead(buf, &log.event_time, 1, 4);
         MemRead(buf, &log.seen_time, 1, 4);
-        MemRead(buf, &log.unknown_28, 1, 4);
-        MemRead(buf, &log.unknown_2c, 1, 4);
-        MemRead(buf, &log.unknown_30, 1, 4);
+        MemRead(buf, &log.heard_time, 1, 4);
+        MemRead(buf, &log.smelled_time, 1, 4);
+        MemRead(buf, &log.armed_time, 1, 4);
         MemRead(buf, &log.shot_time, 1, 4);
-        MemRead(buf, &log.unknown_38, 1, 4);
-        MemRead(buf, &log.unknown_3c, 1, 4);
-        MemRead(buf, &log.unknown_40, 1, 4);
-        MemRead(buf, &log.unknown_44, 1, 4);
-        MemRead(buf, &log.unknown_48, 1, 4);
-        MemRead(buf, &log.unknown_4c, 1, 4);
-        MemRead(buf, &log.unknown_50, 1, 4);
+        MemRead(buf, &log.tick_time, 1, 4);
+        MemRead(buf, &log.damage_rate, 1, 4);
+        MemRead(buf, &log.damage_rate_avg, 1, 4);
+        MemRead(buf, &log.hostility, 1, 4);
+        MemRead(buf, &log.ohrozeni, 1, 4);
+        MemRead(buf, &log.anger, 1, 4);
+        MemRead(buf, &log.fear, 1, 4);
         log.character = act_mission->FindActorByName(name);
         logs.logs.push_back(log);
     }
@@ -14408,7 +14408,7 @@ bool C_entity::SaveState(void **buf)
     MemWrite(buf, &n, 1, 4);
     for (i = 0; i < blocked_cons.size(); i++)
         MemWrite(buf, &blocked_cons[i], 1, sizeof(blocked_con));
-    MemWrite(buf, &unknown_f1c, 1, 0x24);
+    MemWrite(buf, &anger_scale, 1, 0x24);
     MemWrite(buf, (uchar *)&talkman + 4, 4, 0x24);
     MemWrite(buf, &unknown_10c4, 1, 4);
     MemWrite(buf, &unknown_10c8, 1, 4);
@@ -14453,7 +14453,7 @@ bool C_entity::LoadState(void **buf)
         MemRead(buf, &con, 1, sizeof(blocked_con));
         AddBlockedCon(&con);
     }
-    MemRead(buf, &unknown_f1c, 1, 0x24);
+    MemRead(buf, &anger_scale, 1, 0x24);
     MemRead(buf, (uchar *)&talkman + 4, 4, 0x24);
     substate_locks.clear();
     MemRead(buf, &unknown_10c4, 1, 4);
@@ -15734,11 +15734,11 @@ void C_entity::BewareCrossFire(uint time)
     ai_state_flags &= ~AISTATEF_UNKNOWN_10;
     for (uint i = 0; i < logs.logs.size(); i++) {
         ai_character_log *log = &logs.logs[i];
-        if (!log->unknown_18)
+        if (!log->contact_time)
             continue;
         int type = log->character->type;
         uint shot = log->shot_time;
-        uint seen = log->unknown_30;
+        uint seen = log->armed_time;
         if (type == ACTOR_PLAYER || type == ACTOR_ENTITY) {
             if (((C_human *)log->character)->strike_time > shot)
                 shot = ((C_human *)log->character)->strike_time;
@@ -15752,7 +15752,7 @@ void C_entity::BewareCrossFire(uint time)
             continue;
         switch (type) {
         case ACTOR_ENTITY: {
-            if (log->unknown_8 == 1)
+            if (log->relation == LOGREL_ENEMY)
                 continue;
             C_actor *target = GetTarget();
             if (!target)
@@ -16053,9 +16053,9 @@ void ai_fight_modes::Select()
             modes[i].hit_stat = 0.0f;
         PrefferMode(FIGHTMODE_CROUCH, 10.0f);
         PrefferMode(FIGHTMODE_CORNER, -10.0f);
-        owner->unknown_f24 = 10000;
-        owner->unknown_f1c = 2.0f;
-        owner->unknown_f20 = -0.0001f;
+        owner->anger_scale_time = 10000;
+        owner->anger_scale = 2.0f;
+        owner->anger_scale_rate = -0.0001f;
         break;
     }
 }

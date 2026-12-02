@@ -240,7 +240,11 @@ address|type|size
 0x624e70|float|4
 0x624e74|float|4
 0x624f10|float|8
+0x624f48|float|4
+0x624f4c|float|4
 0x624f50|float|4
+0x624f54|float|4
+0x624f58|float|4
 0x624f5c|float|4
 0x624f68|float|4
 0x624f74|float|4

@@ -82,7 +82,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 47 | `4f1b50–4f5dbc` | 0x426c | `C_wagon.cpp` | whole | the elevated railway's scripted train, in PS2's order: constructor `4f1b50` (vtable `624e78`) first, then C_railway's twins (`IsStopPoint` folded with C_railway's), GameInit's local `S_hlp::cbEnumFrame` after GameInit |
 | 48 | `4f5dc0–4f6a2c` | 0xc6c | `console.cpp`? | whole | the console and its font (editfont.bmp, fnt_matrix.bin), PS2's functions in PS2's order |
 | 49 | `4f6a30–4f6a5c` | 0x2c |  |  |  |
-| 50 | `4f6a60–4f802c` | 0x15cc | `jp_ai_actor_history.cpp`? | stubs | `ai_logs`, whose PS2 functions fit its size |
+| 50 | `4f6a60–4f802c` | 0x15cc | `jp_ai_actor_history.cpp` | whole | what the AI's entities remember of the other characters, `ai_logs` and `ai_character_log`, PS2's functions in PS2's order: `NewContact` `4f6a60` first, the vector's insert `4f7cf0` last |
 | 51 | `4f8030–4f848c` | 0x45c | `jp_ai_checkbuild.cpp`? | stubs | PS2's order |
 | 52 | `4f8490–5053fc` | 0xcf6c | `jp_ai_checkpoints.cpp`? | stubs | `ai_wayfind` and `ai_path` |
 | 53 | `505400–53038c` | 0x2af8c | `jp_ai_entity.cpp` | whole | the AI's humans, `C_entity`: constructor `5071a0` (vtable `625090`); its senses, logs, character, fights, talk and jobs |

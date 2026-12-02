@@ -824,6 +824,12 @@ struct ai_modifier
     float rate;                         // 0x4, a millisecond
     uint time;                          // 0x8, how long it still changes
 
+    // ComputeAttitude's (the name is ours)
+    float GetValue()
+    {
+        return value;
+    }
+
     // Adds the rate for the time that passed, as much as is left (PS2 name; PS2 has it out of line, the PC's copy is
     // among this file's after actionTick)
     // FUNCTION: GAME 0x51afc0
@@ -986,64 +992,104 @@ public:
     void Tick();
 };
 
-// A log of another character (PS2 ai_character_log), 0x54 bytes (PS2's too), which PS2's ai_logs::Tick and Event
-// keep (the names are ours)
+// ai_character_log::relation, what the character is to the entity (the names are ours): Event takes it from the kinds
+// of both (C_entity::unknown_f4c, the player's 0) for a new log, a hit makes a friend an enemy (or the third, when it
+// angers the entity less) and the other two enemies
+#define LOGREL_FRIEND 0                 // C_entity::Hit leaves out its hits
+#define LOGREL_ENEMY 1                  // cbHitInfo tells the entity's hits of it (ENTITY_EVENT_HIT_ENEMY)
+#define LOGREL_UNKNOWN_2 2
+#define LOGREL_UNKNOWN_3 3
+
+// What ENTITY_EVENT_ATTACKED and ENTITY_EVENT_HIT_ENEMY pass (PS2 ai_event_hit): the PC's senders pass a float (the
+// name is ours)
+struct ai_event_hit
+{
+    float damage;                       // 0x0
+};
+
+// A log of another character (PS2 ai_character_log), 0x54 bytes (PS2's too), which ai_logs::Tick and Event keep: an
+// encounter begins with an event (contact_time), each event or sense pushes its end on (contact_end), and Tick ends it
+// then (the names are ours)
 struct ai_character_log
 {
     C_actor *character;                 // 0x0, whom the log is of
-    // 0x4, VISLOG_NONE (666) for a log the corpses' pass of ai_vis_logs::Tick and the GetMax*'s leave out
-    uint unknown_4;
-    // 0x8, the kind of character, 0 to 3, which StateSwitcher switches on: Hit leaves out 0, cbHitInfo acts on 1,
-    // BewareCrossFire takes 1 for the player's, ai_vis_logs::Tick 3 for one it sees
-    uint unknown_8;
-    int unknown_c;                      // 0xc
-    int unknown_10;                     // 0x10
-    float unknown_14;                   // 0x14, ai_vis_logs::Tick adds 50 for a corpse of the entity's kind
-    uint unknown_18;                    // 0x18
-    int unknown_1c;                     // 0x1c
-    int unknown_20;                     // 0x20
+    // 0x4, how many encounters began, VISLOG_NONE (666) once the character is dead or gone, which the corpses' pass of
+    // ai_vis_logs::Tick and GetMaxDeathCharacter take and the other GetMax*'s leave out
+    uint encounters;
+    // 0x8, LOGREL_*, which StateSwitcher switches on: BewareCrossFire takes LOGREL_ENEMY for the player's,
+    // ai_vis_logs::Tick LOGREL_UNKNOWN_3 for one it sees
+    uint relation;
+    float damage_dealt;                 // 0xc, the entity's hits of the character in the encounter (EventEnemyHit)
+    float damage_taken;                 // 0x10, the character's hits of the entity in the encounter (EventHit)
+    // 0x14, what angers the entity at the character besides the danger: its hits of the entity's friends
+    // (EventFriendHit), a dog of it (500) or a stranger crowding the entity (5, ENTITY_EVENT_AVOID), a corpse of the
+    // entity's kind it was close to (ai_vis_logs::Tick's 50; the name is a guess)
+    float provocation;
+    // 0x18, the game's time the encounter began, 0 for none; for a dead character the time the entity learned of
+    // its death (ai_logs::Tick, ENTITY_EVENT_SEE_CORPSE)
+    uint contact_time;
+    uint contact_end;                   // 0x1c, the game's time it ends, 0 for none
+    uint event_time;                    // 0x20, the game's time of the last event about the character
     uint seen_time;                     // 0x24, the game's time the entity last saw the character (isVisible)
-    uint unknown_28;                    // 0x28, the time it was last heard (PS2's)
-    // 0x2c, the times it was last smelled and seen armed (PS2's)
-    int unknown_2c;
-    int unknown_30;
+    uint heard_time;                    // 0x28, the time it was last heard (PS2's)
+    uint smelled_time;                  // 0x2c, the time it was last smelled (PS2's)
+    uint armed_time;                    // 0x30, the time it was last seen armed (PS2's, GetAimingWeight's)
     // 0x34, the game's time the character last shot where the entity saw or heard it (GetShootingWeight's)
     uint shot_time;
-    int unknown_38;                     // 0x38
-    int unknown_3c;                     // 0x3c
-    int unknown_40;                     // 0x40
-    int unknown_44;                     // 0x44
+    uint tick_time;                     // 0x38, the game's time of Tick's next look at the senses, 250 ms on
+    // 0x3c, the encounter's hits taken less the hits dealt, a tenth for each second it lasts so far (Tick), the
+    // average at its start
+    float damage_rate;
+    float damage_rate_avg;              // 0x40, the encounters' average, a quarter of the last one's added each time
+    // 0x44, how much the character's weapons count, 1 and more by damage_rate and the entity's morale, clamped at 0
+    // (ComputeAttitude's; the name is a guess)
+    float hostility;
     // 0x48, how much the character endangers the entity (GetMaxOhrozeni's; the hostile coverage weighs the cover by
-    // it)
-    float unknown_48;
-    float unknown_4c;                   // 0x4c, how angry the entity is with it (GetMaxAngryCharacter's)
-    float unknown_50;                   // 0x50, how much the entity fears it (GetMaxFearCharacter's)
+    // it); for a dead one how much the death weighs (ENTITY_EVENT_SEE_CORPSE's, GetMaxDeathCharacter's)
+    float ohrozeni;
+    float anger;                        // 0x4c, how angry the entity is with it (GetMaxAngryCharacter's)
+    float fear;                         // 0x50, how much the entity fears it (GetMaxFearCharacter's)
+
+    // PS2 names, the PC's in jp_ai_actor_history.cpp (the parameters' names are ours): a new log of the character,
+    // and the events: the character hit the entity, the entity hit it, it hit a friend, the entity sees it or loses
+    // it, and hears it
+    void NewContact(C_actor *act, uint relation);
+    void EventHit(ai_event_hit *hit);
+    void EventEnemyHit(ai_event_hit *hit);
+    void EventFriendHit(float *damage);
+    void EventVisualCon(bool see);
+    void EventSoundCon();
 };
 
-// What the entity remembers of the other characters (PS2 ai_logs, jp_ai_actor_history.cpp's), C_entity's 0xe88, 0x30
+// What the entity remembers of the other characters (PS2 ai_logs, jp_ai_actor_history.cpp's), C_entity's 0xe88, 0x34
 // bytes
 class ai_logs
 {
 public:
-    uchar unknown_0[0x20];              // 0x0
+    uchar unknown_0[0x20];              // 0x0, which Init clears and the saved game keeps
     std::vector<ai_character_log> logs; // 0x20
+    C_entity *owner;                    // 0x30, Init's
 
     // PS2 names, the PC's in jp_ai_actor_history.cpp (the parameters' names are ours): its owner kept, the logs'
-    // tick, what the entity remembers of the actor by the event it gets, whether it has a log of the actor (its kind
-    // into kind), the log of the actor (NULL for none), the logs of the character the entity is angriest with, fears
-    // most, whose death it takes hardest, and who endangers it most (NULL for none), the actor forgotten, and the
-    // characters far away forgotten
-    void Init(void *owner);             // 0x4f6ac0
-    void Tick();                        // 0x4f6b10
-    void Event(C_actor *act, uint id, void *data);  // 0x4f6ea0
-    bool hasLog(C_actor *act, uint *kind);  // 0x4f7780
+    // tick, what the entity remembers of the actor by the event it gets, how much the character's aiming and its
+    // shots count (1.25 fading in 5 s and 20 s), the danger, the anger and the fear computed, whether it has a log of
+    // the actor (its relation into relation), the log of the actor (NULL for none), the logs of the character the
+    // entity is angriest with, fears most, and whose death it takes hardest (NULL for none), the most danger of one,
+    // the actor forgotten, and the encounters with the characters far away ended
+    void Init(void *owner);
+    void Tick();
+    void Event(C_actor *act, uint id, void *data);
+    float GetAimingWeight(ai_character_log *log);
+    float GetShootingWeight(ai_character_log *log);
+    void ComputeAttitude(ai_character_log *log);
+    bool hasLog(C_actor *act, uint *relation);
     ai_character_log *GetLog(C_actor *act);
     ai_character_log *GetMaxAngryCharacter();
-    ai_character_log *GetMaxFearCharacter();  // 0x4f78e0
-    ai_character_log *GetMaxDeathCharacter();  // 0x4f7970
-    ai_character_log *GetMaxOhrozeni(); // 0x4f7a00
-    void Destroy(C_actor *act);         // 0x4f7a90
-    void LooseDistant();                // 0x4f7b30
+    ai_character_log *GetMaxFearCharacter();
+    ai_character_log *GetMaxDeathCharacter();
+    float GetMaxOhrozeni();
+    void Destroy(C_actor *act);
+    void LooseDistant();
 
     // The accessors whose copies are among those at the end of the file at 0x460a50 (the names are ours): PS2 clears
     // the vector itself
@@ -1303,7 +1349,8 @@ struct ai_substate_lock
 // The attacked entity's group hears of it (PS2's UnderAttack), with a float: ENTITY_NASERSE and
 // ENTITY_GROUP_CHCIPNI_HAJZLE send it, ai_group::Event too (only the logs take it)
 #define ENTITY_EVENT_UNDER_ATTACK 0x1
-#define ENTITY_EVENT_UNKNOWN_2 0x2
+// The entity hit an enemy, the actor (cbHitInfo, with a float)
+#define ENTITY_EVENT_HIT_ENEMY 0x2
 // ai_sensors': the entity sees an actor, loses sight of it, hears a shot or a step of it
 #define ENTITY_EVENT_SEE 0x3
 #define ENTITY_EVENT_LOST_SIGHT 0x4
@@ -1806,6 +1853,11 @@ public:
     {
         return &instructions;
     }
+    // ComputeAttitude's (the name is ours)
+    float GetAngerScale()
+    {
+        return anger_scale;
+    }
     // The accessors whose copies follow GetProgram's (the names are ours)
     // FUNCTION: GAME 0x51b030
     int GetUnknownF4C()
@@ -1821,7 +1873,6 @@ public:
     ai_vis_logs vis_logs;               // 0xb04 (PS2 0xc50)
     ai_sensors sensors;                 // 0xbb4 (PS2 0xd00)
     ai_logs logs;                       // 0xe88 (PS2 0x1060)
-    int unknown_eb8;                    // 0xeb8
     ai_character character;             // 0xebc (PS2 0x1090)
     S_vector look_pos;                  // 0xee4, where ENTITY_LOOKTO and ENTITY_LOOK have the entity look
     S_vector unknown_ef0;               // 0xef0
@@ -1833,11 +1884,16 @@ public:
     uint unknown_f14;                   // 0xf14
     // 0xf18, the rail vehicle ENTITY_USE_RAILWAY uses (SaveState saves its name)
     C_railway *used_railway;
-    float unknown_f1c;                  // 0xf1c
-    float unknown_f20;                  // 0xf20
-    uint unknown_f24;                   // 0xf24
-    ai_modifier unknown_f28;            // 0xf28, AI ticks it
-    ai_modifier unknown_f34;            // 0xf34, AI ticks it
+    // 0xf1c, what ai_logs::ComputeAttitude scales the anger at a character by, 1 from the start: AI moves it by
+    // anger_scale_rate a millisecond for anger_scale_time ms, the fight modes set 2 back to 1 in 10 s (the names
+    // are ours)
+    float anger_scale;
+    float anger_scale_rate;             // 0xf20
+    uint anger_scale_time;              // 0xf24
+    // 0xf28 and 0xf34, what it scales the fear and the danger by, 1 from the start, which AI ticks: ai_vis_logs::Tick
+    // sets the danger's 2 back to 1 in 10 s for a corpse the entity has no log of (the names are ours)
+    ai_modifier fear_scale;
+    ai_modifier ohrozeni_scale;
     uint ai_state;                      // 0xf40 (PS2 0x1128), ENTITY_STATE_* added
     int unknown_f44;                    // 0xf44
     // 0xf48 (PS2 0x1130), AISTATEF_*: ForceAI stores its third parameter there when it changes ai_state, and
