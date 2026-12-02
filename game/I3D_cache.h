@@ -197,9 +197,15 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 // leaves it first. Out of memory and a corrupted file end the search, the error unreported.
 // The inlined Match calls the mask's conversion and ToUpper out of line, as the originals do, through those functions'
 // size (common/C_str.h): VC6 inlines a call nested in an inlined function whatever the budget when the callee is tiny.
-// Open: the model cache's copy matches; the sound and the anim caches' still differ in registers and in which later
-// calls each copy inlines (the anim cache's second erase copies through S_itm's assignment and calls _Destroy, the
-// original calls std::copy and destroys through ??_G): the sound cache's 93%, the anim cache's 79%.
+// The model cache's copy needs the name read through a local in the match loop (ebp holds it until the temporary is
+// built, the index stays in memory) and the flags computed into a local after the callback's context. Most copies
+// inlined elsewhere compile alike either way; C_bridge::GameInit, C_game::NewGrenade and LoadDiffData come closer with
+// them, C_traffic_car::HulaaaaaMuf and C_railway::GameInit further, whose other differences still move their
+// registers (the original builds Match's temporary from a register in some copies and pushes the name first in
+// others, which is the code generator's choice of register, not the source's).
+// Open: the model and the sound caches' copies match; the anim cache's still differs in registers and in which later
+// calls it inlines (its second erase copies through S_itm's assignment and calls _Destroy, the original calls
+// std::copy and destroys through ??_G).
 // Open: where Open or Create is inlined, the original keeps an unwind state for Match's C_str temporary in some objects
 // and not in others: Match declared throw() drops it everywhere, which gives C_car::CarExplosion (67 -> 93%) but costs
 // C_mission::OpenBin, C_rail_generator::GameInit and C_player::AI_walk (11 to 16 points each). So it is per object,
@@ -341,8 +347,7 @@ const char *C_I3D_cache<T>::GetDir(int index) const
 // destructors, ours the other way round: it spends about 2 units of inline budget more between the first Match's
 // conversion (inlined, at the edge) and that s[] without one more pending inline call; nothing in this function's
 // spelling did that (a 3-statement dead-body probe before the first Match gives every later decision, the model copy
-// then 94%). The inlined Match also copies the mask's character from bl to al for the tests, with cp and cp1 in the other
-// registers (as in Open; see C_str::Match).
+// then 94%).
 template<class T>
 bool C_I3D_cache<T>::MakeRelative(char *name)
 {

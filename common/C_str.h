@@ -183,51 +183,47 @@ public:
     }
 
     // A letter's upper case. A member, though it doesn't use the string: its out-of-line copy (0x408ca0) is
-    // __thiscall. The name is ours. The result in a local of its own: c += 'A' - 'a' gives sub 0x20 where the original
-    // adds -0x20, and its body is small enough for VC6 to inline it wherever it is nested in an inlined function,
-    // whatever the budget; the original's wasn't (the caches' Open and Create call it out of line in their Match).
-    // Open: the local put the interpolator's and math's $E one function past the original's place (see above); every
-    // spelling longer than c += moves the interpolator's.
+    // __thiscall. The name is ours (Insanity3D's Matchi calls tolower). A return in each branch: c += 'A' - 'a' gives
+    // sub 0x20 where the original adds -0x20, and a ?: is small enough for VC6 to inline it wherever it is nested in an
+    // inlined function, whatever the budget; the original's wasn't (the caches' Open and Create call it out of line in
+    // their Match). A local for the result keeps it out of line too, but adds to the pressure in Match's loop, where
+    // the out-of-line copy then gives cp2 a register before the conversions' results and takes other registers.
     int ToUpper(int c) const
     {
-        int r = c;
         if (c >= 'a' && c <= 'z')
-            r += 'A' - 'a';
-        return r;
+            return c + 'A' - 'a';
+        return c;
     }
 
     // The string against a mask: * matches the rest, ? any one character, the others ignore case. An empty string
-    // matches only an empty mask. The name is ours. The switch gives the original's layout (the ? case after the
-    // others' test). The end tested through a local gives the caches' inlined copies (Create) the original's code; the
-    // out-of-line copy compiles alike either way. Open: in the inlined copies the original also tests a copy of the
-    // character in al, with cp and cp1 in the other registers (switch (c) gives that, but the out-of-line copy's
-    // registers then differ).
+    // matches only an empty mask. Insanity3D's Match (and its Matchi, which ignores case), the length test not
+    // commented out: the end a case of the switch, which tests 0, * and ? in that order. The switch tests a local:
+    // the inlined copies (the caches' Create, MakeRelative) keep the character in bl for ToUpper and test a copy in
+    // al, which switch (*cp2) merges into one register, and the local spends the budget after which the caches' Create
+    // calls C_rep's constructor out of line. The loop left with a break to return !*cp1 after it gives the sound
+    // cache's Open another layout of Match's result.
     // FUNCTION: GAME 0x4035d0
-    bool Match(const C_str &mask) const
+    bool Match(const C_str &s) const
     {
-        uint len = Size(), len1 = mask.Size();
-        if (!len || !len1)
-            return len == len1;
-        const char *cp = *this, *cp1 = mask;
-        for (;;) {
-            char c = *cp1;
-            if (!c)
-                break;
-            switch (*cp1) {
+        uint l1 = Size(), l2 = s.Size();
+        if (!l1 || !l2)
+            return l1 == l2;
+        for (const char *cp1 = *this, *cp2 = s; ; ++cp1, ++cp2) {
+            char c = *cp2;
+            switch (c) {
+            case 0:
+                return !*cp1;
             case '*':
                 return true;
             case '?':
-                if (!*cp)
+                if (!*cp1)
                     return false;
                 break;
             default:
-                if (ToUpper(*cp) != ToUpper(*cp1))
+                if (ToUpper(*cp1) != ToUpper(*cp2))
                     return false;
             }
-            cp++;
-            cp1++;
         }
-        return !*cp;
     }
 
     // != NULL makes the body big enough that a call nested in an inlined function goes by the budget, as the game's
