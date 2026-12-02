@@ -159,7 +159,9 @@ public:
     // IS_sound.cpp reads the volume and the frequency factor (SetFrequency's) through inline functions. The operand
     // of a float compare or division is then loaded before the other one where a plain member read isn't: the volume
     // compares load both onto the FPU stack (fld, fld, fcompp), and the frequency is loaded before the call that
-    // gives the dividend.
+    // gives the dividend. GetFrequency returns its member in parentheses, an rvalue: VC6 then keeps the factor on
+    // the FPU stack and spills it across the call with fld/fstp, as the original does, where return freq_mult;
+    // copies it with integer moves.
     float GetVolume() const
     {
         return volume;
@@ -167,7 +169,7 @@ public:
 
     float GetFrequency() const
     {
-        return freq_mult;
+        return (freq_mult);
     }
 
     // lpDSB8 and freq_mult are Insanity3D's names

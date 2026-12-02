@@ -1321,7 +1321,7 @@
 0x1007c2d0  100.00%   $E5(8)
 0x1007c2f0  100.00%   $CRT_CPP_Initializer(109)
 0x1007c320  100.00%   $E10(4)
-0x1007c340  92.55%    UpdateAllTerminatedBuffs
+0x1007c340  100.00%   UpdateAllTerminatedBuffs
 0x1007c6d0  100.00%   TraceDSErrors
 0x1007c8e0  100.00%   ISND_sound::ISND_sound
 0x1007c910  100.00%   ISND_sound::`scalar deleting destructor'
