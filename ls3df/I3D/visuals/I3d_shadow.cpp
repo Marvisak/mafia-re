@@ -150,8 +150,9 @@ static inline void FindParts(I3D_frame *frame);
 // moved by the vertices before them. NULL leaves the scene. The vertices' 2D points aren't freed (the original's too).
 // The frame's count is stored before base is moved on: the other way round VC6 keeps base in memory through the add.
 // Open: the original loads base into edi right after the memcpy and stores it back at the bottom of the loop, ours
-// adds in edx and stores it at once (no order of the loop's last statements, nor base's or n's type or place, moves
-// it).
+// adds in edx (in the original m->frame is already in edx when base is added). Not moved by: any order of the
+// loop's last statements, base's or n's type or declaration, base moved on in the for's increment (then stored at the
+// bottom, as in the original, but added there too), n left out, or a local copy of m->frame.
 // FUNCTION: LS3DF 0x10050d80
 // FUNCTION: LS3DF11 0x1004ec00
 void I3D_shadow::SetTo(I3D_frame *frame)
