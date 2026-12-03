@@ -121,6 +121,10 @@ I3D_light *pTempLight;
 // GLOBAL: LS3DF11 0x101c1e80
 uint TempAlpha;
 
+// The guard of PrepareLights' static TempColor, as our PDB names it
+// GLOBAL: LS3DF 0x101c4d74
+// $S10
+
 // GLOBAL: LS3DF 0x101c5000
 // GLOBAL: LS3DF11 0x101c2110
 uint GlobalLightCount = 0;
