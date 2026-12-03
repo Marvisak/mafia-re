@@ -1218,7 +1218,7 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
 // The points' insert, which GetBoundPoints2D's inlined push_backs call: the original kept the copy at 0x4eaa00 of its
 // folded group (the vectors of 8-byte elements)
 // TEMPLATE: GAME 0x4eaa00
-// ?insert@?$vector@US_road_block_iris@C_shvestky@@V?$allocator@US_road_block_iris@C_shvestky@@@std@@@std@@QAEXPAUS_road_block_iris@C_shvestky@@IABU34@@Z
+// ?insert@?$vector@US_SORT@@V?$allocator@US_SORT@@@std@@@std@@QAEXPAUS_SORT@@IABU3@@Z
 
 // The animations' file names PersonAnim and RecompileDeathPos build in a static buffer each: VC6's PDB names both
 // buff, so the markers are by name and pair with ours in address order (RecompileDeathPos's first)

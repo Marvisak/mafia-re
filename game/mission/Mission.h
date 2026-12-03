@@ -320,7 +320,7 @@ void ShowProgress(C_chunk *chunk);
 // What Close's inlined clear of the scripts and of the animations' models calls: the scripts' erase (folded with every
 // vector of pointers', the original kept C_effects.cpp's copy) and the models' copy (folded too, an earlier file's)
 // TEMPLATE: GAME 0x44b270
-// ?erase@?$vector@PAVC_actor@@V?$allocator@PAVC_actor@@@std@@@std@@QAEPAPAVC_actor@@PAPAV3@0@Z
+// ?erase@?$vector@IV?$allocator@I@std@@@std@@QAEPAIPAI0@Z
 
 // TEMPLATE: GAME 0x538520
 // ?copy@std@@YIPAUai_group_member@@PAU2@00@Z
@@ -343,13 +343,13 @@ void ShowProgress(C_chunk *chunk);
 // type: the elements' _Ucopy and _Ufill (the original kept the copies of C_animations.cpp's range), size and _Construct
 // (this file's copies)
 // TEMPLATE: GAME 0x411000
-// ?_Ucopy@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@IAEPAUS_MAFIAN@C_traffic_car@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@Uai_substate_lock@@V?$allocator@Uai_substate_lock@@@std@@@std@@IAEPAUai_substate_lock@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x411040
-// ?_Ufill@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@IAEXPAUS_MAFIAN@C_traffic_car@@IABU34@@Z
+// ?_Ufill@?$vector@Uai_substate_lock@@V?$allocator@Uai_substate_lock@@@std@@@std@@IAEXPAUai_substate_lock@@IABU3@@Z
 
 // TEMPLATE: GAME 0x5470a0
-// ?size@?$vector@US_vector@@V?$allocator@US_vector@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x5490b0
 // ?_Construct@std@@YIXPAUai_substate_lock@@ABU2@@Z
@@ -370,7 +370,7 @@ void ShowProgress(C_chunk *chunk);
 // ??A?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAEAAPAVI3D_frame@@ABVC_str@@@Z
 
 // TEMPLATE: GAME 0x548040
-// ?insert@?$vector@US_sound_light_sector@@V?$allocator@US_sound_light_sector@@@std@@@std@@QAEPAUS_sound_light_sector@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_cache_model_one@@V?$allocator@US_cache_model_one@@@std@@@std@@QAEPAUS_cache_model_one@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x5481f0
 // ?insert@?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAE?AU?$pair@Viterator@?$_Tree@VC_str@@U?$pair@$$CBVC_str@@PAVI3D_frame@@@std@@U_Kfn@?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3282db0e2

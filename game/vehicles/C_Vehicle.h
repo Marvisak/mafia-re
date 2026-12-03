@@ -2024,7 +2024,7 @@ public:
 // ??A?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@QAEAAUS_LPROJECTOR@@I@Z
 
 // TEMPLATE: GAME 0x5490d0
-// ?_Construct@std@@YIXPAUG_MIIntroSubtitles@@ABU2@@Z
+// ?_Construct@std@@YIXPAUai_ghost_actor@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
 // ?_Ucopy@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEPAUS_shoot@@PBU3@0PAU3@@Z
@@ -2033,4 +2033,4 @@ public:
 // ?_Ucopy@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@IAEPAUai_ghost_actor@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
-// ?_Ufill@?$vector@US_tshift_elem@@V?$allocator@US_tshift_elem@@@std@@@std@@IAEXPAUS_tshift_elem@@IABU3@@Z
+// ?_Ufill@?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@IAEXPAUS_LPROJECTOR@@IABU3@@Z

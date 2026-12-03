@@ -105,7 +105,8 @@ void C_shvestky::GameDone()
             char name[32];
             // STRING: GAME 0x634974
             sprintf(name, "road_bl_C_%i", i);
-            road_block_cars[i].car->frame->SetName(name);
+            C_car *car = road_block_cars[i].car;
+            car->frame->SetName(name);
         }
         if (!road_block_cars[i].free)
             act_mission->game->InternTempActDel(road_block_cars[i].car);
@@ -475,7 +476,7 @@ inline void C_shvestky::TestOverRed()
         {
             S_vector pos = records[i]->car->GetWorldPos();
             S_vector dir = records[i]->car->GetVelocity();
-            ushort node = act_mission->roads->GetNearNode(records[i]->car->GetFrame()->GetWorldPos());
+            ushort node = act_mission->GetRoads()->GetNearNode(records[i]->car->GetFrame()->GetWorldPos());
             if (node != NEARNODE_NONE && !dir.IsNull())
             {
                 dir.Normalize();
@@ -869,7 +870,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                                 item.car->unknown_c70 = 3;
                                 if (item.car->Init(model))
                                 {
-                                    item.car->temporary = true;
+                                    item.car->SetTemporary(true);
                                     item.car->GameInit();
                                     item.car->DeactivateCar(0);
                                     model->Release();
@@ -887,7 +888,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
             car_made:
                 if (item.car)
                 {
-                    item.car->unknown_65 = true;
+                    item.car->SetUnknown65(true);
                     item.car->frame->SetOn(false);
                     road_block_cars.push_back(item);
                 }
@@ -914,7 +915,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                             if (item.actor->Init(model))
                             {
                                 item.actor->GameInit();
-                                item.actor->unknown_65 = true;
+                                item.actor->SetUnknown65(true);
                                 item.actor->unknown_70[0] = 1;
                                 item.actor->Deactivate();
                                 goto iris_made;
@@ -1004,7 +1005,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                     item.actor->max_properties[HUMAN_PROPERTY_AGGRESIVITY] = 1.0f;
                     item.actor->max_properties[HUMAN_PROPERTY_SHOOTING] = .9f;
                     item.actor->max_properties[HUMAN_PROPERTY_SIGHT] = .65f;
-                    item.actor->unknown_65 = true;
+                    item.actor->SetUnknown65(true);
                     road_block_enemies.push_back(item);
                 }
             }
@@ -1577,11 +1578,17 @@ C_entity *C_shvestky::CreateEnemy(S_vector &pos, S_vector &dir)
 void C_shvestky::CreateRoadBlock(int index, C_human *human)
 {
     C_game *game = act_mission->GetGame();
-    ushort node = game->road_blocks[index].node;
-    float dist;
+    // The node read as a ushort where it indexes, kept whole (the original's registers)
+    uint node = game->road_blocks[index].node;
     ushort cross[2];
-    cross[0] = act_mission->roads->FindCrossingFromNode(node | NEARNODE_FLAG, act_mission->roads->nodes[node].conns[0], dist);
-    cross[1] = act_mission->roads->FindCrossingFromNode(node | NEARNODE_FLAG, act_mission->roads->nodes[node].conns[1], dist);
+    // The searches' distance, which nothing reads, in a block of its own: the frame reuses its slot after it
+    {
+        float dist;
+        cross[0] = act_mission->roads->FindCrossingFromNode(node | NEARNODE_FLAG,
+            act_mission->roads->nodes[(ushort)node].conns[0], dist);
+        cross[1] = act_mission->roads->FindCrossingFromNode(node | NEARNODE_FLAG,
+            act_mission->roads->nodes[(ushort)node].conns[1], dist);
+    }
     if (cross[0] == NEARNODE_NONE || cross[1] == NEARNODE_NONE)
         return;
     int lanes[2];
@@ -1589,8 +1596,8 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
     lanes[1] = act_mission->roads->NPC_FindCrossIdxToCross(cross[1], cross[0], node);
     if (lanes[0] == -1 || lanes[1] == -1)
         return;
-    S_vector from = act_mission->roads->GetPos(act_mission->roads->nodes[node].conns[0]);
-    S_vector to = act_mission->roads->GetPos(act_mission->roads->nodes[node].conns[1]);
+    S_vector from = act_mission->roads->GetPos(act_mission->roads->nodes[(ushort)node].conns[0]);
+    S_vector to = act_mission->roads->GetPos(act_mission->roads->nodes[(ushort)node].conns[1]);
     S_vector dir = to - from;
     dir.Normalize();
     S_vector side(dir.z, 0.0f, -dir.x);
@@ -2242,7 +2249,7 @@ void C_shvestky::VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, f
                 records[i]->reason = -1;
                 return;
             }
-            if (unknown_38 && records[i]->human == act_mission->GetGame()->player)
+            if (unknown_38 && records[i]->human == act_mission->GetGame()->GetPlayer())
                 return;
             uint count = 2;
             float reach = 50.0f;
@@ -2269,14 +2276,17 @@ void C_shvestky::VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, f
             {
                 std::vector<C_actor *> actors;
                 C_traffic_generator::FizlosNamakatDoAkce(records[i]->human, count, actors, !unknown2, reach, in_front);
-                for (int j = actors.size(); j--;)
-                    records[i]->AddNasrany(actors[j]);
-                if (records[i]->reason > -1 && records[i]->human == act_mission->GetGame()->player)
+                if (actors.size())
                 {
-                    if (unknown2)
-                        mafiaIndicators.ConsoleAddTextByID(0x899, 0xffff0000);
-                    else
-                        mafiaIndicators.ConsoleAddTextByID(records[i]->reason + 0x834, 0xffff0000);
+                    for (int j = actors.size(); j--;)
+                        records[i]->AddNasrany(actors[j]);
+                    if (records[i]->reason > -1 && records[i]->human == act_mission->GetGame()->GetPlayer())
+                    {
+                        if (unknown2)
+                            mafiaIndicators.ConsoleAddTextByID(0x899, 0xffff0000);
+                        else
+                            mafiaIndicators.ConsoleAddTextByID(records[i]->reason + 0x834, 0xffff0000);
+                    }
                 }
             }
             C_car *car = NULL;
@@ -2337,7 +2347,7 @@ void C_shvestky::VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, f
                         drivers.clear();
                     }
                 }
-                if (told && records[i]->reason > -1 && records[i]->human == act_mission->GetGame()->player)
+                if (told && records[i]->reason > -1 && records[i]->human == act_mission->GetGame()->GetPlayer())
                 {
                     if (unknown2)
                         mafiaIndicators.ConsoleAddTextByID(0x89a, 0xffff0000);

@@ -157,4 +157,4 @@ extern std::vector<IJoy *> joy;
 // ?insert@?$vector@US_STRIP@@V?$allocator@US_STRIP@@@std@@@std@@QAEXPAUS_STRIP@@IABU3@@Z
 
 // TEMPLATE: GAME 0x448cc0
-// ?insert@?$vector@PAVI3D_light@@V?$allocator@PAVI3D_light@@@std@@@std@@QAEXPAPAVI3D_light@@IABQAV3@@Z
+// ?insert@?$vector@PAVC_Particle@@V?$allocator@PAVC_Particle@@@std@@@std@@QAEXPAPAVC_Particle@@IABQAV3@@Z
