@@ -700,7 +700,10 @@ int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *
 //   written out, the frame type read directly) didn't give them.
 // - With those, only the FPU operand order differs: the spot and directional lights' Dot(normal) (the original loads
 //   normal's z and y first, as in the point light's), the shadow test's dir.Dot(col_normal), color *= filter and
-//   diff_sum += color. Swapped operands and the declarations' order and place don't change them.
+//   diff_sum += color. Swapped operands and the declarations' order and place don't change them. Nor, each with
+//   the dead statements retuned (0 to 7), do the spot light on a local d as the point light's, the directional light's
+//   direction negated first (as the spot light's), the products written out, color = color * filter or diff_sum =
+//   diff_sum + color: they move the frame's slots. (TexelCallback's order came from an implicit conversion.)
 // FUNCTION: LS3DF 0x10066e90
 // FUNCTION: LS3DF11 0x10064170
 void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_material *mat, I3D_scene *scene,
