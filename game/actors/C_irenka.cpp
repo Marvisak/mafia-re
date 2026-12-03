@@ -38,6 +38,18 @@ void C_irenka::GameDone()
     C_actor::GameDone();
 }
 
+// STUB: GAME 0x445bb0
+void C_irenka::Deactivate()
+{
+    StubLog("C_irenka::Deactivate", this);
+}
+
+// STUB: GAME 0x445be0
+void C_irenka::Activate()
+{
+    StubLog("C_irenka::Activate", this);
+}
+
 // The original's is C_pumper's, folded: it logs that name, so ours folds too
 // STUB: GAME 0x47c760 FOLDED
 bool C_irenka::Init(I3D_frame *frm)

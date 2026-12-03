@@ -28,6 +28,11 @@ public:
     virtual void GameInit();
     virtual void GameDone();
 
+    // A road block's policeman taken out of the game (PS2 name; C_shvestky::FreeTempIris): its frame unlinked and off,
+    // its collision erased
+    void Deactivate();
+    // A road block's policeman set up at its frame's place (PC only, C_shvestky::CreateIris; the name is ours)
+    void Activate();
     // The spikes, the point of a tyre and its direction: whether it hit them (PS2 name)
     bool ZapichameSi(const S_vector &pos, const S_vector &dir);
 

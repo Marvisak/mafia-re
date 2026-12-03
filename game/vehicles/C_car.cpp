@@ -1115,7 +1115,7 @@ void C_car::GameInit()
     locks = 0;
     tank_hits_left = tank_hit_count;
     unknown_2218 = true;
-    unknown_20f5 = false;
+    police_watched = false;
     enter_protected = false;
     illegal_path = false;
     break_motor = false;
@@ -1319,7 +1319,7 @@ void C_car::AI(uint time)
     if (dead)
         SetEngineOn(false, true);
     C_Vehicle::Tick(time);
-    if (unknown_20f5 && act_mission->GetGame()->shvestky.active)
+    if (police_watched && act_mission->GetGame()->shvestky.active)
     {
         illegal_path = false;
         for (i = num_wheels; i--;)
@@ -2761,7 +2761,7 @@ void C_car::Call_Collision(const void *context, const void *other, const S_vecto
         act->Collision(car, v1, car->velocity, v3, f, owned->frame);
         break;
     case ACTOR_CAR:
-        if (car->unknown_20f5 && act_mission->game->shvestky.active || car->driven_by_player)
+        if (car->police_watched && act_mission->game->shvestky.active || car->driven_by_player)
         {
             dot = (car->velocity - ((C_car *)act)->velocity).Magnitude();
             dot = fabs(dot * cos(car->velocity.AngleTo(v3)));
@@ -2774,11 +2774,11 @@ void C_car::Call_Collision(const void *context, const void *other, const S_vecto
     default:
         act->Collision(car, v1, v2, v3, f, NULL);
     }
-    if (car->unknown_20f5 && act_mission->game->shvestky.active)
+    if (car->police_watched && act_mission->game->shvestky.active)
     {
         if (dot < 0.0001f)
             dot = car->speed;
-        act_mission->game->shvestky.CarCollision(car, (uint *)other, dot);
+        act_mission->game->shvestky.CarCollision(car, (const g_collision_header *)other, dot);
     }
 }
 
@@ -2968,11 +2968,11 @@ void C_car::Was_Collision(const void *context, const S_vector &v1, const S_vecto
             } while (i);
         }
     }
-    if (car->unknown_20f5 && act_mission->game->shvestky.active)
+    if (car->police_watched && act_mission->game->shvestky.active)
     {
         float m = v4.Magnitude();
         m = fabs(m * cos(v4.AngleTo(v1)));
-        act_mission->game->shvestky.CarCollision(car, (uint *)p2, m);
+        act_mission->game->shvestky.CarCollision(car, (const g_collision_header *)p2, m);
     }
     float impact = car->GetMass() * power;
     car->unknown_216c = 0;
@@ -4691,7 +4691,7 @@ bool C_car::SaveGameSave(void **buf)
     s->version = CAR_SAVEGAME_VERSION;
     s->unknown_2218 = unknown_2218;
     s->enter_protected = enter_protected;
-    s->unknown_20f5 = unknown_20f5;
+    s->police_watched = police_watched;
     s->break_motor = break_motor;
     s->unknown_2110 = unknown_2110;
     s->unknown_2114 = unknown_2114;
@@ -4756,7 +4756,7 @@ bool C_car::SaveGameLoad(void **buf)
     unknown_2218 = s->unknown_2218;
     enter_protected = s->enter_protected;
     SetEnterProtect(enter_protected);
-    unknown_20f5 = s->unknown_20f5;
+    police_watched = s->police_watched;
     break_motor = s->break_motor;
     unknown_2110 = s->unknown_2110;
     unknown_2114 = s->unknown_2114;

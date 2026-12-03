@@ -7,17 +7,22 @@
 
 class C_actor;
 class C_car;
+class C_entity;
 class C_human;
+class C_irenka;
+struct g_collision_header;
 
 // The police (PS2 C_shvestky, C_shvestky.cpp), the game's 0x2da0, 0xac bytes. PS2's has the same members, its offsets in
-// the comments. Only the constructor, the destructor, GameInit, GameDone, Tick and TickDoRiciActors are written so far,
-// and the accessors the script's commands use.
+// the comments.
 // The records' flags (S_shvestky::flags; the names are ours), the most set by the PS2 function their comment names
 #define SHVF_WEAPON 0x1                 // an item of 5 to 15 in the right hand
 #define SHVF_FIRE 0x2                   // Firing's, cleared once fire_time runs out
 #define SHVF_SPEEDING 0x4               // the car faster than C_shvestky::speed_limit
 // CarCollision's three bits, cleared once collision_time runs out: 8 for anything, 0x10 for a car, 0x20 for a human
 #define SHVF_CRASH 0x38
+#define SHVF_CRASH_OBJECT 0x8
+#define SHVF_CRASH_CAR 0x10
+#define SHVF_CRASH_HUMAN 0x20
 #define SHVF_ILLEGAL_PATH 0x40          // CarIllegalPath's: counts illegal_path_time up while the car is faster than 11
 #define SHVF_BOXING 0x200               // HumanBoxing's, cleared once boxing_time runs out
 #define SHVF_RED_LIGHT 0x400            // TestOverRed's, cleared once signal_time runs out
@@ -37,10 +42,14 @@ class C_human;
 #define SHVSTATE_KILL 3                 // to kill him (PanoveZmenaZabijteHoZmrda)
 // Why a record's state went up, S_shvestky::reason (the names are ours, after the flags that give them)
 #define SHVREASON_WEAPON 0
+#define SHVREASON_FIRE 1
 #define SHVREASON_SPEEDING 2
+#define SHVREASON_CRASH 3               // CarCollision's (the name is a guess)
 #define SHVREASON_ILLEGAL_PATH 4
+#define SHVREASON_BOXING 5
 #define SHVREASON_RED_LIGHT 6
 #define SHVREASON_CAR_STEAL 7
+#define SHVREASON_SIGNAL_MARK 8
 #define SHVREASON_HIT_POLICEMAN 9
 #define SHVREASON_RAM_POLICE_CAR 0xa
 // The items in a human's right hand the police mind, gameItemTable's ids (the names are ours): any of the first range
@@ -99,7 +108,7 @@ public:
         bool known_on_foot;
         // 0x5c, the more policemen the player's states 5 and 6 brought (1 or 2), DalsiChalpiDoPartie's
         int support_level;
-        int rammed_car;                 // 0x60, StrcilJsemHoPoldumDoVyfuku's police car (a C_car *)
+        C_car *rammed_car;              // 0x60, StrcilJsemHoPoldumDoVyfuku's police car (a C_car *)
         int reason;                     // 0x64, SHVREASON_*
         // 0x68, NextNaSrackySoudruh's count: the humans his car ran over (PS2's C_human::Collision calls it for the
         // car's driver), 6 make CarCollision's hit of a human SHVSTATE_KILL
@@ -109,7 +118,17 @@ public:
         // out by Tick
         std::vector<C_actor *> nasrany;
 
+        // AddPerson's, inline there: most of the record cleared, the times of the hits -1
+        S_shvestky()
+            : human(NULL), car(NULL), flags(0), flags2(0), car_steal_time(0), fire_time(0), illegal_path_time(0),
+              collision_time(0), crash_time(0), boxing_time(0), signal_time(0), offenses(0), block_way(false),
+              hits_time(-1), hits(0), run_over(0)
+        {
+        }
         ~S_shvestky();
+        // The actor angry at the human, or no more (PS2 names): C_shvestky's AddNasrany, GlobalDelNasrany
+        void AddNasrany(C_actor *act);
+        void DelNasrany(C_actor *act);
     };
     // The road blocks' cars, policemen and enemies (PS2's names), 8 bytes each: the actor and whether it is free, as
     // PS2's FreeTempCar and FreeTempEnemy set it and its GetTempCar takes a free car (GameDone takes the others out of
@@ -118,15 +137,18 @@ public:
     {
         C_car *car;                     // 0x0
         bool free;                      // 0x4
+        // 0x5, SetActive's for the bigger cars (the Cadillac, or the Ford and the Tudor among the old cars), which
+        // GetTempCar can ask for (the name is a guess)
+        bool big;
     };
     struct S_road_block_iris
     {
-        C_actor *actor;                 // 0x0
+        C_irenka *actor;                // 0x0
         bool free;                      // 0x4
     };
     struct S_road_block_enemy
     {
-        C_actor *actor;                 // 0x0
+        C_entity *actor;                // 0x0
         bool free;                      // 0x4
     };
 
@@ -146,6 +168,9 @@ public:
     // (980000 by default, "You've been arrested")
     uint arrest_text;
     bool unknown_38;                    // 0x38
+    // 0x39, SetActive's, POLICEMANAGER_ON's second value: the road blocks get the Fords, Tudors and a Cadillac, not
+    // mostly the old police cars (the name is a guess)
+    bool modern_cars;
 
     // The AI's jobs set it (the name is ours)
     // FUNCTION: GAME 0x51ad80
@@ -180,14 +205,14 @@ public:
     void TickDoRiciActors(bool all);
     // PS2 names, which Tick calls (the parameters' names are ours): Czech, roughly "he smoked me well, he can go home"
     // (the human let go) and "Vasek went boozing to the party"
-    void DobreMiPokuril_MuzeJitDom(C_human *human, bool unknown);
+    void DobreMiPokuril_MuzeJitDom(C_human *human, bool count_offense);
     void VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, float range, bool unknown, bool unknown2);
     // A road block of the game's set up for the human (PC only, the name is ours), which Tick calls once a police car
     // comes near it
     void CreateRoadBlock(int index, C_human *human);
 
     // The police manager on or off (PS2 name; the parameters' names are ours): POLICEMANAGER_ON's, with arrest_text
-    void SetActive(bool on, int text, bool unknown2);
+    void SetActive(bool on, int text, bool modern);
     // The police's people and their cars (PS2 names): POLICEMANAGER_ADD's and DEL's
     void AddPerson(C_human *human);
     void DelPerson(C_human *human);
@@ -196,7 +221,7 @@ public:
     void DriveCar(C_human *human, C_car *car);
     // A car's collision, its first word the collision's flags (PS2 name): the police see it where the car runs into
     // something, force its strength
-    void CarCollision(C_car *car, uint *coll, float force);
+    void CarCollision(C_car *car, const g_collision_header *coll, float force);
     // PS2 name: the car on a surface it mustn't drive on (C_car::AI's)
     void CarIllegalPath(C_car *car);
     // The human's car ran over another human (PS2 name, 0x49d220): C_human::Collision calls it with the car's
@@ -207,13 +232,13 @@ public:
     // the traffic's car with the force
     void StrcilJsemHoPoldumDoVyfuku(C_actor *act, C_car *car, float f);
     // PS2 name: POLICEMANAGER_FORCEARREST's (the parameters' names are ours)
-    void ForceArrest(C_human *human, bool a, bool b);
+    void ForceArrest(C_human *human, bool on, bool alert);
     // A traffic sign the human destroyed (PS2 name), C_game::DestroyControlSignal's: SHVF_SIGNAL_MARK set, and
     // signal_time 4000 more, at most 20000
     void DestroySignalMark(C_human *human);
     // The car the human gets out of stolen (PS2 name; the bools' meaning isn't known): C_human::Hit calls it with
     // false, false for the player hit while he steals a car
-    void CarSteal(C_human *human, bool a, bool b);
+    void CarSteal(C_human *human, bool steal, bool timed);
     // The human at a police car (PS2 name, Czech, roughly "he steals the police their car"): C_player::Can_UseCar
     // calls it while the police are active, for a car with police_car set
     void CorujuPoldumMasinu(C_human *human, C_car *car);
@@ -237,6 +262,32 @@ public:
     // A flag of the human's record, while unknown_38 is clear (PS2 name, Czech, roughly "doesn't know which cop he ran
     // into")
     bool NeviDoKterePiceVlezl(C_human *human);
+    // PS2 names, the police's actions': whether every cop in the district wants the human (his record's alerted), and
+    // the police action at SHVSTATE_KILL in his way (S_shvestky::block_way)
+    bool ChceHoOpichatKazdyPoldaNaOkresku(C_human *human);
+    void SerSeMuDoCesty(C_human *human);
+    // The road blocks' actors, taken from their free ones and set up at the position (PS2's CreateCar; CreateIris and
+    // CreateEnemy are PC only, the names are ours; the parameters' names are ours)
+    C_car *CreateCar(S_vector &pos, S_vector &dir, bool unknown);
+    C_irenka *CreateIris(S_vector &pos, S_vector &dir);
+    C_entity *CreateEnemy(S_vector &pos, S_vector &dir);
+    // The road blocks' free actors (PS2 names; GetTempIris is PC only, the name is ours): a free car taken, the number
+    // of free enemies, a free policeman taken, a random free enemy taken, and a policeman or enemy freed
+    C_car *GetTempCar(bool big);
+    int GetFreeEnemy();
+    C_irenka *GetTempIris();
+    bool FreeTempIris(C_irenka *iris);
+    C_entity *GetTempEnemy();
+    bool FreeTempEnemy(C_entity *enemy);
+    // The actor angry at the human (the name is ours, after S_shvestky's), which CreateRoadBlock calls
+    void AddNasrany(C_human *human, C_actor *act);
+    // PS2 name (Czech, roughly "I'll let him smoke some more"): the police's notice board's; the human's state raised
+    // to SHVSTATE_ARREST, or SHVSTATE_KILL, while anybody is angry at him (the parameter's name is ours)
+    void DamMuPokuritJesteVice(C_human *human, bool kill);
+    // PS2 names: the police actions' end (S_shvestky::known_car, known_on_foot; the parameters' names are ours), and
+    // whether the police are after the player (C_pumper::CanPump's)
+    void ZalozSpisATahniDoRiti_Haleluja(C_human *human, C_actor *act, bool on_foot);
+    bool IdePoliciePoPlayeroviBoPumper();
     // The actors TickDoRiciActors ticks (PS2 names): ACTOR_ADDDORICI's and DELDORICI's
     void AddDoRiciActor(C_actor *act);
     void DelDoRiciActor(C_actor *act);
@@ -255,7 +306,7 @@ public:
     bool FreeTempCar(C_car *car);
     // More policemen for the human (PS2 name, Czech for "more guys to the party"): POLICE_SUPPORT's (the parameters'
     // names are ours)
-    bool DalsiChalpiDoPartie(C_human *human, uint unknown, float unknown2);
+    bool DalsiChalpiDoPartie(C_human *human, uint mode, float range);
 
     // The accessors whose copies are among those at the end of the file at 0x460a50 (the names are ours)
     // FUNCTION: GAME 0x47b4e0
@@ -282,6 +333,11 @@ public:
 
 // LIBRARY: GAME 0x49b820
 // ?IsNull@S_vector@@QBE_NXZ
+
+// RenamePoliceCar's running number, a function static (the name is ours): VC6's PDB names it plainly, so the marker is
+// by name
+// GLOBAL: GAME 0x63d7f8
+// police_car_count
 
 // The size of bridge_nodes, which TestOverRed calls out of line: the copy the linker kept is among the accessors at the
 // end of C_program.cpp's file

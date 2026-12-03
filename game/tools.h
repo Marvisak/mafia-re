@@ -344,11 +344,11 @@ extern C_sound_table sound_table;
 // GM_Component::GetText), whose copy the original kept from another file: named after the copy our linker keeps
 // (foldfix)
 // SYNTHETIC: GAME 0x5d92d0
-// ?GetSounds@C_sound_table@@UAEPAUS_sound_table@1@XZ
+// ?GetText@GM_Component@@UAEPAEXZ
 
 // The groups' push_back's insert(P, n, x), which AddGroup calls out of line
 // TEMPLATE: GAME 0x55fdc0
-// ?insert@?$vector@US_vehicle_seat@@V?$allocator@US_vehicle_seat@@@std@@@std@@QAEXPAUS_vehicle_seat@@IABU3@@Z
+// ?insert@?$vector@US_sound_group@@V?$allocator@US_sound_group@@@std@@@std@@QAEXPAUS_sound_group@@IABU3@@Z
 
 // The vectors' helpers, which LoadTables calls out of line: the sounds' clear's erase and push_back's insert(P, n, x)
 // TEMPLATE: GAME 0x55fd40

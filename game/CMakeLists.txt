@@ -165,15 +165,22 @@ if (MSVC_VERSION EQUAL 1200)
         -INCLUDE:?SetTimeParking@C_car@@QAEXXZ
         -INCLUDE:?RefreshActivePlayer@C_car@@QAEXXZ
         -INCLUDE:?SetCutTime@C_Vehicle@@QAE_NH@Z)
-    # jp_ai_entity.cpp's functions that only files not written yet call (the AI's checkpoints, its logs, the police's
-    # C_shvestky): as link items, which go into the response file
+    # jp_ai_entity.cpp's functions that only files not written yet call (the AI's checkpoints, its logs): as link items,
+    # which go into the response file
     target_link_libraries(game PRIVATE
-        -INCLUDE:?Reset@C_entity@@QAEXXZ
         -INCLUDE:?isSmellable@ai_sensors@@QAE_NPAVC_actor@@I@Z
         -INCLUDE:?GetMoralka@ai_character@@QAEMXZ
         -INCLUDE:?GetAgresivita@ai_character@@QAEMXZ
         -INCLUDE:?Hit@ai_fight_modes@@QAEXM_N@Z
         -INCLUDE:?AddHuman@ai_ghost@@QAEXPAVC_human@@IM@Z)
+    # C_shvestky.cpp's functions that only files not written yet call (the AI's police actions and notice board,
+    # C_pumper::CanPump): as link items, which go into the response file
+    target_link_libraries(game PRIVATE
+        -INCLUDE:?SerSeMuDoCesty@C_shvestky@@QAEXPAVC_human@@@Z
+        -INCLUDE:?ChceHoOpichatKazdyPoldaNaOkresku@C_shvestky@@QAE_NPAVC_human@@@Z
+        -INCLUDE:?DamMuPokuritJesteVice@C_shvestky@@QAEXPAVC_human@@_N@Z
+        -INCLUDE:?ZalozSpisATahniDoRiti_Haleluja@C_shvestky@@QAEXPAVC_human@@PAVC_actor@@_N@Z
+        -INCLUDE:?IdePoliciePoPlayeroviBoPumper@C_shvestky@@QAE_NXZ)
     # The animations' Init of a model (C_animations.cpp)
     target_link_options(game PRIVATE /INCLUDE:?Init@C_animations_machine_de_luxe@@QAEXPAVI3D_model@@@Z)
     target_link_options(game PRIVATE /INCLUDE:?FrmActBuff_StoreActorSound@C_mission@@QAEXPAVC_actor@@HPAVI3D_sound@@@Z
@@ -288,16 +295,12 @@ if (MSVC_VERSION EQUAL 1200)
         /INCLUDE:?FindPathCompFunc@C_web_path@@QAE_NIIPAV?$vector@IV?$allocator@I@std@@@std@@P6IMGGE@ZG@Z
         /INCLUDE:?FindPathCompFunc@C_web_path@@QAE_NIP6IHG@ZPAV?$vector@IV?$allocator@I@std@@@std@@P6IMGGE@ZG@Z
         /INCLUDE:?FindPathCompFuncJIPO@C_web_path@@QAE_NIP6IHG@ZPAV?$vector@IV?$allocator@I@std@@@std@@P6IMGGE@ZG@Z)
-    # C_trf_c.cpp's functions whose callers aren't written yet: HulaaaaaMuf (0x49fbff, C_shvestky.cpp) and
-    # NoTakMiTedaDajTuPleckuJaJuOdvezu (0x539041,
+    # C_trf_c.cpp's function whose caller isn't written yet: NoTakMiTedaDajTuPleckuJaJuOdvezu (0x539041,
     # jp_ai_prislusnici.cpp)
+    target_link_options(game PRIVATE /INCLUDE:?NoTakMiTedaDajTuPleckuJaJuOdvezu@C_traffic_car@@SI_NPAVC_car@@@Z)
+    # C_person_traffic.cpp's functions whose callers aren't written yet: the rail vehicles' NewPanic of a frame and
+    # RailwayInStation
     target_link_options(game PRIVATE
-        /INCLUDE:?HulaaaaaMuf@C_traffic_car@@SIXPAVC_actor@@AAV?$vector@PAVC_car@@V?$allocator@PAVC_car@@@std@@@std@@H_NPAVC_car@@M@Z
-        /INCLUDE:?NoTakMiTedaDajTuPleckuJaJuOdvezu@C_traffic_car@@SI_NPAVC_car@@@Z)
-    # C_person_traffic.cpp's functions whose callers aren't written yet: the police's FizlosNamakatDoAkce
-    # (C_shvestky::VasekSelChlastatNaOslavu), the rail vehicles' NewPanic of a frame and RailwayInStation
-    target_link_options(game PRIVATE
-        /INCLUDE:?FizlosNamakatDoAkce@C_traffic_generator@@SIXPAVC_human@@IAAV?$vector@PAVC_actor@@V?$allocator@PAVC_actor@@@std@@@std@@_NM2@Z
         /INCLUDE:?NewPanic@C_traffic_generator@@SIXPAVI3D_frame@@@Z
         /INCLUDE:?RailwayInStation@C_traffic_generator@@SIXPAVC_railway@@AAV?$vector@Urentry@@V?$allocator@Urentry@@@std@@@std@@@Z)
     # The rail vehicles' isInStation and isInStop, which only C_entity calls (C_railway.cpp)

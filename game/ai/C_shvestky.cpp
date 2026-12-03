@@ -1,18 +1,18 @@
-// The police (PS2 C_shvestky.cpp; the PC's file is the one at 0x499b40-0x4a031c, docs/game-files.md), which starts with
-// the constructor and the destructor. Written so far: those two, which the game's constructor and destructor call,
-// GameInit and GameDone, which C_game's Init and Done call, and Tick, which C_game::Tick calls, with PS2's TestOverRed
-// and CreateShvestkyTest, which the PC inlines in it, and TickDoRiciActors, which both call; the records' destructor,
-// what TickDoRiciActors calls of the file's (FreeMyTempActor, GlobalDelNasrany), what Tick calls of it
-// (DobreMiPokuril_MuzeJitDom, VasekSelChlastatNaOslavu, the road blocks' CreateRoadBlock) and what the script's
-// commands call are stubs.
+// The police (PS2 C_shvestky.cpp; the PC's file is the one at 0x499b40-0x4a031c, docs/game-files.md), in the original's
+// order, which is PS2's but for the road blocks' functions (PC only) after CreateCar and GetTempIris after GetFreeEnemy.
+// The functions not written yet are stubs.
 
 #include "ai/C_shvestky.h"
 #include "actors/C_actor.h"
 #include "actors/C_human.h"
+#include "actors/C_irenka.h"
 #include "ai/C_person_traffic.h"
 #include "ai/jp_ai_entity.h"
 #include "ai/jp_ai_main.h"
 #include "ai/road_web.h"
+#include "collision/g_colls.h"
+#include "g_material.h"
+#include "I3D_cache.h"
 #include "mission/Mission.h"
 #include "mission/game.h"
 #include "ui/g_indicators.h"
@@ -138,16 +138,25 @@ void C_shvestky::GameDone()
     road_block_enemies.clear();
 }
 
-// STUB: GAME 0x49a120
+// The record's angry ones freed: nasrany's inline destructor (PC only, out of line where GameDone's delete calls it)
+// FUNCTION: GAME 0x49a120
 C_shvestky::S_shvestky::~S_shvestky()
 {
-    StubLog("C_shvestky::S_shvestky::~S_shvestky");
 }
 
-// STUB: GAME 0x49ff80
-void C_shvestky::NabonzovalJsemHo(C_human *human)
+// The car the human takes from another driver, kept among the police's temporary cars (PS2 name, Czech, roughly "he took
+// the tyres and the radio")
+// FUNCTION: GAME 0x49a140
+void C_shvestky::DezoSebralGumyIRadio(C_car *car)
 {
-    StubLog("C_shvestky::NabonzovalJsemHo");
+    if (!car)
+        return;
+    for (int i = temp_cars.size(); i--;)
+    {
+        if (temp_cars[i] == car)
+            return;
+    }
+    temp_cars.push_back(car);
 }
 
 // The semaphores' lights in each of their ten phases as numbers, the table game.cpp has as bitfields (red for five,
@@ -406,14 +415,14 @@ void C_shvestky::Tick(uint time)
             if (road_blocks[j].active && !near_block)
             {
                 road_blocks[j].active = false;
-                for (int k = road_blocks[j].unknown_4.size(); k--;)
+                for (int k = road_blocks[j].actors.size(); k--;)
                 {
-                    C_actor *act = (C_actor *)road_blocks[j].unknown_4[k];
+                    C_actor *act = (C_actor *)road_blocks[j].actors[k];
                     if (act->GetType() == ACTOR_ENTITY)
                         ((C_entity *)act)->Event(NULL, ENTITY_EVENT_DISMISS, NULL);
-                    AddDoRiciActor((C_actor *)road_blocks[j].unknown_4[k]);
+                    AddDoRiciActor((C_actor *)road_blocks[j].actors[k]);
                 }
-                road_blocks[j].unknown_4.clear();
+                road_blocks[j].actors.clear();
             }
             else if (!road_blocks[j].active && near_block)
             {
@@ -746,140 +755,1157 @@ inline void C_shvestky::CreateShvestkyTest()
     }
 }
 
-// STUB: GAME 0x49b860
-void C_shvestky::SetActive(bool on, int text, bool unknown2)
+// The police manager on or off (PS2 name): POLICEMANAGER_ON's. On, it takes the player and makes the road blocks'
+// cars, policemen and enemies (PS2's too: the cars from the models of the "pol" files, the policemen and the enemies
+// of the three "pol1x" ones); both ways it finds the nodes next to the mission's bridges, which TestOverRed leaves
+// out. The driver's fast find tree is off while it makes the models (RS_FAST_FIND, put back at the end).
+// FUNCTION: GAME 0x49b860
+void C_shvestky::SetActive(bool on, int text, bool modern)
 {
-    StubLog("C_shvestky::SetActive");
+    if (on && active)
+        return;
+    if (!on && !active)
+        return;
+    active = on;
+    arrest_text = text;
+    unknown_38 = false;
+    modern_cars = modern;
+    temp_cars.clear();
+    int fast_find = driver->GetState(RS_FAST_FIND);
+    driver->SetState(RS_FAST_FIND, 0);
+    bridge_nodes.clear();
+    C_roads *roads = act_mission->roads;
+    std::vector<C_actor *> &actors = act_mission->GetActors();
+    for (int i = actors.size(); i--;)
+    {
+        if (actors[i]->GetType() == ACTOR_BRIDGE)
+        {
+            ushort node = roads->GetNearNode(actors[i]->GetWorldPos());
+            S_vector d0 = roads->crossings[roads->nodes[node].cross0].pos - actors[i]->GetWorldPos();
+            S_vector d1 = roads->crossings[roads->nodes[node].cross1].pos - actors[i]->GetWorldPos();
+            bridge_nodes.push_back(d0.Square() < d1.Square() ? roads->nodes[node & NEARNODE_INDEX].cross0
+                                                             : roads->nodes[node & NEARNODE_INDEX].cross1);
+        }
+    }
+    if (on)
+    {
+        if (act_mission->GetGame()->GetPlayer())
+            AddPerson(act_mission->GetGame()->GetPlayer());
+        else
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                if (NewMissionActors[i] && NewMissionActors[i]->GetType() == ACTOR_PLAYER)
+                {
+                    AddPerson((C_human *)NewMissionActors[i]);
+                    break;
+                }
+            }
+        }
+        if (road_block_cars.size() == 0)
+        {
+            for (int i = 0; i < 16; i++)
+            {
+                S_road_block_car item;
+                item.free = true;
+                bool big = false;
+                const char *name = NULL;
+                if (modern_cars)
+                {
+                    switch (rnd(5))
+                    {
+                    case 0:
+                    case 1:
+                        // STRING: GAME 0x6349f8
+                        name = "polimFor00.i3d";
+                        break;
+                    case 2:
+                    case 3:
+                        // STRING: GAME 0x6349cc
+                        name = "polimTud00.i3d";
+                        break;
+                    case 4:
+                        // STRING: GAME 0x6349e8
+                        name = "polCad00.i3d";
+                        big = true;
+                        break;
+                    }
+                }
+                else
+                {
+                    switch (rnd(5))
+                    {
+                    case 0:
+                    case 1:
+                    case 2:
+                        // STRING: GAME 0x6349dc
+                        name = "poli00.i3d";
+                        break;
+                    case 3:
+                        name = "polimFor00.i3d";
+                        big = true;
+                        break;
+                    case 4:
+                        big = true;
+                        name = "polimTud00.i3d";
+                        break;
+                    }
+                }
+                item.car = (C_car *)act_mission->FrmActBuff_GetActor(name, ACTOR_CAR);
+                if (!item.car)
+                {
+                    I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+                    if (model)
+                    {
+                        if (model_cache.Open(model, name, 0, NULL, NULL, NULL) == I3D_OK)
+                        {
+                            char buf[16];
+                            sprintf(buf, "road_bl_C_%i", i);
+                            model->SetName(buf);
+                            item.car = new C_car;
+                            item.big = big;
+                            if (item.car)
+                            {
+                                item.car->unknown_c70 = 3;
+                                if (item.car->Init(model))
+                                {
+                                    item.car->temporary = true;
+                                    item.car->GameInit();
+                                    item.car->DeactivateCar(0);
+                                    model->Release();
+                                    goto car_made;
+                                }
+                                item.car->Release();
+                                item.car = NULL;
+                            }
+                        }
+                        model->Release();
+                    }
+                }
+                else
+                    item.car->DeactivateCar(0);
+            car_made:
+                if (item.car)
+                {
+                    item.car->unknown_65 = true;
+                    item.car->frame->SetOn(false);
+                    road_block_cars.push_back(item);
+                }
+            }
+        }
+        if (road_block_irises.size() == 0)
+        {
+            for (int n = 8; n != 0; n--)
+            {
+                S_road_block_iris item;
+                item.free = true;
+                item.actor = NULL;
+                I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+                if (model)
+                {
+                    // STRING: GAME 0x6349c0
+                    if (model_cache.Open(model, "barrier.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+                    {
+                        // STRING: GAME 0x6349b4
+                        model->SetName("road_bl_I");
+                        item.actor = new C_irenka;
+                        if (item.actor)
+                        {
+                            if (item.actor->Init(model))
+                            {
+                                item.actor->GameInit();
+                                item.actor->unknown_65 = true;
+                                item.actor->unknown_70[0] = 1;
+                                item.actor->Deactivate();
+                                goto iris_made;
+                            }
+                            item.actor->Release();
+                            item.actor = NULL;
+                            continue;
+                        }
+                        continue;
+                    }
+                    model->Release();
+                }
+            iris_made:
+                if (item.actor)
+                    road_block_irises.push_back(item);
+            }
+        }
+        if (road_block_enemies.size() == 0)
+        {
+            for (int n = 0x24; n != 0; n--)
+            {
+                S_road_block_enemy item;
+                item.free = true;
+                const char *name = NULL;
+                switch (rnd(3))
+                {
+                case 0:
+                    // STRING: GAME 0x634990
+                    name = "pol11.i3d";
+                    break;
+                case 1:
+                    // STRING: GAME 0x63499c
+                    name = "pol12.i3d";
+                    break;
+                case 2:
+                    // STRING: GAME 0x6349a8
+                    name = "pol13.i3d";
+                    break;
+                }
+                item.actor = (C_entity *)act_mission->FrmActBuff_GetActor(name, ACTOR_ENTITY);
+                if (!item.actor)
+                {
+                    I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+                    if (model)
+                    {
+                        if (model_cache.Open(model, name, 0, NULL, NULL, NULL) == I3D_OK)
+                        {
+                            // STRING: GAME 0x634984
+                            model->SetName("road_bl_E");
+                            C_entity *ent = new C_entity;
+                            item.actor = ent;
+                            if (ent)
+                            {
+                                ent->voice_type = rnd(2) + 10;
+                                item.actor->max_properties[HUMAN_PROPERTY_SPEED] = 1.1f;
+                                if (item.actor->Init(model))
+                                {
+                                    item.actor->traffic = new S_human_traffic;
+                                    memset(item.actor->traffic, 0, sizeof(S_human_traffic));
+                                    item.actor->traffic->traffic_frame = true;
+                                    item.actor->human_type = HUMAN_TYPE_POLICE;
+                                    item.actor->max_properties[15] = 1.0f;
+                                    item.actor->max_properties[HUMAN_PROPERTY_AGGRESIVITY] = 1.0f;
+                                    item.actor->max_properties[HUMAN_PROPERTY_SHOOTING] = .9f;
+                                    item.actor->max_properties[HUMAN_PROPERTY_SIGHT] = .65f;
+                                    item.actor->max_properties[HUMAN_PROPERTY_SPEED] = .9f;
+                                    item.actor->GameInit();
+                                    item.actor->Deactivate();
+                                    item.actor->ResetState();
+                                    model->Release();
+                                    goto enemy_made;
+                                }
+                                item.actor->Release();
+                                item.actor = NULL;
+                            }
+                        }
+                        model->Release();
+                    }
+                }
+                else
+                    ((C_human *)item.actor)->Deactivate();
+            enemy_made:
+                if (item.actor)
+                {
+                    item.actor->human_type = HUMAN_TYPE_POLICE;
+                    item.actor->max_properties[15] = 1.0f;
+                    item.actor->max_properties[HUMAN_PROPERTY_AGGRESIVITY] = 1.0f;
+                    item.actor->max_properties[HUMAN_PROPERTY_SHOOTING] = .9f;
+                    item.actor->max_properties[HUMAN_PROPERTY_SIGHT] = .65f;
+                    item.actor->unknown_65 = true;
+                    road_block_enemies.push_back(item);
+                }
+            }
+        }
+    }
+    driver->SetState(RS_FAST_FIND, fast_find);
 }
 
-// STUB: GAME 0x49c7e0
+// The human the police are to watch (PS2 name): a new record, its car the human's where it is a car
+// FUNCTION: GAME 0x49c7e0
 void C_shvestky::AddPerson(C_human *human)
 {
-    StubLog("C_shvestky::AddPerson");
+    if (!human || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+            return;
+    }
+    S_shvestky *rec = new S_shvestky;
+    rec->human = human;
+    rec->state = SHVSTATE_NONE;
+    rec->new_state = SHVSTATE_NONE;
+    rec->wanted_time = -1;
+    rec->hits_time = -1;
+    rec->hits = 0;
+    rec->run_over = 0;
+    rec->alerted = false;
+    rec->nevi = false;
+    rec->support_level = 0;
+    if (human->car && human->car->type == ACTOR_CAR)
+        rec->car = human->car;
+    records.push_back(rec);
 }
 
-// STUB: GAME 0x49ca50
+// The human's record taken out (PS2 name): the actors angry at him are handed to TickDoRiciActors first
+// FUNCTION: GAME 0x49ca50
 void C_shvestky::DelPerson(C_human *human)
 {
-    StubLog("C_shvestky::DelPerson");
+    if (!human || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            for (int j = records[i]->nasrany.size(); j--;)
+                AddDoRiciActor(records[i]->nasrany[j]);
+            delete records[i];
+            records[i] = records.back();
+            records.pop_back();
+            return;
+        }
+    }
 }
 
-// STUB: GAME 0x49cbb0
+// The human firing: SHVSTATE_KILL for the reason SHVREASON_FIRE, SHVF_FIRE set and fire_time 5000 more, at most 60000
+// FUNCTION: GAME 0x49cb20
+void C_shvestky::Firing(C_human *human)
+{
+    if (!human || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            if (records[i]->new_state < SHVSTATE_KILL)
+            {
+                records[i]->new_state = SHVSTATE_KILL;
+                records[i]->reason = SHVREASON_FIRE;
+            }
+            records[i]->flags |= SHVF_FIRE;
+            records[i]->fire_time += 5000;
+            if (records[i]->fire_time > 60000)
+                records[i]->fire_time = 60000;
+            return;
+        }
+    }
+}
+
+// The human gets into the car or out of it (PS2 name): the record's car, and its position where it is one
+// FUNCTION: GAME 0x49cbb0
 void C_shvestky::DriveCar(C_human *human, C_car *car)
 {
-    StubLog("C_shvestky::DriveCar");
+    if (!human || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            if (car)
+            {
+                car->police_watched = true;
+                S_vector pos = car->GetWorldPos();
+                records[i]->pos = S_vector2(pos.x, pos.z);
+            }
+            else if (records[i]->car)
+                records[i]->car->police_watched = false;
+            records[i]->car = car;
+            return;
+        }
+    }
 }
 
-// STUB: GAME 0x49cc90
-void C_shvestky::CarCollision(C_car *car, uint *coll, float force)
+// The car ran into something (PS2 name; C_car::Call_Collision's, with the collision and the force of the hit): the
+// police's record of the car gets the hit's bit, a state by the force (a human's, a car's, anything else's) and the
+// hit's time, which the strongest sets, and its crash time, which all of them add up to
+// FUNCTION: GAME 0x49cc90
+void C_shvestky::CarCollision(C_car *car, const g_collision_header *coll, float force)
 {
-    StubLog("C_shvestky::CarCollision", this, car, coll);
+    if (act_mission->GetGame()->GetInitFrames() < 10)
+        return;
+    if (!car || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->car == car)
+        {
+            float time = 0.0f;
+            if (!coll)
+            {
+                records[i]->flags |= SHVF_CRASH_OBJECT;
+                records[i]->flags2 |= SHVF_CRASH_OBJECT;
+                time = (float)(int)force;
+            }
+            else if ((coll->flags & COLLHF_UNKNOWN_40) && coll->owner)
+            {
+                switch (coll->owner->type)
+                {
+                case ACTOR_PLAYER:
+                case ACTOR_DON_OCAS:
+                case ACTOR_ENTITY:
+                    if (force > 2.8f)
+                    {
+                        records[i]->flags |= SHVF_CRASH_HUMAN;
+                        records[i]->flags2 |= SHVF_CRASH_HUMAN;
+                        if (records[i]->new_state < SHVSTATE_KILL)
+                        {
+                            if (records[i]->run_over > 5)
+                                records[i]->new_state = SHVSTATE_KILL;
+                            else if (force < 8.3f)
+                                records[i]->new_state = SHVSTATE_1;
+                            else
+                                records[i]->new_state = SHVSTATE_ARREST;
+                            if (records[i]->hits_time < 0)
+                            {
+                                records[i]->hits_time = 5000;
+                                records[i]->hits = 1;
+                            }
+                            else
+                                records[i]->hits++;
+                            records[i]->reason = SHVREASON_CRASH;
+                        }
+                        time = 2000.0f;
+                    }
+                    break;
+                case ACTOR_CAR:
+                    if (force > 4.2f)
+                    {
+                        records[i]->flags |= SHVF_CRASH_CAR;
+                        records[i]->flags2 |= SHVF_CRASH_CAR;
+                        if (force > 13.9f)
+                        {
+                            if (records[i]->new_state < SHVSTATE_ARREST)
+                            {
+                                records[i]->new_state = SHVSTATE_ARREST;
+                                records[i]->reason = SHVREASON_CRASH;
+                            }
+                        }
+                        else if (records[i]->new_state < SHVSTATE_1)
+                        {
+                            records[i]->new_state = SHVSTATE_1;
+                            records[i]->reason = SHVREASON_CRASH;
+                        }
+                        time = 1000.0f;
+                    }
+                    break;
+                default:
+                    if (force > 8.3f)
+                    {
+                        records[i]->flags |= SHVF_CRASH_OBJECT;
+                        records[i]->flags2 |= SHVF_CRASH_OBJECT;
+                        if (force > 19.4f)
+                        {
+                            if (records[i]->new_state < SHVSTATE_ARREST)
+                            {
+                                records[i]->new_state = SHVSTATE_ARREST;
+                                records[i]->reason = SHVREASON_CRASH;
+                            }
+                        }
+                        else if (records[i]->new_state < SHVSTATE_1)
+                        {
+                            records[i]->new_state = SHVSTATE_1;
+                            records[i]->reason = SHVREASON_CRASH;
+                        }
+                        time = 500.0f;
+                    }
+                    break;
+                }
+            }
+            else
+            {
+                records[i]->flags |= SHVF_CRASH_OBJECT;
+                records[i]->flags2 |= SHVF_CRASH_OBJECT;
+                time = (float)(int)force;
+            }
+            if (time > (float)records[i]->collision_time)
+                records[i]->collision_time = (int)time;
+            if (records[i]->collision_time > 4000)
+                records[i]->collision_time = 4000;
+            records[i]->crash_time = (int)(time + time + records[i]->crash_time);
+            if (records[i]->crash_time > 20000)
+                records[i]->crash_time = 20000;
+            return;
+        }
+    }
 }
 
-// STUB: GAME 0x49cfd0
+// The car on a surface it mustn't drive on: SHVF_ILLEGAL_PATH set, illegal_path_time started over by its first call
+// FUNCTION: GAME 0x49cfd0
 void C_shvestky::CarIllegalPath(C_car *car)
 {
-    StubLog("C_shvestky::CarIllegalPath", this, car);
+    if (!car || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->car == car)
+        {
+            if (!(records[i]->flags & SHVF_ILLEGAL_PATH))
+                records[i]->illegal_path_time = 0;
+            records[i]->flags |= SHVF_ILLEGAL_PATH;
+            return;
+        }
+    }
 }
 
-// STUB: GAME 0x49d130
-void C_shvestky::ForceArrest(C_human *human, bool a, bool b)
+// The human boxing: SHVSTATE_ARREST for the reason SHVREASON_BOXING, SHVF_BOXING set and boxing_time 5000 more
+// FUNCTION: GAME 0x49d030
+void C_shvestky::HumanBoxing(C_human *human)
 {
-    StubLog("C_shvestky::ForceArrest");
+    if (!human || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            if (records[i]->new_state < SHVSTATE_ARREST)
+            {
+                records[i]->new_state = SHVSTATE_ARREST;
+                records[i]->reason = SHVREASON_BOXING;
+            }
+            records[i]->flags |= SHVF_BOXING;
+            records[i]->boxing_time += 5000;
+            return;
+        }
+    }
 }
 
-// STUB: GAME 0x49d1a0
+// The human steals a car (or no more): SHVF_CAR_STEAL set with car_steal_time 5000 if timed, else cleared
+// FUNCTION: GAME 0x49d0b0
+void C_shvestky::CarSteal(C_human *human, bool steal, bool timed)
+{
+    if (!human || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            if (steal)
+            {
+                records[i]->flags |= SHVF_CAR_STEAL;
+                records[i]->car_steal_time = timed ? 5000 : 0;
+            }
+            else
+            {
+                records[i]->flags &= ~SHVF_CAR_STEAL;
+                records[i]->car_steal_time = 0;
+            }
+            return;
+        }
+    }
+}
+
+// POLICEMANAGER_FORCEARREST's: SHVF_FORCE_ARREST set (or cleared), and the police alerted if alert
+// FUNCTION: GAME 0x49d130
+void C_shvestky::ForceArrest(C_human *human, bool on, bool alert)
+{
+    if (!human || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            if (on)
+            {
+                records[i]->flags |= SHVF_FORCE_ARREST;
+                if (alert)
+                    records[i]->alerted = true;
+            }
+            else
+                records[i]->flags &= ~SHVF_FORCE_ARREST;
+            return;
+        }
+    }
+}
+
+// A traffic sign the human destroyed: SHVSTATE_1 for the reason SHVREASON_SIGNAL_MARK, SHVF_SIGNAL_MARK set, signal_time
+// 4000 more, at most 20000
+// FUNCTION: GAME 0x49d1a0
 void C_shvestky::DestroySignalMark(C_human *human)
 {
-    StubLog("C_shvestky::DestroySignalMark");
+    if (!human || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            if (records[i]->new_state < SHVSTATE_1)
+            {
+                records[i]->new_state = SHVSTATE_1;
+                records[i]->reason = SHVREASON_SIGNAL_MARK;
+            }
+            records[i]->signal_time += 4000;
+            if (records[i]->signal_time > 20000)
+                records[i]->signal_time = 20000;
+            records[i]->flags |= SHVF_SIGNAL_MARK;
+        }
+    }
 }
 
-// STUB: GAME 0x49d340
+// FUNCTION: GAME 0x49d220
+void C_shvestky::NextNaSrackySoudruh(C_human *human)
+{
+    if (!human || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+            records[i]->run_over++;
+    }
+}
+
+// The human at a police car whose policemen are after somebody: the car's first occupant is told to leave it
+// FUNCTION: GAME 0x49d260
+void C_shvestky::CorujuPoldumMasinu(C_human *human, C_car *car)
+{
+    if (!car || !human || !active)
+        return;
+    if (PocetNasranych(human) < 1)
+        return;
+    for (int i = car->GetNumSeats(); i--;)
+    {
+        if (car->GetOwner(i))
+        {
+            AIManager.police.PanoveKokotPremistujePrdel(human, NULL, true);
+            return;
+        }
+    }
+}
+
+// The police action at SHVSTATE_KILL gets in the alerted human's way (PS2 name, Czech, rudely, "get in his way"): the
+// police's action calls it, and Tick's road blocks come up for him
+// FUNCTION: GAME 0x49d2e0
+void C_shvestky::SerSeMuDoCesty(C_human *human)
+{
+    if (!human || !active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            if (records[i]->alerted && records[i]->state > SHVSTATE_ARREST)
+                records[i]->block_way = true;
+            return;
+        }
+    }
+}
+
+// FUNCTION: GAME 0x49d340
 uint C_shvestky::GetHumanStatus(C_human *human)
 {
-    StubLog("C_shvestky::GetHumanStatus");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+            return records[i]->flags | records[i]->flags2;
+    }
     return 0;
 }
 
-// STUB: GAME 0x49d390
+// FUNCTION: GAME 0x49d390
 int C_shvestky::JakPicusNaTomJest(C_human *human)
 {
-    StubLog("C_shvestky::JakPicusNaTomJest");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+            return records[i]->state;
+    }
     return 0;
 }
 
-// STUB: GAME 0x49d3e0
+// FUNCTION: GAME 0x49d3e0
 uint C_shvestky::GetCrashTime(C_human *human)
 {
-    StubLog("C_shvestky::GetCrashTime");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+            return records[i]->crash_time;
+    }
     return 0;
 }
 
-// STUB: GAME 0x49d420
+// FUNCTION: GAME 0x49d420
 uint C_shvestky::GetFireTime(C_human *human)
 {
-    StubLog("C_shvestky::GetFireTime");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+            return records[i]->fire_time;
+    }
     return 0;
 }
 
-// STUB: GAME 0x49d460
+// FUNCTION: GAME 0x49d460
 int C_shvestky::PocetNasranych(C_human *human)
 {
-    StubLog("C_shvestky::PocetNasranych");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+            return records[i]->nasrany.size();
+    }
     return 0;
 }
 
-// STUB: GAME 0x49d4b0
+// FUNCTION: GAME 0x49d4b0
 int C_shvestky::PocetNasranychZivych(C_human *human)
 {
-    StubLog("C_shvestky::PocetNasranychZivych");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            int count = 0;
+            for (int j = records[i]->nasrany.size(); j--;)
+            {
+                if (!records[i]->nasrany[j]->GetDead())
+                    count++;
+            }
+            return count;
+        }
+    }
     return 0;
 }
 
-// STUB: GAME 0x49d560
+// FUNCTION: GAME 0x49d520
+int C_shvestky::PocetPrestupku(C_human *human)
+{
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+            return records[i]->offenses;
+    }
+    return 0;
+}
+
+// FUNCTION: GAME 0x49d560
 bool C_shvestky::NeviDoKterePiceVlezl(C_human *human)
 {
-    StubLog("C_shvestky::NeviDoKterePiceVlezl");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human && records[i]->nevi && !unknown_38)
+            return true;
+    }
     return false;
 }
 
-// STUB: GAME 0x49d980
-void C_shvestky::CreateRoadBlock(int index, C_human *human)
+// FUNCTION: GAME 0x49d5b0
+bool C_shvestky::ChceHoOpichatKazdyPoldaNaOkresku(C_human *human)
 {
-    StubLog("C_shvestky::CreateRoadBlock");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+            return records[i]->alerted;
+    }
+    return false;
 }
 
-// STUB: GAME 0x49e240
+// A free car of the road blocks' set up at the position: lights and indicators on, on the radar red (PS2's shape)
+// FUNCTION: GAME 0x49d5f0
+C_car *C_shvestky::CreateCar(S_vector &pos, S_vector &dir, bool unknown)
+{
+    C_car *car = GetTempCar(false);
+    if (car)
+    {
+        car->frame->SetOn(true);
+        car->frame->SetPos(pos);
+        car->frame->SetDir(dir, 0.0f);
+        car->frame->Update();
+        act_mission->GetScene()->SetFrameSector(car->frame);
+        car->Reset(0.01f, true);
+        car->Rebirth();
+        act_mission->GetGame()->InternTempActAdd(car);
+        car->SetLight(true);
+        car->SetIndicatorAuto(false);
+        car->SetIndicatorL(true);
+        car->SetIndicatorR(true);
+        mafiaIndicators.RadarAddCar(car, 0xffff0000);
+    }
+    return car;
+}
+
+// The road block's policeman, put on the ground below the position (the name is ours)
+// FUNCTION: GAME 0x49d750
+C_irenka *C_shvestky::CreateIris(S_vector &pos, S_vector &dir)
+{
+    C_irenka *iris = GetTempIris();
+    if (iris)
+    {
+        S_vector ground;
+        if (gifCollision.TestLineV(S_vector(pos.x, pos.y + 1.0f, pos.z), S_vector(0.0f, -5.0f, 0.0f), &ground, NULL,
+                COLF_ALL, 0))
+            pos = ground;
+        iris->frame->SetPos(pos);
+        iris->frame->SetDir(dir, 0.0f);
+        iris->frame->Update();
+        iris->Activate();
+        iris->Rebirth();
+        act_mission->GetGame()->InternTempActAdd(iris);
+    }
+    return iris;
+}
+
+// The road block's enemy, armed with a Thompson or a shotgun (the name is ours)
+// FUNCTION: GAME 0x49d860
+C_entity *C_shvestky::CreateEnemy(S_vector &pos, S_vector &dir)
+{
+    C_entity *enemy = GetTempEnemy();
+    if (enemy)
+    {
+        enemy->frame->SetPos(pos);
+        enemy->frame->SetDir(dir, 0.0f);
+        enemy->frame->Update();
+        enemy->Activate();
+        enemy->Reset();
+        enemy->Rebirth();
+        act_mission->GetGame()->InternTempActAdd(enemy);
+        S_GameItem item;
+        if (rnd(2))
+        {
+            item.id = GAMEITEM_THOMPSON;
+            item.ammo_loaded = 50;
+            item.ammo_spare = 300;
+        }
+        else
+        {
+            item.id = GAMEITEM_SHOTGUN;
+            item.ammo_loaded = 8;
+            item.ammo_spare = 30;
+        }
+        item.using_object = NULL;
+        enemy->inventory.Insert(&item, false);
+        enemy->inventory.SelectByID(GAMEITEM_THOMPSON, NULL);
+        enemy->ChangeWeaponModel();
+    }
+    return enemy;
+}
+
+// Sets up the road block at the road node of road_blocks[index]: along the road, on each side of it, in every lane
+// that has a type, policemen, cars and enemies (the three kinds taken at random, the cars at most two on a side), which
+// the road block keeps and the police's notice board is told of (the name is ours, the police car coming near it is
+// Tick's)
+// FUNCTION: GAME 0x49d980
+void C_shvestky::CreateRoadBlock(int index, C_human *human)
+{
+    C_game *game = act_mission->GetGame();
+    ushort node = game->road_blocks[index].node;
+    float dist;
+    ushort cross[2];
+    cross[0] = act_mission->roads->FindCrossingFromNode(node | NEARNODE_FLAG, act_mission->roads->nodes[node].conns[0], dist);
+    cross[1] = act_mission->roads->FindCrossingFromNode(node | NEARNODE_FLAG, act_mission->roads->nodes[node].conns[1], dist);
+    if (cross[0] == NEARNODE_NONE || cross[1] == NEARNODE_NONE)
+        return;
+    int lanes[2];
+    lanes[0] = act_mission->roads->NPC_FindCrossIdxToCross(cross[0], cross[1], node);
+    lanes[1] = act_mission->roads->NPC_FindCrossIdxToCross(cross[1], cross[0], node);
+    if (lanes[0] == -1 || lanes[1] == -1)
+        return;
+    S_vector from = act_mission->roads->GetPos(act_mission->roads->nodes[node].conns[0]);
+    S_vector to = act_mission->roads->GetPos(act_mission->roads->nodes[node].conns[1]);
+    S_vector dir = to - from;
+    dir.Normalize();
+    S_vector side(dir.z, 0.0f, -dir.x);
+    std::vector<C_actor *> enemies;
+    int cars = 0;
+    for (int s = 0; s < 2; s++)
+    {
+        float offset = 0.0f;
+        float along = 1.5f;
+        if (!s)
+            along = -1.5f;
+        S_road_lanes &road = act_mission->roads->crossings[cross[s]].lanes[lanes[s]];
+        for (int l = 0; l < 4; l++)
+        {
+            if (road.lane[l].type > 0 && road.lane[l].type <= 2)
+            {
+                int kind = rnd(3);
+                if (cars < 2 && kind == 2)
+                    kind = 1;
+                switch (kind)
+                {
+                case 0:
+                case 1:
+                {
+                    S_vector pos = act_mission->roads->nodes[game->road_blocks[index].node].pos;
+                    pos += side * (road.lane[l].width * 0.5f + offset);
+                    pos += dir * along;
+                    S_vector d = side * (float)(rnd(2) ? 1 : -1);
+                    RotateDir(d, rnd() - 0.5f);
+                    C_car *car = CreateCar(pos, d, false);
+                    if (car)
+                    {
+                        game->road_blocks[index].actors.push_back((uint)car);
+                        cars++;
+                        along *= -1.0f;
+                    }
+                    break;
+                }
+                case 2:
+                {
+                    S_vector pos = act_mission->roads->nodes[game->road_blocks[index].node].pos;
+                    pos += side * (road.lane[l].width * 0.5f + offset);
+                    pos += dir * along * 0.5f;
+                    S_vector d = side * (float)(rnd(2) ? 1 : -1);
+                    RotateDir(d, rnd() * 0.4f - 0.2f);
+                    C_actor *iris = CreateIris(pos, d);
+                    if (iris)
+                    {
+                        game->road_blocks[index].actors.push_back((uint)iris);
+                        along *= -1.0f;
+                    }
+                    break;
+                }
+                }
+                S_vector pos = act_mission->roads->nodes[game->road_blocks[index].node].pos;
+                pos += side * (road.lane[l].width * 0.5f + offset);
+                C_entity *enemy = CreateEnemy(pos, dir);
+                if (enemy)
+                {
+                    game->road_blocks[index].actors.push_back((uint)enemy);
+                    enemies.push_back(enemy);
+                    AddNasrany(human, enemy);
+                }
+            }
+            offset += road.lane[l].width;
+        }
+        side *= -1.0f;
+    }
+    if (enemies.size())
+    {
+        float reach = 50.0f;
+        AIManager.police.MamProVasAkciHosi(human, 6, enemies, false, &reach);
+    }
+}
+
+// A free car of the road blocks' with the model name, taken: set up as CreateCar does (PS2's order), without a place
+// FUNCTION: GAME 0x49e240
 C_car *C_shvestky::MasVolnouPlecku(const char *name)
 {
-    StubLog("C_shvestky::MasVolnouPlecku");
+    for (int i = road_block_cars.size(); i--;)
+    {
+        if (road_block_cars[i].free && !_strcmpi(name, road_block_cars[i].car->model_name))
+        {
+            road_block_cars[i].free = false;
+            road_block_cars[i].car->frame->SetOn(true);
+            road_block_cars[i].car->SetLight(true);
+            road_block_cars[i].car->SetIndicatorAuto(false);
+            road_block_cars[i].car->SetIndicatorL(true);
+            road_block_cars[i].car->SetIndicatorR(true);
+            road_block_cars[i].car->SetUnknown65(true);
+            mafiaIndicators.RadarAddCar(road_block_cars[i].car, 0xffff0000);
+            road_block_cars[i].car->Rebirth();
+            act_mission->GetGame()->InternTempActAdd(road_block_cars[i].car);
+            act_mission->GetGame()->ClearFrameFromFireHole(road_block_cars[i].car->frame);
+            act_mission->GetGame()->ScratchDeleteFromCar(road_block_cars[i].car);
+            return road_block_cars[i].car;
+        }
+    }
     return NULL;
 }
 
-// STUB: GAME 0x49e490
+// The free ones counted (all of them, or with big only the big ones), then one of them at random: like
+// GetTempEnemy
+// FUNCTION: GAME 0x49e3c0
+C_car *C_shvestky::GetTempCar(bool big)
+{
+    int i;
+    int count = 0;
+    for (i = road_block_cars.size(); i--;)
+    {
+        if (road_block_cars[i].free && (!big || road_block_cars[i].big))
+            count++;
+    }
+    if (!count)
+        return NULL;
+    int which = rnd(count);
+    for (i = road_block_cars.size(); i--;)
+    {
+        if (road_block_cars[i].free && (!big || road_block_cars[i].big))
+        {
+            if (!which)
+            {
+                road_block_cars[i].free = false;
+                act_mission->GetGame()->ClearFrameFromFireHole(road_block_cars[i].car->frame);
+                act_mission->GetGame()->ScratchDeleteFromCar(road_block_cars[i].car);
+                road_block_cars[i].car->SetUnknown65(true);
+                return road_block_cars[i].car;
+            }
+            which--;
+        }
+    }
+    return NULL;
+}
+
+// A road block's car freed: out of the game's temporary actors, off the map and the police's board
+// FUNCTION: GAME 0x49e490
 bool C_shvestky::FreeTempCar(C_car *car)
 {
-    StubLog("C_shvestky::FreeTempCar");
+    for (int i = road_block_cars.size(); i--;)
+    {
+        if (road_block_cars[i].car == car)
+        {
+            if (!road_block_cars[i].free)
+            {
+                road_block_cars[i].free = true;
+                act_mission->GetGame()->InternTempActDel(road_block_cars[i].car);
+                road_block_cars[i].car->DeactivateCar(0);
+                road_block_cars[i].car->frame->SetOn(false);
+                road_block_cars[i].car->SetUnknown65(true);
+                AIManager.police.ZinvalidujAktora(road_block_cars[i].car);
+            }
+            return true;
+        }
+    }
     return false;
 }
 
-// STUB: GAME 0x49e7e0
+// FUNCTION: GAME 0x49e530
+int C_shvestky::GetFreeEnemy()
+{
+    int count = 0;
+    for (int i = road_block_enemies.size(); i--;)
+    {
+        if (road_block_enemies[i].free)
+            count++;
+    }
+    return count;
+}
+
+// FUNCTION: GAME 0x49e560
+C_irenka *C_shvestky::GetTempIris()
+{
+    for (int i = road_block_irises.size(); i--;)
+    {
+        if (road_block_irises[i].free)
+        {
+            road_block_irises[i].free = false;
+            return road_block_irises[i].actor;
+        }
+    }
+    return NULL;
+}
+
+// A road block's policeman freed: out of the game's temporary actors, deactivated
+// FUNCTION: GAME 0x49e5a0
+bool C_shvestky::FreeTempIris(C_irenka *iris)
+{
+    for (int i = road_block_irises.size(); i--;)
+    {
+        if (road_block_irises[i].actor == iris)
+        {
+            if (!road_block_irises[i].free)
+            {
+                road_block_irises[i].free = true;
+                act_mission->GetGame()->InternTempActDel(road_block_irises[i].actor);
+                road_block_irises[i].actor->Deactivate();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+// The free ones counted as GetFreeEnemy counts them, then one of them at random (PS2's shape)
+// FUNCTION: GAME 0x49e610
+C_entity *C_shvestky::GetTempEnemy()
+{
+    int i;
+    int count = 0;
+    for (i = road_block_enemies.size(); i--;)
+    {
+        if (road_block_enemies[i].free)
+            count++;
+    }
+    if (!count)
+        return NULL;
+    int which = rnd(count);
+    for (i = road_block_enemies.size(); i--;)
+    {
+        if (road_block_enemies[i].free)
+        {
+            if (!which)
+            {
+                road_block_enemies[i].free = false;
+                return road_block_enemies[i].actor;
+            }
+            which--;
+        }
+    }
+    return NULL;
+}
+
+// A road block's enemy freed. One within 150 m of the camera (not while the game is done, with the pedestrians shown)
+// goes back to the pedestrians as a copy of its model (as HUMAN_RETURNTOTRAFF's), the traffic's element made to
+// stay; the entity itself is out of the game's temporary actors, deactivated and reset.
+// FUNCTION: GAME 0x49e690
+bool C_shvestky::FreeTempEnemy(C_entity *enemy)
+{
+    for (int i = road_block_enemies.size(); i--;)
+    {
+        if (road_block_enemies[i].actor == enemy)
+        {
+            if (!road_block_enemies[i].free)
+            {
+                I3D_frame *frm = road_block_enemies[i].actor->frame;
+                S_vector d = act_mission->scene->GetActiveCamera()->GetWorldPos() - frm->GetWorldPos();
+                if (d.Square() < 22500.0f && !act_mission->GetGame()->game_done && C_traffic_generator::all_visible)
+                {
+                    I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+                    if (model)
+                    {
+                        model->Duplicate(road_block_enemies[i].actor->frame);
+                        model->m_UserData = 0;
+                        C_traffic_generator::AddFreePerson(model, NULL, false);
+                        C_traffic_element *elem = C_traffic_generator::GetElemFromFrame(model);
+                        if (elem)
+                            elem->model_type[2] = 1;
+                    }
+                }
+                road_block_enemies[i].free = true;
+                act_mission->GetGame()->InternTempActDel(road_block_enemies[i].actor);
+                ((C_human *)road_block_enemies[i].actor)->Deactivate();
+                road_block_enemies[i].actor->ResetState();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+// PS2's order of the cases
+// FUNCTION: GAME 0x49e7e0
 bool C_shvestky::FreeMyTempActor(C_actor *act)
 {
-    StubLog("C_shvestky::FreeMyTempActor");
+    switch (act->GetType())
+    {
+    case ACTOR_ENTITY:
+        return FreeTempEnemy((C_entity *)act);
+    case ACTOR_IRENKA:
+        return FreeTempIris((C_irenka *)act);
+    case ACTOR_CAR:
+        return FreeTempCar((C_car *)act);
+    }
     return false;
 }
 
-// STUB: GAME 0x49e820
+// The actor kept once among those TickDoRiciActors ticks
+// FUNCTION: GAME 0x49e820
 void C_shvestky::AddDoRiciActor(C_actor *act)
 {
-    StubLog("C_shvestky::AddDoRiciActor");
+    for (int i = do_rici_actors.size(); i--;)
+    {
+        if (do_rici_actors[i] == act)
+            return;
+    }
+    do_rici_actors.push_back(act);
 }
 
-// STUB: GAME 0x49e9e0
+// The actor taken out of them without TickDoRiciActors' work: a police car (of the traffic) leaving the police's
+// service runs ChlupatejVystrik
+// FUNCTION: GAME 0x49e9e0
 void C_shvestky::DelDoRiciActor(C_actor *act)
 {
-    StubLog("C_shvestky::DelDoRiciActor");
+    for (int i = do_rici_actors.size(); i--;)
+    {
+        if (do_rici_actors[i] == act)
+        {
+            if (act->GetType() == ACTOR_CAR && ((C_car *)act)->police_car)
+                C_traffic_car::ChlupatejVystrik();
+            GlobalDelNasrany(do_rici_actors[i]);
+            do_rici_actors[i] = do_rici_actors.back();
+            do_rici_actors.pop_back();
+            return;
+        }
+    }
 }
 
 // PS2's order and shapes. The distance is the camera's on the ground, 150 m: an entity goes once it is that far, or by
@@ -988,95 +2014,464 @@ void C_shvestky::TickDoRiciActors(bool all)
         do_rici_actors.clear();
 }
 
-// STUB: GAME 0x49ede0
+// Gets rid of the entities among do_rici_actors that were temporary drivers (PS2's order; the erase is the last one's
+// moved into its place)
+// FUNCTION: GAME 0x49ede0
 void C_shvestky::ZlikvidujVsechnyNasraneVyhozeneCuraky()
 {
-    StubLog("C_shvestky::ZlikvidujVsechnyNasraneVyhozeneCuraky");
+    for (uint i = 0; i < do_rici_actors.size();)
+    {
+        if (do_rici_actors[i]->GetType() == ACTOR_ENTITY && ((C_human *)do_rici_actors[i])->temp_driver)
+        {
+            GlobalDelNasrany(do_rici_actors[i]);
+            act_mission->GetGame()->InvalidateActor(do_rici_actors[i], false);
+            if (!FreeMyTempActor(do_rici_actors[i]))
+            {
+                act_mission->GetGame()->InvalidateActor(do_rici_actors[i], false);
+                act_mission->GetGame()->RemoveTemporaryActor(do_rici_actors[i]);
+            }
+            do_rici_actors[i] = do_rici_actors.back();
+            do_rici_actors.pop_back();
+        }
+        else
+            i++;
+    }
 }
 
-// STUB: GAME 0x49eee0
-bool C_shvestky::DalsiChalpiDoPartie(C_human *human, uint unknown, float unknown2)
+// More policemen for the human, POLICE_SUPPORT's and Tick's: a police car with two policemen (road block enemies) in it,
+// set up at a road node 0.66 of the range away from him at the most (ten tries of a random direction, each starting
+// from the last node found), facing him. Only while the human has a record and two enemies are free. PS2's is the same
+// but for its test of the police cars out (PocetPolicejnichPlechovekVRici) and its sight manager's Add.
+// FUNCTION: GAME 0x49eee0
+bool C_shvestky::DalsiChalpiDoPartie(C_human *human, uint mode, float range)
 {
-    StubLog("C_shvestky::DalsiChalpiDoPartie");
-    return false;
+    if (!human)
+        return false;
+    if (GetFreeEnemy() < 2)
+        return false;
+    C_roads *roads = act_mission->roads;
+    if (!roads->nodes.size())
+        return false;
+    int idx = -1;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            idx = i;
+            break;
+        }
+    }
+    if (idx < 0)
+        return false;
+    S_vector pos = human->GetFrame()->GetWorldPos();
+    float near_2 = range * 0.66f;
+    near_2 *= near_2;
+    int tries = 10;
+    for (; tries; tries--)
+    {
+        S_vector offset(0.0f, 0.0f, range);
+        RotateDirNoNorm(offset, rnd() * 6.2831855f);
+        pos += offset;
+        pos = act_mission->roads->nodes[act_mission->roads->GetNearNode(pos)].pos;
+        if ((pos - human->GetWorldPos()).Square() > near_2)
+            break;
+    }
+    if (tries < 1)
+        return false;
+    S_vector dir;
+    dir = human->GetFrame()->GetWorldPos() - pos;
+    dir.Normalize();
+    C_car *car = CreateCar(pos, dir, true);
+    if (!car)
+        return false;
+    std::vector<C_actor *> policemen;
+    if (C_actor *first = GetTempEnemy())
+        policemen.push_back(first);
+    if (C_actor *second = GetTempEnemy())
+        policemen.push_back(second);
+    for (uint j = 0; j < policemen.size(); j++)
+    {
+        S_vector zero(0.0f, 0.0f, 0.0f);
+        policemen[j]->GetFrame()->SetPos(zero);
+        policemen[j]->GetFrame()->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
+        policemen[j]->GetFrame()->Update();
+        ((C_entity *)policemen[j])->Activate();
+        ((C_entity *)policemen[j])->Reset();
+        policemen[j]->Rebirth();
+        act_mission->GetGame()->InternTempActAdd(policemen[j]);
+        S_GameItem item;
+        item.id = GAMEITEM_SHOTGUN;
+        item.ammo_loaded = 8;
+        item.ammo_spare = 30;
+        item.using_object = NULL;
+        ((C_entity *)policemen[j])->inventory.Insert(&item, false);
+        item.id = GAMEITEM_SW_MP;
+        item.ammo_loaded = 6;
+        item.ammo_spare = 30;
+        item.using_object = NULL;
+        ((C_entity *)policemen[j])->inventory.Insert(&item, false);
+        ((C_entity *)policemen[j])->inventory.SelectByID(GAMEITEM_SHOTGUN, NULL);
+        ((C_entity *)policemen[j])->ChangeWeaponModel();
+        ((C_entity *)policemen[j])->Intern_UseCar(car, j);
+        AddDoRiciActor(policemen[j]);
+        records[idx]->AddNasrany(policemen[j]);
+    }
+    AddDoRiciActor(car);
+    car->police_car = true;
+    car->lights |= VLIGHT_LIGHT;
+    if (car->wake_up)
+        car->wake_up(car->callback_context);
+    car->lights &= ~VLIGHT_INDICATOR_AUTO;
+    mafiaIndicators.RadarAddCar(car, 0xffff0000);
+    range += 20.0f;
+    AIManager.police.MamProVasAkciHosi(human, mode, policemen, (records[idx]->flags & SHVF_FORCE_ARREST) != 0, &range);
+    return true;
 }
 
-// STUB: GAME 0x49f540
+// FUNCTION: GAME 0x49f540
 void C_shvestky::GlobalDelNasrany(C_actor *act)
 {
-    StubLog("C_shvestky::GlobalDelNasrany");
+    for (int i = records.size(); i--;)
+        records[i]->DelNasrany(act);
 }
 
-// STUB: GAME 0x49f850
-void C_shvestky::DobreMiPokuril_MuzeJitDom(C_human *human, bool unknown)
+// FUNCTION: GAME 0x49f580
+void C_shvestky::AddNasrany(C_human *human, C_actor *act)
 {
-    StubLog("C_shvestky::DobreMiPokuril_MuzeJitDom");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            records[i]->AddNasrany(act);
+            return;
+        }
+    }
 }
 
-// STUB: GAME 0x49f980
+// The actor angry at the human, once (PS2's shape)
+// FUNCTION: GAME 0x49f5d0
+void C_shvestky::S_shvestky::AddNasrany(C_actor *act)
+{
+    for (int i = nasrany.size(); i--;)
+    {
+        if (nasrany[i] == act)
+            return;
+    }
+    nasrany.push_back(act);
+}
+
+// FUNCTION: GAME 0x49f780
+void C_shvestky::S_shvestky::DelNasrany(C_actor *act)
+{
+    for (int i = nasrany.size(); i--;)
+    {
+        if (nasrany[i] == act)
+        {
+            nasrany[i] = nasrany.back();
+            nasrany.pop_back();
+            return;
+        }
+    }
+}
+
+// FUNCTION: GAME 0x49f7e0
+void C_shvestky::DamMuPokuritJesteVice(C_human *human, bool kill)
+{
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            if (!records[i]->nasrany.size())
+                return;
+            int state = kill ? SHVSTATE_KILL : SHVSTATE_ARREST;
+            if (records[i]->state < state)
+                records[i]->state = state;
+            return;
+        }
+    }
+}
+
+// The human's record cleared, the offense counted for the player only while unknown_38 is set (PS2's order)
+// FUNCTION: GAME 0x49f850
+void C_shvestky::DobreMiPokuril_MuzeJitDom(C_human *human, bool count_offense)
+{
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            records[i]->flags = 0;
+            records[i]->flags2 = 0;
+            records[i]->car_steal_time = 0;
+            records[i]->fire_time = 0;
+            records[i]->illegal_path_time = 0;
+            records[i]->collision_time = 0;
+            records[i]->crash_time = 0;
+            records[i]->boxing_time = 0;
+            records[i]->signal_time = 0;
+            records[i]->block_way = false;
+            if (count_offense && (records[i]->human != act_mission->GetGame()->GetPlayer() || unknown_38))
+                records[i]->offenses++;
+            records[i]->state = 0;
+            records[i]->new_state = 0;
+            records[i]->wanted_time = -1;
+            records[i]->hits_time = -1;
+            records[i]->hits = 0;
+            records[i]->run_over = 0;
+            records[i]->alerted = false;
+            records[i]->nevi = false;
+            records[i]->support_level = 0;
+            records[i]->rammed_car = 0;
+            return;
+        }
+    }
+}
+
+// The police sent after the human (PS2 name, Czech, "Vasek went boozing to the party"): the pedestrians near him made
+// policemen, and with free road block enemies at hand (GetFreeEnemy) the traffic's police cars (HulaaaaaMuf) or new
+// ones, each with an enemy driver, put round him; the police are told of the pedestrians and of the drivers
+// FUNCTION: GAME 0x49f980
 void C_shvestky::VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, float range, bool unknown,
     bool unknown2)
 {
-    StubLog("C_shvestky::VasekSelChlastatNaOslavu");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            if (unknown && records[i]->nevi)
+            {
+                records[i]->reason = -1;
+                return;
+            }
+            if (unknown_38 && records[i]->human == act_mission->GetGame()->player)
+                return;
+            uint count = 2;
+            float reach = 50.0f;
+            switch (records[i]->state)
+            {
+            case SHVSTATE_1:
+                count = 2;
+                reach = 25.0f;
+                break;
+            case SHVSTATE_ARREST:
+                count = 4;
+                reach = 45.0f;
+                break;
+            case SHVSTATE_KILL:
+                count = 0;
+                reach = 65.0f;
+                break;
+            }
+            if (records[i]->alerted)
+                AIManager.police.PanoveJdeteNekdoPoZmrdovi(records[i]->human);
+            bool in_front = records[i]->state < SHVSTATE_KILL;
+            if (in_front && (records[i]->flags & SHVF_RAM_POLICE_CAR))
+                in_front = false;
+            {
+                std::vector<C_actor *> actors;
+                C_traffic_generator::FizlosNamakatDoAkce(records[i]->human, count, actors, !unknown2, reach, in_front);
+                for (int j = actors.size(); j--;)
+                    records[i]->AddNasrany(actors[j]);
+                if (records[i]->reason > -1 && records[i]->human == act_mission->GetGame()->player)
+                {
+                    if (unknown2)
+                        mafiaIndicators.ConsoleAddTextByID(0x899, 0xffff0000);
+                    else
+                        mafiaIndicators.ConsoleAddTextByID(records[i]->reason + 0x834, 0xffff0000);
+                }
+            }
+            C_car *car = NULL;
+            if (records[i]->flags & SHVF_RAM_POLICE_CAR)
+            {
+                records[i]->flags &= ~SHVF_RAM_POLICE_CAR;
+                car = (C_car *)records[i]->rammed_car;
+                records[i]->rammed_car = 0;
+            }
+            int free_enemies = GetFreeEnemy();
+            if (free_enemies > 1)
+            {
+                bool told = false;
+                std::vector<C_car *> cars;
+                C_traffic_car::HulaaaaaMuf(records[i]->human, cars, free_enemies / 2, in_front, car, reach * reach);
+                std::vector<C_actor *> drivers;
+                for (int k = cars.size(); k--;)
+                {
+                    car = cars[k];
+                    C_entity *enemy = GetTempEnemy();
+                    if (enemy)
+                        drivers.push_back(enemy);
+                    enemy = GetTempEnemy();
+                    if (enemy)
+                        drivers.push_back(enemy);
+                    for (uint j = 0; j < drivers.size(); j++)
+                    {
+                        drivers[j]->frame->SetPos(S_vector(0.0f, 0.0f, 0.0f));
+                        drivers[j]->frame->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
+                        drivers[j]->frame->Update();
+                        ((C_human *)drivers[j])->Activate();
+                        ((C_entity *)drivers[j])->Reset();
+                        drivers[j]->Rebirth();
+                        act_mission->GetGame()->InternTempActAdd(drivers[j]);
+                        // The police's revolver, as FizlosNamakatDoAkce's
+                        S_GameItem item;
+                        item.id = GAMEITEM_SW_MP;
+                        item.ammo_loaded = 6;
+                        item.ammo_spare = 30;
+                        item.using_object = NULL;
+                        ((C_human *)drivers[j])->inventory.Insert(&item, false);
+                        ((C_human *)drivers[j])->inventory.SelectByID(GAMEITEM_COLT_1911, NULL);
+                        ((C_human *)drivers[j])->ChangeWeaponModel();
+                        ((C_human *)drivers[j])->Intern_UseCar(car, j);
+                        AddDoRiciActor(drivers[j]);
+                        records[i]->AddNasrany(drivers[j]);
+                    }
+                    AddDoRiciActor(car);
+                    car->police_car = true;
+                    car->SetLight(true);
+                    car->SetIndicatorAuto(false);
+                    mafiaIndicators.RadarAddCar(car, 0xffff0000);
+                    if (drivers.size())
+                    {
+                        told = true;
+                        float reach_2 = 300.0f;
+                        AIManager.police.MamProVasAkciHosi(records[i]->human, count, drivers, !unknown2, &reach_2);
+                        drivers.clear();
+                    }
+                }
+                if (told && records[i]->reason > -1 && records[i]->human == act_mission->GetGame()->player)
+                {
+                    if (unknown2)
+                        mafiaIndicators.ConsoleAddTextByID(0x89a, 0xffff0000);
+                    else
+                        mafiaIndicators.ConsoleAddTextByID(records[i]->reason + 0x866, 0xffff0000);
+                }
+            }
+            records[i]->reason = -1;
+            return;
+        }
+    }
 }
 
-// STUB: GAME 0x4a0040
+// The police are told of the human: the player's alerts every cop, with the message and the time until he is let go
+// by the state (PS2's order)
+// FUNCTION: GAME 0x49ff80
+void C_shvestky::NabonzovalJsemHo(C_human *human)
+{
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            if (!records[i]->alerted && records[i]->human == act_mission->GetGame()->GetPlayer())
+            {
+                mafiaIndicators.ConsoleAddTextByID(0x898, 0xffff0000);
+                switch (records[i]->state)
+                {
+                case SHVSTATE_1:
+                    records[i]->wanted_time = 20000;
+                    break;
+                case SHVSTATE_ARREST:
+                    records[i]->wanted_time = 40000;
+                    break;
+                case SHVSTATE_KILL:
+                    records[i]->wanted_time = 60000;
+                    break;
+                }
+                records[i]->wanted_time_start = records[i]->wanted_time;
+            }
+            records[i]->alerted = true;
+            return;
+        }
+    }
+}
+
+// The human hit the policeman: SHVF_HIT_POLICEMAN set, and the records' timer runs out its period
+// FUNCTION: GAME 0x4a0040
 void C_shvestky::DalJsemPochuzkariDoDrzky(C_human *human)
 {
-    StubLog("C_shvestky::DalJsemPochuzkariDoDrzky");
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human)
+        {
+            records[i]->flags |= SHVF_HIT_POLICEMAN;
+            int left = records_timer.period - records_timer.time;
+            if (left > 0)
+                records_timer.Tick(left);
+            return;
+        }
+    }
 }
 
-// STUB: GAME 0x4a00a0
+// The actor rammed a police car at more than 2.8: SHVF_RAM_POLICE_CAR set, rammed_car the car, hard_ram above 9.7
+// FUNCTION: GAME 0x4a00a0
 void C_shvestky::StrcilJsemHoPoldumDoVyfuku(C_actor *act, C_car *car, float f)
 {
-    StubLog("C_shvestky::StrcilJsemHoPoldumDoVyfuku");
+    if (!(f < 2.8f))
+    {
+        for (int i = records.size(); i--;)
+        {
+            if (records[i]->human == act)
+            {
+                records[i]->hard_ram = f > 9.7f;
+                records[i]->flags |= SHVF_RAM_POLICE_CAR;
+                records[i]->rammed_car = car;
+                int left = records_timer.period - records_timer.time;
+                if (left > 0)
+                    records_timer.Tick(left);
+                return;
+            }
+        }
+    }
 }
 
-// STUB: GAME 0x49d0b0
-void C_shvestky::CarSteal(C_human *human, bool a, bool b)
+// FUNCTION: GAME 0x4a0150
+void C_shvestky::ZalozSpisATahniDoRiti_Haleluja(C_human *human, C_actor *act, bool on_foot)
 {
-    StubLog("C_shvestky::CarSteal");
+    if (!active)
+        return;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == human && records[i]->human->car != records[i]->known_car)
+        {
+            records[i]->known_car = (C_car *)act;
+            records[i]->known_on_foot = on_foot;
+            return;
+        }
+    }
 }
 
-// STUB: GAME 0x49d220
-void C_shvestky::NextNaSrackySoudruh(C_human *human)
+// The player's record: somebody alive angry at him, or a record with a state, or an alerted one, that knows where he
+// is
+// FUNCTION: GAME 0x4a01c0
+bool C_shvestky::IdePoliciePoPlayeroviBoPumper()
 {
-    StubLog("C_shvestky::NextNaSrackySoudruh");
+    C_human *player = act_mission->GetGame()->GetPlayer();
+    if (!player)
+        return false;
+    if (PocetNasranychZivych(player))
+        return true;
+    for (int i = records.size(); i--;)
+    {
+        if (records[i]->human == player && (records[i]->state || records[i]->alerted) && !records[i]->nevi)
+            return true;
+    }
+    return false;
 }
 
-// STUB: GAME 0x49d260
-void C_shvestky::CorujuPoldumMasinu(C_human *human, C_car *car)
-{
-    StubLog("C_shvestky::CorujuPoldumMasinu");
-}
-
-// STUB: GAME 0x49d030
-void C_shvestky::HumanBoxing(C_human *human)
-{
-    StubLog("C_shvestky::HumanBoxing");
-}
-
-// STUB: GAME 0x49d520
-int C_shvestky::PocetPrestupku(C_human *human)
-{
-    StubLog("C_shvestky::PocetPrestupku");
-    return 0;
-}
-
-// STUB: GAME 0x49a140
-void C_shvestky::DezoSebralGumyIRadio(C_car *car)
-{
-    StubLog("C_shvestky::DezoSebralGumyIRadio");
-}
-
-// STUB: GAME 0x49cb20
-void C_shvestky::Firing(C_human *human)
-{
-    StubLog("C_shvestky::Firing");
-}
-
-// STUB: GAME 0x4a0230
+// A police car the human gets into: its frame named "corepoli_NNNN" with a running number (the static's marker is in
+// the header)
+// FUNCTION: GAME 0x4a0230
 void C_shvestky::RenamePoliceCar(C_car *car)
 {
-    StubLog("C_shvestky::RenamePoliceCar");
+    static int police_car_count = 0;
+    for (int i = road_block_cars.size(); i--;)
+    {
+        if (road_block_cars[i].car == car)
+        {
+            char name[32];
+            // STRING: GAME 0x634a08
+            sprintf(name, "corepoli_%04i", police_car_count);
+            police_car_count++;
+            car->frame->SetName(name);
+            return;
+        }
+    }
 }

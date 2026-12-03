@@ -411,7 +411,7 @@ struct S_car_savegame
     ushort version;                     // 0x0, CAR_SAVEGAME_VERSION
     bool unknown_2218;                  // 0x2
     bool enter_protected;               // 0x3
-    bool unknown_20f5;                  // 0x4
+    bool police_watched;               // 0x4
     bool break_motor;                   // 0x5
     uint unknown_2110;                  // 0x6
     uint unknown_2114;                  // 0xa
@@ -759,7 +759,9 @@ public:
     // 0x20f3 (PS2 0x246f), GameDone counts the traffic's mafia cars down with it (the name is a guess)
     bool mafia_car;
     bool enter_protected;               // 0x20f4 (PS2 0x2470), SetEnterProtect's (the name is ours)
-    bool unknown_20f5;                  // 0x20f5
+    // 0x20f5, the police watch the car (the name is a guess): C_shvestky::DriveCar sets it for a record's car while
+    // its human is in it, and the car's collisions go to C_shvestky::CarCollision while it is set
+    bool police_watched;
     bool must_steal;                    // 0x20f6 (PS2 0x2472), CAR_MUSTSTEAL's
     int axis;                           // 0x20f8 (PS2 0x23c8), CAR_SETAXIS sets 1
     uint unbreakable;                   // 0x20fc (PS2 0x23cc), CARF_UNBREAKABLE or 0
@@ -869,7 +871,7 @@ public:
 // ?size@?$vector@US_CARINIT_CAR@@V?$allocator@US_CARINIT_CAR@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x42cff0
-// ?insert@?$vector@US_EXHAUST@@V?$allocator@US_EXHAUST@@@std@@@std@@QAEPAUS_EXHAUST@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@QAEPAUS_AXLE@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x42db00
 // ?insert@?$vector@US_INPOINT@C_car@@V?$allocator@US_INPOINT@C_car@@@std@@@std@@QAEXPAUS_INPOINT@C_car@@IABU34@@Z

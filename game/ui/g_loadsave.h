@@ -723,7 +723,7 @@ struct S_garage_item
 // ?size@?$vector@UG_Profile_FileHead@@V?$allocator@UG_Profile_FileHead@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x60f520
-// ?_Ucopy@?$vector@UG_Profile_FileHead@@V?$allocator@UG_Profile_FileHead@@@std@@@std@@IAEPAUG_Profile_FileHead@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@Uai_character_log@@V?$allocator@Uai_character_log@@@std@@@std@@IAEPAUai_character_log@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x60f560
 // ?_Ufill@?$vector@UG_Profile_FileHead@@V?$allocator@UG_Profile_FileHead@@@std@@@std@@IAEXPAUG_Profile_FileHead@@IABU3@@Z
@@ -735,23 +735,23 @@ struct S_garage_item
 // The saved games' vector's helpers, which SaveGameEnumFiles' inlined push_back and SaveGameCreate call: the
 // original's copies are folded ones in other files' ranges
 // TEMPLATE: GAME 0x5bc800
-// ?_Ucopy@?$vector@US_hydrant@C_game@@V?$allocator@US_hydrant@C_game@@@std@@@std@@IAEPAUS_hydrant@C_game@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_sound_play@C_game@@V?$allocator@US_sound_play@C_game@@@std@@@std@@IAEPAUS_sound_play@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x4d2a70
 // ?_Ufill@?$vector@UG_SaveGame_FileHead@@V?$allocator@UG_SaveGame_FileHead@@@std@@@std@@IAEXPAUG_SaveGame_FileHead@@IABU3@@Z
 
 // TEMPLATE: GAME 0x430470
-// ?insert@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@QAEXPAUS_AXLE@@IABU3@@Z
+// ?insert@?$vector@US_road_node@@V?$allocator@US_road_node@@@std@@@std@@QAEXPAUS_road_node@@IABU3@@Z
 
 // The garage items' insert(P, x), which CarManager's push_backs call (their insert(P, n, x) is the folded copy at
 // 0x60f1f0, named after the controls')
 // TEMPLATE: GAME 0x60efd0
-// ?insert@?$vector@US_vector@@V?$allocator@US_vector@@@std@@@std@@QAEPAUS_vector@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_garage_item@@V?$allocator@US_garage_item@@@std@@@std@@QAEPAUS_garage_item@@PAU3@ABU3@@Z
 
 // ProfileGetList's code (mov eax, ecx; ret) is the cutscene's CutsceneTime's too, which the linker folds it with:
 // by name, as which copy our linker keeps changes with the link
 // SYNTHETIC: GAME 0x605560
-// ??0C_blood@@QAE@XZ
+// ?ProfileGetList@G_LoadSaveClass@@QAEPAV?$vector@UG_Profile_FileHead@@V?$allocator@UG_Profile_FileHead@@@std@@@std@@XZ
 
 // Set while the profile mustn't be saved: from the start until Init has loaded one, and when the player quit in the
 // profiles' menu (PS2's name)

@@ -196,8 +196,12 @@ address|type|size
 0x624b48|float|4
 0x624b4c|float|4
 0x624b88|float|4
+0x624b8c|float|4
+0x624b90|float|4
+0x624b94|float|4
 0x624b98|float|4
 0x624b9c|float|4
+0x624ba0|float|4
 0x624bcc|float|4
 0x624bd0|float|4
 0x624bd4|float|4

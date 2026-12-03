@@ -206,7 +206,9 @@ public:
         // and clears it once none is near; C_actor::IsPossibleCollAll tests moves against those up (the name is
         // ours)
         bool active;
-        std::vector<uint> unknown_4;    // 0x4, 4-byte values
+        // 0x4, the block's cars, policemen and enemies (C_shvestky::CreateRoadBlock's; Tick hands them to
+        // AddDoRiciActor once the block goes)
+        std::vector<uint> actors;
     };
     // A telephone, a model of alarm01.i3d (the police's alarm boxes) or PHbox01.i3d (the phone boxes), in the scene or
     // in the base blocks (PS2 name; the members' names are ours)
@@ -1199,7 +1201,7 @@ public:
 // The road blocks' destructors, which the constructor's unwinding and the destructor call: the original kept the copies
 // of the range at 0x401030 (docs/game-files.md) of their folded groups
 // TEMPLATE: GAME 0x4036f0
-// ??1?$vector@US_cache_model_set@@V?$allocator@US_cache_model_set@@@std@@@std@@QAE@XZ
+// ??1?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAE@XZ
 
 // SYNTHETIC: GAME 0x402090
 // ??1S_cache_model_set@@QAE@XZ
@@ -1212,7 +1214,7 @@ public:
 // std::vector<C_game::S_sound_play,std::allocator<C_game::S_sound_play> >::erase
 
 // TEMPLATE: GAME 0x5bc900
-// ?copy@std@@YIPAUS_driver_man@C_game@@PAU23@00@Z
+// ?copy@std@@YIPAUS_i_show_fade@C_game@@PAU23@00@Z
 
 // The templates and compiler-generated functions after the file's last function, in the original's order (folded
 // groups: the names are those of the copies our linker keeps). The original's 0x5bc8a0 is a std::copy no type of
