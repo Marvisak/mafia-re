@@ -15,9 +15,9 @@ C_list<CHANNEL_STRUCT> ChannelList(64);
 // GLOBAL: LS3DF11 0x101c33e4
 C_list<TERMINATED_CHANNEL_STRUCT> TerminatedChannelList(512);
 
-// Open: the original spills the frequency factor of both divisions with fld/fstp, in a slot of its own; ours copies it
-// with integer moves, into the status's slot (a frame 4 bytes smaller). GetFrequency with a local, a reference or no
-// const, and inline helpers taking the factor as a parameter don't give it.
+// The frequency factor of both divisions is spilled with fld/fstp through GetFrequency's parenthesized return
+// (ISound.h), in a slot of its own: the status is declared at the top, so the factor doesn't share its slot (declared
+// in the loop, the frame is 4 bytes smaller).
 // FUNCTION: LS3DF 0x1007c340
 // FUNCTION: LS3DF11 0x10079170
 void UpdateAllTerminatedBuffs()
@@ -25,6 +25,7 @@ void UpdateAllTerminatedBuffs()
     if (!MaxHWChannels || !(pISndDriver->create_flags & ISNDINIT_EAX))
         return;
     uint time = timeGetTime();
+    DWORD status;
 
     // Free the channels of the sounds that have ended. An erase in each branch, which VC6 merges: one erase after the
     // playing branch's Stop (a continue for a sound still playing) gives the same instructions with time in ebx and i
@@ -33,7 +34,6 @@ void UpdateAllTerminatedBuffs()
     while (i--) {
         if (ChannelList[i].loop)
             continue;
-        DWORD status;
         ChannelList[i].buffer->GetStatus(&status);
         if (!(status & DSBSTATUS_PLAYING))
             ChannelList.erase(i);
