@@ -151,10 +151,10 @@ public:
 // What Init's inlined push_back calls out of line: the bridges' _Ucopy and _Ufill, folded with other vectors' of 8-byte
 // elements (the original kept g_indicators.cpp's copies)
 // TEMPLATE: GAME 0x604dd0
-// ?_Ucopy@?$vector@Uai_group_member@@V?$allocator@Uai_group_member@@@std@@@std@@IAEPAUai_group_member@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_cache_model_one@@V?$allocator@US_cache_model_one@@@std@@@std@@IAEPAUS_cache_model_one@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604e00
-// ?_Ufill@?$vector@US_car_dropped_part@@V?$allocator@US_car_dropped_part@@@std@@@std@@IAEXPAUS_car_dropped_part@@IABU3@@Z
+// ?_Ufill@?$vector@US_cache_model_one@@V?$allocator@US_cache_model_one@@@std@@@std@@IAEXPAUS_cache_model_one@@IABU3@@Z
 
 // What Tick's second pass calls out of line, its inline budget spent: the elements' size and operator[]
 // TEMPLATE: GAME 0x4a9940
@@ -210,7 +210,7 @@ struct S_sledovacka_savegame
     uchar driver_14c[0x14];             // 0x48
     uint next_node;                     // 0x5c
     int driver_174;                     // 0x60
-    int driver_17c;                     // 0x64
+    float driver_17c;                   // 0x64
     int driver_180;                     // 0x68
     int driver_184;                     // 0x6c
     ushort driver_188;                  // 0x70
@@ -225,7 +225,7 @@ struct S_sledovacka_savegame
     int driver_1c4;                     // 0x92
     int driver_1d8;                     // 0x96
     uint driver_flags;                  // 0x9a
-    int driver_1e0;                     // 0x9e
+    float driver_1e0;                   // 0x9e
     int driver_1fc;                     // 0xa2
     int driver_200;                     // 0xa6
     int driver_208;                     // 0xaa

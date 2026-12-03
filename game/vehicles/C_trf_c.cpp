@@ -281,7 +281,7 @@ void C_traffic_car::DeactivateElem(int index, bool b)
     }
     elems[index]->car->SetMainLights(false);
     elems[index]->car->Update(1);
-    elems[index]->driver->unknown_224 = -1;
+    elems[index]->driver->stop_node = -1;
     for (i = elems[index]->driver->lock_crosses.size(); i--;)
         ClearBlocking(index, i);
     elems[index]->driver->lock_crosses.clear();
@@ -774,9 +774,9 @@ bool C_traffic_car::ActivateElems(bool b, int index)
             else
                 (*path)[i].speed = rn->crossings[(*path)[i].road_node].speed;
             if ((*path)[i].road_node & NEARNODE_FLAG)
-                (*path)[i].unknown_4c = 1.5f;
+                (*path)[i].reach_radius = 1.5f;
             else
-                (*path)[i].unknown_4c = 3.5f;
+                (*path)[i].reach_radius = 3.5f;
             const S_vector *src;
             if ((*path)[i].road_node & NEARNODE_FLAG)
                 src = &rn->nodes[(*path)[i].road_node & NEARNODE_INDEX].pos;
@@ -1188,7 +1188,7 @@ bool C_traffic_car::ActivateElems(bool b, int index)
                 elems[slot]->passenger_model = 0;
             elems[slot]->unknown_14e = 0;
         }
-        elems[slot]->driver->unknown_1cc = (float)(rand() % 8000 + 3000);
+        elems[slot]->driver->speed_factor_period = (float)(rand() % 8000 + 3000);
         elems[slot]->driver->Reset();
         if (elems[slot]->driver->unknown_18a < 4)
             roads->crossings[elems[slot]->driver->unknown_18c].lanes[elems[slot]->driver->unknown_18a].count++;
@@ -1221,7 +1221,7 @@ bool C_traffic_car::ActivateElems(bool b, int index)
         }
         elems[slot]->car->must_steal = true;
         elems[slot]->car->unbreakable = 0x1040;
-        elems[slot]->driver->unknown_224 = -1;
+        elems[slot]->driver->stop_node = -1;
         if (act_mission->game->night_mission)
         {
             elems[slot]->car->lights |= VLIGHT_MAIN;
@@ -1482,9 +1482,9 @@ static inline void RecompilePath(C_driver *drv)
             else
                 (*path)[n].speed = roads->crossings[rn].speed;
             if ((*path)[n].road_node & NEARNODE_FLAG)
-                (*path)[n].unknown_4c = 1.5f;
+                (*path)[n].reach_radius = 1.5f;
             else
-                (*path)[n].unknown_4c = 3.5f;
+                (*path)[n].reach_radius = 3.5f;
             (*path)[n].pos[0] = roads->GetPos((*path)[n].road_node);
             (*path)[n].pos[1] = (*path)[n].pos[0];
             (*path)[n].pos[2] = (*path)[n].pos[0];
@@ -1821,7 +1821,7 @@ void C_traffic_car::AI(uint time)
             if (elems[i]->car->IsVehicleUnstable())
                 car_flags = 0x10;
             car_pos = elems[i]->frame->GetPos();
-            if (elems[i]->driver->unknown_224 < 0)
+            if (elems[i]->driver->stop_node < 0)
             {
                 if (!CheckCameraDistance(i, car_pos))
                     continue;
@@ -1938,9 +1938,9 @@ void C_traffic_car::AI(uint time)
                                 dist = (float)sqrt(sq);
                             if (dist > 25.0f)
                             {
-                                elems[i]->driver->unknown_1d4 = (rand() % 40 + 20) * dist * 0.01f;
-                                if (elems[i]->driver->unknown_1d4 < 25.0f)
-                                    elems[i]->driver->unknown_1d4 = 25.0f;
+                                elems[i]->driver->lane_change_distance = (rand() % 40 + 20) * dist * 0.01f;
+                                if (elems[i]->driver->lane_change_distance < 25.0f)
+                                    elems[i]->driver->lane_change_distance = 25.0f;
                                 node->cur_lane++;
                                 flag = false;
                                 elems[i]->driver->unknown_1d8 |= DRIVER1D8_UNKNOWN_2;
@@ -1964,7 +1964,7 @@ void C_traffic_car::AI(uint time)
             {
                 int next = drv->next_node;
                 int first = next - 1;
-                int last = drv->unknown_1bc;
+                int last = drv->tolerance_node;
                 std::vector<S_car_node> &path = drv->path;
                 ushort locks[6];
                 int count;
@@ -1979,7 +1979,7 @@ void C_traffic_car::AI(uint time)
                 int limit = last;
                 if (elem->car->speed < 0.5f && path.size() > last + 1)
                     limit = last + 1;
-                if (drv->unknown_1c0 < 0.001f)
+                if (drv->max_speed < 0.001f)
                 {
                     int lane = 4;
                     int num_cross;
@@ -2150,7 +2150,7 @@ void C_traffic_car::AI(uint time)
                 }
             ai2_locks:
                 count = 0;
-                if (!(drv->unknown_1c0 > 0.0f) && !path[first].unknown_54)
+                if (!(drv->max_speed > 0.0f) && !path[first].unknown_54)
                     goto ai2_done;
                 for (int k = last; k >= first; k--)
                 {

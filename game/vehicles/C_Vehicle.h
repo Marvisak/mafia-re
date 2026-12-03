@@ -1087,6 +1087,11 @@ public:
     // The engine's revolutions a minute, 0 while it is off (PS2 name)
     float GetRotations();
     // The mass (the name is ours): Call_Collision1 passes it to the other actor's Collision through a load on the FPU
+    // The steering's limit (the name is ours), which C_driver::Zatoc reads
+    float GetSteerMax() const
+    {
+        return steer_max;
+    }
     float GetMass() const
     {
         return mass;
@@ -1168,6 +1173,21 @@ public:
 
     // The accessors whose copies are among those at the end of the file at 0x460a50 (the names are ours). The setters
     // wake the vehicle up through wake_up.
+    // The lights' blink times (the name is ours; C_driver::Reset's, with randoms)
+    void SetBlinkTimes(float on, float off)
+    {
+        blink_off_time = off;
+        blink_on_time = on;
+    }
+    // The two limits C_driver::FillStartValues reads (the names are ours, by offset)
+    float GetUnknown144() const
+    {
+        return unknown_144;
+    }
+    float GetUnknown148() const
+    {
+        return unknown_148;
+    }
     // FUNCTION: GAME 0x47b0e0
     bool GetSpecialDynamicColls() const
     {
@@ -1976,7 +1996,7 @@ public:
 // the parts of it the inlined copies call. The size, copy, fill and construct helpers have a copy for each element
 // size, so the linker folded them with other vectors' of that size; the original kept other files' copies of most.
 // TEMPLATE: GAME 0x42d1f0
-// ?insert@?$vector@US_BALLAST@@V?$allocator@US_BALLAST@@@std@@@std@@QAEXPAUS_BALLAST@@IABU3@@Z
+// ?insert@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@QAEXPAUS_VEH_PARTICLE@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d510
 // ?insert@?$vector@US_VEH_MATERIAL@@V?$allocator@US_VEH_MATERIAL@@@std@@@std@@QAEXPAUS_VEH_MATERIAL@@IABU3@@Z
@@ -1988,13 +2008,13 @@ public:
 // ?insert@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QAEXPAUS_SRFC@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e140
-// ?size@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2010
 // ?size@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
-// ?_Ufill@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEXPAUS_shoot@@IABU3@@Z
+// ?_Ufill@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEXPAUS_seagull@@IABU3@@Z
 
 // DoLights' out-of-line element accesses: it is so large that VC6 inlines nothing
 // TEMPLATE: GAME 0x4df940
@@ -2004,13 +2024,13 @@ public:
 // ??A?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@QAEAAUS_LPROJECTOR@@I@Z
 
 // TEMPLATE: GAME 0x5490d0
-// ?_Construct@std@@YIXPAUS_LPROJECTOR@@ABU2@@Z
+// ?_Construct@std@@YIXPAUG_MIIntroSubtitles@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
-// ?_Ucopy@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEPAUS_shoot@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEPAUS_seagull@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
 // ?_Ucopy@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@IAEPAUS_shadow_item@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x604da0
-// ?_Ufill@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@IAEXPAUG_MIIntroSubtitles@@IABU3@@Z
+// ?_Ufill@?$vector@US_tshift_elem@@V?$allocator@US_tshift_elem@@@std@@@std@@IAEXPAUS_tshift_elem@@IABU3@@Z

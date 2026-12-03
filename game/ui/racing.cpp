@@ -49,3 +49,10 @@ void C_racing::LoadReplay(uint size, void *data)
 {
     StubLog("C_racing::LoadReplay");
 }
+
+// STUB: GAME 0x5588a0
+C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
+{
+    StubLog("C_racing::TestniPredvidaciKolize");
+    return NULL;
+}

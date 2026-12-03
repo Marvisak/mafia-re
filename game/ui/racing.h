@@ -58,6 +58,9 @@ public:
     }
 };
 
+class C_car;
+class C_driver;
+
 // The racing championship (PS2 C_racing, racing.cpp), 0x688 bytes, which exists while its menu runs. Only what main
 // and the race camera use so far.
 class C_racing
@@ -75,6 +78,8 @@ public:
     void LoadReplay(uint size, void *data);
     // The circuit raced (PS2 name): out of line, in racing.cpp
     C_circuit *GetCurrentCircuit();
+    // The car in the way of a driver's car in a race, which C_driver::PredvidaciKolize asks for (PS2 name)
+    C_car *TestniPredvidaciKolize(C_car *car, C_driver *driver);
 
     uchar unknown_0;
     // 0x1, set by RacingMisse06, which creates the racing for mission 6's race: C_game::Done deletes the racing then
