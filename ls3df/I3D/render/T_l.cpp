@@ -610,12 +610,17 @@ void SetVertexAlpha(uchar *dst, uint dst_stride, I3D_mesh_level *level, I3D_obje
 // The texture is tested through the material and read through a local, so VC6 doesn't take the test's load of the
 // pixels for the lookup's (as the same expression or through an accessor it does, keeps it across the __ftol calls and
 // x loses its stack slot): the original loads them again after the conversions.
-// Not matching yet: the original inlines less: in the diffuse branch operator*'s S_vector constructor is a call, which
-// keeps col in esi (pushed at the start) and moves the frame's slots. Six dead statements with a sum and a product
-// (if (0) col += c * a;) at the texture branch's end give that, and all of the function but one load's order (col
-// before a at the texture branch's blend); five don't, seven also leave operator+= out of line. Pending inline calls
-// after the blend don't, and neither did any spelling of the color, the luminance (Dot) or the blend (a helper, the
-// diffuse branch first, Insanity3D's col += col * c * a). PS2's lays out the diffuse branch first.
+// The blend's factor is 1.0 - a converted to the float operator*= takes, without a cast (Insanity3D's opacity *=
+// (1.0f - alpha), there in floats): (float)(1.0 - a) loads a before col in the texture branch.
+// The texels are read without filtering: a bilinear filter over the next texels is behind a switch that is off
+// (Insanity3D's texel read has one, off by default; the switch and the filter are ours, a guess). The original spends
+// that much inline budget before the diffuse branch, whose operator* then calls S_vector's constructor out of line
+// (keeping col in esi). Only nested inline calls count here (an inline call inside an inline function's body, as
+// operator*'s constructor), not plain statements; ten `if (0) c = c * a;` anywhere in the function give the same,
+// nine don't, eleven also leave operator+= out of line. The filter's weights are locals: a product with a float
+// temporary (c * (1.0f - fu)) costs nothing.
+#define TEXEL_FILTER 0
+
 // FUNCTION: LS3DF 0x10066be0
 // FUNCTION: LS3DF11 0x10063ec0
 int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *color, void *context)
@@ -634,6 +639,17 @@ int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *
         c.x = texel[1] * (1.0f / 255.0f);
         c.y = texel[2] * (1.0f / 255.0f);
         c.z = texel[3] * (1.0f / 255.0f);
+        if (TEXEL_FILTER) {
+            // The texel's right, lower and lower right neighbours, by the coordinates' fractions
+            float fu = texture->m_Width * u - x, fv = texture->m_Height * v - y;
+            float fu1 = 1.0f - fu, fv1 = 1.0f - fv;
+            const uchar *t1 = texel + 4, *t2 = texel + texture->m_Width * 4, *t3 = t2 + 4;
+            S_vector c1(t1[1], t1[2], t1[3]), c2(t2[1], t2[2], t2[3]), c3(t3[1], t3[2], t3[3]);
+            c1 *= 1.0f / 255.0f;
+            c2 *= 1.0f / 255.0f;
+            c3 *= 1.0f / 255.0f;
+            c = (c * fu1 + c1 * fu) * fv1 + (c2 * fu1 + c3 * fu) * fv;
+        }
         float a;
         if (mat->flags & MATF_ADD_MODE)
             a = c.x * 0.3f + c.y * 0.6f + c.z * 0.1f;
@@ -644,7 +660,7 @@ int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *
             return TEXEL_TRANSPARENT;
         if (a > 0.95)
             return TEXEL_OPAQUE;
-        col *= (float)(1.0 - a);
+        col *= 1.0 - a;
         col += S_vector(col.x * c.x, col.y * c.y, col.z * c.z) * a;
     } else {
         S_vector c = mat->diffuse;
@@ -653,7 +669,7 @@ int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *
             return TEXEL_TRANSPARENT;
         if (a > 0.95)
             return TEXEL_OPAQUE;
-        col *= (float)(1.0 - a);
+        col *= 1.0 - a;
         col += S_vector(col.x * c.x, col.y * c.y, col.z * c.z) * a;
     }
     return TEXEL_PARTIAL;
