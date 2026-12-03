@@ -90,7 +90,8 @@ inline void SetColorOp1(uint op)
 }
 
 // D3DRS_CULLMODE, D3DCULL_CCW being the driver's m_CullMode (the billboards' rendering; the name is a guess). The
-// weather renderer calls it out of line; the original keeps I3d_lit_object.cpp's copy, ours I3d_driver.cpp's (open).
+// weather renderer calls it out of line; the linker keeps I3d_lit_object.cpp's copy (I3D_driver::DrawTriangles, which
+// comes before it, inlines it, as in the original).
 // FUNCTION: LS3DF 0x10029ef0
 // FUNCTION: LS3DF11 0x10029580
 inline void SetCullState(uint cull)

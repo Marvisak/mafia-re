@@ -148,7 +148,7 @@
 0x10016640  100.00%   I3D_driver::DrawLine
 0x10016890  100.00%   I3D_driver::DrawLines
 0x10016af0  100.00%   $CRT_CPP_Initializer(20)
-0x10016b10  98.02%    I3D_driver::DrawTriangles
+0x10016b10  100.00%   I3D_driver::DrawTriangles
 0x100170a0  100.00%   I3D_driver::DrawCircle2D
 0x100173b0  100.00%   I3D_driver::DrawText
 0x10017860  100.00%   I3D_driver::DrawText2D
@@ -766,7 +766,7 @@
 0x1004eae0  100.00%   I3D_shadow::Duplicate
 0x1004ebb0  100.00%   $CRT_CPP_Initializer(54)
 0x1004ebe0  100.00%   $E19(3)
-0x1004ec00  96.14%    I3D_shadow::SetTo
+0x1004ec00  99.12%    I3D_shadow::SetTo
 0x1004f0e0  100.00%   FindParts
 0x1004f250  100.00%   I3D_shadow::LinkTo
 0x1004f280  100.00%   I3D_shadow::SetShadowLock
@@ -1312,7 +1312,7 @@
 0x10079100  100.00%   $E5(8)
 0x10079120  100.00%   $CRT_CPP_Initializer(109)
 0x10079150  100.00%   $E10(6)
-0x10079170  92.55%    UpdateAllTerminatedBuffs
+0x10079170  100.00%   UpdateAllTerminatedBuffs
 0x10079500  100.00%   TraceDSErrors
 0x10079710  100.00%   ISND_sound::ISND_sound
 0x10079740  100.00%   ISND_sound::`scalar deleting destructor'
