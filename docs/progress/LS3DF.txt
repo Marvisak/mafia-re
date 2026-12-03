@@ -904,7 +904,7 @@
 0x1005aad0  100.00%   $CRT_CPP_Initializer(65)
 0x1005aaf0  100.00%   $E9(1)
 0x1005ab00  100.00%   std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::~multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >
-0x1005abf0  87.36%    C_IBuffer::~C_IBuffer
+0x1005abf0  100.00%   C_IBuffer::~C_IBuffer
 0x1005ae00  100.00%   C_IBuffer::m_Init
 0x1005aff0  100.00%   C_IBuffer::m_Alloc
 0x1005b1b0  100.00%   C_IBuffer::m_Free
