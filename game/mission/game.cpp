@@ -6743,7 +6743,7 @@ int C_game::ScratchGetFreeIdx(C_car *car, I3D_frame *frm, const S_vector &pos)
     {
         if (scratches[i].car == car && scratches[i].car_frame == frm)
         {
-            if ((pos - scratches[i].frame->GetWorldPos()).Square() < .4f * .4f)
+            if ((pos - scratches[i].frame->GetWorldPos()).Square() < 0.16f)
             {
                 near_idx[num_near] = i;
                 num_near++;

@@ -804,7 +804,7 @@ void C_Vehicle::MotorRot(float a, float b)
         rot_above = false;
     }
 done:
-    float new_rotations = rotations + w * a / (unknown_41c * 6.2831855f);
+    float new_rotations = rotations + w * a / (unknown_41c * 6.283185f);
     rotations = new_rotations;
     if (changed && (!(unknown_5e8 & 4) || within)) {
         if (rot_above) {
