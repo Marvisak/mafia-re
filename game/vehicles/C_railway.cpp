@@ -521,7 +521,7 @@ void S_rail_human::CreateColl(C_railway *tram)
     collision_data->frame = frame_model;
     collision_data->owner = (C_actor *)tram;
     ((I3D_bsphere &)collision_data->bsphere).radius = bvol.bsphere.radius;
-    (I3D_bbox &)collision_data->bbox = bvol.bbox;
+    collision_data->bbox = bvol.bbox;
     ((I3D_bsphere &)collision_data->bsphere).pos = bvol.bsphere.pos * frame_model->GetMatrix();
     collision_data->flags = DYNCOLLF_LOWER;
     collision_data->matrix = (S_matrix *)&frame_model->GetMatrix();
@@ -2145,7 +2145,7 @@ void C_railway::GameInit()
     {
         I3D_bvolume bvol;
         frame->GetHRBoundVolume(bvol);
-        (I3D_bbox &)colls[0].bbox = bvol.bbox;
+        colls[0].bbox = bvol.bbox;
         S_vector ext = frame->GetWorldScale();
         float mx = Max(ext.x, Max(ext.y, ext.z));
         ((I3D_bsphere &)colls[0].bsphere).radius = mx * bvol.bsphere.radius;
@@ -2182,7 +2182,7 @@ void C_railway::GameInit()
         box.max.y *= sc.y;
         box.max.z *= sc.z;
         ((I3D_bsphere &)colls[0].bsphere).radius = radius;
-        (I3D_bbox &)colls[0].bbox = box;
+        colls[0].bbox = box;
         ((I3D_bsphere &)colls[0].bsphere).pos = coll_frame->GetMatrix()(3);
         colls[0].matrix = &coll_matrix;
     }
@@ -2198,7 +2198,7 @@ void C_railway::GameInit()
         colls[i].owner = this;
         I3D_bvolume bvol;
         wagon_frames[i - 1]->GetHRBoundVolume(bvol);
-        (I3D_bbox &)colls[i].bbox = bvol.bbox;
+        colls[i].bbox = bvol.bbox;
         S_vector ext = wagon_frames[i - 1]->GetWorldScale();
         float mx = Max(ext.x, Max(ext.y, ext.z));
         ((I3D_bsphere &)colls[i].bsphere).radius = mx * bvol.bsphere.radius;
@@ -3513,8 +3513,8 @@ void C_railway::Enumerate()
             I3D_frame *frm = dummies[0].frame;
             I3D_bbox bbox = ((I3D_dummy *)frm)->bbox;
             S_vector scale = frm->GetWorldScale();
-            ((I3D_bbox &)coll->bbox).min = bbox.min * scale;
-            ((I3D_bbox &)coll->bbox).max = bbox.max * scale;
+            coll->bbox.min = bbox.min * scale;
+            coll->bbox.max = bbox.max * scale;
             float radius = Max(scale.x, Max(scale.y, scale.z));
             scale = frm->GetScale();
             ((I3D_bsphere &)coll->bsphere).pos = frm->GetPos();

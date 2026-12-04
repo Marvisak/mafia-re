@@ -2952,9 +2952,9 @@ bool C_traffic_element::SetModel(I3D_model *model)
     coll.type = DYNCOLL_UNKNOWN_40;
     const S_vector &wpos = frame->GetWorldPos();
     ((I3D_bsphere &)coll.bsphere).pos = S_vector(wpos.x, wpos.y + .9f, wpos.z);
-    ((I3D_bbox &)coll.bbox).min = S_vector(-.5f, 0.0f, -.5f);
+    coll.bbox.min = S_vector(-.5f, 0.0f, -.5f);
     ((I3D_bsphere &)coll.bsphere).radius = scale * 1.15f;
-    ((I3D_bbox &)coll.bbox).max = S_vector(.5f, 1.8f, .5f);
+    coll.bbox.max = S_vector(.5f, 1.8f, .5f);
     coll.matrix = (S_matrix *)&frame->GetMatrix();
     inv_matrix = frame->GetMatrix();
     inv_matrix.Inverse(S_matrix(inv_matrix));
@@ -3030,9 +3030,9 @@ bool C_traffic_element::CreateModel(char *name, C_traffic_generator *gen)
     coll.type = DYNCOLL_UNKNOWN_40;
     const S_vector &wpos = frame->GetWorldPos();
     ((I3D_bsphere &)coll.bsphere).pos = S_vector(wpos.x, wpos.y + .9f, wpos.z);
-    ((I3D_bbox &)coll.bbox).min = S_vector(-.5f, 0.0f, -.5f);
+    coll.bbox.min = S_vector(-.5f, 0.0f, -.5f);
     ((I3D_bsphere &)coll.bsphere).radius = scale * 1.15f;
-    ((I3D_bbox &)coll.bbox).max = S_vector(.5f, 1.8f, .5f);
+    coll.bbox.max = S_vector(.5f, 1.8f, .5f);
     coll.matrix = (S_matrix *)&frame->GetMatrix();
     inv_matrix = frame->GetMatrix();
     inv_matrix.Inverse(S_matrix(inv_matrix));

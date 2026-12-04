@@ -182,7 +182,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     break;
                 }
                 case DYNCOLL_UNKNOWN_41:
-                    if (SphereInAABox(((I3D_bbox &)(*it)->bbox).min, ((I3D_bbox &)(*it)->bbox).max, p))
+                    if (SphereInAABox((*it)->bbox.min, (*it)->bbox.max, p))
                     {
                         hit = true;
                         p.hit = (g_collision_header *)*it;
@@ -196,7 +196,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     sp.dir = sp.to - sp.from;
                     sp.dir_n = sp.dir;
                     sp.dir_n.Normalize();
-                    if (SphereInAABox(((I3D_bbox &)(*it)->bbox).min, ((I3D_bbox &)(*it)->bbox).max, sp))
+                    if (SphereInAABox((*it)->bbox.min, (*it)->bbox.max, sp))
                     {
                         p.pos = sp.pos;
                         p.pos *= *(*it)->matrix;
@@ -216,7 +216,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     sp.dir = sp.to - sp.from;
                     sp.dir_n = sp.dir;
                     sp.dir_n.Normalize();
-                    if (SphereInAABox(((I3D_bbox &)(*it)->bbox).min, ((I3D_bbox &)(*it)->bbox).max, sp))
+                    if (SphereInAABox((*it)->bbox.min, (*it)->bbox.max, sp))
                     {
                         p.pos = sp.pos;
                         p.pos *= *(*it)->matrix;
@@ -1638,7 +1638,7 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
             break;
         }
         case DYNCOLL_UNKNOWN_41:
-            if (SphereInAABox(((I3D_bbox &)obj->bbox).min, ((I3D_bbox &)obj->bbox).max, p))
+            if (SphereInAABox(obj->bbox.min, obj->bbox.max, p))
             {
                 p.hit = (g_collision_header *)obj;
                 hit = true;
@@ -1652,7 +1652,7 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
             sp.dir = sp.to - sp.from;
             sp.dir_n = sp.dir;
             sp.dir_n.Normalize();
-            if (SphereInAABox(((I3D_bbox &)obj->bbox).min, ((I3D_bbox &)obj->bbox).max, sp))
+            if (SphereInAABox(obj->bbox.min, obj->bbox.max, sp))
             {
                 p.pos = sp.pos;
                 p.pos *= *obj->matrix;

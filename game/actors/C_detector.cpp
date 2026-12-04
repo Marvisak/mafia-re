@@ -259,7 +259,7 @@ void C_detector::CreateColls(bool dynamic)
     ((I3D_bsphere &)colls[num_colls]->bsphere).radius = radius;
     bvol.bbox.min *= frame->GetWorldScale();
     bvol.bbox.max *= frame->GetWorldScale();
-    (I3D_bbox &)colls[num_colls]->bbox = bvol.bbox;
+    colls[num_colls]->bbox = bvol.bbox;
     S_matrix m = frame->GetWorldRot().RotationMatrix();
     m(3) = frame->GetWorldPos();
     coll_matrices[num_colls] = m;
@@ -308,7 +308,7 @@ I3DENUMRET __stdcall C_detector::S_hlp::cbDummyCreate(I3D_frame *frm, uint user)
         ((I3D_bsphere &)det->colls[det->num_colls]->bsphere).radius = radius;
         bbox.min *= frm->GetWorldScale();
         bbox.max *= frm->GetWorldScale();
-        (I3D_bbox &)det->colls[det->num_colls]->bbox = bbox;
+        det->colls[det->num_colls]->bbox = bbox;
         S_matrix m = frm->GetWorldRot().RotationMatrix();
         m(3) = frm->GetWorldPos();
         det->coll_matrices[det->num_colls] = m;

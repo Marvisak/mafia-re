@@ -751,7 +751,7 @@ void C_wagon::GameInit()
     coll.owner = this;
     I3D_bvolume bvol;
     frame->GetHRBoundVolume(bvol);
-    (I3D_bbox &)coll.bbox = bvol.bbox;
+    coll.bbox = bvol.bbox;
     S_vector ext = frame->GetWorldScale();
     float mx = Max(ext.x, Max(ext.y, ext.z));
     ((I3D_bsphere &)coll.bsphere).radius = mx * bvol.bsphere.radius;

@@ -1746,8 +1746,8 @@ void C_Vehicle::GameInit()
     dyn_coll.type = centre_coll_settings.type;
     ((I3D_bsphere &)dyn_coll.bsphere).pos = model_frame->GetWorldPos();
     ((I3D_bsphere &)dyn_coll.bsphere).radius = radius;
-    ((I3D_bbox &)dyn_coll.bbox).min = S_vector(unknown_364.x + 0.1f, unknown_364.y + 0.1f, unknown_364.z + 0.1f);
-    ((I3D_bbox &)dyn_coll.bbox).max = S_vector(unknown_370.x - 0.1f, unknown_370.y - 0.1f, unknown_370.z - 0.1f);
+    dyn_coll.bbox.min = S_vector(unknown_364.x + 0.1f, unknown_364.y + 0.1f, unknown_364.z + 0.1f);
+    dyn_coll.bbox.max = S_vector(unknown_370.x - 0.1f, unknown_370.y - 0.1f, unknown_370.z - 0.1f);
     model_matrix = model_frame->GetMatrix();
     dyn_coll.matrix = &model_matrix;
     inv_model_matrix = model_matrix;
@@ -1791,8 +1791,8 @@ void C_Vehicle::GameInit()
     unknown_274.type = centre_coll_settings.type;
     ((I3D_bsphere &)unknown_274.bsphere).pos = model_frame->GetWorldPos();
     ((I3D_bsphere &)unknown_274.bsphere).radius = radius;
-    ((I3D_bbox &)unknown_274.bbox).min = unknown_364;
-    ((I3D_bbox &)unknown_274.bbox).max = unknown_370;
+    unknown_274.bbox.min = unknown_364;
+    unknown_274.bbox.max = unknown_370;
     unknown_274.matrix = &model_matrix;
     unknown_274.inv_matrix = &inv_model_matrix;
     unknown_274.owner = (C_actor *)callback_context;
@@ -1836,8 +1836,8 @@ void C_Vehicle::GameInit()
         coll.type = special_coll_settings[i].type;
         ((I3D_bsphere &)coll.bsphere).pos = model_frame->GetWorldPos();
         ((I3D_bsphere &)coll.bsphere).radius = radius;
-        ((I3D_bbox &)coll.bbox).min = special_coll_boxes[i * 2];
-        ((I3D_bbox &)coll.bbox).max = special_coll_boxes[i * 2 + 1];
+        coll.bbox.min = special_coll_boxes[i * 2];
+        coll.bbox.max = special_coll_boxes[i * 2 + 1];
         coll.matrix = &model_matrix;
         coll.inv_matrix = &inv_model_matrix;
         coll.owner = (C_actor *)callback_context;

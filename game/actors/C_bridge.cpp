@@ -666,9 +666,9 @@ void C_bridge::GameInit()
         nadparnik_coll->inv_matrix = &nadparnik_inv_matrix;
         nadparnik_coll->type = DYNCOLL_UNKNOWN_40;
         (S_vector &)nadparnik_coll->bsphere = over->GetPos();
-        (I3D_bbox &)nadparnik_coll->bbox = over->bbox;
+        nadparnik_coll->bbox = over->bbox;
         ((I3D_bsphere &)nadparnik_coll->bsphere).radius =
-            (((I3D_bbox &)nadparnik_coll->bbox).max - ((I3D_bbox &)nadparnik_coll->bbox).min).Magnitude();
+            (nadparnik_coll->bbox.max - nadparnik_coll->bbox.min).Magnitude();
         nadparnik_matrix = over->GetMatrix();
         nadparnik_inv_matrix = over->GetMatrix();
         nadparnik_inv_matrix.Invert();

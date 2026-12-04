@@ -263,7 +263,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                     break;
                 }
                 case DYNCOLL_UNKNOWN_41:
-                    if (LineInAABox(((I3D_bbox &)obj->bbox).min, ((I3D_bbox &)obj->bbox).max, p))
+                    if (LineInAABox(obj->bbox.min, obj->bbox.max, p))
                         colls.push_back((g_collision_header *)obj);
                     break;
                 case DYNCOLL_UNKNOWN_40:
@@ -272,7 +272,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                     lp.from *= *obj->inv_matrix;
                     lp.to *= *obj->inv_matrix;
                     lp.dir = lp.to - lp.from;
-                    if (LineInAABox(((I3D_bbox &)obj->bbox).min, ((I3D_bbox &)obj->bbox).max, lp))
+                    if (LineInAABox(obj->bbox.min, obj->bbox.max, lp))
                         colls.push_back((g_collision_header *)obj);
                     break;
                 }

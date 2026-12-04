@@ -586,7 +586,7 @@ bool g_collision::BoxInDynamic(tCBoxParam &p)
                 {
                 case DYNCOLL_UNKNOWN_41:
                 {
-                    const I3D_bbox &bb = (I3D_bbox &)obj->bbox;
+                    const I3D_bbox &bb = obj->bbox;
                     if (bb.min.x > p.bbox.max.x)
                         break;
                     if (bb.min.y > p.bbox.max.y)

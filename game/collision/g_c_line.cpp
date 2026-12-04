@@ -99,7 +99,7 @@ bool g_collision::LineInDynamics(tCLineParam &p)
                     break;
                 }
                 case DYNCOLL_UNKNOWN_41:
-                    if (LineInAABox(((I3D_bbox &)(*it)->bbox).min, ((I3D_bbox &)(*it)->bbox).max, p))
+                    if (LineInAABox((*it)->bbox.min, (*it)->bbox.max, p))
                     {
                         p.hit = (g_collision_header *)*it;
                         hit = true;
@@ -111,7 +111,7 @@ bool g_collision::LineInDynamics(tCLineParam &p)
                     lp.from *= *(*it)->inv_matrix;
                     lp.to *= *(*it)->inv_matrix;
                     lp.dir = lp.to - lp.from;
-                    if (LineInAABox(((I3D_bbox &)(*it)->bbox).min, ((I3D_bbox &)(*it)->bbox).max, lp))
+                    if (LineInAABox((*it)->bbox.min, (*it)->bbox.max, lp))
                     {
                         p.t = lp.t;
                         p.normal = lp.normal.RotateByMatrix(*(*it)->matrix);
@@ -216,7 +216,7 @@ bool g_collision::LineInDynamicsInnerDyn(tCLineParam &p)
                     break;
                 }
                 case DYNCOLL_UNKNOWN_41:
-                    if (LineInAABox(((I3D_bbox &)(*it)->bbox).min, ((I3D_bbox &)(*it)->bbox).max, p))
+                    if (LineInAABox((*it)->bbox.min, (*it)->bbox.max, p))
                     {
                         p.hit = (g_collision_header *)*it;
                         hit = true;
@@ -231,7 +231,7 @@ bool g_collision::LineInDynamicsInnerDyn(tCLineParam &p)
                     lp.from *= *(*it)->inv_matrix;
                     lp.to *= *(*it)->inv_matrix;
                     lp.dir = lp.to - lp.from;
-                    if (LineInAABox(((I3D_bbox &)(*it)->bbox).min, ((I3D_bbox &)(*it)->bbox).max, lp))
+                    if (LineInAABox((*it)->bbox.min, (*it)->bbox.max, lp))
                     {
                         p.t = lp.t;
                         p.normal = lp.normal.RotateByMatrix(*(*it)->matrix);
@@ -1361,7 +1361,7 @@ bool g_collision::LineInVehicle(std::vector<tDynamicCollObject *> *colls, tCLine
             break;
         }
         case DYNCOLL_UNKNOWN_41:
-            if (LineInAABox(((I3D_bbox &)obj->bbox).min, ((I3D_bbox &)obj->bbox).max, p))
+            if (LineInAABox(obj->bbox.min, obj->bbox.max, p))
             {
                 p.hit = (g_collision_header *)obj;
                 hit = true;
@@ -1373,7 +1373,7 @@ bool g_collision::LineInVehicle(std::vector<tDynamicCollObject *> *colls, tCLine
             lp.from *= *obj->inv_matrix;
             lp.to *= *obj->inv_matrix;
             lp.dir = lp.to - lp.from;
-            if (LineInAABox(((I3D_bbox &)obj->bbox).min, ((I3D_bbox &)obj->bbox).max, lp))
+            if (LineInAABox(obj->bbox.min, obj->bbox.max, lp))
             {
                 p.t = lp.t;
                 p.normal = lp.normal.RotateByMatrix(*obj->matrix);
@@ -1388,7 +1388,7 @@ bool g_collision::LineInVehicle(std::vector<tDynamicCollObject *> *colls, tCLine
             lp.from *= *obj->inv_matrix;
             lp.to *= *obj->inv_matrix;
             lp.dir = lp.to - lp.from;
-            if (LineInAABoxInverted(((I3D_bbox &)obj->bbox).min, ((I3D_bbox &)obj->bbox).max, lp))
+            if (LineInAABoxInverted(obj->bbox.min, obj->bbox.max, lp))
             {
                 p.t = lp.t;
                 p.normal = lp.normal.RotateByMatrix(*obj->matrix);

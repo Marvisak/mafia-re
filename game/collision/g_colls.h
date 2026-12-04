@@ -5,9 +5,10 @@
 #include <string.h>
 #include <vector>
 
-class I3D_frame;
+// For tDynamicCollObject's I3D_bbox: every includer has the engine's math anyway, right after this header at the latest
+#include "I3D/I3d_math.h"
 
-struct I3D_bbox;
+class I3D_frame;
 
 struct S_matrix;
 
@@ -120,9 +121,10 @@ struct tDynamicCollObject
     // 0x20, the radius of a DYNCOLL_UNKNOWN_43's upright cylinder, whose axis goes through the sphere's position
     // (SphereInDynamics adds the moving sphere's radius to it; the name is ours)
     float cylinder_radius;
-    // 0x24, the box the radar draws, an I3D_bbox as PS2's: bytes here, as including the engine's math would give each
-    // includer the engine header's statics, which the original's game files don't have
-    uchar bbox[0x18];
+    // 0x24, the box the radar draws: an I3D_bbox, whose empty constructor the original calls out of line where the
+    // inline budget has run out (C_pumper::GameInit's two new, C_railway::GameInit's new[], C_game::BoxPlacementAdd's
+    // S_box_placement)
+    I3D_bbox bbox;
     S_matrix *matrix;                   // 0x3c, the radar places the box by it
     S_matrix *inv_matrix;               // 0x40, matrix's inverse, a box's (C_game::BoxPlacementAdd; the name is ours)
     C_actor *owner;                     // 0x44, the actor whose collision it is (the name is ours)

@@ -123,10 +123,10 @@ void C_pumper::DuplicateFrom(C_actor *act)
 }
 
 // The cigarettes' models of the attendant's frame are taken off, and made again in the hands: PS2 only has the
-// scene's own made ones. Then the hose, the animations, the web's nodes and the collisions. Open: the original calls
-// S_vector's empty constructor out of line six times (0x401c60, with unwind states): for the two new
-// tDynamicCollObjects and the local I3D_bvolume, so its tDynamicCollObject has an I3D_bbox where ours has bytes; and
-// it inlines the upper sphere's operator- and operator*.
+// scene's own made ones. Then the hose, the animations, the web's nodes and the collisions. Open: the inline budget
+// near the end, which every decision before the collisions matches: the original inlines the two new
+// tDynamicCollObjects' constructors (only their I3D_bbox's empty one out of line) and the upper sphere's operator- and
+// operator* (their S_vector constructors out of line), ours calls the constructors and the operators.
 // FUNCTION: GAME 0x47caa0
 void C_pumper::GameInit()
 {
@@ -336,7 +336,7 @@ void C_pumper::GameInit()
     colls[1]->owner = this;
     ((I3D_bsphere &)colls[1]->bsphere).radius = bv.bsphere.radius;
     colls[1]->flags = DYNCOLLF_UNKNOWN_100000 | DYNCOLLF_LOWER;
-    (I3D_bbox &)colls[1]->bbox = bv.bbox;
+    colls[1]->bbox = bv.bbox;
     colls[1]->matrix = (S_matrix *)&frame->GetMatrix();
     colls[1]->inv_matrix = &inv_matrix;
     S_vector half = bv.bbox.max - bv.bbox.min;
@@ -454,7 +454,7 @@ bool C_pumper::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
 
 // The attendant's decisions by state: the timers and the animations end a state (ChooseNextAction picks the next), an
 // attendant out of the player's sight is put back where he works. Open: the scheduling in the panic's block (the
-// FindNodeID argument's load, the half's products), and the I3D_bbox calls GameInit has.
+// FindNodeID argument's load, the half's products).
 // FUNCTION: GAME 0x47ea30
 void C_pumper::AI(uint time)
 {
@@ -546,7 +546,7 @@ void C_pumper::AI(uint time)
         colls[1]->owner = this;
         ((I3D_bsphere &)colls[1]->bsphere).radius = bvol.bsphere.radius;
         colls[1]->flags = DYNCOLLF_UNKNOWN_100000 | DYNCOLLF_LOWER;
-        (I3D_bbox &)colls[1]->bbox = bvol.bbox;
+        colls[1]->bbox = bvol.bbox;
         colls[1]->matrix = (S_matrix *)&frame->GetMatrix();
         colls[1]->inv_matrix = &inv_matrix;
         S_vector half = (bvol.bbox.max - bvol.bbox.min) * 0.5f;

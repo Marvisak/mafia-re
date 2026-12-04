@@ -83,8 +83,8 @@ void C_PhThing::GameInit()
     coll.type = DYNCOLL_UNKNOWN_40;
     ((I3D_bsphere &)coll.bsphere).pos = pos;
     ((I3D_bsphere &)coll.bsphere).radius = sphere_radius;
-    ((I3D_bbox &)coll.bbox).min = bbox.min;
-    ((I3D_bbox &)coll.bbox).max = bbox.max;
+    coll.bbox.min = bbox.min;
+    coll.bbox.max = bbox.max;
     coll.frame = frame;
     coll.matrix = &matrix;
     coll.inv_matrix = &inv_matrix;

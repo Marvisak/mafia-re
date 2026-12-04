@@ -5034,7 +5034,7 @@ void C_game::BoxPlacementAdd(I3D_frame *frm, int id)
     box->coll.frame = frm;
     box->coll.owner = NULL;
     I3D_bvolume vol = frm->GetHRBoundVolume();
-    (I3D_bbox &)box->coll.bbox = vol.bbox;
+    box->coll.bbox = vol.bbox;
     S_vector scale = frm->GetWorldScale();
     ((I3D_bsphere &)box->coll.bsphere).radius = Max(scale.x, Max(scale.y, scale.z)) * vol.bsphere.radius;
     ((I3D_bsphere &)box->coll.bsphere).pos = vol.bsphere.pos * frm->GetMatrix();
@@ -7327,7 +7327,7 @@ static void AddInterCityBox(tDynamicCollObject **colls, S_matrix *matrices, S_ma
     ((I3D_bsphere &)colls[*n]->bsphere).radius = radius;
     bb.min *= frm->GetWorldScale();
     bb.max *= frm->GetWorldScale();
-    (I3D_bbox &)colls[*n]->bbox = bb;
+    colls[*n]->bbox = bb;
     S_matrix m = frm->GetWorldRot().RotationMatrix();
     m(3) = frm->GetWorldPos();
     matrices[*n] = m;

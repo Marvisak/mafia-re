@@ -2645,9 +2645,9 @@ void C_seagull::GameInit()
     planes[1] = S_plane(S_vector(0.0f, -1.0f, 0.0f), -S_vector(0.0f, -1.0f, 0.0f).Dot(bbox.max));
     memset(&coll, 0, sizeof(coll));
     coll.type = DYNCOLL_UNKNOWN_40;
-    ((I3D_bbox &)coll.bbox).min = bbox.min;
+    coll.bbox.min = bbox.min;
     coll.owner = this;
-    ((I3D_bbox &)coll.bbox).max = bbox.max;
+    coll.bbox.max = bbox.max;
     matrix.Identity();
     coll.matrix = &matrix;
     coll.inv_matrix = &matrix;
