@@ -883,7 +883,7 @@ public:
 // ?_Ufill@?$vector@US_CARINIT_CAR@@V?$allocator@US_CARINIT_CAR@@@std@@@std@@IAEXPAUS_CARINIT_CAR@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e1f0
-// ?_Construct@std@@YIXPAUS_sound_play@C_game@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_EXHAUST@@ABU2@@Z
 
 // Set while the scripts' RECLOADFULL plays a cutscene's record; the cars read it (the names are ours)
 extern bool record_playing;

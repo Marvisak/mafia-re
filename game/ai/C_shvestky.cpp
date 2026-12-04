@@ -916,7 +916,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                             {
                                 item.actor->GameInit();
                                 item.actor->SetUnknown65(true);
-                                item.actor->unknown_70[0] = 1;
+                                item.actor->road_block = true;
                                 item.actor->Deactivate();
                                 goto iris_made;
                             }
@@ -1514,7 +1514,7 @@ C_car *C_shvestky::CreateCar(S_vector &pos, S_vector &dir, bool unknown)
     return car;
 }
 
-// The road block's policeman, put on the ground below the position (the name is ours)
+// The road block's spike strip, put on the ground below the position (the name is ours)
 // FUNCTION: GAME 0x49d750
 C_irenka *C_shvestky::CreateIris(S_vector &pos, S_vector &dir)
 {
@@ -1781,7 +1781,7 @@ C_irenka *C_shvestky::GetTempIris()
     return NULL;
 }
 
-// A road block's policeman freed: out of the game's temporary actors, deactivated
+// A road block's spike strip freed: out of the game's temporary actors, deactivated
 // FUNCTION: GAME 0x49e5a0
 bool C_shvestky::FreeTempIris(C_irenka *iris)
 {

@@ -133,6 +133,7 @@ address|type|size
 0x623c14|float|4
 0x623c18|float|4
 0x623c20|float|8
+0x623ea0|float|4
 0x623eb4|float|4
 0x623ebc|float|4
 0x623ed0|float|4

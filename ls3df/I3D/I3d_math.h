@@ -47,6 +47,9 @@ struct S_vector2 {
     // The game's (C_shvestky::TestOverRed). Not declared for LS3DF: with S_vector::IsNull it changes 1.1's
     // I3D_lit_object::m_AddFGroups and I3D_singlemesh::UpdateLodVertices (equivalent, no longer identical)
     S_vector2 &operator+=(const S_vector2 &v);
+    // The game's (C_irenka::ZapichameSi): written out, the scaled vector stays a candidate of the FPU stack past its
+    // last use there
+    S_vector2 &operator*=(float f);
     // Where the line through p1 along d1 meets the line through p2 along d2, false (the vector unchanged) for parallel
     // lines (the name is ours): the game's road code's, defined inline in game/ai/road_web.h
     bool Intersection(const S_vector2 &p1, const S_vector2 &d1, const S_vector2 &p2, const S_vector2 &d2);
@@ -605,6 +608,13 @@ inline S_vector2 &S_vector2::operator+=(const S_vector2 &v)
 {
     x += v.x;
     y += v.y;
+    return *this;
+}
+
+inline S_vector2 &S_vector2::operator*=(float f)
+{
+    x *= f;
+    y *= f;
     return *this;
 }
 #endif

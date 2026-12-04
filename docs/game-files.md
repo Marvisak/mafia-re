@@ -53,7 +53,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 18 | `443a30–44442c` | 0x9fc | `C_DropOut.cpp` | stubs | PS2's file after `C_drop_in_weapon.cpp`: the parts that fall off the cars, constructor `443a30` (vtable `623cc0`) first |
 | 19 | `444430–44525c` | 0xe2c | `C_ff_manager.cpp`? | whole | the force feedback: its effects' classes first (`S_effect`'s constructor `444440`, vtables `623d58`–`623d68`), then Main.cpp's `ff_manager` (constructor `444630`) |
 | 20 | `445260–44584c` | 0x5ec | `C_grenade.cpp` | whole | constructor `445260` (vtable `623d70`) first |
-| 21 | `445850–44602c` | 0x7dc | `C_irenka.cpp` | part | constructor `445850` (vtable `623e08`) first |
+| 21 | `445850–44602c` | 0x7dc | `C_irenka.cpp` | whole | the road blocks' spike strips, PS2's file with the PC's `Activate` after `Deactivate`: constructor `445850` (vtable `623e08`) first |
 | 22 | `446030–446f1c` | 0xeec | `C_movement.cpp`? | stubs | PS2's file in this place if the order holds: quaternions, the frames' world matrices and the humans' movement |
 | 23 | `446f20–44856c` | 0x164c | `C_Particle.cpp`? | whole | the effects' particles (the class's name is PS2's) |
 | 24 | `448570–448efc` | 0x98c | `C_ParticleEmitter.cpp`? | whole | the effects' emitters: the destructor `448570` first |

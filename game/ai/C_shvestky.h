@@ -272,7 +272,7 @@ public:
     C_irenka *CreateIris(S_vector &pos, S_vector &dir);
     C_entity *CreateEnemy(S_vector &pos, S_vector &dir);
     // The road blocks' free actors (PS2 names; GetTempIris is PC only, the name is ours): a free car taken, the number
-    // of free enemies, a free policeman taken, a random free enemy taken, and a policeman or enemy freed
+    // of free enemies, a free spike strip taken, a random free enemy taken, and a strip or enemy freed
     C_car *GetTempCar(bool big);
     int GetFreeEnemy();
     C_irenka *GetTempIris();
