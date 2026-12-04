@@ -245,8 +245,8 @@ public:
     virtual void GameInit();
     virtual void GameDone();
 
-    // PS2 names and parameters, in PS2's order (PS2's DelTaxiPassGlobAct, InvalidateActor, ChangeSceneInit,
-    // ChangeSceneDone and DetachMesh have no copy on the PC)
+    // PS2 names and parameters, in PS2's order (PS2's DelTaxiPassGlobAct, InvalidateActor, ChangeSceneInit and
+    // ChangeSceneDone have no copy on the PC)
     // The player talks to the pedestrian of the frame (Czech: "the player spoke to that dude")
     static void PlayerPromluvilNaTehoChuja(I3D_frame *frm);
     // The player has a weapon out (Czech, "the player has it drawn"), which C_shvestky::Tick calls for a human on foot
@@ -293,6 +293,8 @@ public:
     // and at a pedestrian of the frame (C_railway::Hit's)
     static void NewPanic(S_vector &pos);
     static void NewPanic(I3D_frame *frm);
+    // Empty on the PC, as PS2's (an out-of-line copy the linker folded, 0x4aabe0); PumperPanic calls it
+    static void DetachMesh(I3D_model *model);
     // The pedestrians near a rail vehicle's entries at a station board it (C_railway's)
     static void RailwayInStation(C_railway *rail, std::vector<rentry> &entries);
     // Gives a pedestrian of that model to the generators (a script's command), and one getting out of a car

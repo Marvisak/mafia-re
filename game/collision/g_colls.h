@@ -37,6 +37,8 @@ struct tgcPanak2;
 #define COLF_UNKNOWN_80000 0x80000
 #define COLF_UNKNOWN_F02 0xf02
 #define COLF_UNKNOWN_240402 0x240402
+// Left out of C_pumper::ground's line down, with COLF_UNKNOWN_1
+#define COLF_UNKNOWN_200000 0x200000
 #define COLF_ALL 0xffffffff
 #define COLF2_UNKNOWN_100000 0x100000
 #define COLF2_UNKNOWN_80000 0x80000
@@ -83,6 +85,8 @@ struct tgcPanak2;
 #define DYNCOLLF_UNKNOWN_4 0x4
 #define DYNCOLLF_UNKNOWN_40000 0x40000
 #define DYNCOLLF_UNKNOWN_100 0x100
+// The attendants' (C_pumper::GameInit; by value)
+#define DYNCOLLF_UNKNOWN_100000 0x100000
 // The rail vehicles' and their passengers' (C_railway; the name is ours, by value)
 #define DYNCOLLF_UNKNOWN_2000 0x2000
 // The vehicles' second body collision (C_Vehicle::GameInit; by value)

@@ -173,14 +173,13 @@ if (MSVC_VERSION EQUAL 1200)
         -INCLUDE:?GetAgresivita@ai_character@@QAEMXZ
         -INCLUDE:?Hit@ai_fight_modes@@QAEXM_N@Z
         -INCLUDE:?AddHuman@ai_ghost@@QAEXPAVC_human@@IM@Z)
-    # C_shvestky.cpp's functions that only files not written yet call (the AI's police actions and notice board,
-    # C_pumper::CanPump): as link items, which go into the response file
+    # C_shvestky.cpp's functions that only files not written yet call (the AI's police actions and notice board): as
+    # link items, which go into the response file
     target_link_libraries(game PRIVATE
         -INCLUDE:?SerSeMuDoCesty@C_shvestky@@QAEXPAVC_human@@@Z
         -INCLUDE:?ChceHoOpichatKazdyPoldaNaOkresku@C_shvestky@@QAE_NPAVC_human@@@Z
         -INCLUDE:?DamMuPokuritJesteVice@C_shvestky@@QAEXPAVC_human@@_N@Z
-        -INCLUDE:?ZalozSpisATahniDoRiti_Haleluja@C_shvestky@@QAEXPAVC_human@@PAVC_actor@@_N@Z
-        -INCLUDE:?IdePoliciePoPlayeroviBoPumper@C_shvestky@@QAE_NXZ)
+        -INCLUDE:?ZalozSpisATahniDoRiti_Haleluja@C_shvestky@@QAEXPAVC_human@@PAVC_actor@@_N@Z)
     # The animations' Init of a model (C_animations.cpp)
     target_link_options(game PRIVATE /INCLUDE:?Init@C_animations_machine_de_luxe@@QAEXPAVI3D_model@@@Z)
     target_link_options(game PRIVATE /INCLUDE:?FrmActBuff_StoreActorSound@C_mission@@QAEXPAVC_actor@@HPAVI3D_sound@@@Z

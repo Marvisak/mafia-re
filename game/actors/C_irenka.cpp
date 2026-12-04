@@ -50,12 +50,13 @@ void C_irenka::Activate()
     StubLog("C_irenka::Activate", this);
 }
 
-// The original's is C_pumper's, folded: it logs that name, so ours folds too
-// STUB: GAME 0x47c760 FOLDED
+// The linker folded it with C_pumper's, the same code
+// FUNCTION: GAME 0x47c760 FOLDED
 bool C_irenka::Init(I3D_frame *frm)
 {
-    StubLog("C_pumper::Init");
-    return C_actor::Init(frm);
+    if (!frm)
+        return false;
+    return C_actor::Init(frm) ? true : false;
 }
 
 // The linker's folded empty function of the out-of-line kind (0x4ab130)

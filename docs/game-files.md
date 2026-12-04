@@ -64,7 +64,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 29 | `460a20–460a4c` | 0x2c |  |  |  |
 | 30 | `460a50–47c31c` | 0x1b8cc | `C_program.cpp`? | whole | the scripts: `change_progs`' initializer first, the constructor `460ad0` (vtable `624858`), the interpreter `Process` (`46d3b0`). `47a070–47c31c` are `Process`'s out-of-line copies of the inline functions it calls, in header order |
 | 31 | `47c320–47c53c` | 0x21c | `C_public_physics.cpp` | whole | the initializer of its temporary things first, the constructor `47c3a0` (vtable `6248f8`) |
-| 32 | `47c540–48192c` | 0x53ec | `C_pumper.cpp` | stubs | the petrol pump attendants: constructor `47c540` (vtable `624990`) first |
+| 32 | `47c540–48192c` | 0x53ec | `C_pumper.cpp` | whole | the petrol pump attendants, in PS2's order (PS2's empty `Death` isn't on the PC): constructor `47c540` (vtable `624990`) first, `pumper_notify_callback` (`4809c0`) after `CanPump`, `vector<S_itm>::erase`'s copy `481890` last |
 | 33 | `481930–48268c` | 0xd5c |  |  |  |
 | 34 | `482690–4826bc` | 0x2c |  |  |  |
 | 35 | `4826c0–49908c` | 0x169cc | `C_railway.cpp` | whole | the rail vehicles, in PS2's order (PS2's `__sinit_C_railway.cpp` constructs the statics): the seats (`S_RailSeats`), the passengers (`S_rail_human`) and their update, the statics' initializers, `C_railway` (constructor `4865b0`, vtable `624a70`), its entries, doors, windows and the dummies' callbacks; `g_collision::TestSphereCurve` (`497710`) among them |

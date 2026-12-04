@@ -63,7 +63,7 @@ extern bool _is_intro_;
 // ?_Destroy@?$vector@US_cache_model_one@@V?$allocator@US_cache_model_one@@@std@@@std@@IAEXPAUS_cache_model_one@@0@Z
 
 // TEMPLATE: GAME 0x563cc0
-// ?_Ucopy@?$vector@PAVIJoy@@V?$allocator@PAVIJoy@@@std@@@std@@IAEPAPAVIJoy@@PBQAV3@0PAPAV3@@Z
+// ?_Ucopy@?$vector@PAUS_cutscene_anim@@V?$allocator@PAUS_cutscene_anim@@@std@@@std@@IAEPAPAUS_cutscene_anim@@PBQAU3@0PAPAU3@@Z
 
 // TEMPLATE: GAME 0x59e6d0
-// ?_Ufill@?$vector@PAVIJoy@@V?$allocator@PAVIJoy@@@std@@@std@@IAEXPAPAVIJoy@@IABQAV3@@Z
+// ?_Ufill@?$vector@PAUS_cutscene_anim@@V?$allocator@PAUS_cutscene_anim@@@std@@@std@@IAEXPAPAUS_cutscene_anim@@IABQAU3@@Z

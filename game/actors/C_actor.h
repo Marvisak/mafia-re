@@ -769,6 +769,8 @@ extern S_anim_info _anim_info_[];
 #define ANIM_TRAFFIC_PANIKA_LEH_DOLU 0x150      // "x panika leh dolu.i3d"
 #define ANIM_TRAFFIC_PANIKA_LEH_STATIV 0x151    // "x panika leh stativ.i3d"
 #define ANIM_TRAFFIC_PANIKA_LEH_NAHORU 0x152    // "x panika leh nahoru.i3d"
+#define ANIM_PUMPAR 0x153                       // "pumpar.i3d", the petrol pump attendant's refuelling
+#define ANIM_PUMPAR_HADICE 0x154                // "pumpar hadice.i3d", his hose's
 
 // An id and its animation's place in _anim_info_ (the struct's name is ours)
 struct S_anim_index

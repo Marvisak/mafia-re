@@ -1403,6 +1403,11 @@ void C_traffic_generator::NewPanic(S_vector &pos)
     }
 }
 
+// Empty on the PC: its calls go to the empty function the linker folded it into (0x4aabe0)
+void C_traffic_generator::DetachMesh(I3D_model *model)
+{
+}
+
 // The pedestrian of the frame panics
 // FUNCTION: GAME 0x450a30
 void C_traffic_generator::NewPanic(I3D_frame *frm)
