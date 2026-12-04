@@ -1476,7 +1476,7 @@
 0x004e0a70  94.28%    C_Vehicle::Update
 0x004e15b0  78.08%    C_Vehicle::MotorForce
 0x004e1830  100.00%   C_Vehicle::ComputeMoment
-0x004e19d0  99.51%    C_Vehicle::MotorRot
+0x004e19d0  100.00%   C_Vehicle::MotorRot
 0x004e1ce0  100.00%   C_Vehicle::Engine
 0x004e2090  72.25%    C_Vehicle::Move
 0x004e6af0  54.70%    C_Vehicle::DoWheelsCollision
@@ -2858,7 +2858,7 @@
 0x005b8780  100.00%*  C_game::ScratchAdd
 0x005b8bb0  100.00%   C_game::ScratchRecompile
 0x005b8c20  100.00%   C_game::ScratchDeleteFromCar
-0x005b8c60  99.43%    C_game::ScratchGetFreeIdx
+0x005b8c60  100.00%   C_game::ScratchGetFreeIdx
 0x005b8e70  100.00%   C_game::AddCreatedFrameToVector
 0x005b9040  100.00%   C_game::DelCreatedFrameToVector
 0x005b90b0  100.00%   C_game::LoadScreamAreas

@@ -17,7 +17,7 @@
 <text x="24" y="38" font-size="18" font-weight="600">Game.exe</text>
 <text x="376" y="38" font-size="18" font-weight="600" text-anchor="end">69.29%</text>
 <rect class="track" x="24" y="50" width="352" height="8" rx="4"/>
-<rect class="bar" x="24" y="50" width="243.90" height="8" rx="4"/>
+<rect class="bar" x="24" y="50" width="243.91" height="8" rx="4"/>
 <text class="muted" x="24" y="86" font-size="13">Implemented</text>
 <text x="376" y="86" font-size="13" text-anchor="end">71.23% (3,588 / 5,037)</text>
 <text class="muted" x="24" y="106" font-size="13">Accuracy</text>

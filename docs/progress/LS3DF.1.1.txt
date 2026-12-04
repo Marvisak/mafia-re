@@ -998,7 +998,7 @@
 0x10062cf0  100.00%   $CRT_CPP_Initializer(80)
 0x10062d10  100.00%   $CRT_CPP_Initializer(81)
 0x10062d40  100.00%   LightingSetSector
-0x10062d50  99.84%    PrepareLights
+0x10062d50  100.00%   PrepareLights
 0x10063e20  100.00%   $E11
 0x10063e30  100.00%   SetVertexAlpha
 0x10063ec0  68.97%    TexelCallback
