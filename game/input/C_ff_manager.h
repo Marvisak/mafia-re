@@ -188,7 +188,7 @@ extern C_ff_manager ff_manager;
 // DrawConnections, C_human::HideLegs, C_traffic_generator::DetachMesh and ~C_animations_machine_de_luxe, named after the
 // copy our linker keeps (foldfix)
 // SYNTHETIC: GAME 0x4aabe0
-// ?DrawConnections@C_web_path@@UAEXXZ
+// ?Death@C_traffic_car@@UAEXXZ
 
 // The destructor, folded with C_sledovacka's, named after the copy our linker keeps (foldfix)
 // FUNCTION: GAME 0x444670

@@ -84,7 +84,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 49 | `4f6a30–4f6a5c` | 0x2c |  |  |  |
 | 50 | `4f6a60–4f802c` | 0x15cc | `jp_ai_actor_history.cpp` | whole | what the AI's entities remember of the other characters, `ai_logs` and `ai_character_log`, PS2's functions in PS2's order: `NewContact` `4f6a60` first, the vector's insert `4f7cf0` last |
 | 51 | `4f8030–4f848c` | 0x45c | `jp_ai_checkbuild.cpp`? | stubs | PS2's order |
-| 52 | `4f8490–5053fc` | 0xcf6c | `jp_ai_checkpoints.cpp`? | stubs | `ai_wayfind` and `ai_path` |
+| 52 | `4f8490–5053fc` | 0xcf6c | `jp_ai_checkpoints.cpp` | whole | PS2's file in PS2's order: `ai_wayfind`'s searches and `ai_path`'s walking. First the initializers of `Dir8TableN`, `Dir8Table` (file 51 reads these) and `UP`, then what PS2 has at the end of its jp_ai_checkbuild.cpp (`GetBoundPoints2D` `4f86e0`, the `fx*` callbacks, `ai_check_desc`'s unpacking); PS2's `isInBound` and `ai_path`'s `operator new` and `delete` aren't on the PC; the path's vectors' helpers last (`504d60`–`5053c3`) |
 | 53 | `505400–53038c` | 0x2af8c | `jp_ai_entity.cpp` | whole | the AI's humans, `C_entity`: constructor `5071a0` (vtable `625090`); its senses, logs, character, fights, talk and jobs |
 | 54 | `530390–53857c` | 0x81ec | `jp_ai_groups.cpp`? | whole | the AI's groups, following and fights, PS2's functions in PS2's order |
 | 55 | `538580–538c7c` | 0x6fc | `jp_ai_main.cpp`? | whole | only `AIManager`'s initializer, constructor and destructor |

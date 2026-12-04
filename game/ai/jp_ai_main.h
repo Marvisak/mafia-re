@@ -18,6 +18,11 @@ public:
     std::vector<uint> unknown_10;       // 0x10
 };
 
+class C_web_node;
+class C_door;
+struct g_collision_header;
+struct tDynamicCollObject;
+
 // What FindWaySEARCH searches for (PS2 ai_check_search), 0x34 bytes, which the search job allocates and frees (the
 // names are ours)
 struct ai_check_search
@@ -25,19 +30,43 @@ struct ai_check_search
     S_vector pos;                       // 0x0, where the searcher stands
     S_vector center;                    // 0xc, the place searched
     S_vector dir;                       // 0x18, the way the searcher looks
-    float unknown_24;                   // 0x24, 2 from the job
-    float unknown_28;                   // 0x28, the job's own float
-    float unknown_2c;                   // 0x2c, -66666 from the job
-    int unknown_30;                     // 0x30, -1 from the job
+    // 0x24, the square of the range around the start node the weights take nodes from (2 from the job; FindWaySEARCH
+    // scales it by the start node's range)
+    float max_dist_2;
+    float max_center_dist_2;            // 0x28, the square of the range around center (the job's own float)
+    float best_weight;                  // 0x2c, the best node's weight so far, -66666 from the job
+    int best_node;                      // 0x30, the best node so far, -1 for none
 };
 
-// A blocked way (PS2 blocked_con), 0x10 bytes: C_entity's vector at 0x1198 (AddBlockedCon's), and a path's last one
+// A check segment's description packed into dwords (PS2 ai_check_desc, PS2's jp_ai_checkbuild.cpp; the PC's
+// methods are in jp_ai_checkpoints.cpp), a local of WeightCheckpoints. The members' names are ours.
+struct ai_check_desc
+{
+    uint unknown_0;                     // 0x0, UNPACKDATA's top 8 bits
+    uint unknown_4;                     // 0x4, bits 20 to 23
+    uint unknown_8;                     // 0x8, bits 16 to 19
+    uint unknown_c;                     // 0xc, bits 8 to 15
+    uint unknown_10;                    // 0x10, the low 8 bits
+    float unknown_14;                   // 0x14, UNPACKRANGES' top 8 bits, a quarter each
+    float unknown_18;                   // 0x18, bits 16 to 23, a quarter each
+    float unknown_1c;                   // 0x1c, the low 16 bits, a hundredth each
+
+    // PS2 names
+    void UNPACKDATA(uint data);
+    void UNPACKRANGES(uint data);
+};
+
+// blocked_con::conn of a blocked node, which the searches leave out whole (the name is ours)
+#define BLOCKED_CON_NODE 666
+
+// A blocked way (PS2 blocked_con), 0x10 bytes: C_entity's vector at 0x1198 (AddBlockedCon's), and a path's last one.
+// The names are ours.
 struct blocked_con
 {
-    uint unknown_0;                     // 0x0
-    uint unknown_4;                     // 0x4
-    uint unknown_8;                     // 0x8, 666 for one kind (AddBlockedCon)
-    uint unknown_c;                     // 0xc
+    uint node;                          // 0x0, the web's node whose connection is blocked
+    uint blocked_node;                  // 0x4, the web's node FindStartCheckpoint leaves out
+    uint conn;                          // 0x8, the connection's number at node, BLOCKED_CON_NODE for the whole node
+    uint time;                          // 0xc, the game's time the block ends at
 };
 
 // The elements of ai_path's three vectors (PS2 names, after PS2's gif::vector<ai_path_node, 4>,
@@ -45,72 +74,106 @@ struct blocked_con
 // A way point of a path, 0x3c bytes (vector<ai_path_node>::operator[]'s copy is at 0x5302f0)
 struct ai_path_node
 {
-    uchar unknown_0[0x34];              // 0x0
-    uint unknown_34;                    // 0x34
-    uchar unknown_38[4];                // 0x38
+    // 0x0 and 0xc, the way's edges at the way point: GetPathNode puts them at the way point minus and plus the side,
+    // the direction times up, which points left on the engine's axes (the names are a guess)
+    S_vector right;
+    S_vector left;
+    S_vector dir;                       // 0x18, the way's direction there, unit
+    S_vector pos;                       // 0x24, where the walker heads (GetDestination's for the last node)
+    float width;                        // 0x30, the way's width there (isInNextConn's), 0.5 at GetOptimalPath's ends
+    int web_node;                       // 0x34, the web's node, -1 for none
+    int type;                           // 0x38, 0, 1 or 2 (GetLR's; GetNextNormalWaypoint's switch)
 };
 // A spot of the path an actor was met at, 0x18 bytes
 struct ai_path_specnode
 {
-    uchar unknown_0[0x10];              // 0x0
-    C_actor *unknown_10;                // 0x10, the actor Invalidate takes the node out for
-    int unknown_14;                     // 0x14
+    S_vector pos;                       // 0x0, the way point (GetNextSpecWaypoint's)
+    int unknown_c;                      // 0xc, 1 from GetSpecNode*
+    C_actor *actor;                     // 0x10, the actor gone round, which Invalidate takes the node out for
+    tDynamicCollObject *coll;           // 0x14, its collision, which Tick gives the ghost
 };
 // An actor the path goes around, 0x10 bytes
 struct ai_actor_evading
 {
-    uchar unknown_0[0xc];               // 0x0
-    C_actor *unknown_c;                 // 0xc
+    uint time;                          // 0x0, the game's time the actor was met at
+    uint depth;                         // 0x4, the search's depth then
+    int side;                           // 0x8, 1 or 2, the side it is passed on: 2 after ForceRight
+    C_actor *actor;                     // 0xc
 };
 
 // ai_path::state, what the path walks and whether it is over (the names are ours: Tick and Update take 1 for the normal
-// way points, 2 for the special ones, 3 and 4 end it)
+// way points, 2 for the special ones; GetSpecNode* end it blocked (a locked door, both sides taken), Update failed
+// where the walker is left behind; the names of the last two are a guess)
 #define AIPATH_END 0
 #define AIPATH_NORMAL 1
 #define AIPATH_SPECIAL 2
-#define AIPATH_UNKNOWN_3 3
-#define AIPATH_UNKNOWN_4 4
+#define AIPATH_BLOCKED 3
+#define AIPATH_FAILED 4
 
-// A way the AI found (PS2 ai_path, PS2's jp_ai_checkpoints.cpp, most likely the PC's file at 0x4f8490-0x5053fc), which
-// GetOptimalPath gives the last search's and the jobs delete once they are done with it (the destructor is the implicit
-// one, which the original inlines as the three vectors' where it can: its copy is at 0x439240, the scalar deleting
-// destructor's at 0x51afa0). Only what the humans' file uses; the size isn't known.
+// What ai_path::UpdateSpec returns (the names are ours): the delay since the last search isn't over; no special nodes,
+// the walker goes on with the normal way point; special nodes found; the path ends (state AIPATH_BLOCKED)
+#define UPDATESPEC_WAIT 0
+#define UPDATESPEC_NORMAL 1
+#define UPDATESPEC_SPECIAL 2
+#define UPDATESPEC_END 3
+
+// A way the AI found (PS2 ai_path, PS2's jp_ai_checkpoints.cpp, the PC's file at 0x4f8490-0x5053fc), 0x9c bytes,
+// which GetOptimalPath allocates and the jobs delete once they are done with it. Its constructor and destructor are the
+// implicit ones: GetOptimalPath's new calls the three vectors' constructors out of line, the destructor inlines as the
+// three vectors' where it can (its copy is at 0x439240, the scalar deleting destructor's at 0x51afa0).
 class ai_path
 {
 public:
-    // Whether pos is in the connection from a to b, the widths around them those given (PS2 name; static: the PC's
-    // takes a and b in ecx and edx; the parameters' names are ours)
-    static bool isInConnection(const S_vector &a, const S_vector &b, const S_vector &pos, float width_a, float width_b);
-    // PS2 names (the parameters' names are ours): the path emptied, the next normal way point from pos on, whether the
-    // last one is the current one, the normal way point from pos, the next special one, how a special one goes (the
-    // switch in C_entity::scriptTick), the walker's step and the path's update, where it ends (false for none), and a
-    // delay's test
+    // PS2 names in PS2's order, which the PC's file keeps (the parameters' names are ours; PS2's take the vectors by
+    // reference, the PC's GetSpecNode* by value: their ret counts them). The path emptied; the special nodes around
+    // the actors and objects in the way, three ways; the special part's update; the next normal way point from pos
+    // on, the normal way point from pos, the next special one, whether the last normal one is the current one;
+    // whether pos is in the connection from a to b, the widths around them those given, and in a checkpoint; the
+    // walker's step and the path's update, where it ends (false for none), a delay's test, whether an actor is to be
+    // evaded, the segments' specials along the path
     void Destroy();                     // 0x4fd630
-    void GetNextNormalWaypoint(const S_vector &pos, bool unknown);  // 0x5019d0
-    bool isLastNormalWaypoint();        // 0x501f90
+    void GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *act,
+        std::vector<g_collision_header *> &colls, uint depth, C_actor *act2);  // 0x4fd6c0
+    void GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *act, uint depth, C_actor *act2);  // 0x4feb80
+    void GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth, C_actor *act2);  // 0x4ffdd0
+    int UpdateSpec(S_vector pos, bool force, C_actor *act);  // 0x5010a0
+    void GetNextNormalWaypoint(const S_vector &pos, bool find);  // 0x5019d0
     void GetNormalWaypoint(const S_vector &pos);  // 0x501c60
     void GetNextSpecWaypoint(const S_vector &pos);  // 0x501ef0
-    int UpdateSpec(S_vector pos, bool unknown, C_actor *act);  // 0x5010a0
-    void Tick(uint time, C_human *human, bool run, bool unknown);  // 0x5026c0
+    bool isLastNormalWaypoint();        // 0x501f90
+    // Static: the PC's takes a and b in ecx and edx
+    static bool isInConnection(const S_vector &a, const S_vector &b, const S_vector &pos, float width_a, float width_b);
+    bool isInConnection(const S_vector &a, const S_vector &b, const S_vector2 &pos, float width_a, float width_b);  // 0x502310
+    bool isInCheckpoint(const S_vector &pos, const S_vector2 &dir, float radius);  // 0x502680
+    void Tick(uint time, C_human *human, bool run, bool turning);  // 0x5026c0
     void Update(C_actor *act);          // 0x5029f0
     bool GetDestination(S_vector &pos); // 0x503010
     void DelayTest();                   // 0x503060
+    bool mustEvade(C_actor *act, S_vector2 &a, S_vector2 &b);  // 0x503080
+    void GetSegments(uint index, bool find);  // 0x503090
+    // Static: the PC's takes a and b in ecx and edx
+    static bool areOverlaped(S_vector &a, S_vector &b, S_vector &c, float width1, float width2, float dist1,
+        float dist2);                // 0x503880
+    void ForceRight();                  // 0x504770
+    bool isInNextConn(const S_vector &pos);  // 0x5047a0
+    void TestDetailLines(S_vector *pos, S_vector *width, S_vector *dir, tDynamicCollObject **obj);  // 0x504900
+    bool isTurningNormalNode(S_vector &pos);  // 0x504ba0
 
     // The accessors actionTick calls out of line (the names are ours)
     // FUNCTION: GAME 0x51aec0
-    bool IsState3() const
+    bool IsBlocked() const
     {
-        return state == AIPATH_UNKNOWN_3 ? true : false;
+        return state == AIPATH_BLOCKED ? true : false;
     }
     // FUNCTION: GAME 0x51aed0
-    bool IsState4() const
+    bool IsFailed() const
     {
-        return state == AIPATH_UNKNOWN_4 ? true : false;
+        return state == AIPATH_FAILED ? true : false;
     }
     // FUNCTION: GAME 0x51aee0
-    bool HasUnknown54() const
+    bool HasBlockedCon() const
     {
-        return blocked.unknown_c > 0 ? true : false;
+        return blocked.time > 0 ? true : false;
     }
     // FUNCTION: GAME 0x51aef0
     int GetState() const
@@ -118,84 +181,136 @@ public:
         return state;
     }
     // scriptTick's (the names are ours): the vector one by value, which gives HumanMoveTo its copied argument
-    S_vector GetUnknown74()
+    S_vector GetTarget()
     {
-        return unknown_74;
+        return target;
     }
-    float GetUnknown90()
+    float GetReach2()
     {
-        return unknown_90;
+        return reach_2;
     }
 
-    uchar unknown_0[0x18];              // 0x0
+    // 0x0, where the walker was when Update last saw it near (GetOptimalPath clears it): one who moved away from it
+    // fails the path
+    S_vector last_pos;
+    S_vector obstacle_pos;              // 0xc, the world position of the actor the path goes around
     std::vector<ai_path_node> nodes;    // 0x18 (PS2 0x40)
     std::vector<ai_path_specnode> specnodes;  // 0x28 (PS2 0x4c)
     std::vector<ai_actor_evading> evading;  // 0x38 (PS2 0x58)
     // 0x48, the last blocked way, which AddBlockedCon takes; GetDestination's first three dwords
     blocked_con blocked;
-    float unknown_58;                   // 0x58, -1 after Destroy
-    int unknown_5c;                     // 0x5c, -1 after Destroy, and where the actor's nodes are taken out
-    uchar unknown_60[4];                // 0x60
-    uint unknown_64;                    // 0x64, Tick's count (a job freezes where it passes 10)
-    C_actor *unknown_68;                // 0x68, the actor the path follows
-    uchar unknown_6c[8];                // 0x6c
-    S_vector unknown_74;                // 0x74
-    S_vector unknown_80;                // 0x80
+    int node_index;                     // 0x58, the current normal way point in nodes, -1 for none
+    int spec_index;                     // 0x5c, the current special node in specnodes, -1 for none
+    uint search_time;                   // 0x60, the game's time UpdateSpec searches again at (DelayTest's)
+    // 0x64, how long the walker has been stuck: Update counts it up and down, and ForceRight, a climb, a strafe or a
+    // failed path follow at its thresholds (a job freezes where it passes 10); Tick gives it to HumanMoveTo
+    uint stuck_count;
+    C_actor *obstacle;                  // 0x68, the actor the path goes around (UpdateSpec opens it if it is a door)
+    int obstacle_corner;                // 0x6c, the corner of its bounding points the path goes round
+    bool spec_found;                    // 0x70, GetSpecNode* found a way round (the name is a guess)
+    bool walk_only;                     // 0x71, set by Update: Tick walks, doesn't run
+    S_vector target;                    // 0x74, where the walker heads (Tick's HumanMoveTo)
+    S_vector node_pos;                  // 0x80, the current normal way point's centre
     // 0x8c (PS2 0x90), AIPATH_*: Tick and Update take 1 for the normal way points, 2 for the special ones, 3 and 4 end
     // it (the name is ours)
     int state;
-    float unknown_90;                   // 0x90
+    float reach_2;                      // 0x90, the square of the radius the way point counts as reached within
     uchar unknown_94[4];                // 0x94
     // 0x98, the special point the path reaches next (the name is ours): an actor of its name is looked up once there
     check_seg_special_1 *special;
 };
 
-// The AI's way finding (PS2 ai_wayfind, PS2's jp_ai_checkpoints.cpp, most likely the PC's file at 0x4f8490-0x5053fc,
-// whose methods take AIManager's as their object), AIManager's member at 0xc (PS2's at 0x10), 0x84 bytes. Only what
-// its absolute addresses in that file and C_dog's show, and what the AI's humans call. AIManager's constructor
-// (0x538760) calls the police's first vector's constructor out of line only with about six S_vector constructors in
-// this class before it (pending inline calls): the last three are a guess at the tail, which nothing addresses
-// directly.
+// The path's vectors' helpers the original kept at jp_ai_checkpoints.cpp's end: the nodes' insert(P, x) (with
+// insert(P, 1, x) inlined in it), their erase, the special nodes' and the evaded actors' erase (folded with other
+// vectors' of their element sizes), the nodes' insert(P, n, x), _Ucopy and _Construct
+// TEMPLATE: GAME 0x504d60
+// ?insert@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEPAUai_path_node@@PAU3@ABU3@@Z
+
+// TEMPLATE: GAME 0x504f80
+// ?erase@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEPAUai_path_node@@PAU3@0@Z
+
+// TEMPLATE: GAME 0x504fd0
+// ?erase@?$vector@Uai_path_specnode@@V?$allocator@Uai_path_specnode@@@std@@@std@@QAEPAUai_path_specnode@@PAU3@0@Z
+
+// TEMPLATE: GAME 0x505070
+// ?insert@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEXPAUai_path_node@@IABU3@@Z
+
+// TEMPLATE: GAME 0x505370
+// ?_Ucopy@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@IAEPAUai_path_node@@PBU3@0PAU3@@Z
+
+// TEMPLATE: GAME 0x5053b0
+// ?_Construct@std@@YIXPAUai_path_node@@ABU2@@Z
+
+// ai_wayfind::place_flags (the names are ours): the place is within no web node's width, so the path gets a node of
+// its own there; FindStartCheckpoint sets the first, FindEndCheckpoint the second (FindWayFORWARD_V3 sets it where
+// its place is within the last node's width)
+#define WAYFIND_START_OFF_WEB 1
+#define WAYFIND_END_OFF_WEB 2
+
+// The AI's way finding (PS2 ai_wayfind, PS2's jp_ai_checkpoints.cpp, the PC's file at 0x4f8490-0x5053fc, whose
+// methods take AIManager's as their object), AIManager's member at 0xc (PS2's at 0x10), 0x84 bytes. The members up to
+// 0x48 are the searches' state, which the pathfinding's callbacks (fx*, free functions) read: the PC's methods write
+// and read them through AIManager.wayfind too, by their absolute addresses, never through this. AIManager's
+// constructor (0x538760) calls the police's first vector's constructor out of line only with about six S_vector
+// constructors in this class before it (pending inline calls), and six there are.
 class ai_wayfind
 {
 public:
-    S_vector unknown_0;                 // 0x0
-    S_vector unknown_c;                 // 0xc
-    S_vector unknown_18;                // 0x18
-    S_vector unknown_24;                // 0x24
-    int unknown_30;                     // 0x30
+    // The searches' state, which the callbacks read (the names are ours): the place the search starts from (the
+    // danger's for RUNAWAY), the place it heads for, the unit direction between them, the end the callbacks found
+    S_vector from;                      // 0x0
+    S_vector to;                        // 0xc
+    S_vector dir;                       // 0x18
+    S_vector found_pos;                 // 0x24
+    float min_dist;                     // 0x30, FORWARD's: the square of the distance the end has to keep
     int unknown_34;                     // 0x34
-    float unknown_38;                   // 0x38
-    int unknown_3c;                     // 0x3c, a mode (2 set by the file at 0x4f8490)
-    int unknown_40;                     // 0x40
-    int unknown_44;                     // 0x44
+    float run_dist_2;                   // 0x38, RUNAWAY's: the square of the distance to run, at most 400
+    int unknown_3c;                     // 0x3c, a mode (fxForward2EndFuncV1's switch)
+    int target_node;                    // 0x40, FORWARD_V3's: the target's node, -1 for none
+    int target_node2;                   // 0x44, and the other node of its connection, the same where it stands on one
     bool unknown_48;                    // 0x48
-    std::vector<uint> unknown_4c;       // 0x4c (PS2 0x80, which PS2's ai_manager::Init reserves 100 of)
+    // 0x4c (PS2 0x80, which PS2's ai_manager::Init reserves 100 of), the web's nodes of the way a search found
+    std::vector<uint> path_nodes;
     // 0x5c (the name is ours), the blocked ways the searches leave out (C_entity's, C_dog's), set before a search and cleared after it
     std::vector<blocked_con> *blocked_cons;
-    S_vector unknown_60;                // 0x60
-    S_vector unknown_6c;                // 0x6c
-    S_vector unknown_78;                // 0x78
+    S_vector start_pos;                 // 0x60, FindStartCheckpoint's place
+    S_vector end_pos;                   // 0x6c, FindEndCheckpoint's place
+    uint place_flags;                   // 0x78, WAYFIND_*, GetPosition's found
+    uint start_node;                    // 0x7c, the web's node at start_pos, -1 for none (GetPosition's node)
+    int end_node;                       // 0x80, the web's node at end_pos, -1 for none
 
-    // PS2 names (the parameters' names are ours): the ways a search finds, true where it found one, which
-    // GetOptimalPath then gives: the shortest from one place to another, to the nearest corner's cover (into info),
-    // away from the first place by dist, forward to a place or to a human, and the search's (mode 7 for the three
-    // kinds of way points); the corner nearest the way between two places that hides one from the other, whether a
-    // corner hides a human who looks round it along dir from pos,
+    // PS2 names in PS2's order, which the PC's file keeps (the parameters' names are ours). The path's nodes from the
+    // web's nodes, from three or from one and two places; the path the last search found; the web's nodes the search
+    // starts from and ends at; the ways a search finds, true where it found one, which GetOptimalPath then gives: the
+    // shortest from one place to another, to the nearest corner's cover (into info), away from the first place by
+    // dist, forward to a place or to a human, and the search's (mode 7 for the three kinds of way points); whether a
+    // corner hides a human who looks round it along dir from pos
+    void GetPathNode(C_web_node *prev, C_web_node *node, C_web_node *next, ai_path_node *pnode);  // 0x4f9300
+    void GetPathNode(C_web_node *node, const S_vector &a, const S_vector &b, ai_path_node *pnode);  // 0x4f9950
     ai_path *GetOptimalPath();          // 0x4f9be0
-    bool FindWaySHORTEST(S_vector &from, S_vector &to, uint mode, bool unknown);  // 0x4fbb20
-    bool FindWayCORNERNEAR(S_vector &from, S_vector &to, uint mode, ai_corner_hide_info *info, bool unknown);  // 0x4fbd50
-    bool FindWayRUNAWAY_V1(S_vector &from, S_vector &to, float dist, uint mode, bool unknown);  // 0x4fc260
-    bool FindWayFORWARD_V2(S_vector &from, S_vector &to, float unknown, uint mode, bool unknown2);  // 0x4fc640
-    bool FindWayFORWARD_V3(S_vector &from, S_vector &to, C_human *human, C_human *target, float unknown, uint mode,
-        bool unknown2);                 // 0x4fcaf0
-    bool FindWaySEARCH(ai_check_search *search, uint unknown, uint mode, bool unknown2);  // 0x4fcfd0
+    void FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked);  // 0x4fb220
+    void FindEndCheckpoint(S_vector &pos, uint mode, bool use_blocked);  // 0x4fb6e0
+    // The web's node at pos: found's bit 1 set if there is one
+    void GetPosition(S_vector &pos, uint *node, uint *found, uint mode);  // 0x4fbae0
+    bool FindWaySHORTEST(S_vector &from, S_vector &to, uint mode, bool use_blocked);  // 0x4fbb20
+    bool FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, ai_corner_hide_info *info,
+        bool avoid_blocked);  // 0x4fbd50
+    bool FindWayRUNAWAY_V1(S_vector &danger, S_vector &pos, float dist, uint mode, bool blocked);  // 0x4fc260
+    bool FindWayFORWARD_V2(S_vector &pos, S_vector &to, float min_dist, uint mode, bool blocked);  // 0x4fc640
+    bool FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, C_human *target, float min_dist, uint mode,
+        bool blocked);                  // 0x4fcaf0
+    bool FindWaySEARCH(ai_check_search *search, uint mode, uint flags, bool blocked);  // 0x4fcfd0
     bool hasCornerVisHide(ai_seg_corner *corner, S_vector &target, S_vector &pos, S_vector &dir, uint *sides,
         bool crouched, float range);    // 0x4fd330
-    bool FindCORNERNEAR(S_vector &from, S_vector &to, ai_corner_hide_info *info);  // 0x503230
-
-    // The web's node at pos (PS2 name; the parameters' names are ours): found's bit 1 set if there is one
-    void GetPosition(S_vector &pos, uint *node, uint *found, uint mode);
+    // The corner nearest the way between two places that hides one from the other; the search's weights of the
+    // segments; where two lines cross on the ground; the left and right edges of a path's node; the nearest point
+    bool FindCORNERNEAR(S_vector &pos, S_vector &target, ai_corner_hide_info *info);  // 0x503230
+    void WeightCheckpoints(ai_check_search *search, std::vector<uint> *segs, uint node, uint prev, uint mode,
+        uint flags);  // 0x503450
+    bool Compute2DIntersection(S_vector2 *out, S_vector2 *p1, S_vector2 *p2, S_vector2 *d1, S_vector2 *d2);  // 0x503960
+    void GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnode, float width1, float width2,
+        float width3);                // 0x5039e0
+    void ComputeNearestPoint(S_vector *out, S_vector *from, S_vector *to, S_vector *pos, float width1, float width2);  // 0x5045a0
 
     // The AI's jobs give the searches the entity's blocked ways and take them back after (the names are ours)
     // FUNCTION: GAME 0x51af00

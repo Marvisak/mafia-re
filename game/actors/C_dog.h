@@ -33,7 +33,9 @@ public:
     // The dogs' animations' tracks (PS2 name)
     static void LoadTCK();
 
-    uchar unknown_70[0x2a0];            // 0x70
+    uchar unknown_70[0x1c4];            // 0x70
+    tDynamicCollObject *colls[2];       // 0x234, the dog's own collisions, which its tests leave out (the name is ours)
+    uchar unknown_23c[0xd4];            // 0x23c
 };
 
 // SYNTHETIC: GAME 0x434230

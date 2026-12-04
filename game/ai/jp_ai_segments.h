@@ -56,9 +56,11 @@ class C_entity;
 struct ai_seg_corner
 {
     S_vector pos;                       // 0x0
-    float unknown_c[6];                 // 0xc
+    S_vector2 dir_a;                    // 0xc (the names of the three are guesses)
+    S_vector2 dir_b;                    // 0x14
+    S_vector2 dir_c;                    // 0x1c
     float radius;                       // 0x24
-    float unknown_28;                   // 0x28
+    float angle;                        // 0x28, hasCornerVisHide's tolerance (the name is a guess)
     int unknown_2c;                     // 0x2c
     uint unknown_30;                    // 0x30, cleared after it's read
     C_entity *unknown_34;               // 0x34, cleared after it's read

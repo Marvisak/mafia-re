@@ -272,7 +272,10 @@ address|type|size
 0x624fe0|float|4
 0x624fe4|float|4
 0x624fe8|float|4
+0x624f6c|float|4
+0x624f70|float|4
 0x624fec|float|4
+0x624f78|float|4
 0x624ff4|float|4
 0x624ff8|float|4
 0x624ffc|float|4

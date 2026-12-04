@@ -101,7 +101,9 @@ public:
     {
         return S_vector(pos.x, pos.y, pos.z);
     }
-    // The connection, NULL past the last (the name is ours; PS2's ai_loc::Update has the same test inline)
+    // The connection, NULL past the last (the name is ours; PS2's ai_loc::Update has the same test inline). The
+    // first out-of-line copy is jp_ai_checkpoints.cpp's (fxForward2FuncV1's calls).
+    // FUNCTION: GAME 0x504d30
     C_web_connection *GetConn(ushort i) const
     {
         return i < num_conns ? &conns[i] : NULL;

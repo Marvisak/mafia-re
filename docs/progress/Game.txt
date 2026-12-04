@@ -54,9 +54,9 @@
 0x00404290  100.00%   std::copy_backward(struct S_cache_base_block *, struct S_cache_base_block *, struct S_cache_base_block *)
 0x00404440  100.00%   std::fill(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set const &)
 0x004045f0  100.00%   std::copy_backward(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set *)
-0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
-0x00404810  100.00%   std::_Construct(struct C_sledovacka::S_ELEMENT *, struct C_sledovacka::S_ELEMENT const &)
-0x00404830  100.00%   std::_Construct(struct C_mission::S_anim_model *, struct C_mission::S_anim_model const &)
+0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
+0x00404810  100.00%   std::_Construct(struct S_cache_model_inbb *, struct S_cache_model_inbb const &)
+0x00404830  100.00%   std::_Construct(struct S_DYN_COLL_SETTINGS *, struct S_DYN_COLL_SETTINGS const &)
 0x00404840  100.00%   std::_Construct(struct S_cache_base_block *, struct S_cache_base_block const &)
 0x00404990  100.00%   std::ctype<unsigned short>::id
 0x004049a0  100.00%   std::_Construct(struct S_cache_model_set *, struct S_cache_model_set const &)
@@ -205,7 +205,7 @@
 0x00411be0  100.00%   C_chunk::OpenFile
 0x00411c50  100.00%   C_chunk::~C_chunk
 0x00411d40  100.00%   C_chunk::Close
-0x00411e30  99.10%    C_blood::Tick
+0x00411e30  100.00%   C_blood::Tick
 0x00411fb0  100.00%   C_blood::Init
 0x00412000  100.00%   C_blood_manager::~C_blood_manager
 0x00412020  100.00%   C_blood_manager::GameInit
@@ -346,7 +346,7 @@
 0x0042cc20  100.00%*  C_actor::GetRecordRot
 0x0042cd80  100.00%   CbEnumRoof
 0x0042cfc0  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::size
-0x0042cff0  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert(struct S_EXHAUST *, struct S_EXHAUST const &)
+0x0042cff0  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert(struct S_AXLE *, struct S_AXLE const &)
 0x0042d1f0  100.00%   std::vector<S_VEH_PARTICLE,std::allocator<S_VEH_PARTICLE> >::insert
 0x0042d510  100.00%   std::vector<S_VEH_MATERIAL,std::allocator<S_VEH_MATERIAL> >::insert
 0x0042d800  100.00%   std::vector<S_TYRE,std::allocator<S_TYRE> >::insert
@@ -355,7 +355,7 @@
 0x0042e140  100.00%   std::vector<S_VEH_PARTICLE,std::allocator<S_VEH_PARTICLE> >::size
 0x0042e170  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ucopy
 0x0042e1b0  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ufill
-0x0042e1f0  100.00%   std::_Construct(struct S_EXHAUST *, struct S_EXHAUST const &)
+0x0042e1f0  100.00%   std::_Construct(struct C_game::S_sound_play *, struct C_game::S_sound_play const &)
 0x0042e210  missing   $CRT_CPP_Initializer(25)
 0x0042e240  stub      C_car_ex::C_car_ex
 0x0042e2e0  100.00%   C_car_ex::`scalar deleting destructor'
@@ -369,7 +369,7 @@
 0x0042f160  stub      C_car_ex::DCAddPerson
 0x0042f320  stub      C_car_ex::DCDelPerson
 0x0042f390  stub      C_car_ex::Update
-0x00430470  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert(struct C_game::S_sound_play *, unsigned int, struct C_game::S_sound_play const &)
+0x00430470  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert(struct S_AXLE *, unsigned int, struct S_AXLE const &)
 0x004307a0  missing   $CRT_CPP_Initializer(26)
 0x004307d0  100.00%   C_cartridge::C_cartridge
 0x00430800  100.00%   C_cartridge::`scalar deleting destructor'
@@ -1123,8 +1123,8 @@
 0x00498a70  100.00%   C_railway::GetMaterialID
 0x00498a80  100.00%   C_railway::GetActorSpeed
 0x00498f60  100.00%   std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::_Ucopy
-0x00499020  100.00%   std::copy(struct S_rail_light *, struct S_rail_light *, struct S_rail_light *)
-0x00499050  100.00%   std::_Construct(class C_car **, class C_car *const &)
+0x00499020  100.00%   std::copy(struct S_sound_group *, struct S_sound_group *, struct S_sound_group *)
+0x00499050  100.00%   std::_Construct(class I3D_sector **, class I3D_sector *const &)
 0x00499060  missing   $CRT_CPP_Initializer(77)
 0x00499090  50.00%    $CRT_CPP_Initializer(78)
 0x004990a0  100.00%   $CRT_CPP_Initializer(79)
@@ -1425,7 +1425,7 @@
 0x004d1060  98.98%    CbEnumBodyColl
 0x004d1360  98.53%    IsParent
 0x004d1490  100.00%   EnumColSphere
-0x004d1520  97.25%    CbEnumCollsActiveSphere
+0x004d1520  98.82%    CbEnumCollsActiveSphere
 0x004d17f0  100.00%*  C_Vehicle::PrepareBodyColls
 0x004d1a80  88.23%    CbEnumDeform
 0x004d1ed0  100.00%   C_Vehicle::SetCallbackACI
@@ -1589,35 +1589,70 @@
 0x004f8330  stub      ai_manager::RotateVect
 0x004f8390  stub      ai_manager::GetOrientation
 0x004f8460  missing   $CRT_CPP_Initializer(123)
-0x004f8490  missing   $CRT_CPP_Initializer(124)
-0x004f84a0  missing   $CRT_CPP_Initializer(125)
-0x004f85a0  missing   $CRT_CPP_Initializer(126)
-0x004f85b0  missing   $CRT_CPP_Initializer(127)
-0x004f86b0  missing   $CRT_CPP_Initializer(128)
-0x004f86c0  missing   $CRT_CPP_Initializer(129)
+0x004f8490  100.00%   $CRT_CPP_Initializer(124)
+0x004f84a0  100.00%   $CRT_CPP_Initializer(125)
+0x004f85a0  100.00%   $CRT_CPP_Initializer(126)
+0x004f85b0  100.00%   $CRT_CPP_Initializer(127)
+0x004f86b0  100.00%   $CRT_CPP_Initializer(128)
+0x004f86c0  100.00%   $CRT_CPP_Initializer(129)
+0x004f86e0  100.00%   GetBoundPoints2D
+0x004f8a00  100.00%   fxForwardShortest
+0x004f8af0  100.00%   fxRunawayEndFuncV1
+0x004f8ba0  100.00%   fxRunawayFuncV1
+0x004f8da0  100.00%   fxForward2EndFuncV1
+0x004f8dc0  60.62%    fxForward2FuncV1
+0x004f9250  100.00%   ai_check_desc::UNPACKDATA
+0x004f9290  100.00%   ai_check_desc::UNPACKRANGES
+0x004f9300  78.62%    ai_wayfind::GetPathNode(class C_web_node *, class C_web_node *, class C_web_node *, struct ai_path_node *)
+0x004f9950  97.30%    ai_wayfind::GetPathNode(class C_web_node *, struct S_vector const &, struct S_vector const &, struct ai_path_node *)
 0x004f9bb0  100.00%   S_vector::operator/=
-0x004f9be0  stub      ai_wayfind::GetOptimalPath
-0x004fbae0  stub      ai_wayfind::GetPosition
-0x004fbb20  stub      ai_wayfind::FindWaySHORTEST
-0x004fbd50  stub      ai_wayfind::FindWayCORNERNEAR
-0x004fc260  stub      ai_wayfind::FindWayRUNAWAY_V1
-0x004fc640  stub      ai_wayfind::FindWayFORWARD_V2
-0x004fcaf0  stub      ai_wayfind::FindWayFORWARD_V3
-0x004fcfd0  stub      ai_wayfind::FindWaySEARCH
-0x004fd330  stub      ai_wayfind::hasCornerVisHide
-0x004fd630  stub      ai_path::Destroy
-0x005010a0  stub      ai_path::UpdateSpec
-0x005019d0  stub      ai_path::GetNextNormalWaypoint
-0x00501c60  stub      ai_path::GetNormalWaypoint
-0x00501ef0  stub      ai_path::GetNextSpecWaypoint
-0x00501f90  stub      ai_path::isLastNormalWaypoint
-0x00501ff0  stub      ai_path::isInConnection
-0x005026c0  stub      ai_path::Tick
-0x005029f0  stub      ai_path::Update
-0x00503010  stub      ai_path::GetDestination
-0x00503060  stub      ai_path::DelayTest
-0x00503230  stub      ai_wayfind::FindCORNERNEAR
+0x004f9be0  62.56%    ai_wayfind::GetOptimalPath
+0x004fb220  30.97%    ai_wayfind::FindStartCheckpoint
+0x004fb6e0  32.00%    ai_wayfind::FindEndCheckpoint
+0x004fbae0  100.00%   ai_wayfind::GetPosition
+0x004fbb20  66.01%    ai_wayfind::FindWaySHORTEST
+0x004fbd50  76.46%    ai_wayfind::FindWayCORNERNEAR
+0x004fc260  67.86%    ai_wayfind::FindWayRUNAWAY_V1
+0x004fc640  68.27%    ai_wayfind::FindWayFORWARD_V2
+0x004fcaf0  59.77%    ai_wayfind::FindWayFORWARD_V3
+0x004fcfd0  83.01%    ai_wayfind::FindWaySEARCH
+0x004fd330  100.00%   ai_wayfind::hasCornerVisHide
+0x004fd630  100.00%   ai_path::Destroy
+0x004fd6c0  39.82%    ai_path::GetSpecNodeA
+0x004feb80  44.63%    ai_path::GetSpecNodeB
+0x004ffdd0  41.41%    ai_path::GetSpecNodeC
+0x005010a0  36.70%    ai_path::UpdateSpec
+0x005019d0  94.15%    ai_path::GetNextNormalWaypoint
+0x00501c60  31.55%    ai_path::GetNormalWaypoint
+0x00501ef0  100.00%   ai_path::GetNextSpecWaypoint
+0x00501f90  100.00%   ai_path::isLastNormalWaypoint
+0x00501ff0  100.00%*  ai_path::isInConnection(struct S_vector const &, struct S_vector const &, struct S_vector const &, float, float)
+0x00502310  100.00%*  ai_path::isInConnection(struct S_vector const &, struct S_vector const &, struct S_vector2 const &, float, float)
+0x00502680  100.00%   ai_path::isInCheckpoint
+0x005026c0  78.74%    ai_path::Tick
+0x005029f0  99.18%    ai_path::Update
+0x00503010  100.00%   ai_path::GetDestination
+0x00503060  100.00%   ai_path::DelayTest
+0x00503080  100.00%   ai_path::mustEvade
+0x00503090  100.00%   ai_path::GetSegments
+0x00503230  100.00%   ai_wayfind::FindCORNERNEAR
+0x00503450  100.00%   ai_wayfind::WeightCheckpoints
+0x00503880  100.00%   ai_path::areOverlaped
+0x00503960  100.00%   ai_wayfind::Compute2DIntersection
+0x005039e0  69.31%    ai_wayfind::GetLR
+0x005045a0  59.23%    ai_wayfind::ComputeNearestPoint
+0x00504770  100.00%   ai_path::ForceRight
+0x005047a0  53.39%    ai_path::isInNextConn
+0x00504900  100.00%   ai_path::TestDetailLines
+0x00504ba0  100.00%   ai_path::isTurningNormalNode
+0x00504d30  100.00%   C_web_node::GetConn
+0x00504d60  99.01%    std::vector<ai_path_node,std::allocator<ai_path_node> >::insert(struct ai_path_node *, struct ai_path_node const &)
+0x00504f80  100.00%   std::vector<ai_path_node,std::allocator<ai_path_node> >::erase
+0x00504fd0  100.00%   std::vector<ai_path_specnode,std::allocator<ai_path_specnode> >::erase
 0x00505020  100.00%   std::vector<g_collision::gcol_CurveSphereStruct,std::allocator<g_collision::gcol_CurveSphereStruct> >::erase
+0x00505070  100.00%   std::vector<ai_path_node,std::allocator<ai_path_node> >::insert(struct ai_path_node *, unsigned int, struct ai_path_node const &)
+0x00505370  100.00%   std::vector<S_COLBODY_EMITOR,std::allocator<S_COLBODY_EMITOR> >::_Ucopy
+0x005053b0  100.00%   std::_Construct(struct ai_path_node *, struct ai_path_node const &)
 0x005053d0  missing   $CRT_CPP_Initializer(130)
 0x00505400  100.00%   $CRT_CPP_Initializer(131)
 0x00505410  100.00%   $CRT_CPP_Initializer(132)
@@ -1676,9 +1711,9 @@
 0x0051ada0  100.00%   C_game::GetTelephones
 0x0051adb0  100.00%   $CRT_CPP_Initializer(133)
 0x0051adc0  100.00%   $CRT_CPP_Initializer(134)
-0x0051aec0  100.00%   ai_path::IsState3
-0x0051aed0  100.00%   ai_path::IsState4
-0x0051aee0  100.00%   ai_path::HasUnknown54
+0x0051aec0  100.00%   ai_path::IsBlocked
+0x0051aed0  100.00%   ai_path::IsFailed
+0x0051aee0  100.00%   ai_path::HasBlockedCon
 0x0051aef0  100.00%   ai_path::GetState
 0x0051af00  100.00%   ai_wayfind::SetBlockedCons
 0x0051af10  100.00%   ai_wayfind::ClearBlockedCons
@@ -1937,7 +1972,7 @@
 0x005380e0  100.00%   std::vector<S_cache_model_one,std::allocator<S_cache_model_one> >::operator=
 0x00538280  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::operator=
 0x005384e0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::capacity
-0x00538520  100.00%   std::copy(struct C_mission::S_anim_model *, struct C_mission::S_anim_model *, struct C_mission::S_anim_model *)
+0x00538520  100.00%   std::copy(struct C_game::S_invisible_actor *, struct C_game::S_invisible_actor *, struct C_game::S_invisible_actor *)
 0x00538550  missing   $CRT_CPP_Initializer(136)
 0x00538580  50.00%    $CRT_CPP_Initializer(137)
 0x00538590  100.00%   $CRT_CPP_Initializer(138)
@@ -2098,8 +2133,8 @@
 0x00548fe0  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::_Buynode
 0x00549000  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Dec
 0x00549060  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Inc
-0x005490b0  100.00%   std::_Construct(struct S_garage_item *, struct S_garage_item const &)
-0x005490d0  100.00%   std::_Construct(struct S_VEH_PARTICLE *, struct S_VEH_PARTICLE const &)
+0x005490b0  100.00%   std::_Construct(struct C_game::S_Telephone *, struct C_game::S_Telephone const &)
+0x005490d0  100.00%   std::_Construct(struct S_tshift_elem *, struct S_tshift_elem const &)
 0x005490f0  100.00%   std::_Construct(struct std::pair<class C_str const, class I3D_frame *> *, struct std::pair<class C_str const, class I3D_frame *> const &)
 0x00549110  missing   $CRT_CPP_Initializer(144)
 0x005498f0  100.00%   GM_Menu::OnKey
@@ -2160,8 +2195,8 @@
 0x00559cd0  100.00%   C_roads::C_roads
 0x00559d00  100.00%   C_roads::~C_roads
 0x00559d40  100.00%   C_roads::SaveData
-0x00559e60  98.46%    C_roads::LoadData
-0x0055a210  98.90%    C_roads::MergeData
+0x00559e60  99.07%    C_roads::LoadData
+0x0055a210  99.17%    C_roads::MergeData
 0x0055a620  56.16%    C_roads::RecompileDistances
 0x0055b370  100.00%   C_roads::GetNearNode
 0x0055b570  100.00%   C_roads::FindCrossing
@@ -2503,9 +2538,9 @@
 0x0058f2f0  100.00%   C_player::SaveGameSave
 0x0058f380  100.00%   C_player::SaveGameLoad
 0x0058f4a0  100.00%   C_player::Death
-0x0058f4b0  83.18%    C_player::AI_walk
+0x0058f4b0  83.22%    C_player::AI_walk
 0x005917f0  90.47%    C_player::AI_drive
-0x00592b70  97.87%    C_player::AI_car_fire
+0x00592b70  98.10%    C_player::AI_car_fire
 0x005937b0  99.32%    C_player::AI
 0x00594050  100.00%   C_player::Update
 0x00594060  100.00%   C_player::GameInit
@@ -2721,7 +2756,7 @@
 0x005a7ff0  100.00%   C_game::UpdateControls
 0x005a8030  100.00%   C_game::CheatKey
 0x005a8470  100.00%   C_game::SetTrafficVisible
-0x005a84a0  98.69%    C_game::NewShoot
+0x005a84a0  100.00%*  C_game::NewShoot
 0x005a8e70  73.02%    C_game::TickShoot
 0x005aae10  92.98%    C_game::NewExplosion
 0x005ab680  100.00%   _explosion
@@ -2904,8 +2939,8 @@
 0x005bc8d0  100.00%   std::copy(struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *)
 0x005bc900  100.00%   std::copy(struct S_GameItem *, struct S_GameItem *, struct S_GameItem *)
 0x005bc940  100.00%   std::_Construct(struct C_game::S_RoadBlock *, struct C_game::S_RoadBlock const &)
-0x005bc9e0  100.00%   std::_Construct(struct S_seagull *, struct S_seagull const &)
-0x005bca00  100.00%   std::_Construct(struct S_GameItem *, struct S_GameItem const &)
+0x005bc9e0  100.00%   std::_Construct(struct S_shoot *, struct S_shoot const &)
+0x005bca00  100.00%   std::_Construct(struct C_mission::S_frame_actor_buffer *, struct C_mission::S_frame_actor_buffer const &)
 0x005bca20  100.00%   C_game::S_RoadBlock::operator=
 0x005bcbc0  missing   Unknown FUNCTION
 0x005bcbe0  missing   $CRT_CPP_Initializer(205)
@@ -3958,6 +3993,7 @@
 0x00623a70  100.00%   vtable C_dog::`vftable'
 0x00623b20  100.00%   vtable C_door::`vftable'
 0x00623c28  100.00%   vtable C_drop_in_weapon::`vftable'
+0x00623cc0  100.00%   vtable C_DropOut::`vftable'
 0x00623d58  100.00%   vtable C_ff_manager::S_effect::`vftable'
 0x00623d5c  100.00%   vtable C_ff_manager::S_periodic_effect::`vftable'
 0x00623d60  100.00%   vtable C_ff_manager::S_condition_effect::`vftable'

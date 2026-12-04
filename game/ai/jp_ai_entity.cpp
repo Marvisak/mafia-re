@@ -2014,7 +2014,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             action_manager.DeriveJob(action_manager.NewUnLink(0, 0));
             return 3;
         }
-        if (action->unknown_10 && move->path && !move->path->IsState3() && !move->path->IsState4())
+        if (action->unknown_10 && move->path && !move->path->IsBlocked() && !move->path->IsFailed())
         {
             pos = GetFrame()->GetWorldPos();
             if (move->flags & MOVEF_STOP_NEAR)
@@ -2048,9 +2048,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         }
         else
         {
-            if (move->path && move->path->IsState3())
+            if (move->path && move->path->IsBlocked())
             {
-                if (move->path->HasUnknown54())
+                if (move->path->HasBlockedCon())
                     AddBlockedCon(&move->path->blocked);
                 rerouted = true;
                 move->path->Destroy();
@@ -2058,7 +2058,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 move->path = 0;
                 AIManager.wayfind.SetBlockedCons(&blocked_cons);
             }
-            if (move->path && move->path->IsState4())
+            if (move->path && move->path->IsFailed())
             {
                 rerouted = true;
                 move->path->Destroy();
@@ -2176,7 +2176,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             *flags = *flags & ~1;
             return 2;
         }
-        if (action->unknown_10 && follow->path && !follow->path->IsState3() && !follow->path->IsState4())
+        if (action->unknown_10 && follow->path && !follow->path->IsBlocked() && !follow->path->IsFailed())
         {
             pos = GetFrame()->GetWorldPos();
             other = follow->target->GetFrame()->GetWorldPos();
@@ -2238,9 +2238,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         }
         else
         {
-            if (follow->path && follow->path->IsState3())
+            if (follow->path && follow->path->IsBlocked())
             {
-                if (follow->path->HasUnknown54())
+                if (follow->path->HasBlockedCon())
                     AddBlockedCon(&follow->path->blocked);
                 rerouted = true;
                 follow->path->Destroy();
@@ -2248,7 +2248,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 follow->path = 0;
                 AIManager.wayfind.SetBlockedCons(&blocked_cons);
             }
-            if (follow->path && follow->path->IsState4())
+            if (follow->path && follow->path->IsFailed())
             {
                 follow->path->Destroy();
                 delete follow->path;
@@ -2635,7 +2635,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             return 3;
         }
 
-        if (action->unknown_10 && params->path && !params->path->IsState3() && !params->path->IsState4())
+        if (action->unknown_10 && params->path && !params->path->IsBlocked() && !params->path->IsFailed())
         {
             pos = GetFrame()->GetWorldPos();
             switch (params->human->GetCar()->GetType())
@@ -2699,9 +2699,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             return 3;
         }
 
-        if (params->path && params->path->IsState3())
+        if (params->path && params->path->IsBlocked())
         {
-            if (params->path->HasUnknown54())
+            if (params->path->HasBlockedCon())
                 AddBlockedCon(&params->path->blocked);
             rerouted = true;
             params->path->Destroy();
@@ -2709,7 +2709,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             params->path = NULL;
             AIManager.wayfind.SetBlockedCons(&blocked_cons);
         }
-        if (params->path && params->path->IsState4())
+        if (params->path && params->path->IsFailed())
         {
             params->path->Destroy();
             delete params->path;
@@ -2811,9 +2811,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             if (act_mission->GetGame()->GetGameTime() - sniff_time < 5000)
                 heard = true;
         }
-        if (params->path && !params->path->IsState3() && !params->path->IsState4())
+        if (params->path && !params->path->IsBlocked() && !params->path->IsFailed())
         {
-            if (params->path->unknown_64 > 10 && !hasLockedSubstate(4, NULL, NULL))
+            if (params->path->stuck_count > 10 && !hasLockedSubstate(4, NULL, NULL))
             {
                 action_manager.AddJob(action_manager.NewFreeze(0x1770 + rnd(0xfa0), rnd(3), 0));
                 return 3;
@@ -2859,11 +2859,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             *flags &= ~1;
             goto finish;
         }
-        if ((params->path && params->path->IsState4()) || (params->path && params->path->IsState3()))
+        if ((params->path && params->path->IsFailed()) || (params->path && params->path->IsBlocked()))
         {
             pos = GetFrame()->GetWorldPos();
             other = params->actor->GetFrame()->GetWorldPos();
-            if (params->path->HasUnknown54())
+            if (params->path->HasBlockedCon())
                 AddBlockedCon(&params->path->blocked);
             params->path->Destroy();
             delete params->path;
@@ -2876,8 +2876,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 action->unknown_10 = act_mission->GetGame()->GetGameTime() + 2000;
                 for (int i = blocked_cons.size() - 1; i >= 0; i--)
                 {
-                    if (blocked_cons[i].unknown_8 == 666 &&
-                        blocked_cons[i].unknown_0 == params->path->nodes[0].unknown_34)
+                    if (blocked_cons[i].conn == 666 &&
+                        blocked_cons[i].node == params->path->nodes[0].web_node)
                         goto freeze;
                 }
                 AIManager.wayfind.ClearBlockedCons();
@@ -2925,8 +2925,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     action->unknown_10 = act_mission->GetGame()->GetGameTime() + 5000;
                     for (int i = blocked_cons.size() - 1; i >= 0; i--)
                     {
-                        if (blocked_cons[i].unknown_8 == 666 &&
-                            blocked_cons[i].unknown_0 == params->path->nodes[0].unknown_34)
+                        if (blocked_cons[i].conn == 666 &&
+                            blocked_cons[i].node == params->path->nodes[0].web_node)
                             goto freeze;
                     }
                     goto finish;
@@ -3104,7 +3104,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
             return 2;
         }
-        if (params->path && !params->path->IsState3() && !params->path->IsState4())
+        if (params->path && !params->path->IsBlocked() && !params->path->IsFailed())
         {
             v_2c = other - params->pos;
             if (act_mission->GetGame()->GetGameTime() > action->unknown_10 && v_2c.Square() > 4.0f)
@@ -3114,9 +3114,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         {
             if (!params->path)
                 goto runcloser_repath;
-            if (params->path->IsState3())
+            if (params->path->IsBlocked())
                 goto runcloser_blocked;
-            if (params->path->IsState4())
+            if (params->path->IsFailed())
                 goto runcloser_repath;
         }
         if (params->path->special)
@@ -3155,7 +3155,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         }
         return 3;
     runcloser_blocked:
-        if (params->path->HasUnknown54())
+        if (params->path->HasBlockedCon())
             AddBlockedCon(&params->path->blocked);
         params->path->Destroy();
         delete params->path;
@@ -3334,13 +3334,13 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             *flags = *flags & ~1;
             return 3;
         }
-        if (action->unknown_10 && params->path && !params->path->IsState3() && !params->path->IsState4())
+        if (action->unknown_10 && params->path && !params->path->IsBlocked() && !params->path->IsFailed())
         {
             place_delta = place_pos - params->pos;
             params->pos = place_pos;
             if (!(place_delta.Square() > params->unknown_10))
             {
-                if (params->path->specnodes.size() != 0 || params->path->unknown_64 > 5)
+                if (params->path->specnodes.size() != 0 || params->path->stuck_count > 5)
                 {
                     uint spent = params->flags >> 16;
                     params->flags &= 0xffff;
@@ -3378,7 +3378,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         }
         else
         {
-            if (params->path && params->path->IsState3())
+            if (params->path && params->path->IsBlocked())
             {
                 {
                     uint spent = params->flags >> 16;
@@ -3387,7 +3387,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 }
                 if (params->path)
                 {
-                    if (params->path->HasUnknown54())
+                    if (params->path->HasBlockedCon())
                         AddBlockedCon(&params->path->blocked);
                     params->path->Destroy();
                     delete params->path;
@@ -3404,7 +3404,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 params->path->GetNextNormalWaypoint(pos, false);
                 return 3;
             }
-            if (!(params->path && params->path->IsState4()))
+            if (!(params->path && params->path->IsFailed()))
             {
                 if (action->unknown_10 + 1000 >= act_mission->GetGame()->GetGameTime())
                     return 3;
@@ -4038,11 +4038,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->state = 0;
                 return 3;
             }
-            if (!p->path || p->path->IsState3() || p->path->IsState4()) {
+            if (!p->path || p->path->IsBlocked() || p->path->IsFailed()) {
                 GetFightModes()->PrefferMode(1, 1.0f);
                 goto corner_taken;
             }
-            if (p->path->unknown_64 > 0x1e) {
+            if (p->path->stuck_count > 0x1e) {
                 GetFightModes()->PrefferMode(1, 1.0f);
                 goto corner_taken;
             }
@@ -4830,10 +4830,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         case 0:
             // Looks for a way to the target
             rerouted = false;
-            if (p->path && p->path->IsState3())
+            if (p->path && p->path->IsBlocked())
             {
                 rerouted = true;
-                if (p->path->HasUnknown54())
+                if (p->path->HasBlockedCon())
                     AddBlockedCon(&p->path->blocked);
                 AIManager.wayfind.SetBlockedCons(&blocked_cons);
             }
@@ -5035,7 +5035,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
             else
             {
-                if (p->path && !p->path->IsState3() && !p->path->IsState4() && !b_4d)
+                if (p->path && !p->path->IsBlocked() && !p->path->IsFailed() && !b_4d)
                 {
                     Do_Crouched(false);
                     v_2c = other - p->pos;
@@ -5205,7 +5205,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 }
                 return 3;
             }
-            if (p->path && !p->path->IsState3() && !p->path->IsState4())
+            if (p->path && !p->path->IsBlocked() && !p->path->IsFailed())
             {
                 Do_Crouched(false);
                 v_2c = other - p->pos;
@@ -5290,7 +5290,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 }
             }
             talkman.Say(8, 0x2ee0, 0x1388, 0xfa0, 0, 0x32, 0);
-            if (p->path && !p->path->IsState3() && !p->path->IsState4())
+            if (p->path && !p->path->IsBlocked() && !p->path->IsFailed())
             {
                 p->path->Tick(time, this, true, false);
                 p->path->Update(this);
@@ -5340,10 +5340,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         case 3:
             // Looks for a way to where the target was b_6b
             rerouted = false;
-            if (p->path && p->path->IsState3())
+            if (p->path && p->path->IsBlocked())
             {
                 rerouted = true;
-                if (p->path->HasUnknown54())
+                if (p->path->HasBlockedCon())
                     AddBlockedCon(&p->path->blocked);
                 AIManager.wayfind.SetBlockedCons(&blocked_cons);
             }
@@ -5405,10 +5405,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         case 5:
             // Looks for a way to where the target was b_6b, from the other side
             rerouted = false;
-            if (p->path && p->path->IsState3())
+            if (p->path && p->path->IsBlocked())
             {
                 rerouted = true;
-                if (p->path->HasUnknown54())
+                if (p->path->HasBlockedCon())
                     AddBlockedCon(&p->path->blocked);
                 AIManager.wayfind.SetBlockedCons(&blocked_cons);
             }
@@ -5478,10 +5478,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         case 9:
             // Looks for a way close to the target
             rerouted = false;
-            if (p->path && p->path->IsState3())
+            if (p->path && p->path->IsBlocked())
             {
                 rerouted = true;
-                if (p->path->HasUnknown54())
+                if (p->path->HasBlockedCon())
                     AddBlockedCon(&p->path->blocked);
                 AIManager.wayfind.SetBlockedCons(&blocked_cons);
             }
@@ -5742,10 +5742,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             bool had_path = false;
             if (p->path)
             {
-                if (p->path->IsState3())
+                if (p->path->IsBlocked())
                 {
                     had_path = true;
-                    if (p->path->HasUnknown54())
+                    if (p->path->HasBlockedCon())
                         AddBlockedCon(&p->path->blocked);
                     AIManager.wayfind.SetBlockedCons(&blocked_cons);
                 }
@@ -5959,7 +5959,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 return 3;
             }
             float limit = dist2 > 100.0f ? 9.0f : 1.0f;
-            if (!p->path || p->path->IsState3() || p->path->IsState4())
+            if (!p->path || p->path->IsBlocked() || p->path->IsFailed())
             {
                 p->state = 0;
                 return 3;
@@ -6030,7 +6030,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     return 3;
                 }
             }
-            if (p->path && !p->path->IsState3() && !p->path->IsState4())
+            if (p->path && !p->path->IsBlocked() && !p->path->IsFailed())
             {
                 p->path->Tick(time, this, true, false);
                 p->path->Update(this);
@@ -6084,10 +6084,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             bool had_path = false;
             if (p->path)
             {
-                if (p->path->IsState3())
+                if (p->path->IsBlocked())
                 {
                     had_path = true;
-                    if (p->path->HasUnknown54())
+                    if (p->path->HasBlockedCon())
                         AddBlockedCon(&p->path->blocked);
                     AIManager.wayfind.SetBlockedCons(&blocked_cons);
                 }
@@ -6151,10 +6151,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             bool had_path = false;
             if (p->path)
             {
-                if (p->path->IsState3())
+                if (p->path->IsBlocked())
                 {
                     had_path = true;
-                    if (p->path->HasUnknown54())
+                    if (p->path->HasBlockedCon())
                         AddBlockedCon(&p->path->blocked);
                     AIManager.wayfind.SetBlockedCons(&blocked_cons);
                 }
@@ -6411,10 +6411,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             {
             case 0:
                 rerouted = false;
-                if (params->path && params->path->IsState3())
+                if (params->path && params->path->IsBlocked())
                 {
                     rerouted = true;
-                    if (params->path->HasUnknown54())
+                    if (params->path->HasBlockedCon())
                         AddBlockedCon((blocked_con *)((char *)params->path + 0x48));
                     AIManager.wayfind.SetBlockedCons(&blocked_cons);
                 }
@@ -6430,10 +6430,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     search->pos = pos;
                     search->dir = GetFrame()->GetWorldDir();
                     search->center = params->pos;
-                    search->unknown_24 = 2.0f;
-                    search->unknown_28 = params->unknown_18;
-                    search->unknown_2c = -66666.0f;
-                    search->unknown_30 = -1;
+                    search->max_dist_2 = 2.0f;
+                    search->max_center_dist_2 = params->unknown_18;
+                    search->best_weight = -66666.0f;
+                    search->best_node = -1;
                     bool found = AIManager.wayfind.FindWaySEARCH(search, params->unknown_24, 7, rerouted);
                     delete search;
                     if (found)
@@ -6451,7 +6451,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 return 3;
             case 1:
                 pos = GetFrame()->GetWorldPos();
-                if (params->path && !params->path->IsState3() && !params->path->IsState4())
+                if (params->path && !params->path->IsBlocked() && !params->path->IsFailed())
                 {
                     Do_Crouched(false);
                     params->path->Tick(time, this, true, true);
@@ -6486,7 +6486,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 return 3;
             case 2:
                 pos = GetFrame()->GetWorldPos();
-                if (params->path && !params->path->IsState3() && !params->path->IsState4())
+                if (params->path && !params->path->IsBlocked() && !params->path->IsFailed())
                 {
                     Do_Crouched(false);
                     params->path->Tick(time, this, true, false);
@@ -6510,10 +6510,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 return 3;
             case 3:
                 rerouted = false;
-                if (params->path && params->path->IsState3())
+                if (params->path && params->path->IsBlocked())
                 {
                     rerouted = true;
-                    if (params->path->HasUnknown54())
+                    if (params->path->HasBlockedCon())
                         AddBlockedCon((blocked_con *)((char *)params->path + 0x48));
                     AIManager.wayfind.SetBlockedCons(&blocked_cons);
                 }
@@ -6651,7 +6651,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             params->state = 1;
             return 3;
         follow_path:
-            if (action->unknown_10 && params->path && !params->path->IsState3() && !params->path->IsState4())
+            if (action->unknown_10 && params->path && !params->path->IsBlocked() && !params->path->IsFailed())
             {
                 diff = target_pos - params->pos;
                 diff.y = 0.0f;
@@ -6703,11 +6703,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 }
                 goto restart_path;
             }
-            if (params->path && params->path->IsState3())
+            if (params->path && params->path->IsBlocked())
             {
                 if (params->path)
                 {
-                    if (params->path->HasUnknown54())
+                    if (params->path->HasBlockedCon())
                         AddBlockedCon((blocked_con *)((char *)params->path + 0x48));
                     params->path->Destroy();
                     delete params->path;
@@ -6724,7 +6724,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 params->path->GetNextNormalWaypoint(pos, false);
                 return 3;
             }
-            if ((!params->path || !params->path->IsState4())
+            if ((!params->path || !params->path->IsFailed())
                 && action->unknown_10 + 1000 >= act_mission->GetGame()->GetGameTime())
             {
                 if (HumanLookTo(this, target_pos, time, true, false))
@@ -6988,10 +6988,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         case CARSTOP_STATE_FINDWAY:
             delta = GetFrame()->GetWorldPos();
             had_way = false;
-            if (p->path && p->path->IsState3())
+            if (p->path && p->path->IsBlocked())
             {
                 had_way = true;
-                if (p->path->HasUnknown54())
+                if (p->path->HasBlockedCon())
                     AddBlockedCon(&p->path->blocked);
                 AIManager.wayfind.SetBlockedCons(&blocked_cons);
             }
@@ -7036,7 +7036,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->path = NULL;
                 return 3;
             }
-            if (action->unknown_10 && p->path && !p->path->IsState3() && !p->path->IsState4())
+            if (action->unknown_10 && p->path && !p->path->IsBlocked() && !p->path->IsFailed())
             {
                 p->path->Tick(time, this, true, false);
                 p->path->Update(this);
@@ -7152,10 +7152,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         case CARAIM_STATE_FINDWAY:
             delta = GetFrame()->GetWorldPos();
             had_way = false;
-            if (p->path && p->path->IsState3())
+            if (p->path && p->path->IsBlocked())
             {
                 had_way = true;
-                if (p->path->HasUnknown54())
+                if (p->path->HasBlockedCon())
                     AddBlockedCon(&p->path->blocked);
                 AIManager.wayfind.SetBlockedCons(&blocked_cons);
             }
@@ -7187,7 +7187,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->state = CARAIM_STATE_AIM;
                 return 3;
             }
-            if (action->unknown_10 && p->path && !p->path->IsState3() && !p->path->IsState4())
+            if (action->unknown_10 && p->path && !p->path->IsBlocked() && !p->path->IsFailed())
             {
                 p->path->Tick(time, this, true, false);
                 p->path->Update(this);
@@ -7269,7 +7269,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         switch (p->state)
         {
         case POLICECALL_STATE_WALK:
-            if (p->path && p->path->unknown_64 > 0x1e)
+            if (p->path && p->path->stuck_count > 0x1e)
             {
                 if (!action_manager.hasAction(AIACTION_STRAFEHIM, NULL, false))
                     action_manager.AddModifier(action_manager.NewStrafeHim(this, 0, action->uid));
@@ -7288,7 +7288,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->state = POLICECALL_STATE_COME;
                 return p->phone != -1 ? 3 : 1;
             }
-            if (action->unknown_10 && p->path && !p->path->IsState3() && !p->path->IsState4())
+            if (action->unknown_10 && p->path && !p->path->IsBlocked() && !p->path->IsFailed())
             {
                 p->path->Tick(time, this, true, true);
                 p->path->Update(this);
@@ -7311,11 +7311,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     return 3;
                 }
             }
-            else if (p->path && p->path->IsState3())
+            else if (p->path && p->path->IsBlocked())
             {
                 if (p->path)
                 {
-                    if (p->path->HasUnknown54())
+                    if (p->path->HasBlockedCon())
                         AddBlockedCon(&p->path->blocked);
                     p->path->Destroy();
                     delete p->path;
@@ -7332,7 +7332,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 return 3;
             }
             else if (p->path)
-                p->path->IsState4();
+                p->path->IsFailed();
             if (p->path)
             {
                 p->path->Destroy();
@@ -7373,7 +7373,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             return 3;
 
         case POLICECALL_STATE_COME:
-            if (p->path && p->path->unknown_64 > 10)
+            if (p->path && p->path->stuck_count > 10)
                 return 1;
             pos = p->phone_pos - GetFrame()->GetWorldPos();
             pos.y = 0.0f;
@@ -7383,7 +7383,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 Do_Breath();
                 return 3;
             }
-            if (action->unknown_10 && p->path && !p->path->IsState3() && !p->path->IsState4())
+            if (action->unknown_10 && p->path && !p->path->IsBlocked() && !p->path->IsFailed())
             {
                 p->path->Tick(time, this, true, false);
                 p->path->Update(this);
@@ -7421,11 +7421,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->path->GetNextNormalWaypoint(pos, false);
                 return 3;
             }
-            else if (p->path && p->path->IsState3())
+            else if (p->path && p->path->IsBlocked())
             {
                 if (p->path)
                 {
-                    if (p->path->HasUnknown54())
+                    if (p->path->HasBlockedCon())
                         AddBlockedCon(&p->path->blocked);
                     p->path->Destroy();
                     delete p->path;
@@ -7444,7 +7444,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             else
             {
                 if (p->path)
-                    p->path->IsState4();
+                    p->path->IsFailed();
                 if (p->path)
                 {
                     p->path->Destroy();
@@ -11224,13 +11224,13 @@ void C_entity::scriptTick(uint time)
             case AIPATH_NORMAL: {
                 bool reached = false;
                 if (!unknown_11b0->isLastNormalWaypoint()) {
-                    S_vector wp = unknown_11b0->unknown_80;
+                    S_vector wp = unknown_11b0->node_pos;
                     pos = frame->GetWorldPos() - wp;
-                    if (unknown_11b0->GetUnknown90() > pos.Square())
+                    if (unknown_11b0->GetReach2() > pos.Square())
                         reached = true;
                 }
                 if (!reached) {
-                    if (HumanMoveTo(this, unknown_11b0->GetUnknown74(), time, (script_flags & ESCRIPTF_RUN) != 0, 0, true, true))
+                    if (HumanMoveTo(this, unknown_11b0->GetTarget(), time, (script_flags & ESCRIPTF_RUN) != 0, 0, true, true))
                         break;
                 }
                 unknown_11b0->GetNextNormalWaypoint(frame->GetPos(), false);
@@ -11251,7 +11251,7 @@ void C_entity::scriptTick(uint time)
                 break;
             }
             case AIPATH_SPECIAL: {
-                if (HumanMoveTo(this, unknown_11b0->GetUnknown74(), time, (script_flags & ESCRIPTF_RUN) != 0, 0, true, true))
+                if (HumanMoveTo(this, unknown_11b0->GetTarget(), time, (script_flags & ESCRIPTF_RUN) != 0, 0, true, true))
                     break;
                 unknown_11b0->GetNextSpecWaypoint(frame->GetPos());
                 if (unknown_11b0->state != AIPATH_END)
@@ -11268,9 +11268,9 @@ void C_entity::scriptTick(uint time)
                 }
                 break;
             }
-            case AIPATH_UNKNOWN_3:
+            case AIPATH_BLOCKED:
                 pos = frame->GetWorldPos();
-                if (unknown_11b0->blocked.unknown_c > 0)
+                if (unknown_11b0->blocked.time > 0)
                     AddBlockedCon(&unknown_11b0->blocked);
                 if (unknown_11b0) {
                     unknown_11b0->Destroy();
@@ -11281,7 +11281,7 @@ void C_entity::scriptTick(uint time)
                 AIManager.wayfind.FindWaySHORTEST(pos, unknown_ef0, 0x13, true);
                 AIManager.wayfind.blocked_cons = NULL;
                 goto replan;
-            case AIPATH_UNKNOWN_4:
+            case AIPATH_FAILED:
                 pos = frame->GetWorldPos();
                 if (unknown_11b0) {
                     unknown_11b0->Destroy();
@@ -11971,18 +11971,18 @@ void ai_action_manager::InvalidatePath(ai_action *action, C_actor *act)
         return;
     }
     if (path) {
-        if (path->unknown_68 == act)
-            path->unknown_68 = NULL;
+        if (path->obstacle == act)
+            path->obstacle = NULL;
         for (uint i = 0; i < path->specnodes.size(); i++) {
-            if (path->specnodes[i].unknown_10 == act) {
-                path->unknown_5c = -1;
+            if (path->specnodes[i].actor == act) {
+                path->spec_index = -1;
                 path->specnodes.clear();
                 path->state = 3;
                 break;
             }
         }
         for (int j = path->evading.size() - 1; j >= 0; j--) {
-            if (path->evading[j].unknown_c == act)
+            if (path->evading[j].actor == act)
                 path->evading.erase(path->evading.begin() + j);
         }
     }
@@ -16463,11 +16463,11 @@ void C_entity::VzbudSeUzSouTitulky()
 // FUNCTION: GAME 0x530080
 void C_entity::AddBlockedCon(blocked_con *con)
 {
-    if (con->unknown_8 == ENTITY_STATE_666)
+    if (con->conn == ENTITY_STATE_666)
     {
         for (int i = blocked_cons.size() - 1; i >= 0; i--)
         {
-            if (blocked_cons[i].unknown_8 == ENTITY_STATE_666 && con->unknown_0 == blocked_cons[i].unknown_0)
+            if (blocked_cons[i].conn == ENTITY_STATE_666 && con->node == blocked_cons[i].node)
                 return;
         }
         blocked_cons.push_back(*con);
@@ -16476,8 +16476,8 @@ void C_entity::AddBlockedCon(blocked_con *con)
     {
         for (int i = blocked_cons.size() - 1; i >= 0; i--)
         {
-            if (con->unknown_0 == blocked_cons[i].unknown_0 && con->unknown_4 == blocked_cons[i].unknown_4 &&
-                con->unknown_8 == blocked_cons[i].unknown_8)
+            if (con->node == blocked_cons[i].node && con->blocked_node == blocked_cons[i].blocked_node &&
+                con->conn == blocked_cons[i].conn)
                 return;
         }
         blocked_cons.push_back(*con);
