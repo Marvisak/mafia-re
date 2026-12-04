@@ -1052,7 +1052,7 @@
 0x00486c30  100.00%   C_railway::CreateBackVector
 0x00486db0  66.54%    C_railway::CreateForwardVector
 0x00487120  63.42%    C_railway::IsSemaPoint
-0x00487510  35.21%    C_railway::MustStop
+0x00487510  88.00%    C_railway::MustStop
 0x004877a0  51.49%    C_railway::FindBackPos
 0x00487d30  100.00%*  C_railway::SpringProcess
 0x00488140  88.94%    C_railway::AI

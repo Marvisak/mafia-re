@@ -1185,8 +1185,9 @@ bool C_railway::IsSemaPoint(uint index)
     return false;
 }
 
-// The distance to the next stop or semaphore along the path ahead, -1 for none; flags tells which (8 a stop here,
-// 0x800 a semaphore here or a stop further on)
+// The distance to the next stop or semaphore along the path ahead, -1 for none; flags tells which: 8 a stop at the
+// next node, 0x800 a red semaphore there (IsSemaPoint sets semaphore_phase, which AI's RLW_SIGNAL_SLOW reads), 0 a stop
+// further on (the original's exit there jumps past the 0x800 store, the flags pointer's register already reused)
 // FUNCTION: GAME 0x487510
 float C_railway::MustStop(uint *flags)
 {
@@ -1215,10 +1216,7 @@ float C_railway::MustStop(uint *flags)
             S_vector cur = node->GetPos();
             dist += (prev - cur).Magnitude();
             if (IsStopPoint(forward_nodes[i]))
-            {
-                *flags = 0x800;
                 return dist;
-            }
             prev = node->GetPos();
         }
     }
