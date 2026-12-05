@@ -1710,7 +1710,7 @@ void C_car::Update(uint time)
     }
     unknown_20c8 = false;
     unknown_20f2 = false;
-    unknown_2008 = 0.0f;
+    seats_damage = 0.0f;
     // the damage the seats took
     if (v_seats.size()) {
         int i = v_seats.size();
@@ -1719,7 +1719,7 @@ void C_car::Update(uint time)
                 if (v_seats[i].owner) {
                     v_seats[i].owner->Hit(5, S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 0.0f),
                         S_vector(0.0f, 0.0f, 0.0f), v_seats[i].damage, this, 0, NULL);
-                    unknown_2008 += v_seats[i].damage;
+                    seats_damage += v_seats[i].damage;
                 }
                 v_seats[i].damage = 0.0f;
             }
@@ -2882,7 +2882,7 @@ void C_car::Was_Collision(const void *context, const S_vector &v1, const S_vecto
         S_FLASH_INIT fi;
         memset(&fi, 0, sizeof(fi));
         fi.pos = &v3;
-        fi.unknown_14 = 0.2f;
+        fi.pos_spread = 0.2f;
         if (power > 5.0f)
         {
             fi.count = (int)power;
@@ -2891,11 +2891,11 @@ void C_car::Was_Collision(const void *context, const S_vector &v1, const S_vecto
             S_vector w;
             w = S_vector(0.0f, 1.0f, 0.0f);
             fi.dir = &w;
-            fi.unknown_10 = 1.0f;
-            fi.unknown_1c = 10.0f;
-            fi.unknown_18 = 6.0f;
-            fi.unknown_24 = 0.2f;
-            fi.unknown_20 = 0.085f;
+            fi.dir_spread = 1.0f;
+            fi.speed_max = 10.0f;
+            fi.speed_min = 6.0f;
+            fi.time_max = 0.2f;
+            fi.time_min = 0.085f;
             act_mission->game->debris.GenerateFlash(&fi);
         }
         else if (!p1 && len > 2.0f)
@@ -2912,11 +2912,11 @@ void C_car::Was_Collision(const void *context, const S_vector &v1, const S_vecto
             w = w + S_vector(0.0f, 0.5f, 0.0f);
             w.Normalize();
             fi.dir = &w;
-            fi.unknown_10 = 1.0f;
-            fi.unknown_8 = &v4;
-            fi.unknown_1c = (fi.unknown_18 = 4.0f * t + 2.0f) + 3.0f;
-            fi.unknown_20 = (1.0f - t) * 0.1f + 0.085f;
-            fi.unknown_24 = fi.unknown_20 + 0.075f;
+            fi.dir_spread = 1.0f;
+            fi.drift = &v4;
+            fi.speed_max = (fi.speed_min = 4.0f * t + 2.0f) + 3.0f;
+            fi.time_min = (1.0f - t) * 0.1f + 0.085f;
+            fi.time_max = fi.time_min + 0.075f;
             act_mission->game->debris.GenerateFlash(&fi);
         }
     }

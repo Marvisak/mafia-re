@@ -423,8 +423,8 @@ void C_Vehicle::EngineFreq(float time)
             start_timer = 0.3f;
         sound_volume = sound_volume * start_timer * (1.0f / 0.3f);
         float rpm = rotations;
-        if (rpm < unknown_5ec)
-            rpm = unknown_5ec;
+        if (rpm < min_rotations)
+            rpm = min_rotations;
         else if (rpm > max_rotations - 0.001f)
             rpm = max_rotations - 0.001f;
         float freq;
@@ -480,8 +480,8 @@ void C_Vehicle::EngineFreq(float time)
             if (unknown_938) {
                 vol = unknown_9dc;
                 if (rpm < unknown_9d8)
-                    vol = (rpm - unknown_5ec) / (unknown_9d8 - unknown_5ec) * vol;
-                freq = (rpm - unknown_5ec) / ((max_rotations - unknown_5ec) / (unknown_9d4 - unknown_9d0)) +
+                    vol = (rpm - min_rotations) / (unknown_9d8 - min_rotations) * vol;
+                freq = (rpm - min_rotations) / ((max_rotations - min_rotations) / (unknown_9d4 - unknown_9d0)) +
                         unknown_9d0;
                 if (!unknown_938->IsPlaying(false))
                     unknown_938->SetOn(true);

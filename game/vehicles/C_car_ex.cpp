@@ -1,73 +1,393 @@
 // The cars with dynamic collisions (PS2 C_car_ex.cpp; the PC's file is the one at 0x42e240-0x4307cc,
-// docs/game-files.md), which starts with the constructor. Not written yet: the constructor, which
-// C_mission::CreateActor calls, is a stub.
+// docs/game-files.md): the trucks one can stand on. PS2's functions in PS2's order: the constructor, GameInit and its
+// walk of the model's frames for the flaps, the exhaust parts and the collisions, GameDone, the people on the back
+// and Update; the vectors' out-of-line templates last (annotated by name in C_car_ex.h).
 
 #include "vehicles/C_car_ex.h"
 
-#include "stub.h"
+#include "actors/C_human.h"
+#include "collision/g_colls.h"
+#include "mission/Mission.h"
 
-// STUB: GAME 0x42e240
+#include <math.h>
+
+// FUNCTION: GAME 0x42e240
 C_car_ex::C_car_ex()
 {
-    StubLog("C_car_ex::C_car_ex");
+    subtype = ACTORSUB_CAR_EX;
 }
 
-// STUB: GAME 0x42e300
+// FUNCTION: GAME 0x42e300
 C_car_ex::~C_car_ex()
 {
-    StubLog("C_car_ex::~C_car_ex");
 }
 
-// STUB: GAME 0x42e3a0
+// FUNCTION: GAME 0x42e3a0
 bool C_car_ex::Init(I3D_frame *frm)
 {
-    StubLog("C_car_ex::Init");
-    return C_car::Init(frm);
+    return C_car::Init(frm) ? true : false;
 }
 
-// STUB: GAME 0x42e3c0
+// The frames of the model, walked for the parts GameInit makes
+void cbEnumProp(I3D_frame *frm, C_car_ex *car);
+
+// FUNCTION: GAME 0x42e3c0
 void C_car_ex::GameInit()
 {
-    StubLog("C_car_ex::GameInit");
     C_car::GameInit();
+    claps.clear();
+    exh_tops.clear();
+    unknown_223c = false;
+    dyn_colls = NULL;
+    dcs.clear();
+    persons.clear();
+    if (frame)
+        cbEnumProp(frame, this);
 }
 
-// STUB: GAME 0x42ee30
+// The frames of the model, walked for the parts GameInit makes (PS2 C_car_ex::S_hlp::cbEnumProp): the frames' properties
+// name them: ~E an exhaust top, ~C a flap (an axis letter or R and an axis, then its angle), ~DCS where a human stands
+// on the truck, ~DCC a dummy's collision box
+// FUNCTION: GAME 0x42e4b0
+void cbEnumProp(I3D_frame *frm, C_car_ex *car)
+{
+    const char *prop = frm->GetProperty();
+    if (prop && strlen(prop))
+    {
+        char *str = new char[strlen(prop) + 1];
+        strcpy(str, prop);
+        // STRING: GAME 0x632414
+        if (strstr(prop, "~E"))
+        {
+            S_exh_top exh;
+            exh.frm = frm;
+            exh.phase = rnd() * 6.2831855f;
+            exh.rot = frm->GetRot();
+            car->exh_tops.push_back(exh);
+        }
+        // STRING: GAME 0x632410
+        char *p = strstr(prop, "~C");
+        if (p)
+        {
+            S_clap clap;
+            p += 2;
+            switch (*p)
+            {
+            case 'X':
+            case 'x':
+                clap.rotate = false;
+                clap.axis = S_vector(1.0f, rnd() * 0.4f, rnd() * 0.4f);
+                break;
+            case 'Y':
+            case 'y':
+                clap.rotate = false;
+                clap.axis = S_vector(rnd() * 0.4f, 1.0f, rnd() * 0.4f);
+                break;
+            case 'Z':
+            case 'z':
+                clap.rotate = false;
+                clap.axis = S_vector(rnd() * 0.4f, rnd() * 0.4f, 1.0f);
+                break;
+            case 'R':
+            case 'r':
+                p++;
+                clap.rotate = true;
+                switch (*p)
+                {
+                case 'X':
+                case 'x':
+                    clap.axis = S_vector(1.0f, 0.0f, 0.0f);
+                    break;
+                case 'Y':
+                case 'y':
+                    clap.axis = S_vector(0.0f, 1.0f, 0.0f);
+                    break;
+                case 'Z':
+                case 'z':
+                    clap.axis = S_vector(0.0f, 0.0f, 1.0f);
+                    break;
+                }
+                break;
+            default:
+                clap.rotate = false;
+                clap.axis = S_vector(1.0f, 1.0f, 1.0f);
+                break;
+            }
+            clap.phase = rnd() * 6.2831855f;
+            p++;
+            char *end = strchr(p, '~');
+            if (end)
+                *end = 0;
+            switch (clap.rotate)
+            {
+            case false:
+                clap.amplitude = (float)atof(p) * 0.001f;
+                break;
+            case true:
+                clap.amplitude = (float)atof(p) * 0.01745f;
+                break;
+            }
+            clap.pos = frm->GetPos();
+            clap.rot = frm->GetRot();
+            car->claps.push_back(clap);
+        }
+        // STRING: GAME 0x632408
+        if (strstr(prop, "~DCS"))
+        {
+            car->unknown_223c = true;
+            car->truck_pos = frm->GetPos();
+            car->truck_dir = frm->GetDir();
+        }
+        // STRING: GAME 0x632400
+        if (strstr(prop, "~DCC") && frm->GetType() == FRAME_DUMMY)
+        {
+            if (!car->dyn_colls)
+            {
+                car->dyn_colls = new std::vector<tDynamicCollObject *>;
+                memset(car->dyn_colls, 0, sizeof(car->dyn_colls));
+            }
+            S_dyn_coll dc;
+            dc.frm = frm;
+            dc.coll = new tDynamicCollObject;
+            memset(dc.coll, 0, sizeof(dc.coll));
+            dc.coll->type = DYNCOLL_UNKNOWN_40;
+            dc.coll->frame = frm;
+            dc.coll->owner = car;
+            S_vector scale = frm->GetScale();
+            I3D_bbox bb = ((I3D_dummy *)frm)->bbox;
+            S_vector mn(scale.x * bb.min.x, scale.y * bb.min.y, scale.z * bb.min.z);
+            bb.max.x *= scale.x;
+            bb.max.y *= scale.y;
+            bb.max.z *= scale.z;
+            dc.coll->bbox.min = mn;
+            dc.coll->bbox.max = bb.max;
+            float r = mn.Square() > bb.max.Square() ? mn.Magnitude() : bb.max.Magnitude();
+            *(S_vector *)dc.coll->bsphere = frm->GetPos();
+            *(float *)(dc.coll->bsphere + 0xc) = r;
+            dc.coll->flags = 0;
+            dc.matrix = new S_matrix;
+            S_quat rot = frm->GetRot();
+            *dc.matrix = rot.RotationMatrix();
+            (*dc.matrix)(3) = frm->GetPos();
+            dc.inv_matrix = new S_matrix;
+            *dc.inv_matrix = *dc.matrix;
+            dc.inv_matrix->Invert();
+            dc.coll->matrix = dc.matrix;
+            dc.coll->inv_matrix = dc.inv_matrix;
+            car->dcs.push_back(dc);
+            gifCollision.DynGetIn(dc.coll, car->dyn_colls);
+        }
+        delete[] str;
+    }
+    if (frm->NumChildren())
+    {
+        int i = frm->NumChildren();
+        do
+        {
+            cbEnumProp(frm->GetChild(--i), car);
+        } while (i);
+    }
+}
+
+// FUNCTION: GAME 0x42ee30
 void C_car_ex::GameDone()
 {
-    StubLog("C_car_ex::GameDone");
+    int i;
+    for (i = claps.size(); i--;)
+    {
+        claps[i].frm->SetPos(claps[i].pos);
+        claps[i].frm->SetRot(claps[i].rot);
+        claps[i].frm->Update();
+    }
+    claps.clear();
+    for (i = exh_tops.size(); i--;)
+    {
+        exh_tops[i].frm->SetRot(exh_tops[i].rot);
+        exh_tops[i].frm->Update();
+    }
+    exh_tops.clear();
+    if (dyn_colls)
+    {
+        for (i = dcs.size(); i--;)
+        {
+            gifCollision.DynGetOut(dcs[i].coll, dyn_colls);
+            gifCollision.DynErase(dcs[i].coll);
+            delete dcs[i].coll;
+            delete dcs[i].matrix;
+            delete dcs[i].inv_matrix;
+        }
+        dcs.clear();
+        delete dyn_colls;
+        dyn_colls = NULL;
+    }
     C_car::GameDone();
 }
 
-// STUB: GAME 0x42f110
+// FUNCTION: GAME 0x42f110
 bool C_car_ex::LoadData(C_chunk *chunk)
 {
-    StubLog("C_car_ex::LoadData");
-    return C_car::LoadData(chunk);
+    return C_car::LoadData(chunk) ? true : false;
 }
 
-// STUB: GAME 0x42f130
+// FUNCTION: GAME 0x42f130
 bool C_car_ex::SaveData(C_chunk *chunk)
 {
-    StubLog("C_car_ex::SaveData");
-    return C_car::SaveData(chunk);
+    return C_car::SaveData(chunk) ? true : false;
 }
 
-// STUB: GAME 0x42f390
-void C_car_ex::Update(uint time)
-{
-    StubLog("C_car_ex::Update");
-    C_car::Update(time);
-}
-
-// STUB: GAME 0x42f160
+// FUNCTION: GAME 0x42f160
 void C_car_ex::DCAddPerson(C_human *human)
 {
-    StubLog("C_car_ex::DCAddPerson");
+    if (!human)
+        return;
+    for (int i = persons.size(); i--;)
+    {
+        if (persons[i] == human)
+            return;
+    }
+    persons.push_back(human);
 }
 
-// STUB: GAME 0x42f320
+// FUNCTION: GAME 0x42f320
 void C_car_ex::DCDelPerson(C_human *human)
 {
-    StubLog("C_car_ex::DCDelPerson");
+    for (int i = persons.size(); i--;)
+    {
+        if (persons[i] == human)
+        {
+            persons[i] = persons.back();
+            persons.pop_back();
+            break;
+        }
+    }
+}
+
+// A truck's tick (PS2 name): a truck about to blow up throws its passengers off (as does a tilt of more than 0.785
+// rad off the world's up), the damage the car takes is passed to them as a hit, and with high effects the flaps (the
+// frames "~C": a slide along the axis or a swing about it) and the hanging exhaust parts (the frames "~E") shake with
+// the revolutions, and swing back flat when the engine is off
+// FUNCTION: GAME 0x42f390
+void C_car_ex::Update(uint time)
+{
+    // A truck that is about to blow up throws everyone off its back
+    if (persons.size() && !dead && explosion_pending && !record_playing && !temporary &&
+        explosion_time + time > (uint)explosion_delay)
+    {
+        while (persons.size())
+        {
+            S_vector v = frame->GetWorldDir();
+            float nx = -v.x;
+            v.x = v.z;
+            v.z = nx;
+            if (rnd(2) == 0)
+                v *= -1.0f;
+            persons[0]->_intern_ChangeModel("ohorelec01.i3d", false);
+            persons[0]->ThrowFromCarTruck(v, persons[0]->properties[HUMAN_PROPERTY_ENERGY]);
+        }
+    }
+
+    C_car::Update(time);
+
+    // The truck is moving: whoever is on the back is hit
+    if (seats_damage > 0.1f)
+    {
+        for (int i = persons.size(); i--;)
+        {
+            S_vector hp = persons[i]->pos;
+            persons[i]->Hit(HIT_SHOT, this->dir, hp, this->dir, seats_damage, NULL, HIT_PART_BODY, NULL);
+        }
+    }
+
+    // Tilted too much: they fall off
+    if (dyn_colls && up.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) > 0.785f)
+    {
+        while (persons.size())
+        {
+            float spd = speed;
+            S_vector v = velocity;
+            if (spd < 0.1f)
+                v = frame->GetWorldDir();
+            float nx = -v.x;
+            v.x = v.z;
+            v.z = nx;
+            if (rnd(2) == 0)
+                v *= -1.0f;
+            float damage = 0.0f;
+            if (spd > 3.0f)
+                damage = (spd - 3.0f) * 3.6f;
+            persons[0]->ThrowFromCarTruck(v, damage);
+        }
+    }
+
+    if (rendered && act_mission->options.game_effects >= 2)
+    {
+        if (!engine_on)
+        {
+            for (int j = exh_tops.size(); j--;)
+            {
+                S_quat r = exh_tops[j].rot;
+                S_quat tilt;
+                tilt.Make(S_vector(0.0f, 0.0f, 1.0f), -1.5707964f);
+                r *= tilt;
+                exh_tops[j].frm->SetRot(r);
+                exh_tops[j].frm->Update();
+            }
+        }
+        else
+        {
+            float rev = rotations - min_rotations;
+            float max_rev = max_rotations - min_rotations;
+            if (rev < 0.0f)
+                rev = 0.0f;
+            if (rev > max_rev)
+                rev = max_rev;
+            float ratio = rev / max_rev;
+            float dt = (float)time;
+            float step = (ratio * 0.02f + 0.04f) * dt;
+            for (int k = claps.size(); k--;)
+            {
+                claps[k].phase += step;
+                if (claps[k].phase > 6.2831855f)
+                    claps[k].phase -= 6.2831855f;
+                switch (claps[k].rotate)
+                {
+                case 0:
+                {
+                    S_vector p = claps[k].pos;
+                    float s = ((float)sin(claps[k].phase) * claps[k].amplitude) * (1.0f - ratio * 0.5f);
+                    S_vector dl(claps[k].axis.x * s, claps[k].axis.y * s, claps[k].axis.z * s);
+                    p.x += dl.x;
+                    p.y += dl.y;
+                    p.z += dl.z;
+                    claps[k].frm->SetPos(p);
+                    claps[k].frm->Update();
+                    break;
+                }
+                case 1:
+                {
+                    S_quat base = claps[k].rot;
+                    S_quat t;
+                    t.Make(claps[k].axis, ((float)sin(claps[k].phase) * claps[k].amplitude) * (1.0f - ratio * 0.5f));
+                    base *= t;
+                    claps[k].frm->SetRot(base);
+                    claps[k].frm->Update();
+                    break;
+                }
+                }
+            }
+            float step2 = dt * 0.006f;
+            for (int m = exh_tops.size(); m--;)
+            {
+                exh_tops[m].phase += step2;
+                if (exh_tops[m].phase > 6.2831855f)
+                    exh_tops[m].phase -= 6.2831855f;
+                S_quat base = exh_tops[m].rot;
+                S_quat t;
+                t.Make(S_vector(0.0f, 0.0f, 1.0f), -((1.0f - ratio) * 1.5707964f - (float)fabs(sin(exh_tops[m].phase)) * (1.0f - ratio)));
+                base *= t;
+                exh_tops[m].frm->SetRot(base);
+                exh_tops[m].frm->Update();
+            }
+        }
+    }
 }

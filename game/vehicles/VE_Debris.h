@@ -7,6 +7,7 @@
 #include "I3D/I3d_math.h"
 
 class I3D_frame;
+class I3D_object;
 
 // The debris and the flashes of explosions (PS2 S_DEBRIS and S_FLASH, VE_Debris.cpp), 0x1c and 0x44 bytes (PS2's 0x20
 // and 0x60), which the file's copy loops move. The members' names are ours. A piece of debris: its frame, which Done
@@ -33,20 +34,21 @@ struct S_FLASH
     float life_time;                    // 0x40 (PS2 0x54)
 };
 
-// What GenerateFlash takes (PS2 S_FLASH_INIT, 0x28 bytes on PC), the members' names are ours: how many flashes
-// come out at pos, from the direction dir; the other floats are limits of their speeds and times
+// What GenerateFlash takes (PS2 S_FLASH_INIT, 0x28 bytes on PC), the members' names are ours: how many flashes come
+// out at pos, from the direction dir; every one gets a random speed and life time within the limits, and the
+// spreads are factors of the random offsets across dir
 struct S_FLASH_INIT
 {
     int count;                          // 0x0
     const S_vector *pos;                // 0x4
-    const S_vector *unknown_8;          // 0x8, the collision's velocity where a car's hit makes them
+    const S_vector *drift;              // 0x8, the collision's velocity where a car's hit makes them; null drifts nothing
     const S_vector *dir;                // 0xc
-    float unknown_10;                   // 0x10, 1
-    float unknown_14;                   // 0x14, 0.2
-    float unknown_18;                   // 0x18
-    float unknown_1c;                   // 0x1c
-    float unknown_20;                   // 0x20
-    float unknown_24;                   // 0x24
+    float dir_spread;                   // 0x10, how far a flash's direction strays across dir
+    float pos_spread;                   // 0x14, how far its head starts from pos
+    float speed_min;                    // 0x18
+    float speed_max;                    // 0x1c
+    float time_min;                     // 0x20
+    float time_max;                     // 0x24
 };
 
 // The explosions' debris (PS2 C_Debris, VE_Debris.cpp; the PC's file is the one at 0x564890-0x56615c, which has its
@@ -65,6 +67,8 @@ public:
     void GenerateDebris(const S_vector &pos, int num, float size, float speed, float time, const S_vector *dir);
     // Flashes (PS2 name; 0x565720)
     void GenerateFlash(S_FLASH_INIT *init);
+    // A piece's object (PS2 name; the parameters' names are ours)
+    bool PrepareObject(I3D_object *obj, float size, const S_vector *dir);
 
     std::vector<S_DEBRIS> debris;       // 0x0 (PS2 0x10, gif::vector<S_DEBRIS>)
     std::vector<S_FLASH> flashes;       // 0x10 (PS2 0x1c)
@@ -78,4 +82,4 @@ public:
 // Its destructor's copy, which the game's destructor and its constructor's unwinding call (Mission.cpp's range), the
 // same code as C_using_object's (tools.h), folded
 // SYNTHETIC: GAME 0x5479e0
-// ??1C_using_object@@QAE@XZ
+// ??1C_Debris@@QAE@XZ

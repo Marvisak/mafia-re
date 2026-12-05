@@ -42,10 +42,10 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 7 | `412350–413d8c` | 0x1a3c | `C_bottle.cpp` | whole | constructor `412350` (vtable `6233f0`) first |
 | 8 | `413d90–41bb4c` | 0x7dbc | `C_dyn_object.cpp` (ours) | stubs | a PC only actor (type 9): constructor `418930` (vtable `6234f8`) after the vector math it starts with |
 | 9 | `41bb50–42e23c` | 0x126ec | `C_car.cpp` | whole | PS2's file in PS2's order: the force feedback's velocity (the first `$E`), the constructor `41bb80` (vtables `623618`, `6236b0`), `Init`, the tables, the seats, the tuning levels, the force feedback effects (PC only), the actor's life, the collisions, the vehicle's callbacks, the saved structure, the car encyclopedia's models, the saved games and the cutscenes' records (PC only), `CbEnumRoof`; `C_actor::GetRecordRot`'s copy `42cc20` after `GetRecordPos`; the vector helpers last |
-| 10 | `42e240–4307cc` | 0x258c | `C_car_ex.cpp` | stubs | constructor `42e240` (vtable `6237d8`) first |
+| 10 | `42e240–4307cc` | 0x258c | `C_car_ex.cpp` | whole | PS2's file in PS2's order: the trucks one can stand on, the constructor `42e240` (vtable `6237d8`) first, GameInit's walk of the model's frames (`cbEnumProp`, PS2's `S_hlp`), the people on the back, `Update`; the flaps' and exhaust parts' vector templates last |
 | 11 | `4307d0–430b9c` | 0x3cc | `C_cartridge.cpp` | whole | the cartridge cases: constructor `4307d0` (vtable `623880`, a `C_bottle`) first |
-| 12 | `430ba0–43286c` | 0x1ccc | `C_crash_obj.cpp` | stubs | the pieces crashes break off: constructor `431b40` (vtable `623918`) after the helpers that create them |
-| 13 | `432870–433fdc` | 0x176c | `C_detector.cpp` | whole | constructor `432880`; vtables `6239b0` and `623a48` (a `C_program` as its second base) |
+| 12 | `430ba0–43286c` | 0x1ccc | `C_crash_obj.cpp` | whole | PS2's file in PS2's order: the pieces crashes break off, the helpers that create them first (`ModelColiisionsOFF`, `CreateCrashActors`, `CreateCrashModel`, each `S_hlp` a local struct of the function before it), then the constructor `431b40` (vtable `623918`) and its methods |
+| 13 | `432870–433fdc` | 0x176c | `C_detector.cpp` | whole | constructor `432880`, after `432870`, file 12's: `C_crash_obj::GetMaterialID`'s copy, which `/YX` puts after a file's marker; vtables `6239b0` and `623a48` (a `C_program` as its second base) |
 | 14 | `433fe0–43923c` | 0x525c | `C_dog.cpp` | part | constructor `434030` (vtable `623a70`) |
 | 15 | `439240–43bd8c` | 0x2b4c | `C_door.cpp` | whole | constructor `439290` (vtable `623b20`), after `439240`, file 14's: a copy of the precompiled headers' inline functions that `/YX` puts after a file's marker. `43bce0` and `43bd30` are `I3D.h`'s `SetRot` and `GetHRBoundVolume(I3D_bvolume &)`, deferred by `/YX` |
 | 16 | `43bd90–4435ac` | 0x781c | `C_driver.cpp` | whole | the cars' AI driver, PS2's file in PS2's order: constructor `43bd90` first, `Tick` (`43c4f0`) and its helpers, the path's `size()` (`4431a0`) and `insert(P, n, x)` with its helpers (`4431d0`–`443573`) last |
@@ -106,8 +106,8 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 71 | `55cf40–55cf9c` | 0x5c |  |  |  |
 | 72 | `55cfa0–56040c` | 0x346c | `tools.cpp` | whole | PS2's file: the direction tables, the logo videos, `C_fire`, `C_using_object`, `C_sound_table` and `soundArena` |
 | 73 | `560410–5605bc` | 0x1ac | `tshift.cpp` | whole | PS2's file, after tools.cpp as on PS2 |
-| 74 | `5605c0–56488c` | 0x42cc | `VE_BreakageGlass.cpp`? | part | `C_Break_plain_glass`, `C_game`'s `+0x208` |
-| 75 | `564890–56615c` | 0x18cc | `VE_Debris.cpp`? | part | `C_Debris`, `C_game`'s `+0x240` |
+| 74 | `5605c0–56488c` | 0x42cc | `VE_BreakageGlass.cpp` | whole | PS2's file in PS2's order: the breaking glass (`C_Break_plain_glass`, `C_game`'s `+0x208`), `PrepareGlassSingleObject` first, `BreakGlass`, `CutMesh` and `PrepareObject` last; the mesh vectors' templates after them |
+| 75 | `564890–56615c` | 0x18cc | `VE_Debris.cpp` | whole | PS2's file in PS2's order: the explosions' debris and flashes (`C_Debris`, `C_game`'s `+0x240`), `PrepareObject` last; the debris' `erase` after it |
 | 76 | `566160–5661ec` | 0x8c | `WinMain.cpp` (ours) | whole | only `WinMain` (`566160`) |
 | 77 | `5661f0–566f3c` | 0xd4c | `Winstuff.cpp`? | whole | the start-up's Windows helpers: the CD check (`566440`), the drive search, then the caches' `AddDir` |
 | 78 | `566f40–5674ec` | 0x5ac | `C_actor_shot.cpp` | whole | PS2's file in PS2's order: constructor `566f40` (vtable `625458`) first; its `AddToCutscene` and `PlayRecord` are among C_actor.cpp's |

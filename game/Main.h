@@ -57,13 +57,13 @@ extern bool _is_intro_;
 // The joysticks' vector (Main.cpp's joy): its inlined push_back calls these helpers, which the linker folded with the
 // other vectors of pointers'; the original kept earlier files' copies
 // TEMPLATE: GAME 0x499050
-// ?_Construct@std@@YIXPAPAVI3D_sector@@ABQAV2@@Z
+// ?_Construct@std@@YIXPAPAUG_RaceCamera@@ABQAU2@@Z
 
 // TEMPLATE: GAME 0x4d2040
-// ?_Destroy@?$vector@PAVI3D_light@@V?$allocator@PAVI3D_light@@@std@@@std@@IAEXPAPAVI3D_light@@0@Z
+// ?_Destroy@?$vector@US_cache_model_one@@V?$allocator@US_cache_model_one@@@std@@@std@@IAEXPAUS_cache_model_one@@0@Z
 
 // TEMPLATE: GAME 0x563cc0
-// ?_Ucopy@?$vector@PAVC_blood@@V?$allocator@PAVC_blood@@@std@@@std@@IAEPAPAVC_blood@@PBQAV3@0PAPAV3@@Z
+// ?_Ucopy@?$vector@PAUai_action@@V?$allocator@PAUai_action@@@std@@@std@@IAEPAPAUai_action@@PBQAU3@0PAPAU3@@Z
 
 // TEMPLATE: GAME 0x59e6d0
-// ?_Ufill@?$vector@PAVI3D_sector@@V?$allocator@PAVI3D_sector@@@std@@@std@@IAEXPAPAVI3D_sector@@IABQAV3@@Z
+// ?_Ufill@?$vector@PAUS_effect@C_ff_manager@@V?$allocator@PAUS_effect@C_ff_manager@@@std@@@std@@IAEXPAPAUS_effect@C_ff_manager@@IABQAU34@@Z

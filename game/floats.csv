@@ -115,7 +115,10 @@ address|type|size
 0x6237c8|float|4
 0x6237cc|float|4
 0x6237d0|float|4
+0x623870|float|4
+0x623874|float|4
 0x623878|float|4
+0x62387c|float|4
 0x623b08|float|4
 0x623b0c|float|4
 0x623bb8|float|4
@@ -348,7 +351,11 @@ address|type|size
 0x625408|float|4
 0x62540c|float|4
 0x625440|float|4
+0x625444|float|4
 0x625448|float|4
+0x62544c|float|4
+0x625450|float|4
+0x625454|float|4
 0x625620|float|4
 0x625624|float|4
 0x625628|float|4

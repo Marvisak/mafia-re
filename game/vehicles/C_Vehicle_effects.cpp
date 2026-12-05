@@ -2105,7 +2105,7 @@ void C_Vehicle::UpdateStrips(float time)
     }
     if (strips_l.size())
     {
-        strip_u_l = (rotations - unknown_5ec) / (max_rotations - unknown_5ec) * unknown_18 * time + strip_u_l;
+        strip_u_l = (rotations - min_rotations) / (max_rotations - min_rotations) * unknown_18 * time + strip_u_l;
         if (strip_u_l > 1.0f)
         {
             float f = floor(strip_u_l);
@@ -2129,7 +2129,7 @@ void C_Vehicle::UpdateStrips(float time)
     }
     if (strips_r.size())
     {
-        strip_u_r = (rotations - unknown_5ec) / (max_rotations - unknown_5ec) * unknown_18 * time + strip_u_r;
+        strip_u_r = (rotations - min_rotations) / (max_rotations - min_rotations) * unknown_18 * time + strip_u_r;
         if (strip_u_r > 1.0f)
         {
             float f = floor(strip_u_r);

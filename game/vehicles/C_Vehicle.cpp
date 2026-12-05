@@ -2814,11 +2814,11 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
     {
         if (!force)
             return false;
-        init->unknown_14 = unknown_5ec * 60.0f;
+        init->unknown_14 = min_rotations * 60.0f;
     }
     else
-        unknown_5ec = init->unknown_14 * (1.0f / 60.0f);
-    unknown_558 = unknown_5ec * 0.5f;
+        min_rotations = init->unknown_14 * (1.0f / 60.0f);
+    unknown_558 = min_rotations * 0.5f;
     if (init->unknown_34 < 0.0f)
     {
         if (!force)
@@ -2906,7 +2906,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
             init->unknown_80[i - 2] = this->init.unknown_80[i - 2];
         }
         else
-            unknown_4d8[i - 2] = (max_rotations - unknown_5ec) * (init->unknown_80[i - 2] * 0.01f) + unknown_5ec;
+            unknown_4d8[i - 2] = (max_rotations - min_rotations) * (init->unknown_80[i - 2] * 0.01f) + min_rotations;
         if (unknown_4d8[i - 2] > max_rotations)
             unknown_4d8[i - 2] = max_rotations;
         if (init->unknown_ac[i - 2] < 0.0f || init->unknown_ac[i - 2] > 100.0001f)
@@ -2916,9 +2916,9 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
             init->unknown_ac[i - 2] = this->init.unknown_ac[i - 2];
         }
         else
-            unknown_508[i - 2] = (max_rotations - unknown_5ec) * (init->unknown_ac[i - 2] * 0.01f) + unknown_5ec;
-        if (unknown_508[i - 2] < unknown_5ec)
-            unknown_508[i - 2] = unknown_5ec;
+            unknown_508[i - 2] = (max_rotations - min_rotations) * (init->unknown_ac[i - 2] * 0.01f) + min_rotations;
+        if (unknown_508[i - 2] < min_rotations)
+            unknown_508[i - 2] = min_rotations;
     }
     unknown_508[0] = 0.0f;
     if (init->unknown_0[1] <= 0.0f)
@@ -2988,7 +2988,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
     }
     else
         unknown_5bc = init->unknown_2c;
-    unknown_24 = unknown_5ec / max_rotations * unknown_5bc / (unknown_5ec / max_rotations * unknown_5bc + unknown_474);
+    unknown_24 = min_rotations / max_rotations * unknown_5bc / (min_rotations / max_rotations * unknown_5bc + unknown_474);
     if (init->unknown_30 <= 0.0f)
     {
         if (!force)
@@ -3051,7 +3051,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
             init->unknown_c34 = this->init.unknown_c34;
         }
         else
-            unknown_8dc = (max_rotations - unknown_5ec) * (init->unknown_c34 * 0.01f) + unknown_5ec;
+            unknown_8dc = (max_rotations - min_rotations) * (init->unknown_c34 * 0.01f) + min_rotations;
         if (unknown_8dc > max_rotations)
             unknown_8dc = max_rotations;
         unknown_8e0 = init->unknown_14 * (1.0f / 60.0f);
@@ -3075,7 +3075,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
             init->unknown_10f4 = this->init.unknown_10f4;
         }
         else
-            unknown_bd0 = (max_rotations - unknown_5ec) * (init->unknown_10f4 * 0.01f) + unknown_5ec;
+            unknown_bd0 = (max_rotations - min_rotations) * (init->unknown_10f4 * 0.01f) + min_rotations;
         if (unknown_bd0 > max_rotations)
             unknown_bd0 = max_rotations;
         unknown_bd4 = init->unknown_14 * (1.0f / 60.0f);
@@ -3230,7 +3230,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
             init->unknown_efc = this->init.unknown_efc;
         }
         else
-            unknown_9d8 = (max_rotations - unknown_5ec) * (init->unknown_efc * 0.01f) + unknown_5ec;
+            unknown_9d8 = (max_rotations - min_rotations) * (init->unknown_efc * 0.01f) + min_rotations;
         if (unknown_9d8 > max_rotations)
             unknown_9d8 = max_rotations;
         if (init->unknown_f00 < 0.0f || init->unknown_f00 > 1.001f)
@@ -3273,8 +3273,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[0].rev_a_min[i] = this->init.curves_a[0].rev_a_min[i];
             }
             else
-                curves_a[0].rev_a_min[i] = (max_rotations - unknown_5ec) * (init->curves_a[0].rev_a_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a[0].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_a_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_a[0].rev_a_min[i] > max_rotations)
                 curves_a[0].rev_a_min[i] = max_rotations;
             if (init->curves_a[0].rev_a_max[i] < init->curves_a[0].rev_a_min[i] ||
@@ -3285,8 +3285,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[0].rev_a_max[i] = this->init.curves_a[0].rev_a_max[i];
             }
             else
-                curves_a[0].rev_a_max[i] = (max_rotations - unknown_5ec) * (init->curves_a[0].rev_a_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a[0].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_a_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_a[0].rev_a_max[i] > max_rotations)
                 curves_a[0].rev_a_max[i] = max_rotations;
             if (init->curves_a[0].rev_b_min[i] < 0.0f || init->curves_a[0].rev_b_min[i] > 100.001f)
@@ -3296,8 +3296,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[0].rev_b_min[i] = this->init.curves_a[0].rev_b_min[i];
             }
             else
-                curves_a[0].rev_b_min[i] = (max_rotations - unknown_5ec) * (init->curves_a[0].rev_b_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a[0].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_b_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_a[0].rev_b_min[i] > max_rotations)
                 curves_a[0].rev_b_min[i] = max_rotations;
             if (init->curves_a[0].rev_b_max[i] < init->curves_a[0].rev_b_min[i] ||
@@ -3308,8 +3308,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[0].rev_b_max[i] = this->init.curves_a[0].rev_b_max[i];
             }
             else
-                curves_a[0].rev_b_max[i] = (max_rotations - unknown_5ec) * (init->curves_a[0].rev_b_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a[0].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_b_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_a[0].rev_b_max[i] > max_rotations)
                 curves_a[0].rev_b_max[i] = max_rotations;
             if (init->curves_a[0].vol_min[i] < 0.0f || init->curves_a[0].vol_min[i] > 1.001f)
@@ -3362,8 +3362,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[0].rev_a_min[i] = this->init.curves_b[0].rev_a_min[i];
             }
             else
-                curves_b[0].rev_a_min[i] = (max_rotations - unknown_5ec) * (init->curves_b[0].rev_a_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b[0].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_a_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_b[0].rev_a_min[i] > max_rotations)
                 curves_b[0].rev_a_min[i] = max_rotations;
             if (init->curves_b[0].rev_a_max[i] < init->curves_b[0].rev_a_min[i] ||
@@ -3374,8 +3374,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[0].rev_a_max[i] = this->init.curves_b[0].rev_a_max[i];
             }
             else
-                curves_b[0].rev_a_max[i] = (max_rotations - unknown_5ec) * (init->curves_b[0].rev_a_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b[0].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_a_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_b[0].rev_a_max[i] > max_rotations)
                 curves_b[0].rev_a_max[i] = max_rotations;
             if (init->curves_b[0].rev_b_min[i] < 0.0f || init->curves_b[0].rev_b_min[i] > 100.001f)
@@ -3385,8 +3385,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[0].rev_b_min[i] = this->init.curves_b[0].rev_b_min[i];
             }
             else
-                curves_b[0].rev_b_min[i] = (max_rotations - unknown_5ec) * (init->curves_b[0].rev_b_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b[0].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_b_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_b[0].rev_b_min[i] > max_rotations)
                 curves_b[0].rev_b_min[i] = max_rotations;
             if (init->curves_b[0].rev_b_max[i] < init->curves_b[0].rev_b_min[i] ||
@@ -3397,8 +3397,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[0].rev_b_max[i] = this->init.curves_b[0].rev_b_max[i];
             }
             else
-                curves_b[0].rev_b_max[i] = (max_rotations - unknown_5ec) * (init->curves_b[0].rev_b_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b[0].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_b_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_b[0].rev_b_max[i] > max_rotations)
                 curves_b[0].rev_b_max[i] = max_rotations;
             if (init->curves_b[0].vol_min[i] < 0.0f || init->curves_b[0].vol_min[i] > 1.001f)
@@ -3453,8 +3453,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[1].rev_a_min[i] = this->init.curves_a[1].rev_a_min[i];
             }
             else
-                curves_a[1].rev_a_min[i] = (max_rotations - unknown_5ec) * (init->curves_a[1].rev_a_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a[1].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_a_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_a[1].rev_a_min[i] > max_rotations)
                 curves_a[1].rev_a_min[i] = max_rotations;
             if (init->curves_a[1].rev_a_max[i] < init->curves_a[1].rev_a_min[i] ||
@@ -3465,8 +3465,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[1].rev_a_max[i] = this->init.curves_a[1].rev_a_max[i];
             }
             else
-                curves_a[1].rev_a_max[i] = (max_rotations - unknown_5ec) * (init->curves_a[1].rev_a_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a[1].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_a_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_a[1].rev_a_max[i] > max_rotations)
                 curves_a[1].rev_a_max[i] = max_rotations;
             if (init->curves_a[1].rev_b_min[i] < 0.0f || init->curves_a[1].rev_b_min[i] > 100.001f)
@@ -3476,8 +3476,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[1].rev_b_min[i] = this->init.curves_a[1].rev_b_min[i];
             }
             else
-                curves_a[1].rev_b_min[i] = (max_rotations - unknown_5ec) * (init->curves_a[1].rev_b_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a[1].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_b_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_a[1].rev_b_min[i] > max_rotations)
                 curves_a[1].rev_b_min[i] = max_rotations;
             if (init->curves_a[1].rev_b_max[i] < init->curves_a[1].rev_b_min[i] ||
@@ -3488,8 +3488,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[1].rev_b_max[i] = this->init.curves_a[1].rev_b_max[i];
             }
             else
-                curves_a[1].rev_b_max[i] = (max_rotations - unknown_5ec) * (init->curves_a[1].rev_b_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a[1].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_b_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_a[1].rev_b_max[i] > max_rotations)
                 curves_a[1].rev_b_max[i] = max_rotations;
             if (init->curves_a[1].vol_min[i] < 0.0f || init->curves_a[1].vol_min[i] > 1.001f)
@@ -3542,8 +3542,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[1].rev_a_min[i] = this->init.curves_b[1].rev_a_min[i];
             }
             else
-                curves_b[1].rev_a_min[i] = (max_rotations - unknown_5ec) * (init->curves_b[1].rev_a_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b[1].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_a_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_b[1].rev_a_min[i] > max_rotations)
                 curves_b[1].rev_a_min[i] = max_rotations;
             if (init->curves_b[1].rev_a_max[i] < init->curves_b[1].rev_a_min[i] ||
@@ -3554,8 +3554,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[1].rev_a_max[i] = this->init.curves_b[1].rev_a_max[i];
             }
             else
-                curves_b[1].rev_a_max[i] = (max_rotations - unknown_5ec) * (init->curves_b[1].rev_a_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b[1].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_a_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_b[1].rev_a_max[i] > max_rotations)
                 curves_b[1].rev_a_max[i] = max_rotations;
             if (init->curves_b[1].rev_b_min[i] < 0.0f || init->curves_b[1].rev_b_min[i] > 100.001f)
@@ -3565,8 +3565,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[1].rev_b_min[i] = this->init.curves_b[1].rev_b_min[i];
             }
             else
-                curves_b[1].rev_b_min[i] = (max_rotations - unknown_5ec) * (init->curves_b[1].rev_b_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b[1].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_b_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_b[1].rev_b_min[i] > max_rotations)
                 curves_b[1].rev_b_min[i] = max_rotations;
             if (init->curves_b[1].rev_b_max[i] < init->curves_b[1].rev_b_min[i] ||
@@ -3577,8 +3577,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[1].rev_b_max[i] = this->init.curves_b[1].rev_b_max[i];
             }
             else
-                curves_b[1].rev_b_max[i] = (max_rotations - unknown_5ec) * (init->curves_b[1].rev_b_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b[1].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_b_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_b[1].rev_b_max[i] > max_rotations)
                 curves_b[1].rev_b_max[i] = max_rotations;
             if (init->curves_b[1].vol_min[i] < 0.0f || init->curves_b[1].vol_min[i] > 1.001f)
@@ -3632,8 +3632,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a2.rev_a_min[i] = this->init.curves_a2.rev_a_min[i];
             }
             else
-                curves_a2.rev_a_min[i] = (max_rotations - unknown_5ec) * (init->curves_a2.rev_a_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a2.rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_a_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_a2.rev_a_min[i] > max_rotations)
                 curves_a2.rev_a_min[i] = max_rotations;
             if (init->curves_a2.rev_a_max[i] < init->curves_a2.rev_a_min[i] || init->curves_a2.rev_a_max[i] > 100.001f)
@@ -3643,8 +3643,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a2.rev_a_max[i] = this->init.curves_a2.rev_a_max[i];
             }
             else
-                curves_a2.rev_a_max[i] = (max_rotations - unknown_5ec) * (init->curves_a2.rev_a_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a2.rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_a_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_a2.rev_a_max[i] > max_rotations)
                 curves_a2.rev_a_max[i] = max_rotations;
             if (init->curves_a2.rev_b_min[i] < 0.0f || init->curves_a2.rev_b_min[i] > 100.001f)
@@ -3654,8 +3654,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a2.rev_b_min[i] = this->init.curves_a2.rev_b_min[i];
             }
             else
-                curves_a2.rev_b_min[i] = (max_rotations - unknown_5ec) * (init->curves_a2.rev_b_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a2.rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_b_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_a2.rev_b_min[i] > max_rotations)
                 curves_a2.rev_b_min[i] = max_rotations;
             if (init->curves_a2.rev_b_max[i] < init->curves_a2.rev_b_min[i] || init->curves_a2.rev_b_max[i] > 100.001f)
@@ -3665,8 +3665,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a2.rev_b_max[i] = this->init.curves_a2.rev_b_max[i];
             }
             else
-                curves_a2.rev_b_max[i] = (max_rotations - unknown_5ec) * (init->curves_a2.rev_b_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_a2.rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_b_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_a2.rev_b_max[i] > max_rotations)
                 curves_a2.rev_b_max[i] = max_rotations;
             if (init->curves_a2.vol_min[i] < 0.0f || init->curves_a2.vol_min[i] > 1.001f)
@@ -3717,8 +3717,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b2.rev_a_min[i] = this->init.curves_b2.rev_a_min[i];
             }
             else
-                curves_b2.rev_a_min[i] = (max_rotations - unknown_5ec) * (init->curves_b2.rev_a_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b2.rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_a_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_b2.rev_a_min[i] > max_rotations)
                 curves_b2.rev_a_min[i] = max_rotations;
             if (init->curves_b2.rev_a_max[i] < init->curves_b2.rev_a_min[i] || init->curves_b2.rev_a_max[i] > 100.001f)
@@ -3728,8 +3728,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b2.rev_a_max[i] = this->init.curves_b2.rev_a_max[i];
             }
             else
-                curves_b2.rev_a_max[i] = (max_rotations - unknown_5ec) * (init->curves_b2.rev_a_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b2.rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_a_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_b2.rev_a_max[i] > max_rotations)
                 curves_b2.rev_a_max[i] = max_rotations;
             if (init->curves_b2.rev_b_min[i] < 0.0f || init->curves_b2.rev_b_min[i] > 100.001f)
@@ -3739,8 +3739,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b2.rev_b_min[i] = this->init.curves_b2.rev_b_min[i];
             }
             else
-                curves_b2.rev_b_min[i] = (max_rotations - unknown_5ec) * (init->curves_b2.rev_b_min[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b2.rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_b_min[i] * 0.01f) +
+                    min_rotations;
             if (curves_b2.rev_b_min[i] > max_rotations)
                 curves_b2.rev_b_min[i] = max_rotations;
             if (init->curves_b2.rev_b_max[i] < init->curves_b2.rev_b_min[i] || init->curves_b2.rev_b_max[i] > 100.001f)
@@ -3750,8 +3750,8 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b2.rev_b_max[i] = this->init.curves_b2.rev_b_max[i];
             }
             else
-                curves_b2.rev_b_max[i] = (max_rotations - unknown_5ec) * (init->curves_b2.rev_b_max[i] * 0.01f) +
-                    unknown_5ec;
+                curves_b2.rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_b_max[i] * 0.01f) +
+                    min_rotations;
             if (curves_b2.rev_b_max[i] > max_rotations)
                 curves_b2.rev_b_max[i] = max_rotations;
             if (init->curves_b2.vol_min[i] < 0.0f || init->curves_b2.vol_min[i] > 1.001f)

@@ -171,7 +171,7 @@ void C_Vehicle::Tick(uint time)
                      0.25f > rotations &&
                      value > 0.3f && unknown_3bc < 0.3f && (control_mode == 0 || control_mode == 2))
                 SetGear(gear - 1);
-            else if (unknown_5ec + 0.01f >= rotations && (control_mode == 0 || control_mode == 2) &&
+            else if (min_rotations + 0.01f >= rotations && (control_mode == 0 || control_mode == 2) &&
                      brake_value > 0.3f && speed < 1.0f)
             {
                 unknown_494 += dt;
@@ -188,7 +188,7 @@ void C_Vehicle::Tick(uint time)
                 wanted_gear = 1;
                 i = 2;
             }
-            else if (brake_value > 0.3f && unknown_5ec + 0.01f >= rotations && speed < 1.0f)
+            else if (brake_value > 0.3f && min_rotations + 0.01f >= rotations && speed < 1.0f)
             {
                 unknown_494 += dt;
                 if (unknown_494 > 0.002f)
@@ -231,7 +231,7 @@ void C_Vehicle::Tick(uint time)
         {
             unknown_54c = rotations;
             MotorRot(dt, force_r + force_f);
-            if (rotations <= unknown_5ec)
+            if (rotations <= min_rotations)
             {
                 unknown_5e8 &= ~GEARF_UNKNOWN_1;
                 unknown_5dc = 0.0f;
@@ -266,7 +266,7 @@ void C_Vehicle::Tick(uint time)
         {
             value = speed / unknown_5ac * gear_ratios[gear];
             unknown_5e8 &= ~GEARF_UNKNOWN_10;
-            if (rotations <= unknown_5ec)
+            if (rotations <= min_rotations)
             {
                 unknown_5e8 &= ~GEARF_UNKNOWN_1;
                 unknown_5dc = 0.0f;
@@ -735,14 +735,14 @@ float C_Vehicle::MotorForce(float a, float b)
 float C_Vehicle::ComputeMoment(float rpm, float throttle)
 {
     float r = rpm;
-    if (r < unknown_5ec)
-        r = unknown_5ec;
+    if (r < min_rotations)
+        r = min_rotations;
     float moment;
     if (r <= unknown_484) {
         if (unknown_478 >= unknown_474)
-            moment = (unknown_478 - unknown_474) * ((r - unknown_5ec) / (unknown_484 - unknown_5ec)) + unknown_474;
+            moment = (unknown_478 - unknown_474) * ((r - min_rotations) / (unknown_484 - min_rotations)) + unknown_474;
         else
-            moment = unknown_474 - (unknown_474 - unknown_478) * ((r - unknown_5ec) / (unknown_484 - unknown_5ec));
+            moment = unknown_474 - (unknown_474 - unknown_478) * ((r - min_rotations) / (unknown_484 - min_rotations));
     }
     else if (r > unknown_484 && r <= unknown_488)
         moment = unknown_478;

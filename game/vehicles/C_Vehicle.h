@@ -1811,7 +1811,9 @@ public:
     float clutch_value;                    // 0x5e0
     float unknown_5e4;                    // 0x5e4
     int unknown_5e8;                      // 0x5e8
-    float unknown_5ec;                    // 0x5ec
+    // 0x5ec (car 0x65c), the engine's lowest revolutions a second (the name is a guess): the init's in rpm over
+    // 60; the gears' shift points and C_car_ex's shaking run from it up to max_rotations
+    float min_rotations;
     bool unknown_5f0;                      // 0x5f0
     // 0x5f4 (car 0x664), the mass most likely (the name is a guess): C_game::ScratchAdd divides a hit's force by it
     // where it is above 1
@@ -1981,7 +1983,9 @@ public:
     std::vector<tDynamicCollObject> special_colls; // 0x1fe0, the collisions GameInit makes of them
     S_DYN_COLL_SETTINGS centre_coll_settings;   // 0x1ff0, the centre's collision settings
     std::vector<S_DYN_COLL_SETTINGS> special_coll_settings; // 0x1ff8, a settings entry for each SPECCOLL*
-    float unknown_2008;                 // 0x2008 (car 0x2078)
+    // 0x2008 (car 0x2078), the damage the seats' people took this tick, which C_car::Update sums and C_car_ex::Update
+    // passes on to the people on the back (the name is ours)
+    float seats_damage;
     // 0x200c (car 0x207c, PS2 0x2469), ShadowCarOn's: the car's shadow is on (the name is ours)
     bool shadow_on;
     // 0x2010 to 0x2040 (car 0x2080 to 0x20b0): the AI00 and AI01 dummies' places in the body (C_car::Init), and the two
@@ -2002,19 +2006,19 @@ public:
 // ?insert@?$vector@US_VEH_MATERIAL@@V?$allocator@US_VEH_MATERIAL@@@std@@@std@@QAEXPAUS_VEH_MATERIAL@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d800
-// ?insert@?$vector@US_TYRE@@V?$allocator@US_TYRE@@@std@@@std@@QAEXPAUS_TYRE@@IABU3@@Z
+// ?insert@?$vector@US_npc_kill_event@C_game@@V?$allocator@US_npc_kill_event@C_game@@@std@@@std@@QAEXPAUS_npc_kill_event@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x42de10
 // ?insert@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QAEXPAUS_SRFC@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e140
-// ?size@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2010
 // ?size@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
-// ?_Ufill@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEXPAUS_shoot@@IABU3@@Z
+// ?_Ufill@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEXPAUS_SRFC@@IABU3@@Z
 
 // DoLights' out-of-line element accesses: it is so large that VC6 inlines nothing
 // TEMPLATE: GAME 0x4df940
@@ -2024,13 +2028,13 @@ public:
 // ??A?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@QAEAAUS_LPROJECTOR@@I@Z
 
 // TEMPLATE: GAME 0x5490d0
-// ?_Construct@std@@YIXPAUS_tshift_elem@@ABU2@@Z
+// ?_Construct@std@@YIXPAUai_ghost_actor@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
-// ?_Ucopy@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEPAUS_seagull@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEPAUS_shoot@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@IAEPAUai_ghost_actor@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@IAEPAUS_DEBRIS@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
-// ?_Ufill@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@IAEXPAUS_shadow_item@C_game@@IABU34@@Z
+// ?_Ufill@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@IAEXPAUai_ghost_actor@@IABU3@@Z
