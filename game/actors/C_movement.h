@@ -6,7 +6,8 @@
 // docs/game-files.md), which the AI's entities use: free functions, __fastcall under /Gr (the human in ecx, the place
 // in edx). PS2 names; the parameters' names are ours.
 
-// Turns the human to look at pos within the time, true while it still turns
-bool HumanLookTo(C_human *human, const S_vector &pos, uint time, bool unknown, bool unknown2);
+// Turns the human to look at pos within the time, true while it still turns: stepping round, or faster; a large turn on
+// the spot unless no_turn
+bool HumanLookTo(C_human *human, const S_vector &pos, uint time, bool step, bool no_turn);
 // Walks the human to pos, true while it is on its way
-bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint unknown, bool unknown2, bool unknown3);
+bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_limit, bool snap, bool straight);

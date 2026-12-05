@@ -127,9 +127,9 @@
 0x00409210  100.00%   C_actor::GetMaterialID
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
-0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
-0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
-0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
+0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
+0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
+0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
 0x00409360  missing   $CRT_CPP_Initializer(9)
 0x00409390  stub      C_airplane::C_airplane
 0x00409500  100.00%   C_airplane::`scalar deleting destructor'
@@ -501,22 +501,22 @@
 0x00443870  100.00%   C_drop_in_weapon::GameInit
 0x00443950  100.00%   C_drop_in_weapon::GameDone
 0x00443a00  missing   $CRT_CPP_Initializer(33)
-0x00443a30  stub      C_DropOut::C_DropOut
+0x00443a30  100.00%   C_DropOut::C_DropOut
 0x00443ad0  100.00%   C_DropOut::`scalar deleting destructor'
-0x00443af0  stub      C_DropOut::~C_DropOut
-0x00443b30  stub      C_DropOut::Init
-0x00443d10  stub      C_DropOut::GameInit
-0x00443d30  stub      C_DropOut::GameDone
-0x00443d80  stub      C_DropOut::AI
-0x00443da0  stub      C_DropOut::Update
-0x00443dc0  stub      C_DropOut::ChangeState
-0x00443f30  stub      C_DropOut::InitWheel
-0x00443f40  stub      C_DropOut::InitBox
-0x00443f60  stub      C_DropOut::Collision
-0x00443fa0  stub      C_DropOut::Hit
-0x00443ff0  stub      C_dyn_object::PlayStep
-0x004442a0  stub      C_DropOut::AddToCutscene
-0x004442c0  stub      C_DropOut::RecordKey
+0x00443af0  100.00%   C_DropOut::~C_DropOut
+0x00443b30  100.00%   C_DropOut::Init
+0x00443d10  100.00%   C_DropOut::GameInit
+0x00443d30  100.00%   C_DropOut::GameDone
+0x00443d80  100.00%   C_DropOut::AI
+0x00443da0  100.00%   C_DropOut::Update
+0x00443dc0  100.00%   C_DropOut::ChangeState
+0x00443f30  100.00%   C_DropOut::InitWheel
+0x00443f40  100.00%   C_DropOut::InitBox
+0x00443f60  100.00%   C_DropOut::Collision
+0x00443fa0  100.00%   C_DropOut::Hit
+0x00443ff0  100.00%   C_dyn_object::PlayStep
+0x004442a0  100.00%   C_DropOut::AddToCutscene
+0x004442c0  49.75%    C_DropOut::RecordKey
 0x00444400  missing   $CRT_CPP_Initializer(34)
 0x00444430  100.00%   C_ff_manager::S_envelope::S_envelope
 0x00444440  100.00%   C_ff_manager::S_effect::S_effect
@@ -573,8 +573,8 @@
 0x00445be0  100.00%   C_irenka::Activate
 0x00445da0  100.00%   C_irenka::ZapichameSi
 0x00446000  missing   $CRT_CPP_Initializer(37)
-0x00446030  stub      HumanLookTo
-0x00446470  stub      HumanMoveTo
+0x00446030  100.00%   HumanLookTo
+0x00446470  62.74%    HumanMoveTo
 0x00446ef0  missing   $CRT_CPP_Initializer(38)
 0x00446f20  100.00%   SpreadDir
 0x00447150  100.00%   C_Particle::~C_Particle
@@ -1585,9 +1585,10 @@
 0x004f7b30  100.00%   ai_logs::LooseDistant
 0x004f7cf0  100.00%   std::vector<ai_character_log,std::allocator<ai_character_log> >::insert
 0x004f8000  missing   $CRT_CPP_Initializer(122)
-0x004f8030  stub      ai_manager::TestSpace8RExt
-0x004f8330  stub      ai_manager::RotateVect
-0x004f8390  stub      ai_manager::GetOrientation
+0x004f8030  68.75%    ai_manager::TestSpace8RExt
+0x004f8330  100.00%   ai_manager::RotateVect
+0x004f8390  100.00%   ai_manager::GetOrientation
+0x004f8430  missing   Unknown FUNCTION
 0x004f8460  missing   $CRT_CPP_Initializer(123)
 0x004f8490  100.00%   $CRT_CPP_Initializer(124)
 0x004f84a0  100.00%   $CRT_CPP_Initializer(125)
@@ -2310,14 +2311,14 @@
 0x00566c60  100.00%   std::vector<C_str,std::allocator<C_str> >::insert
 0x00566f00  100.00%   std::_Construct(class C_str *, class C_str const &)
 0x00566f10  missing   $CRT_CPP_Initializer(173)
-0x00566f40  stub      C_actor_shot::C_actor_shot
+0x00566f40  100.00%   C_actor_shot::C_actor_shot
 0x00566f60  100.00%   C_actor_shot::`scalar deleting destructor'
 0x00566f80  100.00%   C_actor_shot::~C_actor_shot
-0x00566f90  stub      C_actor_shot::Init
-0x00566fd0  stub      C_actor_shot::Update
-0x00567330  stub      C_actor_shot::GameInit
-0x005673f0  stub      C_actor_shot::GameDone
-0x00567430  stub      C_actor_shot::SetWeapon
+0x00566f90  100.00%   C_actor_shot::Init
+0x00566fd0  100.00%   C_actor_shot::Update
+0x00567330  100.00%   C_actor_shot::GameInit
+0x005673f0  100.00%   C_actor_shot::GameDone
+0x00567430  100.00%   C_actor_shot::SetWeapon
 0x005674c0  missing   $CRT_CPP_Initializer(174)
 0x005674f0  100.00%   C_box_new::C_box_new
 0x00567510  100.00%   C_box_new::`scalar deleting destructor'
@@ -2512,19 +2513,20 @@
 0x0058e270  100.00%   C_human::Can_Hit_FilterHumanType
 0x0058e2f0  100.00%   std::vector<tDynamicCollObject *,std::allocator<tDynamicCollObject *> >::clear
 0x0058e320  missing   $CRT_CPP_Initializer(181)
-0x0058e350  stub      C_scatter::C_scatter
+0x0058e350  100.00%   C_scatter::C_scatter
 0x0058e3a0  100.00%   C_scatter::`scalar deleting destructor'
-0x0058e3c0  stub      C_scatter::~C_scatter
-0x0058e3f0  stub      C_scatter::Init
-0x0058e420  stub      C_scatter::SaveData
-0x0058e470  stub      C_scatter::LoadData
-0x0058e550  stub      C_scatter::DuplicateFrom
-0x0058e590  stub      C_scatter::GameInit
-0x0058e9d0  stub      C_scatter::GameDone
+0x0058e3c0  100.00%   C_scatter::~C_scatter
+0x0058e3f0  100.00%   C_scatter::Init
+0x0058e420  100.00%   C_scatter::SaveData
+0x0058e470  100.00%   C_scatter::LoadData
+0x0058e550  100.00%   C_scatter::DuplicateFrom
+0x0058e590  67.47%    C_scatter::GameInit
+0x0058e9d0  100.00%   C_scatter::GameDone
 0x0058ea30  100.00%   C_scatter::LineHit
-0x0058ead0  stub      C_scatter::AI
-0x0058eda0  missing   $CRT_CPP_Initializer(182)
-0x0058edb0  missing   $CRT_CPP_Initializer(183)
+0x0058ead0  100.00%   C_scatter::AI
+0x0058eda0  50.00%    $CRT_CPP_Initializer(182)
+0x0058edb0  100.00%   $CRT_CPP_Initializer(183)
+0x0058ee00  100.00%   std::vector<S_scatter_object,std::allocator<S_scatter_object> >::insert
 0x0058f130  missing   $CRT_CPP_Initializer(184)
 0x0058f160  100.00%   SetPlayerNaviPoint
 0x0058f170  100.00%   C_player::C_player

@@ -209,7 +209,7 @@ struct S_item_def
     // 0x50, the number of the fire's animations, gun0%i ... Fire.i3d (C_human::Shooting), GUN_ANIM_*: the corner fire
     // has an animation of its own for GUN_ANIM_THOMPSON (the name is ours)
     int fire_anim;
-    uint unknown_54;                    // 0x54, the sound table's sound of the weapon (NOTE_WEAPON_SOUND)
+    uint sound;                         // 0x54, the weapon's, the sound table's (NOTE_WEAPON_SOUND; the name is ours)
     // 0x58, the weapon's reload sound, one of the sound table's "Reload" group, which C_human::ChangeWeaponModel
     // gives C_human::reload_sound (the name is ours)
     uint reload_sound;

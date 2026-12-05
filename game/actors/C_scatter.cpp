@@ -1,37 +1,28 @@
 // The objects scattered around a frame (PC only, the file's name is ours, after the class; the PC's file is the one
-// at 0x58e350-0x58f15c, docs/game-files.md), which starts with the constructor. Not written yet: the constructor,
-// which C_mission::CreateActor calls, is a stub.
+// at 0x58e350-0x58f15c, docs/game-files.md), which starts with the constructor: copies of the frame's first children
+// that lean back and forth as things push them. Last, after the file's static vector, the vector's insert.
 
 #include "actors/C_scatter.h"
 
 #include "collision/g_c_glob.h"
+#include "C_chunk.h"
+#include "Main.h"
 
-#include "stub.h"
+#include <stdlib.h>
+#include <string.h>
 
-// One of the scattered objects (0x74 bytes, the elements of the scatter's vector at 0x74; the names are ours, by what
-// AI does with them): its collision, whose owner is the scatter (DYNCOLL_UNKNOWN_47), then how its frame leans. AI moves
-// dir by the force and by its last move, sets the frame's direction by it, and makes the force the spring's pull back to
-// upright; a line's hit adds a push to the force (LineHit).
-struct S_scatter_object
-{
-    tDynamicCollObject coll;            // 0x0
-    S_vector dir;                       // 0x48, the up direction the frame leans to, its y kept 1 (a guess)
-    S_vector last_dir;                  // 0x54, the one before AI's last move (a guess)
-    S_vector force;                     // 0x60
-    float stiffness;                    // 0x6c, the spring's, random from the creation (a guess)
-    I3D_frame *frame;                   // 0x70, the copy of the frame's object
-};
-
-// STUB: GAME 0x58e350
+// FUNCTION: GAME 0x58e350
 C_scatter::C_scatter()
 {
-    StubLog("C_scatter::C_scatter");
+    type = ACTOR_SCATTER;
+    radius = 1.0f;
+    for (int i = 0; i < SCATTER_MODELS; i++)
+        counts[i] = 0;
 }
 
-// STUB: GAME 0x58e3c0
+// FUNCTION: GAME 0x58e3c0
 C_scatter::~C_scatter()
 {
-    StubLog("C_scatter::~C_scatter");
 }
 
 // The linker's folded copy (0x4aa490)
@@ -46,46 +37,120 @@ bool C_scatter::SaveGameLoad(void **buf)
     return true;
 }
 
-// STUB: GAME 0x58e3f0
+// Only a model can be a scatter
+// FUNCTION: GAME 0x58e3f0
 bool C_scatter::Init(I3D_frame *frm)
 {
-    StubLog("C_scatter::Init");
-    return C_actor::Init(frm);
+    if (!frm)
+        return false;
+    if (frm->GetType() != FRAME_MODEL)
+        return false;
+    return C_actor::Init(frm) ? true : false;
 }
 
-// STUB: GAME 0x58e420
+// The mission's data: the radius, then the numbers
+// FUNCTION: GAME 0x58e420
 bool C_scatter::SaveData(C_chunk *chunk)
 {
-    StubLog("C_scatter::SaveData");
-    return C_actor::SaveData(chunk);
+    chunk->Write(&radius, sizeof(radius));
+    chunk->Write(counts, sizeof(counts));
+    return true;
 }
 
-// STUB: GAME 0x58e470
+// FUNCTION: GAME 0x58e470
 bool C_scatter::LoadData(C_chunk *chunk)
 {
-    StubLog("C_scatter::LoadData");
-    return C_actor::LoadData(chunk);
+    chunk->Read(&radius, sizeof(radius));
+    chunk->Read(counts, sizeof(counts));
+    return true;
 }
 
-// STUB: GAME 0x58e550
+// FUNCTION: GAME 0x58e550
 void C_scatter::DuplicateFrom(C_actor *act)
 {
-    StubLog("C_scatter::DuplicateFrom");
     C_actor::DuplicateFrom(act);
+    C_scatter *scatter = (C_scatter *)act;
+    radius = scatter->radius;
+    for (int i = 0; i < SCATTER_MODELS; i++)
+        counts[i] = scatter->counts[i];
 }
 
-// STUB: GAME 0x58e590
+// The objects of each of the frame's first children that is a visual, the child itself the first, put at random within
+// the radius around the frame, on the ground (a line from a metre above to a metre below), each with a random
+// stiffness and a collision sphere
+// FUNCTION: GAME 0x58e590
 void C_scatter::GameInit()
 {
-    StubLog("C_scatter::GameInit");
+    S_scatter_object obj;
     C_actor::GameInit();
+    unknown_65 = true;
+    frame->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
+    frame->Update();
+    memset(&obj, 0, sizeof(obj));
+    I3D_frame *models[SCATTER_MODELS];
+    uint i;
+    for (i = 0; i < SCATTER_MODELS; i++)
+    {
+        models[i] = NULL;
+        if (counts[i] && i < (uint)frame->NumChildren() && frame->GetChild(i)->GetType() == FRAME_VISUAL)
+            models[i] = frame->GetChild(i);
+    }
+    for (i = 0; i < SCATTER_MODELS; i++)
+    {
+        if (counts[i])
+        {
+            I3D_frame *model = models[i];
+            if (model)
+            {
+                obj.frame = model;
+                model->m_RefCount++;
+                obj.dir = S_vector(0.0f, 0.0f, 0.0f);
+                obj.last_dir = S_vector(0.0f, 0.0f, 0.0f);
+                obj.force = S_vector(0.0f, 0.0f, 0.0f);
+                objects.push_back(obj);
+                for (uint j = 1; j < counts[i]; j++)
+                {
+                    obj.frame = driver->CreateVisual(I3D_VISUAL_OBJECT);
+                    obj.frame->Duplicate(model);
+                    obj.frame->LinkTo(frame, 0);
+                    objects.push_back(obj);
+                }
+            }
+        }
+    }
+    for (S_scatter_object *o = objects.begin(); o < objects.end(); o++)
+    {
+        float angle = rand() * (2.0f * PI / RAND_MAX);
+        float dist = (float)sqrt(rand() * (1.0f / RAND_MAX)) * radius;
+        S_vector pos;
+        pos = S_vector((float)(sin(angle) * dist), 0.0f, (float)(cos(angle) * dist));
+        pos += frame->GetWorldPos();
+        gifCollision.TestLineV(S_vector(pos.x, pos.y + 1.0f, pos.z), S_vector(0.0f, -2.0f, 0.0f), &pos, NULL, 0, 0);
+        pos -= frame->GetWorldPos();
+        o->frame->SetPos(pos);
+        o->frame->Update();
+        o->stiffness = rand() * (2.0f / RAND_MAX) + .25f;
+        o->coll.type = DYNCOLL_SCATTER;
+        o->coll.owner = this;
+        const S_vector &center = o->frame->GetWorldPos();
+        ((I3D_bsphere &)o->coll.bsphere).pos = S_vector(center.x, center.y + .2f, center.z);
+        ((I3D_bsphere &)o->coll.bsphere).radius = .4f;
+        gifCollision.DynInsert(&o->coll);
+        C_actor::DebustizeFrame(o->frame);
+    }
 }
 
-// STUB: GAME 0x58e9d0
+// The objects' collisions taken out and their frames given back
+// FUNCTION: GAME 0x58e9d0
 void C_scatter::GameDone()
 {
-    StubLog("C_scatter::GameDone");
     C_actor::GameDone();
+    for (S_scatter_object *o = objects.begin(); o < objects.end(); o++)
+    {
+        gifCollision.DynErase(&o->coll);
+        o->frame->Release();
+    }
+    objects.clear();
 }
 
 // A line test hit one of the objects (LineInDynamicsInnerDyn's): the line's direction in x and z, times 100, pushes it,
@@ -111,9 +176,30 @@ void C_scatter::LineHit(tDynamicCollObject *obj, tCLineParam &p)
     }
 }
 
-// STUB: GAME 0x58ead0
+// Each object leans by its force and its last move (damped), the force the spring's pull back to upright, and its
+// frame turns to the lean
+// FUNCTION: GAME 0x58ead0
 void C_scatter::AI(uint time)
 {
-    StubLog("C_scatter::AI");
-    C_actor::AI(time);
+    float dt = time * .001f;
+    for (S_scatter_object *o = objects.begin(); o < objects.end(); o++)
+    {
+        S_vector prev = o->dir;
+        o->dir += (o->dir - o->last_dir) * .93f + o->force * dt * dt;
+        o->last_dir = prev;
+        o->force = -o->dir * 20.0f * o->stiffness;
+        o->dir.y = 1.0f;
+        S_vector up = o->dir;
+        up.y = 1.0f;
+        S_vector forward, right;
+        forward = up.Cross(S_vector(0.0f, 0.0f, 1.0f));
+        right = forward.Cross(up);
+        o->frame->SetDir1(right, up);
+        o->frame->Update();
+    }
 }
+
+// The file's static vector, which nothing uses: its $E pair and destructor are at 0x58eda0-0x58ede0 (its element type
+// is a guess)
+// GLOBAL: GAME 0x647878
+static std::vector<S_scatter_object> unknown_647878;

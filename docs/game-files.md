@@ -50,11 +50,11 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 15 | `439240–43bd8c` | 0x2b4c | `C_door.cpp` | whole | constructor `439290` (vtable `623b20`), after `439240`, file 14's: a copy of the precompiled headers' inline functions that `/YX` puts after a file's marker. `43bce0` and `43bd30` are `I3D.h`'s `SetRot` and `GetHRBoundVolume(I3D_bvolume &)`, deferred by `/YX` |
 | 16 | `43bd90–4435ac` | 0x781c | `C_driver.cpp` | whole | the cars' AI driver, PS2's file in PS2's order: constructor `43bd90` first, `Tick` (`43c4f0`) and its helpers, the path's `size()` (`4431a0`) and `insert(P, n, x)` with its helpers (`4431d0`–`443573`) last |
 | 17 | `4435b0–443a2c` | 0x47c | `C_drop_in_weapon.cpp` | whole | the weapons put down: constructor `4435b0` first |
-| 18 | `443a30–44442c` | 0x9fc | `C_DropOut.cpp` | stubs | PS2's file after `C_drop_in_weapon.cpp`: the parts that fall off the cars, constructor `443a30` (vtable `623cc0`) first |
+| 18 | `443a30–44442c` | 0x9fc | `C_DropOut.cpp` | whole | PS2's file after `C_drop_in_weapon.cpp`: the parts that fall off the cars, constructor `443a30` (vtable `623cc0`) first; `PlayStep` (`443ff0`, PC only) is `C_dyn_object`'s too, folded |
 | 19 | `444430–44525c` | 0xe2c | `C_ff_manager.cpp`? | whole | the force feedback: its effects' classes first (`S_effect`'s constructor `444440`, vtables `623d58`–`623d68`), then Main.cpp's `ff_manager` (constructor `444630`) |
 | 20 | `445260–44584c` | 0x5ec | `C_grenade.cpp` | whole | constructor `445260` (vtable `623d70`) first |
 | 21 | `445850–44602c` | 0x7dc | `C_irenka.cpp` | whole | the road blocks' spike strips, PS2's file with the PC's `Activate` after `Deactivate`: constructor `445850` (vtable `623e08`) first |
-| 22 | `446030–446f1c` | 0xeec | `C_movement.cpp`? | stubs | PS2's file in this place if the order holds: quaternions, the frames' world matrices and the humans' movement |
+| 22 | `446030–446f1c` | 0xeec | `C_movement.cpp`? | whole | PS2's file in this place if the order holds: the humans' movement, `HumanLookTo` (`446030`) and `HumanMoveTo` (`446470`) in PS2's order |
 | 23 | `446f20–44856c` | 0x164c | `C_Particle.cpp`? | whole | the effects' particles (the class's name is PS2's) |
 | 24 | `448570–448efc` | 0x98c | `C_ParticleEmitter.cpp`? | whole | the effects' emitters: the destructor `448570` first |
 | 25 | `448f00–44b4cc` | 0x25cc | `C_effects.cpp` (ours) | whole | the effects of `tables\effects.tbl` (PC only), where PS2's C_ParticleManager.cpp sorts: the initializers of the free lists first |
@@ -83,7 +83,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 48 | `4f5dc0–4f6a2c` | 0xc6c | `console.cpp`? | whole | the console and its font (editfont.bmp, fnt_matrix.bin), PS2's functions in PS2's order |
 | 49 | `4f6a30–4f6a5c` | 0x2c |  |  |  |
 | 50 | `4f6a60–4f802c` | 0x15cc | `jp_ai_actor_history.cpp` | whole | what the AI's entities remember of the other characters, `ai_logs` and `ai_character_log`, PS2's functions in PS2's order: `NewContact` `4f6a60` first, the vector's insert `4f7cf0` last |
-| 51 | `4f8030–4f848c` | 0x45c | `jp_ai_checkbuild.cpp`? | stubs | PS2's order |
+| 51 | `4f8030–4f848c` | 0x45c | `jp_ai_checkbuild.cpp`? | whole | PS2's first three functions in PS2's order (`TestSpace8RExt`, `RotateVect`, `GetOrientation`; PS2's others are in file 52's range), then `I3d_math.h`'s game-only `operator*(float, S_vector)` (`4f8430`), kept out of line by code the linker dropped |
 | 52 | `4f8490–5053fc` | 0xcf6c | `jp_ai_checkpoints.cpp` | whole | PS2's file in PS2's order: `ai_wayfind`'s searches and `ai_path`'s walking. First the initializers of `Dir8TableN`, `Dir8Table` (file 51 reads these) and `UP`, then what PS2 has at the end of its jp_ai_checkbuild.cpp (`GetBoundPoints2D` `4f86e0`, the `fx*` callbacks, `ai_check_desc`'s unpacking); PS2's `isInBound` and `ai_path`'s `operator new` and `delete` aren't on the PC; the path's vectors' helpers last (`504d60`–`5053c3`) |
 | 53 | `505400–53038c` | 0x2af8c | `jp_ai_entity.cpp` | whole | the AI's humans, `C_entity`: constructor `5071a0` (vtable `625090`); its senses, logs, character, fights, talk and jobs |
 | 54 | `530390–53857c` | 0x81ec | `jp_ai_groups.cpp`? | whole | the AI's groups, following and fights, PS2's functions in PS2's order |
@@ -110,13 +110,13 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 75 | `564890–56615c` | 0x18cc | `VE_Debris.cpp`? | part | `C_Debris`, `C_game`'s `+0x240` |
 | 76 | `566160–5661ec` | 0x8c | `WinMain.cpp` (ours) | whole | only `WinMain` (`566160`) |
 | 77 | `5661f0–566f3c` | 0xd4c | `Winstuff.cpp`? | whole | the start-up's Windows helpers: the CD check (`566440`), the drive search, then the caches' `AddDir` |
-| 78 | `566f40–5674ec` | 0x5ac | `C_actor_shot.cpp` | part | constructor `566f40` (vtable `625458`) first |
+| 78 | `566f40–5674ec` | 0x5ac | `C_actor_shot.cpp` | whole | PS2's file in PS2's order: constructor `566f40` (vtable `625458`) first; its `AddToCutscene` and `PlayRecord` are among C_actor.cpp's |
 | 79 | `5674f0–567cec` | 0x7fc | `C_box_new.cpp` | whole | the scene's physical boxes and wheels: constructor `5674f0` (vtable `6254f0`, a `C_PhThing`) first |
 | 80 | `567cf0–56ad9c` | 0x30ac | `C_bridge.cpp` | whole | PS2's file, in PS2's order: the drawbridges and the steamships they open for, constructor `567d10` (vtable `625588`); first `uzly`'s empty initializer, last the `S_BridgeCol` vector's `insert` and copy (`56aa10`, `56ad40`). Its `.bss` is in the reverse of PS2's definition order, as another file's precompiled header (`/Yu`) gives |
 | 81 | `56ada0–56adcc` | 0x2c |  |  |  |
 | 82 | `56add0–56b17c` | 0x3ac | `c_clock.cpp` | whole | `C_clock`: constructor `56add0` (vtable `625648`) first |
 | 83 | `56b180–58e34c` | 0x231cc | `C_human.cpp` | whole | `C_human`, the base of `C_player` and `C_entity`: constructor `56efd0` |
-| 84 | `58e350–58f15c` | 0xe0c | `C_scatter.cpp` (ours) | part | a PC only actor (type 0x1d): constructor `58e350` (vtable `6257d0`) first |
+| 84 | `58e350–58f15c` | 0xe0c | `C_scatter.cpp` (ours) | whole | a PC only actor (type 0x1d): constructor `58e350` (vtable `6257d0`) first, then after `AI` a static vector's initializer (`58eda0`, the vector at `647878`) and `vector<S_scatter_object>::insert(P, n, x)` (`58ee00`) |
 | 85 | `58f160–5961fc` | 0x709c | `C_player.cpp` | whole | `C_player`: constructor `58f170` (vtable `625878`) |
 | 86 | `596200–59641c` | 0x21c | `c_racecam.cpp` | whole | constructor `596200` (vtable `625950`) first |
 | 87 | `596420–5983dc` | 0x1fbc | `C_rail_generator.cpp` | whole | the trams and trains, their tracks and passengers, in PS2's order: the four static vectors' initializers (`actor_persons`, `rail_tracks`, `actor_tram`, `actor_metro`) first, constructor `596620` (vtable `6259e8`) |

@@ -2,6 +2,17 @@
 
 #include "actors/C_actor.h"
 
+// An object's record of a cutscene (AddToCutscene gives 0x28 bytes for the first two types, 0x30 for the third; the
+// names are ours): what PlayStep reads, where the frame was at the time
+struct S_dyn_object_record
+{
+    int time;                           // 0x0, S_cutscene_record's
+    int type;                           // 0x4
+    S_vector pos;                       // 0x8, the frame's position
+    S_quat rot;                         // 0x14, its rotation
+    uchar unknown_24[4];                // 0x24
+};
+
 // The objects of dynamic parts (PC only, the name is ours: it takes its model's frames named dynA, dynB and dynS,
 // a part of 0xc8 bytes each from 0x130 on), 0xc9c bytes. Only the constructor so far, which C_mission::CreateActor
 // calls for ACTOR_DYN_OBJECT.
@@ -15,7 +26,7 @@ public:
     // linker's folded constant functions and those that only call the base's
     virtual int RecordKey(int a);
     virtual void PlayRecord(int a);
-    virtual void PlayStep(int a);
+    virtual void PlayStep(int time);
     virtual S_vector GetRecordPos(int a);
     virtual S_quat GetRecordRot(int a);
     virtual bool AddToCutscene();

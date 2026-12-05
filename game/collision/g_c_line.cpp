@@ -181,7 +181,7 @@ bool g_collision::LineInDynamicsInnerDyn(tCLineParam &p)
                     continue;
                 switch ((*it)->type & 0xff)
                 {
-                case DYNCOLL_UNKNOWN_47:
+                case DYNCOLL_SCATTER:
                     if ((*it)->owner->type == ACTOR_SCATTER)
                         ((C_scatter *)(*it)->owner)->LineHit(*it, p);
                     break;

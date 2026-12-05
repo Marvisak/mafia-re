@@ -108,7 +108,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     continue;
                 switch ((*it)->type & 0xff)
                 {
-                case DYNCOLL_UNKNOWN_47:
+                case DYNCOLL_SCATTER:
                     if (push_scatter && (*it)->owner->type == ACTOR_SCATTER)
                         ((C_scatter *)(*it)->owner)->LineHit(*it, (tCLineParam &)p);
                     break;

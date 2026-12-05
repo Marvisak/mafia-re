@@ -4,6 +4,8 @@
 
 #include "actors/C_dyn_object.h"
 
+#include "mission/C_recorder.h"
+#include "mission/Mission.h"
 #include "stub.h"
 
 // STUB: GAME 0x413f30
@@ -119,11 +121,33 @@ S_quat C_dyn_object::GetRecordRot(int a)
     return C_actor::GetRecordRot(a);
 }
 
-// STUB: GAME 0x443ff0
-void C_dyn_object::PlayStep(int a)
+// Plays the records for a step of the time: the frame between the current record and the next by the cutscene's
+// time, moved along the line and slerped, in its sector. The linker folded it with C_DropOut's, the same code.
+// FUNCTION: GAME 0x443ff0 FOLDED
+void C_dyn_object::PlayStep(int time)
 {
-    StubLog("C_dyn_object::PlayStep");
-    C_actor::PlayStep(a);
+    S_dyn_object_record *rec = (S_dyn_object_record *)records->cur;
+    S_dyn_object_record *next = (S_dyn_object_record *)records->next;
+    if (cutscene.scaled_time <= rec->time)
+    {
+        frame->SetPos(rec->pos);
+        frame->SetRot(rec->rot);
+    }
+    else if (next != rec && cutscene.scaled_time <= next->time)
+    {
+        double f = (double)(cutscene.scaled_time - rec->time) / (next->time - rec->time);
+        frame->SetPos(rec->pos * (1.0 - f) + next->pos * f);
+        S_quat rot = rec->rot;
+        rot = rot.Slerp(next->rot, f, true);
+        frame->SetRot(rot);
+    }
+    else
+    {
+        frame->SetPos(next->pos);
+        frame->SetRot(next->rot);
+    }
+    frame->Update();
+    act_mission->scene->SetFrameSector(frame);
 }
 
 // The linker's folded empty function of the out-of-line kind (0x4ab130)

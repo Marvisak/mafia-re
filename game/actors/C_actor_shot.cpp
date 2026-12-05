@@ -1,15 +1,22 @@
 // PS2's C_actor_shot (PS2 C_actor_shot.cpp; the PC's file is the one at 0x566f40-0x5674ec, docs/game-files.md),
-// which starts with the constructor. Not written yet: the constructor, which C_mission::CreateActor calls, is a
-// stub.
+// which starts with the constructor: a frame that shoots a weapon for the scripts and the cutscenes. Its
+// AddToCutscene and PlayRecord are among C_actor.cpp's functions.
 
 #include "actors/C_actor_shot.h"
 
+#include "g_material.h"
+#include "mission/C_effects.h"
+#include "mission/Mission.h"
+#include "mission/game.h"
 #include "stub.h"
+#include "tools.h"
 
-// STUB: GAME 0x566f40
+#include <stdlib.h>
+
+// FUNCTION: GAME 0x566f40
 C_actor_shot::C_actor_shot()
 {
-    StubLog("C_actor_shot::C_actor_shot");
+    type = ACTOR_ACTOR_SHOT;
 }
 
 // Declared, empty: it stores the vtable again before the base's
@@ -50,32 +57,90 @@ void C_actor_shot::NetDirect(uint time)
 {
 }
 
-// STUB: GAME 0x566f90
+// FUNCTION: GAME 0x566f90
 bool C_actor_shot::Init(I3D_frame *frm)
 {
-    StubLog("C_actor_shot::Init");
-    return C_actor::Init(frm);
+    if (!frm)
+        return false;
+    if (!C_actor::Init(frm))
+        return false;
+    particle = -1;
+    return true;
 }
 
-// STUB: GAME 0x566fd0
+// While the shooting is on (a record's, or the mission's) and the shot's time is up (summed from the weapon's fire
+// steps but the reload's): the sound started over (or on), a light at the frame, and a shot along the frame's
+// direction or, for a weapon that doesn't shoot, its muzzle's particle
+// FUNCTION: GAME 0x566fd0
 void C_actor_shot::Update(uint time)
 {
-    StubLog("C_actor_shot::Update");
-    C_actor::Update(time);
+    if (!firing || !frame)
+        return;
+    if (shot_time < 0)
+    {
+        S_fire_action *fire = gameItemTable[weapon].fire;
+        shot_time = 0;
+        for (int i = 0; fire[i].action != FIRE_ACTION_END; i++)
+        {
+            if (fire[i].action != FIRE_ACTION_RELOAD)
+                shot_time += fire[i].time;
+        }
+        if (sound)
+        {
+            if (sound->IsPlaying(false))
+                sound->SetCurrTime(0);
+            else
+                sound->SetOn(true, true);
+        }
+        S_vector pos = frame->GetWorldPos();
+        act_mission->game->AddShootLight(pos, 7.0f, 50, 0);
+        if (shoots)
+        {
+            S_vector shot_dir = frame->GetWorldDir();
+            S_item_def *item = &gameItemTable[weapon];
+            shot_dir *= item->range;
+            int shots = (item->flags & ITEMF_CLOSE_RANGE) ? 10 : 1;
+            act_mission->game->NewShoot(NULL, pos, shot_dir, item->power, muzzle, frame, shots);
+        }
+        else if (muzzle > 0)
+            act_mission->effects->CreateParticle(muzzle, S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 1.0f), 0,
+                frame);
+    }
+    else
+        shot_time -= time;
 }
 
-// STUB: GAME 0x567330
+// FUNCTION: GAME 0x567330
 void C_actor_shot::GameInit()
 {
-    StubLog("C_actor_shot::GameInit");
     C_actor::GameInit();
+    firing = false;
+    weapon = -1;
+    shot_time = -1;
+    sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
+    if (sound)
+    {
+        sound->SetOn(false);
+        sound->SetPos(S_vector(0.0f, 0.0f, 0.0f));
+        sound->LinkTo(frame, 0);
+        sound->Update();
+    }
+    SetWeapon(0);
+    unknown_65 = true;
 }
 
-// STUB: GAME 0x5673f0
+// FUNCTION: GAME 0x5673f0
 void C_actor_shot::GameDone()
 {
-    StubLog("C_actor_shot::GameDone");
     C_actor::GameDone();
+    if (sound)
+    {
+        sound->SetOn(false);
+        sound->Release();
+        sound = NULL;
+    }
+    if (particle >= 0)
+        act_mission->effects->DestroyParticle(particle);
 }
 
 // The linker's folded copy of the out-of-line kind (0x4aa430)
@@ -84,8 +149,21 @@ int C_actor_shot::SaveGameGetSize()
     return 0;
 }
 
-// STUB: GAME 0x567430
-void C_actor_shot::SetWeapon(int weapon)
+// FUNCTION: GAME 0x567430
+void C_actor_shot::SetWeapon(int new_weapon)
 {
-    StubLog("C_actor_shot::SetWeapon");
+    if (weapon == new_weapon)
+        return;
+    weapon = new_weapon;
+    if (sound)
+    {
+        sound->SetOn(false);
+        sound_table.ConstructSound(sound, gameItemTable[weapon].sound);
+    }
+    if (frame)
+    {
+        muzzle = atoi(frame->GetProperty());
+        if (act_mission->game->night_mission)
+            muzzle++;
+    }
 }

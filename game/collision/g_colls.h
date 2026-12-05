@@ -71,8 +71,8 @@ struct tgcPanak2;
 // The tracks' (C_game::CreateTrackEffect's, by value): the blood's, which the humans' steps through take blood from
 #define DYNCOLL_UNKNOWN_48 0x48
 // The scattered objects' (C_scatter's, the scatter their owner): LineInDynamicsInnerDyn passes a line's hit to
-// the owner's LineHit (by value)
-#define DYNCOLL_UNKNOWN_47 0x47
+// the owner's LineHit (the name is ours)
+#define DYNCOLL_SCATTER 0x47
 // The bit every moving object's type has (0x40 to 0x48; not the vehicles' cylinder, 0x84), tested as a bit where
 // DYNCOLL_UNKNOWN_40 is the oriented box's whole type of the same value: TestSphereInVehicle asks the next test's
 // callback about a hit object with it (the name is ours)

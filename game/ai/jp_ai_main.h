@@ -343,9 +343,9 @@ public:
     ai_sight_manager sight;             // 0x110 (PS2 0x118)
 
     // PS2's ai_check_builder's methods, whose object the PC's takes at AIManager's start (PS2 names; the parameters'
-    // names are ours): the directions of Dir8TableN around pos that are blocked within range (a bit each; the third
-    // parameter receives a float), v turned by the angle, and the direction's number
-    uint TestSpace8RExt(S_vector &pos, float range, float *unknown);  // 0x4f8030
+    // names are ours): the directions of Dir8TableN around pos with room within range (a bit each; the threshold of
+    // room into the third parameter), v turned about the y axis by the angle, and the direction's number
+    uint TestSpace8RExt(S_vector &pos, float range, float *threshold);  // 0x4f8030
     void RotateVect(S_vector &v, float angle);  // 0x4f8330
     uint GetOrientation(S_vector &dir); // 0x4f8390
 };

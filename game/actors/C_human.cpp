@@ -934,7 +934,7 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
             else
                 human->weapon_sound->SetPos(S_vector(0.0f, 1.3f, 1.0f));
             human->weapon_sound->Update();
-            sound_table.ConstructSound(human->weapon_sound, human->inventory.GetWeaponInRightHand()->unknown_54);
+            sound_table.ConstructSound(human->weapon_sound, human->inventory.GetWeaponInRightHand()->sound);
             human->weapon_sound->SetOn(true, true);
         }
         break;
@@ -5826,7 +5826,7 @@ void C_human::ChangeWeaponModel()
     if (weapon_sound)
     {
         weapon_sound->SetOn(false);
-        sound_table.ConstructSound(weapon_sound, item->unknown_54);
+        sound_table.ConstructSound(weapon_sound, item->sound);
     }
     if (reload_sound)
     {

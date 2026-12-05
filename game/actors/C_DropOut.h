@@ -28,19 +28,37 @@ typedef S_THING_WHEEL S_DROPOUT_WHEEL;
 #define DROPOUT_SOUND_LIGHT 13
 #define DROPOUT_SOUND_HEAVY 7
 
+// A part's record of a cutscene (AddToCutscene gives the same size for its three types; the names are ours), 0x24
+// bytes: where the frame was at the time
+struct S_dropout_record
+{
+    int time;                           // 0x0, S_cutscene_record's
+    int type;                           // 0x4, DROPOUT_REC_TYPE
+    S_vector pos;                       // 0x8, the frame's position
+    S_quat rot;                         // 0x14, its rotation
+};
+
+// The only type RecordKey records (the name is ours)
+#define DROPOUT_REC_TYPE 1
+// RecordKey records a part at rest at most this often, in ms (the name is ours)
+#define DROPOUT_REC_REST_TIME 200
+// The parts at rest that stay in the world (the arena's size; the name is ours): one more makes the oldest leave
+#define DROPOUT_ARENA_SIZE 15
+
 // A part that fell off a car (PS2 C_DropOut, C_DropOut.cpp; ACTOR_DROP_OUT), 0x394 bytes: a physical thing the car's
-// wheels, bumpers, lights... turn into, which stays in the world for a while. Its constructor isn't written yet, so its
-// vtable (0x623cc0) has no marker; the overrides are stubs.
+// wheels, bumpers, lights... turn into, which stays in the world while it moves and, at rest, until DROPOUT_ARENA_SIZE
+// newer parts have come to rest.
+// VTABLE: GAME 0x623cc0
 class C_DropOut : public C_PhThing
 {
 public:
     C_DropOut();
     virtual ~C_DropOut();
     // The vtable's overrides (the slots' names are C_actor's)
-    virtual int RecordKey(int a);
+    virtual int RecordKey(int time);
     // The linker's folded empty function of the out-of-line kind (0x4ab130)
     virtual void PlayRecord(int a);
-    virtual void PlayStep(int a);
+    virtual void PlayStep(int time);
     virtual bool AddToCutscene();
     virtual void AI(uint time);
     virtual void Update(uint time);
@@ -57,7 +75,17 @@ public:
     void InitBox(S_DROPOUT_BOX *box);
 
     int kind;                           // 0x38c, the box's (the name is a guess)
-    int unknown_390;                    // 0x390
+    // 0x390, false from GameInit: AI, Update, Collision and Hit take the part out of the game (ACTSTATE_NONE) where it
+    // is set. PS2's ChangeState set it once the part came to rest and faded it out (C_game::AddDeathHumanFade); the
+    // PC's never sets it (the name is ours).
+    bool fading;
+
+    // The parts at rest, oldest first (PS2 names): the array the first part's constructor allocates and the last
+    // one's destructor frees, its size, the count in it, and the parts that exist
+    static C_DropOut **arena;
+    static int arena_size;
+    static int arena_last;
+    static int dropout_count;
 };
 
 // SYNTHETIC: GAME 0x443ad0

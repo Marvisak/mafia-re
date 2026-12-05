@@ -1188,7 +1188,7 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
 #define NOTE_WEAPON_TO_LEFT_HAND 0x20   // out of it into the left hand
 #define NOTE_WEAPON_TO_RIGHT_HAND 0x21  // into the right hand
 #define NOTE_CHANGE_WEAPON 0x24         // ChangeWeaponModel while changing_weapon is set
-#define NOTE_WEAPON_SOUND 0x28          // the weapon's sound (S_item_def::unknown_54)
+#define NOTE_WEAPON_SOUND 0x28          // the weapon's sound (S_item_def::sound)
 #define NOTE_THROW 0x29                 // the grenade or the Molotov cocktail thrown
 #define NOTE_STAGE_BLEND_END 0x35       // the animation machine's stage blend (blend) to its end (a guess)
 #define NOTE_CAR_SIT 0x50               // SOUND_CAR_SIT, or SOUND_SPORTCAR_SIT in the Formula

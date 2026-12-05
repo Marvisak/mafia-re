@@ -20,16 +20,17 @@ struct S_actor_shot_record
 #define SHOT_REC_WEAPON 0x2000
 #define SHOT_REC_SHOOTS 0x8000
 
-// PS2's C_actor_shot (C_actor_shot.cpp), 0x8c bytes (PS2's 0xa0). Only the constructor so far, which
-// C_mission::CreateActor calls for ACTOR_ACTOR_SHOT.
+// PS2's C_actor_shot (C_actor_shot.cpp), 0x8c bytes (PS2's 0xa0), which C_mission::CreateActor makes for
+// ACTOR_ACTOR_SHOT: a frame that shoots a weapon for the scripts and the cutscenes, its sound, light and shots or its
+// muzzle's particle.
 // VTABLE: GAME 0x625458
 class C_actor_shot : public C_actor
 {
 public:
     C_actor_shot();
     virtual ~C_actor_shot();
-    // The vtable's other overrides (the slots' names are C_actor's): stubs that log and run the base's, but the
-    // linker's folded constant functions and those that only call the base's
+    // The vtable's other overrides (the slots' names are C_actor's): GetRecordPos and GetRecordRot stubs that log and
+    // run the base's (C_dyn_object's, folded), the rest written or the linker's folded constant functions
     virtual void PlayRecord(int a);
     virtual void PlayStep(int a) {}
     virtual bool PlaceAtTime(int a);
@@ -52,13 +53,17 @@ public:
     virtual void GameInit();
     virtual void GameDone();
     // The weapon the shots are of, an item (gameItemTable): its sound, and the frame's name's count (PS2 name)
-    void SetWeapon(int weapon);
+    void SetWeapon(int new_weapon);
 
-    uchar unknown_70[8];                // 0x70
+    // 0x70, the weapon's sound, which GameInit makes, linked to the frame (the name is ours)
+    I3D_sound *sound;
+    int weapon;                         // 0x74, an item of gameItemTable (SetWeapon's; -1 from GameInit)
     // 0x78, -1 (GameInit, PlayRecord) has Update start a shot, the item's times summed (the name is a guess)
     int shot_time;
     bool firing;                        // 0x7c, Update does nothing without it (the name is a guess)
-    uchar unknown_7d[7];                // 0x7d
+    // 0x80, the shot's particle: the number in the name of the weapon model's muzzle frame (C_human's muzzle), one
+    // more for a night mission (SetWeapon)
+    int muzzle;
     bool shoots;                        // 0x84, Update fires C_game::NewShoot (the name is a guess)
     // 0x88, the record's particle (CreateParticle's number), -1 from Init and for none (the name is ours)
     int particle;
