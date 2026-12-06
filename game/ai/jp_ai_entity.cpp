@@ -1059,9 +1059,9 @@ bool C_entity::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
             if (unknown_f4c == 2) {
                 int number = unknown_f54;
                 ai_police_action *action = AIManager.police.MamCisloDejAkci(number);
-                if (action && action->unknown_60 == act) {
+                if (action && action->suspect == act) {
                     AIManager.police.PanoveKokotPremistujePrdel(act, NULL, true);
-                    C_actor *target = action->unknown_60;
+                    C_actor *target = action->suspect;
                     AIManager.police.PlukovnikuRadsiHoSejmemNebudemSeSrat(target);
                     return true;
                 }
@@ -1090,7 +1090,7 @@ bool C_entity::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
             if (unknown_f4c == 2) {
                 int number = unknown_f54;
                 ai_police_action *action = AIManager.police.MamCisloDejAkci(number);
-                if (action && action->unknown_60 == owner) {
+                if (action && action->suspect == owner) {
                     AIManager.police.PanoveKokotPremistujePrdel(owner, NULL, true);
                     if (f > 27.3f) {
                         AIManager.police.PlukovnikuRadsiHoZatknemNebudemSeSrat(owner);
@@ -1629,11 +1629,11 @@ void C_entity::AI(uint time)
                 ai_state_flags |= AISTATEF_DISMISSED;
                 return;
             }
-            log = logs.GetLog(act->unknown_60);
+            log = logs.GetLog(act->suspect);
             if (log)
             {
-                C_car *other = act->unknown_60->GetCar();
-                if ((!other && act->unknown_68) || other == act->unknown_64)
+                C_car *other = act->suspect->GetCar();
+                if ((!other && act->on_foot) || other == act->suspect_car)
                 {
                     FightModesTick(this, log);
                     return;
@@ -1665,7 +1665,7 @@ void C_entity::AI(uint time)
                 ai_state_flags |= AISTATEF_DISMISSED;
                 return;
             }
-            action_manager.NewJob(action_manager.NewFire(act->unknown_60, -1.0f, (script_flags >> 14) & 2, 0));
+            action_manager.NewJob(action_manager.NewFire(act->suspect, -1.0f, (script_flags >> 14) & 2, 0));
             return;
         case 4:
             SensesTick(this);
@@ -1763,11 +1763,11 @@ void C_entity::AI(uint time)
                     return;
                 case 2:
                 case 3:
-                    SpawnPolice(act->unknown_60, 7, 1, 0.0f, act->id);
+                    SpawnPolice(act->suspect, 7, 1, 0.0f, act->id);
                     return;
                 case 4:
                 case 5:
-                    SpawnPolice(act->unknown_60, 7, 0, 0.0f, act->id);
+                    SpawnPolice(act->suspect, 7, 0, 0.0f, act->id);
                     return;
                 case 7:
                     unknown_f44 = 8;
@@ -1804,10 +1804,10 @@ void C_entity::AI(uint time)
                 Event(this, 0xc, NULL);
                 return;
             }
-            if (act_mission->GetGame()->shvestky.JakPicusNaTomJest(act->unknown_60) &&
-                act_mission->GetGame()->game_time - act->unknown_40 < 400)
+            if (act_mission->GetGame()->shvestky.JakPicusNaTomJest(act->suspect) &&
+                act_mission->GetGame()->game_time - act->last_seen < 400)
             {
-                log = logs.GetLog(act->unknown_60);
+                log = logs.GetLog(act->suspect);
                 if (log)
                 {
                     uint now = act_mission->GetGame()->game_time;
@@ -1841,7 +1841,7 @@ void C_entity::AI(uint time)
                     job = action_manager.GetBaseJob();
                     if (!(job && job->type == AIACTION_FIRE))
                         action_manager.NewJob(
-                            action_manager.NewFire(act->unknown_60, 10.0f, (script_flags >> 14) & 2, 0));
+                            action_manager.NewFire(act->suspect, 10.0f, (script_flags >> 14) & 2, 0));
                 }
                 actionsTick(time);
                 talkman.Tick();
@@ -1910,8 +1910,8 @@ void C_entity::AI(uint time)
             act = AIManager.police.MamCisloDejAkci(unknown_f54);
             {
                 uint now = act_mission->GetGame()->game_time;
-                log = logs.GetLog(act->unknown_60);
-                if (log && now - log->seen_time < 3000 && now - act->unknown_40 < 3000)
+                log = logs.GetLog(act->suspect);
+                if (log && now - log->seen_time < 3000 && now - act->last_seen < 3000)
                 {
                     switch (act->state)
                     {
@@ -2361,9 +2361,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             if (police)
             {
                 C_human *tgt = fire->target;
-                if (tgt->GetCar() || !police->unknown_68)
+                if (tgt->GetCar() || !police->on_foot)
                 {
-                    if (tgt->GetCar() != police->unknown_64)
+                    if (tgt->GetCar() != police->suspect_car)
                         visible_ok = false;
                 }
             }
@@ -4148,7 +4148,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             ai_police_action *police_action = AIManager.police.MamCisloDejAkci(unknown_f54);
             if (police_action) {
                 C_human *enemy = p->unknown_40;
-                if ((enemy->GetCar() || !police_action->unknown_68) && enemy->GetCar() != (C_car *)police_action->unknown_64) {
+                if ((enemy->GetCar() || !police_action->on_foot) && enemy->GetCar() != (C_car *)police_action->suspect_car) {
                     Do_Crouched(false);
                     GetFightModes()->PrefferMode(2, -5.0f);
                     GetFightModes()->PrefferMode(1, -5.0f);
@@ -4490,7 +4490,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             ai_police_action *police_action = AIManager.police.MamCisloDejAkci(unknown_f54);
             if (police_action) {
                 C_human *enemy = q->unknown_38;
-                if ((enemy->GetCar() || !police_action->unknown_68) && enemy->GetCar() != (C_car *)police_action->unknown_64) {
+                if ((enemy->GetCar() || !police_action->on_foot) && enemy->GetCar() != (C_car *)police_action->suspect_car) {
                     GetFightModes()->PrefferMode(1, -5.0f);
                     GetFightModes()->PrefferMode(0, 5.0f);
                     GetFightModes()->FinishMode();
@@ -4805,19 +4805,19 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         }
         // A police action that has the target in a car tells the entity where it is
         if (unknown_f4c == 2 && (police = AIManager.police.MamCisloDejAkci(unknown_f54)) != NULL &&
-            (((C_human *)target)->GetCar() || !police->unknown_68) &&
-            ((C_human *)target)->GetCar() != (C_car *)police->unknown_64)
+            (((C_human *)target)->GetCar() || !police->on_foot) &&
+            ((C_human *)target)->GetCar() != (C_car *)police->suspect_car)
         {
             visible_ok = false;
             b_47 = false;
             b_6b = false;
             b_4e = false;
-            p->level_2c = police->unknown_28;
-            if (police->unknown_28)
+            p->level_2c = police->last_pos_time;
+            if (police->last_pos_time)
             {
                 b_4e = true;
-                p->pos_c = police->unknown_0;
-                p->dir_18 = police->unknown_c;
+                p->pos_c = police->last_pos;
+                p->dir_18 = police->last_dir;
             }
         }
         else if (b_47)
@@ -5720,18 +5720,18 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         if (police_action)
         {
             C_human *target = p->target;
-            if ((target->GetCar() || !police_action->unknown_68) && target->GetCar() != police_action->unknown_64)
+            if ((target->GetCar() || !police_action->on_foot) && target->GetCar() != police_action->suspect_car)
             {
                 same_car = false;
                 visible = false;
                 heard = false;
                 sniffed = false;
-                p->smell_level = police_action->unknown_28;
-                if (police_action->unknown_28 > 0)
+                p->smell_level = police_action->last_pos_time;
+                if (police_action->last_pos_time > 0)
                 {
                     sniffed = true;
-                    p->last_pos = police_action->unknown_0;
-                    p->last_dir = police_action->unknown_c;
+                    p->last_pos = police_action->last_pos;
+                    p->last_dir = police_action->last_dir;
                 }
             }
         }
@@ -7498,7 +7498,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
             ai_police_action *police_action = AIManager.police.CoVlastneRobimPlukovniku(this);
             act_mission->GetGame()->GetShvestky()->NabonzovalJsemHo(
-                police_action ? police_action->unknown_60 : act_mission->GetGame()->GetPlayer());
+                police_action ? police_action->suspect : act_mission->GetGame()->GetPlayer());
             p->state = POLICECALL_STATE_HANGUP;
             return 3;
         }
@@ -11582,24 +11582,24 @@ void C_entity::Event(C_actor *act, uint id, void *data)
     case ENTITY_EVENT_DISMISS:
         ai_state_flags |= AISTATEF_DISMISSED;
         break;
-    case ENTITY_EVENT_POLICE_ARREST: {
-        ai_police_action *action = AIManager.police.CoVlastneRobimPlukovniku(this);
-        if (action->state == 7)
-            action->TakZnovuDoToho();
-        if (car)
-            SpawnPolice(action->unknown_60, 3, 0, 0.0f, action->id);
-        else
-            SpawnPolice(action->unknown_60, 2, 0, 0.0f, action->id);
-        break;
-    }
     case ENTITY_EVENT_POLICE_KILL: {
         ai_police_action *action = AIManager.police.CoVlastneRobimPlukovniku(this);
         if (action->state == 7)
             action->TakZnovuDoToho();
         if (car)
-            SpawnPolice(action->unknown_60, 6, 0, 0.0f, action->id);
+            SpawnPolice(action->suspect, 3, 0, 0.0f, action->id);
         else
-            SpawnPolice(action->unknown_60, 7, 0, 0.0f, action->id);
+            SpawnPolice(action->suspect, 2, 0, 0.0f, action->id);
+        break;
+    }
+    case ENTITY_EVENT_POLICE_ARREST: {
+        ai_police_action *action = AIManager.police.CoVlastneRobimPlukovniku(this);
+        if (action->state == 7)
+            action->TakZnovuDoToho();
+        if (car)
+            SpawnPolice(action->suspect, 6, 0, 0.0f, action->id);
+        else
+            SpawnPolice(action->suspect, 7, 0, 0.0f, action->id);
         break;
     }
     case ENTITY_EVENT_POLICE_STATE_5:
@@ -11643,15 +11643,15 @@ void C_entity::Event(C_actor *act, uint id, void *data)
     case ENTITY_EVENT_POLICE_RELEASE:
         if (ai_state == ENTITY_STATE_POLICE) {
             ai_police_action *action = AIManager.police.CoVlastneRobimPlukovniku(this);
-            if (action && data == action->unknown_60)
-                AIManager.police.PlukovnikuRadsiHoSejmemNebudemSeSrat(action->unknown_60);
+            if (action && data == action->suspect)
+                AIManager.police.PlukovnikuRadsiHoSejmemNebudemSeSrat(action->suspect);
         }
         break;
     case ENTITY_EVENT_THROWN_FROM_CAR:
         if (ai_state == ENTITY_STATE_POLICE) {
             ai_police_action *action = AIManager.police.CoVlastneRobimPlukovniku(this);
             if (action) {
-                if (action->state == 7 && action->unknown_60 != act)
+                if (action->state == 7 && action->suspect != act)
                     ai_state_flags &= ~AISTATEF_DISMISSED;
                 else
                     action->flags |= 2;

@@ -1091,7 +1091,7 @@ int GM_SingleRaceResults::OnClick(uint id)
 }
 
 // F2 shows or hides the results (the championship's results' OnKey is this one, folded)
-// FUNCTION: GAME 0x5e6c10
+// FUNCTION: GAME 0x5e6c10 FOLDED
 int GM_SingleRaceResults::OnKey(uchar key, uint)
 {
     if (key == DIK_F2)
@@ -1714,7 +1714,8 @@ int GM_ChampionshipResults::OnClick(uint id)
     return 0;
 }
 
-// The original's is 0x5e6c10, folded
+// The linker folded it with GM_SingleRaceResults', the same code
+// FUNCTION: GAME 0x5e6c10 FOLDED
 int GM_ChampionshipResults::OnKey(uchar key, uint)
 {
     if (key == DIK_F2)

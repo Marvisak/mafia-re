@@ -720,10 +720,10 @@ struct S_garage_item
 
 // The profiles' vector's helpers, which ProfileEnumFiles' inlined push_back calls
 // TEMPLATE: GAME 0x60efa0
-// ?size@?$vector@Uai_character_log@@V?$allocator@Uai_character_log@@@std@@@std@@QBEIXZ
+// ?size@?$vector@UG_Profile_FileHead@@V?$allocator@UG_Profile_FileHead@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x60f520
-// ?_Ucopy@?$vector@Uai_character_log@@V?$allocator@Uai_character_log@@@std@@@std@@IAEPAUai_character_log@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@UG_Profile_FileHead@@V?$allocator@UG_Profile_FileHead@@@std@@@std@@IAEPAUG_Profile_FileHead@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x60f560
 // ?_Ufill@?$vector@UG_Profile_FileHead@@V?$allocator@UG_Profile_FileHead@@@std@@@std@@IAEXPAUG_Profile_FileHead@@IABU3@@Z
@@ -738,10 +738,10 @@ struct S_garage_item
 // ?_Ucopy@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@IAEPAUS_AXLE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x4d2a70
-// ?_Ufill@?$vector@US_hydrant@C_game@@V?$allocator@US_hydrant@C_game@@@std@@@std@@IAEXPAUS_hydrant@C_game@@IABU34@@Z
+// ?_Ufill@?$vector@UG_SaveGame_FileHead@@V?$allocator@UG_SaveGame_FileHead@@@std@@@std@@IAEXPAUG_SaveGame_FileHead@@IABU3@@Z
 
 // TEMPLATE: GAME 0x430470
-// ?insert@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@QAEXPAUS_AXLE@@IABU3@@Z
+// ?insert@?$vector@US_road_node@@V?$allocator@US_road_node@@@std@@@std@@QAEXPAUS_road_node@@IABU3@@Z
 
 // The garage items' insert(P, x), which CarManager's push_backs call (their insert(P, n, x) is the folded copy at
 // 0x60f1f0, named after the controls')

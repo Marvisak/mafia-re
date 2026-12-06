@@ -1369,14 +1369,14 @@ struct ai_substate_lock
 // fights' Tick sends it with the target of the entity's fighting party (PS2's ai_group::GetSniff and the entity's
 // Process too)
 #define ENTITY_EVENT_SNIFF 0xb
-// The police's: the entity leaves its action (with the officers' car stopped, if it was the first member), it arrests
-// or shoots the actor (the action's target, with SpawnPolice's states), is set to the state 5 or 4, or is told to
+// The police's: the entity leaves its action (with the officers' car stopped, if it was the first member), it shoots
+// or arrests the actor (the action's target, with SpawnPolice's states), is set to the state 5 or 4, or is told to
 // leave it where it has no car; ENTITY_EVENT_POLICE_CALL has the entity call (NewPoliceCall) the actor the data's first
 // dword names; _PATROL keeps a patrol's actions waiting a second, _RELEASE tells the colonel the officer takes the
 // actor off (PS2's PlukovnikuRadsiHoSejmemNebudemSeSrat)
 #define ENTITY_EVENT_POLICE_LEAVE 0xc
-#define ENTITY_EVENT_POLICE_ARREST 0xd
-#define ENTITY_EVENT_POLICE_KILL 0xe
+#define ENTITY_EVENT_POLICE_KILL 0xd
+#define ENTITY_EVENT_POLICE_ARREST 0xe
 #define ENTITY_EVENT_POLICE_STATE_5 0xf
 #define ENTITY_EVENT_POLICE_STATE_4 0x10
 #define ENTITY_EVENT_POLICE_NOCAR 0x11
