@@ -46,7 +46,8 @@ int GM_Menu::zz_globalReturnCode = 0;
 uint GM_Menu::zz_blinkTime = 0;
 // GLOBAL: GAME 0x6bd8b0
 G_FactoryItem *G_GlobalFactory::first = NULL;
-// PS2's, next to first; nothing reads it, so the original's place isn't known
+// PS2's, next to first; nothing reads it, so the original's place isn't known (0x6bd884 to 0x6bd888 holds it and
+// PS2's lastKey, a byte each). Its constructor is the file's second initializer (empty)
 G_GlobalFactory globalFactory;
 // GLOBAL: GAME 0x6bd8b4
 int GM_Menu::menuCount = 0;
@@ -78,23 +79,10 @@ float GM_Menu::circleTime = 0.0f;
 // GLOBAL: GAME 0x6bd8e8
 float circleScale = 0.0f;
 
-// The original's .bss has these in the reverse of PS2's order, from tc_actCamera (0x6bd878) down to circlePos
-// (0x6bd830), as another file's precompiled header would give them (g_indicators.cpp's the same); ours are hashed.
-// Below them, 0x6bd884 is 4 bytes nothing reads (PS2 has GM_Menu::lastKey there).
-// GLOBAL: GAME 0x6bd878
-S_vector GM_Menu::tc_actCamera;
-// GLOBAL: GAME 0x6bd86c
-S_vector GM_Menu::tc_actTarget;
-// GLOBAL: GAME 0x6bd860
-S_vector GM_Menu::tc_destCamera;
-// GLOBAL: GAME 0x6bd854
-S_vector GM_Menu::tc_destTarget;
-// GLOBAL: GAME 0x6bd848
-S_vector GM_Menu::tc_speedCamera;
-// GLOBAL: GAME 0x6bd83c
-S_vector GM_Menu::tc_speedTarget;
-// GLOBAL: GAME 0x6bd830
-S_vector GM_Menu::circlePos;
+// The menu camera's vectors (below, before SetCameraTargetID) lie in the original's .bss in the reverse of their
+// definition order, from tc_actCamera (0x6bd878) down to circlePos (0x6bd830), as another file's precompiled header
+// would give them (g_indicators.cpp's the same); ours are hashed. Above them, 0x6bd884 holds the bytes of globalFactory
+// and PS2's lastKey, defined after menuScreenScale.
 
 // A main menu item's camera frame (the names are ours)
 struct S_menu_target
@@ -1597,6 +1585,24 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     return zz_globalReturnCode;
 }
 
+// The menu camera's vectors (PS2's names), where the original constructs them: four empty initializers between
+// ExecuteMenu and SetCameraTargetID, so each pair is one declaration (VC6 gives a declaration of several variables one
+// initializer)
+// GLOBAL: GAME 0x6bd878
+// GM_Menu::tc_actCamera
+// GLOBAL: GAME 0x6bd86c
+S_vector GM_Menu::tc_actCamera, GM_Menu::tc_actTarget;
+// GLOBAL: GAME 0x6bd860
+// GM_Menu::tc_destCamera
+// GLOBAL: GAME 0x6bd854
+S_vector GM_Menu::tc_destCamera, GM_Menu::tc_destTarget;
+// GLOBAL: GAME 0x6bd848
+// GM_Menu::tc_speedCamera
+// GLOBAL: GAME 0x6bd83c
+S_vector GM_Menu::tc_speedCamera, GM_Menu::tc_speedTarget;
+// GLOBAL: GAME 0x6bd830
+S_vector GM_Menu::circlePos;
+
 // PS2's is the same switch, its cases in this order. Open: the original calls S_vector's constructor of
 // "camera_start"'s `dir * 10.0f` out of line too (its frame is 0x58 bytes, ours 0x4c); two empty inline calls after
 // the camera's Update, or between there and case 0's sum, give that and the original's instruction count, so its
@@ -1704,3 +1710,41 @@ void GM_Menu::TickCamera(uint time)
     tc_speedCamera = tc_speedCamera * 0.98f + camera * 0.02f;
     tc_speedTarget = tc_speedTarget * 0.98f + target * 0.02f;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5e8d40
+// $E49
+
+// SYNTHETIC: GAME 0x5e8d50
+// $E48
+
+// SYNTHETIC: GAME 0x5ebe00
+// $E52
+
+// SYNTHETIC: GAME 0x5ebe10
+// $E51
+
+// SYNTHETIC: GAME 0x5ebe20
+// $E55
+
+// SYNTHETIC: GAME 0x5ebe30
+// $E54
+
+// SYNTHETIC: GAME 0x5ebe40
+// $E58
+
+// SYNTHETIC: GAME 0x5ebe50
+// $E57
+
+// SYNTHETIC: GAME 0x5ebe60
+// $E61
+
+// SYNTHETIC: GAME 0x5ebe70
+// $E60
+
+// SYNTHETIC: GAME 0x5ece40
+// $E69
+
+// SYNTHETIC: GAME 0x5ece60
+// $E68

@@ -1,14 +1,17 @@
 # GAME: reccmp's score of each function and vtable of Game.exe (--nolib), by the original's address.
 # Written by tools/progress.py. `100.00%*` is equivalent code, `stub` a STUB marker, `missing` no function of ours matched.
-0x00401000  missing   $CRT_CPP_Initializer(1)
-0x00401030  50.00%    $CRT_CPP_Initializer(2)
+0x00401000  100.00%   $CRT_CPP_Initializer(1)
+0x00401020  100.00%   $E18(1)
+0x00401030  100.00%   $CRT_CPP_Initializer(2)
 0x00401040  100.00%   $CRT_CPP_Initializer(3)
+0x00401050  100.00%   $E17
+0x00401060  100.00%   $E16(1)
 0x00401070  100.00%   C_cache_base_block::C_cache_base_block
 0x004010a0  100.00%   C_cache_base_block::~C_cache_base_block
 0x004011f0  100.00%   C_cache_base_block::Close
 0x004012e0  100.00%   C_cache_base_block::PrepareScene
 0x00401310  100.00%   C_cache_base_block::S_hlp::cbDupl
-0x004013f0  95.42%    C_cache_base_block::Open
+0x004013f0  95.13%    C_cache_base_block::Open
 0x00401c70  100.00%   S_cache_base_block::~S_cache_base_block
 0x00401ca0  99.67%    C_cache_base_block::OpenModel
 0x00402090  100.00%   S_cache_model_set::~S_cache_model_set
@@ -54,14 +57,15 @@
 0x00404290  100.00%   std::copy_backward(struct S_cache_base_block *, struct S_cache_base_block *, struct S_cache_base_block *)
 0x00404440  100.00%   std::fill(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set const &)
 0x004045f0  100.00%   std::copy_backward(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set *)
-0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
-0x00404810  100.00%   std::_Construct(struct S_cache_model_inbb *, struct S_cache_model_inbb const &)
+0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
+0x00404810  100.00%   std::_Construct(struct C_sledovacka::S_ELEMENT *, struct C_sledovacka::S_ELEMENT const &)
 0x00404830  100.00%   std::_Construct(struct S_cache_model_one *, struct S_cache_model_one const &)
 0x00404840  100.00%   std::_Construct(struct S_cache_base_block *, struct S_cache_base_block const &)
 0x00404990  100.00%   std::ctype<unsigned short>::id
 0x004049a0  100.00%   std::_Construct(struct S_cache_model_set *, struct S_cache_model_set const &)
 0x00404a50  100.00%   std::vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >::operator=
-0x00404cb0  missing   $CRT_CPP_Initializer(4)
+0x00404cb0  100.00%   $CRT_CPP_Initializer(4)
+0x00404cd0  100.00%   $E27(1)
 0x00404ce0  100.00%   C_chunk::Descend
 0x00404d80  100.00%   C_chunk::Read
 0x00404e00  100.00%   C_actor::AddToCutscene
@@ -72,10 +76,14 @@
 0x00405010  98.57%    C_actor::PlayStep
 0x004054c0  98.78%    C_actor::PlaceAtTime
 0x00405a00  100.00%   C_actor::GetRecordPos
-0x00405c20  50.00%    $CRT_CPP_Initializer(5)
+0x00405c20  100.00%   $CRT_CPP_Initializer(5)
 0x00405c30  100.00%   $CRT_CPP_Initializer(6)
-0x00405ca0  50.00%    $CRT_CPP_Initializer(7)
+0x00405c50  100.00%   $E36(1)
+0x00405c60  87.50%    $E34(1)
+0x00405ca0  100.00%   $CRT_CPP_Initializer(7)
 0x00405cb0  100.00%   $CRT_CPP_Initializer(8)
+0x00405cd0  100.00%   $E41(1)
+0x00405ce0  87.50%    $E40(1)
 0x00405d20  100.00%   C_actor::C_actor
 0x00405d70  100.00%   C_actor::`scalar deleting destructor'
 0x00405d90  100.00%   C_actor::~C_actor
@@ -128,9 +136,10 @@
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
 0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
-0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
-0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
-0x00409360  missing   $CRT_CPP_Initializer(9)
+0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
+0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
+0x00409360  100.00%   $CRT_CPP_Initializer(9)
+0x00409380  100.00%   $E49(1)
 0x00409390  100.00%   C_airplane::C_airplane
 0x00409500  100.00%   C_airplane::`scalar deleting destructor'
 0x00409520  100.00%   C_airplane::~C_airplane
@@ -164,9 +173,12 @@
 0x0040ddd0  100.00%   C_airplane::ShowDamageIndicator
 0x0040de20  100.00%   I3D_frame::UpdateMatrix
 0x0040df30  100.00%   C_airplane::GetMaterialID
-0x0040df40  missing   $CRT_CPP_Initializer(10)
-0x0040df70  50.00%    $CRT_CPP_Initializer(11)
+0x0040df40  100.00%   $CRT_CPP_Initializer(10)
+0x0040df60  100.00%   $E24(1)
+0x0040df70  100.00%   $CRT_CPP_Initializer(11)
 0x0040df80  100.00%   $CRT_CPP_Initializer(12)
+0x0040dfa0  100.00%   $E37(1)
+0x0040dfb0  92.86%    $E35
 0x0040e010  100.00%   C_animations_machine_de_luxe::C_animations_machine_de_luxe
 0x0040e020  100.00%   C_animations_machine_de_luxe::LoadTrack
 0x0040e470  100.00%   C_animations_machine_de_luxe::S_track::~S_track
@@ -211,8 +223,9 @@
 0x004116d0  100.00%   C_animations_machine_de_luxe::S_track::operator=
 0x00411900  100.00%   std::vector<S_vector,std::allocator<S_vector> >::operator=
 0x00411b60  100.00%   std::vector<S_vector,std::allocator<S_vector> >::capacity
-0x00411b80  100.00%   std::copy(struct S_vector const *, struct S_vector const *, struct S_vector *)
-0x00411bb0  missing   $CRT_CPP_Initializer(13)
+0x00411b80  100.00%   std::copy(struct C_game::S_find_actor *, struct C_game::S_find_actor *, struct C_game::S_find_actor *)
+0x00411bb0  100.00%   $CRT_CPP_Initializer(13)
+0x00411bd0  100.00%   $E46(1)
 0x00411be0  100.00%   C_chunk::OpenFile
 0x00411c50  100.00%   C_chunk::~C_chunk
 0x00411d40  100.00%   C_chunk::Close
@@ -223,7 +236,8 @@
 0x00412050  100.00%   C_blood_manager::GameDone
 0x004120a0  100.00%   C_blood_manager::Tick
 0x00412140  100.00%   C_blood_manager::AddBlood
-0x00412320  missing   $CRT_CPP_Initializer(14)
+0x00412320  100.00%   $CRT_CPP_Initializer(14)
+0x00412340  100.00%   $E24(2)
 0x00412350  100.00%   C_bottle::C_bottle
 0x00412390  100.00%   C_bottle::`scalar deleting destructor'
 0x004123b0  100.00%   C_bottle::~C_bottle
@@ -238,7 +252,8 @@
 0x004136a0  100.00%   C_bottle::AbsoluteImpulse
 0x00413840  100.00%   C_bottle::Collision
 0x00413ac0  100.00%   C_bottle::Hit
-0x00413d60  missing   $CRT_CPP_Initializer(15)
+0x00413d60  100.00%   $CRT_CPP_Initializer(15)
+0x00413d80  100.00%   $E23(1)
 0x00413d90  100.00%   $CRT_CPP_Initializer(16)
 0x00413da0  100.00%   $CRT_CPP_Initializer(17)
 0x00413dc0  100.00%   C_dyn_object::WakeTouching
@@ -259,10 +274,10 @@
 0x00416360  97.44%    C_dyn_object::ApplyContact
 0x00416590  85.84%    C_dyn_object::AddContact
 0x004166f0  100.00%   C_dyn_object::RemoveContact
-0x00416760  missing   $CRT_CPP_Initializer(18)
-0x00416770  missing   $CRT_CPP_Initializer(19)
-0x00416780  missing   $CRT_CPP_Initializer(20)
-0x00416790  missing   $CRT_CPP_Initializer(21)
+0x00416760  100.00%   $CRT_CPP_Initializer(18)
+0x00416770  100.00%   $CRT_CPP_Initializer(19)
+0x00416780  100.00%   $CRT_CPP_Initializer(20)
+0x00416790  100.00%   $CRT_CPP_Initializer(21)
 0x004167a0  31.32%    C_dyn_object::LineVsBox
 0x00416e20  82.45%    C_dyn_object::TestOBB
 0x00417350  31.46%    C_dyn_object::BoxesOverlap
@@ -286,7 +301,8 @@
 0x0041ba90  100.00%   C_dyn_object::ClampMatrix
 0x0041bae0  100.00%   C_dyn_object::GetRecordPos
 0x0041bb00  100.00%   C_dyn_object::GetRecordRot
-0x0041bb20  missing   $CRT_CPP_Initializer(22)
+0x0041bb20  100.00%   $CRT_CPP_Initializer(22)
+0x0041bb40  100.00%   $E33(1)
 0x0041bb50  100.00%   $CRT_CPP_Initializer(23)
 0x0041bb60  100.00%   $CRT_CPP_Initializer(24)
 0x0041bb80  100.00%   C_car::C_car
@@ -391,7 +407,8 @@
 0x0042e170  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ucopy
 0x0042e1b0  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ufill
 0x0042e1f0  100.00%   std::_Construct(struct S_AXLE *, struct S_AXLE const &)
-0x0042e210  missing   $CRT_CPP_Initializer(25)
+0x0042e210  100.00%   $CRT_CPP_Initializer(25)
+0x0042e230  100.00%   $E63(1)
 0x0042e240  100.00%   C_car_ex::C_car_ex
 0x0042e2e0  100.00%   C_car_ex::`scalar deleting destructor'
 0x0042e300  100.00%   C_car_ex::~C_car_ex
@@ -409,7 +426,8 @@
 0x00430150  100.00%   std::vector<S_clap,std::allocator<S_clap> >::insert
 0x00430470  100.00%   std::vector<S_exh_top,std::allocator<S_exh_top> >::insert
 0x00430770  100.00%   std::copy(struct S_exh_top *, struct S_exh_top *, struct S_exh_top *)
-0x004307a0  missing   $CRT_CPP_Initializer(26)
+0x004307a0  100.00%   $CRT_CPP_Initializer(26)
+0x004307c0  100.00%   $E40(2)
 0x004307d0  100.00%   C_cartridge::C_cartridge
 0x00430800  100.00%   C_cartridge::`scalar deleting destructor'
 0x00430820  100.00%   C_cartridge::~C_cartridge
@@ -419,7 +437,8 @@
 0x00430a70  100.00%   C_cartridge::GameInit
 0x00430ad0  100.00%   C_cartridge::GameDone
 0x00430b50  100.00%   C_cartridge::SetShotgunShell
-0x00430b70  missing   $CRT_CPP_Initializer(27)
+0x00430b70  100.00%   $CRT_CPP_Initializer(27)
+0x00430b90  100.00%   $E25(1)
 0x00430ba0  100.00%   ModelColiisionsOFF
 0x00430bb0  100.00%   `ModelColiisionsOFF'::`2'::S_hlp::CollsOff
 0x00430c50  90.37%    CreateCrashActors
@@ -441,7 +460,8 @@
 0x004325f0  100.00%   C_crash_obj::Hit
 0x004326d0  100.00%   C_crash_obj::SetModelFileName
 0x00432740  100.00%   C_crash_obj::DestroyOuterMostCrashObject
-0x00432840  missing   $CRT_CPP_Initializer(28)
+0x00432840  100.00%   $CRT_CPP_Initializer(28)
+0x00432860  100.00%   $E25(2)
 0x00432870  100.00%   C_crash_obj::GetMaterialID
 0x00432880  100.00%   C_detector::C_detector
 0x00432910  100.00%   C_detector::`scalar deleting destructor'
@@ -468,7 +488,8 @@
 0x00433cf0  100.00%   C_detector::DecodeInstruction
 0x00433d00  100.00%   C_detector::DecompileCommand
 0x00433d10  100.00%   C_detector::Process
-0x00433fb0  missing   $CRT_CPP_Initializer(29)
+0x00433fb0  100.00%   $CRT_CPP_Initializer(29)
+0x00433fd0  100.00%   $E27(2)
 0x00433fe0  100.00%   C_detector::`vector deleting destructor'
 0x00433ff0  100.00%   C_detector::SaveGameGetSize(void)
 0x00434000  100.00%   C_detector::SaveGameSave(void **)
@@ -506,8 +527,8 @@
 0x004383f0  100.00%   C_dog::StopSound
 0x00438410  100.00%   C_dog::ReturnFromAttackAI
 0x00438480  98.65%    C_dog::TestEnemy
-0x00438760  98.73%    C_dog::UnblockPath
-0x00438870  98.73%    C_dog::UpdatePath
+0x00438760  100.00%   C_dog::UnblockPath
+0x00438870  100.00%   C_dog::UpdatePath
 0x00438960  100.00%   C_dog::SaveGameGetSize
 0x00438970  100.00%   C_dog::SaveGameSave
 0x00438b50  100.00%   C_dog::SaveGameLoad
@@ -515,7 +536,9 @@
 0x00438eb0  100.00%   C_dog::cbCollTester
 0x00438ee0  100.00%   C_web_node::GetPos
 0x00438f00  100.00%   std::vector<S_dyn_coll,std::allocator<S_dyn_coll> >::insert
-0x00439210  missing   $CRT_CPP_Initializer(30)
+0x00439210  100.00%   $CRT_CPP_Initializer(30)
+0x00439230  100.00%   $E27(3)
+0x00439240  100.00%   ai_path::~ai_path
 0x00439290  100.00%   C_door::C_door
 0x00439370  100.00%   C_door::`scalar deleting destructor'
 0x00439390  100.00%   C_door::~C_door
@@ -538,7 +561,8 @@
 0x0043bcc0  100.00%   C_door::ChangeState
 0x0043bce0  100.00%   I3D_frame::SetRot
 0x0043bd30  100.00%   I3D_frame::GetHRBoundVolume
-0x0043bd60  missing   $CRT_CPP_Initializer(31)
+0x0043bd60  100.00%   $CRT_CPP_Initializer(31)
+0x0043bd80  100.00%   $E24(3)
 0x0043bd90  100.00%   C_driver::C_driver
 0x0043bee0  100.00%   C_driver::~C_driver
 0x0043bf70  100.00%   C_driver::ComputeRadius
@@ -567,7 +591,8 @@
 0x004434f0  100.00%   std::vector<S_car_node,std::allocator<S_car_node> >::_Ucopy
 0x00443530  100.00%   std::vector<S_car_node,std::allocator<S_car_node> >::_Ufill
 0x00443560  100.00%   std::_Construct(struct S_car_node *, struct S_car_node const &)
-0x00443580  missing   $CRT_CPP_Initializer(32)
+0x00443580  100.00%   $CRT_CPP_Initializer(32)
+0x004435a0  100.00%   $E38(1)
 0x004435b0  100.00%   C_drop_in_weapon::C_drop_in_weapon
 0x00443620  100.00%   C_drop_in_weapon::`scalar deleting destructor'
 0x00443640  100.00%   C_drop_in_weapon::~C_drop_in_weapon
@@ -578,7 +603,8 @@
 0x00443860  100.00%   C_bottle::DuplicateFrom
 0x00443870  100.00%   C_drop_in_weapon::GameInit
 0x00443950  100.00%   C_drop_in_weapon::GameDone
-0x00443a00  missing   $CRT_CPP_Initializer(33)
+0x00443a00  100.00%   $CRT_CPP_Initializer(33)
+0x00443a20  100.00%   $E24(4)
 0x00443a30  100.00%   C_DropOut::C_DropOut
 0x00443ad0  100.00%   C_DropOut::`scalar deleting destructor'
 0x00443af0  100.00%   C_DropOut::~C_DropOut
@@ -595,7 +621,8 @@
 0x00443ff0  100.00%   C_dyn_object::PlayStep
 0x004442a0  100.00%   C_DropOut::AddToCutscene
 0x004442c0  49.75%    C_DropOut::RecordKey
-0x00444400  missing   $CRT_CPP_Initializer(34)
+0x00444400  100.00%   $CRT_CPP_Initializer(34)
+0x00444420  100.00%   $E28(1)
 0x00444430  100.00%   C_ff_manager::S_envelope::S_envelope
 0x00444440  100.00%   C_ff_manager::S_effect::S_effect
 0x00444490  100.00%   C_ff_manager::S_effect::Update
@@ -628,7 +655,8 @@
 0x004451a0  100.00%   C_ff_manager::GetWaiting
 0x004451e0  100.00%   C_ff_manager::Tick
 0x00445200  100.00%   C_ff_manager::StartWaiting
-0x00445230  missing   $CRT_CPP_Initializer(35)
+0x00445230  100.00%   $CRT_CPP_Initializer(35)
+0x00445250  100.00%   $E18(2)
 0x00445260  100.00%   C_grenade::C_grenade
 0x00445290  100.00%   C_grenade::`scalar deleting destructor'
 0x004452b0  100.00%   C_grenade::~C_grenade
@@ -640,7 +668,8 @@
 0x00445710  97.78%    C_grenade::SaveGameLoad
 0x004457a0  100.00%   C_grenade::Collision
 0x004457d0  100.00%   C_grenade::Hit
-0x00445820  missing   $CRT_CPP_Initializer(36)
+0x00445820  100.00%   $CRT_CPP_Initializer(36)
+0x00445840  100.00%   $E24(5)
 0x00445850  100.00%   C_irenka::C_irenka
 0x00445880  100.00%   C_irenka::`scalar deleting destructor'
 0x004458a0  100.00%   C_irenka::~C_irenka
@@ -650,32 +679,44 @@
 0x00445bb0  100.00%   C_irenka::Deactivate
 0x00445be0  100.00%   C_irenka::Activate
 0x00445da0  100.00%   C_irenka::ZapichameSi
-0x00446000  missing   $CRT_CPP_Initializer(37)
+0x00446000  100.00%   $CRT_CPP_Initializer(37)
+0x00446020  100.00%   $E23(2)
 0x00446030  100.00%   HumanLookTo
 0x00446470  62.74%    HumanMoveTo
-0x00446ef0  missing   $CRT_CPP_Initializer(38)
+0x00446ef0  100.00%   $CRT_CPP_Initializer(38)
+0x00446f10  100.00%   $E40(3)
 0x00446f20  100.00%   SpreadDir
 0x00447150  100.00%   C_Particle::~C_Particle
 0x00447160  100.00%   C_Particle::Reset
 0x00447190  100.00%   C_Particle::Init
 0x004476c0  98.11%    C_Particle::SetPhase
 0x00447c20  94.67%    C_Particle::Tick
-0x00448540  missing   $CRT_CPP_Initializer(39)
+0x00448540  100.00%   $CRT_CPP_Initializer(39)
+0x00448560  100.00%   $E23(3)
 0x00448570  100.00%   C_ParticleEmitter::~C_ParticleEmitter
 0x00448610  100.00%   C_ParticleEmitter::Reset
 0x00448680  100.00%   C_ParticleEmitter::Init
 0x00448710  100.00%   C_ParticleEmitter::CreateParticle
 0x00448960  100.00%   C_ParticleEmitter::Tick
-0x00448cc0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_ParticleEmitter **, unsigned int, class C_ParticleEmitter *const &)
-0x00448ed0  missing   $CRT_CPP_Initializer(40)
-0x00448f00  50.00%    $CRT_CPP_Initializer(41)
+0x00448cc0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_railway **, unsigned int, class C_railway *const &)
+0x00448ed0  100.00%   $CRT_CPP_Initializer(40)
+0x00448ef0  100.00%   $E19(1)
+0x00448f00  100.00%   $CRT_CPP_Initializer(41)
 0x00448f10  100.00%   $CRT_CPP_Initializer(42)
-0x00448f60  50.00%    $CRT_CPP_Initializer(43)
+0x00448f30  100.00%   $E16(2)
+0x00448f40  100.00%   $E15(1)
+0x00448f60  100.00%   $CRT_CPP_Initializer(43)
 0x00448f70  100.00%   $CRT_CPP_Initializer(44)
-0x00448fc0  50.00%    $CRT_CPP_Initializer(45)
+0x00448f90  100.00%   $E21(1)
+0x00448fa0  100.00%   $E20(1)
+0x00448fc0  100.00%   $CRT_CPP_Initializer(45)
 0x00448fd0  100.00%   $CRT_CPP_Initializer(46)
-0x00449020  50.00%    $CRT_CPP_Initializer(47)
+0x00448ff0  100.00%   $E26(1)
+0x00449000  100.00%   $E25(3)
+0x00449020  100.00%   $CRT_CPP_Initializer(47)
 0x00449030  100.00%   $CRT_CPP_Initializer(48)
+0x00449050  100.00%   $E31(1)
+0x00449060  100.00%   $E30(1)
 0x00449080  100.00%   C_effects::C_effects
 0x00449100  100.00%   C_effects::~C_effects
 0x00449180  100.00%   C_effects::Mission_Start
@@ -691,13 +732,15 @@
 0x0044a2f0  100.00%   C_effects::ClearEmitters
 0x0044a350  100.00%   C_effects::Clear
 0x0044a3a0  45.21%    C_effects::CreateSParticle
-0x0044ad30  94.93%    C_effects::LoadStaticParticles
+0x0044ad30  95.25%    C_effects::LoadStaticParticles
+0x0044b170  100.00%   C_str::operator[]
 0x0044b1f0  100.00%   std::vector<int,C_chunk_allocator<int> >::~vector<int,C_chunk_allocator<int> >
 0x0044b220  100.00%   std::vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >::~vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >
 0x0044b240  100.00%   C_chunk_allocator<int>::C_chunk_allocator<int>
 0x0044b270  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::erase
 0x0044b2a0  100.00%   std::vector<int,C_chunk_allocator<int> >::insert(int *, unsigned int, int const &)
-0x0044b4a0  missing   $CRT_CPP_Initializer(49)
+0x0044b4a0  100.00%   $CRT_CPP_Initializer(49)
+0x0044b4c0  100.00%   $E39(1)
 0x0044b4d0  83.43%    C_chunk::RAscend
 0x0044b6a0  100.00%   C_chunk::Size
 0x0044b6d0  100.00%   C_chunk::ReadString
@@ -714,13 +757,18 @@
 0x0044c0d0  100.00%   C_ParticleType::~C_ParticleType
 0x0044c200  100.00%*  C_ParticleType::Reset
 0x0044c3e0  100.00%   C_ParticleType::Init
-0x0044c4f0  missing   $CRT_CPP_Initializer(50)
-0x0044c520  50.00%    $CRT_CPP_Initializer(51)
+0x0044c4f0  100.00%   $CRT_CPP_Initializer(50)
+0x0044c510  100.00%   $E19(2)
+0x0044c520  100.00%   $CRT_CPP_Initializer(51)
 0x0044c530  100.00%   $CRT_CPP_Initializer(52)
-0x0044c5a0  50.00%    $CRT_CPP_Initializer(53)
+0x0044c550  100.00%   $E72(1)
+0x0044c560  87.50%    $E70
+0x0044c5a0  100.00%   $CRT_CPP_Initializer(53)
 0x0044c5b0  100.00%   $CRT_CPP_Initializer(54)
-0x0044c620  missing   $CRT_CPP_Initializer(55)
-0x0044c630  missing   $CRT_CPP_Initializer(56)
+0x0044c5d0  100.00%   $E77(1)
+0x0044c5e0  87.50%    $E76(1)
+0x0044c620  100.00%   $CRT_CPP_Initializer(55)
+0x0044c630  100.00%   $CRT_CPP_Initializer(56)
 0x0044c640  100.00%   C_don_ocas::C_don_ocas
 0x0044c660  100.00%   C_don_ocas::`scalar deleting destructor'
 0x0044c680  100.00%   C_don_ocas::~C_don_ocas
@@ -775,6 +823,7 @@
 0x00451ff0  91.88%    C_traffic_element::MavaNaTaxi
 0x00452ca0  100.00%   C_traffic_element::EndMavaniNaTaxi
 0x00452cd0  59.14%    C_traffic_element::Tick
+0x004564a0  100.00%   S_vector::operator-=
 0x004564f0  94.53%    C_traffic_element::UpdateModel
 0x00456630  94.88%    C_traffic_element::SetModel
 0x00456a40  95.57%    C_traffic_element::CreateModel
@@ -791,7 +840,8 @@
 0x004598d0  100.00%   C_traffic_element::Karle_hoj
 0x00459a50  100.00%   C_traffic_element::DropUmbrella
 0x00459b90  100.00%   C_traffic_element::CreateMafianos
-0x00459e60  missing   $CRT_CPP_Initializer(57)
+0x00459e60  100.00%   $CRT_CPP_Initializer(57)
+0x00459e80  100.00%   $E90
 0x00459e90  100.00%   C_PhThing::C_PhThing
 0x00459f70  100.00%   C_PhThing::`scalar deleting destructor'
 0x00459f90  100.00%   C_PhThing::~C_PhThing
@@ -822,10 +872,14 @@
 0x004605a0  100.00%   C_PhThing::SaveGameLoad
 0x00460980  100.00%   I3D_frame::SetPos(struct S_vector const &)
 0x004609c0  100.00%   I3D_frame::SetDir1
-0x004609f0  missing   $CRT_CPP_Initializer(58)
-0x00460a20  missing   $CRT_CPP_Initializer(59)
-0x00460a50  50.00%    $CRT_CPP_Initializer(60)
+0x004609f0  100.00%   $CRT_CPP_Initializer(58)
+0x00460a10  100.00%   $E24(6)
+0x00460a20  100.00%   $CRT_CPP_Initializer(59)
+0x00460a40  100.00%   $E18(3)
+0x00460a50  100.00%   $CRT_CPP_Initializer(60)
 0x00460a60  100.00%   $CRT_CPP_Initializer(61)
+0x00460a80  100.00%   $E85
+0x00460a90  87.50%    $E83(1)
 0x00460ad0  100.00%   C_program::C_program
 0x00460b20  100.00%   C_program::`scalar deleting destructor'
 0x00460b40  100.00%   C_program::~C_program
@@ -868,7 +922,7 @@
 0x0046cf70  100.00%   C_program::SaveGameSave
 0x0046d100  100.00%   C_program::SaveGameLoad
 0x0046d380  100.00%   C_program::FindActorLater
-0x0046d3b0  73.92%    C_program::Process
+0x0046d3b0  76.47%    C_program::Process
 0x0047a070  100.00%   G_IndicatorsClass::SetFlags
 0x0047a080  100.00%   G_IndicatorsClass::AddFlags
 0x0047a0a0  100.00%   G_IndicatorsClass::RemoveFlags
@@ -880,6 +934,8 @@
 0x0047a370  100.00%   C_opponent::GetId
 0x0047a380  100.00%   C_racing::GetOpponents
 0x0047a390  100.00%   C_racing::GetRacerCount
+0x0047a3a0  100.00%   C_cache_base_block::IsOpen
+0x0047a3b0  100.00%   S_matrix::operator()
 0x0047a3d0  100.00%   S_matrix::Zero
 0x0047a3e0  100.00%   GM_GameFailed::GM_GameFailed
 0x0047a400  100.00%   GM_Menu::OnBeforeExchange
@@ -926,6 +982,7 @@
 0x0047ae20  100.00%   I3D_sound::GetVolume
 0x0047ae30  100.00%   S_mission_options::GetParticles
 0x0047ae40  100.00%   C_mission::GetActors
+0x0047ae50  100.00%   C_mission::GetGame
 0x0047ae60  100.00%   C_mission::GetEffects
 0x0047ae70  100.00%   C_mission::SetMissionNumber
 0x0047ae80  100.00%   C_mission::GetMissionNumber
@@ -1030,14 +1087,27 @@
 0x0047bb20  100.00%   C_entity::DelUsingObject
 0x0047bb40  100.00%   S_help::SwitchLightMap
 0x0047bbb0  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::size
+0x0047bbd0  100.00%   std::vector<C_program::S_instruction,std::allocator<C_program::S_instruction> >::clear
 0x0047bc00  100.00%   std::vector<unsigned short,std::allocator<unsigned short> >::size
+0x0047bc20  100.00%   std::vector<unsigned short,std::allocator<unsigned short> >::back
+0x0047bc30  100.00%   std::vector<unsigned short,std::allocator<unsigned short> >::push_back
+0x0047bde0  100.00%   std::vector<unsigned short,std::allocator<unsigned short> >::pop_back
+0x0047be10  100.00%   std::vector<ai_group_member,std::allocator<ai_group_member> >::operator[]
 0x0047be20  100.00%   std::vector<blocked_con,std::allocator<blocked_con> >::size
 0x0047be40  100.00%   std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 0x0047c020  100.00%   std::vector<unsigned short,std::allocator<unsigned short> >::insert(unsigned short *, unsigned int, unsigned short const &)
+0x0047c230  100.00%   std::vector<unsigned short,std::allocator<unsigned short> >::_Ucopy
+0x0047c260  100.00%   std::vector<unsigned short,std::allocator<unsigned short> >::_Ufill
+0x0047c290  100.00%   Max(float const &, float const &)
+0x0047c2b0  100.00%   Max(int const &, int const &)
 0x0047c2c0  100.00%   std::copy(unsigned short *, unsigned short *, unsigned short *)
-0x0047c2f0  missing   $CRT_CPP_Initializer(62)
-0x0047c320  50.00%    $CRT_CPP_Initializer(63)
+0x0047c2e0  100.00%   std::_Construct(unsigned short *, unsigned short const &)
+0x0047c2f0  100.00%   $CRT_CPP_Initializer(62)
+0x0047c310  100.00%   $E94(1)
+0x0047c320  100.00%   $CRT_CPP_Initializer(63)
 0x0047c330  100.00%   $CRT_CPP_Initializer(64)
+0x0047c350  100.00%   $E23(4)
+0x0047c360  87.50%    $E21(2)
 0x0047c3a0  100.00%   C_public_physics::C_public_physics
 0x0047c3c0  100.00%   C_public_physics::`scalar deleting destructor'
 0x0047c3e0  100.00%   C_public_physics::~C_public_physics
@@ -1045,7 +1115,8 @@
 0x0047c4d0  100.00%   C_public_physics::GameDone
 0x0047c4f0  100.00%   C_public_physics::Collision
 0x0047c500  100.00%   C_public_physics::Hit
-0x0047c510  missing   $CRT_CPP_Initializer(65)
+0x0047c510  100.00%   $CRT_CPP_Initializer(65)
+0x0047c530  100.00%   $E31(2)
 0x0047c540  100.00%   C_pumper::C_pumper
 0x0047c6e0  100.00%   C_pumper::`scalar deleting destructor'
 0x0047c700  100.00%   C_pumper::~C_pumper
@@ -1084,7 +1155,8 @@
 0x00481830  100.00%   C_pumper::IsInPanic
 0x00481840  100.00%   C_pumper::ScriptCanPump
 0x00481890  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::erase
-0x00481900  missing   $CRT_CPP_Initializer(66)
+0x00481900  100.00%   $CRT_CPP_Initializer(66)
+0x00481920  100.00%   $E57(1)
 0x00481930  100.00%   C_racing_osegment::C_racing_osegment
 0x00481950  81.01%    C_racing::TickSegments
 0x00481b80  81.07%    C_racing::CreateSegments
@@ -1094,9 +1166,11 @@
 0x004822b0  100.00%   C_racing::GetSegmentIdFromCarId
 0x004822c0  100.00%   C_racing::NextSegment
 0x00482460  100.00%   C_racing::GetSegmentTotalTime
-0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(unsigned char **, unsigned char *const &)
-0x00482660  missing   $CRT_CPP_Initializer(67)
-0x00482690  missing   $CRT_CPP_Initializer(68)
+0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_actor **, class C_actor *const &)
+0x00482660  100.00%   $CRT_CPP_Initializer(67)
+0x00482680  100.00%   $E18(4)
+0x00482690  100.00%   $CRT_CPP_Initializer(68)
+0x004826b0  100.00%   $E18(5)
 0x004826c0  96.36%    S_RailSeats::FindFreeSeat
 0x00482810  100.00%   S_RailSeats::NumFreeSeats
 0x00482850  90.12%    S_RailSeats::GetSeatPos
@@ -1121,14 +1195,22 @@
 0x004862b0  100.00%   S_rail_human::IsWoman
 0x00486320  100.00%   C_railway::WantLeave
 0x00486380  100.00%   C_railway::WantEnter
-0x004863d0  50.00%    $CRT_CPP_Initializer(69)
+0x004863d0  100.00%   $CRT_CPP_Initializer(69)
 0x004863e0  77.78%    $CRT_CPP_Initializer(70)
-0x00486430  50.00%    $CRT_CPP_Initializer(71)
+0x00486400  100.00%   $E72(2)
+0x00486410  77.78%    $E71(1)
+0x00486430  100.00%   $CRT_CPP_Initializer(71)
 0x00486440  100.00%   $CRT_CPP_Initializer(72)
-0x004864b0  50.00%    $CRT_CPP_Initializer(73)
+0x00486460  100.00%   $E78(1)
+0x00486470  87.50%    $E76(2)
+0x004864b0  100.00%   $CRT_CPP_Initializer(73)
 0x004864c0  100.00%   $CRT_CPP_Initializer(74)
-0x00486530  50.00%    $CRT_CPP_Initializer(75)
+0x004864e0  100.00%   $E83(2)
+0x004864f0  87.50%    $E82(1)
+0x00486530  100.00%   $CRT_CPP_Initializer(75)
 0x00486540  100.00%   $CRT_CPP_Initializer(76)
+0x00486560  100.00%   $E88(1)
+0x00486570  87.50%    $E87(1)
 0x004865b0  91.97%    C_railway::C_railway
 0x00486740  100.00%   C_railway::`scalar deleting destructor'
 0x00486760  100.00%   C_railway::~C_railway
@@ -1144,7 +1226,7 @@
 0x00487d30  100.00%*  C_railway::SpringProcess
 0x00488140  88.94%    C_railway::AI
 0x004894d0  88.01%    C_railway::Update
-0x0048a390  63.71%    C_railway::GameInit
+0x0048a390  63.74%    C_railway::GameInit
 0x0048cfa0  99.25%    C_railway::GameDone
 0x0048d530  56.45%    C_railway::Collision
 0x0048d890  65.46%    C_railway::IsPossibleColl
@@ -1160,7 +1242,7 @@
 0x00492e00  75.91%    C_railway::Enumerate
 0x00493a00  90.21%    cbEnumDummies
 0x00494590  100.00%   cbEnumDummiesVagons
-0x004947d0  96.93%    cbEnumLights
+0x004947d0  98.82%    cbEnumLights
 0x00494cc0  100.00%   cbEnumDestroy
 0x00494cd0  100.00%   rail_entries::AddEntry
 0x00494d40  100.00%   rail_entries::Destroy
@@ -1176,7 +1258,7 @@
 0x00495d30  100.00%   C_railway::GetEntry
 0x00495d70  58.31%    C_railway::GetOuterEntry(struct S_vector, struct S_vector *, struct S_vector *, unsigned int *)
 0x00496200  100.00%   C_railway::GetInnerEntry(struct S_vector, struct S_vector *, struct S_vector *, unsigned int *)
-0x00496400  98.92%    C_railway::ExportEntries
+0x00496400  100.00%   C_railway::ExportEntries
 0x00496800  100.00%   rail_doors::Open
 0x00496810  100.00%   rail_doors::Close
 0x00496820  100.00%   rail_doors::Place
@@ -1209,12 +1291,20 @@
 0x004989a0  100.00%   C_railway::SetRainDummy
 0x00498a70  100.00%   C_railway::GetMaterialID
 0x00498a80  100.00%   C_railway::GetActorSpeed
+0x00498c40  100.00%   std::vector<S_rail_light,std::allocator<S_rail_light> >::size
+0x00498c70  100.00%   std::vector<rentry,std::allocator<rentry> >::erase
+0x00498cc0  100.00%   std::vector<rentry,std::allocator<rentry> >::insert
 0x00498f60  100.00%   std::vector<blocked_con,std::allocator<blocked_con> >::_Ucopy
+0x00498fb0  100.00%   std::vector<S_rail_light,std::allocator<S_rail_light> >::_Ucopy
+0x00498ff0  100.00%   std::vector<S_rail_light,std::allocator<S_rail_light> >::_Ufill
 0x00499020  100.00%   std::copy(struct S_sound_group *, struct S_sound_group *, struct S_sound_group *)
-0x00499050  100.00%   std::_Construct(struct C_traffic_car::S_ELEMENT **, struct C_traffic_car::S_ELEMENT *const &)
-0x00499060  missing   $CRT_CPP_Initializer(77)
-0x00499090  50.00%    $CRT_CPP_Initializer(78)
+0x00499050  100.00%   std::_Construct(class C_best_time **, class C_best_time *const &)
+0x00499060  100.00%   $CRT_CPP_Initializer(77)
+0x00499080  100.00%   $E107
+0x00499090  100.00%   $CRT_CPP_Initializer(78)
 0x004990a0  100.00%   $CRT_CPP_Initializer(79)
+0x004990b0  100.00%   $E16(3)
+0x004990c0  100.00%   $E15(2)
 0x004990d0  88.50%    RMRF_S_SETREF::LoadRAWSet
 0x00499280  100.00%   C_rmorf::C_rmorf
 0x00499290  100.00%   C_rmorf::~C_rmorf
@@ -1223,9 +1313,11 @@
 0x00499450  100.00%   fstring::fstring
 0x00499560  100.00%   C_rmorf::Mission_Done
 0x004995b0  100.00%   C_rmorf::Tick
+0x00499970  100.00%   std::basic_string<char,std::char_traits<char>,std::allocator<char> >::~basic_string<char,std::char_traits<char>,std::allocator<char> >
 0x004999b0  100.00%   std::basic_string<char,std::char_traits<char>,std::allocator<char> >::_Tidy
 0x00499a00  100.00%   std::basic_string<char,std::char_traits<char>,std::allocator<char> >::_Copy
-0x00499b10  missing   $CRT_CPP_Initializer(80)
+0x00499b10  100.00%   $CRT_CPP_Initializer(80)
+0x00499b30  100.00%   $E24(7)
 0x00499b40  100.00%   C_shvestky::C_shvestky
 0x00499c00  100.00%   C_shvestky::~C_shvestky
 0x00499cd0  100.00%   C_shvestky::GameInit
@@ -1288,7 +1380,8 @@
 0x004a01c0  100.00%   C_shvestky::IdePoliciePoPlayeroviBoPumper
 0x004a0230  100.00%   C_shvestky::RenamePoliceCar
 0x004a02a0  100.00%   C_roads::GetPos
-0x004a02f0  missing   $CRT_CPP_Initializer(81)
+0x004a02f0  100.00%   $CRT_CPP_Initializer(81)
+0x004a0310  100.00%   $E99(1)
 0x004a0320  100.00%   C_sledovacka::C_sledovacka
 0x004a0350  100.00%   C_sledovacka::EnableChangeTables
 0x004a0360  100.00%   C_sledovacka::Init
@@ -1301,7 +1394,7 @@
 0x004a1da0  42.76%    C_sledovacka::RecompilePath
 0x004a28c0  100.00%*  C_sledovacka::PreparePath
 0x004a2a80  89.31%    C_sledovacka::TickDriver
-0x004a3e70  81.26%    C_sledovacka::Tick
+0x004a3e70  81.28%    C_sledovacka::Tick
 0x004a8670  100.00%   C_sledovacka::ActionStatus
 0x004a86d0  100.00%   C_sledovacka::SetActionStatus
 0x004a8730  100.00%   C_sledovacka::GetVoleMode
@@ -1310,7 +1403,7 @@
 0x004a8940  100.00%   C_sledovacka::SaveGameGetSize
 0x004a8a50  51.01%    C_sledovacka::SaveGameSave
 0x004a8fa0  71.89%    C_sledovacka::SaveGameLoad
-0x004a9750  96.23%    std::vector<unsigned short,std::allocator<unsigned short> >::insert(unsigned short *, unsigned short const &)
+0x004a9750  100.00%   std::vector<unsigned short,std::allocator<unsigned short> >::insert(unsigned short *, unsigned short const &)
 0x004a98f0  100.00%   std::vector<unsigned short,std::allocator<unsigned short> >::erase(unsigned short *)
 0x004a9930  100.00%   std::vector<g_collision_header *,std::allocator<g_collision_header *> >::operator[]
 0x004a9940  100.00%   std::vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >::size
@@ -1328,11 +1421,13 @@
 0x004a9c80  100.00%   C_Vehicle::GetUp
 0x004a9c90  100.00%   C_Vehicle::GetWheel
 0x004a9ca0  100.00%   C_traffic_car::GetElems
-0x004a9cb0  99.50%    std::vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >::insert
+0x004a9cb0  100.00%   std::vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >::insert
 0x004a9ec0  100.00%   std::vector<S_car_node,std::allocator<S_car_node> >::erase
 0x004a9f10  100.00%   std::vector<C_sledovacka::S_ELEMENT,std::allocator<C_sledovacka::S_ELEMENT> >::insert
+0x004aa220  100.00%   std::vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >::_Ufill
 0x004aa250  100.00%   std::copy(struct S_car_node *, struct S_car_node *, struct S_car_node *)
-0x004aa280  missing   $CRT_CPP_Initializer(82)
+0x004aa280  100.00%   $CRT_CPP_Initializer(82)
+0x004aa2a0  100.00%   $E55
 0x004aa2b0  100.00%   C_stone::C_stone
 0x004aa2e0  100.00%   C_stone::`scalar deleting destructor'
 0x004aa300  100.00%   C_stone::~C_stone
@@ -1343,20 +1438,33 @@
 0x004aa430  100.00%   C_cartridge::SaveGameGetSize
 0x004aa440  100.00%   C_cartridge::SaveGameLoad
 0x004aa450  100.00%   C_actor::Collision
-0x004aa460  missing   $CRT_CPP_Initializer(83)
+0x004aa460  100.00%   $CRT_CPP_Initializer(83)
+0x004aa480  100.00%   $E24(8)
 0x004aa490  100.00%   C_actor::LoadData
-0x004aa4a0  50.00%    $CRT_CPP_Initializer(84)
+0x004aa4a0  100.00%   $CRT_CPP_Initializer(84)
 0x004aa4b0  100.00%   $CRT_CPP_Initializer(85)
-0x004aa520  50.00%    $CRT_CPP_Initializer(86)
+0x004aa4d0  100.00%   $E73(1)
+0x004aa4e0  87.50%    $E71(2)
+0x004aa520  100.00%   $CRT_CPP_Initializer(86)
 0x004aa530  100.00%   $CRT_CPP_Initializer(87)
-0x004aa5a0  50.00%    $CRT_CPP_Initializer(88)
+0x004aa550  100.00%   $E78(2)
+0x004aa560  87.50%    $E77(2)
+0x004aa5a0  100.00%   $CRT_CPP_Initializer(88)
 0x004aa5b0  100.00%   $CRT_CPP_Initializer(89)
-0x004aa620  50.00%    $CRT_CPP_Initializer(90)
+0x004aa5d0  100.00%   $E83(3)
+0x004aa5e0  87.50%    $E82(2)
+0x004aa620  100.00%   $CRT_CPP_Initializer(90)
 0x004aa630  100.00%   $CRT_CPP_Initializer(91)
-0x004aa6a0  50.00%    $CRT_CPP_Initializer(92)
+0x004aa650  100.00%   $E88(2)
+0x004aa660  87.50%    $E87(2)
+0x004aa6a0  100.00%   $CRT_CPP_Initializer(92)
 0x004aa6b0  100.00%   $CRT_CPP_Initializer(93)
-0x004aa720  50.00%    $CRT_CPP_Initializer(94)
+0x004aa6d0  100.00%   $E93
+0x004aa6e0  87.50%    $E92(1)
+0x004aa720  100.00%   $CRT_CPP_Initializer(94)
 0x004aa730  100.00%   $CRT_CPP_Initializer(95)
+0x004aa750  100.00%   $E98
+0x004aa760  87.50%    $E97(1)
 0x004aa7a0  100.00%   C_traffic_car::C_traffic_car
 0x004aa810  100.00%   C_traffic_car::`scalar deleting destructor'
 0x004aa830  100.00%   C_traffic_car::~C_traffic_car
@@ -1404,9 +1512,12 @@
 0x004bc150  100.00%   C_traffic_car::SaveGameGetSize
 0x004bc160  100.00%   C_traffic_car::SaveGameSave
 0x004bc190  100.00%   C_traffic_car::SaveGameLoad
+0x004bc1c0  100.00%   std::vector<S_road_crossing,std::allocator<S_road_crossing> >::size
 0x004bc1f0  missing   Unknown FUNCTION
+0x004bc2c0  100.00%   std::vector<S_SORT,std::allocator<S_SORT> >::erase
 0x004bc300  100.00%   std::copy(struct S_LOCKCROSS *, struct S_LOCKCROSS *, struct S_LOCKCROSS *)
-0x004bc330  missing   $CRT_CPP_Initializer(96)
+0x004bc330  100.00%   $CRT_CPP_Initializer(96)
+0x004bc350  100.00%   $E108
 0x004bc360  100.00%   C_turnout::C_turnout
 0x004bc470  100.00%   C_turnout::`scalar deleting destructor'
 0x004bc490  100.00%   C_turnout::~C_turnout
@@ -1424,32 +1535,43 @@
 0x004bd420  100.00%   C_turnout::SaveGameGetSize
 0x004bd430  100.00%   C_turnout::SaveGameSave
 0x004bd470  100.00%   C_turnout::SaveGameLoad
-0x004bd620  missing   $CRT_CPP_Initializer(97)
-0x004bd650  missing   $CRT_CPP_Initializer(98)
-0x004bd660  missing   $CRT_CPP_Initializer(99)
-0x004bd670  50.00%    $CRT_CPP_Initializer(100)
+0x004bd620  100.00%   $CRT_CPP_Initializer(97)
+0x004bd640  100.00%   $E24(9)
+0x004bd650  100.00%   $CRT_CPP_Initializer(98)
+0x004bd660  100.00%   $CRT_CPP_Initializer(99)
+0x004bd670  100.00%   $CRT_CPP_Initializer(100)
 0x004bd680  100.00%   $CRT_CPP_Initializer(101)
-0x004bd6f0  50.00%    $CRT_CPP_Initializer(102)
+0x004bd6a0  100.00%   $E29(1)
+0x004bd6b0  87.50%    $E27(4)
+0x004bd6f0  100.00%   $CRT_CPP_Initializer(102)
 0x004bd700  100.00%   $CRT_CPP_Initializer(103)
-0x004bd770  50.00%    $CRT_CPP_Initializer(104)
+0x004bd720  100.00%   $E34(2)
+0x004bd730  87.50%    $E33(2)
+0x004bd770  100.00%   $CRT_CPP_Initializer(104)
 0x004bd780  100.00%   $CRT_CPP_Initializer(105)
-0x004bd7f0  50.00%    $CRT_CPP_Initializer(106)
+0x004bd7a0  100.00%   $E39(2)
+0x004bd7b0  87.50%    $E38(2)
+0x004bd7f0  100.00%   $CRT_CPP_Initializer(106)
 0x004bd800  100.00%   $CRT_CPP_Initializer(107)
-0x004bd870  50.00%    $CRT_CPP_Initializer(108)
+0x004bd820  100.00%   $E44(1)
+0x004bd830  87.50%    $E43(1)
+0x004bd870  100.00%   $CRT_CPP_Initializer(108)
 0x004bd880  100.00%   $CRT_CPP_Initializer(109)
+0x004bd8a0  100.00%   $E49(2)
+0x004bd8b0  87.50%    $E48(1)
 0x004bd8f0  100.00%   C_Vehicle::C_Vehicle
-0x004bde30  88.40%    C_Vehicle::Init
+0x004bde30  88.45%    C_Vehicle::Init
 0x004bfa50  100.00%*  C_Vehicle::InitRest
 0x004c0f70  100.00%   C_Vehicle::InitAxis
-0x004c1420  99.39%    C_Vehicle::InitLights
-0x004c1ec0  99.27%    C_Vehicle::~C_Vehicle
+0x004c1420  100.00%   C_Vehicle::InitLights
+0x004c1ec0  100.00%   C_Vehicle::~C_Vehicle
 0x004c2440  100.00%   C_Vehicle::CreateLightProjector
 0x004c29f0  97.43%    C_Vehicle::CreateSpecialLightProjector
 0x004c31e0  100.00%   C_Vehicle::Deactivate
 0x004c3420  96.83%    C_Vehicle::Reset1
 0x004c3860  98.63%    C_Vehicle::Reset
-0x004c3fd0  88.05%    C_Vehicle::GameInit
-0x004c55a0  99.47%    C_Vehicle::GameDone
+0x004c3fd0  88.11%    C_Vehicle::GameInit
+0x004c55a0  100.00%   C_Vehicle::GameDone
 0x004c5820  100.00%   C_Vehicle::SetTyres
 0x004c5b80  100.00%   C_Vehicle::CloseTyres
 0x004c5c10  100.00%   C_Vehicle::SetVehicleMaterials
@@ -1474,7 +1596,7 @@
 0x004cb7e0  100.00%   C_Vehicle::ExternalImpuls
 0x004cbbd0  100.00%   C_Vehicle::ExternalForce
 0x004cbd70  100.00%   C_Vehicle::DoCollision
-0x004cc140  94.24%    C_Vehicle::DoCollisionStatic
+0x004cc140  94.65%    C_Vehicle::DoCollisionStatic
 0x004cc4b0  100.00%   C_Vehicle::GetRVelMassJ
 0x004cc620  100.00%   C_Vehicle::GetHeadPos
 0x004cc630  100.00%   C_Vehicle::_GetMaxMomentByRot
@@ -1509,12 +1631,13 @@
 0x004d0dd0  100.00%   CbEnumObj
 0x004d0ea0  100.00%   CbEnumObj1
 0x004d0eb0  100.00%   CbEnumObj6
-0x004d1060  98.98%    CbEnumBodyColl
-0x004d1360  98.53%    IsParent
+0x004d1060  100.00%   CbEnumBodyColl
+0x004d1360  100.00%   IsParent
+0x004d1410  100.00%   S_COLBODY_HEAD::~S_COLBODY_HEAD
 0x004d1490  100.00%   EnumColSphere
-0x004d1520  98.82%    CbEnumCollsActiveSphere
+0x004d1520  100.00%   CbEnumCollsActiveSphere
 0x004d17f0  100.00%*  C_Vehicle::PrepareBodyColls
-0x004d1a80  88.23%    CbEnumDeform
+0x004d1a80  89.31%    CbEnumDeform
 0x004d1ed0  100.00%   C_Vehicle::SetCallbackACI
 0x004d1ee0  100.00%   C_Vehicle::SetCallbackCC
 0x004d1ef0  100.00%   C_Vehicle::SetCallbackCC1
@@ -1528,14 +1651,32 @@
 0x004d1f70  100.00%   C_Vehicle::SetCallbackCFW
 0x004d1f80  100.00%   C_Vehicle::SetCallbackDVP
 0x004d1f90  100.00%   C_Vehicle::SetCallbackVR
+0x004d1fa0  100.00%   std::vector<S_COLBODY_EMITOR,std::allocator<S_COLBODY_EMITOR> >::size
+0x004d1fd0  100.00%   std::vector<S_COLBODY_HEAD,std::allocator<S_COLBODY_HEAD> >::~vector<S_COLBODY_HEAD,std::allocator<S_COLBODY_HEAD> >
 0x004d2010  100.00%   std::vector<S_SRFC,std::allocator<S_SRFC> >::size
 0x004d2040  100.00%   std::vector<int,C_chunk_allocator<int> >::_Destroy
+0x004d2050  100.00%   std::vector<S_COLBODY_HEAD,std::allocator<S_COLBODY_HEAD> >::insert
+0x004d23e0  100.00%   std::vector<S_DOOR,std::allocator<S_DOOR> >::insert
+0x004d26e0  100.00%   std::vector<tDynamicCollObject,std::allocator<tDynamicCollObject> >::insert
+0x004d29e0  100.00%   std::vector<S_COLBODY_EMITOR,std::allocator<S_COLBODY_EMITOR> >::_Ufill
+0x004d2a10  100.00%   std::vector<S_LIGHT,std::allocator<S_LIGHT> >::_Ufill
+0x004d2a40  100.00%   std::vector<S_DEFORM_ZONE,std::allocator<S_DEFORM_ZONE> >::_Ufill
 0x004d2a70  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::_Ufill
 0x004d2aa0  100.00%   std::vector<S_SRFC,std::allocator<S_SRFC> >::_Ufill
-0x004d3480  missing   $CRT_CPP_Initializer(110)
+0x004d2ad0  100.00%   std::copy(struct S_LPROJECTOR *, struct S_LPROJECTOR *, struct S_LPROJECTOR *)
+0x004d2b00  100.00%   std::copy(struct tDynamicCollObject *, struct tDynamicCollObject *, struct tDynamicCollObject *)
+0x004d2b30  100.00%   std::_Construct(struct S_COLBODY_HEAD *, struct S_COLBODY_HEAD const &)
+0x004d2cf0  100.00%   std::_Construct(struct S_DEFORM_ZONE *, struct S_DEFORM_ZONE const &)
+0x004d2d10  100.00%   S_COLBODY_HEAD::operator=
+0x004d2f50  100.00%   S_COLBODY_HEAD::`scalar deleting destructor'
+0x004d2f70  100.00%   std::vector<S_COLBODY_EMITOR,std::allocator<S_COLBODY_EMITOR> >::operator=
+0x004d31d0  100.00%   std::vector<S_COLBODY_HEAD,std::allocator<S_COLBODY_HEAD> >::operator=
+0x004d3450  100.00%   std::copy(struct S_COLBODY_EMITOR const *, struct S_COLBODY_EMITOR const *, struct S_COLBODY_EMITOR *)
+0x004d3480  100.00%   $CRT_CPP_Initializer(110)
+0x004d34a0  100.00%   $E57(2)
 0x004d34b0  94.06%    C_Vehicle::Slaif
 0x004d4c90  100.00%   C_Vehicle::SlaifEnd
-0x004d4d30  97.42%    C_Vehicle::PrepareDeformZone
+0x004d4d30  97.96%    C_Vehicle::PrepareDeformZone
 0x004d5150  100.00%   C_Vehicle::InitDeformGlassTexture
 0x004d51f0  100.00%   C_Vehicle::InitDeform
 0x004d54e0  100.00%*  C_Vehicle::InitDamage
@@ -1558,7 +1699,8 @@
 0x004df510  100.00%   C_Vehicle::UpdateBodyParticles
 0x004df940  100.00%   std::vector<S_LIGHT,std::allocator<S_LIGHT> >::operator[]
 0x004df950  100.00%   std::vector<S_LPROJECTOR,std::allocator<S_LPROJECTOR> >::operator[]
-0x004df970  missing   $CRT_CPP_Initializer(111)
+0x004df970  100.00%   $CRT_CPP_Initializer(111)
+0x004df990  100.00%   $E28(2)
 0x004df9a0  89.62%    C_Vehicle::Tick
 0x004e0a70  94.28%    C_Vehicle::Update
 0x004e15b0  78.08%    C_Vehicle::MotorForce
@@ -1567,9 +1709,12 @@
 0x004e1ce0  100.00%   C_Vehicle::Engine
 0x004e2090  72.25%    C_Vehicle::Move
 0x004e6af0  54.70%    C_Vehicle::DoWheelsCollision
-0x004e8af0  65.31%    C_Vehicle::BodyCollision
+0x004e8af0  66.90%    C_Vehicle::BodyCollision
+0x004ea9c0  55.56%    $E25(4)
+0x004ea9e0  55.56%    $E24(10)
 0x004eaa00  100.00%   std::vector<S_vector2,std::allocator<S_vector2> >::insert
-0x004eac40  missing   $CRT_CPP_Initializer(112)
+0x004eac40  100.00%   $CRT_CPP_Initializer(112)
+0x004eac60  100.00%   $E31(3)
 0x004eac70  100.00%   C_Vehicle::InitSounds
 0x004eb110  100.00%   C_Vehicle::AddSoundsToSectors
 0x004eb5e0  100.00%   C_Vehicle::DeleteSoundsFromSectors
@@ -1594,7 +1739,8 @@
 0x004ef110  100.00%   C_Vehicle::SoundInit
 0x004ef480  100.00%   ISND_source::GetFileName
 0x004ef530  100.00%   C_Vehicle::ReleaseSounds
-0x004efb10  missing   $CRT_CPP_Initializer(113)
+0x004efb10  100.00%   $CRT_CPP_Initializer(113)
+0x004efb30  100.00%   $E28(3)
 0x004efb40  100.00%   C_controls::C_controls
 0x004efbd0  100.00%   C_controls::~C_controls
 0x004efc80  100.00%   C_controls::Close
@@ -1613,7 +1759,8 @@
 0x004f1a80  100.00%   std::vector<S_joy,std::allocator<S_joy> >::_Ucopy
 0x004f1ac0  100.00%   std::vector<S_joy,std::allocator<S_joy> >::_Ufill
 0x004f1b00  100.00%   std::_Construct(struct S_joy *, struct S_joy const &)
-0x004f1b20  missing   $CRT_CPP_Initializer(114)
+0x004f1b20  100.00%   $CRT_CPP_Initializer(114)
+0x004f1b40  100.00%   $E18(6)
 0x004f1b50  100.00%   C_wagon::C_wagon
 0x004f1c00  100.00%   C_wagon::`scalar deleting destructor'
 0x004f1c20  100.00%   C_wagon::~C_wagon
@@ -1632,9 +1779,12 @@
 0x004f5b30  100.00%   `C_wagon::GameInit'::`26'::S_hlp::cbEnumFrame
 0x004f5bc0  100.00%   C_wagon::GameDone
 0x004f5d10  100.00%*  C_wagon::RecompileNewPath
-0x004f5d90  missing   $CRT_CPP_Initializer(115)
-0x004f5dc0  50.00%    $CRT_CPP_Initializer(116)
+0x004f5d90  100.00%   $CRT_CPP_Initializer(115)
+0x004f5db0  100.00%   $E45
+0x004f5dc0  100.00%   $CRT_CPP_Initializer(116)
 0x004f5dd0  100.00%   $CRT_CPP_Initializer(117)
+0x004f5df0  100.00%   $E16(4)
+0x004f5e00  100.00%   $E15(3)
 0x004f5e20  100.00%   C_console::C_console
 0x004f5e80  100.00%   C_console::~C_console
 0x004f5ed0  100.00%   C_console::Clear
@@ -1646,10 +1796,14 @@
 0x004f6920  100.00%   CreateFontTexture
 0x004f6980  100.00%   ConsolesInit
 0x004f6990  100.00%   ConsolesDone
-0x004f69a0  missing   $CRT_CPP_Initializer(118)
-0x004f69b0  missing   $CRT_CPP_Initializer(119)
-0x004f6a00  missing   $CRT_CPP_Initializer(120)
-0x004f6a30  missing   $CRT_CPP_Initializer(121)
+0x004f69a0  100.00%   $CRT_CPP_Initializer(118)
+0x004f69b0  100.00%   $CRT_CPP_Initializer(119)
+0x004f69d0  100.00%   $E21(3)
+0x004f69e0  100.00%   $E20(2)
+0x004f6a00  100.00%   $CRT_CPP_Initializer(120)
+0x004f6a20  100.00%   $E29(2)
+0x004f6a30  100.00%   $CRT_CPP_Initializer(121)
+0x004f6a50  100.00%   $E18(7)
 0x004f6a60  100.00%   ai_character_log::NewContact
 0x004f6ac0  100.00%   ai_logs::Init
 0x004f6b10  100.00%   ai_logs::Tick
@@ -1671,12 +1825,14 @@
 0x004f7a90  100.00%   ai_logs::Destroy
 0x004f7b30  100.00%   ai_logs::LooseDistant
 0x004f7cf0  100.00%   std::vector<ai_character_log,std::allocator<ai_character_log> >::insert
-0x004f8000  missing   $CRT_CPP_Initializer(122)
+0x004f8000  100.00%   $CRT_CPP_Initializer(122)
+0x004f8020  100.00%   $E27(5)
 0x004f8030  68.75%    ai_manager::TestSpace8RExt
 0x004f8330  100.00%   ai_manager::RotateVect
 0x004f8390  100.00%   ai_manager::GetOrientation
 0x004f8430  100.00%   operator*
-0x004f8460  missing   $CRT_CPP_Initializer(123)
+0x004f8460  100.00%   $CRT_CPP_Initializer(123)
+0x004f8480  100.00%   $E29(3)
 0x004f8490  100.00%   $CRT_CPP_Initializer(124)
 0x004f84a0  100.00%   $CRT_CPP_Initializer(125)
 0x004f85a0  100.00%   $CRT_CPP_Initializer(126)
@@ -1718,7 +1874,7 @@
 0x00502310  100.00%*  ai_path::isInConnection(struct S_vector const &, struct S_vector const &, struct S_vector2 const &, float, float)
 0x00502680  100.00%   ai_path::isInCheckpoint
 0x005026c0  78.74%    ai_path::Tick
-0x005029f0  99.18%    ai_path::Update
+0x005029f0  99.39%    ai_path::Update
 0x00503010  100.00%   ai_path::GetDestination
 0x00503060  100.00%   ai_path::DelayTest
 0x00503080  100.00%   ai_path::mustEvade
@@ -1734,14 +1890,15 @@
 0x00504900  100.00%   ai_path::TestDetailLines
 0x00504ba0  100.00%   ai_path::isTurningNormalNode
 0x00504d30  100.00%   C_web_node::GetConn
-0x00504d60  99.01%    std::vector<ai_path_node,std::allocator<ai_path_node> >::insert(struct ai_path_node *, struct ai_path_node const &)
+0x00504d60  100.00%   std::vector<ai_path_node,std::allocator<ai_path_node> >::insert(struct ai_path_node *, struct ai_path_node const &)
 0x00504f80  100.00%   std::vector<ai_path_node,std::allocator<ai_path_node> >::erase
 0x00504fd0  100.00%   std::vector<ai_path_specnode,std::allocator<ai_path_specnode> >::erase
 0x00505020  100.00%   std::vector<g_collision::gcol_CurveSphereStruct,std::allocator<g_collision::gcol_CurveSphereStruct> >::erase
 0x00505070  100.00%   std::vector<ai_path_node,std::allocator<ai_path_node> >::insert(struct ai_path_node *, unsigned int, struct ai_path_node const &)
 0x00505370  100.00%   std::vector<S_COLBODY_EMITOR,std::allocator<S_COLBODY_EMITOR> >::_Ucopy
 0x005053b0  100.00%   std::_Construct(struct ai_path_node *, struct ai_path_node const &)
-0x005053d0  missing   $CRT_CPP_Initializer(130)
+0x005053d0  100.00%   $CRT_CPP_Initializer(130)
+0x005053f0  100.00%   $E44(2)
 0x00505400  100.00%   $CRT_CPP_Initializer(131)
 0x00505410  100.00%   $CRT_CPP_Initializer(132)
 0x00505430  100.00%   ai_sensors::hasVisualCon
@@ -1787,7 +1944,7 @@
 0x00507ed0  92.55%    C_entity::Hit
 0x005080e0  100.00%   C_entity::cbHitInfo
 0x00508150  50.59%    C_entity::AI
-0x0050a2c0  31.60%    C_entity::actionTick
+0x0050a2c0  31.03%    C_entity::actionTick
 0x0051ac60  100.00%   S_vector2::Square
 0x0051ac80  100.00%   UpCross
 0x0051acd0  100.00%   CrossUp
@@ -1810,6 +1967,7 @@
 0x0051af60  100.00%   C_human::ClearAnimSet
 0x0051af70  100.00%   C_human::SetAnimSetPanic
 0x0051af80  100.00%   ai_groups::LockUntil
+0x0051afa0  100.00%   ai_path::`scalar deleting destructor'
 0x0051afc0  missing   Unknown FUNCTION
 0x0051b020  100.00%   C_entity::GetProgram
 0x0051b030  100.00%   C_entity::GetUnknownF4C
@@ -1820,10 +1978,10 @@
 0x0051b470  100.00%   C_entity::DecodeParams
 0x0051cdd0  100.00%   C_entity::DecodeInstruction
 0x0051f3e0  100.00%   C_entity::DecompileCommand
-0x0051fda0  56.89%    C_entity::Process
+0x0051fda0  57.22%    C_entity::Process
 0x00523370  missing   Unknown FUNCTION
 0x00523390  missing   Unknown FUNCTION
-0x00523540  86.34%    C_entity::scriptTick
+0x00523540  86.75%    C_entity::scriptTick
 0x00523c10  100.00%   C_entity::GetVisibleRange
 0x00523c30  100.00%   C_entity::GetHearQuality
 0x00523c40  100.00%   C_entity::GetHeadDir
@@ -1833,10 +1991,10 @@
 0x00523ed0  100.00%   C_entity::isFakeScript
 0x00523f80  100.00%   C_entity::ForceScript
 0x00524070  100.00%   C_entity::CallBack
-0x005240a0  81.83%    C_entity::Event
+0x005240a0  82.03%    C_entity::Event
 0x00524650  100.00%   ai_action_manager::Clear
 0x00524740  100.00%   ai_action_manager::GenUID
-0x00524750  31.76%    ai_action_manager::DestroyAction
+0x00524750  32.26%    ai_action_manager::DestroyAction
 0x005249f0  100.00%   ai_action_manager::InvalidatePath
 0x00524c00  100.00%   ai_action_manager::Invalidate
 0x00524c80  100.00%   ai_action_manager::NewMove
@@ -1874,7 +2032,7 @@
 0x00526570  72.07%    ai_action_manager::NewPoliceCall
 0x005269f0  100.00%   ai_action_manager::NewStrafeHim
 0x00526a70  100.00%   ai_action_manager::NewStrafeBeware
-0x00526af0  missing   Windows.h's AddJob is AddJobA (the decorated name shows it)
+0x00526af0  100.00%   ai_action_manager::AddJobA
 0x00526ca0  100.00%   ai_action_manager::NewJob
 0x00526e50  100.00%   ai_action_manager::AddModifier
 0x00527000  100.00%   ai_action_manager::NewModifier
@@ -1882,7 +2040,7 @@
 0x00527360  100.00%   ai_action_manager::NewIdle
 0x00527510  100.00%   ai_action_manager::AdoptModifiers
 0x00527550  100.00%   ai_action_manager::AdoptIdles
-0x00527590  96.55%    ai_action_manager::DeriveJob
+0x00527590  100.00%   ai_action_manager::DeriveJob
 0x005275e0  100.00%   ai_action_manager::GetJobA(void)
 0x00527600  100.00%   ai_action_manager::GetBaseJob
 0x00527640  100.00%*  ai_action_manager::NextJob
@@ -1947,7 +2105,7 @@
 0x0052e590  100.00%   C_entity::GetFireMetrics
 0x0052e5f0  100.00%   C_entity::GetPlayerFireMetrics
 0x0052e690  100.00%   C_entity::GetTarget
-0x0052e740  64.92%    C_entity::BewareCrossFire
+0x0052e740  65.45%    C_entity::BewareCrossFire
 0x0052e9d0  100.00%   C_entity::isHearedShooting
 0x0052ea10  100.00%   ai_fight_modes::Init
 0x0052eb50  100.00%   ai_fight_modes::Destroy
@@ -1980,10 +2138,13 @@
 0x0052ff50  100.00%   C_entity::SedniNaPrdelASledujKino
 0x0052ffe0  100.00%   C_entity::VzbudSeUzSouTitulky
 0x00530080  100.00%   C_entity::AddBlockedCon
+0x005302e0  100.00%   std::vector<C_game::S_Telephone,std::allocator<C_game::S_Telephone> >::operator[]
+0x005302f0  100.00%   std::vector<ai_path_node,std::allocator<ai_path_node> >::operator[]
 0x00530310  100.00%   std::vector<blocked_con,std::allocator<blocked_con> >::operator[]
 0x00530320  100.00%   Min
 0x00530330  100.00%   std::copy(struct ai_character_log *, struct ai_character_log *, struct ai_character_log *)
-0x00530360  missing   $CRT_CPP_Initializer(135)
+0x00530360  100.00%   $CRT_CPP_Initializer(135)
+0x00530380  100.00%   $E68(1)
 0x00530390  100.00%   C_entity::`vector deleting destructor'
 0x005303a0  100.00%   C_entity::SaveGameGetSize(void)
 0x005303b0  100.00%   C_entity::SaveGameSave(void **)
@@ -2048,22 +2209,27 @@
 0x00536d10  100.00%   std::vector<ai_fight_followship,std::allocator<ai_fight_followship> >::insert
 0x00537050  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::_Ucopy
 0x00537090  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::_Ufill
-0x00537130  100.00%   std::copy(struct C_game::S_i_show *, struct C_game::S_i_show *, struct C_game::S_i_show *)
-0x00537650  99.42%    std::_Construct(struct ai_group *, struct ai_group const &)
+0x00537130  100.00%   std::copy(struct C_game::S_stop_sounds *, struct C_game::S_stop_sounds *, struct C_game::S_stop_sounds *)
+0x00537650  100.00%   std::_Construct(struct ai_group *, struct ai_group const &)
 0x00537830  100.00%   std::_Construct(struct ai_follow_group *, struct ai_follow_group const &)
 0x00537910  100.00%   std::_Construct(struct ai_fight_member *, struct ai_fight_member const &)
 0x00537930  100.00%   std::_Construct(struct ai_fight_followship *, struct ai_fight_followship const &)
-0x00537a50  99.49%    ai_group::operator=
+0x00537a50  100.00%   ai_group::operator=
 0x00537c70  100.00%   ai_follow_group::operator=
 0x00537e10  100.00%   ai_fight_followship::operator=
 0x00538050  100.00%   ai_group::`scalar deleting destructor'
+0x00538070  100.00%   std::vector<C_traffic_car::S_ELEMENT *,std::allocator<C_traffic_car::S_ELEMENT *> >::vector<C_traffic_car::S_ELEMENT *,std::allocator<C_traffic_car::S_ELEMENT *> >
 0x005380e0  100.00%   std::vector<S_cache_model_one,std::allocator<S_cache_model_one> >::operator=
 0x00538280  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::operator=
 0x005384e0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::capacity
-0x00538520  100.00%   std::copy(struct C_mission::S_anim_model *, struct C_mission::S_anim_model *, struct C_mission::S_anim_model *)
-0x00538550  missing   $CRT_CPP_Initializer(136)
-0x00538580  50.00%    $CRT_CPP_Initializer(137)
+0x00538500  100.00%   std::vector<ai_group_member,std::allocator<ai_group_member> >::capacity
+0x00538520  100.00%   std::copy(struct S_SORT *, struct S_SORT *, struct S_SORT *)
+0x00538550  100.00%   $CRT_CPP_Initializer(136)
+0x00538570  100.00%   $E57(3)
+0x00538580  100.00%   $CRT_CPP_Initializer(137)
 0x00538590  100.00%   $CRT_CPP_Initializer(138)
+0x005385a0  100.00%   $E16(5)
+0x005385b0  100.00%   $E15(4)
 0x005385c0  100.00%   ai_manager::~ai_manager
 0x00538760  100.00%   ai_manager::ai_manager
 0x00538880  100.00%   ai_wayfind::~ai_wayfind
@@ -2076,7 +2242,8 @@
 0x00538bf0  100.00%   ai_follow_group::`scalar deleting destructor'
 0x00538c10  100.00%   ai_fight_followship::`scalar deleting destructor'
 0x00538c30  100.00%   ai_fight_followship::~ai_fight_followship
-0x00538c50  missing   $CRT_CPP_Initializer(139)
+0x00538c50  100.00%   $CRT_CPP_Initializer(139)
+0x00538c70  100.00%   $E23(5)
 0x00538c80  100.00%   ai_police_action::HosiKoncime
 0x00538da0  100.00%   ai_police_action::EventVsem
 0x00538df0  69.74%    ai_police_action::Tick
@@ -2125,7 +2292,8 @@
 0x0053df40  100.00%   std::copy_backward(struct ai_police_action *, struct ai_police_action *, struct ai_police_action *)
 0x0053e140  100.00%   std::_Construct(struct ai_police_action *, struct ai_police_action const &)
 0x0053e270  100.00%   ai_police_action::operator=
-0x0053e480  missing   $CRT_CPP_Initializer(140)
+0x0053e480  100.00%   $CRT_CPP_Initializer(140)
+0x0053e4a0  100.00%   $E60(1)
 0x0053e4b0  100.00%   check_seg::existIndex
 0x0053e510  100.00%   check_seg::NumSpecials
 0x0053e520  100.00%   check_seg::GetType
@@ -2141,9 +2309,12 @@
 0x0053ea40  100.00%   check_seg_clusters::Init
 0x0053eb00  100.00%   check_seg_clusters::Clear
 0x0053ec30  100.00%   check_seg_clusters::Load
-0x0053ef20  missing   $CRT_CPP_Initializer(141)
-0x0053ef50  missing   $CRT_CPP_Initializer(142)
-0x0053ef80  missing   $CRT_CPP_Initializer(143)
+0x0053ef20  100.00%   $CRT_CPP_Initializer(141)
+0x0053ef40  100.00%   $E19(3)
+0x0053ef50  100.00%   $CRT_CPP_Initializer(142)
+0x0053ef70  100.00%   $E18(8)
+0x0053ef80  100.00%   $CRT_CPP_Initializer(143)
+0x0053efa0  100.00%   $E18(9)
 0x0053efb0  100.00%   operator<
 0x0053f010  100.00%   C_mission::C_mission
 0x0053f110  100.00%   C_mission::~C_mission
@@ -2169,7 +2340,7 @@
 0x005409d0  100.00%   C_mission::Open
 0x00540fd0  100.00%   __SceneErrFnc
 0x00540ff0  100.00%   cbSectorBitFill
-0x00541030  77.38%    C_mission::OpenBin
+0x00541030  77.68%    C_mission::OpenBin
 0x00545250  35.71%    S_tshift_elem::Init
 0x00545280  86.18%    C_tshift::Add
 0x005454d0  100.00%   C_str::operator+=
@@ -2199,7 +2370,7 @@
 0x00546b70  100.00%   C_mission::FrmActBuff_ClearAll
 0x00546d10  100.00%   I3D_dummy::SetBBox
 0x00546d30  100.00%   std::vector<C_program::S_instruction,std::allocator<C_program::S_instruction> >::push_back
-0x00546ef0  missing   Unknown FUNCTION
+0x00546ef0  100.00%   std::vector<float,std::allocator<float> >::push_back
 0x005470a0  100.00%   std::vector<S_vector,std::allocator<S_vector> >::size
 0x005470c0  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::size
 0x005470f0  100.00%   std::vector<S_road_node,std::allocator<S_road_node> >::clear
@@ -2234,9 +2405,10 @@
 0x00549000  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Dec
 0x00549060  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Inc
 0x005490b0  100.00%   std::_Construct(struct C_game::S_Telephone *, struct C_game::S_Telephone const &)
-0x005490d0  100.00%   std::_Construct(struct S_tshift_elem *, struct S_tshift_elem const &)
+0x005490d0  100.00%   std::_Construct(struct ai_ghost_actor *, struct ai_ghost_actor const &)
 0x005490f0  100.00%   std::_Construct(struct std::pair<class C_str const, class I3D_frame *> *, struct std::pair<class C_str const, class I3D_frame *> const &)
-0x00549110  missing   $CRT_CPP_Initializer(144)
+0x00549110  100.00%   $CRT_CPP_Initializer(144)
+0x00549130  100.00%   $E116
 0x00549140  100.00%   OpenMenuScene
 0x00549170  100.00%   PlayMovie
 0x005491e0  100.00%   StartPodiumCutscene
@@ -2249,12 +2421,18 @@
 0x00549ce0  100.00%   GM_Racing::OnBeforeCreate
 0x00549d00  100.00%   RacingMisse06
 0x00549e20  100.00%   RacingMisse06ExecuteLoop
-0x00549e70  missing   $CRT_CPP_Initializer(145)
-0x00549ea0  missing   $CRT_CPP_Initializer(146)
-0x00549ed0  missing   $CRT_CPP_Initializer(147)
-0x00549f00  missing   $CRT_CPP_Initializer(148)
-0x00549f30  missing   $CRT_CPP_Initializer(149)
-0x00549f60  missing   $CRT_CPP_Initializer(150)
+0x00549e70  100.00%   $CRT_CPP_Initializer(145)
+0x00549e90  100.00%   $E71(3)
+0x00549ea0  100.00%   $CRT_CPP_Initializer(146)
+0x00549ec0  100.00%   $E18(10)
+0x00549ed0  100.00%   $CRT_CPP_Initializer(147)
+0x00549ef0  100.00%   $E18(11)
+0x00549f00  100.00%   $CRT_CPP_Initializer(148)
+0x00549f20  100.00%   $E18(12)
+0x00549f30  100.00%   $CRT_CPP_Initializer(149)
+0x00549f50  100.00%   $E18(13)
+0x00549f60  100.00%   $CRT_CPP_Initializer(150)
+0x00549f80  100.00%   $E18(14)
 0x00549f90  100.00%   C_web_node::~C_web_node
 0x00549fc0  60.99%    C_web_node::Resize
 0x0054a0a0  100.00%   C_web_node::AddConn
@@ -2288,7 +2466,8 @@
 0x0054d240  100.00%   C_web_path::FindPathCompFuncJIPO
 0x0054d2b0  100.00%   C_web_connection::C_web_connection
 0x0054d2c0  100.00%   C_web_node::C_web_node
-0x0054d2f0  missing   $CRT_CPP_Initializer(151)
+0x0054d2f0  100.00%   $CRT_CPP_Initializer(151)
+0x0054d310  100.00%   $E23(6)
 0x0054d320  100.00%   C_best_time::C_best_time
 0x0054d350  100.00%   C_circuit::C_circuit
 0x0054d430  100.00%   C_circuit::~C_circuit
@@ -2328,7 +2507,8 @@
 0x00551670  100.00%   C_opponent::GetRacePoints(void)
 0x005516e0  100.00%   C_opponent::GetRacePoints(unsigned int)
 0x00551750  100.00%   C_opponent::SetDeath
-0x00551830  97.20%    C_racing::C_racing
+0x00551830  100.00%*  C_racing::C_racing
+0x00551a50  100.00%   std::vector<tDynamicCollObject *,std::allocator<tDynamicCollObject *> >::`default constructor closure'
 0x00551a70  100.00%   C_racing::~C_racing
 0x00551bb0  100.00%   C_racing::LoadCircuits
 0x00551e30  58.12%    C_racing::LoadChamps
@@ -2414,14 +2594,16 @@
 0x00559640  100.00%   C_championship::LoadBestTimes
 0x00559690  100.00%   C_champ_circuit::SaveBestTimes
 0x00559720  100.00%   C_champ_circuit::LoadBestTimes
-0x00559950  missing   $CRT_CPP_Initializer(152)
+0x00559950  100.00%   $CRT_CPP_Initializer(152)
+0x00559970  100.00%   $E73(2)
 0x00559980  100.00%   Compress
-0x00559ca0  missing   $CRT_CPP_Initializer(153)
+0x00559ca0  100.00%   $CRT_CPP_Initializer(153)
+0x00559cc0  100.00%   $E18(15)
 0x00559cd0  100.00%   C_roads::C_roads
 0x00559d00  100.00%   C_roads::~C_roads
 0x00559d40  100.00%   C_roads::SaveData
-0x00559e60  99.07%    C_roads::LoadData
-0x0055a210  99.17%    C_roads::MergeData
+0x00559e60  100.00%   C_roads::LoadData
+0x0055a210  100.00%   C_roads::MergeData
 0x0055a620  56.16%    C_roads::RecompileDistances
 0x0055b370  100.00%   C_roads::GetNearNode
 0x0055b570  100.00%   C_roads::FindCrossing
@@ -2440,20 +2622,26 @@
 0x0055cb00  100.00%   C_roads::DestroyAllOffPaths
 0x0055cb90  100.00%   std::vector<unsigned short,std::allocator<unsigned short> >::erase(unsigned short *, unsigned short *)
 0x0055cbc0  100.00%   std::vector<S_road_crossing,std::allocator<S_road_crossing> >::insert
-0x0055cf10  missing   $CRT_CPP_Initializer(154)
-0x0055cf40  missing   $CRT_CPP_Initializer(155)
-0x0055cf50  missing   $CRT_CPP_Initializer(156)
-0x0055cf70  missing   $CRT_CPP_Initializer(157)
+0x0055cf10  100.00%   $CRT_CPP_Initializer(154)
+0x0055cf30  100.00%   $E24(11)
+0x0055cf40  100.00%   $CRT_CPP_Initializer(155)
+0x0055cf50  100.00%   $CRT_CPP_Initializer(156)
+0x0055cf70  100.00%   $CRT_CPP_Initializer(157)
+0x0055cf90  100.00%   $E30(2)
 0x0055cfa0  100.00%   $CRT_CPP_Initializer(158)
 0x0055cfb0  100.00%   $CRT_CPP_Initializer(159)
 0x0055d0b0  100.00%   $CRT_CPP_Initializer(160)
 0x0055d0c0  100.00%   $CRT_CPP_Initializer(161)
 0x0055d1c0  100.00%   $CRT_CPP_Initializer(162)
 0x0055d1d0  100.00%   $CRT_CPP_Initializer(163)
-0x0055d3c0  50.00%    $CRT_CPP_Initializer(164)
+0x0055d3c0  100.00%   $CRT_CPP_Initializer(164)
 0x0055d3d0  100.00%   $CRT_CPP_Initializer(165)
-0x0055d420  50.00%    $CRT_CPP_Initializer(166)
+0x0055d3f0  100.00%   $E37(2)
+0x0055d400  100.00%   $E36(2)
+0x0055d420  100.00%   $CRT_CPP_Initializer(166)
 0x0055d430  100.00%   $CRT_CPP_Initializer(167)
+0x0055d440  100.00%   $E42
+0x0055d450  100.00%   $E41(2)
 0x0055d460  100.00%   PlayLogo
 0x0055d770  100.00%   C_compass::Activate
 0x0055d810  100.00%   C_silver_screen::Tick
@@ -2496,11 +2684,13 @@
 0x0055fd90  100.00%   C_sound_table::GetNumSounds
 0x0055fdc0  100.00%   std::vector<S_vehicle_seat,std::allocator<S_vehicle_seat> >::insert
 0x005600c0  100.00%   std::vector<C_sound_table::S_sound_table,std::allocator<C_sound_table::S_sound_table> >::insert
-0x005603e0  missing   $CRT_CPP_Initializer(168)
+0x005603e0  100.00%   $CRT_CPP_Initializer(168)
+0x00560400  100.00%   $E51(1)
 0x00560410  100.00%   S_tshift_elem::Tick
 0x005604f0  100.00%   C_blood_manager::C_blood_manager
 0x00560510  100.00%   C_tshift::Tick
-0x00560590  missing   $CRT_CPP_Initializer(169)
+0x00560590  100.00%   $CRT_CPP_Initializer(169)
+0x005605b0  100.00%   $E19(4)
 0x005605c0  89.58%    PrepareGlassSingleObject
 0x00560db0  100.00%   C_Break_plain_glass::Init
 0x00560f20  100.00%   C_program::S_saved_code::S_saved_code
@@ -2512,7 +2702,7 @@
 0x00563610  97.01%    C_Break_plain_glass::PrepareObject
 0x00563b40  100.00%   std::vector<float,std::allocator<float> >::operator=
 0x00563cc0  100.00%   std::vector<int,C_chunk_allocator<int> >::_Ucopy
-0x00563cf0  99.38%    std::vector<S_LIGHT,std::allocator<S_LIGHT> >::insert
+0x00563cf0  100.00%   std::vector<S_LIGHT,std::allocator<S_LIGHT> >::insert
 0x00563e90  100.00%   std::vector<S_LIGHT,std::allocator<S_LIGHT> >::size
 0x00563eb0  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::insert(struct I3D_triface *, struct I3D_triface const &)
 0x005640b0  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::size
@@ -2520,11 +2710,12 @@
 0x005643d0  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::insert(struct I3D_triface *, unsigned int, struct I3D_triface const &)
 0x005646d0  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::_Ucopy
 0x00564710  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::_Ufill
-0x00564750  100.00%   std::copy(class C_actor *const *, class C_actor *const *, class C_actor **)
+0x00564750  100.00%   std::copy(class C_car **, class C_car **, class C_car **)
 0x00564770  100.00%   std::_Construct(struct S_DICE *, struct S_DICE const &)
 0x00564820  100.00%   std::_Construct(struct I3D_vertex *, struct I3D_vertex const &)
 0x00564840  100.00%   std::_Construct(struct I3D_triface *, struct I3D_triface const &)
-0x00564860  missing   $CRT_CPP_Initializer(170)
+0x00564860  100.00%   $CRT_CPP_Initializer(170)
+0x00564880  100.00%   $E27(6)
 0x00564890  100.00%   C_Debris::Init
 0x00564920  100.00%   C_Debris::Done
 0x005649d0  100.00%   C_Debris::Tick
@@ -2532,9 +2723,11 @@
 0x00565720  58.15%    C_Debris::GenerateFlash
 0x00565d30  100.00%   C_Debris::PrepareObject
 0x005660e0  100.00%   std::vector<S_DEBRIS,std::allocator<S_DEBRIS> >::erase
-0x00566130  missing   $CRT_CPP_Initializer(171)
+0x00566130  100.00%   $CRT_CPP_Initializer(171)
+0x00566150  100.00%   $E23(7)
 0x00566160  100.00%   WinMain
-0x005661c0  missing   $CRT_CPP_Initializer(172)
+0x005661c0  100.00%   $CRT_CPP_Initializer(172)
+0x005661e0  100.00%   $E18(16)
 0x005661f0  100.00%   MsgBox
 0x005662a0  100.00%   LoadResString
 0x005662c0  100.00%   SetWindowIcon
@@ -2548,7 +2741,8 @@
 0x00566990  100.00%   C_I3D_cache<I3D_animation_set>::AddDir
 0x00566c60  100.00%   std::vector<C_str,std::allocator<C_str> >::insert
 0x00566f00  100.00%   std::_Construct(class C_str *, class C_str const &)
-0x00566f10  missing   $CRT_CPP_Initializer(173)
+0x00566f10  100.00%   $CRT_CPP_Initializer(173)
+0x00566f30  100.00%   $E19(5)
 0x00566f40  100.00%   C_actor_shot::C_actor_shot
 0x00566f60  100.00%   C_actor_shot::`scalar deleting destructor'
 0x00566f80  100.00%   C_actor_shot::~C_actor_shot
@@ -2557,7 +2751,8 @@
 0x00567330  100.00%   C_actor_shot::GameInit
 0x005673f0  100.00%   C_actor_shot::GameDone
 0x00567430  100.00%   C_actor_shot::SetWeapon
-0x005674c0  missing   $CRT_CPP_Initializer(174)
+0x005674c0  100.00%   $CRT_CPP_Initializer(174)
+0x005674e0  100.00%   $E24(12)
 0x005674f0  100.00%   C_box_new::C_box_new
 0x00567510  100.00%   C_box_new::`scalar deleting destructor'
 0x00567530  100.00%   C_box_new::~C_box_new
@@ -2569,9 +2764,10 @@
 0x00567c20  100.00%   C_box_new::DuplicateFrom
 0x00567c80  100.00%   C_box_new::Collision
 0x00567ca0  100.00%   C_box_new::Hit
-0x00567cc0  missing   $CRT_CPP_Initializer(175)
-0x00567cf0  missing   $CRT_CPP_Initializer(176)
-0x00567d00  missing   $CRT_CPP_Initializer(177)
+0x00567cc0  100.00%   $CRT_CPP_Initializer(175)
+0x00567ce0  100.00%   $E23(8)
+0x00567cf0  100.00%   $CRT_CPP_Initializer(176)
+0x00567d00  100.00%   $CRT_CPP_Initializer(177)
 0x00567d10  100.00%   C_bridge::C_bridge
 0x00567e00  100.00%   C_bridge::`scalar deleting destructor'
 0x00567e20  100.00%   C_bridge::~C_bridge
@@ -2587,8 +2783,10 @@
 0x0056a840  99.33%    C_bridge::SetTitanic
 0x0056aa10  100.00%   std::vector<C_bridge::S_BridgeCol,std::allocator<C_bridge::S_BridgeCol> >::insert
 0x0056ad40  100.00%   std::copy(struct C_bridge::S_BridgeCol *, struct C_bridge::S_BridgeCol *, struct C_bridge::S_BridgeCol *)
-0x0056ad70  missing   $CRT_CPP_Initializer(178)
-0x0056ada0  missing   $CRT_CPP_Initializer(179)
+0x0056ad70  100.00%   $CRT_CPP_Initializer(178)
+0x0056ad90  100.00%   $E43(2)
+0x0056ada0  100.00%   $CRT_CPP_Initializer(179)
+0x0056adc0  100.00%   $E18(17)
 0x0056add0  100.00%   C_clock::C_clock
 0x0056adf0  100.00%   C_clock::`scalar deleting destructor'
 0x0056ae10  100.00%   C_clock::~C_clock
@@ -2596,7 +2794,8 @@
 0x0056ae90  100.00%   C_clock::GameInit
 0x0056afd0  100.00%   C_clock::GameDone
 0x0056afe0  100.00%   C_clock::AI
-0x0056b150  missing   $CRT_CPP_Initializer(180)
+0x0056b150  100.00%   $CRT_CPP_Initializer(180)
+0x0056b170  100.00%   $E23(9)
 0x0056b180  100.00%   C_human::AddToCutscene
 0x0056b1a0  100.00%   C_human::RecordKey
 0x0056b670  100.00%   C_human::PlayRecord
@@ -2750,7 +2949,8 @@
 0x0058e210  100.00%   C_human::FakeWeaponEffect
 0x0058e270  100.00%   C_human::Can_Hit_FilterHumanType
 0x0058e2f0  100.00%   std::vector<tDynamicCollObject *,std::allocator<tDynamicCollObject *> >::clear
-0x0058e320  missing   $CRT_CPP_Initializer(181)
+0x0058e320  100.00%   $CRT_CPP_Initializer(181)
+0x0058e340  100.00%   $E78(3)
 0x0058e350  100.00%   C_scatter::C_scatter
 0x0058e3a0  100.00%   C_scatter::`scalar deleting destructor'
 0x0058e3c0  100.00%   C_scatter::~C_scatter
@@ -2762,10 +2962,13 @@
 0x0058e9d0  100.00%   C_scatter::GameDone
 0x0058ea30  100.00%   C_scatter::LineHit
 0x0058ead0  100.00%   C_scatter::AI
-0x0058eda0  50.00%    $CRT_CPP_Initializer(182)
+0x0058eda0  100.00%   $CRT_CPP_Initializer(182)
 0x0058edb0  100.00%   $CRT_CPP_Initializer(183)
+0x0058edd0  100.00%   $E20(3)
+0x0058ede0  100.00%   $E19(6)
 0x0058ee00  100.00%   std::vector<S_scatter_object,std::allocator<S_scatter_object> >::insert
-0x0058f130  missing   $CRT_CPP_Initializer(184)
+0x0058f130  100.00%   $CRT_CPP_Initializer(184)
+0x0058f150  100.00%   $E28(4)
 0x0058f160  100.00%   SetPlayerNaviPoint
 0x0058f170  100.00%   C_player::C_player
 0x0058f200  100.00%   C_player::`scalar deleting destructor'
@@ -2807,7 +3010,8 @@
 0x00595f00  100.00%*  C_player::LockControls
 0x00596090  100.00%   C_player::SetBoxer
 0x005961b0  100.00%   C_player::FadeReset
-0x005961d0  missing   $CRT_CPP_Initializer(185)
+0x005961d0  100.00%   $CRT_CPP_Initializer(185)
+0x005961f0  100.00%   $E87(3)
 0x00596200  100.00%   C_racecam::C_racecam
 0x00596220  100.00%   C_racecam::`scalar deleting destructor'
 0x00596240  100.00%   C_racecam::~C_racecam
@@ -2817,15 +3021,24 @@
 0x00596360  100.00%   C_racecam::DuplicateFrom
 0x00596380  100.00%   C_racecam::GameInit
 0x005963d0  100.00%   C_racecam::GameDone
-0x005963f0  missing   $CRT_CPP_Initializer(186)
-0x00596420  50.00%    $CRT_CPP_Initializer(187)
+0x005963f0  100.00%   $CRT_CPP_Initializer(186)
+0x00596410  100.00%   $E24(13)
+0x00596420  100.00%   $CRT_CPP_Initializer(187)
 0x00596430  100.00%   $CRT_CPP_Initializer(188)
-0x005964a0  50.00%    $CRT_CPP_Initializer(189)
+0x00596450  100.00%   $E48(2)
+0x00596460  87.50%    $E46(2)
+0x005964a0  100.00%   $CRT_CPP_Initializer(189)
 0x005964b0  100.00%   $CRT_CPP_Initializer(190)
-0x00596520  50.00%    $CRT_CPP_Initializer(191)
+0x005964d0  100.00%   $E53
+0x005964e0  87.50%    $E52
+0x00596520  100.00%   $CRT_CPP_Initializer(191)
 0x00596530  100.00%   $CRT_CPP_Initializer(192)
-0x005965a0  50.00%    $CRT_CPP_Initializer(193)
+0x00596550  100.00%   $E58
+0x00596560  87.50%    $E57(4)
+0x005965a0  100.00%   $CRT_CPP_Initializer(193)
 0x005965b0  100.00%   $CRT_CPP_Initializer(194)
+0x005965d0  100.00%   $E63(2)
+0x005965e0  87.50%    $E62
 0x00596620  100.00%   C_rail_generator::C_rail_generator
 0x00596660  100.00%   C_rail_generator::`scalar deleting destructor'
 0x00596680  100.00%   C_rail_generator::~C_rail_generator
@@ -2841,9 +3054,10 @@
 0x00598230  100.00%   C_rail_generator::GetNodeOutOfRange
 0x00598320  100.00%   C_rail_generator::GetFreeTram
 0x00598390  100.00%   std::vector<C_str,std::allocator<C_str> >::size
-0x005983b0  missing   $CRT_CPP_Initializer(195)
-0x005983e0  missing   $CRT_CPP_Initializer(196)
-0x005983f0  missing   $CRT_CPP_Initializer(197)
+0x005983b0  100.00%   $CRT_CPP_Initializer(195)
+0x005983d0  100.00%   $E72(3)
+0x005983e0  100.00%   $CRT_CPP_Initializer(196)
+0x005983f0  100.00%   $CRT_CPP_Initializer(197)
 0x00598410  100.00%   Ease
 0x005984e0  98.54%    C_recorder::InterpolateCamera
 0x00598680  97.48%    C_recorder::InterpolateTarget
@@ -2861,7 +3075,8 @@
 0x005991e0  100.00%   C_recorder::HasActor
 0x00599240  100.00%   C_recorder::SetActorRecord
 0x00599370  100.00%   C_recorder::HasActor2Only
-0x005993d0  98.25%    C_recorder::GetActors
+0x005993d0  98.83%    C_recorder::GetActors
+0x005995f0  100.00%   $E25(5)
 0x00599610  97.24%    C_recorder::Tick
 0x0059a240  100.00%   C_recorder::RewindActor
 0x0059a2a0  100.00%   C_recorder::PlayActor
@@ -2918,10 +3133,12 @@
 0x0059c9c0  100.00%   C_recorder::SaveTracks
 0x0059ca90  100.00%   C_recorder::LoadTracks
 0x0059cbf0  100.00%   C_recorder::GetTracksSize
-0x0059cc20  50.00%    $CRT_CPP_Initializer(198)
+0x0059cc20  100.00%   $CRT_CPP_Initializer(198)
 0x0059cc30  100.00%   $CRT_CPP_Initializer(199)
 0x0059cc40  100.00%   C_recorder::C_recorder
 0x0059ce30  100.00%   C_cutscene_recording::~C_cutscene_recording
+0x0059ce60  100.00%   $E28(5)
+0x0059ce70  100.00%   $E27(7)
 0x0059ce80  100.00%   C_recorder::~C_recorder
 0x0059cf70  100.00%   C_cutscene_recording::C_cutscene_recording
 0x0059cff0  100.00%   C_cutscene_recording::HasData
@@ -2969,21 +3186,26 @@
 0x0059f770  100.00%   C_seagull::Hit
 0x0059f920  97.05%    C_seagull::AI
 0x005a06b0  100.00%   S_vector::GetNormal
-0x005a0730  missing   $CRT_CPP_Initializer(200)
-0x005a0760  50.00%    $CRT_CPP_Initializer(201)
+0x005a0730  100.00%   $CRT_CPP_Initializer(200)
+0x005a0750  100.00%   $E37(3)
+0x005a0760  100.00%   $CRT_CPP_Initializer(201)
 0x005a0770  100.00%   $CRT_CPP_Initializer(202)
-0x005a07a0  50.00%    $CRT_CPP_Initializer(203)
+0x005a0780  100.00%   $E105
+0x005a0790  100.00%   $E104
+0x005a07a0  100.00%   $CRT_CPP_Initializer(203)
 0x005a07b0  100.00%   $CRT_CPP_Initializer(204)
+0x005a07c0  100.00%   $E110
+0x005a07d0  100.00%   $E109(1)
 0x005a07e0  100.00%   C_game::SetHuman
-0x005a0810  74.41%    C_game::Init
+0x005a0810  74.55%    C_game::Init
 0x005a3960  100.00%   _show_progress_
 0x005a3990  100.00%   AddCheatCarDetector
 0x005a3b90  100.00%   C_game::S_hlp::cbEnumSectors
 0x005a3bd0  100.00%   C_game::S_hlp::PreloadAnim
 0x005a3c30  100.00%   GM_LoadProgress::`scalar deleting destructor'
 0x005a3c50  100.00%   GM_LoadProgress::~GM_LoadProgress
-0x005a3c60  63.56%    C_game::Done
-0x005a4d20  92.59%    C_game::DoneIntern
+0x005a3c60  63.77%    C_game::Done
+0x005a4d20  92.93%    C_game::DoneIntern
 0x005a5070  100.00%   C_game::ChangeActState
 0x005a51c0  82.62%    C_game::Tick
 0x005a6d60  100.00%   C_game::DoubleKiss
@@ -3036,7 +3258,7 @@
 0x005afe40  80.82%    C_game::InvalidateActor
 0x005b0210  100.00%   C_game::InvalidateFrame
 0x005b0230  100.00%   C_game::S_hlp::cbDelFrame
-0x005b0300  99.23%    C_game::AddFramePlacement
+0x005b0300  100.00%   C_game::AddFramePlacement
 0x005b05d0  100.00%   C_game::DelFramePlacement
 0x005b0660  100.00%   C_game::Timer_TimeOut
 0x005b0680  100.00%   C_game::PFire_Fire
@@ -3068,7 +3290,7 @@
 0x005b3220  100.00%   C_game::BoxPlacementDestAdd
 0x005b33f0  95.10%    C_game::BoxPlacementDestSetOU
 0x005b3590  100.00%   C_game::BoxPlacementReposeDestPlayer
-0x005b36b0  99.40%    C_game::BoxPlacement_SaveInfo
+0x005b36b0  100.00%   C_game::BoxPlacement_SaveInfo
 0x005b3a90  100.00%   C_game::BoxPlacement_DelInfo
 0x005b3b10  100.00%   C_game::BoxPlacement_RestoreInfo
 0x005b3c00  100.00%   C_game::BoxPlacement_GetStartPoint
@@ -3119,7 +3341,7 @@
 0x005b7560  100.00%   C_game::AddHumanTalk
 0x005b7730  100.00%   C_game::DelHumanTalk
 0x005b77c0  100.00%   C_game::DeathHumanTalk
-0x005b7860  97.93%    C_game::CreateSignalMarkIDX
+0x005b7860  100.00%   C_game::CreateSignalMarkIDX
 0x005b7be0  52.68%    C_game::DestroyControlSignal
 0x005b7ed0  100.00%   C_game::EntityBlock
 0x005b7f70  100.00%   C_game::AddInvisibleActor
@@ -3180,43 +3402,61 @@
 0x005bc900  100.00%   std::copy(struct g_collision::gcol_CurveSphereStruct *, struct g_collision::gcol_CurveSphereStruct *, struct g_collision::gcol_CurveSphereStruct *)
 0x005bc940  100.00%   std::_Construct(struct C_game::S_RoadBlock *, struct C_game::S_RoadBlock const &)
 0x005bc9e0  100.00%   std::_Construct(struct S_shoot *, struct S_shoot const &)
-0x005bca00  100.00%   std::_Construct(struct C_game::S_driver_man *, struct C_game::S_driver_man const &)
+0x005bca00  100.00%   std::_Construct(struct raildummy *, struct raildummy const &)
 0x005bca20  100.00%   C_game::S_RoadBlock::operator=
 0x005bcbc0  missing   Unknown FUNCTION
-0x005bcbe0  missing   $CRT_CPP_Initializer(205)
+0x005bcbe0  100.00%   $CRT_CPP_Initializer(205)
+0x005bcc00  100.00%   $E121
 0x005bcc10  100.00%   cbLoadScene
-0x005bcdd0  missing   $CRT_CPP_Initializer(206)
+0x005bcdd0  100.00%   $CRT_CPP_Initializer(206)
+0x005bcdf0  100.00%   $E49(3)
 0x005bce00  100.00%   $CRT_CPP_Initializer(207)
 0x005bce10  100.00%   $CRT_CPP_Initializer(208)
-0x005bcee0  50.00%    $CRT_CPP_Initializer(209)
+0x005bcee0  100.00%   $CRT_CPP_Initializer(209)
 0x005bcef0  100.00%   $CRT_CPP_Initializer(210)
-0x005bcf20  50.00%    $CRT_CPP_Initializer(211)
+0x005bcf00  100.00%   $E72(4)
+0x005bcf10  100.00%   $E71(4)
+0x005bcf20  100.00%   $CRT_CPP_Initializer(211)
 0x005bcf30  100.00%   $CRT_CPP_Initializer(212)
+0x005bcf40  100.00%   $E77(3)
+0x005bcf50  100.00%   $E76(3)
 0x005bcf60  100.00%   C_I3D_model_cache::~C_I3D_model_cache
 0x005bd080  100.00%   C_I3D_model_cache::C_I3D_model_cache
 0x005bd0c0  100.00%   C_I3D_model_cache::`scalar deleting destructor'
-0x005bd0e0  50.00%    $CRT_CPP_Initializer(213)
+0x005bd0e0  100.00%   $CRT_CPP_Initializer(213)
 0x005bd0f0  100.00%   $CRT_CPP_Initializer(214)
+0x005bd100  100.00%   $E82(3)
+0x005bd110  100.00%   $E81
 0x005bd120  78.82%    C_I3D_sound_cache::~C_I3D_sound_cache
 0x005bd230  100.00%   C_I3D_sound_cache::C_I3D_sound_cache
 0x005bd270  100.00%   C_I3D_sound_cache::`scalar deleting destructor'
-0x005bd290  50.00%    $CRT_CPP_Initializer(215)
+0x005bd290  100.00%   $CRT_CPP_Initializer(215)
 0x005bd2a0  100.00%   $CRT_CPP_Initializer(216)
+0x005bd2b0  100.00%   $E87(4)
+0x005bd2c0  100.00%   $E86
 0x005bd2d0  78.82%    C_I3D_anim_cache::~C_I3D_anim_cache
 0x005bd3e0  100.00%   C_I3D_anim_cache::C_I3D_anim_cache
 0x005bd420  100.00%   C_I3D_anim_cache::`scalar deleting destructor'
-0x005bd440  50.00%    $CRT_CPP_Initializer(217)
+0x005bd440  100.00%   $CRT_CPP_Initializer(217)
 0x005bd450  100.00%   $CRT_CPP_Initializer(218)
-0x005bd480  50.00%    $CRT_CPP_Initializer(219)
+0x005bd460  100.00%   $E92(2)
+0x005bd470  100.00%   $E91
+0x005bd480  100.00%   $CRT_CPP_Initializer(219)
 0x005bd490  100.00%   $CRT_CPP_Initializer(220)
-0x005bd4e0  50.00%    $CRT_CPP_Initializer(221)
+0x005bd4b0  100.00%   $E97(2)
+0x005bd4c0  100.00%   $E96
+0x005bd4e0  100.00%   $CRT_CPP_Initializer(221)
 0x005bd4f0  100.00%   $CRT_CPP_Initializer(222)
-0x005bd540  missing   $CRT_CPP_Initializer(223)
-0x005bd550  missing   $CRT_CPP_Initializer(224)
-0x005bd560  missing   $CRT_CPP_Initializer(225)
-0x005bd570  missing   $CRT_CPP_Initializer(226)
-0x005bd580  50.00%    $CRT_CPP_Initializer(227)
+0x005bd520  100.00%   $E102
+0x005bd530  100.00%   $E101
+0x005bd540  100.00%   $CRT_CPP_Initializer(223)
+0x005bd550  100.00%   $CRT_CPP_Initializer(224)
+0x005bd560  100.00%   $CRT_CPP_Initializer(225)
+0x005bd570  100.00%   $CRT_CPP_Initializer(226)
+0x005bd580  100.00%   $CRT_CPP_Initializer(227)
 0x005bd590  100.00%   $CRT_CPP_Initializer(228)
+0x005bd5a0  100.00%   $E113
+0x005bd5b0  100.00%   $E112
 0x005bd5c0  100.00%   SetWBuffer
 0x005bd5f0  100.00%   InitJoy
 0x005bd870  100.00%   CloseJoy
@@ -3269,9 +3509,10 @@
 0x005c24b0  100.00%   std::vector<C_I3D_cache<I3D_animation_set>::S_itm,std::allocator<C_I3D_cache<I3D_animation_set>::S_itm> >::~vector<C_I3D_cache<I3D_animation_set>::S_itm,std::allocator<C_I3D_cache<I3D_animation_set>::S_itm> >
 0x005c2520  100.00%   C_animations_machine_de_luxe::S_track::`scalar deleting destructor'
 0x005c2540  100.00%   C_I3D_cache<I3D_model>::S_itm::operator=
-0x005c2580  missing   $CRT_CPP_Initializer(229)
-0x005c25b0  missing   $CRT_CPP_Initializer(230)
-0x005c25c0  missing   $CRT_CPP_Initializer(231)
+0x005c2580  100.00%   $CRT_CPP_Initializer(229)
+0x005c25a0  100.00%   $E124
+0x005c25b0  100.00%   $CRT_CPP_Initializer(230)
+0x005c25c0  100.00%   $CRT_CPP_Initializer(231)
 0x005c25e0  100.00%   C_cutscene_records::Reset
 0x005c25f0  100.00%   C_cutscene_records::GetRecordsSize
 0x005c2650  100.00%   C_actor::GetBlockRecordsSize
@@ -3281,9 +3522,12 @@
 0x005c27b0  100.00%   C_actor::SetCutsceneRecord
 0x005c27d0  100.00%   C_actor::SetCutscenePlay
 0x005c27f0  100.00%   C_actor::UpdateCutsceneFlags
-0x005c2810  missing   $CRT_CPP_Initializer(232)
-0x005c2840  50.00%    $CRT_CPP_Initializer(233)
+0x005c2810  100.00%   $CRT_CPP_Initializer(232)
+0x005c2830  100.00%   $E26(2)
+0x005c2840  100.00%   $CRT_CPP_Initializer(233)
 0x005c2850  100.00%   $CRT_CPP_Initializer(234)
+0x005c2860  100.00%   $E16(6)
+0x005c2870  100.00%   $E15(5)
 0x005c2880  100.00%   g_collision::~g_collision
 0x005c28d0  100.00%   g_collision::DeleteCollsLevel
 0x005c2980  100.00%   GrantCoherence
@@ -3302,7 +3546,8 @@
 0x005c46c0  100.00%   g_collision::BoxInTreeLevel
 0x005c48b0  97.08%    g_collision::_TestDBox
 0x005c4fa0  100.00%   g_collision::g_collision
-0x005c5010  missing   $CRT_CPP_Initializer(235)
+0x005c5010  100.00%   $CRT_CPP_Initializer(235)
+0x005c5030  100.00%   $E24(14)
 0x005c5040  100.00%   g_collision::LineInDynamics
 0x005c5580  100.00%   g_collision::LineInDynamicsInnerDyn
 0x005c5b20  100.00%   g_collision::LineInAABox
@@ -3316,14 +3561,16 @@
 0x005c8770  100.00%   g_collision::_TestLineH
 0x005c97b0  100.00%   g_collision::LineInVehicle
 0x005c9b80  100.00%   g_collision::TestLineInVehicle
-0x005c9e40  missing   $CRT_CPP_Initializer(236)
+0x005c9e40  100.00%   $CRT_CPP_Initializer(236)
+0x005c9e60  100.00%   $E23(10)
 0x005c9e70  86.04%    g_collision::LocalityInNonface
 0x005ca370  100.00%   S_vector::operator/
 0x005ca3a0  100.00%   g_collision::LocalityInTreeLevel
 0x005ca410  86.86%    g_collision::FindStaticCollsInLocality
 0x005ca5c0  100.00%   g_collision::FindCollsByFrame
 0x005ca790  66.72%    g_collision::FindDynamicCollsInLine
-0x005caf80  missing   $CRT_CPP_Initializer(237)
+0x005caf80  100.00%   $CRT_CPP_Initializer(237)
+0x005cafa0  100.00%   $E19(7)
 0x005cafb0  100.00%   g_collision::SphereInDynamics
 0x005cbed0  100.00%   g_collision::SphereInEdge
 0x005cc470  86.04%    g_collision::SphereInFace
@@ -3335,7 +3582,8 @@
 0x005d4a00  100.00%   g_collision::TestCurveCurve
 0x005d4c30  100.00%   g_collision::SphereInVehicle
 0x005d5490  100.00%   g_collision::TestSphereInVehicle
-0x005d58d0  missing   $CRT_CPP_Initializer(238)
+0x005d58d0  100.00%   $CRT_CPP_Initializer(238)
+0x005d58f0  100.00%   $E23(11)
 0x005d5900  100.00%   g_collision::GameDone
 0x005d5910  100.00%   g_collision::TestLineV
 0x005d5920  100.00%   g_collision::TestLineVInnerDyn
@@ -3345,14 +3593,17 @@
 0x005d59b0  100.00%   g_collision::TestDBox
 0x005d59c0  47.56%    g_collision::TestPanak2
 0x005d6430  32.75%    g_collision::TestPanak2InVehicle
-0x005d6e20  missing   $CRT_CPP_Initializer(239)
+0x005d6e20  100.00%   $CRT_CPP_Initializer(239)
+0x005d6e40  100.00%   $E26(3)
 0x005d6e50  100.00%   AddLine
 0x005d6ee0  100.00%   DrawLines
 0x005d6f30  100.00%   ClearLines
-0x005d6f50  missing   $CRT_CPP_Initializer(240)
+0x005d6f50  100.00%   $CRT_CPP_Initializer(240)
+0x005d6f70  100.00%   $E19(8)
 0x005d6f80  100.00%   C_ShotSkeleton::Init
 0x005d6fe0  100.00%   C_ShotSkeleton::TestCollision
-0x005d7650  missing   $CRT_CPP_Initializer(241)
+0x005d7650  100.00%   $CRT_CPP_Initializer(241)
+0x005d7670  100.00%   $E26(4)
 0x005d7680  100.00%   GM_Carcyclopedia::OnCreate
 0x005d7ae0  100.00%   GM_Carcyclopedia::OnClose
 0x005d7b10  100.00%*  GM_Carcyclopedia::OnTick
@@ -3360,7 +3611,8 @@
 0x005d8400  100.00%   GM_Carcyclopedia::OnClick
 0x005d8450  100.00%   GM_Carcyclopedia::OnMouse
 0x005d8590  100.00%   GM_Carcyclopedia::RefreshCar
-0x005d87b0  missing   $CRT_CPP_Initializer(242)
+0x005d87b0  100.00%   $CRT_CPP_Initializer(242)
+0x005d87d0  100.00%   $E68(2)
 0x005d87e0  100.00%   $CRT_CPP_Initializer(243)
 0x005d87f0  100.00%   $CRT_CPP_Initializer(244)
 0x005d8830  100.00%   $CRT_CPP_Initializer(245)
@@ -3591,7 +3843,8 @@
 0x005dd420  100.00%   GM_EditNum::Mouse
 0x005dd4d0  100.00%   GM_EditNum::Key
 0x005dd590  100.00%   G_Factory<GM_EditNum>::MakeDup
-0x005dd630  missing   $CRT_CPP_Initializer(301)
+0x005dd630  100.00%   $CRT_CPP_Initializer(301)
+0x005dd650  100.00%   $E135
 0x005dd660  100.00%   $CRT_CPP_Initializer(302)
 0x005dd670  100.00%   $CRT_CPP_Initializer(303)
 0x005dd6b0  100.00%   $CRT_CPP_Initializer(304)
@@ -3675,7 +3928,8 @@
 0x005dfc10  100.00%   GM_StaticTextBig::GetFloat
 0x005dfc30  100.00%   GM_StaticTextBig::Draw
 0x005dfc70  100.00%   G_Factory<GM_StaticTextBig>::MakeDup
-0x005dfd80  missing   $CRT_CPP_Initializer(318)
+0x005dfd80  100.00%   $CRT_CPP_Initializer(318)
+0x005dfda0  100.00%   $E72(5)
 0x005dfdb0  100.00%   $CRT_CPP_Initializer(319)
 0x005dfdc0  100.00%   $CRT_CPP_Initializer(320)
 0x005dfe00  100.00%   GM_Grid::Create
@@ -3690,7 +3944,8 @@
 0x005e0520  100.00%   GM_Grid::Key
 0x005e0580  100.00%   GM_EditNum::`scalar deleting destructor'
 0x005e05a0  100.00%   G_Factory<GM_Grid>::MakeDup
-0x005e0610  missing   $CRT_CPP_Initializer(321)
+0x005e0610  100.00%   $CRT_CPP_Initializer(321)
+0x005e0630  100.00%   $E51(2)
 0x005e0640  100.00%   GM_MainMenuExit::OnClick
 0x005e0670  100.00%   GM_MainMenu::OnBeforeCreate
 0x005e0690  100.00%   GM_MainMenu::OnCreate
@@ -3775,8 +4030,10 @@
 0x005e4470  100.00%   GM_GarageManager::OnClick
 0x005e4690  100.00%   GM_GarageSummary::OnCreate
 0x005e48b0  100.00%   GM_GarageSummary::OnKey
-0x005e48c0  missing   $CRT_CPP_Initializer(322)
-0x005e48f0  missing   $CRT_CPP_Initializer(323)
+0x005e48c0  100.00%   $CRT_CPP_Initializer(322)
+0x005e48e0  100.00%   $E68(3)
+0x005e48f0  100.00%   $CRT_CPP_Initializer(323)
+0x005e4910  100.00%   $E18(18)
 0x005e4920  100.00%   GM_Racing::OnClick
 0x005e4a20  100.00%   GM_SingleRace::OnBeforeCreate
 0x005e4a40  100.00%   GM_Championship::OnBeforeCreate
@@ -3836,7 +4093,8 @@
 0x005e8340  100.00%   GM_SelectChampCarManufacturer::OnCloseChild
 0x005e8370  100.00%   GM_BonusCar::OnCreate
 0x005e8480  100.00%   GM_BonusCar::OnClick
-0x005e8490  missing   $CRT_CPP_Initializer(324)
+0x005e8490  100.00%   $CRT_CPP_Initializer(324)
+0x005e84b0  100.00%   $E48(3)
 0x005e84c0  100.00%   GM_ProfileSelect::OnCreate
 0x005e86a0  100.00%   GM_ProfileSelect::OnCloseChild
 0x005e8760  100.00%   GM_ProfileSelect::OnTick
@@ -3849,11 +4107,12 @@
 0x005e8b10  100.00%   GM_ProfileDelete::OnCreate
 0x005e8c00  100.00%   GM_ProfileDelete::OnCloseChild
 0x005e8c40  100.00%   GM_ProfileDelete::OnClick
-0x005e8ce0  missing   $CRT_CPP_Initializer(325)
+0x005e8ce0  100.00%   $CRT_CPP_Initializer(325)
+0x005e8d00  100.00%   $E48(4)
 0x005e8d10  100.00%   $CRT_CPP_Initializer(326)
 0x005e8d20  100.00%   $CRT_CPP_Initializer(327)
-0x005e8d40  missing   $CRT_CPP_Initializer(328)
-0x005e8d50  missing   $CRT_CPP_Initializer(329)
+0x005e8d40  100.00%   $CRT_CPP_Initializer(328)
+0x005e8d50  100.00%   $CRT_CPP_Initializer(329)
 0x005e8d60  100.00%   Line
 0x005e8e00  100.00%   Rectangle
 0x005e8f60  100.00%   RectangleFilled
@@ -3915,31 +4174,34 @@
 0x005eb550  100.00%   GM_Menu::PridejComponent
 0x005eb7d0  100.00%   GM_Menu::PridejComponentPod
 0x005eba40  100.00%   GM_Menu::ExecuteMenu
-0x005ebe00  missing   $CRT_CPP_Initializer(330)
-0x005ebe10  missing   $CRT_CPP_Initializer(331)
-0x005ebe20  missing   $CRT_CPP_Initializer(332)
-0x005ebe30  missing   $CRT_CPP_Initializer(333)
-0x005ebe40  missing   $CRT_CPP_Initializer(334)
-0x005ebe50  missing   $CRT_CPP_Initializer(335)
-0x005ebe60  missing   $CRT_CPP_Initializer(336)
-0x005ebe70  missing   $CRT_CPP_Initializer(337)
+0x005ebe00  100.00%   $CRT_CPP_Initializer(330)
+0x005ebe10  100.00%   $CRT_CPP_Initializer(331)
+0x005ebe20  100.00%   $CRT_CPP_Initializer(332)
+0x005ebe30  100.00%   $CRT_CPP_Initializer(333)
+0x005ebe40  100.00%   $CRT_CPP_Initializer(334)
+0x005ebe50  100.00%   $CRT_CPP_Initializer(335)
+0x005ebe60  100.00%   $CRT_CPP_Initializer(336)
+0x005ebe70  100.00%   $CRT_CPP_Initializer(337)
 0x005ebe80  76.85%    GM_Menu::SetCameraTargetID
 0x005ec8a0  100.00%   GM_Menu::TickCamera
-0x005ece40  missing   $CRT_CPP_Initializer(338)
-0x005ece70  missing   $CRT_CPP_Initializer(339)
-0x005ece80  missing   $CRT_CPP_Initializer(340)
-0x005ece90  missing   $CRT_CPP_Initializer(341)
-0x005ecea0  missing   $CRT_CPP_Initializer(342)
-0x005eceb0  missing   $CRT_CPP_Initializer(343)
-0x005ecec0  missing   $CRT_CPP_Initializer(344)
-0x005eced0  missing   $CRT_CPP_Initializer(345)
-0x005ecee0  missing   $CRT_CPP_Initializer(346)
-0x005ecef0  50.00%    $CRT_CPP_Initializer(347)
+0x005ece40  100.00%   $CRT_CPP_Initializer(338)
+0x005ece60  100.00%   $E68(4)
+0x005ece70  100.00%   $CRT_CPP_Initializer(339)
+0x005ece80  100.00%   $CRT_CPP_Initializer(340)
+0x005ece90  100.00%   $CRT_CPP_Initializer(341)
+0x005ecea0  100.00%   $CRT_CPP_Initializer(342)
+0x005eceb0  100.00%   $CRT_CPP_Initializer(343)
+0x005ecec0  100.00%   $CRT_CPP_Initializer(344)
+0x005eced0  100.00%   $CRT_CPP_Initializer(345)
+0x005ecee0  100.00%   $CRT_CPP_Initializer(346)
+0x005ecef0  100.00%   $CRT_CPP_Initializer(347)
 0x005ecf00  100.00%   $CRT_CPP_Initializer(348)
-0x005ecf50  missing   $CRT_CPP_Initializer(349)
-0x005ecf60  missing   $CRT_CPP_Initializer(350)
-0x005ecf70  missing   $CRT_CPP_Initializer(351)
-0x005ecf80  missing   $CRT_CPP_Initializer(352)
+0x005ecf20  100.00%   $E50
+0x005ecf30  100.00%   $E49(4)
+0x005ecf50  100.00%   $CRT_CPP_Initializer(349)
+0x005ecf60  100.00%   $CRT_CPP_Initializer(350)
+0x005ecf70  100.00%   $CRT_CPP_Initializer(351)
+0x005ecf80  100.00%   $CRT_CPP_Initializer(352)
 0x005ecf90  100.00%   G_Camera::G_Camera
 0x005ed000  100.00%   G_Camera::~G_Camera
 0x005ed040  100.00%   G_Camera::Reset
@@ -3977,9 +4239,12 @@
 0x005f4a70  100.00%   G_Camera::SetSniperFov
 0x005f4ab0  100.00%   G_Camera::SetSniperMode
 0x005f4af0  100.00%   std::vector<blocked_con,std::allocator<blocked_con> >::_Ufill
-0x005f4b30  missing   $CRT_CPP_Initializer(353)
-0x005f4b60  50.00%    $CRT_CPP_Initializer(354)
+0x005f4b30  100.00%   $CRT_CPP_Initializer(353)
+0x005f4b50  100.00%   $E68(5)
+0x005f4b60  100.00%   $CRT_CPP_Initializer(354)
 0x005f4b70  100.00%   $CRT_CPP_Initializer(355)
+0x005f4b90  100.00%   $E22
+0x005f4ba0  100.00%   $E21(4)
 0x005f4bc0  100.00%   DabingInit
 0x005f4c10  98.04%    DabingDone
 0x005f4ca0  100.00%   DabingGetFreeChanel
@@ -3996,11 +4261,14 @@
 0x005f65e0  98.31%    DabingPauseSounds
 0x005f6670  100.00%   DabingCutscene
 0x005f6760  100.00%   DabingCutsceneMorph
-0x005f69f0  missing   $CRT_CPP_Initializer(356)
-0x005f6a20  missing   $CRT_CPP_Initializer(357)
-0x005f6a30  missing   $CRT_CPP_Initializer(358)
-0x005f6a40  50.00%    $CRT_CPP_Initializer(359)
+0x005f69f0  100.00%   $CRT_CPP_Initializer(356)
+0x005f6a10  100.00%   $E31(4)
+0x005f6a20  100.00%   $CRT_CPP_Initializer(357)
+0x005f6a30  100.00%   $CRT_CPP_Initializer(358)
+0x005f6a40  100.00%   $CRT_CPP_Initializer(359)
 0x005f6a50  100.00%   $CRT_CPP_Initializer(360)
+0x005f6a60  100.00%   $E38(3)
+0x005f6a70  50.00%    $E37(4)
 0x005f6b70  100.00%   G_IndicatorsClass::G_IndicatorsClass
 0x005f6cf0  100.00%   G_IndicatorsClass::ResetValues
 0x005f6f30  100.00%   G_IndicatorsClass::LoadFont
@@ -4084,11 +4352,16 @@
 0x00604da0  100.00%   std::vector<S_VEH_PARTICLE,std::allocator<S_VEH_PARTICLE> >::_Ufill
 0x00604dd0  100.00%   std::vector<S_cache_model_one,std::allocator<S_cache_model_one> >::_Ucopy
 0x00604e00  100.00%   std::vector<S_cache_model_one,std::allocator<S_cache_model_one> >::_Ufill
-0x00604e30  missing   $CRT_CPP_Initializer(361)
-0x00604e60  50.00%    $CRT_CPP_Initializer(362)
+0x00604e30  100.00%   $CRT_CPP_Initializer(361)
+0x00604e50  100.00%   $E48(5)
+0x00604e60  100.00%   $CRT_CPP_Initializer(362)
 0x00604e70  100.00%   $CRT_CPP_Initializer(363)
-0x00604ea0  50.00%    $CRT_CPP_Initializer(364)
+0x00604e80  100.00%   $E95
+0x00604e90  100.00%   $E94(2)
+0x00604ea0  100.00%   $CRT_CPP_Initializer(364)
 0x00604eb0  100.00%   $CRT_CPP_Initializer(365)
+0x00604ec0  100.00%   $E100
+0x00604ed0  100.00%   $E99(2)
 0x00604ee0  100.00%   G_LoadSaveClass::Init
 0x00605010  100.00%   GM_ProfileSelect::OnBeforeCreate
 0x00605020  100.00%   GM_GunShop::OnKey
@@ -4255,25 +4528,35 @@
 0x0060f1f0  100.00%   std::vector<S_STRIP,std::allocator<S_STRIP> >::insert
 0x0060f520  100.00%   std::vector<ai_character_log,std::allocator<ai_character_log> >::_Ucopy
 0x0060f560  100.00%   std::vector<ai_character_log,std::allocator<ai_character_log> >::_Ufill
-0x0060f590  missing   $CRT_CPP_Initializer(366)
+0x0060f590  100.00%   $CRT_CPP_Initializer(366)
+0x0060f5b0  100.00%   $E109(2)
 0x0060f5c0  100.00%   LoadMaterialsFromBin
 0x0060f780  100.00%   UnloadMaterials
-0x0060f800  missing   $CRT_CPP_Initializer(367)
-0x0060f830  missing   $CRT_CPP_Initializer(368)
-0x0060f840  missing   $CRT_CPP_Initializer(369)
-0x0060f870  missing   $CRT_CPP_Initializer(370)
-0x0060f8a0  missing   $CRT_CPP_Initializer(371)
-0x0060f8b0  missing   $CRT_CPP_Initializer(372)
-0x0060f9d0  missing   $CRT_CPP_Initializer(373)
-0x0060fa00  50.00%    $CRT_CPP_Initializer(374)
+0x0060f800  100.00%   $CRT_CPP_Initializer(367)
+0x0060f820  100.00%   $E18(19)
+0x0060f830  100.00%   $CRT_CPP_Initializer(368)
+0x0060f840  100.00%   $CRT_CPP_Initializer(369)
+0x0060f850  100.00%   S_unknown_2508::S_unknown_2508
+0x0060f870  100.00%   $CRT_CPP_Initializer(370)
+0x0060f890  100.00%   $E21(5)
+0x0060f8a0  100.00%   $CRT_CPP_Initializer(371)
+0x0060f8b0  100.00%   $CRT_CPP_Initializer(372)
+0x0060f8c0  100.00%   S_unknown_15dc::S_unknown_15dc
+0x0060f8f0  91.78%    S_unknown_15dc::Init
+0x0060f9d0  100.00%   $CRT_CPP_Initializer(373)
+0x0060f9f0  100.00%   $E21(6)
+0x0060fa00  100.00%   $CRT_CPP_Initializer(374)
 0x0060fa10  100.00%   $CRT_CPP_Initializer(375)
+0x0060fa20  100.00%   $E16(7)
+0x0060fa30  100.00%   $E15(6)
 0x0060fa40  100.00%   G_TextDatabase::G_TextDatabase
 0x0060fa50  100.00%   G_TextDatabase::~G_TextDatabase
 0x0060fa60  100.00%   G_TextDatabase::LoadDatabase
 0x0060fb10  100.00%   G_TextDatabase::Unload
 0x0060fb40  100.00%   G_TextDatabase::GetText
 0x0060fba0  100.00%   G_TextDatabase::GetTextOrNULL
-0x0060fc00  missing   $CRT_CPP_Initializer(376)
+0x0060fc00  100.00%   $CRT_CPP_Initializer(376)
+0x0060fc20  100.00%   $E23(12)
 0x00623248  100.00%   vtable C_actor::`vftable'
 0x00623318  100.00%   vtable C_airplane::`vftable'
 0x006233dc  100.00%   vtable C_chunk_allocator<int>::`vftable'

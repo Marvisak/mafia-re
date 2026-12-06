@@ -558,3 +558,17 @@ inline bool C_cache_base_block::IsBlockInRange(uint index, S_vector2 pos, float 
     }
     return in_range;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x401050
+// $E17
+
+// SYNTHETIC: GAME 0x401060
+// $E16
+
+// SYNTHETIC: GAME 0x404cb0
+// $E28
+
+// SYNTHETIC: GAME 0x404cd0
+// $E27

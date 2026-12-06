@@ -297,3 +297,11 @@ bool check_seg_clusters::Load()
     dtaClose(file);
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x53ef20
+// $E20
+
+// SYNTHETIC: GAME 0x53ef40
+// $E19

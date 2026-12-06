@@ -1963,6 +1963,17 @@ public:
 // The templates the file's functions call out of line (the file's copies at its end): the blocked ways' operator[], which
 // actionTick calls (AddBlockedCon inlines it), the smaller of two unsigned values through references, which actionTick's
 // following of a path calls, and the copy of the character logs' erase body (ai_character's)
+// ai_action_manager::AddJob, which Windows.h's macro makes AddJobA: the line marker in jp_ai_entity.cpp finds nothing
+// TEMPLATE: GAME 0x526af0
+// ?AddJobA@ai_action_manager@@QAEXPAUai_action@@@Z
+
+// The path nodes' and the telephones' operator[], the former one actionTick's following of a path calls
+// TEMPLATE: GAME 0x5302e0
+// ??A?$vector@US_Telephone@C_game@@V?$allocator@US_Telephone@C_game@@@std@@@std@@QAEAAUS_Telephone@C_game@@I@Z
+
+// TEMPLATE: GAME 0x5302f0
+// ??A?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEAAUai_path_node@@I@Z
+
 // TEMPLATE: GAME 0x530310
 // ??A?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@QAEAAUblocked_con@@I@Z
 

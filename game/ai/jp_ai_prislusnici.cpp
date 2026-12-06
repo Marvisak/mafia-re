@@ -29,8 +29,6 @@
 #include "vehicles/C_railway.h"
 #include "vehicles/C_trf_c.h"
 
-#include "stub.h"
-
 // FUNCTION: GAME 0x538c80
 void ai_police_action::HosiKoncime(C_actor *actor, bool b)
 {
@@ -1681,3 +1679,23 @@ void ai_animitem_manager::Init()
 {
     items.clear();
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x005965b0
+// $E61
+
+// SYNTHETIC: GAME 0x53e480
+// $E61
+
+// SYNTHETIC: GAME 0x00505400
+// $E60
+
+// SYNTHETIC: GAME 0x005d8970
+// $E60
+
+// SYNTHETIC: GAME 0x005dd7f0
+// $E60
+
+// SYNTHETIC: GAME 0x53e4a0
+// $E60

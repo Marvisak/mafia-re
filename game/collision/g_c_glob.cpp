@@ -819,3 +819,17 @@ bool g_collision::_TestDBox(const I3D_bbox &bbox, const S_matrix &m0, const S_ma
         return false;
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5c2860
+// $E16
+
+// SYNTHETIC: GAME 0x5c2870
+// $E15
+
+// SYNTHETIC: GAME 0x5c5010
+// $E25
+
+// SYNTHETIC: GAME 0x5c5030
+// $E24

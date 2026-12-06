@@ -1131,3 +1131,11 @@ bool C_PhThing::SaveGameLoad(void **buf)
 void C_PhThing::NetDirect(uint time)
 {
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4609f0
+// $E25
+
+// SYNTHETIC: GAME 0x460a10
+// $E24

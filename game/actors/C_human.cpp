@@ -10132,3 +10132,20 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
     }
     return result;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x00486430
+// $E79
+
+// SYNTHETIC: GAME 0x004aa520
+// $E79
+
+// SYNTHETIC: GAME 0x58e320
+// $E79
+
+// SYNTHETIC: GAME 0x0044c5a0
+// $E78
+
+// SYNTHETIC: GAME 0x58e340
+// $E78

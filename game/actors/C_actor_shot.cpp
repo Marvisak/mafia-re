@@ -164,3 +164,29 @@ void C_actor_shot::SetWeapon(int new_weapon)
             muzzle++;
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x004ea9c0
+// $E25
+
+// SYNTHETIC: GAME 0x005995f0
+// $E25
+
+// SYNTHETIC: GAME 0x5674c0
+// $E25
+
+// SYNTHETIC: GAME 0x00448fd0
+// $E24
+
+// SYNTHETIC: GAME 0x0047c320
+// $E24
+
+// SYNTHETIC: GAME 0x004ea9e0
+// $E24
+
+// SYNTHETIC: GAME 0x0055d1c0
+// $E24
+
+// SYNTHETIC: GAME 0x5674e0
+// $E24

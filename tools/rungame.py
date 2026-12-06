@@ -16,8 +16,8 @@ build/run without changing the game's install:
   of build/run/cd (until the next logon). --eject dismounts the image and removes the subst.
 - Game.exe: the vc6 build's, built first, or with --orig the original (target/Game.orig.exe), to compare the two.
 
-Then it starts Game.exe there, waits for it to end and prints log.txt, where the engine's dbgPrintf writes: the stubs
-of what isn't written yet log their names there. It also reports whether the settings the game reads are in the
+Then it starts Game.exe there, waits for it to end and prints log.txt, where the engine's dbgPrintf writes. It also
+reports whether the settings the game reads are in the
 registry. Without them the game starts setup.exe (the 1.2 setup), which saves them; --setup runs it directly.
 
     .venv/Scripts/python tools/rungame.py --cd3 MAFIA_CD_3.iso --cd1 MAFIA_CD_1.iso   # the first time

@@ -10,7 +10,6 @@
 
 #include "I3D_cache.h"
 #include "IGraph/IGraph.h"
-#include "stub.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -29,6 +28,8 @@ void EnumColSphere(S_COL_POM *pom);
 static I3DENUMRET __stdcall CbEnumCollsActiveSphere(I3D_frame *frm, uint user);
 static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, uint user);
 
+// GLOBAL: GAME 0x63d9d8
+S_COL_RESP C_Vehicle::col_resp;
 // GLOBAL: GAME 0x63d9d4
 I3D_scene *C_Vehicle::scene;
 // GLOBAL: GAME 0x63d9c4
@@ -5956,3 +5957,47 @@ void C_Vehicle::SetCallbackVR(VEH_CALLBACK_VR cb)
 {
     callback_VR = cb;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4bd650
+// $E24
+
+// SYNTHETIC: GAME 0x4bd660
+// $E23
+
+// SYNTHETIC: GAME 0x4bd6a0
+// $E29
+
+// SYNTHETIC: GAME 0x4bd6b0
+// $E27
+
+// SYNTHETIC: GAME 0x4bd720
+// $E34
+
+// SYNTHETIC: GAME 0x4bd730
+// $E33
+
+// SYNTHETIC: GAME 0x4bd7a0
+// $E39
+
+// SYNTHETIC: GAME 0x4bd7b0
+// $E38
+
+// SYNTHETIC: GAME 0x4bd820
+// $E44
+
+// SYNTHETIC: GAME 0x4bd830
+// $E43
+
+// SYNTHETIC: GAME 0x4bd8a0
+// $E49
+
+// SYNTHETIC: GAME 0x4bd8b0
+// $E48
+
+// SYNTHETIC: GAME 0x4d3480
+// $E58
+
+// SYNTHETIC: GAME 0x4d34a0
+// $E57

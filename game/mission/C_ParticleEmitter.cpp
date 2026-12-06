@@ -176,3 +176,11 @@ bool C_ParticleEmitter::Tick(int time)
     }
     return alive;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x448ed0
+// $E20
+
+// SYNTHETIC: GAME 0x448ef0
+// $E19

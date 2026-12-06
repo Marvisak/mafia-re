@@ -240,3 +240,11 @@ int GM_ProfileDelete::OnClick(uint id)
     }
     return 0;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5e8ce0
+// $E49
+
+// SYNTHETIC: GAME 0x5e8d00
+// $E48

@@ -4,7 +4,6 @@
 
 #include "vehicles/C_Vehicle.h"
 #include "I3D_cache.h"
-#include "stub.h"
 
 // GLOBAL: GAME 0x634b00
 float C_Vehicle::sound_volume = 1.0f;
@@ -1154,7 +1153,6 @@ void C_Vehicle::TyreBreakSnd(int wheel)
 // How long the other crash sound of a pair must have played before this one may start (ms; the name is a guess)
 #define CRASHSND_REPLAY_TIME 800
 
-
 // PS2 name (PS2's takes a float and a bool)
 // FUNCTION: GAME 0x4edca0
 void C_Vehicle::CrashSnd(float force, bool muted)
@@ -2050,3 +2048,11 @@ void C_Vehicle::ReleaseSounds()
         puncture_snd_b = NULL;
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4efb10
+// $E29
+
+// SYNTHETIC: GAME 0x4efb30
+// $E28

@@ -58,8 +58,11 @@ class Target:
 
 # The function counts come from Binary Ninja: its functions from the start of .text up to the first import
 # thunk or CRT function (the address in the comment). rw_data's, IJoy's and the three setups' are exact.
-# Game.exe's still includes Binary Ninja's mistakes (padding and pieces of functions taken for functions); correct it
-# as that binary is worked on. Once reccmp knows more functions than the count here, its number is used.
+# Game.exe's is reccmp's own: every game file is written and every function of ours that the original has is
+# annotated (its markers, the initializers by name), so the original's functions reccmp knows are its game code's.
+# Binary Ninja's 5037 held some 480 pieces of functions, padding and jump tables. Not counted yet: functions the
+# original keeps out of line where our build inlines them (ours can't show them). Once reccmp knows more functions
+# than the count here, its number is used.
 # LS3DF's is exact and counts the engine only, up to the libraries linked after it (dxerr8, S3TC, the DirectShow
 # base classes), as --nolib does; so are the base classes' adjustor thunks and IUnknown members in IShow.cpp's
 # object. Checked against reccmp's functions one by one: Binary Ninja's 1364 there (5 of them start in the padding
@@ -75,7 +78,7 @@ TARGETS = [
     Target("setup.exe", "SETUP", 15),  # 0x403110
     Target("LS3DF.dll", "LS3DF", 1361),  # 0x1007d9d0
     Target("LS3DF.dll (patch 1.1)", "LS3DF11", 1355, stem="LS3DF.1.1"),  # 0x1007a800
-    Target("Game.exe", "GAME", 5037),  # 0x60fc30, in Game.orig.exe
+    Target("Game.exe", "GAME", 4557),  # up to 0x60fc30, in Game.orig.exe
     Target("IJoy.dll", "IJOY", 97),  # 0x100060f0
     Target("Setup.1.0.exe", "SETUP10", None, stem="setup.1.0"),
     Target("setup.polish.exe", "SETUPPL", None, stem="setup.polish"),

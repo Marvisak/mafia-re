@@ -171,3 +171,11 @@ bool C_box_new::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
     hit = true;
     return C_PhThing::Hit(type, v1, v2, v3, f, act, u, frm);
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x567cc0
+// $E24
+
+// SYNTHETIC: GAME 0x567ce0
+// $E23

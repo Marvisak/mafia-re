@@ -94,3 +94,11 @@ void C_racecam::GameDone()
     C_actor::GameDone();
     act_mission->game->camera.RemoveRaceCamera(&race_camera);
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5963f0
+// $E25
+
+// SYNTHETIC: GAME 0x596410
+// $E24

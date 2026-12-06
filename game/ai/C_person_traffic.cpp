@@ -31,7 +31,6 @@
 #include "vehicles/C_car.h"
 #include "vehicles/C_railway.h"
 #include "vehicles/C_trf_c.h"
-#include "stub.h"
 
 // GLOBAL: GAME 0x63d764
 std::vector<C_traffic_element *> C_traffic_generator::array;
@@ -4009,3 +4008,44 @@ void C_traffic_element::CreateMafianos(int type, const S_vector &hit_pos, uint u
         model->Release();
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x005d8ab0
+// $E72
+
+// SYNTHETIC: GAME 0x44c550
+// $E72
+
+// SYNTHETIC: GAME 0x44c560
+// $E70
+
+// SYNTHETIC: GAME 0x44c5d0
+// $E77
+
+// SYNTHETIC: GAME 0x004aa530
+// $E76
+
+// SYNTHETIC: GAME 0x44c5e0
+// $E76
+
+// SYNTHETIC: GAME 0x004864c0
+// $E81
+
+// SYNTHETIC: GAME 0x004aa5b0
+// $E81
+
+// SYNTHETIC: GAME 0x44c620
+// $E81
+
+// SYNTHETIC: GAME 0x44c630
+// $E80
+
+// SYNTHETIC: GAME 0x004aa6b0
+// $E91
+
+// SYNTHETIC: GAME 0x459e60
+// $E91
+
+// SYNTHETIC: GAME 0x459e80
+// $E90

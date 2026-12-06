@@ -51,3 +51,11 @@ void ClearLines()
     num_lines = 0;
     line_end = line_verts;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5d6f50
+// $E20
+
+// SYNTHETIC: GAME 0x5d6f70
+// $E19

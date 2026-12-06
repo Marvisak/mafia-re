@@ -43,10 +43,12 @@ add_executable(game WIN32
     mission/C_ParticleType.cpp
     ai/C_person_traffic.cpp
     actors/C_PhThings.cpp
+    actors/unnamed_29.cpp
     mission/C_program.cpp
     actors/C_public_physics.cpp
     actors/C_pumper.cpp
     ui/C_racing_optimal_path.cpp
+    vehicles/C_rail_traffic.cpp
     vehicles/C_railway.cpp
     mission/C_rmorf.cpp
     ai/C_shvestky.cpp
@@ -61,6 +63,7 @@ add_executable(game WIN32
     input/controls.cpp
     vehicles/C_wagon.cpp
     ui/console.cpp
+    ui/unnamed_49.cpp
     ai/jp_ai_actor_history.cpp
     ai/jp_ai_checkbuild.cpp
     ai/jp_ai_checkpoints.cpp
@@ -69,12 +72,20 @@ add_executable(game WIN32
     ai/jp_ai_main.cpp
     ai/jp_ai_prislusnici.cpp
     ai/jp_ai_segments.cpp
+    mission/unnamed_58.cpp
+    mission/unnamed_59.cpp
     mission/Mission.cpp
     ui/racing_loop.cpp
+    ui/unnamed_62.cpp
+    ui/unnamed_63.cpp
+    ui/unnamed_64.cpp
+    ui/unnamed_65.cpp
+    ui/unnamed_66.cpp
     ai/pathweb.cpp
     ui/racing.cpp
     RamCompress.cpp
     ai/road_web.cpp
+    unnamed_71.cpp
     tools.cpp
     mission/tshift.cpp
     vehicles/VE_BreakageGlass.cpp
@@ -84,6 +95,7 @@ add_executable(game WIN32
     actors/C_actor_shot.cpp
     actors/C_box_new.cpp
     actors/C_bridge.cpp
+    actors/unnamed_81.cpp
     actors/c_clock.cpp
     actors/C_human.cpp
     actors/C_scatter.cpp
@@ -107,6 +119,7 @@ add_executable(game WIN32
     ui/g_m_comps2.cpp
     ui/g_m_compsm.cpp
     ui/g_m_func.cpp
+    ui/g_m_psx.cpp
     ui/g_m_race.cpp
     ui/g_m_start.cpp
     ui/g_menu.cpp
@@ -115,6 +128,8 @@ add_executable(game WIN32
     ui/g_indicators.cpp
     ui/g_loadsave.cpp
     g_material.cpp
+    ui/unnamed_114.cpp
+    ui/unnamed_115.cpp
     ui/g_textdb.cpp
     res/game.rc
 )

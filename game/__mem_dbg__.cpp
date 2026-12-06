@@ -11,3 +11,35 @@
 
 #include "ijoy.h"
 #include "rw_data.h"
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x00413d90
+// $E19
+
+// SYNTHETIC: GAME 0x00448f70
+// $E19
+
+// SYNTHETIC: GAME 0x004f8490
+// $E19
+
+// SYNTHETIC: GAME 0x401000
+// $E19
+
+// SYNTHETIC: GAME 0x00401030
+// $E18
+
+// SYNTHETIC: GAME 0x00413da0
+// $E18
+
+// SYNTHETIC: GAME 0x004f84a0
+// $E18
+
+// SYNTHETIC: GAME 0x0055cfa0
+// $E18
+
+// SYNTHETIC: GAME 0x0058edb0
+// $E18
+
+// SYNTHETIC: GAME 0x401020
+// $E18

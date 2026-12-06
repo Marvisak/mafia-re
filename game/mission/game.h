@@ -1206,7 +1206,7 @@ public:
 // ??1?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAE@XZ
 
 // SYNTHETIC: GAME 0x402090
-// ??1S_RoadBlock@C_game@@QAE@XZ
+// ??1S_cache_model_set@@QAE@XZ
 
 // The vectors' functions Tick calls out of line (folded groups: the names are those of the copies our linker keeps)
 // TEMPLATE: GAME 0x5470c0
@@ -1244,16 +1244,16 @@ public:
 // ?erase@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEPAUS_i_show@C_game@@PAU34@0@Z
 
 // TEMPLATE: GAME 0x5bc0f0
-// ?insert@?$vector@Uai_fight_member@@V?$allocator@Uai_fight_member@@@std@@@std@@QAEXPAUai_fight_member@@IABU3@@Z
+// ?insert@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEXPAUS_i_show@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x5bc3f0
 // ?insert@?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAEXPAUS_RoadBlock@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x5bc700
-// ?_Ucopy@?$vector@US_DEFORM_ZONE@@V?$allocator@US_DEFORM_ZONE@@@std@@@std@@IAEPAUS_DEFORM_ZONE@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_frame_placement@C_game@@V?$allocator@US_frame_placement@C_game@@@std@@@std@@IAEPAUS_frame_placement@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bc740
-// ?_Ucopy@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@IAEPAUS_LIGHT@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@IAEPAUI3D_vertex@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc840
 // ?copy@std@@YIPAUS_frame_placement@C_game@@PAU23@00@Z
@@ -1269,6 +1269,13 @@ public:
 
 // TEMPLATE: GAME 0x5bc9e0
 // ?_Construct@std@@YIXPAUS_shoot@@ABU2@@Z
+
+// The frame and box placements' _Ufill, out of line (the original kept copies at the end of C_Vehicle.cpp's range)
+// TEMPLATE: GAME 0x4d2a40
+// ?_Ufill@?$vector@US_frame_placement@C_game@@V?$allocator@US_frame_placement@C_game@@@std@@@std@@IAEXPAUS_frame_placement@C_game@@IABU34@@Z
+
+// TEMPLATE: GAME 0x4d2a10
+// ?_Ufill@?$vector@US_box_placement_temp@C_game@@V?$allocator@US_box_placement_temp@C_game@@@std@@@std@@IAEXPAUS_box_placement_temp@C_game@@IABU34@@Z
 
 // SYNTHETIC: GAME 0x5bca20
 // ??4S_RoadBlock@C_game@@QAEAAU01@ABU01@@Z

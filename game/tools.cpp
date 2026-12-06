@@ -1,4 +1,4 @@
-// The game's tools (PS2 tools.cpp; the PC's file is the one at 0x55cfa0-0x56040c, docs/game-files.md): the logo videos
+// The game's tools (PS2 tools.cpp; the PC's file is the one at 0x55d3c0-0x56040c, docs/game-files.md): the logo videos
 // (PC only), the compass, the cinema's bars, the fires, the objects the player can use, the sound table and the sounds
 // the humans hear, after PS2's direction tables.
 
@@ -20,55 +20,9 @@
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
 
-// The horizontal plane's eight directions, unit and not, and sixteen (PS2 names). PS2's every file has them, a
-// header's statics; the PC has this file's only, and nothing reads them. Their dynamic initializers come first.
-// Open: the original's .bss has Dir8Table, Dir16Table, a vector that file 71's initializer clears (0x646ee0),
-// Dir8TableN, sound_table and sound_group. The first four are in their buckets' order (tools/bsshash.py: 72, 258, the
-// vector where this file's ZeroSVector of I3D/I3d_math.h goes in ours, 275, and 873), but sound_table (788) and
-// sound_group (169) follow them; ours has all six in bucket order.
-// GLOBAL: GAME 0x646ef0
-static S_vector Dir8TableN[8] = {
-    S_vector(0.0f, 0.0f, 1.0f),
-    S_vector(.70710678f, 0.0f, .70710678f),
-    S_vector(1.0f, 0.0f, 0.0f),
-    S_vector(.70710678f, 0.0f, -.70710678f),
-    S_vector(0.0f, 0.0f, -1.0f),
-    S_vector(-.70710678f, 0.0f, -.70710678f),
-    S_vector(-1.0f, 0.0f, 0.0f),
-    S_vector(-.70710678f, 0.0f, .70710678f),
-};
-
-// GLOBAL: GAME 0x646dc0
-static S_vector Dir8Table[8] = {
-    S_vector(0.0f, 0.0f, 1.0f),
-    S_vector(1.0f, 0.0f, 1.0f),
-    S_vector(1.0f, 0.0f, 0.0f),
-    S_vector(1.0f, 0.0f, -1.0f),
-    S_vector(0.0f, 0.0f, -1.0f),
-    S_vector(-1.0f, 0.0f, -1.0f),
-    S_vector(-1.0f, 0.0f, 0.0f),
-    S_vector(-1.0f, 0.0f, 1.0f),
-};
-
-// GLOBAL: GAME 0x646e20
-static S_vector Dir16Table[16] = {
-    S_vector(0.0f, 0.0f, 1.0f),
-    S_vector(.5f, 0.0f, 1.0f),
-    S_vector(1.0f, 0.0f, 1.0f),
-    S_vector(1.0f, 0.0f, .5f),
-    S_vector(1.0f, 0.0f, 0.0f),
-    S_vector(1.0f, 0.0f, -.5f),
-    S_vector(1.0f, 0.0f, -1.0f),
-    S_vector(.5f, 0.0f, -1.0f),
-    S_vector(0.0f, 0.0f, -1.0f),
-    S_vector(-.5f, 0.0f, -1.0f),
-    S_vector(-1.0f, 0.0f, -1.0f),
-    S_vector(-1.0f, 0.0f, -.5f),
-    S_vector(-1.0f, 0.0f, 0.0f),
-    S_vector(-1.0f, 0.0f, .5f),
-    S_vector(-1.0f, 0.0f, 1.0f),
-    S_vector(-.5f, 0.0f, 1.0f),
-};
+// PS2's direction tables (Dir8TableN, Dir8Table and Dir16Table, header statics there) have no initializer here: they
+// are unnamed_71.cpp's, the original's object of their own. Open: the original's .bss has sound_table (788) before
+// sound_group (169), ours has them in bucket order.
 
 // GLOBAL: GAME 0x646f6c
 std::vector<S_sound_group> sound_group;
@@ -968,3 +922,32 @@ void soundArena::InvalidateActor(C_actor *act)
         }
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x55d3f0
+// $E37
+
+// SYNTHETIC: GAME 0x55d400
+// $E36
+
+// SYNTHETIC: GAME 0x55d440
+// $E42
+
+// SYNTHETIC: GAME 0x55d450
+// $E41
+
+// SYNTHETIC: GAME 0x5603e0
+// $E52
+
+// SYNTHETIC: GAME 0x005964b0
+// $E51
+
+// SYNTHETIC: GAME 0x005d8880
+// $E51
+
+// SYNTHETIC: GAME 0x005dd700
+// $E51
+
+// SYNTHETIC: GAME 0x560400
+// $E51

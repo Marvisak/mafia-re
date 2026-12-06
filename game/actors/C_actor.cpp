@@ -1902,3 +1902,47 @@ bool C_actor::LoadData(C_chunk *chunk)
 {
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x004f86b0
+// $E36
+
+// SYNTHETIC: GAME 0x405c50
+// $E36
+
+// SYNTHETIC: GAME 0x0040df80
+// $E34
+
+// SYNTHETIC: GAME 0x405c60
+// $E34
+
+// SYNTHETIC: GAME 0x405cd0
+// $E41
+
+// SYNTHETIC: GAME 0x004bd770
+// $E40
+
+// SYNTHETIC: GAME 0x0055d430
+// $E40
+
+// SYNTHETIC: GAME 0x405ce0
+// $E40
+
+// SYNTHETIC: GAME 0x004bd870
+// $E50
+
+// SYNTHETIC: GAME 0x005d8890
+// $E50
+
+// SYNTHETIC: GAME 0x005dd710
+// $E50
+
+// SYNTHETIC: GAME 0x409360
+// $E50
+
+// SYNTHETIC: GAME 0x00596420
+// $E49
+
+// SYNTHETIC: GAME 0x409380
+// $E49

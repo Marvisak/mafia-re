@@ -151,6 +151,7 @@ public:
     // which the unwinding keeps for the delete (IGraph::CreateITexture); rep->size would be read again there.
     // FUNCTION: LS3DF 0x10070100
     // FUNCTION: LS3DF11 0x1006d190
+    // FUNCTION: GAME 0x44b170
     char &operator[](int pos)
     {
         if (rep->ref != 1) {

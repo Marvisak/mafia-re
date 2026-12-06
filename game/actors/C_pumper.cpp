@@ -1474,3 +1474,20 @@ int C_pumper::ScriptCanPump(uint id)
     }
     return -1;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x481900
+// $E58
+
+// SYNTHETIC: GAME 0x0051adb0
+// $E57
+
+// SYNTHETIC: GAME 0x005d8920
+// $E57
+
+// SYNTHETIC: GAME 0x005dd7a0
+// $E57
+
+// SYNTHETIC: GAME 0x481920
+// $E57

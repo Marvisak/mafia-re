@@ -3,8 +3,6 @@
 
 #include "vehicles/C_Vehicle.h"
 
-#include "stub.h"
-
 #include <math.h>
 #include <stdlib.h>
 
@@ -2001,13 +1999,6 @@ struct S_SORT
     float dist;                         // 0x4, the distance from the point ahead less the sphere's radius
 };
 
-// BodyCollision's: the normal of the surface TestSphereB hit and the actor whose collision it was (the names are ours)
-// GLOBAL: GAME 0x63d9d8
-static S_vector hit_normal;
-// GLOBAL: GAME 0x63d9e4
-static C_actor *hit_owner;
-
-
 // BodyCollision's depth of a sphere's centre p below the plane through w with the normal n (the name is ours): the
 // original's Dot of w is out of line, a call nested in an inlined helper
 static inline float PlaneDistance(const S_vector &n, const S_vector &p, const S_vector &w)
@@ -2077,7 +2068,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
             deform = gifCollision.TestDBox(h->bbox, unknown_de8, tm, h->unknown_30, box_pos, up, unknown_a4,
                                            unknown_a8);
         else
-            hit = gifCollision.TestSphereB(h->unknown_48, h->unknown_30, h->radius, &pos, &hit_normal, unknown_a4,
+            hit = gifCollision.TestSphereB(h->unknown_48, h->unknown_30, h->radius, &pos, &col_resp.normal, unknown_a4,
                                            unknown_a8);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         if (!hit && !deform)
@@ -2111,13 +2102,13 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
             else
                 gifCollision.DynSetNextCollOwner(&dyn_coll, NULL);
             g_collision_header *obj = (g_collision_header *)gifCollision.TestSphereB(
-                em->unknown_28, em->unknown_10, em->radius, &pos, &hit_normal, unknown_a4, unknown_a8);
+                em->unknown_28, em->unknown_10, em->radius, &pos, &col_resp.normal, unknown_a4, unknown_a8);
             gifCollision.DynSetNextCollOwner(NULL, NULL);
             if (callback_CFB)
             {
                 if (!obj)
                     continue;
-                obj = (g_collision_header *)callback_CFB(callback_context, obj, pos, hit_normal);
+                obj = (g_collision_header *)callback_CFB(callback_context, obj, pos, col_resp.normal);
             }
             if (!obj)
                 continue;
@@ -2125,47 +2116,47 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                 unknown_28 = true;
             uint material = obj->material;
             if (obj->flags & COLLHF_UNKNOWN_40)
-                hit_owner = obj->owner;
+                col_resp.owner = obj->owner;
             else
-                hit_owner = NULL;
+                col_resp.owner = NULL;
             S_vector stop = pos;
-            pos = em->unknown_28 + hit_normal * -em->radius;
+            pos = em->unknown_28 + col_resp.normal * -em->radius;
             S_vector r = pos - world_pos;
             S_vector pvel = velocity - angular_velocity.Cross(r);
-            if (pvel.Dot(hit_normal) < 0.0f)
+            if (pvel.Dot(col_resp.normal) < 0.0f)
             {
                 deform = true;
                 bool af = false;
-                S_vector w = stop - hit_normal * em->radius;
+                S_vector w = stop - col_resp.normal * em->radius;
                 S_vector push(0.0f, 0.0f, 0.0f);
                 S_vector cc;
-                float depth = em->radius - PlaneDistance(hit_normal, em->unknown_28, w);
+                float depth = em->radius - PlaneDistance(col_resp.normal, em->unknown_28, w);
                 if (depth > 0.05f)
-                    push = hit_normal * depth;
-                if (hit_owner)
+                    push = col_resp.normal * depth;
+                if (col_resp.owner)
                     af = callback_AF(callback_context, obj, deform);
-                if (hit_owner && !af)
+                if (col_resp.owner && !af)
                 {
-                    stop += hit_normal * -em->radius;
+                    stop += col_resp.normal * -em->radius;
                     S_vector rv1, rv2, ov1;
                     float m1, f2;
                     bool ok;
-                    if (!callback_ACI(obj, pos, hit_normal, &rv1, &rv2, &m1, &ov1, &f2, ok))
+                    if (!callback_ACI(obj, pos, col_resp.normal, &rv1, &rv2, &m1, &ov1, &f2, ok))
                         continue;
                     S_vector rel = pvel - rv2;
-                    float vn = rel.Dot(hit_normal);
-                    cc = r.Cross(hit_normal);
+                    float vn = rel.Dot(col_resp.normal);
+                    cc = r.Cross(col_resp.normal);
                     cc *= unknown_da8;
                     cc *= inv_inertia;
                     cc *= unknown_d68;
                     S_vector t1 = cc.Cross(r);
                     S_vector t2 = ov1.Cross(rv1);
-                    float den = (1.0f / m1 + hit_normal.Dot(t2)) + (1.0f / mass + hit_normal.Dot(t1));
+                    float den = (1.0f / m1 + col_resp.normal.Dot(t2)) + (1.0f / mass + col_resp.normal.Dot(t1));
                     if (fabs(den) < 1e-6f)
                         den = 1e-6f;
                     S_vector imp;
-                    imp = hit_normal * (vn / den);
-                    callback_CC(callback_context, obj, stop, imp, hit_normal, mass);
+                    imp = col_resp.normal * (vn / den);
+                    callback_CC(callback_context, obj, stop, imp, col_resp.normal, mass);
                     imp.x *= f2;
                     imp.y *= f2;
                     imp.z *= f2;
@@ -2184,12 +2175,12 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     if (deform)
                     {
                         if (detail_flags & VEHDETAIL_DEFORM)
-                            Deform(pos, hit_normal, em->radius, max_force, 0, NULL);
+                            Deform(pos, col_resp.normal, em->radius, max_force, 0, NULL);
                         if (detail_flags & VEHDETAIL_DAMAGE)
                             DamageVehicle(max_force);
                     }
                     if (callback_WC)
-                        callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, hit_owner, NULL, false);
+                        callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, col_resp.owner, NULL, false);
                     if (sounds_enabled)
                         CrashSnd(mag, unknown_394);
                     if (ok)
@@ -2200,18 +2191,18 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                 }
                 else
                 {
-                    float vn = pvel.Dot(hit_normal);
+                    float vn = pvel.Dot(col_resp.normal);
                     vn = vn * -(unknown_13c ? unknown_390 : v_materials[s_material_conv_tbl[material]].unknown_1c);
-                    cc = r.Cross(hit_normal);
+                    cc = r.Cross(col_resp.normal);
                     cc *= unknown_da8;
                     cc *= inv_inertia;
                     cc *= unknown_d68;
                     S_vector t1 = cc.Cross(r);
-                    float den = 1.0f / mass + hit_normal.Dot(t1);
+                    float den = 1.0f / mass + col_resp.normal.Dot(t1);
                     if (fabs(den) < 1e-6f)
                         den = 1e-6f;
                     S_vector imp;
-                    imp = hit_normal * (vn / den);
+                    imp = col_resp.normal * (vn / den);
                     velocity += imp * (1.0f / mass);
                     cc = r.Cross(imp);
                     cc *= unknown_da8;
@@ -2227,7 +2218,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     if (deform)
                     {
                         if (detail_flags & VEHDETAIL_DEFORM)
-                            Deform(pos, hit_normal, em->radius, max_force, 0, NULL);
+                            Deform(pos, col_resp.normal, em->radius, max_force, 0, NULL);
                         if (detail_flags & VEHDETAIL_DAMAGE)
                             DamageVehicle(max_force);
                     }
@@ -2244,11 +2235,11 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     if (push.Dot(push) > level_push.Dot(level_push))
                     {
                         bool ok;
-                        if (hit_owner)
+                        if (col_resp.owner)
                         {
                             S_vector s1, s2, s3;
                             float f1, f3;
-                            callback_ACI(obj, pos, hit_normal, &s1, &s2, &f1, &s3, &f3, ok);
+                            callback_ACI(obj, pos, col_resp.normal, &s1, &s2, &f1, &s3, &f3, ok);
                             if (ok)
                                 level_push = push;
                         }
@@ -2256,10 +2247,10 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                             level_push = push;
                     }
                     if (af && callback_CC1)
-                        callback_CC1(callback_context, obj, pos, velocity, hit_normal);
+                        callback_CC1(callback_context, obj, pos, velocity, col_resp.normal);
                     S_vector tang = pvel;
                     tang.Normalize();
-                    tang = tang.Cross(hit_normal).Cross(hit_normal);
+                    tang = tang.Cross(col_resp.normal).Cross(col_resp.normal);
                     tang.Normalize();
                     float fr;
                     if (unknown_13c)
@@ -2267,7 +2258,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     else
                         fr = imp.Magnitude() * v_materials[s_material_conv_tbl[material]].unknown_18;
                     tang *= fr;
-                    float sn = (float)sin(pvel.AngleTo(hit_normal));
+                    float sn = (float)sin(pvel.AngleTo(col_resp.normal));
                     S_vector g = tang * sn;
                     velocity += g * (1.0f / mass);
                     cc = g.Cross(r);
@@ -2284,3 +2275,11 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
     }
     return result;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4eac40
+// $E32
+
+// SYNTHETIC: GAME 0x4eac60
+// $E31

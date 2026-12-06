@@ -180,3 +180,11 @@ void AddCacheDirs(const char *dir)
     sound_cache.AddDir(dir);
     anim_cache.AddDir(dir);
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x566f10
+// $E20
+
+// SYNTHETIC: GAME 0x566f30
+// $E19

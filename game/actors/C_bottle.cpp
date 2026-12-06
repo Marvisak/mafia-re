@@ -316,3 +316,17 @@ bool C_bottle::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
     }
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x413d60
+// $E24
+
+// SYNTHETIC: GAME 0x0055d1d0
+// $E23
+
+// SYNTHETIC: GAME 0x005f4b60
+// $E23
+
+// SYNTHETIC: GAME 0x413d80
+// $E23

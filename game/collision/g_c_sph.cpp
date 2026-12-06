@@ -1735,3 +1735,11 @@ int g_collision::TestSphereInVehicle(std::vector<tDynamicCollObject *> *colls, c
         *normal = -p.normal;
     return (int)p.hit;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5d58d0
+// $E24
+
+// SYNTHETIC: GAME 0x5d58f0
+// $E23

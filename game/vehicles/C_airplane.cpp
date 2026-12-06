@@ -946,3 +946,11 @@ void C_airplane::NetDirect(uint time)
 void C_airplane::Death()
 {
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x40df40
+// $E25
+
+// SYNTHETIC: GAME 0x40df60
+// $E24

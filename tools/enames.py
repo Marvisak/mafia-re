@@ -7,10 +7,13 @@ file's thunks without changing any code. reccmp pairs the n-th annotation of a n
 n-th function of that name (by address), so the annotations then pair with the wrong functions, silently.
 
 This tool finds each annotated function of the original through the initializer table instead: our n-th `.CRT$XCU`
-entry is the original's n-th (the same objects in the same order), and an atexit helper is the n-th address its
-thunk pushes. A function-local static's helper, which the function registers on its first call, is the n-th address
-pushed by the original function reccmp pairs with ours. For every annotation of a numbered name it looks up our function, regroups the annotations by the names
-our functions have now, and fills in the earlier functions of a name that the pairing needs (from the table too).
+entry is the original's n-th (the same objects in the same order), an atexit helper is the n-th address its thunk
+pushes, and the numbered functions a thunk calls or jumps to (a body, the registration Game.exe's file-end
+initializers jump to) are its n-th targets, followed the same way. A function-local static's helper, which the
+function registers on its first call, is the n-th address pushed by the original function reccmp pairs with ours
+(our functions' pushes are indexed in one pass). For every annotation of a numbered name it looks up our function,
+regroups the annotations by the names our functions have now, and fills in the earlier functions of a name that the
+pairing needs (from the table too).
 Annotations it can't place are left as they are and listed.
 
 The original's table bounds come from the target's `___xc_a`/`___xc_z` annotations, ours from the map. `$S` guards are
@@ -61,6 +64,21 @@ def pushes(read, address: int) -> list[int]:
     """the push imm32 operands of a thunk (a short function: the constructor's arguments, the atexit helper)"""
     code = read(address, 0x40)
     return [struct.unpack_from("<I", code, i + 1)[0] for i in range(len(code) - 4) if code[i] == 0x68]
+
+
+def targets(read, address: int) -> list[int]:
+    """the call and jmp targets of a thunk, in order, up to its first jmp or ret (the constructor it calls, the
+    registration or body it jumps to: Game.exe's file-end initializers jump to the helper that registers with atexit)"""
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    out = []
+    for i in md.disasm(read(address, 0x40), address):
+        if i.mnemonic in ("call", "jmp") and i.op_str.startswith("0x"):
+            out.append(int(i.op_str, 16))
+            if i.mnemonic == "jmp":
+                break
+        elif i.mnemonic == "ret":
+            break
+    return out
 
 
 def pushed(read, start: int, size: int) -> list[int]:
@@ -135,12 +153,17 @@ def main() -> None:
     if len(our_table) != len(orig_table):
         raise SystemExit(f"initializer tables differ in length: ours {len(our_table)}, the original's {len(orig_table)}")
     to_ours, to_orig = {}, {}
-    for o, g in zip(our_table, orig_table):
-        if o and g:
-            to_ours[g], to_orig[o] = o, g
-            for po, pg in zip(pushes(our_read, o), pushes(orig_read, g)):
-                if po in ours:
-                    to_ours[pg], to_orig[po] = po, pg
+    work = [(o, g) for o, g in zip(our_table, orig_table) if o and g]
+    while work:
+        o, g = work.pop()
+        if o in to_orig:
+            continue
+        to_ours[g], to_orig[o] = o, g
+        for po, pg in zip(pushes(our_read, o), pushes(orig_read, g)):
+            if po in ours:
+                to_ours[pg], to_orig[po] = po, pg
+        # the numbered functions a thunk calls or jumps to, followed the same way
+        work.extend((to, tg) for to, tg in zip(targets(our_read, o), targets(orig_read, g)) if to in ours)
 
     # the helpers of function-local statics, through the function that registers them
     rest = [a for a in ours if a not in to_orig]
@@ -148,18 +171,29 @@ def main() -> None:
         compare = Compare.from_target(target)
         matched = sorted((e.recomp_addr, e.orig_addr) for e in compare._db.get_all()
                          if e.recomp_addr is not None and e.orig_addr is not None)
-        for helper in rest:
-            for k, (ra, oa) in enumerate(matched):
+        # one pass over our matched functions: the first one (in address order) that pushes each helper, and where
+        # in its pushes (disassembling the whole program once per helper made this the slow part)
+        wanted = set(rest)
+        found = {}                                   # helper: (index into matched, position among the pushes)
+        for k, (ra, oa) in enumerate(matched):
+            if not wanted:
+                break
+            end = matched[k + 1][0] if k + 1 < len(matched) else ra + 0x4000
+            if end - ra > 0x8000:
+                continue
+            ops = pushed(our_read, ra, end - ra)
+            for helper in wanted.intersection(ops):
+                found[helper] = (k, ops.index(helper))
+            wanted.difference_update(ops)
+        orig_pushes = {}
+        for helper, (k, j) in found.items():
+            if k not in orig_pushes:
+                ra, oa = matched[k]
                 end = matched[k + 1][0] if k + 1 < len(matched) else ra + 0x4000
-                if end - ra > 0x8000:
-                    continue
-                ops = pushed(our_read, ra, end - ra)
-                if helper in ops:
-                    j = ops.index(helper)
-                    orig_ops = pushed(orig_read, oa, end - ra + 0x400)
-                    if j < len(orig_ops):
-                        to_ours[orig_ops[j]], to_orig[helper] = helper, orig_ops[j]
-                    break
+                orig_pushes[k] = pushed(orig_read, oa, end - ra + 0x400)
+            orig_ops = orig_pushes[k]
+            if j < len(orig_ops):
+                to_ours[orig_ops[j]], to_orig[helper] = helper, orig_ops[j]
 
     # where each annotation points now
     placed = collections.defaultdict(dict)       # our name: {rank: (original address, kind)}

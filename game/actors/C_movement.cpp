@@ -283,3 +283,11 @@ bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_li
     human->Go_Front(run);
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x446ef0
+// $E41
+
+// SYNTHETIC: GAME 0x446f10
+// $E40

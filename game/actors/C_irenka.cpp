@@ -187,3 +187,11 @@ bool C_irenka::ZapichameSi(const S_vector &from, const S_vector &to)
         return false;
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x446000
+// $E24
+
+// SYNTHETIC: GAME 0x446020
+// $E23

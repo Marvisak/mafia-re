@@ -13,7 +13,6 @@
 #include "I3D_cache.h"
 #include "mission/Mission.h"
 #include "rw_data.h"
-#include "stub.h"
 #include "tools.h"
 #include "vehicles/C_trf_c.h"
 
@@ -888,3 +887,20 @@ void C_bridge::SetTitanic(bool on)
         }
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x567cf0
+// $E35
+
+// SYNTHETIC: GAME 0x567d00
+// $E34
+
+// SYNTHETIC: GAME 0x56ad70
+// $E44
+
+// SYNTHETIC: GAME 0x0055d420
+// $E43
+
+// SYNTHETIC: GAME 0x56ad90
+// $E43

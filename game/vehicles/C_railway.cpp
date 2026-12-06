@@ -26,7 +26,6 @@
 #include "vehicles/C_car.h"
 #include "vehicles/C_trf_c.h"
 #include "vehicles/VE_BreakageGlass.h"
-#include "stub.h"
 
 // The enumerations' callbacks (PS2 names), after Enumerate
 I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user);
@@ -5003,3 +5002,35 @@ void C_railway::GetActorSpeed(S_vector &speed)
 void C_railway::NetDirect(uint time)
 {
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x486400
+// $E72
+
+// SYNTHETIC: GAME 0x486410
+// $E71
+
+// SYNTHETIC: GAME 0x486460
+// $E78
+
+// SYNTHETIC: GAME 0x486470
+// $E76
+
+// SYNTHETIC: GAME 0x4864e0
+// $E83
+
+// SYNTHETIC: GAME 0x4864f0
+// $E82
+
+// SYNTHETIC: GAME 0x486560
+// $E88
+
+// SYNTHETIC: GAME 0x486570
+// $E87
+
+// SYNTHETIC: GAME 0x499060
+// $E108
+
+// SYNTHETIC: GAME 0x499080
+// $E107

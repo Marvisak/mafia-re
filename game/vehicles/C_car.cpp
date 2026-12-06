@@ -40,8 +40,6 @@
 
 #include "rw_data.h"
 
-#include "stub.h"
-
 // The sounds' priority of the car the player drives (I3D_sound::priority; the name is ours)
 #define CAR_SOUND_PRIORITY_PLAYER 0x14
 
@@ -4670,14 +4668,12 @@ void C_car::SetForceFeedback(float volume, float tire_grip, float collisions, fl
     ff_revs = revs;
 }
 
-
 // A car's saved data after the actor's and the vehicle's state (PS2's size 0x80)
 // FUNCTION: GAME 0x42bbd0
 int C_car::SaveGameGetSize()
 {
     return GetVehicleStateSize() + C_actor::SaveGameGetSize() + sizeof(S_car_savegame);
 }
-
 
 // The actor's data, the vehicle's state, then the car's
 // FUNCTION: GAME 0x42bbf0
@@ -4736,7 +4732,6 @@ bool C_car::SaveGameSave(void **buf)
     *buf = (uchar *)*buf + sizeof(S_car_savegame);
     return true;
 }
-
 
 // The seats emptied first; the data read in SaveGameSave's order, where the level and the enter protection go through
 // their setters; a car in ACTSTATE_NONE gets its state changed again
@@ -4804,7 +4799,6 @@ bool C_car::SaveGameLoad(void **buf)
     return true;
 }
 
-
 // Records the car's frame and its state at the time (50 ms apart at least), and first a part that fell off (the one
 // last in dropouts.items, whose records come first: each one's time is the time plus the count of those left, so they
 // stay in order): the record's type, -1 for none
@@ -4868,7 +4862,6 @@ int C_car::RecordKey(int time)
     return rec->type;
 }
 
-
 // A part that fell off while recording: a C_DropOut takes the frame of the wheel or the deform zone it came from, which
 // the car hides, and is added to the cutscene's actors under the record's name
 // FUNCTION: GAME 0x42c220
@@ -4927,7 +4920,6 @@ void C_car::PlayRecord(int time)
     cutscene.SetActorRecord(drop, false);
 }
 
-
 // Places the frame between the current record and the next by the cutscene's time (a linear step, the rotation
 // slerped), and gives the car's own position and the speed the step made; the record's state is kept
 // FUNCTION: GAME 0x42c3e0
@@ -4970,7 +4962,6 @@ void C_car::PlayStep(int time)
     record_broken_wheels = rec->broken_wheels;
 }
 
-
 // Adds the car to the cutscene, with the sizes of its two kinds of records (a part's and the third's the same)
 // FUNCTION: GAME 0x42c7b0
 bool C_car::AddToCutscene()
@@ -4978,7 +4969,6 @@ bool C_car::AddToCutscene()
     cutscene.AddActor(this, CAR_REC_SIZE_PLAIN, sizeof(S_car_record), sizeof(S_car_record));
     return true;
 }
-
 
 // Places the car as the records give it for the time (a jump in the cutscene): the frame between the last record up to
 // the time and the next, the step's fraction taken from the cutscene's time (as the original does)
@@ -5024,7 +5014,6 @@ bool C_car::PlaceAtTime(int time)
     frame->Update();
     return true;
 }
-
 
 // The position the records give for the time, as PlaceAtTime places the frame (0 without records)
 // FUNCTION: GAME 0x42cad0
@@ -5090,3 +5079,11 @@ static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user)
     }
     return I3DENUMRET_OK;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x42e210
+// $E64
+
+// SYNTHETIC: GAME 0x42e230
+// $E63

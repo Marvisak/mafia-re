@@ -890,3 +890,35 @@ void C_animations_machine_de_luxe::StageBlendingTick(uint time)
     model->SetAnimBlend(1, blend1);
     model->Tick(0);
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x00405c20
+// $E37
+
+// SYNTHETIC: GAME 0x004bd780
+// $E37
+
+// SYNTHETIC: GAME 0x40dfa0
+// $E37
+
+// SYNTHETIC: GAME 0x004bd6f0
+// $E35
+
+// SYNTHETIC: GAME 0x004f86c0
+// $E35
+
+// SYNTHETIC: GAME 0x0055d3d0
+// $E35
+
+// SYNTHETIC: GAME 0x40dfb0
+// $E35
+
+// SYNTHETIC: GAME 0x411bb0
+// $E47
+
+// SYNTHETIC: GAME 0x005e8d10
+// $E46
+
+// SYNTHETIC: GAME 0x411bd0
+// $E46

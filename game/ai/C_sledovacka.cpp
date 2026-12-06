@@ -29,8 +29,6 @@
 #include "vehicles/C_car.h"
 #include "vehicles/C_trf_c.h"
 
-#include "stub.h"
-
 // FUNCTION: GAME 0x4a0320
 C_sledovacka::C_sledovacka() :
     road_net(0)
@@ -2015,9 +2013,6 @@ void C_sledovacka::Tick(uint time)
     }
 }
 
-
-
-
 // The car's element, searched from the last one in each of these (PS2's the same)
 // FUNCTION: GAME 0x4a8670
 uint C_sledovacka::ActionStatus(C_car *car)
@@ -2362,3 +2357,26 @@ bool C_sledovacka::SaveGameLoad(void **buf)
     }
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x0051adc0
+// $E56
+
+// SYNTHETIC: GAME 0x00596530
+// $E56
+
+// SYNTHETIC: GAME 0x005d8930
+// $E56
+
+// SYNTHETIC: GAME 0x005dd7b0
+// $E56
+
+// SYNTHETIC: GAME 0x4aa280
+// $E56
+
+// SYNTHETIC: GAME 0x0041bb50
+// $E55
+
+// SYNTHETIC: GAME 0x4aa2a0
+// $E55

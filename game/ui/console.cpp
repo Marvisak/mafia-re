@@ -11,7 +11,6 @@
 #include "IGraph/IGraph.h"
 #include "I3D/I3D.h"
 #include "rw_data.h"
-#include "stub.h"
 
 // The registered consoles, which ConsoleRender draws (PS2's name, static as PS2's; a global vector, which VC6 assumes a
 // call may change, leaves ConsoleReg's push_back a test it folds here). Defined first: its initializer starts the file.
@@ -298,3 +297,35 @@ void ConsolesDone()
     if (fonty)
         fonty->Release();
 }
+
+// A second vector the original constructs after the file's functions, which nothing reads or writes (the element type
+// is a guess, its destructor is the consoles' one; PS2 has nothing like it). The name is ours, chosen for the .bss:
+// bucket 392, below the file's others, as at 0x63da10
+// GLOBAL: GAME 0x63da10
+static std::vector<S_con_register> _consoles_unused;
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4f5df0
+// $E16
+
+// SYNTHETIC: GAME 0x4f5e00
+// $E15
+
+// SYNTHETIC: GAME 0x4f69a0
+// $E22
+
+// SYNTHETIC: GAME 0x4f69b0
+// $E19
+
+// SYNTHETIC: GAME 0x4f69d0
+// $E21
+
+// SYNTHETIC: GAME 0x4f69e0
+// $E20
+
+// SYNTHETIC: GAME 0x4f6a00
+// $E30
+
+// SYNTHETIC: GAME 0x4f6a20
+// $E29

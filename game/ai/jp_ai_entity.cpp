@@ -25,7 +25,22 @@
 #include "vehicles/C_railway.h"
 #include "vehicles/C_trf_c.h"
 
-#include "stub.h"
+// The horizontal plane's eight unit directions (PS2 name, tools.cpp's too, whose comment has PS2's header
+// statics): this file's copy. The original's table registers its initializer before world_up's, though its code
+// comes after actionTick's helpers, as a header static's under /YX does; a header can't give it, since the
+// other files' copies (jp_ai_checkbuild.cpp, unnamed_71.cpp) come with Dir8Table too and VC6 keeps every header
+// static's initializer. Defined first here for the table's order (open: the code's)
+// GLOBAL: GAME 0x646c10
+static S_vector Dir8TableN[8] = {
+    S_vector(0.0f, 0.0f, 1.0f),
+    S_vector(.70710678f, 0.0f, .70710678f),
+    S_vector(1.0f, 0.0f, 0.0f),
+    S_vector(.70710678f, 0.0f, -.70710678f),
+    S_vector(0.0f, 0.0f, -1.0f),
+    S_vector(-.70710678f, 0.0f, -.70710678f),
+    S_vector(-1.0f, 0.0f, 0.0f),
+    S_vector(-.70710678f, 0.0f, .70710678f),
+};
 
 // The world's up (the name is ours): the file's own static, constructed first
 // GLOBAL: GAME 0x646c70
@@ -3198,7 +3213,6 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         goto runcloser_end;
     }
 
-
     case AIACTION_UNKNOWN_11:
     {
         ai_unknown11_params *params = (ai_unknown11_params *)action->params;
@@ -3236,7 +3250,6 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         return 2;
     }
 
-
     case AIACTION_FREEZE:
     {
         ai_freeze_params *params = (ai_freeze_params *)action->params;
@@ -3266,7 +3279,6 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         *flags = *flags & ~1;
         return 3;
     }
-
 
     case AIACTION_UNKNOWN_13:
     {
@@ -3432,7 +3444,6 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         action->unknown_10 = act_mission->GetGame()->GetGameTime();
         return 3;
     }
-
 
     case AIACTION_STEPAWAY:
     {
@@ -7642,20 +7653,6 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
     }
 }
 
-// The horizontal plane's eight unit directions (PS2 name, tools.cpp's too, whose comment has PS2's header
-// statics): this file's copy, whose initializer comes after actionTick's helpers
-// GLOBAL: GAME 0x646c10
-static S_vector Dir8TableN[8] = {
-    S_vector(0.0f, 0.0f, 1.0f),
-    S_vector(.70710678f, 0.0f, .70710678f),
-    S_vector(1.0f, 0.0f, 0.0f),
-    S_vector(.70710678f, 0.0f, -.70710678f),
-    S_vector(0.0f, 0.0f, -1.0f),
-    S_vector(-.70710678f, 0.0f, -.70710678f),
-    S_vector(-1.0f, 0.0f, 0.0f),
-    S_vector(-.70710678f, 0.0f, .70710678f),
-};
-
 // The jobs' frame (PS2 name): the entity's current job one tick, and the modifiers and idles of it (the jobs that were
 // derived from it) with it, by what actionTick answers: 1 the job is done, 2 it goes on with its modifiers and idles,
 // 3 with its modifiers
@@ -11497,7 +11494,6 @@ void C_entity::CallBack(E_cb_action action)
     }
 }
 
-
 // What the entity is told (PS2 name; the events' names are ours): the logs take it first, then the cases
 // FUNCTION: GAME 0x5240a0
 void C_entity::Event(C_actor *act, uint id, void *data)
@@ -11664,7 +11660,6 @@ void C_entity::Event(C_actor *act, uint id, void *data)
     }
 }
 
-
 // The jobs ended, the last first (PS2 name; the parameter's name is ours: PS2's ForceAI calls it with false, the
 // script's Delete... with true)
 // FUNCTION: GAME 0x524650
@@ -11684,14 +11679,12 @@ void ai_action_manager::Clear(bool unknown)
         uid = 0;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x524740
 uint ai_action_manager::GenUID()
 {
     return ++uid;
 }
-
 
 // Deletes the job and its parameters, and the path or the actors the parameters own (PS2 name)
 // FUNCTION: GAME 0x524750
@@ -11915,7 +11908,6 @@ void ai_action_manager::DestroyAction(ai_action *action)
     delete action;
 }
 
-
 // Takes the actor out of the path of the job (PS2 name)
 // FUNCTION: GAME 0x5249f0
 void ai_action_manager::InvalidatePath(ai_action *action, C_actor *act)
@@ -11988,7 +11980,6 @@ void ai_action_manager::InvalidatePath(ai_action *action, C_actor *act)
     }
 }
 
-
 // Takes the actor out of the paths of all the jobs (PS2 name)
 // FUNCTION: GAME 0x524c00
 void ai_action_manager::Invalidate(C_actor *act)
@@ -12001,7 +11992,6 @@ void ai_action_manager::Invalidate(C_actor *act)
     for (i = 0; i < modifiers.size(); i++)
         InvalidatePath(modifiers[i], act);
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x524c80
@@ -12028,7 +12018,6 @@ ai_action *ai_action_manager::NewMove(S_vector &pos, uint unknown, uint unknown2
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x524d30
 ai_action *ai_action_manager::NewFollow(C_actor *act, float unknown, uint unknown2, uint unknown3, ai_path *path,
@@ -12053,7 +12042,6 @@ ai_action *ai_action_manager::NewFollow(C_actor *act, float unknown, uint unknow
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x524dc0
 ai_action *ai_action_manager::NewTurnTo(C_actor *act, uint parent)
@@ -12071,7 +12059,6 @@ ai_action *ai_action_manager::NewTurnTo(C_actor *act, uint parent)
     params->target = act;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x524e20
@@ -12096,7 +12083,6 @@ ai_action *ai_action_manager::NewFire(C_actor *act, float unknown, uint unknown2
     params->flags |= unknown2;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x524ec0
@@ -12123,7 +12109,6 @@ ai_action *ai_action_manager::NewFollowLink(C_human *human, uint unknown, uint u
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x524f60
 ai_action *ai_action_manager::NewBlockedWay(uint unknown, uint unknown2, uint parent)
@@ -12143,7 +12128,6 @@ ai_action *ai_action_manager::NewBlockedWay(uint unknown, uint unknown2, uint pa
     action->unknown_10 = act_mission->game->game_time;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x524fd0
@@ -12172,7 +12156,6 @@ ai_action *ai_action_manager::NewRunawayDist(C_actor *act, float unknown, uint u
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x525090
 ai_action *ai_action_manager::NewSideLook(S_vector &pos, float unknown, uint unknown2, uint parent)
@@ -12194,7 +12177,6 @@ ai_action *ai_action_manager::NewSideLook(S_vector &pos, float unknown, uint unk
     action->unknown_10 = act_mission->game->game_time;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x525120
@@ -12220,7 +12202,6 @@ ai_action *ai_action_manager::NewBackLook(S_vector &pos, uint unknown, bool unkn
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x5252c0
 ai_action *ai_action_manager::NewUnLink(uint unknown, uint parent)
@@ -12239,7 +12220,6 @@ ai_action *ai_action_manager::NewUnLink(uint unknown, uint parent)
     action->unknown_10 = act_mission->game->game_time;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x525330
@@ -12270,7 +12250,6 @@ ai_action *ai_action_manager::NewRunCloserTo(C_actor *act, float unknown, float 
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x525410
 ai_action *ai_action_manager::NewFreeze(uint unknown, uint unknown2, uint parent)
@@ -12289,7 +12268,6 @@ ai_action *ai_action_manager::NewFreeze(uint unknown, uint unknown2, uint parent
     action->unknown_10 = act_mission->game->game_time + unknown;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x525480
@@ -12324,7 +12302,6 @@ ai_action *ai_action_manager::NewMoveToCar(C_car *car, float unknown, float unkn
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x525520
 ai_action *ai_action_manager::NewStepAway(C_actor *act, uint parent)
@@ -12344,7 +12321,6 @@ ai_action *ai_action_manager::NewStepAway(C_actor *act, uint parent)
     action->unknown_10 = 0;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x525580
@@ -12369,7 +12345,6 @@ ai_action *ai_action_manager::NewStrafe(C_actor *act, uint unknown, uint unknown
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x525640
 ai_action *ai_action_manager::NewJump(uint unknown, uint parent)
@@ -12388,7 +12363,6 @@ ai_action *ai_action_manager::NewJump(uint unknown, uint parent)
     action->unknown_10 = act_mission->game->game_time;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x5256b0
@@ -12413,7 +12387,6 @@ ai_action *ai_action_manager::NewCornerLook(C_actor *act, uint unknown, uint unk
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x525730
 ai_action *ai_action_manager::NewCornerCoverFire(C_actor *act, uint unknown, uint unknown2, C_human::E_corner_view view,
@@ -12436,7 +12409,6 @@ ai_action *ai_action_manager::NewCornerCoverFire(C_actor *act, uint unknown, uin
     action->unknown_10 = act_mission->game->game_time;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x5257b0
@@ -12461,7 +12433,6 @@ ai_action *ai_action_manager::NewCornerFire(C_actor *act, uint unknown, uint unk
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x525830
 ai_action *ai_action_manager::NewCornerTakePos(C_actor *act, ai_seg_corner *corner, uint parent)
@@ -12483,7 +12454,6 @@ ai_action *ai_action_manager::NewCornerTakePos(C_actor *act, ai_seg_corner *corn
     action->unknown_10 = act_mission->game->game_time;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x5258b0
@@ -12524,7 +12494,6 @@ ai_action *ai_action_manager::NewCornerFight(C_actor *act, ai_corner_hide_info *
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x5259b0
 ai_action *ai_action_manager::NewCrouchFight(C_actor *act, C_actor *act2, float unknown, uint unknown2, uint parent)
@@ -12561,7 +12530,6 @@ ai_action *ai_action_manager::NewCrouchFight(C_actor *act, C_actor *act2, float 
     }
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x525b60
@@ -12601,7 +12569,6 @@ ai_action *ai_action_manager::NewNormalFight(C_actor *act, C_actor *act2, float 
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x525cb0
 ai_action *ai_action_manager::NewBarricadeFight(C_actor *act, C_actor *act2, float unknown, float unknown2,
@@ -12626,7 +12593,6 @@ ai_action *ai_action_manager::NewBarricadeFight(C_actor *act, C_actor *act2, flo
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x525d70
 ai_action *ai_action_manager::NewFollowInRail(C_human *human, C_human *human2, uint parent)
@@ -12650,7 +12616,6 @@ ai_action *ai_action_manager::NewFollowInRail(C_human *human, C_human *human2, u
     action->unknown_10 = act_mission->game->game_time + 2000;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x525e30
@@ -12687,7 +12652,6 @@ ai_action *ai_action_manager::NewPoliceAction(C_actor *act, uint unknown, float 
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x525f30
 ai_action *ai_action_manager::NewSearch(C_actor *act, float unknown, uint unknown2, uint parent)
@@ -12715,7 +12679,6 @@ ai_action *ai_action_manager::NewSearch(C_actor *act, float unknown, uint unknow
     action->unknown_10 = act_mission->game->game_time;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x526000
@@ -12745,7 +12708,6 @@ ai_action *ai_action_manager::NewKickDriver(C_human *human, float unknown, float
     action->unknown_10 = path ? act_mission->game->game_time : 0;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x5260f0
@@ -12789,7 +12751,6 @@ ai_action *ai_action_manager::NewHostileCoverage(C_actor *act, uint unknown, std
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x5263e0
 ai_action *ai_action_manager::NewCarJump(uint unknown, uint parent)
@@ -12809,7 +12770,6 @@ ai_action *ai_action_manager::NewCarJump(uint unknown, uint parent)
     action->unknown_10 = act_mission->game->game_time;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x526450
@@ -12835,7 +12795,6 @@ ai_action *ai_action_manager::NewCarStop(C_actor *act, C_car *car, uint unknown,
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x5264e0
 ai_action *ai_action_manager::NewCarAim(C_actor *act, C_car *car, uint unknown, S_vector &pos, uint parent)
@@ -12859,7 +12818,6 @@ ai_action *ai_action_manager::NewCarAim(C_actor *act, C_car *car, uint unknown, 
     action->unknown_10 = act_mission->game->game_time;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x526570
@@ -12908,7 +12866,6 @@ ai_action *ai_action_manager::NewPoliceCall(uint unknown, uint unknown2, uint un
     return action;
 }
 
-
 // PS2 name
 // FUNCTION: GAME 0x5269f0
 ai_action *ai_action_manager::NewStrafeHim(C_human *human, uint unknown, uint parent)
@@ -12929,7 +12886,6 @@ ai_action *ai_action_manager::NewStrafeHim(C_human *human, uint unknown, uint pa
     params->time = action->unknown_10 + 800;
     return action;
 }
-
 
 // PS2 name
 // FUNCTION: GAME 0x526a70
@@ -12952,7 +12908,7 @@ ai_action *ai_action_manager::NewStrafeBeware(ai_fire_area *area, uint unknown, 
     return action;
 }
 
-// FUNCTION: GAME 0x526af0
+// Marked by name in jp_ai_entity.h (the line marker found no match)
 // Windows.h's AddJob is AddJobA (the decorated name shows it)
 void ai_action_manager::AddJob(ai_action *action)
 {
@@ -16483,3 +16439,23 @@ void C_entity::AddBlockedCon(blocked_con *con)
         blocked_cons.push_back(*con);
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x0044c530
+// $E69
+
+// SYNTHETIC: GAME 0x005d8a60
+// $E69
+
+// SYNTHETIC: GAME 0x530360
+// $E69
+
+// SYNTHETIC: GAME 0x005bce00
+// $E68
+
+// SYNTHETIC: GAME 0x005d8a70
+// $E68
+
+// SYNTHETIC: GAME 0x530380
+// $E68

@@ -640,6 +640,15 @@ struct S_COLBODY_HEAD
     I3D_bbox bbox;                      // 0x5c, scaled
 };
 
+// What BodyCollision's last sphere test hit (PS2 C_Vehicle::col_resp, 32 bytes with its aligned vector, a static the
+// function alone uses; the type and the members are ours): the surface's normal and the actor whose collision it was
+struct S_COL_RESP
+{
+    S_vector normal;                    // 0x0
+    C_actor *owner;                     // 0xc, NULL for the level's
+    uint unknown_10;                    // 0x10, nothing reads it
+};
+
 // The argument of CbEnumBodyColl, EnumColSphere and CbEnumCollsActiveSphere (PS2 S_COL_POM): the length of the
 // vehicle's name that the frames' names start with, the vehicle's model, and the list to fill or the head to fill
 struct S_COL_POM
@@ -976,6 +985,10 @@ struct S_VEHICLE_STATE_WHEEL
 class C_Vehicle
 {
 public:
+    // BodyCollision's last hit (PS2 name). The first static the file defines: the original's .bss has them in the
+    // reverse of the definition order, from here at the highest address, and its constructor (the vector's, empty) is
+    // the file's first initializer
+    static S_COL_RESP col_resp;
     // The scene the vehicles are in, which C_mission::Open sets (PS2 name)
     static I3D_scene *scene;
     // The name is ours. Open sets the scene through it: the inline call's cost, with the name copy's helper, gives the
@@ -2000,25 +2013,79 @@ public:
 // the parts of it the inlined copies call. The size, copy, fill and construct helpers have a copy for each element
 // size, so the linker folded them with other vectors' of that size; the original kept other files' copies of most.
 // TEMPLATE: GAME 0x42d1f0
-// ?insert@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@QAEXPAUS_VEH_PARTICLE@@IABU3@@Z
+// ?insert@?$vector@US_BALLAST@@V?$allocator@US_BALLAST@@@std@@@std@@QAEXPAUS_BALLAST@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d510
 // ?insert@?$vector@US_VEH_MATERIAL@@V?$allocator@US_VEH_MATERIAL@@@std@@@std@@QAEXPAUS_VEH_MATERIAL@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d800
-// ?insert@?$vector@US_npc_kill_event@C_game@@V?$allocator@US_npc_kill_event@C_game@@@std@@@std@@QAEXPAUS_npc_kill_event@C_game@@IABU34@@Z
+// ?insert@?$vector@US_TYRE@@V?$allocator@US_TYRE@@@std@@@std@@QAEXPAUS_TYRE@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42de10
 // ?insert@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QAEXPAUS_SRFC@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e140
-// ?size@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2010
 // ?size@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
 // ?_Ufill@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEXPAUS_SRFC@@IABU3@@Z
+
+// The vector helpers and the implicit S_COLBODY_HEAD functions whose original copies end this file's range (0x4d1410
+// on): the body collisions', the path nodes', the lights' (its copy is in the railways' range), the doors', the dynamic
+// collision objects' and the sorts' (its copy is in the traffic's range)
+// SYNTHETIC: GAME 0x4d1410
+// ??1S_COLBODY_HEAD@@QAE@XZ
+
+// TEMPLATE: GAME 0x4d1fa0
+// ?size@?$vector@US_COLBODY_EMITOR@@V?$allocator@US_COLBODY_EMITOR@@@std@@@std@@QBEIXZ
+
+// TEMPLATE: GAME 0x4d1fd0
+// ??1?$vector@US_COLBODY_HEAD@@V?$allocator@US_COLBODY_HEAD@@@std@@@std@@QAE@XZ
+
+// TEMPLATE: GAME 0x4d2050
+// ?insert@?$vector@US_COLBODY_HEAD@@V?$allocator@US_COLBODY_HEAD@@@std@@@std@@QAEXPAUS_COLBODY_HEAD@@IABU3@@Z
+
+// TEMPLATE: GAME 0x498cc0
+// ?insert@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEXPAUS_LIGHT@@IABU3@@Z
+
+// TEMPLATE: GAME 0x4d23e0
+// ?insert@?$vector@US_DOOR@@V?$allocator@US_DOOR@@@std@@@std@@QAEXPAUS_DOOR@@IABU3@@Z
+
+// TEMPLATE: GAME 0x4d26e0
+// ?insert@?$vector@UtDynamicCollObject@@V?$allocator@UtDynamicCollObject@@@std@@@std@@QAEXPAUtDynamicCollObject@@IABU3@@Z
+
+// TEMPLATE: GAME 0x4d2ad0
+// ?copy@std@@YIPAUS_LPROJECTOR@@PAU2@00@Z
+
+// TEMPLATE: GAME 0x4d2b00
+// ?copy@std@@YIPAUtDynamicCollObject@@PAU2@00@Z
+
+// TEMPLATE: GAME 0x4d2b30
+// ?_Construct@std@@YIXPAUS_COLBODY_HEAD@@ABU2@@Z
+
+// TEMPLATE: GAME 0x4d2cf0
+// ?_Construct@std@@YIXPAUS_DEFORM_ZONE@@ABU2@@Z
+
+// SYNTHETIC: GAME 0x4d2d10
+// ??4S_COLBODY_HEAD@@QAEAAU0@ABU0@@Z
+
+// SYNTHETIC: GAME 0x4d2f50
+// ??_GS_COLBODY_HEAD@@QAEPAXI@Z
+
+// TEMPLATE: GAME 0x4d2f70
+// ??4?$vector@US_COLBODY_EMITOR@@V?$allocator@US_COLBODY_EMITOR@@@std@@@std@@QAEAAV01@ABV01@@Z
+
+// TEMPLATE: GAME 0x4d31d0
+// ??4?$vector@US_COLBODY_HEAD@@V?$allocator@US_COLBODY_HEAD@@@std@@@std@@QAEAAV01@ABV01@@Z
+
+// TEMPLATE: GAME 0x4d3450
+// ?copy@std@@YIPAUS_COLBODY_EMITOR@@PBU2@0PAU2@@Z
+
+// TEMPLATE: GAME 0x4bc2c0
+// ?erase@?$vector@US_SORT@@V?$allocator@US_SORT@@@std@@@std@@QAEPAUS_SORT@@PAU3@0@Z
 
 // DoLights' out-of-line element accesses: it is so large that VC6 inlines nothing
 // TEMPLATE: GAME 0x4df940
@@ -2028,13 +2095,13 @@ public:
 // ??A?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@QAEAAUS_LPROJECTOR@@I@Z
 
 // TEMPLATE: GAME 0x5490d0
-// ?_Construct@std@@YIXPAUS_tshift_elem@@ABU2@@Z
+// ?_Construct@std@@YIXPAUai_ghost_actor@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
-// ?_Ucopy@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEPAUS_seagull@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEPAUS_SRFC@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@US_tshift_elem@@V?$allocator@US_tshift_elem@@@std@@@std@@IAEPAUS_tshift_elem@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@IAEPAUai_ghost_actor@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
-// ?_Ufill@?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@IAEXPAUS_LPROJECTOR@@IABU3@@Z
+// ?_Ufill@?$vector@US_tshift_elem@@V?$allocator@US_tshift_elem@@@std@@@std@@IAEXPAUS_tshift_elem@@IABU3@@Z

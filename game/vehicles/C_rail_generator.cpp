@@ -507,3 +507,35 @@ C_railway *C_rail_generator::GetFreeTram()
     }
     return NULL;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x596450
+// $E48
+
+// SYNTHETIC: GAME 0x596460
+// $E46
+
+// SYNTHETIC: GAME 0x5964d0
+// $E53
+
+// SYNTHETIC: GAME 0x5964e0
+// $E52
+
+// SYNTHETIC: GAME 0x596550
+// $E58
+
+// SYNTHETIC: GAME 0x596560
+// $E57
+
+// SYNTHETIC: GAME 0x5965d0
+// $E63
+
+// SYNTHETIC: GAME 0x5965e0
+// $E62
+
+// SYNTHETIC: GAME 0x5983b0
+// $E73
+
+// SYNTHETIC: GAME 0x5983d0
+// $E72

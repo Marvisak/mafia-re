@@ -260,3 +260,11 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
     p->pos_out = legs;
     return hit;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5d6e20
+// $E27
+
+// SYNTHETIC: GAME 0x5d6e40
+// $E26

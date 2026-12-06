@@ -27,8 +27,6 @@
 #include "vehicles/C_car.h"
 #include "I3D_cache.h"
 
-#include "stub.h"
-
 extern S_fire_action _fire_action_aimed_[];
 
 // The petrol pump's two choices in the item pick-up menu, the text database's (the names are ours)
@@ -1851,10 +1849,10 @@ void C_player::FadeReset()
     SetAlpha(fade_alpha);
 }
 
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5961d0
+// $E88
 
-
-
-
-
-
-
+// SYNTHETIC: GAME 0x5961f0
+// $E87

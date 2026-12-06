@@ -38,34 +38,9 @@
 // for its watch is the same; the name is a guess)
 #define CORNER_COLL_FLAGS 0x348d02
 
-// The horizontal plane's eight directions, unit and not, and the world's up (PS2 names, PS2's header statics, which
-// tools.cpp's comment lists). The PC's tables are this file's, not static: jp_ai_checkbuild.cpp's TestSpace8RExt and
-// GetOrientation read these. Their .bss is in their definition order, which VC6's hash of these names doesn't give
-// (open).
-// GLOBAL: GAME 0x646b40
-S_vector Dir8TableN[8] = {
-    S_vector(0.0f, 0.0f, 1.0f),
-    S_vector(.70710678f, 0.0f, .70710678f),
-    S_vector(1.0f, 0.0f, 0.0f),
-    S_vector(.70710678f, 0.0f, -.70710678f),
-    S_vector(0.0f, 0.0f, -1.0f),
-    S_vector(-.70710678f, 0.0f, -.70710678f),
-    S_vector(-1.0f, 0.0f, 0.0f),
-    S_vector(-.70710678f, 0.0f, .70710678f),
-};
-
-// GLOBAL: GAME 0x646ba0
-S_vector Dir8Table[8] = {
-    S_vector(0.0f, 0.0f, 1.0f),
-    S_vector(1.0f, 0.0f, 1.0f),
-    S_vector(1.0f, 0.0f, 0.0f),
-    S_vector(1.0f, 0.0f, -1.0f),
-    S_vector(0.0f, 0.0f, -1.0f),
-    S_vector(-1.0f, 0.0f, -1.0f),
-    S_vector(-1.0f, 0.0f, 0.0f),
-    S_vector(-1.0f, 0.0f, 1.0f),
-};
-
+// The world's up (PS2 name, one of PS2's header statics: tools.cpp's comment lists them). The original's other two
+// here, Dir8TableN and Dir8Table, are jp_ai_checkbuild.cpp's. Their .bss is in their definition order, which VC6's hash
+// of these names doesn't give (open).
 // GLOBAL: GAME 0x646c00
 static S_vector UP(0.0f, 1.0f, 0.0f);
 
@@ -3084,3 +3059,29 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
         return true;
     return false;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x004bd7f0
+// $E45
+
+// SYNTHETIC: GAME 0x00596430
+// $E45
+
+// SYNTHETIC: GAME 0x005d87e0
+// $E45
+
+// SYNTHETIC: GAME 0x005dd660
+// $E45
+
+// SYNTHETIC: GAME 0x005dfdb0
+// $E45
+
+// SYNTHETIC: GAME 0x005e8d20
+// $E45
+
+// SYNTHETIC: GAME 0x5053d0
+// $E45
+
+// SYNTHETIC: GAME 0x5053f0
+// $E44

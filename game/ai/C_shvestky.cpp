@@ -20,8 +20,6 @@
 #include "vehicles/C_car.h"
 #include "vehicles/C_trf_c.h"
 
-#include "stub.h"
-
 #include <stdio.h>
 
 // FUNCTION: GAME 0x499b40
@@ -2485,3 +2483,20 @@ void C_shvestky::RenamePoliceCar(C_car *car)
         }
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x005bd4f0
+// $E100
+
+// SYNTHETIC: GAME 0x4a02f0
+// $E100
+
+// SYNTHETIC: GAME 0x004aa720
+// $E99
+
+// SYNTHETIC: GAME 0x005d8d80
+// $E99
+
+// SYNTHETIC: GAME 0x4a0310
+// $E99

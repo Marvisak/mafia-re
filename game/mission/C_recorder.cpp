@@ -27,7 +27,8 @@
 #include <string.h>
 
 #include "I3D_cache.h"
-#include "stub.h"
+
+#include "zero_vector.h"
 
 // GLOBAL: GAME 0x647a58
 int cutscene_play_ticks;
@@ -2862,3 +2863,23 @@ void C_seagull::AI(uint time)
         }
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5983e0
+// $E22
+
+// SYNTHETIC: GAME 0x5983f0
+// $E21
+
+// SYNTHETIC: GAME 0x59ce60
+// $E28
+
+// SYNTHETIC: GAME 0x59ce70
+// $E27
+
+// SYNTHETIC: GAME 0x5a0730
+// $E38
+
+// SYNTHETIC: GAME 0x5a0750
+// $E37

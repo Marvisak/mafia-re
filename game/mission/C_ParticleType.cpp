@@ -95,3 +95,11 @@ void C_ParticleType::Init(I3D_frame *at, I3D_frame *frm, const S_vector &v30, co
     restart_delay = va8;
     wait = -1;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x44c4f0
+// $E20
+
+// SYNTHETIC: GAME 0x44c510
+// $E19

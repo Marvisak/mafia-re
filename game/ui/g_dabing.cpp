@@ -749,3 +749,17 @@ void DabingCutsceneMorph(const S_cutscene_morph *item, uint time)
     obj.level[1][1] = item->level[1][1];
     G_DabingMorphActive.push_back(obj);
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5f4b90
+// $E22
+
+// SYNTHETIC: GAME 0x5f4ba0
+// $E21
+
+// SYNTHETIC: GAME 0x5f69f0
+// $E32
+
+// SYNTHETIC: GAME 0x5f6a10
+// $E31

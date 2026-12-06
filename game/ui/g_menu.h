@@ -90,6 +90,8 @@ struct G_FactoryItem
 class G_GlobalFactory
 {
 public:
+    // Empty, but declared: the global's initializer is the file's second (the original's, g_menu.cpp)
+    G_GlobalFactory() {}
     void Register(G_FactoryItem *item)
     {
         item->next = first;
@@ -356,10 +358,10 @@ public:
 // ?OnCloseChild@GM_Menu@@UAEHPAV1@II@Z
 
 // SYNTHETIC: GAME 0x47a430
-// ?OnMouse@GM_Menu@@UAEHHHHII@Z
+// ?Mouse@GM_Component@@UAEIHHHII@Z
 
 // SYNTHETIC: GAME 0x605020
-// ?OnKey@GM_ProfileSelect@@UAEHEI@Z
+// ?Key@GM_Component@@UAEIII@Z
 
 // The engine's S_vector operators (I3d_math.h), which TickCamera calls out of line: the original kept the copies of the
 // files at 0x404ce0 (operator-) and 0x409390 (operator* and operator+), docs/game-files.md

@@ -635,3 +635,11 @@ bool C_Break_plain_glass::PrepareObject(int num, std::vector<I3D_triface> *faces
     obj->UpdateVertices(0);
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x564860
+// $E28
+
+// SYNTHETIC: GAME 0x564880
+// $E27

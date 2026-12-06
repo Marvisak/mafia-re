@@ -602,3 +602,11 @@ void C_door::ChangeState()
         break;
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x43bd60
+// $E25
+
+// SYNTHETIC: GAME 0x43bd80
+// $E24

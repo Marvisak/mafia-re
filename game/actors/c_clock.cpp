@@ -96,3 +96,11 @@ void C_clock::AI(uint time)
         hand_second->Update();
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x56b150
+// $E24
+
+// SYNTHETIC: GAME 0x56b170
+// $E23

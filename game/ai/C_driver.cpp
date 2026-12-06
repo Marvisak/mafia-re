@@ -1541,3 +1541,20 @@ void C_driver::DoSounds(uint time)
     }
     car->horn = false;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x00405cb0
+// $E39
+
+// SYNTHETIC: GAME 0x443580
+// $E39
+
+// SYNTHETIC: GAME 0x0040df70
+// $E38
+
+// SYNTHETIC: GAME 0x0055d3c0
+// $E38
+
+// SYNTHETIC: GAME 0x4435a0
+// $E38

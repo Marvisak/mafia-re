@@ -545,5 +545,24 @@ public:
     I3D_bvolume bound;                  // 0x348
 };
 
+// The vector constructor C_railway::GameInit's and C_racing's arrays' constructor iterators take (the original kept
+// racing.cpp's copy)
+// SYNTHETIC: GAME 0x551a50
+// ??_F?$vector@PAUtDynamicCollObject@@V?$allocator@PAUtDynamicCollObject@@@std@@@std@@QAEXXZ
+
+// The lights' size, _Ucopy and _Ufill, and the entries' erase, after the file's last function
+// TEMPLATE: GAME 0x498c40
+// ?size@?$vector@US_rail_light@@V?$allocator@US_rail_light@@@std@@@std@@QBEIXZ
+
+// TEMPLATE: GAME 0x498c70
+// ?erase@?$vector@Urentry@@V?$allocator@Urentry@@@std@@@std@@QAEPAUrentry@@PAU3@0@Z
+
+// TEMPLATE: GAME 0x498fb0
+// ?_Ucopy@?$vector@US_rail_light@@V?$allocator@US_rail_light@@@std@@@std@@IAEPAUS_rail_light@@PBU3@0PAU3@@Z
+
+// TEMPLATE: GAME 0x498ff0
+// ?_Ufill@?$vector@US_rail_light@@V?$allocator@US_rail_light@@@std@@@std@@IAEXPAUS_rail_light@@IABU3@@Z
+
+
 // SYNTHETIC: GAME 0x486740
 // C_railway::`scalar deleting destructor'

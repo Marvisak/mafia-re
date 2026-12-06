@@ -21,10 +21,17 @@
 #include "IGraph/IGraph.h"
 #include "I3D/I3D.h"
 #include "rw_data.h"
-#include "stub.h"
 
 // The needles' angles were written in degrees, with pi as 3.1415 (the name is ours)
 #define DEGREES(a) ((a) * 3.1415f / 180.0f)
+
+// The original's file starts with one empty initializer (0x5f6a20), the two S_vector2 globals below declared together
+// (VC6 gives a declaration of several variables one initializer), then constructs the indicators, defined after them as
+// in PS2 (below, with the .bss's order)
+// GLOBAL: GAME 0x6c4500
+// levyOkraj
+// GLOBAL: GAME 0x6c44f8
+S_vector2 levyOkraj, pravyOkraj;
 
 // GLOBAL: GAME 0x6bf980
 G_IndicatorsClass mafiaIndicators;
@@ -52,14 +59,9 @@ static ushort __idx[650] = {0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6, 8, 9, 10, 9, 11,
 // Open: the original's order of the uninitialized globals is the reverse of a definition order close to PS2's
 // (parheliaIndex, levyOkraj and pravyOkraj, language_primary, language_credits, fontTranstable, mafiaIndicators,
 // textureCrew, textureRadarClip, textureIcons and textureBenzin, the vertices), as an object compiled with another
-// file's precompiled header (/Yu) gives, where their buckets (tools/bsshash.py) give another order. And it has one empty
-// $E at the file's start (0x5f6a20) where the two S_vector2 globals give two.
+// file's precompiled header (/Yu) gives, where their buckets (tools/bsshash.py) give another order.
 // GLOBAL: GAME 0x6c4508
 int parheliaIndex;
-// GLOBAL: GAME 0x6c4500
-S_vector2 levyOkraj;
-// GLOBAL: GAME 0x6c44f8
-S_vector2 pravyOkraj;
 // GLOBAL: GAME 0x6c42c0
 S_language language_primary;
 // GLOBAL: GAME 0x6c4088
@@ -4906,3 +4908,31 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
     }
 }
 
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5f6a20
+// $E34
+
+// SYNTHETIC: GAME 0x5f6a30
+// $E33
+
+// SYNTHETIC: GAME 0x5f6a60
+// $E38
+
+// SYNTHETIC: GAME 0x5f6a70
+// $E37
+
+// SYNTHETIC: GAME 0x604e30
+// $E49
+
+// SYNTHETIC: GAME 0x005d8830
+// $E48
+
+// SYNTHETIC: GAME 0x005dd6b0
+// $E48
+
+// SYNTHETIC: GAME 0x005ecf00
+// $E48
+
+// SYNTHETIC: GAME 0x604e50
+// $E48

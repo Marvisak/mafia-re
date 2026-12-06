@@ -8,3 +8,20 @@
 // PS2 name
 // GLOBAL: GAME 0x646c80
 ai_manager AIManager;
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5385a0
+// $E16
+
+// SYNTHETIC: GAME 0x00401040
+// $E15
+
+// SYNTHETIC: GAME 0x5385b0
+// $E15
+
+// SYNTHETIC: GAME 0x538c50
+// $E24
+
+// SYNTHETIC: GAME 0x538c70
+// $E23

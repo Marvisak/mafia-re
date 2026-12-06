@@ -14,7 +14,6 @@
 #include "mission/game.h"
 #include "mission/Mission.h"
 #include "vehicles/C_wagon.h"
-#include "stub.h"
 
 // The parameters' defaults. A temporary C_actor is constructed and destroyed at once, as on PS2: a base constructor
 // called as a statement
@@ -397,3 +396,11 @@ bool C_turnout::SaveGameLoad(void **buf)
     Update(0);
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4bd620
+// $E25
+
+// SYNTHETIC: GAME 0x4bd640
+// $E24

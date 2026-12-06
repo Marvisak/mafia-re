@@ -2173,3 +2173,11 @@ void ai_fight_manager::Invalidate(C_actor *act)
         }
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x538550
+// $E58
+
+// SYNTHETIC: GAME 0x538570
+// $E57

@@ -364,6 +364,7 @@ struct S_matrix : D3DMATRIX {
 
     // An element (Insanity3D's S_matrix has the same pair). Its address is computed from the matrix, where a row's
     // member goes through the row's address: m(1, 1) is [m + 0x14], m(1).y is [row + 4].
+    // FUNCTION: GAME 0x47a3b0
     float &operator()(int r, int c)
     {
         return m[r][c];
@@ -552,11 +553,14 @@ struct I3D_triface {
     ushort vi[3];
 };
 
-// Every file that includes the header gets its own (PS2 name). Its $E isn't where it is defined: the files are
-// compiled with /YX (see tools/autopch.py). Besides its $E, the collision tests, the occluder's, the projector's and
-// the shadows' visual's constructors and render.cpp's mirrors read it. PS2's files also construct a ZeroSQuat; the
-// PC's construct only the vector. Every file's copy is annotated at the end of this header.
+// Every engine file that includes the header gets its own (PS2 name). Its $E isn't where it is defined: the files
+// are compiled with /YX (see tools/autopch.py). Besides its $E, the collision tests, the occluder's, the
+// projector's and the shadows' visual's constructors and render.cpp's mirrors read it. PS2's files also construct
+// a ZeroSQuat; the PC's construct only the vector. Every file's copy is annotated at the end of this header. The
+// game's files have none: the original's initializer table has no $E for it in them.
+#ifdef LS3DF_EXPORTS
 static S_vector ZeroSVector(0.0f, 0.0f, 0.0f);
+#endif
 
 // PS2 has a copy in every file that uses it (a local IdentityMatrix in .data, after the zero vector); here it is
 // constant data, which an S_matrix can't be (no initializer list with a base class), so the D3DMATRIX.
@@ -730,6 +734,7 @@ inline float S_quat::Dot(S_quat q) const
 
 // Insanity3D's. Defined after the zero vector, as inline code before it moves the files' $Es (see ZeroSVector): the
 // portals' ParsePortal copies a vertex and subtracts the next in place, its z left dead.
+// FUNCTION: GAME 0x4564a0
 inline S_vector &S_vector::operator-=(const S_vector &v)
 {
     x -= v.x;

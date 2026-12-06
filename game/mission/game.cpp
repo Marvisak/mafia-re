@@ -56,7 +56,6 @@
 #include "vehicles/C_Vehicle.h"
 #include "g_material.h"
 #include "I3D_cache.h"
-#include "stub.h"
 
 #include <float.h>
 #include <math.h>
@@ -7392,7 +7391,6 @@ void C_game::InterCity_GameInit()
     }
 }
 
-
 // What InterCity_GameInit created: the collisions taken out and deleted, the frames released, the arrays deleted (PS2
 // name, PS2's C_mission's)
 // FUNCTION: GAME 0x5bbb20
@@ -7425,6 +7423,25 @@ void C_game::InterCity_GameDoneInGameDone()
     inter_city_frames = NULL;
 }
 
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5a0780
+// $E105
 
+// SYNTHETIC: GAME 0x5a0790
+// $E104
 
+// SYNTHETIC: GAME 0x005d8ed0
+// $E110
 
+// SYNTHETIC: GAME 0x5a07c0
+// $E110
+
+// SYNTHETIC: GAME 0x5a07d0
+// $E109
+
+// SYNTHETIC: GAME 0x5bcbe0
+// $E122
+
+// SYNTHETIC: GAME 0x5bcc00
+// $E121

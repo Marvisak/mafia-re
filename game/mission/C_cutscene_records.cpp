@@ -1,9 +1,9 @@
 // The cutscenes' records of an actor (PC only, the file's name is ours, after its class's; the PC's file is the one at
 // 0x5c25b0-0x5c283c, docs/game-files.md): the records' Reset and walk, then C_actor's functions on its records, the
-// blocks' allocation and the flags the cutscene asks the actor for. Open: the original's file starts with a zero
-// vector's initializer (0x5c25b0, .bss 0x647f38), as C_car.cpp's and C_recorder.cpp's do, which ours leaves to the
-// engine's header (CLAUDE.md, "The engine's headers").
+// blocks' allocation and the flags the cutscene asks the actor for. The original's file starts with a zero vector's
+// initializer (0x5c25b0, .bss 0x647f38), zero_vector.h's, as C_recorder.cpp's and unnamed_71.cpp's do.
 
+#include "zero_vector.h"
 #include "actors/C_actor.h"
 #include "mission/C_recorder.h"
 
@@ -153,3 +153,17 @@ void C_actor::UpdateCutsceneFlags()
     if (act_flags & ACTF_CUTSCENE_PLAY)
         act_flags = act_flags & ~ACTF_CUTSCENE_PLAY | ACTF_CUTSCENE_PLAYED;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5c25b0
+// $E2
+
+// SYNTHETIC: GAME 0x5c25c0
+// $E1
+
+// SYNTHETIC: GAME 0x5c2810
+// $E27
+
+// SYNTHETIC: GAME 0x5c2830
+// $E26

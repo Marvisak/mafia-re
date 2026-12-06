@@ -53,7 +53,6 @@
 #include "mission/Mission.h"
 #include "mission/game.h"
 #include "mission/m_cache.h"
-#include "stub.h"
 #include "tools.h"
 #include "ui/g_dabing.h"
 #include "ui/g_indicators.h"
@@ -7993,3 +7992,26 @@ inline void S_help::SwitchLightMap(I3D_frame *frm, int level)
             SwitchLightMap(child, level);
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x460a80
+// $E85
+
+// SYNTHETIC: GAME 0x460a90
+// $E83
+
+// SYNTHETIC: GAME 0x005bd490
+// $E95
+
+// SYNTHETIC: GAME 0x005d8d40
+// $E95
+
+// SYNTHETIC: GAME 0x47c2f0
+// $E95
+
+// SYNTHETIC: GAME 0x004aa6a0
+// $E94
+
+// SYNTHETIC: GAME 0x47c310
+// $E94

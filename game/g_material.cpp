@@ -100,3 +100,11 @@ void UnloadMaterials()
     gameVoices = NULL;
     numOfGameVoices = 0;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x60f800
+// $E19
+
+// SYNTHETIC: GAME 0x60f820
+// $E18

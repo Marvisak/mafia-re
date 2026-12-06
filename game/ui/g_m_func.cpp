@@ -25,7 +25,6 @@
 
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
-#include "stub.h"
 
 // The main menu's items, tables\menu\mainmenu.mnu, and mainmenurac.mnu with Racing (the names are ours, after their
 // texts). Decimal, as _GM_MainMenuTargets (g_menu.cpp) gives them: 9901 and the item's number.
@@ -2531,3 +2530,11 @@ int GM_GarageSummary::OnClick(uint id)
 {
     return 0;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5e48c0
+// $E69
+
+// SYNTHETIC: GAME 0x5e48e0
+// $E68

@@ -312,3 +312,11 @@ void GM_Carcyclopedia::RefreshCar()
     C_car::OdjebajTuStrechu(model, roof_off);
     SetDword(CARC_LIST, car);
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5d87b0
+// $E69
+
+// SYNTHETIC: GAME 0x5d87d0
+// $E68

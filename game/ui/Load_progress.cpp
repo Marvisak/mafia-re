@@ -74,3 +74,11 @@ void __stdcall cbLoadScene(LS3D_CALLBACK_MESSAGE msg, uint prm1, uint prm2, void
         break;
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5bcdd0
+// $E50
+
+// SYNTHETIC: GAME 0x5bcdf0
+// $E49

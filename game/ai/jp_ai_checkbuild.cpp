@@ -9,7 +9,7 @@
 #include "actors/C_actor.h"
 #include "collision/g_colls.h"
 
-// Defined in jp_ai_checkpoints.cpp
+// Defined at the end of the file
 extern S_vector Dir8TableN[8];
 
 // The directions of Dir8TableN around pos with room within range: three lines each, along the direction and 0.25
@@ -93,3 +93,42 @@ uint ai_manager::GetOrientation(S_vector &dir)
         angle += 2.0f * PI;
     return (uint)((angle + PI / 8.0f) * (4.0f / PI));
 }
+
+// The horizontal plane's eight directions, unit and not (PS2 names, PS2's header statics, which tools.cpp's comment
+// lists): the original's initializers of these two are this file's, before its marker, and nothing here but
+// TestSpace8RExt and GetOrientation reads them (jp_ai_checkpoints.cpp's UP is the third). Their .bss is in their
+// definition order, which VC6's hash of these names doesn't give (open).
+// GLOBAL: GAME 0x646b40
+S_vector Dir8TableN[8] = {
+    S_vector(0.0f, 0.0f, 1.0f),
+    S_vector(.70710678f, 0.0f, .70710678f),
+    S_vector(1.0f, 0.0f, 0.0f),
+    S_vector(.70710678f, 0.0f, -.70710678f),
+    S_vector(0.0f, 0.0f, -1.0f),
+    S_vector(-.70710678f, 0.0f, -.70710678f),
+    S_vector(-1.0f, 0.0f, 0.0f),
+    S_vector(-.70710678f, 0.0f, .70710678f),
+};
+
+// GLOBAL: GAME 0x646ba0
+S_vector Dir8Table[8] = {
+    S_vector(0.0f, 0.0f, 1.0f),
+    S_vector(1.0f, 0.0f, 1.0f),
+    S_vector(1.0f, 0.0f, 0.0f),
+    S_vector(1.0f, 0.0f, -1.0f),
+    S_vector(0.0f, 0.0f, -1.0f),
+    S_vector(-1.0f, 0.0f, -1.0f),
+    S_vector(-1.0f, 0.0f, 0.0f),
+    S_vector(-1.0f, 0.0f, 1.0f),
+};
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x004bd670
+// $E30
+
+// SYNTHETIC: GAME 0x4f8460
+// $E30
+
+// SYNTHETIC: GAME 0x4f8480
+// $E29

@@ -1549,3 +1549,11 @@ bool C_dog::Init(I3D_frame *frm)
         return false;
     return C_actor::Init(frm) ? true : false;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x439210
+// $E28
+
+// SYNTHETIC: GAME 0x439230
+// $E27

@@ -142,3 +142,11 @@ void GM_Grid::UpdateScrollMax()
         height += row_heights[i];
     scroll_max = height - sy;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5e0610
+// $E52
+
+// SYNTHETIC: GAME 0x5e0630
+// $E51

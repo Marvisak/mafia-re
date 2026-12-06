@@ -493,3 +493,35 @@ void C_effects::LoadStaticParticles()
 end:
     ;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x448f30
+// $E16
+
+// SYNTHETIC: GAME 0x448f40
+// $E15
+
+// SYNTHETIC: GAME 0x448f90
+// $E21
+
+// SYNTHETIC: GAME 0x448fa0
+// $E20
+
+// SYNTHETIC: GAME 0x448ff0
+// $E26
+
+// SYNTHETIC: GAME 0x449000
+// $E25
+
+// SYNTHETIC: GAME 0x449050
+// $E31
+
+// SYNTHETIC: GAME 0x449060
+// $E30
+
+// SYNTHETIC: GAME 0x44b4a0
+// $E40
+
+// SYNTHETIC: GAME 0x44b4c0
+// $E39

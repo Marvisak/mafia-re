@@ -3745,3 +3745,14 @@ bool C_champ_circuit::LoadBestTimes(int stream)
     }
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x004aa4a0
+// $E74
+
+// SYNTHETIC: GAME 0x559950
+// $E74
+
+// SYNTHETIC: GAME 0x559970
+// $E73

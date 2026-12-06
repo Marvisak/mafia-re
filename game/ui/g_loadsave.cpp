@@ -27,7 +27,6 @@
 #include "IGraph/IGraph.h"
 #include "ISound/ISound.h"
 #include "rw_data.h"
-#include "stub.h"
 
 // GLOBAL: GAME 0x639320
 bool profileIgnoreSave = true;
@@ -4012,3 +4011,23 @@ void G_LoadSaveClass::FreerideSetupAfter()
 G_LoadSaveClass::~G_LoadSaveClass()
 {
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x604e80
+// $E95
+
+// SYNTHETIC: GAME 0x604e90
+// $E94
+
+// SYNTHETIC: GAME 0x604ec0
+// $E100
+
+// SYNTHETIC: GAME 0x604ed0
+// $E99
+
+// SYNTHETIC: GAME 0x60f590
+// $E110
+
+// SYNTHETIC: GAME 0x60f5b0
+// $E109

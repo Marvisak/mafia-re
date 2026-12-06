@@ -496,3 +496,14 @@ void C_detector::Process(uint time)
 void C_detector::NetDirect(uint time)
 {
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x433fb0
+// $E28
+
+// SYNTHETIC: GAME 0x00448fc0
+// $E27
+
+// SYNTHETIC: GAME 0x433fd0
+// $E27

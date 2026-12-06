@@ -203,3 +203,23 @@ void C_scatter::AI(uint time)
 // is a guess)
 // GLOBAL: GAME 0x647878
 static std::vector<S_scatter_object> unknown_647878;
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x0047c330
+// $E20
+
+// SYNTHETIC: GAME 0x0055d0c0
+// $E20
+
+// SYNTHETIC: GAME 0x58edd0
+// $E20
+
+// SYNTHETIC: GAME 0x58ede0
+// $E19
+
+// SYNTHETIC: GAME 0x58f130
+// $E29
+
+// SYNTHETIC: GAME 0x58f150
+// $E28

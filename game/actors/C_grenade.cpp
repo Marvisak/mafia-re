@@ -207,3 +207,11 @@ bool C_grenade::LoadData(C_chunk *chunk)
 {
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x445820
+// $E25
+
+// SYNTHETIC: GAME 0x445840
+// $E24

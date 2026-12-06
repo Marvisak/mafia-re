@@ -31,6 +31,9 @@ public:
 
 // The std::string helpers fstring's constructor calls where it inlines assign, and the empty string c_str returns
 // without a buffer: the first copies are C_rmorf.cpp's
+// TEMPLATE: GAME 0x499970
+// ??1?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@XZ
+
 // TEMPLATE: GAME 0x4999b0
 // std::basic_string<char,std::char_traits<char>,std::allocator<char> >::_Tidy
 

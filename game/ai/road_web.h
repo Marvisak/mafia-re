@@ -173,6 +173,10 @@ public:
 // std::vector<S_road_node,std::allocator<S_road_node> >::clear
 
 // road_web.cpp's own: FindPath's clear, and LoadData's and MergeData's resize of the crossings
+// The crossings' size, which the file's functions call out of line (the original kept an earlier file's copy)
+// TEMPLATE: GAME 0x4bc1c0
+// ?size@?$vector@US_road_crossing@@V?$allocator@US_road_crossing@@@std@@@std@@QBEIXZ
+
 // TEMPLATE: GAME 0x55cb90
 // ?erase@?$vector@GV?$allocator@G@std@@@std@@QAEPAGPAG0@Z
 

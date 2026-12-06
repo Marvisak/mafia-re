@@ -102,3 +102,17 @@ char *G_TextDatabase::GetTextOrNULL(uint id)
     }
     return NULL;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x60fa20
+// $E16
+
+// SYNTHETIC: GAME 0x60fa30
+// $E15
+
+// SYNTHETIC: GAME 0x60fc00
+// $E24
+
+// SYNTHETIC: GAME 0x60fc20
+// $E23

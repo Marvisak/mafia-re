@@ -34,8 +34,6 @@ static inline void SetFPUControl(ushort control)
     __asm fldcw control
 }
 
-#include "stub.h"
-
 // The racing's menu scene (PS2 name, Main.cpp's): the mission "00menu", which the racing's menus are drawn over
 // FUNCTION: GAME 0x549140
 void OpenMenuScene()
@@ -409,3 +407,11 @@ uint RacingMisse06ExecuteLoop()
     }
     return 3;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x549e70
+// $E72
+
+// SYNTHETIC: GAME 0x549e90
+// $E71

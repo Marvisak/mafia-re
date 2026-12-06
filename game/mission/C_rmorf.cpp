@@ -345,3 +345,17 @@ void C_rmorf::Tick(int time)
         }
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4990b0
+// $E16
+
+// SYNTHETIC: GAME 0x4990c0
+// $E15
+
+// SYNTHETIC: GAME 0x499b10
+// $E25
+
+// SYNTHETIC: GAME 0x499b30
+// $E24

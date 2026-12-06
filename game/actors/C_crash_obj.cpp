@@ -557,3 +557,11 @@ void C_crash_obj::DestroyOuterMostCrashObject()
     if (farthest)
         farthest->flags |= CRASHF_DESTROY;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x432840
+// $E26
+
+// SYNTHETIC: GAME 0x432860
+// $E25

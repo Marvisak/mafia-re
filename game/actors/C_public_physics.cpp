@@ -72,3 +72,23 @@ bool C_public_physics::Hit(int type, const S_vector &v1, const S_vector &v2, con
 {
     return C_PhThing::Hit(type, v1, v2, v3, f, act, u, frm);
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x47c350
+// $E23
+
+// SYNTHETIC: GAME 0x47c360
+// $E21
+
+// SYNTHETIC: GAME 0x00449020
+// $E32
+
+// SYNTHETIC: GAME 0x004bd700
+// $E32
+
+// SYNTHETIC: GAME 0x47c510
+// $E32
+
+// SYNTHETIC: GAME 0x47c530
+// $E31

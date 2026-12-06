@@ -8,8 +8,9 @@
 // precompiled header of another file (/Yu) gives (CLAUDE.md), as for g_indicators.cpp. They are defined here in that
 // order. Open: the build compiles the file with /YX, so the .bss order isn't the original's; the original's .bss also
 // has 0xc bytes nothing reads between oldDir and oldDist and 8 between oldDist and camInPos (PS2 defines a
-// lastSphereDistance before oldDist), and its initializers construct six vectors where ours construct seven: four
-// before humansInDialog's, two after.
+// lastSphereDistance before oldDist), and its initializers construct six vectors: four before humansInDialog's, two
+// after (ours declares oldPos and oldDir together for the four, as one of the original's declarations has two of the
+// five; which isn't known).
 
 // The engine's math first: under /YX the copies of S_vector's inline functions then come due before WantPos and
 // CumNaNe, as the original's do. Compiled after them, the out-of-line constructor they call is unknown to VC6 when it
@@ -89,11 +90,13 @@ S_camera_params cameraParams[NUM_CAMERAS] = {
         {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C Racing", 0},
 };
 
-// The car cameras' position and direction, filtered from frame to frame (PS2's names)
+// The car cameras' position and direction, filtered from frame to frame (PS2's names). One declaration of both, which
+// VC6 gives one initializer: the original constructs four vectors before humansInDialog's, where ours has five. Which
+// two of the five it declares together isn't known
 // GLOBAL: GAME 0x6bdaf8
-S_vector oldPos;
+// oldPos
 // GLOBAL: GAME 0x6bdaec
-S_vector oldDir;
+S_vector oldPos, oldDir;
 
 // The on-foot camera's distance, filtered (PS2's name)
 // GLOBAL: GAME 0x6bdadc
@@ -1630,3 +1633,77 @@ void G_Camera::SetSniperMode(bool on)
     else if (mode == CAMERA_CP_SNIPER)
         PopMode(false);
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5ece70
+// $E37
+
+// SYNTHETIC: GAME 0x5ece80
+// $E36
+
+// SYNTHETIC: GAME 0x5ece90
+// $E40
+
+// SYNTHETIC: GAME 0x5ecea0
+// $E39
+
+// SYNTHETIC: GAME 0x5eceb0
+// $E43
+
+// SYNTHETIC: GAME 0x00405ca0
+// $E42
+
+// SYNTHETIC: GAME 0x004bd800
+// $E42
+
+// SYNTHETIC: GAME 0x5ecec0
+// $E42
+
+// SYNTHETIC: GAME 0x5eced0
+// $E46
+
+// SYNTHETIC: GAME 0x5ecee0
+// $E45
+
+// SYNTHETIC: GAME 0x5ecf20
+// $E50
+
+// SYNTHETIC: GAME 0x5ecf30
+// $E49
+
+// SYNTHETIC: GAME 0x0041bb60
+// $E54
+
+// SYNTHETIC: GAME 0x005964a0
+// $E54
+
+// SYNTHETIC: GAME 0x005d88d0
+// $E54
+
+// SYNTHETIC: GAME 0x005dd750
+// $E54
+
+// SYNTHETIC: GAME 0x5ecf50
+// $E54
+
+// SYNTHETIC: GAME 0x005d88e0
+// $E53
+
+// SYNTHETIC: GAME 0x005dd760
+// $E53
+
+// SYNTHETIC: GAME 0x5ecf60
+// $E53
+
+// SYNTHETIC: GAME 0x5ecf70
+// $E57
+
+// SYNTHETIC: GAME 0x5ecf80
+// $E56
+
+// SYNTHETIC: GAME 0x5f4b30
+// $E69
+
+// SYNTHETIC: GAME 0x5f4b50
+// $E68

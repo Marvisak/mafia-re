@@ -8,12 +8,10 @@
 #include "C_chunk.h"
 #include "mission/C_recorder.h"
 #include "mission/Mission.h"
-#include "stub.h"
 
 // The weight's acceleration (the name is ours): CalcForces and AI multiply it by the mass
 // GLOBAL: GAME 0x63d698
 static S_vector gravity(0.0f, -9.81f, 0.0f);
-
 
 // Wakes the objects it touches (the list's, which AddForce and ExternalImpuls empty after them) and empties the list
 // FUNCTION: GAME 0x413dc0
@@ -1621,3 +1619,41 @@ void C_dyn_object::PlayStep(int time)
 void C_dyn_object::PlayRecord(int a)
 {
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x00448f60
+// $E22
+
+// SYNTHETIC: GAME 0x004f85a0
+// $E22
+
+// SYNTHETIC: GAME 0x416760
+// $E22
+
+// SYNTHETIC: GAME 0x004f85b0
+// $E21
+
+// SYNTHETIC: GAME 0x0055d0b0
+// $E21
+
+// SYNTHETIC: GAME 0x0058eda0
+// $E21
+
+// SYNTHETIC: GAME 0x416770
+// $E21
+
+// SYNTHETIC: GAME 0x416780
+// $E25
+
+// SYNTHETIC: GAME 0x416790
+// $E24
+
+// SYNTHETIC: GAME 0x41bb20
+// $E34
+
+// SYNTHETIC: GAME 0x00405c30
+// $E33
+
+// SYNTHETIC: GAME 0x41bb40
+// $E33

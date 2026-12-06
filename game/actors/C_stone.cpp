@@ -78,3 +78,11 @@ int C_stone::SaveGameGetSize()
 {
     return 0;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4aa460
+// $E25
+
+// SYNTHETIC: GAME 0x4aa480
+// $E24

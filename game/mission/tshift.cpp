@@ -69,3 +69,11 @@ void C_tshift::Tick(uint time)
     for (int i = elems.size(); i--;)
         elems[i].Tick(t);
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x560590
+// $E20
+
+// SYNTHETIC: GAME 0x5605b0
+// $E19

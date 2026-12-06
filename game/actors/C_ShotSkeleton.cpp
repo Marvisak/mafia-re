@@ -97,3 +97,11 @@ int C_ShotSkeleton::TestCollision(const S_vector &from, const S_vector &dir, flo
     }
     return part;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5d7650
+// $E27
+
+// SYNTHETIC: GAME 0x5d7670
+// $E26

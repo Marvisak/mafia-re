@@ -534,3 +534,11 @@ void C_ff_manager::StartWaiting()
         e = GetWaiting();
     }
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x445230
+// $E19
+
+// SYNTHETIC: GAME 0x445250
+// $E18

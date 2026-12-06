@@ -43,7 +43,6 @@
 #include "ISound/ISound.h"
 #include "ijoy.h"
 #include "rw_data.h"
-#include "stub.h"
 #include "res/resource.h"
 
 // The constructed globals in the order of the original's dynamic initializers, from setting's (0x5bce00) to
@@ -1356,3 +1355,92 @@ void CloseSystem()
     }
     sound_table.FreeTables();
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x5bcf00
+// $E72
+
+// SYNTHETIC: GAME 0x5bcf10
+// $E71
+
+// SYNTHETIC: GAME 0x5bcf40
+// $E77
+
+// SYNTHETIC: GAME 0x5bcf50
+// $E76
+
+// SYNTHETIC: GAME 0x00460a60
+// $E82
+
+// SYNTHETIC: GAME 0x5bd100
+// $E82
+
+// SYNTHETIC: GAME 0x5bd110
+// $E81
+
+// SYNTHETIC: GAME 0x5bd2b0
+// $E87
+
+// SYNTHETIC: GAME 0x00460a50
+// $E86
+
+// SYNTHETIC: GAME 0x00486540
+// $E86
+
+// SYNTHETIC: GAME 0x004aa630
+// $E86
+
+// SYNTHETIC: GAME 0x5bd2c0
+// $E86
+
+// SYNTHETIC: GAME 0x5bd460
+// $E92
+
+// SYNTHETIC: GAME 0x5bd470
+// $E91
+
+// SYNTHETIC: GAME 0x5bd4b0
+// $E97
+
+// SYNTHETIC: GAME 0x004aa730
+// $E96
+
+// SYNTHETIC: GAME 0x5bd4c0
+// $E96
+
+// SYNTHETIC: GAME 0x5bd520
+// $E102
+
+// SYNTHETIC: GAME 0x5bd530
+// $E101
+
+// SYNTHETIC: GAME 0x005a0760
+// $E106
+
+// SYNTHETIC: GAME 0x5bd540
+// $E106
+
+// SYNTHETIC: GAME 0x5bd550
+// $E105
+
+// SYNTHETIC: GAME 0x5bd560
+// $E109
+
+// SYNTHETIC: GAME 0x005a07b0
+// $E108
+
+// SYNTHETIC: GAME 0x5bd570
+// $E108
+
+// SYNTHETIC: GAME 0x5bd5a0
+// $E113
+
+// SYNTHETIC: GAME 0x5bd5b0
+// $E112
+
+// SYNTHETIC: GAME 0x5c2580
+// $E125
+
+// SYNTHETIC: GAME 0x5c25a0
+// $E124

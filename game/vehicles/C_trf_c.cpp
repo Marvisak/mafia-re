@@ -34,8 +34,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "stub.h"
-
 // GLOBAL: GAME 0x63d810
 int C_traffic_car::chlupac_count;
 // GLOBAL: GAME 0x63d80c
@@ -557,7 +555,6 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
     }
 
 }
-
 
 // The traffic's car comes alive (PS2 ActivateElems): a free slot of elems, a car from the external list or the pool of
 // a car name, then its place on the roads and its path, and the car's setup. Returns false where the car found no way
@@ -2334,8 +2331,6 @@ void C_traffic_car::AI(uint time)
         }
     }
 }
-
-
 
 // The next road of an element's car at the crossing it drives to (PS2 name and parameters; b: count the car on the
 // road): of the crossing's other roads with a lane to drive in the one with the fewest cars (at random among the ones
@@ -4457,3 +4452,47 @@ bool C_traffic_car::SaveGameLoad(void **buf)
     *buf = (uchar *)*buf + sizeof(ushort);
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4aa4d0
+// $E73
+
+// SYNTHETIC: GAME 0x4aa4e0
+// $E71
+
+// SYNTHETIC: GAME 0x4aa550
+// $E78
+
+// SYNTHETIC: GAME 0x4aa560
+// $E77
+
+// SYNTHETIC: GAME 0x4aa5d0
+// $E83
+
+// SYNTHETIC: GAME 0x4aa5e0
+// $E82
+
+// SYNTHETIC: GAME 0x4aa650
+// $E88
+
+// SYNTHETIC: GAME 0x4aa660
+// $E87
+
+// SYNTHETIC: GAME 0x4aa6d0
+// $E93
+
+// SYNTHETIC: GAME 0x4aa6e0
+// $E92
+
+// SYNTHETIC: GAME 0x4aa750
+// $E98
+
+// SYNTHETIC: GAME 0x4aa760
+// $E97
+
+// SYNTHETIC: GAME 0x4bc330
+// $E109
+
+// SYNTHETIC: GAME 0x4bc350
+// $E108

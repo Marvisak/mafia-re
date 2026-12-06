@@ -314,10 +314,10 @@ public:
 // ?_Ucopy@?$vector@Uai_group_event@@V?$allocator@Uai_group_event@@@std@@@std@@IAEPAUai_group_event@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x537090
-// ?_Ufill@?$vector@US_semaphore@@V?$allocator@US_semaphore@@@std@@@std@@IAEXPAUS_semaphore@@IABU3@@Z
+// ?_Ufill@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@IAEXPAUS_i_show@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x537130
-// ?copy@std@@YIPAUS_i_show@C_game@@PAU23@00@Z
+// ?copy@std@@YIPAUS_stop_sounds@C_game@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x537910
 // ?_Construct@std@@YIXPAUai_fight_member@@ABU2@@Z
@@ -366,6 +366,10 @@ public:
 // SYNTHETIC: GAME 0x538c30
 // ??1ai_police_action@@QAE@XZ
 
+// The members' capacity, which the file's functions call out of line
+// TEMPLATE: GAME 0x538500
+// ?capacity@?$vector@Uai_group_member@@V?$allocator@Uai_group_member@@@std@@@std@@QBEIXZ
+
 // A copy of 4-byte elements, folded with every other one: the original kept a later file's copy
 // TEMPLATE: GAME 0x564750
-// ?copy@std@@YIPAPAVC_actor@@PBQAV2@0PAPAV2@@Z
+// ?copy@std@@YIPAPAVC_car@@PAPAV2@00@Z

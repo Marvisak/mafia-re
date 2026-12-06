@@ -236,10 +236,20 @@ public:
 // ?insert@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEXPAUai_path_node@@IABU3@@Z
 
 // TEMPLATE: GAME 0x505370
-// ?_Ucopy@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@IAEPAUai_path_node@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_COLBODY_EMITOR@@V?$allocator@US_COLBODY_EMITOR@@@std@@@std@@IAEPAUS_COLBODY_EMITOR@@PBU3@0PAU3@@Z
+
+// TEMPLATE: GAME 0x4d29e0
+// ?_Ufill@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@IAEXPAUai_path_node@@IABU3@@Z
 
 // TEMPLATE: GAME 0x5053b0
 // ?_Construct@std@@YIXPAUai_path_node@@ABU2@@Z
+
+// ai_path's implicit destructor and its scalar deleting destructor (the class's comment says where they are used)
+// SYNTHETIC: GAME 0x439240
+// ??1ai_path@@QAE@XZ
+
+// SYNTHETIC: GAME 0x51afa0
+// ??_Gai_path@@QAEPAXI@Z
 
 // ai_wayfind::place_flags (the names are ours): the place is within no web node's width, so the path gets a node of
 // its own there; FindStartCheckpoint sets the first, FindEndCheckpoint the second (FindWayFORWARD_V3 sets it where

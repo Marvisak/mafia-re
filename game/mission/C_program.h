@@ -830,7 +830,7 @@ public:
 // DecompileCommand's folded group: the empty ret 8 of the out-of-line kind (C_web_path::DebugFindPath's and
 // C_seagull's vfunc_38 too), named after the copy our linker keeps (foldfix)
 // SYNTHETIC: GAME 0x46ca70
-// ?DebugFindPath@C_web_path@@UAEXGG@Z
+// ?vfunc_38@C_seagull@@UAEXHH@Z
 
 // Loads one of the patch's script files, patch\a1.bin to a4.bin, into C_program::change_progs (PC only, the name is
 // ours)
@@ -838,19 +838,52 @@ void LoadPatchFile(const char *name);
 // Frees what LoadPatchFile loaded, at CloseSystem (PC only, the name is ours)
 void UnloadPatchFiles();
 
+// What the program's functions call out of line besides the changes': the instructions' clear, the unsigned short
+// lists' back, push_back, pop_back and the helpers of push_back (folded with the other vectors' of 2-byte elements),
+// the groups' members' operator[], and the smaller and larger of two values through references
+// TEMPLATE: GAME 0x47bbd0
+// ?clear@?$vector@US_instruction@C_program@@V?$allocator@US_instruction@C_program@@@std@@@std@@QAEXXZ
+
+// TEMPLATE: GAME 0x47bc20
+// ?back@?$vector@GV?$allocator@G@std@@@std@@QAEAAGXZ
+
+// TEMPLATE: GAME 0x47bc30
+// ?push_back@?$vector@GV?$allocator@G@std@@@std@@QAEXABG@Z
+
+// TEMPLATE: GAME 0x47bde0
+// ?pop_back@?$vector@GV?$allocator@G@std@@@std@@QAEXXZ
+
+// TEMPLATE: GAME 0x47be10
+// ??A?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEAAUS_itm@?$C_I3D_cache@VI3D_model@@@@I@Z
+
+// TEMPLATE: GAME 0x47c230
+// ?_Ucopy@?$vector@GV?$allocator@G@std@@@std@@IAEPAGPBG0PAG@Z
+
+// TEMPLATE: GAME 0x47c260
+// ?_Ufill@?$vector@GV?$allocator@G@std@@@std@@IAEXPAGIABG@Z
+
+// TEMPLATE: GAME 0x47c290
+// ?Max@@YIABMABM0@Z
+
+// TEMPLATE: GAME 0x47c2b0
+// ?Max@@YIABHABH0@Z
+
+// TEMPLATE: GAME 0x47c2e0
+// ?_Construct@std@@YIXPAGABG@Z
+
 // The changes' push_back calls insert out of line, and insert its helpers; the linker folded _Ucopy, _Construct and
 // _Ufill with those of every other 16-byte type, whose earlier files' copies the original kept
 // TEMPLATE: GAME 0x47be20
-// ?size@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x47be40
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@UG_MISubtitleStruct@@V?$allocator@UG_MISubtitleStruct@@@std@@@std@@IAEPAUG_MISubtitleStruct@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@Uai_seg_stat@@V?$allocator@Uai_seg_stat@@@std@@@std@@IAEPAUai_seg_stat@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bca00
-// ?_Construct@std@@YIXPAUS_driver_man@C_game@@ABU23@@Z
+// ?_Construct@std@@YIXPAUraildummy@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@US_prog_change@C_program@@V?$allocator@US_prog_change@C_program@@@std@@@std@@IAEXPAUS_prog_change@C_program@@IABU34@@Z
+// ?_Ufill@?$vector@Uai_seg_stat@@V?$allocator@Uai_seg_stat@@@std@@@std@@IAEXPAUai_seg_stat@@IABU3@@Z

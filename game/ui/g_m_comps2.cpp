@@ -27,3 +27,20 @@ G_Factory<GM_ViewScroll> GM_ViewScrollFactory;
 G_Factory<GM_TextInput> GM_TextInputFactory;
 // GLOBAL: GAME 0x6bd71c
 G_Factory<GM_StaticTextBig> GM_StaticTextBigFactory;
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x0044c520
+// $E73
+
+// SYNTHETIC: GAME 0x004863d0
+// $E73
+
+// SYNTHETIC: GAME 0x005bcee0
+// $E73
+
+// SYNTHETIC: GAME 0x5dfd80
+// $E73
+
+// SYNTHETIC: GAME 0x5dfda0
+// $E72

@@ -11,8 +11,6 @@
 
 #include <stdlib.h>
 
-#include "stub.h"
-
 // A float's bits for the emitters' parameters, which take them in a dword (the name is ours). Through a union's member:
 // I3DFloatAsInt's address-taken local gets a slot for each call in these big frames, where the original's calls share
 // one
@@ -2526,3 +2524,11 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
     v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)color_end);
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4df970
+// $E29
+
+// SYNTHETIC: GAME 0x4df990
+// $E28

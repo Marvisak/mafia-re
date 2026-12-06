@@ -262,3 +262,11 @@ bool C_Debris::PrepareObject(I3D_object *obj, float size, const S_vector *dir)
     obj->UpdateVertices(0);
     return true;
 }
+
+// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
+// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x566130
+// $E24
+
+// SYNTHETIC: GAME 0x566150
+// $E23
