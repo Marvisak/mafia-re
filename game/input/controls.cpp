@@ -47,7 +47,7 @@ bool C_controls::SetMouseScale(int x, int y, int z)
 }
 
 // FUNCTION: GAME 0x4efde0
-bool C_controls::Init(IGraph *graph, IJoy **joy_list, int num_joys)
+bool C_controls::Init(IGraph *graph, C_Joy **joy_list, int num_joys)
 {
     if (!graph)
         return false;
@@ -755,7 +755,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
         {
             for (int axis = 0; axis < JOY_NUM_AXES; axis++)
             {
-                float value = joys[i].joy->GetAxis(axis);
+                float value = joys[i].joy->GetAxisState(axis);
                 float start;
                 switch (axis)
                 {

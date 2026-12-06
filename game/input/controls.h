@@ -71,9 +71,9 @@ struct S_control {
 
 // A joystick and the state Update (0x4f0620) reads from it
 struct S_joy {
-    IJoy *joy;
-    S_joy_state state;                  // IJoy::GetState
-    // IJoy::GetStateChanges; SaveJoyStates puts the state into it, from which GetLastInput measures the axes' moves
+    C_Joy *joy;
+    S_joy_state state;                  // C_Joy::GetState
+    // C_Joy::GetStateChanges; SaveJoyStates puts the state into it, from which GetLastInput measures the axes' moves
     S_joy_state changes;
 };
 
@@ -103,7 +103,7 @@ public:
     // The movement that makes each mouse axis's full value
     bool SetMouseScale(int x, int y, int z);
     // Takes IGraph and the joysticks InitJoy found, each with an AddRef; fails if one of them is missing
-    bool Init(IGraph *graph, IJoy **joy_list, int num_joys);
+    bool Init(IGraph *graph, C_Joy **joy_list, int num_joys);
     // Forgets the controls and the keys they defined, keeping the joysticks
     void ClearControls();
     // The controls' values, or with CONTROLS_PRESSED their values at the update each was pressed in (the name is ours):
@@ -140,7 +140,7 @@ public:
 
 extern C_controls controls;
 // The joysticks InitJoy found (Main.cpp's)
-extern std::vector<IJoy *> joy;
+extern std::vector<C_Joy *> joy;
 
 // The joysticks' vector's helpers, which Init's inlined push_back calls
 // TEMPLATE: GAME 0x4f1a80

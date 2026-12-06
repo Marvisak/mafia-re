@@ -46,7 +46,7 @@ bool C_ff_manager::S_effect::IsPlaying()
     if (effect)
     {
         effect->GetStatus(&status);
-        if (status == JOY_EFFECT_PLAYING)
+        if (status == FF_STATUS_PLAYING)
             return true;
     }
     return false;
@@ -56,7 +56,7 @@ bool C_ff_manager::S_effect::IsPlaying()
 void C_ff_manager::S_effect::SetType()
 {
     if (effect)
-        effect->SetType(type, direction, duration, gain, NULL, NULL);
+        effect->SetEffect(type, direction, duration, gain, NULL, NULL);
 }
 
 // FUNCTION: GAME 0x444530
@@ -73,14 +73,14 @@ void C_ff_manager::S_ramp_effect::Update()
         effect->SetRampForce(start, end, true);
 }
 
-// A type that isn't periodic becomes JOY_EFFECT_NONE, which the manager's functions skip
+// A type that isn't periodic becomes FF_NONE, which the manager's functions skip
 // FUNCTION: GAME 0x444570
 C_ff_manager::S_periodic_effect::S_periodic_effect(int type, float direction, uint duration, float gain,
     ushort priority, bool human): S_effect(type, direction, duration, gain, priority, human)
 {
-    if (this->type != JOY_EFFECT_SQUARE && this->type != JOY_EFFECT_SINE && this->type != JOY_EFFECT_TRIANGLE
-        && this->type != JOY_EFFECT_SAWTOOTH_UP && this->type != JOY_EFFECT_SAWTOOTH_DOWN)
-        this->type = JOY_EFFECT_NONE;
+    if (this->type != FF_SQUARE && this->type != FF_SINE && this->type != FF_TRIANGLE
+        && this->type != FF_SAWTOOTH_UP && this->type != FF_SAWTOOTH_DOWN)
+        this->type = FF_NONE;
     magnitude = 0.0f;
     offset = 0.0f;
     invert = 0.0f;
@@ -126,11 +126,11 @@ void C_ff_manager::Reset()
 void C_ff_manager::GameInit()
 {
     S_control binding;
-    S_joy_device_info info;
+    S_joy_info info;
     controls.GetControl(&binding, CTRL_FORWARD + CTRL_SECONDARY);
     if (binding.device == CONTROL_JOY)
     {
-        joy[binding.joy]->GetInfo(&info);
+        joy[binding.joy]->GetInfoStruct(&info);
         human_effects = info.force_feedback;
     }
     else
@@ -138,7 +138,7 @@ void C_ff_manager::GameInit()
     controls.GetControl(&binding, CTRL_STEER_LEFT + CTRL_SECONDARY);
     if (binding.device == CONTROL_JOY)
     {
-        joy[binding.joy]->GetInfo(&info);
+        joy[binding.joy]->GetInfoStruct(&info);
         car_effects = info.force_feedback;
     }
     else
@@ -178,7 +178,7 @@ void C_ff_manager::Close()
 }
 
 // An unknown type leaves e NULL, which the original writes through. The joystick effect gets no null test before
-// its ApplyTypeSpecific either. The human's and the car's joysticks are written out each, as the original's two
+// its UpdateEffect either. The human's and the car's joysticks are written out each, as the original's two
 // blocks show, joined by VC6 from the CreateEffect call on; joy_effect declared in each takes the dead human's slot.
 // FUNCTION: GAME 0x444810
 int C_ff_manager::CreateEffect(int type, float direction, uint duration, float gain, ushort priority, bool human)
@@ -186,26 +186,26 @@ int C_ff_manager::CreateEffect(int type, float direction, uint duration, float g
     S_effect *e = NULL;
     switch (type)
     {
-    case JOY_EFFECT_CONSTANT_FORCE:
+    case FF_CONSTANT_FORCE:
         e = new S_constant_effect(direction, duration, gain, priority, human);
         e->id = next_id++;
         break;
-    case JOY_EFFECT_RAMP_FORCE:
+    case FF_RAMP_FORCE:
         e = new S_ramp_effect(direction, duration, gain, priority, human);
         e->id = next_id++;
         break;
-    case JOY_EFFECT_SQUARE:
-    case JOY_EFFECT_SINE:
-    case JOY_EFFECT_TRIANGLE:
-    case JOY_EFFECT_SAWTOOTH_UP:
-    case JOY_EFFECT_SAWTOOTH_DOWN:
+    case FF_SQUARE:
+    case FF_SINE:
+    case FF_TRIANGLE:
+    case FF_SAWTOOTH_UP:
+    case FF_SAWTOOTH_DOWN:
         e = new S_periodic_effect(type, direction, duration, gain, priority, human);
         e->id = next_id++;
         break;
-    case JOY_EFFECT_SPRING:
-    case JOY_EFFECT_DAMPER:
-    case JOY_EFFECT_INERTIA:
-    case JOY_EFFECT_FRICTION:
+    case FF_SPRING:
+    case FF_DAMPER:
+    case FF_INERTIA:
+    case FF_FRICTION:
         e = new S_condition_effect(type, direction, duration, gain, priority, human);
         e->id = next_id++;
         break;
@@ -217,7 +217,7 @@ int C_ff_manager::CreateEffect(int type, float direction, uint duration, float g
         controls.GetControl(&binding, CTRL_FORWARD + CTRL_SECONDARY);
         if (binding.device == CONTROL_JOY)
         {
-            IJoyEffect *joy_effect;
+            C_FF_effect *joy_effect;
             if (joy[binding.joy]->CreateEffect(&joy_effect))
             {
                 e->effect = joy_effect;
@@ -230,7 +230,7 @@ int C_ff_manager::CreateEffect(int type, float direction, uint duration, float g
         controls.GetControl(&binding, CTRL_STEER_LEFT + CTRL_SECONDARY);
         if (binding.device == CONTROL_JOY)
         {
-            IJoyEffect *joy_effect;
+            C_FF_effect *joy_effect;
             if (joy[binding.joy]->CreateEffect(&joy_effect))
             {
                 e->effect = joy_effect;
@@ -240,7 +240,7 @@ int C_ff_manager::CreateEffect(int type, float direction, uint duration, float g
     }
     effects.push_back(e);
     e->SetType();
-    e->effect->ApplyTypeSpecific();
+    e->effect->UpdateEffect();
     return e->GetId();
 }
 
@@ -265,7 +265,7 @@ C_ff_manager::S_effect *C_ff_manager::GetEffect(int id)
 void C_ff_manager::SetConstantForce(int id, float magnitude)
 {
     S_effect *e = GetEffect(id);
-    if (e && e->type == JOY_EFFECT_CONSTANT_FORCE)
+    if (e && e->type == FF_CONSTANT_FORCE)
     {
         ((S_constant_effect *)e)->magnitude = magnitude;
         if (e->IsPlaying())
@@ -277,7 +277,7 @@ void C_ff_manager::SetConstantForce(int id, float magnitude)
 void C_ff_manager::SetRampForce(int id, float start, float end)
 {
     S_effect *e = GetEffect(id);
-    if (e && e->type == JOY_EFFECT_RAMP_FORCE)
+    if (e && e->type == FF_RAMP_FORCE)
     {
         ((S_ramp_effect *)e)->start = start;
         ((S_ramp_effect *)e)->end = end;
@@ -290,8 +290,8 @@ void C_ff_manager::SetRampForce(int id, float start, float end)
 void C_ff_manager::SetPeriodicForce(int id, float magnitude, float offset, float invert, uint period)
 {
     S_effect *e = GetEffect(id);
-    if (e && (e->type == JOY_EFFECT_SQUARE || e->type == JOY_EFFECT_SINE || e->type == JOY_EFFECT_TRIANGLE
-        || e->type == JOY_EFFECT_SAWTOOTH_UP || e->type == JOY_EFFECT_SAWTOOTH_DOWN))
+    if (e && (e->type == FF_SQUARE || e->type == FF_SINE || e->type == FF_TRIANGLE
+        || e->type == FF_SAWTOOTH_UP || e->type == FF_SAWTOOTH_DOWN))
     {
         ((S_periodic_effect *)e)->magnitude = magnitude;
         ((S_periodic_effect *)e)->offset = offset;
@@ -304,14 +304,14 @@ void C_ff_manager::SetPeriodicForce(int id, float magnitude, float offset, float
 
 // The conditions are copied, the old copies left behind
 // FUNCTION: GAME 0x444bc0
-void C_ff_manager::SetCondition(int id, const S_joy_condition *condition_0, const S_joy_condition *condition_1)
+void C_ff_manager::SetCondition(int id, const S_condition *condition_0, const S_condition *condition_1)
 {
     S_effect *e = GetEffect(id);
-    if (e && (e->type == JOY_EFFECT_SPRING || e->type == JOY_EFFECT_DAMPER || e->type == JOY_EFFECT_INERTIA
-        || e->type == JOY_EFFECT_FRICTION))
+    if (e && (e->type == FF_SPRING || e->type == FF_DAMPER || e->type == FF_INERTIA
+        || e->type == FF_FRICTION))
     {
-        S_joy_condition *c0 = new S_joy_condition;
-        S_joy_condition *c1 = new S_joy_condition;
+        S_condition *c0 = new S_condition;
+        S_condition *c1 = new S_condition;
         *c0 = *condition_0;
         *c1 = *condition_1;
         ((S_condition_effect *)e)->condition_0 = c0;
@@ -325,7 +325,7 @@ void C_ff_manager::SetCondition(int id, const S_joy_condition *condition_0, cons
 void C_ff_manager::SetGain(int id, float gain)
 {
     S_effect *e = GetEffect(id);
-    if (e && e->type != JOY_EFFECT_NONE)
+    if (e && e->type != FF_NONE)
     {
         e->gain = gain;
         if (e->effect)
@@ -337,7 +337,7 @@ void C_ff_manager::SetGain(int id, float gain)
 void C_ff_manager::SetDirection(int id, float direction)
 {
     S_effect *e = GetEffect(id);
-    if (e && e->type != JOY_EFFECT_NONE)
+    if (e && e->type != FF_NONE)
     {
         e->direction = direction;
         if (e->effect)
@@ -349,7 +349,7 @@ void C_ff_manager::SetDirection(int id, float direction)
 void C_ff_manager::SetDuration(int id, uint duration)
 {
     S_effect *e = GetEffect(id);
-    if (e && e->type != JOY_EFFECT_NONE)
+    if (e && e->type != FF_NONE)
     {
         e->duration = duration;
         if (e->effect)
@@ -362,11 +362,11 @@ void C_ff_manager::SetDuration(int id, uint duration)
 bool C_ff_manager::IsWheel(int id)
 {
     S_effect *e = GetEffect(id);
-    S_joy_device_info info;
+    S_joy_info info;
     if (e->joy)
     {
-        e->joy->GetInfo(&info);
-        if (info.type == DIDEVTYPEJOYSTICK_WHEEL)
+        e->joy->GetInfoStruct(&info);
+        if (info.type == JOY_TYPE_WHEEL)
             return true;
     }
     return false;
@@ -380,7 +380,7 @@ bool C_ff_manager::Start(int id)
 {
     bool started = false;
     S_effect *e = GetEffect(id);
-    if (e && e->type != JOY_EFFECT_NONE)
+    if (e && e->type != FF_NONE)
     {
         if (e->IsPlaying() && e->effect)
             e->effect->Stop(true);
@@ -389,7 +389,7 @@ bool C_ff_manager::Start(int id)
             e->Update();
             while (true)
             {
-                if (e->effect->Start(0, false))
+                if (e->effect->Play(0, false))
                     break;
                 S_effect *lowest = GetLowest();
                 if (!lowest)

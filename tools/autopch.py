@@ -9,7 +9,9 @@ precompiled headers have before that item's definition, and at the end of the fi
 - What counts in the file: function bodies, dead code included, and unused inline and static functions; not comments,
   whitespace, declarations, or the code VC6 inlines into the functions.
 - What counts in the headers: inline function bodies (class members included) before the item, by size; not
-  declarations, macros, or anything after the item.
+  declarations, macros, or anything after the item. The system's headers count like ours: IJoy.dll's one deferred
+  item, an interface's destructor, comes where the original has it only with windows.h whole (no
+  WIN32_LEAN_AND_MEAN) and math.h, whose float and long double wrappers are inline functions, before the interface.
 
 Probes and the real files agree: padding the header with small inline functions moves every file's $E and the copy of
 S_vector::Cross together. So where a file's $E comes measures the header code before the zero vector: where ours comes

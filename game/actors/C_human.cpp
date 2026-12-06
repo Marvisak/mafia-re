@@ -8036,13 +8036,13 @@ void C_human::_intern_ChangeModel(char *name, bool restore)
 // FUNCTION: GAME 0x5877a0
 void C_human::InitFFEffects()
 {
-    ff_shot = ff_manager.CreateEffect(JOY_EFFECT_CONSTANT_FORCE, 0.0f, 120000, 1.0f, 30, true);
+    ff_shot = ff_manager.CreateEffect(FF_CONSTANT_FORCE, 0.0f, 120000, 1.0f, 30, true);
     ff_manager.SetConstantForce(ff_shot, 1.0f);
-    ff_jump = ff_manager.CreateEffect(JOY_EFFECT_SINE, PI, 500000, 1.0f, 20, true);
+    ff_jump = ff_manager.CreateEffect(FF_SINE, PI, 500000, 1.0f, 20, true);
     ff_manager.SetPeriodicForce(ff_jump, 1.0f, 0.0f, 0, 500000);
-    ff_hit = ff_manager.CreateEffect(JOY_EFFECT_CONSTANT_FORCE, 0.0f, 200000, 1.0f, 50, true);
+    ff_hit = ff_manager.CreateEffect(FF_CONSTANT_FORCE, 0.0f, 200000, 1.0f, 50, true);
     ff_manager.SetConstantForce(ff_hit, 1.0f);
-    ff_fall = ff_manager.CreateEffect(JOY_EFFECT_RAMP_FORCE, 0.0f, 400000, 1.0f, 40, true);
+    ff_fall = ff_manager.CreateEffect(FF_RAMP_FORCE, 0.0f, 400000, 1.0f, 40, true);
     ff_manager.SetRampForce(ff_fall, 1.0f, -1.0f);
 }
 

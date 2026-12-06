@@ -1,11 +1,20 @@
-// The whole DLL is a single translation unit (the Rich header has one object from the compiler), its functions are at
-// 0x10001000-0x100060e7 in the order of this file. The C++ exception handling funclets of the constructors and
-// destructors are at the end of .text, after the CRT.
-#include "joy.h"
-
+// The whole DLL is this one file (the Rich header has one object from the compiler), its functions in the original's
+// order.
+//
+// windows.h whole and math.h come before the interfaces: the DLL is compiled with /YX, which puts the out-of-line copy
+// of C_JoyBase's destructor after the function at which this file's code outweighs the inline functions the headers
+// have before it. With these it follows C_JoyBase_imp::GetAxisInfo, as in the original.
+#include <windows.h>
 #include <math.h>
 
+#include "joy.h"
+
 #define PI 3.1415927f
+
+// The range every axis is set to, -AXIS_RANGE..AXIS_RANGE
+#define AXIS_RANGE 10000
+// The bits of C_Joy_imp::axis_mode that SetAxisMode leaves alone; nothing sets them (the name is a guess)
+#define AXIS_MODE_KEPT 0xf0
 
 // GLOBAL: IJOY 0x1000e900
 C_leak_detector leak_detector;
@@ -69,15 +78,15 @@ static inline uint POVOffset(int pov)
 }
 
 // FUNCTION: IJOY 0x10001040
-bool EXPORT CreateJoyBase(IJoyBase **joy_base, HINSTANCE hinstance, HWND hwnd, IDirectInput7A *direct_input,
+bool EXPORT CreateJoyBase(C_JoyBase **joy_base, HINSTANCE hinstance, HWND hwnd, IDirectInput7A *direct_input,
     uint flags)
 {
     bool ok = false;
     *joy_base = NULL;
     if (hinstance && hwnd) {
         if (flags & JOY_BASE_LEAK_REPORT)
-            leak_detector.enabled = true;
-        C_joy_base *base = new C_joy_base(hinstance, hwnd, direct_input, &ok);
+            leak_detector.Enable();
+        C_JoyBase_imp *base = new C_JoyBase_imp(hinstance, hwnd, direct_input, &ok);
         *joy_base = base;
         if (base) {
             if (ok)
@@ -90,24 +99,16 @@ bool EXPORT CreateJoyBase(IJoyBase **joy_base, HINSTANCE hinstance, HWND hwnd, I
 }
 
 // FUNCTION: IJOY 0x100010d0
-C_joy_base::~C_joy_base()
+C_JoyBase_imp::~C_JoyBase_imp()
 {
     Close();
-    leak_detector.objects[LEAK_JOY_BASE]--;
+    leak_detector.RemoveObject(LEAK_JOY_BASE);
 }
 
-// The guard on the advance decides the registers. VC6 gives esi to the variable whose references weigh more, each
-// weighted by how often it expects the block to run (about 2 in the outer loop before the inner one, 3 in the inner
-// loop, 1.5 after it), and without the guard device and object weigh exactly the same: one more reference to either
-// decides, and the tie goes to object, where the original has device in esi. The guard's test is a reference to
-// device that counts, because VC6 removes it only after weighing, and leaves nothing behind. What VC6 removes early,
-// so that it doesn't count: a null test of a pointer dereferenced before it, a test with an empty arm (`if (!device)
-// continue;`), a guard outside the loop, `device ? device->next : NULL` or the same store in both arms. What counts
-// but leaves a trace: a loop exit (`if (!device) break;` or `return;`, which makes VC6 save edi at the entry instead
-// of after the first test), `while (device && device->objects)` (laid out unrotated) and a call in the arm (kept).
-// The same guard on the inner loop's advance would count for object and swap the registers back.
+// The test of device before the advance leaves no instruction, but it is needed: VC6 counts it as a use of device, and
+// without it gives device's register (esi) to object.
 // FUNCTION: IJOY 0x10001150
-void C_joy_base::Close()
+void C_JoyBase_imp::Close()
 {
     while (enum_context.devices) {
         S_device *device = enum_context.devices;
@@ -136,14 +137,12 @@ void C_joy_base::Close()
 }
 
 // FUNCTION: IJOY 0x100011f0
-C_joy_base::C_joy_base(HINSTANCE hinstance, HWND hwnd, IDirectInput7A *direct_input, bool *ok)
+C_JoyBase_imp::C_JoyBase_imp(HINSTANCE hinstance, HWND hwnd, IDirectInput7A *direct_input, bool *ok)
 {
-    leak_detector.objects[LEAK_JOY_BASE]++;
+    leak_detector.AddObject(LEAK_JOY_BASE);
     ref = 0;
     *ok = false;
-    // Assigned first: the original stores it after hinstance and hwnd, through a register (its address is passed on
-    // below), and VC6 stores such a member after the direct stores around it. This order also makes VC6 load hinstance
-    // as early as the original
+    // Before hinstance and hwnd: after either, VC6 orders the three stores differently
     this->direct_input = NULL;
     this->hinstance = hinstance;
     this->hwnd = hwnd;
@@ -165,24 +164,24 @@ C_joy_base::C_joy_base(HINSTANCE hinstance, HWND hwnd, IDirectInput7A *direct_in
 }
 
 // FUNCTION: IJOY 0x100012c0
-uint C_joy_base::Release()
+uint C_JoyBase_imp::Release()
 {
     uint result = --ref;
-    leak_detector.refs[LEAK_JOY_BASE]--;
+    leak_detector.RemoveRef(LEAK_JOY_BASE);
     if (ref < 1)
         delete this;
     return result;
 }
 
 // FUNCTION: IJOY 0x100012f0
-uint C_joy_base::AddRef()
+uint C_JoyBase_imp::AddRef()
 {
-    leak_detector.refs[LEAK_JOY_BASE]++;
+    leak_detector.AddRef(LEAK_JOY_BASE);
     return ++ref;
 }
 
 // FUNCTION: IJOY 0x10001310
-bool C_joy_base::EnumDevices()
+bool C_JoyBase_imp::EnumDevices()
 {
     enum_context.direct_input = direct_input;
     enum_context.hwnd = hwnd;
@@ -206,59 +205,59 @@ bool C_joy_base::EnumDevices()
 }
 
 // FUNCTION: IJOY 0x100013b0
-bool C_joy_base::GetDeviceInfo(S_joy_device_info *info, int device)
+bool C_JoyBase_imp::GetInfoStruct(S_joy_info *info, int device)
 {
     if (device < 0 || device >= num_devices || !info)
         return false;
     S_device *device_info = enum_context.devices;
-    for (int i = device; i > 0; i--)
+    for (int i = 0; i < device; i++)
         device_info = device_info->next;
     info->name = device_info->instance->tszInstanceName;
     info->product = device_info->instance->tszProductName;
-    info->num_axes = device_info->caps.dwAxes;
-    info->num_buttons = device_info->caps.dwButtons;
-    info->num_povs = device_info->caps.dwPOVs;
+    info->axis_count = device_info->caps.dwAxes;
+    info->buttons_count = device_info->caps.dwButtons;
+    info->POVs_count = device_info->caps.dwPOVs;
     info->force_feedback = (device_info->caps.dwFlags & DIDC_FORCEFEEDBACK) != 0;
-    info->type = 0;
+    info->type = JOY_TYPE_NONE;
     switch (GET_DIDEVICE_SUBTYPE(device_info->instance->dwDevType)) {
     case DIDEVTYPEJOYSTICK_UNKNOWN:
-        info->type = DIDEVTYPEJOYSTICK_UNKNOWN;
+        info->type = JOY_TYPE_UNKNOWN;
         break;
     case DIDEVTYPEJOYSTICK_TRADITIONAL:
-        info->type = DIDEVTYPEJOYSTICK_TRADITIONAL;
+        info->type = JOY_TYPE_TRADITIONAL;
         break;
     case DIDEVTYPEJOYSTICK_FLIGHTSTICK:
-        info->type = DIDEVTYPEJOYSTICK_FLIGHTSTICK;
+        info->type = JOY_TYPE_FLIGHTSTICK;
         break;
     case DIDEVTYPEJOYSTICK_GAMEPAD:
-        info->type = DIDEVTYPEJOYSTICK_GAMEPAD;
+        info->type = JOY_TYPE_GAMEPAD;
         break;
     case DIDEVTYPEJOYSTICK_RUDDER:
-        info->type = DIDEVTYPEJOYSTICK_RUDDER;
+        info->type = JOY_TYPE_RUDDER;
         break;
     case DIDEVTYPEJOYSTICK_WHEEL:
-        info->type = DIDEVTYPEJOYSTICK_WHEEL;
+        info->type = JOY_TYPE_WHEEL;
         break;
     case DIDEVTYPEJOYSTICK_HEADTRACKER:
-        info->type = DIDEVTYPEJOYSTICK_HEADTRACKER;
+        info->type = JOY_TYPE_HEADTRACKER;
         break;
     }
     return true;
 }
 
 // FUNCTION: IJOY 0x100014b0
-int C_joy_base::NumDevices()
+int C_JoyBase_imp::GetDeviceCount()
 {
     return num_devices;
 }
 
 // FUNCTION: IJOY 0x100014c0
-const char *C_joy_base::GetButtonName(int device, int button)
+const char *C_JoyBase_imp::GetButtonName(int device, int button)
 {
     if (!num_devices || device < 0 || device >= num_devices)
         return NULL;
     S_device *device_info = enum_context.devices;
-    for (int i = device; i > 0; i--)
+    for (int i = 0; i < device; i++)
         device_info = device_info->next;
     if (button < 0 || button >= (int)device_info->caps.dwButtons)
         return NULL;
@@ -273,12 +272,12 @@ const char *C_joy_base::GetButtonName(int device, int button)
 }
 
 // FUNCTION: IJOY 0x10001540
-const char *C_joy_base::GetAxisName(int device, int axis)
+const char *C_JoyBase_imp::GetAxisName(int device, int axis)
 {
     if (!num_devices || device < 0 || device >= num_devices || axis < 0 || axis > JOY_SLIDER1)
         return NULL;
     S_device *device_info = enum_context.devices;
-    for (int i = device; i > 0; i--)
+    for (int i = 0; i < device; i++)
         device_info = device_info->next;
     S_object *object = device_info->objects;
     uint offset = AxisOffset(axis);
@@ -291,13 +290,13 @@ const char *C_joy_base::GetAxisName(int device, int axis)
 }
 
 // FUNCTION: IJOY 0x10001600
-bool C_joy_base::GetAxisInfo(int device, int axis, S_joy_axis_info *info)
+bool C_JoyBase_imp::GetAxisInfo(int device, int axis, S_joy_axis_info *info)
 {
     memset(info, 0, sizeof(*info));
     if (!num_devices || device < 0 || device >= num_devices || !info || axis < 0 || axis > JOY_SLIDER1)
         return false;
     S_device *device_info = enum_context.devices;
-    for (int i = device; i > 0; i--)
+    for (int i = 0; i < device; i++)
         device_info = device_info->next;
     S_object *object = device_info->objects;
     uint offset = AxisOffset(axis);
@@ -327,25 +326,13 @@ bool C_joy_base::GetAxisInfo(int device, int axis, S_joy_axis_info *info)
     return false;
 }
 
-// The original defines the interface's destructor and constructor here, not in the class: VC6 emits the destructor
-// and its scalar deleting destructor here. A constructor defined in the class would make C_joy_base's constructor
-// reference the interface's vtable, which puts the scalar deleting destructor after it.
-// FUNCTION: IJOY 0x10001770
-inline IJoyBase::~IJoyBase()
-{
-}
-
-inline IJoyBase::IJoyBase()
-{
-}
-
 // FUNCTION: IJOY 0x100017a0
-const char *C_joy_base::GetPOVName(int device, int pov)
+const char *C_JoyBase_imp::GetPOVName(int device, int pov)
 {
-    if (!num_devices || device < 0 || device >= num_devices || pov < 0 || pov > 3)
+    if (!num_devices || device < 0 || device >= num_devices || pov < 0 || pov > JOY_NUM_POVS - 1)
         return NULL;
     S_device *device_info = enum_context.devices;
-    for (int i = device; i > 0; i--)
+    for (int i = 0; i < device; i++)
         device_info = device_info->next;
     S_object *object = device_info->objects;
     uint offset = POVOffset(pov);
@@ -358,25 +345,25 @@ const char *C_joy_base::GetPOVName(int device, int pov)
 }
 
 // FUNCTION: IJOY 0x10001850
-IDirectInput7A *C_joy_base::GetDirectInput()
+IDirectInput7A *C_JoyBase_imp::GetDirectInput()
 {
     return direct_input;
 }
 
 // FUNCTION: IJOY 0x10001860
-bool C_joy_base::RunControlPanel()
+bool C_JoyBase_imp::RunControlPanel()
 {
     return SUCCEEDED(direct_input->RunControlPanel(enum_context.hwnd, 0)) ? true : false;
 }
 
 // FUNCTION: IJOY 0x10001880
-bool C_joy_base::CreateJoy(IJoy **joy, int device, uint flags)
+bool C_JoyBase_imp::CreateJoy(C_Joy **joy, int device, uint flags)
 {
     *joy = NULL;
     if (!num_devices || device < 0 || device >= num_devices)
         return false;
     S_device *device_info = enum_context.devices;
-    for (int i = device; i > 0; i--)
+    for (int i = 0; i < device; i++)
         device_info = device_info->next;
     bool ok = false;
     if (!joys) {
@@ -385,7 +372,7 @@ bool C_joy_base::CreateJoy(IJoy **joy, int device, uint flags)
             return false;
         joys->next = NULL;
         joys->device = device;
-        joys->joy = new C_joy(this, device_info, &enum_context, flags, &ok);
+        joys->joy = new C_Joy_imp(this, device_info, &enum_context, flags, &ok);
         if (joys->joy) {
             if (ok) {
                 *joy = joys->joy;
@@ -397,18 +384,17 @@ bool C_joy_base::CreateJoy(IJoy **joy, int device, uint flags)
         joys = NULL;
         return false;
     } else {
-        S_joy_node *node = joys;
-        do {
+        S_joy_node *node;
+        for (node = joys; node; node = node->next) {
             if (node->device == device)
                 break;
-            node = node->next;
-        } while (node);
+        }
         if (!node) {
             node = new S_joy_node;
             if (!node)
                 return false;
             node->device = device;
-            node->joy = new C_joy(this, device_info, &enum_context, flags, &ok);
+            node->joy = new C_Joy_imp(this, device_info, &enum_context, flags, &ok);
             if (node->joy) {
                 if (ok) {
                     node->next = joys;
@@ -429,7 +415,7 @@ bool C_joy_base::CreateJoy(IJoy **joy, int device, uint flags)
 }
 
 // FUNCTION: IJOY 0x10001a40
-void C_joy_base::RemoveJoy(C_joy *joy)
+void C_JoyBase_imp::RemoveJoy(C_Joy_imp *joy)
 {
     if (joys->joy == joy) {
         S_joy_node *node = joys;
@@ -448,9 +434,9 @@ void C_joy_base::RemoveJoy(C_joy *joy)
 }
 
 // FUNCTION: IJOY 0x10001a90
-C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint flags, bool *ok)
+C_Joy_imp::C_Joy_imp(C_JoyBase_imp *base, S_device *info, S_enum_context *context, uint flags, bool *ok)
 {
-    leak_detector.objects[LEAK_JOY]++;
+    leak_detector.AddObject(LEAK_JOY);
     ref = 0;
     *ok = false;
     joy_base = base;
@@ -467,14 +453,15 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
     force_feedback = false;
     memset(&state, 0, sizeof(state));
     memset(&last_state, 0, sizeof(last_state));
-    // One dword store, not memset: VC6 inlines a memset through a register
-    *(uint *)pov_changed = 0x01010101;
-    for (int i = 0; i < JOY_NUM_AXES; i++) {
+    int i;
+    for (i = 0; i < JOY_NUM_POVS; i++)
+        pov_changed[i] = true;
+    for (i = 0; i < JOY_NUM_AXES; i++) {
         dead_zone[i] = 0;
         axis_mode[i] = 0;
         saturation[i] = 1.0f;
-        unused[i] = 0;
-        half_range[i] = 10000.0f;
+        unknown_eec[i] = 0;
+        half_range[i] = (float)AXIS_RANGE;
         range_offset[i] = 0;
     }
 
@@ -503,8 +490,8 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
     range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
     range.diph.dwObj = DIJOFS_X;
     range.diph.dwHow = DIPH_BYOFFSET;
-    range.lMin = -10000;
-    range.lMax = 10000;
+    range.lMin = -AXIS_RANGE;
+    range.lMax = AXIS_RANGE;
     if (FAILED(device->SetProperty(DIPROP_RANGE, &range.diph))) {
         memset(&range, 0, sizeof(range));
         range.diph.dwSize = sizeof(DIPROPRANGE);
@@ -523,8 +510,8 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
     range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
     range.diph.dwObj = DIJOFS_Y;
     range.diph.dwHow = DIPH_BYOFFSET;
-    range.lMin = -10000;
-    range.lMax = 10000;
+    range.lMin = -AXIS_RANGE;
+    range.lMax = AXIS_RANGE;
     if (FAILED(device->SetProperty(DIPROP_RANGE, &range.diph))) {
         memset(&range, 0, sizeof(range));
         range.diph.dwSize = sizeof(DIPROPRANGE);
@@ -543,8 +530,8 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
     range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
     range.diph.dwObj = DIJOFS_Z;
     range.diph.dwHow = DIPH_BYOFFSET;
-    range.lMin = -10000;
-    range.lMax = 10000;
+    range.lMin = -AXIS_RANGE;
+    range.lMax = AXIS_RANGE;
     if (FAILED(device->SetProperty(DIPROP_RANGE, &range.diph))) {
         memset(&range, 0, sizeof(range));
         range.diph.dwSize = sizeof(DIPROPRANGE);
@@ -563,8 +550,8 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
     range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
     range.diph.dwObj = DIJOFS_RX;
     range.diph.dwHow = DIPH_BYOFFSET;
-    range.lMin = -10000;
-    range.lMax = 10000;
+    range.lMin = -AXIS_RANGE;
+    range.lMax = AXIS_RANGE;
     if (FAILED(device->SetProperty(DIPROP_RANGE, &range.diph))) {
         memset(&range, 0, sizeof(range));
         range.diph.dwSize = sizeof(DIPROPRANGE);
@@ -583,8 +570,8 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
     range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
     range.diph.dwObj = DIJOFS_RY;
     range.diph.dwHow = DIPH_BYOFFSET;
-    range.lMin = -10000;
-    range.lMax = 10000;
+    range.lMin = -AXIS_RANGE;
+    range.lMax = AXIS_RANGE;
     if (FAILED(device->SetProperty(DIPROP_RANGE, &range.diph))) {
         memset(&range, 0, sizeof(range));
         range.diph.dwSize = sizeof(DIPROPRANGE);
@@ -603,8 +590,8 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
     range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
     range.diph.dwObj = DIJOFS_RZ;
     range.diph.dwHow = DIPH_BYOFFSET;
-    range.lMin = -10000;
-    range.lMax = 10000;
+    range.lMin = -AXIS_RANGE;
+    range.lMax = AXIS_RANGE;
     if (FAILED(device->SetProperty(DIPROP_RANGE, &range.diph))) {
         memset(&range, 0, sizeof(range));
         range.diph.dwSize = sizeof(DIPROPRANGE);
@@ -623,8 +610,8 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
     range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
     range.diph.dwObj = DIJOFS_SLIDER(0);
     range.diph.dwHow = DIPH_BYOFFSET;
-    range.lMin = -10000;
-    range.lMax = 10000;
+    range.lMin = -AXIS_RANGE;
+    range.lMax = AXIS_RANGE;
     if (FAILED(device->SetProperty(DIPROP_RANGE, &range.diph))) {
         memset(&range, 0, sizeof(range));
         range.diph.dwSize = sizeof(DIPROPRANGE);
@@ -643,8 +630,8 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
     range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
     range.diph.dwObj = DIJOFS_SLIDER(1);
     range.diph.dwHow = DIPH_BYOFFSET;
-    range.lMin = -10000;
-    range.lMax = 10000;
+    range.lMin = -AXIS_RANGE;
+    range.lMax = AXIS_RANGE;
     if (FAILED(device->SetProperty(DIPROP_RANGE, &range.diph))) {
         memset(&range, 0, sizeof(range));
         range.diph.dwSize = sizeof(DIPROPRANGE);
@@ -679,7 +666,7 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
     property.dwData = 10000;
     device->SetProperty(DIPROP_SATURATION, &property.diph);
 
-    num_effects = JOY_NUM_EFFECT_TYPES;
+    num_effects = FF_NUM_TYPES;
     for (int j = 0; j < num_effects; j++)
         effects[j].supported = false;
     if (device_info->caps.dwFlags & DIDC_FORCEFEEDBACK) {
@@ -714,26 +701,26 @@ C_joy::C_joy(C_joy_base *base, S_device *info, S_enum_context *context, uint fla
 }
 
 // FUNCTION: IJOY 0x100023f0
-C_joy::~C_joy()
+C_Joy_imp::~C_Joy_imp()
 {
     if (device) {
         device->Unacquire();
         device->Release();
         device = NULL;
     }
-    leak_detector.objects[LEAK_JOY]--;
+    leak_detector.RemoveObject(LEAK_JOY);
     joy_base->RemoveJoy(this);
     joy_base->Release();
 }
 
 // FUNCTION: IJOY 0x10002470
-bool C_joy::RunControlPanel()
+bool C_Joy_imp::RunControlPanel()
 {
     return SUCCEEDED(device->RunControlPanel(hwnd, 0)) ? true : false;
 }
 
 // FUNCTION: IJOY 0x10002490
-bool C_joy::SetDeadZone(int axis, float dead_zone)
+bool C_Joy_imp::SetDeadZone(int axis, float dead_zone)
 {
     if (axis < 0 || axis > JOY_SLIDER1)
         return false;
@@ -744,7 +731,7 @@ bool C_joy::SetDeadZone(int axis, float dead_zone)
 }
 
 // FUNCTION: IJOY 0x100024e0
-float C_joy::GetDeadZone(int axis)
+float C_Joy_imp::GetDeadZone(int axis)
 {
     if (axis < 0 || axis > JOY_SLIDER1)
         return 0.0f;
@@ -752,7 +739,7 @@ float C_joy::GetDeadZone(int axis)
 }
 
 // FUNCTION: IJOY 0x10002500
-bool C_joy::SetDIDeadZone(int axis, float dead_zone)
+bool C_Joy_imp::SetDIDeadZone(int axis, float dead_zone)
 {
     if (axis < 0 || axis > JOY_SLIDER1)
         return false;
@@ -770,7 +757,7 @@ bool C_joy::SetDIDeadZone(int axis, float dead_zone)
 }
 
 // FUNCTION: IJOY 0x10002600
-float C_joy::GetDIDeadZone(int axis)
+float C_Joy_imp::GetDIDeadZone(int axis)
 {
     if (axis < 0 || axis > JOY_SLIDER1)
         return 0.0f;
@@ -783,11 +770,11 @@ float C_joy::GetDIDeadZone(int axis)
     property.dwData = 0;
     if (FAILED(device->GetProperty(DIPROP_DEADZONE, &property.diph)))
         return 0.0f;
-    return property.dwData * 0.0001f;
+    return property.dwData / 10000.0f;
 }
 
 // FUNCTION: IJOY 0x100026e0
-bool C_joy::SetSaturation(int axis, float saturation)
+bool C_Joy_imp::SetSaturation(int axis, float saturation)
 {
     if (axis < 0 || axis > JOY_SLIDER1)
         return false;
@@ -798,7 +785,7 @@ bool C_joy::SetSaturation(int axis, float saturation)
 }
 
 // FUNCTION: IJOY 0x10002730
-float C_joy::GetSaturation(int axis)
+float C_Joy_imp::GetSaturation(int axis)
 {
     if (axis < 0 || axis > JOY_SLIDER1)
         return 0.0f;
@@ -806,7 +793,7 @@ float C_joy::GetSaturation(int axis)
 }
 
 // FUNCTION: IJOY 0x10002750
-bool C_joy::SetDISaturation(int axis, float saturation)
+bool C_Joy_imp::SetDISaturation(int axis, float saturation)
 {
     if (axis < 0 || axis > JOY_SLIDER1)
         return false;
@@ -824,7 +811,7 @@ bool C_joy::SetDISaturation(int axis, float saturation)
 }
 
 // FUNCTION: IJOY 0x10002850
-float C_joy::GetDISaturation(int axis)
+float C_Joy_imp::GetDISaturation(int axis)
 {
     if (axis < 0 || axis > JOY_SLIDER1)
         return 0.0f;
@@ -837,11 +824,11 @@ float C_joy::GetDISaturation(int axis)
     property.dwData = 0;
     if (FAILED(device->GetProperty(DIPROP_SATURATION, &property.diph)))
         return 0.0f;
-    return property.dwData * 0.0001f;
+    return property.dwData / 10000.0f;
 }
 
 // FUNCTION: IJOY 0x10002930
-bool C_joy::SetAutoCenter(bool on)
+bool C_Joy_imp::SetAutoCenter(bool on)
 {
     Acquire(true);
     DIPROPDWORD property;
@@ -854,7 +841,7 @@ bool C_joy::SetAutoCenter(bool on)
 }
 
 // FUNCTION: IJOY 0x10002990
-bool C_joy::SetGain(float gain)
+bool C_Joy_imp::SetGain(float gain)
 {
     if (gain < 0.0f || gain > 1.0f || !(device_info->caps.dwFlags & DIDC_FORCEFEEDBACK))
         return false;
@@ -868,7 +855,7 @@ bool C_joy::SetGain(float gain)
 }
 
 // FUNCTION: IJOY 0x10002a20
-float C_joy::GetGain()
+float C_Joy_imp::GetGain()
 {
     if (device_info->caps.dwFlags & DIDC_FORCEFEEDBACK) {
         DIPROPDWORD property;
@@ -878,13 +865,13 @@ float C_joy::GetGain()
         property.diph.dwHow = DIPH_DEVICE;
         property.dwData = 0;
         if (SUCCEEDED(device->GetProperty(DIPROP_FFGAIN, &property.diph)))
-            return property.dwData * 0.0001f;
+            return property.dwData / 10000.0f;
     }
     return 0.0f;
 }
 
 // FUNCTION: IJOY 0x10002a90
-bool C_joy::SetAxisMode(int axis, uint mode)
+bool C_Joy_imp::SetAxisMode(int axis, uint mode)
 {
     if (mode > JOY_AXIS_MODES || axis < 0 || axis > JOY_SLIDER1)
         return false;
@@ -906,8 +893,8 @@ bool C_joy::SetAxisMode(int axis, uint mode)
             range.diph.dwHeaderSize = sizeof(DIPROPHEADER);
             range.diph.dwObj = offset;
             range.diph.dwHow = DIPH_BYOFFSET;
-            range.lMin = -10000;
-            range.lMax = 10000;
+            range.lMin = -AXIS_RANGE;
+            range.lMax = AXIS_RANGE;
             device->SetProperty(DIPROP_RANGE, &range.diph);
             memset(&range, 0, sizeof(range));
             range.diph.dwSize = sizeof(DIPROPRANGE);
@@ -922,23 +909,24 @@ bool C_joy::SetAxisMode(int axis, uint mode)
                 half_range[axis] = (float)range.lMax;
         }
     }
-    axis_mode[axis] = (axis_mode[axis] & 0xf0) | mode;
+    axis_mode[axis] = (axis_mode[axis] & AXIS_MODE_KEPT) | mode;
     return true;
 }
 
 // FUNCTION: IJOY 0x10002c70
-uint C_joy::GetAxisMode(int axis)
+uint C_Joy_imp::GetAxisMode(int axis)
 {
     if (axis < 0 || axis > JOY_SLIDER1)
         return 0;
     return axis_mode[axis] & JOY_AXIS_MODES;
 }
 
+// Each step is written out for every axis, POV and button group, as in the original, whose copies differ in places
+// (slider 1's saturation, POV 0's test).
 // FUNCTION: IJOY 0x10002c90
-bool C_joy::Update(uint flags)
+bool C_Joy_imp::Update(uint flags)
 {
-    // A flag set in the failure path and tested after it: the original zeroes ebx once for both branches of the if
-    // (ok) below, where an if/else on the failure gives each branch a zero register of its own
+    // A device that can't be read keeps its state, or with JOY_UPDATE_RESET reports nothing pressed
     bool ok = true;
     if (FAILED(device->Poll()) && (!acquired || !Acquire(true))) {
         if (flags & JOY_UPDATE_RESET)
@@ -951,13 +939,11 @@ bool C_joy::Update(uint flags)
         if (FAILED(device->GetDeviceState(sizeof(device_state), &device_state)) && (!acquired || !Acquire(true)))
             return false;
 
-        // axis_mode[i] & JOY_AXIS_RAW is tested again wherever it is needed, without a local per axis: locals would
-        // take ebx, which the original gives to the repeated axis_mode[7]
         if (axis_mode[0] & JOY_AXIS_RAW)
             state.x = (float)device_state.lX;
         else if (half_range[0] != 0.0f) {
             if (axis_mode[0] & JOY_AXIS_POSITIVE)
-                state.x = (device_state.lX + range_offset[0] + half_range[0]) / (half_range[0] + half_range[0]);
+                state.x = (device_state.lX + range_offset[0] + half_range[0]) / (half_range[0] * 2.0f);
             else
                 state.x = (device_state.lX + range_offset[0]) / half_range[0];
             if (axis_mode[0] & JOY_AXIS_INVERT)
@@ -968,7 +954,7 @@ bool C_joy::Update(uint flags)
             state.y = (float)device_state.lY;
         else if (half_range[1] != 0.0f) {
             if (axis_mode[1] & JOY_AXIS_POSITIVE)
-                state.y = (device_state.lY + range_offset[1] + half_range[1]) / (half_range[1] + half_range[1]);
+                state.y = (device_state.lY + range_offset[1] + half_range[1]) / (half_range[1] * 2.0f);
             else
                 state.y = (device_state.lY + range_offset[1]) / half_range[1];
             if (axis_mode[1] & JOY_AXIS_INVERT)
@@ -979,7 +965,7 @@ bool C_joy::Update(uint flags)
             state.z = (float)device_state.lZ;
         else if (half_range[2] != 0.0f) {
             if (axis_mode[2] & JOY_AXIS_POSITIVE)
-                state.z = (device_state.lZ + range_offset[2] + half_range[2]) / (half_range[2] + half_range[2]);
+                state.z = (device_state.lZ + range_offset[2] + half_range[2]) / (half_range[2] * 2.0f);
             else
                 state.z = (device_state.lZ + range_offset[2]) / half_range[2];
             if (axis_mode[2] & JOY_AXIS_INVERT)
@@ -990,7 +976,7 @@ bool C_joy::Update(uint flags)
             state.rx = (float)device_state.lRx;
         else if (half_range[3] != 0.0f) {
             if (axis_mode[3] & JOY_AXIS_POSITIVE)
-                state.rx = (device_state.lRx + range_offset[3] + half_range[3]) / (half_range[3] + half_range[3]);
+                state.rx = (device_state.lRx + range_offset[3] + half_range[3]) / (half_range[3] * 2.0f);
             else
                 state.rx = (device_state.lRx + range_offset[3]) / half_range[3];
             if (axis_mode[3] & JOY_AXIS_INVERT)
@@ -1001,7 +987,7 @@ bool C_joy::Update(uint flags)
             state.ry = (float)device_state.lRy;
         else if (half_range[4] != 0.0f) {
             if (axis_mode[4] & JOY_AXIS_POSITIVE)
-                state.ry = (device_state.lRy + range_offset[4] + half_range[4]) / (half_range[4] + half_range[4]);
+                state.ry = (device_state.lRy + range_offset[4] + half_range[4]) / (half_range[4] * 2.0f);
             else
                 state.ry = (device_state.lRy + range_offset[4]) / half_range[4];
             if (axis_mode[4] & JOY_AXIS_INVERT)
@@ -1012,7 +998,7 @@ bool C_joy::Update(uint flags)
             state.rz = (float)device_state.lRz;
         else if (half_range[5] != 0.0f) {
             if (axis_mode[5] & JOY_AXIS_POSITIVE)
-                state.rz = (device_state.lRz + range_offset[5] + half_range[5]) / (half_range[5] + half_range[5]);
+                state.rz = (device_state.lRz + range_offset[5] + half_range[5]) / (half_range[5] * 2.0f);
             else
                 state.rz = (device_state.lRz + range_offset[5]) / half_range[5];
             if (axis_mode[5] & JOY_AXIS_INVERT)
@@ -1024,7 +1010,7 @@ bool C_joy::Update(uint flags)
         else if (half_range[6] != 0.0f) {
             if (axis_mode[6] & JOY_AXIS_POSITIVE)
                 state.slider[0] = (device_state.rglSlider[0] + range_offset[6] + half_range[6])
-                    / (half_range[6] + half_range[6]);
+                    / (half_range[6] * 2.0f);
             else
                 state.slider[0] = (device_state.rglSlider[0] + range_offset[6]) / half_range[6];
             if (axis_mode[6] & JOY_AXIS_INVERT)
@@ -1036,7 +1022,7 @@ bool C_joy::Update(uint flags)
         else if (half_range[7] != 0.0f) {
             if (axis_mode[7] & JOY_AXIS_POSITIVE)
                 state.slider[1] = (device_state.rglSlider[1] + range_offset[7] + half_range[7])
-                    / (half_range[7] + half_range[7]);
+                    / (half_range[7] * 2.0f);
             else
                 state.slider[1] = (device_state.rglSlider[1] + range_offset[7]) / half_range[7];
             if (axis_mode[7] & JOY_AXIS_INVERT)
@@ -1159,9 +1145,10 @@ bool C_joy::Update(uint flags)
         // A centered POV reports 0xffff in the low word, the others hundredths of a degree
         state.pov_centered[0] = LOWORD(device_state.rgdwPOV[0]) == 0xffff;
         if (!state.pov_centered[0])
-            state.pov[0] = (device_state.rgdwPOV[0] * PI) * (1.0f / 18000.0f);
+            state.pov[0] = (device_state.rgdwPOV[0] * PI) / 18000.0f;
         else
             pov_changed[0] = true;
+        // && only here, the other three have ||
         if (last != state.pov[0] && !state.pov_centered[0])
             pov_changed[0] = true;
 
@@ -1170,7 +1157,7 @@ bool C_joy::Update(uint flags)
         last = state.pov[1];
         state.pov_centered[1] = LOWORD(device_state.rgdwPOV[1]) == 0xffff;
         if (!state.pov_centered[1])
-            state.pov[1] = (device_state.rgdwPOV[1] * PI) * (1.0f / 18000.0f);
+            state.pov[1] = (device_state.rgdwPOV[1] * PI) / 18000.0f;
         else
             pov_changed[1] = true;
         if (last != state.pov[1] || !state.pov_centered[1])
@@ -1181,7 +1168,7 @@ bool C_joy::Update(uint flags)
         last = state.pov[2];
         state.pov_centered[2] = LOWORD(device_state.rgdwPOV[2]) == 0xffff;
         if (!state.pov_centered[2])
-            state.pov[2] = (device_state.rgdwPOV[2] * PI) * (1.0f / 18000.0f);
+            state.pov[2] = (device_state.rgdwPOV[2] * PI) / 18000.0f;
         else
             pov_changed[2] = true;
         if (last != state.pov[2] || !state.pov_centered[2])
@@ -1192,7 +1179,7 @@ bool C_joy::Update(uint flags)
         last = state.pov[3];
         state.pov_centered[3] = LOWORD(device_state.rgdwPOV[3]) == 0xffff;
         if (!state.pov_centered[3])
-            state.pov[3] = (device_state.rgdwPOV[3] * PI) * (1.0f / 18000.0f);
+            state.pov[3] = (device_state.rgdwPOV[3] * PI) / 18000.0f;
         else
             pov_changed[3] = true;
         if (last != state.pov[3] || !state.pov_centered[3])
@@ -1219,7 +1206,7 @@ bool C_joy::Update(uint flags)
 
     // Buttons
     int i;
-    // Through a pointer: with state.buttons[0] VC6 loads the first group's two words in the other order
+    // (through a pointer: with state.buttons written out, VC6 loads the first group's two words in the other order)
     uint *buttons = state.buttons;
     buttons_changed[0] &= ~buttons[0];
     if (!ok)
@@ -1230,7 +1217,7 @@ bool C_joy::Update(uint flags)
             buttons[0] |= 1 << i;
     }
     buttons_changed[0] = ~(buttons[0] & buttons_changed[0]);
-    buttons_changed[0] = buttons[0] ^ buttons_changed[0];
+    buttons_changed[0] ^= buttons[0];
     buttons_changed[1] &= ~buttons[1];
     buttons[1] = 0;
     for (i = 0; i < 32; i++) {
@@ -1238,7 +1225,7 @@ bool C_joy::Update(uint flags)
             buttons[1] |= 1 << i;
     }
     buttons_changed[1] = ~(buttons[1] & buttons_changed[1]);
-    buttons_changed[1] = buttons[1] ^ buttons_changed[1];
+    buttons_changed[1] ^= buttons[1];
     buttons_changed[2] &= ~buttons[2];
     buttons[2] = 0;
     for (i = 0; i < 32; i++) {
@@ -1246,7 +1233,7 @@ bool C_joy::Update(uint flags)
             buttons[2] |= 1 << i;
     }
     buttons_changed[2] = ~(buttons[2] & buttons_changed[2]);
-    buttons_changed[2] = buttons[2] ^ buttons_changed[2];
+    buttons_changed[2] ^= buttons[2];
     buttons_changed[3] &= ~buttons[3];
     buttons[3] = 0;
     for (i = 0; i < 32; i++) {
@@ -1254,12 +1241,12 @@ bool C_joy::Update(uint flags)
             buttons[3] |= 1 << i;
     }
     buttons_changed[3] = ~(buttons[3] & buttons_changed[3]);
-    buttons_changed[3] = buttons[3] ^ buttons_changed[3];
+    buttons_changed[3] ^= buttons[3];
     return true;
 }
 
 // FUNCTION: IJOY 0x10003a60
-bool C_joy::Acquire(bool acquire)
+bool C_Joy_imp::Acquire(bool acquire)
 {
     acquired = acquire;
     if (acquire) {
@@ -1271,7 +1258,7 @@ bool C_joy::Acquire(bool acquire)
 }
 
 // FUNCTION: IJOY 0x10003a90
-bool C_joy::GetState(S_joy_state *state)
+bool C_Joy_imp::GetState(S_joy_state *state)
 {
     if (state) {
         *state = this->state;
@@ -1281,7 +1268,7 @@ bool C_joy::GetState(S_joy_state *state)
 }
 
 // FUNCTION: IJOY 0x10003ac0
-bool C_joy::GetStateChanges(S_joy_state *state)
+bool C_Joy_imp::GetStateChanges(S_joy_state *state)
 {
     if (state) {
         *state = this->state;
@@ -1293,7 +1280,7 @@ bool C_joy::GetStateChanges(S_joy_state *state)
         state->buttons[2] &= this->state.buttons[2];
         state->buttons[3] = buttons_changed[3];
         state->buttons[3] &= this->state.buttons[3];
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < JOY_NUM_POVS; i++) {
             if (pov_changed[i] && !this->state.pov_centered[i])
                 state->pov_centered[i] = false;
             else
@@ -1305,18 +1292,18 @@ bool C_joy::GetStateChanges(S_joy_state *state)
 }
 
 // FUNCTION: IJOY 0x10003b70
-bool C_joy::GetPOV(float *angle, int pov)
+bool C_Joy_imp::GetPOVState(float *angle, int pov)
 {
-    if (pov < 0 || pov > 3 || !angle)
+    if (pov < 0 || pov > JOY_NUM_POVS - 1 || !angle)
         return false;
     *angle = state.pov[pov];
     return state.pov_centered[pov] ? false : true;
 }
 
 // FUNCTION: IJOY 0x10003bb0
-bool C_joy::GetPOVChanged(float *angle, int pov)
+bool C_Joy_imp::GetPOVChanged(float *angle, int pov)
 {
-    if (pov < 0 || pov > 3 || !angle)
+    if (pov < 0 || pov > JOY_NUM_POVS - 1 || !angle)
         return false;
     *angle = state.pov[pov];
     if (pov_changed[pov] && !state.pov_centered[pov])
@@ -1325,7 +1312,7 @@ bool C_joy::GetPOVChanged(float *angle, int pov)
 }
 
 // FUNCTION: IJOY 0x10003bf0
-uint C_joy::GetButtons(int group)
+uint C_Joy_imp::GetButtonsState(int group)
 {
     switch (group) {
     case 0:
@@ -1341,7 +1328,7 @@ uint C_joy::GetButtons(int group)
 }
 
 // FUNCTION: IJOY 0x10003c40
-uint C_joy::GetButtonsPressed(int group)
+uint C_Joy_imp::GetButtonsPressed(int group)
 {
     switch (group) {
     case 0:
@@ -1357,7 +1344,7 @@ uint C_joy::GetButtonsPressed(int group)
 }
 
 // FUNCTION: IJOY 0x10003cb0
-float C_joy::GetAxis(int axis)
+float C_Joy_imp::GetAxisState(int axis)
 {
     switch (axis) {
     case JOY_X:
@@ -1381,9 +1368,9 @@ float C_joy::GetAxis(int axis)
 }
 
 // FUNCTION: IJOY 0x10003d40
-bool C_joy::IsButtonDown(int button)
+bool C_Joy_imp::IsButtonDown(int button)
 {
-    if (button < 0 || button > 127)
+    if (button < 0 || button > JOY_NUM_BUTTONS - 1)
         return false;
     // The cases fall through
     switch (button / 32) {
@@ -1404,9 +1391,9 @@ bool C_joy::IsButtonDown(int button)
 }
 
 // FUNCTION: IJOY 0x10003df0
-bool C_joy::IsButtonPressed(int button)
+bool C_Joy_imp::IsButtonPressed(int button)
 {
-    if (button < 0 || button > 127)
+    if (button < 0 || button > JOY_NUM_BUTTONS - 1)
         return false;
     // The cases fall through
     switch (button / 32) {
@@ -1427,45 +1414,45 @@ bool C_joy::IsButtonPressed(int button)
 }
 
 // FUNCTION: IJOY 0x10003ec0
-bool C_joy::GetInfo(S_joy_device_info *info)
+bool C_Joy_imp::GetInfoStruct(S_joy_info *info)
 {
     if (!info)
         return false;
     info->name = device_info->instance->tszInstanceName;
     info->product = device_info->instance->tszProductName;
-    info->num_axes = device_info->caps.dwAxes;
-    info->num_buttons = device_info->caps.dwButtons;
-    info->num_povs = device_info->caps.dwPOVs;
+    info->axis_count = device_info->caps.dwAxes;
+    info->buttons_count = device_info->caps.dwButtons;
+    info->POVs_count = device_info->caps.dwPOVs;
     info->force_feedback = force_feedback;
-    info->type = 0;
+    info->type = JOY_TYPE_NONE;
     switch (GET_DIDEVICE_SUBTYPE(device_info->instance->dwDevType)) {
     case DIDEVTYPEJOYSTICK_UNKNOWN:
-        info->type = 1;
+        info->type = JOY_TYPE_UNKNOWN;
         break;
     case DIDEVTYPEJOYSTICK_TRADITIONAL:
-        info->type = 2;
+        info->type = JOY_TYPE_TRADITIONAL;
         break;
     case DIDEVTYPEJOYSTICK_FLIGHTSTICK:
-        info->type = 3;
+        info->type = JOY_TYPE_FLIGHTSTICK;
         break;
     case DIDEVTYPEJOYSTICK_GAMEPAD:
-        info->type = 4;
+        info->type = JOY_TYPE_GAMEPAD;
         break;
     case DIDEVTYPEJOYSTICK_RUDDER:
-        info->type = 5;
+        info->type = JOY_TYPE_RUDDER;
         break;
     case DIDEVTYPEJOYSTICK_WHEEL:
-        info->type = 6;
+        info->type = JOY_TYPE_WHEEL;
         break;
     case DIDEVTYPEJOYSTICK_HEADTRACKER:
-        info->type = 7;
+        info->type = JOY_TYPE_HEADTRACKER;
         break;
     }
     return true;
 }
 
 // FUNCTION: IJOY 0x10003fa0
-const char *C_joy::GetButtonName(int button)
+const char *C_Joy_imp::GetButtonName(int button)
 {
     if (button < 0 || button >= (int)device_info->caps.dwButtons)
         return NULL;
@@ -1480,9 +1467,9 @@ const char *C_joy::GetButtonName(int button)
 }
 
 // FUNCTION: IJOY 0x10004000
-const char *C_joy::GetAxisName(int axis)
+const char *C_Joy_imp::GetAxisName(int axis)
 {
-    if (axis < 0 || axis > 7)
+    if (axis < 0 || axis > JOY_SLIDER1)
         return NULL;
     S_object *object = device_info->objects;
     uint offset = AxisOffset(axis);
@@ -1495,9 +1482,9 @@ const char *C_joy::GetAxisName(int axis)
 }
 
 // FUNCTION: IJOY 0x10004090
-bool C_joy::GetAxisInfo(int axis, S_joy_axis_info *info)
+bool C_Joy_imp::GetAxisInfo(int axis, S_joy_axis_info *info)
 {
-    if (axis < 0 || axis > 7 || !info) {
+    if (axis < 0 || axis > JOY_SLIDER1 || !info) {
         memset(info, 0, sizeof(*info));
         return false;
     }
@@ -1530,9 +1517,9 @@ bool C_joy::GetAxisInfo(int axis, S_joy_axis_info *info)
 }
 
 // FUNCTION: IJOY 0x100041e0
-const char *C_joy::GetPOVName(int pov)
+const char *C_Joy_imp::GetPOVName(int pov)
 {
-    if (pov < 0 || pov > 3)
+    if (pov < 0 || pov > JOY_NUM_POVS - 1)
         return NULL;
     S_object *object = device_info->objects;
     uint offset = POVOffset(pov);
@@ -1545,24 +1532,24 @@ const char *C_joy::GetPOVName(int pov)
 }
 
 // FUNCTION: IJOY 0x10004270
-uint C_joy::Release()
+uint C_Joy_imp::Release()
 {
     uint result = --ref;
-    leak_detector.refs[LEAK_JOY]--;
+    leak_detector.RemoveRef(LEAK_JOY);
     if (ref < 1)
         delete this;
     return result;
 }
 
 // FUNCTION: IJOY 0x100042a0
-uint C_joy::AddRef()
+uint C_Joy_imp::AddRef()
 {
-    leak_detector.refs[LEAK_JOY]++;
+    leak_detector.AddRef(LEAK_JOY);
     return ++ref;
 }
 
 // FUNCTION: IJOY 0x100042c0
-bool C_joy::GetFFState(uint *state)
+bool C_Joy_imp::GetFFState(uint *state)
 {
     if (!state)
         return false;
@@ -1598,7 +1585,7 @@ bool C_joy::GetFFState(uint *state)
 }
 
 // FUNCTION: IJOY 0x10004370
-bool C_joy::SendFFCommand(int command)
+bool C_Joy_imp::SendFFCommand(int command)
 {
     uint flags;
     switch (command) {
@@ -1627,10 +1614,10 @@ bool C_joy::SendFFCommand(int command)
 }
 
 // FUNCTION: IJOY 0x10004430
-bool C_joy::CreateEffect(IJoyEffect **effect)
+bool C_Joy_imp::CreateEffect(C_FF_effect **effect)
 {
     bool ok = false;
-    C_joy_effect *joy_effect = new C_joy_effect(this, device, effects, num_effects, &ok);
+    C_FF_effect_imp *joy_effect = new C_FF_effect_imp(this, device, effects, num_effects, &ok);
     *effect = joy_effect;
     if (joy_effect) {
         if (ok)
@@ -1642,10 +1629,10 @@ bool C_joy::CreateEffect(IJoyEffect **effect)
 }
 
 // FUNCTION: IJOY 0x100044e0
-C_joy_effect::C_joy_effect(C_joy *owner, IDirectInputDevice7A *input_device, S_effect_info *info, int num_info,
-    bool *ok)
+C_FF_effect_imp::C_FF_effect_imp(C_Joy_imp *owner, IDirectInputDevice7A *input_device, S_effect_info *info,
+    int num_info, bool *ok)
 {
-    leak_detector.objects[LEAK_EFFECT]++;
+    leak_detector.AddObject(LEAK_EFFECT);
     ref = 0;
     *ok = false;
     joy = owner;
@@ -1659,14 +1646,14 @@ C_joy_effect::C_joy_effect(C_joy *owner, IDirectInputDevice7A *input_device, S_e
     num_axes = 2;
     for (int i = 0; i < JOY_NUM_AXES; i++)
         direction[i] = 0;
-    type = JOY_EFFECT_NONE;
+    type = FF_NONE;
     joy->AddRef();
     AddRef();
     *ok = true;
 }
 
 // FUNCTION: IJOY 0x100045f0
-C_joy_effect::~C_joy_effect()
+C_FF_effect_imp::~C_FF_effect_imp()
 {
     while (file_effects) {
         S_file_effect *node = file_effects;
@@ -1680,31 +1667,31 @@ C_joy_effect::~C_joy_effect()
         effect->Release();
         effect = NULL;
     }
-    leak_detector.objects[LEAK_EFFECT]--;
+    leak_detector.RemoveObject(LEAK_EFFECT);
     joy->Release();
 }
 
 // FUNCTION: IJOY 0x10004690
-uint C_joy_effect::Release()
+uint C_FF_effect_imp::Release()
 {
     uint result = --ref;
-    leak_detector.refs[LEAK_EFFECT]--;
+    leak_detector.RemoveRef(LEAK_EFFECT);
     if (ref < 1)
         delete this;
     return result;
 }
 
 // FUNCTION: IJOY 0x100046c0
-uint C_joy_effect::AddRef()
+uint C_FF_effect_imp::AddRef()
 {
-    leak_detector.refs[LEAK_EFFECT]++;
+    leak_detector.AddRef(LEAK_EFFECT);
     return ++ref;
 }
 
 // FUNCTION: IJOY 0x100046e0
-bool C_joy_effect::SetAxes(int num_axes, const uchar *axes)
+bool C_FF_effect_imp::SetAxes(int num_axes, const uchar *axes)
 {
-    if (type == JOY_EFFECT_FILE || num_axes > JOY_NUM_AXES || num_axes < 0)
+    if (type == FF_FILE || num_axes > JOY_NUM_AXES || num_axes < 0)
         return false;
     if (num_axes > 0) {
         for (int i = 0; i < num_axes; i++) {
@@ -1749,10 +1736,10 @@ bool C_joy_effect::SetAxes(int num_axes, const uchar *axes)
 }
 
 // FUNCTION: IJOY 0x100047f0
-bool C_joy_effect::SetType(int type, float direction, uint duration, float gain, const char *file_name,
+bool C_FF_effect_imp::SetEffect(int type, float direction, uint duration, float gain, const char *file_name,
     const void *data)
 {
-    this->type = JOY_EFFECT_NONE;
+    this->type = FF_NONE;
     if (effect) {
         effect->Release();
         effect = NULL;
@@ -1766,10 +1753,10 @@ bool C_joy_effect::SetType(int type, float direction, uint duration, float gain,
         file_effects = next;
     }
     num_effects = 0;
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return true;
 
-    if (type == JOY_EFFECT_FILE) {
+    if (type == FF_FILE) {
         S_file_context context;
         context.device = device;
         context.effects = NULL;
@@ -1792,7 +1779,7 @@ bool C_joy_effect::SetType(int type, float direction, uint duration, float gain,
             return false;
         file_effects = context.effects;
         num_effects = context.num_effects;
-        this->type = JOY_EFFECT_FILE;
+        this->type = FF_FILE;
         return true;
     }
 
@@ -1804,7 +1791,7 @@ bool C_joy_effect::SetType(int type, float direction, uint duration, float gain,
         axes[1] = DIJOFS_Y;
         num_axes = 2;
         // Radians to hundredths of a degree (DI_DEGREES)
-        this->direction[0] = (LONG)((direction * 18000.0f) * (1.0f / PI));
+        this->direction[0] = (LONG)((direction * 18000.0f) / PI);
         if (gain > 1.0f)
             gain = 1.0f;
         else if (gain < 0.0f)
@@ -1849,38 +1836,42 @@ bool C_joy_effect::SetType(int type, float direction, uint duration, float gain,
         parameters.rgdwAxes = effect_axes;
         parameters.rglDirection = this->direction;
         switch (type) {
-        case JOY_EFFECT_CONSTANT_FORCE:
+        case FF_CONSTANT_FORCE:
             parameters.cbTypeSpecificParams = sizeof(DICONSTANTFORCE);
             parameters.lpvTypeSpecificParams = &constant_force;
             parameters.lpEnvelope = NULL;
             break;
-        case JOY_EFFECT_RAMP_FORCE:
+        case FF_RAMP_FORCE:
             parameters.lpEnvelope = NULL;
-            if (!duration)
-                goto fail;
+            if (!duration) {
+                axes[0] = DIJOFS_X;
+                axes[1] = DIJOFS_Y;
+                num_axes = 2;
+                return false;
+            }
             parameters.cbTypeSpecificParams = sizeof(DIRAMPFORCE);
             parameters.lpvTypeSpecificParams = &ramp_force;
             break;
-        case JOY_EFFECT_SQUARE:
-        case JOY_EFFECT_SINE:
-        case JOY_EFFECT_TRIANGLE:
-        case JOY_EFFECT_SAWTOOTH_UP:
-        case JOY_EFFECT_SAWTOOTH_DOWN:
+        case FF_SQUARE:
+        case FF_SINE:
+        case FF_TRIANGLE:
+        case FF_SAWTOOTH_UP:
+        case FF_SAWTOOTH_DOWN:
             parameters.cbTypeSpecificParams = sizeof(DIPERIODIC);
             parameters.lpvTypeSpecificParams = &periodic;
             parameters.lpEnvelope = NULL;
             break;
-        case JOY_EFFECT_SPRING:
-        case JOY_EFFECT_DAMPER:
-        case JOY_EFFECT_INERTIA:
-        case JOY_EFFECT_FRICTION:
+        case FF_SPRING:
+        case FF_DAMPER:
+        case FF_INERTIA:
+        case FF_FRICTION:
             parameters.cbTypeSpecificParams = sizeof(condition);
             parameters.lpvTypeSpecificParams = condition;
             parameters.lpEnvelope = NULL;
             break;
         }
         if (FAILED(device->CreateEffect(effect_info[type].info.guid, &parameters, &effect, NULL))) {
-            this->type = JOY_EFFECT_NONE;
+            this->type = FF_NONE;
             if (effect) {
                 effect->Release();
                 effect = NULL;
@@ -1891,7 +1882,6 @@ bool C_joy_effect::SetType(int type, float direction, uint duration, float gain,
             return true;
         }
     }
-fail:
     axes[0] = DIJOFS_X;
     axes[1] = DIJOFS_Y;
     num_axes = 2;
@@ -1899,11 +1889,11 @@ fail:
 }
 
 // FUNCTION: IJOY 0x10004b90
-bool C_joy_effect::Start(uint iterations, bool solo)
+bool C_FF_effect_imp::Play(uint iterations, bool solo)
 {
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return false;
-    if (type == JOY_EFFECT_FILE) {
+    if (type == FF_FILE) {
         S_file_effect *file_effect;
         int count = 0;
         for (file_effect = file_effects; file_effect; file_effect = file_effect->next, count++) {
@@ -1935,11 +1925,11 @@ bool C_joy_effect::Start(uint iterations, bool solo)
 }
 
 // FUNCTION: IJOY 0x10004c70
-bool C_joy_effect::Stop(bool unload)
+bool C_FF_effect_imp::Stop(bool unload)
 {
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return false;
-    if (type == JOY_EFFECT_FILE) {
+    if (type == FF_FILE) {
         for (S_file_effect *file_effect = file_effects; file_effect; file_effect = file_effect->next) {
             if (FAILED(file_effect->effect->Stop()))
                 return false;
@@ -1956,14 +1946,14 @@ bool C_joy_effect::Stop(bool unload)
 }
 
 // FUNCTION: IJOY 0x10004cf0
-bool C_joy_effect::SetDirection(float direction, bool update)
+bool C_FF_effect_imp::SetDirection(float direction, bool update)
 {
-    if (type == JOY_EFFECT_FILE)
+    if (type == FF_FILE)
         return false;
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return false;
     // Radians to hundredths of a degree (DI_DEGREES)
-    this->direction[0] = (LONG)((direction * 18000.0f) * (1.0f / PI));
+    this->direction[0] = (LONG)((direction * 18000.0f) / PI);
     parameters.dwSize = sizeof(DIEFFECT);
     parameters.dwFlags = DIEFF_OBJECTOFFSETS | DIEFF_POLAR;
     parameters.cAxes = num_effect_axes;
@@ -1978,9 +1968,9 @@ bool C_joy_effect::SetDirection(float direction, bool update)
 }
 
 // FUNCTION: IJOY 0x10004d90
-bool C_joy_effect::ApplyDirection()
+bool C_FF_effect_imp::UpdateDirection()
 {
-    if (type == JOY_EFFECT_FILE || type == JOY_EFFECT_NONE)
+    if (type == FF_FILE || type == FF_NONE)
         return false;
     effect->Unload();
     if (effect_info[type].info.dwStaticParams & DIEP_DIRECTION)
@@ -1989,11 +1979,11 @@ bool C_joy_effect::ApplyDirection()
 }
 
 // FUNCTION: IJOY 0x10004de0
-bool C_joy_effect::SetGain(float gain, bool update)
+bool C_FF_effect_imp::SetGain(float gain, bool update)
 {
-    if (type == JOY_EFFECT_FILE)
+    if (type == FF_FILE)
         return false;
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return false;
     if (gain > 1.0f)
         gain = 1.0f;
@@ -2010,9 +2000,9 @@ bool C_joy_effect::SetGain(float gain, bool update)
 }
 
 // FUNCTION: IJOY 0x10004e90
-bool C_joy_effect::ApplyGain()
+bool C_FF_effect_imp::UpdateGain()
 {
-    if (type == JOY_EFFECT_FILE || type == JOY_EFFECT_NONE)
+    if (type == FF_FILE || type == FF_NONE)
         return false;
     effect->Unload();
     if (effect_info[type].info.dwStaticParams & DIEP_GAIN)
@@ -2021,16 +2011,16 @@ bool C_joy_effect::ApplyGain()
 }
 
 // FUNCTION: IJOY 0x10004ee0
-bool C_joy_effect::SetDuration(uint duration, bool update)
+bool C_FF_effect_imp::SetDuration(uint duration, bool update)
 {
-    if (type == JOY_EFFECT_FILE)
+    if (type == FF_FILE)
         return false;
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return false;
     parameters.dwSize = sizeof(DIEFFECT);
     if (!duration) {
         // A ramp needs a duration
-        if (type != JOY_EFFECT_RAMP_FORCE)
+        if (type != FF_RAMP_FORCE)
             parameters.dwDuration = INFINITE;
         else
             return false;
@@ -2045,9 +2035,9 @@ bool C_joy_effect::SetDuration(uint duration, bool update)
 }
 
 // FUNCTION: IJOY 0x10004f60
-bool C_joy_effect::ApplyDuration()
+bool C_FF_effect_imp::UpdateDuration()
 {
-    if (type == JOY_EFFECT_FILE || type == JOY_EFFECT_NONE)
+    if (type == FF_FILE || type == FF_NONE)
         return false;
     effect->Unload();
     if (effect_info[type].info.dwStaticParams & DIEP_DURATION)
@@ -2056,11 +2046,11 @@ bool C_joy_effect::ApplyDuration()
 }
 
 // FUNCTION: IJOY 0x10004fb0
-bool C_joy_effect::SetEnvelope(float attack_level, uint attack_time, float fade_level, uint fade_time, bool update)
+bool C_FF_effect_imp::SetEnvelope(float attack_level, uint attack_time, float fade_level, uint fade_time, bool update)
 {
-    if (type == JOY_EFFECT_FILE)
+    if (type == FF_FILE)
         return false;
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return false;
     if (attack_level > 1.0f)
         attack_level = 1.0f;
@@ -2086,9 +2076,9 @@ bool C_joy_effect::SetEnvelope(float attack_level, uint attack_time, float fade_
 }
 
 // FUNCTION: IJOY 0x100050c0
-bool C_joy_effect::ApplyEnvelope()
+bool C_FF_effect_imp::UpdateEnvelope()
 {
-    if (type == JOY_EFFECT_FILE || type == JOY_EFFECT_NONE)
+    if (type == FF_FILE || type == FF_NONE)
         return false;
     effect->Unload();
     if (effect_info[type].info.dwStaticParams & DIEP_ENVELOPE)
@@ -2097,13 +2087,13 @@ bool C_joy_effect::ApplyEnvelope()
 }
 
 // FUNCTION: IJOY 0x10005110
-bool C_joy_effect::SetConstantForce(float magnitude, bool update)
+bool C_FF_effect_imp::SetConstantForce(float magnitude, bool update)
 {
-    if (type == JOY_EFFECT_FILE)
+    if (type == FF_FILE)
         return false;
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return false;
-    if (type != JOY_EFFECT_CONSTANT_FORCE)
+    if (type != FF_CONSTANT_FORCE)
         return false;
     if (magnitude > 1.0f)
         magnitude = 1.0f;
@@ -2114,7 +2104,7 @@ bool C_joy_effect::SetConstantForce(float magnitude, bool update)
     parameters.dwSize = sizeof(DIEFFECT);
     parameters.cbTypeSpecificParams = sizeof(DICONSTANTFORCE);
     if (update) {
-        if (!(effect_info[JOY_EFFECT_CONSTANT_FORCE].info.dwDynamicParams & DIEP_TYPESPECIFICPARAMS)
+        if (!(effect_info[FF_CONSTANT_FORCE].info.dwDynamicParams & DIEP_TYPESPECIFICPARAMS)
             || FAILED(effect->SetParameters(&parameters, DIEP_TYPESPECIFICPARAMS | DIEP_NORESTART)))
             return false;
     }
@@ -2122,9 +2112,9 @@ bool C_joy_effect::SetConstantForce(float magnitude, bool update)
 }
 
 // FUNCTION: IJOY 0x100051c0
-bool C_joy_effect::ApplyTypeSpecific()
+bool C_FF_effect_imp::UpdateEffect()
 {
-    if (type == JOY_EFFECT_FILE || type == JOY_EFFECT_NONE)
+    if (type == FF_FILE || type == FF_NONE)
         return false;
     effect->Unload();
     if (effect_info[type].info.dwStaticParams & DIEP_TYPESPECIFICPARAMS)
@@ -2133,13 +2123,13 @@ bool C_joy_effect::ApplyTypeSpecific()
 }
 
 // FUNCTION: IJOY 0x10005210
-bool C_joy_effect::SetRampForce(float start, float end, bool update)
+bool C_FF_effect_imp::SetRampForce(float start, float end, bool update)
 {
-    if (type == JOY_EFFECT_FILE)
+    if (type == FF_FILE)
         return false;
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return false;
-    if (type != JOY_EFFECT_RAMP_FORCE)
+    if (type != FF_RAMP_FORCE)
         return false;
     if (start > 1.0f)
         start = 1.0f;
@@ -2155,7 +2145,7 @@ bool C_joy_effect::SetRampForce(float start, float end, bool update)
     parameters.dwSize = sizeof(DIEFFECT);
     parameters.cbTypeSpecificParams = sizeof(DIRAMPFORCE);
     if (update) {
-        if (!(effect_info[JOY_EFFECT_RAMP_FORCE].info.dwDynamicParams & DIEP_TYPESPECIFICPARAMS)
+        if (!(effect_info[FF_RAMP_FORCE].info.dwDynamicParams & DIEP_TYPESPECIFICPARAMS)
             || FAILED(effect->SetParameters(&parameters, DIEP_TYPESPECIFICPARAMS | DIEP_NORESTART)))
             return false;
     }
@@ -2163,18 +2153,18 @@ bool C_joy_effect::SetRampForce(float start, float end, bool update)
 }
 
 // FUNCTION: IJOY 0x10005310
-bool C_joy_effect::SetPeriodic(float magnitude, float offset, float invert, uint period, bool update)
+bool C_FF_effect_imp::SetPeriodic(float magnitude, float offset, float invert, uint period, bool update)
 {
-    if (type == JOY_EFFECT_FILE)
+    if (type == FF_FILE)
         return false;
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return false;
-    if (type != JOY_EFFECT_SQUARE && type != JOY_EFFECT_SINE && type != JOY_EFFECT_TRIANGLE
-        && type != JOY_EFFECT_SAWTOOTH_UP && type != JOY_EFFECT_SAWTOOTH_DOWN)
+    if (type != FF_SQUARE && type != FF_SINE && type != FF_TRIANGLE
+        && type != FF_SAWTOOTH_UP && type != FF_SAWTOOTH_DOWN)
         return false;
     uint phase = (uint)invert;
     if (phase)
-        phase = type == JOY_EFFECT_SINE ? 9000 : 18000; // 90 or 180 degrees, in hundredths
+        phase = type == FF_SINE ? 90 * DI_DEGREES : 180 * DI_DEGREES;
     if (magnitude > 1.0f)
         magnitude = 1.0f;
     else if (magnitude < 0.0f)
@@ -2199,17 +2189,18 @@ bool C_joy_effect::SetPeriodic(float magnitude, float offset, float invert, uint
 }
 
 // FUNCTION: IJOY 0x10005470
-bool C_joy_effect::SetCondition(const S_joy_condition *condition_0, const S_joy_condition *condition_1, bool update)
+bool C_FF_effect_imp::SetCondition(const S_condition *condition_0, const S_condition *condition_1, bool update)
 {
-    // The conditions last given, clamped. A local static: VC6 orders uninitialized data by a hash of the name, which
-    // for a local static is the decorated name, and only that puts it after leak_detector. Annotated in joy.h.
-    static S_joy_condition conditions[2];
-    if (type == JOY_EFFECT_FILE)
+    // The conditions last given, clamped. A static of the function: VC6 orders uninitialized data by a hash of the
+    // name, a function's static by its decorated name, and only that puts this after leak_detector (the marker is
+    // in joy.h)
+    static S_condition conditions[2];
+    if (type == FF_FILE)
         return false;
-    if (type == JOY_EFFECT_NONE)
+    if (type == FF_NONE)
         return false;
-    if (type != JOY_EFFECT_SPRING && type != JOY_EFFECT_DAMPER && type != JOY_EFFECT_FRICTION
-        && type != JOY_EFFECT_INERTIA)
+    if (type != FF_SPRING && type != FF_DAMPER && type != FF_FRICTION
+        && type != FF_INERTIA)
         return false;
     conditions[0] = *condition_0;
     conditions[1] = *condition_1;
@@ -2217,22 +2208,22 @@ bool C_joy_effect::SetCondition(const S_joy_condition *condition_0, const S_joy_
         conditions[0].offset = 1.0f;
     else if (conditions[0].offset < -1.0f)
         conditions[0].offset = -1.0f;
-    if (conditions[0].positive_coefficient > 1.0f)
-        conditions[0].positive_coefficient = 1.0f;
-    else if (conditions[0].positive_coefficient < -1.0f)
-        conditions[0].positive_coefficient = -1.0f;
-    if (conditions[0].negative_coefficient > 1.0f)
-        conditions[0].negative_coefficient = 1.0f;
-    else if (conditions[0].negative_coefficient < -1.0f)
-        conditions[0].negative_coefficient = -1.0f;
-    if (conditions[0].positive_saturation > 1.0f)
-        conditions[0].positive_saturation = 1.0f;
-    else if (conditions[0].positive_saturation < 0.0f)
-        conditions[0].positive_saturation = 0.0f;
-    if (conditions[0].negative_saturation > 1.0f)
-        conditions[0].negative_saturation = 1.0f;
-    else if (conditions[0].negative_saturation < 0.0f)
-        conditions[0].negative_saturation = 0.0f;
+    if (conditions[0].pos_coeff > 1.0f)
+        conditions[0].pos_coeff = 1.0f;
+    else if (conditions[0].pos_coeff < -1.0f)
+        conditions[0].pos_coeff = -1.0f;
+    if (conditions[0].neg_coeff > 1.0f)
+        conditions[0].neg_coeff = 1.0f;
+    else if (conditions[0].neg_coeff < -1.0f)
+        conditions[0].neg_coeff = -1.0f;
+    if (conditions[0].pos_sat > 1.0f)
+        conditions[0].pos_sat = 1.0f;
+    else if (conditions[0].pos_sat < 0.0f)
+        conditions[0].pos_sat = 0.0f;
+    if (conditions[0].neg_sat > 1.0f)
+        conditions[0].neg_sat = 1.0f;
+    else if (conditions[0].neg_sat < 0.0f)
+        conditions[0].neg_sat = 0.0f;
     if (conditions[0].dead_band > 1.0f)
         conditions[0].dead_band = 1.0f;
     else if (conditions[0].dead_band < 0.0f)
@@ -2241,37 +2232,37 @@ bool C_joy_effect::SetCondition(const S_joy_condition *condition_0, const S_joy_
         conditions[1].offset = 1.0f;
     else if (conditions[1].offset < -1.0f)
         conditions[1].offset = -1.0f;
-    if (conditions[1].positive_coefficient > 1.0f)
-        conditions[1].positive_coefficient = 1.0f;
-    else if (conditions[1].positive_coefficient < -1.0f)
-        conditions[1].positive_coefficient = -1.0f;
-    if (conditions[1].negative_coefficient > 1.0f)
-        conditions[1].negative_coefficient = 1.0f;
-    else if (conditions[1].negative_coefficient < -1.0f)
-        conditions[1].negative_coefficient = -1.0f;
-    if (conditions[1].positive_saturation > 1.0f)
-        conditions[1].positive_saturation = 1.0f;
-    else if (conditions[1].positive_saturation < 0.0f)
-        conditions[1].positive_saturation = 0.0f;
-    if (conditions[1].negative_saturation > 1.0f)
-        conditions[1].negative_saturation = 1.0f;
-    else if (conditions[1].negative_saturation < 0.0f)
-        conditions[1].negative_saturation = 0.0f;
+    if (conditions[1].pos_coeff > 1.0f)
+        conditions[1].pos_coeff = 1.0f;
+    else if (conditions[1].pos_coeff < -1.0f)
+        conditions[1].pos_coeff = -1.0f;
+    if (conditions[1].neg_coeff > 1.0f)
+        conditions[1].neg_coeff = 1.0f;
+    else if (conditions[1].neg_coeff < -1.0f)
+        conditions[1].neg_coeff = -1.0f;
+    if (conditions[1].pos_sat > 1.0f)
+        conditions[1].pos_sat = 1.0f;
+    else if (conditions[1].pos_sat < 0.0f)
+        conditions[1].pos_sat = 0.0f;
+    if (conditions[1].neg_sat > 1.0f)
+        conditions[1].neg_sat = 1.0f;
+    else if (conditions[1].neg_sat < 0.0f)
+        conditions[1].neg_sat = 0.0f;
     if (conditions[1].dead_band > 1.0f)
         conditions[1].dead_band = 1.0f;
     else if (conditions[1].dead_band < 0.0f)
         conditions[1].dead_band = 0.0f;
     condition[0].lOffset = (LONG)(conditions[0].offset * 10000.0f);
-    condition[0].lPositiveCoefficient = (LONG)(conditions[0].positive_coefficient * 10000.0f);
-    condition[0].lNegativeCoefficient = (LONG)(conditions[0].negative_coefficient * 10000.0f);
-    condition[0].dwPositiveSaturation = (uint)(conditions[0].positive_saturation * 10000.0f);
-    condition[0].dwNegativeSaturation = (uint)(conditions[0].negative_saturation * 10000.0f);
+    condition[0].lPositiveCoefficient = (LONG)(conditions[0].pos_coeff * 10000.0f);
+    condition[0].lNegativeCoefficient = (LONG)(conditions[0].neg_coeff * 10000.0f);
+    condition[0].dwPositiveSaturation = (uint)(conditions[0].pos_sat * 10000.0f);
+    condition[0].dwNegativeSaturation = (uint)(conditions[0].neg_sat * 10000.0f);
     condition[0].lDeadBand = (LONG)(conditions[0].dead_band * 10000.0f);
     condition[1].lOffset = (LONG)(conditions[1].offset * 10000.0f);
-    condition[1].lPositiveCoefficient = (LONG)(conditions[1].positive_coefficient * 10000.0f);
-    condition[1].lNegativeCoefficient = (LONG)(conditions[1].negative_coefficient * 10000.0f);
-    condition[1].dwPositiveSaturation = (uint)(conditions[1].positive_saturation * 10000.0f);
-    condition[1].dwNegativeSaturation = (uint)(conditions[1].negative_saturation * 10000.0f);
+    condition[1].lPositiveCoefficient = (LONG)(conditions[1].pos_coeff * 10000.0f);
+    condition[1].lNegativeCoefficient = (LONG)(conditions[1].neg_coeff * 10000.0f);
+    condition[1].dwPositiveSaturation = (uint)(conditions[1].pos_sat * 10000.0f);
+    condition[1].dwNegativeSaturation = (uint)(conditions[1].neg_sat * 10000.0f);
     condition[1].lDeadBand = (LONG)(conditions[1].dead_band * 10000.0f);
     parameters.cbTypeSpecificParams = sizeof(condition);
     parameters.dwSize = sizeof(DIEFFECT);
@@ -2285,15 +2276,15 @@ bool C_joy_effect::SetCondition(const S_joy_condition *condition_0, const S_joy_
 }
 
 // FUNCTION: IJOY 0x10005920
-bool C_joy_effect::GetEffectCaps(S_joy_effect_caps *caps, int type)
+bool C_FF_effect_imp::GetEffectCaps(S_joy_effect_caps *caps, int type)
 {
     if (!caps)
         return false;
     // The size of the pointer: only the first four members are cleared
     memset(caps, 0, sizeof(caps));
-    if (this->type == JOY_EFFECT_FILE || type >= num_effect_info || type < 0)
+    if (this->type == FF_FILE || type >= num_effect_info || type < 0)
         return false;
-    caps->supported = effect_info[type].supported;
+    caps->supported = IsSupported(type);
     if (!caps->supported)
         return false;
     caps->dead_band = (effect_info[type].info.dwEffType & DIEFT_DEADBAND) != 0;
@@ -2314,13 +2305,13 @@ bool C_joy_effect::GetEffectCaps(S_joy_effect_caps *caps, int type)
 }
 
 // FUNCTION: IJOY 0x10005a60
-bool C_joy_effect::GetStatus(uint *status)
+bool C_FF_effect_imp::GetStatus(uint *status)
 {
     if (!status || !effect)
         return false;
     *status = 0;
     DWORD effect_status = 0;
-    if (type == JOY_EFFECT_FILE) {
+    if (type == FF_FILE) {
         bool emulated = false;
         bool playing = false;
         for (S_file_effect *file_effect = file_effects; file_effect; file_effect = file_effect->next) {
@@ -2332,22 +2323,22 @@ bool C_joy_effect::GetStatus(uint *status)
                 emulated = true;
         }
         if (playing)
-            *status |= JOY_EFFECT_PLAYING;
+            *status |= FF_STATUS_PLAYING;
         if (emulated)
-            *status |= JOY_EFFECT_EMULATED;
+            *status |= FF_STATUS_EMULATED;
     } else {
         if (FAILED(effect->GetEffectStatus(&effect_status)))
             return false;
         if (effect_status & DIEGES_PLAYING)
-            *status |= JOY_EFFECT_PLAYING;
+            *status |= FF_STATUS_PLAYING;
         if (effect_status & DIEGES_EMULATED)
-            *status |= JOY_EFFECT_EMULATED;
+            *status |= FF_STATUS_EMULATED;
     }
     return true;
 }
 
 // FUNCTION: IJOY 0x10005b30
-int C_joy_effect::GetType()
+int C_FF_effect_imp::GetType()
 {
     return type;
 }
@@ -2395,8 +2386,8 @@ BOOL CALLBACK EnumObjectsCallback(LPCDIDEVICEOBJECTINSTANCEA instance, LPVOID co
     if (!object->instance)
         return DIENUM_STOP;
     *object->instance = *instance;
-    object->unused_1 = 0;
-    object->unused_2 = 0;
+    object->unknown_4 = 0;
+    object->unknown_8 = 0;
     object->next = device_info->objects;
     if (object->next) {
         while (object->next->next)
@@ -2414,38 +2405,38 @@ BOOL CALLBACK EnumEffectsCallback(LPCDIEFFECTINFOA info, LPVOID context)
 {
     S_effect_info *effects = (S_effect_info *)context;
     if (IsEqualGUID(info->guid, GUID_ConstantForce)) {
-        effects[JOY_EFFECT_CONSTANT_FORCE].info = *info;
-        effects[JOY_EFFECT_CONSTANT_FORCE].supported = true;
+        effects[FF_CONSTANT_FORCE].info = *info;
+        effects[FF_CONSTANT_FORCE].supported = true;
     } else if (IsEqualGUID(info->guid, GUID_RampForce)) {
-        effects[JOY_EFFECT_RAMP_FORCE].info = *info;
-        effects[JOY_EFFECT_RAMP_FORCE].supported = true;
+        effects[FF_RAMP_FORCE].info = *info;
+        effects[FF_RAMP_FORCE].supported = true;
     } else if (IsEqualGUID(info->guid, GUID_Square)) {
-        effects[JOY_EFFECT_SQUARE].info = *info;
-        effects[JOY_EFFECT_SQUARE].supported = true;
+        effects[FF_SQUARE].info = *info;
+        effects[FF_SQUARE].supported = true;
     } else if (IsEqualGUID(info->guid, GUID_Sine)) {
-        effects[JOY_EFFECT_SINE].info = *info;
-        effects[JOY_EFFECT_SINE].supported = true;
+        effects[FF_SINE].info = *info;
+        effects[FF_SINE].supported = true;
     } else if (IsEqualGUID(info->guid, GUID_Triangle)) {
-        effects[JOY_EFFECT_TRIANGLE].info = *info;
-        effects[JOY_EFFECT_TRIANGLE].supported = true;
+        effects[FF_TRIANGLE].info = *info;
+        effects[FF_TRIANGLE].supported = true;
     } else if (IsEqualGUID(info->guid, GUID_SawtoothUp)) {
-        effects[JOY_EFFECT_SAWTOOTH_UP].info = *info;
-        effects[JOY_EFFECT_SAWTOOTH_UP].supported = true;
+        effects[FF_SAWTOOTH_UP].info = *info;
+        effects[FF_SAWTOOTH_UP].supported = true;
     } else if (IsEqualGUID(info->guid, GUID_SawtoothDown)) {
-        effects[JOY_EFFECT_SAWTOOTH_DOWN].info = *info;
-        effects[JOY_EFFECT_SAWTOOTH_DOWN].supported = true;
+        effects[FF_SAWTOOTH_DOWN].info = *info;
+        effects[FF_SAWTOOTH_DOWN].supported = true;
     } else if (IsEqualGUID(info->guid, GUID_Spring)) {
-        effects[JOY_EFFECT_SPRING].info = *info;
-        effects[JOY_EFFECT_SPRING].supported = true;
+        effects[FF_SPRING].info = *info;
+        effects[FF_SPRING].supported = true;
     } else if (IsEqualGUID(info->guid, GUID_Damper)) {
-        effects[JOY_EFFECT_DAMPER].info = *info;
-        effects[JOY_EFFECT_DAMPER].supported = true;
+        effects[FF_DAMPER].info = *info;
+        effects[FF_DAMPER].supported = true;
     } else if (IsEqualGUID(info->guid, GUID_Inertia)) {
-        effects[JOY_EFFECT_INERTIA].info = *info;
-        effects[JOY_EFFECT_INERTIA].supported = true;
+        effects[FF_INERTIA].info = *info;
+        effects[FF_INERTIA].supported = true;
     } else if (IsEqualGUID(info->guid, GUID_Friction)) {
-        effects[JOY_EFFECT_FRICTION].info = *info;
-        effects[JOY_EFFECT_FRICTION].supported = true;
+        effects[FF_FRICTION].info = *info;
+        effects[FF_FRICTION].supported = true;
     }
     return DIENUM_CONTINUE;
 }

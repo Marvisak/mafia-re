@@ -958,24 +958,24 @@ bool C_car::SetActualLevel(int level)
 // FUNCTION: GAME 0x41eb00
 void C_car::InitFFEffects()
 {
-    S_joy_condition condition[2];
-    ff_tires = ff_manager.CreateEffect(JOY_EFFECT_FRICTION, 0.0f, 0, 1.0f, 10, false);
+    S_condition condition[2];
+    ff_tires = ff_manager.CreateEffect(FF_FRICTION, 0.0f, 0, 1.0f, 10, false);
     memset(condition, 0, sizeof(condition));
-    condition[0].positive_coefficient = 0.0f;
-    condition[0].negative_coefficient = 0.0f;
+    condition[0].pos_coeff = 0.0f;
+    condition[0].neg_coeff = 0.0f;
     ff_manager.SetCondition(ff_tires, &condition[0], &condition[1]);
-    ff_steering = ff_manager.CreateEffect(JOY_EFFECT_SPRING, 0.0f, 0, 1.0f, 300, false);
+    ff_steering = ff_manager.CreateEffect(FF_SPRING, 0.0f, 0, 1.0f, 300, false);
     memset(condition, 0, sizeof(condition));
-    condition[0].positive_coefficient = 0.0f;
-    condition[0].negative_coefficient = 0.0f;
+    condition[0].pos_coeff = 0.0f;
+    condition[0].neg_coeff = 0.0f;
     ff_manager.SetCondition(ff_steering, &condition[0], &condition[1]);
-    ff_impact = ff_manager.CreateEffect(JOY_EFFECT_SQUARE, PI / 2, 300000, 1.0f, 201, false);
+    ff_impact = ff_manager.CreateEffect(FF_SQUARE, PI / 2, 300000, 1.0f, 201, false);
     ff_manager.SetPeriodicForce(ff_impact, 1.0f, 0.0f, 0, 90000);
     ff_manager.SetGain(ff_impact, 0.0f);
-    ff_road = ff_manager.CreateEffect(JOY_EFFECT_SINE, PI / 2, 0, 1.0f, 200, false);
+    ff_road = ff_manager.CreateEffect(FF_SINE, PI / 2, 0, 1.0f, 200, false);
     ff_manager.SetPeriodicForce(ff_road, 1.0f, 0.0f, 0, 100000);
     ff_manager.SetGain(ff_road, 0.0f);
-    ff_engine = ff_manager.CreateEffect(JOY_EFFECT_SINE, PI / 2, 0, 1.0f, 0, false);
+    ff_engine = ff_manager.CreateEffect(FF_SINE, PI / 2, 0, 1.0f, 0, false);
     ff_manager.SetPeriodicForce(ff_engine, 1.0f, 0.0f, 0, 140000);
     ff_manager.SetGain(ff_engine, 0.0f);
 }
@@ -1537,7 +1537,7 @@ void C_car::Update(uint time)
             load = load / (mass * gravity * 1.1f);
             if (load > 1.0f)
                 load = 1.0f;
-            S_joy_condition cond[2];
+            S_condition cond[2];
             memset(cond, 0, sizeof(cond));
             // the tires
             if (ff_tires_time > 230) {
@@ -1549,15 +1549,15 @@ void C_car::Update(uint time)
                 if (fabs(ff_last_tires - grip) > 0.05 || (grip == 0.0f && ff_last_tires > 0.0f)) {
                     ff_last_tires = grip;
                     cond[0].offset = 0.0f;
-                    cond[0].positive_coefficient = grip;
-                    cond[0].negative_coefficient = grip;
-                    cond[0].positive_saturation = 1.0f;
-                    cond[0].negative_saturation = 1.0f;
+                    cond[0].pos_coeff = grip;
+                    cond[0].neg_coeff = grip;
+                    cond[0].pos_sat = 1.0f;
+                    cond[0].neg_sat = 1.0f;
                     cond[1].offset = 0.0f;
-                    cond[1].positive_coefficient = 0.0f;
-                    cond[1].negative_coefficient = 0.0f;
-                    cond[1].positive_saturation = 1.0f;
-                    cond[1].negative_saturation = 1.0f;
+                    cond[1].pos_coeff = 0.0f;
+                    cond[1].neg_coeff = 0.0f;
+                    cond[1].pos_sat = 1.0f;
+                    cond[1].neg_sat = 1.0f;
                     ff_manager.SetCondition(ff_tires, &cond[0], &cond[1]);
                 }
                 if (!ff_manager.GetEffect(ff_tires)->IsPlaying())
@@ -1583,15 +1583,15 @@ void C_car::Update(uint time)
                     if (force > 0.1f || ff_last_steering_force > 0.1f) {
                         memset(cond, 0, sizeof(cond));
                         cond[0].offset = offset;
-                        cond[0].positive_coefficient = force;
-                        cond[0].negative_coefficient = force;
-                        cond[0].positive_saturation = 1.0f;
-                        cond[0].negative_saturation = 1.0f;
+                        cond[0].pos_coeff = force;
+                        cond[0].neg_coeff = force;
+                        cond[0].pos_sat = 1.0f;
+                        cond[0].neg_sat = 1.0f;
                         cond[1].offset = 0.0f;
-                        cond[1].positive_coefficient = force;
-                        cond[1].negative_coefficient = force;
-                        cond[1].positive_saturation = 1.0f;
-                        cond[1].negative_saturation = 1.0f;
+                        cond[1].pos_coeff = force;
+                        cond[1].neg_coeff = force;
+                        cond[1].pos_sat = 1.0f;
+                        cond[1].neg_sat = 1.0f;
                         ff_manager.SetCondition(ff_steering, &cond[0], &cond[1]);
                     }
                     ff_last_steering_force = force;

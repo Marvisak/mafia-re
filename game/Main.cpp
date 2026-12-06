@@ -133,7 +133,7 @@ C_I3D_anim_cache anim_cache;
 C_controls controls;
 // The joysticks InitJoy found (PS2's is a vector<C_Joy *>)
 // GLOBAL: GAME 0x647c1c
-std::vector<IJoy *> joy;
+std::vector<C_Joy *> joy;
 // CHANGE_MISSION's (PS2 names). The two vectors' empty dynamic initializers are the original's two before
 // ff_manager's (0x5bd540, 0x5bd560).
 // GLOBAL: GAME 0x647ba0
@@ -163,7 +163,7 @@ ISND_driver *isound;
 IGraph *igraph;
 // The name is ours
 // GLOBAL: GAME 0x647f24
-IJoyBase *joy_base;
+C_JoyBase *joy_base;
 // PS2's is initialized data
 // GLOBAL: GAME 0x647f28
 C_actor *NewMissionActors[2] = {NULL, NULL};
@@ -192,10 +192,10 @@ void InitJoy(HINSTANCE hinstance)
 {
     if (!CreateJoyBase(&joy_base, hinstance, igraph->GetMainHWND(), NULL, 0))
         return;
-    int count = joy_base->NumDevices();
+    int count = joy_base->GetDeviceCount();
     for (int i = 0; i < count; i++)
     {
-        IJoy *j;
+        C_Joy *j;
         if (!joy_base->CreateJoy(&j, i, JOY_BACKGROUND))
             j->SetAxisMode(JOY_Y, JOY_AXIS_INVERT);
         joy.push_back(j);

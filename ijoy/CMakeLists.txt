@@ -21,6 +21,9 @@ if (MSVC_VERSION EQUAL 1200)
     # Original compile flags (/O2 comes from cmake/vc6-flags.cmake)
     # /ML - static single-threaded CRT (LIBC.LIB): no TLS functions among the imports
     # /GX - C++ exception handling: the constructors' unwind funclets
+    # /YX - automatic precompiled headers, the default of a VC6 project (tools/autopch.py, the launcher below): it
+    #       puts the out-of-line copy of IJoyBase's destructor after C_joy_base::GetAxisInfo, where a compile without
+    #       it has the copy after the first function that needs it (ijoy.cpp's includes say what it depends on)
     target_compile_options(ijoy PRIVATE /ML /GX)
 
     # Built with the original Visual C++ 6.0 release, apart from the Processor Pack's back end (C2.DLL 13.00.9044,
@@ -28,13 +31,14 @@ if (MSVC_VERSION EQUAL 1200)
     # bytes, where SP5's aligns those of 0x40 bytes and more to 8, which moves IJoy's .rdata, .data and import table.
     # The release's front end works with the Processor Pack's back end (SP5's with the release's back end doesn't
     # compile), and the driver makes no difference (SP5's CL.EXE gives the same file). The launcher runs CL.EXE from a
-    # directory with the release's driver and front end and the Processor Pack's back end, copied here.
+    # directory with the release's driver and front end and the Processor Pack's back end, copied here; autopch.py
+    # before it adds /YX.
     set(ijoy_cl "${CMAKE_CURRENT_BINARY_DIR}/cl")
     file(COPY "${CMAKE_SOURCE_DIR}/3rdparty/msvc600/VC98/Bin/CL.EXE" "${CMAKE_SOURCE_DIR}/3rdparty/msvc600/VC98/Bin/C1XX.DLL"
         "${CMAKE_SOURCE_DIR}/3rdparty/msvc600/VC98/Bin/MSPDB60.DLL"
         "${CMAKE_SOURCE_DIR}/3rdparty/msvc600_sp5_vcpp/VC98/Bin/c2.dll" DESTINATION "${ijoy_cl}")
     set_target_properties(ijoy PROPERTIES
-        CXX_COMPILER_LAUNCHER "${MAFIA_PYTHON};${CMAKE_SOURCE_DIR}/tools/clswap.py;${ijoy_cl}")
+        CXX_COMPILER_LAUNCHER "${MAFIA_PYTHON};${CMAKE_SOURCE_DIR}/tools/autopch.py;${MAFIA_PYTHON};${CMAKE_SOURCE_DIR}/tools/clswap.py;${ijoy_cl}")
 
     # The release's linker too: the Rich header has LINK 6.00.8168 and LIBC.LIB objects of build 8168. LINKER_TYPE
     # gives this target its own linker (CMake 3.29, hence the minimum: an older CMake ignores it and links with SP5's),

@@ -14,8 +14,8 @@
 class C_ff_manager
 {
 public:
-    // What an effect keeps for IJoyEffect::SetEnvelope (the name is a guess: the effect's only parameters IJoy takes that
-    // it has no other member for); nothing sets it but its constructor
+    // What an effect keeps for C_FF_effect::SetEnvelope (the name is a guess: the effect's only parameters IJoy takes
+    // that it has no other member for); nothing sets it but its constructor
     struct S_envelope
     {
         float attack_level;             // 0x0
@@ -32,16 +32,16 @@ public:
     struct S_effect
     {
         S_envelope envelope;            // 0x4
-        int type;                       // 0x14, JOY_EFFECT_*: JOY_EFFECT_NONE where a kind's constructor refused it
+        int type;                       // 0x14, FF_*: FF_NONE where a kind's constructor refused it
         float direction;                // 0x18
         float gain;                     // 0x1c
         uint duration;                  // 0x20, in microseconds, 0 for endless: only an endless effect waits
         uint priority;                  // 0x24: a started effect of a lower one gives way
         bool human;                     // 0x28, whose joystick: the human's (true) or the car's
         bool waiting;                   // 0x29, set where it couldn't start, for StartWaiting
-        IJoy *joy;                      // 0x2c, the joystick that created effect
+        C_Joy *joy;                     // 0x2c, the joystick that created effect
         int id;                         // 0x30, which the manager's functions take
-        IJoyEffect *effect;             // 0x34, NULL if the joystick couldn't create it
+        C_FF_effect *effect;            // 0x34, NULL if the joystick couldn't create it
 
         S_effect(int type, float direction, uint duration, float gain, uint priority, bool human);
 
@@ -60,21 +60,21 @@ public:
         }
     };
 
-    // JOY_EFFECT_CONSTANT_FORCE
+    // FF_CONSTANT_FORCE
     // VTABLE: GAME 0x623d68
     struct S_constant_effect: public S_effect
     {
         float magnitude;                // 0x38
 
         S_constant_effect(float direction, uint duration, float gain, ushort priority, bool human):
-            S_effect(JOY_EFFECT_CONSTANT_FORCE, direction, duration, gain, priority, human)
+            S_effect(FF_CONSTANT_FORCE, direction, duration, gain, priority, human)
         {
             magnitude = 0.0f;
         }
         void Update();
     };
 
-    // JOY_EFFECT_RAMP_FORCE
+    // FF_RAMP_FORCE
     // VTABLE: GAME 0x623d64
     struct S_ramp_effect: public S_effect
     {
@@ -82,7 +82,7 @@ public:
         float end;                      // 0x3c
 
         S_ramp_effect(float direction, uint duration, float gain, ushort priority, bool human):
-            S_effect(JOY_EFFECT_RAMP_FORCE, direction, duration, gain, priority, human)
+            S_effect(FF_RAMP_FORCE, direction, duration, gain, priority, human)
         {
             start = 0.0f;
             end = 0.0f;
@@ -90,7 +90,7 @@ public:
         void Update();
     };
 
-    // JOY_EFFECT_SQUARE to JOY_EFFECT_SAWTOOTH_DOWN
+    // FF_SQUARE to FF_SAWTOOTH_DOWN
     // VTABLE: GAME 0x623d5c
     struct S_periodic_effect: public S_effect
     {
@@ -103,12 +103,12 @@ public:
         void Update();
     };
 
-    // JOY_EFFECT_SPRING to JOY_EFFECT_FRICTION
+    // FF_SPRING to FF_FRICTION
     // VTABLE: GAME 0x623d60
     struct S_condition_effect: public S_effect
     {
-        S_joy_condition *condition_0;   // 0x38, SetCondition's copies
-        S_joy_condition *condition_1;   // 0x3c
+        S_condition *condition_0;       // 0x38, SetCondition's copies
+        S_condition *condition_1;       // 0x3c
 
         S_condition_effect(int type, float direction, uint duration, float gain, ushort priority, bool human):
             S_effect(type, direction, duration, gain, priority, human)
@@ -140,7 +140,7 @@ public:
     // PS2 names: what C_game's Init and Done call
     void GameInit();
     void GameDone();
-    // An effect of the type, JOY_EFFECT_*, on the joystick of the human's controls or the car's: its id (the names are
+    // An effect of the type, FF_*, on the joystick of the human's controls or the car's: its id (the names are
     // ours, as C_human::InitFFEffects shows them; the duration in microseconds)
     int CreateEffect(int type, float direction, uint duration, float gain, ushort priority, bool human);
     // The effect of the id, started or not, NULL for none (the name is ours)
@@ -150,7 +150,7 @@ public:
     void SetConstantForce(int id, float magnitude);
     void SetRampForce(int id, float start, float end);
     void SetPeriodicForce(int id, float magnitude, float offset, float invert, uint period);
-    void SetCondition(int id, const S_joy_condition *condition_0, const S_joy_condition *condition_1);
+    void SetCondition(int id, const S_condition *condition_0, const S_condition *condition_1);
     // The effect's gain, direction and duration (in microseconds), set on its joystick effect (the names are ours)
     void SetGain(int id, float gain);
     void SetDirection(int id, float direction);

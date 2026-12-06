@@ -8,22 +8,40 @@
 #include <dinput.h>
 #include <types.h>
 
-// No build has symbols for IJoy: the PS2 and Xbox builds don't use DirectInput. All names in this file are guesses,
-// the interfaces' from the DLL's strings ("JoyBase", "Joy", "Effect") and the export, the methods' from what they do.
+// No build has symbols for IJoy (the PS2 and Xbox builds don't use DirectInput), but two sources have names. PS2's
+// game code keeps its joysticks in a vector<C_Joy *>. H&D Deluxe's source has the client code of an earlier version
+// of the library, compiled out: CreateJoyBase; C_JoyBase with GetDeviceCount and CreateJoy; C_Joy with SetDeadZone,
+// Update, GetState, GetInfoStruct, GetButtonsState, GetAxisState, GetPOVState, GetButtonName, GetAxisName, GetPOVName
+// and CreateEffect; C_FF_effect with SetEffect, SetCondition, UpdateEffect and Play; S_joy_state with x, buttons, pov
+// and pov_centered; S_joy_info's three counts; S_condition's members; JOY_X to JOY_RZ and FF_SPRING. Those names are
+// the original's. Every other name here is a guess made after them, the methods' from what they do; which of the five
+// update methods was UpdateEffect is one too (the one called where H&D calls it, after SetEffect and SetCondition).
 // The methods are declared in vtable order.
 
-class IJoy;
-class IJoyEffect;
+class C_Joy;
+class C_FF_effect;
 
-// What GetDeviceInfo and IJoy::GetInfo return
-struct S_joy_device_info {
+// What C_JoyBase::GetInfoStruct and C_Joy::GetInfoStruct return
+struct S_joy_info {
     const char *name;           // DIDEVICEINSTANCE::tszInstanceName
     const char *product;        // DIDEVICEINSTANCE::tszProductName
-    int num_axes;
-    int num_buttons;
-    int num_povs;
+    int axis_count;
+    int buttons_count;
+    int POVs_count;
     bool force_feedback;
-    int type;                   // GET_DIDEVICE_SUBTYPE (DIDEVTYPEJOYSTICK_*), 0 if unknown
+    int type;                   // JOY_TYPE_*
+};
+
+// S_joy_info::type: DirectInput's joystick subtypes (DIDEVTYPEJOYSTICK_*, with the same values)
+enum {
+    JOY_TYPE_NONE = 0,          // none of them
+    JOY_TYPE_UNKNOWN = 1,
+    JOY_TYPE_TRADITIONAL = 2,
+    JOY_TYPE_FLIGHTSTICK = 3,
+    JOY_TYPE_GAMEPAD = 4,
+    JOY_TYPE_RUDDER = 5,
+    JOY_TYPE_WHEEL = 6,
+    JOY_TYPE_HEADTRACKER = 7,
 };
 
 // What GetAxisInfo returns
@@ -42,7 +60,7 @@ enum {
     JOY_ASPECT_VELOCITY = 4,
 };
 
-// The axes IJoy's methods take, in DIJOYSTATE2's order, JOY_SLIDER1 the last
+// The axes C_Joy's methods take, in DIJOYSTATE2's order, JOY_SLIDER1 the last
 enum {
     JOY_X,
     JOY_Y,
@@ -55,18 +73,23 @@ enum {
     JOY_NUM_AXES,
 };
 
-// The state IJoy::Update computes. The axes are scaled to -1..1 (0..1 with JOY_AXIS_POSITIVE), the POVs are angles
+enum {
+    JOY_NUM_POVS = 4,
+    JOY_NUM_BUTTONS = 128,
+};
+
+// The state C_Joy::Update computes. The axes are scaled to -1..1 (0..1 with JOY_AXIS_POSITIVE), the POVs are angles
 // in radians.
 struct S_joy_state {
     float x, y, z;
     float rx, ry, rz;
     float slider[2];
-    float pov[4];
-    bool pov_centered[4];
-    uint buttons[4];            // one bit per button, 32 in each
+    float pov[JOY_NUM_POVS];
+    bool pov_centered[JOY_NUM_POVS];
+    uint buttons[JOY_NUM_BUTTONS / 32]; // one bit per button
 };
 
-// IJoy::SetAxisMode
+// C_Joy::SetAxisMode
 enum {
     JOY_AXIS_RELATIVE = 1,      // the change since the last update
     JOY_AXIS_INVERT = 2,
@@ -75,12 +98,12 @@ enum {
     JOY_AXIS_MODES = 0xf,       // all of them: SetAxisMode refuses other bits, GetAxisMode returns these
 };
 
-// IJoy::Update
+// C_Joy::Update
 enum {
     JOY_UPDATE_RESET = 1,       // a device that can't be read reports nothing pressed
 };
 
-// IJoy::GetFFState
+// C_Joy::GetFFState
 enum {
     JOY_FF_ACTUATORS_OFF = 0x1,
     JOY_FF_ACTUATORS_ON = 0x2,
@@ -96,7 +119,7 @@ enum {
     JOY_FF_USER_SWITCH_ON = 0x800,
 };
 
-// IJoy::SendFFCommand, in alphabetical order like the DISFFC_* flags they stand for
+// C_Joy::SendFFCommand, in alphabetical order like the DISFFC_* flags they stand for
 enum {
     JOY_FF_CONTINUE = 1,
     JOY_FF_PAUSE = 2,
@@ -108,23 +131,23 @@ enum {
 
 // The effect types, in the order of the effect table IJoy fills from EnumEffects
 enum {
-    JOY_EFFECT_CONSTANT_FORCE,
-    JOY_EFFECT_RAMP_FORCE,
-    JOY_EFFECT_SQUARE,
-    JOY_EFFECT_SINE,
-    JOY_EFFECT_TRIANGLE,
-    JOY_EFFECT_SAWTOOTH_UP,
-    JOY_EFFECT_SAWTOOTH_DOWN,
-    JOY_EFFECT_SPRING,
-    JOY_EFFECT_DAMPER,
-    JOY_EFFECT_INERTIA,
-    JOY_EFFECT_FRICTION,
-    JOY_EFFECT_FILE,            // the effects of a .ffe file
-    JOY_EFFECT_NONE,
-    JOY_NUM_EFFECT_TYPES = JOY_EFFECT_FILE,
+    FF_CONSTANT_FORCE,
+    FF_RAMP_FORCE,
+    FF_SQUARE,
+    FF_SINE,
+    FF_TRIANGLE,
+    FF_SAWTOOTH_UP,
+    FF_SAWTOOTH_DOWN,
+    FF_SPRING,
+    FF_DAMPER,
+    FF_INERTIA,
+    FF_FRICTION,
+    FF_FILE,                    // the effects of a .ffe file
+    FF_NONE,
+    FF_NUM_TYPES = FF_FILE,
 };
 
-// What IJoyEffect::GetEffectCaps returns
+// What C_FF_effect::GetEffectCaps returns
 struct S_joy_effect_caps {
     bool supported;
     bool dead_band;             // DIEFT_DEADBAND
@@ -143,50 +166,50 @@ struct S_joy_effect_caps {
     bool dynamic_type_specific;
 };
 
-// IJoyEffect::SetCondition, the fields of DICONDITION scaled to -1..1 (the saturations and the dead band to 0..1)
-struct S_joy_condition {
+// C_FF_effect::SetCondition, the fields of DICONDITION scaled to -1..1 (the saturations and the dead band to 0..1)
+struct S_condition {
     float offset;
-    float positive_coefficient;
-    float negative_coefficient;
-    float positive_saturation;
-    float negative_saturation;
+    float pos_coeff;
+    float neg_coeff;
+    float pos_sat;
+    float neg_sat;
     float dead_band;
 };
 
-// IJoyEffect::GetStatus
+// C_FF_effect::GetStatus
 enum {
-    JOY_EFFECT_PLAYING = 1,
-    JOY_EFFECT_EMULATED = 2,
+    FF_STATUS_PLAYING = 1,
+    FF_STATUS_EMULATED = 2,
 };
 
-// IJoyBase::CreateJoy's flags
+// C_JoyBase::CreateJoy's flags
 enum {
     JOY_BACKGROUND = 1,         // DISCL_BACKGROUND: the device is read while the window is inactive too
 };
 
 // VTABLE: IJOY 0x1000d0d0
-class IJoyBase {
+class C_JoyBase {
 public:
-    IJoyBase();
-    virtual ~IJoyBase();
+    // FUNCTION: IJOY 0x10001770
+    virtual ~C_JoyBase() {}
     virtual uint AddRef() = 0;
     virtual uint Release() = 0;
     virtual const char *GetAxisName(int device, int axis) = 0;
     virtual bool GetAxisInfo(int device, int axis, S_joy_axis_info *info) = 0;
     virtual const char *GetButtonName(int device, int button) = 0;
-    virtual int NumDevices() = 0;
+    virtual int GetDeviceCount() = 0;
     virtual IDirectInput7A *GetDirectInput() = 0;
-    virtual bool GetDeviceInfo(S_joy_device_info *info, int device) = 0;
+    virtual bool GetInfoStruct(S_joy_info *info, int device) = 0;
     virtual const char *GetPOVName(int device, int pov) = 0;
     virtual bool RunControlPanel() = 0;
-    virtual bool CreateJoy(IJoy **joy, int device, uint flags) = 0;
+    virtual bool CreateJoy(C_Joy **joy, int device, uint flags) = 0;
 };
 
 // VTABLE: IJOY 0x1000d1c0
-class IJoy {
+class C_Joy {
 public:
     // FUNCTION: IJOY 0x100023a0
-    virtual ~IJoy() {}
+    virtual ~C_Joy() {}
     virtual uint AddRef() = 0;
     virtual uint Release() = 0;
     virtual float GetDeadZone(int axis) = 0;
@@ -199,12 +222,12 @@ public:
     virtual bool SetDISaturation(int axis, float saturation) = 0;
     virtual uint GetAxisMode(int axis) = 0;
     virtual bool SetAxisMode(int axis, uint mode) = 0;
-    virtual float GetAxis(int axis) = 0;
+    virtual float GetAxisState(int axis) = 0;
     virtual bool IsButtonDown(int button) = 0;
     virtual bool IsButtonPressed(int button) = 0;
-    virtual uint GetButtons(int group) = 0;
+    virtual uint GetButtonsState(int group) = 0;
     virtual uint GetButtonsPressed(int group) = 0;
-    virtual bool GetPOV(float *angle, int pov) = 0;
+    virtual bool GetPOVState(float *angle, int pov) = 0;
     virtual bool GetPOVChanged(float *angle, int pov) = 0;
     virtual bool GetState(S_joy_state *state) = 0;
     virtual bool GetStateChanges(S_joy_state *state) = 0;
@@ -212,7 +235,7 @@ public:
     virtual const char *GetAxisName(int axis) = 0;
     virtual bool GetAxisInfo(int axis, S_joy_axis_info *info) = 0;
     virtual const char *GetButtonName(int button) = 0;
-    virtual bool GetInfo(S_joy_device_info *info) = 0;
+    virtual bool GetInfoStruct(S_joy_info *info) = 0;
     virtual const char *GetPOVName(int pov) = 0;
     virtual bool RunControlPanel() = 0;
     virtual bool SetAutoCenter(bool on) = 0;
@@ -220,36 +243,35 @@ public:
     virtual bool SetGain(float gain) = 0;
     virtual bool GetFFState(uint *state) = 0;
     virtual bool SendFFCommand(int command) = 0;
-    virtual bool CreateEffect(IJoyEffect **effect) = 0;
+    virtual bool CreateEffect(C_FF_effect **effect) = 0;
 };
 
 // VTABLE: IJOY 0x1000d2d4
-class IJoyEffect {
+class C_FF_effect {
 public:
     // FUNCTION: IJOY 0x100045a0
-    virtual ~IJoyEffect() {}
+    virtual ~C_FF_effect() {}
     virtual uint AddRef() = 0;
     virtual uint Release() = 0;
-    virtual bool Start(uint iterations, bool solo) = 0;
+    virtual bool Play(uint iterations, bool solo) = 0;
     virtual bool Stop(bool unload) = 0;
-    virtual bool SetType(int type, float direction, uint duration, float gain, const char *file_name,
+    virtual bool SetEffect(int type, float direction, uint duration, float gain, const char *file_name,
         const void *data) = 0;
     virtual bool SetAxes(int num_axes, const uchar *axes) = 0;
     virtual bool SetGain(float gain, bool update) = 0;
-    virtual bool ApplyGain() = 0;
+    virtual bool UpdateGain() = 0;
     virtual bool SetDirection(float direction, bool update) = 0;
-    virtual bool ApplyDirection() = 0;
+    virtual bool UpdateDirection() = 0;
     virtual bool SetDuration(uint duration, bool update) = 0;
-    virtual bool ApplyDuration() = 0;
+    virtual bool UpdateDuration() = 0;
     virtual bool SetEnvelope(float attack_level, uint attack_time, float fade_level, uint fade_time,
         bool update) = 0;
-    virtual bool ApplyEnvelope() = 0;
+    virtual bool UpdateEnvelope() = 0;
     virtual bool SetConstantForce(float magnitude, bool update) = 0;
     virtual bool SetRampForce(float start, float end, bool update) = 0;
     virtual bool SetPeriodic(float magnitude, float offset, float invert, uint period, bool update) = 0;
-    virtual bool SetCondition(const S_joy_condition *condition_0, const S_joy_condition *condition_1,
-        bool update) = 0;
-    virtual bool ApplyTypeSpecific() = 0;
+    virtual bool SetCondition(const S_condition *condition_0, const S_condition *condition_1, bool update) = 0;
+    virtual bool UpdateEffect() = 0;
     virtual bool GetEffectCaps(S_joy_effect_caps *caps, int type) = 0;
     virtual int GetType() = 0;
     virtual bool GetStatus(uint *status) = 0;
@@ -262,7 +284,7 @@ enum {
 
 // hinstance and hwnd must not be NULL. direct_input is a DirectInput object to share (it gets an AddRef), or NULL to
 // have the JoyBase create its own. flags are JOY_BASE_*.
-extern "C" bool EXPORT CreateJoyBase(IJoyBase **joy_base, HINSTANCE hinstance, HWND hwnd, IDirectInput7A *direct_input,
+extern "C" bool EXPORT CreateJoyBase(C_JoyBase **joy_base, HINSTANCE hinstance, HWND hwnd, IDirectInput7A *direct_input,
     uint flags);
 
 // The game links the import library as a default library, which its first object asks for after the C++ library: the
