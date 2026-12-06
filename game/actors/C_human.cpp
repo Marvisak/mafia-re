@@ -1300,7 +1300,6 @@ bool C_human::Init(I3D_frame *frm)
         target_e->SetOn(false);
     if (target_n)
         target_n->SetOn(false);
-    // STRING: GAME 0x632444
     base_frame = frame->FindChildFrame("base", ENUMF_ALL);
     return true;
 }
@@ -3052,7 +3051,6 @@ void C_human::ShiftAnimation(int note)
     anim_cache.Create(name, &as, NULL, NULL);
     if (!as)
         return;
-    // STRING: GAME 0x63244c
     int link = as->GetAnimIndex("notify");
     int num = as->NumNoteKeys(link, NULL);
     for (int i = 0; i < num; i++) {

@@ -3140,7 +3140,6 @@ void C_traffic_car::GameInit()
                 if (pools[i][j].car->GetNumSeats() > 1)
                 {
                     pools[i][j].passenger_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-                    // STRING: GAME 0x634990
                     if (model_cache.Open(pools[i][j].passenger_model, "pol11.i3d", 0, NULL, NULL, NULL) == I3D_OK)
                     {
                         C_actor::DebustizeFrame(pools[i][j].passenger_model);

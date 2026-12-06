@@ -233,3 +233,8 @@ public:
 
 // TEMPLATE: GAME 0x4bc300
 // ?copy@std@@YIPAUS_LOCKCROSS@@PAU2@00@Z
+
+// The guard the destructors of C_trf_c.cpp's static vectors test and set, a bit each, as our PDB names it: the name
+// holds while no other file has a $S72
+// GLOBAL: GAME 0x63d864
+// $S72

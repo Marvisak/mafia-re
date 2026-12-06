@@ -390,3 +390,8 @@ public:
 
 // SYNTHETIC: GAME 0x44c660
 // C_don_ocas::`scalar deleting destructor'
+
+// The guard the destructors of C_person_traffic.cpp's static vectors test and set, a bit each, as our PDB names it:
+// the name holds while no other file has a $S71
+// GLOBAL: GAME 0x63d760
+// $S71

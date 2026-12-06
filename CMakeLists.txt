@@ -71,7 +71,9 @@ if (NOT MSVC_VERSION EQUAL 1500)
 endif()
 add_subdirectory(setup)
 
-# reccmp reads the recompiled binaries and their PDBs from reccmp-build.yml in the build directory
+# reccmp reads the recompiled binaries and their PDBs from reccmp-build.yml in the build directory. Each tree's file
+# also names the targets the other toolchain's tree builds (build/vs2008, build/vc6-pdb), where they are: reccmp warns
+# about a project target the file lacks, and every target then compares from either tree.
 if (MSVC_VERSION EQUAL 1200 AND CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
     file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/reccmp-build.yml" CONTENT
 "project: ${CMAKE_SOURCE_DIR}
@@ -103,6 +105,9 @@ targets:
   GAME:
     path: $<TARGET_FILE:game>
     pdb: $<TARGET_PDB_FILE:game>
+  SETUPSTEAM:
+    path: ${CMAKE_SOURCE_DIR}/build/vs2008/setup/setup.exe
+    pdb: ${CMAKE_SOURCE_DIR}/build/vs2008/setup/setup.pdb
 ")
 elseif (MSVC_VERSION EQUAL 1500)
     file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/reccmp-build.yml" CONTENT
@@ -111,5 +116,32 @@ targets:
   SETUPSTEAM:
     path: $<TARGET_FILE:setup>
     pdb: $<TARGET_PDB_FILE:setup>
+  RWDATA:
+    path: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/rw_data/rw_data.dll
+    pdb: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/rw_data/rw_data.pdb
+  SETUP:
+    path: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/setup/setup.exe
+    pdb: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/setup/setup.pdb
+  SETUP10:
+    path: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/setup_1_0/setup.exe
+    pdb: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/setup_1_0/setup.pdb
+  SETUPCZ:
+    path: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/setup_czech/setup.exe
+    pdb: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/setup_czech/setup.pdb
+  SETUPPL:
+    path: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/setup_polish/setup.exe
+    pdb: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/setup_polish/setup.pdb
+  IJOY:
+    path: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/ijoy/IJoy.dll
+    pdb: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/ijoy/IJoy.pdb
+  LS3DF:
+    path: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/ls3df/LS3DF.dll
+    pdb: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/ls3df/LS3DF.pdb
+  LS3DF11:
+    path: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/ls3df_1_1/LS3DF.dll
+    pdb: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/ls3df_1_1/LS3DF.pdb
+  GAME:
+    path: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/game/Game.exe
+    pdb: ${CMAKE_SOURCE_DIR}/build/vc6-pdb/game/Game.pdb
 ")
 endif()
