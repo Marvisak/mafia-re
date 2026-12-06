@@ -22,14 +22,14 @@
 class C_multithrerad_protection
 {
 public:
+    // Public for the two exits that leave it through the API (dtaWrite's and dtaOpenWrite's comments say why)
     CRITICAL_SECTION section;
 
     C_multithrerad_protection();
     ~C_multithrerad_protection();
 
-    // Guessed names: the PS2 build inlines both, the Xbox build has no names. H&D Deluxe's source (the Insanity engine,
-    // whose dta reader has no locking at all) has no such wrapper: its network code, base library and log class call
-    // the critical-section functions directly, as a few exits here do (dtaWrite, dtaOpenWrite: their comments say why).
+    // The names are guesses: the PS2 and Xbox builds inline both. H&D Deluxe's source (the Insanity engine, whose dta
+    // reader has no locking) has no such wrapper: its other code calls the critical-section functions directly.
     void Lock()
     {
         EnterCriticalSection(&section);
@@ -84,12 +84,14 @@ private:
 // UnlockPack decrypts the file table with the game's key xored with this
 #define DTA_KEY_MASK (((ulong)0x34985762 << 32) | 0x39475694)
 
+// An archive's header, after its magic. The names of what rw_data doesn't read are guesses from the game's own
+// archives, here and in S_FILEHEADER.
 struct S_DTAHEADER
 {
     uint file_count;
     uint file_table_offset;
     uint file_table_size;
-    uint unk;
+    uint checksum; // the sum of the 12 bytes before it, less file_table_offset + 1; nothing checks it
 };
 
 // How much of each file's name the file table keeps: its last characters (OpenFromDTA compares those, then the full
@@ -113,15 +115,16 @@ struct S_FILES_IN
     char file_name[DTA_TABLE_NAME_LENGTH];
 };
 
+// A file's header, with the file's whole name after it and then its blocks
 struct S_FILEHEADER
 {
-    uint unk1;
-    uint unk2;
-    ulong timestamp;
+    uint record_size;       // of the header, the name and the blocks with their size dwords: the next header follows
+    uint attributes;        // the packed file's: FILE_ATTRIBUTE_ARCHIVE, on some FILE_ATTRIBUTE_READONLY too
+    FILETIME timestamp;     // the packed file's last write time, as GetFileTime gives a loose file's (dtaGetTime)
     uint size;
     uint block_count;
-    uint name_length_flags; // DTA_NAME_LENGTH_MASK, DTA_ENCRYPTED
-    uint unk3;
+    uint name_length_flags; // DTA_NAME_LENGTH_MASK, DTA_ENCRYPTED; the high word differs with every file
+    uint unknown_1c;        // 0x78 in most files, elsewhere values like addresses: probably never set by the packer
 };
 
 // S_FILEHEADER::name_length_flags
@@ -132,11 +135,20 @@ struct S_FILEHEADER
 // holds its compressed size in the low word and the previous block's in the high word, and each starting with its
 // type byte. The names are guesses.
 #define DTA_BLOCK_SIZE 0x8000
-#define DTA_BLOCK_SHIFT 15              // 1 << DTA_BLOCK_SHIFT == DTA_BLOCK_SIZE
 #define DTA_BLOCK_HEADER_SIZE 4         // the dword with the sizes
+#define DTA_COMPRESSED_SIZE_MASK 0xFFFF
+#define DTA_PREVIOUS_SIZE_SHIFT 16
 // The block types; any other is stored as it is
 #define DTA_BLOCK_COMPRESSED 1          // Decompression
-#define DTA_BLOCK_WAV 8                 // and up, in steps of 4 to 32: DPCM sound with a WAV header first (WavDecompression)
+#define DTA_BLOCK_WAV 8                 // and up, in steps of 4 to 32: DPCM sound, the file's WAV header before the
+                                        // first block's samples (WavDecompression)
+
+// wav_table has a table of steps for each of the sound block types. A sample's byte is an index into the table and
+// the step's sign.
+#define DPCM_TABLE_COUNT 7
+#define DPCM_TABLE_SIZE 128
+#define DPCM_INDEX_MASK 0x7F
+#define DPCM_SIGN 0x80
 
 struct S_HANDLE
 {
@@ -175,7 +187,7 @@ struct S_FILEHANDLE
 {
     HANDLE file;
     uint flags;
-    ulong timestamp;
+    FILETIME timestamp;
     uint size;
     uint data_offset;
     uint block_start_file_pointer;
@@ -199,6 +211,10 @@ struct S_FILEHANDLE
 #define DTA_WRITE 0x2
 #define DTA_BUFFER 0x4
 #define DTA_FAILED_WRITING_TO_BUFFER 0x80
+
+// A DTA_FILE_BUFFER file is written into a temporary file next to it, which dtaClose renames (the names are guesses)
+#define DTA_TMP_EXTENSION ".tmp"
+#define DTA_WRITE_NAME_LENGTH 512       // dtaOpenWrite's and dtaClose's buffers for the two names
 
 // VTABLE: RWDATA 0x1000b0f8
 class C_rw_data_inter : public C_rw_data

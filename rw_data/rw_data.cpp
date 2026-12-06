@@ -1,4 +1,4 @@
-// The whole DLL is a single translation unit (PS2: __sinit_rw_data.cpp), the functions are in the same order as in the binary.
+// The whole DLL is a single translation unit (PS2: __sinit_rw_data.cpp), its functions in the binary's order.
 // The binary was compiled with /Gz, so every free function is __stdcall.
 #include "rw_data_inter.h"
 
@@ -28,13 +28,13 @@ C_leak_detector C_l_d;
 // GLOBAL: RWDATA 0x1000ec98
 uchar unreferenced_buffer[0x4000];
 
-static int __stdcall OpenFromDTA(const char *file_name);
-// Not static: both are global symbols in the PS2 build, unlike OpenFromDTA
-int __stdcall WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER *wav_header);
-void __stdcall DeCrypt(uchar *buffer, uint len, __int64 key);
-static inline int OpenFromFileSystem(const char *file_name);
-static inline int GetFirstIndex(int handle_index, uint hash);
-static inline int Decompression(uchar *buffer, uchar *dest, uint len);
+// None is static: all six are global symbols in the PS2 build, which has the inline ones out of line
+int OpenFromDTA(const char *file_name);
+int WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER *wav_header);
+void DeCrypt(uchar *buffer, uint len, __int64 key);
+inline int OpenFromFileSystem(const char *file_name);
+inline int GetFirstIndex(int handle_index, uint hash);
+inline int Decompression(uchar *buffer, uchar *dest, uint len);
 
 // FUNCTION: RWDATA 0x10001170
 LPC_rw_data EXPORT dtaCreate(const char *file_name)
@@ -56,7 +56,7 @@ LPC_rw_data EXPORT dtaCreate(const char *file_name)
     return NULL;
 }
 
-// Opens the dta file and saves it
+// Opens the archive and adds it to v_handle; is_valid tells dtaCreate whether it did
 // FUNCTION: RWDATA 0x100011e0
 C_rw_data_inter::C_rw_data_inter(const char *file_name, bool &is_valid)
 {
@@ -70,7 +70,7 @@ C_rw_data_inter::C_rw_data_inter(const char *file_name, bool &is_valid)
 
     uint magic;
     DWORD bytes_read;
-    if (!ReadFile(file, &magic, 4, &bytes_read, NULL) || bytes_read != 4)
+    if (!ReadFile(file, &magic, sizeof(magic), &bytes_read, NULL) || bytes_read != sizeof(magic))
     {
         return;
     }
@@ -96,7 +96,8 @@ bool C_rw_data_inter::UnlockPack(__int64 key)
     C_m_p.Lock();
 
     key ^= DTA_KEY_MASK;
-    if (SetFilePointer(file, 4, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER && GetLastError() != NO_ERROR)
+    // The header follows the magic
+    if (SetFilePointer(file, sizeof(DTA_MAGIC), NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER && GetLastError() != NO_ERROR)
     {
         C_m_p.Unlock();
         return false;
@@ -240,18 +241,17 @@ int EXPORT dtaOpen(const char *file_name, bool force_dta)
         }
     }
 
-    // An inline call after the second OpenFromFileSystem copy: the original calls size() out of line in that copy,
-    // which only an inline call after it gives (this one, or OpenFromDTA declared inline, which VC6 then doesn't
-    // inline). Wrappers before the copies, dead stores, or the API called directly here don't.
+    // The wrapper, not the API called directly: the second OpenFromFileSystem copy calls size() out of line, as the
+    // original does, only with an inline call after it
     C_m_p.Unlock();
     return handle;
 }
 
 // FUNCTION: RWDATA 0x10001b90
-static int __stdcall OpenFromDTA(const char *file_name)
+int OpenFromDTA(const char *file_name)
 {
     ushort checksum = 0;
-    int result = -1;
+    int result = DTA_INVALID_HANDLE;
 
     int len = strlen(file_name);
     char file_name_upper[MAX_PATH];
@@ -271,15 +271,12 @@ static int __stdcall OpenFromDTA(const char *file_name)
     {
         uint entry_count = v_handle[h].file_table.size();
 
-        // The result gets its own local: the original computes it into a fresh register (lea eax, [ecx+1]) and stores j
-        // only after the -1 check. Assigning GetFirstIndex to j itself keeps both in mid's register, and the local is
-        // also the bit of inline budget that the push_back at the end needs.
+        // A local for the result and a block for the search, as in the PS2 build: with GetFirstIndex assigned to j
+        // itself, or `if (first == -1) continue;`, VC6 allocates the registers differently
         int first = GetFirstIndex(h, hash);
-        // A block, not `if (first == -1) continue;`: the PS2 build has the same if/else, and with the continue VC6
-        // keeps a zero in ebx through GetFirstIndex
         if (first != -1)
         {
-            for (int j = first; (uint)j < entry_count; j++)
+            for (int j = first; j < entry_count; j++)
             {
                 if (v_handle[h].file_table[j].hash != hash)
                 {
@@ -347,14 +344,15 @@ static int __stdcall OpenFromDTA(const char *file_name)
                 file_handle.key = v_handle[h].key;
                 file_handle.encrypted = (file_header.name_length_flags & DTA_ENCRYPTED) != 0;
 
-                if (!ReadFile(file_handle.file, &file_handle.compressed_block_size, 4, &bytes_read, NULL) || bytes_read != 4)
+                if (!ReadFile(file_handle.file, &file_handle.compressed_block_size, DTA_BLOCK_HEADER_SIZE, &bytes_read, NULL) || bytes_read != DTA_BLOCK_HEADER_SIZE)
                 {
                     return result;
                 }
 
-                file_handle.compressed_block_size &= 0xFFFF;
+                file_handle.compressed_block_size &= DTA_COMPRESSED_SIZE_MASK;
                 file_handle.previous_compressed_block_size = 0;
 
+                // The first block's type byte and, for a sound, the WAV header after it
                 uchar buffer[1 + sizeof(S_WAVHEADER)];
                 if (!ReadFile(file_handle.file, buffer, 1, &bytes_read, NULL) || bytes_read != 1)
                 {
@@ -430,12 +428,12 @@ static int __stdcall OpenFromDTA(const char *file_name)
     return result;
 }
 
-// Separate function in the PS2 build (OpenFromFileSystem__FPCc), inlined into dtaOpen on PC.
-// A failed CreateFileA falls through to the single return: with an early "return result" VC6 propagates the -1 and
-// no longer keeps result in the caller's handle register. The other two failures return -1 directly.
-static inline int OpenFromFileSystem(const char *file_name)
+// Out of line in the PS2 build (OpenFromFileSystem__FPCc), inlined into dtaOpen twice here.
+// A failed CreateFileA falls through to the single return: with an early `return result;` VC6 propagates the constant
+// and no longer keeps result in the caller's handle register. The other two failures return the constant themselves.
+inline int OpenFromFileSystem(const char *file_name)
 {
-    int result = -1;
+    int result = DTA_INVALID_HANDLE;
     S_FILEHANDLE file_handle;
 
     file_handle.file = CreateFileA(file_name, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -444,7 +442,7 @@ static inline int OpenFromFileSystem(const char *file_name)
         file_handle.size = SetFilePointer(file_handle.file, 0, NULL, FILE_END);
         if (file_handle.size == INVALID_SET_FILE_POINTER && GetLastError() != NO_ERROR)
         {
-            return -1;
+            return DTA_INVALID_HANDLE;
         }
 
         file_handle.is_block_in_memory = false;
@@ -464,7 +462,7 @@ static inline int OpenFromFileSystem(const char *file_name)
         file_handle.block_content = new uchar[DTA_BLOCK_SIZE];
         if (!file_handle.block_content)
         {
-            return -1;
+            return DTA_INVALID_HANDLE;
         }
         file_handle.compressed_block_size = 0;
         file_handle.previous_compressed_block_size = 0;
@@ -493,9 +491,9 @@ static inline int OpenFromFileSystem(const char *file_name)
     return result;
 }
 
-// Separate function in the PS2 build (GetFirstIndex__FiUi), inlined into OpenFromDTA on PC
-// Binary search over the sorted file table, returns the first entry with the given hash or -1
-static inline int GetFirstIndex(int handle_index, uint hash)
+// Binary search over an archive's sorted file table: the index of the first entry with the given hash, or -1.
+// Out of line in the PS2 build (GetFirstIndex__FiUi), inlined into OpenFromDTA here.
+inline int GetFirstIndex(int handle_index, uint hash)
 {
     int count = v_handle[handle_index].file_table.size();
     if (count <= 0)
@@ -509,8 +507,8 @@ static inline int GetFirstIndex(int handle_index, uint hash)
     while (true)
     {
         int diff = hash - v_handle[handle_index].file_table[mid].hash;
-        // Both branches move mid in place, check it, and only then copy it to lo/hi: the original has inc/dec on mid's
-        // register, compares mid, and copies afterwards. Computing lo/hi first swaps their registers.
+        // Both branches move mid, check it, and only then copy it to lo or hi: with lo or hi computed first their
+        // registers are swapped
         if (diff > 0)
         {
             mid++;
@@ -537,13 +535,9 @@ static inline int GetFirstIndex(int handle_index, uint hash)
         }
     }
 
-    // Back to the first entry with this hash: decrements before comparing and adds the 1 back afterwards.
-    // A do-while with the decrement written out in both branches. The original tests mid at the top, decrements on both
-    // paths and jumps back with `je`. VC6 only moves a post-decrement onto both paths when it rotates a loop, so
-    // `while (mid-- > 0)` comes out rotated, and every unrotated form of it keeps a copy of mid instead. The PS2 build has
-    // this block order exactly (test, `mid--` and on to the compare, `mid--` and out, compare back to the test), with
-    // each decrement in the delay slot of its own branch rather than the test's. The Xbox build (out of line) has the
-    // same shape, while it rotates UnlockPack's `while (i--)` like VC6.
+    // Back to the first entry with this hash: one too far, and the 1 added back at the end. The decrement is written
+    // out on both paths, as the PS2 and Xbox builds have it too: VC6 moves the post-decrement of `while (mid-- > 0)`
+    // onto both paths only in a loop it rotates, and this one isn't rotated.
     do
     {
         if (mid > 0)
@@ -589,10 +583,10 @@ bool EXPORT dtaClose(int handle)
                 }
                 else
                 {
-                    char file_name[512];
+                    // The temporary file takes the place of the file it was written for
+                    char file_name[DTA_WRITE_NAME_LENGTH];
                     strcpy(file_name, v_file_h[handle].tmp_file_name);
-                    // Without the ".tmp" dtaOpenWrite appended
-                    file_name[strlen(file_name) - 4] = '\0';
+                    file_name[strlen(file_name) - (sizeof(DTA_TMP_EXTENSION) - 1)] = '\0';
                     if (!DeleteFileA(file_name))
                     {
                         DWORD file_attributes = GetFileAttributesA(file_name);
@@ -639,19 +633,15 @@ bool EXPORT dtaDelete(const char *file_name)
     return DeleteFileA(file_name);
 }
 
-// The stack frame comes from fp_block's reuse below, the registers from the statement order of the copy blocks (see
-// the comments there) and of Decompression's initializers. The last pair, the first seek loop's preheader reloading
-// compressed_block_size before file, comes from result's initializer and the order of current_block and block_count
-// (see the locals). VC6 emits a loop entry's reloads in the order of its register allocator's live-range ids, which
-// it numbers by first appearance and recycles last-freed-first over dozens of rebuilds, so source that compiles to
-// the same instructions can still swap two reloads. tools/framelayout.py models VC6's slot rules and predicts this
-// frame from a /FAs listing.
+// Some statements here are ordered for VC6's stack slots and registers where another order compiles to the same
+// instructions; the comments say which. tools/framelayout.py predicts the frame from a /FAs listing, tools/c2trace.py
+// shows the register allocator's live ranges.
 // FUNCTION: RWDATA 0x100025c0
 uint EXPORT dtaRead(int handle, void *buffer, uint len)
 {
     C_m_p.Lock();
-    // Four separate checks, as in the PS2 build. Written as `a || b`, the failure block becomes a jump target and VC6
-    // sends every identical "Unlock(); return -1;" in the function to it; the original keeps most of them apart.
+    // Four separate checks, as in the PS2 build: the failure block of an `a || b` is a jump target, and VC6 sends
+    // every identical exit of the function to it, where the original keeps most of them apart
     if (!buffer)
     {
         C_m_p.Unlock();
@@ -676,9 +666,9 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
     }
 
     // The file handle's state is read into locals and written back at the end, like in the PS2 build. result's
-    // initializer and current_block read before block_count give the first seek loop's reload order (see above);
-    // either alone keeps file's reload first. Every path overwrites result, so its value doesn't show (0, -1 and len
-    // build the same), and it can go anywhere before block_count's initialization.
+    // initializer, which every path overwrites, and current_block read before block_count decide which of two values
+    // the first seek loop's entry reloads first: VC6 emits such reloads in the order of its live-range numbers, which
+    // follow each variable's first appearance.
     uint result = 0;
     uint size = v_file_h[handle].size;
     uint data_offset = v_file_h[handle].data_offset;
@@ -702,10 +692,11 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
     uchar file_buffer[DTA_BLOCK_SIZE + 1];
     if (!(v_file_h[handle].flags & DTA_FROM_FILESYSTEM))
     {
-        uint fp_block = file_pointer >> DTA_BLOCK_SHIFT;
-        if (fp_block > current_block)
+        // The whole blocks before the file pointer
+        uint blocks = file_pointer / DTA_BLOCK_SIZE;
+        if (blocks > current_block)
         {
-            while (current_block != fp_block)
+            while (current_block != blocks)
             {
                 block_start_file_pointer += compressed_block_size + DTA_BLOCK_HEADER_SIZE;
                 current_block++;
@@ -714,27 +705,27 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
                     C_m_p.Unlock();
                     return -1;
                 }
-                if (!ReadFile(file, &compressed_block_size, 4, &bytes_read, NULL))
+                if (!ReadFile(file, &compressed_block_size, DTA_BLOCK_HEADER_SIZE, &bytes_read, NULL))
                 {
                     C_m_p.Unlock();
                     return -1;
                 }
-                if (bytes_read != 4)
+                if (bytes_read != DTA_BLOCK_HEADER_SIZE)
                 {
                     C_m_p.Unlock();
                     return -1;
                 }
 
-                previous_compressed_block_size = compressed_block_size >> 16;
-                compressed_block_size &= 0xFFFF;
+                previous_compressed_block_size = compressed_block_size >> DTA_PREVIOUS_SIZE_SHIFT;
+                compressed_block_size &= DTA_COMPRESSED_SIZE_MASK;
             }
 
-            block_file_pointer = file_pointer - (current_block << DTA_BLOCK_SHIFT);
+            block_file_pointer = file_pointer - current_block * DTA_BLOCK_SIZE;
             v_file_h[handle].is_block_in_memory = false;
         }
-        else if (fp_block < current_block)
+        else if (blocks < current_block)
         {
-            if (fp_block < current_block >> 1)
+            if (blocks < current_block / 2)
             {
                 // Closer to the start than to the current block, start over from the first block
                 if (SetFilePointer(file, data_offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER && GetLastError() != NO_ERROR)
@@ -743,24 +734,24 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
                     return -1;
                 }
 
-                // In the PS2 build's order: the original zeroes block_start_file_pointer's register first and pushes it as
-                // ReadFile's NULL
+                // In the PS2 build's order: the original zeroes block_start_file_pointer's register first and pushes
+                // it as ReadFile's NULL
                 current_block = 0;
                 block_start_file_pointer = 0;
-                if (!ReadFile(file, &compressed_block_size, 4, &bytes_read, NULL))
+                if (!ReadFile(file, &compressed_block_size, DTA_BLOCK_HEADER_SIZE, &bytes_read, NULL))
                 {
                     C_m_p.Unlock();
                     return -1;
                 }
-                if (bytes_read != 4)
+                if (bytes_read != DTA_BLOCK_HEADER_SIZE)
                 {
                     C_m_p.Unlock();
                     return -1;
                 }
 
-                previous_compressed_block_size = compressed_block_size >> 16;
-                compressed_block_size &= 0xFFFF;
-                while (current_block != fp_block)
+                previous_compressed_block_size = compressed_block_size >> DTA_PREVIOUS_SIZE_SHIFT;
+                compressed_block_size &= DTA_COMPRESSED_SIZE_MASK;
+                while (current_block != blocks)
                 {
                     block_start_file_pointer += compressed_block_size + DTA_BLOCK_HEADER_SIZE;
                     current_block++;
@@ -769,24 +760,24 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
                         C_m_p.Unlock();
                         return -1;
                     }
-                    if (!ReadFile(file, &compressed_block_size, 4, &bytes_read, NULL))
+                    if (!ReadFile(file, &compressed_block_size, DTA_BLOCK_HEADER_SIZE, &bytes_read, NULL))
                     {
                         C_m_p.Unlock();
                         return -1;
                     }
-                    if (bytes_read != 4)
+                    if (bytes_read != DTA_BLOCK_HEADER_SIZE)
                     {
                         C_m_p.Unlock();
                         return -1;
                     }
 
-                    previous_compressed_block_size = compressed_block_size >> 16;
-                    compressed_block_size &= 0xFFFF;
+                    previous_compressed_block_size = compressed_block_size >> DTA_PREVIOUS_SIZE_SHIFT;
+                    compressed_block_size &= DTA_COMPRESSED_SIZE_MASK;
                 }
             }
             else
             {
-                while (current_block != fp_block)
+                while (current_block != blocks)
                 {
                     block_start_file_pointer -= previous_compressed_block_size + DTA_BLOCK_HEADER_SIZE;
                     current_block--;
@@ -795,23 +786,23 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
                         C_m_p.Unlock();
                         return -1;
                     }
-                    if (!ReadFile(file, &compressed_block_size, 4, &bytes_read, NULL))
+                    if (!ReadFile(file, &compressed_block_size, DTA_BLOCK_HEADER_SIZE, &bytes_read, NULL))
                     {
                         C_m_p.Unlock();
                         return -1;
                     }
-                    if (bytes_read != 4)
+                    if (bytes_read != DTA_BLOCK_HEADER_SIZE)
                     {
                         C_m_p.Unlock();
                         return -1;
                     }
 
-                    previous_compressed_block_size = compressed_block_size >> 16;
-                    compressed_block_size &= 0xFFFF;
+                    previous_compressed_block_size = compressed_block_size >> DTA_PREVIOUS_SIZE_SHIFT;
+                    compressed_block_size &= DTA_COMPRESSED_SIZE_MASK;
                 }
             }
 
-            block_file_pointer = file_pointer - (current_block << DTA_BLOCK_SHIFT);
+            block_file_pointer = file_pointer - current_block * DTA_BLOCK_SIZE;
             v_file_h[handle].is_block_in_memory = false;
         }
 
@@ -842,8 +833,8 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
             {
                 block_size = Decompression(file_buffer, block_content, compressed_block_size);
             }
-            // In all three copies the WAV case comes first: the original has it inline after `cmp 8; jb`, the plain copy
-            // out of line (the PS2 build tests `< 8` first)
+            // In all three copies the WAV case comes first: the original has it inline after `cmp 8; jb`, the plain
+            // copy out of line (the PS2 build tests `< 8` first)
             else if (file_buffer[0] >= DTA_BLOCK_WAV)
             {
                 if (!current_block && !encrypted)
@@ -882,20 +873,20 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
                     C_m_p.Unlock();
                     return -1;
                 }
-                if (!ReadFile(file, &compressed_block_size, 4, &bytes_read, NULL))
+                if (!ReadFile(file, &compressed_block_size, DTA_BLOCK_HEADER_SIZE, &bytes_read, NULL))
                 {
                     C_m_p.Unlock();
                     return -1;
                 }
-                if (bytes_read != 4)
+                if (bytes_read != DTA_BLOCK_HEADER_SIZE)
                 {
                     C_m_p.Unlock();
                     return -1;
                 }
 
                 block_file_pointer = 0;
-                previous_compressed_block_size = compressed_block_size >> 16;
-                compressed_block_size &= 0xFFFF;
+                previous_compressed_block_size = compressed_block_size >> DTA_PREVIOUS_SIZE_SHIFT;
+                compressed_block_size &= DTA_COMPRESSED_SIZE_MASK;
                 v_file_h[handle].is_block_in_memory = false;
             }
         }
@@ -913,30 +904,29 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
                 return -1;
             }
 
-            // The count of whole blocks reuses the seek's block number (size, dead here too, lays out the same): the
-            // original's stack slot for it holds fp_block, size and the first and third copies' flags, which a
-            // variable of its own doesn't weigh enough to join
-            fp_block = len / DTA_BLOCK_SIZE;
-            // Not len % DTA_BLOCK_SIZE, which gives an `and`; the original has shr/shl/sub like this (PS2 and Xbox agree)
-            uint remaining_bytes = len - fp_block * DTA_BLOCK_SIZE;
+            // The whole blocks left to read, in the same variable: the original keeps both counts in one stack slot,
+            // which a variable of its own doesn't get
+            blocks = len / DTA_BLOCK_SIZE;
+            // Not len % DTA_BLOCK_SIZE, which gives an `and`: the original has shr/shl/sub (PS2 and Xbox agree)
+            uint remaining_bytes = len - blocks * DTA_BLOCK_SIZE;
 
             // Whole blocks are decoded straight into the caller's buffer
-            for (uint i = 0; i < fp_block; i++)
+            for (uint i = 0; i < blocks; i++)
             {
-                if (!ReadFile(file, &compressed_block_size, 4, &bytes_read, NULL))
+                if (!ReadFile(file, &compressed_block_size, DTA_BLOCK_HEADER_SIZE, &bytes_read, NULL))
                 {
                     v_file_h[handle].is_block_in_memory = false;
                     C_m_p.Unlock();
                     return -1;
                 }
-                if (bytes_read != 4)
+                if (bytes_read != DTA_BLOCK_HEADER_SIZE)
                 {
                     v_file_h[handle].is_block_in_memory = false;
                     C_m_p.Unlock();
                     return -1;
                 }
 
-                compressed_block_size &= 0xFFFF;
+                compressed_block_size &= DTA_COMPRESSED_SIZE_MASK;
                 if (!ReadFile(file, file_buffer, compressed_block_size, &bytes_read, NULL))
                 {
                     v_file_h[handle].is_block_in_memory = false;
@@ -979,21 +969,21 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
                 block_start_file_pointer += compressed_block_size + DTA_BLOCK_HEADER_SIZE;
             }
 
-            if (!ReadFile(file, &compressed_block_size, 4, &bytes_read, NULL))
+            if (!ReadFile(file, &compressed_block_size, DTA_BLOCK_HEADER_SIZE, &bytes_read, NULL))
             {
                 v_file_h[handle].is_block_in_memory = false;
                 C_m_p.Unlock();
                 return -1;
             }
-            if (bytes_read != 4)
+            if (bytes_read != DTA_BLOCK_HEADER_SIZE)
             {
                 v_file_h[handle].is_block_in_memory = false;
                 C_m_p.Unlock();
                 return -1;
             }
 
-            previous_compressed_block_size = compressed_block_size >> 16;
-            compressed_block_size &= 0xFFFF;
+            previous_compressed_block_size = compressed_block_size >> DTA_PREVIOUS_SIZE_SHIFT;
+            compressed_block_size &= DTA_COMPRESSED_SIZE_MASK;
             current_block++;
             // `> 0`, here and for len below: the original tests with jbe, a plain `if (x)` gives je
             if (remaining_bytes > 0)
@@ -1057,9 +1047,9 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
                 return -1;
             }
 
-            // A local plus a ternary, here and below: the original computes the difference in one register and copies it
-            // into block_size's before the clamp (the Xbox build has the same shape). Assigning block_size and clamping it
-            // with an `if` stores it twice, and a ternary without the local moves registers all over the function.
+            // A local and a ternary, here and below: the original computes the difference in one register and copies
+            // it into block_size's before the clamp (the Xbox build has the same shape). block_size clamped with an
+            // `if` is stored twice, and without the local the registers move all over the function.
             uint to_read = size - block_start_file_pointer;
             block_size = to_read < DTA_BLOCK_SIZE ? to_read : DTA_BLOCK_SIZE;
 
@@ -1160,8 +1150,8 @@ uint EXPORT dtaRead(int handle, void *buffer, uint len)
     return result;
 }
 
-// The write cases each end in their own copy of the final three statements, the read cases break to the one at the end.
-// VC6 merges the identical copies, which is why the read cases jump into the write cases' tail with file_pointer
+// The write cases each end in their own copy of the final three statements, the read cases break to the one at the
+// end. VC6 merges the identical copies, which is why the read cases jump into the write cases' tail with file_pointer
 // already loaded.
 // FUNCTION: RWDATA 0x10003730
 int EXPORT dtaSeek(int handle, int distance_to_move, int move_method)
@@ -1298,17 +1288,11 @@ uint EXPORT dtaBin2Text(char *buffer, uint len)
     return len;
 }
 
-// PC-only code (the PS2 build has a stub). The lock calls set how much of push_back at the end is inlined, through the
-// inline budget: Lock() and the failure exits' Unlock() are inline calls before it, which add to the budget once
-// inlined (a body of one call costs nothing), and an inline call after it would cut the share of the calls nested in
-// it. So insert() inlines the size() calls the original does, all but the one after the reallocation; with direct
-// calls everywhere one more stays out of line, and with a final Unlock() insert() itself does.
-// The bytes don't prove this spelling, only a budget window: dead code adds to the budget too and leaves nothing.
-// Counted in dead `if (0) flags = flags * 3 + 1;` lines, this source matches with 0 to 4 of them, direct calls
-// everywhere with 2 to 6 (one disabled debug macro would do, and H&D Deluxe's engine calls the critical-section
-// functions directly, though its dta reader has no locking), wrappers everywhere with a final Unlock() with 24 to 31;
-// each builds the same DLL.
-// This one needs no dead code.
+// PC-only code (the PS2 build has a stub). How much of the push_back at the end VC6 inlines depends on the inline
+// calls around it: Lock() and the failure exits' Unlock() before it add to its budget, one after it would cut it.
+// So the final unlock calls the API. The bytes don't prove this spelling, only the budget: the wrapper at the end as
+// well, or the API everywhere, compile to the original too once dead code makes up the difference (some 24 lines for
+// the first, 2 for the second), and this is the form that needs none.
 // FUNCTION: RWDATA 0x100039f0
 int EXPORT dtaOpenWrite(const char *file_name, uint flags)
 {
@@ -1318,23 +1302,23 @@ int EXPORT dtaOpenWrite(const char *file_name, uint flags)
     int disposition = flags & DTA_CREATE_FILE ? CREATE_ALWAYS : OPEN_ALWAYS;
 
     HANDLE file;
-    char tmp_file_name[512];
+    char tmp_file_name[DTA_WRITE_NAME_LENGTH];
     if (flags & DTA_FILE_BUFFER)
     {
         strcpy(tmp_file_name, file_name);
-        strcat(tmp_file_name, ".tmp");
+        strcat(tmp_file_name, DTA_TMP_EXTENSION);
 
         // A bit test in the binary (test bl, 4), not a compare
         if (disposition & OPEN_ALWAYS)
         {
-            CopyFileA(file_name, tmp_file_name, false);
+            CopyFileA(file_name, tmp_file_name, FALSE);
         }
         else
         {
             DeleteFileA(tmp_file_name);
         }
 
-        file = CreateFileA(tmp_file_name, GENERIC_WRITE, NULL, NULL, disposition, file_flags, NULL);
+        file = CreateFileA(tmp_file_name, GENERIC_WRITE, 0, NULL, disposition, file_flags, NULL);
         if (file == INVALID_HANDLE_VALUE)
         {
             if (flags & DTA_CHANGE_ATTRIBUTES)
@@ -1343,27 +1327,27 @@ int EXPORT dtaOpenWrite(const char *file_name, uint flags)
                 if (attributes == INVALID_FILE_ATTRIBUTES)
                 {
                     C_m_p.Unlock();
-                    return -1;
+                    return DTA_INVALID_HANDLE;
                 }
                 attributes &= ~FILE_ATTRIBUTE_READONLY;
                 SetFileAttributesA(tmp_file_name, attributes);
-                file = CreateFileA(tmp_file_name, GENERIC_WRITE, NULL, NULL, disposition, file_flags, NULL);
+                file = CreateFileA(tmp_file_name, GENERIC_WRITE, 0, NULL, disposition, file_flags, NULL);
                 if (file == INVALID_HANDLE_VALUE)
                 {
                     C_m_p.Unlock();
-                    return -1;
+                    return DTA_INVALID_HANDLE;
                 }
             }
             else
             {
                 C_m_p.Unlock();
-                return -1;
+                return DTA_INVALID_HANDLE;
             }
         }
     }
     else
     {
-        file = CreateFileA(file_name, GENERIC_WRITE, NULL, NULL, disposition, file_flags, NULL);
+        file = CreateFileA(file_name, GENERIC_WRITE, 0, NULL, disposition, file_flags, NULL);
         if (file == INVALID_HANDLE_VALUE)
         {
             if (flags & DTA_CHANGE_ATTRIBUTES)
@@ -1372,21 +1356,21 @@ int EXPORT dtaOpenWrite(const char *file_name, uint flags)
                 if (attributes == INVALID_FILE_ATTRIBUTES)
                 {
                     C_m_p.Unlock();
-                    return -1;
+                    return DTA_INVALID_HANDLE;
                 }
                 attributes &= ~FILE_ATTRIBUTE_READONLY;
                 SetFileAttributesA(file_name, attributes);
-                file = CreateFileA(file_name, GENERIC_WRITE, NULL, NULL, disposition, file_flags, NULL);
+                file = CreateFileA(file_name, GENERIC_WRITE, 0, NULL, disposition, file_flags, NULL);
                 if (file == INVALID_HANDLE_VALUE)
                 {
                     C_m_p.Unlock();
-                    return -1;
+                    return DTA_INVALID_HANDLE;
                 }
             }
             else
             {
                 C_m_p.Unlock();
-                return -1;
+                return DTA_INVALID_HANDLE;
             }
         }
     }
@@ -1410,7 +1394,7 @@ int EXPORT dtaOpenWrite(const char *file_name, uint flags)
         if (!file_handle.tmp_file_name)
         {
             C_m_p.Unlock();
-            return -1;
+            return DTA_INVALID_HANDLE;
         }
         strcpy(file_handle.tmp_file_name, tmp_file_name);
     }
@@ -1420,7 +1404,7 @@ int EXPORT dtaOpenWrite(const char *file_name, uint flags)
     if (!file_handle.block_content)
     {
         C_m_p.Unlock();
-        return -1;
+        return DTA_INVALID_HANDLE;
     }
     file_handle.compressed_block_size = 0;
     file_handle.previous_compressed_block_size = 0;
@@ -1441,13 +1425,11 @@ int EXPORT dtaOpenWrite(const char *file_name, uint flags)
 
     if (i >= count)
     {
-        // push_back like OpenFromDTA: the order of the STL functions in .text shows that no function calls
-        // insert(P, n, x) directly (an explicit insert() makes VC6 instantiate it in an earlier round).
         v_file_h.push_back(file_handle);
         handle = v_file_h.size() - 1;
     }
 
-    // Direct, not C_m_p.Unlock(): see above
+    // The API, not C_m_p.Unlock(): see above
     LeaveCriticalSection(&C_m_p.section);
     return handle;
 }
@@ -1462,17 +1444,17 @@ int EXPORT dtaWrite(int handle, const void *buffer, uint len)
         return -1;
     }
 
-    if (v_file_h[handle].file == INVALID_HANDLE_VALUE || (v_file_h[handle].flags & (DTA_WRITE | DTA_FROM_FILESYSTEM)) == 0)
+    if (v_file_h[handle].file == INVALID_HANDLE_VALUE || !(v_file_h[handle].flags & (DTA_WRITE | DTA_FROM_FILESYSTEM)))
     {
         C_m_p.Unlock();
         return -1;
     }
 
-    // The original has a separate exit when the flag is set; one shared exit compiles differently. That exit leaves the
-    // critical section directly: with C_m_p.Unlock() in both paths, VC6 hoists the common push C_m_p above the branch,
-    // and nothing else stops it (structure, return spellings, declarations of C_m_p, RAII guards, try, dead code,
-    // switches, #pragma optimize). The five other failure exits share one form, as VC6 merges them into one exit; which
-    // form the original used for them, or for the lock and the final unlock, the binary doesn't say.
+    // No buffer gives up a buffered file: dtaClose then deletes the temporary file (PC only, the PS2 and Xbox builds
+    // have just the plain exit). The two exits leave the critical section in different forms, one through the API and
+    // one through the wrapper: written alike, VC6 hoists their common `push C_m_p` above the branch, which the
+    // original doesn't have, and no other structure tried keeps it from that. Which of the two had which form the
+    // bytes don't say, nor which the function's other exits had (VC6 merges those).
     if (!buffer)
     {
         if (v_file_h[handle].flags & DTA_BUFFER)
@@ -1537,7 +1519,7 @@ bool EXPORT dtaGetTime(int handle, FILETIME *time, bool force_check_from_file)
         return success;
     }
 
-    *(ulong *)time = v_file_h[handle].timestamp;
+    *time = v_file_h[handle].timestamp;
     C_m_p.Unlock();
     return true;
 }
@@ -1593,9 +1575,10 @@ C_leak_detector::~C_leak_detector()
     }
 }
 
-// Not static, a global symbol in the PS2 build. 7 x 128 entries; signed, the PS2 build loads them with lh.
+// The DPCM steps, a table for each sound block type. Not static: a global symbol in the PS2 build, which loads the
+// entries signed (lh).
 // GLOBAL: RWDATA 0x1000c040
-short wav_table[] =
+short wav_table[DPCM_TABLE_COUNT * DPCM_TABLE_SIZE] =
     {
         0x0000, 0x0001, 0x0002, 0x0004, 0x0008, 0x000c, 0x0012, 0x0018, 0x0020, 0x0029, 0x0032, 0x003d,
         0x0049, 0x0055, 0x0063, 0x0072, 0x0082, 0x0092, 0x00a4, 0x00b7, 0x00cb, 0x00df, 0x00f5, 0x010c,
@@ -1673,9 +1656,9 @@ short wav_table[] =
         0x5c90, 0x5e48, 0x6005, 0x61c6, 0x638b, 0x6554, 0x6722, 0x68f3, 0x6ac8, 0x6ca1, 0x6e7f, 0x7060,
         0x7246, 0x7430, 0x761d, 0x780f, 0x7a05, 0x7bff, 0x7dfd, 0x7fff};
 
-// DPCM decoder for the sound blocks, 128 table entries per block type
+// DPCM decoder for the sound blocks: a 16-bit sample is stored as a byte, its step from the sample before
 // FUNCTION: RWDATA 0x10004250
-int __stdcall WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER *wav_header)
+int WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER *wav_header)
 {
     int dpcm_type = 0;
     uint position = 1;
@@ -1683,29 +1666,29 @@ int __stdcall WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER
     short value;
     short value2;
 
-    // The DPCM block types 8, 12, ..., 32 pick wav_table's tables 0 to 6. An if chain, not a switch: VC6 turns the switch
-    // into a jump table
-    if (buffer[0] == 12)
+    // The block type picks one of wav_table's tables, DTA_BLOCK_WAV itself the first. An if chain, not a switch: VC6
+    // turns the switch into a jump table
+    if (buffer[0] == DTA_BLOCK_WAV + 4)
     {
         dpcm_type = 1;
     }
-    else if (buffer[0] == 16)
+    else if (buffer[0] == DTA_BLOCK_WAV + 8)
     {
         dpcm_type = 2;
     }
-    else if (buffer[0] == 20)
+    else if (buffer[0] == DTA_BLOCK_WAV + 12)
     {
         dpcm_type = 3;
     }
-    else if (buffer[0] == 24)
+    else if (buffer[0] == DTA_BLOCK_WAV + 16)
     {
         dpcm_type = 4;
     }
-    else if (buffer[0] == 28)
+    else if (buffer[0] == DTA_BLOCK_WAV + 20)
     {
         dpcm_type = 5;
     }
-    else if (buffer[0] == 32)
+    else if (buffer[0] == DTA_BLOCK_WAV + 24)
     {
         dpcm_type = 6;
     }
@@ -1721,10 +1704,12 @@ int __stdcall WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER
 
     if (position < len)
     {
+        // 16-bit samples
         if (wav_header->block_align / wav_header->channel_count == 2)
         {
             if (wav_header->channel_count == 2)
             {
+                // Each channel's first sample is stored as it is
                 for (int i = 4; i--; )
                 {
                     dest[decompressed_size++] = buffer[position++];
@@ -1734,8 +1719,8 @@ int __stdcall WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER
                 {
                     value = *(short *)&dest[decompressed_size - 4];
                     value2 = *(short *)&dest[decompressed_size - 2];
-                    // Scaled in place: the original keeps dpcm_type * 128 in dpcm_type's stack slot
-                    dpcm_type *= 128;
+                    // Scaled in place: the original keeps the product in dpcm_type's stack slot
+                    dpcm_type *= DPCM_TABLE_SIZE;
                     do
                     {
                         // Both sample addresses are taken (and decompressed_size advanced) before decoding, in both
@@ -1745,11 +1730,10 @@ int __stdcall WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER
                         short *right = (short *)&dest[decompressed_size];
                         decompressed_size += 2;
 
-                        // A DPCM byte: the step's index in the low 7 bits, its sign in bit 7.
-                        // No local for the byte: VC6 loads buffer[position] once anyway, and an extra variable
-                        // changes the order of the stack slots (VC6 orders them by use count)
-                        uchar idx = buffer[position] & 0x7F;
-                        if (buffer[position] & 0x80)
+                        // No local for the byte: VC6 loads buffer[position] once anyway, and one more variable
+                        // changes the order of the stack slots
+                        uchar idx = buffer[position] & DPCM_INDEX_MASK;
+                        if (buffer[position] & DPCM_SIGN)
                         {
                             value -= wav_table[dpcm_type + idx];
                         }
@@ -1760,8 +1744,8 @@ int __stdcall WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER
                         *left = value;
                         position++;
 
-                        idx = buffer[position] & 0x7F;
-                        if (buffer[position] & 0x80)
+                        idx = buffer[position] & DPCM_INDEX_MASK;
+                        if (buffer[position] & DPCM_SIGN)
                         {
                             value2 -= wav_table[dpcm_type + idx];
                         }
@@ -1784,14 +1768,14 @@ int __stdcall WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER
                 if (position < len)
                 {
                     value = *(short *)&dest[decompressed_size - 2];
-                    dpcm_type *= 128;
+                    dpcm_type *= DPCM_TABLE_SIZE;
                     do
                     {
                         short *sample = (short *)&dest[decompressed_size];
                         decompressed_size += 2;
 
-                        uchar idx = buffer[position] & 0x7F;
-                        if (buffer[position] & 0x80)
+                        uchar idx = buffer[position] & DPCM_INDEX_MASK;
+                        if (buffer[position] & DPCM_SIGN)
                         {
                             value -= wav_table[dpcm_type + idx];
                         }
@@ -1815,8 +1799,12 @@ int __stdcall WavDecompression(uchar *buffer, uchar *dest, uint len, S_WAVHEADER
     return decompressed_size;
 }
 
-// Separate function in the PS2 build (Decompression__FPUcPUcUi), inlined 3 times into dtaRead and once into WavDecompression on PC
-static inline int Decompression(uchar *buffer, uchar *dest, uint len)
+// An LZ decoder. After a zero the bytes are stored as they are; otherwise two bytes of flags come before every 16
+// items, a clear bit for a literal byte and a set one for a 12-bit offset back into the output with a 4-bit length, or
+// with the offset 0 for a run of one byte.
+// Out of line in the PS2 build (Decompression__FPUcPUcUi), inlined into dtaRead three times and into
+// WavDecompression here.
+inline int Decompression(uchar *buffer, uchar *dest, uint len)
 {
     // The stored length goes through out: the original computes it in out's register (also on PS2)
     uint out;
@@ -1884,14 +1872,14 @@ static inline int Decompression(uchar *buffer, uchar *dest, uint len)
     return out;
 }
 
-// Processes 8 bytes at a time from the end, the remaining bytes are xored with the first bytes of the key
-// (PS2: DeCrypt__FPUcUil, the key is a single signed 64 bit value)
+// Xors the buffer with the key, 8 bytes at a time from the end, and the remaining bytes with the key's first ones
+// (PS2: DeCrypt__FPUcUil, the key a single signed 64 bit value). The two complements around each xor cancel out; the
+// PS2 build has all three statements too.
 // FUNCTION: RWDATA 0x10004690
-void __stdcall DeCrypt(uchar *buffer, uint len, __int64 key)
+void DeCrypt(uchar *buffer, uint len, __int64 key)
 {
-    // chunks * 8, not chunks << 3: VC6 keeps the product in a register across the loop, the shift it doesn't
-    uint chunks = len >> 3;
-    uint rest = len - chunks * 8;
+    uint chunks = len / sizeof(__int64);
+    uint rest = len - chunks * sizeof(__int64);
 
     __int64 *p = (__int64 *)buffer;
     uint i = chunks;
@@ -1902,7 +1890,7 @@ void __stdcall DeCrypt(uchar *buffer, uint len, __int64 key)
         p[i] = ~p[i];
     }
 
-    uchar *q = buffer + chunks * 8;
+    uchar *q = buffer + chunks * sizeof(__int64);
     const uchar *key_bytes = (const uchar *)&key;
     i = rest;
     while (i--)
