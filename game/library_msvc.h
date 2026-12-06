@@ -86,6 +86,9 @@
 // LIBRARY: GAME 0x60fccc SYMBOL
 // _GetIGraph
 
+// LIBRARY: GAME 0x60fcd2
+// ?SetRot@S_matrix@@QAGXABUS_quat@@@Z
+
 // LIBRARY: GAME 0x60fcd8 SYMBOL
 // _TEV
 

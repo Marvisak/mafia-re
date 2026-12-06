@@ -339,7 +339,8 @@ void C_human::PlayStep(int time)
                 dir.z = (tck.directions[key + 1].z - tck.directions[key].z) * f + tck.directions[key].z;
             }
         }
-        S_matrix m = rot.RotationMatrix();
+        S_matrix m;
+        m.SetRot(rot);
         pos += offset * m;
         if (tck.has_directions)
             rot.SetDir(dir * m, 0.0f);
@@ -470,7 +471,8 @@ bool C_human::PlaceAtTime(int time)
                         dir.z = (tck.directions[key + 1].z - tck.directions[key].z) * f + tck.directions[key].z;
                     }
                 }
-                S_matrix m = rot.RotationMatrix();
+                S_matrix m;
+                m.SetRot(rot);
                 pos += offset * m;
                 if (tck.has_directions)
                     rot.SetDir(dir * m, 0.0f);
@@ -654,7 +656,9 @@ S_vector C_human::GetRecordPos(int time)
                     pos = prev->pos;
                     rot = prev->rot;
                 }
-                pos += offset * rot.RotationMatrix();
+                S_matrix m;
+                m.SetRot(rot);
+                pos += offset * m;
             }
         }
     }
@@ -762,7 +766,8 @@ S_quat C_human::GetRecordRot(int time)
             placed:
                 if (blended)
                     rot = prev->rot;
-                S_matrix m = rot.RotationMatrix();
+                S_matrix m;
+                m.SetRot(rot);
                 // turned as GetRecordPos's, and not used
                 S_vector v = offset * m;
                 if (tck.has_directions)
