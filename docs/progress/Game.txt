@@ -1223,7 +1223,7 @@
 0x00487120  63.42%    C_railway::IsSemaPoint
 0x00487510  88.00%    C_railway::MustStop
 0x004877a0  51.73%    C_railway::FindBackPos
-0x00487d30  100.00%*  C_railway::SpringProcess
+0x00487d30  100.00%   C_railway::SpringProcess
 0x00488140  88.94%    C_railway::AI
 0x004894d0  88.01%    C_railway::Update
 0x0048a390  63.74%    C_railway::GameInit
