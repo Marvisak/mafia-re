@@ -314,7 +314,7 @@ public:
 // ?_Ucopy@?$vector@Uai_group_event@@V?$allocator@Uai_group_event@@@std@@@std@@IAEPAUai_group_event@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x537090
-// ?_Ufill@?$vector@UG_CameraDialog@@V?$allocator@UG_CameraDialog@@@std@@@std@@IAEXPAUG_CameraDialog@@IABU3@@Z
+// ?_Ufill@?$vector@Uai_group_event@@V?$allocator@Uai_group_event@@@std@@@std@@IAEXPAUai_group_event@@IABU3@@Z
 
 // TEMPLATE: GAME 0x537130
 // ?copy@std@@YIPAUai_group_event@@PAU2@00@Z

@@ -286,6 +286,7 @@ struct ai_fire_params                   // AIACTION_FIRE, 0xc bytes
 // ai_fire_params::flags' bits (the names are ours)
 #define FIREF_DIST 0x1                 // the range is dist's
 #define FIREF_NO_SEAT_SWITCH 0x2       // does not climb over to the other seat of a car
+#define FIREF_UNKNOWN_4 0x4
 
 struct ai_unknown7_params               // AIACTION_UNKNOWN_7, 0x20 bytes (GetActionSize's)
 {
@@ -510,7 +511,7 @@ struct ai_crouchfight_params            // AIACTION_CROUCHFIGHT, 0x40 bytes
     uint unknown_2c;                    // 0x2c, the time the enemy was last heard or smelled
     uint unknown_30;                    // 0x30, CROUCHFIGHTF_*
     uint unknown_34;                    // 0x34, the last move: 0 to 3, CROUCHFIGHT_STATE_4 none
-    C_human *unknown_38;                // 0x38, the enemy
+    C_actor *unknown_38;                // 0x38, the enemy
     I3D_frame *unknown_3c;              // 0x3c, the frame the entity aims at (the enemy's)
 };
 

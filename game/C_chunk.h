@@ -256,4 +256,4 @@ public:
 // ?insert@?$vector@HV?$C_chunk_allocator@H@@@std@@QAEXPAHIABH@Z
 
 // TEMPLATE: GAME 0x598390
-// ?size@?$vector@PAVC_web_node@@V?$allocator@PAVC_web_node@@@std@@@std@@QBEIXZ
+// ?size@?$vector@PAUS_lightness@C_game@@V?$allocator@PAUS_lightness@C_game@@@std@@@std@@QBEIXZ

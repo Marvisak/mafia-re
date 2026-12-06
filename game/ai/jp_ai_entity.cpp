@@ -1144,85 +1144,27 @@ void C_entity::cbHitInfo(int type, float f, C_actor *act)
 }
 
 // The senses' frame of the entity's AI (the name is ours): what it remembers of the characters, what it sees, what it
-// hears
-static __forceinline void SensesTick(C_entity *e)
+// hears. No PS2 counterpart (PS2's AI doesn't tick the visual logs); written out at each of its 17 sites the code
+// there is the same, but VC6 gives AI other registers throughout
+static inline void SensesTick(C_entity *e)
 {
     e->logs.Tick();
     e->vis_logs.Tick();
     act_mission->GetGame()->sound_arena.GetSounds(e);
 }
 
-// The fights' modes of the entity updated with the log of the enemy (the name is ours): where it last was and how
-// clever the entity is
-static __forceinline void FightModesTick(C_entity *e, ai_character_log *log)
-{
-    float info[4];
-    info[0] = log->anger;
-    info[1] = log->fear;
-    info[2] = log->ohrozeni;
-    info[3] = e->character.GetInteligence();
-    e->fight_modes.SetEnemy(log->character);
-    e->fight_modes.Tick(info);
-    e->fight_modes.Select();
-}
-
-// The seat of the police action's car the entity takes (the name is ours): the one PS2's KolikatejSemSefe gives him,
-// or its pair's where the action's flags ask for it (0x20, 0x40) or it can't be entered (the flags 8 and 0x10 remember
-// the choice)
-static __forceinline int ChooseSeat(C_entity *e, ai_police_action *act)
-{
-    int seat = act->KolikatejSemSefe(e);
-    uint flags = act->flags;
-    int first;
-    if (seat & 1)
-    {
-        if (flags & 0x20)
-        {
-            flags &= ~0x20;
-            goto check;
-        }
-        if (flags & 8)
-            seat--;
-    }
-    else if (flags & 0x40)
-    {
-        flags &= ~0x40;
-    check:
-        act->flags = flags;
-        first = seat;
-        if (e->Can_EnterToCar(act->car, seat, false))
-            return seat;
-        flags = act->flags;
-        if (seat & 1)
-        {
-            seat--;
-            flags |= 8;
-        }
-        else
-        {
-            seat++;
-            flags |= 0x10;
-        }
-        act->flags = flags;
-        if (seat <= (int)act->car->seats.size() && e->Can_EnterToCar(act->car, seat, false))
-            return seat;
-        act->flags &= ~0x18;
-        return first;
-    }
-    else if (flags & 0x10)
-        seat++;
-    return seat;
-}
-
 // The entity's AI (PS2 name) by its state, ai_state, and its substate, unknown_f44: the senses, the script, the jobs,
 // the fights' parties, StateSwitcher (the states' names aren't known). The states' cases are in the order of the
 // original's jump table's blocks, which PS2's code has too: 0, 3, 4, 2, then the police's 6, whose own substates
-// have 5 before 4.
-// Open: the substates 5, 6 and 7 of state 3 are three blocks in the original and on PS2 (their own ranges and
-// kinds: 5.0f and 0x14, 6.0f and 4, 5.0f and 0xc), one merged block here: written as three cases the calls match
-// there, but VC6 then doesn't share the NewFire and NewCrouchFight tails as the original does. State 3's substate
-// 0 has its NewFire tail twice, the original once; the original has NewMoveToCar's tail twice. The second
-// ai_modifier::Tick call (TickScales, jp_ai_entity.h).
+// have 1 before 0 and 5 before 4. A case that ends goes to the one StateSwitcher at the end (VC6 copies it into the
+// cases' unconditional exits; the police's cases return without it).
+// Open: the substates 5, 6 and 7 of state 3 are three blocks in the original and on PS2 (in the order 6, 7, 5, their
+// own ranges and kinds: 6.0f and 4, 5.0f and 0xc, 5.0f and 0x14), one merged block here: written as three cases the
+// calls match, but VC6 cross-jumps their NewFire and NewCrouchFight tails (the original's into 8's NewFire and 6's
+// NewCrouchFight) only between byte-identical copies, and ours differ in registers (the original keeps the job in
+// ebp and its function-wide zero in edi from the start). TickScales' second and third ticks (jp_ai_entity.h) are
+// inlined here and called in the original. The original copies the range of a fight or a search through the FPU
+// (fld; fstp), ours with integer moves; the head's direction comes from two temporaries in the original, one here.
 // FUNCTION: GAME 0x508150
 void C_entity::AI(uint time)
 {
@@ -1258,15 +1200,14 @@ void C_entity::AI(uint time)
             CallProcess(time);
             scriptTick(time);
             ScriptSwitch();
-            StateSwitcher();
-            return;
+            break;
         case 1:
             SensesTick(this);
-            if (script_flags & 0x200)
+            if (script_flags & ESCRIPTF_JOB_DONE)
             {
                 CallProcess(time);
                 scriptTick(time);
-                if (script_flags & 0x800)
+                if (script_flags & ESCRIPTF_JOB_RUNNING)
                 {
                     actionsTick(time);
                     talkman.Tick();
@@ -1278,8 +1219,7 @@ void C_entity::AI(uint time)
                 talkman.Tick();
             }
             ScriptSwitch();
-            StateSwitcher();
-            return;
+            break;
         case 2:
             CallProcess(time);
             return;
@@ -1291,11 +1231,11 @@ void C_entity::AI(uint time)
         if (!unknown_1280)
         {
             SensesTick(this);
-            if (script_flags & 0x200)
+            if (script_flags & ESCRIPTF_JOB_DONE)
             {
                 CallProcess(time);
                 scriptTick(time);
-                if (script_flags & 0x800)
+                if (script_flags & ESCRIPTF_JOB_RUNNING)
                 {
                     actionsTick(time);
                     talkman.Tick();
@@ -1310,19 +1250,18 @@ void C_entity::AI(uint time)
             if (job && job->type == AIACTION_HOSTILECOVERAGE)
                 break;
             action_manager.NewJob(action_manager.NewHostileCoverage(this, 0xfa0, NULL, 0));
-            StateSwitcher();
-            return;
+            break;
         }
         switch (unknown_f44)
         {
         case 0:
             SensesTick(this);
             WeaponChoose();
-            if (script_flags & 0x200)
+            if (script_flags & ESCRIPTF_JOB_DONE)
             {
                 CallProcess(time);
                 scriptTick(time);
-                if (script_flags & 0x800)
+                if (script_flags & ESCRIPTF_JOB_RUNNING)
                 {
                     actionsTick(time);
                     talkman.Tick();
@@ -1346,26 +1285,31 @@ void C_entity::AI(uint time)
                 job = action_manager.GetBaseJob();
                 if (!(job && job->type == AIACTION_FIRE &&
                         ((ai_fire_params *)job->params)->target == unknown_1280))
-                    action_manager.NewJob(action_manager.NewFire(unknown_1280, -1.0f, (script_flags >> 14) & 2, 0));
-                StateSwitcher();
-                return;
+                    action_manager.NewJob(action_manager.NewFire(unknown_1280, -1.0f, (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? 2 : 0, 0));
+                break;
             }
             log = logs.GetLog(unknown_1280);
             if (!log)
                 break;
-            FightModesTick(this, log);
-            StateSwitcher();
-            return;
+            float info[4];
+            info[0] = log->anger;
+            info[1] = log->fear;
+            info[2] = log->ohrozeni;
+            info[3] = character.GetInteligence();
+            fight_modes.SetEnemy(log->character);
+            fight_modes.Tick(info);
+            fight_modes.Select();
+            break;
         case 5:
         case 6:
         case 7:
             SensesTick(this);
             WeaponChoose();
-            if (script_flags & 0x200)
+            if (script_flags & ESCRIPTF_JOB_DONE)
             {
                 CallProcess(time);
                 scriptTick(time);
-                if (script_flags & 0x800)
+                if (script_flags & ESCRIPTF_JOB_RUNNING)
                 {
                     actionsTick(time);
                     talkman.Tick();
@@ -1389,9 +1333,8 @@ void C_entity::AI(uint time)
             {
                 if (!(job && job->type == AIACTION_FIRE &&
                         ((ai_fire_params *)job->params)->target == unknown_1280))
-                    action_manager.NewJob(action_manager.NewFire(unknown_1280, -1.0f, (script_flags >> 14) & 2, 0));
-                StateSwitcher();
-                return;
+                    action_manager.NewJob(action_manager.NewFire(unknown_1280, -1.0f, (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? 2 : 0, 0));
+                break;
             }
             fight_modes.ForceMode(1, unknown_1280);
             if (job && job->type == AIACTION_CROUCHFIGHT &&
@@ -1402,16 +1345,15 @@ void C_entity::AI(uint time)
                 uint kind = unknown_f44 == 5 ? 0x14 : unknown_f44 == 6 ? 4 : 0xc;
                 action_manager.NewJob(action_manager.NewCrouchFight(unknown_1280, this, range, kind, 0));
             }
-            StateSwitcher();
-            return;
+            break;
         case 8:
             SensesTick(this);
             WeaponChoose();
-            if (script_flags & 0x200)
+            if (script_flags & ESCRIPTF_JOB_DONE)
             {
                 CallProcess(time);
                 scriptTick(time);
-                if (script_flags & 0x800)
+                if (script_flags & ESCRIPTF_JOB_RUNNING)
                 {
                     actionsTick(time);
                     talkman.Tick();
@@ -1448,6 +1390,33 @@ void C_entity::AI(uint time)
             switch ((int)unknown_f5c)
             {
             case 1:
+                if (job && job->type == AIACTION_MOVETOCAR)
+                {
+                    ai_movetocar_params *p = (ai_movetocar_params *)job->params;
+                    if (p->car == party->car && p->unknown_14 == (int)index)
+                        break;
+                }
+                action_manager.NewJob(action_manager.NewMoveToCar(party->car, 100.0f, 0.3f, index, 1, 3, NULL, 0));
+                break;
+            case 2:
+                log = logs.GetLog(unknown_1280);
+                if (!log)
+                    break;
+                float info[4];
+                info[0] = log->anger;
+                info[1] = log->fear;
+                info[2] = log->ohrozeni;
+                info[3] = character.GetInteligence();
+                fight_modes.SetEnemy(log->character);
+                fight_modes.Tick(info);
+                fight_modes.Select();
+                break;
+            case 3:
+                if (job && job->type == AIACTION_CROUCHFIGHT &&
+                    ((ai_crouchfight_params *)job->params)->unknown_38 == unknown_1280)
+                    break;
+                action_manager.NewJob(action_manager.NewCrouchFight(unknown_1280, this, 5.0f, 0x14, 0));
+                break;
             case 4:
                 if (job && job->type == AIACTION_MOVETOCAR)
                 {
@@ -1456,85 +1425,73 @@ void C_entity::AI(uint time)
                         break;
                 }
                 action_manager.NewJob(action_manager.NewMoveToCar(party->car, 100.0f, 0.3f, index, 1, 3, NULL, 0));
-                StateSwitcher();
-                return;
-            case 2:
-                log = logs.GetLog(unknown_1280);
-                if (!log)
-                    break;
-                FightModesTick(this, log);
-                StateSwitcher();
-                return;
-            case 3:
-                if (job && job->type == AIACTION_CROUCHFIGHT &&
-                    ((ai_crouchfight_params *)job->params)->unknown_38 == unknown_1280)
-                    break;
-                action_manager.NewJob(action_manager.NewCrouchFight(unknown_1280, this, 5.0f, 0x14, 0));
-                StateSwitcher();
-                return;
+                break;
             case 5:
                 if (!IsReady())
                     break;
                 if (using_car == party->car || car == party->car)
                     break;
                 Use_Actor(party->car, 1, index, 0);
-                StateSwitcher();
-                return;
+                break;
             case 6:
                 if (!IsReady())
                     break;
-                if (!car || car->type != ACTOR_CAR || !(((C_car *)car)->unknown_60c < 0.5f))
-                    break;
-                log = logs.GetLog(unknown_1284);
-                if (log)
-                    log->provocation += 20.0f;
-                Use_Actor(car, 2, 0, 0);
-                StateSwitcher();
-                return;
+                {
+                    C_car *my_car = (C_car *)car;
+                    if (!my_car || my_car->type != ACTOR_CAR || !(my_car->GetSpeed() < 0.5f))
+                        break;
+                    log = logs.GetLog(unknown_1284);
+                    if (log)
+                        log->provocation += 20.0f;
+                    Use_Actor(my_car, 2, 0, 0);
+                }
+                break;
             case 7:
                 Do_Breath();
-                StateSwitcher();
-                return;
+                break;
             case 8:
                 if (job && job->type == AIACTION_FIRE &&
                     ((ai_fire_params *)job->params)->target == unknown_1280)
                     break;
-                action_manager.NewJob(action_manager.NewFire(unknown_1280, -1.0f, (script_flags >> 14) & 2, 0));
-                StateSwitcher();
-                return;
+                action_manager.NewJob(action_manager.NewFire(unknown_1280, -1.0f, (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? 2 : 0, 0));
+                break;
             case 9:
                 if (job && job->type == AIACTION_CARSTOP)
                 {
-                    float *p = (float *)job->params;
-                    S_vector d(p[0] - party->unknown_c.x, p[1] - party->unknown_c.y, p[2] - party->unknown_c.z);
-                    if (((int *)job->params)[7] == (int)party->car && d.Square() < 0.1f)
-                        break;
+                    ai_car_params *p = (ai_car_params *)job->params;
+                    if (p->car == party->car)
+                    {
+                        S_vector d = p->pos - party->unknown_c;
+                        if (d.x * d.x + d.y * d.y + d.z * d.z < 0.1f)
+                            break;
+                    }
                 }
                 action_manager.NewJob(action_manager.NewCarStop(this, party->car, 3, party->unknown_c, 0));
-                StateSwitcher();
-                return;
+                break;
             case 10:
                 if (job && job->type == AIACTION_CARAIM)
                 {
-                    float *p = (float *)job->params;
-                    S_vector d(p[0] - party->unknown_c.x, p[1] - party->unknown_c.y, p[2] - party->unknown_c.z);
-                    if (((int *)job->params)[7] == (int)party->car && d.Square() < 0.1f)
-                        break;
+                    ai_car_params *p = (ai_car_params *)job->params;
+                    if (p->car == party->car)
+                    {
+                        S_vector d = p->pos - party->unknown_c;
+                        if (d.x * d.x + d.y * d.y + d.z * d.z < 0.1f)
+                            break;
+                    }
                 }
                 action_manager.NewJob(action_manager.NewCarAim(this, party->car, 3, party->unknown_c, 0));
-                StateSwitcher();
-                return;
+                break;
             }
             break;
         }
         break;
     case 4:
         SensesTick(this);
-        if (script_flags & 0x200)
+        if (script_flags & ESCRIPTF_JOB_DONE)
         {
             CallProcess(time);
             scriptTick(time);
-            if (script_flags & 0x800)
+            if (script_flags & ESCRIPTF_JOB_RUNNING)
             {
                 actionsTick(time);
                 talkman.Tick();
@@ -1550,7 +1507,7 @@ void C_entity::AI(uint time)
             if (unknown_127c)
             {
                 if (!(job && job->type == AIACTION_RUNAWAYDIST &&
-                        unknown_127c == *(C_actor **)job->params))
+                        unknown_127c == ((ai_runawaydist_params *)job->params)->actor))
                     action_manager.NewJob(
                         action_manager.NewRunawayDist(unknown_127c, unknown_f5c, 0, 3000, 3, NULL, 0));
             }
@@ -1561,24 +1518,19 @@ void C_entity::AI(uint time)
             {
                 job = action_manager.GetBaseJob();
                 if (!(job && job->type == AIACTION_FREEZE))
-                {
-                    uint kind = rnd(3);
-                    uint length = rnd(15000) + 20000;
-                    action_manager.NewJob(action_manager.NewFreeze(length, kind, 0));
-                }
+                    action_manager.NewJob(action_manager.NewFreeze(rnd(15000) + 20000, rnd(3), 0));
             }
             break;
         }
         talkman.Tick();
-        StateSwitcher();
-        return;
+        break;
     case 2:
         SensesTick(this);
-        if (script_flags & 0x200)
+        if (script_flags & ESCRIPTF_JOB_DONE)
         {
             CallProcess(time);
             scriptTick(time);
-            if (script_flags & 0x800)
+            if (script_flags & ESCRIPTF_JOB_RUNNING)
             {
                 actionsTick(time);
                 talkman.Tick();
@@ -1599,28 +1551,26 @@ void C_entity::AI(uint time)
                 float range = unknown_f5c > 0.0f ? unknown_f5c : 100.0f;
                 action_manager.NewJob(action_manager.NewSearch(this, range, 3, 0));
             }
-            StateSwitcher();
-            return;
+            break;
         case 2:
             job = action_manager.GetBaseJob();
             if (job && job->type == AIACTION_HOSTILECOVERAGE)
                 break;
             action_manager.NewJob(action_manager.NewHostileCoverage(this, 0xfa0, NULL, 0));
-            StateSwitcher();
-            return;
+            break;
         }
         break;
     case 6:
         // The police's states: the jobs of the notice board's actions
         switch (unknown_f44)
         {
-        case 0:
-            if (!car)
-                Do_Breath();
-            return;
         case 1:
             actionsTick(time);
             talkman.Tick();
+            return;
+        case 0:
+            if (!car)
+                Do_Breath();
             return;
         case 2:
             SensesTick(this);
@@ -1641,13 +1591,23 @@ void C_entity::AI(uint time)
                 C_car *other = act->suspect->GetCar();
                 if ((!other && act->on_foot) || other == act->suspect_car)
                 {
-                    FightModesTick(this, log);
+                    float info[4];
+                    info[0] = log->anger;
+                    info[1] = log->fear;
+                    info[2] = log->ohrozeni;
+                    info[3] = character.GetInteligence();
+                    fight_modes.SetEnemy(log->character);
+                    fight_modes.Tick(info);
+                    fight_modes.Select();
                     return;
                 }
                 job = action_manager.GetBaseJob();
                 if (job && job->type == AIACTION_NORMALFIGHT)
                     return;
-                new_job = action_manager.NewNormalFight(log->character, this, WeaponIsArmed() ? 4.0f : 1.5f, 3, 0);
+                if (WeaponIsArmed())
+                    new_job = action_manager.NewNormalFight(log->character, this, 4.0f, 3, 0);
+                else
+                    new_job = action_manager.NewNormalFight(log->character, this, 1.5f, 3, 0);
                 action_manager.NewJob(new_job);
                 action_manager.AddModifier(action_manager.NewCarJump(1, new_job->uid));
                 return;
@@ -1671,7 +1631,7 @@ void C_entity::AI(uint time)
                 ai_state_flags |= AISTATEF_DISMISSED;
                 return;
             }
-            action_manager.NewJob(action_manager.NewFire(act->suspect, -1.0f, (script_flags >> 14) & 2, 0));
+            action_manager.NewJob(action_manager.NewFire(act->suspect, -1.0f, (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? 2 : 0, 0));
             return;
         case 5:
             SensesTick(this);
@@ -1751,22 +1711,53 @@ void C_entity::AI(uint time)
             job = action_manager.GetBaseJob();
             if (job && job->type == AIACTION_MOVETOCAR)
             {
-                if (!(((ai_movetocar_params *)job->params)->flags & 4))
+                if (!(((ai_movetocar_params *)job->params)->flags & MOVETOCARF_GIVE_UP))
                     return;
                 act->ZbavSeAutaSmrdi(false);
                 return;
             }
             {
-                int seat = ChooseSeat(this, act);
+                int seat = act->KolikatejSemSefe(this);
+                bool odd = seat & 1;
+                if (odd && (act->flags & POLICEACT_F_20) || !odd && (act->flags & POLICEACT_F_40))
+                {
+                    if (odd)
+                        act->flags &= ~POLICEACT_F_20;
+                    else
+                        act->flags &= ~POLICEACT_F_40;
+                    int first = seat;
+                    if (!Can_EnterToCar(act->car, seat, false))
+                    {
+                        if (seat & 1)
+                        {
+                            seat--;
+                            act->flags |= POLICEACT_F_8;
+                        }
+                        else
+                        {
+                            seat++;
+                            act->flags |= POLICEACT_F_10;
+                        }
+                        if (!(seat <= act->car->seats.size() && Can_EnterToCar(act->car, seat, false)))
+                        {
+                            act->flags &= ~(POLICEACT_F_8 | POLICEACT_F_10);
+                            seat = first;
+                        }
+                    }
+                }
+                else if (odd && (act->flags & POLICEACT_F_8))
+                    seat--;
+                else if (!odd && (act->flags & POLICEACT_F_10))
+                    seat++;
                 S_vector place, place_dir;
                 if (act->car->GetPlacementFromTCK1(seat, place, place_dir, false))
                 {
-                    const S_vector &pos = frame->GetWorldPos();
+                    S_vector pos = frame->GetWorldPos();
                     float dx = pos.x - place.x;
                     float dz = pos.z - place.z;
                     if (dx * dx + dz * dz < 0.5f)
                     {
-                        if (!(act->car->unknown_60c < 0.5f))
+                        if (!(act->car->GetSpeed() < 0.5f))
                             return;
                         C_human *owner = act->car->GetOwner(seat);
                         if (owner)
@@ -1796,7 +1787,7 @@ void C_entity::AI(uint time)
             actionsTick(time);
             talkman.Tick();
             if (!action_manager.GetBaseJob())
-                Event(this, 0x11, NULL);
+                Event(this, ENTITY_EVENT_POLICE_NOCAR, NULL);
             return;
         case 8:
             SensesTick(this);
@@ -1804,23 +1795,31 @@ void C_entity::AI(uint time)
                 return;
             Do_Crouched(false);
             act = AIManager.police.MamCisloDejAkci(unknown_f54);
-            if (!act || !act->car)
+            if (!act)
             {
                 action_manager.Clear(false);
-                Event(this, 0xc, NULL);
+                Event(this, ENTITY_EVENT_POLICE_LEAVE, NULL);
                 return;
             }
-            if (act_mission->GetGame()->shvestky.JakPicusNaTomJest(act->suspect) &&
-                act_mission->GetGame()->game_time - act->last_seen < 400)
+            if (!act->car)
             {
-                log = logs.GetLog(act->suspect);
-                if (log)
+                action_manager.Clear(false);
+                Event(this, ENTITY_EVENT_POLICE_LEAVE, NULL);
+                return;
+            }
+            if (act_mission->GetGame()->shvestky.JakPicusNaTomJest(act->suspect))
+            {
+                uint now = act_mission->GetGame()->game_time;
+                if (now - act->last_seen < 400)
                 {
-                    uint now = act_mission->GetGame()->game_time;
-                    if (now - log->seen_time < 5000)
-                        act->flags |= 2;
-                    if (now - log->heard_time < 5000)
-                        act->flags |= 2;
+                    log = logs.GetLog(act->suspect);
+                    if (log)
+                    {
+                        if (now - log->seen_time < 5000)
+                            act->flags |= POLICEACT_F_2;
+                        if (now - log->heard_time < 5000)
+                            act->flags |= POLICEACT_F_2;
+                    }
                 }
             }
             if (car)
@@ -1834,7 +1833,7 @@ void C_entity::AI(uint time)
                 {
                     if (act->car->GetOwner(act->KolikatejSemSefe(this)) != this)
                     {
-                        if (!(act->car->unknown_60c < 0.5f))
+                        if (!(act->car->GetSpeed() < 0.5f))
                             return;
                         Use_Actor(act->car, 2, 0, 0);
                         return;
@@ -1847,63 +1846,95 @@ void C_entity::AI(uint time)
                     job = action_manager.GetBaseJob();
                     if (!(job && job->type == AIACTION_FIRE))
                         action_manager.NewJob(
-                            action_manager.NewFire(act->suspect, 10.0f, (script_flags >> 14) & 2, 0));
+                            action_manager.NewFire(act->suspect, 10.0f, (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? 2 : 0, 0));
                 }
                 actionsTick(time);
                 talkman.Tick();
                 return;
             }
             {
-                int seat = ChooseSeat(this, act);
-                S_vector place, place_dir;
                 bool kicking = false;
-                if (!act->car->GetPlacementFromTCK1(seat, place, place_dir, false))
+                int seat = act->KolikatejSemSefe(this);
+                bool odd = seat & 1;
+                if (odd && (act->flags & POLICEACT_F_20) || !odd && (act->flags & POLICEACT_F_40))
                 {
-                    Event(this, 0xc, NULL);
-                    return;
-                }
-                if (act->car->unknown_60c < 0.5f)
-                {
-                    const S_vector &pos = frame->GetWorldPos();
-                    S_vector d(pos.x - place.x, pos.y - place.y, pos.z - place.z);
-                    float y = (d.y > -0.5f && d.y < 0.5f) ? 0.0f : d.y;
-                    if (d.x * d.x + y * y + d.z * d.z < 0.5f)
-                    {
-                        if (!act->car->GetOwner(seat))
-                        {
-                            Use_Actor(act->car, 1, seat, 0);
-                            return;
-                        }
-                        kicking = true;
-                        job = action_manager.GetBaseJob();
-                        if (!(job && job->type == AIACTION_KICKDRIVER &&
-                                act->car->GetOwner(seat) == (C_human *)((ai_kickdriver_params *)job->params)->human))
-                            action_manager.NewJob(action_manager.NewKickDriver(
-                                act->car->GetOwner(seat), 2.0f, 0.5f, 3, NULL, 0));
-                    }
-                }
-                job = action_manager.GetBaseJob();
-                if (job && job->type == AIACTION_MOVETOCAR)
-                {
-                    ai_movetocar_params *p = (ai_movetocar_params *)job->params;
-                    if (p->unknown_14 == seat && p->car == act->car)
-                    {
-                        if (p->flags & 4)
-                        {
-                            act->ZbavSeAutaSmrdi(false);
-                            return;
-                        }
-                    }
+                    if (odd)
+                        act->flags &= ~POLICEACT_F_20;
                     else
-                        action_manager.NewJob(action_manager.NewMoveToCar(act->car, 250.0f, 0.3f, seat, 2, 3, NULL, 0));
+                        act->flags &= ~POLICEACT_F_40;
+                    int first = seat;
+                    if (!Can_EnterToCar(act->car, seat, false))
+                    {
+                        if (seat & 1)
+                        {
+                            seat--;
+                            act->flags |= POLICEACT_F_8;
+                        }
+                        else
+                        {
+                            seat++;
+                            act->flags |= POLICEACT_F_10;
+                        }
+                        if (!(seat <= act->car->seats.size() && Can_EnterToCar(act->car, seat, false)))
+                        {
+                            act->flags &= ~(POLICEACT_F_8 | POLICEACT_F_10);
+                            seat = first;
+                        }
+                    }
                 }
-                else if (job && job->type == AIACTION_KICKDRIVER)
+                else if (odd && (act->flags & POLICEACT_F_8))
+                    seat--;
+                else if (!odd && (act->flags & POLICEACT_F_10))
+                    seat++;
+                S_vector place, place_dir;
+                if (act->car->GetPlacementFromTCK1(seat, place, place_dir, false))
                 {
-                    if (!kicking)
+                    if (act->car->GetSpeed() < 0.5f)
+                    {
+                        S_vector d = frame->GetWorldPos() - place;
+                        float y = (d.y > -0.5f && d.y < 0.5f) ? 0.0f : d.y;
+                        if (d.x * d.x + y * y + d.z * d.z < 0.5f)
+                        {
+                            if (act->car->GetOwner(seat))
+                            {
+                                kicking = true;
+                                job = action_manager.GetBaseJob();
+                                if (!(job && job->type == AIACTION_KICKDRIVER &&
+                                        ((ai_kickdriver_params *)job->params)->human == act->car->GetOwner(seat)))
+                                    action_manager.NewJob(action_manager.NewKickDriver(
+                                        act->car->GetOwner(seat), 2.0f, 0.5f, 3, NULL, 0));
+                            }
+                            else
+                            {
+                                Use_Actor(act->car, 1, seat, 0);
+                                return;
+                            }
+                        }
+                    }
+                    job = action_manager.GetBaseJob();
+                    if (job && job->type == AIACTION_MOVETOCAR)
+                    {
+                        ai_movetocar_params *p = (ai_movetocar_params *)job->params;
+                        if (p->unknown_14 == seat && p->car == act->car)
+                        {
+                            if (p->flags & MOVETOCARF_GIVE_UP)
+                            {
+                                act->ZbavSeAutaSmrdi(false);
+                                return;
+                            }
+                        }
+                        else
+                            action_manager.NewJob(
+                                action_manager.NewMoveToCar(act->car, 250.0f, 0.3f, seat, 2, 3, NULL, 0));
+                    }
+                    else if (!(job && job->type == AIACTION_KICKDRIVER && kicking))
                         action_manager.NewJob(action_manager.NewMoveToCar(act->car, 250.0f, 0.3f, seat, 2, 3, NULL, 0));
                 }
                 else
-                    action_manager.NewJob(action_manager.NewMoveToCar(act->car, 250.0f, 0.3f, seat, 2, 3, NULL, 0));
+                {
+                    Event(this, ENTITY_EVENT_POLICE_LEAVE, NULL);
+                    return;
+                }
             }
             actionsTick(time);
             talkman.Tick();
@@ -1923,31 +1954,31 @@ void C_entity::AI(uint time)
                     {
                     case 0:
                     case 1:
-                        Event(this, 0xd, NULL);
+                        Event(this, ENTITY_EVENT_POLICE_KILL, NULL);
                         return;
                     case 4:
                     case 5:
-                        Event(this, 0xe, NULL);
+                        Event(this, ENTITY_EVENT_POLICE_ARREST, NULL);
                         return;
                     }
                     return;
                 }
             }
-            if (action_manager.GetBaseJob())
+            if (!action_manager.GetBaseJob())
             {
-                actionsTick(time);
-                talkman.Tick();
+                action_manager.Clear(false);
+                Event(this, ENTITY_EVENT_POLICE_LEAVE, NULL);
                 return;
             }
-            action_manager.Clear(false);
-            Event(this, 0xc, NULL);
+            actionsTick(time);
+            talkman.Tick();
             return;
         default:
             SensesTick(this);
-            if (script_flags & 0x200)
+            if (script_flags & ESCRIPTF_JOB_DONE)
             {
                 CallProcess(time);
-                if (script_flags & 0x800)
+                if (script_flags & ESCRIPTF_JOB_RUNNING)
                 {
                     actionsTick(time);
                     talkman.Tick();
@@ -1959,7 +1990,7 @@ void C_entity::AI(uint time)
                 talkman.Tick();
             }
             if (!action_manager.GetJob())
-                Event(this, 0x11, NULL);
+                Event(this, ENTITY_EVENT_POLICE_NOCAR, NULL);
             break;
         }
         break;
@@ -1983,6 +2014,18 @@ static const float unknown_62513c = 12.25f;
 // (STRAFEDIR_*; the name is ours)
 // GLOBAL: GAME 0x624f98
 static const uint StrafeDirs[8] = {2, 6, 3, 5, 1, 7, 0, 4};
+
+// What the corner fight weighs in each of its five moves (PS2 name; the rows are the moves 0, 1, 2, 3 and 9): the
+// enemy's log's anger and fear, the time since the last job and since the enemy was last met, the fight mode's hit
+// chance, the enemy's nearness, the weapon's readiness and, for the move done last, the time since the state changed
+// GLOBAL: GAME 0x624fb8
+static const float CORNERFIGHT_TABLE[5][8] = {
+    {1.0f, 0.8f, 0.7f, 0.0f, 0.65f, 1.0f, 0.0f, 0.25f},
+    {0.9f, 1.0f, 0.85f, 0.05f, 0.75f, 0.9f, 0.0f, 0.5f},
+    {0.7f, 0.7f, 1.0f, 1.0f, 0.2f, 0.5f, 1.0f, 1.5f},
+    {0.7f, 1.0f, 0.35f, 0.75f, 0.7f, 0.45f, 2.1f, 1.0f},
+    {0.85f, 0.75f, 0.7f, 0.9f, 0.92f, 1.0f, 0.0f, 1.0f},
+};
 
 // One job's tick (PS2 actionTick, whose second half PS2 split off as actionTick_2): the result is what the caller does
 // with the job (0 goes on, 1 ended, 2 and 3 the other ends); flags is the caller's flag word (bit 2 skips the IsReady
@@ -2041,11 +2084,14 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             {
                 other = move->path->special->pos - pos;
                 other.y = 0.0f;
-                float radius = move->path->special->radius;
+                // The point read once for its radius, actor and name (the original keeps it across the Square call);
+                // the store goes through the path again
+                check_seg_special_1 *special = move->path->special;
+                float radius = special->radius;
                 if (other.Square() < radius * radius)
                 {
-                    if (!move->path->special->actor)
-                        move->path->special->actor = act_mission->FindActorByName(move->path->special->name);
+                    if (!special->actor)
+                        move->path->special->actor = act_mission->FindActorByName(special->name);
                     move->path->special = 0;
                     *flags = *flags & ~1;
                     return 3;
@@ -2079,7 +2125,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 AIManager.wayfind.FindWayRUNAWAY_V1(move->pos, pos, move->dist, move->unknown_10, rerouted);
                 break;
             case 1:
-                pos = GetFrame()->GetWorldPos();
+                // pos isn't updated here (PS2 neither): the way finder gets the one from before
                 AIManager.wayfind.FindWayCORNERNEAR(pos, move->pos, move->unknown_10, 0, rerouted);
                 move->path = AIManager.wayfind.GetOptimalPath();
                 break;
@@ -2150,14 +2196,22 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     AIManager.follow.CanFolloshipFollow(follow->target))
                 {
                     if (follow->flags & FOLLOWF_RETURN)
+                    {
                         action_manager.DeriveJob(
                             action_manager.NewFollowLink(follow->target, follow->mode, 9, follow->dist, 0, 0));
-                    else
-                        action_manager.DeriveJob(action_manager.NewFollowLink(follow->target, follow->mode, 1, 0.0f, 0, 0));
+                        return 3;
+                    }
+                    action_manager.DeriveJob(action_manager.NewFollowLink(follow->target, follow->mode, 1, 0.0f, 0, 0));
                     return 3;
                 }
-                if ((GetCar() && AIManager.follow.mustLeave(this)) ||
-                    (GetCar() && GetCar() != follow->target->GetCar() && !AIManager.follow.mustEnter(this)))
+                // Two tests with a body each (PS2 has both; VC6 merges the bodies)
+                if (GetCar() && AIManager.follow.mustLeave(this))
+                {
+                    *flags = *flags & ~1;
+                    action_manager.DeriveJob(action_manager.NewUnLink(0, 0));
+                    return 3;
+                }
+                if (GetCar() && GetCar() != follow->target->GetCar() && !AIManager.follow.mustEnter(this))
                 {
                     *flags = *flags & ~1;
                     action_manager.DeriveJob(action_manager.NewUnLink(0, 0));
@@ -2187,12 +2241,12 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             pos = GetFrame()->GetWorldPos();
             other = follow->target->GetFrame()->GetWorldPos();
             diff = other - pos;
+            // The radius's square written at each use, as PS2 has it (VC6 keeps it on the FPU stack)
             float dist_2 = diff.Square();
-            float radius_2 = follow->dist * follow->dist;
-            bool run = 3.0f * radius_2 < dist_2;
+            bool run = 3.0f * (follow->dist * follow->dist) < dist_2;
             if (follow->flags & FOLLOWF_RUN)
                 run = true;
-            if ((dist_2 < radius_2 && GetSensors()->isVisible(follow->target)) ||
+            if ((dist_2 < follow->dist * follow->dist && GetSensors()->isVisible(follow->target)) ||
                 (dist_2 < 4.0f && !GetSensors()->isVisible(follow->target)) || dist_2 < 0.36f)
             {
                 if (follow->flags & FOLLOWF_RETURN)
@@ -2208,7 +2262,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 diff = v_2c - other;
                 dest_dist_2 = diff.Square();
             }
-            if (dest_dist_2 > radius_2)
+            if (dest_dist_2 > follow->dist * follow->dist)
             {
                 follow->path->Destroy();
                 delete follow->path;
@@ -2230,12 +2284,15 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 return 3;
             if (follow->path->special)
             {
+                // y cleared before the difference overwrites it (PS2 stores it first too)
+                other.y = 0.0f;
                 other = follow->path->special->pos - pos;
-                float radius = follow->path->special->radius;
+                check_seg_special_1 *special = follow->path->special;
+                float radius = special->radius;
                 if (other.Square() < radius * radius)
                 {
-                    if (!follow->path->special->actor)
-                        follow->path->special->actor = act_mission->FindActorByName(follow->path->special->name);
+                    if (!special->actor)
+                        follow->path->special->actor = act_mission->FindActorByName(special->name);
                     follow->path->special = 0;
                     *flags = *flags & ~1;
                     return 3;
@@ -2263,8 +2320,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             pos = GetFrame()->GetWorldPos();
             other = follow->target->GetFrame()->GetWorldPos();
             diff = other - pos;
+            // The radius after the distance: the original keeps both on the FPU stack
+            float dist_2 = diff.Square();
             float radius = follow->dist + 0.3f;
-            if (diff.Square() < radius * radius)
+            if (dist_2 < radius * radius)
             {
                 if (follow->flags & FOLLOWF_RETURN)
                 {
@@ -2327,7 +2386,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             C_human *player = act_mission->GetGame()->GetPlayer();
             if (car && !player->GetCar() && car->GetOwner(0) == this)
             {
-                if ((player->GetFrame()->GetWorldPos() - GetFrame()->GetWorldPos()).Square() < 4.0f)
+                pos = player->GetFrame()->GetWorldPos() - GetFrame()->GetWorldPos();
+                if (pos.Square() < 4.0f)
                     Do_ClimbInCarLR();
                 return 3;
             }
@@ -2339,9 +2399,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
         }
         WeaponChoose();
-        can_fire = false;
-        if (WeaponGetReady() <= 0.9999f)
-            can_fire = true;
+        can_fire = WeaponGetReady() > 0.9999f ? false : true;
         if (!WeaponIsArmed())
         {
             if (car)
@@ -2352,12 +2410,17 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         }
         else if (car)
         {
+            // Found or not, the original asks for the count no more after the loop (PS2 jumps past `car = 0` too)
+            bool found = false;
             for (seat = 0; seat < car->GetNumSeats(); seat++)
             {
                 if (car->GetOwner(seat) == this)
+                {
+                    found = true;
                     break;
+                }
             }
-            if (seat >= car->GetNumSeats())
+            if (!found)
                 car = 0;
         }
         bool visible_ok = true;
@@ -2412,12 +2475,12 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             diff = v_2c - GetFrame()->GetWorldPos();
             if (car)
                 car->OpenWindow(seat, true);
-            float range_2;
+            // The range's square less the distance's, worked out in each branch (PS2 the same)
+            float margin;
             if (fire->flags & FIREF_DIST)
-                range_2 = fire->dist * fire->dist;
+                margin = fire->dist * fire->dist - diff.Square();
             else
-                range_2 = WeaponGetMaxRange() * WeaponGetMaxRange();
-            float margin = range_2 - diff.Square();
+                margin = WeaponGetMaxRange() * WeaponGetMaxRange() - diff.Square();
             I3D_frame *neck = 0;
             visible_ok = false;
             float aim_low, aim_high;
@@ -2458,21 +2521,23 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 if (car->GetSeatProperty(seat, left, unused, unused, unused) && !left)
                     v_84 *= -1.0f;
                 float dot = v_6c.Dot(v_84);
-                if (dot < -0.25f && !(fire->flags & FIREF_NO_SEAT_SWITCH) && (seat != 0 || car->GetSpeed() <= 0.5f))
+                if (dot < -0.25f && !(fire->flags & FIREF_NO_SEAT_SWITCH) && (seat != 0 || !(car->GetSpeed() > 0.5f)))
                 {
-                    if (seat & 1)
-                        seat--;
-                    else
-                        seat++;
-                    if (car->GetOwner(seat))
+                    // To the seat on the other side (PS2's two calls; VC6 merges them into one)
+                    if (!(seat & 1))
+                    {
+                        if (!car->GetOwner(seat + 1))
+                            Do_ClimbInCarLR();
                         return 3;
-                    Do_ClimbInCarLR();
+                    }
+                    if (!car->GetOwner(seat - 1))
+                        Do_ClimbInCarLR();
                     return 3;
                 }
                 if (dot < 0.25f)
                 {
-                    v_24c = v_6c;
                     use_v_6c = true;
+                    v_24c = v_6c;
                     v_6c = GetFrame()->GetWorldDir();
                     if (v_6c.Dot(v_24c) < 0.0f)
                         v_6c *= -1.0f;
@@ -2486,47 +2551,40 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             if (can_fire && margin > 0.0f && CanSafeShoot(fire->target, true, false))
             {
                 Do_Aimed(true);
+                // The aim height in two steps as PS2 has them (VC6 drops the first store, its sum stays on the FPU
+                // stack)
                 if (!visible_ok)
                 {
                     if (neck)
                         v_2c = neck->GetWorldPos();
                     else
-                        v_2c.y = v_2c.y + aim_low + (aim_high - aim_low);
+                        v_2c.y += aim_low;
+                    if (!neck)
+                        v_2c.y += aim_high - aim_low;
                 }
                 if (car)
                     SetThrowDir(v_2c);
-                if (use_v_6c)
+                if (car && use_v_6c)
                     SetThrowDir(v_6c);
+                // How well the hand points at the aim, one test per hand as PS2 has them
                 float dot = 1.0f;
-                if (!car)
+                if (!car && right_hand)
                 {
-                    if (right_hand)
-                    {
-                        diff = v_2c - right_hand->GetWorldPos();
-                        diff.Normalize();
-                        dot = diff.Dot(right_hand->GetWorldDir());
-                    }
+                    diff = v_2c - right_hand->GetWorldPos();
+                    diff.Normalize();
+                    dot = diff.Dot(right_hand->GetWorldDir());
                 }
-                else
+                if (car && !seat && left_hand)
                 {
-                    if (!seat)
-                    {
-                        if (left_hand)
-                        {
-                            diff = v_2c - left_hand->GetWorldPos();
-                            diff.Normalize();
-                            dot = diff.Dot(left_hand->GetWorldDir()) + 0.25f;
-                        }
-                    }
-                    if (seat)
-                    {
-                        if (right_hand)
-                        {
-                            diff = v_2c - right_hand->GetWorldPos();
-                            diff.Normalize();
-                            dot = diff.Dot(right_hand->GetWorldDir()) + 0.25f;
-                        }
-                    }
+                    diff = v_2c - left_hand->GetWorldPos();
+                    diff.Normalize();
+                    dot = diff.Dot(left_hand->GetWorldDir()) + 0.25f;
+                }
+                if (car && seat && right_hand)
+                {
+                    diff = v_2c - right_hand->GetWorldPos();
+                    diff.Normalize();
+                    dot = diff.Dot(right_hand->GetWorldDir()) + 0.25f;
                 }
                 if (dot > 0.707f)
                 {
@@ -2630,9 +2688,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 goto fail;
             break;
         case ACTOR_RAILWAY:
-            if (!((C_railway *)params->human->GetCar())->isInStop())
-                goto fail;
-            break;
+            if (((C_railway *)params->human->GetCar())->isInStop())
+                break;
+            // a rail vehicle not in its stop falls into the failure (PS2 the same)
         default:
         fail:
             if (params->flags & FOLLOWLINK_LOCKED)
@@ -2646,6 +2704,13 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             pos = GetFrame()->GetWorldPos();
             switch (params->human->GetCar()->GetType())
             {
+            case ACTOR_CAR:
+                seat = AIManager.follow.GetCarSeat(this, params->human);
+                if (seat == -1)
+                    goto fail;
+                if (!params->human->GetCar()->GetPlacementFromTCK1(seat, v_2c, diff, false))
+                    goto fail;
+                break;
             case ACTOR_RAILWAY:
             {
                 C_railway *rail = (C_railway *)params->human->GetCar();
@@ -2657,20 +2722,13 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     goto fail;
                 break;
             }
-            case ACTOR_CAR:
-                seat = AIManager.follow.GetCarSeat(this, params->human);
-                if (seat == -1)
-                    goto fail;
-                if (!params->human->GetCar()->GetPlacementFromTCK1(seat, v_2c, diff, false))
-                    goto fail;
-                break;
             }
             if (!params->path->GetDestination(diff))
                 diff = pos;
             other = v_2c - pos;
             if (other.Square() < 1.0f)
             {
-                params->human->Use_Actor(params->human->GetCar(), HUMAN_USE_IN, seat, 0);
+                Use_Actor(params->human->GetCar(), HUMAN_USE_IN, seat, 0);
                 AIManager.follow.Event(0, this);
                 if (params->human->GetCar()->GetType() != ACTOR_RAILWAY)
                     goto fail;
@@ -2699,9 +2757,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 params->path->GetNextNormalWaypoint(pos, false);
                 action->unknown_10 = act_mission->GetGame()->GetGameTime();
                 *flags &= ~1;
-                return 3;
             }
-            action_manager.DeriveJob(action_manager.NewBlockedWay(act_mission->GetGame()->GetGameTime() + 2500, 0, 0));
+            else
+            {
+                action_manager.DeriveJob(action_manager.NewBlockedWay(act_mission->GetGame()->GetGameTime() + 2500, 0, 0));
+            }
             return 3;
         }
 
@@ -2724,6 +2784,13 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         pos = GetFrame()->GetWorldPos();
         switch (params->human->GetCar()->GetType())
         {
+        case ACTOR_CAR:
+            seat = AIManager.follow.GetCarSeat(this, params->human);
+            if (seat == -1)
+                goto fail;
+            if (!params->human->GetCar()->GetPlacementFromTCK1(seat, other, diff, false))
+                goto fail;
+            break;
         case ACTOR_RAILWAY:
         {
             C_railway *rail = (C_railway *)params->human->GetCar();
@@ -2735,26 +2802,22 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 goto fail;
             break;
         }
-        case ACTOR_CAR:
-            seat = AIManager.follow.GetCarSeat(this, params->human);
-            if (seat == -1)
-                goto fail;
-            if (!params->human->GetCar()->GetPlacementFromTCK1(seat, other, diff, false))
-                goto fail;
-            break;
         }
         AIManager.wayfind.FindWaySHORTEST(pos, other, params->unknown_8, rerouted);
         AIManager.wayfind.ClearBlockedCons();
         params->path = AIManager.wayfind.GetOptimalPath();
-        if (!params->path)
+        if (params->path)
+        {
+            params->path->GetNextNormalWaypoint(pos, false);
+            action->unknown_10 = act_mission->GetGame()->GetGameTime();
+            *flags &= ~1;
+            params->path->Update(this);
+        }
+        else
         {
             action_manager.DeriveJob(action_manager.NewBlockedWay(act_mission->GetGame()->GetGameTime() + 2500, 0, 0));
             return 3;
         }
-        params->path->GetNextNormalWaypoint(pos, false);
-        action->unknown_10 = act_mission->GetGame()->GetGameTime();
-        *flags &= ~1;
-        params->path->Update(this);
         if (!(params->flags & FOLLOWLINK_STARTED) || params->rail)
             return 3;
         if (params->human->GetCar()->GetType() == ACTOR_RAILWAY)
@@ -2912,12 +2975,19 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                         Do_ShockStart(1);
                         break;
                     case 4:
+                        // two calls, not one with a ?: (the original pushes 2 or 3 in two branches)
                         diff.Normalize();
-                        Do_ShockStart(diff.Dot(GetFrame()->GetWorldDir()) > 0.0f ? 2 : 3);
+                        if (diff.Dot(GetFrame()->GetWorldDir()) > 0.0f)
+                            Do_ShockStart(2);
+                        else
+                            Do_ShockStart(3);
                         break;
                     case 0:
                         diff.Normalize();
-                        Do_ShockStart(diff.Dot(GetFrame()->GetWorldDir()) > 0.0f ? 2 : 3);
+                        if (diff.Dot(GetFrame()->GetWorldDir()) > 0.0f)
+                            Do_ShockStart(2);
+                        else
+                            Do_ShockStart(3);
                         break;
                     }
                 }
@@ -2954,49 +3024,48 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             ClearAnimSet();
             return 1;
         }
-        if (unknown)
-            return 2;
-        if (action->unknown_1c != 2)
+        // every way through the look-arounds ends in the one return 2 below (PS2 branches them all to one)
+        if (!unknown)
         {
-            bool backwards = rnd(2) == 1;
-            action_manager.NewIdle(action_manager.NewBackLook(GetFrame()->GetWorldDir(), 0xfa0, backwards, action->uid));
-            return 2;
-        }
-        if (action_manager.hasIdle(action))
-            return 2;
-        if ((uint)rnd(params->unknown_10) >= params->timer)
-            return 2;
-        {
-            ai_action *idle;
-
-            switch (rnd(3))
+            if (action->unknown_1c != 2)
             {
-            case 0:
+                bool backwards = rnd(2) == 1;
                 diff = GetFrame()->GetWorldDir();
-                idle = action_manager.NewBackLook(diff, 0xbb8, true, action->uid);
-                params->unknown_c = 0;
-                break;
-            case 1:
-                v_2c = GetFrame()->GetWorldDir();
-                diff = v_2c.Cross(world_up);
-                diff.x += v_2c.x * 0.1f;
-                diff.z += v_2c.z * 0.1f;
-                idle = action_manager.NewSideLook(diff, 1.0f, 0x7d0, action->uid);
-                params->unknown_c = 1;
-                break;
-            case 2:
-                v_2c = GetFrame()->GetWorldDir();
-                diff = -v_2c.Cross(world_up);
-                diff.x += v_2c.x * 0.1f;
-                diff.z += v_2c.z * 0.1f;
-                idle = action_manager.NewSideLook(diff, 1.0f, 0x7d0, action->uid);
-                params->unknown_c = 2;
-                break;
+                action_manager.NewIdle(action_manager.NewBackLook(diff, 0xfa0, backwards, action->uid));
             }
-            action_manager.AddIdle(idle);
-            params->timer = 0;
-            return 2;
+            else if (!action_manager.hasIdle(action) && (uint)rnd(params->unknown_10) < params->timer)
+            {
+                ai_action *idle;
+
+                switch (rnd(3))
+                {
+                case 0:
+                    diff = GetFrame()->GetWorldDir();
+                    idle = action_manager.NewBackLook(diff, 0xbb8, true, action->uid);
+                    params->unknown_c = 0;
+                    break;
+                case 1:
+                    v_2c = GetFrame()->GetWorldDir();
+                    diff = v_2c.Cross(world_up);
+                    diff.x += v_2c.x * 0.1f;
+                    diff.z += v_2c.z * 0.1f;
+                    idle = action_manager.NewSideLook(diff, 1.0f, 0x7d0, action->uid);
+                    params->unknown_c = 1;
+                    break;
+                case 2:
+                    v_2c = GetFrame()->GetWorldDir();
+                    diff = -v_2c.Cross(world_up);
+                    diff.x += v_2c.x * 0.1f;
+                    diff.z += v_2c.z * 0.1f;
+                    idle = action_manager.NewSideLook(diff, 1.0f, 0x7d0, action->uid);
+                    params->unknown_c = 2;
+                    break;
+                }
+                action_manager.AddIdle(idle);
+                params->timer = 0;
+            }
         }
+        return 2;
     }
 
     case AIACTION_SIDELOOK:
@@ -3222,20 +3291,20 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     action_manager.AddIdle(action_manager.NewBackLook(dir, 2000, back != 0, action->uid));
                     action->unknown_10 = act_mission->GetGame()->GetGameTime();
                 }
-                break;
+                return 2;
             case 1:
                 dir = GetFrame()->GetWorldDir();
                 dir = dir.Cross(world_up);
                 action_manager.AddIdle(action_manager.NewSideLook(dir, 1.0f, 2000, action->uid));
                 action->unknown_10 = act_mission->GetGame()->GetGameTime();
-                break;
+                return 2;
             case 2:
                 dir = GetFrame()->GetWorldDir();
                 dir = dir.Cross(world_up);
                 dir *= -1.0f;
                 action_manager.AddIdle(action_manager.NewSideLook(dir, 1.0f, 2000, action->uid));
                 action->unknown_10 = act_mission->GetGame()->GetGameTime();
-                break;
+                return 2;
             }
         }
         return 2;
@@ -3262,10 +3331,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             SetAnimSetPanic();
             Do_ShockDown(params->unknown_0);
             params->unknown_0 += 3;
-            *flags = *flags & ~1;
-            return 3;
         }
-        if (anim_id == 1)
+        else if (anim_id == 1)
             params->unknown_0 -= 3;
         *flags = *flags & ~1;
         return 3;
@@ -3332,10 +3399,12 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         delta_2d.y = place_delta.z;
         if (delta_2d.Square() < params->unknown_10)
         {
-            if (!HumanLookTo(this, place_pos + place_dir, time, true, false))
-                return 1;
-            *flags = *flags & ~1;
-            return 3;
+            if (HumanLookTo(this, place_pos + place_dir, time, true, false))
+            {
+                *flags = *flags & ~1;
+                return 3;
+            }
+            return 1;
         }
         if (action->unknown_10 && params->path && !params->path->IsBlocked() && !params->path->IsFailed())
         {
@@ -3665,7 +3734,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         dir = params->pos - GetFrame()->GetWorldPos();
         if (dir.Square() > 1.0f)
             return 1;
-        if (action->unknown_10 && act_mission->GetGame()->GetGameTime() > action->unknown_10 + 1800)
+        if (action->unknown_10 && action->unknown_10 + 1800 < act_mission->GetGame()->GetGameTime())
         {
             Do_Breath();
             return 1;
@@ -3751,7 +3820,12 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 Go_Front(false);
         }
         if (p->flags & STRAFEF_BACK)
-            Go_Back();
+        {
+            if (p->flags & STRAFEF_RUN)
+                Go_Back();
+            else
+                Go_Back();
+        }
         *flags &= ~1;
         return 3;
     strafe_end:
@@ -3786,9 +3860,6 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             Go_Left(false);
             PersonAnim(0.0f, true, false);
             Do_Jump();
-            p->flags |= JUMPF_DONE;
-            *flags &= ~1;
-            return 3;
         } else if (p->flags & JUMPF_RIGHT) {
             Do_Crouched(true);
             if (p->flags & JUMPF_TESTCOL) {
@@ -3805,9 +3876,6 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             Go_Right(false);
             PersonAnim(0.0f, true, false);
             Do_Jump();
-            p->flags |= JUMPF_DONE;
-            *flags &= ~1;
-            return 3;
         } else if (p->flags & JUMPF_FRONT) {
             Do_Crouched(false);
             if (p->flags & JUMPF_TESTCOL) {
@@ -3823,16 +3891,12 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             Go_Front(true);
             PersonAnim(0.0f, true, false);
             Do_Jump();
-            p->flags |= JUMPF_DONE;
-            *flags &= ~1;
-            return 3;
-        } else {
+        } else
             Do_Climb();
-        jump_done:
-            p->flags |= JUMPF_DONE;
-            *flags &= ~1;
-            return 3;
-        }
+    jump_done:
+        p->flags |= JUMPF_DONE;
+        *flags &= ~1;
+        return 3;
     }
 
     case AIACTION_CORNERLOOK:
@@ -3957,8 +4021,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         // pos: the target's place (a little above), other: the human's, v_2c the way to the corner, diff the way to the hand
         ai_cornertakepos_params *p = (ai_cornertakepos_params *)action->params;
         if (p->info.corner->unknown_34 && p->info.corner->unknown_34 != this
-            && act_mission->GetGame()->GetGameTime() < p->info.corner->unknown_30 + 5000) {
-        corner_taken:
+            && p->info.corner->unknown_30 + 5000 > act_mission->GetGame()->GetGameTime()) {
             GetFightModes()->PrefferMode(2, -5.0f);
             GetFightModes()->RequestFinishMode(2);
             return 1;
@@ -3975,22 +4038,32 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 if (!AIManager.wayfind.hasCornerVisHide(p->info.corner, pos, p->info.pos, p->info.unknown_c,
                         &p->info.side, crouching, 1000.0f)) {
                     GetFightModes()->PrefferMode(1, 1.0f);
-                    goto corner_taken;
+                    GetFightModes()->PrefferMode(2, -5.0f);
+                    GetFightModes()->RequestFinishMode(2);
+                    return 1;
                 }
                 if (!p->path) {
                     AIManager.wayfind.FindWaySHORTEST(other, p->info.pos, 3, false);
                     p->path = AIManager.wayfind.GetOptimalPath();
-                    if (!p->path)
-                        goto corner_taken;
+                    if (!p->path) {
+                        GetFightModes()->PrefferMode(2, -5.0f);
+                        GetFightModes()->RequestFinishMode(2);
+                        return 1;
+                    }
                     p->path->GetNextNormalWaypoint(other, false);
                 }
             } else {
-                if (!AIManager.wayfind.FindWayCORNERNEAR(other, pos, 3, &p->info, false))
-                    goto corner_taken;
+                if (!AIManager.wayfind.FindWayCORNERNEAR(other, pos, 3, &p->info, false)) {
+                    GetFightModes()->PrefferMode(2, -5.0f);
+                    GetFightModes()->RequestFinishMode(2);
+                    return 1;
+                }
                 p->path = AIManager.wayfind.GetOptimalPath();
                 if (!p->path) {
                     HumanLookTo(this, pos, unknown, true, false);
-                    goto corner_taken;
+                    GetFightModes()->PrefferMode(2, -5.0f);
+                    GetFightModes()->RequestFinishMode(2);
+                    return 1;
                 }
                 p->path->GetNextNormalWaypoint(other, false);
             }
@@ -4011,16 +4084,20 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             if (visible) {
                 diff = pos - right_hand->GetWorldPos();
                 diff.Normalize();
-                Do_Aimed(diff.Dot(GetFrame()->GetWorldDir()) > 0.7f);
-            } else {
-                Do_Aimed(false);
             }
+            if (visible && diff.Dot(GetFrame()->GetWorldDir()) > 0.7f)
+                Do_Aimed(true);
+            else
+                Do_Aimed(false);
             if (visible && aimed && CanSafeShoot(p->target, true, false)) {
+                float dot;
                 if (right_hand) {
                     diff = pos - right_hand->GetWorldPos();
                     diff.Normalize();
-                }
-                if (!right_hand || diff.Dot(right_hand->GetWorldDir()) > 0.707f) {
+                    dot = diff.Dot(right_hand->GetWorldDir());
+                } else
+                    dot = 1.0f;
+                if (dot > 0.707f) {
                     Do_Shoot_Timed(true, &pos, p->target);
                     Do_Shoot_Timed(false, NULL, NULL);
                 }
@@ -4042,11 +4119,15 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
             if (!p->path || p->path->IsBlocked() || p->path->IsFailed()) {
                 GetFightModes()->PrefferMode(1, 1.0f);
-                goto corner_taken;
+                GetFightModes()->PrefferMode(2, -5.0f);
+                GetFightModes()->RequestFinishMode(2);
+                return 1;
             }
             if (p->path->stuck_count > 0x1e) {
                 GetFightModes()->PrefferMode(1, 1.0f);
-                goto corner_taken;
+                GetFightModes()->PrefferMode(2, -5.0f);
+                GetFightModes()->RequestFinishMode(2);
+                return 1;
             }
             Do_Crouched(false);
             p->path->Tick(time, this, true, false);
@@ -4160,6 +4241,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 }
             }
         }
+        // The corner is the entity's unless another one held it in the last five seconds (the time is stored through
+        // the params: the original reloads the corner after the call)
         ai_seg_corner *corner = p->info.corner;
         if (corner->unknown_34 && corner->unknown_34 != this &&
             (uint)corner->unknown_30 + 5000 > (uint)act_mission->GetGame()->GetGameTime()) {
@@ -4168,7 +4251,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             return 1;
         }
         corner->unknown_34 = this;
-        corner->unknown_30 = act_mission->GetGame()->GetGameTime();
+        p->info.corner->unknown_30 = act_mission->GetGame()->GetGameTime();
 
         switch (p->unknown_24) {
         case CORNERFIGHT_STATE_4:
@@ -4203,44 +4286,53 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             p->unknown_34 = p->unknown_44->contact_time;
             if (p->unknown_44->seen_time > p->unknown_34)
                 p->unknown_34 = p->unknown_44->seen_time;
+            // Each move's score from CORNERFIGHT_TABLE's row: both builds weigh the weapon's readiness by the fourth
+            // row's weight in the first four moves
             float k_wait = ((float)(uint)act_mission->GetGame()->GetGameTime() - p->unknown_38) * 0.0001f + 0.25f;
+            float k_anger = p->unknown_44->anger;
+            float k_fear = p->unknown_44->fear;
             float k_state = ((float)(uint)act_mission->GetGame()->GetGameTime() - p->unknown_30) * 0.0001f;
             float k_last = ((float)(uint)act_mission->GetGame()->GetGameTime() - p->unknown_34) * 0.0001f;
             float k_hit = GetFightModes()->GetHitStat(2);
-            float k_anger = p->unknown_44->anger;
-            float k_fear = p->unknown_44->fear;
             float k_ready = WeaponGetReady();
-            float k_base = k_ready * 2.1f;
-            float best = k_hit * 0.65f + k_last * 0.0f + k_state * 0.7f + k_fear * 0.8f + k_anger * 1.0f +
-                k_dist * 1.0f + k_base;
             int pick = 0;
+            float best = CORNERFIGHT_TABLE[0][0] * k_anger + CORNERFIGHT_TABLE[0][1] * k_fear +
+                CORNERFIGHT_TABLE[0][2] * k_state + CORNERFIGHT_TABLE[0][3] * k_last + CORNERFIGHT_TABLE[0][4] * k_hit +
+                CORNERFIGHT_TABLE[0][5] * k_dist + CORNERFIGHT_TABLE[3][6] * k_ready;
             if (p->unknown_28 == 0)
-                best -= k_wait * 0.25f;
-            float score = k_hit * 0.75f + k_last * 0.05f + k_state * 0.85f + k_fear * 1.0f + k_anger * 0.9f +
-                k_dist * 0.9f + k_base;
+                best -= k_wait * CORNERFIGHT_TABLE[0][7];
+            float score = CORNERFIGHT_TABLE[1][0] * k_anger + CORNERFIGHT_TABLE[1][1] * k_fear +
+                CORNERFIGHT_TABLE[1][2] * k_state + CORNERFIGHT_TABLE[1][3] * k_last + CORNERFIGHT_TABLE[1][4] * k_hit +
+                CORNERFIGHT_TABLE[1][5] * k_dist + CORNERFIGHT_TABLE[3][6] * k_ready;
             if (p->unknown_28 == 1)
-                score -= k_wait * 0.5f;
+                score -= k_wait * CORNERFIGHT_TABLE[1][7];
             if (score > best) {
                 best = score;
                 pick = 1;
             }
-            score = 0.2f * k_hit + k_last * 1.0f + k_state * 1.0f + k_fear * 0.7f + k_anger * 0.7f + 0.5f * k_dist + k_base;
+            score = CORNERFIGHT_TABLE[2][0] * k_anger + CORNERFIGHT_TABLE[2][1] * k_fear +
+                CORNERFIGHT_TABLE[2][2] * k_state + CORNERFIGHT_TABLE[2][3] * k_last + CORNERFIGHT_TABLE[2][4] * k_hit +
+                CORNERFIGHT_TABLE[2][5] * k_dist + CORNERFIGHT_TABLE[3][6] * k_ready;
             if (p->unknown_28 == 2)
-                score -= 1.5f * k_wait;
+                score -= k_wait * CORNERFIGHT_TABLE[2][7];
             if (score > best) {
                 best = score;
                 pick = 2;
             }
-            score = 0.7f * k_hit + 0.75f * k_last + 0.35f * k_state + 1.0f * k_fear + 0.7f * k_anger + 0.45f * k_dist + k_base;
+            score = CORNERFIGHT_TABLE[3][0] * k_anger + CORNERFIGHT_TABLE[3][1] * k_fear +
+                CORNERFIGHT_TABLE[3][2] * k_state + CORNERFIGHT_TABLE[3][3] * k_last + CORNERFIGHT_TABLE[3][4] * k_hit +
+                CORNERFIGHT_TABLE[3][5] * k_dist + CORNERFIGHT_TABLE[3][6] * k_ready;
             if (p->unknown_28 == 3)
-                score -= 1.0f * k_wait;
+                score -= k_wait * CORNERFIGHT_TABLE[3][7];
             if (score > best) {
                 best = score;
                 pick = 3;
             }
-            score = 0.0f * k_ready + 0.92f * k_hit + 0.9f * k_last + 0.7f * k_state + 0.75f * k_fear + 0.85f * k_anger + 1.0f * k_dist;
+            score = CORNERFIGHT_TABLE[4][0] * k_anger + CORNERFIGHT_TABLE[4][1] * k_fear +
+                CORNERFIGHT_TABLE[4][2] * k_state + CORNERFIGHT_TABLE[4][3] * k_last + CORNERFIGHT_TABLE[4][4] * k_hit +
+                CORNERFIGHT_TABLE[4][5] * k_dist + CORNERFIGHT_TABLE[4][6] * k_ready;
             if (p->unknown_28 == 9)
-                score -= 1.0f * k_wait;
+                score -= k_wait * CORNERFIGHT_TABLE[4][7];
             if (score > best)
                 pick = 9;
             if (p->unknown_24 != pick && pick != 3)
@@ -4315,16 +4407,18 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 GetFightModes()->FinishMode();
                 return 1;
             }
-            diff = p->info.pos - GetFrame()->GetWorldPos();
-            diff.y = 0;
-            float dist = diff.Magnitude();
+            pos = p->info.pos - GetFrame()->GetWorldPos();
+            pos.y = 0;
+            float dist = pos.Magnitude();
             if (dist < 0.35f) {
                 p->unknown_24 = CORNERFIGHT_STATE_7;
                 return 3;
             }
-            diff *= 1.0f / dist;
-            v_2c = UpCross(GetFrame()->GetWorldDir());
-            float side = diff.Dot(v_2c);
+            float inv = 1.0f / dist;
+            pos *= inv;
+            other = GetFrame()->GetWorldDir();
+            v_2c = UpCross(other);
+            float side = pos.Dot(v_2c);
             if (side > 0.65f) {
                 Go_Right(true);
             } else if (side < -0.65f) {
@@ -4354,8 +4448,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 return 3;
             }
             if (facing < -0.8f) {
-                Turn_Turn();
                 p->unknown_24 = CORNERFIGHT_STATE_3;
+                Turn_Turn();
                 return 3;
             }
             if (!HumanLookTo(this, other, time * 2, true, false)) {
@@ -4491,72 +4585,40 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         if (unknown_f4c == 2) {
             ai_police_action *police_action = AIManager.police.MamCisloDejAkci(unknown_f54);
             if (police_action) {
-                C_human *enemy = q->unknown_38;
+                C_human *enemy = (C_human *)q->unknown_38;
                 if ((enemy->GetCar() || !police_action->on_foot) && enemy->GetCar() != (C_car *)police_action->suspect_car) {
                     GetFightModes()->PrefferMode(1, -5.0f);
                     GetFightModes()->PrefferMode(0, 5.0f);
                     GetFightModes()->FinishMode();
-                    if (q->unknown_30 & CROUCHFIGHTF_4)
-                        return 3;
-                    if (q->unknown_30 & CROUCHFIGHTF_2)
-                        Do_Crouched(false);
-                    return 1;
+                    if (!(q->unknown_30 & CROUCHFIGHTF_4)) {
+                        if (q->unknown_30 & CROUCHFIGHTF_2)
+                            Do_Crouched(false);
+                        return 1;
+                    }
+                    return 3;
                 }
             }
         }
         if (dist2 < 1.0f) {
             if (!action_manager.hasAction(AIACTION_STEPAWAY, 0, false) && !action_manager.hasAction(AIACTION_STRAFE, 0, false)) {
-                if (rnd(4) == 3)
-                    action_manager.AddModifier(action_manager.NewStepAway(q->unknown_38, action->uid));
-                else
+                if (rnd(4) != 3)
                     action_manager.AddModifier(action_manager.NewStrafe(this, 1000, 0x40, 0.5f, action->uid));
+                else
+                    action_manager.AddModifier(action_manager.NewStepAway(q->unknown_38, action->uid));
             }
-    fire:
-            if (Can_Aimed())
-                Do_Aimed(true);
-            if (b_4e && can_fire && CanSafeShoot(q->unknown_38, true, false)) {
-                diff = q->unknown_3c->GetWorldPos();
-                if (q->unknown_38->GetType() == ACTOR_PLAYER || q->unknown_38->GetType() == ACTOR_ENTITY) {
-                    C_car *car = q->unknown_38->GetCar();
-                    if (car) {
-                        I3D_frame *neck = q->unknown_38->GetFrame()->FindChildFrame("Neck", ENUMF_ALL);
-                        if (neck)
-                            diff = neck->GetWorldPos();
-                        if ((script_flags & ESCRIPTF_BLASTFIRE) && car->GetType() == ACTOR_CAR)
-                            car->GetTankPos(diff);
-                    }
-                }
-                if (right_hand) {
-                    v_2c = diff - right_hand->GetWorldPos();
-                    v_2c.Normalize();
-                    float aligned = v_2c.Dot(right_hand->GetWorldDir());
-                    if (aligned < 0.0f)
-                        aligned = -aligned;
-                    if (!(aligned > 0.707f))
-                        return 3;
-                }
-                Do_Shoot_Timed(true, &diff, q->unknown_38);
-                Do_Shoot_Timed(false, NULL, NULL);
-                return 3;
-            }
-            if (Can_Aimed())
-                Do_Aimed(true);
-            return 3;
         } else {
-            float range = WeaponGetMaxRange();
-            if (dist2 > WeaponGetMaxRange() * range * hit_ratio) {
+            if (dist2 > WeaponGetMaxRange() * WeaponGetMaxRange() * hit_ratio) {
                 Do_Aimed(false);
                 GetFightModes()->PrefferMode(1, -5.0f);
                 GetFightModes()->PrefferMode(2, -5.0f);
                 GetFightModes()->PrefferMode(0, 5.0f);
                 GetFightModes()->FinishMode();
-                if (q->unknown_30 & CROUCHFIGHTF_4) {
-                    can_fire = false;
-                } else {
+                if (!(q->unknown_30 & CROUCHFIGHTF_4)) {
                     if (q->unknown_30 & CROUCHFIGHTF_2)
                         Do_Crouched(false);
                     return 1;
                 }
+                can_fire = false;
             }
             b_4e = GetSensors()->isVisible(q->unknown_38);
             if (b_4e)
@@ -4568,8 +4630,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 b_4d = GetSensors()->Sniff(q->unknown_38, &q->unknown_c, NULL, &q->unknown_2c, NULL);
                 if (b_4d && q->unknown_2c + 5000 < (uint)act_mission->GetGame()->GetGameTime())
                     b_4d = false;
-                bool leave_ok = (q->unknown_30 & CROUCHFIGHTF_4) ? true : b_6b;
-                if (!b_4d && !visible_ok && !leave_ok) {
+                if (q->unknown_30 & CROUCHFIGHTF_4)
+                    b_6b = true;
+                if (!b_4d && !visible_ok && !b_6b) {
                     Do_Aimed(false);
                     if (q->unknown_30 & CROUCHFIGHTF_2)
                         Do_Crouched(false);
@@ -4593,16 +4656,20 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 q->unknown_24 = act_mission->GetGame()->GetGameTime();
                 side = world_up.Cross(diff);
                 v_84 = pos - q->unknown_0;
-                float k1 = 1.0f - (v_84 + side).Square() / q->unknown_18;
+                v_6c = v_84 + side;
+                float k1 = 1.0f - v_6c.Square() / q->unknown_18;
                 if (k1 < 0.0f)
                     k1 = 0.0f;
-                float k2 = 1.0f - (v_84 - side).Square() / q->unknown_18;
+                v_6c = v_84 - side;
+                float k2 = 1.0f - v_6c.Square() / q->unknown_18;
                 if (k2 < 0.0f)
                     k2 = 0.0f;
-                float k3 = 1.0f - (v_84 + diff).Square() / q->unknown_18;
+                v_6c = v_84 + diff;
+                float k3 = 1.0f - v_6c.Square() / q->unknown_18;
                 if (k3 < 0.0f)
                     k3 = 0.0f;
-                float k4 = 1.0f - (v_84 - diff).Square() / q->unknown_18;
+                v_6c = v_84 - diff;
+                float k4 = 1.0f - v_6c.Square() / q->unknown_18;
                 if (k4 < 0.0f)
                     k4 = 0.0f;
                 float threshold = 0.7f;
@@ -4689,24 +4756,32 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     if (k1 > best) {
                         best = k1;
                         pick = 0;
-                        strafe_flags = crouching ? 0x17 : 0x13;
+                        strafe_flags = 0x13;
+                        if (crouching)
+                            strafe_flags = 0x17;
                         jump_id = 0xa;
                     }
                     if (k2 > best) {
                         best = k2;
                         pick = 1;
-                        strafe_flags = crouching ? 0xf : 0xb;
+                        strafe_flags = 0xb;
+                        if (crouching)
+                            strafe_flags = 0xf;
                         jump_id = 9;
                     }
                     if (k3 > best) {
                         best = k3;
                         pick = 2;
-                        strafe_flags = crouching ? 0x27 : 0x23;
+                        strafe_flags = 0x23;
+                        if (crouching)
+                            strafe_flags = 0x27;
                         jump_id = 0;
                     }
                     if (k4 > best) {
                         pick = 3;
-                        strafe_flags = crouching ? 0x47 : 0x43;
+                        strafe_flags = 0x43;
+                        if (crouching)
+                            strafe_flags = 0x47;
                         jump_id = 0;
                     }
                     strafe_flags |= 0x80;
@@ -4734,30 +4809,56 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
             if (!b_4e && !b_4d && !visible_ok) {
                 if (q->unknown_30 & CROUCHFIGHTF_10) {
-                    if (!GetSensors()->Sniff(q->unknown_38, &other, NULL, NULL, NULL))
-                        goto fire;
-                } else {
-                    if (q->unknown_2c + 10000 >= (uint)act_mission->GetGame()->GetGameTime())
-                        goto fire;
-                    if (action_manager.hasAction(AIACTION_HOSTILECOVERAGE, 0, false))
-                        goto fire;
+                    if (GetSensors()->Sniff(q->unknown_38, &other, NULL, NULL, NULL))
+                        goto look;
+                } else if (q->unknown_2c + 10000 < (uint)act_mission->GetGame()->GetGameTime() &&
+                    !action_manager.hasAction(AIACTION_HOSTILECOVERAGE, 0, false)) {
                     std::vector<C_actor *> *watch = new std::vector<C_actor *>;
                     watch->push_back(q->unknown_38);
                     action_manager.AddModifier(action_manager.NewHostileCoverage(this, 4000, watch, action->uid));
-                    goto fire;
                 }
             } else {
                 action_manager.SignalToChilds(1, action->uid);
+            look:
+                if (HumanLookTo(this, other, time, true, false)) {
+                    *flags &= ~ACTIONTICK_BUSY;
+                    v_2c.Normalize();
+                    diff = GetFrame()->GetWorldDir();
+                    if (!(v_2c.Dot(diff) > 0.96f))
+                        return 3;
+                }
             }
-            if (!HumanLookTo(this, other, time, true, false))
-                goto fire;
-            *flags &= ~ACTIONTICK_BUSY;
-            v_2c.Normalize();
-            diff = GetFrame()->GetWorldDir();
-            if (v_2c.Dot(diff) > 0.96f)
-                goto fire;
+        }
+        if (Can_Aimed())
+            Do_Aimed(true);
+        if (b_4e && can_fire && CanSafeShoot(q->unknown_38, true, false)) {
+            diff = q->unknown_3c->GetWorldPos();
+            if (q->unknown_38->GetType() == ACTOR_PLAYER || q->unknown_38->GetType() == ACTOR_ENTITY) {
+                C_car *car = ((C_human *)q->unknown_38)->GetCar();
+                if (car) {
+                    I3D_frame *neck = q->unknown_38->GetFrame()->FindChildFrame("Neck", ENUMF_ALL);
+                    if (neck)
+                        diff = neck->GetWorldPos();
+                    if ((script_flags & ESCRIPTF_BLASTFIRE) && car->GetType() == ACTOR_CAR)
+                        car->GetTankPos(diff);
+                }
+            }
+            if (right_hand) {
+                v_2c = diff - right_hand->GetWorldPos();
+                v_2c.Normalize();
+                float aligned = v_2c.Dot(right_hand->GetWorldDir());
+                if (aligned < 0.0f)
+                    aligned = -aligned;
+                if (!(aligned > 0.707f))
+                    return 3;
+            }
+            Do_Shoot_Timed(true, &diff, q->unknown_38);
+            Do_Shoot_Timed(false, NULL, NULL);
             return 3;
         }
+        if (Can_Aimed())
+            Do_Aimed(true);
+        return 3;
     }
 
 // The hostile coverage the fight asks for (the original has it written out where it needs it)
@@ -4772,11 +4873,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
     {
         // The normal fight (0x5124c5-0x514b1c): p->state is one of twelve states, 0 to 0xb (jump table 0x51ab10)
         ai_normal_fight_params *p = (ai_normal_fight_params *)action->params;
-        C_actor *&target = p->target;
         bool in_range;
         float dist2, limit, len, dot, range;
         ai_character_log *log;
         ai_police_action *police;
+        uint strafe;
 
         can_fire = false;
         b_4e = false;
@@ -4799,23 +4900,23 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         }
 
         // What the entity senses of the target
-        b_47 = GetSensors()->isVisible(target);
+        b_47 = GetSensors()->isVisible(p->target);
         if (!b_47)
         {
-            b_6b = GetSensors()->isHearable(target, 0, true);
-            b_4e = GetSensors()->Sniff(target, &p->pos_c, &p->dir_18, &p->level_2c, NULL);
+            b_6b = GetSensors()->isHearable(p->target, 0, true);
+            b_4e = GetSensors()->Sniff(p->target, &p->pos_c, &p->dir_18, &p->level_2c, NULL);
         }
         // A police action that has the target in a car tells the entity where it is
         if (unknown_f4c == 2 && (police = AIManager.police.MamCisloDejAkci(unknown_f54)) != NULL &&
-            (((C_human *)target)->GetCar() || !police->on_foot) &&
-            ((C_human *)target)->GetCar() != (C_car *)police->suspect_car)
+            (((C_human *)p->target)->GetCar() || !police->on_foot) &&
+            ((C_human *)p->target)->GetCar() != (C_car *)police->suspect_car)
         {
             visible_ok = false;
             b_47 = false;
             b_6b = false;
             b_4e = false;
             p->level_2c = police->last_pos_time;
-            if (police->last_pos_time)
+            if (p->level_2c > 0)
             {
                 b_4e = true;
                 p->pos_c = police->last_pos;
@@ -4846,7 +4947,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->path = NULL;
             }
             pos = GetFrame()->GetWorldPos();
-            other = target->GetFrame()->GetWorldPos();
+            other = p->target->GetFrame()->GetWorldPos();
             WeaponGetBestRange();
             if (AIManager.wayfind.FindWaySHORTEST(pos, other, p->wayfind_arg, rerouted))
             {
@@ -4856,27 +4957,26 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->pos = other;
                 p->path_time = act_mission->GetGame()->GetGameTime() + 0x5dc;
                 p->state = 1;
-                return 3;
+                break;
             }
             GetFightModes()->PrefferMode(1, 10.0f);
             HumanLookTo(this, other, time, true, false);
             if (unknown_f4c != 2)
             {
                 p->state = 8;
-                return 3;
+                break;
             }
             if (act_mission->GetGame()->GetGameTime() - p->path_time >= 4000)
                 Event(this, 0x11, NULL);
-        set_state_1:
             p->state = 1;
-            return 3;
+            break;
 
         case 1:
             // The fight
             if (!WeaponIsArmed())
             {
                 p->state = 0xb;
-                return 3;
+                break;
             }
             if (!visible_ok)
             {
@@ -4888,16 +4988,15 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->path = NULL;
                 p->state = 2;
                 PoseNullRotate();
-                return 3;
+                break;
             }
             if (!b_47)
             {
-                log = GetLogs()->GetLog(target);
+                log = GetLogs()->GetLog(p->target);
                 if (!log)
                 {
                     ADD_HOSTILE_COVERAGE();
                     PoseNullRotate();
-                set_state_a_released:
                     p->state = NORMALFIGHT_STATE_A;
                     if (p->path)
                     {
@@ -4905,7 +5004,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                         delete p->path;
                     }
                     p->path = NULL;
-                    goto path_time_now;
+                    p->path_time = act_mission->GetGame()->GetGameTime();
+                    break;
                 }
                 if (log->seen_time + 3000 < act_mission->GetGame()->GetGameTime())
                 {
@@ -4925,33 +5025,31 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     p->path = NULL;
                     if (b_4e)
                     {
-                    sniffed_goes_on:
                         p->sense_time = act_mission->GetGame()->GetGameTime();
                         p->state = 2;
-                        return 3;
+                        break;
                     }
                     if (b_6b)
                     {
-                    heard_goes_on:
                         p->sense_time = act_mission->GetGame()->GetGameTime();
                         p->state = 4;
-                        return 3;
+                        break;
                     }
                     ADD_HOSTILE_COVERAGE();
-                state_a:
                     p->state = NORMALFIGHT_STATE_A;
-                    goto path_time_now;
+                    p->path_time = act_mission->GetGame()->GetGameTime();
+                    break;
                 }
             }
 
             // Shoots at the target
             pos = GetFrame()->GetWorldPos();
-            other = target->GetFrame()->GetWorldPos();
+            other = p->target->GetFrame()->GetWorldPos();
             v_2c = other - pos;
             v_2c.y = 0;
-            if (target->GetType() == ACTOR_PLAYER || target->GetType() == ACTOR_ENTITY)
+            if (p->target->GetType() == ACTOR_PLAYER || p->target->GetType() == ACTOR_ENTITY)
             {
-                C_human *human = (C_human *)target;
+                C_human *human = (C_human *)p->target;
                 if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR)
                 {
                     C_car *car = human->GetCar();
@@ -4960,7 +5058,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                         if (car->IsCarUsable(2) && !(script_flags & 0x80000))
                         {
                             action_manager.DeriveJob(action_manager.NewKickDriver(human, 100.0f, 0.3f, 3, NULL, 0));
-                            return 3;
+                            break;
                         }
                     }
                     if (v_2c.Square() < 25.0f && !car->IsCarUsable(2))
@@ -4977,7 +5075,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 if (rnd(4) != 3)
                     modifier = action_manager.NewStrafe(this, 1000, 0x40, 0.5f, action->uid);
                 else
-                    modifier = action_manager.NewStepAway(target, action->uid);
+                    modifier = action_manager.NewStepAway(p->target, action->uid);
                 action_manager.AddModifier(modifier);
             }
             in_range = false;
@@ -4993,47 +5091,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 b_4d = true;
                 in_range = true;
             }
-            visible_ok = CanSafeShoot(target, true, false);
+            visible_ok = CanSafeShoot(p->target, true, false);
             if (b_47 && visible_ok && in_range)
             {
                 if (HumanLookTo(this, other, time, true, false))
                     *flags &= ~1;
-            aim_and_shoot:
-                if (Can_Aimed())
-                    Do_Aimed(true);
-                diff = p->aim_frame->GetWorldPos();
-                if (target->GetType() == ACTOR_PLAYER || target->GetType() == ACTOR_ENTITY)
-                {
-                    C_car *target_car = ((C_human *)target)->GetCar();
-                    if (target_car)
-                    {
-                        I3D_frame *neck = target->GetFrame()->FindChildFrame("Neck", ENUMF_ALL);
-                        if (neck)
-                            diff = neck->GetWorldPos();
-                        if ((script_flags & 0x200000) && target_car->GetType() == ACTOR_CAR)
-                            target_car->GetTankPos(diff);
-                    }
-                }
-                if (p->turn_time + 250 < act_mission->GetGame()->GetGameTime())
-                    p->turn_time = act_mission->GetGame()->GetGameTime();
-                if (visible_ok)
-                {
-                    if (!right_hand)
-                    {
-                        Do_Shoot_Timed(true, &diff, target);
-                        Do_Shoot_Timed(false, NULL, NULL);
-                    }
-                    else
-                    {
-                        v_2c = diff - right_hand->GetWorldPos();
-                        v_2c.Normalize();
-                        if (v_2c.Dot(right_hand->GetWorldDir()) > 0.707f)
-                        {
-                            Do_Shoot_Timed(true, &diff, target);
-                            Do_Shoot_Timed(false, NULL, NULL);
-                        }
-                    }
-                }
             }
             else
             {
@@ -5041,11 +5103,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 {
                     Do_Crouched(false);
                     v_2c = other - p->pos;
-                    limit = dist2 * 0.01f;
-                    if (limit > 4.0f)
-                        limit = 4.0f;
-                    limit = limit * p->path_range * p->path_range;
-                    if (p->path_time < act_mission->GetGame()->GetGameTime() && v_2c.Square() > limit)
+                    dist2 = dist2 * 0.01f;
+                    if (dist2 > 4.0f)
+                        dist2 = 4.0f;
+                    dist2 = dist2 * p->path_range * p->path_range;
+                    if (p->path_time < act_mission->GetGame()->GetGameTime() && v_2c.Square() > dist2)
                     {
                         p->path->Destroy();
                         delete p->path;
@@ -5073,7 +5135,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                             if (v_84.Square() < range * range)
                             {
                                 if (!link->actor)
-                                    link->actor = act_mission->FindActorByName(link->name);
+                                    p->path->special->actor = act_mission->FindActorByName(link->name);
                                 p->path->special = NULL;
                                 if (p->turn_time + 250 < act_mission->GetGame()->GetGameTime())
                                 {
@@ -5090,18 +5152,57 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     if (HumanLookTo(this, other, time, true, false))
                         *flags &= ~1;
                 }
-                if (can_fire)
-                    goto aim_and_shoot;
-                Do_Aimed(false);
-                if (p->turn_time + 250 < act_mission->GetGame()->GetGameTime())
+                if (!can_fire)
                 {
-                    PoseNullRotate();
-                    p->turn_time = act_mission->GetGame()->GetGameTime();
+                    Do_Aimed(false);
+                    if (p->turn_time + 250 < act_mission->GetGame()->GetGameTime())
+                    {
+                        PoseNullRotate();
+                        p->turn_time = act_mission->GetGame()->GetGameTime();
+                    }
+                    if (!p->path)
+                        p->state = 0;
+                    break;
+                }
+            }
+            if (Can_Aimed())
+                Do_Aimed(true);
+            diff = p->aim_frame->GetWorldPos();
+            if (p->target->GetType() == ACTOR_PLAYER || p->target->GetType() == ACTOR_ENTITY)
+            {
+                C_car *target_car = ((C_human *)p->target)->GetCar();
+                if (target_car)
+                {
+                    I3D_frame *neck = p->target->GetFrame()->FindChildFrame("Neck", ENUMF_ALL);
+                    if (neck)
+                        diff = neck->GetWorldPos();
+                    if ((script_flags & 0x200000) && target_car->GetType() == ACTOR_CAR)
+                        target_car->GetTankPos(diff);
+                }
+            }
+            if (p->turn_time + 250 < act_mission->GetGame()->GetGameTime())
+                p->turn_time = act_mission->GetGame()->GetGameTime();
+            if (visible_ok)
+            {
+                if (right_hand)
+                {
+                    v_2c = diff - right_hand->GetWorldPos();
+                    v_2c.Normalize();
+                    if (v_2c.Dot(right_hand->GetWorldDir()) > 0.707f)
+                    {
+                        Do_Shoot_Timed(true, &diff, p->target);
+                        Do_Shoot_Timed(false, NULL, NULL);
+                    }
+                }
+                else
+                {
+                    Do_Shoot_Timed(true, &diff, p->target);
+                    Do_Shoot_Timed(false, NULL, NULL);
                 }
             }
             if (!p->path)
                 p->state = 0;
-            return 3;
+            break;
 
         case 0xb:
             // Waits for the weapon
@@ -5110,15 +5211,23 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             if (WeaponGetReady() > 0.75f)
             {
                 p->state = 9;
-                return 3;
+                break;
             }
             if (!b_47)
             {
-                log = GetLogs()->GetLog(target);
+                log = GetLogs()->GetLog(p->target);
                 if (!log)
                 {
                     ADD_HOSTILE_COVERAGE();
-                    goto set_state_a_released;
+                    p->state = NORMALFIGHT_STATE_A;
+                    if (p->path)
+                    {
+                        p->path->Destroy();
+                        delete p->path;
+                    }
+                    p->path = NULL;
+                    p->path_time = act_mission->GetGame()->GetGameTime();
+                    break;
                 }
                 if (log->seen_time + 2000 < act_mission->GetGame()->GetGameTime())
                 {
@@ -5135,28 +5244,38 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     }
                     p->path = NULL;
                     if (b_4e)
-                        goto sniffed_goes_on;
+                    {
+                        p->sense_time = act_mission->GetGame()->GetGameTime();
+                        p->state = 2;
+                        break;
+                    }
                     if (b_6b)
-                        goto heard_goes_on;
+                    {
+                        p->sense_time = act_mission->GetGame()->GetGameTime();
+                        p->state = 4;
+                        break;
+                    }
                     ADD_HOSTILE_COVERAGE();
-                    goto state_a;
+                    p->state = NORMALFIGHT_STATE_A;
+                    p->path_time = act_mission->GetGame()->GetGameTime();
+                    break;
                 }
             }
-            if (target->GetType() == ACTOR_PLAYER || target->GetType() == ACTOR_ENTITY)
+            if (p->target->GetType() == ACTOR_PLAYER || p->target->GetType() == ACTOR_ENTITY)
             {
-                C_human *human = (C_human *)target;
+                C_human *human = (C_human *)p->target;
                 if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR)
                 {
                     C_car *car = human->GetCar();
                     if (!GetCar() && car->GetSpeed() < 0.5f && car->IsCarUsable(2) && !(script_flags & 0x80000))
                     {
                         action_manager.DeriveJob(action_manager.NewKickDriver(human, 100.0f, 0.3f, 3, NULL, 0));
-                        return 3;
+                        break;
                     }
                 }
             }
             pos = GetFrame()->GetWorldPos();
-            other = target->GetFrame()->GetWorldPos();
+            other = p->target->GetFrame()->GetWorldPos();
             v_2c = other - pos;
             v_2c.y = 0;
             diff = GetFrame()->GetWorldDir();
@@ -5199,20 +5318,20 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 {
                     other.y += 1.5f;
                     Do_Breath();
-                    Do_Crouched(((C_human *)target)->crouching);
+                    Do_Crouched(((C_human *)p->target)->crouching);
                     // The original jumps into case 0x1d's tail here (0x5124a5)
-                    Do_Shoot_Timed(true, &other, target);
+                    Do_Shoot_Timed(true, &other, p->target);
                     Do_Shoot_Timed(false, NULL, NULL);
                     return 3;
                 }
-                return 3;
+                break;
             }
             if (p->path && !p->path->IsBlocked() && !p->path->IsFailed())
             {
                 Do_Crouched(false);
                 v_2c = other - p->pos;
                 limit = p->path_range;
-                if (limit * limit < v_2c.Square())
+                if (v_2c.Square() > limit * limit)
                 {
                     p->path->Destroy();
                     delete p->path;
@@ -5239,30 +5358,29 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                         if (v_84.Square() < range * range)
                         {
                             if (!link->actor)
-                                link->actor = act_mission->FindActorByName(link->name);
+                                p->path->special->actor = act_mission->FindActorByName(link->name);
                             p->path->special = NULL;
                             if (p->turn_time + 250 < act_mission->GetGame()->GetGameTime())
                             {
                                 PoseNullRotate();
                                 p->turn_time = act_mission->GetGame()->GetGameTime();
                             }
-                            return 3;
+                            break;
                         }
                     }
                     if (p->turn_time + 150 < act_mission->GetGame()->GetGameTime())
                         p->turn_time = act_mission->GetGame()->GetGameTime();
-                    return 3;
+                    break;
                 }
             }
             p->state = 0;
-            return 3;
+            break;
 
         case 2:
             // Lost sight of the target
             Do_Crouched(false);
             if (b_47)
             {
-            visible_again:
                 *flags &= ~1;
                 if (p->path)
                 {
@@ -5271,7 +5389,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 }
                 p->path = NULL;
                 p->state = 1;
-                return 3;
+                break;
             }
             if (!visible_ok)
             {
@@ -5282,13 +5400,15 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 {
                     ADD_HOSTILE_COVERAGE();
                     p->state = NORMALFIGHT_STATE_A;
-                    goto path_time_now;
+                    p->path_time = act_mission->GetGame()->GetGameTime();
+                    break;
                 }
                 if (p->sense_time + 30000 < act_mission->GetGame()->GetGameTime())
                 {
                     ADD_HOSTILE_COVERAGE();
                     p->state = NORMALFIGHT_STATE_A;
-                    goto path_time_now;
+                    p->path_time = act_mission->GetGame()->GetGameTime();
+                    break;
                 }
             }
             talkman.Say(8, 0x2ee0, 0x1388, 0xfa0, 0, 0x32, 0);
@@ -5299,24 +5419,23 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 if (p->path->GetState())
                 {
                     *flags &= ~1;
-                    return 3;
+                    break;
                 }
-                GetSensors()->CancelSmellCon(target);
+                GetSensors()->CancelSmellCon(p->target);
                 p->state = 6;
-            set_sense_time:
                 p->sense_time = act_mission->GetGame()->GetGameTime();
-                return 3;
+                break;
             }
             if (visible_ok)
             {
-                if (target->GetType() == ACTOR_PLAYER || target->GetType() == ACTOR_ENTITY)
+                if (p->target->GetType() == ACTOR_PLAYER || p->target->GetType() == ACTOR_ENTITY)
                 {
-                    ai_blob *blob = TraceHuman((C_human *)target, 0);
+                    ai_blob *blob = TraceHuman((C_human *)p->target, 0);
                     if (blob)
                     {
                         if (p->level_2c < blob->time)
                         {
-                            Event(target, 0xb, blob);
+                            Event(p->target, 0xb, blob);
                             if (p->path)
                             {
                                 p->path->Destroy();
@@ -5324,7 +5443,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                             }
                             p->path = NULL;
                             p->state = 3;
-                            goto set_sense_time;
+                            p->sense_time = act_mission->GetGame()->GetGameTime();
+                            break;
                         }
                         delete blob;
                     }
@@ -5334,13 +5454,14 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             {
                 ADD_HOSTILE_COVERAGE();
                 p->state = NORMALFIGHT_STATE_A;
-                goto path_time_now;
+                p->path_time = act_mission->GetGame()->GetGameTime();
+                break;
             }
             p->state = 3;
-            return 3;
+            break;
 
         case 3:
-            // Looks for a way to where the target was b_6b
+            // Looks for a way to where the target was heard
             rerouted = false;
             if (p->path && p->path->IsBlocked())
             {
@@ -5363,18 +5484,29 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->path->GetNextNormalWaypoint(pos, false);
                 p->path_mode = 2;
                 p->state = 2;
-                return 3;
+                break;
             }
             ADD_HOSTILE_COVERAGE();
             p->state = NORMALFIGHT_STATE_A;
-            goto path_time_now;
+            p->path_time = act_mission->GetGame()->GetGameTime();
+            break;
 
         case 4:
             // Heard the target
             Do_Crouched(false);
             if (b_47)
-                goto visible_again;
-            if (GetSensors()->Hear(target, &p->pos_c, NULL, 2))
+            {
+                *flags &= ~1;
+                if (p->path)
+                {
+                    p->path->Destroy();
+                    delete p->path;
+                }
+                p->path = NULL;
+                p->state = 1;
+                break;
+            }
+            if (GetSensors()->Hear(p->target, &p->pos_c, NULL, 2))
             {
                 pos = p->pos_c - GetFrame()->GetWorldPos();
                 if (pos.Square() < 64.0f && pos.y > unknown_625140 && pos.y < 1.4f)
@@ -5385,27 +5517,30 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     blob->dir.Normalize();
                     blob->time = act_mission->GetGame()->GetGameTime();
                     blob->flags = 0;
-                    blob->actor = target;
+                    blob->actor = p->target;
                     Event(NULL, 0xb, blob);
                     p->state = 1;
-                    return 3;
+                    break;
                 }
                 p->sense_time = act_mission->GetGame()->GetGameTime();
-                goto heard_direction;
-            }
-            if (GetSensors()->Hear(target, &p->pos_c, NULL, 1))
-            {
-                p->sense_time = act_mission->GetGame()->GetGameTime();
-            heard_direction:
                 p->dir_18 = p->pos_c - GetFrame()->GetWorldPos();
                 p->dir_18.Normalize();
                 p->state = 6;
-                return 3;
+                break;
             }
-            goto set_state_1;
+            if (GetSensors()->Hear(p->target, &p->pos_c, NULL, 1))
+            {
+                p->sense_time = act_mission->GetGame()->GetGameTime();
+                p->dir_18 = p->pos_c - GetFrame()->GetWorldPos();
+                p->dir_18.Normalize();
+                p->state = 6;
+                break;
+            }
+            p->state = 1;
+            break;
 
         case 5:
-            // Looks for a way to where the target was b_6b, from the other side
+            // Looks for a way to where the target was heard, from the other side
             rerouted = false;
             if (p->path && p->path->IsBlocked())
             {
@@ -5428,11 +5563,12 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->path->GetNextNormalWaypoint(pos, false);
                 p->path_mode = 2;
                 p->state = 4;
-                return 3;
+                break;
             }
             ADD_HOSTILE_COVERAGE();
             p->state = NORMALFIGHT_STATE_A;
-            goto path_time_now;
+            p->path_time = act_mission->GetGame()->GetGameTime();
+            break;
 
         case 6:
             // Looks where the target went, strafing and looking aside
@@ -5443,31 +5579,36 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 Turn_Turn();
                 *flags &= ~1;
                 p->state = 7;
-                return 3;
+                break;
             }
-            action_manager.AddModifier(action_manager.NewStrafe(this, 500, (rnd(0x100) & 0x104) | 0x22, 1.0f, action->uid));
+            strafe = (rnd(0x100) & 0x104) | 0x22;
+            action_manager.AddModifier(action_manager.NewStrafe(this, 500, strafe, 1.0f, action->uid));
             action_manager.AddModifier(action_manager.NewSideLook(p->dir_18, 1.0f, 500, action->uid));
             p->state = 7;
-            return 3;
+            break;
 
         case 7:
             if (b_47)
             {
                 p->state = 1;
                 talkman.Say(0, 0, 0, 0, 500, 0x19, 2);
-                return 3;
+                break;
             }
             if (b_6b)
-                goto set_state_1;
+            {
+                p->state = 1;
+                break;
+            }
             talkman.Say(8, 0x2ee0, 0x1388, 0xfa0, 0, 0x32, 0);
             if (p->sense_time + 2000 < act_mission->GetGame()->GetGameTime())
             {
                 PoseNullRotate();
                 ADD_HOSTILE_COVERAGE();
                 p->state = NORMALFIGHT_STATE_A;
-                goto path_time_now;
+                p->path_time = act_mission->GetGame()->GetGameTime();
+                break;
             }
-            return 3;
+            break;
 
         case 8:
             // Gives the fight up
@@ -5494,8 +5635,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->path = NULL;
             }
             pos = GetFrame()->GetWorldPos();
-            other = target->GetFrame()->GetWorldPos();
-            if (AIManager.wayfind.FindWayRUNAWAY_V1(pos, other, (other - pos).Magnitude(), p->wayfind_arg, rerouted))
+            other = p->target->GetFrame()->GetWorldPos();
+            len = (other - pos).Magnitude();
+            if (AIManager.wayfind.FindWayRUNAWAY_V1(pos, other, len, p->wayfind_arg, rerouted))
             {
                 p->path = AIManager.wayfind.GetOptimalPath();
                 p->path->GetNextNormalWaypoint(pos, false);
@@ -5503,13 +5645,15 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->pos = other;
                 p->path_time = act_mission->GetGame()->GetGameTime() + 0x5dc;
                 p->state = 1;
+                // A return where state 0 breaks: the original keeps the two identical tails apart
                 return 3;
             }
             HumanLookTo(this, other, time, true, false);
             GetFightModes()->PrefferMode(1, 1.0f);
             ADD_HOSTILE_COVERAGE();
             p->state = NORMALFIGHT_STATE_A;
-            goto path_time_now;
+            p->path_time = act_mission->GetGame()->GetGameTime();
+            break;
 
         case NORMALFIGHT_STATE_A:
             // Waits for the cover to be taken
@@ -5520,33 +5664,32 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 {
                     action_manager.SignalToChilds(1, action->uid);
                     p->state = 1;
-                    return 3;
+                    break;
                 }
                 if (b_4e || !visible_ok)
                 {
                     talkman.Say(8, 0x2ee0, 0x1388, 0x7d0, 0, 0x32, 0);
-                    return 3;
+                    break;
                 }
             }
             else if (b_47 || b_6b || b_4e)
             {
                 talkman.Say(0, 0, 0, 0x1f4, 0, 0x19, 0x42);
                 p->state = 1;
-                return 3;
+                break;
             }
             if (group_id)
             {
                 ai_group *group = AIManager.groups.GetGroup(group_id);
                 if (group)
-                    group->GetSniff(this, target);
+                    group->GetSniff(this, p->target);
             }
             talkman.Say(8, 0x2ee0, 0x1388, 0x7d0, 0, 0x32, 0);
-            return 3;
-        }
-        return 0;
+            break;
 
-    path_time_now:
-        p->path_time = act_mission->GetGame()->GetGameTime();
+        default:
+            return 0;
+        }
         return 3;
     }
 #undef ADD_HOSTILE_COVERAGE
@@ -5557,8 +5700,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         bool inside = false;
         pos = GetFrame()->GetWorldPos();
         other = p->target->GetFrame()->GetWorldPos();
-        float radius = p->radius;
         v_2c = other - p->pos;
+        float radius = p->radius;
         if (v_2c.Square() < radius * radius)
             inside = true;
         if (action->unknown_10 + 10000 < act_mission->GetGame()->GetGameTime())
@@ -5729,7 +5872,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 heard = false;
                 sniffed = false;
                 p->smell_level = police_action->last_pos_time;
-                if (police_action->last_pos_time > 0)
+                if (p->smell_level > 0)
                 {
                     sniffed = true;
                     p->last_pos = police_action->last_pos;
@@ -5741,12 +5884,12 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         {
         case POLICEACTION_STATE_FINDWAY:
         {
-            bool had_path = false;
+            rerouted = false;
             if (p->path)
             {
                 if (p->path->IsBlocked())
                 {
-                    had_path = true;
+                    rerouted = true;
                     if (p->path->HasBlockedCon())
                         AddBlockedCon(&p->path->blocked);
                     AIManager.wayfind.SetBlockedCons(&blocked_cons);
@@ -5760,7 +5903,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
             pos = GetFrame()->GetWorldPos();
             other = p->target->GetFrame()->GetWorldPos();
-            if (AIManager.wayfind.FindWaySHORTEST(pos, other, p->way_mode, had_path))
+            if (AIManager.wayfind.FindWaySHORTEST(pos, other, p->way_mode, rerouted))
             {
                 p->path = AIManager.wayfind.GetOptimalPath();
                 p->path->GetNextNormalWaypoint(pos, false);
@@ -5927,7 +6070,12 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->unknown_30 = act_mission->GetGame()->GetGameTime() + 800;
                 p->state = POLICEACTION_STATE_ARREST_PLACE;
                 if (p->mode == POLICEACTION_MODE_ARREST)
-                    talkman.Say(p->target->inventory.GetWeaponInRightHand() ? 0x11 : 0x10, 0, 0, 1000, 0, 100, 0x46);
+                {
+                    if (p->target->inventory.GetWeaponInRightHand())
+                        talkman.Say(0x11, 0, 0, 1000, 0, 100, 0x46);
+                    else
+                        talkman.Say(0x10, 0, 0, 1000, 0, 100, 0x46);
+                }
                 AIManager.police.SrackyPryc();
                 AIManager.police.MamHoZmrdaUzHoNechte(p->target, this);
                 AIManager.police.MakamSefe(true);
@@ -5960,7 +6108,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 AIManager.police.PlukovnikuRadsiHoSejmemNebudemSeSrat(p->target);
                 return 3;
             }
-            float limit = dist2 > 100.0f ? 9.0f : 1.0f;
+            // dist2 takes how far the target may have moved from where the way leads (PC and PS2 both copy the
+            // squared distance away here and put the tolerance in its place)
+            float dist = dist2;
+            dist2 = dist2 > 100.0f ? 9.0f : 1.0f;
             if (!p->path || p->path->IsBlocked() || p->path->IsFailed())
             {
                 p->state = 0;
@@ -5968,7 +6119,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
             Do_Crouched(false);
             v_2c = other - p->target_pos;
-            if (p->unknown_28 < act_mission->GetGame()->GetGameTime() && v_2c.Square() > limit)
+            if (p->unknown_28 < act_mission->GetGame()->GetGameTime() && v_2c.Square() > dist2)
             {
                 if (p->path)
                 {
@@ -5979,7 +6130,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->state = 0;
                 return 3;
             }
-            p->path->Tick(time, this, dist2 > 4.0f, !visible);
+            p->path->Tick(time, this, dist > 4.0f, !visible);
             p->path->Update(this);
             if (p->path->GetState())
                 *flags &= ~1;
@@ -6072,23 +6223,23 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->unknown_4c += 5000;
                 return 3;
             }
-            if (sniffed)
+            if (!sniffed)
             {
-                p->state = POLICEACTION_STATE_3;
+                p->state = POLICEACTION_STATE_SEARCH;
                 return 3;
             }
-            p->state = POLICEACTION_STATE_SEARCH;
+            p->state = POLICEACTION_STATE_3;
             return 3;
         }
 
         case POLICEACTION_STATE_3:
         {
-            bool had_path = false;
+            rerouted = false;
             if (p->path)
             {
                 if (p->path->IsBlocked())
                 {
-                    had_path = true;
+                    rerouted = true;
                     if (p->path->HasBlockedCon())
                         AddBlockedCon(&p->path->blocked);
                     AIManager.wayfind.SetBlockedCons(&blocked_cons);
@@ -6102,7 +6253,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
             pos = GetFrame()->GetWorldPos();
             other = p->last_pos;
-            if (AIManager.wayfind.FindWaySHORTEST(pos, other, p->way_mode, had_path))
+            if (AIManager.wayfind.FindWaySHORTEST(pos, other, p->way_mode, rerouted))
             {
                 p->path = AIManager.wayfind.GetOptimalPath();
                 p->path->GetNextNormalWaypoint(pos, false);
@@ -6150,12 +6301,12 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
 
         case POLICEACTION_STATE_5:
         {
-            bool had_path = false;
+            rerouted = false;
             if (p->path)
             {
                 if (p->path->IsBlocked())
                 {
-                    had_path = true;
+                    rerouted = true;
                     if (p->path->HasBlockedCon())
                         AddBlockedCon(&p->path->blocked);
                     AIManager.wayfind.SetBlockedCons(&blocked_cons);
@@ -6169,7 +6320,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
             pos = GetFrame()->GetWorldPos();
             other = p->last_pos;
-            if (AIManager.wayfind.FindWaySHORTEST(pos, other, p->way_mode, had_path))
+            if (AIManager.wayfind.FindWaySHORTEST(pos, other, p->way_mode, rerouted))
             {
                 p->path = AIManager.wayfind.GetOptimalPath();
                 p->path->GetNextNormalWaypoint(pos, false);
@@ -6193,24 +6344,32 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->unknown_30 = act_mission->GetGame()->GetGameTime();
                 return 3;
             }
-            action_manager.AddModifier(action_manager.NewStrafe(this, 1000, (rnd(0x100) & 0x104) | 0x22, 1.0f, action->uid));
+            uint strafe = (rnd(0x100) & (STRAFEF_STANDUP | STRAFEF_CROUCH)) | STRAFEF_FRONT | STRAFEF_RUN;
+            action_manager.AddModifier(action_manager.NewStrafe(this, 1000, strafe, 1.0f, action->uid));
             action_manager.AddModifier(action_manager.NewSideLook(p->last_dir, 1.0f, 500, action->uid));
             p->state = POLICEACTION_STATE_LOOK;
             return 3;
         }
 
         case POLICEACTION_STATE_LOOK:
-            if (!visible && !heard)
+            if (visible)
             {
-                if (p->unknown_30 + 3000 < act_mission->GetGame()->GetGameTime())
-                {
-                    p->state = POLICEACTION_STATE_SEARCH;
-                    p->unknown_4c += 5000;
-                }
+                p->unknown_48 += 2000;
+                p->state = POLICEACTION_STATE_CHASE;
                 return 3;
             }
-            p->unknown_48 += 2000;
-            p->state = POLICEACTION_STATE_CHASE;
+            if (heard)
+            {
+                p->unknown_48 += 2000;
+                p->state = POLICEACTION_STATE_CHASE;
+                return 3;
+            }
+            if (p->unknown_30 + 3000 < act_mission->GetGame()->GetGameTime())
+            {
+                p->state = POLICEACTION_STATE_SEARCH;
+                p->unknown_4c += 5000;
+                return 3;
+            }
             return 3;
 
         case POLICEACTION_STATE_WAIT:
@@ -6286,17 +6445,20 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             {
             case POLICEACTION_MODE_FINE:
             {
-                p->target->Do_Holster();
-                offset = diff * 1.5693f;
-                for (int i = 0; i < 32; i++)
+                // The officer holsters (PS2 the same); the offset turns by 0.196 until the line from the target is
+                // free, at most 32 times (PS2 starts the hit at 666 and tests it before the count)
+                Do_Holster();
+                uint i = 0;
+                tDynamicCollObject *hit = (tDynamicCollObject *)666;
+                offset = diff * 1.5692892f;
+                while (hit && i < 32)
                 {
                     v_2c = other + offset;
-                    tDynamicCollObject *hit = gifCollision.TestLineHDynamic(other + S_vector(0.0f, 0.75f, 0.0f),
-                        v_2c - other, NULL, NULL, 0x54002);
+                    hit = gifCollision.TestLineHDynamic(other + S_vector(0.0f, 0.75f, 0.0f), v_2c - other, NULL, NULL,
+                        0x54002);
                     if (hit)
                         AIManager.RotateVect(offset, 0.196f);
-                    if (!hit)
-                        break;
+                    i++;
                 }
                 diff = v_2c - other;
                 diff.y = 0.0f;
@@ -6306,16 +6468,17 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             }
             case POLICEACTION_MODE_ARREST:
             {
+                uint i = 0;
+                tDynamicCollObject *hit = (tDynamicCollObject *)666;
                 offset = diff * 1.16636f;
-                for (int i = 0; i < 32; i++)
+                while (hit && i < 32)
                 {
                     v_2c = other + offset;
-                    tDynamicCollObject *hit = gifCollision.TestLineHDynamic(other + S_vector(0.0f, 0.75f, 0.0f),
-                        v_2c - other, NULL, NULL, 0x54002);
+                    hit = gifCollision.TestLineHDynamic(other + S_vector(0.0f, 0.75f, 0.0f), v_2c - other, NULL, NULL,
+                        0x54002);
                     if (hit)
                         AIManager.RotateVect(offset, 0.196f);
-                    if (!hit)
-                        break;
+                    i++;
                 }
                 diff = v_2c - other;
                 diff.y = 0.0f;
@@ -6329,7 +6492,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             p->target->GetFrame()->Update();
             p->target->SetDir(other);
             p->target->SetDir(diff);
-            pos = v_2c;
+            this->pos = v_2c;           // C_actor's (the local pos shadows it)
             dir = -diff;
             GetFrame()->SetWorldPos(v_2c);
             GetFrame()->SetWorldDir(-diff, 0.0f);
@@ -6394,7 +6557,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 act_mission->GetGame()->GetShvestky()->SetUnknown38(false);
                 act_mission->GetGame()->ScoreSet(act_mission->GetGame()->GetScore() - 1000);
             }
-            Event(this, 0x11, NULL);
+            Event(this, ENTITY_EVENT_POLICE_NOCAR, NULL);
             return 1;
         }
         return 0;
@@ -6592,7 +6755,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             {
                 target_pos = params->human->GetFrame()->GetWorldPos();
                 if (params->human->vehicle_action && HumanLookTo(this, target_pos, time, true, false))
+                {
                     *flags &= ~1;
+                    return act_mission->GetGame()->GetGameTime() - action->unknown_10 > 5000 ? 1 : 3;
+                }
                 return act_mission->GetGame()->GetGameTime() - action->unknown_10 > 5000 ? 1 : 3;
             }
             ai_character_log *log = GetLogs()->GetLog(params->human);
@@ -6629,10 +6795,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             flat.x = diff.x;
             flat.y = diff.z;
             float flat_sq = flat.Square();
-            if (!(flat_sq < params->unknown_10))
+            if (flat_sq < params->unknown_10)
+                goto throw_out;
+            if (flat_sq < 25.0f && !params->car->IsCarUsable(2))
             {
-                if (!(flat_sq < 25.0f) || params->car->IsCarUsable(2))
-                    goto follow_path;
                 if (action_manager.hasAction(AIACTION_NORMALFIGHT, NULL, false))
                     return 1;
                 if (action_manager.hasAction(AIACTION_CROUCHFIGHT, NULL, false))
@@ -6643,16 +6809,16 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                     return 1;
                 if (action_manager.hasAction(AIACTION_POLICEACTION, NULL, false))
                     return 1;
-            }
-            if (HumanLookTo(this, target_pos + seat_dir, time, true, false))
-            {
-                *flags &= ~1;
+            throw_out:
+                if (HumanLookTo(this, target_pos + seat_dir, time, true, false))
+                {
+                    *flags &= ~1;
+                    return 3;
+                }
+                Do_ThrowCocotFromCar(params->car, seat);
+                params->state = 1;
                 return 3;
             }
-            Do_ThrowCocotFromCar(params->car, seat);
-            params->state = 1;
-            return 3;
-        follow_path:
             if (action->unknown_10 && params->path && !params->path->IsBlocked() && !params->path->IsFailed())
             {
                 diff = target_pos - params->pos;
@@ -6726,28 +6892,28 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 params->path->GetNextNormalWaypoint(pos, false);
                 return 3;
             }
-            if ((!params->path || !params->path->IsFailed())
-                && action->unknown_10 + 1000 >= act_mission->GetGame()->GetGameTime())
+            if ((params->path && params->path->IsFailed())
+                || action->unknown_10 + 1000 < act_mission->GetGame()->GetGameTime())
             {
-                if (HumanLookTo(this, target_pos, time, true, false))
-                    *flags &= ~1;
+            restart_path:
+                if (params->path)
+                {
+                    params->path->Destroy();
+                    delete params->path;
+                    params->path = NULL;
+                }
+                pos = GetFrame()->GetWorldPos();
+                AIManager.wayfind.FindWaySHORTEST(pos, target_pos, params->unknown_14, false);
+                params->path = AIManager.wayfind.GetOptimalPath();
+                action->unknown_10 = act_mission->GetGame()->GetGameTime();
+                if (!params->path)
+                    return 3;
+                params->path->GetNextNormalWaypoint(pos, false);
+                params->pos = target_pos;
                 return 3;
             }
-        restart_path:
-            if (params->path)
-            {
-                params->path->Destroy();
-                delete params->path;
-                params->path = NULL;
-            }
-            pos = GetFrame()->GetWorldPos();
-            AIManager.wayfind.FindWaySHORTEST(pos, target_pos, params->unknown_14, false);
-            params->path = AIManager.wayfind.GetOptimalPath();
-            action->unknown_10 = act_mission->GetGame()->GetGameTime();
-            if (!params->path)
-                return 3;
-            params->path->GetNextNormalWaypoint(pos, false);
-            params->pos = target_pos;
+            if (HumanLookTo(this, target_pos, time, true, false))
+                *flags &= ~1;
             return 3;
         }
     case AIACTION_HOSTILECOVERAGE:
@@ -6778,24 +6944,24 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 params->state = 3;
                 return 3;
             case 1:
-                other = ((I3D_frame *)unknown_11cc)->GetWorldPos() + params->unknown_5c * 10.0f;
+                v_2c = ((I3D_frame *)unknown_11cc)->GetWorldPos() + params->unknown_5c * 10.0f;
                 if (aimed)
-                    PoseSetPoseAimed(other);
+                    PoseSetPoseAimed(v_2c);
                 else
-                    PoseSetPoseNormal(other);
+                    PoseSetPoseNormal(v_2c);
                 params->state = 4;
                 return 3;
             case 2:
-                other = ((I3D_frame *)unknown_11cc)->GetWorldPos() + params->unknown_5c * 10.0f;
+                v_2c = ((I3D_frame *)unknown_11cc)->GetWorldPos() + params->unknown_5c * 10.0f;
                 if (aimed)
-                    PoseSetPoseAimed(other);
+                    PoseSetPoseAimed(v_2c);
                 else
-                    PoseSetPoseNormal(other);
+                    PoseSetPoseNormal(v_2c);
                 params->state = 4;
                 return 3;
             case 3:
-                if (HumanLookTo(this, ((I3D_frame *)unknown_11cc)->GetWorldPos() + params->unknown_5c * 10.0f, time, true,
-                        false))
+                other = ((I3D_frame *)unknown_11cc)->GetWorldPos() + params->unknown_5c * 10.0f;
+                if (HumanLookTo(this, other, time, true, false))
                 {
                     *flags &= ~1;
                     return 3;
@@ -6819,7 +6985,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                             v_2c -= pos;
                             v_2c.y = 0.0f;
                             v_2c.Normalize();
-                            params->coverage.Preffer(v_2c, log ? log->ohrozeni : 1.0f, true);
+                            if (log)
+                                params->coverage.Preffer(v_2c, log->ohrozeni, true);
+                            else
+                                params->coverage.Preffer(v_2c, 1.0f, true);
                         }
                         v_2c = (*params->actors)[i]->GetFrame()->GetWorldPos() - pos;
                         v_2c.y = 0.0f;
@@ -6848,6 +7017,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             S_vector velocity;
             S_vector to_car;
             S_vector rel;
+            float limit;                        // the squared distance to the car found, for both kinds of car
             if (action->unknown_18 && (action->unknown_18 & AIACTIONF_UNKNOWN_80))
                 return 1;
             if (GetCar())
@@ -6874,9 +7044,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                             float speed = ((C_car *)act)->GetSpeed();
                             if (!(speed < 0.7f))
                             {
-                                float limit = speed * 1.8f;
+                                float reach = speed * 1.8f;
                                 float dist = rel.Magnitude();
-                                if (!(dist > limit))
+                                if (!(dist > reach))
                                 {
                                     float angle = rel.AngleTo(((C_car *)act)->GetVelocityRef());
                                     if (!(angle > 1.6f) && sin(angle) * dist < 2.0)
@@ -6886,7 +7056,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                         }
                         if (found)
                         {
-                            float limit = 900.0f;
+                            limit = 900.0f;
                             float angle = this->dir.AngleTo(found->GetFrame()->GetWorldDir());
                             if (angle < PI / 4.0)
                                 limit = 540.0f;
@@ -6895,9 +7065,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                             to_car = found->GetFrame()->GetWorldPos() - this->pos;
                             if (to_car.Square() > limit)
                                 found = NULL;
-                            else
-                                goto jump;
                         }
+                        if (found)
+                            goto jump;
                     }
                     if (act->GetType() == ACTOR_TRAFFIC_CAR)
                     {
@@ -6917,9 +7087,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                                     float speed = car->GetSpeed();
                                     if (!(speed < 0.7f))
                                     {
-                                        float limit = speed * 1.8f;
+                                        float reach = speed * 1.8f;
                                         float dist = rel.Magnitude();
-                                        if (!(dist > limit))
+                                        if (!(dist > reach))
                                         {
                                             float angle = rel.AngleTo(car->GetVelocityRef());
                                             if (!(angle > 1.6f) && sin(angle) * dist < 2.0)
@@ -6931,7 +7101,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                         }
                         if (found)
                         {
-                            float limit = 400.0f;
+                            limit = 400.0f;
                             float angle = this->dir.AngleTo(found->GetFrame()->GetWorldDir());
                             if (angle < PI / 4.0)
                                 limit = 200.0f;
@@ -6940,13 +7110,15 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                             to_car = found->GetFrame()->GetWorldPos() - this->pos;
                             if (to_car.Square() > limit)
                                 found = NULL;
-                            else
-                                goto jump;
                         }
+                        if (found)
+                            goto jump;
                     }
                 } while (i);
             }
-            return (params->unknown_0 & 1) ? 2 : 1;
+            if (params->unknown_0 & 1)
+                return 2;
+            return 1;
         jump:
             velocity = ((C_car *)found)->GetVelocityRef();
             {
@@ -6972,7 +7144,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             if (pos2.DistanceToLine(car2, vel3) < 0.0f)
                 next_anim_id++;
             PersonAnim(0.0f, true, false);
-            return (params->unknown_0 & 1) ? 3 : 1;
+            if (params->unknown_0 & 1)
+                return 3;
+            return 1;
         }
 
     case AIACTION_CARSTOP:
@@ -7138,7 +7312,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             return 3;
         }
         }
-        return 0;
+        break;
     }
 
     case AIACTION_CARAIM:
@@ -7226,7 +7400,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             Do_Aimed(true);
             return 3;
         }
-        return 0;
+        break;
     }
 
     case AIACTION_POLICECALL:
@@ -7248,24 +7422,19 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 if (!(pos.Square() > 1.0f))
                     goto policecall_phone_found;
             }
+            for (int i = Min(p->phone, phones.size() - 1); i >= 0; i--)
             {
-                uint last = phones.size() - 1;
-                int i = Min(p->phone, last);
-                do
+                if (phones[i].frame)
+                    pos = phones[i].frame->GetWorldPos() - p->phone_pos;
+                else
+                    pos = phones[i].cache_model->pos - p->phone_pos;
+                if (pos.Square() < 1.0f)
                 {
-                    if (phones[i].frame)
-                        pos = phones[i].frame->GetWorldPos() - p->phone_pos;
-                    else
-                        pos = phones[i].cache_model->pos - p->phone_pos;
-                    if (pos.Square() < 1.0f)
-                    {
-                        p->phone = i;
-                        goto policecall_phone_found;
-                    }
+                    p->phone = i;
+                    goto policecall_phone_found;
                 }
-                while (--i >= 0);
-                return 1;
             }
+            return 1;
         }
     policecall_phone_found:
         switch (p->state)
@@ -7296,8 +7465,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->path->Update(this);
                 if (p->path->special)
                 {
-                    other = p->path->special->pos - pos;
+                    // y is cleared before the difference overwrites it (the original and PS2 alike)
                     other.y = 0.0f;
+                    other = p->path->special->pos - pos;
                     float radius = p->path->special->radius;
                     if (other.Square() < radius * radius)
                     {
@@ -7328,9 +7498,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 AIManager.wayfind.FindWaySHORTEST(pos, p->pos, p->unknown_28, true);
                 p->path = AIManager.wayfind.GetOptimalPath();
                 AIManager.wayfind.ClearBlockedCons();
-                if (!p->path)
+                if (p->path)
+                    p->path->GetNextNormalWaypoint(pos, false);
+                else
                     return 1;
-                p->path->GetNextNormalWaypoint(pos, false);
                 return 3;
             }
             else if (p->path)
@@ -7346,9 +7517,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             AIManager.wayfind.FindWaySHORTEST(pos, p->pos, p->unknown_28, true);
             p->path = AIManager.wayfind.GetOptimalPath();
             AIManager.wayfind.ClearBlockedCons();
-            if (!p->path)
+            if (p->path)
+                p->path->GetNextNormalWaypoint(pos, false);
+            else
                 return 1;
-            p->path->GetNextNormalWaypoint(pos, false);
             return 3;
 
         case POLICECALL_STATE_FACE:
@@ -7360,7 +7532,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 return 3;
             }
             pos = GetFrame()->GetWorldPos() + (p->phone_pos - p->pos);
-            if (HumanLookTo(this, pos, unknown, true, false))
+            if (HumanLookTo(this, pos, time, true, false))
             {
                 *flags &= ~1;
                 return 3;
@@ -7391,8 +7563,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 p->path->Update(this);
                 if (p->path->special)
                 {
-                    other = p->path->special->pos - pos;
                     other.y = 0.0f;
+                    other = p->path->special->pos - pos;
                     float radius = p->path->special->radius;
                     if (other.Square() < radius * radius)
                     {
@@ -7418,9 +7590,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 AIManager.wayfind.FindWaySHORTEST(pos, p->pos, p->unknown_28, true);
                 p->path = AIManager.wayfind.GetOptimalPath();
                 AIManager.wayfind.ClearBlockedCons();
-                if (!p->path)
+                if (p->path)
+                    p->path->GetNextNormalWaypoint(pos, false);
+                else
                     return 1;
-                p->path->GetNextNormalWaypoint(pos, false);
                 return 3;
             }
             else if (p->path && p->path->IsBlocked())
@@ -7438,9 +7611,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 AIManager.wayfind.FindWaySHORTEST(pos, p->phone_pos, p->unknown_28, true);
                 p->path = AIManager.wayfind.GetOptimalPath();
                 AIManager.wayfind.ClearBlockedCons();
-                if (!p->path)
+                if (p->path)
+                    p->path->GetNextNormalWaypoint(pos, false);
+                else
                     return 1;
-                p->path->GetNextNormalWaypoint(pos, false);
                 return 3;
             }
             else
@@ -7458,9 +7632,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 AIManager.wayfind.FindWaySHORTEST(pos, p->phone_pos, p->unknown_28, true);
                 p->path = AIManager.wayfind.GetOptimalPath();
                 AIManager.wayfind.ClearBlockedCons();
-                if (!p->path)
+                if (p->path)
+                    p->path->GetNextNormalWaypoint(pos, false);
+                else
                     return 1;
-                p->path->GetNextNormalWaypoint(pos, false);
                 return 3;
             }
 
@@ -7499,8 +7674,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 return 3;
             }
             ai_police_action *police_action = AIManager.police.CoVlastneRobimPlukovniku(this);
-            act_mission->GetGame()->GetShvestky()->NabonzovalJsemHo(
-                police_action ? police_action->suspect : act_mission->GetGame()->GetPlayer());
+            if (police_action)
+                act_mission->GetGame()->GetShvestky()->NabonzovalJsemHo(police_action->suspect);
+            else
+                act_mission->GetGame()->GetShvestky()->NabonzovalJsemHo(act_mission->GetGame()->GetPlayer());
             p->state = POLICECALL_STATE_HANGUP;
             return 3;
         }
@@ -7515,7 +7692,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
             p->phone = -1;
             return 3;
         }
-        return 0;
+        break;
     }
 
     case AIACTION_STRAFEHIM:
@@ -7627,10 +7804,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         dir = GetFrame()->GetWorldDir();
         a2 = S_vector2(dir.x, dir.z);
         b2 = S_vector2(p->area.dir.x, p->area.dir.z);
-        int first = 8 - (int)(AngleTo2(a2, b2) * 1.2732396f);
+        int first = (int)(AngleTo2(a2, b2) / 0.7853981f);
         for (int i = 0; i < 8; i++)
         {
-            int k = (i + first) % 8;
+            int k = (i + 8 - first) % 8;
             rdir = dir;
             RotateDir(rdir, StrafeDirs[k] * -0.7853981f);
             if (!gifCollision.TestSphereB(from, rdir * 0.8f, 0.3f, NULL, NULL, COLF_UNKNOWN_240402, 0))
@@ -7642,6 +7819,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
         return 1;
     }
     }
+    // the inner switches' other states end here (PS2 branches to its one `return 0` before the epilogue)
+    return 0;
 }
 
 // The jobs' frame (PS2 name): the entity's current job one tick, and the modifiers and idles of it (the jobs that were
@@ -8796,7 +8975,6 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
             // STRING: GAME 0x634fcc
             if (!_stricmp(p[1], "y"))
                 v[1] = 1;
-            // STRING: GAME 0x632544
             if (!_stricmp(p[1], "n"))
                 v[1] = 0;
             return true;
@@ -9650,19 +9828,22 @@ void C_entity::Process(uint time)
         ai_priority = 0.0f;
         return;
     }
+    // Whether the command's time counts: not for C_program's commands, whose Process counts it (PS2's flag, kept on
+    // its stack)
+    bool add_time = true;
     // The script's wait on the AI's job (0x2000 asks to go on), unless the job is done (0x200)
-    if ((script_flags & 0x2000) && !(script_flags & 0x200))
+    if ((script_flags & ESCRIPTF_UNKNOWN_2000) && !(script_flags & ESCRIPTF_JOB_DONE))
     {
         NextCommand(NULL);
-        script_flags &= ~0x2000;
+        script_flags &= ~ESCRIPTF_UNKNOWN_2000;
     }
     switch (instructions[cur_command].command)
     {
     case CMD_ENTITY_MOVE:
     {
-        S_entity_move_params *p = (S_entity_move_params *)instructions[cur_command].params;
         if (unknown_f0c != 1)
         {
+            S_entity_move_params *p = (S_entity_move_params *)instructions[cur_command].params;
             if (num_float_regs > p->node.reg)
             {
                 int id = (int)(p->node.reg < 0 ? p->node.value : float_regs[p->node.reg]);
@@ -9672,7 +9853,8 @@ void C_entity::Process(uint time)
                     if (node != -1)
                     {
                         S_vector pos = act_mission->web_path->nodes[node].GetPos();
-                        S_vector my_pos = frame->GetWorldPos();
+                        // unused (PS2 reads the entity's position there too)
+                        S_vector my_pos = GetFrame()->GetWorldPos();
                         uint run = p->run != 0;
                         Do_Crouched(false);
                         Do_Aimed(false);
@@ -9705,6 +9887,9 @@ void C_entity::Process(uint time)
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -9746,11 +9931,10 @@ void C_entity::Process(uint time)
         int *p = (int *)instructions[cur_command].params;
         if ((uint)p[0] < (uint)num_actor_regs && actor_regs[p[0]] && actor_regs[p[0]]->frame)
         {
-            S_vector &look = look_pos;
-            look = actor_regs[p[0]]->frame->GetWorldPos();
-            int t = actor_regs[p[0]]->type;
+            look_pos = actor_regs[p[0]]->frame->GetWorldPos();
+            int t = actor_regs[p[0]]->GetType();
             if (t >= ACTOR_PLAYER && t <= ACTOR_HUMAN || t == ACTOR_ENTITY)
-                look = look + S_vector(0.0f, 1.5f, 0.0f);
+                look_pos += S_vector(0.0f, 1.5f, 0.0f);
             script_flags &= ~ESCRIPTF_UNKNOWN_10;
             script_flags |= ESCRIPTF_JOB;
         }
@@ -9763,7 +9947,7 @@ void C_entity::Process(uint time)
             if (DabingIsSpeaking(unknown_f0c))
                 break;
             script_flags &= ~ESCRIPTF_TALKING;
-            act_mission->game->DelHumanTalk(NULL, unknown_f0c);
+            act_mission->GetGame()->DelHumanTalk(NULL, unknown_f0c);
             if (!(script_flags & ESCRIPTF_UNKNOWN_10))
                 break;
             unknown_f0c = 0;
@@ -9781,18 +9965,18 @@ void C_entity::Process(uint time)
             DabingSetHuman(unknown_f0c, this);
             DabingSpeak(unknown_f0c, p->speech, true, p->kind);
             script_flags |= ESCRIPTF_TALKING;
-            act_mission->game->AddHumanTalk(this, unknown_f0c);
+            act_mission->GetGame()->AddHumanTalk(this, unknown_f0c);
         }
-        if (p->reg < num_actor_regs && actor_regs[p->reg])
+        if ((uint)p->reg < (uint)num_actor_regs && actor_regs[p->reg])
         {
-            int t = actor_regs[p->reg]->type;
+            int t = actor_regs[p->reg]->GetType();
             if (t >= ACTOR_PLAYER && t <= ACTOR_HUMAN || t == ACTOR_ENTITY)
             {
                 unknown_f0c = DabingGetFreeChanel();
                 DabingSetHuman(unknown_f0c, (C_human *)actor_regs[p->reg]);
                 DabingSpeak(unknown_f0c, p->speech, true, p->kind);
                 script_flags |= ESCRIPTF_TALKING;
-                act_mission->game->AddHumanTalk((C_human *)actor_regs[p->reg], unknown_f0c);
+                act_mission->GetGame()->AddHumanTalk((C_human *)actor_regs[p->reg], unknown_f0c);
             }
         }
         NextCommand(NULL);
@@ -9811,16 +9995,15 @@ void C_entity::Process(uint time)
         {
             if (!car && !using_car)
             {
-                C_actor *act = actor_regs[p->reg];
-                if (!act)
+                if (!actor_regs[p->reg])
                     break;
-                if (act->type != ACTOR_CAR)
+                if (actor_regs[p->reg]->GetType() != ACTOR_CAR)
                     break;
-                if (!((C_car *)act)->GetOwner(p->seat))
+                if (!((C_car *)actor_regs[p->reg])->GetOwner(p->seat))
                 {
-                    if (((C_car *)act)->speed > 0.1f)
+                    if (((C_car *)actor_regs[p->reg])->speed > 0.1f)
                         break;
-                    if ((frame->GetWorldPos() - act->frame->GetWorldPos()).Square() < 9.0f)
+                    if ((GetFrame()->GetWorldPos() - actor_regs[p->reg]->frame->GetWorldPos()).Square() < 9.0f)
                     {
                         Use_Actor(actor_regs[p->reg], 1, p->seat, 0);
                         break;
@@ -9840,11 +10023,10 @@ void C_entity::Process(uint time)
         }
         if (!IsReady())
             break;
-        if (car && car->type == ACTOR_CAR && !using_car)
+        if (car && car->GetType() == ACTOR_CAR && !using_car)
         {
-            if (car->speed >= 0.5f)
-                break;
-            Use_Actor(car, 2, 0, 0);
+            if (car->speed < 0.5f)
+                Use_Actor(car, 2, 0, 0);
             break;
         }
         else
@@ -9862,7 +10044,7 @@ void C_entity::Process(uint time)
             NextCommand(NULL);
             break;
         }
-        if (owner_car && owner_car->type == ACTOR_CAR && car_action_time >= 0)
+        if (owner_car && owner_car->GetType() == ACTOR_CAR && car_action_time >= 0)
             owner_car = NULL;
         char label[16];
         if (owner_car == actor_regs[p->reg])
@@ -9875,7 +10057,7 @@ void C_entity::Process(uint time)
     case CMD_ENTITY_FINDCORNER:
     {
         int *p = (int *)instructions[cur_command].params;
-        S_vector pos_a = frame->GetWorldPos();
+        S_vector pos_a = GetFrame()->GetWorldPos();
         S_vector pos_b = pos_a;
         if (p[0] < num_actor_regs && p[0] >= 0 && actor_regs[p[0]])
             pos_b = actor_regs[p[0]]->frame->GetWorldPos();
@@ -9890,7 +10072,7 @@ void C_entity::Process(uint time)
             }
             unknown_11b0 = AIManager.wayfind.GetOptimalPath();
             if (unknown_11b0)
-                unknown_11b0->GetNextNormalWaypoint(frame->GetPos(), false);
+                unknown_11b0->GetNextNormalWaypoint(GetFrame()->GetPos(), false);
             script_flags &= ~ESCRIPTF_UNKNOWN_10;
             NextCommand(NULL);
             break;
@@ -9906,22 +10088,25 @@ void C_entity::Process(uint time)
         S_entity_move_to_car_params *p = (S_entity_move_to_car_params *)instructions[cur_command].params;
         uint run = 0;
         if (unknown_f0c != 1 && (uint)p->reg < (uint)num_actor_regs && actor_regs[p->reg] &&
-            actor_regs[p->reg]->type == ACTOR_CAR)
+            actor_regs[p->reg]->GetType() == ACTOR_CAR)
         {
             if (p->unknown_8)
-                run = 1;
+                run |= 1;
             ai_action *job = action_manager.NewMoveToCar((C_car *)actor_regs[p->reg], 200.0f, 0.3f, p->unknown_4, run,
                 ENTITY_JOB_PARENT, NULL, 0);
             action_manager.AddJob(job);
             ForceAI(0, 1, 0, 0.0f);
-            script_flags |= ESCRIPTF_JOB_RUNNING;
             unknown_f0c = 1;
+            script_flags |= ESCRIPTF_JOB_RUNNING;
         }
         if (script_flags & ESCRIPTF_JOB_DONE)
         {
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -9938,28 +10123,27 @@ void C_entity::Process(uint time)
             break;
         if (unknown_f0c != 1)
         {
-            S_vector no_pos(0.0f, 0.0f, 0.0f);
-            act_mission->game->sledovacka.AddCarHunt(hunter, target, p->how, p->time, no_pos,
-                (float)p->factor * 0.01f);
+            act_mission->GetGame()->GetSledovacka()->AddCarHunt(hunter, target, p->how, p->time,
+                S_vector(0.0f, 0.0f, 0.0f), (float)p->factor * 0.01f);
             unknown_f0c = 1;
         }
-        switch (act_mission->game->sledovacka.ActionStatus(hunter))
+        switch (act_mission->GetGame()->GetSledovacka()->ActionStatus(hunter))
         {
         case C_sledovacka::STATUS_DONE:
-            act_mission->game->sledovacka.RemoveCar(hunter);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(hunter);
             unknown_f0c = 0;
             if ((uint)p->result_reg < (uint)num_float_regs)
                 float_regs[p->result_reg] = 0.0f;
             NextCommand(NULL);
             break;
         case C_sledovacka::STATUS_FAILED:
-            act_mission->game->sledovacka.RemoveCar(hunter);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(hunter);
             hunter->SetDriver(true);
             if ((uint)p->result_reg < (uint)num_float_regs)
                 float_regs[p->result_reg] = 1.0f;
             break;
         case C_sledovacka::STATUS_DRIVER_DEAD:
-            act_mission->game->sledovacka.RemoveCar(hunter);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(hunter);
             Death();
             unknown_f0c = 0;
             if ((uint)p->result_reg < (uint)num_float_regs)
@@ -9985,23 +10169,23 @@ void C_entity::Process(uint time)
         S_vector pos = place->GetWorldPos();
         if (unknown_f0c != 1)
         {
-            act_mission->game->sledovacka.AddCarEscape(escaper, target, pos, p->stop != 0, p->speed, p->dist,
+            act_mission->GetGame()->GetSledovacka()->AddCarEscape(escaper, target, pos, p->stop != 0, p->speed, p->dist,
                 p->factor);
             unknown_f0c = 1;
         }
-        switch (act_mission->game->sledovacka.ActionStatus(escaper))
+        switch (act_mission->GetGame()->GetSledovacka()->ActionStatus(escaper))
         {
         case C_sledovacka::STATUS_DONE:
-            act_mission->game->sledovacka.RemoveCar(escaper);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(escaper);
             unknown_f0c = 0;
             NextCommand(NULL);
             break;
         case C_sledovacka::STATUS_FAILED:
-            act_mission->game->sledovacka.RemoveCar(escaper);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(escaper);
             escaper->SetDriver(true);
             break;
         case C_sledovacka::STATUS_DRIVER_DEAD:
-            act_mission->game->sledovacka.RemoveCar(escaper);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(escaper);
             Death();
             unknown_f0c = 0;
             NextCommand(NULL);
@@ -10028,22 +10212,22 @@ void C_entity::Process(uint time)
         S_vector pos = place->GetWorldPos();
         if (unknown_f0c != 1)
         {
-            act_mission->game->sledovacka.AddCarMoveTo(mover, pos, p->back == 1, p->stop != 0, p->flags);
+            act_mission->GetGame()->GetSledovacka()->AddCarMoveTo(mover, pos, p->back == 1, p->stop != 0, p->flags);
             unknown_f0c = 1;
         }
-        switch (act_mission->game->sledovacka.ActionStatus(mover))
+        switch (act_mission->GetGame()->GetSledovacka()->ActionStatus(mover))
         {
         case C_sledovacka::STATUS_DONE:
-            act_mission->game->sledovacka.RemoveCar(mover);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(mover);
             unknown_f0c = 0;
             NextCommand(NULL);
             break;
         case C_sledovacka::STATUS_FAILED:
-            act_mission->game->sledovacka.RemoveCar(mover);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(mover);
             mover->SetDriver(true);
             break;
         case C_sledovacka::STATUS_DRIVER_DEAD:
-            act_mission->game->sledovacka.RemoveCar(mover);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(mover);
             Death();
             unknown_f0c = 0;
             NextCommand(NULL);
@@ -10057,33 +10241,34 @@ void C_entity::Process(uint time)
         break;
     case CMD_ENTITY_ACTION_MOVE:
     {
-        S_entity_action_move_params *p = (S_entity_action_move_params *)instructions[cur_command].params;
         if (unknown_f0c != 1)
         {
+            S_entity_action_move_params *p = (S_entity_action_move_params *)instructions[cur_command].params;
             int node = act_mission->web_path->FindNodeID(p->node);
-            if (node != -1)
-            {
-                S_vector pos = act_mission->web_path->nodes[node].GetPos();
-                ai_action *job = action_manager.NewMove(pos, p->unknown_4, ENTITY_JOB_PARENT, 0, 0.4f, NULL, 0);
-                Do_Crouched(false);
-                Do_Aimed(false);
-                action_manager.AddJob(job);
-                ForceAI(0, 1, 0, 0.0f);
-                unknown_f0c = 1;
-                script_flags |= ESCRIPTF_JOB_RUNNING;
-            }
-            else
+            if (node == -1)
             {
                 unknown_f0c = 0;
                 NextCommand(NULL);
                 break;
             }
+            S_vector pos;
+            pos = act_mission->web_path->nodes[node].GetPos();
+            ai_action *job = action_manager.NewMove(pos, p->unknown_4, ENTITY_JOB_PARENT, 0, 0.4f, NULL, 0);
+            Do_Crouched(false);
+            Do_Aimed(false);
+            action_manager.AddJob(job);
+            ForceAI(0, 1, 0, 0.0f);
+            unknown_f0c = 1;
+            script_flags |= ESCRIPTF_JOB_RUNNING;
         }
         if (script_flags & ESCRIPTF_JOB_DONE)
         {
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -10094,13 +10279,14 @@ void C_entity::Process(uint time)
         S_entity_action_follow_params *p = (S_entity_action_follow_params *)instructions[cur_command].params;
         if (unknown_f0c != 1 && (uint)p->reg < (uint)num_actor_regs && actor_regs[p->reg])
         {
+            uint flags = p->flags & ~FOLLOWF_NONEXT;
             Do_Aimed(false);
-            ai_action *follow = action_manager.NewFollow(actor_regs[p->reg], p->unknown_c, ENTITY_JOB_PARENT,
-                p->flags & 0x7fffffff, NULL, 0);
+            ai_action *follow = action_manager.NewFollow(actor_regs[p->reg], p->unknown_c, ENTITY_JOB_PARENT, flags,
+                NULL, 0);
             ai_action *turn = action_manager.NewTurnTo(actor_regs[p->reg], follow->uid);
             action_manager.AddJob(follow);
             action_manager.AddIdle(turn);
-            if ((p->flags & 0x40000000) && (uint)p->frame_reg < (uint)num_frame_regs && frame_regs[p->frame_reg])
+            if ((p->flags & FOLLOWF_TARGET) && (uint)p->frame_reg < (uint)num_frame_regs && frame_regs[p->frame_reg])
             {
                 S_vector pos = frame_regs[p->frame_reg]->GetWorldPos();
                 AIManager.follow.AddFollower(this, actor_regs[p->reg], pos);
@@ -10110,7 +10296,7 @@ void C_entity::Process(uint time)
             ForceAI(0, 1, 0, 0.0f);
             unknown_f0c = 1;
             script_flags |= ESCRIPTF_JOB_RUNNING;
-            if ((int)p->flags < 0)
+            if (p->flags & FOLLOWF_NONEXT)
                 script_flags |= ESCRIPTF_UNKNOWN_1000;
         }
         if (script_flags & ESCRIPTF_JOB_DONE)
@@ -10122,29 +10308,122 @@ void C_entity::Process(uint time)
             NextCommand(NULL);
             break;
         }
-        unknown_f0c = 0;
-        if ((int)p->flags < 0)
+        if (p->flags & FOLLOWF_NONEXT)
+        {
+            unknown_f0c = 0;
             break;
+        }
+        unknown_f0c = 0;
         NextCommand(NULL);
         break;
     }
     case CMD_ENTITY_ENTER_DOOR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (!(script_flags & ESCRIPTF_ENTER_DOOR))
+        if (script_flags & ESCRIPTF_ENTER_DOOR)
         {
-            if ((uint)p[0] >= (uint)num_actor_regs || !actor_regs[p[0]] || actor_regs[p[0]]->type != ACTOR_DOOR)
+            switch (unknown_f0c)
+            {
+            case 0:
+            {
+                S_vector pos_a = GetFrame()->GetWorldPos();
+                S_vector pos_b = actor_regs[p[0]]->frame->GetWorldPos();
+                S_vector d = pos_b - pos_a;
+                d.y = 0.0f;
+                if (!(d.Magnitude() < 1.0f))
+                    break;
+                if (unknown_11b0)
+                {
+                    unknown_11b0->Destroy();
+                    delete unknown_11b0;
+                }
+                unknown_11b0 = NULL;
+                C_actor *door = actor_regs[p[0]];
+                if (((C_door *)door)->state == C_door::STATE_CLOSED)
+                {
+                    Use_Actor(door, 0, 0, 0);
+                    break;
+                }
+                script_flags &= ~ESCRIPTF_UNKNOWN_10;
+                unknown_f10 = 0;
+                unknown_f0c = 1;
+                script_flags |= ESCRIPTF_JOB;
+                look_pos = pos_b;
+                break;
+            }
+            case 1:
+            {
+                if (!(script_flags & ESCRIPTF_UNKNOWN_10))
+                    break;
+                if (((C_door *)actor_regs[p[0]])->state != C_door::STATE_OPEN)
+                    break;
+                S_vector pos_a = GetFrame()->GetWorldPos();
+                S_vector pos_b = actor_regs[p[0]]->frame->GetWorldPos();
+                S_vector d;
+                d = pos_b - pos_a;
+                d.y = 0.0f;
+                d.Normalize();
+                pos_b += d;
+                if (unknown_11b0)
+                {
+                    unknown_11b0->Destroy();
+                    delete unknown_11b0;
+                    unknown_11b0 = NULL;
+                }
+                AIManager.wayfind.FindWaySHORTEST(pos_a, pos_b, ENTITY_JOB_PARENT, false);
+                unknown_11b0 = AIManager.wayfind.GetOptimalPath();
+                if (unknown_11b0)
+                {
+                    unknown_11b0->GetNextNormalWaypoint(pos_a, false);
+                    unknown_f0c = p[1] == 0 ? 4 : 2;
+                    script_flags &= ~ESCRIPTF_UNKNOWN_10;
+                    unknown_f10 = 1;
+                    break;
+                }
+                script_flags |= ESCRIPTF_UNKNOWN_10;
+                NextCommand(NULL);
+                break;
+            }
+            case 2:
+            {
+                if (!(script_flags & ESCRIPTF_UNKNOWN_10))
+                    break;
+                S_vector pos = actor_regs[p[0]]->frame->GetWorldPos();
+                script_flags &= ~ESCRIPTF_UNKNOWN_10;
+                script_flags |= ESCRIPTF_JOB;
+                look_pos = pos;
+                unknown_f0c = 3;
+                break;
+            }
+            case 3:
+                if (!(script_flags & ESCRIPTF_UNKNOWN_10))
+                    break;
+                Use_Actor(actor_regs[p[0]], 0, 0, 0);
+                unknown_f0c = 4;
+                break;
+            case 4:
+                if (!(script_flags & ESCRIPTF_UNKNOWN_10))
+                    break;
+                script_flags &= ~ESCRIPTF_ENTER_DOOR;
+                NextCommand(NULL);
+                break;
+            }
+        }
+        else
+        {
+            if ((uint)p[0] >= (uint)num_actor_regs || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_DOOR)
             {
                 NextCommand(NULL);
                 break;
             }
-            S_vector pos_a = frame->GetWorldPos();
+            S_vector pos_a = GetFrame()->GetWorldPos();
             S_vector pos_b = actor_regs[p[0]]->frame->GetWorldPos();
             AIManager.wayfind.FindWaySHORTEST(pos_a, pos_b, ENTITY_JOB_PARENT, false);
             if (unknown_11b0)
             {
                 unknown_11b0->Destroy();
                 delete unknown_11b0;
+                unknown_11b0 = NULL;
             }
             unknown_11b0 = AIManager.wayfind.GetOptimalPath();
             if (!unknown_11b0)
@@ -10153,100 +10432,10 @@ void C_entity::Process(uint time)
                 break;
             }
             unknown_11b0->GetNextNormalWaypoint(pos_a, false);
-            script_flags &= ~ESCRIPTF_UNKNOWN_10;
-            unknown_f10 = 1;
             unknown_f0c = 0;
             script_flags |= ESCRIPTF_ENTER_DOOR;
-            break;
-        }
-        switch (unknown_f0c)
-        {
-        case 0:
-        {
-            S_vector pos_a = frame->GetWorldPos();
-            S_vector pos_b = actor_regs[p[0]]->frame->GetWorldPos();
-            S_vector d = pos_b - pos_a;
-            d.y = 0.0f;
-            if (d.Magnitude() >= 1.0f)
-                break;
-            if (unknown_11b0)
-            {
-                unknown_11b0->Destroy();
-                delete unknown_11b0;
-            }
-            unknown_11b0 = NULL;
-            C_actor *door = actor_regs[p[0]];
-            if (((C_door *)door)->state == C_door::STATE_CLOSED)
-            {
-                Use_Actor(door, 0, 0, 0);
-                break;
-            }
             script_flags &= ~ESCRIPTF_UNKNOWN_10;
-            unknown_f10 = 0;
-            unknown_f0c = 1;
-            script_flags |= ESCRIPTF_JOB;
-            look_pos = pos_b;
-            break;
-        }
-        case 1:
-        {
-            if (!(script_flags & ESCRIPTF_UNKNOWN_10))
-                break;
-            if (((C_door *)actor_regs[p[0]])->state != C_door::STATE_OPEN)
-                break;
-            S_vector dpos_a = frame->GetWorldPos();
-            S_vector dpos_b = actor_regs[p[0]]->frame->GetWorldPos();
-            S_vector dd = dpos_b - dpos_a;
-            dd.y = 0.0f;
-            dd.Normalize();
-            dpos_b = dpos_b + dd;
-            if (unknown_11b0)
-            {
-                unknown_11b0->Destroy();
-                delete unknown_11b0;
-            }
-            unknown_11b0 = NULL;
-            AIManager.wayfind.FindWaySHORTEST(dpos_a, dpos_b, ENTITY_JOB_PARENT, false);
-            unknown_11b0 = AIManager.wayfind.GetOptimalPath();
-            if (unknown_11b0)
-            {
-                unknown_11b0->GetNextNormalWaypoint(dpos_a, false);
-                unknown_f10 = 1;
-                unknown_f0c = p[1] == 0 ? 4 : 2;
-                script_flags &= ~ESCRIPTF_UNKNOWN_10;
-                break;
-            }
-            script_flags |= ESCRIPTF_UNKNOWN_10;
-            NextCommand(NULL);
-            break;
-        }
-        case 2:
-        {
-            if (!(script_flags & ESCRIPTF_UNKNOWN_10))
-                break;
-            S_vector pos = actor_regs[p[0]]->frame->GetWorldPos();
-            script_flags &= ~ESCRIPTF_UNKNOWN_10;
-            unknown_f0c = 3;
-            script_flags |= ESCRIPTF_JOB;
-            look_pos = pos;
-            break;
-        }
-        case 3:
-        {
-            if (!(script_flags & ESCRIPTF_UNKNOWN_10))
-                break;
-            Use_Actor(actor_regs[p[0]], 0, 0, 0);
-            unknown_f0c = 4;
-            break;
-        }
-        case 4:
-        {
-            if (!(script_flags & ESCRIPTF_UNKNOWN_10))
-                break;
-            script_flags &= ~ESCRIPTF_ENTER_DOOR;
-            NextCommand(NULL);
-            break;
-        }
+            unknown_f10 = 1;
         }
         break;
     }
@@ -10264,14 +10453,17 @@ void C_entity::Process(uint time)
                 range = fp[1];
             if (car)
             {
-                ai_action *fire = action_manager.NewFire(actor_regs[p[0]], -1.0f, (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? 6 : 4, 0);
+                uint fire_flags = (script_flags & ESCRIPTF_NAPRDELIVAUTE ? FIREF_NO_SEAT_SWITCH : 0) | FIREF_UNKNOWN_4;
+                ai_action *fire = action_manager.NewFire(actor_regs[p[0]], -1.0f, fire_flags, 0);
                 action_manager.NewJob(fire);
             }
             else
             {
-                ai_action *follow = action_manager.NewFollow(actor_regs[p[0]], range, ENTITY_JOB_PARENT, 8, NULL, 0);
+                uint fire_flags = (script_flags & ESCRIPTF_NAPRDELIVAUTE ? FIREF_NO_SEAT_SWITCH : 0) | FIREF_UNKNOWN_4;
+                ai_action *follow = action_manager.NewFollow(actor_regs[p[0]], range, ENTITY_JOB_PARENT, FOLLOWF_RUN,
+                    NULL, 0);
                 ai_action *turn = action_manager.NewTurnTo(actor_regs[p[0]], follow->uid);
-                ai_action *fire = action_manager.NewFire(actor_regs[p[0]], -1.0f, (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? 6 : 4, follow->uid);
+                ai_action *fire = action_manager.NewFire(actor_regs[p[0]], -1.0f, fire_flags, follow->uid);
                 action_manager.NewJob(follow);
                 action_manager.NewIdle(turn);
                 action_manager.NewModifier(fire);
@@ -10302,33 +10494,42 @@ void C_entity::Process(uint time)
             switch (unknown_f0c)
             {
             case 0:
-                if (!(script_flags & ESCRIPTF_UNKNOWN_10) && (frame->GetWorldPos() - unknown_ef0).Square() >= 0.25f)
-                    break;
-                if (unknown_11b0)
+            {
+                S_vector d = GetFrame()->GetWorldPos() - unknown_ef0;
+                if ((script_flags & ESCRIPTF_UNKNOWN_10) || d.x * d.x + d.y * d.y + d.z * d.z < 0.25f)
                 {
-                    unknown_11b0->Destroy();
-                    delete unknown_11b0;
+                    if (unknown_11b0)
+                    {
+                        unknown_11b0->Destroy();
+                        delete unknown_11b0;
+                        unknown_11b0 = NULL;
+                        script_flags |= ESCRIPTF_UNKNOWN_10;
+                        script_flags &= ~ESCRIPTF_JOB;
+                        unknown_f10 = 0;
+                    }
+                    Use_Actor(used_railway, 1, 0, 0);
+                    unknown_f0c = 1;
                 }
-                unknown_11b0 = NULL;
-                unknown_f10 = 0;
-                script_flags &= ~ESCRIPTF_JOB;
-                script_flags |= ESCRIPTF_UNKNOWN_10;
-                Use_Actor(used_railway, 1, 0, 0);
-                unknown_f0c = 1;
                 break;
+            }
             case 1:
                 if (!IsReady())
                     break;
                 used_railway->Unlock();
-                unknown_ef0 = *(S_vector *)((char *)frame + 0x80);
+                unknown_ef0 = GetFrame()->GetPos();
                 unknown_f0c = 2;
                 break;
             case 2:
             {
-                S_vector d = unknown_ef0 - *(S_vector *)((char *)frame + 0x80);
+                C_railway *rail = used_railway;
+                S_vector d = unknown_ef0 - GetFrame()->GetPos();
                 float sq = d.Square();
                 Go_Front(false);
-                if (sq - 1.0f <= 0.0f)
+                if (rail->metro)
+                    sq -= 1.0f;
+                else
+                    sq -= 1.0f;
+                if (!(sq > 0.0f))
                     break;
                 Do_Breath();
                 unknown_f0c = 3;
@@ -10353,15 +10554,17 @@ void C_entity::Process(uint time)
             }
             break;
         }
-        S_vector my_pos = frame->GetWorldPos();
-        for (uint i = 0; i < act_mission->game->active_actors.size(); i++)
+        std::vector<C_actor *> &actors = act_mission->game->active_actors;
+        S_vector my_pos = GetFrame()->GetWorldPos();
+        for (uint i = 0; i < actors.size(); i++)
         {
-            C_railway *rail = (C_railway *)act_mission->game->active_actors[i];
-            if (rail->type != ACTOR_RAILWAY)
+            C_railway *rail = (C_railway *)actors[i];
+            if (rail->GetType() != ACTOR_RAILWAY)
                 continue;
             if (!rail->isInStation())
                 continue;
-            if (!((rail->frame->GetWorldPos() - my_pos).Square() < p[0]))
+            S_vector d = rail->frame->GetWorldPos() - my_pos;
+            if (!(d.x * d.x + d.y * d.y + d.z * d.z < p[0]))
                 continue;
             S_vector entry, dir;
             uint wagon;
@@ -10375,8 +10578,8 @@ void C_entity::Process(uint time)
             {
                 unknown_11b0->Destroy();
                 delete unknown_11b0;
+                unknown_11b0 = NULL;
             }
-            unknown_11b0 = NULL;
             AIManager.wayfind.FindWaySHORTEST(my_pos, entry, -13, false);
             unknown_11b0 = AIManager.wayfind.GetOptimalPath();
             unknown_11b0->GetNextNormalWaypoint(my_pos, false);
@@ -10458,6 +10661,9 @@ void C_entity::Process(uint time)
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -10485,6 +10691,9 @@ void C_entity::Process(uint time)
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -10581,6 +10790,9 @@ void C_entity::Process(uint time)
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -10627,6 +10839,9 @@ void C_entity::Process(uint time)
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -10683,6 +10898,9 @@ void C_entity::Process(uint time)
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -10703,6 +10921,9 @@ void C_entity::Process(uint time)
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -10723,6 +10944,9 @@ void C_entity::Process(uint time)
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -10754,7 +10978,6 @@ void C_entity::Process(uint time)
         {
         case 2:
             UnlockSubstate(p->state);
-            NextCommand(NULL);
             break;
         case 1:
             action_manager.Clear(false);
@@ -10765,7 +10988,6 @@ void C_entity::Process(uint time)
                 if (!hasLockedSubstate(2, &locked_state, &locked_time))
                     LockSubstate(2, 2, ENTITY_LOCK_LONG, 0, false);
             }
-            NextCommand(NULL);
             break;
         case 0:
             LockSubstate(p->state, p->substate, p->value, 0, false);
@@ -10775,9 +10997,9 @@ void C_entity::Process(uint time)
                 if (!hasLockedSubstate(2, &locked_state, &locked_time))
                     LockSubstate(2, 2, ENTITY_LOCK_LONG, 0, false);
             }
-            NextCommand(NULL);
             break;
         }
+        NextCommand(NULL);
         break;
     }
     case CMD_ENTITY_TURNBACK:
@@ -10785,11 +11007,11 @@ void C_entity::Process(uint time)
         uint *p = (uint *)instructions[cur_command].params;
         if (*p < num_actor_regs && actor_regs[*p])
         {
-            I3D_frame *mine = frame;
-            S_vector away, to;
-            away = actor_regs[*p]->frame->GetWorldPos() - mine->GetWorldPos();
-            to = frame->GetWorldPos() - away;
-            if (HumanLookTo(this, to, time, true, true))
+            // The point as far behind the entity as the actor is from it (one vector for both, as PS2's)
+            S_vector pos;
+            pos = actor_regs[*p]->frame->GetWorldPos() - frame->GetWorldPos();
+            pos = frame->GetWorldPos() - pos;
+            if (HumanLookTo(this, pos, time, true, true))
                 break;
         }
         Do_Breath();
@@ -10826,6 +11048,9 @@ void C_entity::Process(uint time)
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -10845,7 +11070,7 @@ void C_entity::Process(uint time)
         if (p->group_reg < num_float_regs && p->actor_reg < num_actor_regs && actor_regs[p->actor_reg]
             && actor_regs[p->actor_reg]->type == ACTOR_ENTITY)
         {
-            ai_group *group = AIManager.groups.GetGroup((int)float_regs[p->group_reg]);
+            ai_group *group = AIManager.groups.GetGroup((uint)float_regs[p->group_reg]);
             if (group)
                 group->Add((C_entity *)actor_regs[p->actor_reg], p->role);
         }
@@ -10858,7 +11083,7 @@ void C_entity::Process(uint time)
         if (p->group_reg < num_float_regs && p->actor_reg < num_actor_regs && actor_regs[p->actor_reg]
             && actor_regs[p->actor_reg]->type == ACTOR_ENTITY)
         {
-            ai_group *group = AIManager.groups.GetGroup((int)float_regs[p->group_reg]);
+            ai_group *group = AIManager.groups.GetGroup((uint)float_regs[p->group_reg]);
             if (!group)
             {
                 NextCommand(NULL);
@@ -10910,17 +11135,17 @@ void C_entity::Process(uint time)
     case CMD_ENTITY_BLOCK_CHECKPOINT:
     {
         ushort *p = (ushort *)instructions[cur_command].params;
-        int node = act_mission->web_path->FindNodeID(*p);
+        int node = act_mission->GetWebPath()->FindNodeID(*p);
         uint i, j;
-        for (i = 0; i < act_mission->web_path->num_nodes; i++)
+        for (i = 0; i < act_mission->GetWebPath()->num_nodes; i++)
         {
-            for (j = 0; j < act_mission->web_path->nodes[i].num_conns; j++)
+            for (j = 0; j < act_mission->GetWebPath()->nodes[i].num_conns; j++)
             {
-                if (act_mission->web_path->nodes[i].GetConn(j)->node == node)
-                    act_mission->web_path->nodes[i].GetConn(j)->flags |= WEBF_UNKNOWN_4000;
+                if (act_mission->GetWebPath()->nodes[i].GetConn(j)->node == node)
+                    act_mission->GetWebPath()->nodes[i].GetConn(j)->flags |= WEBF_UNKNOWN_4000;
             }
         }
-        act_mission->web_path->nodes[node].flags |= WEBF_UNKNOWN_4000;
+        act_mission->GetWebPath()->nodes[node].flags |= WEBF_UNKNOWN_4000;
         NextCommand(NULL);
         break;
     }
@@ -10960,60 +11185,61 @@ void C_entity::Process(uint time)
         bool target_human = false;
         C_human *watcher;
         C_human *target;
+        // The parts the second (a human) shows; the distance, then the angle's cosine (PS2 keeps both in one
+        // register; the PC multiplies by the distance where it is too far, the mask being 0)
+        uint mask;
+        float f;
+        // Left unset, as the original's: a moving collision of another type keeps the last test's result
+        I3D_frame *hit;
         if (p->watcher_reg < num_actor_regs && actor_regs[p->watcher_reg] && p->target_reg < num_actor_regs
             && actor_regs[p->target_reg] && p->result_reg < num_float_regs)
         {
-            C_actor *act = actor_regs[p->watcher_reg];
-            C_actor *act2 = actor_regs[p->target_reg];
-            if (act->type == ACTOR_PLAYER || act->type == ACTOR_ENTITY)
-                watcher = (C_human *)act;
-            if (act2->type == ACTOR_PLAYER || act2->type == ACTOR_ENTITY)
+            if (actor_regs[p->watcher_reg]->type == ACTOR_PLAYER || actor_regs[p->watcher_reg]->type == ACTOR_ENTITY)
+                watcher = (C_human *)actor_regs[p->watcher_reg];
+            if (actor_regs[p->target_reg]->type == ACTOR_PLAYER || actor_regs[p->target_reg]->type == ACTOR_ENTITY)
             {
-                target = (C_human *)act2;
+                target = (C_human *)actor_regs[p->target_reg];
                 target_human = true;
             }
-            S_vector eye = watcher->frame->FindChildFrame("Neck", 0xffff)->GetWorldPos();
-            S_vector dir = watcher->frame->FindChildFrame("Neck", 0xffff)->GetWorldDir();
+            S_vector eye = watcher->frame->FindChildFrame("Neck", ENUMF_ALL)->GetWorldPos();
+            S_vector dir = watcher->frame->FindChildFrame("Neck", ENUMF_ALL)->GetWorldDir();
+            // The centre is set only for an actor that isn't human, though a human's parts test the line to it too
+            // (PS2's the same)
+            S_vector center, to;
             I3D_COLLISION col;
-            I3D_frame *hit = NULL;
             if (!target_human)
             {
-                I3D_bvolume bvol;
-                act2->frame->GetHRBoundVolume(bvol);
-                S_vector center = (bvol.bbox.max + bvol.bbox.min) * 0.5f;
-                S_vector to = center - eye;
-                float dist = to.Magnitude();
-                if (dist > p->range)
+                I3D_bvolume bvol = actor_regs[p->target_reg]->frame->GetHRBoundVolume();
+                center = (bvol.bbox.max + bvol.bbox.min) * 0.5f;
+                to = center - eye;
+                f = to.Magnitude();
+                if (f > p->range)
                     seen = 0.0f;
                 else
                 {
-                    to /= dist + 0.0001f;
-                    float cosine = DotProduct(dir, to);
+                    to /= f + 0.0001f;
+                    seen = DotProduct(dir, to);
                     if (gifCollision.TestLineH(eye, center - eye, NULL, NULL, 0xffffffff, COLF_TWO_SIDED))
                         seen = 0.0f;
-                    else
+                    else if (gifCollision.FindDynamicCollsInLine(eye, dir, colls, WATCH_COLL_FLAGS) > 0)
                     {
-                        seen = cosine;
-                        if (gifCollision.FindDynamicCollsInLine(eye, dir, colls, WATCH_COLL_FLAGS) > 0)
+                        for (uint j = 0; j < colls.size(); j++)
                         {
-                            for (uint j = 0; j < colls.size(); j++)
+                            C_actor *owner = colls[j]->owner;
+                            if (owner && watcher->GetCar() != (C_car *)owner)
                             {
-                                C_actor *owner = colls[j]->owner;
-                                if (owner && watcher->GetCar() != (C_car *)owner)
+                                switch (owner->GetType())
                                 {
-                                    switch (owner->GetType())
-                                    {
-                                    case ACTOR_CAR:
-                                    case ACTOR_DOOR:
-                                    case ACTOR_RAILWAY:
-                                        hit = act_mission->GetScene()->TestColHierarchy(eye, center - eye,
-                                            owner->GetFrame(), col, COLF_COLORKEY, NULL, 0, NULL);
-                                    }
-                                    if (hit)
-                                    {
-                                        seen = 0.0f;
-                                        break;
-                                    }
+                                case ACTOR_DOOR:
+                                case ACTOR_RAILWAY:
+                                case ACTOR_CAR:
+                                    hit = act_mission->GetScene()->TestColHierarchy(eye, center - eye,
+                                        owner->GetFrame(), col, COLF_COLORKEY, NULL, 0, NULL);
+                                }
+                                if (hit)
+                                {
+                                    seen = 0.0f;
+                                    break;
                                 }
                             }
                         }
@@ -11022,22 +11248,23 @@ void C_entity::Process(uint time)
             }
             else
             {
-                uint mask = 0;
-                S_vector to = target->GetFrame()->GetWorldPos() - watcher->GetFrame()->GetWorldPos();
-                float dist = to.Magnitude();
-                if (dist > p->range)
+                seen = 1.0f;
+                mask = 0;
+                to = target->GetFrame()->GetWorldPos() - watcher->GetFrame()->GetWorldPos();
+                f = to.Magnitude();
+                if (f > p->range)
                     seen = 0.0f;
                 else
                 {
-                    to /= dist + 0.0001f;
-                    float cosine = DotProduct(dir, to);
+                    to /= f + 0.0001f;
+                    f = DotProduct(dir, to);
                     for (uint i = 0; i < WATCH_PARTS; i++)
                     {
-                        I3D_frame *part = target->GetFrame()->FindChildFrame(VisBoneNames[i], 0xffff);
+                        I3D_frame *part = target->GetFrame()->FindChildFrame(VisBoneNames[i], ENUMF_ALL);
                         if (!part)
                             continue;
-                        S_vector to_part = part->GetWorldPos() - eye;
-                        if (gifCollision.TestLineH(eye, to_part, NULL, NULL, 0xffffffff, COLF_TWO_SIDED))
+                        dir = part->GetWorldPos() - eye;
+                        if (gifCollision.TestLineH(eye, dir, NULL, NULL, 0xffffffff, COLF_TWO_SIDED))
                             continue;
                         bool blocked = false;
                         if (gifCollision.FindDynamicCollsInLine(eye, dir, colls, WATCH_COLL_FLAGS) > 0)
@@ -11049,10 +11276,10 @@ void C_entity::Process(uint time)
                                 {
                                     switch (owner->GetType())
                                     {
-                                    case ACTOR_CAR:
                                     case ACTOR_DOOR:
                                     case ACTOR_RAILWAY:
-                                        hit = act_mission->GetScene()->TestColHierarchy(eye, to_part,
+                                    case ACTOR_CAR:
+                                        hit = act_mission->GetScene()->TestColHierarchy(eye, center - eye,
                                             owner->GetFrame(), col, COLF_COLORKEY, NULL, 0, NULL);
                                     }
                                     if (hit)
@@ -11066,20 +11293,30 @@ void C_entity::Process(uint time)
                         if (!blocked)
                             mask |= 1 << i;
                     }
-                    seen = 1.0f;
-                    for (uint k = 0; k < WATCH_PARTS; k++)
-                    {
-                        if (mask & (1 << k))
-                            seen += VisBoneWeights[k];
-                    }
-                    seen *= cosine;
                 }
             }
         }
-        if (seen >= p->threshold)
-            float_regs[p->result_reg] = 1.0f;
+        // The test written twice, as PS2 has it too
+        if (target_human)
+        {
+            for (uint k = 0; k < WATCH_PARTS; k++)
+            {
+                if (mask & (1 << k))
+                    seen += VisBoneWeights[k];
+            }
+            seen *= f;
+            if (seen >= p->threshold)
+                float_regs[p->result_reg] = 1.0f;
+            else
+                float_regs[p->result_reg] = 0.0f;
+        }
         else
-            float_regs[p->result_reg] = 0.0f;
+        {
+            if (seen >= p->threshold)
+                float_regs[p->result_reg] = 1.0f;
+            else
+                float_regs[p->result_reg] = 0.0f;
+        }
         NextCommand(NULL);
         break;
     }
@@ -11091,7 +11328,7 @@ void C_entity::Process(uint time)
         if (p->group_reg < num_float_regs && p->actor_reg < num_actor_regs && (act = actor_regs[p->actor_reg])
             && act->GetType() == ACTOR_CAR)
         {
-            ai_group *group = AIManager.groups.GetGroup((int)float_regs[p->group_reg]);
+            ai_group *group = AIManager.groups.GetGroup((uint)float_regs[p->group_reg]);
             if (!group)
             {
                 NextCommand(NULL);
@@ -11107,7 +11344,7 @@ void C_entity::Process(uint time)
         S_group_del_params *p = (S_group_del_params *)instructions[cur_command].params;
         if (p->group_reg < num_float_regs && p->actor_reg < num_actor_regs && actor_regs[p->actor_reg])
         {
-            ai_group *group = AIManager.groups.GetGroup((int)float_regs[p->group_reg]);
+            ai_group *group = AIManager.groups.GetGroup((uint)float_regs[p->group_reg]);
             if (!group)
             {
                 NextCommand(NULL);
@@ -11122,13 +11359,10 @@ void C_entity::Process(uint time)
     }
     case CMD_ENTITY_NAROHYSEVYSER:
     {
-        // The corner mode's weights cleared ("shit on the corners")
-        ai_fight_mode *corner = &GetFightModes()->modes[FIGHTMODE_CORNER];
-        corner->weight[0] = 0.0f;
-        corner->weight[1] = 0.0f;
-        corner->weight[2] = 0.0f;
-        corner->weight[3] = 0.0f;
-        corner->hit_weight = 0.0f;
+        // The corner mode's weights cleared ("shit on the corners"): a loop over five (PS2's), the fifth the hits'
+        // weight, which VC6 makes an inlined memset
+        for (uint i = 0; i < 5; i++)
+            GetFightModes()->modes[FIGHTMODE_CORNER].weight[i] = 0.0f;
         NextCommand(NULL);
         break;
     }
@@ -11151,6 +11385,9 @@ void C_entity::Process(uint time)
             if (!(script_flags & ESCRIPTF_JOB_DONE2))
                 break;
             script_flags &= ~(ESCRIPTF_JOB_DONE2 | ESCRIPTF_JOB_RUNNING);
+            unknown_f0c = 0;
+            NextCommand(NULL);
+            break;
         }
         unknown_f0c = 0;
         NextCommand(NULL);
@@ -11188,9 +11425,11 @@ void C_entity::Process(uint time)
         break;
     default:
         C_program::Process(time);
-        return;
+        add_time = false;
+        break;
     }
-    command_time += time;
+    if (add_time)
+        command_time += time;
 }
 
 // FUNCTION: GAME 0x523540

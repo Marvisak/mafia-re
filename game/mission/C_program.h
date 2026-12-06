@@ -880,10 +880,10 @@ void UnloadPatchFiles();
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@Ugcol_CurveSphereStruct@g_collision@@V?$allocator@Ugcol_CurveSphereStruct@g_collision@@@std@@@std@@IAEPAUgcol_CurveSphereStruct@g_collision@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@IAEPAUS_driver_man@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bca00
 // ?_Construct@std@@YIXPAUS_driver_man@C_game@@ABU23@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@US_GameItem@@V?$allocator@US_GameItem@@@std@@@std@@IAEXPAUS_GameItem@@IABU3@@Z
+// ?_Ufill@?$vector@UG_MISubtitleStruct@@V?$allocator@UG_MISubtitleStruct@@@std@@@std@@IAEXPAUG_MISubtitleStruct@@IABU3@@Z
