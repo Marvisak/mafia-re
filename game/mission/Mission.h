@@ -325,10 +325,10 @@ void ShowProgress(C_chunk *chunk);
 // What Close's inlined clear of the scripts and of the animations' models calls: the scripts' erase (folded with every
 // vector of pointers', the original kept C_effects.cpp's copy) and the models' copy (folded too, an earlier file's)
 // TEMPLATE: GAME 0x44b270
-// ?erase@?$vector@PAUS_shvestky@C_shvestky@@V?$allocator@PAUS_shvestky@C_shvestky@@@std@@@std@@QAEPAPAUS_shvestky@C_shvestky@@PAPAU34@0@Z
+// ?erase@?$vector@PAVC_program@@V?$allocator@PAVC_program@@@std@@@std@@QAEPAPAVC_program@@PAPAV3@0@Z
 
 // TEMPLATE: GAME 0x538520
-// ?copy@std@@YIPAUS_posscoll_frame@C_actor@@PAU23@00@Z
+// ?copy@std@@YIPAUS_anim_model@C_mission@@PAU23@00@Z
 
 // The actors' operator[], which the scripts' FINDACTOR calls out of line: folded with every vector of pointers', the
 // original kept the copy of C_sledovacka.cpp's range (named after the copy our linker keeps, foldfix)
@@ -351,13 +351,13 @@ void ShowProgress(C_chunk *chunk);
 // ?_Ucopy@?$vector@Uai_substate_lock@@V?$allocator@Uai_substate_lock@@@std@@@std@@IAEPAUai_substate_lock@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x411040
-// ?_Ufill@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@IAEXPAUS_MAFIAN@C_traffic_car@@IABU34@@Z
+// ?_Ufill@?$vector@Uai_substate_lock@@V?$allocator@Uai_substate_lock@@@std@@@std@@IAEXPAUai_substate_lock@@IABU3@@Z
 
 // TEMPLATE: GAME 0x5470a0
-// ?size@?$vector@US_vector@@V?$allocator@US_vector@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x5490b0
-// ?_Construct@std@@YIXPAUS_actor_sound_buffer@C_mission@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_Telephone@C_game@@ABU23@@Z
 
 // What OpenBin calls out of line, its inline budget spent: the frames' map's destructor, operator[] and insert, its
 // tree's functions and the pair's, and the frames' vector's push_back, this file's copies; the 8-byte elements'

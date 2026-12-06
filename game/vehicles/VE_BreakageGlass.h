@@ -101,10 +101,10 @@ public:
 // The vertices' insert(P, x), which CutMesh's push_back and insert call out of line, with its size and _Construct
 // (its insert(P, 1, x) is C_railway.cpp's copy at 0x498cc0)
 // TEMPLATE: GAME 0x563cf0
-// ?insert@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@QAEPAUI3D_vertex@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEPAUS_LIGHT@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x563e90
-// ?size@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_box_placement_temp@C_game@@V?$allocator@US_box_placement_temp@C_game@@@std@@@std@@QBEIXZ
 
 // The faces' insert(P, x), which push_back calls out of line; CutMesh's own calls inline it, leaving its insert(P, 1, x)
 // out of line

@@ -8,7 +8,6 @@
 #include "mission/C_effects.h"
 #include "mission/Mission.h"
 #include "mission/game.h"
-#include "stub.h"
 #include "tools.h"
 
 #include <stdlib.h>
@@ -25,20 +24,18 @@ C_actor_shot::~C_actor_shot()
 {
 }
 
-// The original's is C_dyn_object's, folded: it logs that name, so ours folds too
-// STUB: GAME 0x41bae0 FOLDED
+// No records: the origin. The same code as C_dyn_object's, which the linker kept
+// FUNCTION: GAME 0x41bae0 FOLDED
 S_vector C_actor_shot::GetRecordPos(int a)
 {
-    StubLog("C_dyn_object::GetRecordPos");
-    return C_actor::GetRecordPos(a);
+    return S_vector(0.0f, 0.0f, 0.0f);
 }
 
-// The original's is C_dyn_object's, folded: it logs that name, so ours folds too
-// STUB: GAME 0x41bb00 FOLDED
+// No records: a zero quaternion, the same code as C_dyn_object's, which the linker kept
+// FUNCTION: GAME 0x41bb00 FOLDED
 S_quat C_actor_shot::GetRecordRot(int a)
 {
-    StubLog("C_dyn_object::GetRecordRot");
-    return C_actor::GetRecordRot(a);
+    return S_quat(0.0f, 0.0f, 0.0f, 0.0f);
 }
 
 // The linker's folded copy (0x4aa490)

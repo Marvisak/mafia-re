@@ -253,7 +253,8 @@ struct S_vector {
         return *this;
     }
 
-    // Insanity3D's, component by component
+    // Insanity3D's, component by component (the game's out-of-line copy follows C_dyn_object::CalcForces)
+    // FUNCTION: GAME 0x415ab0
     S_vector operator*(const S_vector &v) const
     {
         return S_vector(x * v.x, y * v.y, z * v.z);
@@ -268,6 +269,17 @@ struct S_vector {
         z *= v.z;
         return *this;
     }
+
+#ifndef LS3DF_EXPORTS
+    // The game's (C_dyn_object's): Insanity3D's, component by component, its out-of-line copy after
+    // C_dyn_object::BoxesOverlap. Not declared for LS3DF, whose code doesn't use it (an inline body moves its files'
+    // deferred items)
+    // FUNCTION: GAME 0x417820
+    bool operator==(const S_vector &v) const
+    {
+        return x == v.x && y == v.y && z == v.z;
+    }
+#endif
 
     // Insanity3D's: the reciprocal goes into a local, which keeps a stack slot where VC6 inlines it
     // (VertexLightingProcess)

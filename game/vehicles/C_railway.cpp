@@ -3075,7 +3075,7 @@ void C_railway::Collide()
         S_vector o2;
         float mass;
         S_matrix m;
-        ((C_dyn_object *)owner)->unknown_414150(hitpos, o1, o2, mass, m);
+        ((C_dyn_object *)owner)->GetRVelMass(hitpos, o1, o2, mass, m);
         move_velocity = ndir * drive_speed;
         S_vector r = hitpos - pos;
         float rel = (move_velocity - o2).Dot(normal);
