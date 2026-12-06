@@ -534,7 +534,6 @@ void G_LoadSaveClass::SaveGameLoad()
                 else
                     progress = new GM_LoadProgress(0, 0.0f, (uchar *)head.mission);
                 char klz_name[256];
-                // STRING: GAME 0x6362b4
                 sprintf(klz_name, "missions\\%s\\tree.klz", head.mission);
                 gifCollision.LoadCollision(klz_name, true);
                 mafiaCarDatabase.LoadDetails();

@@ -70,7 +70,7 @@ add_executable(game WIN32
     ai/jp_ai_prislusnici.cpp
     ai/jp_ai_segments.cpp
     mission/Mission.cpp
-    ui/g_m_race.cpp
+    ui/racing_loop.cpp
     ai/pathweb.cpp
     ui/racing.cpp
     RamCompress.cpp
@@ -107,6 +107,7 @@ add_executable(game WIN32
     ui/g_m_comps2.cpp
     ui/g_m_compsm.cpp
     ui/g_m_func.cpp
+    ui/g_m_race.cpp
     ui/g_m_start.cpp
     ui/g_menu.cpp
     camera/g_camera.cpp

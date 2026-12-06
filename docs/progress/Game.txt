@@ -54,9 +54,9 @@
 0x00404290  100.00%   std::copy_backward(struct S_cache_base_block *, struct S_cache_base_block *, struct S_cache_base_block *)
 0x00404440  100.00%   std::fill(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set const &)
 0x004045f0  100.00%   std::copy_backward(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set *)
-0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
-0x00404810  100.00%   std::_Construct(struct C_sledovacka::S_ELEMENT *, struct C_sledovacka::S_ELEMENT const &)
-0x00404830  100.00%   std::_Construct(struct ai_group_member *, struct ai_group_member const &)
+0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
+0x00404810  100.00%   std::_Construct(struct S_cache_model_inbb *, struct S_cache_model_inbb const &)
+0x00404830  100.00%   std::_Construct(struct S_cache_model_one *, struct S_cache_model_one const &)
 0x00404840  100.00%   std::_Construct(struct S_cache_base_block *, struct S_cache_base_block const &)
 0x00404990  100.00%   std::ctype<unsigned short>::id
 0x004049a0  100.00%   std::_Construct(struct S_cache_model_set *, struct S_cache_model_set const &)
@@ -127,9 +127,9 @@
 0x00409210  100.00%   C_actor::GetMaterialID
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
-0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
+0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
 0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
-0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
+0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
 0x00409360  missing   $CRT_CPP_Initializer(9)
 0x00409390  100.00%   C_airplane::C_airplane
 0x00409500  100.00%   C_airplane::`scalar deleting destructor'
@@ -211,12 +211,12 @@
 0x004116d0  100.00%   C_animations_machine_de_luxe::S_track::operator=
 0x00411900  100.00%   std::vector<S_vector,std::allocator<S_vector> >::operator=
 0x00411b60  100.00%   std::vector<S_vector,std::allocator<S_vector> >::capacity
-0x00411b80  100.00%   std::copy(struct S_vector const *, struct S_vector const *, struct S_vector *)
+0x00411b80  100.00%   std::copy(struct C_game::S_find_actor *, struct C_game::S_find_actor *, struct C_game::S_find_actor *)
 0x00411bb0  missing   $CRT_CPP_Initializer(13)
 0x00411be0  100.00%   C_chunk::OpenFile
 0x00411c50  100.00%   C_chunk::~C_chunk
 0x00411d40  100.00%   C_chunk::Close
-0x00411e30  99.10%    C_blood::Tick
+0x00411e30  100.00%   C_blood::Tick
 0x00411fb0  100.00%   C_blood::Init
 0x00412000  100.00%   C_blood_manager::~C_blood_manager
 0x00412020  100.00%   C_blood_manager::GameInit
@@ -366,7 +366,7 @@
 0x0042e140  100.00%   std::vector<S_VEH_PARTICLE,std::allocator<S_VEH_PARTICLE> >::size
 0x0042e170  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ucopy
 0x0042e1b0  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ufill
-0x0042e1f0  100.00%   std::_Construct(struct S_AXLE *, struct S_AXLE const &)
+0x0042e1f0  100.00%   std::_Construct(struct C_game::S_sound_play *, struct C_game::S_sound_play const &)
 0x0042e210  missing   $CRT_CPP_Initializer(25)
 0x0042e240  100.00%   C_car_ex::C_car_ex
 0x0042e2e0  100.00%   C_car_ex::`scalar deleting destructor'
@@ -642,7 +642,7 @@
 0x00448680  100.00%   C_ParticleEmitter::Init
 0x00448710  100.00%   C_ParticleEmitter::CreateParticle
 0x00448960  100.00%   C_ParticleEmitter::Tick
-0x00448cc0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(struct S_GameItem **, unsigned int, struct S_GameItem *const &)
+0x00448cc0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_ParticleType **, unsigned int, class C_ParticleType *const &)
 0x00448ed0  missing   $CRT_CPP_Initializer(40)
 0x00448f00  50.00%    $CRT_CPP_Initializer(41)
 0x00448f10  100.00%   $CRT_CPP_Initializer(42)
@@ -1061,15 +1061,16 @@
 0x00481840  100.00%   C_pumper::ScriptCanPump
 0x00481890  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::erase
 0x00481900  missing   $CRT_CPP_Initializer(66)
-0x00481930  stub      C_racing_osegment::C_racing_osegment
-0x00481950  stub      C_racing::TickSegments
-0x00481b80  stub      C_racing::CreateSegments
-0x00481e70  stub      C_racing::SaveSegments
-0x00482030  stub      C_racing::LoadSegments
-0x00482250  stub      C_racing::ClearSegments
-0x004822b0  stub      C_racing::GetSegmentIdFromCarId
-0x00482460  stub      C_racing::GetSegmentTotalTime
-0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_effect **, class C_effect *const &)
+0x00481930  100.00%   C_racing_osegment::C_racing_osegment
+0x00481950  81.01%    C_racing::TickSegments
+0x00481b80  81.07%    C_racing::CreateSegments
+0x00481e70  100.00%   C_racing::SaveSegments
+0x00482030  40.66%    C_racing::LoadSegments
+0x00482250  100.00%   C_racing::ClearSegments
+0x004822b0  100.00%   C_racing::GetSegmentIdFromCarId
+0x004822c0  100.00%   C_racing::NextSegment
+0x00482460  100.00%   C_racing::GetSegmentTotalTime
+0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_program **, class C_program *const &)
 0x00482660  missing   $CRT_CPP_Initializer(67)
 0x00482690  missing   $CRT_CPP_Initializer(68)
 0x004826c0  96.36%    S_RailSeats::FindFreeSeat
@@ -1185,8 +1186,8 @@
 0x00498a70  100.00%   C_railway::GetMaterialID
 0x00498a80  100.00%   C_railway::GetActorSpeed
 0x00498f60  100.00%   std::vector<blocked_con,std::allocator<blocked_con> >::_Ucopy
-0x00499020  100.00%   std::copy(struct S_rail_light *, struct S_rail_light *, struct S_rail_light *)
-0x00499050  100.00%   std::_Construct(float *, float const &)
+0x00499020  100.00%   std::copy(struct S_sound_group *, struct S_sound_group *, struct S_sound_group *)
+0x00499050  100.00%   std::_Construct(class I3D_frame **, class I3D_frame *const &)
 0x00499060  missing   $CRT_CPP_Initializer(77)
 0x00499090  50.00%    $CRT_CPP_Initializer(78)
 0x004990a0  100.00%   $CRT_CPP_Initializer(79)
@@ -1673,11 +1674,11 @@
 0x004fb220  43.87%    ai_wayfind::FindStartCheckpoint
 0x004fb6e0  32.84%    ai_wayfind::FindEndCheckpoint
 0x004fbae0  100.00%   ai_wayfind::GetPosition
-0x004fbb20  76.47%    ai_wayfind::FindWaySHORTEST
+0x004fbb20  76.96%    ai_wayfind::FindWaySHORTEST
 0x004fbd50  84.46%    ai_wayfind::FindWayCORNERNEAR
 0x004fc260  75.16%    ai_wayfind::FindWayRUNAWAY_V1
 0x004fc640  82.29%    ai_wayfind::FindWayFORWARD_V2
-0x004fcaf0  61.52%    ai_wayfind::FindWayFORWARD_V3
+0x004fcaf0  62.29%    ai_wayfind::FindWayFORWARD_V3
 0x004fcfd0  83.01%    ai_wayfind::FindWaySEARCH
 0x004fd330  100.00%   ai_wayfind::hasCornerVisHide
 0x004fd630  100.00%   ai_path::Destroy
@@ -2026,7 +2027,7 @@
 0x00537130  100.00%   std::copy(struct C_game::S_stop_sounds *, struct C_game::S_stop_sounds *, struct C_game::S_stop_sounds *)
 0x00537650  99.42%    std::_Construct(struct ai_group *, struct ai_group const &)
 0x00537830  100.00%   std::_Construct(struct ai_follow_group *, struct ai_follow_group const &)
-0x00537910  100.00%   std::_Construct(struct S_SLAIF *, struct S_SLAIF const &)
+0x00537910  100.00%   std::_Construct(struct ai_fight_member *, struct ai_fight_member const &)
 0x00537930  100.00%   std::_Construct(struct ai_fight_followship *, struct ai_fight_followship const &)
 0x00537a50  99.49%    ai_group::operator=
 0x00537c70  100.00%   ai_follow_group::operator=
@@ -2196,14 +2197,22 @@
 0x00548fe0  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::_Buynode
 0x00549000  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Dec
 0x00549060  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Inc
-0x005490b0  100.00%   std::_Construct(struct ai_substate_lock *, struct ai_substate_lock const &)
+0x005490b0  100.00%   std::_Construct(struct S_con_register *, struct S_con_register const &)
 0x005490d0  100.00%   std::_Construct(struct S_VEH_PARTICLE *, struct S_VEH_PARTICLE const &)
 0x005490f0  100.00%   std::_Construct(struct std::pair<class C_str const, class I3D_frame *> *, struct std::pair<class C_str const, class I3D_frame *> const &)
 0x00549110  missing   $CRT_CPP_Initializer(144)
+0x00549140  100.00%   OpenMenuScene
+0x00549170  100.00%   PlayMovie
+0x005491e0  100.00%   StartPodiumCutscene
+0x00549300  100.00%   EndPodiumCutscene
+0x005493d0  84.28%    GameLoopSingle1
 0x005498f0  100.00%   GM_Menu::OnKey
-0x00549b80  stub      ExecuteRacingMenu
-0x00549d00  stub      RacingMisse06
-0x00549e20  stub      RacingMisse06ExecuteLoop
+0x00549910  100.00%   GM_GameMenuRacing::OnBeforeCreate
+0x00549920  100.00%   RunRacing
+0x00549b80  55.03%    ExecuteRacingMenu
+0x00549ce0  100.00%   GM_Racing::OnBeforeCreate
+0x00549d00  100.00%   RacingMisse06
+0x00549e20  100.00%   RacingMisse06ExecuteLoop
 0x00549e70  missing   $CRT_CPP_Initializer(145)
 0x00549ea0  missing   $CRT_CPP_Initializer(146)
 0x00549ed0  missing   $CRT_CPP_Initializer(147)
@@ -2283,24 +2292,29 @@
 0x00551670  100.00%   C_opponent::GetRacePoints(void)
 0x005516e0  100.00%   C_opponent::GetRacePoints(unsigned int)
 0x00551750  100.00%   C_opponent::SetDeath
-0x00551830  93.71%    C_racing::C_racing
+0x00551830  97.20%    C_racing::C_racing
 0x00551a70  100.00%   C_racing::~C_racing
+0x00551bb0  100.00%   C_racing::LoadCircuits
+0x00551e30  58.12%    C_racing::LoadChamps
 0x00552160  100.00%   C_racing::GetCircuit
 0x00552190  100.00%   C_racing::GetCurrentCircuit
 0x005521a0  100.00%   C_racing::SetCurrentChamp
 0x00552200  100.00%   C_racing::SetCurrentChampCircuit
-0x00552260  97.96%    C_racing::AddOpponents
-0x005522f0  97.22%    C_racing::AddOpponent
-0x00552360  59.37%    C_racing::GenerateOpponents
+0x00552260  100.00%   C_racing::AddOpponents
+0x005522f0  100.00%   C_racing::AddOpponent
+0x00552360  59.85%    C_racing::GenerateOpponents
 0x005525d0  100.00%   C_racing::ClearOpponents
 0x00552620  100.00%   C_racing::GetOpponentCount
+0x00552630  100.00%   C_racing::FillOpponentNameModel
 0x00552830  100.00%   C_racing::PlaceCars
 0x005528e0  100.00%   C_racing::InitRacers
 0x00552a20  100.00%   compareQtime
 0x00552a80  100.00%   compareChampPoint
 0x00552aa0  98.99%    comparePos
-0x00552c10  98.28%    C_racing::SaveChampsProfile
-0x00552d50  97.37%    C_racing::SaveBestTimes
+0x00552b80  100.00%   C_racing::LoadChampsProfile
+0x00552c10  100.00%   C_racing::SaveChampsProfile
+0x00552ca0  100.00%   C_racing::LoadBestTimes
+0x00552d50  100.00%   C_racing::SaveBestTimes
 0x00552e00  100.00%   C_racing::CanRunRace
 0x00552e40  100.00%*  C_racing::GameInit
 0x00552f90  100.00%   C_racing::GameDone
@@ -2341,7 +2355,7 @@
 0x00557180  100.00%   C_racing::GMenuGetResultsVisibility
 0x00557190  100.00%   C_championship::GetResults
 0x005571b0  100.00%   C_championship::GetChampionshipPos
-0x005571d0  95.24%    C_racing::LoadReplay
+0x005571d0  96.83%    C_racing::LoadReplay
 0x00557280  100.00%   C_racing::GetCurrentCircuitID
 0x005572b0  100.00%   C_racing::GetCurrentChampID
 0x005572e0  100.00%   GetSegmentIdFromCarIdG
@@ -2728,9 +2742,9 @@
 0x0058f2f0  100.00%   C_player::SaveGameSave
 0x0058f380  100.00%   C_player::SaveGameLoad
 0x0058f4a0  100.00%   C_player::Death
-0x0058f4b0  83.18%    C_player::AI_walk
+0x0058f4b0  83.22%    C_player::AI_walk
 0x005917f0  90.47%    C_player::AI_drive
-0x00592b70  97.87%    C_player::AI_car_fire
+0x00592b70  98.10%    C_player::AI_car_fire
 0x005937b0  99.32%    C_player::AI
 0x00594050  100.00%   C_player::Update
 0x00594060  100.00%   C_player::GameInit
@@ -2946,7 +2960,7 @@
 0x005a7ff0  100.00%   C_game::UpdateControls
 0x005a8030  100.00%   C_game::CheatKey
 0x005a8470  100.00%   C_game::SetTrafficVisible
-0x005a84a0  98.69%    C_game::NewShoot
+0x005a84a0  100.00%*  C_game::NewShoot
 0x005a8e70  73.02%    C_game::TickShoot
 0x005aae10  92.98%    C_game::NewExplosion
 0x005ab680  100.00%   _explosion
@@ -3127,7 +3141,7 @@
 0x005bc840  100.00%   std::copy(struct C_game::S_frame_placement *, struct C_game::S_frame_placement *, struct C_game::S_frame_placement *)
 0x005bc870  100.00%   std::copy(struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *)
 0x005bc8d0  100.00%   std::copy(struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *)
-0x005bc900  100.00%   std::copy(struct g_collision::gcol_CurveSphereStruct *, struct g_collision::gcol_CurveSphereStruct *, struct g_collision::gcol_CurveSphereStruct *)
+0x005bc900  100.00%   std::copy(struct S_GameItem *, struct S_GameItem *, struct S_GameItem *)
 0x005bc940  100.00%   std::_Construct(struct C_game::S_RoadBlock *, struct C_game::S_RoadBlock const &)
 0x005bc9e0  100.00%   std::_Construct(struct S_seagull *, struct S_seagull const &)
 0x005bca00  100.00%   std::_Construct(struct G_CameraPushPop *, struct G_CameraPushPop const &)
@@ -3727,22 +3741,65 @@
 0x005e48b0  100.00%   GM_GarageSummary::OnKey
 0x005e48c0  missing   $CRT_CPP_Initializer(322)
 0x005e48f0  missing   $CRT_CPP_Initializer(323)
+0x005e4920  100.00%   GM_Racing::OnClick
+0x005e4a20  100.00%   GM_SingleRace::OnBeforeCreate
+0x005e4a40  100.00%   GM_Championship::OnBeforeCreate
 0x005e4a50  100.00%   GM_MainMenu::OnChange
+0x005e4a70  100.00%   GM_Racing::OpenMenuForSingleRace
+0x005e4b80  100.00%   GM_SingleRaceSecond::OnBeforeCreate
+0x005e4ba0  100.00%   GM_Racing::OpenMenuForChampionship
+0x005e4d20  100.00%   GM_SelectInRound::OnBeforeCreate
+0x005e4d30  100.00%   GM_ChampionshipRace::OnBeforeCreate
 0x005e4d50  100.00%   GM_GarageSummary::OnClick
-0x005e5300  stub      GM_SelectCarManufacturer::OnCreate
-0x005e5560  stub      GM_SelectCarManufacturer::OnClick
-0x005e6360  stub      GM_SingleRaceResults::OnCreate
-0x005e6aa0  stub      GM_SingleRaceResults::OnClick
-0x005e6c10  stub      GM_SingleRaceResults::OnKey
-0x005e6c50  stub      GM_SingleRaceResults::OnTick
-0x005e6ca0  stub      GM_DamageDifficulty::OnCreate
-0x005e6cf0  stub      GM_DamageDifficulty::OnClick
-0x005e79a0  stub      GM_ChampionshipResults::OnCreate
-0x005e7f20  stub      GM_ChampionshipResults::OnTick
-0x005e7f70  stub      GM_ChampionshipResults::OnClick
-0x005e8340  stub      GM_SelectCarManufacturer::OnCloseChild
-0x005e8370  stub      GM_BonusCar::OnCreate
-0x005e8480  stub      GM_BonusCar::OnClick
+0x005e4d60  100.00%   GM_SingleRace::OnCreate
+0x005e4e60  100.00%   GM_SingleRace::OnClick
+0x005e5030  100.00%   GM_SelectCircuit::OnBeforeCreate
+0x005e5050  100.00%   GM_SelectOpponents::OnBeforeCreate
+0x005e5060  100.00%   GM_SingleRace::OnTick
+0x005e5080  100.00%   GM_SingleRace::OnCloseChild
+0x005e5160  100.00%   GM_SelectCircuit::OnCreate
+0x005e5230  100.00%   GM_SelectCircuit::OnClick
+0x005e5290  100.00%   GM_SelectCircuit::OnChange
+0x005e5300  86.41%    GM_SelectCarManufacturer::OnCreate
+0x005e5560  100.00%   GM_SelectCarManufacturer::OnClick
+0x005e5610  100.00%   GM_SelectCarModel::OnBeforeCreate
+0x005e5630  100.00%   GM_SelectCarModel::OnCreate
+0x005e58c0  100.00%   GM_SelectCarModel::OnClose
+0x005e58d0  100.00%   GM_SelectCarModel::OnCloseChild
+0x005e5900  100.00%   GM_SelectCarModel::OnClick
+0x005e5a10  100.00%   GM_SelectCarModification::OnBeforeCreate
+0x005e5a20  100.00%   GM_SelectCarModel::OnChange
+0x005e5b40  100.00%   GM_SelectCarModification::OnCreate
+0x005e5be0  100.00%   GM_SelectCarModification::OnClick
+0x005e5c50  100.00%   GM_SelectOpponents::OnCreate
+0x005e5d10  100.00%   GM_SelectOpponents::OnCloseChild
+0x005e5d50  83.87%    GM_SelectOpponents::OnClick
+0x005e5e30  78.26%    GM_SingleRaceSecond::OnCreate
+0x005e62e0  100.00%   GM_SingleRaceSecond::OnClick
+0x005e6360  76.62%    GM_SingleRaceResults::OnCreate
+0x005e6aa0  100.00%   GM_SingleRaceResults::OnClick
+0x005e6c10  100.00%   GM_ChampionshipResults::OnKey
+0x005e6c50  100.00%   GM_SingleRaceResults::OnTick
+0x005e6ca0  100.00%   GM_DamageDifficulty::OnCreate
+0x005e6cf0  100.00%   GM_DamageDifficulty::OnClick
+0x005e6d80  97.39%    GM_Championship::OnCreate
+0x005e6ed0  100.00%   GM_Championship::OnClick
+0x005e6fc0  100.00%   GM_SelectInRound::OnTick
+0x005e6fe0  100.00%   GM_SelectInRound::OnCreate
+0x005e70f0  100.00%   GM_SelectInRound::OnClick
+0x005e71b0  79.30%    GM_ChampionshipRace::OnCreate
+0x005e7740  100.00%   GM_ChampionshipRace::OnClick
+0x005e7870  100.00%   GM_SelectChampCarManufacturer::OnBeforeCreate
+0x005e7890  100.00%   GM_ChampionshipRace::OnCloseChild
+0x005e78c0  100.00%   GM_GameMenuRacing::OnClick
+0x005e79a0  64.90%    GM_ChampionshipResults::OnCreate
+0x005e7f20  100.00%   GM_ChampionshipResults::OnTick
+0x005e7f70  100.00%   GM_ChampionshipResults::OnClick
+0x005e80b0  77.98%    GM_SelectChampCarManufacturer::OnCreate
+0x005e8260  100.00%   GM_SelectChampCarManufacturer::OnClick
+0x005e8340  100.00%   GM_SelectChampCarManufacturer::OnCloseChild
+0x005e8370  100.00%   GM_BonusCar::OnCreate
+0x005e8480  100.00%   GM_BonusCar::OnClick
 0x005e8490  missing   $CRT_CPP_Initializer(324)
 0x005e84c0  100.00%   GM_ProfileSelect::OnCreate
 0x005e86a0  100.00%   GM_ProfileSelect::OnCloseChild
@@ -3795,6 +3852,8 @@
 0x005eaed0  100.00%   GM_Menu::SetDisabled
 0x005eaf00  100.00%   GM_Menu::GetDisabled
 0x005eaf20  100.00%   GM_Menu::SetHidden
+0x005eaf50  100.00%   GM_Menu::SetAlternateStyle
+0x005eaf90  100.00%   GM_Menu::SetAlternateColor
 0x005eafd0  100.00%   GM_Menu::SetTextID
 0x005eaff0  100.00%   GM_Menu::GetTextID
 0x005eb010  100.00%   GM_Menu::SetText
@@ -4225,9 +4284,11 @@
 0x00625064  100.00%   vtable C_entity::`vftable'{for `C_program'}
 0x00625090  100.00%   vtable C_entity::`vftable'{for `C_human'}
 0x006251f8  100.00%   vtable C_web_path::`vftable'
+0x00625234  100.00%   vtable GM_GameMenuRacing::`vftable'
+0x00625264  100.00%   vtable GM_Racing::`vftable'
 0x006252a0  100.00%   vtable GM_DamageDifficulty::`vftable'
 0x006252d0  100.00%   vtable GM_BonusCar::`vftable'
-0x00625300  91.67%    vtable GM_ChampionshipResults::`vftable'
+0x00625300  100.00%   vtable GM_ChampionshipResults::`vftable'
 0x00625330  100.00%   vtable GM_SingleRaceResults::`vftable'
 0x00625370  100.00%   vtable C_roads::`vftable'
 0x00625410  100.00%   vtable C_sound_table::`vftable'
@@ -4312,6 +4373,16 @@
 0x00627554  100.00%   vtable GM_QuestionBox::`vftable'
 0x00627584  100.00%   vtable GM_Inventory::`vftable'
 0x006275c0  100.00%   vtable GM_LoadProgress::`vftable'
+0x006275f0  100.00%   vtable GM_Championship::`vftable'
+0x00627620  100.00%   vtable GM_SingleRace::`vftable'
+0x00627650  100.00%   vtable GM_SingleRaceSecond::`vftable'
+0x00627680  100.00%   vtable GM_ChampionshipRace::`vftable'
+0x006276b0  100.00%   vtable GM_SelectInRound::`vftable'
+0x006276e0  100.00%   vtable GM_SelectOpponents::`vftable'
+0x00627710  100.00%   vtable GM_SelectCircuit::`vftable'
+0x00627740  100.00%   vtable GM_SelectCarModel::`vftable'
+0x00627770  100.00%   vtable GM_SelectCarModification::`vftable'
+0x006277a0  100.00%   vtable GM_SelectChampCarManufacturer::`vftable'
 0x006277d0  100.00%   vtable GM_ProfileCreate::`vftable'
 0x00627800  100.00%   vtable GM_ProfileDelete::`vftable'
 0x00627834  100.00%   vtable GM_Menu::`vftable'

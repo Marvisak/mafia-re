@@ -157,4 +157,4 @@ extern std::vector<IJoy *> joy;
 // ?insert@?$vector@US_Telephone@C_game@@V?$allocator@US_Telephone@C_game@@@std@@@std@@QAEXPAUS_Telephone@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x448cc0
-// ?insert@?$vector@PAUS_GameItem@@V?$allocator@PAUS_GameItem@@@std@@@std@@QAEXPAPAUS_GameItem@@IABQAU3@@Z
+// ?insert@?$vector@PAVC_ParticleType@@V?$allocator@PAVC_ParticleType@@@std@@@std@@QAEXPAPAVC_ParticleType@@IABQAV3@@Z

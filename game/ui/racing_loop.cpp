@@ -1,0 +1,411 @@
+// The racing's game loop and menu (PC only, the name is ours; PS2 has RunRacing, ExecuteRacingMenu and mission 6's
+// race in its Main.cpp, after GameLoopSingle1; the PC's file is the one at 0x549140-0x549e9c, docs/game-files.md):
+// ExecuteRacingMenu runs the racing's menus (g_m_race.cpp) and RunRacing the races they choose, GameLoopSingle1 a race
+// until its menu ends it, with the podium's cutscene after a race; RacingMisse06 and RacingMisse06ExecuteLoop run the
+// race of mission 6, which its script starts. Written whole.
+
+#include "ui/racing.h"
+#include "ui/g_m_race.h"
+#include "Main.h"
+#include "I3D_cache.h"
+#include "IGraph/IGraph.h"
+#include "collision/g_colls.h"
+#include "input/controls.h"
+#include "mission/C_recorder.h"
+#include "mission/Mission.h"
+#include "mission/game.h"
+#include "mission/m_cache.h"
+#include "tools.h"
+#include "ui/g_indicators.h"
+#include "ui/g_loadsave.h"
+#include "ui/g_m_func.h"
+#include "vehicles/C_car.h"
+#include "actors/C_human.h"
+
+#include <stdio.h>
+#include <string.h>
+
+// The racing's menu's results (the names are ours)
+// The racing's game menu's (the name is a guess): it ends the race, which starts again
+
+// The FPU's control word (PC only, the name is ours)
+static inline void SetFPUControl(ushort control)
+{
+    __asm fldcw control
+}
+
+#include "stub.h"
+
+// The racing's menu scene (PS2 name, Main.cpp's): the mission "00menu", which the racing's menus are drawn over
+// FUNCTION: GAME 0x549140
+void OpenMenuScene()
+{
+    // STRING: GAME 0x636230
+    act_mission->Open("00menu", false, -1, true);
+    act_mission->game->Init();
+}
+
+// The championship's final movie (PS2 name, PS2 plays a video: the PC runs the mission "fmvchamp" with its own game
+// loop, without the racing, which it puts back after it)
+// FUNCTION: GAME 0x549170
+void PlayMovie()
+{
+    act_mission->game->Done();
+    act_mission->Close();
+    // STRING: GAME 0x636254
+    act_mission->Open("fmvchamp", false, -1, true);
+    // STRING: GAME 0x636238
+    gifCollision.LoadCollision("missions\\fmvchamp\\tree.klz", true);
+    C_racing *racing = CRacing;
+    CRacing = NULL;
+    act_mission->game->Init();
+    GameLoopSingle1();
+    CRacing = racing;
+}
+
+// The podium's scene (PC only, the name is ours): the difference data of the circuit, the camera locked and the HUD's
+// flags kept as RECLOADFULL does it, and the recording of the race, which plays the camera along the podium
+// FUNCTION: GAME 0x5491e0
+void StartPodiumCutscene()
+{
+    C_circuit *circuit = CRacing->GetCurrentCircuit();
+    // STRING: GAME 0x636294
+    if (!strcmp(circuit->name2, "mise06-autodrom"))
+        // STRING: GAME 0x636284
+        act_mission->GetGame()->LoadDiffData("difrace6.chg");
+    else
+        // STRING: GAME 0x636278
+        act_mission->GetGame()->LoadDiffData("difrace.chg");
+    S_vector x_axis(1.0f, 0.0f, 0.0f);
+    S_vector y_axis(0.0f, 1.0f, 0.0f);
+    act_mission->GetGame()->GetCamera().LockAt(x_axis, y_axis);
+    mafiaIndicators.PushFlags();
+    mafiaIndicators.SetFlags(INDF_WIDESCREEN);
+    // STRING: GAME 0x636260
+    cutscene.RecLoadFull("records\\recordrace.rep");
+    mafiaIndicators.WideScreenSetRatio(1.0f / 1.85f);
+    mafiaIndicators.WideScreenSetOn(true, 250);
+    if (act_mission->GetGame()->GetPlayer())
+        act_mission->GetGame()->GetPlayer()->SetIdleAnims(false);
+    if (act_mission->GetSkipFrames() < 1)
+        act_mission->SetSkipFrames(1);
+    SetRecordPlaying(true);
+}
+
+// The podium's scene ended (PC only, the name is ours): as RECUNLOAD, with the difference data cleared
+// FUNCTION: GAME 0x549300
+void EndPodiumCutscene()
+{
+    act_mission->GetGame()->SetClearDiffData();
+    act_mission->GetGame()->DestroyCutsceneParticles();
+    cutscene.Close();
+    act_mission->GetGame()->GetCamera().Unlock(false);
+    mafiaIndicators.PopFlags();
+    mafiaIndicators.WideScreenSetOn(false, 250);
+    if (act_mission->GetGame()->GetPlayer())
+        act_mission->GetGame()->GetPlayer()->SetIdleAnims(true);
+    if (act_mission->GetSkipFrames() < 2)
+        act_mission->SetSkipFrames(2);
+    act_mission->GetGame()->GetSoundArena().Init();
+    SetRecordPlaying(false);
+}
+
+// The race's loop (PS2 name, Main.cpp's), as GameLoopSingle's with the racing's changes: the timer first, the car's
+// replacement on its key, the end of the race (the championship's results, the podium and its scene, the movie after
+// the last circuit) and the racing's menu on Escape, which ends or restarts the race.
+// FUNCTION: GAME 0x5493d0
+void GameLoopSingle1()
+{
+    igraph->NullTimer();
+    bool podium = false;
+    uint frames = 0;
+    while (act_mission->game->initialized)
+    {
+        int time = igraph->GetTimer(1, 83);
+        igraph->ProcessWinMessages();
+        igraph->UpdateMouseData();
+        igraph->UpdateKeyboardData();
+        uchar key = igraph->ReadKey();
+        for (int i = joy.size(); i--;)
+            joy[i]->Update(JOY_UPDATE_RESET);
+        controls.Update(false);
+        uchar c = igraph->ReadKey();
+        if (c && act_mission->GetGame()->CheatKey(igraph->TranslateKey(c, igraph->GetShiftKeys(false))))
+        {
+            key = 0;
+            float *values, *pressed;
+            controls.GetValues(values, 0);
+            controls.GetValues(pressed, CONTROLS_PRESSED);
+            for (int j = controls.NumControls(); j--;)
+            {
+                values[j] = 0.0f;
+                pressed[j] = 0.0f;
+            }
+        }
+        float *values, *pressed;
+        controls.GetValues(values, 0);
+        controls.GetValues(pressed, CONTROLS_PRESSED);
+        if (values[CTRL_REPLACE_CAR] != 0.0f)
+            CRacing->human_opponent.Recover();
+        if (act_mission->GetGame()->initialized)
+            cutscene.ScaleTime((uint &)time);
+        mafiaLoadSave.ReplayTick(time);
+        act_mission->Tick(time);
+        if (CRacing && CRacing->human_opponent.finished)
+        {
+            if (!podium)
+            {
+                CRacing->EndRace();
+                CRacing->unknown_2cc = 0;
+                CRacing->unknown_2d0 = 0;
+                if (CRacing->mission_race || CRacing->repeat_race || CRacing->race_mode != RACE_MODE_RACE)
+                    return;
+                uint place = CRacing->human_opponent.id;
+                if (CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
+                {
+                    if (CRacing->IsLastChampCircuit())
+                    {
+                        podium = true;
+                        place = CRacing->current_champ->GetChampionshipPos(&CRacing->human_opponent);
+                    }
+                }
+                CRacing->FakeFinalPositions();
+                if (podium)
+                {
+                    if (place == 1)
+                        PlayMovie();
+                    return;
+                }
+                if (place > 3)
+                    return;
+                CRacing->CreatePodium();
+                StartPodiumCutscene();
+                podium = true;
+            }
+        }
+        else if (!podium && CRacing)
+            goto race;
+        frames++;
+        if (!cutscene.IsPlaying())
+        {
+            if (podium)
+            {
+                EndPodiumCutscene();
+                CRacing->DeletePodium();
+                return;
+            }
+            if (frames > 20)
+                return;
+        }
+    race:
+        if (base_cache.open)
+            base_cache.Tick(time);
+        cutscene.Tick(time);
+        if (CRacing)
+        {
+            CRacing->StartTimer();
+            if (key == DIK_ESCAPE)
+            {
+                act_mission->GetGame()->PauseAllSounds();
+                GM_GameMenuRacing *menu = new GM_GameMenuRacing;
+                int choice = GM_Menu::ExecuteMenu(menu, false, true);
+                act_mission->GetGame()->PlayAllSounds(true);
+                switch (choice)
+                {
+                case GAMEMENU_RESULT_CONTROLS:
+                    act_mission->GetGame()->UpdateControls();
+                    CRacing->AddElapsedTime();
+                    break;
+                case GAMEMENURACING_RESULT_SKIP:
+                    if (CRacing)
+                        CRacing->human_opponent.SetDeath(true);
+                    CRacing->AddElapsedTime();
+                    break;
+                default:
+                    if (choice == GAMEMENU_RESULT_EXIT)
+                    {
+                        mafiaLoadSave.ReplaySet(false, false);
+                        return;
+                    }
+                    CRacing->AddElapsedTime();
+                }
+            }
+        }
+        else if (key == DIK_SPACE && cutscene.IsPlaying())
+            cutscene.Stop();
+        mafiaIndicators.Tick(time);
+        act_mission->scene->Render();
+        if (act_mission->PresentFrame())
+            igraph->Present();
+        if (silver_screen.active)
+            silver_screen.Tick(time);
+        if (act_mission->game->game_failed && CRacing)
+            CRacing->human_opponent.SetDeath(true);
+        SetFPUControl(0x3f);
+    }
+}
+
+// The race (PS2 name, Main.cpp's): opens the circuit's mission (mirrored if the race is), runs the race with its loop
+// until it is not to be repeated, and opens the menu it ends in, which the racing menu runs; result is what the menu
+// returns while it runs (0x100001 for none)
+// FUNCTION: GAME 0x549920
+GM_Menu *RunRacing(uint &result)
+{
+    char name[256];
+    int failed;
+    if (CRacing->mirror)
+    {
+        // STRING: GAME 0x6362e8
+        sprintf(name, "%s_mirror", CRacing->GetCurrentCircuit()->name2);
+        failed = act_mission->Open(name, false, -1, true);
+    }
+    else
+    {
+        char *circuit_name = CRacing->GetCurrentCircuit()->name2;
+        failed = act_mission->Open(circuit_name, false, -1, true);
+    }
+    if (!failed)
+    {
+        act_mission->ResetMissionNumbers();
+        act_mission->SetMissionNumber(0x75b3);
+        act_mission->KeepMissionNumber();
+        CRacing->repeat_race = true;
+        while (CRacing->repeat_race)
+        {
+            CRacing->repeat_race = false;
+            if (CRacing->replay)
+                mafiaLoadSave.ReplaySet(false, true);
+            else
+                mafiaLoadSave.ReplaySet(true, false);
+            if (CRacing->mirror)
+                // STRING: GAME 0x6362cc
+                sprintf(name, "missions\\%s_mirror\\tree.klz", CRacing->GetCurrentCircuit()->name2);
+            else
+                // STRING: GAME 0x6362b4
+                sprintf(name, "missions\\%s\\tree.klz", CRacing->GetCurrentCircuit()->name2);
+            gifCollision.LoadCollision(name, true);
+            act_mission->GetGame()->Init();
+            GameLoopSingle1();
+            act_mission->GetGame()->Done();
+            mafiaLoadSave.ReplaySet(false, false);
+        }
+        switch (CRacing->race_mode)
+        {
+        case 3:
+            result = 0x100001;
+            OpenMenuScene();
+            if (CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
+            {
+                if (CRacing->race_mode == RACE_MODE_PRACTICE)
+                    return GM_Racing::OpenMenuForChampionship(2);
+                std::vector<C_champ_circuit *> &circuits = CRacing->current_champ->circuits;
+                uint count = circuits.size();
+                C_champ_circuit *last = count ? circuits[count - 1] : NULL;
+                if (CRacing->current_champ_circuit == last && CRacing->current_champ->lock_state == 0)
+                    return GM_Racing::OpenMenuForChampionship(0);
+                return GM_Racing::OpenMenuForChampionship(1);
+            }
+            if (CRacing->race_type == RACE_TYPE_SINGLE)
+                return GM_Racing::OpenMenuForSingleRace(false);
+            return GM_Racing::OpenMenuForSingleRace(true);
+        case 1:
+        case 2:
+            result = 0x100001;
+            OpenMenuScene();
+            if (CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
+                return GM_Racing::OpenMenuForChampionship(2);
+            return GM_Racing::OpenMenuForSingleRace(true);
+        default:
+            result = 2;
+        }
+    }
+    OpenMenuScene();
+    return NULL;
+}
+
+// The racing's menu (PS2 name, Main.cpp's): the racing's main menu with CRacing created, whose choices run a race of
+// that mode (RunRacing opens the menu it ends in) or the replay of the best one, until the player leaves
+// FUNCTION: GAME 0x549b80
+void ExecuteRacingMenu()
+{
+    uint choice = 0x100001;
+    uint result;
+    GM_Menu *menu = new GM_Racing;
+    while (choice != GAMEMENU_RESULT_EXIT && menu)
+    {
+        choice = GM_Menu::ExecuteMenu(menu, true, true);
+        menu = NULL;
+        switch (choice)
+        {
+        case RACEMENU_RESULT_PRACTICE:
+            CRacing->race_mode = RACE_MODE_PRACTICE;
+            CRacing->unknown_290 = CRacing->laps;
+            CRacing->laps = 99;
+            break;
+        case RACEMENU_RESULT_QUALIFY:
+            CRacing->race_mode = RACE_MODE_QUALIFYING;
+            CRacing->unknown_290 = CRacing->laps;
+            CRacing->laps = 2;
+            break;
+        case RACEMENU_RESULT_RACE:
+            CRacing->race_mode = RACE_MODE_RACE;
+            break;
+        case RACEMENU_RESULT_REPLAY:
+            if (mafiaLoadSave.ReplayLoad(CRacing->GetCurrentCircuitID()))
+            {
+                CRacing->race_type = 3;
+                CRacing->replay = true;
+                break;
+            }
+            choice = 0x100001;
+            continue;
+        default:
+            if (choice == RACEMENU_RESULT_EXIT)
+                return;
+            continue;
+        }
+        menu = RunRacing(result);
+        choice = 0x100001;
+    }
+}
+
+// The race of mission 6 (PS2 name, Main.cpp's): creates the racing the mission's script asks for, a race on the
+// circuit of that number with that many laps and opponents, and the player's car (the parameters' names are ours)
+// FUNCTION: GAME 0x549d00
+void RacingMisse06(uint laps, uint opponents, uint circuit, uint car_id)
+{
+    if (!CRacing)
+    {
+        CRacing = new C_racing;
+        CRacing->mission_race = true;
+        // STRING: GAME 0x6362fc
+        strcpy(CRacing->human_opponent.name, "Tommy Angelo");
+        CRacing->unknown_2 = false;
+        if (circuit < CRacing->circuits.size())
+            CRacing->SetCurrentCircuit(CRacing->circuits[circuit]);
+        CRacing->difficulty = 1;
+        CRacing->human_opponent.car_id = car_id;
+        CRacing->laps = laps;
+        CRacing->race_type = RACE_TYPE_SINGLE;
+        CRacing->race_mode = RACE_MODE_RACE;
+        CRacing->GenerateOpponents(opponents);
+        CRacing->SetDamage(true);
+    }
+}
+
+// The race of mission 6's frame (PS2 name, Main.cpp's): runs the race, and gives the script its result, 1 for a win
+// and 2 for a race not finished, otherwise 0; 3 where there is no race
+// FUNCTION: GAME 0x549e20
+uint RacingMisse06ExecuteLoop()
+{
+    if (CRacing->mission_race)
+    {
+        mafiaLoadSave.ReplaySet(true, false);
+        GameLoopSingle1();
+        int place = CRacing->human_opponent.id;
+        if (place == 1)
+            return 1;
+        return place ? 0 : 2;
+    }
+    return 3;
+}

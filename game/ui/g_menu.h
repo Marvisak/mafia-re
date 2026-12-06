@@ -223,6 +223,10 @@ public:
     // Shows the component of that id, if the menu has one, with true (COMPF_VISIBLE), and hides it with false: PS2's
     // name, and its code the same
     void SetHidden(uint id, bool visible);
+    // Sets or clears COMPF_ALTERNATE_STYLE and COMPF_ALTERNATE_COLOR of the component of that id, if the menu has one
+    // (PS2's names and code; the PC's are 0x5eaf50 and 0x5eaf90, not written yet)
+    void SetAlternateStyle(uint id, bool style);
+    void SetAlternateColor(uint id, bool color);
     // Sets the text, of the text database, of the component of that id, if the menu has one
     void SetTextID(uint id, uint text_id);
     // The text database's id of the text of the component of that id, 0 where the menu has none

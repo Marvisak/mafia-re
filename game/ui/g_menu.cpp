@@ -1100,6 +1100,32 @@ void GM_Menu::SetHidden(uint id, bool visible)
         component->flags &= ~COMPF_VISIBLE;
 }
 
+// FUNCTION: GAME 0x5eaf50
+void GM_Menu::SetAlternateStyle(uint id, bool style)
+{
+    GM_Component *component = FindComponentByID(id);
+    if (style)
+    {
+        if (component)
+            component->flags |= COMPF_ALTERNATE_STYLE;
+    }
+    else if (component)
+        component->flags &= ~COMPF_ALTERNATE_STYLE;
+}
+
+// FUNCTION: GAME 0x5eaf90
+void GM_Menu::SetAlternateColor(uint id, bool color)
+{
+    GM_Component *component = FindComponentByID(id);
+    if (color)
+    {
+        if (component)
+            component->flags |= COMPF_ALTERNATE_COLOR;
+    }
+    else if (component)
+        component->flags &= ~COMPF_ALTERNATE_COLOR;
+}
+
 // FUNCTION: GAME 0x5eafd0
 void GM_Menu::SetTextID(uint id, uint text_id)
 {

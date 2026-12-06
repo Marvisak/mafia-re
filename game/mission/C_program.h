@@ -847,10 +847,10 @@ void UnloadPatchFiles();
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@US_i_show_fade@C_game@@V?$allocator@US_i_show_fade@C_game@@@std@@@std@@IAEPAUS_i_show_fade@C_game@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@UG_CameraPushPop@@V?$allocator@UG_CameraPushPop@@@std@@@std@@IAEPAUG_CameraPushPop@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bca00
 // ?_Construct@std@@YIXPAUG_CameraPushPop@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@Uraildummy@@V?$allocator@Uraildummy@@@std@@@std@@IAEXPAUraildummy@@IABU3@@Z
+// ?_Ufill@?$vector@US_prog_change@C_program@@V?$allocator@US_prog_change@C_program@@@std@@@std@@IAEXPAUS_prog_change@C_program@@IABU34@@Z

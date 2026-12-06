@@ -25,6 +25,7 @@
 #include "ui/g_indicators.h"
 #include "ui/g_loadsave.h"
 #include "ui/g_m_func.h"
+#include "ui/g_m_race.h"
 #include "ui/g_textdb.h"
 #include "vehicles/C_car.h"
 
@@ -473,12 +474,12 @@ C_opponent::C_opponent()
     car_id = -1;
     strcpy(name, (char *)mafiaLoadSave.profile.name);
     driver_model = 0x3a;
-    unknown_38 = 0;
+    qtime = 0;
     unknown_5c = 0;
     unknown_64 = 0;
     gate = NULL;
-    unknown_6c = 0;
-    unknown_68 = 0;
+    best_race_record = 0;
+    best_lap_record = 0;
     unknown_3c = 0;
     finished = false;
     unknown_45 = true;
@@ -511,12 +512,12 @@ C_opponent::C_opponent(uint index)
     car_id = index;
     // STRING: GAME 0x636324
     strcpy(name, "***");
-    unknown_38 = 0;
+    qtime = 0;
     unknown_5c = 0;
     unknown_64 = 0;
     gate = NULL;
-    unknown_6c = 0;
-    unknown_68 = 0;
+    best_race_record = 0;
+    best_lap_record = 0;
     unknown_3c = 0;
     finished = false;
     unknown_45 = true;
@@ -575,9 +576,9 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
     unknown_46 = false;
     unknown_7c = 0;
     unknown_3c = 0;
-    unknown_70 = 0;
-    unknown_74 = 0;
-    unknown_6c = 0;
+    best_lap_time = 0;
+    race_time = 0;
+    best_race_record = 0;
     unknown_1a8 = delay + (index * 5 + 10) * 10;
     unknown_98 = 5;
     char start_name[0x20];
@@ -1062,7 +1063,7 @@ void C_opponent::SetDeath(bool dead)
             sprintf(text, "%u %s %s", place, name, textDatabase.GetText(0x21b));
             if (!CRacing->human_opponent.finished)
                 mafiaIndicators.RaceFlashText(text, 2.0f);
-            unknown_74 = 0;
+            race_time = 0;
         }
     }
 }
@@ -1092,7 +1093,7 @@ C_racing::C_racing()
     opponent_count = 0;
     num_opponents = 0;
     race_mode = 0;
-    unknown_2c4 = true;
+    mirror = true;
     laps = 3;
     unknown_290 = 3;
     current_champ = NULL;
@@ -1103,9 +1104,9 @@ C_racing::C_racing()
         SaveChampsProfile();
     unknown_2a0 = 0;
     unknown_2a4 = 0;
-    unknown_2c4 = false;
-    unknown_3 = false;
-    unknown_2c5 = false;
+    mirror = false;
+    repeat_race = false;
+    replay = false;
     if (champs[0]->circuits.size() > 0 && circuits.size() > 0)
         SetCurrentCircuit(champs[0]->circuits[0]->circuit);
     mission_race = false;
@@ -1131,7 +1132,7 @@ struct S_circuit_def
 {
     char name[0x20];                    // 0x0
     char name2[0x20];                   // 0x20
-    int unknown_40;                     // 0x40, C_circuit's unknown_68
+    int unknown_40;                     // 0x40, C_circuit's racer_count
     uint unknown_44;                    // 0x44
     uint a[7];                          // 0x48
     uint unknown_64;                    // 0x64
@@ -1139,13 +1140,13 @@ struct S_circuit_def
     uint unknown_84;                    // 0x84
 };
 
-// STRING: GAME 0x63636c
 // FUNCTION: GAME 0x551bb0
 bool C_racing::LoadCircuits()
 {
     char *buffer;
     uint size;
     int count = 0;
+    // STRING: GAME 0x63636c
     int file = dtaOpen("tables\\circuits.def", false);
     if (file < 0)
         size = -1;
@@ -1167,7 +1168,7 @@ bool C_racing::LoadCircuits()
     for (int i = 0; i < count; i++, def++)
     {
         C_circuit *circuit = new C_circuit(def->name, def->name2, def->a, def->b);
-        circuit->unknown_68 = def->unknown_40;
+        circuit->racer_count = def->unknown_40;
         circuits.push_back(circuit);
     }
     delete buffer;
@@ -1189,13 +1190,13 @@ struct S_champ_def
     uint cars[10];                      // 0x90
 };
 
-// STRING: GAME 0x636380
 // FUNCTION: GAME 0x551e30
 bool C_racing::LoadChamps()
 {
     char *buffer;
     uint size;
     int count = 0;
+    // STRING: GAME 0x636380
     int file = dtaOpen("tables\\championship.def", false);
     if (file < 0)
         size = -1;
@@ -1219,8 +1220,8 @@ bool C_racing::LoadChamps()
         C_championship *champ = new C_championship(def->unknown_0);
         champ->opponent_count = def->count;
         champ->SetOpponents(def->opponents, def->cars);
-        ((uint *)champ->unknown_d8)[0] = def->unknown_c;
-        ((uint *)champ->unknown_d8)[1] = def->unknown_10;
+        champ->car_classes = def->unknown_c;
+        champ->unknown_dc = def->unknown_10;
         champ->difficulty = def->difficulty;
         for (uint j = 0; j < def->circuit_count; j++)
         {
@@ -1272,7 +1273,7 @@ void C_racing::SetCurrentChampCircuit(C_champ_circuit *circuit)
     for (uint i = 0; i < champ_opponent_count; i++)
         champ_opponents[i]->id = 0;
     human_opponent.id = 0;
-    human_opponent.unknown_38 = -1;
+    human_opponent.qtime = -1;
     FillChampResults();
     circuit->unknown_4 = false;
 }
@@ -1317,7 +1318,7 @@ void C_racing::GenerateOpponents(uint count)
     {
         if (!current_circuit)
             return;
-        count = current_circuit->unknown_68;
+        count = current_circuit->racer_count;
     }
     if (human_opponent.car_id != -1 && human_opponent.car_id != 0)
     {
@@ -1398,62 +1399,62 @@ uint C_racing::GetOpponentCount()
 // FUNCTION: GAME 0x552630
 uint C_racing::FillOpponentNameModel(C_opponent *opponent, uint index)
 {
-    // STRING: GAME 0x636454
-    // STRING: GAME 0x636444
-    // STRING: GAME 0x636434
-    // STRING: GAME 0x636424
-    // STRING: GAME 0x636418
-    // STRING: GAME 0x636408
-    // STRING: GAME 0x6363f8
-    // STRING: GAME 0x6363e8
-    // STRING: GAME 0x6363d8
-    // STRING: GAME 0x6363cc
-    // STRING: GAME 0x6363c0
-    // STRING: GAME 0x6363b4
-    // STRING: GAME 0x6363a4
-    // STRING: GAME 0x636398
     const char *names[14];
     uint models[14];
     float speeds[14];
+    // STRING: GAME 0x636454
     names[0] = "Martin Lichtenberg";
     models[0] = 0x3d;
     speeds[0] = 1.05f;
+    // STRING: GAME 0x636444
     names[1] = "Mark Greenway";
     models[1] = 0x3b;
     speeds[1] = 1.04f;
+    // STRING: GAME 0x636434
     names[2] = "David Vincent";
     models[2] = 0x3c;
     speeds[2] = 1.03f;
+    // STRING: GAME 0x636424
     names[3] = "Peter T\344gtgren";
     models[3] = 0x3d;
     speeds[3] = 1.02f;
+    // STRING: GAME 0x636418
     names[4] = "Bill Steer";
     models[4] = 0x3a;
     speeds[4] = 1.01f;
+    // STRING: GAME 0x636408
     names[5] = "Chris Barnes";
     models[5] = 0x39;
     speeds[5] = 1.0f;
+    // STRING: GAME 0x6363f8
     names[6] = "Kirk Windstein";
     models[6] = 0x3b;
     speeds[6] = 1.0f;
+    // STRING: GAME 0x6363e8
     names[7] = "Thomas Warrior";
     models[7] = 0x3c;
     speeds[7] = 1.0f;
+    // STRING: GAME 0x6363d8
     names[8] = "Page Hamilton";
     models[8] = 0x3d;
     speeds[8] = 0.99f;
+    // STRING: GAME 0x6363cc
     names[9] = "Mick Harris";
     models[9] = 0x3a;
     speeds[9] = 0.98f;
+    // STRING: GAME 0x6363c0
     names[10] = "Will Rahmer";
     models[10] = 0x39;
     speeds[10] = 0.97f;
+    // STRING: GAME 0x6363b4
     names[11] = "Ron Royce";
     models[11] = 0x3b;
     speeds[11] = 0.96f;
+    // STRING: GAME 0x6363a4
     names[12] = "Georgio Popino";
     models[12] = 0x3c;
     speeds[12] = 1.05f;
+    // STRING: GAME 0x636398
     names[13] = "John Perez";
     models[13] = 0x3d;
     speeds[13] = 0.95f;
@@ -1510,9 +1511,9 @@ void C_racing::InitRacers()
     human_opponent.is_player = true;
     human_opponent.finished = false;
     human_opponent.SetDeath(false);
-    if (race_mode == 3 || race_mode == 2)
+    if (race_mode == RACE_MODE_RACE || race_mode == RACE_MODE_QUALIFYING)
         num_opponents = champ_opponent_count + 1;
-    if (race_mode == 3)
+    if (race_mode == RACE_MODE_RACE)
     {
         opponent_count = champ_opponent_count + 1;
         for (uint i = 0; i < champ_opponent_count; i++)
@@ -1521,27 +1522,27 @@ void C_racing::InitRacers()
             opponents[i + 1]->finished = false;
             opponents[i + 1]->SetDeath(false);
             if (mission_race)
-                opponents[i + 1]->unknown_38 = i;
+                opponents[i + 1]->qtime = i;
         }
         if (mission_race)
-            human_opponent.unknown_38 = 5;
+            human_opponent.qtime = 5;
         qsort(opponents, opponent_count, sizeof(C_opponent *), compareQtime);
     }
     else
-        human_opponent.unknown_38 = -1;
+        human_opponent.qtime = -1;
     C_racing_gate *gate = current_circuit->GetFirstGate();
     for (uint i = 0; i < opponent_count; i++)
     {
         opponents[i]->unknown_64 = 0;
         opponents[i]->unknown_5c = i + 1;
         opponents[i]->gate = gate;
-        opponents[i]->unknown_68 = 0;
-        opponents[i]->unknown_6c = 0;
+        opponents[i]->best_lap_record = 0;
+        opponents[i]->best_race_record = 0;
         opponents[i]->finished = false;
         opponents[i]->unknown_45 = true;
         opponents[i]->unknown_3c = 0;
-        opponents[i]->unknown_68 = 0;
-        opponents[i]->unknown_74 = 0;
+        opponents[i]->best_lap_record = 0;
+        opponents[i]->race_time = 0;
         opponents[i]->id = 0;
     }
     unknown_2bc = 0;
@@ -1560,8 +1561,8 @@ int __cdecl compareQtime(const void *a, const void *b)
     C_opponent *y = *(C_opponent **)b;
     if (y->dead)
         return -1;
-    int xt = x->unknown_38;
-    int yt = y->unknown_38;
+    int xt = x->qtime;
+    int yt = y->qtime;
     if (xt == -1)
         return yt != -1;
     if (yt == -1)
@@ -1615,11 +1616,11 @@ int __cdecl comparePos(const void *a, const void *b)
     return -1;
 }
 
-// STRING: GAME 0x636468
 // FUNCTION: GAME 0x552b80
 bool C_racing::LoadChampsProfile()
 {
     char name[0x28];
+    // STRING: GAME 0x636468
     sprintf(name, "savegame\\mr%03u.sav", mafiaLoadSave.profile.number);
     int file = dtaOpen(name, false);
     if (file == -1)
@@ -1656,11 +1657,10 @@ bool C_racing::SaveChampsProfile()
     return true;
 }
 
-// STRING: GAME 0x636494
-// STRING: GAME 0x63647c
 // FUNCTION: GAME 0x552ca0
 bool C_racing::LoadBestTimes()
 {
+    // STRING: GAME 0x636494
     int file = dtaOpen("savegame\\mrtimes.sav", false);
     if (file == -1)
         return false;
@@ -1673,6 +1673,7 @@ bool C_racing::LoadBestTimes()
         }
     }
     dtaClose(file);
+    // STRING: GAME 0x63647c
     file = dtaOpen("savegame\\mrtimesch.sav", false);
     if (file == -1)
         return false;
@@ -1721,13 +1722,13 @@ bool C_racing::SaveBestTimes()
 // FUNCTION: GAME 0x552e00
 bool C_racing::CanRunRace()
 {
-    if (race_type == 2)
+    if (race_type == RACE_TYPE_SINGLE)
     {
         if (human_opponent.car_id == -1 || !current_circuit)
             return false;
         return champ_opponent_count ? true : false;
     }
-    if (race_type == 1)
+    if (race_type == RACE_TYPE_CHAMPIONSHIP)
     {
         if (human_opponent.car_id == -1 || !current_champ_circuit)
             return false;
@@ -1759,16 +1760,16 @@ void C_racing::GameInit()
     unknown_2a0 = 0;
     unknown_2b8 = 0;
     unknown_2b4 = 0;
-    unknown_3 = false;
+    repeat_race = false;
     unknown_2c0 = 0;
     if (!LoadSegments(false))
     {
         ClearSegments();
         CreateSegments();
     }
-    current_segment.unknown_a4 = 0;
-    unknown_63c = 0;
-    unknown_640 = 0;
+    current_segment.time = 0;
+    segment_index = 0;
+    point_index = 0;
     InitRacers();
     PlaceCars();
     ActivateRacers();
@@ -2430,7 +2431,7 @@ void C_racing::Tick(uint time)
 {
     uint i;
 
-    if (race_mode == 2)
+    if (race_mode == RACE_MODE_QUALIFYING)
         human_opponent.Tick(time);
     else
     {
@@ -2496,7 +2497,7 @@ void C_racing::Tick(uint time)
         {
             unknown_2ac = 0;
             unknown_2b0 = 500;
-            if (race_mode == 2)
+            if (race_mode == RACE_MODE_QUALIFYING)
             {
                 DoGates(&human_opponent);
                 human_opponent.unknown_5c = 1;
@@ -2579,9 +2580,9 @@ void C_opponent::Finish(uint a, uint b)
 
     finished = true;
     id = a;
-    unknown_74 = b;
+    race_time = b;
     sprintf(text, "%u %s", a, name);
-    if (CRacing->race_type == 1 && CRacing->race_mode == 3)
+    if (CRacing->race_type == RACE_TYPE_CHAMPIONSHIP && CRacing->race_mode == RACE_MODE_RACE)
     {
         uint i = 0;
         while (i < CRacing->GetOpponentCount() && CRacing->champ_opponents[i] != this)
@@ -2613,8 +2614,8 @@ void C_racing::FlushText(char *text, uint a, uint b)
 bool C_racing::TestBestLap(C_opponent *opponent, uint time)
 {
     time -= opponent->unknown_3c;
-    if (time < opponent->unknown_70 || !opponent->unknown_70)
-        opponent->unknown_70 = time;
+    if (time < opponent->best_lap_time || !opponent->best_lap_time)
+        opponent->best_lap_time = time;
     char *text = NULL;
     if (opponent->unknown_64 == laps - 1)
         text = textDatabase.GetText(0x320);
@@ -2623,8 +2624,8 @@ bool C_racing::TestBestLap(C_opponent *opponent, uint time)
     {
         C_best_time *best = new C_best_time(opponent->name, time, opponent->car_id);
         times.push_back(best);
-        if (!opponent->unknown_68 || opponent->unknown_68->time > best->time)
-            opponent->unknown_68 = best;
+        if (!opponent->best_lap_record || opponent->best_lap_record->time > best->time)
+            opponent->best_lap_record = best;
         if (opponent == &human_opponent && !opponent->finished)
             FlushText(text, 0x322, best->time);
         mafiaIndicators.RaceSetBestTime(current_circuit->best_times[0]->time);
@@ -2646,8 +2647,8 @@ bool C_racing::TestBestLap(C_opponent *opponent, uint time)
             times.insert(it, best);
             if (times.size() > 12)
                 times.pop_back();
-            if (!opponent->unknown_68 || opponent->unknown_68->time > best->time)
-                opponent->unknown_68 = best;
+            if (!opponent->best_lap_record || opponent->best_lap_record->time > best->time)
+                opponent->best_lap_record = best;
             mafiaIndicators.RaceSetBestTime(current_circuit->best_times[0]->time);
             return true;
         }
@@ -2656,8 +2657,8 @@ bool C_racing::TestBestLap(C_opponent *opponent, uint time)
     if (times.size() < 12)
     {
         C_best_time *best = new C_best_time(opponent->name, time, opponent->car_id);
-        if (!opponent->unknown_68 || opponent->unknown_68->time > best->time)
-            opponent->unknown_68 = best;
+        if (!opponent->best_lap_record || opponent->best_lap_record->time > best->time)
+            opponent->best_lap_record = best;
         times.push_back(best);
         mafiaIndicators.RaceSetBestTime(current_circuit->best_times[0]->time);
         if (opponent == &human_opponent)
@@ -2677,7 +2678,7 @@ bool C_racing::TestBestRace(C_opponent *opponent)
     {
         C_best_time *best = new C_best_time(opponent->name, unknown_2a0, opponent->car_id);
         times.push_back(best);
-        opponent->unknown_6c = best;
+        opponent->best_race_record = best;
         return true;
     }
     std::vector<C_best_time *>::iterator it = times.begin();
@@ -2689,7 +2690,7 @@ bool C_racing::TestBestRace(C_opponent *opponent)
             times.insert(it, best);
             if (times.size() > 10)
                 times.pop_back();
-            opponent->unknown_6c = best;
+            opponent->best_race_record = best;
             return true;
         }
         it++;
@@ -2698,19 +2699,11 @@ bool C_racing::TestBestRace(C_opponent *opponent)
     {
         C_best_time *best = new C_best_time(opponent->name, unknown_2a0, opponent->car_id);
         times.push_back(best);
-        opponent->unknown_6c = best;
+        opponent->best_race_record = best;
         return true;
     }
     return false;
 }
-
-// What the results menus return (by value: the names are guesses)
-#define RACERESULT_2F 0x2f
-#define RACERESULT_30 0x30
-#define RACERESULT_31 0x31
-#define RACERESULT_32 0x32
-#define RACERESULT_33 0x33
-#define RACERESULT_34 0x34
 
 
 
@@ -2734,18 +2727,18 @@ bool C_racing::EndRace()
         human_opponent.car->SetOwner(NULL, 0, 0.0f);
         human_opponent.car->SetOwner(NULL, 1, 10.0f);
     }
-    unknown_2c5 = false;
+    replay = false;
     SaveBestTimes();
     switch (race_mode)
     {
     case 1:
         laps = unknown_290;
-        unknown_3 = false;
+        repeat_race = false;
         return true;
     case 2:
         GenerateQualification();
         if (human_opponent.dead)
-            human_opponent.unknown_38 = -1;
+            human_opponent.qtime = -1;
         num_opponents = champ_opponent_count + 1;
         qsort(opponents, num_opponents, 4, compareQtime);
         for (i = 0; i < num_opponents; i++)
@@ -2756,7 +2749,7 @@ bool C_racing::EndRace()
         }
         break;
     case 3:
-        if (race_type == 1 && (uint)human_opponent.id < 4)
+        if (race_type == RACE_TYPE_CHAMPIONSHIP && (uint)human_opponent.id < 4)
         {
             current_champ_circuit->SetLockState(ER_LOCK_PASSED);
             for (i = 0; i < current_champ->circuits.size(); i++)
@@ -2807,25 +2800,25 @@ bool C_racing::EndRace()
     {
         switch (GM_Menu::ExecuteMenu(menu, true, true))
         {
-        case RACERESULT_2F:
+        case RACEMENU_RESULT_CONTINUE:
             laps = unknown_290;
-            if (race_mode == 2)
+            if (race_mode == RACE_MODE_QUALIFYING)
             {
-                race_mode = 3;
-                unknown_3 = true;
+                race_mode = RACE_MODE_RACE;
+                repeat_race = true;
                 return true;
             }
-            if (race_type == 2 || race_mode == 1)
+            if (race_type == RACE_TYPE_SINGLE || race_mode == RACE_MODE_PRACTICE)
             {
-                unknown_3 = false;
+                repeat_race = false;
                 return true;
             }
             menu = new GM_ChampionshipResults;
             break;
-        case RACERESULT_32:
-            unknown_3 = true;
+        case RACEMENU_RESULT_RETRY:
+            repeat_race = true;
             return true;
-        case RACERESULT_33:
+        case RACEMENU_RESULT_33:
             current_champ_circuit->FinalPositionsSet();
             FillChampResults();
             SaveChampsProfile();
@@ -2835,10 +2828,10 @@ bool C_racing::EndRace()
                 menu = new GM_BonusCar(unknown_2c0);
                 break;
             }
-            unknown_3 = false;
+            repeat_race = false;
             return true;
-        case RACERESULT_34:
-            unknown_3 = false;
+        case RACEMENU_RESULT_34:
+            repeat_race = false;
             return true;
         default:
             return true;
@@ -2851,7 +2844,7 @@ bool C_racing::EndRace()
 void C_racing::SetCurrentCircuit(C_circuit *circuit)
 {
     current_circuit = circuit;
-    human_opponent.unknown_38 = -1;
+    human_opponent.qtime = -1;
 }
 
 // FUNCTION: GAME 0x556f80
@@ -2864,8 +2857,8 @@ void C_racing::GenerateQualification()
         float spread = GetDifficulty2() * .15f;
         spread += rnd() * .15f;
         time = (uint)((spread + .85) * time);
-        champ_opponents[i]->unknown_38 = time;
-        champ_opponents[i]->unknown_74 = time;
+        champ_opponents[i]->qtime = time;
+        champ_opponents[i]->race_time = time;
         opponents[i + 1] = champ_opponents[i];
     }
     mafiaCarDatabase.UnloadDetails();
@@ -3284,12 +3277,12 @@ void C_racing::DoGates(C_opponent *opponent)
                 TestBestLap(opponent, unknown_2a0);
             else
                 opponent->unknown_46 = true;
-            if (race_mode == 2 && opponent == &human_opponent)
-                opponent->unknown_38 = unknown_2a0 - opponent->unknown_3c;
+            if (race_mode == RACE_MODE_QUALIFYING && opponent == &human_opponent)
+                opponent->qtime = unknown_2a0 - opponent->unknown_3c;
             opponent->unknown_3c = unknown_2a0;
             if (opponent->unknown_64 == laps)
             {
-                if (race_mode == 3 && race_type == 1)
+                if (race_mode == RACE_MODE_RACE && race_type == RACE_TYPE_CHAMPIONSHIP)
                     TestBestRace(opponent);
                 opponent->Finish(opponent->unknown_5c, unknown_2a0);
             }

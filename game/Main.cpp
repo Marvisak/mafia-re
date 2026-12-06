@@ -703,7 +703,6 @@ int main(HINSTANCE hInstance)
             igraph->NullTimer();
             if (reload)
             {
-                // STRING: GAME 0x636230
                 if (act_mission->Open("00menu", false, (uint)-1, true))
                 {
                     CloseSystem();

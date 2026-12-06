@@ -410,6 +410,9 @@
 // LIBRARY: GAME 0x611f31 SYMBOL
 // __snprintf
 
+// LIBRARY: GAME 0x611f90 SYMBOL
+// _strncat
+
 // LIBRARY: GAME 0x6120c0 SYMBOL
 // __CIpow
 

@@ -65,7 +65,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 30 | `460a50–47c31c` | 0x1b8cc | `C_program.cpp`? | whole | the scripts: `change_progs`' initializer first, the constructor `460ad0` (vtable `624858`), the interpreter `Process` (`46d3b0`). `47a070–47c31c` are `Process`'s out-of-line copies of the inline functions it calls, in header order |
 | 31 | `47c320–47c53c` | 0x21c | `C_public_physics.cpp` | whole | the initializer of its temporary things first, the constructor `47c3a0` (vtable `6248f8`) |
 | 32 | `47c540–48192c` | 0x53ec | `C_pumper.cpp` | whole | the petrol pump attendants, in PS2's order (PS2's empty `Death` isn't on the PC): constructor `47c540` (vtable `624990`) first, `pumper_notify_callback` (`4809c0`) after `CanPump`, `vector<S_itm>::erase`'s copy `481890` last |
-| 33 | `481930–48268c` | 0xd5c | `C_racing_optimal_path.cpp` | stubs | `C_racing`'s segments of the circuit (PS2's file of `CreateSegments`, `LoadSegments`, ..., after `C_pumper.cpp` as the names sort): `C_racing_osegment`'s constructor `481930` first |
+| 33 | `481930–48268c` | 0xd5c | `C_racing_optimal_path.cpp` | whole | `C_racing`'s segments of the circuit (PS2's file of `CreateSegments`, `LoadSegments`, ..., after `C_pumper.cpp` as the names sort): `C_racing_osegment`'s constructor `481930` first |
 | 34 | `482690–4826bc` | 0x2c |  |  |  |
 | 35 | `4826c0–49908c` | 0x169cc | `C_railway.cpp` | whole | the rail vehicles, in PS2's order (PS2's `__sinit_C_railway.cpp` constructs the statics): the seats (`S_RailSeats`), the passengers (`S_rail_human`) and their update, the statics' initializers, `C_railway` (constructor `4865b0`, vtable `624a70`), its entries, doors, windows and the dummies' callbacks; `g_collision::TestSphereCurve` (`497710`) among them |
 | 36 | `499090–499b3c` | 0xaac | `C_rmorf.cpp` | whole | `missions\%s\rmorf.bin`: the initializer of a global `C_rmorf` first |
@@ -93,7 +93,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 58 | `53ef50–53ef7c` | 0x2c |  |  |  |
 | 59 | `53ef80–53efac` | 0x2c |  |  |  |
 | 60 | `53efb0–54913c` | 0xa18c | `Mission.cpp`? | whole | `C_mission`: constructor `53f010`, `Open` (`5409d0`), `OpenBin` (`541030`) |
-| 61 | `549140–549e9c` | 0xd5c | `g_m_race.cpp`? | stubs | `ExecuteRacingMenu` (`549b80`) and mission 6's race. PS2 doesn't fit the name: its `ExecuteRacingMenu` isn't in its g_m_race.cpp (see 106) |
+| 61 | `549140–549e9c` | 0xd5c | `racing_loop.cpp` (ours) | whole | `RunRacing` (`5493d0`), `ExecuteRacingMenu` (`549b80`) and mission 6's race (`RacingMisse06`, `RacingMisse06ExecuteLoop`), with helpers: PS2 has the four in its Main.cpp, after `GameLoopSingle1`; the PC split them into a file of their own, after Mission.cpp |
 | 62 | `549ea0–549ecc` | 0x2c |  |  |  |
 | 63 | `549ed0–549efc` | 0x2c |  |  |  |
 | 64 | `549f00–549f2c` | 0x2c |  |  |  |
@@ -138,7 +138,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 103 | `5dfdb0–5e063c` | 0x88c | `g_m_compsm.cpp`? | whole | the PC's grid component |
 | 104 | `5e0640–5e48ec` | 0x42ac | `g_m_func.cpp` | whole | the game's menus, from the main menu's quit question (`5e0640`) |
 | 105 | `5e48f0–5e491c` | 0x2c |  |  |  |
-| 106 | `5e4920–5e84bc` | 0x3b9c |  | stubs | the racing menu (vtable `625264`), `GM_SelectCarManufacturer` and the race's menus (`GM_DamageDifficulty`, `GM_SingleRaceResults`, `GM_ChampionshipResults`, `GM_BonusCar`, in g_m_func.h): most likely PS2's g_m_race.cpp, whose first function is `GM_Racing::OnClick` too. The stubs are at g_m_func.cpp's end |
+| 106 | `5e4920–5e84bc` | 0x3b9c | `g_m_race.cpp` | whole | the racing menus, PS2's g_m_race.cpp in PS2's order (its first function is `GM_Racing::OnClick` too), and the PC's own `GM_SelectChampCarManufacturer` ("selectchampcarmanufacturer"); the classes in g_m_race.h |
 | 107 | `5e84c0–5e8d0c` | 0x84c | `g_m_start.cpp` | whole | the profiles' menu, `GM_ProfileSelect` |
 | 108 | `5e8d10–5ece6c` | 0x415c | `g_menu.cpp` | whole | `GM_Menu`: `menuScreenScale`'s initializer first |
 | 109 | `5ece70–5f4b5c` | 0x7cec | `g_camera.cpp` | whole | `G_Camera` |

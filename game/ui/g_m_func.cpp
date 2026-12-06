@@ -6,10 +6,10 @@
 // (from 0x5e2170) and question box (from 0x5e2310), the saved games (from 0x5e2400), the mission's failure (from
 // 0x5e2880), the inventory (from 0x5e2990), the items' pick-up (from 0x5e2f20), the gun shop (from 0x5e3610), the
 // loading screen (GM_LoadProgress, from 0x5e3aa0) and the garage's three menus (from 0x5e3da0), PS2's in PS2's order.
-// Written whole; at the end the stubs of the car manufacturer's menu, whose functions are the next file but one's
-// (range 106, PS2's g_m_race.cpp).
+// Written whole. The car manufacturer's menu, which the free ride opens, is g_m_race.cpp's (g_m_race.h).
 
 #include "ui/g_m_func.h"
+#include "ui/g_m_race.h"
 #include "actors/g_inventory.h"
 #include "ui/g_indicators.h"
 #include "ui/g_loadsave.h"
@@ -334,20 +334,6 @@ public:
     virtual int OnClick(uint id);
 };
 
-// The options, "optionsb" (PS2 GM_Options, g_m_func.cpp, whose class is 0x4c bytes and has OnCreate, OnKey and OnTick
-// of its own), 0x30 bytes, which the main menu's Options opens: Controls, Audio & Video and Back. Its constructor is
-// inline, as the main menu's.
-// VTABLE: GAME 0x62733c
-class GM_Options : public GM_Menu
-{
-public:
-    GM_Options() { flags |= MENUF_UNKNOWN_80000; }
-
-    virtual const char *OnBeforeCreate();
-    // Controls and Audio & Video open their menus, Back closes the options
-    virtual int OnClick(uint id);
-};
-
 // The controls, "optionsc1" to "optionsc3" by the page (PS2 GM_OptionsControls, g_m_func.cpp, whose class is 0x34 bytes
 // too: a pointer to the options' settings and three bytes; PS2's has one page and OnKey, SetUpTexts of its own), 0x34
 // bytes, which the options' Controls opens on the player's page. Its constructor is inline: the page is stored before
@@ -432,20 +418,6 @@ public:
     char info_text[0x100];              // 0x170, item LOADGAME_INFO's
 };
 
-// The game's quit question, "exityesno" as the main menu's (PS2 GM_GameMenuExit, g_m_func.cpp), 0x30 bytes, which the
-// game's menu's Exit Game opens. Its constructor is the compiler's, inlined.
-// VTABLE: GAME 0x6273cc
-class GM_GameMenuExit : public GM_Menu
-{
-public:
-    // The linker folded its copy with the main menu's question's (0x5e08e0)
-    virtual const char *OnBeforeCreate();
-    // The window's text, "Exit Game?"
-    virtual int OnCreate();
-    // Yes ends the game's menu with GAMEMENU_RESULT_EXIT, No closes the question
-    virtual int OnClick(uint id);
-};
-
 // The menus the free ride's OnClick opens (PC only, the names are ours, after their menus). Their OnBeforeCreate are
 // inline, defined after OnClick, where the original has their copies, with the car's.
 
@@ -482,31 +454,6 @@ public:
     virtual int OnClick(uint id);
 
     uint track;                         // 0x30, the free ride's (the name is ours)
-};
-
-// The car's manufacturer, "selectcarmanufacturer" (PS2 GM_SelectCarManufacturer, in PS2's racing menus), 0x3c bytes
-// (PS2's 0x38), which the free ride's car button opens, and the racing menus too (range 106, at 0x5e4efc and
-// 0x5e5dc9): a manufacturer's item opens the car models' menu (vtable 0x627740, 0x4c bytes), which puts the car it
-// chooses into chosen; OnCloseChild then gives it to car and closes the menu with 1. Its constructor is inline (the
-// free ride's OnClick has it), and its OnBeforeCreate's copy is this file's, after the free ride's OnClick; OnCreate,
-// OnCloseChild and OnClick are range 106's, whose file isn't written yet: stubs at this file's end, the class here
-// until that file has a header for it.
-// VTABLE: GAME 0x627494
-class GM_SelectCarManufacturer : public GM_Menu
-{
-public:
-    GM_SelectCarManufacturer(uint *car, uint race_cars) : car(car), race_cars(race_cars) {}
-
-    virtual const char *OnBeforeCreate();
-    virtual int OnCreate();
-    virtual int OnCloseChild(GM_Menu *child, uint, uint);
-    virtual int OnClick(uint id);
-
-    uint *car;                          // 0x30, where the car's descriptor goes (the names are ours)
-    uint chosen;                        // 0x34, the car models' menu's car, -1 from OnCreate
-    // 0x38, the race cars the menu offers, RaceCarsGetEnabled's bits (the name is a guess), which OnCreate reads
-    // outside a race
-    uint race_cars;
 };
 
 // A message of one or two lines without a button, "simplemessage" (PC only, the name is ours, after its menu), 0x38
@@ -1210,15 +1157,6 @@ inline const char *GM_FreeRideStart::OnBeforeCreate()
 {
     // STRING: GAME 0x63829c
     return "freeridestart";
-}
-
-// Without the free ride under it
-// FUNCTION: GAME 0x5e1db0
-inline const char *GM_SelectCarManufacturer::OnBeforeCreate()
-{
-    flags &= ~MENUF_DRAW_PARENT;
-    // STRING: GAME 0x6382ac
-    return "selectcarmanufacturer";
 }
 
 // The small city's picture, and the tracks the free ride hasn't opened disabled: with FREERIDE_SMALL_CITY all but the
@@ -2592,113 +2530,4 @@ int GM_GarageSummary::OnKey(uchar key, uint)
 int GM_GarageSummary::OnClick(uint id)
 {
     return 0;
-}
-
-// The car's manufacturer's functions, range 106's (the racing menus' file, not written yet): stubs that log and run
-// the base's. Its OnCloseChild's copy is the one the linker kept of a folded group (vtable 0x6277a0's, another of range
-// 106's menus, has it too).
-// STUB: GAME 0x5e5300
-int GM_SelectCarManufacturer::OnCreate()
-{
-    StubLog("GM_SelectCarManufacturer::OnCreate");
-    return GM_Menu::OnCreate();
-}
-
-// STUB: GAME 0x5e5560
-int GM_SelectCarManufacturer::OnClick(uint id)
-{
-    StubLog("GM_SelectCarManufacturer::OnClick %u", id);
-    return GM_Menu::OnClick(id);
-}
-
-// STUB: GAME 0x5e8340
-int GM_SelectCarManufacturer::OnCloseChild(GM_Menu *child, uint id, uint code)
-{
-    StubLog("GM_SelectCarManufacturer::OnCloseChild");
-    return GM_Menu::OnCloseChild(child, id, code);
-}
-
-// The racing menus' overrides, range 106's (not written yet): stubs that log and run the base's
-// STUB: GAME 0x5e6360
-int GM_SingleRaceResults::OnCreate()
-{
-    StubLog("GM_SingleRaceResults::OnCreate");
-    return GM_Menu::OnCreate();
-}
-
-// STUB: GAME 0x5e6aa0
-int GM_SingleRaceResults::OnClick(uint id)
-{
-    StubLog("GM_SingleRaceResults::OnClick");
-    return GM_Menu::OnClick(id);
-}
-
-// STUB: GAME 0x5e6c10
-int GM_SingleRaceResults::OnKey(uchar key, uint u)
-{
-    StubLog("GM_SingleRaceResults::OnKey");
-    return GM_Menu::OnKey(key, u);
-}
-
-// STUB: GAME 0x5e6c50
-int GM_SingleRaceResults::OnTick(uint time)
-{
-    StubLog("GM_SingleRaceResults::OnTick");
-    return GM_Menu::OnTick(time);
-}
-
-// STUB: GAME 0x5e6ca0
-int GM_DamageDifficulty::OnCreate()
-{
-    StubLog("GM_DamageDifficulty::OnCreate");
-    return GM_Menu::OnCreate();
-}
-
-// STUB: GAME 0x5e6cf0
-int GM_DamageDifficulty::OnClick(uint id)
-{
-    StubLog("GM_DamageDifficulty::OnClick");
-    return GM_Menu::OnClick(id);
-}
-
-// STUB: GAME 0x5e79a0
-int GM_ChampionshipResults::OnCreate()
-{
-    StubLog("GM_ChampionshipResults::OnCreate");
-    return GM_Menu::OnCreate();
-}
-
-// STUB: GAME 0x5e7f20
-int GM_ChampionshipResults::OnTick(uint time)
-{
-    StubLog("GM_ChampionshipResults::OnTick");
-    return GM_Menu::OnTick(time);
-}
-
-// STUB: GAME 0x5e7f70
-int GM_ChampionshipResults::OnClick(uint id)
-{
-    StubLog("GM_ChampionshipResults::OnClick");
-    return GM_Menu::OnClick(id);
-}
-
-// The original's: 0x5e6c10, GM_SingleRaceResults::OnKey's, folded
-int GM_ChampionshipResults::OnKey(uchar key, uint u)
-{
-    StubLog("GM_ChampionshipResults::OnKey");
-    return GM_Menu::OnKey(key, u);
-}
-
-// STUB: GAME 0x5e8370
-int GM_BonusCar::OnCreate()
-{
-    StubLog("GM_BonusCar::OnCreate");
-    return GM_Menu::OnCreate();
-}
-
-// STUB: GAME 0x5e8480
-int GM_BonusCar::OnClick(uint id)
-{
-    StubLog("GM_BonusCar::OnClick");
-    return GM_Menu::OnClick(id);
 }

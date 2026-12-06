@@ -200,6 +200,8 @@ address|type|size
 0x624a28|float|4
 0x624a2c|float|4
 0x624a30|float|4
+0x624a34|float|4
+0x624a38|float|4
 0x624a64|float|4
 0x624a68|float|4
 0x624a6c|float|4

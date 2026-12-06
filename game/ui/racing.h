@@ -92,6 +92,16 @@ public:
     void ClearPaths();
     void ClearRaceCams();
     void LoadPaths(uint node_id, std::vector<C_web_node *> *paths);
+    // The way points along the circuit's two sides (PS2 names, out of line there; inline here: the
+    // segments' code reads the vectors through them)
+    std::vector<C_web_node *> &GetLeftPath()
+    {
+        return paths_a;
+    }
+    std::vector<C_web_node *> &GetRightPath()
+    {
+        return paths_b;
+    }
     void DetermineRaceCams();
     bool SaveBestTimes(int stream);
     bool LoadBestTimes(int stream);
@@ -102,7 +112,9 @@ public:
     int lock_state;                     // 0x50 (PS2 0x0), 2 from the constructor; C_champ_circuit::SetLockState sets it
     std::vector<C_best_time *> best_times; // 0x54
     uchar unknown_64[4];                // 0x64
-    int unknown_68;                     // 0x68, LoadCircuits stores the record's +0x40 there
+    // 0x68, the circuit's racers, its opponent slots (the name is ours): LoadCircuits stores the record's +0x40
+    // there, the opponents' menu offers as many
+    int racer_count;
     uint unknown_6c[7];                 // 0x6c (PS2 0xc), copied from the constructor's third argument
     uchar unknown_88[4];                // 0x88
     uint unknown_8c[7];                 // 0x8c (PS2 0x2c), the fourth argument's
@@ -183,7 +195,9 @@ public:
     int lock_state;                     // 0xcc, 2 from the constructor (the profile saves it)
     int difficulty;                     // 0xd0, 1 from the constructor (what C_racing's difficulty (+0x38) is set from)
     uint opponent_count;                // 0xd4, SetOpponents' count (the name is ours); the profile's count too
-    uchar unknown_d8[4];                // 0xd8
+    // 0xd8, the car classes (car_class bits) the championship allows: the car manufacturer's and the car
+    // models' menus test them (the name is ours)
+    uint car_classes;
     uint unknown_dc;                    // 0xdc
 };
 
@@ -255,7 +269,7 @@ public:
     C_human *human;                     // 0x2c, the person in the car: GameInit's C_player or driver (the name is a guess)
     I3D_model *car_model;               // 0x30, the car's model GameInit creates; GameDone releases it
     I3D_model *human_model;             // 0x34, the person's model (GameDone passes it to DelDriverMan too)
-    int unknown_38;                     // 0x38
+    int qtime;                          // 0x38, the qualifying's time, what compareQtime sorts by (the name is ours)
     uint unknown_3c;                    // 0x3c
     uchar unknown_40[4];                // 0x40
     bool finished;                      // 0x44, out of the race: SetDeath sets it and Finish tests it (the name is a guess)
@@ -273,10 +287,10 @@ public:
     // (FakeFinalPositions, comparePos, GetRacePoints)
     int id;
     uint unknown_64;                    // 0x64
-    C_best_time *unknown_68;            // 0x68
-    C_best_time *unknown_6c;            // 0x6c
-    uint unknown_70;                    // 0x70
-    int unknown_74;                     // 0x74
+    C_best_time *best_lap_record;       // 0x68, the best times' lap record the racer set (the names are ours)
+    C_best_time *best_race_record;      // 0x6c, the race's record
+    uint best_lap_time;                 // 0x70, the racer's best lap
+    int race_time;                      // 0x74, the race's total time
     bool dead;                          // 0x78, SetDeath's argument: GetRacePoints and the comparisons test it first
     uint unknown_7c;                    // 0x7c
     uint unknown_80;                    // 0x80
@@ -318,9 +332,21 @@ public:
 
     S_vector pos[10];                   // 0x0 (R10's names)
     float width[10];                    // 0x78
-    uint count;                         // 0xa0
-    int unknown_a4;                     // 0xa4, GameInit clears the copy's
+    uint count;                         // 0xa0, the points in use
+    // 0xa4, the time the car took along the segment, -1 for none (the name is ours): the player's own copy of it adds
+    // up while the car drives it (current_segment.time, 0x638), and the best one is kept in the circuit's list
+    uint time;
 };
+
+// C_racing::race_type's values (the names are ours)
+#define RACE_TYPE_CHAMPIONSHIP 1
+#define RACE_TYPE_SINGLE 2
+
+// C_racing::race_mode's values, the race's menus' practice, qualifying and race (the names are ours, after the results'
+// titles)
+#define RACE_MODE_PRACTICE 1
+#define RACE_MODE_QUALIFYING 2
+#define RACE_MODE_RACE 3
 
 // The racing championship (PS2 C_racing, racing.cpp), 0x688 bytes, which exists while its menu runs. Offsets are the
 // PC's (PS2's class is larger: its arrays have 5 entries where the PC's have 20, and it has a replay's state).
@@ -357,15 +383,17 @@ public:
     void ActivateRacers();
     // File 33's (PS2 names, the first one's parameters differ): the segments of the circuit the cars' times are
     // kept by, which GameInit loads or creates, and the segment of the player's car
-    bool LoadSegments(bool a);
-    void SaveSegments();
+    bool LoadSegments(bool unused);
+    bool SaveSegments();
     void CreateSegments();
     void ClearSegments();
     uint GetSegmentIdFromCarId();
     void Tick(uint time);
     // File 33's (0x481950; the name is ours): adds the time to the current segment's and takes the car's way
     // from unknown_644
-    void TickSegments(uint time, const S_vector &pos, const S_vector &move, float speed);
+    bool TickSegments(uint time, const S_vector &pos, const S_vector &move, float speed);
+    // The next segment, TickSegments' (file 33's, PC only, the name is ours)
+    void NextSegment(uint id);
     void FlushText(char *text, uint a, uint b);
     bool TestBestLap(C_opponent *opponent, uint time);
     bool TestBestRace(C_opponent *opponent);
@@ -403,12 +431,12 @@ public:
     // (the name is ours)
     bool mission_race;
     bool unknown_2;                     // 0x2, 0 from the constructor
-    bool unknown_3;                     // 0x3, GameInit clears it
+    bool repeat_race;                   // 0x3, the race is run again; GameInit clears it (the name is a guess)
     std::vector<C_circuit *> circuits;  // 0x4, LoadCircuits' (the names are ours)
     std::vector<C_championship *> champs; // 0x14, LoadChamps'
-    int race_type;                      // 0x24, 1 (a championship) or 2 (a single race), what CanRunRace tests (the name is ours)
-    // 0x28, InitRacers' choice of the cars: 3 puts the championship's opponents in the race, 2 and 3 count them
-    // (the name is ours)
+    int race_type;                      // 0x24, RACE_TYPE_*, what CanRunRace tests (the name is ours)
+    // 0x28, RACE_MODE_*, which the race's menu chooses; InitRacers' choice of the cars: the race puts the
+    // championship's opponents in it, the qualifying and the race count them (the name is ours)
     int race_mode;
     C_circuit *current_circuit;         // 0x2c (the name is ours, after PS2's GetCurrentCircuit)
     C_champ_circuit *current_champ_circuit; // 0x30 (PS2 0xa58)
@@ -434,8 +462,10 @@ public:
     int unknown_2b8;                    // 0x2b8
     int unknown_2bc;                    // 0x2bc
     int unknown_2c0;                    // 0x2c0
-    bool unknown_2c4;                   // 0x2c4, 1 from the constructor
-    bool unknown_2c5;                   // 0x2c5
+    // 0x2c4, the circuit mirrored, the single race's track mode (missions\<name>_mirror, its segments' ddsegmentm<id>.sav),
+    // 1 from the constructor
+    bool mirror;
+    bool replay;                        // 0x2c5, the race is a replay
     bool unknown_2c6;                   // 0x2c6
     bool damage;                        // 0x2c7 (PS2 0xb07, SetDamage's), the humans take hits only while it is set
     uint rcam_index;                    // 0x2c8, SetRCamIndex's (the name is ours)
@@ -444,9 +474,10 @@ public:
     // 0x2d4, the segments of each car's circuit (the name is ours): 0x2c vectors, which the vector constructor
     // iterator constructs
     std::vector<C_racing_osegment *> osegments[0x2c];
-    C_racing_osegment current_segment;  // 0x594, GameInit's copy of the player's car's first segment (the name is ours)
-    int unknown_63c;                    // 0x63c
-    int unknown_640;                    // 0x640
+    C_racing_osegment current_segment;  // 0x594, the player's car's segment now, a copy of the circuit's (the name is ours)
+    // The segment of the car's list the copy is of, and the point of it TickSegments is at (the names are ours)
+    uint segment_index;                 // 0x63c
+    uint point_index;                   // 0x640
     S_vector unknown_644;               // 0x644, a position (the player's car's, GameInit's)
     C_actor *podium_actors[6];          // 0x650, CreatePodium's (the names are ours)
     I3D_model *podium_frames[6];             // 0x668, the models loaded for them
@@ -477,11 +508,20 @@ int __cdecl comparePos(const void *a, const void *b);
 // What the PC's racing menu and file 33 (the segments) use of racing.cpp: the car's segment from its id (PS2 name)
 uint GetSegmentIdFromCarIdG(uint car_id);
 
-// The championship's menu, with CRacing created (PS2's file isn't known, perhaps g_m_race.cpp)
+// racing_loop.cpp's (PS2's Main.cpp's): the racing's menus (g_m_race.cpp), with CRacing created
 void ExecuteRacingMenu();
-// The racing mission's (mission 6's) race, which its script starts (PS2 name, after ExecuteRacingMenu as on the PC;
-// the parameters' meaning isn't known)
-void RacingMisse06(uint a, uint b, uint c, uint d);
+// The racing's pieces (PS2 names; PlayMovie, StartPodiumCutscene and EndPodiumCutscene are the PC's own): the menu's
+// mission, the final movie, the podium's scene, the race's loop and the race with its menus
+void OpenMenuScene();
+void PlayMovie();
+void StartPodiumCutscene();
+void EndPodiumCutscene();
+void GameLoopSingle1();
+class GM_Menu;
+GM_Menu *RunRacing(uint &result);
+// The racing mission's (mission 6's) race, which its script starts: its laps, opponents, circuit and the player's car
+// (PS2 name, after ExecuteRacingMenu as on the PC)
+void RacingMisse06(uint laps, uint opponents, uint circuit, uint car_id);
 // The race's frame, which C_game::Tick calls (PS2 name; the result's meaning isn't known, the caller converts it to a
 // float as an unsigned int)
 uint RacingMisse06ExecuteLoop();
