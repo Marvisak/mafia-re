@@ -640,6 +640,11 @@ void ai_vis_logs::Tick()
     uint time = act_mission->game->game_time;
     S_vector head;
     S_vector diff;
+    ai_visual_contact con;
+    // The actor's speed, later a corpse's position: one variable, so the position stays in memory (its address goes
+    // to GetActorSpeed)
+    S_vector v;
+    I3D_COLLISION col;
     head = self->GetHeadPos();
     if (tick_time < time) {
         tick_time = time + 1000;
@@ -654,12 +659,13 @@ void ai_vis_logs::Tick()
                 continue;
             if (!act->alive) {
                 self->sensors.CancelVisualCon(act);
-                goto forget;
+                DelEntity(act, is_player);
+                continue;
             }
             diff = act->frame->GetWorldPos() - head;
             dist = diff.Magnitude() + 0.001f;
             if (self->GetVisibleRange() > dist) {
-                diff *= 1.0f / dist;
+                diff /= dist;
                 if (self->GetHeadDir().Dot(diff) > -0.26f) {
                     if (!AddEntity(act, dist, is_player))
                         self->sensors.CancelVisualCon(act);
@@ -669,41 +675,38 @@ void ai_vis_logs::Tick()
                 DelEntity(act, is_player);
             } else {
                 self->sensors.CancelVisualCon(act);
-            forget:
                 DelEntity(act, is_player);
             }
         }
     }
     for (int n = 0; n < 8; n++) {
-        ai_vis_entry &e = entries[n];
-        if (!e.actor || e.next_time >= time)
+        if (!entries[n].actor || entries[n].next_time >= time)
             continue;
-        ai_character_log *log = self->logs.GetLog(e.actor);
+        ai_character_log *log = self->logs.GetLog(entries[n].actor);
         if (log && !log->relation)
             continue;
-        C_actor *act = e.actor;
-        ai_visual_contact con;
+        C_actor *act = entries[n].actor;
         diff = act->frame->GetWorldPos() - head;
-        e.distance = diff.Magnitude();
+        entries[n].distance = diff.Magnitude();
         uint next = time + 167;
-        e.next_time = next;
+        entries[n].next_time = next;
         if (log && log->relation == LOGREL_UNKNOWN_3) {
             next += 200;
-            e.next_time = next;
+            entries[n].next_time = next;
         }
-        if (!(self->GetVisibleRange() > e.distance)) {
+        if (!(self->GetVisibleRange() > entries[n].distance)) {
             self->sensors.CancelVisualCon(act);
             continue;
         }
-        e.bone = (e.bone + 1) % 6;
-        I3D_frame *part = act->frame->FindChildFrame(VisBoneNames[e.bone], 0xffff);
+        entries[n].bone = (entries[n].bone + 1) % 6;
+        I3D_frame *part = act->frame->FindChildFrame(VisBoneNames[entries[n].bone], 0xffff);
         if (!part)
             part = act->frame;
         diff = part->GetWorldPos() - head;
-        uint bit;
+        bool visible = true;
         if (gifCollision.TestLineH(head, diff, NULL, NULL, 0xffffffff, 0x100000))
-            goto blocked;
-        if (gifCollision.FindDynamicCollsInLine(head, diff, colls, 0x348d02) > 0) {
+            visible = false;
+        else if (gifCollision.FindDynamicCollsInLine(head, diff, colls, 0x348d02) > 0) {
             for (uint j = 0; j < colls.size(); j++) {
                 C_actor *o = colls[j]->owner;
                 if (!o || o == act || (C_actor *)((C_human *)self)->car == o)
@@ -714,42 +717,42 @@ void ai_vis_logs::Tick()
                 switch (o->type) {
                 case ACTOR_CAR:
                 case ACTOR_DOOR:
-                case ACTOR_RAILWAY: {
-                    I3D_COLLISION col;
-                    if (act_mission->scene->TestColHierarchy(head, diff, o->frame, col, 0x20000, NULL, 0, NULL))
-                        goto blocked;
+                case ACTOR_RAILWAY:
+                    if (!act_mission->scene->TestColHierarchy(head, diff, o->frame, col, 0x20000, NULL, 0, NULL))
+                        continue;
+                    visible = false;
+                    break;
+                default:
+                    visible = false;
                     break;
                 }
-                default:
-                    goto blocked;
-                }
+                if (!visible)
+                    break;
             }
         }
-        bit = 1 << e.bone;
-        if (e.visible_bits & bit)
-            e.next_time += 334;
-        e.visible_bits |= bit;
-        goto weigh;
-    blocked:
-        bit = 1 << e.bone;
-        if (!e.visible_bits & bit)
-            e.next_time += 334;
-        e.visible_bits &= ~bit;
-    weigh:
+        // PS2 the same: the test takes !visible_bits, not the bit's absence
+        if (visible) {
+            if (entries[n].visible_bits & (1 << entries[n].bone))
+                entries[n].next_time += 334;
+            entries[n].visible_bits |= 1 << entries[n].bone;
+        } else {
+            if (!entries[n].visible_bits & (1 << entries[n].bone))
+                entries[n].next_time += 334;
+            entries[n].visible_bits &= ~(1 << entries[n].bone);
+        }
         con.level = 0.0f;
         for (uint k = 0; k < 6; k++) {
-            if (e.visible_bits & (1 << k))
+            if (entries[n].visible_bits & (1 << k))
                 con.level += VisBoneWeights[k];
         }
         diff = act->frame->GetWorldPos() - head;
         diff.Normalize();
-        S_vector speed;
-        act->GetActorSpeed(speed);
-        float d = e.distance;
+        act->GetActorSpeed(v);
+        float d = entries[n].distance;
         con.level = (d < 4.0f ? 2.0f - d * 0.25f : 1.0f - (d - 4.0f) * 0.01f) * con.level;
         con.level = self->GetHeadDir().Dot(diff) * con.level;
-        float v = speed.Magnitude();
-        con.level *= v < 1.0f ? v + 1.0f : v < 2.0f ? (v - 1.0f) * 0.1111f + 2.0f : 3.0f;
+        float speed = v.Magnitude();
+        con.level *= speed < 1.0f ? speed + 1.0f : speed < 2.0f ? (speed - 1.0f) * 0.1111f + 2.0f : 3.0f;
         if (con.level > 1.0f)
             con.level = 1.0f;
         else if (con.level < 0.0f)
@@ -769,16 +772,21 @@ void ai_vis_logs::Tick()
             C_actor *corpse = actors[i];
             if (!corpse || corpse->type != ACTOR_ENTITY || !corpse->dead)
                 continue;
-            S_vector pos = corpse->frame->GetWorldPos();
-            pos.y += 0.25f;
-            diff = pos - head;
+            v = corpse->frame->GetWorldPos();
+            v.y += 0.25f;
+            diff = v - head;
             float sq = diff.Square();
             if (self->GetVisibleRange() * self->GetVisibleRange() < sq)
                 continue;
+            // A normalized copy nothing reads: the test takes diff as it is (PS2 the same). VC6 drops all of the
+            // normalization but its first compare's operand, which it keeps in a double slot
+            S_vector dir = diff;
+            dir.Normalize();
             if (self->GetHeadDir().Dot(diff) < 0.18f)
                 continue;
             if (gifCollision.TestLineH(head, diff, NULL, NULL, 0xffffffff, 0x100000))
                 continue;
+            colls.clear();
             bool visible = true;
             if (gifCollision.FindDynamicCollsInLine(head, diff, colls, 0x348d02) > 0) {
                 for (uint j = 0; j < colls.size(); j++) {
@@ -789,14 +797,11 @@ void ai_vis_logs::Tick()
                     switch (o->type) {
                     case ACTOR_CAR:
                     case ACTOR_DOOR:
-                    case ACTOR_RAILWAY: {
-                        I3D_COLLISION col;
-                        if (!act_mission->scene->TestColHierarchy(head, diff, o->frame, col, 0x20000, NULL, 0,
-                                NULL))
+                    case ACTOR_RAILWAY:
+                        if (!act_mission->scene->TestColHierarchy(head, diff, o->frame, col, 0x20000, NULL, 0, NULL))
                             continue;
                         visible = false;
                         break;
-                    }
                     default:
                         visible = false;
                         break;
@@ -816,7 +821,8 @@ void ai_vis_logs::Tick()
                 self->ohrozeni_scale.rate = -0.0001f;
                 self->Event(corpse, ENTITY_EVENT_SEE_CORPSE, NULL);
             }
-            log = self->logs.GetLog(((C_human *)corpse)->killer);
+            C_actor *killer = ((C_human *)corpse)->killer;
+            log = self->logs.GetLog(killer);
             if (log && log->relation) {
                 if (time - log->seen_time < 3000 || time - log->heard_time < 2000)
                     log->provocation += 50.0f;
@@ -941,15 +947,9 @@ void C_entity::GameInit()
     unknown_10c4 = ENTITY_STATE_666;
     unknown_10c8 = 0;
     substate_locks.clear();
-    anger_scale.value = 1.0f;
-    anger_scale.rate = 0.0f;
-    anger_scale.time = 0;
-    fear_scale.value = 1.0f;
-    fear_scale.rate = 0.0f;
-    fear_scale.time = 0;
-    ohrozeni_scale.value = 1.0f;
-    ohrozeni_scale.rate = 0.0f;
-    ohrozeni_scale.time = 0;
+    anger_scale.Init();
+    fear_scale.Init();
+    ohrozeni_scale.Init();
     talkman.Init(this);
     PoseNullRotate();
     inventory.SetCanHaveBigWeapon(true, NULL);
@@ -2431,7 +2431,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                 if ((script_flags & ESCRIPTF_BLASTFIRE) && fire->target->GetCar()->GetType() == ACTOR_CAR)
                 {
                     visible_ok = true;
-                    v_2c = fire->target->GetCar()->GetTankPos();
+                    fire->target->GetCar()->GetTankPos(v_2c);
                 }
                 neck = fire->target->GetFrame()->FindChildFrame("Neck", ENUMF_ALL);
             }
@@ -4523,7 +4523,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                         if (neck)
                             diff = neck->GetWorldPos();
                         if ((script_flags & ESCRIPTF_BLASTFIRE) && car->GetType() == ACTOR_CAR)
-                            diff = car->GetTankPos();
+                            car->GetTankPos(diff);
                     }
                 }
                 if (right_hand) {
@@ -5011,7 +5011,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint unknown, uint *flag
                         if (neck)
                             diff = neck->GetWorldPos();
                         if ((script_flags & 0x200000) && target_car->GetType() == ACTOR_CAR)
-                            diff = target_car->GetTankPos();
+                            target_car->GetTankPos(diff);
                     }
                 }
                 if (p->turn_time + 250 < act_mission->GetGame()->GetGameTime())
@@ -11268,7 +11268,14 @@ void C_entity::scriptTick(uint time)
                 AIManager.wayfind.blocked_cons = &blocked_cons;
                 AIManager.wayfind.FindWaySHORTEST(pos, unknown_ef0, 0x13, true);
                 AIManager.wayfind.blocked_cons = NULL;
-                goto replan;
+                unknown_11b0 = AIManager.wayfind.GetOptimalPath();
+                if (unknown_11b0) {
+                    unknown_11b0->GetNextNormalWaypoint(pos, false);
+                    break;
+                }
+                unknown_f14 = act_mission->GetGame()->game_time + 5500;
+                Do_Breath();
+                break;
             case AIPATH_FAILED:
                 pos = frame->GetWorldPos();
                 if (unknown_11b0) {
@@ -11277,7 +11284,6 @@ void C_entity::scriptTick(uint time)
                 }
                 unknown_11b0 = 0;
                 AIManager.wayfind.FindWaySHORTEST(pos, unknown_ef0, 0x13, false);
-            replan:
                 unknown_11b0 = AIManager.wayfind.GetOptimalPath();
                 if (unknown_11b0) {
                     unknown_11b0->GetNextNormalWaypoint(pos, false);
@@ -11526,8 +11532,8 @@ void C_entity::Event(C_actor *act, uint id, void *data)
         break;
     case ENTITY_EVENT_SNIFF: {
         ai_smell_contact *con = new ai_smell_contact;
-        con->blob = (ai_blob *)data;
         con->time = act_mission->game->game_time;
+        con->blob = (ai_blob *)data;
         con->act = con->blob->actor;
         con->state = 1;
         con->level = 1.0f;
@@ -11677,7 +11683,8 @@ uint ai_action_manager::GenUID()
     return ++uid;
 }
 
-// Deletes the job and its parameters, and the path or the actors the parameters own (PS2 name)
+// Deletes the job and its parameters, and the path or the actors the parameters own (PS2 name; the cases in
+// PS2's order)
 // FUNCTION: GAME 0x524750
 void ai_action_manager::DestroyAction(ai_action *action)
 {
@@ -11700,11 +11707,11 @@ void ai_action_manager::DestroyAction(ai_action *action)
         delete params;
         break;
     }
-    case AIACTION_UNKNOWN_3:
-        delete (ai_unknown3_params *)action->params;
-        break;
     case AIACTION_TURNTO:
         delete (ai_turnto_params *)action->params;
+        break;
+    case AIACTION_UNKNOWN_3:
+        delete (ai_unknown3_params *)action->params;
         break;
     case AIACTION_FIRE:
         delete (ai_fire_params *)action->params;
@@ -11784,15 +11791,6 @@ void ai_action_manager::DestroyAction(ai_action *action)
     case AIACTION_JUMP:
         delete (ai_jump_params *)action->params;
         break;
-    case AIACTION_CORNERTAKEPOS: {
-        ai_cornertakepos_params *params = (ai_cornertakepos_params *)action->params;
-        if (params->path) {
-            params->path->Destroy();
-            delete params->path;
-        }
-        delete params;
-        break;
-    }
     case AIACTION_CORNERLOOK:
         delete (ai_corner_params *)action->params;
         break;
@@ -11802,6 +11800,15 @@ void ai_action_manager::DestroyAction(ai_action *action)
     case AIACTION_CORNERFIRE:
         delete (ai_corner_params *)action->params;
         break;
+    case AIACTION_CORNERTAKEPOS: {
+        ai_cornertakepos_params *params = (ai_cornertakepos_params *)action->params;
+        if (params->path) {
+            params->path->Destroy();
+            delete params->path;
+        }
+        delete params;
+        break;
+    }
     case AIACTION_CORNERFIGHT:
         delete (ai_cornerfight_params *)action->params;
         break;
@@ -12826,7 +12833,7 @@ ai_action *ai_action_manager::NewPoliceCall(uint unknown, uint unknown2, uint un
     action->params = params;
     params->state = 0;
     std::vector<C_game::S_Telephone> &phones = act_mission->game->telephones;
-    S_vector pos, dir;
+    S_vector pos, dir, side;
     if (phones[unknown].frame) {
         pos = phones[unknown].frame->GetWorldPos();
         dir = phones[unknown].frame->GetWorldDir();
@@ -12841,19 +12848,18 @@ ai_action *ai_action_manager::NewPoliceCall(uint unknown, uint unknown2, uint un
         params->pos = pos - dir * 1.3f;
         params->phone_pos = pos - dir * 0.7f;
         break;
-    case 1: {
-        float sx = dir.z, sy = dir.y - 0.5f, sz = -dir.x;
-        params->pos = pos - S_vector(sx, sy, sz) * 1.3f;
-        params->phone_pos = pos - S_vector(sx, sy, sz) * 0.3f;
+    case 1:
+        side = S_vector(dir.z, dir.y - 0.5f, -dir.x);
+        params->pos = pos - side * 1.3f;
+        params->phone_pos = pos - side * 0.3f;
         break;
     }
-    }
-    params->unknown_28 = unknown3;
     params->path = 0;
+    params->unknown_28 = unknown3;
     params->phone = unknown;
+    params->deadline = act_mission->GetGame()->GetGameTime() + unknown2;
     params->next_check = 0;
-    params->deadline = act_mission->game->game_time + unknown2;
-    action->unknown_10 = act_mission->game->game_time;
+    action->unknown_10 = act_mission->GetGame()->GetGameTime();
     return action;
 }
 
@@ -13235,7 +13241,11 @@ void C_entity::WeaponChoose()
                     unknown_11d4 = item->range;
                     unknown_11d8 = item->unknown_70;
                     unknown_11dc = item->accuracy;
-                    goto armed_weapon;
+                    unknown_11ec = true;
+                    unknown_11e0 = 0.0f;
+                    unknown_11e8 = 4;
+                    WeaponTimingSetup(id);
+                    goto timing;
                 }
             }
         }
@@ -13320,10 +13330,9 @@ void C_entity::WeaponChoose()
                     unknown_11d4 = item->range;
                     unknown_11d8 = item->unknown_70;
                     unknown_11dc = item->accuracy;
-armed_weapon:
-                    unknown_11e8 = 4;
-                    unknown_11e0 = 0.0f;
                     unknown_11ec = true;
+                    unknown_11e0 = 0.0f;
+                    unknown_11e8 = 4;
                     WeaponTimingSetup(id);
                     goto timing;
                 }
@@ -13395,13 +13404,13 @@ bool C_entity::WeaponChoose(uint id)
             unknown_11e4_flags = 0xf;
             DropOutItems(dropped);
             unknown_11e4 = 0;
-            uint flags = gameItemTable[items[i].id].flags;
-            unknown_11e0 = 0.0f;
-            if (flags & ITEMF_WEAPON) {
+            if (gameItemTable[items[i].id].flags & ITEMF_WEAPON) {
                 unknown_11ec = true;
+                unknown_11e0 = 0.0f;
                 unknown_11e8 = 4;
             } else {
                 unknown_11ec = false;
+                unknown_11e0 = 0.0f;
                 unknown_11e8 = 3;
             }
             WeaponTimingSetup(item_id);
@@ -13692,21 +13701,19 @@ void C_entity::StateSwitcher()
     unknown_1280 = angry ? angry->character : NULL;
     switch (unknown_f4c) {
     case 1:
-        if (fear) {
-            if (fear->fear > 1.0f) {
-                if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
-                    ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
-                else
-                    ForceAI(ENTITY_STATE_PANIC, 0, 0, 0.0f);
-                return;
-            }
-            if (fear->fear > 0.4f) {
-                if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
-                    ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
-                else
-                    ForceAI(ENTITY_STATE_PANIC, 1, 0, 0.0f);
-                return;
-            }
+        if (fear && fear->fear > 1.0f) {
+            if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
+                ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
+            else
+                ForceAI(ENTITY_STATE_PANIC, 0, 0, 0.0f);
+            return;
+        }
+        if (fear && fear->fear > 0.4f) {
+            if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
+                ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
+            else
+                ForceAI(ENTITY_STATE_PANIC, 1, 0, 0.0f);
+            return;
         }
         if (!(script_flags & 0x100000) && death && death->ohrozeni > 0.5f) {
             unknown_127c = death->character;
@@ -13714,7 +13721,7 @@ void C_entity::StateSwitcher()
                 ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
             else
                 ForceAI(ENTITY_STATE_PANIC, 0, 0, 0.0f);
-            return;
+            break;
         }
         unknown_127c = NULL;
         unknown_1280 = NULL;
@@ -13744,8 +13751,13 @@ void C_entity::StateSwitcher()
                 substate = 0;
                 lock_time = 0.0f;
                 hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
-                if (substate == 0 || substate == 5 || substate == 6 || substate == 7)
+                switch (substate) {
+                case 0:
+                case 6:
+                case 7:
+                case 5:
                     fight_modes.SetEnemy(unknown_1280);
+                }
                 ForceAI(ENTITY_STATE_FIGHT, substate, 0, lock_time);
                 return;
             }
@@ -13756,13 +13768,7 @@ void C_entity::StateSwitcher()
                     ForceAI(ENTITY_STATE_PANIC, 0, 0, 0.0f);
                 return;
             }
-            unknown_127c = NULL;
-            unknown_1280 = NULL;
-            logs.GetMaxOhrozeni();
-            ForceScript(true);
-            return;
-        }
-        if (!(script_flags & 0x100000) && death && death->ohrozeni > 0.5f) {
+        } else if (!(script_flags & 0x100000) && death && death->ohrozeni > 0.5f) {
             if (hasLockedSubstate(ENTITY_STATE_HOSTILE, &substate, &lock_time)) {
                 if (lock_time < 1000000.0f)
                     ForceAI(ENTITY_STATE_HOSTILE, substate, 0, lock_time);
@@ -13798,10 +13804,15 @@ void C_entity::StateSwitcher()
                 substate = 0;
                 lock_time = 0.0f;
                 hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
-                if (substate == 0 || substate == 5 || substate == 6 || substate == 7)
+                switch (substate) {
+                case 0:
+                case 6:
+                case 7:
+                case 5:
                     fight_modes.SetEnemy(unknown_1280);
+                }
                 ForceAI(ENTITY_STATE_FIGHT, substate, 0, lock_time);
-                return;
+                break;
             }
             if (diff < lo) {
                 if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
@@ -13843,10 +13854,15 @@ void C_entity::StateSwitcher()
                 substate = 0;
                 lock_time = 0.0f;
                 hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
-                if (substate == 0 || substate == 5 || substate == 6 || substate == 7)
+                switch (substate) {
+                case 0:
+                case 6:
+                case 7:
+                case 5:
                     fight_modes.SetEnemy(unknown_1280);
+                }
                 ForceAI(ENTITY_STATE_FIGHT, substate, 0, lock_time);
-                return;
+                break;
             }
             if (diff < lo) {
                 if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
@@ -14041,7 +14057,8 @@ int C_entity::GetSensorsSize()
 }
 
 // The senses' contacts, each with the number of its actor (-1 for none or one that is gone); a smell contact's blob
-// follows its values, a zero one where it has none (PS2 names)
+// follows its values, a zero one where it has none (PS2 names). The contacts are indexed at every use and the actor
+// read before the tests, its number from the contact again, as PS2 does
 // FUNCTION: GAME 0x529f90
 bool C_entity::SaveSensors(void **buf)
 {
@@ -14049,52 +14066,52 @@ bool C_entity::SaveSensors(void **buf)
     int i;
     for (i = 0; i < AISENSORS_CONTACTS; i++)
     {
-        ai_visual_contact &c = sensors.visual[i];
-        if (c.state && c.act && !c.act->unknown_65)
-            id = c.act->number;
+        C_actor *act = sensors.visual[i].act;
+        if (sensors.visual[i].state && act && !act->unknown_65)
+            id = sensors.visual[i].act->number;
         else
             id = -1;
         MemWrite(buf, &id, 1, 4);
-        MemWrite(buf, &c.first_time, 1, 4);
-        MemWrite(buf, &c.time, 1, 4);
-        MemWrite(buf, &c.state, 1, 4);
-        MemWrite(buf, &c.level, 1, 4);
-        MemWrite(buf, &c.level_change, 1, 4);
+        MemWrite(buf, &sensors.visual[i].first_time, 1, 4);
+        MemWrite(buf, &sensors.visual[i].time, 1, 4);
+        MemWrite(buf, &sensors.visual[i].state, 1, 4);
+        MemWrite(buf, &sensors.visual[i].level, 1, 4);
+        MemWrite(buf, &sensors.visual[i].level_change, 1, 4);
     }
     for (i = 0; i < AISENSORS_CONTACTS; i++)
     {
-        ai_sound_contact &c = sensors.sound[i];
-        if (c.id && c.act && !c.act->unknown_65)
-            id = c.act->number;
+        C_actor *act = sensors.sound[i].act;
+        if (sensors.sound[i].id && act && !act->unknown_65)
+            id = sensors.sound[i].act->number;
         else
             id = -1;
         MemWrite(buf, &id, 1, 4);
-        MemWrite(buf, &c.time, 1, 4);
-        MemWrite(buf, &c.id, 1, 4);
-        MemWrite(buf, &c.level, 1, 4);
-        MemWrite(buf, &c.level_change, 1, 4);
-        MemWrite(buf, &c.pos, 1, 12);
+        MemWrite(buf, &sensors.sound[i].time, 1, 4);
+        MemWrite(buf, &sensors.sound[i].id, 1, 4);
+        MemWrite(buf, &sensors.sound[i].level, 1, 4);
+        MemWrite(buf, &sensors.sound[i].level_change, 1, 4);
+        MemWrite(buf, &sensors.sound[i].pos, 1, 12);
     }
     for (i = 0; i < AISENSORS_CONTACTS; i++)
     {
-        ai_smell_contact &c = sensors.smell[i];
-        if (c.state && c.act && !c.act->unknown_65)
-            id = c.act->number;
+        C_actor *act = sensors.smell[i].act;
+        if (sensors.smell[i].state && act && !act->unknown_65)
+            id = sensors.smell[i].act->number;
         else
             id = -1;
         MemWrite(buf, &id, 1, 4);
-        MemWrite(buf, &c.first_time, 1, 4);
-        MemWrite(buf, &c.time, 1, 4);
-        MemWrite(buf, &c.state, 1, 4);
-        MemWrite(buf, &c.level, 1, 4);
-        MemWrite(buf, &c.level_change, 1, 4);
-        if (c.blob)
+        MemWrite(buf, &sensors.smell[i].first_time, 1, 4);
+        MemWrite(buf, &sensors.smell[i].time, 1, 4);
+        MemWrite(buf, &sensors.smell[i].state, 1, 4);
+        MemWrite(buf, &sensors.smell[i].level, 1, 4);
+        MemWrite(buf, &sensors.smell[i].level_change, 1, 4);
+        if (sensors.smell[i].blob)
         {
-            MemWrite(buf, &c.blob->pos, 1, 12);
-            MemWrite(buf, &c.blob->dir, 1, 12);
-            MemWrite(buf, &c.blob->time, 1, 4);
-            MemWrite(buf, &c.blob->flags, 1, 4);
-            id = c.blob->actor ? c.blob->actor->number : -1;
+            MemWrite(buf, &sensors.smell[i].blob->pos, 1, 12);
+            MemWrite(buf, &sensors.smell[i].blob->dir, 1, 12);
+            MemWrite(buf, &sensors.smell[i].blob->time, 1, 4);
+            MemWrite(buf, &sensors.smell[i].blob->flags, 1, 4);
+            id = sensors.smell[i].blob->actor ? sensors.smell[i].blob->actor->number : -1;
             MemWrite(buf, &id, 1, 4);
         }
         else
@@ -14112,7 +14129,8 @@ bool C_entity::SaveSensors(void **buf)
     return true;
 }
 
-// The record SaveSensors wrote: the actors by number (a contact whose actor is gone is cleared, a blob too)
+// The record SaveSensors wrote: the actors by number (a contact whose actor is gone is cleared, a blob too). The
+// contacts indexed at every use, as PS2 does; GetGame() loads the game before the number is pushed
 // FUNCTION: GAME 0x52a2b0
 bool C_entity::LoadSensors(void **buf)
 {
@@ -14120,54 +14138,51 @@ bool C_entity::LoadSensors(void **buf)
     int i;
     for (i = 0; i < AISENSORS_CONTACTS; i++)
     {
-        ai_visual_contact &c = sensors.visual[i];
         MemRead(buf, &id, 1, 4);
-        MemRead(buf, &c.first_time, 1, 4);
-        MemRead(buf, &c.time, 1, 4);
-        MemRead(buf, &c.state, 1, 4);
-        MemRead(buf, &c.level, 1, 4);
-        MemRead(buf, &c.level_change, 1, 4);
-        c.act = act_mission->game->GetActorFromGUID(id);
-        if (!c.act)
-            c.state = 0;
+        MemRead(buf, &sensors.visual[i].first_time, 1, 4);
+        MemRead(buf, &sensors.visual[i].time, 1, 4);
+        MemRead(buf, &sensors.visual[i].state, 1, 4);
+        MemRead(buf, &sensors.visual[i].level, 1, 4);
+        MemRead(buf, &sensors.visual[i].level_change, 1, 4);
+        sensors.visual[i].act = act_mission->GetGame()->GetActorFromGUID(id);
+        if (!sensors.visual[i].act)
+            sensors.visual[i].state = 0;
     }
     for (i = 0; i < AISENSORS_CONTACTS; i++)
     {
-        ai_sound_contact &c = sensors.sound[i];
         MemRead(buf, &id, 1, 4);
-        MemRead(buf, &c.time, 1, 4);
-        MemRead(buf, &c.id, 1, 4);
-        MemRead(buf, &c.level, 1, 4);
-        MemRead(buf, &c.level_change, 1, 4);
-        MemRead(buf, &c.pos, 1, 12);
-        c.act = act_mission->game->GetActorFromGUID(id);
-        if (!c.act)
-            c.id = 0;
+        MemRead(buf, &sensors.sound[i].time, 1, 4);
+        MemRead(buf, &sensors.sound[i].id, 1, 4);
+        MemRead(buf, &sensors.sound[i].level, 1, 4);
+        MemRead(buf, &sensors.sound[i].level_change, 1, 4);
+        MemRead(buf, &sensors.sound[i].pos, 1, 12);
+        sensors.sound[i].act = act_mission->GetGame()->GetActorFromGUID(id);
+        if (!sensors.sound[i].act)
+            sensors.sound[i].id = 0;
     }
     for (i = 0; i < AISENSORS_CONTACTS; i++)
     {
-        ai_smell_contact &c = sensors.smell[i];
         MemRead(buf, &id, 1, 4);
-        MemRead(buf, &c.first_time, 1, 4);
-        MemRead(buf, &c.time, 1, 4);
-        MemRead(buf, &c.state, 1, 4);
-        MemRead(buf, &c.level, 1, 4);
-        MemRead(buf, &c.level_change, 1, 4);
-        c.act = act_mission->game->GetActorFromGUID(id);
-        if (!c.act)
-            c.state = 0;
-        c.blob = new ai_blob;
-        MemRead(buf, &c.blob->pos, 1, 12);
-        MemRead(buf, &c.blob->dir, 1, 12);
-        MemRead(buf, &c.blob->time, 1, 4);
-        MemRead(buf, &c.blob->flags, 1, 4);
+        MemRead(buf, &sensors.smell[i].first_time, 1, 4);
+        MemRead(buf, &sensors.smell[i].time, 1, 4);
+        MemRead(buf, &sensors.smell[i].state, 1, 4);
+        MemRead(buf, &sensors.smell[i].level, 1, 4);
+        MemRead(buf, &sensors.smell[i].level_change, 1, 4);
+        sensors.smell[i].act = act_mission->GetGame()->GetActorFromGUID(id);
+        if (!sensors.smell[i].act)
+            sensors.smell[i].state = 0;
+        sensors.smell[i].blob = new ai_blob;
+        MemRead(buf, &sensors.smell[i].blob->pos, 1, 12);
+        MemRead(buf, &sensors.smell[i].blob->dir, 1, 12);
+        MemRead(buf, &sensors.smell[i].blob->time, 1, 4);
+        MemRead(buf, &sensors.smell[i].blob->flags, 1, 4);
         MemRead(buf, &id, 1, 4);
-        c.blob->actor = act_mission->game->GetActorFromGUID(id);
-        if (!c.blob->actor || c.blob->time == -1 || !c.act)
+        sensors.smell[i].blob->actor = act_mission->GetGame()->GetActorFromGUID(id);
+        if (!sensors.smell[i].blob->actor || sensors.smell[i].blob->time == -1 || !sensors.smell[i].act)
         {
-            delete c.blob;
-            c.blob = NULL;
-            c.state = 0;
+            delete sensors.smell[i].blob;
+            sensors.smell[i].blob = NULL;
+            sensors.smell[i].state = 0;
         }
     }
     return true;
@@ -14187,19 +14202,21 @@ int C_entity::GetLogsSize()
     return size + 0x24;
 }
 
-// The logs of the characters that are still there, each by the character's name and its values (PS2 names)
+// The logs of the characters that are still there, each by the character's name and its values (PS2 names). They are
+// counted in a register and the count copied for MemWrite (PS2 counts in the written variable itself)
 // FUNCTION: GAME 0x52a5a0
 bool C_entity::SaveLogs(void **buf)
 {
     char name[ENTITY_NAME_LEN];
     uint count = logs.logs.size();
-    uint n = 0;
+    uint num = 0;
     uint i;
     for (i = 0; i < count; i++)
     {
         if (!logs.logs[i].character->unknown_65)
-            n++;
+            num++;
     }
+    uint n = num;
     MemWrite(buf, &n, 1, 4);
     for (i = 0; i < logs.logs.size(); i++)
     {
@@ -14233,7 +14250,8 @@ bool C_entity::SaveLogs(void **buf)
     return true;
 }
 
-// The record SaveLogs wrote: the logs are cleared and read again, their characters by name
+// The record SaveLogs wrote: the logs are cleared and read again, their characters by name. The logs' own values
+// through GetLogs(): that call after the push_back leaves its insert out of line, as in the original
 // FUNCTION: GAME 0x52a880
 bool C_entity::LoadLogs(void **buf)
 {
@@ -14268,7 +14286,7 @@ bool C_entity::LoadLogs(void **buf)
         log.character = act_mission->FindActorByName(name);
         logs.logs.push_back(log);
     }
-    MemRead(buf, &logs, 8, 4);
+    MemRead(buf, GetLogs(), 8, 4);
     return true;
 }
 
@@ -14614,7 +14632,7 @@ bool C_entity::SaveActionMan(void **buf)
                 MemWrite(buf, &p->mode, 1, 4);
                 MemWrite(buf, &p->unknown_10, 1, 4);
                 MemWrite(buf, &p->flags, 1, 4);
-                MemWrite(buf, &p->path, 1, 4);
+                MemWrite(buf, &p->dist, 1, 4);
                 break;
             }
             case AIACTION_FOLLOW:
@@ -14629,8 +14647,8 @@ bool C_entity::SaveActionMan(void **buf)
             }
             case AIACTION_UNKNOWN_3:
             {
-                ai_turnto_params *p = (ai_turnto_params *)a->params;
-                sprintf(name, p->target->frame->GetName());
+                ai_unknown3_params *p = (ai_unknown3_params *)a->params;
+                sprintf(name, p->actor->frame->GetName());
                 MemWrite(buf, name, AIACTION_NAME_LEN, 1);
                 break;
             }
@@ -14651,10 +14669,9 @@ bool C_entity::SaveActionMan(void **buf)
                 break;
             }
             case AIACTION_UNKNOWN_7:
-            case AIACTION_UNKNOWN_13:
             {
-                ai_turnto_params *p = (ai_turnto_params *)a->params;
-                sprintf(name, p->target->frame->GetName());
+                ai_unknown7_params *p = (ai_unknown7_params *)a->params;
+                sprintf(name, p->door->frame->GetName());
                 MemWrite(buf, name, AIACTION_NAME_LEN, 1);
                 break;
             }
@@ -14741,6 +14758,14 @@ bool C_entity::SaveActionMan(void **buf)
             {
                 ai_freeze_params *p = (ai_freeze_params *)a->params;
                 MemWrite(buf, &p->unknown_0, 1, 4);
+                break;
+            }
+            case AIACTION_UNKNOWN_13:
+            {
+                // UNKNOWN_7's code: the original's table sends both to one copy (written in the cases' order)
+                ai_unknown13_params *p = (ai_unknown13_params *)a->params;
+                sprintf(name, p->door->frame->GetName());
+                MemWrite(buf, name, AIACTION_NAME_LEN, 1);
                 break;
             }
             case AIACTION_STEPAWAY:
@@ -14916,6 +14941,7 @@ bool C_entity::SaveActionMan(void **buf)
                 ai_followinrail_params *p = (ai_followinrail_params *)a->params;
                 int number = p->human->number;
                 MemWrite(buf, &p->pos, 1, sizeof(S_vector));
+                MemWrite(buf, &p->state, 1, 4);
                 MemWrite(buf, &number, 1, 4);
                 break;
             }
@@ -14971,7 +14997,8 @@ bool C_entity::SaveActionMan(void **buf)
 
 // The entity's jobs from the record SaveActionMan wrote: each job, with the params its type has (the actors by their
 // names or numbers, the corners by their place in the segments), goes to the jobs, the modifiers or the idles. A job
-// whose actor or corner is gone is dropped, and then all of them are (the PC always returns true).
+// whose actor or corner is gone, or of a type whose params aren't saved (MOVETOCAR, POLICEACTION and the jobs from
+// HOSTILECOVERAGE to POLICECALL), is dropped, and then all of them are (the PC always returns true).
 // FUNCTION: GAME 0x52c400
 bool C_entity::LoadActionMan(void **buf)
 {
@@ -15002,7 +15029,7 @@ bool C_entity::LoadActionMan(void **buf)
                 MemRead(buf, &p->mode, 1, 4);
                 MemRead(buf, &p->unknown_10, 1, 4);
                 MemRead(buf, &p->flags, 1, 4);
-                MemRead(buf, &p->path, 1, 4);
+                MemRead(buf, &p->dist, 1, 4);
                 a->params = p;
                 break;
             }
@@ -15022,6 +15049,7 @@ bool C_entity::LoadActionMan(void **buf)
             }
             case AIACTION_UNKNOWN_3:
             {
+                // 3, 7 and 0x13 get 4 bytes as TURNTO does (the original's allocation), the actor found by its name
                 ai_turnto_params *p = new ai_turnto_params;
                 memset(p, 0, sizeof(ai_turnto_params));
                 MemRead(buf, name, AIACTION_NAME_LEN, 1);
@@ -15056,7 +15084,6 @@ bool C_entity::LoadActionMan(void **buf)
                 break;
             }
             case AIACTION_UNKNOWN_7:
-            case AIACTION_UNKNOWN_13:
             {
                 ai_turnto_params *p = new ai_turnto_params;
                 memset(p, 0, sizeof(ai_turnto_params));
@@ -15131,6 +15158,14 @@ bool C_entity::LoadActionMan(void **buf)
                 a->params = p;
                 break;
             }
+            case AIACTION_UNLINK:
+            {
+                ai_unlink_params *p = new ai_unlink_params;
+                memset(p, 0, sizeof(ai_unlink_params));
+                MemRead(buf, &p->unknown_0, 1, 4);
+                a->params = p;
+                break;
+            }
             case AIACTION_RUNCLOSERTO:
             {
                 ai_runcloserto_params *p = new ai_runcloserto_params;
@@ -15155,6 +15190,26 @@ bool C_entity::LoadActionMan(void **buf)
                 MemRead(buf, &p->unknown_4, 1, 4);
                 MemRead(buf, &p->unknown_8, 1, 4);
                 a->params = p;
+                break;
+            }
+            case AIACTION_FREEZE:
+            {
+                ai_freeze_params *p = new ai_freeze_params;
+                memset(p, 0, sizeof(ai_freeze_params));
+                MemRead(buf, &p->unknown_0, 1, 4);
+                a->params = p;
+                break;
+            }
+            case AIACTION_UNKNOWN_13:
+            {
+                // UNKNOWN_7's code: the original's table sends both to one copy (written in the cases' order)
+                ai_turnto_params *p = new ai_turnto_params;
+                memset(p, 0, sizeof(ai_turnto_params));
+                MemRead(buf, name, AIACTION_NAME_LEN, 1);
+                p->target = act_mission->FindActorByName(name);
+                a->params = p;
+                if (!p->target)
+                    ok = false;
                 break;
             }
             case AIACTION_STEPAWAY:
@@ -15183,13 +15238,11 @@ bool C_entity::LoadActionMan(void **buf)
                 a->params = p;
                 break;
             }
-            case AIACTION_UNLINK:
-            case AIACTION_FREEZE:
             case AIACTION_JUMP:
             {
-                ai_unlink_params *p = new ai_unlink_params;
-                memset(p, 0, sizeof(ai_unlink_params));
-                MemRead(buf, &p->unknown_0, 1, 4);
+                ai_jump_params *p = new ai_jump_params;
+                memset(p, 0, sizeof(ai_jump_params));
+                MemRead(buf, &p->flags, 1, 4);
                 a->params = p;
                 break;
             }
@@ -15459,7 +15512,6 @@ bool C_entity::LoadActionMan(void **buf)
             case AIACTION_UNKNOWN_4:
             case AIACTION_UNKNOWN_E:
             case AIACTION_UNKNOWN_F:
-            case AIACTION_MOVETOCAR:
                 break;
             default:
                 ok = false;
@@ -15552,7 +15604,7 @@ bool C_entity::isInEntityFireArea(C_entity *entity, C_actor *act, ai_fire_area *
     S_vector dir = diff;
     float len = diff.Magnitude() + 0.00001f;
     if (!(len > area->range)) {
-        dir *= 1.0f / len;
+        dir /= len;
         S_vector to_act = act->frame->GetWorldPos() - entity->frame->GetWorldPos();
         S_vector to_dir = to_act;
         to_dir.Normalize();
@@ -15582,7 +15634,7 @@ bool C_entity::isInPlayerFireArea(C_player *player, ai_fire_area *area)
         S_vector dir = diff;
         float len = diff.Magnitude() + 0.00001f;
         if (!(len > area->range)) {
-            dir *= 1.0f / len;
+            dir /= len;
             // The way the player faces along the ground, tilted as the weapon is
             S_vector shot_dir = player->frame->GetWorldDir();
             shot_dir.y = player->weapon_model->GetWorldDir().y;
@@ -15683,9 +15735,9 @@ void C_entity::BewareCrossFire(uint time)
         ai_character_log *log = &logs.logs[i];
         if (!log->contact_time)
             continue;
-        int type = log->character->type;
-        uint shot = log->shot_time;
         uint seen = log->armed_time;
+        uint shot = log->shot_time;
+        int type = log->character->type;
         if (type == ACTOR_PLAYER || type == ACTOR_ENTITY) {
             if (((C_human *)log->character)->strike_time > shot)
                 shot = ((C_human *)log->character)->strike_time;
@@ -15701,7 +15753,7 @@ void C_entity::BewareCrossFire(uint time)
         case ACTOR_ENTITY: {
             if (log->relation == LOGREL_ENEMY)
                 continue;
-            C_actor *target = GetTarget();
+            C_actor *target = ((C_entity *)log->character)->GetTarget();
             if (!target)
                 continue;
             C_entity *other = (C_entity *)log->character;
@@ -15855,15 +15907,16 @@ void ai_fight_modes::Invalidate()
     next_time = 0;
 }
 
+// One mode's look each 500 ms (all six when next_time is 0): its priority by its conditions, then its score from the
+// situation; the best score is the mode. The mode is indexed by cycle at every use, as PS2 does
 // FUNCTION: GAME 0x52ec00
 void ai_fight_modes::Tick(float *situation)
 {
-    uint repeat = 0;
     float best = -1000.0f;
+    uint repeat = 0;
     if (!owner->WeaponIsArmed()) {
-        uint old = mode;
+        prev_mode = mode;
         mode = FIGHTMODE_NORMAL;
-        prev_mode = old;
         return;
     }
     float ready = owner->WeaponGetReady();
@@ -15876,13 +15929,13 @@ void ai_fight_modes::Tick(float *situation)
             next_time = now + 500;
             switch (cycle) {
             case FIGHTMODE_NORMAL:
-                modes[FIGHTMODE_NORMAL].priority = 1.0f;
+                modes[cycle].priority = 1.0f;
                 break;
             case FIGHTMODE_CROUCH:
-                modes[FIGHTMODE_CROUCH].priority = ready + 1.0f;
+                modes[cycle].priority = ready + 1.0f;
                 break;
             case FIGHTMODE_CORNER: {
-                modes[FIGHTMODE_CORNER].priority = 0.0f;
+                modes[cycle].priority = 0.0f;
                 S_vector from = owner->frame->GetWorldPos();
                 S_vector to = enemy->frame->GetWorldPos();
                 if ((from - to).Square() < 16.0f) {
@@ -15896,39 +15949,38 @@ void ai_fight_modes::Tick(float *situation)
                 break;
             }
             case FIGHTMODE_UNKNOWN_3:
-                modes[FIGHTMODE_UNKNOWN_3].priority = 0.0f;
+                modes[cycle].priority = 0.0f;
                 break;
             case FIGHTMODE_UNKNOWN_4:
-                modes[FIGHTMODE_UNKNOWN_4].priority = 0.0f;
+                modes[cycle].priority = 0.0f;
                 break;
             case FIGHTMODE_NONE:
-                modes[FIGHTMODE_NONE].priority = 0.1f;
+                modes[cycle].priority = 0.1f;
                 break;
             }
-            ai_fight_mode &m = modes[cycle];
-            float since = (act_mission->game->game_time - m.last_time) * 0.0001f;
+            float since = (act_mission->game->game_time - modes[cycle].last_time) / 10000.0f;
             if (since > 1.0f)
                 since = 1.0f;
             else if (since < 0.0f)
                 since = 0.0f;
-            float fresh = 1.0f - (act_mission->game->game_time - m.preffer_time) * 0.0001f;
+            float fresh = 1.0f - (act_mission->game->game_time - modes[cycle].preffer_time) / 10000.0f;
             if (fresh > 1.0f)
                 fresh = 1.0f;
             else if (fresh < 0.0f)
                 fresh = 0.0f;
-            m.priority = (fresh * m.preffer + 1.0f) * m.priority;
-            if (m.priority > 0.0001f) {
-                m.score = situation[0] * m.weight[0];
-                m.score += m.weight[1] * situation[1];
-                m.score += m.weight[2] * situation[2];
-                m.score += m.weight[3] * situation[3];
-                m.score = since * m.priority * m.score;
+            modes[cycle].priority = (fresh * modes[cycle].preffer + 1.0f) * modes[cycle].priority;
+            if (modes[cycle].priority > 0.0001f) {
+                modes[cycle].score = situation[0] * modes[cycle].weight[0];
+                modes[cycle].score += situation[1] * modes[cycle].weight[1];
+                modes[cycle].score += situation[2] * modes[cycle].weight[2];
+                modes[cycle].score += situation[3] * modes[cycle].weight[3];
+                modes[cycle].score = (since * modes[cycle].priority) * modes[cycle].score;
             } else {
-                m.score = 0.0f;
+                modes[cycle].score = 0.0f;
             }
-            m.score = m.score - m.hit_stat;
-            if (m.score < 0.0f)
-                m.score = 0.0f;
+            modes[cycle].score = modes[cycle].score - modes[cycle].hit_stat;
+            if (modes[cycle].score < 0.0f)
+                modes[cycle].score = 0.0f;
         }
         if (repeat <= 0)
             break;
@@ -15957,6 +16009,8 @@ void ai_fight_modes::Hit(float amount, bool decrease)
         modes[mode].hit_stat += amount * modes[mode].hit_weight * 0.01f;
 }
 
+// Starts the chosen mode's fight against the enemy, unless the base job fights him that way already; FIGHTMODE_NONE
+// clears the jobs and the hits and raises the anger for ten seconds (PS2 computes the rate from the time)
 // FUNCTION: GAME 0x52f0b0
 void ai_fight_modes::Select()
 {
@@ -15970,7 +16024,11 @@ void ai_fight_modes::Select()
     case FIGHTMODE_NORMAL: {
         if (job && job->type == AIACTION_NORMALFIGHT && (C_actor *)((ai_normal_fight_params *)job->params)->target == act)
             return;
-        ai_action *fight = actions->NewNormalFight(act, ent, ent->WeaponIsArmed() ? 5.0f : 2.0f, 3, 0);
+        ai_action *fight;
+        if (ent->WeaponIsArmed())
+            fight = actions->NewNormalFight(act, ent, 5.0f, 3, 0);
+        else
+            fight = actions->NewNormalFight(act, ent, 2.0f, 3, 0);
         owner->action_manager.NewJob(fight);
         owner->action_manager.AddModifier(owner->action_manager.NewCarJump(1, fight->uid));
         break;
@@ -16000,9 +16058,10 @@ void ai_fight_modes::Select()
             modes[i].hit_stat = 0.0f;
         PrefferMode(FIGHTMODE_CROUCH, 10.0f);
         PrefferMode(FIGHTMODE_CORNER, -10.0f);
-        owner->anger_scale.time = 10000;
-        owner->anger_scale.value = 2.0f;
-        owner->anger_scale.rate = -0.0001f;
+        ai_modifier &anger = owner->anger_scale;
+        anger.time = 10000;
+        anger.value = 2.0f;
+        anger.rate = -1.0f / anger.time;
         break;
     }
 }
@@ -16103,6 +16162,9 @@ void ai_talkman::Tick()
     }
 }
 
+// A slot for the line: the one that has the type already (only with SAYF_FORCE, or SAYF_FREE where it isn't active),
+// else a free one, else the one of the lowest priority if the voice's own is no lower. A slot that keeps its type
+// keeps its priority unset (PS2 sets 0); the stores in PS2's order
 // FUNCTION: GAME 0x52f4c0
 void ai_talkman::Say(uint type, uint delay, uint delay_range, uint first_delay, uint first_delay_range,
     uint probability, uint flags)
@@ -16111,18 +16173,17 @@ void ai_talkman::Say(uint type, uint delay, uint delay_range, uint first_delay, 
     uint i;
     uint slot;
     int priority;
+    uint voice;
     for (i = 0; i < 4; i++) {
         if (type == slots[i].type) {
             slots[i].flags |= TALKF_SAID;
             if (slots[i].flags & TALKF_UNKNOWN_20)
                 slots[i].flags &= ~(TALKF_UNKNOWN_20 | TALKF_ONCE);
             if (flags & SAYF_FORCE) {
-                priority = flags;
                 slot = i;
                 goto fill;
             }
             if (flags & SAYF_FREE && !(slots[i].flags & TALKF_ACTIVE)) {
-                priority = flags;
                 slot = i;
                 goto fill;
             }
@@ -16131,7 +16192,6 @@ void ai_talkman::Say(uint type, uint delay, uint delay_range, uint first_delay, 
     }
     for (i = 0; i < 4; i++) {
         if (!(slots[i].flags & TALKF_ACTIVE)) {
-            priority = flags;
             slot = i;
             goto fill;
         }
@@ -16140,15 +16200,16 @@ void ai_talkman::Say(uint type, uint delay, uint delay_range, uint first_delay, 
             slot = i;
         }
     }
-    if (type - 2 < numOfGameVoices)
-        priority = gameVoices[type - 2].priority;
-    else
+    voice = type - 2;
+    if (voice >= numOfGameVoices)
         priority = -1;
+    else
+        priority = gameVoices[voice].priority;
     if (low_priority > priority)
         return;
 fill:
-    slots[slot].delay_range = delay_range;
     slots[slot].delay = delay;
+    slots[slot].delay_range = delay_range;
     uint wait;
     if (flags & SAYF_RANDOM_DELAY)
         wait = first_delay + rnd(first_delay_range) + first_delay_range * 2;
@@ -16156,12 +16217,12 @@ fill:
         wait = first_delay;
     slots[slot].next_time = act_mission->game->game_time + wait;
     if (flags & SAYF_ONCE)
-        slots[slot].flags = 0xb;
+        slots[slot].flags = TALKF_SAID | TALKF_ONCE | TALKF_ACTIVE;
     else
-        slots[slot].flags = 9;
+        slots[slot].flags = TALKF_SAID | TALKF_ACTIVE;
     slots[slot].type = type;
-    slots[slot].probability = probability;
     slots[slot].priority = priority;
+    slots[slot].probability = probability;
 }
 
 // FUNCTION: GAME 0x52f600

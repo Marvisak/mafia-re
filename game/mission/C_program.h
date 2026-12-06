@@ -886,4 +886,4 @@ void UnloadPatchFiles();
 // ?_Construct@std@@YIXPAUS_driver_man@C_game@@ABU23@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@UG_DabingMorphObj@@V?$allocator@UG_DabingMorphObj@@@std@@@std@@IAEXPAUG_DabingMorphObj@@IABU3@@Z
+// ?_Ufill@?$vector@US_GameItem@@V?$allocator@US_GameItem@@@std@@@std@@IAEXPAUS_GameItem@@IABU3@@Z

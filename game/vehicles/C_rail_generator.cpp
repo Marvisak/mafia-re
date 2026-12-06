@@ -244,9 +244,7 @@ void C_rail_generator::GameInit()
                 if (best_len < 6.0f && angle > -.5f && angle < .5f)
                 {
                     best->flags |= WEBF_UNKNOWN_800;
-                    S_rail_semaphore *sema = new S_rail_semaphore;
-                    sema->crossing = crossing;
-                    sema->node = best;
+                    S_rail_semaphore *sema = new S_rail_semaphore(crossing, best);
                     C_railway::semaphores.push_back(sema);
                 }
             }

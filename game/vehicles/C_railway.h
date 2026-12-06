@@ -7,6 +7,7 @@
 class C_animations_machine_de_luxe;
 class C_railway;
 class C_web_node;
+class C_web_path;
 class C_car;
 struct S_road_crossing;
 
@@ -296,6 +297,8 @@ struct S_rail_semaphore
 {
     S_road_crossing *crossing;          // 0x0
     C_web_node *node;                   // 0x4
+
+    S_rail_semaphore(S_road_crossing *crossing, C_web_node *node) : crossing(crossing), node(node) {}
 };
 
 // A node the rail vehicles have stopped at (PS2 S_shedule_item), 8 bytes: when, in ms (timeGetTime; the names are
@@ -326,7 +329,9 @@ struct S_shedule_item
 #define RLW_NO_DRIVER 11
 #define RLW_FOLLOW 12
 
-// C_railway::unknown_e4 (the names are ours, by AI's use)
+// C_railway::unknown_e4 (the names are ours, by AI's use; RLWF_NODE, which Place sets when the vehicle has
+// reached its node, is a guess)
+#define RLWF_NODE 1
 #define RLWF_BLOCKED 2
 #define RLWF_STOP 4
 
@@ -380,8 +385,8 @@ public:
     bool GetEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *wagon);
     // Counts lock_count up (PS2 name), which Unlock counts down
     void Lock();
-    // The path's nodes (PS2 name; PS2's takes a bool and has a copy of its own)
-    inline C_web_node *GetCheckpoints();
+    // The web of the paths (PS2 name; PS2's takes a bool, for its second web, and has a copy of its own)
+    inline C_web_path *GetCheckpoints();
 
     // The file's other functions (PS2 names and parameters, by value where the PC's frames show it; the parameters'
     // names are ours)
@@ -398,7 +403,7 @@ public:
     S_vector FindBackPos(S_vector pos, float dist, int *index);
     void SpringProcess(uint time, int index, S_vector *out, S_vector *dir, S_vector p1, S_vector p2);
     // Sets visibility from the player's distance (PS2 name; inline on the PC, AI's)
-    void CheckDistance(S_vector pos);
+    void CheckDistance(S_vector &pos);
     // The curve of spheres of the stretch ahead (PS2 name and parameter; the gif::vector is a std::vector here)
     void FillCurve(std::vector<g_collision::gcol_CurveSphereStruct> *curve);
     // Whether the vehicle has to brake: a car or pedestrian meets its curve (PS2 name)
@@ -428,6 +433,8 @@ public:
     // on the same rails, and the stop behind it closer than 40 m
     void FindVehicleAhead();
     void StopBehindVehicleAhead();
+    // Shows the vehicle (PS2 name; inline on the PC, Update's)
+    inline void InRangeActivate();
     // Copy count elements of size bytes between the saved game's record and memory, and move the record's pointer past
     // them (PS2 names): the linker folded the PC's copies with ai_follow_manager's
     void MemWrite(void **buf, void *src, uint count, uint size);
@@ -566,3 +573,13 @@ public:
 
 // SYNTHETIC: GAME 0x486740
 // C_railway::`scalar deleting destructor'
+
+// S_RailSeats::FindFreeSeat's running counter, a function static (the name is ours): VC6's PDB names it plainly, so
+// the marker is by name
+// GLOBAL: GAME 0x63d7e8
+// counter
+
+// The guard the destructors of C_railway's static vectors (shedule_table, semaphores, rlws) test and set, a bit each
+// (the file's own unknown_63d7d8 has none), as our PDB names it: the name holds while no other file has a $S77
+// GLOBAL: GAME 0x63d7c4
+// $S77

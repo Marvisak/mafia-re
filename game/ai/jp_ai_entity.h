@@ -542,7 +542,7 @@ struct ai_normal_fight_params           // AIACTION_NORMALFIGHT, 0x58 bytes (the
 struct ai_barricadefight_params         // AIACTION_BARRICADEFIGHT, 0x1c bytes
 {
     S_vector pos;                       // 0x0, the barricade's place, where the fight starts when the target comes within radius
-    int unknown_c;                      // 0xc
+    float unknown_c;                    // 0xc
     float radius;                       // 0x10
     int state;                          // 0x14, BARRICADEFIGHT_STATE_*
     C_human *target;                    // 0x18
@@ -638,7 +638,7 @@ struct ai_kickdriver_params             // AIACTION_KICKDRIVER, 0x28 bytes
 
 struct ai_carjump_params                // AIACTION_CARJUMP, 0x10 bytes
 {
-    uchar unknown_0;                    // 0x0, bit 0: the jump was asked for (the original sets it before the New call)
+    uint unknown_0;                     // 0x0, bit 0: the jump was asked for (the original sets it before the New call)
     uint unknown_4;                     // 0x4, the game's time of the last look for a car
     int unknown_8;                      // 0x8
     int unknown_c;                      // 0xc
@@ -829,6 +829,14 @@ struct ai_modifier
     float GetValue()
     {
         return value;
+    }
+
+    // Back to 1, unchanging (the name is ours)
+    void Init()
+    {
+        value = 1.0f;
+        rate = 0.0f;
+        time = 0;
     }
 
     // Adds the rate for the time that passed, as much as is left (PS2 name; PS2 has it out of line, the PC's copy is

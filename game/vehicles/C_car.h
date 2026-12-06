@@ -617,10 +617,9 @@ public:
     const S_vector &GetAIPos(bool b);
     // The tank's place in the world (the name is ours): the AI's actionTick reads it for a burning car
     // FUNCTION: GAME 0x51ad30
-    S_vector GetTankPos() const
+    void GetTankPos(S_vector &pos) const
     {
-        S_vector pos = tank_pos * model_matrix;
-        return pos;
+        pos = tank_pos * model_matrix;
     }
     // Keeps the humans from getting in or out (PS2 name)
     void SetEnterProtect(bool protect);
@@ -871,7 +870,7 @@ public:
 // ?size@?$vector@US_CARINIT_CAR@@V?$allocator@US_CARINIT_CAR@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x42cff0
-// ?insert@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@QAEPAUS_AXLE@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_EXHAUST@@V?$allocator@US_EXHAUST@@@std@@@std@@QAEPAUS_EXHAUST@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x42db00
 // ?insert@?$vector@US_INPOINT@C_car@@V?$allocator@US_INPOINT@C_car@@@std@@@std@@QAEXPAUS_INPOINT@C_car@@IABU34@@Z

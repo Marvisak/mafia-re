@@ -135,9 +135,9 @@
 0x00409210  100.00%   C_actor::GetMaterialID
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
-0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
-0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
-0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
+0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
+0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
+0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
 0x00409360  100.00%   $CRT_CPP_Initializer(9)
 0x00409380  100.00%   $E49(1)
 0x00409390  100.00%   C_airplane::C_airplane
@@ -698,7 +698,7 @@
 0x00448680  100.00%   C_ParticleEmitter::Init
 0x00448710  100.00%   C_ParticleEmitter::CreateParticle
 0x00448960  100.00%   C_ParticleEmitter::Tick
-0x00448cc0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(unsigned int *, unsigned int, unsigned int const &)
+0x00448cc0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class G_Inventory **, unsigned int, class G_Inventory *const &)
 0x00448ed0  100.00%   $CRT_CPP_Initializer(40)
 0x00448ef0  100.00%   $E19(1)
 0x00448f00  100.00%   $CRT_CPP_Initializer(41)
@@ -1166,14 +1166,14 @@
 0x004822b0  100.00%   C_racing::GetSegmentIdFromCarId
 0x004822c0  100.00%   C_racing::NextSegment
 0x00482460  100.00%   C_racing::GetSegmentTotalTime
-0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(unsigned char **, unsigned char *const &)
+0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_actor **, class C_actor *const &)
 0x00482660  100.00%   $CRT_CPP_Initializer(67)
 0x00482680  100.00%   $E18(4)
 0x00482690  100.00%   $CRT_CPP_Initializer(68)
 0x004826b0  100.00%   $E18(5)
-0x004826c0  96.36%    S_RailSeats::FindFreeSeat
+0x004826c0  100.00%   S_RailSeats::FindFreeSeat
 0x00482810  100.00%   S_RailSeats::NumFreeSeats
-0x00482850  90.12%    S_RailSeats::GetSeatPos
+0x00482850  98.11%    S_RailSeats::GetSeatPos
 0x00482a70  100.00%   S_RailSeats::GetSeatDir
 0x00482ae0  100.00%*  S_RailSeats::EmptySeat
 0x00482b70  100.00%*  S_RailSeats::ReserveSeat
@@ -1184,34 +1184,34 @@
 0x00483290  100.00%   S_RailSeats::Destroy
 0x004832e0  100.00%   S_rail_human::S_rail_human
 0x00483310  100.00%   S_rail_human::RotateTo
-0x00483580  54.73%    S_rail_human::MoveTo
+0x00483580  99.01%    S_rail_human::MoveTo
 0x004841a0  100.00%   S_rail_human::SetAnim
 0x00484230  100.00%   S_rail_human::Kill
 0x004842d0  100.00%   S_rail_human::CreateColl
 0x00484430  100.00%   S_rail_human::UpdateColl
 0x00484500  100.00%   S_rail_human::Done
 0x00484550  100.00%   S_rail_human::DoPanic
-0x004845f0  78.50%    C_railway::trafficAI
+0x004845f0  97.61%    C_railway::trafficAI
 0x004862b0  100.00%   S_rail_human::IsWoman
 0x00486320  100.00%   C_railway::WantLeave
 0x00486380  100.00%   C_railway::WantEnter
 0x004863d0  100.00%   $CRT_CPP_Initializer(69)
-0x004863e0  77.78%    $CRT_CPP_Initializer(70)
+0x004863e0  100.00%   $CRT_CPP_Initializer(70)
 0x00486400  100.00%   $E72(2)
-0x00486410  77.78%    $E71(1)
+0x00486410  100.00%   $E71(1)
 0x00486430  100.00%   $CRT_CPP_Initializer(71)
 0x00486440  100.00%   $CRT_CPP_Initializer(72)
 0x00486460  100.00%   $E78(1)
-0x00486470  87.50%    $E76(2)
+0x00486470  100.00%   $E76(2)
 0x004864b0  100.00%   $CRT_CPP_Initializer(73)
 0x004864c0  100.00%   $CRT_CPP_Initializer(74)
 0x004864e0  100.00%   $E83(2)
-0x004864f0  87.50%    $E82(1)
+0x004864f0  100.00%   $E82(1)
 0x00486530  100.00%   $CRT_CPP_Initializer(75)
 0x00486540  100.00%   $CRT_CPP_Initializer(76)
 0x00486560  100.00%   $E88(1)
-0x00486570  87.50%    $E87(1)
-0x004865b0  91.97%    C_railway::C_railway
+0x00486570  100.00%   $E87(1)
+0x004865b0  100.00%   C_railway::C_railway
 0x00486740  100.00%   C_railway::`scalar deleting destructor'
 0x00486760  100.00%   C_railway::~C_railway
 0x004868c0  100.00%   C_railway::Init
@@ -1219,28 +1219,28 @@
 0x00486920  100.00%   C_railway::SaveData
 0x00486a20  100.00%   C_railway::LoadData
 0x00486c30  100.00%   C_railway::CreateBackVector
-0x00486db0  66.54%    C_railway::CreateForwardVector
+0x00486db0  93.68%    C_railway::CreateForwardVector
 0x00487120  63.42%    C_railway::IsSemaPoint
-0x00487510  88.00%    C_railway::MustStop
+0x00487510  100.00%   C_railway::MustStop
 0x004877a0  51.73%    C_railway::FindBackPos
 0x00487d30  100.00%   C_railway::SpringProcess
-0x00488140  88.94%    C_railway::AI
-0x004894d0  88.01%    C_railway::Update
-0x0048a390  63.74%    C_railway::GameInit
-0x0048cfa0  99.25%    C_railway::GameDone
-0x0048d530  56.45%    C_railway::Collision
-0x0048d890  65.46%    C_railway::IsPossibleColl
-0x0048dfd0  46.23%    C_railway::FillCurve
-0x0048e780  57.09%    C_railway::PreduceMovement
-0x0048f860  86.15%    C_railway::Place
-0x00490140  71.31%    C_railway::Collide
-0x00490b40  61.06%    C_railway::Hit
-0x004914c0  38.87%    C_railway::GetSafeSpeed
+0x00488140  99.31%    C_railway::AI
+0x004894d0  97.90%    C_railway::Update
+0x0048a390  76.66%    C_railway::GameInit
+0x0048cfa0  100.00%   C_railway::GameDone
+0x0048d530  100.00%   C_railway::Collision
+0x0048d890  100.00%*  C_railway::IsPossibleColl
+0x0048dfd0  85.34%    C_railway::FillCurve
+0x0048e780  59.52%    C_railway::PreduceMovement
+0x0048f860  100.00%*  C_railway::Place
+0x00490140  76.01%    C_railway::Collide
+0x00490b40  63.27%    C_railway::Hit
+0x004914c0  85.27%    C_railway::GetSafeSpeed
 0x004928e0  100.00%   C_railway::AddPerson
 0x00492cc0  100.00%   C_railway::RemovePerson
 0x00492d60  100.00%   C_railway::GetNearestVagon
-0x00492e00  75.91%    C_railway::Enumerate
-0x00493a00  90.21%    cbEnumDummies
+0x00492e00  78.38%    C_railway::Enumerate
+0x00493a00  92.29%    cbEnumDummies
 0x00494590  100.00%   cbEnumDummiesVagons
 0x004947d0  98.82%    cbEnumLights
 0x00494cc0  100.00%   cbEnumDestroy
@@ -1252,11 +1252,11 @@
 0x00495160  100.00%   C_railway::AddInnerEntries
 0x004951c0  100.00%   C_railway::RemoveOuterEntries
 0x00495220  100.00%   C_railway::RemoveInnerEntries
-0x00495280  59.21%    C_railway::GetOuterEntry(class C_actor *, struct S_vector *, struct S_vector *, unsigned int *)
-0x00495780  57.75%    C_railway::GetOuterEntry(unsigned int, unsigned int, struct S_vector *, struct S_vector *)
+0x00495280  61.30%    C_railway::GetOuterEntry(class C_actor *, struct S_vector *, struct S_vector *, unsigned int *)
+0x00495780  62.18%    C_railway::GetOuterEntry(unsigned int, unsigned int, struct S_vector *, struct S_vector *)
 0x00495ab0  100.00%   C_railway::GetInnerEntry(class C_actor *, struct S_vector *, struct S_vector *, unsigned int *)
 0x00495d30  100.00%   C_railway::GetEntry
-0x00495d70  58.31%    C_railway::GetOuterEntry(struct S_vector, struct S_vector *, struct S_vector *, unsigned int *)
+0x00495d70  60.41%    C_railway::GetOuterEntry(struct S_vector, struct S_vector *, struct S_vector *, unsigned int *)
 0x00496200  100.00%   C_railway::GetInnerEntry(struct S_vector, struct S_vector *, struct S_vector *, unsigned int *)
 0x00496400  100.00%   C_railway::ExportEntries
 0x00496800  100.00%   rail_doors::Open
@@ -1276,16 +1276,16 @@
 0x00496e10  100.00%   C_railway::GetVagon
 0x00496e40  100.00%   C_railway::SaveGameGetSize
 0x00496e50  100.00%   C_railway::SaveGameSave
-0x00496f80  73.33%    C_railway::SaveGameLoad
-0x00497710  33.33%    g_collision::TestSphereCurve
+0x00496f80  97.79%    C_railway::SaveGameLoad
+0x00497710  100.00%   g_collision::TestSphereCurve
 0x00497980  100.00%   C_railway::Lock
 0x00497990  100.00%   C_railway::Unlock
 0x004979b0  100.00%   C_railway::IsOnSchedule
-0x00497c00  83.15%    C_railway::DoPanic
+0x00497c00  100.00%   C_railway::DoPanic
 0x00497c90  100.00%   C_railway::SetRLWState
-0x00497cc0  24.53%    C_railway::DoBrousicka
+0x00497cc0  93.31%    C_railway::DoBrousicka
 0x00498060  100.00%   C_railway::ChangeState
-0x00498180  81.92%    C_railway::GetBoundPoints2D
+0x00498180  100.00%   C_railway::GetBoundPoints2D
 0x00498790  100.00%   C_railway::FindVehicleAhead
 0x00498910  100.00%   C_railway::StopBehindVehicleAhead
 0x004989a0  100.00%   C_railway::SetRainDummy
@@ -1297,7 +1297,7 @@
 0x00498f60  100.00%   std::vector<blocked_con,std::allocator<blocked_con> >::_Ucopy
 0x00498fb0  100.00%   std::vector<S_rail_light,std::allocator<S_rail_light> >::_Ucopy
 0x00498ff0  100.00%   std::vector<S_rail_light,std::allocator<S_rail_light> >::_Ufill
-0x00499020  100.00%   std::copy(struct S_rail_light *, struct S_rail_light *, struct S_rail_light *)
+0x00499020  100.00%   std::copy(struct S_sound_group *, struct S_sound_group *, struct S_sound_group *)
 0x00499050  100.00%   std::_Construct(class I3D_frame **, class I3D_frame *const &)
 0x00499060  100.00%   $CRT_CPP_Initializer(77)
 0x00499080  100.00%   $E107
@@ -1927,13 +1927,13 @@
 0x00506340  100.00%   ai_vis_logs::Init
 0x00506390  100.00%   ai_vis_logs::AddEntity
 0x00506440  100.00%   ai_vis_logs::DelEntity
-0x005064a0  69.01%    ai_vis_logs::Tick
+0x005064a0  99.03%    ai_vis_logs::Tick
 0x005071a0  100.00%   C_entity::C_entity
 0x005072f0  100.00%   C_entity::`scalar deleting destructor'
 0x00507310  100.00%   C_entity::~C_entity
 0x00507470  100.00%   C_entity::Init
 0x00507490  100.00%   C_entity::DuplicateFrom
-0x005074d0  98.39%    C_entity::GameInit
+0x005074d0  99.00%    C_entity::GameInit
 0x00507b50  100.00%   C_entity::Reset
 0x00507c80  100.00%   C_entity::ResetState
 0x00507d10  100.00%   C_entity::unknown_507d10
@@ -1944,12 +1944,12 @@
 0x00507ed0  92.55%    C_entity::Hit
 0x005080e0  100.00%   C_entity::cbHitInfo
 0x00508150  57.88%    C_entity::AI
-0x0050a2c0  31.03%    C_entity::actionTick
+0x0050a2c0  31.00%    C_entity::actionTick
 0x0051ac60  100.00%   S_vector2::Square
 0x0051ac80  100.00%   UpCross
 0x0051acd0  100.00%   CrossUp
 0x0051ad20  100.00%   S_vector::Zero
-0x0051ad30  58.54%    C_car::GetTankPos
+0x0051ad30  100.00%   C_car::GetTankPos
 0x0051ad70  100.00%   C_railway::SetSalinaVKine
 0x0051ad80  100.00%   C_shvestky::SetUnknown38
 0x0051ad90  100.00%   C_game::GetActiveActors
@@ -1981,7 +1981,7 @@
 0x0051fda0  57.22%    C_entity::Process
 0x00523370  missing   Unknown FUNCTION
 0x00523390  missing   Unknown FUNCTION
-0x00523540  86.75%    C_entity::scriptTick
+0x00523540  100.00%   C_entity::scriptTick
 0x00523c10  100.00%   C_entity::GetVisibleRange
 0x00523c30  100.00%   C_entity::GetHearQuality
 0x00523c40  100.00%   C_entity::GetHeadDir
@@ -1991,10 +1991,10 @@
 0x00523ed0  100.00%   C_entity::isFakeScript
 0x00523f80  100.00%   C_entity::ForceScript
 0x00524070  100.00%   C_entity::CallBack
-0x005240a0  82.03%    C_entity::Event
+0x005240a0  82.62%    C_entity::Event
 0x00524650  100.00%   ai_action_manager::Clear
 0x00524740  100.00%   ai_action_manager::GenUID
-0x00524750  32.26%    ai_action_manager::DestroyAction
+0x00524750  36.72%    ai_action_manager::DestroyAction
 0x005249f0  100.00%   ai_action_manager::InvalidatePath
 0x00524c00  100.00%   ai_action_manager::Invalidate
 0x00524c80  100.00%   ai_action_manager::NewMove
@@ -2020,16 +2020,16 @@
 0x005258b0  100.00%   ai_action_manager::NewCornerFight
 0x005259b0  100.00%   ai_action_manager::NewCrouchFight
 0x00525b60  100.00%   ai_action_manager::NewNormalFight
-0x00525cb0  74.34%    ai_action_manager::NewBarricadeFight
+0x00525cb0  100.00%   ai_action_manager::NewBarricadeFight
 0x00525d70  100.00%   ai_action_manager::NewFollowInRail
 0x00525e30  100.00%   ai_action_manager::NewPoliceAction
 0x00525f30  100.00%   ai_action_manager::NewSearch
 0x00526000  100.00%   ai_action_manager::NewKickDriver
 0x005260f0  100.00%   ai_action_manager::NewHostileCoverage
-0x005263e0  93.94%    ai_action_manager::NewCarJump
+0x005263e0  100.00%   ai_action_manager::NewCarJump
 0x00526450  100.00%   ai_action_manager::NewCarStop
 0x005264e0  100.00%   ai_action_manager::NewCarAim
-0x00526570  72.07%    ai_action_manager::NewPoliceCall
+0x00526570  100.00%   ai_action_manager::NewPoliceCall
 0x005269f0  100.00%   ai_action_manager::NewStrafeHim
 0x00526a70  100.00%   ai_action_manager::NewStrafeBeware
 0x00526af0  100.00%   ai_action_manager::AddJobA
@@ -2056,8 +2056,8 @@
 0x00527c40  100.00%   ai_character::GetAgresivita
 0x00527c50  100.00%   ai_character::GetZrak
 0x00527c60  100.00%   ai_character::GetSluch
-0x00527c70  74.61%    C_entity::WeaponChoose(void)
-0x00528370  90.38%    C_entity::WeaponChoose(unsigned int)
+0x00527c70  100.00%*  C_entity::WeaponChoose(void)
+0x00528370  100.00%   C_entity::WeaponChoose(unsigned int)
 0x005285c0  100.00%   C_entity::WeaponGetMaxRange
 0x005285d0  100.00%   C_entity::WeaponGetBestRange
 0x005285e0  100.00%   C_entity::WeaponGetRozptyl
@@ -2071,7 +2071,7 @@
 0x005289f0  100.00%   C_entity::CanSafeShoot
 0x00529030  100.00%   C_entity::TraceHuman
 0x00529100  100.00%   C_entity::AddUsingObject
-0x005291d0  63.63%    C_entity::StateSwitcher
+0x005291d0  87.62%    C_entity::StateSwitcher
 0x005297e0  93.85%    C_entity::SpawnPolice
 0x005299d0  100.00%   C_entity::LockSubstate
 0x00529c70  100.00%   C_entity::UnlockSubstate
@@ -2082,11 +2082,11 @@
 0x00529e10  100.00%   C_entity::SaveVisLogs
 0x00529ee0  100.00%   C_entity::LoadVisLogs
 0x00529f80  100.00%   C_entity::GetSensorsSize
-0x00529f90  86.39%    C_entity::SaveSensors
-0x0052a2b0  78.23%    C_entity::LoadSensors
+0x00529f90  90.48%    C_entity::SaveSensors
+0x0052a2b0  100.00%   C_entity::LoadSensors
 0x0052a540  100.00%   C_entity::GetLogsSize
-0x0052a5a0  94.67%    C_entity::SaveLogs
-0x0052a880  55.99%    C_entity::LoadLogs
+0x0052a5a0  98.62%    C_entity::SaveLogs
+0x0052a880  100.00%   C_entity::LoadLogs
 0x0052aab0  100.00%   C_entity::GetCharacterSize
 0x0052aac0  100.00%   C_entity::SaveCharacter
 0x0052ab80  100.00%   C_entity::LoadCharacter
@@ -2095,25 +2095,25 @@
 0x0052af90  95.97%    C_entity::LoadState
 0x0052b4a0  100.00%   C_entity::GetActionSize
 0x0052b600  100.00%   C_entity::GetActionManSize
-0x0052b6c0  58.06%    C_entity::SaveActionMan
-0x0052c400  90.71%    C_entity::LoadActionMan
+0x0052b6c0  100.00%   C_entity::SaveActionMan
+0x0052c400  100.00%   C_entity::LoadActionMan
 0x0052db20  100.00%   C_entity::SaveGameGetSize(void)
 0x0052db80  100.00%   C_entity::SaveGameSave(void **)
 0x0052dc40  100.00%   C_entity::SaveGameLoad(void **)
-0x0052dd00  99.19%    C_entity::isInEntityFireArea
-0x0052e060  97.59%    C_entity::isInPlayerFireArea
+0x0052dd00  100.00%   C_entity::isInEntityFireArea
+0x0052e060  98.13%    C_entity::isInPlayerFireArea
 0x0052e590  100.00%   C_entity::GetFireMetrics
 0x0052e5f0  100.00%   C_entity::GetPlayerFireMetrics
 0x0052e690  100.00%   C_entity::GetTarget
-0x0052e740  65.45%    C_entity::BewareCrossFire
+0x0052e740  100.00%   C_entity::BewareCrossFire
 0x0052e9d0  100.00%   C_entity::isHearedShooting
 0x0052ea10  100.00%   ai_fight_modes::Init
 0x0052eb50  100.00%   ai_fight_modes::Destroy
 0x0052eb80  100.00%   ai_fight_modes::SetEnemy
 0x0052ebc0  100.00%   ai_fight_modes::Invalidate
-0x0052ec00  53.38%    ai_fight_modes::Tick
+0x0052ec00  100.00%   ai_fight_modes::Tick
 0x0052f070  100.00%   ai_fight_modes::Hit
-0x0052f0b0  83.85%    ai_fight_modes::Select
+0x0052f0b0  100.00%   ai_fight_modes::Select
 0x0052f2e0  100.00%   ai_fight_modes::GetHitStat
 0x0052f300  100.00%   ai_fight_modes::PrefferMode
 0x0052f340  100.00%   ai_fight_modes::FinishMode
@@ -2121,7 +2121,7 @@
 0x0052f380  100.00%   ai_fight_modes::ModeMustFinish
 0x0052f3a0  100.00%   ai_fight_modes::ForceMode
 0x0052f3d0  100.00%   ai_talkman::Tick
-0x0052f4c0  45.74%    ai_talkman::Say
+0x0052f4c0  100.00%   ai_talkman::Say
 0x0052f600  100.00%   ai_talkman::Init
 0x0052f640  100.00%   ai_talkman::NewFrame
 0x0052f660  100.00%   ai_space_coverage::Compute
@@ -2223,7 +2223,7 @@
 0x00538280  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::operator=
 0x005384e0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::capacity
 0x00538500  100.00%   std::vector<ai_group_member,std::allocator<ai_group_member> >::capacity
-0x00538520  100.00%   std::copy(struct ai_group_member *, struct ai_group_member *, struct ai_group_member *)
+0x00538520  100.00%   std::copy(struct S_SORT *, struct S_SORT *, struct S_SORT *)
 0x00538550  100.00%   $CRT_CPP_Initializer(136)
 0x00538570  100.00%   $E57(3)
 0x00538580  100.00%   $CRT_CPP_Initializer(137)
@@ -2799,11 +2799,11 @@
 0x0056b180  100.00%   C_human::AddToCutscene
 0x0056b1a0  100.00%   C_human::RecordKey
 0x0056b670  100.00%   C_human::PlayRecord
-0x0056b8d0  89.24%    C_human::PlayStep
-0x0056bec0  80.84%    C_human::PlaceAtTime
+0x0056b8d0  89.91%    C_human::PlayStep
+0x0056bec0  81.00%    C_human::PlaceAtTime
 0x0056c6e0  100.00%   C_human::DumpRecords
-0x0056c7c0  56.63%    C_human::GetRecordPos
-0x0056cc70  66.23%    C_human::GetRecordRot
+0x0056c7c0  58.95%    C_human::GetRecordPos
+0x0056cc70  67.02%    C_human::GetRecordRot
 0x0056d130  81.26%    human_notify_callback
 0x0056e370  100.00%   ai_loc::Init
 0x0056e3b0  87.78%    ai_loc::Update
@@ -3045,7 +3045,7 @@
 0x00596690  100.00%   C_rail_generator::Init
 0x005966a0  100.00%   C_rail_generator::SaveData
 0x00596710  100.00%   C_rail_generator::LoadData
-0x00596860  70.36%    C_rail_generator::GameInit
+0x00596860  70.13%    C_rail_generator::GameInit
 0x00597a20  100.00%   C_rail_generator::GameDone
 0x00597bf0  75.09%    C_rail_generator::AI
 0x00597ff0  100.00%   C_rail_generator::GetNearFreeTrackIDandNodeInRange
@@ -3399,7 +3399,7 @@
 0x005bc840  100.00%   std::copy(struct C_game::S_frame_placement *, struct C_game::S_frame_placement *, struct C_game::S_frame_placement *)
 0x005bc870  100.00%   std::copy(struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *)
 0x005bc8d0  100.00%   std::copy(struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *)
-0x005bc900  100.00%   std::copy(struct g_collision::gcol_CurveSphereStruct *, struct g_collision::gcol_CurveSphereStruct *, struct g_collision::gcol_CurveSphereStruct *)
+0x005bc900  100.00%   std::copy(struct C_game::S_i_show_fade *, struct C_game::S_i_show_fade *, struct C_game::S_i_show_fade *)
 0x005bc940  100.00%   std::_Construct(struct C_game::S_RoadBlock *, struct C_game::S_RoadBlock const &)
 0x005bc9e0  100.00%   std::_Construct(struct S_shoot *, struct S_shoot const &)
 0x005bca00  100.00%   std::_Construct(struct C_game::S_driver_man *, struct C_game::S_driver_man const &)
@@ -4526,11 +4526,11 @@
 0x0060e9d0  98.46%    G_LoadSaveClass::FreerideSetup
 0x0060eef0  100.00%   G_LoadSaveClass::FreerideSetupAfter
 0x0060ef50  100.00%   G_LoadSaveClass::~G_LoadSaveClass
-0x0060efa0  100.00%   std::vector<ai_character_log,std::allocator<ai_character_log> >::size
+0x0060efa0  100.00%   std::vector<G_Profile_FileHead,std::allocator<G_Profile_FileHead> >::size
 0x0060efd0  100.00%   std::vector<S_vector,std::allocator<S_vector> >::insert
 0x0060f1f0  100.00%   std::vector<S_STRIP,std::allocator<S_STRIP> >::insert
-0x0060f520  100.00%   std::vector<ai_character_log,std::allocator<ai_character_log> >::_Ucopy
-0x0060f560  100.00%   std::vector<ai_character_log,std::allocator<ai_character_log> >::_Ufill
+0x0060f520  100.00%   std::vector<G_Profile_FileHead,std::allocator<G_Profile_FileHead> >::_Ucopy
+0x0060f560  100.00%   std::vector<G_Profile_FileHead,std::allocator<G_Profile_FileHead> >::_Ufill
 0x0060f590  100.00%   $CRT_CPP_Initializer(366)
 0x0060f5b0  100.00%   $E109(2)
 0x0060f5c0  100.00%   LoadMaterialsFromBin
