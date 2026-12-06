@@ -154,7 +154,7 @@ extern std::vector<IJoy *> joy;
 
 // The tables' helpers, which SetControl's inlined push_back calls
 // TEMPLATE: GAME 0x60f1f0
-// ?insert@?$vector@US_STRIP@@V?$allocator@US_STRIP@@@std@@@std@@QAEXPAUS_STRIP@@IABU3@@Z
+// ?insert@?$vector@US_Telephone@C_game@@V?$allocator@US_Telephone@C_game@@@std@@@std@@QAEXPAUS_Telephone@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x448cc0
-// ?insert@?$vector@PAUS_rail_track@@V?$allocator@PAUS_rail_track@@@std@@@std@@QAEXPAPAUS_rail_track@@IABQAU3@@Z
+// ?insert@?$vector@PAUS_GameItem@@V?$allocator@PAUS_GameItem@@@std@@@std@@QAEXPAPAUS_GameItem@@IABQAU3@@Z

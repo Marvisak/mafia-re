@@ -151,6 +151,7 @@ struct S_voice_def
 #define GAMEITEM_BOARD 28               // "Deska"
 #define GAMEITEM_BOTTLE 29              // "Bottle"
 #define GAMEITEM_SWORD 31               // its name is a single byte, 0x85: the text database's "Sword", 2swr.i3d
+#define GAMEITEM_DOG_HEAD 32            // the head a dog loses, which C_dog::LoseHead throws (the name is ours)
 
 // gameItemTable's item 0, "Prazdne ruce" (empty hands): no item, the fists (the name is ours)
 #define GAMEITEM_NONE 0

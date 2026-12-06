@@ -73,7 +73,7 @@ public:
 // inlines it, calling the frames' assignment, this file's copy, which the linker folded with the other vectors of
 // pointers')
 // SYNTHETIC: GAME 0x560f20
-// ??0S_DICE@@QAE@XZ
+// ??0S_saved_code@C_program@@QAE@XZ
 
 // SYNTHETIC: GAME 0x562000
 // S_DICE::operator=
@@ -101,10 +101,10 @@ public:
 // The vertices' insert(P, x), which CutMesh's push_back and insert call out of line, with its size and _Construct
 // (its insert(P, 1, x) is C_railway.cpp's copy at 0x498cc0)
 // TEMPLATE: GAME 0x563cf0
-// ?insert@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEPAUS_LIGHT@@PAU3@ABU3@@Z
+// ?insert@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@QAEPAUI3D_vertex@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x563e90
-// ?size@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QBEIXZ
 
 // The faces' insert(P, x), which push_back calls out of line; CutMesh's own calls inline it, leaving its insert(P, 1, x)
 // out of line
@@ -124,7 +124,7 @@ public:
 // ?_Ufill@?$vector@UI3D_triface@@V?$allocator@UI3D_triface@@@std@@@std@@IAEXPAUI3D_triface@@IABU3@@Z
 
 // TEMPLATE: GAME 0x564820
-// ?_Construct@std@@YIXPAUI3D_vertex@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_LIGHT@@ABU2@@Z
 
 // TEMPLATE: GAME 0x564840
 // ?_Construct@std@@YIXPAUI3D_triface@@ABU2@@Z

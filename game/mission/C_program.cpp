@@ -7125,7 +7125,7 @@ void C_program::Process(uint time)
         if (actor_regs[p[0]]->GetType() != ACTOR_ENTITY && actor_regs[p[0]]->GetType() != ACTOR_PLAYER)
             break;
         C_human *human = (C_human *)actor_regs[p[0]];
-        for (int n = CRacing->GetOpponentCount(); n--; )
+        for (int n = CRacing->GetRacerCount(); n--; )
         {
             if (CRacing->GetOpponents()[n]->GetId() == p[1])
             {

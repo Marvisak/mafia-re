@@ -127,6 +127,8 @@ struct S_shoot
 // C_game::track_textures' index of a bloody footprint, "2bfootprint.bmp", which C_human::cbCollTester gives the
 // steps of a human through blood (the name is ours, after the file)
 #define TRACK_TEXTURE_BFOOTPRINT 6
+// C_game::track_textures' index of a dog's bloody paw prints, which C_dog::BloodStep leaves (the name is a guess)
+#define TRACK_TEXTURE_PAW 8
 // C_game::track_textures' index of the cars' scratches, "skrob.tga" (ScratchAdd's; the name is ours)
 #define TRACK_TEXTURE_SCRATCH 9
 
@@ -1204,7 +1206,7 @@ public:
 // ??1?$vector@US_cache_model_set@@V?$allocator@US_cache_model_set@@@std@@@std@@QAE@XZ
 
 // SYNTHETIC: GAME 0x402090
-// ??1S_cache_model_set@@QAE@XZ
+// ??1S_RoadBlock@C_game@@QAE@XZ
 
 // The vectors' functions Tick calls out of line (folded groups: the names are those of the copies our linker keeps)
 // TEMPLATE: GAME 0x5470c0
@@ -1214,7 +1216,7 @@ public:
 // std::vector<C_game::S_sound_play,std::allocator<C_game::S_sound_play> >::erase
 
 // TEMPLATE: GAME 0x5bc900
-// ?copy@std@@YIPAUS_i_show_fade@C_game@@PAU23@00@Z
+// ?copy@std@@YIPAUgcol_CurveSphereStruct@g_collision@@PAU23@00@Z
 
 // The templates and compiler-generated functions after the file's last function, in the original's order (folded
 // groups: the names are those of the copies our linker keeps). The original's 0x5bc8a0 is a std::copy no type of
@@ -1251,7 +1253,7 @@ public:
 // ?_Ucopy@?$vector@US_frame_placement@C_game@@V?$allocator@US_frame_placement@C_game@@@std@@@std@@IAEPAUS_frame_placement@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bc740
-// ?_Ucopy@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@IAEPAUI3D_vertex@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_box_placement_temp@C_game@@V?$allocator@US_box_placement_temp@C_game@@@std@@@std@@IAEPAUS_box_placement_temp@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bc840
 // ?copy@std@@YIPAUS_frame_placement@C_game@@PAU23@00@Z
@@ -1266,7 +1268,7 @@ public:
 // ?_Construct@std@@YIXPAUS_RoadBlock@C_game@@ABU23@@Z
 
 // TEMPLATE: GAME 0x5bc9e0
-// ?_Construct@std@@YIXPAUS_shoot@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_seagull@@ABU2@@Z
 
 // SYNTHETIC: GAME 0x5bca20
 // ??4S_RoadBlock@C_game@@QAEAAU01@ABU01@@Z

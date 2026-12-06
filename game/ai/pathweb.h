@@ -97,6 +97,7 @@ public:
     ushort FindConnIdx(ushort node);
 
     // PS2 name (PS2's is out of line, returning the vector by value)
+    // FUNCTION: GAME 0x438ee0
     S_vector GetPos() const
     {
         return S_vector(pos.x, pos.y, pos.z);

@@ -830,7 +830,7 @@ public:
 // DecompileCommand's folded group: the empty ret 8 of the out-of-line kind (C_web_path::DebugFindPath's and
 // C_seagull's vfunc_38 too), named after the copy our linker keeps (foldfix)
 // SYNTHETIC: GAME 0x46ca70
-// ?vfunc_38@C_seagull@@UAEXHH@Z
+// ?DebugFindPath@C_web_path@@UAEXGG@Z
 
 // Loads one of the patch's script files, patch\a1.bin to a4.bin, into C_program::change_progs (PC only, the name is
 // ours)
@@ -841,16 +841,16 @@ void UnloadPatchFiles();
 // The changes' push_back calls insert out of line, and insert its helpers; the linker folded _Ucopy, _Construct and
 // _Ufill with those of every other 16-byte type, whose earlier files' copies the original kept
 // TEMPLATE: GAME 0x47be20
-// std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::size
+// ?size@?$vector@US_frame_actor_buffer@C_mission@@V?$allocator@US_frame_actor_buffer@C_mission@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x47be40
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::_Ucopy
+// ?_Ucopy@?$vector@US_i_show_fade@C_game@@V?$allocator@US_i_show_fade@C_game@@@std@@@std@@IAEPAUS_i_show_fade@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bca00
-// ?_Construct@std@@YIXPAUS_GameItem@@ABU2@@Z
+// ?_Construct@std@@YIXPAUG_CameraPushPop@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::_Ufill
+// ?_Ufill@?$vector@Uraildummy@@V?$allocator@Uraildummy@@@std@@@std@@IAEXPAUraildummy@@IABU3@@Z

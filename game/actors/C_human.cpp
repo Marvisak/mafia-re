@@ -3731,7 +3731,7 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
 {
     if (type == HIT_SHOT && act == this)
         return false;
-    if (CRacing && !CRacing->unknown_2c7)
+    if (CRacing && !CRacing->damage)
         return false;
     if (act_mission->GetGame()->cheats & GAMEF_INVULNERABLE) {
         if (act_mission->GetGame()->GetPlayer() == this)

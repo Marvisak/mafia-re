@@ -2618,3 +2618,87 @@ int GM_SelectCarManufacturer::OnCloseChild(GM_Menu *child, uint id, uint code)
     return GM_Menu::OnCloseChild(child, id, code);
 }
 
+// The racing menus' overrides, range 106's (not written yet): stubs that log and run the base's
+// STUB: GAME 0x5e6360
+int GM_SingleRaceResults::OnCreate()
+{
+    StubLog("GM_SingleRaceResults::OnCreate");
+    return GM_Menu::OnCreate();
+}
+
+// STUB: GAME 0x5e6aa0
+int GM_SingleRaceResults::OnClick(uint id)
+{
+    StubLog("GM_SingleRaceResults::OnClick");
+    return GM_Menu::OnClick(id);
+}
+
+// STUB: GAME 0x5e6c10
+int GM_SingleRaceResults::OnKey(uchar key, uint u)
+{
+    StubLog("GM_SingleRaceResults::OnKey");
+    return GM_Menu::OnKey(key, u);
+}
+
+// STUB: GAME 0x5e6c50
+int GM_SingleRaceResults::OnTick(uint time)
+{
+    StubLog("GM_SingleRaceResults::OnTick");
+    return GM_Menu::OnTick(time);
+}
+
+// STUB: GAME 0x5e6ca0
+int GM_DamageDifficulty::OnCreate()
+{
+    StubLog("GM_DamageDifficulty::OnCreate");
+    return GM_Menu::OnCreate();
+}
+
+// STUB: GAME 0x5e6cf0
+int GM_DamageDifficulty::OnClick(uint id)
+{
+    StubLog("GM_DamageDifficulty::OnClick");
+    return GM_Menu::OnClick(id);
+}
+
+// STUB: GAME 0x5e79a0
+int GM_ChampionshipResults::OnCreate()
+{
+    StubLog("GM_ChampionshipResults::OnCreate");
+    return GM_Menu::OnCreate();
+}
+
+// STUB: GAME 0x5e7f20
+int GM_ChampionshipResults::OnTick(uint time)
+{
+    StubLog("GM_ChampionshipResults::OnTick");
+    return GM_Menu::OnTick(time);
+}
+
+// STUB: GAME 0x5e7f70
+int GM_ChampionshipResults::OnClick(uint id)
+{
+    StubLog("GM_ChampionshipResults::OnClick");
+    return GM_Menu::OnClick(id);
+}
+
+// The original's: 0x5e6c10, GM_SingleRaceResults::OnKey's, folded
+int GM_ChampionshipResults::OnKey(uchar key, uint u)
+{
+    StubLog("GM_ChampionshipResults::OnKey");
+    return GM_Menu::OnKey(key, u);
+}
+
+// STUB: GAME 0x5e8370
+int GM_BonusCar::OnCreate()
+{
+    StubLog("GM_BonusCar::OnCreate");
+    return GM_Menu::OnCreate();
+}
+
+// STUB: GAME 0x5e8480
+int GM_BonusCar::OnClick(uint id)
+{
+    StubLog("GM_BonusCar::OnClick");
+    return GM_Menu::OnClick(id);
+}

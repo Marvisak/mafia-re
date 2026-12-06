@@ -21,7 +21,10 @@ address|type|size
 0x6233b8|float|4
 0x6233bc|float|4
 0x6233c0|float|4
+0x6233c4|float|4
+0x6233c8|float|4
 0x6233d0|float|8
+0x6233d8|float|4
 0x6233e4|float|4
 0x6233e8|float|4
 0x6233ec|float|4
@@ -121,6 +124,9 @@ address|type|size
 0x62387c|float|4
 0x623b08|float|4
 0x623b0c|float|4
+0x623b10|float|4
+0x623b14|float|4
+0x623b18|float|4
 0x623bb8|float|4
 0x623be4|float|4
 0x623be8|float|4
@@ -346,6 +352,9 @@ address|type|size
 0x6251a0|float|4
 0x625230|float|4
 0x625294|float|4
+0x625298|float|4
+0x62529c|float|4
+0x625360|float|8
 0x625380|float|4
 0x625384|float|4
 0x625408|float|4

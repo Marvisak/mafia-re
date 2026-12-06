@@ -46,6 +46,7 @@ add_executable(game WIN32
     mission/C_program.cpp
     actors/C_public_physics.cpp
     actors/C_pumper.cpp
+    ui/C_racing_optimal_path.cpp
     vehicles/C_railway.cpp
     mission/C_rmorf.cpp
     ai/C_shvestky.cpp
@@ -302,6 +303,37 @@ if (MSVC_VERSION EQUAL 1200)
     target_link_options(game PRIVATE
         /INCLUDE:?NewPanic@C_traffic_generator@@SIXPAVI3D_frame@@@Z
         /INCLUDE:?RailwayInStation@C_traffic_generator@@SIXPAVC_railway@@AAV?$vector@Urentry@@V?$allocator@Urentry@@@std@@@std@@@Z)
+    # racing.cpp's functions that only the racing menus (range 106, not written yet) and ExecuteRacingMenu call
+    target_link_options(game PRIVATE
+        /INCLUDE:?FinalPositionsSet@C_champ_circuit@@QAEXXZ
+        /INCLUDE:?GetRacePoints@C_opponent@@QAEIXZ
+        /INCLUDE:?LoadCircuits@C_racing@@QAE_NXZ
+        /INCLUDE:?LoadChamps@C_racing@@QAE_NXZ
+        /INCLUDE:?SetCurrentChamp@C_racing@@QAEXPAVC_championship@@@Z
+        /INCLUDE:?SetCurrentChampCircuit@C_racing@@QAEXPAVC_champ_circuit@@@Z
+        /INCLUDE:?AddOpponents@C_racing@@QAEXPAII@Z
+        /INCLUDE:?AddOpponent@C_racing@@QAEXII@Z
+        /INCLUDE:?GenerateOpponents@C_racing@@QAEXI@Z
+        /INCLUDE:?FillOpponentNameModel@C_racing@@QAEIPAVC_opponent@@I@Z
+        /INCLUDE:?LoadChampsProfile@C_racing@@QAE_NXZ
+        /INCLUDE:?LoadBestTimes@C_racing@@QAE_NXZ
+        /INCLUDE:?CanRunRace@C_racing@@QAE_NXZ
+        /INCLUDE:?EndRace@C_racing@@QAE_NXZ
+        /INCLUDE:?GenerateQualification@C_racing@@QAEXXZ
+        /INCLUDE:?GetDifficulty2@C_racing@@QAEMXZ
+        /INCLUDE:?StartTimer@C_racing@@QAEXXZ
+        /INCLUDE:?AddElapsedTime@C_racing@@QAEXXZ
+        /INCLUDE:?GMenuTogleResultsVisibility@C_racing@@QAEXXZ
+        /INCLUDE:?GMenuGetResultsVisibility@C_racing@@QAE_NXZ
+        /INCLUDE:?GetResults@C_championship@@QAEIPAVC_opponent@@@Z
+        /INCLUDE:?GetChampionshipPos@C_championship@@QAEIPAVC_opponent@@@Z
+        /INCLUDE:?GetCurrentCircuitID@C_racing@@QAEHXZ
+        /INCLUDE:?GetCurrentChampID@C_racing@@QAEHXZ
+        /INCLUDE:?SetDamage@C_racing@@QAEX_N@Z
+        /INCLUDE:?CreatePodium@C_racing@@QAEXXZ
+        /INCLUDE:?DeletePodium@C_racing@@QAEXXZ
+        /INCLUDE:?FakeFinalPositions@C_racing@@QAEXXZ
+        /INCLUDE:?IsLastChampCircuit@C_racing@@QAE_NXZ)
     # The rail vehicles' isInStation and isInStop, which only C_entity calls (C_railway.cpp)
     target_link_options(game PRIVATE /INCLUDE:?isInStation@C_railway@@QAE_NXZ /INCLUDE:?isInStop@C_railway@@QAE_NXZ)
     # No /DEBUG (the original has no debug directory), no relocations (an EXE's default), no checksum.

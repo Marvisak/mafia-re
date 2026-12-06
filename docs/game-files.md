@@ -36,7 +36,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 1 | `401000–40102c` | 0x2c | `__mem_dbg__.cpp`? | whole | no code, only the marker: the first file in PS2's order, the memory debugger a release build compiles out. As the first object its default-library requests give the link's order (libcp, IJoy, rw_data, then LIBC) |
 | 2 | `401030–404cdc` | 0x3cac | `m_cache.cpp`? | whole | `C_cache_base_block`, the city's base blocks (PS2's m_cache.cpp names its helper structs); `base_cache`'s initializer starts it. Then the first copies of `C_str`'s members and the caches' templates |
 | 3 | `404ce0–40938c` | 0x46ac | `C_actor.cpp` | whole | PS2's file (`InitAnimIndex`): the actors' cutscene functions (PC only) first, the constructor `405d20` (vtable `623248`) |
-| 4 | `409390–40df6c` | 0x4bdc | `C_airplane.cpp` | part | constructor `409390` (vtable `623318`) first |
+| 4 | `409390–40df6c` | 0x4bdc | `C_airplane.cpp` | whole | PS2's file in PS2's order: the constructor `409390` (vtable `623318`) first, the flight, the propellers, the engines' smoke (`GetEnginesPosLocal`, PC only, after `GetEnginesPos`) and sounds; header inline copies the budget left out of line among them |
 | 5 | `40df70–411bdc` | 0x3c6c | `C_animations.cpp` | whole | `C_animations_machine_de_luxe`; the initializer of `tracks` first |
 | 6 | `411be0–41234c` | 0x76c | `C_chunk.cpp` (ours), then `C_blood.cpp` | whole, whole | `C_chunk::OpenFile` (`411be0`), the chunks' one method that isn't inline, in a file without a marker; then PS2's C_blood.cpp from `C_blood::Tick` (`411e30`) |
 | 7 | `412350–413d8c` | 0x1a3c | `C_bottle.cpp` | whole | constructor `412350` (vtable `6233f0`) first |
@@ -46,7 +46,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 11 | `4307d0–430b9c` | 0x3cc | `C_cartridge.cpp` | whole | the cartridge cases: constructor `4307d0` (vtable `623880`, a `C_bottle`) first |
 | 12 | `430ba0–43286c` | 0x1ccc | `C_crash_obj.cpp` | whole | PS2's file in PS2's order: the pieces crashes break off, the helpers that create them first (`ModelColiisionsOFF`, `CreateCrashActors`, `CreateCrashModel`, each `S_hlp` a local struct of the function before it), then the constructor `431b40` (vtable `623918`) and its methods |
 | 13 | `432870–433fdc` | 0x176c | `C_detector.cpp` | whole | constructor `432880`, after `432870`, file 12's: `C_crash_obj::GetMaterialID`'s copy, which `/YX` puts after a file's marker; vtables `6239b0` and `623a48` (a `C_program` as its second base) |
-| 14 | `433fe0–43923c` | 0x525c | `C_dog.cpp` | part | constructor `434030` (vtable `623a70`) |
+| 14 | `433fe0–43923c` | 0x525c | `C_dog.cpp` | whole | PS2's file in PS2's order (without its ChangeSceneInit/Done): the constructor `434030` (vtable `623a70`) after file 13's five in-class copies, the dog's AI, path and paw prints, `dog_notify_callback`; `C_web_node::GetPos`'s copy and the blocked ways' `insert` last |
 | 15 | `439240–43bd8c` | 0x2b4c | `C_door.cpp` | whole | constructor `439290` (vtable `623b20`), after `439240`, file 14's: a copy of the precompiled headers' inline functions that `/YX` puts after a file's marker. `43bce0` and `43bd30` are `I3D.h`'s `SetRot` and `GetHRBoundVolume(I3D_bvolume &)`, deferred by `/YX` |
 | 16 | `43bd90–4435ac` | 0x781c | `C_driver.cpp` | whole | the cars' AI driver, PS2's file in PS2's order: constructor `43bd90` first, `Tick` (`43c4f0`) and its helpers, the path's `size()` (`4431a0`) and `insert(P, n, x)` with its helpers (`4431d0`–`443573`) last |
 | 17 | `4435b0–443a2c` | 0x47c | `C_drop_in_weapon.cpp` | whole | the weapons put down: constructor `4435b0` first |
@@ -65,7 +65,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 30 | `460a50–47c31c` | 0x1b8cc | `C_program.cpp`? | whole | the scripts: `change_progs`' initializer first, the constructor `460ad0` (vtable `624858`), the interpreter `Process` (`46d3b0`). `47a070–47c31c` are `Process`'s out-of-line copies of the inline functions it calls, in header order |
 | 31 | `47c320–47c53c` | 0x21c | `C_public_physics.cpp` | whole | the initializer of its temporary things first, the constructor `47c3a0` (vtable `6248f8`) |
 | 32 | `47c540–48192c` | 0x53ec | `C_pumper.cpp` | whole | the petrol pump attendants, in PS2's order (PS2's empty `Death` isn't on the PC): constructor `47c540` (vtable `624990`) first, `pumper_notify_callback` (`4809c0`) after `CanPump`, `vector<S_itm>::erase`'s copy `481890` last |
-| 33 | `481930–48268c` | 0xd5c |  |  |  |
+| 33 | `481930–48268c` | 0xd5c | `C_racing_optimal_path.cpp` | stubs | `C_racing`'s segments of the circuit (PS2's file of `CreateSegments`, `LoadSegments`, ..., after `C_pumper.cpp` as the names sort): `C_racing_osegment`'s constructor `481930` first |
 | 34 | `482690–4826bc` | 0x2c |  |  |  |
 | 35 | `4826c0–49908c` | 0x169cc | `C_railway.cpp` | whole | the rail vehicles, in PS2's order (PS2's `__sinit_C_railway.cpp` constructs the statics): the seats (`S_RailSeats`), the passengers (`S_rail_human`) and their update, the statics' initializers, `C_railway` (constructor `4865b0`, vtable `624a70`), its entries, doors, windows and the dummies' callbacks; `g_collision::TestSphereCurve` (`497710`) among them |
 | 36 | `499090–499b3c` | 0xaac | `C_rmorf.cpp` | whole | `missions\%s\rmorf.bin`: the initializer of a global `C_rmorf` first |
@@ -100,7 +100,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 65 | `549f30–549f5c` | 0x2c |  |  |  |
 | 66 | `549f60–549f8c` | 0x2c |  |  |  |
 | 67 | `549f90–54d31c` | 0x338c | `pathweb.cpp` | whole | PS2's file, after Mission.cpp as here: the walking web (`C_web_node`, `C_web_path`, vtable `6251f8`) and its pathfinding (`FindPath`, `FindPathCompFunc`, `nodeproc`); the node's destructor first, the inline constructors' copies last |
-| 68 | `54d320–55997c` | 0xc65c | `racing.cpp`? | part | `C_racing`'s constructor `551830` and destructor `551a70` |
+| 68 | `54d320–55997c` | 0xc65c | `racing.cpp` | whole | PS2's file in PS2's order: `C_best_time`, `C_circuit`, `C_champ_circuit`, `C_championship`, `C_opponent` and `C_racing` (constructor `551830`), the opponents' driving round other cars and recovering, the race's tick, gates and results; the racing menus' in-class name functions after their constructors' callers |
 | 69 | `559980–559ccc` | 0x34c | `RamCompress.cpp` | whole | PS2's `Compress` (`559980`), the saved cars' run-length compression and its only function, PS2's file name sorting between `racing.cpp` and `road_web.cpp` |
 | 70 | `559cd0–55cf3c` | 0x326c | `road_web.cpp` | whole | PS2's file, in PS2's order: `C_roads` (vtable `625370`), road.bin's crossings and nodes and the paths the traffic and the chases drive along them; the constructor first, `MergeData` (PC only) after `LoadData`, `FindPathBeweenCross`'s local `S_pathfind` constructor after it |
 | 71 | `55cf40–55cf9c` | 0x5c |  |  |  |
@@ -138,7 +138,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 103 | `5dfdb0–5e063c` | 0x88c | `g_m_compsm.cpp`? | whole | the PC's grid component |
 | 104 | `5e0640–5e48ec` | 0x42ac | `g_m_func.cpp` | whole | the game's menus, from the main menu's quit question (`5e0640`) |
 | 105 | `5e48f0–5e491c` | 0x2c |  |  |  |
-| 106 | `5e4920–5e84bc` | 0x3b9c |  | stubs | the racing menu (vtable `625264`) and `GM_SelectCarManufacturer`: most likely PS2's g_m_race.cpp, whose first function is `GM_Racing::OnClick` too. The stubs are at g_m_func.cpp's end |
+| 106 | `5e4920–5e84bc` | 0x3b9c |  | stubs | the racing menu (vtable `625264`), `GM_SelectCarManufacturer` and the race's menus (`GM_DamageDifficulty`, `GM_SingleRaceResults`, `GM_ChampionshipResults`, `GM_BonusCar`, in g_m_func.h): most likely PS2's g_m_race.cpp, whose first function is `GM_Racing::OnClick` too. The stubs are at g_m_func.cpp's end |
 | 107 | `5e84c0–5e8d0c` | 0x84c | `g_m_start.cpp` | whole | the profiles' menu, `GM_ProfileSelect` |
 | 108 | `5e8d10–5ece6c` | 0x415c | `g_menu.cpp` | whole | `GM_Menu`: `menuScreenScale`'s initializer first |
 | 109 | `5ece70–5f4b5c` | 0x7cec | `g_camera.cpp` | whole | `G_Camera` |

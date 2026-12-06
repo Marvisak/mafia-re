@@ -317,15 +317,15 @@ public:
 // The two quit questions' OnBeforeCreate, the same code ("exityesno"), folded into the first copy: by name, as which
 // of the two copies our linker keeps changes with the link
 // FUNCTION: GAME 0x5e08e0
-// ?OnBeforeCreate@GM_GameMenuExit@@UAEPBDXZ
+// ?OnBeforeCreate@GM_MainMenuExit@@UAEPBDXZ
 
 // The message box's OnKey and OnClick, the same code as the simple message's (g_m_func.cpp), the original's copies the
 // message box's: by name, as which of the two copies our linker keeps changes with the link
 // FUNCTION: GAME 0x5e22d0
-// ?OnKey@GM_SimpleMessage@@UAEHEI@Z
+// ?OnKey@GM_MessageBox@@UAEHEI@Z
 
 // FUNCTION: GAME 0x5e22f0
-// ?OnClick@GM_SimpleMessage@@UAEHI@Z
+// ?OnClick@GM_MessageBox@@UAEHI@Z
 
 class C_car;
 struct S_garage_item;
@@ -409,4 +409,91 @@ public:
 
     std::vector<uint> *added;           // 0x30, the cars' descriptors (the names are ours)
     std::vector<uint> *removed;         // 0x34
+};
+
+// The racing menus of range 106 (docs/game-files.md, the racing menus' file, not written yet) that racing.cpp runs:
+// their constructors and OnBeforeCreate are inline, OnBeforeCreate's copies in racing.cpp's range, after the functions
+// that construct them; the other overrides are stubs at this file's end. The names are PS2's (its g_m_race.cpp's).
+
+// The damage and difficulty choice before a race, "damageanddifficulty", 0x34 bytes: C_racing::Tick runs it
+// VTABLE: GAME 0x6252a0
+class GM_DamageDifficulty : public GM_Menu
+{
+public:
+    // FUNCTION: GAME 0x5564d0
+    virtual const char *OnBeforeCreate()
+    {
+        // STRING: GAME 0x6364ac
+        return "damageanddifficulty";
+    }
+    virtual int OnCreate();
+    virtual int OnClick(uint id);
+
+    int unknown_30;                     // 0x30
+};
+
+// A single race's results, "singleraceresults", 0xc0 bytes: C_racing::EndRace runs it
+// VTABLE: GAME 0x625330
+class GM_SingleRaceResults : public GM_Menu
+{
+public:
+    GM_SingleRaceResults() : unknown_30(0), unknown_34(200) {}
+
+    // FUNCTION: GAME 0x556f30
+    virtual const char *OnBeforeCreate()
+    {
+        // STRING: GAME 0x6364ec
+        return "singleraceresults";
+    }
+    virtual int OnCreate();
+    virtual int OnKey(uchar key, uint);
+    virtual int OnClick(uint id);
+    virtual int OnTick(uint time);
+
+    int unknown_30;                     // 0x30
+    int unknown_34;                     // 0x34
+    uchar unknown_38[0x88];             // 0x38
+};
+
+// The championship's results, "championshipresults", 0xc0 bytes: C_racing::EndRace runs it
+// VTABLE: GAME 0x625300
+class GM_ChampionshipResults : public GM_Menu
+{
+public:
+    GM_ChampionshipResults() : unknown_30(0), unknown_34(200) {}
+
+    // FUNCTION: GAME 0x556f40
+    virtual const char *OnBeforeCreate()
+    {
+        // STRING: GAME 0x636500
+        return "championshipresults";
+    }
+    virtual int OnCreate();
+    // The original's is GM_SingleRaceResults' (0x5e6c10), folded
+    virtual int OnKey(uchar key, uint);
+    virtual int OnClick(uint id);
+    virtual int OnTick(uint time);
+
+    int unknown_30;                     // 0x30
+    int unknown_34;                     // 0x34
+    uchar unknown_38[0x88];             // 0x38
+};
+
+// The bonus car a championship wins, "bonus_car", 0x34 bytes: C_racing::EndRace runs it with the car's id
+// VTABLE: GAME 0x6252d0
+class GM_BonusCar : public GM_Menu
+{
+public:
+    GM_BonusCar(uint car_id) : car(car_id) {}
+
+    // FUNCTION: GAME 0x556f50
+    virtual const char *OnBeforeCreate()
+    {
+        // STRING: GAME 0x636514
+        return "bonus_car";
+    }
+    virtual int OnCreate();
+    virtual int OnClick(uint id);
+
+    uint car;                           // 0x30
 };

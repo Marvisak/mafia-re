@@ -771,7 +771,7 @@ bool ai_wayfind::FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, a
                                             blocked_con &con = (*blocked_cons)[k];
                                             if (con.time < act_mission->game->game_time)
                                                 blocked_cons->erase(blocked_cons->begin() + k);
-                                            else if (con.conn != 666)
+                                            else if (con.conn != BLOCKED_CON_NODE)
                                                 act_mission->web_path->nodes[con.node].GetConn(con.conn)->flags |= WEBF_UNKNOWN_4000;
                                         }
                                     }
@@ -783,7 +783,7 @@ bool ai_wayfind::FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, a
                                         for (k = blocked_cons->size() - 1; k >= 0; k--)
                                         {
                                             blocked_con &con = (*blocked_cons)[k];
-                                            if (con.conn != 666)
+                                            if (con.conn != BLOCKED_CON_NODE)
                                                 act_mission->web_path->nodes[con.node].GetConn(con.conn)->flags &= ~WEBF_UNKNOWN_4000;
                                         }
                                     }
@@ -821,7 +821,7 @@ bool ai_wayfind::FindWayRUNAWAY_V1(S_vector &danger, S_vector &pos, float dist, 
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             if ((*blocked_cons)[i].time < act_mission->game->game_time)
                 blocked_cons->erase(&(*blocked_cons)[i]);
-            else if ((*blocked_cons)[i].conn != 666)
+            else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->web_path->nodes[(*blocked_cons)[i].node].GetConn(
                     (*blocked_cons)[i].conn)->flags |= WEBF_UNKNOWN_4000;
         }
@@ -838,7 +838,7 @@ bool ai_wayfind::FindWayRUNAWAY_V1(S_vector &danger, S_vector &pos, float dist, 
         path_nodes.clear();
     if (blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
-            if ((*blocked_cons)[i].conn != 666)
+            if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->web_path->nodes[(*blocked_cons)[i].node].GetConn(
                     (*blocked_cons)[i].conn)->flags &= ~WEBF_UNKNOWN_4000;
         }
@@ -863,7 +863,7 @@ bool ai_wayfind::FindWayFORWARD_V2(S_vector &pos, S_vector &to, float min_dist, 
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             if ((*blocked_cons)[i].time < act_mission->game->game_time)
                 blocked_cons->erase(&(*blocked_cons)[i]);
-            else if ((*blocked_cons)[i].conn != 666)
+            else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->web_path->nodes[(*blocked_cons)[i].node].GetConn(
                     (*blocked_cons)[i].conn)->flags |= WEBF_UNKNOWN_4000;
         }
@@ -882,7 +882,7 @@ bool ai_wayfind::FindWayFORWARD_V2(S_vector &pos, S_vector &to, float min_dist, 
         path_nodes.clear();
     if (blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
-            if ((*blocked_cons)[i].conn != 666)
+            if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->web_path->nodes[(*blocked_cons)[i].node].GetConn(
                     (*blocked_cons)[i].conn)->flags &= ~WEBF_UNKNOWN_4000;
         }
@@ -919,7 +919,7 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             if ((*blocked_cons)[i].time < act_mission->game->game_time)
                 blocked_cons->erase(&(*blocked_cons)[i]);
-            else if ((*blocked_cons)[i].conn != 666)
+            else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->web_path->nodes[(*blocked_cons)[i].node].GetConn(
                     (*blocked_cons)[i].conn)->flags |= WEBF_UNKNOWN_4000;
         }
@@ -942,7 +942,7 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
             path_nodes.clear();
         if (blocked) {
             for (int i = blocked_cons->size() - 1; i >= 0; i--) {
-                if ((*blocked_cons)[i].conn != 666)
+                if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                     act_mission->web_path->nodes[(*blocked_cons)[i].node].GetConn(
                         (*blocked_cons)[i].conn)->flags &= ~WEBF_UNKNOWN_4000;
             }
@@ -989,7 +989,7 @@ bool ai_wayfind::FindWaySEARCH(ai_check_search *search, uint mode, uint flags, b
         {
             if ((*blocked_cons)[i].time < act_mission->game->GetGameTime())
                 blocked_cons->erase(&(*blocked_cons)[i]);
-            else if ((*blocked_cons)[i].conn != 666)
+            else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->nodes[(*blocked_cons)[i].node].GetConn((*blocked_cons)[i].conn)->flags |= WEBF_UNKNOWN_4000;
         }
     }
@@ -1000,7 +1000,7 @@ bool ai_wayfind::FindWaySEARCH(ai_check_search *search, uint mode, uint flags, b
     {
         for (int i = blocked_cons->size() - 1; i >= 0; i--)
         {
-            if ((*blocked_cons)[i].conn != 666)
+            if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->nodes[(*blocked_cons)[i].node].GetConn((*blocked_cons)[i].conn)->flags &= ~WEBF_UNKNOWN_4000;
         }
     }
