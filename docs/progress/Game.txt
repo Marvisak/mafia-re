@@ -280,8 +280,8 @@
 0x00416790  100.00%   $CRT_CPP_Initializer(21)
 0x004167a0  31.32%    C_dyn_object::LineVsBox
 0x00416e20  82.45%    C_dyn_object::TestOBB
-0x00417350  31.46%    C_dyn_object::BoxesOverlap
-0x00417820  missing   Unknown FUNCTION
+0x00417350  100.00%   C_dyn_object::BoxesOverlap
+0x00417820  100.00%   S_vector::operator==
 0x00417860  55.93%    C_dyn_object::FindContacts
 0x004183f0  73.25%    C_dyn_object::ResolveContacts
 0x00418930  97.14%    C_dyn_object::C_dyn_object
@@ -406,7 +406,7 @@
 0x0042e140  100.00%   std::vector<S_VEH_PARTICLE,std::allocator<S_VEH_PARTICLE> >::size
 0x0042e170  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ucopy
 0x0042e1b0  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::_Ufill
-0x0042e1f0  100.00%   std::_Construct(struct S_AXLE *, struct S_AXLE const &)
+0x0042e1f0  100.00%   std::_Construct(struct C_game::S_sound_play *, struct C_game::S_sound_play const &)
 0x0042e210  100.00%   $CRT_CPP_Initializer(25)
 0x0042e230  100.00%   $E63(1)
 0x0042e240  100.00%   C_car_ex::C_car_ex
@@ -698,7 +698,7 @@
 0x00448680  100.00%   C_ParticleEmitter::Init
 0x00448710  100.00%   C_ParticleEmitter::CreateParticle
 0x00448960  100.00%   C_ParticleEmitter::Tick
-0x00448cc0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_railway **, unsigned int, class C_railway *const &)
+0x00448cc0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(unsigned int *, unsigned int, unsigned int const &)
 0x00448ed0  100.00%   $CRT_CPP_Initializer(40)
 0x00448ef0  100.00%   $E19(1)
 0x00448f00  100.00%   $CRT_CPP_Initializer(41)
@@ -1166,7 +1166,7 @@
 0x004822b0  100.00%   C_racing::GetSegmentIdFromCarId
 0x004822c0  100.00%   C_racing::NextSegment
 0x00482460  100.00%   C_racing::GetSegmentTotalTime
-0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_actor **, class C_actor *const &)
+0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(unsigned char **, unsigned char *const &)
 0x00482660  100.00%   $CRT_CPP_Initializer(67)
 0x00482680  100.00%   $E18(4)
 0x00482690  100.00%   $CRT_CPP_Initializer(68)
@@ -1297,8 +1297,8 @@
 0x00498f60  100.00%   std::vector<blocked_con,std::allocator<blocked_con> >::_Ucopy
 0x00498fb0  100.00%   std::vector<S_rail_light,std::allocator<S_rail_light> >::_Ucopy
 0x00498ff0  100.00%   std::vector<S_rail_light,std::allocator<S_rail_light> >::_Ufill
-0x00499020  100.00%   std::copy(struct S_sound_group *, struct S_sound_group *, struct S_sound_group *)
-0x00499050  100.00%   std::_Construct(class C_best_time **, class C_best_time *const &)
+0x00499020  100.00%   std::copy(struct S_rail_light *, struct S_rail_light *, struct S_rail_light *)
+0x00499050  100.00%   std::_Construct(class I3D_frame **, class I3D_frame *const &)
 0x00499060  100.00%   $CRT_CPP_Initializer(77)
 0x00499080  100.00%   $E107
 0x00499090  100.00%   $CRT_CPP_Initializer(78)
@@ -1943,7 +1943,7 @@
 0x00507ec0  100.00%   C_entity::Collision
 0x00507ed0  92.55%    C_entity::Hit
 0x005080e0  100.00%   C_entity::cbHitInfo
-0x00508150  50.59%    C_entity::AI
+0x00508150  57.88%    C_entity::AI
 0x0050a2c0  31.03%    C_entity::actionTick
 0x0051ac60  100.00%   S_vector2::Square
 0x0051ac80  100.00%   UpCross
@@ -1968,7 +1968,7 @@
 0x0051af70  100.00%   C_human::SetAnimSetPanic
 0x0051af80  100.00%   ai_groups::LockUntil
 0x0051afa0  100.00%   ai_path::`scalar deleting destructor'
-0x0051afc0  missing   Unknown FUNCTION
+0x0051afc0  100.00%   ai_modifier::Tick
 0x0051b020  100.00%   C_entity::GetProgram
 0x0051b030  100.00%   C_entity::GetUnknownF4C
 0x0051b040  100.00%   C_entity::GetFightModes
@@ -2209,7 +2209,7 @@
 0x00536d10  100.00%   std::vector<ai_fight_followship,std::allocator<ai_fight_followship> >::insert
 0x00537050  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::_Ucopy
 0x00537090  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::_Ufill
-0x00537130  100.00%   std::copy(struct C_game::S_stop_sounds *, struct C_game::S_stop_sounds *, struct C_game::S_stop_sounds *)
+0x00537130  100.00%   std::copy(struct ai_group_event *, struct ai_group_event *, struct ai_group_event *)
 0x00537650  100.00%   std::_Construct(struct ai_group *, struct ai_group const &)
 0x00537830  100.00%   std::_Construct(struct ai_follow_group *, struct ai_follow_group const &)
 0x00537910  100.00%   std::_Construct(struct ai_fight_member *, struct ai_fight_member const &)
@@ -2223,7 +2223,7 @@
 0x00538280  100.00%   std::vector<ai_fight_member,std::allocator<ai_fight_member> >::operator=
 0x005384e0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::capacity
 0x00538500  100.00%   std::vector<ai_group_member,std::allocator<ai_group_member> >::capacity
-0x00538520  100.00%   std::copy(struct S_SORT *, struct S_SORT *, struct S_SORT *)
+0x00538520  100.00%   std::copy(struct ai_group_member *, struct ai_group_member *, struct ai_group_member *)
 0x00538550  100.00%   $CRT_CPP_Initializer(136)
 0x00538570  100.00%   $E57(3)
 0x00538580  100.00%   $CRT_CPP_Initializer(137)
@@ -2710,7 +2710,7 @@
 0x005643d0  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::insert(struct I3D_triface *, unsigned int, struct I3D_triface const &)
 0x005646d0  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::_Ucopy
 0x00564710  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::_Ufill
-0x00564750  100.00%   std::copy(class C_car **, class C_car **, class C_car **)
+0x00564750  100.00%   std::copy(class C_actor *const *, class C_actor *const *, class C_actor **)
 0x00564770  100.00%   std::_Construct(struct S_DICE *, struct S_DICE const &)
 0x00564820  100.00%   std::_Construct(struct I3D_vertex *, struct I3D_vertex const &)
 0x00564840  100.00%   std::_Construct(struct I3D_triface *, struct I3D_triface const &)
@@ -2897,8 +2897,8 @@
 0x00584010  82.95%    C_human::Can_SpecialStroke
 0x00584480  100.00%   C_human::Do_Castrate
 0x00584550  100.00%   C_human::Do_HardHead
-0x00584620  62.96%    C_human::Shooting
-0x00585b20  missing   Unknown FUNCTION
+0x00584620  63.30%    C_human::Shooting
+0x00585b20  100.00%   C_ff_manager::HasEffects
 0x00585b40  100.00%   C_human::Do_Reload
 0x00585c60  48.68%    C_human::Do_Holster
 0x00585d90  100.00%   C_human::Do_WeaponDrop
@@ -3402,7 +3402,7 @@
 0x005bc900  100.00%   std::copy(struct g_collision::gcol_CurveSphereStruct *, struct g_collision::gcol_CurveSphereStruct *, struct g_collision::gcol_CurveSphereStruct *)
 0x005bc940  100.00%   std::_Construct(struct C_game::S_RoadBlock *, struct C_game::S_RoadBlock const &)
 0x005bc9e0  100.00%   std::_Construct(struct S_shoot *, struct S_shoot const &)
-0x005bca00  100.00%   std::_Construct(struct raildummy *, struct raildummy const &)
+0x005bca00  100.00%   std::_Construct(struct C_game::S_driver_man *, struct C_game::S_driver_man const &)
 0x005bca20  100.00%   C_game::S_RoadBlock::operator=
 0x005bcbc0  missing   Unknown FUNCTION
 0x005bcbe0  100.00%   $CRT_CPP_Initializer(205)
@@ -4215,7 +4215,9 @@
 0x005ed3e0  100.00%   G_Camera::LookFromEyes
 0x005ed400  100.00%   G_Camera::SetMode
 0x005ed460  100.00%   G_Camera::LezeDoToyoty
-0x005ed4c0  47.37%    G_Camera::Tick
+0x005ed4c0  47.41%    G_Camera::Tick
+0x005f20e0  100.00%   $E61
+0x005f20f0  100.00%   $E60(2)
 0x005f2100  100.00%   G_Camera::WantPosCar
 0x005f2580  100.00%   G_Camera::WantPos
 0x005f2ea0  87.24%    G_Camera::Begin
@@ -4268,7 +4270,8 @@
 0x005f6a40  100.00%   $CRT_CPP_Initializer(359)
 0x005f6a50  100.00%   $CRT_CPP_Initializer(360)
 0x005f6a60  100.00%   $E38(3)
-0x005f6a70  50.00%    $E37(4)
+0x005f6a70  100.00%   $E37(4)
+0x005f6a80  100.00%   G_IndicatorsClass::~G_IndicatorsClass
 0x005f6b70  100.00%   G_IndicatorsClass::G_IndicatorsClass
 0x005f6cf0  100.00%   G_IndicatorsClass::ResetValues
 0x005f6f30  100.00%   G_IndicatorsClass::LoadFont

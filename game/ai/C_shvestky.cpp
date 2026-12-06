@@ -1111,7 +1111,7 @@ void C_shvestky::DriveCar(C_human *human, C_car *car)
 // police's record of the car gets the hit's bit, a state by the force (a human's, a car's, anything else's) and the
 // hit's time, which the strongest sets, and its crash time, which all of them add up to
 // FUNCTION: GAME 0x49cc90
-void C_shvestky::CarCollision(C_car *car, const g_collision_header *coll, float force)
+void C_shvestky::CarCollision(C_car *car, uint *coll, float force)
 {
     if (act_mission->GetGame()->GetInitFrames() < 10)
         return;
@@ -1128,9 +1128,9 @@ void C_shvestky::CarCollision(C_car *car, const g_collision_header *coll, float 
                 records[i]->flags2 |= SHVF_CRASH_OBJECT;
                 time = (float)(int)force;
             }
-            else if ((coll->flags & COLLHF_UNKNOWN_40) && coll->owner)
+            else if ((((g_collision_header *)coll)->flags & COLLHF_UNKNOWN_40) && ((g_collision_header *)coll)->owner)
             {
-                switch (coll->owner->type)
+                switch (((g_collision_header *)coll)->owner->type)
                 {
                 case ACTOR_PLAYER:
                 case ACTOR_DON_OCAS:

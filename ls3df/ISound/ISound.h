@@ -244,7 +244,7 @@ public:
 // ?SetEnvAlpha@I3D_material@@UAG?AW4LS3D_RESULT@@M@Z
 
 // FUNCTION: LS3DF11 0x1002a480
-// ?SetEnvAlpha@I3D_material@@UAG?AW4LS3D_RESULT@@M@Z
+// ?SetDistanceFactor@ISND_3Dlistener@@UAG?AW4LS3D_RESULT@@M@Z
 
 // The hardware 3D channel lists (IS_sound.cpp; PS2 names)
 struct CHANNEL_STRUCT {
@@ -354,7 +354,7 @@ public:
 // until i3d_collision.cpp, from I3d_projector.cpp to render.cpp and since I3d_portal.cpp), so the marker is by the name
 // our PDB keeps (tools/foldfix.py updates it).
 // FUNCTION: LS3DF 0x1007b950
-// ?GetCaps@ISND_driver@@UBG?AW4LS3D_RESULT@@PAI@Z
+// ?Run@CBasePin@@UAEJ_J@Z
 
 // PS2 names
 extern bool ISndIsInit;

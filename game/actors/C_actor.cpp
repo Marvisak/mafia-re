@@ -1789,10 +1789,10 @@ void RotateDirNoNorm(S_vector &v, float angle)
 
 // qsort's, by id
 // FUNCTION: GAME 0x408690
-int __cdecl compare_anim_index(const S_anim_index *a, const S_anim_index *b)
+int __cdecl compare_anim_index(const void *a, const void *b)
 {
-    uint id_a = a->id;
-    uint id_b = b->id;
+    uint id_a = ((const S_anim_index *)a)->id;
+    uint id_b = ((const S_anim_index *)b)->id;
     if (id_a == id_b)
         return 0;
     return id_a < id_b ? -1 : 1;
@@ -1813,8 +1813,7 @@ void InitAnimIndex()
         _anim_index_[i].id = _anim_info_[i].id;
         _anim_index_[i].index = i;
     }
-    qsort(_anim_index_, _anim_index_count_, sizeof(S_anim_index),
-        (int (__cdecl *)(const void *, const void *))compare_anim_index);
+    qsort(_anim_index_, _anim_index_count_, sizeof(S_anim_index), compare_anim_index);
 }
 
 // The pointer stays as it is, as PS2's

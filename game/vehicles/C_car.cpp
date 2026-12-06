@@ -2776,7 +2776,7 @@ void C_car::Call_Collision(const void *context, const void *other, const S_vecto
     {
         if (dot < 0.0001f)
             dot = car->speed;
-        act_mission->game->shvestky.CarCollision(car, (const g_collision_header *)other, dot);
+        act_mission->game->shvestky.CarCollision(car, (uint *)other, dot);
     }
 }
 
@@ -2970,7 +2970,7 @@ void C_car::Was_Collision(const void *context, const S_vector &v1, const S_vecto
     {
         float m = v4.Magnitude();
         m = fabs(m * cos(v4.AngleTo(v1)));
-        act_mission->game->shvestky.CarCollision(car, (const g_collision_header *)p2, m);
+        act_mission->game->shvestky.CarCollision(car, (uint *)p2, m);
     }
     float impact = car->GetMass() * power;
     car->unknown_216c = 0;
@@ -3155,7 +3155,7 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
         S_vector from = v1 + dir * 3.0f;
         S_vector pos = v1;
         S_vector vel = car->velocity;
-        act_mission->GetGame()->DestroyControlSignal((g_collision_header *)other, pos, from, vel, car->GetOwner(0));
+        act_mission->GetGame()->DestroyControlSignal((uint *)other, pos, from, vel, car->GetOwner(0));
         return NULL;
     }
     return other;

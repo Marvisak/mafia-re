@@ -121,8 +121,8 @@ public:
     // Two oriented boxes' separating axes (the matrix of the second in the first's space, their distance, their half
     // sizes)
     int TestOBB(const S_matrix &rot, const S_vector &dist, const S_vector &half_a, const S_vector &half_b);
-    // Whether the object's box and another actor's overlap, after the scales were taken out
-    int BoxesOverlap(C_actor *other);
+    // Whether the object's box and another's overlap, after the scales were taken out
+    int BoxesOverlap(C_dyn_object *other);
     // The part's corners against the contacts' planes in the ring: the corners that crossed one into the global lists
     // (and the earliest time into hit_time), the ones lying against one and moving into it into hit_contact and
     // hit_pos; returns hit_state

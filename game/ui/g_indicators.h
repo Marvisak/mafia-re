@@ -609,3 +609,7 @@ inline void G_IndicatorsClass::OutTextScaled(const char *text, float x, float y,
 
 // LIBRARY: GAME 0x6025d0
 // ??KS_vector2@@QBE?AU0@M@Z
+
+// G_IndicatorsClass's implicit destructor, which the global's atexit helper jumps to (g_indicators.cpp's $E37)
+// SYNTHETIC: GAME 0x5f6a80
+// ??1G_IndicatorsClass@@QAE@XZ

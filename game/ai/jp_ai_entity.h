@@ -817,7 +817,8 @@ public:
     void SignalToChilds(uint signal, uint uid);
 };
 
-// A value that changes at a rate for a time (PS2 ai_modifier), 0xc bytes: C_entity has two at 0xf28 and 0xf34
+// A value that changes at a rate for a time (PS2 ai_modifier), 0xc bytes: C_entity has three at 0xf1c, 0xf28 and
+// 0xf34
 struct ai_modifier
 {
     float value;                        // 0x0 (the names are ours)
@@ -986,9 +987,9 @@ public:
 
     // PS2 names. The PC has no TickCorpses: PS2's separate function is the end of Tick here (they share the head
     // position and the time)
-    void Init(C_entity *owner);
-    bool AddEntity(C_actor *entity, float distance, bool lock);
-    void DelEntity(C_actor *entity, bool unlock);
+    void Init(void *owner);
+    bool AddEntity(void *entity, float distance, bool lock);
+    void DelEntity(void *entity, bool unlock);
     void Tick();
 };
 
@@ -1225,7 +1226,7 @@ public:
     void Tick();
     void Say(uint type, uint delay, uint delay_range, uint first_delay, uint first_delay_range, uint probability,
         uint flags);
-    void Init(C_human *owner);
+    void Init(void *owner);
     void NewFrame();
 };
 
@@ -1856,7 +1857,7 @@ public:
     // ComputeAttitude's (the name is ours)
     float GetAngerScale()
     {
-        return anger_scale;
+        return anger_scale.value;
     }
     // The accessors whose copies follow GetProgram's (the names are ours)
     // FUNCTION: GAME 0x51b030
@@ -1884,16 +1885,24 @@ public:
     uint unknown_f14;                   // 0xf14
     // 0xf18, the rail vehicle ENTITY_USE_RAILWAY uses (SaveState saves its name)
     C_railway *used_railway;
-    // 0xf1c, what ai_logs::ComputeAttitude scales the anger at a character by, 1 from the start: AI moves it by
-    // anger_scale_rate a millisecond for anger_scale_time ms, the fight modes set 2 back to 1 in 10 s (the names
-    // are ours)
-    float anger_scale;
-    float anger_scale_rate;             // 0xf20
-    uint anger_scale_time;              // 0xf24
+    // 0xf1c, what ai_logs::ComputeAttitude scales the anger at a character by, 1 from the start, which AI ticks: the
+    // fight modes set 2 back to 1 in 10 s (the name is ours). A modifier like the next two: PS2's AI calls
+    // ai_modifier::Tick three times in a row, and the PC's has the first one's body inlined.
+    ai_modifier anger_scale;
     // 0xf28 and 0xf34, what it scales the fear and the danger by, 1 from the start, which AI ticks: ai_vis_logs::Tick
     // sets the danger's 2 back to 1 in 10 s for a corpse the entity has no log of (the names are ours)
     ai_modifier fear_scale;
     ai_modifier ohrozeni_scale;
+    // AI's three ticks (the name is ours, and the helper is a guess): the original inlines the first and calls the
+    // other two, which only calls nested in an inline function do at AI's start; written in AI itself, all three
+    // inline whatever follows them. Open: ours calls only the third, the second follows with some 17 to 20 more
+    // inline calls after it in AI.
+    void TickScales(uint time)
+    {
+        anger_scale.Tick(time);
+        fear_scale.Tick(time);
+        ohrozeni_scale.Tick(time);
+    }
     uint ai_state;                      // 0xf40 (PS2 0x1128), ENTITY_STATE_* added
     int unknown_f44;                    // 0xf44
     // 0xf48 (PS2 0x1130), AISTATEF_*: ForceAI stores its third parameter there when it changes ai_state, and

@@ -174,11 +174,15 @@ public:
     // Starts the waiting effects, the highest priority first, until one can't start (the name is ours)
     void StartWaiting();
 
-    // Whether the human's or the car's effects are created (the name is ours): C_human::Shooting calls the copy
+    // Whether the human's or the car's effects are created (the name is ours): C_human::Shooting calls the copy,
+    // from its inlined ShootingInCar. Two returns, as the copy has: with one (a ?:, or no else) VC6 inlines it there.
     // FUNCTION: GAME 0x585b20
     bool HasEffects(bool human)
     {
-        return human ? human_effects : car_effects;
+        if (human)
+            return human_effects;
+        else
+            return car_effects;
     }
 };
 
@@ -188,7 +192,7 @@ extern C_ff_manager ff_manager;
 // DrawConnections, C_human::HideLegs, C_traffic_generator::DetachMesh and ~C_animations_machine_de_luxe, named after the
 // copy our linker keeps (foldfix)
 // SYNTHETIC: GAME 0x4aabe0
-// ?Death@C_actor@@UAEXXZ
+// ?Death@C_traffic_car@@UAEXXZ
 
 // The destructor, folded with C_sledovacka's, named after the copy our linker keeps (foldfix)
 // FUNCTION: GAME 0x444670

@@ -58,7 +58,7 @@ struct S_RailSeats
     bool FullSeat(uint seat, void *who);
     void AddRow(rail_seat_row *row);
     void Duplicate(uint wagons);
-    void Init(C_railway *tram);
+    void Init(void *tram);
     void Destroy();
 };
 

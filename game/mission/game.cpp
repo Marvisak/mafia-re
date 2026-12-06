@@ -1091,6 +1091,13 @@ void C_game::S_hlp::PreloadAnim(const char *name)
 }
 
 // PS2 name: what the mission's end undoes of Init, before DoneIntern; false if Init hasn't run
+// Open: the original calls erase out of line at the first clear()s (stop_sounds, paused_i_shows, light_cache,
+// death_actors, carried_actors' erase(end() - 1)) and inlines it at the later ones, with std::copy out of line there
+// (shoots', 0x5bc8a0) and road_blocks' elements destroyed through ??_G(0) (0x5bcbc0); ours inlines the first ones
+// too. Init has the same pattern, and so has C_effects::Mission_Done, which matches. Source added or cut, dead
+// spending, empty inline calls at the end, erase(begin(), end()) and camera.GetMode() didn't put an early erase
+// out of line; member and element reads counted as inline calls (a reference helper, as a probe) come closest (the
+// copies' count the original's), so the original most likely read many of them through accessors.
 // FUNCTION: GAME 0x5a3c60
 bool C_game::Done()
 {
@@ -3065,7 +3072,8 @@ void C_game::TickShoot(uint time)
                 d.Normalize();
                 d.y = (float)fabs(d.y);
                 d *= 10.0f;
-                DestroyControlSignal(shoots[i].coll, shoots[i].hit_pos, shoots[i].pos, d, (C_human *)shoots[i].actor);
+                DestroyControlSignal((uint *)shoots[i].coll, shoots[i].hit_pos, shoots[i].pos, d,
+                    (C_human *)shoots[i].actor);
             }
             if (!hit && shoots[i].frame && shoots[i].coll && !(shoots[i].coll->flags & COLLHF_DISABLED))
             {
@@ -4321,9 +4329,9 @@ bool C_game::GlobalProgramRun(const char *name)
     return false;
 }
 
-// A moving collision gone: the entities whose last move ran into it forget it (PS2 name, PS2's takes a uint *)
+// A moving collision gone: the entities whose last move ran into it forget it (PS2 name and parameter, a uint *)
 // FUNCTION: GAME 0x5afdb0
-void C_game::InvalidateColl(tDynamicCollObject *coll)
+void C_game::InvalidateColl(uint *coll)
 {
     int i;
     for (i = active_actors.size(); i--;)
@@ -6410,10 +6418,10 @@ void C_game::CreateSignalMarkIDX()
 // the shot, then hidden for good, the collision disabled, and the police told of the shooter. The shot's start isn't
 // used (PS2's neither).
 // FUNCTION: GAME 0x5b7be0
-void C_game::DestroyControlSignal(g_collision_header *coll, S_vector &pos, S_vector &from, S_vector &dir,
-    C_human *human)
+void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_vector &dir, C_human *human)
 {
-    if (!coll || !(coll->flags & COLLHF_CONTROL_SIGNAL) || (coll->flags & COLLHF_DISABLED))
+    if (!coll || !(((g_collision_header *)coll)->flags & COLLHF_CONTROL_SIGNAL) ||
+        (((g_collision_header *)coll)->flags & COLLHF_DISABLED))
         return;
     float best = FLT_MAX;
     S_cache_model_inbb *found = NULL;
@@ -6460,7 +6468,7 @@ void C_game::DestroyControlSignal(g_collision_header *coll, S_vector &pos, S_vec
                 name = file + 1;
             CreateCrashActors(frm, pos, dir, dir.Magnitude(), name, false, 0, 0, true, true);
         }
-        coll->flags |= COLLHF_DISABLED;
+        ((g_collision_header *)coll)->flags |= COLLHF_DISABLED;
         base_cache.DestroyFrame(found);
         if (act_mission->game->shvestky.active)
             act_mission->game->shvestky.DestroySignalMark(human);

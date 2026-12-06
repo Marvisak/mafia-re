@@ -279,6 +279,13 @@ struct S_vector {
     {
         return x == v.x && y == v.y && z == v.z;
     }
+
+    // The game's too: BoxesOverlap's two tests inline it and call operator== out of line, as a call nested in an
+    // inlined function is where the caller has inline calls still to come
+    bool operator!=(const S_vector &v) const
+    {
+        return !(*this == v);
+    }
 #endif
 
     // Insanity3D's: the reciprocal goes into a local, which keeps a stack slot where VC6 inlines it
@@ -490,7 +497,7 @@ struct S_plane {
 // from clipping.cpp's CheckClipFaces to I3d_pose.cpp, from I3d_singlemesh.cpp to I3d_occluder.cpp and in
 // I3d_particle.cpp, the lit object file's VERTEX_STRUCT's since I3d_lit_object.cpp)
 // FUNCTION: LS3DF 0x1004e960
-// ??0VERTEX_STRUCT@@QAE@XZ
+// ??0S_plane@@QAE@XZ
 
 // FUNCTION: LS3DF11 0x1004c7f0
 // ??0VERTEX_STRUCT@@QAE@XZ

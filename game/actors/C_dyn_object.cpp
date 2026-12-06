@@ -543,26 +543,29 @@ int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vec
     return ok & (fabs(dist.y * rot.m[0][2] - dist.x * rot.m[1][2]) <= absR.m[0][2] * half_a.y + absR.m[2][0] * half_b.y + absR.m[1][2] * half_a.x + absR.m[2][1] * half_b.x);
 }
 
-// Whether the object's box and another actor's overlap (the other's half_size read through this class: C_actor
-// has no box): both world matrices without the translations and scales, the second in the first's frame, the
-// separating-axis test
+// Whether the object's box and another's overlap: both world matrices without the translations and scales, the second
+// in the first's frame, the separating-axis test. The second matrix is divided by this object's scale too, as the
+// original does (it reads the scale from frame both times). The half sizes are built from their components: the
+// original copies them through the FPU, as an inlined constructor's parameters are.
+// The other is taken for a dyn object (its half_size is read at 0x70), though FindContacts passes cars too, whose
+// C_Vehicle part starts there: the binary doesn't show the parameter's type, the cast is at the calls for that reason.
 // FUNCTION: GAME 0x417350
-int C_dyn_object::BoxesOverlap(C_actor *other)
+int C_dyn_object::BoxesOverlap(C_dyn_object *other)
 {
     S_matrix m1 = frame->GetMatrix();
     S_matrix m2 = other->frame->GetMatrix();
-    S_vector pos1 = m1(3);
     S_vector pos2 = m2(3);
+    S_vector pos1 = m1(3);
     m1(3) = S_vector(0.0f, 0.0f, 0.0f);
     m2(3) = S_vector(0.0f, 0.0f, 0.0f);
     S_vector scale1 = frame->GetScale();
-    if (!(scale1 == S_vector(1.0f, 1.0f, 1.0f))) {
+    if (scale1 != S_vector(1.0f, 1.0f, 1.0f)) {
         m1(0) = m1(0) / scale1.x;
         m1(1) = m1(1) / scale1.y;
         m1(2) = m1(2) / scale1.z;
     }
-    S_vector scale2 = other->frame->GetScale();
-    if (!(scale2 == S_vector(1.0f, 1.0f, 1.0f))) {
+    S_vector scale2 = frame->GetScale();
+    if (scale2 != S_vector(1.0f, 1.0f, 1.0f)) {
         m2(0) = m2(0) / scale2.x;
         m2(1) = m2(1) / scale2.y;
         m2(2) = m2(2) / scale2.z;
@@ -576,13 +579,14 @@ int C_dyn_object::BoxesOverlap(C_actor *other)
     rel(2, 1) = m1(1, 2);
     rel = rel * m2;
     S_vector dist = (pos2 - pos1) * m1;
-    S_vector half_a = half_size;
-    S_vector half_b = ((C_dyn_object *)other)->half_size;
+    S_vector half_a(half_size.x, half_size.y, half_size.z);
+    S_vector half_b(other->half_size.x, other->half_size.y, other->half_size.z);
     frame->GetHRBoundVolume();
     return TestOBB(rel, dist, half_a, half_b);
 }
 
-// The out-of-line copy of S_vector's operator== (0x417820) follows BoxesOverlap: a header inline, not written here
+// The out-of-line copy of S_vector's operator== (0x417820) follows BoxesOverlap: a header inline (I3d_math.h), which
+// the inlined operator!= calls
 
 // The most crossings FindContacts keeps for ResolveContacts (the name is ours)
 #define DYN_MAX_HIT_LIST 40
@@ -627,7 +631,7 @@ int C_dyn_object::FindContacts(int part)
                     if (dist_prev < -0.001f) {
                         C_actor *other = ring_actor[idx];
                         if (other && (other->type == ACTOR_DYN_OBJECT || other->type == ACTOR_CAR)) {
-                            if (!BoxesOverlap(other))
+                            if (!BoxesOverlap((C_dyn_object *)other))
                                 continue;
                         }
                         if (dist_prev < -0.4)
@@ -698,7 +702,7 @@ int C_dyn_object::FindContacts(int part)
                     if (dist_prev < -0.001f) {
                         C_actor *other = ring_actor[idx];
                         if (other && (other->type == ACTOR_DYN_OBJECT || other->type == ACTOR_CAR)) {
-                            if (!BoxesOverlap(other))
+                            if (!BoxesOverlap((C_dyn_object *)other))
                                 continue;
                         }
                         if (dist_prev < -0.4)

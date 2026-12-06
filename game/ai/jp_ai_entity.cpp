@@ -546,9 +546,9 @@ ai_smell_contact *ai_sensors::AnalyzeBlob(ai_blob *blob)
 
 // PS2 name
 // FUNCTION: GAME 0x506340
-void ai_vis_logs::Init(C_entity *owner)
+void ai_vis_logs::Init(void *owner)
 {
-    this->owner = owner;
+    this->owner = (C_entity *)owner;
     for (int i = 0; i < 8; i++) {
         entries[i].next_time = 0;
         entries[i].distance = VISLOG_NONE;
@@ -564,7 +564,7 @@ void ai_vis_logs::Init(C_entity *owner)
 // Puts the actor at the given distance in an entry (PS2 name): the entry it has, else the nearest of those farther
 // than it (all of them with lock) that isn't the locked one; false where there is none
 // FUNCTION: GAME 0x506390
-bool ai_vis_logs::AddEntity(C_actor *entity, float distance, bool lock)
+bool ai_vis_logs::AddEntity(void *entity, float distance, bool lock)
 {
     int slot = -1;
     float best = VISLOG_NONE + 1;
@@ -581,7 +581,7 @@ bool ai_vis_logs::AddEntity(C_actor *entity, float distance, bool lock)
     }
     if (slot != -1) {
         ai_vis_entry &e = entries[slot];
-        e.actor = entity;
+        e.actor = (C_actor *)entity;
         e.next_time = 0;
         e.distance = distance;
         e.visible_bits = 0;
@@ -594,7 +594,7 @@ bool ai_vis_logs::AddEntity(C_actor *entity, float distance, bool lock)
 
 // Takes the actor out (PS2 name), and with unlock the lock on an entry too
 // FUNCTION: GAME 0x506440
-void ai_vis_logs::DelEntity(C_actor *entity, bool unlock)
+void ai_vis_logs::DelEntity(void *entity, bool unlock)
 {
     for (uint i = 0; i < 8; i++) {
         if (entries[i].actor == entity) {
@@ -941,9 +941,9 @@ void C_entity::GameInit()
     unknown_10c4 = ENTITY_STATE_666;
     unknown_10c8 = 0;
     substate_locks.clear();
-    anger_scale = 1.0f;
-    anger_scale_rate = 0.0f;
-    anger_scale_time = 0;
+    anger_scale.value = 1.0f;
+    anger_scale.rate = 0.0f;
+    anger_scale.time = 0;
     fear_scale.value = 1.0f;
     fear_scale.rate = 0.0f;
     fear_scale.time = 0;
@@ -1215,7 +1215,14 @@ static __forceinline int ChooseSeat(C_entity *e, ai_police_action *act)
 }
 
 // The entity's AI (PS2 name) by its state, ai_state, and its substate, unknown_f44: the senses, the script, the jobs,
-// the fights' parties, StateSwitcher (the states' names aren't known)
+// the fights' parties, StateSwitcher (the states' names aren't known). The states' cases are in the order of the
+// original's jump table's blocks, which PS2's code has too: 0, 3, 4, 2, then the police's 6, whose own substates
+// have 5 before 4.
+// Open: the substates 5, 6 and 7 of state 3 are three blocks in the original and on PS2 (their own ranges and
+// kinds: 5.0f and 0x14, 6.0f and 4, 5.0f and 0xc), one merged block here: written as three cases the calls match
+// there, but VC6 then doesn't share the NewFire and NewCrouchFight tails as the original does. State 3's substate
+// 0 has its NewFire tail twice, the original once; the original has NewMoveToCar's tail twice. The second
+// ai_modifier::Tick call (TickScales, jp_ai_entity.h).
 // FUNCTION: GAME 0x508150
 void C_entity::AI(uint time)
 {
@@ -1234,23 +1241,7 @@ void C_entity::AI(uint time)
     C_human::AI(time);
     talkman.NewFrame();
     TickGhost(act_mission->GetGame()->game_time);
-    if (anger_scale_time)
-    {
-        float dt;
-        if (anger_scale_time <= time)
-        {
-            dt = (float)anger_scale_time;
-            anger_scale_time = 0;
-        }
-        else
-        {
-            anger_scale_time -= time;
-            dt = (float)time;
-        }
-        anger_scale += dt * anger_scale_rate;
-    }
-    fear_scale.Tick(time);
-    ohrozeni_scale.Tick(time);
+    TickScales(time);
     ai_character_log *log;
     ai_action *job;
     ai_action *new_job;
@@ -1291,44 +1282,6 @@ void C_entity::AI(uint time)
             return;
         case 2:
             CallProcess(time);
-            return;
-        }
-        break;
-    case 2:
-        SensesTick(this);
-        if (script_flags & 0x200)
-        {
-            CallProcess(time);
-            scriptTick(time);
-            if (script_flags & 0x800)
-            {
-                actionsTick(time);
-                talkman.Tick();
-            }
-        }
-        else
-        {
-            actionsTick(time);
-            talkman.Tick();
-        }
-        switch (unknown_f44)
-        {
-        case 0:
-            job = action_manager.GetBaseJob();
-            if (job && job->type == AIACTION_SEARCH)
-                break;
-            {
-                float range = unknown_f5c > 0.0f ? unknown_f5c : 100.0f;
-                action_manager.NewJob(action_manager.NewSearch(this, range, 3, 0));
-            }
-            StateSwitcher();
-            return;
-        case 2:
-            job = action_manager.GetBaseJob();
-            if (job && job->type == AIACTION_HOSTILECOVERAGE)
-                break;
-            action_manager.NewJob(action_manager.NewHostileCoverage(this, 0xfa0, NULL, 0));
-            StateSwitcher();
             return;
         }
         break;
@@ -1619,6 +1572,44 @@ void C_entity::AI(uint time)
         talkman.Tick();
         StateSwitcher();
         return;
+    case 2:
+        SensesTick(this);
+        if (script_flags & 0x200)
+        {
+            CallProcess(time);
+            scriptTick(time);
+            if (script_flags & 0x800)
+            {
+                actionsTick(time);
+                talkman.Tick();
+            }
+        }
+        else
+        {
+            actionsTick(time);
+            talkman.Tick();
+        }
+        switch (unknown_f44)
+        {
+        case 0:
+            job = action_manager.GetBaseJob();
+            if (job && job->type == AIACTION_SEARCH)
+                break;
+            {
+                float range = unknown_f5c > 0.0f ? unknown_f5c : 100.0f;
+                action_manager.NewJob(action_manager.NewSearch(this, range, 3, 0));
+            }
+            StateSwitcher();
+            return;
+        case 2:
+            job = action_manager.GetBaseJob();
+            if (job && job->type == AIACTION_HOSTILECOVERAGE)
+                break;
+            action_manager.NewJob(action_manager.NewHostileCoverage(this, 0xfa0, NULL, 0));
+            StateSwitcher();
+            return;
+        }
+        break;
     case 6:
         // The police's states: the jobs of the notice board's actions
         switch (unknown_f44)
@@ -1681,6 +1672,48 @@ void C_entity::AI(uint time)
                 return;
             }
             action_manager.NewJob(action_manager.NewFire(act->suspect, -1.0f, (script_flags >> 14) & 2, 0));
+            return;
+        case 5:
+            SensesTick(this);
+            if (!IsReady())
+                return;
+            if (!car)
+            {
+                act = AIManager.police.CoVlastneRobimPlukovniku(this);
+                if (!act)
+                {
+                    action_manager.Clear(false);
+                    unknown_f44 = 0;
+                    ai_state_flags |= AISTATEF_DISMISSED;
+                    return;
+                }
+                switch (act->state)
+                {
+                case 0:
+                case 1:
+                    unknown_f44 = 2;
+                    unknown_f54 = act->id;
+                    return;
+                case 2:
+                case 3:
+                    SpawnPolice(act->suspect, 7, 1, 0.0f, act->id);
+                    return;
+                case 4:
+                case 5:
+                    SpawnPolice(act->suspect, 7, 0, 0.0f, act->id);
+                    return;
+                case 7:
+                    unknown_f44 = 8;
+                    return;
+                }
+                return;
+            }
+            actionsTick(time);
+            talkman.Tick();
+            job = action_manager.GetBaseJob();
+            if (job && job->type == AIACTION_UNLINK)
+                return;
+            action_manager.NewJob(action_manager.NewUnLink(0, 0));
             return;
         case 4:
             SensesTick(this);
@@ -1754,48 +1787,6 @@ void C_entity::AI(uint time)
                 action_manager.NewJob(new_job);
                 action_manager.AddModifier(car_jump);
             }
-            return;
-        case 5:
-            SensesTick(this);
-            if (!IsReady())
-                return;
-            if (!car)
-            {
-                act = AIManager.police.CoVlastneRobimPlukovniku(this);
-                if (!act)
-                {
-                    action_manager.Clear(false);
-                    unknown_f44 = 0;
-                    ai_state_flags |= AISTATEF_DISMISSED;
-                    return;
-                }
-                switch (act->state)
-                {
-                case 0:
-                case 1:
-                    unknown_f44 = 2;
-                    unknown_f54 = act->id;
-                    return;
-                case 2:
-                case 3:
-                    SpawnPolice(act->suspect, 7, 1, 0.0f, act->id);
-                    return;
-                case 4:
-                case 5:
-                    SpawnPolice(act->suspect, 7, 0, 0.0f, act->id);
-                    return;
-                case 7:
-                    unknown_f44 = 8;
-                    return;
-                }
-                return;
-            }
-            actionsTick(time);
-            talkman.Tick();
-            job = action_manager.GetBaseJob();
-            if (job && job->type == AIACTION_UNLINK)
-                return;
-            action_manager.NewJob(action_manager.NewUnLink(0, 0));
             return;
         case 6:
             SensesTick(this);
@@ -16009,9 +16000,9 @@ void ai_fight_modes::Select()
             modes[i].hit_stat = 0.0f;
         PrefferMode(FIGHTMODE_CROUCH, 10.0f);
         PrefferMode(FIGHTMODE_CORNER, -10.0f);
-        owner->anger_scale_time = 10000;
-        owner->anger_scale = 2.0f;
-        owner->anger_scale_rate = -0.0001f;
+        owner->anger_scale.time = 10000;
+        owner->anger_scale.value = 2.0f;
+        owner->anger_scale.rate = -0.0001f;
         break;
     }
 }
@@ -16174,10 +16165,10 @@ fill:
 }
 
 // FUNCTION: GAME 0x52f600
-void ai_talkman::Init(C_human *owner)
+void ai_talkman::Init(void *owner)
 {
     enabled = true;
-    this->owner = owner;
+    this->owner = (C_human *)owner;
     for (uint i = 0; i < 4; i++) {
         slots[i].flags = 0;
         slots[i].delay = 0;

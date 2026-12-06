@@ -3625,7 +3625,7 @@ void C_human::DeactivateColls(bool keep_upper)
             if (keep_upper && (colls[i]->flags & DYNCOLLF_UPPER))
                 continue;
             gifCollision.DynErase(colls[i]);
-            act_mission->GetGame()->InvalidateColl(colls[i]);
+            act_mission->GetGame()->InvalidateColl((uint *)colls[i]);
         }
     }
 }
@@ -7348,6 +7348,11 @@ inline void C_human::ShootingInCar()
 // note_fire), the shot spread about the line to throw_dir by the weapon's accuracy and the human's shooting, the
 // pellets of a close range weapon, the weapon's fire steps started, the round taken, the sound, the force feedback and
 // the hands' fire animation
+// Open: the original calls S_vector's three-float constructor out of line eight times, each nested in an inlined
+// body (ShootingInCar's up, the cheat's operator- and operator+, shot_dir's two operator* and two operator+), ours
+// inlines them: some 24 more inline calls after ShootingInCar give the original's (empty ones at the end, as a
+// probe). The accessors whose copies the binary has (GetPlayer, GetGameTime, GetShvestky, GetOptions, GetCar,
+// GetFrame) in the else branch supply 17 and move only up's by themselves; the rest isn't found.
 // FUNCTION: GAME 0x584620
 void C_human::Shooting()
 {

@@ -322,10 +322,14 @@ void I3D_anim_material::UpdateEnvTexture()
 }
 
 // Takes mat's frames if it is animated too, else its texture and environment map as the only frames.
-// Not matching yet: the original leaves the first push_back's insert(P, x) out of line and inlines vector::size in the
-// last push_back's insert, which ours call. Both fit more pending inline calls right after the first push_back and a
-// little more source (four calls of an empty inline function there give the original's code, as a probe); inline
-// setters for the timing fields come close, a release helper for the frames doesn't.
+// The first push_back's insert(P, x) stays out of line, as the original's, and the second's is inlined: that takes an
+// inline call between the two (one or two there do it, calls after the second starve it too), so the two stores
+// between them are setters.
+// Not matching yet: the original inlines vector::size in the last push_back's insert, which ours calls. With the two
+// setters, one to four more statements of source anywhere before give the original's code exactly (dead stores to a
+// local, as a probe); no real spelling of them is found: the env pair as setters, one setter for both fields, getters
+// for mat's four fields, the frames through locals in the loops and initialized counters all leave it as it is or
+// starve the second push_back.
 // FUNCTION: LS3DF 0x1002b830
 // FUNCTION: LS3DF11 0x1002ab30
 LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *mat)
@@ -352,8 +356,8 @@ LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *mat)
     I3D_material::Duplicate(mat);
     if (!(mat->flags & MATF_ANIMATED)) {
         textures.push_back(texture);
-        loop_frame = 0;
-        frame_delay = 0;
+        SetLoopFrame(0);
+        SetFrameDelay(0);
         env_textures.push_back(env_texture);
         env_loop_frame = 0;
         env_frame_delay = 0;

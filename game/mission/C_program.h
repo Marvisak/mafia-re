@@ -830,7 +830,7 @@ public:
 // DecompileCommand's folded group: the empty ret 8 of the out-of-line kind (C_web_path::DebugFindPath's and
 // C_seagull's vfunc_38 too), named after the copy our linker keeps (foldfix)
 // SYNTHETIC: GAME 0x46ca70
-// ?vfunc_38@C_seagull@@UAEXHH@Z
+// ?DebugFindPath@C_web_path@@UAEXGG@Z
 
 // Loads one of the patch's script files, patch\a1.bin to a4.bin, into C_program::change_progs (PC only, the name is
 // ours)
@@ -854,7 +854,7 @@ void UnloadPatchFiles();
 // ?pop_back@?$vector@GV?$allocator@G@std@@@std@@QAEXXZ
 
 // TEMPLATE: GAME 0x47be10
-// ??A?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEAAUS_itm@?$C_I3D_cache@VI3D_model@@@@I@Z
+// ??A?$vector@US_sound_light_sector@@V?$allocator@US_sound_light_sector@@@std@@@std@@QAEAAUS_sound_light_sector@@I@Z
 
 // TEMPLATE: GAME 0x47c230
 // ?_Ucopy@?$vector@GV?$allocator@G@std@@@std@@IAEPAGPBG0PAG@Z
@@ -874,16 +874,16 @@ void UnloadPatchFiles();
 // The changes' push_back calls insert out of line, and insert its helpers; the linker folded _Ucopy, _Construct and
 // _Ufill with those of every other 16-byte type, whose earlier files' copies the original kept
 // TEMPLATE: GAME 0x47be20
-// ?size@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x47be40
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@Uai_seg_stat@@V?$allocator@Uai_seg_stat@@@std@@@std@@IAEPAUai_seg_stat@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@Ugcol_CurveSphereStruct@g_collision@@V?$allocator@Ugcol_CurveSphereStruct@g_collision@@@std@@@std@@IAEPAUgcol_CurveSphereStruct@g_collision@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bca00
-// ?_Construct@std@@YIXPAUraildummy@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_driver_man@C_game@@ABU23@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@Uai_seg_stat@@V?$allocator@Uai_seg_stat@@@std@@@std@@IAEXPAUai_seg_stat@@IABU3@@Z
+// ?_Ufill@?$vector@UG_DabingMorphObj@@V?$allocator@UG_DabingMorphObj@@@std@@@std@@IAEXPAUG_DabingMorphObj@@IABU3@@Z

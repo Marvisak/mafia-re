@@ -1707,3 +1707,10 @@ void G_Camera::SetSniperMode(bool on)
 
 // SYNTHETIC: GAME 0x5f4b50
 // $E68
+
+// The empty helpers Tick registers with atexit for its statics oldS and oldSpeed, in that order (after Tick)
+// SYNTHETIC: GAME 0x5f20e0
+// $E61
+
+// SYNTHETIC: GAME 0x5f20f0
+// $E60

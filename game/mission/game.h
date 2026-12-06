@@ -845,7 +845,7 @@ public:
     void AddShootLight(S_vector &pos, float range, int time, ushort flags);
     // A shot at a level's collision of control signals (the shot's coll, hit position, start, direction and shooter;
     // PS2 name, PS2's takes the collision as a uint *)
-    void DestroyControlSignal(g_collision_header *coll, S_vector &pos, S_vector &from, S_vector &dir, C_human *human);
+    void DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_vector &dir, C_human *human);
     void ItemBlurTick(uint time);
     void TickScreamAreas();
     void TickCarSoundManager();
@@ -896,7 +896,7 @@ public:
     // The frame's shadow given another shadow model (PS2 name): false if it has none
     bool SetFrameForShadow(I3D_frame *frm, E_shadow_type type1, E_shadow_type type2);
     // A moving collision gone: the entities that keep it forget it (PS2 name, PS2's takes a uint *)
-    void InvalidateColl(tDynamicCollObject *coll);
+    void InvalidateColl(uint *coll);
     // The actor's lightness taken at its frame, offset by pos, and forgotten (PS2 names; the parameters' names
     // are ours): C_human::Death has its "base" frame's taken away
     void LightnessAdd(C_actor *act, I3D_frame *frm, ushort flags, S_vector &pos);
@@ -1206,7 +1206,7 @@ public:
 // ??1?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAE@XZ
 
 // SYNTHETIC: GAME 0x402090
-// ??1S_cache_model_set@@QAE@XZ
+// ??1S_RoadBlock@C_game@@QAE@XZ
 
 // The vectors' functions Tick calls out of line (folded groups: the names are those of the copies our linker keeps)
 // TEMPLATE: GAME 0x5470c0
@@ -1250,7 +1250,7 @@ public:
 // ?insert@?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAEXPAUS_RoadBlock@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x5bc700
-// ?_Ucopy@?$vector@US_frame_placement@C_game@@V?$allocator@US_frame_placement@C_game@@@std@@@std@@IAEPAUS_frame_placement@C_game@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_DEFORM_ZONE@@V?$allocator@US_DEFORM_ZONE@@@std@@@std@@IAEPAUS_DEFORM_ZONE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc740
 // ?_Ucopy@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@IAEPAUI3D_vertex@@PBU3@0PAU3@@Z
@@ -1275,7 +1275,7 @@ public:
 // ?_Ufill@?$vector@US_frame_placement@C_game@@V?$allocator@US_frame_placement@C_game@@@std@@@std@@IAEXPAUS_frame_placement@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x4d2a10
-// ?_Ufill@?$vector@US_box_placement_temp@C_game@@V?$allocator@US_box_placement_temp@C_game@@@std@@@std@@IAEXPAUS_box_placement_temp@C_game@@IABU34@@Z
+// ?_Ufill@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@IAEXPAUS_LIGHT@@IABU3@@Z
 
 // SYNTHETIC: GAME 0x5bca20
 // ??4S_RoadBlock@C_game@@QAEAAU01@ABU01@@Z

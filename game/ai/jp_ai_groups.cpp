@@ -1701,7 +1701,10 @@ void ai_fight_manager::Destroy()
 // their states, each locking its entity's substate with the state's number. Most distances are written out on a local
 // vector: VC6 then squares the components in the original's order. Open: VC6's inline budget leaves the call
 // push_back nests inline in the party taking a car (the original calls the vector's insert(P, x) out of line), and the
-// order of the squares of the distance to the player.
+// order of the squares of the distance to the player. Measured for the insert: some 30 calls of a dead inline helper
+// of ten stores at Tick's start give the original's call (24 don't), so about 150 to 250 statements' worth of budget
+// is missing before the push, more than accessors could spend; empty inline calls after it change nothing, nor does
+// insert(end(), x) written out. The original's frame is 12 bytes larger (0x94).
 // FUNCTION: GAME 0x5350b0
 void ai_fight_manager::Tick()
 {

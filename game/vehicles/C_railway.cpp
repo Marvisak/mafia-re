@@ -217,10 +217,10 @@ void S_RailSeats::Duplicate(uint wagons)
 // Lays the rows out for the vehicle's wagons: each row's seats (its length in units) get their number, wagon and
 // the direction across the row, towards the origin's side of the row's plane, all free
 // FUNCTION: GAME 0x482e20
-void S_RailSeats::Init(C_railway *railway)
+void S_RailSeats::Init(void *railway)
 {
     uint rows_per_wagon = num_rows;
-    Duplicate(railway->num_wagons + 1);
+    Duplicate(((C_railway *)railway)->num_wagons + 1);
     uint seat = 0;
     for (uint i = 0; i < num_rows; i++)
     {

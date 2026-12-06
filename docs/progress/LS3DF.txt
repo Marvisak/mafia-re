@@ -353,7 +353,7 @@
 0x1002b450  100.00%   I3D_anim_material::~I3D_anim_material
 0x1002b580  100.00%   I3D_anim_material::UpdateTexture
 0x1002b6d0  100.00%   I3D_anim_material::UpdateEnvTexture
-0x1002b830  88.64%    I3D_anim_material::Duplicate
+0x1002b830  88.97%    I3D_anim_material::Duplicate
 0x1002bc50  100.00%   I3D_anim_material::SetCurrentFrame
 0x1002bcd0  100.00%   I3D_anim_material::SetEnvCurrentFrame
 0x1002bd50  100.00%   I3D_material::LoadImage
@@ -361,9 +361,9 @@
 0x1002c8a0  100.00%   $CRT_CPP_Initializer(31)
 0x1002c8c0  100.00%   std::vector<ITexture *,std::allocator<ITexture *> >::~vector<ITexture *,std::allocator<ITexture *> >
 0x1002c8e0  100.00%   std::vector<ITexture *,std::allocator<ITexture *> >::size
-0x1002c900  missing   Unknown FUNCTION
+0x1002c900  100.00%   std::vector<ITexture *,std::allocator<ITexture *> >::insert(class ITexture **, class ITexture *const &)
 0x1002caa0  100.00%   std::vector<ITexture *,std::allocator<ITexture *> >::erase
-0x1002cad0  100.00%   std::vector<ITexture *,std::allocator<ITexture *> >::insert
+0x1002cad0  100.00%   std::vector<ITexture *,std::allocator<ITexture *> >::insert(class ITexture **, unsigned int, class ITexture *const &)
 0x1002ccf0  100.00%   std::vector<ITexture *,std::allocator<ITexture *> >::_Ucopy
 0x1002cd20  100.00%   std::vector<ITexture *,std::allocator<ITexture *> >::_Ufill
 0x1002cd50  100.00%   std::copy

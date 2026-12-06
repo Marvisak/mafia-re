@@ -27,6 +27,18 @@ public:
     // "nameNN.ext"
     void LoadImage();
 
+    // The frames' timing (the names are ours), which Duplicate sets through these for a material that isn't animated:
+    // inline calls between its first two push_backs are what leaves the first one's insert out of line (see there)
+    void SetLoopFrame(int f)
+    {
+        loop_frame = f;
+    }
+
+    void SetFrameDelay(int d)
+    {
+        frame_delay = d;
+    }
+
     std::vector<ITexture *> textures;   // 0x40, the frames
     int last_time;                      // 0x50, driverTickTime at the last change (0: none yet)
     int elapsed;                        // 0x54, the time since the last frame change
