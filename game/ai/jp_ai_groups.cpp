@@ -619,7 +619,7 @@ void ai_follow_manager::AddFollower(C_actor *follower, C_actor *leader, S_vector
     g->followers.push_back(follower);
     g->pos = pos;
     g->flags = FOLLOWF_HAS_POS;
-    if (((C_human *)leader)->car && ((C_human *)leader)->car == ((C_human *)follower)->car)
+    if (((C_human *)leader)->GetCar() && ((C_human *)leader)->GetCar() == ((C_human *)follower)->GetCar())
         g->state = FOLLOWSTATE_0;
     else
         g->state = FOLLOWSTATE_5;

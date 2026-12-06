@@ -1482,7 +1482,7 @@ void C_traffic_generator::AddFreePerson(I3D_model *model, C_actor *act, bool b)
 // FUNCTION: GAME 0x450f80
 void C_traffic_generator::AddFreePersonFromCar(I3D_model *model, C_actor *act, S_vector &pos, S_vector &dir)
 {
-    model->SetPos(S_vector(model->GetPos().x, model->GetPos().y + 0.5f, model->GetPos().z));
+    model->SetPos(model->GetPos() + S_vector(0.0f, 0.5f, 0.0f));
     model->Update();
     C_traffic_element *e = new C_traffic_element;
     if (e->SetModel(model))

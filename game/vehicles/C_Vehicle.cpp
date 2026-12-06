@@ -4485,15 +4485,12 @@ S_vector C_Vehicle::DecodePos(int bits, uint code)
     nz += bits % 3;
     int mask = (1 << n) - 1;
     int maskz = (1 << nz) - 1;
-    uint z = code & maskz;
-    code >>= nz;
-    uint y = code & mask;
-    code >>= n;
-    uint x = code & mask;
     S_vector v;
-    v.z = (float)z / maskz * vehicle_size_2.z;
-    v.y = (float)y / (float)mask * vehicle_size_2.y;
-    v.x = (float)x / (float)mask * vehicle_size_2.x;
+    v.z = (float)(code & maskz) / maskz * vehicle_size_2.z;
+    code >>= nz;
+    v.y = (float)(code & mask) / (float)mask * vehicle_size_2.y;
+    code >>= n;
+    v.x = (float)(code & mask) / (float)mask * vehicle_size_2.x;
     v -= pivot_pos_2;
     return v;
 }
@@ -4525,8 +4522,8 @@ uint C_Vehicle::CodeIndexDan(int index)
                 int count = Min(len, 4);
                 uint part = 0;
                 memcpy(&part, name, count);
-                len -= count;
                 code ^= part;
+                len -= count;
                 name += count;
             }
         }

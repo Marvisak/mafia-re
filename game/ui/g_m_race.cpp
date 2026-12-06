@@ -725,6 +725,8 @@ int GM_SelectOpponents::OnClick(uint id)
     case SELECTOPPONENTS_OK:
         CRacing->ClearOpponents();
         CRacing->AddOpponents(cars, CRacing->GetCurrentCircuit()->racer_count);
+        MenuClose((uint)-1);
+        break;
     case SELECTOPPONENTS_CANCEL:
         MenuClose((uint)-1);
         break;

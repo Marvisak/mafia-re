@@ -21,17 +21,16 @@ struct S_tshift_elem
     ushort flags;                       // 0x18, TSHIFT_*
 
     // Fills an element (the name is ours): not a constructor, the original's keeps this in ecx and returns nothing.
-    // Open: VC6 orders the stores otherwise, whatever the statements' order.
     // FUNCTION: GAME 0x545250
     void Init(I3D_visual *vis, I3D_mesh_object *m, float us, float vs, ushort f)
     {
-        mesh = m;
-        visual = vis;
         u_speed = us;
         v_speed = vs;
-        u = 0.0f;
-        v = 0.0f;
         flags = f;
+        v = 0.0f;
+        u = 0.0f;
+        visual = vis;
+        mesh = m;
     }
     // Moves the shift by t seconds (PS2 name and parameter)
     void Tick(float t);

@@ -7288,7 +7288,9 @@ void C_game::ItemBlurDelItem(int index, bool remove)
 }
 
 // Every global actor of ACTOR_PLAYER or ACTOR_ENTITY set up for a recording (PC only, the name is ours: RECLOAD's and
-// RECLOADFULL's): his weapon effects reset and his weapon put back into its place in the hands
+// RECLOADFULL's): his weapon effects reset and his weapon put back into its place in the hands.
+// Open: the original loads the actor again for the first call, where ours keeps the pointer the type was read
+// through; only the type read as global_actors[i - 1] before an i-- of its own gave that
 // FUNCTION: GAME 0x5bab20
 void C_game::RecPrepareHumans()
 {

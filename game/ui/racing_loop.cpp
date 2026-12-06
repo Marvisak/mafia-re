@@ -327,9 +327,8 @@ GM_Menu *RunRacing(uint &result)
 void ExecuteRacingMenu()
 {
     uint choice = 0x100001;
-    uint result;
     GM_Menu *menu = new GM_Racing;
-    while (choice != GAMEMENU_RESULT_EXIT && menu)
+    while (choice != RACEMENU_RESULT_EXIT && choice != GAMEMENU_RESULT_EXIT && menu)
     {
         choice = GM_Menu::ExecuteMenu(menu, true, true);
         menu = NULL;
@@ -339,31 +338,31 @@ void ExecuteRacingMenu()
             CRacing->race_mode = RACE_MODE_PRACTICE;
             CRacing->unknown_290 = CRacing->laps;
             CRacing->laps = 99;
+            menu = RunRacing(choice);
+            choice = 0x100001;
             break;
         case RACEMENU_RESULT_QUALIFY:
             CRacing->race_mode = RACE_MODE_QUALIFYING;
             CRacing->unknown_290 = CRacing->laps;
             CRacing->laps = 2;
+            menu = RunRacing(choice);
+            choice = 0x100001;
             break;
         case RACEMENU_RESULT_RACE:
             CRacing->race_mode = RACE_MODE_RACE;
+            menu = RunRacing(choice);
+            choice = 0x100001;
             break;
         case RACEMENU_RESULT_REPLAY:
             if (mafiaLoadSave.ReplayLoad(CRacing->GetCurrentCircuitID()))
             {
                 CRacing->race_type = 3;
                 CRacing->replay = true;
-                break;
+                menu = RunRacing(choice);
             }
             choice = 0x100001;
-            continue;
-        default:
-            if (choice == RACEMENU_RESULT_EXIT)
-                return;
-            continue;
+            break;
         }
-        menu = RunRacing(result);
-        choice = 0x100001;
     }
 }
 

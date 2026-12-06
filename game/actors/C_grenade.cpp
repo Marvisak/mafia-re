@@ -130,7 +130,7 @@ int C_grenade::SaveGameGetSize()
 // FUNCTION: GAME 0x445680
 bool C_grenade::SaveGameSave(void **buf)
 {
-    if (!C_bottle::SaveGameSave(buf))
+    if (!C_actor::SaveGameSave(buf))
         return false;
     S_grenade_savegame *s = (S_grenade_savegame *)*buf;
     s->version = GRENADE_SAVEGAME_VERSION;
@@ -151,7 +151,7 @@ bool C_grenade::SaveGameSave(void **buf)
 // FUNCTION: GAME 0x445710
 bool C_grenade::SaveGameLoad(void **buf)
 {
-    if (!C_bottle::SaveGameLoad(buf))
+    if (!C_actor::SaveGameLoad(buf))
         return false;
     S_grenade_savegame *s = (S_grenade_savegame *)*buf;
     if (s->version != GRENADE_SAVEGAME_VERSION)

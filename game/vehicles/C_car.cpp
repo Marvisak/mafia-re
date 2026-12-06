@@ -3009,7 +3009,10 @@ void C_car::Vehicle_Repair(const void *context)
 void C_car::Break_Glass(const void *context, int i, const S_vector &pos, const char *name)
 {
     C_car *car = (C_car *)context;
-    act_mission->GetGame()->glass.BreakGlass(car->deform_zones[i].frame, &pos, name ? name : "lustr1.wav", true);
+    if (!name)
+        act_mission->GetGame()->glass.BreakGlass(car->deform_zones[i].frame, &pos, "lustr1.wav", true);
+    else
+        act_mission->GetGame()->glass.BreakGlass(car->deform_zones[i].frame, &pos, name, true);
 }
 
 // PS2 name

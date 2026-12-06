@@ -388,7 +388,8 @@ int C_dyn_object::AddContact(const S_vector &pos, float time, C_actor *act)
     for (int n = ring_count; n != 0; n--) {
         if ((ring_pos[index] - pos).Dot(ring_pos[index] - pos) < 0.0001 && fabs(ring_time[index] - time) < 0.01)
             return index;
-        if (ring_pos[index].x == 0.0f && ring_pos[index].y == 0.0f && ring_pos[index].z == 0.0f)
+        const S_vector &p = ring_pos[index];
+        if (p.x == 0.0f && p.y == 0.0f && p.z == 0.0f)
             free_index = index;
         index = (index + 1) % DYN_NUM_RING;
     }

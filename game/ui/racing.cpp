@@ -740,8 +740,11 @@ void C_opponent::CreateDriver(bool player)
         driver->mode = 2;
         float a, b;
         CRacing->GetPowerCoeffByDifficulty(a, b);
-        driver->unknown_7c = a;
-        driver->unknown_80 = b;
+        float t = a;
+        float u = b;
+        C_driver *d = driver;
+        d->unknown_7c = t;
+        d->unknown_80 = u;
         CreateDriverPath(player);
     }
 }

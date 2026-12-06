@@ -1962,14 +1962,14 @@ bool G_Inventory::Nabij()
     S_item_def *def = &gameItemTable[right_hand.id];
     uint max = def->ammo_max;
     if (def->flags & ITEMF_MAGAZINE) {
-        if (!right_hand.ammo_spare)
-            return true;
-        if ((uint)right_hand.ammo_spare > max) {
-            right_hand.ammo_loaded = max;
-            right_hand.ammo_spare -= max;
-        } else {
-            right_hand.ammo_loaded = right_hand.ammo_spare;
-            right_hand.ammo_spare = 0;
+        if (right_hand.ammo_spare) {
+            if ((uint)right_hand.ammo_spare > max) {
+                right_hand.ammo_loaded = max;
+                right_hand.ammo_spare -= max;
+            } else {
+                right_hand.ammo_loaded = right_hand.ammo_spare;
+                right_hand.ammo_spare = 0;
+            }
         }
     } else {
         if (total > max) {
