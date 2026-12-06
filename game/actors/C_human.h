@@ -316,7 +316,7 @@ float _get_delta_y_(S_vector &pos);
 float _get_delta_nodyn_y_(S_vector &pos);
 
 // SYNTHETIC: GAME 0x56f330
-// ??1ai_logs@@QAE@XZ
+// ??1ai_loc@@QAE@XZ
 
 // The saved game's data of a human, after C_actor's (C_human::SaveGameSave's and SaveGameLoad's), 0x17e bytes, packed:
 // the members the fields copy, in their order but for the properties, each field with its member's name (PS2's has the
@@ -441,7 +441,7 @@ struct tgcPanak2
     S_vector head;                      // 0x24
     S_vector dir;                       // 0x30, the move
     uint flags2;                        // 0x3c, TestSphereB's second flags (COLF2_*)
-    uint flags;                         // 0x40, TestSphereB's flags (COLF_*)
+    uint flags;                         // 0x40, TestSphereB's flags (the moving objects left out, DYNCOLLF_*)
     S_vector pos_out;                   // 0x44, where the legs' sphere stops, for a hit
     S_vector normal;                    // 0x50, the surface's normal there
     uchar unknown_5c[4];                // 0x5c
@@ -1218,7 +1218,7 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
 // The points' insert, which GetBoundPoints2D's inlined push_backs call: the original kept the copy at 0x4eaa00 of its
 // folded group (the vectors of 8-byte elements)
 // TEMPLATE: GAME 0x4eaa00
-// ?insert@?$vector@US_vector2@@V?$allocator@US_vector2@@@std@@@std@@QAEXPAUS_vector2@@IABU3@@Z
+// ?insert@?$vector@Uai_group_member@@V?$allocator@Uai_group_member@@@std@@@std@@QAEXPAUai_group_member@@IABU3@@Z
 
 // The animations' file names PersonAnim and RecompileDeathPos build in a static buffer each: VC6's PDB names both
 // buff, so the markers are by name and pair with ours in address order (RecompileDeathPos's first)

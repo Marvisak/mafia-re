@@ -220,7 +220,7 @@ void C_racing::NextSegment(uint id)
             S_vector from(seg->pos[i].x, seg->pos[i].y + 1.0f, seg->pos[i].z);
             S_vector dir(0.0f, -10.5f, 0.0f);
             S_vector hit_pos, hit_normal;
-            if (gifCollision.TestLineV(from, dir, &hit_pos, &hit_normal, -1, 0))
+            if (gifCollision.TestLineV(from, dir, &hit_pos, &hit_normal, COLF_ALL, 0))
                 seg->pos[i] = hit_pos;
         }
     }

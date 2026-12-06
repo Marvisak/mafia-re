@@ -524,7 +524,7 @@ ai_path *ai_wayfind::GetOptimalPath()
 }
 
 // The web's node nearest pos that the way to it is clear for (a line from half a metre above pos to the node): the
-// nodes a try finds blocked are marked (WEBF_UNKNOWN_4000) so that the next try looks past them (16 tries), unmarked
+// nodes a try finds blocked are marked (WEBF_BLOCKED) so that the next try looks past them (16 tries), unmarked
 // after. start_node is the node, -1 for none; place_flags's bit 1 is set where pos is outside the node's width and
 // inside none of its neighbours' (the position is on a way between nodes). With use_blocked the entities' blocked ways
 // (blocked_cons) are dropped where expired, the others' nodes marked too.
@@ -541,7 +541,7 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
             if (bc.time < act_mission->game->game_time)
                 blocked_cons->erase(blocked_cons->begin() + i);
             else {
-                act_mission->GetWebPath()->GetNode(bc.blocked_node).flags |= WEBF_UNKNOWN_4000;
+                act_mission->GetWebPath()->GetNode(bc.blocked_node).flags |= WEBF_BLOCKED;
                 marked.push_back(bc.blocked_node);
             }
         }
@@ -562,7 +562,7 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
         d = a - p;
         to = d;
         to.y += 0.2f;
-        if (!gifCollision.TestLineV(p, to, NULL, NULL, -1, 0)) {
+        if (!gifCollision.TestLineV(p, to, NULL, NULL, COLF_ALL, 0)) {
             C_web_node *node = &act_mission->GetWebPath()->GetNode(start_node);
             S_vector e = pos - node->GetPos();
             if (e.x * e.x + e.y * e.y + e.z * e.z > (float)(node->width & 0xffff) * (float)(node->width & 0xffff) * 0.0001f) {
@@ -584,15 +584,15 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
                     place_flags |= 1;
             }
             for (k = 0; k < marked.size(); k++)
-                act_mission->GetWebPath()->GetNode(marked[k]).flags &= ~WEBF_UNKNOWN_4000;
+                act_mission->GetWebPath()->GetNode(marked[k]).flags &= ~WEBF_BLOCKED;
             return;
         }
-        act_mission->GetWebPath()->GetNode(start_node).flags |= WEBF_UNKNOWN_4000;
+        act_mission->GetWebPath()->GetNode(start_node).flags |= WEBF_BLOCKED;
         marked.push_back(start_node);
         tries++;
     }
     for (k = 0; k < marked.size(); k++)
-        act_mission->GetWebPath()->GetNode(marked[k]).flags &= ~WEBF_UNKNOWN_4000;
+        act_mission->GetWebPath()->GetNode(marked[k]).flags &= ~WEBF_BLOCKED;
     marked.clear();
     start_node = -1;
 }
@@ -617,15 +617,15 @@ void ai_wayfind::FindEndCheckpoint(S_vector &pos, uint mode, bool use_blocked)
         S_vector a = act_mission->GetWebPath()->GetNode(end_node).GetPos();
         S_vector to = a - pos;
         to.y += 0.2f;
-        if (!gifCollision.TestLineV(p, to, NULL, NULL, -1, 0)) {
+        if (!gifCollision.TestLineV(p, to, NULL, NULL, COLF_ALL, 0)) {
             blocked = false;
             break;
         }
-        act_mission->GetWebPath()->GetNode(end_node).flags |= WEBF_UNKNOWN_4000;
+        act_mission->GetWebPath()->GetNode(end_node).flags |= WEBF_BLOCKED;
         marked.push_back(end_node);
     }
     for (uint k = 0; k < marked.size(); k++)
-        act_mission->GetWebPath()->GetNode(marked[k]).flags &= ~WEBF_UNKNOWN_4000;
+        act_mission->GetWebPath()->GetNode(marked[k]).flags &= ~WEBF_BLOCKED;
     marked.clear();
     if (blocked) {
         end_node = -1;
@@ -678,7 +678,7 @@ bool ai_wayfind::FindWaySHORTEST(S_vector &from, S_vector &to, uint mode, bool u
                 blocked_cons->erase(blocked_cons->begin() + i);
             else if (bc.conn != BLOCKED_CON_NODE) {
                 C_web_node *node = &act_mission->GetWebPath()->GetNode(bc.node);
-                node->GetConn(bc.conn)->flags |= WEBF_UNKNOWN_4000;
+                node->GetConn(bc.conn)->flags |= WEBF_BLOCKED;
             }
         }
     }
@@ -690,7 +690,7 @@ bool ai_wayfind::FindWaySHORTEST(S_vector &from, S_vector &to, uint mode, bool u
             blocked_con &bc = (*blocked_cons)[i];
             if (bc.conn != BLOCKED_CON_NODE) {
                 C_web_node *node = &act_mission->GetWebPath()->GetNode(bc.node);
-                node->GetConn(bc.conn)->flags &= ~WEBF_UNKNOWN_4000;
+                node->GetConn(bc.conn)->flags &= ~WEBF_BLOCKED;
             }
         }
     }
@@ -746,7 +746,7 @@ bool ai_wayfind::FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, a
                                             if (con.time < act_mission->game->GetGameTime())
                                                 blocked_cons->erase(blocked_cons->begin() + k);
                                             else if (con.conn != BLOCKED_CON_NODE)
-                                                act_mission->GetWebPath()->GetNode(con.node).GetConn(con.conn)->flags |= WEBF_UNKNOWN_4000;
+                                                act_mission->GetWebPath()->GetNode(con.node).GetConn(con.conn)->flags |= WEBF_BLOCKED;
                                         }
                                     }
                                     bool found = act_mission->GetWebPath()->FindPathCompFunc(start_node, end_node, &path_nodes, fxForwardShortest, mode);
@@ -758,7 +758,7 @@ bool ai_wayfind::FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, a
                                         {
                                             blocked_con &con = (*blocked_cons)[k];
                                             if (con.conn != BLOCKED_CON_NODE)
-                                                act_mission->GetWebPath()->GetNode(con.node).GetConn(con.conn)->flags &= ~WEBF_UNKNOWN_4000;
+                                                act_mission->GetWebPath()->GetNode(con.node).GetConn(con.conn)->flags &= ~WEBF_BLOCKED;
                                         }
                                     }
                                     if (info && found)
@@ -797,7 +797,7 @@ bool ai_wayfind::FindWayRUNAWAY_V1(S_vector &danger, S_vector &pos, float dist, 
                 blocked_cons->erase(&(*blocked_cons)[i]);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
-                    (*blocked_cons)[i].conn)->flags |= WEBF_UNKNOWN_4000;
+                    (*blocked_cons)[i].conn)->flags |= WEBF_BLOCKED;
         }
     }
     AIManager.wayfind.from = danger;
@@ -814,7 +814,7 @@ bool ai_wayfind::FindWayRUNAWAY_V1(S_vector &danger, S_vector &pos, float dist, 
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
-                    (*blocked_cons)[i].conn)->flags &= ~WEBF_UNKNOWN_4000;
+                    (*blocked_cons)[i].conn)->flags &= ~WEBF_BLOCKED;
         }
     }
     end_pos = AIManager.wayfind.found_pos;
@@ -839,7 +839,7 @@ bool ai_wayfind::FindWayFORWARD_V2(S_vector &pos, S_vector &to, float min_dist, 
                 blocked_cons->erase(&(*blocked_cons)[i]);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
-                    (*blocked_cons)[i].conn)->flags |= WEBF_UNKNOWN_4000;
+                    (*blocked_cons)[i].conn)->flags |= WEBF_BLOCKED;
         }
     }
     AIManager.wayfind.from = pos;
@@ -858,7 +858,7 @@ bool ai_wayfind::FindWayFORWARD_V2(S_vector &pos, S_vector &to, float min_dist, 
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
-                    (*blocked_cons)[i].conn)->flags &= ~WEBF_UNKNOWN_4000;
+                    (*blocked_cons)[i].conn)->flags &= ~WEBF_BLOCKED;
         }
     }
     uint count = path_nodes.size();
@@ -895,7 +895,7 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
                 blocked_cons->erase(&(*blocked_cons)[i]);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
-                    (*blocked_cons)[i].conn)->flags |= WEBF_UNKNOWN_4000;
+                    (*blocked_cons)[i].conn)->flags |= WEBF_BLOCKED;
         }
     }
     float d2 = (act_mission->GetWebPath()->GetNode(target->loc.node).GetPos() - to).Square();
@@ -918,7 +918,7 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
             for (int i = blocked_cons->size() - 1; i >= 0; i--) {
                 if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                     act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
-                        (*blocked_cons)[i].conn)->flags &= ~WEBF_UNKNOWN_4000;
+                        (*blocked_cons)[i].conn)->flags &= ~WEBF_BLOCKED;
             }
         }
     } else
@@ -964,7 +964,7 @@ bool ai_wayfind::FindWaySEARCH(ai_check_search *search, uint mode, uint flags, b
             if ((*blocked_cons)[i].time < act_mission->game->GetGameTime())
                 blocked_cons->erase(&(*blocked_cons)[i]);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
-                act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn((*blocked_cons)[i].conn)->flags |= WEBF_UNKNOWN_4000;
+                act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn((*blocked_cons)[i].conn)->flags |= WEBF_BLOCKED;
         }
     }
     bool found = act_mission->GetWebPath()->FindPath(start_node, end_node, &path_nodes, mode);
@@ -975,7 +975,7 @@ bool ai_wayfind::FindWaySEARCH(ai_check_search *search, uint mode, uint flags, b
         for (int i = blocked_cons->size() - 1; i >= 0; i--)
         {
             if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
-                act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn((*blocked_cons)[i].conn)->flags &= ~WEBF_UNKNOWN_4000;
+                act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn((*blocked_cons)[i].conn)->flags &= ~WEBF_BLOCKED;
         }
     }
     return found;
@@ -1107,17 +1107,19 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         TestDetailLines(&from, &side, &to, &obj);
         obj2 = obj;
     } else {
-        obj = gifCollision.TestLineHDynamic(from + side + S_vector(0.0f, .75f, 0.0f), to, &hit1, NULL, 2);
+        obj = gifCollision.TestLineHDynamic(from + side + S_vector(0.0f, .75f, 0.0f), to, &hit1, NULL, DYNCOLLF_UPPER);
         if (obj && obj->owner && obj->owner == act2)
             obj = NULL;
-        obj2 = gifCollision.TestLineHDynamic(from - side + S_vector(0.0f, .75f, 0.0f), to, &hit2, NULL, 2);
+        obj2 = gifCollision.TestLineHDynamic(from - side + S_vector(0.0f, .75f, 0.0f), to, &hit2, NULL, DYNCOLLF_UPPER);
         if (obj2 && obj2->owner && obj2->owner == act2)
             obj2 = NULL;
         if (!obj && !obj2) {
-            obj = gifCollision.TestLineHDynamic(from + side + S_vector(0.0f, .25f, 0.0f), to, &hit1, NULL, 2);
+            obj = gifCollision.TestLineHDynamic(from + side + S_vector(0.0f, .25f, 0.0f), to, &hit1, NULL,
+                DYNCOLLF_UPPER);
             if (obj && obj->owner && obj->owner == act2)
                 obj = NULL;
-            obj2 = gifCollision.TestLineHDynamic(from - side + S_vector(0.0f, .25f, 0.0f), to, &hit2, NULL, 2);
+            obj2 = gifCollision.TestLineHDynamic(from - side + S_vector(0.0f, .25f, 0.0f), to, &hit2, NULL,
+                DYNCOLLF_UPPER);
             if (obj2 && obj2->owner && obj2->owner == act2)
                 obj2 = NULL;
         }
@@ -1415,17 +1417,21 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
         TestDetailLines(&from, &right, &to, &obj);
         obj2 = obj;
     } else {
-        obj = gifCollision.TestLineHDynamic((right + from) + S_vector(0.0f, 0.75f, 0.0f), to, &hit, NULL, 2);
+        obj = gifCollision.TestLineHDynamic((right + from) + S_vector(0.0f, 0.75f, 0.0f), to, &hit, NULL,
+            DYNCOLLF_UPPER);
         if (obj && obj->owner && obj->owner == act2)
             obj = NULL;
-        obj2 = gifCollision.TestLineHDynamic((from - right) + S_vector(0.0f, 0.75f, 0.0f), to, &hit2, NULL, 2);
+        obj2 = gifCollision.TestLineHDynamic((from - right) + S_vector(0.0f, 0.75f, 0.0f), to, &hit2, NULL,
+            DYNCOLLF_UPPER);
         if (obj2 && obj2->owner && obj2->owner == act2)
             obj2 = NULL;
         if (!obj && !obj2) {
-            obj = gifCollision.TestLineHDynamic((right + from) + S_vector(0.0f, 0.25f, 0.0f), to, &hit, NULL, 2);
+            obj = gifCollision.TestLineHDynamic((right + from) + S_vector(0.0f, 0.25f, 0.0f), to, &hit, NULL,
+                DYNCOLLF_UPPER);
             if (obj && obj->owner && obj->owner == act2)
                 obj = NULL;
-            obj2 = gifCollision.TestLineHDynamic((from - right) + S_vector(0.0f, 0.25f, 0.0f), to, &hit2, NULL, 2);
+            obj2 = gifCollision.TestLineHDynamic((from - right) + S_vector(0.0f, 0.25f, 0.0f), to, &hit2, NULL,
+                DYNCOLLF_UPPER);
             if (obj2 && obj2->owner && obj2->owner == act2)
                 obj2 = NULL;
         }
@@ -1718,18 +1724,18 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
         TestDetailLines(&from, &right, &to, &obj);
         obj2 = obj;
     } else {
-        obj = gifCollision.TestLineHDynamic((right + from) + lift, to, &hit, NULL, 2);
+        obj = gifCollision.TestLineHDynamic((right + from) + lift, to, &hit, NULL, DYNCOLLF_UPPER);
         if (obj && obj->owner && obj->owner == act2)
             obj = NULL;
-        obj2 = gifCollision.TestLineHDynamic((from - right) + lift, to, &hit2, NULL, 2);
+        obj2 = gifCollision.TestLineHDynamic((from - right) + lift, to, &hit2, NULL, DYNCOLLF_UPPER);
         if (obj2 && obj2->owner && obj2->owner == act2)
             obj2 = NULL;
         if (!obj && !obj2) {
             lift.y = 0.25f;
-            obj = gifCollision.TestLineHDynamic((right + from) + lift, to, &hit, NULL, 2);
+            obj = gifCollision.TestLineHDynamic((right + from) + lift, to, &hit, NULL, DYNCOLLF_UPPER);
             if (obj && obj->owner && obj->owner == act2)
                 obj = NULL;
-            obj2 = gifCollision.TestLineHDynamic((from - right) + lift, to, &hit2, NULL, 2);
+            obj2 = gifCollision.TestLineHDynamic((from - right) + lift, to, &hit2, NULL, DYNCOLLF_UPPER);
             if (obj2 && obj2->owner && obj2->owner == act2)
                 obj2 = NULL;
         }
@@ -2439,7 +2445,8 @@ void ai_path::Update(C_actor *act)
             dir = act->frame->GetWorldDir();
             from = pos - dir * 0.2f;
             gifCollision.DynSetNextCollOwnerMult(entity->colls, entity->num_colls, 0);
-            entity->move_coll = (g_collision_header *)gifCollision.TestSphereB(from, dir, 0.2f, NULL, NULL, 2, 0);
+            entity->move_coll = (g_collision_header *)gifCollision.TestSphereB(from, dir, 0.2f, NULL, NULL,
+                DYNCOLLF_UPPER, 0);
             gifCollision.DynSetNextCollOwner(NULL, 0);
         }
         if (entity->move_coll)
@@ -2997,10 +3004,10 @@ void ai_path::TestDetailLines(S_vector *pos, S_vector *width, S_vector *dir, tDy
     for (h = 0.5f; h < 1.5f; h += 0.3f)
     {
         p.y = h + pos->y;
-        hit = gifCollision.TestLineHDynamic(p - *width, d, NULL, NULL, 2);
+        hit = gifCollision.TestLineHDynamic(p - *width, d, NULL, NULL, DYNCOLLF_UPPER);
         if (hit)
             goto found;
-        hit = gifCollision.TestLineHDynamic(p + *width, d, NULL, NULL, 2);
+        hit = gifCollision.TestLineHDynamic(p + *width, d, NULL, NULL, DYNCOLLF_UPPER);
         if (hit)
             goto found;
     }
@@ -3008,10 +3015,10 @@ void ai_path::TestDetailLines(S_vector *pos, S_vector *width, S_vector *dir, tDy
     do
     {
         p.y = h + pos->y;
-        hit = gifCollision.TestLineHDynamic(p - *width, d, NULL, NULL, 2);
+        hit = gifCollision.TestLineHDynamic(p - *width, d, NULL, NULL, DYNCOLLF_UPPER);
         if (hit)
             goto found;
-        hit = gifCollision.TestLineHDynamic(p + *width, d, NULL, NULL, 2);
+        hit = gifCollision.TestLineHDynamic(p + *width, d, NULL, NULL, DYNCOLLF_UPPER);
         if (hit)
             goto found;
         h -= 0.3f;
@@ -3020,10 +3027,10 @@ void ai_path::TestDetailLines(S_vector *pos, S_vector *width, S_vector *dir, tDy
     do
     {
         p.y = h + pos->y;
-        hit = gifCollision.TestLineHDynamic(p - *width, d, NULL, NULL, 2);
+        hit = gifCollision.TestLineHDynamic(p - *width, d, NULL, NULL, DYNCOLLF_UPPER);
         if (hit)
             goto found;
-        hit = gifCollision.TestLineHDynamic(p + *width, d, NULL, NULL, 2);
+        hit = gifCollision.TestLineHDynamic(p + *width, d, NULL, NULL, DYNCOLLF_UPPER);
         if (hit)
             goto found;
         h += 0.3f;

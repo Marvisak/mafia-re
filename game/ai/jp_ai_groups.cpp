@@ -1398,7 +1398,9 @@ uint ai_fight_followship::CountFreeSeats(C_car *car)
             return 0;
         S_vector neg;
         neg = dir * -1.0f;
-        if (gifCollision.TestLineH(pos, neg, NULL, NULL, 0x140502, 0))
+        if (gifCollision.TestLineH(pos, neg, NULL, NULL,
+            DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UNKNOWN_400 | DYNCOLLF_UNKNOWN_40000 |
+            DYNCOLLF_UNKNOWN_100000, 0))
             return 0;
     }
     return count;

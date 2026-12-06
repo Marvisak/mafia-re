@@ -687,7 +687,7 @@ void C_pumper::ground()
     gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
     S_vector hit, normal;
     int coll = gifCollision.TestLineV(pos + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.5f, 0.0f), &hit,
-        &normal, COLF_ALL & ~(COLF_UNKNOWN_200000 | COLF_UNKNOWN_1), 0);
+        &normal, COLF_ALL & ~(DYNCOLLF_UNKNOWN_200000 | DYNCOLLF_LOWER), 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (coll)
         pos = hit;

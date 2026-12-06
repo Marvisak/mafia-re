@@ -1748,11 +1748,11 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         {
             dir = gravity * 3.0f;
             from = unknown_4c * model_matrix;
-            front_hit = gifCollision.TestLineV(from, dir, &p, &front_normal, unknown_9c, unknown_a0);
+            front_hit = gifCollision.TestLineV(from, dir, &p, &front_normal, wheel_coll_flags, wheel_coll_flags2);
             if (front_hit)
                 front_d = -(p.Dot(front_normal));
             from = unknown_58 * model_matrix;
-            back_hit = gifCollision.TestLineV(from, dir, &p, &back_normal, unknown_9c, unknown_a0);
+            back_hit = gifCollision.TestLineV(from, dir, &p, &back_normal, wheel_coll_flags, wheel_coll_flags2);
             if (back_hit)
                 back_d = -(p.Dot(back_normal));
         }
@@ -1809,7 +1809,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             }
         }
         else
-            hit = gifCollision.TestLineV(from, dir, &p, &nrm, unknown_9c, unknown_a0);
+            hit = gifCollision.TestLineV(from, dir, &p, &nrm, wheel_coll_flags, wheel_coll_flags2);
         w->unknown_124 = (g_collision_header *)hit;
         if (callback_CFW && hit)
             hit = (int)callback_CFW(callback_context, (const void *)hit, i);
@@ -2065,11 +2065,11 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
         else
             gifCollision.DynSetNextCollOwner(&dyn_coll, NULL);
         if (h->unknown_58)
-            deform = gifCollision.TestDBox(h->bbox, unknown_de8, tm, h->unknown_30, box_pos, up, unknown_a4,
-                                           unknown_a8);
+            deform = gifCollision.TestDBox(h->bbox, unknown_de8, tm, h->unknown_30, box_pos, up, body_coll_flags,
+                                           body_coll_flags2);
         else
-            hit = gifCollision.TestSphereB(h->unknown_48, h->unknown_30, h->radius, &pos, &col_resp.normal, unknown_a4,
-                                           unknown_a8);
+            hit = gifCollision.TestSphereB(h->unknown_48, h->unknown_30, h->radius, &pos, &col_resp.normal, body_coll_flags,
+                                           body_coll_flags2);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         if (!hit && !deform)
             continue;
@@ -2102,7 +2102,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
             else
                 gifCollision.DynSetNextCollOwner(&dyn_coll, NULL);
             g_collision_header *obj = (g_collision_header *)gifCollision.TestSphereB(
-                em->unknown_28, em->unknown_10, em->radius, &pos, &col_resp.normal, unknown_a4, unknown_a8);
+                em->unknown_28, em->unknown_10, em->radius, &pos, &col_resp.normal, body_coll_flags, body_coll_flags2);
             gifCollision.DynSetNextCollOwner(NULL, NULL);
             if (callback_CFB)
             {

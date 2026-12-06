@@ -114,12 +114,12 @@ void ai_police_action::Tick(uint time)
         int member_walks = 0;
         for (i = members.size() - 1; i >= 0; i--) {
             C_entity *member = (C_entity *)members[i];
-            if (member->unknown_f44 == 8 && member->car == car) {
+            if (member->ai_substate == 8 && member->car == car) {
                 outside--;
                 if (member == car->GetOwner(0))
                     owner_in = 1;
             }
-            if (member->unknown_f44 == 0) {
+            if (member->ai_substate == 0) {
                 outside--;
                 if (member == car->GetOwner(0))
                     owner_in = 1;
@@ -290,7 +290,7 @@ finish:
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
-                    if (officer->unknown_f44 == 7) {
+                    if (officer->ai_substate == 7) {
                         S_vector officer_pos = officer->GetFrame()->GetWorldPos();
                         S_vector d = officer_pos - human_pos;
                         float dist2 = d.x * d.x + d.y * d.y + d.z * d.z;
@@ -413,7 +413,7 @@ finish:
                 S_vector human_pos = suspect->frame->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
-                    if (member->unknown_f44 == 7) {
+                    if (member->ai_substate == 7) {
                         S_vector member_pos = member->frame->GetWorldPos();
                         S_vector d = member_pos - human_pos;
                         if (d.y * d.y + d.z * d.z + d.x * d.x > 400.0f || must_enter) {
@@ -548,7 +548,7 @@ finish:
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_actor *member = members[i];
-                    if (((C_entity *)member)->unknown_f44 == 7) {
+                    if (((C_entity *)member)->ai_substate == 7) {
                         S_vector member_pos = member->GetFrame()->GetWorldPos();
                         S_vector to_human = member_pos - human_pos;
                         if (to_human.y * to_human.y + to_human.z * to_human.z + to_human.x * to_human.x > 400.0f) {
@@ -640,7 +640,7 @@ finish:
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
                     if (member->type == ACTOR_ENTITY) {
-                        if (member->unknown_f44 == 8)
+                        if (member->ai_substate == 8)
                             goto done;
                         if (member->car != car)
                             outside++;
@@ -683,12 +683,12 @@ finish:
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
                     if (member->type == ACTOR_ENTITY) {
-                        if (member->unknown_f44 == 8)
+                        if (member->ai_substate == 8)
                             goto done;
                         if (member->car && member->car->type == ACTOR_CAR) {
                             if (member->car->speed < 0.5f)
                                 member->Event(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
-                        } else if (member->unknown_f44 == 4) {
+                        } else if (member->ai_substate == 4) {
                             if (car->speed < 0.5f)
                                 EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
                         }
@@ -965,7 +965,7 @@ void ai_police_action::TakZnovuDoToho()
                 entity->ai_state_flags &= ~AISTATEF_DISMISSED;
                 if (entity->car && entity->car->type == ACTOR_CAR)
                     entity->Event(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
-                if (entity->unknown_f44 == 8)
+                if (entity->ai_substate == 8)
                     entity->Event(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
             }
         }
@@ -983,7 +983,7 @@ void ai_police_action::TakZnovuDoToho()
             if (entity_car) {
                 if (entity_car->speed < 0.5f)
                     entity->Event(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
-            } else if (entity->unknown_f44 == 4)
+            } else if (entity->ai_substate == 4)
                 entity->Event(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
         }
         break;

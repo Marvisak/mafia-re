@@ -66,10 +66,11 @@ C_Vehicle::C_Vehicle()
     callback_VR = NULL;
     unknown_31c = 0;
     unknown_98 = true;
-    unknown_9c = 0xf02;
-    unknown_a4 = 2;
-    unknown_a0 = 0;
-    unknown_a8 = 0;
+    wheel_coll_flags = DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UNKNOWN_200 | DYNCOLLF_UNKNOWN_400 |
+        DYNCOLLF_UNKNOWN_800;
+    body_coll_flags = DYNCOLLF_UPPER;
+    wheel_coll_flags2 = 0;
+    body_coll_flags2 = 0;
     unknown_2e0 = true;
     control_mode = 0;
     unknown_b0 = 1.0f;

@@ -24,18 +24,31 @@ class C_chunk;
 // The connection is the closed way of a one-way pair: FlipOneWay moves it to the connection back, the paths don't
 // take it (the name is ours)
 #define WEBF_ONEWAY 0x80
-// Cleared by DeRiciConns (the names are ours, by value); the paths don't take a connection with WEBF_UNKNOWN_4000
-#define WEBF_UNKNOWN_1000 0x1000
-#define WEBF_UNKNOWN_4000 0x4000
-// The nodes of the seagulls' rings: C_seagull::GameInit asks GetNearNode for one (the name is ours, by value)
-#define WEBF_UNKNOWN_8 0x8
+// A rail's node whose track has been searched for semaphores: C_railway::GameInit's first vehicle on a track sets it on
+// each node it walks and a later one whose node has it skips the search; DeRiciConns clears it, as WEBF_BLOCKED (the
+// name is ours). The webs some missions ship were saved after such a run: every node of their tracks with a vehicle
+// has it (0x1004, 0x1008, 0x1804).
+#define WEBF_SEMA_SEARCHED 0x1000
+// Closed: the script's BLOCK_CHECKPOINT sets it on a node and the connections to it; the paths don't take such a
+// connection, GetNearNode skips such a node (the name is ours)
+#define WEBF_BLOCKED 0x4000
+// A stop (the name is ours, after PS2's C_railway::IsStopPoint, which tests it): a node type of LegalConnect's group
+// with WEBF_UNKNOWN_4, on nodes only, never on a connection. The rail vehicles stop there (C_railway's and C_wagon's
+// IsStopPoint, MustStop, AI), and C_rail_generator::GameInit builds a track from each stop it finds (a track without
+// one isn't built). The game's data has it only on nodes between two of WEBF_UNKNOWN_4: the city's tram stops (up to
+// 79 in a mission, a node for each direction), and in mise06-autodrom the race's camera points, which
+// C_circuit::LoadGatesFromScene takes by it. C_seagull::GameInit starts its ring at the stop nearest the frame, but no
+// mission's scene has seagulls.
+#define WEBF_STOP 0x8
 // The nodes' flags LegalConnect tests (8 and 4 make a connection's flags 4; the names are ours, by value)
 #define WEBF_UNKNOWN_1 0x1
 #define WEBF_UNKNOWN_2 0x2
 #define WEBF_UNKNOWN_4 0x4
 #define WEBF_UNKNOWN_10 0x10
-// A rail's node a semaphore's crossing lies by (C_railway::GameInit's; the name is ours, by value)
-#define WEBF_UNKNOWN_800 0x800
+// A rail's node a semaphore's crossing lies by (C_railway::GameInit's and C_rail_generator::GameInit's), which
+// IsSemaPoint, MustStop and AI test (the name is ours). The saved webs (WEBF_SEMA_SEARCHED) have it on 21 nodes, each
+// within 6 m of a road node of a crossing with a semaphore, GameInit's test.
+#define WEBF_SEMAPHORE 0x800
 
 // A node's connection to another (PS2 name), 8 bytes, the size the node's Resize allocates them by. Its destructor is
 // declared and empty: the node's delete[] destroys them through the empty function 0x404990.
@@ -187,7 +200,7 @@ public:
     bool FindPathCompFunc(uint from, uint to, std::vector<uint> *path, t_web_cost_func cost, ushort flags);
     bool FindPathCompFunc(uint from, t_web_end_func end, std::vector<uint> *path, t_web_cost_func cost,
         ushort flags);
-    // The node nearest pos with one of the flags (and without WEBF_UNKNOWN_4000), -1 for none; where radius is above
+    // The node nearest pos with one of the flags (and without WEBF_BLOCKED), -1 for none; where radius is above
     // 0, nodes closer than it are skipped (a minimum, not a reach). A binary search: the nodes are sorted by x
     // (SortNodesByX). The parameters' names are ours.
     int GetNearNode(const S_vector &pos, float radius, ushort flags);

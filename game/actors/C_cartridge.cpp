@@ -87,7 +87,7 @@ void C_cartridge::GameInit()
     axis = S_vector(0.0f, 1.0f, 0.0f);
     set_states = false;
     radius = .1f;
-    test_all = true;
+    level_only = true;
     unknown_65 = true;
 }
 

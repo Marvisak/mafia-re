@@ -688,7 +688,7 @@ void C_railway::trafficAI(uint time)
             // is what gives the GetLocalMatrix calls further down their inline decisions
             S_vector from = p->frame_model->GetPos() + S_vector(0.0f, 0.3f, 0.0f);
             S_vector hit;
-            if (gifCollision.TestLineInVehicle(&dyn_colls[p->wagon_index], from, down, &hit, NULL, 2))
+            if (gifCollision.TestLineInVehicle(&dyn_colls[p->wagon_index], from, down, &hit, NULL, DYNCOLLF_UPPER))
                 p->frame_model->SetPos(hit);
             p->target_position.x = 0.0f;
             p->target_position.y = hit.y;
@@ -731,7 +731,7 @@ void C_railway::trafficAI(uint time)
                 S_vector down(0.0f, -0.6f, 0.0f);
                 S_vector from = p->frame_model->GetPos() + S_vector(0.0f, 0.3f, 0.0f);
                 S_vector hit;
-                if (gifCollision.TestLineInVehicle(&dyn_colls[p->wagon_index], from, down, &hit, NULL, 2))
+                if (gifCollision.TestLineInVehicle(&dyn_colls[p->wagon_index], from, down, &hit, NULL, DYNCOLLF_UPPER))
                     p->frame_model->SetPos(hit);
             }
             else
@@ -1156,7 +1156,7 @@ void C_railway::CreateForwardVector(uint index, float dist)
             if (!(node->GetConn(i)->flags & WEBF_ONEWAY))
             {
                 forward_nodes.push_back(node->GetConn(i)->node);
-                node = &act_mission->web_path->GetNode(node->GetConn(i)->node);
+                node = &GetCheckpoints()->GetNode(node->GetConn(i)->node);
                 break;
             }
         }
@@ -1178,7 +1178,7 @@ static const int rail_semaphore_colors[10] = {
 // FUNCTION: GAME 0x4f28c0 FOLDED
 bool C_railway::IsStopPoint(uint index)
 {
-    return (act_mission->web_path->nodes[index].flags & WEBF_UNKNOWN_8) ? true : false;
+    return (act_mission->web_path->nodes[index].flags & WEBF_STOP) ? true : false;
 }
 
 // Whether the path node is a crossing's semaphore the vehicle faces at a red light: it takes the phase of the
@@ -1187,7 +1187,7 @@ bool C_railway::IsStopPoint(uint index)
 bool C_railway::IsSemaPoint(uint index)
 {
     C_web_node *node = &act_mission->web_path->nodes[index];
-    if (node->flags & WEBF_UNKNOWN_800)
+    if (node->flags & WEBF_SEMAPHORE)
     {
         for (uint i = 0; i < semaphores.size(); i++)
         {
@@ -1207,8 +1207,8 @@ bool C_railway::IsSemaPoint(uint index)
     return false;
 }
 
-// The distance to the next stop or semaphore along the path ahead, -1 for none; flags tells which: WEBF_UNKNOWN_8 a
-// stop at the next node, WEBF_UNKNOWN_800 a red semaphore there (IsSemaPoint sets semaphore_phase, which AI's
+// The distance to the next stop or semaphore along the path ahead, -1 for none; flags tells which: WEBF_STOP a
+// stop at the next node, WEBF_SEMAPHORE a red semaphore there (IsSemaPoint sets semaphore_phase, which AI's
 // RLW_SIGNAL_SLOW reads), 0 a stop further on (the original's exit there jumps past the 0x800 store, the flags
 // pointer's register already reused). PS2's shape: the distance from the start, then each stretch subtracted in place
 // from the previous point
@@ -1225,12 +1225,12 @@ float C_railway::MustStop(uint *flags)
         prev = node->GetPos();
         if (IsStopPoint(back_nodes[0]))
         {
-            *flags = WEBF_UNKNOWN_8;
+            *flags = WEBF_STOP;
             return dist;
         }
         if (IsSemaPoint(back_nodes[0]))
         {
-            *flags = WEBF_UNKNOWN_800;
+            *flags = WEBF_SEMAPHORE;
             return dist;
         }
         int count = forward_nodes.size();
@@ -1532,7 +1532,7 @@ void C_railway::AI(uint time)
         float speed = 0;
         safe_speed = GetSafeSpeed(speed);
         DoBrousicka();
-        if ((unknown_e4 & RLWF_BLOCKED) && traffic)
+        if ((unknown_e4 & RLWF_STOP_POINT) && traffic)
         {
             drive_speed = 0;
             safe_speed = 0;
@@ -1546,14 +1546,14 @@ void C_railway::AI(uint time)
             float dist = MustStop(&stop_type);
             switch (stop_type)
             {
-            case WEBF_UNKNOWN_8:
+            case WEBF_STOP:
                 if (state_time > 2000 && dist > 0 && brake_dist >= dist)
                 {
                     safe_speed = 0;
                     SetRLWState(RLW_STOP_SLOW);
                 }
                 break;
-            case WEBF_UNKNOWN_800:
+            case WEBF_SEMAPHORE:
                 if (dist > 0)
                     SetRLWState(RLW_SIGNAL_SLOW);
                 break;
@@ -1637,7 +1637,7 @@ void C_railway::AI(uint time)
         Place(time);
         if (traffic)
             Collide();
-        if ((unknown_e4 & RLWF_BLOCKED) && traffic)
+        if ((unknown_e4 & RLWF_STOP_POINT) && traffic)
         {
             drive_speed = 0;
             safe_speed = 0;
@@ -1686,7 +1686,7 @@ void C_railway::AI(uint time)
         if (traffic)
         {
             Collide();
-            if (unknown_e4 & RLWF_BLOCKED)
+            if (unknown_e4 & RLWF_STOP_POINT)
             {
                 drive_speed = 0;
                 safe_speed = 0;
@@ -1719,7 +1719,7 @@ void C_railway::AI(uint time)
         }
         uint stop_type;
         float dist = MustStop(&stop_type);
-        if (dist > 0 && stop_type == WEBF_UNKNOWN_8)
+        if (dist > 0 && stop_type == WEBF_STOP)
         {
             // The original keeps drive_speed on the FPU stack for the whole expression
             float speed = drive_speed;
@@ -1742,7 +1742,7 @@ void C_railway::AI(uint time)
         Place(time);
         if (traffic)
             Collide();
-        if ((unknown_e4 & RLWF_BLOCKED) && traffic)
+        if ((unknown_e4 & RLWF_STOP_POINT) && traffic)
         {
             drive_speed = 0;
             safe_speed = 0;
@@ -1779,7 +1779,7 @@ void C_railway::AI(uint time)
         Place(time);
         if (traffic)
             Collide();
-        if (unknown_e4 & RLWF_STOP)
+        if (unknown_e4 & RLWF_SEMA_POINT)
         {
             drive_speed = 0;
             safe_speed = 0;
@@ -1940,7 +1940,7 @@ void C_railway::Update(uint time)
             unknown_298->Update();
         frame->SetPos(pos);
         frame->SetDir(dir, 0.0f);
-        act_mission->GetScene()->SetFrameSector(frame);
+        act_mission->scene->SetFrameSector(frame);
         frame->Update();
         if (!coll_frame)
         {
@@ -2012,7 +2012,7 @@ void C_railway::Update(uint time)
     {
         frame->SetPos(pos);
         frame->SetDir(dir, 0.0f);
-        act_mission->GetScene()->SetFrameSector(frame);
+        act_mission->scene->SetFrameSector(frame);
         frame->Update();
         for (w = 0; w < (int)num_wagons; w++)
         {
@@ -2219,7 +2219,7 @@ void C_railway::GameInit()
         gifCollision.DynInsert(&colls[i]);
     }
     dyn_colls = new std::vector<tDynamicCollObject *>[num_wagons + 1];
-    int node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, 0xc);
+    int node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEBF_UNKNOWN_4 | WEBF_STOP);
     if (node != -1)
     {
         back_nodes.push_back(node);
@@ -2250,7 +2250,7 @@ void C_railway::GameInit()
     ctx.tram = this;
     if (act_mission->GetGame()->night_mission)
     {
-        if (act_mission->GetOptions().game_effects > 0)
+        if (act_mission->options.game_effects > 0)
         {
             S_vector lp;
             lp.x = (bvol.bbox.min.x + bvol.bbox.max.x) * .5f;
@@ -2351,7 +2351,7 @@ void C_railway::GameInit()
         // The seats' height: a line down through the floor of the vehicle
         S_vector hit(0.0f, 0.0f, 0.0f);
         gifCollision.TestLineInVehicle(dyn_colls, S_vector(0.0f, .8f, 0.0f), S_vector(0.0f, -1.6f, 0.0f), &hit, NULL,
-            2);
+            DYNCOLLF_UPPER);
         C_traffic_generator *tg = (C_traffic_generator *)gen;
         int count = (rnd(num_wagons) + 1) * rnd(5) + 3;
         for (; count; count--)
@@ -2430,7 +2430,7 @@ void C_railway::GameInit()
     }
     // The semaphores: the first vehicle marks the rail's nodes and finds the road crossings with a light near it
     C_web_node *start = &GetCheckpoints()->nodes[back_nodes[0]];
-    if (!(start->flags & WEBF_UNKNOWN_1000))
+    if (!(start->flags & WEBF_SEMA_SEARCHED))
     {
         for (i = 0; i < (int)act_mission->GetRoads()->crossings.size(); i++)
         {
@@ -2445,7 +2445,7 @@ void C_railway::GameInit()
                 if (!back_nodes.size())
                     continue;
                 S_road_node *rn = &act_mission->GetRoads()->nodes[cn & NEARNODE_INDEX];
-                start->flags |= WEBF_UNKNOWN_1000;
+                start->flags |= WEBF_SEMA_SEARCHED;
                 C_web_node *best = start;
                 S_vector dv;
                 dv = rn->pos - start->GetPos();
@@ -2465,7 +2465,7 @@ void C_railway::GameInit()
                 }
                 while (cur && cur != start)
                 {
-                    cur->flags |= WEBF_UNKNOWN_1000;
+                    cur->flags |= WEBF_SEMA_SEARCHED;
                     S_vector dc;
                     dc = rn->pos - cur->GetPos();
                     float len = dc.Magnitude();
@@ -2501,7 +2501,7 @@ void C_railway::GameInit()
                 float angle = across.AngleTo(along);
                 if (best_len < 6.0f && angle > -.5f && angle < .5f)
                 {
-                    best->flags |= WEBF_UNKNOWN_800;
+                    best->flags |= WEBF_SEMAPHORE;
                     S_rail_semaphore *sema = new S_rail_semaphore(crossing, best);
                     semaphores.push_back(sema);
                 }
@@ -3009,9 +3009,9 @@ void C_railway::Place(int time)
         unknown_e4 |= RLWF_NODE;
         uint f = unknown_e4;
         if (IsStopPoint(back_nodes[0]))
-            unknown_e4 = f | RLWF_BLOCKED;
+            unknown_e4 = f | RLWF_STOP_POINT;
         if (IsSemaPoint(back_nodes[0]))
-            unknown_e4 |= RLWF_STOP;
+            unknown_e4 |= RLWF_SEMA_POINT;
         C_web_node *node = &act_mission->web_path->nodes[back_nodes[0]];
         if (!forward_nodes.empty())
         {
@@ -3097,7 +3097,7 @@ void C_railway::Collide()
     S_vector hitpos;
     S_vector normal;
     g_collision_header *hit = (g_collision_header *)gifCollision.TestSphereB(from, move, 1.5f, &hitpos, &normal,
-        COLF_UNKNOWN_2, COLF_ALL);
+        DYNCOLLF_UPPER, COLF_ALL);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     hitpos += normal * -1.5f;
     if (!hit)
@@ -4665,8 +4665,8 @@ bool C_railway::SaveGameLoad(void **buf)
     back_pos = pos - dir * (vehicle_length * 0.5f);
     back_nodes.clear();
     forward_nodes.clear();
-    if (!(act_mission->web_path->nodes[index].flags & (WEBF_UNKNOWN_4 | WEBF_UNKNOWN_8)))
-        index = act_mission->web_path->GetNearNode(pos, -1.0f, WEBF_UNKNOWN_4 | WEBF_UNKNOWN_8);
+    if (!(act_mission->web_path->nodes[index].flags & (WEBF_UNKNOWN_4 | WEBF_STOP)))
+        index = act_mission->web_path->GetNearNode(pos, -1.0f, WEBF_UNKNOWN_4 | WEBF_STOP);
     back_nodes.push_back(index);
     CreateBackVector(front_pos);
     CreateForwardVector(back_nodes[0], brake_dist + 5.0f);

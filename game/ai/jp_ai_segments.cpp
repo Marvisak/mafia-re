@@ -279,8 +279,8 @@ bool check_seg_clusters::Load()
             case CHECK_SEG_UNKNOWN_2:
                 seg.specials[j] = new uchar[sizeof(ai_seg_corner)];
                 dtaRead(file, seg.specials[j], sizeof(ai_seg_corner));
-                ((ai_seg_corner *)seg.specials[j])->unknown_30 = 0;
-                ((ai_seg_corner *)seg.specials[j])->unknown_34 = 0;
+                ((ai_seg_corner *)seg.specials[j])->use_time = 0;
+                ((ai_seg_corner *)seg.specials[j])->user = 0;
                 break;
             case CHECK_SEG_UNKNOWN_4:
                 seg.specials[j] = new uchar[sizeof(check_seg_special_4)];

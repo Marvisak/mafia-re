@@ -158,12 +158,12 @@ void C_rail_generator::GameInit()
             }
         }
     }
-    // The tracks: the rail's nodes (WEBF_UNKNOWN_8) joined into closed ways
+    // The tracks: the closed way through each stop (WEBF_STOP), the other plain stops on it taken off the list
     std::vector<C_web_node *> nodes;
     for (i = 0; i < act_mission->web_path->num_nodes; i++)
     {
         C_web_node *node = &GetCheckpoints()->nodes[i];
-        if (node->flags & WEBF_UNKNOWN_8)
+        if (node->flags & WEBF_STOP)
             nodes.push_back(node);
     }
     while (nodes.size())
@@ -187,7 +187,7 @@ void C_rail_generator::GameInit()
             if (cur->id == 999)
                 track->metro = true;
             track->nodes.push_back(cur);
-            if (cur->flags == WEBF_UNKNOWN_8)
+            if (cur->flags == WEBF_STOP)
             {
                 for (uint k = 0; k < nodes.size(); k++)
                 {
@@ -243,7 +243,7 @@ void C_rail_generator::GameInit()
                 float angle = (crossing->pos - rn->pos).AngleTo(best->GetPos() - GetPrevTrackNode(best)->GetPos());
                 if (best_len < 6.0f && angle > -.5f && angle < .5f)
                 {
-                    best->flags |= WEBF_UNKNOWN_800;
+                    best->flags |= WEBF_SEMAPHORE;
                     S_rail_semaphore *sema = new S_rail_semaphore(crossing, best);
                     C_railway::semaphores.push_back(sema);
                 }

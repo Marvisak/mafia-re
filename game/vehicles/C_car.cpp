@@ -892,13 +892,13 @@ void C_car::_RepairPosition(bool unknown)
     S_vector from = world_pos;
     from.y += 1.0f;
     S_vector line(0.0f, -200.0f, 0.0f);
-    if (!gifCollision.TestLineV(from, line, &hit, &normal, -1, 0))
+    if (!gifCollision.TestLineV(from, line, &hit, &normal, COLF_ALL, 0))
     {
         line.x = 0.0f;
         line.z = 0.0f;
         from.y = 1000.0f;
         line.y = -2000.0f;
-        gifCollision.TestLineV(from, line, &hit, &normal, -1, 0);
+        gifCollision.TestLineV(from, line, &hit, &normal, COLF_ALL, 0);
     }
     dir = normal.Cross(dir);
     dir.Normalize();
@@ -1385,13 +1385,13 @@ void C_car::Update(uint time)
     detail_flags &= ~unbreakable;
     if (v_seats.size() && v_seats[0].owner && driven_by_player) {
         C_Vehicle *veh = this;
-        veh->unknown_a0 = 0;
-        veh->unknown_a8 = 0;
+        veh->wheel_coll_flags2 = 0;
+        veh->body_coll_flags2 = 0;
         cut_time = 0.028f;
     } else {
         C_Vehicle *veh = this;
-        veh->unknown_a0 = 0x80000;
-        veh->unknown_a8 = 0x80000;
+        veh->wheel_coll_flags2 = COLF2_UNKNOWN_80000;
+        veh->body_coll_flags2 = COLF2_UNKNOWN_80000;
         cut_time = 0.042f;
     }
     if (cut_time > unknown_2100)
@@ -1738,7 +1738,9 @@ void C_car::Update(uint time)
             S_vector hit_pos;
             S_vector normal;
             S_vector down(0.0f, -10.0f, 0.0f);
-            if (gifCollision.TestLineV(world_pos, down, &hit_pos, &normal, COLF_UNKNOWN_F02, 0)) {
+            if (gifCollision.TestLineV(world_pos, down, &hit_pos, &normal,
+                DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UNKNOWN_200 | DYNCOLLF_UNKNOWN_400 |
+                DYNCOLLF_UNKNOWN_800, 0)) {
                 S_vector u = normal.Cross(unknown_c3c.Cross(normal));
                 u.Normalize();
                 shadow_frame->SetPos(hit_pos - (u * pivot_pos.z + u * empty_center_of_mass.z) + normal * 0.05f);

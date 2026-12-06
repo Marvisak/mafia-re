@@ -98,7 +98,7 @@ void C_circuit::LoadGatesFromScene()
             if (&act_mission->web_path->nodes[id] == prev_node)
                 continue;
             C_web_node *conn_node = &act_mission->web_path->nodes[id];
-            if (conn_node->flags & WEBF_UNKNOWN_8)
+            if (conn_node->flags & WEBF_STOP)
             {
                 bool add = true;
                 for (uint j = 0; j < race_cams.size(); j++)

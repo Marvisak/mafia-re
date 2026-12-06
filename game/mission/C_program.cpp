@@ -6538,7 +6538,7 @@ void C_program::Process(uint time)
             S_vector from(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
             S_vector dir(float_regs[p[2]], float_regs[p[2] + 1], float_regs[p[2] + 2]);
             S_vector pos, normal;
-            if (gifCollision.TestLineV(from, dir, &pos, &normal, COLF_UNKNOWN_2, 0))
+            if (gifCollision.TestLineV(from, dir, &pos, &normal, DYNCOLLF_UPPER, 0))
             {
                 float_regs[p[0]] = 1.0f;
                 float_regs[p[3]] = pos.x;

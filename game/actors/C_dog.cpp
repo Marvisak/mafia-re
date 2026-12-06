@@ -976,7 +976,7 @@ bool C_dog::TestCollision(S_vector &move)
     S_vector to = move + dir * 0.3f;
     gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
     S_vector hit, normal;
-    int coll = gifCollision.TestSphereB(from, to, 0.27f, &hit, &normal, COLF_UNKNOWN_2, 0);
+    int coll = gifCollision.TestSphereB(from, to, 0.27f, &hit, &normal, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (coll)
     {
@@ -1085,7 +1085,7 @@ void C_dog::ground(uint time)
     gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
     S_vector hit;
     int coll = gifCollision.TestLineV(pos + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.5f, 0.0f), &hit,
-        &ground_normal, COLF_ALL & ~(COLF_UNKNOWN_200000 | COLF_UNKNOWN_1), 0);
+        &ground_normal, COLF_ALL & ~(DYNCOLLF_UNKNOWN_200000 | DYNCOLLF_LOWER), 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     gifCollision.step_actor = NULL;
     if (coll)
@@ -1304,7 +1304,7 @@ bool C_dog::TestEnemy()
         {
             gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
             S_vector hit;
-            int blocked = gifCollision.TestLineH(from, d, &hit, NULL, COLF_UNKNOWN_2, 0);
+            int blocked = gifCollision.TestLineH(from, d, &hit, NULL, DYNCOLLF_UPPER, 0);
             gifCollision.DynSetNextCollOwner(NULL, NULL);
             if (blocked)
             {

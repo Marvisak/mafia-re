@@ -12,6 +12,10 @@
 
 #include "I3D/I3D.h"
 
+// The moving objects the pieces' lines down leave out: every one with a flag of the low 16 bits (DYNCOLLF_*; the name
+// is ours)
+#define SHARD_COLL_FLAGS 0xffff
+
 // The game's S_vector and S_plane functions (I3d_math.h declares them for the game only): defined in
 // I3d_math.h, after the zero vector, they move the /YX deferred items of seven game files (Main.cpp,
 // C_effects.cpp, C_program.cpp, game.cpp, Mission.cpp, tools.cpp, g_menu.cpp).
@@ -287,7 +291,7 @@ void C_Break_plain_glass::Tick(uint time)
                         dice.objs[j].ground = pos + S_vector(0.0f, -10000.0f, 0.0f);
                         dice.objs[j].ground_normal = S_vector(0.0f, 1.0f, 0.0f);
                         gifCollision.TestLineV(pos, S_vector(0.0f, -500.0f, 0.0f), &dice.objs[j].ground,
-                            &dice.objs[j].ground_normal, 0xffff, 0);
+                            &dice.objs[j].ground_normal, SHARD_COLL_FLAGS, 0);
                         dice.objs[j].ground.y += .05f;
                         dice.objs[j].ground_tested = true;
                     }
@@ -339,7 +343,8 @@ void C_Break_plain_glass::Tick(uint time)
                 {
                     dice.objs[j].ground = dice.objs[j].frame->GetPos() + S_vector(0.0f, -10000.0f, 0.0f);
                     gifCollision.TestLineV(dice.objs[j].frame->GetPos() + S_vector(0.0f, .1f, 0.0f),
-                        S_vector(0.0f, -500.0f, 0.0f), &dice.objs[j].ground, &dice.objs[j].ground_normal, 0xffff,
+                        S_vector(0.0f, -500.0f, 0.0f), &dice.objs[j].ground, &dice.objs[j].ground_normal,
+                            SHARD_COLL_FLAGS,
                         0);
                     dice.objs[j].frame->SetPos(dice.objs[j].ground + S_vector(0.0f, .05f, 0.0f));
                     act_mission->GetScene()->SetFrameSector(dice.objs[j].frame);
@@ -401,7 +406,7 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
         S_vector ground = pos - S_vector(0.0f, -10000.0f, 0.0f);
         S_vector normal(0.0f, 1.0f, 0.0f);
         S_vector down(0.0f, -500.0f, 0.0f);
-        gifCollision.TestLineV(pos, down, &ground, &normal, 0xffff, 0);
+        gifCollision.TestLineV(pos, down, &ground, &normal, SHARD_COLL_FLAGS, 0);
         ground.y += .05f;
         std::vector<I3D_vertex> verts;
         std::vector<I3D_triface> faces;

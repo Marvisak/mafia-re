@@ -2580,10 +2580,10 @@ void C_seagull::NetDirect(uint time)
 {
 }
 
-// The box around the ring of the walking paths' nodes nearest the frame (the WEBF_UNKNOWN_8 ones, each linked to two)
-// with a wall through each pair of the ring's neighbours, its floor and its ceiling; a box collision of it; and five
-// seagulls at random places in it, each flying its random way. The walls go into planes from the first on, so the
-// floor and the ceiling replace the first two (as the original does).
+// The box around the ring of the web's nodes that starts at the stop (WEBF_STOP) nearest the frame, each node linked
+// to two, with a wall through each pair of the ring's neighbours, its floor and its ceiling; a box collision of it;
+// and five seagulls at random places in it, each flying its random way. The walls go into planes from the first on,
+// so the floor and the ceiling replace the first two (as the original does).
 // Open: VC6 knows num_conns is 2 after the walk's test and drops GetConn's tests, which the original keeps (no loop
 // shape, accessor or GetConn spelling tried keeps them); the push_back's nested calls, which the original calls out of
 // line (size, _Ucopy, _Ufill, _Destroy), as one more inline call after it would give; and registers.
@@ -2595,7 +2595,7 @@ void C_seagull::GameInit()
     bbox.max = S_vector(-FLT_MAX, -FLT_MAX, -FLT_MAX);
     unknown_65 = true;
     num_planes = 0;
-    int first = act_mission->web_path->GetNearNode(frame->GetWorldPos(), -1.0f, WEBF_UNKNOWN_8);
+    int first = act_mission->web_path->GetNearNode(frame->GetWorldPos(), -1.0f, WEBF_STOP);
     int cur = first;
     int prev = act_mission->web_path->nodes[first].num_conns ? act_mission->web_path->nodes[first].GetConn(0)->node :
         first;

@@ -376,7 +376,7 @@ void C_PhThing::MoveWheel(float time)
     bool flag;
     S_vector from = pos;
     gifCollision.DynSetNextCollOwner(&coll, NULL);
-    int hit = gifCollision.TestLineV(from, down, &hitpos, &contact_normal, 2, 0);
+    int hit = gifCollision.TestLineV(from, down, &hitpos, &contact_normal, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (hit)
     {
@@ -392,7 +392,7 @@ void C_PhThing::MoveWheel(float time)
                 reach = contact_reach + radius + len;
                 S_vector down2 = back * reach;
                 gifCollision.DynSetNextCollOwner(&coll, NULL);
-                hit = gifCollision.TestLineV(from, down2, &hitpos, &contact_normal, 2, 0);
+                hit = gifCollision.TestLineV(from, down2, &hitpos, &contact_normal, DYNCOLLF_UPPER, 0);
                 gifCollision.DynSetNextCollOwner(NULL, NULL);
                 if (hit)
                 {
@@ -465,7 +465,7 @@ void C_PhThing::MoveWheel(float time)
         ahead.Normalize();
         ahead *= l2 + radius;
         gifCollision.DynSetNextCollOwner(&coll, NULL);
-        hit = gifCollision.TestLineV(from, ahead, &hitpos, &contact_normal, 2, 0);
+        hit = gifCollision.TestLineV(from, ahead, &hitpos, &contact_normal, DYNCOLLF_UPPER, 0);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         if (hit)
         {
@@ -579,7 +579,7 @@ void C_PhThing::MoveBox(float time)
         n.Normalize();
         v += n * 0.3f;
         gifCollision.DynSetNextCollOwner(&coll, 0);
-        int hit = gifCollision.TestLineV(old_center, v, &hit_pos[i], &contact_normal, 2, 0);
+        int hit = gifCollision.TestLineV(old_center, v, &hit_pos[i], &contact_normal, DYNCOLLF_UPPER, 0);
         gifCollision.DynSetNextCollOwner(0, 0);
         if (!hit)
             continue;

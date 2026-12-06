@@ -1579,10 +1579,14 @@ public:
     S_vector unknown_8c;                // 0x8c
     bool unknown_98;                       // 0x98
     bool unknown_99;                       // 0x99
-    int unknown_9c;                       // 0x9c
-    int unknown_a0;                       // 0xa0
-    int unknown_a4;                       // 0xa4
-    int unknown_a8;                       // 0xa8
+    // 0x9c and 0xa0, the masks of DoWheelsCollision's lines down, the collision tests' flags and flags2 (the moving
+    // objects with a bit of the first left out, DYNCOLLF_*, the level's volumes with one of the second); 0xa4 and
+    // 0xa8, BodyCollision's, for its boxes and spheres. The constructor sets them; C_car sets both flags2 to
+    // COLF2_UNKNOWN_80000 for a car the player doesn't drive, to 0 for the player's (the names are ours).
+    int wheel_coll_flags;
+    int wheel_coll_flags2;
+    int body_coll_flags;
+    int body_coll_flags2;
     I3D_frame *unknown_ac;                // 0xac, the model frame's parent, the sector it is in
     float unknown_b0;                     // 0xb0
     uint unknown_b4;                      // 0xb4
@@ -2019,7 +2023,7 @@ public:
 // ?insert@?$vector@US_VEH_MATERIAL@@V?$allocator@US_VEH_MATERIAL@@@std@@@std@@QAEXPAUS_VEH_MATERIAL@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d800
-// ?insert@?$vector@US_npc_kill_event@C_game@@V?$allocator@US_npc_kill_event@C_game@@@std@@@std@@QAEXPAUS_npc_kill_event@C_game@@IABU34@@Z
+// ?insert@?$vector@US_TYRE@@V?$allocator@US_TYRE@@@std@@@std@@QAEXPAUS_TYRE@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42de10
 // ?insert@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QAEXPAUS_SRFC@@IABU3@@Z
@@ -2028,7 +2032,7 @@ public:
 // ?size@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2010
-// ?size@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
 // ?_Ufill@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEXPAUS_SRFC@@IABU3@@Z
@@ -2049,7 +2053,7 @@ public:
 // ?insert@?$vector@US_COLBODY_HEAD@@V?$allocator@US_COLBODY_HEAD@@@std@@@std@@QAEXPAUS_COLBODY_HEAD@@IABU3@@Z
 
 // TEMPLATE: GAME 0x498cc0
-// ?insert@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@QAEXPAUI3D_vertex@@IABU3@@Z
+// ?insert@?$vector@Urentry@@V?$allocator@Urentry@@@std@@@std@@QAEXPAUrentry@@IABU3@@Z
 
 // TEMPLATE: GAME 0x4d23e0
 // ?insert@?$vector@US_DOOR@@V?$allocator@US_DOOR@@@std@@@std@@QAEXPAUS_DOOR@@IABU3@@Z
@@ -2098,10 +2102,10 @@ public:
 // ?_Construct@std@@YIXPAUai_ghost_actor@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
-// ?_Ucopy@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEPAUS_SRFC@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEPAUS_shoot@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@IAEPAUS_DEBRIS@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_tshift_elem@@V?$allocator@US_tshift_elem@@@std@@@std@@IAEPAUS_tshift_elem@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
-// ?_Ufill@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@IAEXPAUai_ghost_actor@@IABU3@@Z
+// ?_Ufill@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@IAEXPAUS_VEH_PARTICLE@@IABU3@@Z

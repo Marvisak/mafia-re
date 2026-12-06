@@ -510,7 +510,7 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
                         i++;
                         gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
                         g_collision_header *coll = (g_collision_header *)gifCollision.TestLineH(from, dir, &hit_pos,
-                            NULL, COLF_UNKNOWN_1, COLF2_UNKNOWN_200000 | COLF2_UNKNOWN_400000);
+                            NULL, DYNCOLLF_LOWER, COLF2_UNKNOWN_200000 | COLF2_UNKNOWN_400000);
                         gifCollision.DynSetNextCollOwner(NULL, NULL);
                         if (!coll)
                         {
@@ -809,7 +809,7 @@ void C_player::AI_drive(uint time, float *values, float *pressed)
                 do
                 {
                     g_collision_header *coll = (g_collision_header *)gifCollision.TestLineH(pos, dir, &hit, NULL,
-                        COLF_UNKNOWN_1, COLF2_UNKNOWN_200000 | COLF2_UNKNOWN_400000);
+                        DYNCOLLF_LOWER, COLF2_UNKNOWN_200000 | COLF2_UNKNOWN_400000);
                     if (!coll)
                     {
                         hit = pos + dir;
@@ -858,7 +858,7 @@ void C_player::AI_drive(uint time, float *values, float *pressed)
         S_vector dir = cam->GetWorldDir();
         S_vector pos = cam->GetWorldPos();
         dir *= 100.0f;
-        if (!gifCollision.TestLineH(pos, dir, &throw_dir, NULL, COLF_UNKNOWN_1,
+        if (!gifCollision.TestLineH(pos, dir, &throw_dir, NULL, DYNCOLLF_LOWER,
             COLF2_UNKNOWN_200000 | COLF2_UNKNOWN_400000))
             throw_dir = pos + dir;
     }
@@ -934,7 +934,7 @@ void C_player::AI_car_fire(uint time, float *values, float *pressed)
                 while (true)
                 {
                     g_collision_header *coll = (g_collision_header *)gifCollision.TestLineH(from, d, &pos, NULL,
-                        COLF_UNKNOWN_1, COLF2_UNKNOWN_200000 | COLF2_UNKNOWN_400000);
+                        DYNCOLLF_LOWER, COLF2_UNKNOWN_200000 | COLF2_UNKNOWN_400000);
                     if (!coll)
                     {
                         pos = from + d;
@@ -981,7 +981,7 @@ void C_player::AI_car_fire(uint time, float *values, float *pressed)
         S_vector dir = cam->GetWorldDir();
         S_vector from = cam->GetWorldPos();
         dir *= 100.0f;
-        if (!gifCollision.TestLineH(from, dir, &throw_dir, NULL, COLF_UNKNOWN_1,
+        if (!gifCollision.TestLineH(from, dir, &throw_dir, NULL, DYNCOLLF_LOWER,
                 COLF2_UNKNOWN_200000 | COLF2_UNKNOWN_400000))
             throw_dir = from + dir;
     }

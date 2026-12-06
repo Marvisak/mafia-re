@@ -62,8 +62,10 @@ struct ai_seg_corner
     float radius;                       // 0x24
     float angle;                        // 0x28, hasCornerVisHide's tolerance (the name is a guess)
     int unknown_2c;                     // 0x2c
-    uint unknown_30;                    // 0x30, cleared after it's read
-    C_entity *unknown_34;               // 0x34, cleared after it's read
+    // 0x30 and 0x34, the game's time a corner job claimed the corner and the entity it claimed it for (CORNERTAKEPOS
+    // gives up for 5 s while another entity holds it); cleared after the file is read
+    uint use_time;
+    C_entity *user;
 };
 struct check_seg_special_4
 {

@@ -247,7 +247,7 @@ void C_wagon::CreateForwardVector(uint index, float dist)
 // FUNCTION: GAME 0x4f28c0 FOLDED
 bool C_wagon::IsStopPoint(uint index)
 {
-    return (act_mission->web_path->nodes[index].flags & WEBF_UNKNOWN_8) ? true : false;
+    return (act_mission->web_path->nodes[index].flags & WEBF_STOP) ? true : false;
 }
 
 // The distance to the next stop along the path ahead, -1 for none
@@ -361,7 +361,7 @@ inline void C_wagon::Collide(S_vector &d)
     S_vector hitpos;
     S_vector normal;
     g_collision_header *hit = (g_collision_header *)gifCollision.TestSphereB(from, d, 1.0f, &hitpos, &normal,
-        COLF_UNKNOWN_2, COLF_ALL);
+        DYNCOLLF_UPPER, COLF_ALL);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     hitpos += normal * -1.5f;
     front_pos += d;

@@ -73,10 +73,10 @@ void C_bottle::AI(uint time)
     gifCollision.DynSetNextCollOwner(&coll, NULL);
     S_vector hit_pos, normal;
     g_collision_header *col;
-    if (test_all)
+    if (level_only)
         col = (g_collision_header *)gifCollision.TestLineV(from, step + ext, &hit_pos, &normal, COLF_ALL, 0);
     else
-        col = (g_collision_header *)gifCollision.TestLineV(from, step + ext, &hit_pos, &normal, COLF_UNKNOWN_2, 0);
+        col = (g_collision_header *)gifCollision.TestLineV(from, step + ext, &hit_pos, &normal, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     hit_material = col ? col->material : 0;
     hit = col != NULL;
@@ -165,7 +165,7 @@ void C_bottle::GameInit()
     hit_material = 0;
     hit_actor = NULL;
     bounce = .4f;
-    test_all = false;
+    level_only = false;
     I3D_bvolume bvol = frame->GetHRBoundVolume();
     S_vector size = bvol.bbox.max - bvol.bbox.min;
     radius = (frame->GetWorldScale() * size).Magnitude() * .5f;

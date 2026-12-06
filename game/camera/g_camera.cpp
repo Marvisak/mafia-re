@@ -1067,10 +1067,10 @@ void G_Camera::WantPos(const S_vector &target, const S_vector &pos, const S_vect
     if (look.y < 0.0f)
     {
         S_vector head = player->GetWorldPos() + S_vector(0.0f, 1.6f, 0.0f);
-        gifCollision.TestSphereB(head, mid - head, 0.29f, &mid, NULL, COLF_UNKNOWN_2 | COLF_UNKNOWN_100,
+        gifCollision.TestSphereB(head, mid - head, 0.29f, &mid, NULL, DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_100,
             COLF2_UNKNOWN_100000);
     }
-    gifCollision.TestSphereB(mid, front - mid, 0.29f, &front, NULL, COLF_UNKNOWN_2 | COLF_UNKNOWN_100,
+    gifCollision.TestSphereB(mid, front - mid, 0.29f, &front, NULL, DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_100,
         COLF2_UNKNOWN_100000);
     // PS2's also goes back along look (- look * 0.05f), with COLF2_UNKNOWN_100000 for the last flags, and PS2 tests
     // from the head to camInPos after it
@@ -1413,13 +1413,13 @@ void G_Camera::CumNaNe(C_human *from, C_human *to)
     // 1.55 up and four times the pair's distance away, beside it on one side, then on the other, then beyond from,
     // else beyond to (untested): the first a sphere from mid reaches without a hit
     pos = S_vector(0.0f, 1.0f, 0.0f).Cross(b - a) * 4.0f + mid + S_vector(0.0f, 1.55f, 0.0f);
-    if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, COLF_UNKNOWN_100, 0))
+    if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, DYNCOLLF_UNKNOWN_100, 0))
     {
         pos = (b - a).Cross(S_vector(0.0f, 1.0f, 0.0f)) * 4.0f + mid + S_vector(0.0f, 1.55f, 0.0f);
-        if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, COLF_UNKNOWN_100, 0))
+        if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, DYNCOLLF_UNKNOWN_100, 0))
         {
             pos = (a - b) * 4.0f + mid + S_vector(0.0f, 1.55f, 0.0f);
-            if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, COLF_UNKNOWN_100, 0))
+            if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, DYNCOLLF_UNKNOWN_100, 0))
                 pos = (b - a) * 4.0f + mid + S_vector(0.0f, 1.55f, 0.0f);
         }
     }

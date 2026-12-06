@@ -354,7 +354,7 @@ void C_airplane::AI_fly(uint time)
     S_vector hit_pos, hit_normal;
     tDynamicCollObject *obj;
     g_collision_header *hit = (g_collision_header *)gifCollision.TestSphereB(from, step, 2.7f, &hit_pos, &hit_normal,
-        0, -1);
+        0, COLF_ALL);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (hit)
     {

@@ -2000,7 +2000,7 @@ void C_traffic_element::Tick(uint time)
             line.y = -dy;
             line.z = 0.0f;
             g_collision_header *hit = (g_collision_header *)gifCollision.TestLineV(pos, line, &hit_pos, &hit_normal,
-                -1, 0);
+                COLF_ALL, 0);
             gifCollision.DynSetNextCollOwner(NULL, 0);
             if (hit)
             {
@@ -2218,7 +2218,7 @@ void C_traffic_element::Tick(uint time)
                             S_vector hp;
                             S_vector hn;
                             int h = gifCollision.TestSphereB(anim_pos + S_vector(0.0f, 0.6f, 0.0f), mv, 0.5f, &hp,
-                                &hn, 2, 0);
+                                &hn, DYNCOLLF_UPPER, 0);
                             gifCollision.DynSetNextCollOwner(NULL, 0);
                             if (h)
                             {
@@ -2270,8 +2270,8 @@ void C_traffic_element::Tick(uint time)
                     gifCollision.DynSetNextCollOwner(&coll, 0);
                     S_vector hp;
                     S_vector hn;
-                    int h = gifCollision.TestSphereB(anim_pos + S_vector(0.0f, 0.6f, 0.0f), mv, 0.5f, &hp, &hn, 2,
-                        0);
+                    int h = gifCollision.TestSphereB(anim_pos + S_vector(0.0f, 0.6f, 0.0f), mv, 0.5f, &hp, &hn,
+                        DYNCOLLF_UPPER, 0);
                     gifCollision.DynSetNextCollOwner(NULL, 0);
                     if (h)
                     {
@@ -2537,7 +2537,8 @@ neck_done:
                 line.x = 0.0f;
                 line.y = -2.5f;
                 line.z = 0.0f;
-                g_collision_header *hit = (g_collision_header *)gifCollision.TestLineV(from, line, &hp, &hn, -1, 0);
+                g_collision_header *hit = (g_collision_header *)gifCollision.TestLineV(from, line, &hp, &hn,
+                    COLF_ALL, 0);
                 gifCollision.DynSetNextCollOwner(NULL, 0);
                 if (hit)
                 {

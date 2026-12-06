@@ -1728,7 +1728,7 @@ inline void C_game::TickHydrant(uint time)
         else
         {
             g_collision_header *c = (g_collision_header *)gifCollision.TestLineV(hydrants[i].pos,
-                S_vector(0.0f, 1.0f, 0.0f), NULL, NULL, 2, (uint)-1);
+                S_vector(0.0f, 1.0f, 0.0f), NULL, NULL, DYNCOLLF_UPPER, COLF_ALL);
             if (c && c->owner && c->owner->type != ACTOR_CAR)
                 c = NULL;
             if (c)
@@ -2905,7 +2905,7 @@ void C_game::TickShoot(uint time)
         }
         if (colls.size())
             gifCollision.DynSetNextCollOwnerMult(&colls[0], colls.size(), NULL);
-        tDynamicCollObject *hit = gifCollision.TestLineHDynamic(old_pos, delta, &hit_pos, &hit_normal, 1);
+        tDynamicCollObject *hit = gifCollision.TestLineHDynamic(old_pos, delta, &hit_pos, &hit_normal, DYNCOLLF_LOWER);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         S_vector diff = new_pos - shoots[i].pos;
         bool end = diff.Square() + 1.0f > len2;

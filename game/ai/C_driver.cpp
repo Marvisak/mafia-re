@@ -499,18 +499,18 @@ bool C_driver::Tick(uint time)
                     if (forward.AngleTo(to_target) > 0.5f)
                     {
                         if (gifCollision.TestSphereB(wp, forward, probe_radius, &pos, &nrm,
-                                COLF_UNKNOWN_1 | COLF_UNKNOWN_2, 0))
+                                DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
                             unknown_19c |= DRIVER19C_UNKNOWN_1;
                     }
                     else
                     {
                         S_vector from = wp - side * 3.0f;
                         if (gifCollision.TestSphereB(from, forward * 2.0f, probe_radius, &pos, &nrm,
-                                COLF_UNKNOWN_1 | COLF_UNKNOWN_2, 0))
+                                DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
                         {
                             from = wp + side * 3.0f;
                             if (gifCollision.TestSphereB(from, forward * 2.0f, probe_radius, &pos, &nrm,
-                                    COLF_UNKNOWN_1 | COLF_UNKNOWN_2, 0))
+                                    DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
                                 goto case1_end;
                         }
                         if (gifCollision.TestLineV(S_vector(from.x, from.y + 4.0f, from.z),
@@ -648,19 +648,19 @@ bool C_driver::Tick(uint time)
                     if (forward.AngleTo(to_target) > 0.5f)
                     {
                         if (gifCollision.TestSphereB(wp, forward, probe_radius, &pos, &nrm,
-                                COLF_UNKNOWN_1 | COLF_UNKNOWN_2, 0))
+                                DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
                             unknown_19c |= DRIVER19C_UNKNOWN_1;
                     }
                     else
                     {
                         S_vector from1 = wp - side * 3.0f;
                         bool hit = gifCollision.TestSphereB(from1, forward * 2.0f, probe_radius, &pos, &nrm,
-                            COLF_UNKNOWN_1 | COLF_UNKNOWN_2, 0) != 0;
+                            DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0) != 0;
                         if (hit)
                         {
                             S_vector from2 = wp + side * 3.0f;
                             hit = gifCollision.TestSphereB(from2, forward * 2.0f, probe_radius, &pos, &nrm,
-                                COLF_UNKNOWN_1 | COLF_UNKNOWN_2, 0) != 0;
+                                DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0) != 0;
                         }
                         if (!hit)
                         {

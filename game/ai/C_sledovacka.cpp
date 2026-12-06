@@ -29,6 +29,9 @@
 #include "vehicles/C_car.h"
 #include "vehicles/C_trf_c.h"
 
+// The moving objects the chases' lines ahead leave out (the name is ours)
+#define CHASE_COLL_FLAGS (DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UNKNOWN_400 | DYNCOLLF_UNKNOWN_800)
+
 // FUNCTION: GAME 0x4a0320
 C_sledovacka::C_sledovacka() :
     road_net(0)
@@ -1524,7 +1527,8 @@ void C_sledovacka::Tick(uint time)
                                 dir.Normalize();
                                 dir *= e.car->GetVehicleSize(false).z;
                                 dir = node.pos[0] + dir - e.car->GetAIPos(true);
-                                if (!gifCollision.TestLineH(e.car->GetAIPos(true), dir, NULL, NULL, 0xd02, 0))
+                                if (!gifCollision.TestLineH(e.car->GetAIPos(true), dir, NULL, NULL,
+                                    CHASE_COLL_FLAGS, 0))
                                 {
                                     e.driver->path[1].pos[0] = node.pos[0];
                                     e.driver->path[1].distance[0] =
@@ -1604,7 +1608,7 @@ void C_sledovacka::Tick(uint time)
                                         S_vector from = e.car->world_pos;
                                         S_vector hit;
                                         hit = from + dir;
-                                        gifCollision.TestLineH(from, dir, &hit, NULL, 0xd02, 0);
+                                        gifCollision.TestLineH(from, dir, &hit, NULL, CHASE_COLL_FLAGS, 0);
                                         if ((from - hit).Square() > 16.0f)
                                         {
                                             p1 *= e.chased->GetFrame()->GetMatrix();
@@ -1615,14 +1619,14 @@ void C_sledovacka::Tick(uint time)
                                             // original's
                                             float speed = e.car->GetSpeed();
                                             dir *= speed * e.car->GetSpeed() * 0.04f;
-                                            if (!gifCollision.TestLineH(p3, dir, &hit, NULL, 0xd02, 0))
+                                            if (!gifCollision.TestLineH(p3, dir, &hit, NULL, CHASE_COLL_FLAGS, 0))
                                                 e.flags |= (SLEDF_UNKNOWN_1000000 | SLEDF_UNKNOWN_80000000);
                                         }
                                         else
                                         {
                                             dir = e.car->GetUnknownC48() * 5.0f;
                                             hit = from + dir;
-                                            gifCollision.TestLineH(from, dir, &hit, NULL, 0xd02, 0);
+                                            gifCollision.TestLineH(from, dir, &hit, NULL, CHASE_COLL_FLAGS, 0);
                                             if ((from - hit).Square() > 16.0f)
                                             {
                                                 p2 *= e.chased->GetFrame()->GetMatrix();
@@ -1631,7 +1635,7 @@ void C_sledovacka::Tick(uint time)
                                                 dir.Normalize();
                                                 float speed = e.car->GetSpeed();
                                                 dir *= speed * e.car->GetSpeed() * 0.04f;
-                                                if (!gifCollision.TestLineH(p4, dir, &hit, NULL, 0xd02, 0))
+                                                if (!gifCollision.TestLineH(p4, dir, &hit, NULL, CHASE_COLL_FLAGS, 0))
                                                     e.flags = e.flags & ~SLEDF_UNKNOWN_1000000 | SLEDF_UNKNOWN_80000000;
                                             }
                                         }
@@ -1686,7 +1690,8 @@ void C_sledovacka::Tick(uint time)
                                 dir *= e.car->GetVehicleSize(false).z;
                                 node.pos[0] = p1 + dir;
                                 dir = node.pos[0] - e.car->GetAIPos(true);
-                                if (!gifCollision.TestLineH(e.car->GetAIPos(true), dir, NULL, NULL, 0xd02, 0))
+                                if (!gifCollision.TestLineH(e.car->GetAIPos(true), dir, NULL, NULL,
+                                    CHASE_COLL_FLAGS, 0))
                                 {
                                     e.driver->path[1].pos[0] = node.pos[0];
                                     e.driver->path[1].distance[0] =
@@ -1719,7 +1724,7 @@ void C_sledovacka::Tick(uint time)
                                     S_vector from = e.car->world_pos;
                                     S_vector hit;
                                     hit = from + dir;
-                                    gifCollision.TestLineH(from, dir, &hit, NULL, 0xd02, 0);
+                                    gifCollision.TestLineH(from, dir, &hit, NULL, CHASE_COLL_FLAGS, 0);
                                     if ((from - hit).Square() > 16.0f)
                                     {
                                         p1 *= e.chased->GetFrame()->GetMatrix();
@@ -1728,14 +1733,14 @@ void C_sledovacka::Tick(uint time)
                                         dir.Normalize();
                                         float speed = e.car->GetSpeed();
                                         dir *= speed * e.car->GetSpeed() * 0.04f;
-                                        if (!gifCollision.TestLineH(p3, dir, &hit, NULL, 0xd02, 0))
+                                        if (!gifCollision.TestLineH(p3, dir, &hit, NULL, CHASE_COLL_FLAGS, 0))
                                             e.flags |= (SLEDF_UNKNOWN_1000000 | SLEDF_UNKNOWN_80000000);
                                     }
                                     else
                                     {
                                         dir = e.car->GetUnknownC48() * 5.0f;
                                         hit = from + dir;
-                                        gifCollision.TestLineH(from, dir, &hit, NULL, 0xd02, 0);
+                                        gifCollision.TestLineH(from, dir, &hit, NULL, CHASE_COLL_FLAGS, 0);
                                         if ((from - hit).Square() > 16.0f)
                                         {
                                             p2 *= e.chased->GetFrame()->GetMatrix();
@@ -1744,7 +1749,7 @@ void C_sledovacka::Tick(uint time)
                                             dir.Normalize();
                                             float speed = e.car->GetSpeed();
                                             dir *= speed * e.car->GetSpeed() * 0.04f;
-                                            if (!gifCollision.TestLineH(p4, dir, &hit, NULL, 0xd02, 0))
+                                            if (!gifCollision.TestLineH(p4, dir, &hit, NULL, CHASE_COLL_FLAGS, 0))
                                                 e.flags = e.flags & ~SLEDF_UNKNOWN_1000000 | SLEDF_UNKNOWN_80000000;
                                         }
                                     }

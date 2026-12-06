@@ -1888,7 +1888,7 @@ void C_human::AI(uint time)
         S_vector d = cur - strike_pos[i];
         S_vector hit_pos, normal;
         g_collision_header *coll = (g_collision_header *)gifCollision.TestLineVInnerDyn(strike_pos[i], d, &hit_pos,
-            &normal, COLF_UNKNOWN_1, 0);
+            &normal, DYNCOLLF_LOWER, 0);
         bool hit = coll != NULL;
         if (coll) {
             if (coll->flags & COLLHF_UNKNOWN_40) {
@@ -3003,7 +3003,7 @@ void C_human::PersonAnim(float f, bool b1, bool b2)
                 float lift = 0.0f;
                 d = end - pos;
                 S_vector hit, normal;
-                if (gifCollision.TestLineH(pos + S_vector(0.0f, .2f, 0.0f), d, &hit, &normal, COLF_UNKNOWN_2, 0)) {
+                if (gifCollision.TestLineH(pos + S_vector(0.0f, .2f, 0.0f), d, &hit, &normal, DYNCOLLF_UPPER, 0)) {
                     hit -= pos;
                     float len = d.Magnitude();
                     float len_hit = hit.Magnitude();
@@ -3388,7 +3388,7 @@ void C_human::GameInit()
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
     S_vector ground;
     g_collision_header *coll = (g_collision_header *)gifCollision.TestLineV(S_vector(pos.x, pos.y + 1.0f, pos.z),
-        S_vector(0.0f, -5.0f, 0.0f), &ground, NULL, COLF_UNKNOWN_2, 0);
+        S_vector(0.0f, -5.0f, 0.0f), &ground, NULL, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (coll)
     {
@@ -5054,26 +5054,27 @@ void C_human::MovementIntern(uint time)
             case ACTOR_RAILWAY:
                 coll = (g_collision_header *)gifCollision.TestLineInVehicle(
                     &((C_railway *)car)->dyn_colls[wagon], pos + S_vector(0.0f, .5f, 0.0f),
-                    S_vector(0.0f, -1.5f, 0.0f), &hitpos, &ground_normal, 2);
+                    S_vector(0.0f, -1.5f, 0.0f), &hitpos, &ground_normal, DYNCOLLF_UPPER);
                 break;
             case ACTOR_CAR:
                 if (seat == -1)
                     coll = (g_collision_header *)gifCollision.TestLineInVehicle(((C_car_ex *)car)->dyn_colls,
-                        pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, -1.5f, 0.0f), &hitpos, &ground_normal, 2);
+                        pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, -1.5f, 0.0f), &hitpos, &ground_normal,
+                            DYNCOLLF_UPPER);
                 break;
             }
         } else {
             if (move_ratio < .3f)
                 coll = (g_collision_header *)gifCollision.TestLineV(pos + S_vector(0.0f, .5f, 0.0f),
                     S_vector(0.0f, -1.5f, 0.0f), &hitpos, &ground_normal,
-                    COLF_UNKNOWN_80000 | COLF_UNKNOWN_2, COLF2_UNKNOWN_800000);
+                    DYNCOLLF_UNKNOWN_80000 | DYNCOLLF_UPPER, COLF2_UNKNOWN_800000);
             else {
                 S_vector d = move;
                 d.Normalize();
                 gifCollision.step_actor = this;
                 coll = (g_collision_header *)gifCollision.TestLineV(pos + S_vector(0.0f, .5f, 0.0f) + d * .3f,
                     S_vector(0.0f, -1.5f, 0.0f), &hitpos, &ground_normal,
-                    COLF_UNKNOWN_80000 | COLF_UNKNOWN_2, COLF2_UNKNOWN_800000);
+                    DYNCOLLF_UNKNOWN_80000 | DYNCOLLF_UPPER, COLF2_UNKNOWN_800000);
             }
             gifCollision.step_actor = NULL;
             if (coll && ground_normal.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) > 1.0f)
@@ -5291,7 +5292,7 @@ int C_human::TestMoveColl(const S_vector &from, const S_vector &dir, S_vector &r
     p.radius[2] = .35f;
     p.dir = dir;
     p.dir.y -= .015f;
-    p.flags = (alive ? 0 : COLF_ALL) | COLF_UNKNOWN_80000 | COLF_UNKNOWN_2;
+    p.flags = (alive ? 0 : COLF_ALL) | DYNCOLLF_UNKNOWN_80000 | DYNCOLLF_UPPER;
     p.flags2 = COLF2_UNKNOWN_800000;
     if (this != act_mission->GetGame()->GetPlayer())
         p.flags2 |= COLF2_UNKNOWN_80000;
@@ -5340,7 +5341,7 @@ int C_human::TestMoveCollInOwner(const S_vector &from, const S_vector &dir, S_ve
     p.radius[2] = .35f;
     p.dir = dir;
     p.dir.y -= .015f;
-    p.flags = COLF_UNKNOWN_2;
+    p.flags = DYNCOLLF_UPPER;
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
     switch (car->type) {
     case ACTOR_RAILWAY:
@@ -6111,7 +6112,7 @@ void C_human::Do_Crouched(bool crouch)
         pos.y += 1.0f;
         gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
         S_vector dir(0.0f, .55f, 0.0f);
-        int hit = gifCollision.TestSphereB(pos, dir, .3f, NULL, NULL, COLF_UNKNOWN_2, 0);
+        int hit = gifCollision.TestSphereB(pos, dir, .3f, NULL, NULL, DYNCOLLF_UPPER, 0);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         if (hit)
             crouch = true;
@@ -6304,16 +6305,16 @@ bool C_human::Can_DropOutFromCar_Free(C_car *c, int s)
     S_vector pos = c->v_seats[s].pos * c->GetFrame()->GetMatrix();
     S_vector hit;
     if (gifCollision.TestLineV(pos + off + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.0f, 0.0f), &hit, NULL,
-        COLF_UNKNOWN_100 | COLF_UNKNOWN_2, 0))
+        DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UPPER, 0))
         pos.y = hit.y + .7f;
     else
         pos.y += 1.0f;
-    if (gifCollision.TestSphereB(pos, off, .3f, NULL, NULL, COLF_UNKNOWN_100 | COLF_UNKNOWN_2, 0)) {
+    if (gifCollision.TestSphereB(pos, off, .3f, NULL, NULL, DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UPPER, 0)) {
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         return false;
     }
     if (gifCollision.TestSphereB(pos + off, S_vector(0.0f, .3f, 0.0f), .3f, NULL, NULL,
-        COLF_UNKNOWN_100 | COLF_UNKNOWN_2, 0)) {
+        DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UPPER, 0)) {
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         return false;
     }
@@ -6351,16 +6352,16 @@ bool C_human::Can_DropOutFromCar(int s)
     S_vector pos = frame->GetWorldPos();
     S_vector hit;
     if (gifCollision.TestLineV(pos + off + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.0f, 0.0f), &hit, NULL,
-        COLF_UNKNOWN_100 | COLF_UNKNOWN_2, 0))
+        DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UPPER, 0))
         pos.y = hit.y + .7f;
     else
         pos.y += 1.0f;
-    if (gifCollision.TestSphereB(pos, off, .3f, NULL, NULL, COLF_UNKNOWN_100 | COLF_UNKNOWN_2, 0)) {
+    if (gifCollision.TestSphereB(pos, off, .3f, NULL, NULL, DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UPPER, 0)) {
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         return false;
     }
     if (gifCollision.TestSphereB(pos + off, S_vector(0.0f, .3f, 0.0f), .3f, NULL, NULL,
-        COLF_UNKNOWN_100 | COLF_UNKNOWN_2, 0)) {
+        DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UPPER, 0)) {
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         return false;
     }
@@ -6396,16 +6397,16 @@ bool C_human::Can_EnterToCar(C_car *c, int s, bool test_line)
     gifCollision.DynSetNextCollOwnerMult(&next_coll_owners[0], next_coll_owners.size(), NULL);
     S_vector hit;
     if (gifCollision.TestLineV(pos + off + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.0f, 0.0f), &hit, NULL,
-        COLF_UNKNOWN_100 | COLF_UNKNOWN_2, 0))
+        DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UPPER, 0))
         pos.y = hit.y + .7f;
     else
         pos.y += 1.0f;
-    if (gifCollision.TestLineH(pos, off, NULL, NULL, COLF_UNKNOWN_100 | COLF_UNKNOWN_2, 0)) {
+    if (gifCollision.TestLineH(pos, off, NULL, NULL, DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UPPER, 0)) {
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         return false;
     }
     if (gifCollision.TestSphereB(pos + off, S_vector(0.0f, .5f, 0.0f), .3f, NULL, NULL,
-        COLF_UNKNOWN_100 | COLF_UNKNOWN_2, 0)) {
+        DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UPPER, 0)) {
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         return false;
     }
@@ -6542,9 +6543,9 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
     pos += side;
     pos.y += _get_delta_y_(pos);
     S_vector from = pos + S_vector(0.0f, .5f, 0.0f) - dir * 1.3f;
-    int coll1 = gifCollision.TestSphereB(from, dir * 1.6f, .25f, NULL, NULL, COLF_UNKNOWN_2, 0);
+    int coll1 = gifCollision.TestSphereB(from, dir * 1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
     int coll2 = gifCollision.TestSphereB(pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, .5f, 0.0f), .3f, NULL, NULL,
-        COLF_UNKNOWN_2, 0);
+        DYNCOLLF_UPPER, 0);
     if (coll1 || coll2) {
         // Beside the other point, on the other side
         d = ai_back - wpos;
@@ -6560,9 +6561,9 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
         pos += side;
         pos.y += _get_delta_y_(pos);
         from = pos + S_vector(0.0f, .5f, 0.0f) + dir * 1.3f;
-        coll1 = gifCollision.TestSphereB(from, dir * -1.6f, .25f, NULL, NULL, COLF_UNKNOWN_2, 0);
+        coll1 = gifCollision.TestSphereB(from, dir * -1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
         coll2 = gifCollision.TestSphereB(pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, .5f, 0.0f), .3f, NULL, NULL,
-            COLF_UNKNOWN_2, 0);
+            DYNCOLLF_UPPER, 0);
         if (coll1 || coll2) {
             // On the roof
             pos = c->v_seats[seat].pos;
@@ -7747,12 +7748,12 @@ bool C_human::Do_Climb()
     d.Normalize();
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
     g_collision_header *coll = (g_collision_header *)gifCollision.TestLineH(from, d, &hit_pos, &normal,
-        COLF_UNKNOWN_2, 0);
+        DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (!coll) {
         S_vector from2 = pos + S_vector(0.0f, .7f, 0.0f);
         gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-        coll = (g_collision_header *)gifCollision.TestLineH(from2, d, &hit_pos, &normal, COLF_UNKNOWN_2, 0);
+        coll = (g_collision_header *)gifCollision.TestLineH(from2, d, &hit_pos, &normal, DYNCOLLF_UPPER, 0);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         if (!coll)
             return false;
@@ -7777,7 +7778,7 @@ bool C_human::Do_Climb()
     d = dir * .5f;
     d.Normalize();
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-    int hit = gifCollision.TestLineH(from, d, &hit_pos, &normal, COLF_UNKNOWN_2, 0);
+    int hit = gifCollision.TestLineH(from, d, &hit_pos, &normal, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (hit)
         return false;
@@ -7785,7 +7786,7 @@ bool C_human::Do_Climb()
     from = pos + S_vector(0.0f, 1.2f, 0.0f) + d * .8f;
     d = S_vector(0.0f, -1.2f, 0.0f);
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-    hit = gifCollision.TestLineV(from, d, &hit_pos, &normal, COLF_UNKNOWN_2, 0);
+    hit = gifCollision.TestLineV(from, d, &hit_pos, &normal, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (!hit)
         return false;
@@ -7800,7 +7801,7 @@ bool C_human::Do_Climb()
     from.y += .5f;
     d = S_vector(0.0f, height + 1.0f, 0.0f);
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-    hit = gifCollision.TestSphereB(from, d, .3f, NULL, NULL, COLF_UNKNOWN_2, 0);
+    hit = gifCollision.TestSphereB(from, d, .3f, NULL, NULL, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (hit)
         return false;
@@ -7808,14 +7809,14 @@ bool C_human::Do_Climb()
     from.y += height + .5f;
     d = S_vector(0.0f, 1.0f, 0.0f);
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-    hit = gifCollision.TestSphereB(from, d, .3f, NULL, NULL, COLF_UNKNOWN_2, 0);
+    hit = gifCollision.TestSphereB(from, d, .3f, NULL, NULL, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (hit) {
         // No room ahead: turned to the wall, if there is room that way
         from = wall_dir * .5f + pos;
         from.y += height + .5f;
         gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-        hit = gifCollision.TestSphereB(from, d, .3f, NULL, NULL, COLF_UNKNOWN_2, 0);
+        hit = gifCollision.TestSphereB(from, d, .3f, NULL, NULL, DYNCOLLF_UPPER, 0);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         if (hit)
             return false;
@@ -8922,7 +8923,7 @@ bool C_human::Can_Aimed()
     S_vector pos = frame->GetWorldPos();
     pos.y += 1.5f;
     S_vector dir = frame->GetWorldDir();
-    return gifCollision.TestLineH(pos, dir, NULL, NULL, COLF_UNKNOWN_2, COLF2_UNKNOWN_80000) ? false : true;
+    return gifCollision.TestLineH(pos, dir, NULL, NULL, DYNCOLLF_UPPER, COLF2_UNKNOWN_80000) ? false : true;
 }
 
 
@@ -9168,7 +9169,7 @@ void C_human::Activate()
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
     S_vector ground;
     g_collision_header *coll = (g_collision_header *)gifCollision.TestLineV(S_vector(pos.x, pos.y + 1.0f, pos.z),
-        S_vector(0.0f, -5.0f, 0.0f), &ground, NULL, COLF_UNKNOWN_2, 0);
+        S_vector(0.0f, -5.0f, 0.0f), &ground, NULL, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (coll)
     {

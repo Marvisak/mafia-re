@@ -109,9 +109,9 @@ public:
     // 0x130, the actor whose collision AI's test hit, where the collision has COLLHF_UNKNOWN_40, NULL otherwise (the
     // name is ours)
     C_actor *hit_actor;
-    // 0x134, false from GameInit (the cartridges' sets it): AI's TestLineV takes every collision where it is set,
-    // COLF_UNKNOWN_2 otherwise (the name is a guess)
-    bool test_all;
+    // 0x134, false from GameInit (the cartridges' sets it): AI's TestLineV leaves out every moving object where it is
+    // set (COLF_ALL), the humans' upper spheres otherwise (DYNCOLLF_UPPER; the name is ours)
+    bool level_only;
 };
 
 // SYNTHETIC: GAME 0x412390

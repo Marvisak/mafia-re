@@ -292,7 +292,7 @@ struct S_enum_lights
 };
 
 // A crossing's semaphore the rails pass (PS2 S_rail_semaphore), 8 bytes: the road crossing and the rail's node nearest
-// it, which GameInit marks with WEBF_UNKNOWN_800 (the names are ours)
+// it, which GameInit marks with WEBF_SEMAPHORE (the names are ours)
 struct S_rail_semaphore
 {
     S_road_crossing *crossing;          // 0x0
@@ -332,8 +332,8 @@ struct S_shedule_item
 // C_railway::unknown_e4 (the names are ours, by AI's use; RLWF_NODE, which Place sets when the vehicle has
 // reached its node, is a guess)
 #define RLWF_NODE 1
-#define RLWF_BLOCKED 2
-#define RLWF_STOP 4
+#define RLWF_STOP_POINT 2               // Place sets it where the node reached is a stop (IsStopPoint)
+#define RLWF_SEMA_POINT 4               // Place sets it where the node reached is a semaphore's (IsSemaPoint)
 
 // The rail vehicles (PS2 C_railway, with doors, windows and seats; PS2's C_railway.cpp, whose order the PC's file at
 // 0x4826c0-0x49908c keeps: the seats, the passengers, then the vehicle, its entries, doors and windows), 0x370 bytes

@@ -667,9 +667,9 @@ struct S_seagull
 };
 
 // The seagulls (PC only, the name is ours: they load racek.i3d, Czech for a seagull), 0x244 bytes: a flock of five
-// that fly about in a box over a ring of the walking paths' nodes (WEBF_UNKNOWN_8, the ring nearest the frame), fall
-// when shot and explode where they hit the ground. Their file is the cutscenes': the constructor (0x59e7e0) is in its
-// range, after Close; C_mission::CreateActor creates them for ACTOR_SEAGULL.
+// that fly about in a box over a ring of the web's nodes (from the stop nearest the frame, WEBF_STOP), fall when shot
+// and explode where they hit the ground. Their file is the cutscenes': the constructor (0x59e7e0) is in its range,
+// after Close; C_mission::CreateActor creates them for ACTOR_SEAGULL, which no mission's scene has.
 // VTABLE: GAME 0x625bb0
 class C_seagull : public C_actor
 {

@@ -30,16 +30,12 @@ struct g_volume_triface;
 
 struct tgcPanak2;
 
-// TestSphereB's flags (the names are ours, by value until the collisions' code shows their meanings): what the sphere
-// stops at, and the second flags
-#define COLF_UNKNOWN_1 1
-#define COLF_UNKNOWN_2 2
-#define COLF_UNKNOWN_100 0x100
-#define COLF_UNKNOWN_80000 0x80000
-#define COLF_UNKNOWN_F02 0xf02
-#define COLF_UNKNOWN_240402 0x240402
-// Left out of C_pumper::ground's line down, with COLF_UNKNOWN_1
-#define COLF_UNKNOWN_200000 0x200000
+// The collision tests' two masks (TestSphereB's, TestLineV's, TestLineH's, TestDBox's flags and flags2, ...). The first
+// is of the moving objects' flags (DYNCOLLF_*, tDynamicCollObject::flags): LineInDynamics and the other tests of the
+// moving objects (TestLineHDynamic's, TestLineInVehicle's and FindDynamicCollsInLine's too) leave out each object whose
+// flags have a bit of it, COLF_ALL all of them (the tests then skip the moving objects' grid). The second is of the
+// level's volumes' flags (VOLF_*, g_c_glob.h; the tests add VOLF_DISABLED), its bits below by value; COLF_ALL there
+// skips the level in TestSphereB and TestDBox (the names are ours).
 #define COLF_ALL 0xffffffff
 #define COLF2_UNKNOWN_100000 0x100000
 #define COLF2_UNKNOWN_80000 0x80000
@@ -100,9 +96,13 @@ struct tgcPanak2;
 #define DYNCOLLF_UNKNOWN_1000 0x1000
 // The inter-city boxes' (C_game::InterCity_GameInit's)
 #define DYNCOLLF_UNKNOWN_4000 0x4000
+// Left out of the police's lines from the human they fine or arrest, with DYNCOLLF_UPPER, DYNCOLLF_UNKNOWN_4000 and
+// DYNCOLLF_UNKNOWN_40000 (C_entity::actionTick's POLICEACTION; by value, nothing written sets it)
+#define DYNCOLLF_UNKNOWN_10000 0x10000
 // The physical things C_human drops and C_drop_in_weapon's, set after their GameInit (by value)
 #define DYNCOLLF_UNKNOWN_80000 0x80000
-// The tracks' (C_game::CreateTrackEffect's, with DYNCOLLF_LOWER; by value)
+// The tracks' (C_game::CreateTrackEffect's, with DYNCOLLF_LOWER; by value): the lines down of C_dog and C_pumper leave
+// out every moving object but those with only it or DYNCOLLF_LOWER
 #define DYNCOLLF_UNKNOWN_200000 0x200000
 
 // A moving object's collision (PS2 tDynamicCollObject, 0x60 bytes), 0x48 bytes by the game's arrays of them; what it
@@ -266,8 +266,9 @@ public:
     bool BoxInDynamic(tCBoxParam &p);
     bool BoxInTreeLevel(tCollTreeLevel *cell, tCBoxParam &p);
     bool BoxInNonFace(g_volume_triface *vol, tCBoxParam &p);
-    // A line from from along dir against the moving objects' collisions (PS2 name; PS2's takes one more uint): the
-    // object hit, NULL for none, its place into pos and the normal into normal
+    // A line from from along dir against the moving objects' collisions but those whose flags have a bit of flags
+    // (DYNCOLLF_*; PS2 name, PS2's takes one more uint): the object hit, NULL for none, its place into pos and the
+    // normal into normal
     tDynamicCollObject *TestLineHDynamic(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal,
         uint flags);
     // The objects the next test leaves out, and the callback it asks (PS2 names; PS2's callback takes the object and the

@@ -181,11 +181,11 @@ bool C_web_path::LegalConnect(uint node1, uint node2, ushort &conn)
     ushort f1 = nodes[node1].flags;
     ushort f2 = nodes[node2].flags;
     uint both = f1 | f2;
-    bool a = (both & WEBF_UNKNOWN_4) || (both & WEBF_UNKNOWN_8);
+    bool a = (both & WEBF_UNKNOWN_4) || (both & WEBF_STOP);
     bool b = (both & (WEBF_UNKNOWN_1 | WEBF_UNKNOWN_2 | WEBF_UNKNOWN_10)) != 0;
     if ((a && b) || (!a && !b))
         return false;
-    if ((f1 & (WEBF_UNKNOWN_4 | WEBF_UNKNOWN_8)) || (f2 & (WEBF_UNKNOWN_4 | WEBF_UNKNOWN_8))) {
+    if ((f1 & (WEBF_UNKNOWN_4 | WEBF_STOP)) || (f2 & (WEBF_UNKNOWN_4 | WEBF_STOP))) {
         conn = WEBF_UNKNOWN_4;
         return true;
     }
@@ -440,7 +440,7 @@ bool C_web_path::FindPath(uint from, uint to, std::vector<uint> *path, ushort fl
                 C_web_connection *conn = &nodes[(*cur)[i]].conns[j];
                 if (!(conn->flags & flags))
                     continue;
-                if (conn->flags & (WEBF_ONEWAY | WEBF_UNKNOWN_4000))
+                if (conn->flags & (WEBF_ONEWAY | WEBF_BLOCKED))
                     continue;
                 float distance = pathfind[(*cur)[i]].distance + conn->distance;
                 if (!(distance >= best) && !(distance >= pathfind[conn->node].distance)) {
@@ -527,7 +527,7 @@ bool C_web_path::FindPathCompFunc(uint from, uint to, std::vector<uint> *path, t
             for (int j = 0; j < nodes[(*cur)[i]].num_conns; j++) {
                 if (!(nodes[(*cur)[i]].conns[j].flags & flags))
                     continue;
-                if (nodes[(*cur)[i]].conns[j].flags & (WEBF_ONEWAY | WEBF_UNKNOWN_4000))
+                if (nodes[(*cur)[i]].conns[j].flags & (WEBF_ONEWAY | WEBF_BLOCKED))
                     continue;
                 float distance = cost((ushort)(*cur)[i], nodes[(*cur)[i]].conns[j].node, j) + pathfind[(*cur)[i]].distance;
                 if (!(distance >= best) && !(distance >= pathfind[nodes[(*cur)[i]].conns[j].node].distance)) {
@@ -615,7 +615,7 @@ bool C_web_path::FindPathCompFunc(uint from, t_web_end_func end, std::vector<uin
             for (int j = 0; j < nodes[(*cur)[i]].num_conns; j++) {
                 if (!(nodes[(*cur)[i]].conns[j].flags & flags))
                     continue;
-                if (nodes[(*cur)[i]].conns[j].flags & (WEBF_ONEWAY | WEBF_UNKNOWN_4000))
+                if (nodes[(*cur)[i]].conns[j].flags & (WEBF_ONEWAY | WEBF_BLOCKED))
                     continue;
                 float distance = cost((ushort)(*cur)[i], nodes[(*cur)[i]].conns[j].node, j) + pathfind[(*cur)[i]].distance;
                 if (!(distance >= best) && !(distance >= pathfind[nodes[(*cur)[i]].conns[j].node].distance)) {
@@ -727,7 +727,7 @@ void C_web_path::FlipOneWay(uint node1, uint node2, bool both)
     }
 }
 
-// The node nearest pos that has one of the flags and isn't closed (WEBF_UNKNOWN_4000), -1 for none: the search
+// The node nearest pos that has one of the flags and isn't closed (WEBF_BLOCKED), -1 for none: the search
 // starts at the node nearest by x (the nodes are sorted by it) and goes both ways until the distance by x alone
 // exceeds the best. A radius above 0 is a minimum: nodes closer than it are skipped.
 // FUNCTION: GAME 0x54c9a0
@@ -759,7 +759,7 @@ int C_web_path::GetNearNode(const S_vector &pos, float radius, ushort flags)
             C_web_node &n = nodes[idx];
             if (!(n.flags & flags))
                 continue;
-            if (n.flags & WEBF_UNKNOWN_4000)
+            if (n.flags & WEBF_BLOCKED)
                 continue;
             float dy = pos.y - n.pos.y;
             float dx = pos.x - n.pos.x;
@@ -779,7 +779,7 @@ int C_web_path::GetNearNode(const S_vector &pos, float radius, ushort flags)
             C_web_node &n = nodes[j];
             if (!(n.flags & flags))
                 continue;
-            if (n.flags & WEBF_UNKNOWN_4000)
+            if (n.flags & WEBF_BLOCKED)
                 continue;
             float dy = pos.y - n.pos.y;
             float dx = n.pos.x - pos.x;
@@ -845,9 +845,9 @@ void C_web_path::DeRiciConns()
 {
     for (int i = num_nodes; i--;)
     {
-        nodes[i].flags &= ~(WEBF_UNKNOWN_1000 | WEBF_UNKNOWN_4000);
+        nodes[i].flags &= ~(WEBF_SEMA_SEARCHED | WEBF_BLOCKED);
         for (int j = nodes[i].num_conns; j--;)
-            nodes[i].conns[j].flags &= ~(WEBF_UNKNOWN_1000 | WEBF_UNKNOWN_4000);
+            nodes[i].conns[j].flags &= ~(WEBF_SEMA_SEARCHED | WEBF_BLOCKED);
     }
 }
 
@@ -876,12 +876,12 @@ std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost
     C_web_node *n = &act_mission->web_path->nodes[from];
     float len = 0;
     for (uint i = 0; i < n->num_conns; i++) {
-        if (n->GetConn(i)->flags & (WEBF_ONEWAY | WEBF_UNKNOWN_4000))
+        if (n->GetConn(i)->flags & (WEBF_ONEWAY | WEBF_BLOCKED))
             continue;
         uint to = n->GetConn(i)->node;
         if (to == node)
             continue;
-        if (act_mission->web_path->nodes[to].flags & WEBF_UNKNOWN_4000)
+        if (act_mission->web_path->nodes[to].flags & WEBF_BLOCKED)
             continue;
         len = cost(from, to, i);
         switch (end(to)) {
