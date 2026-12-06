@@ -168,6 +168,12 @@ public:
         num_pathfind = 0;
         finding_by_roads = false;
     }
+    // A node by its index (the name is ours): the AI's searches (jp_ai_checkpoints.cpp) read the nodes through it, as
+    // their inline budget shows
+    C_web_node &GetNode(uint i)
+    {
+        return nodes[i];
+    }
 
     // PS2 names, in the PC's order
     void Resize(uint num);

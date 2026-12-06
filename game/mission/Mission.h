@@ -236,7 +236,7 @@ public:
     {
         return effects;
     }
-    // The walking web (the name is ours), which FindWaySEARCH reads through at every site
+    // The walking web (the name is ours), which the AI's searches (jp_ai_checkpoints.cpp) read through
     C_web_path *GetWebPath() const
     {
         return web_path;

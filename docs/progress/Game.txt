@@ -1669,24 +1669,24 @@
 0x004f9300  78.62%    ai_wayfind::GetPathNode(class C_web_node *, class C_web_node *, class C_web_node *, struct ai_path_node *)
 0x004f9950  97.30%    ai_wayfind::GetPathNode(class C_web_node *, struct S_vector const &, struct S_vector const &, struct ai_path_node *)
 0x004f9bb0  100.00%   S_vector::operator/=
-0x004f9be0  62.56%    ai_wayfind::GetOptimalPath
-0x004fb220  30.97%    ai_wayfind::FindStartCheckpoint
-0x004fb6e0  32.00%    ai_wayfind::FindEndCheckpoint
+0x004f9be0  71.83%    ai_wayfind::GetOptimalPath
+0x004fb220  43.87%    ai_wayfind::FindStartCheckpoint
+0x004fb6e0  32.84%    ai_wayfind::FindEndCheckpoint
 0x004fbae0  100.00%   ai_wayfind::GetPosition
-0x004fbb20  66.01%    ai_wayfind::FindWaySHORTEST
-0x004fbd50  76.46%    ai_wayfind::FindWayCORNERNEAR
-0x004fc260  67.86%    ai_wayfind::FindWayRUNAWAY_V1
-0x004fc640  68.27%    ai_wayfind::FindWayFORWARD_V2
-0x004fcaf0  59.77%    ai_wayfind::FindWayFORWARD_V3
+0x004fbb20  87.86%    ai_wayfind::FindWaySHORTEST
+0x004fbd50  84.46%    ai_wayfind::FindWayCORNERNEAR
+0x004fc260  75.16%    ai_wayfind::FindWayRUNAWAY_V1
+0x004fc640  82.29%    ai_wayfind::FindWayFORWARD_V2
+0x004fcaf0  63.04%    ai_wayfind::FindWayFORWARD_V3
 0x004fcfd0  83.01%    ai_wayfind::FindWaySEARCH
 0x004fd330  100.00%   ai_wayfind::hasCornerVisHide
 0x004fd630  100.00%   ai_path::Destroy
 0x004fd6c0  39.82%    ai_path::GetSpecNodeA
 0x004feb80  44.63%    ai_path::GetSpecNodeB
-0x004ffdd0  41.41%    ai_path::GetSpecNodeC
-0x005010a0  36.70%    ai_path::UpdateSpec
+0x004ffdd0  41.73%    ai_path::GetSpecNodeC
+0x005010a0  56.10%    ai_path::UpdateSpec
 0x005019d0  94.15%    ai_path::GetNextNormalWaypoint
-0x00501c60  31.55%    ai_path::GetNormalWaypoint
+0x00501c60  100.00%   ai_path::GetNormalWaypoint
 0x00501ef0  100.00%   ai_path::GetNextSpecWaypoint
 0x00501f90  100.00%   ai_path::isLastNormalWaypoint
 0x00501ff0  100.00%*  ai_path::isInConnection(struct S_vector const &, struct S_vector const &, struct S_vector const &, float, float)
@@ -1705,7 +1705,7 @@
 0x005039e0  69.31%    ai_wayfind::GetLR
 0x005045a0  59.23%    ai_wayfind::ComputeNearestPoint
 0x00504770  100.00%   ai_path::ForceRight
-0x005047a0  53.39%    ai_path::isInNextConn
+0x005047a0  100.00%   ai_path::isInNextConn
 0x00504900  100.00%   ai_path::TestDetailLines
 0x00504ba0  100.00%   ai_path::isTurningNormalNode
 0x00504d30  100.00%   C_web_node::GetConn
