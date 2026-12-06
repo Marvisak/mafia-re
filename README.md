@@ -14,8 +14,7 @@ The main target is version 1.2, the last official patch and the version Steam sh
 
 Each card counts the binary's own functions and leaves out the C runtime. *Implemented* is how many of them have source.
 *Accuracy* is [reccmp](https://github.com/isledecomp/reccmp)'s average score for those functions, and the bar adds up the
-scores of all of them. `Game.exe`'s total is an estimate. [`docs/progress/`](docs/progress) lists the score of every
-function.
+scores of all of them. [`docs/progress/`](docs/progress) lists the score of every function.
 
 | Binary | State |
 | --- | --- |
@@ -23,7 +22,7 @@ function.
 | `IJoy.dll` | Done. Linked on Windows 2000, the build is identical to the original. On current Windows only the order of the imports differs, because the linker sorts them with the system's `msvcrt.dll`. |
 | `setup.exe` | Done. The builds are identical to the 1.2 setup, the 1.0 setup, Steam's 2010 rebuild and Steam's language versions. The Russian and Czech versions are identical when linked on Windows 2000. |
 | `LS3DF.dll` | Every source file is written, for 1.2 and for patch 1.1. Nearly all functions compile to the original's instructions. Most of the rest differ in register allocation or in what the compiler inlines. |
-| `Game.exe` | About half written, file by file ([docs/game-files.md](docs/game-files.md)). The rebuilt executable gets through the main menu, plays the intro cutscene and enters the game. No unprotected copy of the 1.2 executable survives, so the build is compared with a copy reconstructed from the retail files. |
+| `Game.exe` | Every source file is written ([docs/game-files.md](docs/game-files.md)), and nearly all functions compile to the original's instructions. Most of the rest differ in register allocation or in what the compiler inlines. The rebuilt executable gets through the main menu, plays the intro cutscene and enters the game. No unprotected copy of the 1.2 executable survives, so the build is compared with a copy reconstructed from the retail files. |
 
 ## Versions
 
