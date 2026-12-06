@@ -17,6 +17,7 @@
 #include "I3D/render/VBManager.h"
 #include "ISound/ISound.h"
 #include "I3D/render/render.h"
+#include "res/resource.h"
 
 #include <stdio.h>
 
@@ -234,7 +235,7 @@ LS3D_RESULT I3D_driver::Init(uint flags)
     initRender();
     pFFRoot = NULL;
     pFFLastUp_ = NULL;
-    pFontMat = GetIcon(125);
+    pFontMat = GetIcon(IDB_FONT);
     if (!(m_InitDesc.flags & IGRAPH_LOG))
         disableLog = true;
     return I3D_OK;

@@ -1,0 +1,35 @@
+#include "resource.h"
+#include <windows.h>
+
+// The original has the menu and the last icon in Czech and the other bitmaps in English (U.S.), one block per language
+// as in a VC6 resource script, and RC writes the resources in the script's order: the English bitmaps aren't in the
+// order of their ids. The bitmaps are the original's, each with the name of the icon of Hidden & Dangerous Deluxe's
+// engine that shows the same (Insanity\Lib\I3D2\Icons); those it doesn't have are named by what they show.
+
+LANGUAGE LANG_CZECH, SUBLANG_DEFAULT
+
+IDR_MENU MENU
+{
+    MENUITEM "Empty menu", IDM_EMPTY, GRAYED
+}
+
+IDB_LIGHT_POINTAMBIENT BITMAP "light_pa.bmp"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+IDB_DUMMY BITMAP "dummy.bmp"
+IDB_LIGHT_DIRECTIONAL BITMAP "light_d.bmp"
+IDB_TARGET BITMAP "target.bmp"
+IDB_SOUND_AMBIENT BITMAP "sound_a.bmp"
+IDB_LIGHT_POINT BITMAP "light_p.bmp"
+IDB_JOINT BITMAP "bone.bmp"
+IDB_SOUND_POINT BITMAP "sound_p.bmp"
+IDB_LIGHT_SPOT BITMAP "light_s.bmp"
+IDB_LIGHT_AMBIENT BITMAP "light_a.bmp"
+IDB_LIGHT_FOG BITMAP "light_f.bmp"
+IDB_CAMERA BITMAP "camera.bmp"
+IDB_PARTICLE BITMAP "particle.bmp"
+IDB_AXIS_Z BITMAP "axis_z.bmp"
+IDB_AXIS_X BITMAP "axis_x.bmp"
+IDB_AXIS_Y BITMAP "axis_y.bmp"
+IDB_FONT BITMAP "font.bmp"

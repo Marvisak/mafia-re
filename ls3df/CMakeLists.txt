@@ -164,6 +164,13 @@ if (LS3DF_1_1)
     target_compile_definitions(${engine} PRIVATE ENGINE_VERSION=393)
 endif()
 
+# The resources, the same in both versions: the scene's icons, the driver's font and the window's menu. Added here,
+# after the sources above got /Gr. RC's dependency output lists only included headers, not the files the script loads,
+# so a changed bitmap wouldn't rebuild them.
+target_sources(${engine} PRIVATE res/ls3df.rc)
+file(GLOB ls3df_bitmaps CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/res/*.bmp")
+set_property(SOURCE res/ls3df.rc APPEND PROPERTY OBJECT_DEPENDS ${ls3df_bitmaps})
+
 # rw_data.lib, which rw_data.h names, is our rw_data target's import library, and binkw32.lib, which IShow.cpp names, the
 # binkw32 target's
 add_dependencies(${engine} rw_data binkw32)

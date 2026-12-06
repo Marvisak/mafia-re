@@ -12,6 +12,7 @@
 #include "I3D/render/IBManager.h"
 #include "I3D/render/VBManager.h"
 #include "ISound/ISound.h"
+#include "res/resource.h"
 #include "rw_data.h"
 
 #define DIRECTINPUT_VERSION 0x0800
@@ -1628,9 +1629,9 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
         int menu = 0;
         if (m_InitDesc.flags & IGRAPH_MENU) {
             if (!m_InitDesc.menu) {
-                // Menu 123 is LS3DF's own, but this DLL isn't "LS3D.DLL": the module handle is NULL
+                // The menu is LS3DF's own, but this DLL isn't "LS3D.DLL": the module handle is NULL
                 HMODULE module = GetModuleHandleA("LS3D.DLL");
-                m_InitDesc.menu = LoadMenuA(module, MAKEINTRESOURCE(123));
+                m_InitDesc.menu = LoadMenuA(module, MAKEINTRESOURCE(IDR_MENU));
             }
             menu = GetSystemMetrics(SM_CYMENU);
         }
