@@ -2,7 +2,8 @@
 
 A map of Game.exe's code by source file, which the files in `game/` follow. Each file's header comment gives its range,
 its order and what is left in it. Addresses are in `target/Game.orig.exe`. The table names the files without their
-folders; `game/CMakeLists.txt` lists them in this order.
+folders; `game/CMakeLists.txt` lists them in this order. `tools/filestatus.py GAME` reads the table's Range and File
+columns and reports, file by file, what is left before the file matches the original.
 
 ## Method
 

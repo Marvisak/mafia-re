@@ -122,6 +122,11 @@ CARD = """\
 def compare(project: RecCmpProject, target_id: str) -> ReccmpStatusReport:
     """reccmp's report of the target, filtered the way reccmp-reccmp --nolib filters it."""
     target = project.get(target_id)
+    return nolib_report(target, Compare.from_target(target))
+
+
+def nolib_report(target, comparison: Compare) -> ReccmpStatusReport:
+    """The report of a comparison already made, filtered the way reccmp-reccmp --nolib filters it."""
     ignored = set(target.report_config.ignore_functions)
 
     def keep(entity) -> bool:
@@ -129,7 +134,7 @@ def compare(project: RecCmpProject, target_id: str) -> ReccmpStatusReport:
             return False
         return not (entity.entity_type == EntityType.FUNCTION and entity.name in ignored)
 
-    report = Compare.from_target(target).to_report(filename=target.original_path.name, filter_fn=keep)
+    report = comparison.to_report(filename=target.original_path.name, filter_fn=keep)
     report.update_function_count()
     return report
 

@@ -1,7 +1,9 @@
 # LS3DF.dll source files
 
 A map of LS3DF.dll's code by source file, which the files in `ls3df/` follow. Every file is written; each one's header
-comment gives its range, its order and what is open in it. Addresses are in `target/LS3DF.dll`.
+comment gives its range, its order and what is open in it. Addresses are in `target/LS3DF.dll`. `tools/filestatus.py
+LS3DF` reads the table's Range and File columns and reports, file by file, what is left before the file matches the
+original.
 
 ## Method
 

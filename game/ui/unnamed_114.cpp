@@ -3,7 +3,8 @@
 // reads or writes but its constructor, and the initializer of std::ctype<unsigned short>::id that ends every game
 // file. The file's name and the object's are ours, and what the class was isn't known (a 0x2500 byte table, then a
 // count and a size 25: PS2 has no such object). The constructor is out of line in the original, so it is defined
-// outside the class here (VC6 expands a function defined in its class).
+// outside the class here (VC6 expands a function defined in its class), and after the object, whose initializers come
+// before it.
 
 #include <string>
 
@@ -23,15 +24,15 @@ struct S_unknown_2508
     S_unknown_2508();
 };
 
+// GLOBAL: GAME 0x6d4c30
+S_unknown_2508 unknown_6d4c30;
+
 // FUNCTION: GAME 0x60f850
 S_unknown_2508::S_unknown_2508()
 {
     unknown_2500 = 0;
     unknown_2504 = UNKNOWN_2508_DEFAULT;
 }
-
-// GLOBAL: GAME 0x6d4c30
-S_unknown_2508 unknown_6d4c30;
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)

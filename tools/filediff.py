@@ -20,10 +20,12 @@ import logging
 import re
 import struct
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from reccmp.compare import Compare
+from reccmp.cvdump import Cvdump
 from reccmp.project.detect import RecCmpProject
 from reccmp.types import EntityType
 
@@ -196,6 +198,7 @@ class Obj:
     ours: int | None
     name: str
     kind: str
+    pdb: int | None = None  # the address in the vc6-pdb build, where reccmp or its map names the object
     orig_end: int = 0
     ours_end: int = 0
     status: str = ""
@@ -203,19 +206,60 @@ class Obj:
     diffs: list[tuple[int, int, str]] = field(default_factory=list)  # (offset, length, kind)
 
 
-def build_objects(compare: Compare, pdb_map: dict, ours_map: dict, orig: PE, ours: PE) -> list[Obj]:
-    # recomp address in the vc6-pdb build -> address in the vc6 build, via the nearest symbol below
+class Contributions:
+    """The PDB build's section contributions: the span of each object file's part of a section, and whose it is.
+    An object's COMDATs (each function, each float constant) are contributions of their own, so neighbouring ones of
+    the same object file (alignment apart) make one span."""
+
+    def __init__(self, pdb: Path, image: PE):
+        parsed = Cvdump(str(pdb)).section_contributions().modules().run()
+        names = {m.id: Path(m.obj.replace("\\", "/")).name.lower().removesuffix(".obj") for m in parsed.modules}
+        refs = []
+        for ref in parsed.sizerefs:
+            if 0 < ref.section <= len(image.sections) and ref.size:
+                va = image.base + image.sections[ref.section - 1].va + ref.offset
+                refs.append((va, va + ref.size, names.get(ref.module, "?"), ref.section))
+        spans, last = [], None
+        for start, end, name, section in sorted(refs):
+            if last and last[2] == name and last[3] == section and start - last[1] < 16:
+                last[1] = max(last[1], end)
+            else:
+                last = [start, end, name, section]
+                spans.append(last)
+        spans = [(s, e, n) for s, e, n, _ in spans]
+        self.spans = spans
+        self.starts = [s[0] for s in spans]
+
+    def span(self, va: int) -> tuple[int, int, str] | None:
+        i = bisect.bisect_right(self.starts, va) - 1
+        return self.spans[i] if i >= 0 and va < self.spans[i][1] else None
+
+    def module(self, va: int) -> str | None:
+        s = self.span(va)
+        return s[2] if s else None
+
+
+def build_objects(compare: Compare, pdb_map: dict, ours_map: dict, orig: PE, ours: PE,
+                  contributions: Contributions) -> list[Obj]:
+    # recomp address in the vc6-pdb build -> address in the vc6 build, via the nearest symbol below; one of the same
+    # contribution where there is one, since the builds' layouts differ between contributions (the debug directory
+    # moves .rdata) and unnamed data (a header's static) starts some
     pdb_by_addr = sorted((a, n) for n, a in pdb_map.items() if n in ours_map)
     pdb_addrs = [a for a, _ in pdb_by_addr]
 
     def to_ours(addr: int) -> int:
         i = bisect.bisect_right(pdb_addrs, addr) - 1
+        span = contributions.span(addr)
+        if span is not None and (i < 0 or pdb_addrs[i] < span[0]) and i + 1 < len(pdb_addrs) \
+                and pdb_addrs[i + 1] < span[1]:
+            i += 1
         if i < 0:
             return addr
         a, n = pdb_by_addr[i]
         return ours_map[n] + addr - a
 
     objs = {}
+    floats = []  # (original address, size) of the float constants reccmp knows only in the original
     for e in compare.get_all():
         t = e.get("type")
         if t in (EntityType.LINE, EntityType.LABEL):
@@ -230,10 +274,27 @@ def build_objects(compare: Compare, pdb_map: dict, ours_map: dict, orig: PE, our
                 if s is not None and s.characteristics & 0x80000000:
                     continue
             ours_addr = to_ours(e.recomp_addr) if e.recomp_addr is not None else None
-            objs.setdefault(e.orig_addr, Obj(e.orig_addr, ours_addr, name, kind))
+            if ours_addr is None and t == EntityType.FLOAT:
+                floats.append((e.orig_addr, e.get("orig_size") or e.get("size")))
+            objs.setdefault(e.orig_addr, Obj(e.orig_addr, ours_addr, name, kind, e.recomp_addr))
         elif e.recomp_addr is not None:
             # known only from our PDB (EH tables, unannotated CRT): placed by infer_ours_only
-            objs.setdefault(("ours", e.recomp_addr), Obj(None, to_ours(e.recomp_addr), name, "ours only"))
+            objs.setdefault(("ours", e.recomp_addr),
+                            Obj(None, to_ours(e.recomp_addr), name, "ours only", e.recomp_addr))
+
+    # VC6 names a float constant by its value (one COMDAT per value, __real@<hex>), so ours is found by the
+    # original's bytes, where reccmp knows the size and no paired object has that address of ours (one reccmp
+    # knows only from our PDB gives way)
+    used = {o.ours for o in objs.values() if o.ours is not None and o.orig is not None}
+    ours_only = {o.ours: key for key, o in objs.items() if o.orig is None and o.ours is not None}
+    for addr, size in floats:
+        value = orig.read(addr, size) if size in (4, 8) else None
+        symbol = f"__real@{int.from_bytes(value, 'little'):0{2 * size}x}" if value else None
+        ours_addr = ours_map.get(symbol)
+        if ours_addr is not None and ours_addr not in used and objs[addr].ours is None:
+            objs[addr].ours, objs[addr].pdb = ours_addr, pdb_map.get(symbol)
+            used.add(ours_addr)
+            objs.pop(ours_only.pop(ours_addr, None), None)
 
     # imports straight from both import tables
     oi, ui = orig.imports(), ours.imports()
@@ -247,7 +308,7 @@ def build_objects(compare: Compare, pdb_map: dict, ours_map: dict, orig: PE, our
     # everything else our map knows about, so the extents of our objects end where they should
     for name, addr in ours_map.items():
         if addr not in matched_ours and ours.section_of(addr) is not None:
-            result.append(Obj(None, addr, name, "ours only"))
+            result.append(Obj(None, addr, name, "ours only", pdb_map.get(name)))
             matched_ours.add(addr)
     return result
 
@@ -281,7 +342,7 @@ def infer_ours_only(objs: list[Obj], orig: PE, ours: PE) -> None:
                 continue
             if guess in orig_only and orig_only[guess].ours is None:
                 # the same object, known to reccmp only in the original
-                orig_only[guess].ours = o.ours
+                orig_only[guess].ours, orig_only[guess].pdb = o.ours, o.pdb
                 o.ours = None
                 anchor = orig_only[guess]
             elif nxt is None or guess < nxt:
@@ -412,6 +473,36 @@ def compare_content(o: Obj, orig: PE, ours: PE, translate) -> None:
         o.notes.append(f"{moved} pointers differ only by moved targets")
 
 
+def analyse(compare: Compare, target, orig: PE, ours: PE) -> tuple[list[Obj], Callable[[int], int | None],
+                                                                   Contributions]:
+    """Every object of both binaries, paired, with its extents and the comparison of its bytes; the function that
+    gives an original address's place in ours (None where no paired object holds it); and the PDB build's section
+    contributions."""
+    pdb_path = Path(target.recompiled_path)
+    pdb_map = load_map(pdb_path.with_suffix(".map"))
+    ours_map = load_map(ours.path.with_suffix(".map"))
+    contributions = Contributions(Path(target.recompiled_pdb), PE(pdb_path))
+    objs = build_objects(compare, pdb_map, ours_map, orig, ours, contributions)
+    infer_ours_only(objs, orig, ours)
+    assign_extents(objs, orig, ours)
+    pairs = sorted((o for o in objs if o.orig is not None and o.ours is not None), key=lambda o: o.orig)
+    starts = [o.orig for o in pairs]
+
+    def translate(v: int) -> int | None:
+        i = bisect.bisect_right(starts, v) - 1
+        if i < 0:
+            return None
+        o = pairs[i]
+        if v >= o.orig_end and o.orig_end:
+            return None
+        return o.ours + v - o.orig
+
+    for o in pairs:
+        if o.orig_end and o.ours_end:
+            compare_content(o, orig, ours, translate)
+    return objs, translate, contributions
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--target", default="RWDATA")
@@ -429,8 +520,6 @@ def main() -> None:
     pdb_path = Path(target.recompiled_path)
     ours_path = Path(args.ours) if args.ours else Path(str(pdb_path).replace("vc6-pdb", "vc6"))
     orig, ours = PE(Path(args.orig) if args.orig else Path(target.original_path)), PE(ours_path)
-    pdb_map = load_map(pdb_path.with_suffix(".map"))
-    ours_map = load_map(ours_path.with_suffix(".map"))
 
     print(f"original: {orig.path}\nrebuild:  {ours.path}\n")
     same = sum(x == y for x, y in zip(orig.data, ours.data))
@@ -467,24 +556,8 @@ def main() -> None:
                 if getattr(s, k) != getattr(t, k)]
         print(f"  {s.name:8} va 0x{s.va:x} vsize 0x{s.vsize:x} raw 0x{s.rsize:x}" + ("  | " + ", ".join(diff) if diff else "  | same"))
 
-    objs = build_objects(compare, pdb_map, ours_map, orig, ours)
-    infer_ours_only(objs, orig, ours)
-    assign_extents(objs, orig, ours)
+    objs, _, _ = analyse(compare, target, orig, ours)
     pairs = sorted((o for o in objs if o.orig is not None and o.ours is not None), key=lambda o: o.orig)
-    starts = [o.orig for o in pairs]
-
-    def translate(v: int) -> int | None:
-        i = bisect.bisect_right(starts, v) - 1
-        if i < 0:
-            return None
-        o = pairs[i]
-        if v >= o.orig_end and o.orig_end:
-            return None
-        return o.ours + v - o.orig
-
-    for o in pairs:
-        if o.orig_end and o.ours_end:
-            compare_content(o, orig, ours, translate)
 
     if args.bytes:
         addr = int(args.bytes, 16)

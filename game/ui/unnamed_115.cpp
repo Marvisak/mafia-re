@@ -6,7 +6,7 @@
 // same and a pull of -0.0001 along y. The file's name, the object's and the members' are ours, and what the class was
 // isn't known (PS2 has no such object). Its size is that to the next global (the text database, 0x6d8714). The
 // constructor and Init are out of line in the original, so they are defined outside the class here (VC6 expands a
-// function defined in its class).
+// function defined in its class), and after the object, whose initializers come before them.
 
 #include <string>
 
@@ -53,6 +53,9 @@ struct S_unknown_15dc
     void Init();
 };
 
+// GLOBAL: GAME 0x6d7138
+S_unknown_15dc unknown_6d7138;
+
 // FUNCTION: GAME 0x60f8c0
 S_unknown_15dc::S_unknown_15dc()
 {
@@ -97,9 +100,6 @@ void S_unknown_15dc::Init()
         }
     }
 }
-
-// GLOBAL: GAME 0x6d7138
-S_unknown_15dc unknown_6d7138;
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
