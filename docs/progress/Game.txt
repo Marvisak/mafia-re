@@ -1673,20 +1673,20 @@
 0x004fb220  43.87%    ai_wayfind::FindStartCheckpoint
 0x004fb6e0  32.84%    ai_wayfind::FindEndCheckpoint
 0x004fbae0  100.00%   ai_wayfind::GetPosition
-0x004fbb20  87.86%    ai_wayfind::FindWaySHORTEST
+0x004fbb20  76.47%    ai_wayfind::FindWaySHORTEST
 0x004fbd50  84.46%    ai_wayfind::FindWayCORNERNEAR
 0x004fc260  75.16%    ai_wayfind::FindWayRUNAWAY_V1
 0x004fc640  82.29%    ai_wayfind::FindWayFORWARD_V2
-0x004fcaf0  63.04%    ai_wayfind::FindWayFORWARD_V3
+0x004fcaf0  61.52%    ai_wayfind::FindWayFORWARD_V3
 0x004fcfd0  83.01%    ai_wayfind::FindWaySEARCH
 0x004fd330  100.00%   ai_wayfind::hasCornerVisHide
 0x004fd630  100.00%   ai_path::Destroy
 0x004fd6c0  39.82%    ai_path::GetSpecNodeA
 0x004feb80  44.63%    ai_path::GetSpecNodeB
 0x004ffdd0  41.73%    ai_path::GetSpecNodeC
-0x005010a0  56.10%    ai_path::UpdateSpec
+0x005010a0  52.96%    ai_path::UpdateSpec
 0x005019d0  94.15%    ai_path::GetNextNormalWaypoint
-0x00501c60  100.00%   ai_path::GetNormalWaypoint
+0x00501c60  33.69%    ai_path::GetNormalWaypoint
 0x00501ef0  100.00%   ai_path::GetNextSpecWaypoint
 0x00501f90  100.00%   ai_path::isLastNormalWaypoint
 0x00501ff0  100.00%*  ai_path::isInConnection(struct S_vector const &, struct S_vector const &, struct S_vector const &, float, float)

@@ -5,14 +5,16 @@
 // vectors' helpers last (jp_ai_main.h).
 //
 // The searches read the mission's walking web and its nodes through accessors (C_mission::GetWebPath(),
-// C_web_path::GetNode()), some of them the game's time through C_game::GetGameTime(), and some write a vector's clear()
-// as erase(begin(), end()): their inline budgets show it (the original's out-of-line calls). GetSpecNodeA, whose code
-// fits the direct reads better, reads the members.
+// C_web_path::GetNode()), and some of them the game's time through C_game::GetGameTime(): their inline budgets show it
+// (the original's out-of-line calls). GetSpecNodeA, whose code fits the direct reads better, reads the members.
 //
 // Open:
 // - The inline budget: the original still keeps more calls out of line than ours (S_vector's constructors in loops,
-//   push_back's insert(P, x), its own size() and _Ucopy copies) in GetOptimalPath, FindStartCheckpoint,
-//   FindEndCheckpoint, the FindWay* searches, GetSpecNodeA/B/C, UpdateSpec and fxForward2FuncV1.
+//   the failure paths' clear() as erase, push_back's insert(P, x), its own size() and _Ucopy copies) in
+//   GetOptimalPath, FindStartCheckpoint, FindEndCheckpoint, the FindWay* searches, GetSpecNodeA/B/C, UpdateSpec,
+//   GetNormalWaypoint and fxForward2FuncV1. GetNormalWaypoint lacks exactly one inline call after its first case
+//   (one anywhere from there on gives the original's code): PS2's clear() sites rule out erase(begin(), end()) there
+//   (PS2 frees the array, as Destroy's clear() does), and a second size() test around the clear isn't it either.
 // - Frames: GetSpecNodeA/B/C, UpdateSpec and GetOptimalPath have larger ones than the original (the original goes
 //   through memory temporaries where ours keeps the x87 stack, and the reverse), GetLR and ComputeNearestPoint smaller.
 // - Tick's human and its temporaries in each other's registers; the Normalize sums' term order in GetPathNode.
@@ -688,7 +690,7 @@ void ai_wayfind::GetPosition(S_vector &pos, uint *node, uint *found, uint mode)
 // FUNCTION: GAME 0x4fbb20
 bool ai_wayfind::FindWaySHORTEST(S_vector &from, S_vector &to, uint mode, bool use_blocked)
 {
-    path_nodes.erase(path_nodes.begin(), path_nodes.end());
+    path_nodes.clear();
     place_flags = 0;
     FindStartCheckpoint(from, mode, use_blocked);
     FindEndCheckpoint(to, mode, use_blocked);
@@ -936,7 +938,7 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
         found = act_mission->GetWebPath()->FindPathCompFuncJIPO(start_node, fxForward2EndFuncV1, &path_nodes,
             fxForward2FuncV1, mode);
         if (!found)
-            path_nodes.erase(path_nodes.begin(), path_nodes.end());
+            path_nodes.clear();
         if (blocked) {
             for (int i = blocked_cons->size() - 1; i >= 0; i--) {
                 if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
@@ -2049,12 +2051,12 @@ int ai_path::UpdateSpec(S_vector pos, bool force, C_actor *act)
     {
         node_index = -1;
         spec_index = -1;
-        specnodes.erase(specnodes.begin(), specnodes.end());
+        specnodes.clear();
         return UPDATESPEC_NORMAL;
     }
     if (!force && search_time > act_mission->game->GetGameTime())
         return UPDATESPEC_WAIT;
-    specnodes.erase(specnodes.begin(), specnodes.end());
+    specnodes.clear();
     spec_index = -1;
     if (nodes.size() == 1)
     {
@@ -2226,7 +2228,7 @@ void ai_path::GetNormalWaypoint(const S_vector &pos)
 
             return;
         }
-        nodes.erase(nodes.begin(), nodes.end());
+        nodes.clear();
         node_index = -1;
     }
     state = AIPATH_END;
