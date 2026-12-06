@@ -521,7 +521,7 @@ bool ai_sensors::Sniff(C_actor *act, S_vector *pos, S_vector *dir, uint *time, u
 bool ai_sensors::Hear(C_actor *act, S_vector *pos, uint *time, uint id)
 {
     int i = hasSoundCon(act, id, false);
-    if (i >= 0 && 1.05f - owner->character.GetSluch() < sound[i].level) {
+    if (i >= 0 && 1.0f - owner->character.GetSluch() < sound[i].level) {
         if (pos)
             *pos = sound[i].pos;
         if (time)

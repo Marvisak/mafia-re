@@ -1922,7 +1922,7 @@
 0x00505ed0  100.00%   ai_sensors::isHearable
 0x00505f60  100.00%   ai_sensors::isSmellable
 0x00505fd0  100.00%   ai_sensors::Sniff
-0x00506270  98.08%    ai_sensors::Hear
+0x00506270  100.00%   ai_sensors::Hear
 0x00506300  100.00%   ai_sensors::AnalyzeBlob
 0x00506340  100.00%   ai_vis_logs::Init
 0x00506390  100.00%   ai_vis_logs::AddEntity
