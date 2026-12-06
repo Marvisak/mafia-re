@@ -1,14 +1,14 @@
 // setup.exe has two source files (the Rich header has two objects from the compiler), whose names are unknown. 1.2
 // has this one's code at 0x401000-0x4025b0, in the order of this file apart from Error, and hw.cpp's after it; 1.0
 // at 0x401000-0x4021b0, in the same order.
-// 1.0 has its texts in the code and the dialog: 1.2 moved them to a string table, set at
-// WM_INITDIALOG.
+// 1.0 has its texts in the code and the dialog: 1.2 moved them to a string table, set at WM_INITDIALOG.
 // Steam's Czech setup (2002-08-23, between 1.0 and 1.2) was built without optimization (VC6 SP5 without the Processor
 // Pack, /Od /Ob1 /Oi /Gf /Gy /G6), which keeps the source's shape: every local and an inlined function's non-constant
 // arguments in stack slots of their own, every statement where it is written, the cases in source order. Its build
 // (setup_czech) compiles this file and hw.cpp the same way, with what came later behind SETUP_DATE (the caption text,
-// the W-buffer test, the multisampling order), and gives its code byte for byte; the shapes the comments credit to
-// "the Czech setup" come from that comparison.
+// the W-buffer test, the multisampling order), and gives its code byte for byte. So the statements of both files have
+// that build's shape, also where no comment says so (a result kept in a local, a test split in two, a continue for
+// each test, an early return); a comment names it where the spelling is one nobody would choose.
 // Without optimization VC6 lays out each scope's locals by a hash of their names (tools/bsshash.py's bucket mod 16,
 // the lowest at the top of the frame), so the locals' names in both files, which are ours, are chosen to give the
 // Czech setup's frames. The optimized builds don't depend on them.
@@ -17,10 +17,10 @@
 #include <settings_registry.h>
 #include "res/resource.h"
 
-#include "commctrl.h"
+#include <commctrl.h>
 
-// This file's only global in 1.2, the start of its .data. The rest are in hw.cpp.
-// Initialized to true in the binary (it lives in .data, not .bss), overwritten in WinMain anyway
+// This file's only global in 1.2, the start of its .data; the rest are in hw.cpp. The initializer is the binary's
+// (it lives in .data, not .bss), though WinMain overwrites it.
 // GLOBAL: SETUP 0x40e040
 // GLOBAL: SETUP10 0x40d040
 // GLOBAL: SETUPCZ 0x40e040
@@ -28,10 +28,10 @@
 // GLOBAL: SETUPSTEAM 0x405019
 bool settings_loaded = true;
 
-INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
+INT_PTR CALLBACK DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
 
-// GetWindowHandles and HandleComboField have no out-of-line copy in 1.2, which /OPT:NOREF would have kept:
-// they are inlined into DialogFunc
+// GetWindowHandles and GetCheck are inline: 1.2 has no out-of-line copy of them, which /OPT:NOREF would have kept.
+// Steam's rebuild calls both, with these parameters; the names are ours.
 // FUNCTION: SETUPSTEAM 0x401190
 inline void GetWindowHandles(S_state &state, HWND main_window)
 {
@@ -109,17 +109,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     dialog_state.hinst = hInstance;
     InitCommonControls();
     settings_loaded = LoadSettings(settings);
-    DialogBoxParamA(hInstance, MAKEINTRESOURCEA(IDD_MAIN), NULL, DialogFunc, NULL);
+    DialogBoxParamA(hInstance, MAKEINTRESOURCEA(IDD_MAIN), NULL, DialogFunc, 0);
     FreeD3D8();
     return 0;
 }
 
 // FUNCTION: SETUPSTEAM 0x401340
-inline void HandleComboField(int uid, bool &value)
+inline void GetCheck(int id, bool &value)
 {
-    // The Czech setup's ?:, which gives 1.2's code only together with the sound toggle's conditional in DialogFunc:
-    // with either alone, 1.2 folds the toggle into this compare
-    value = SendDlgItemMessageA(dialog_state.windows.main, uid, BM_GETCHECK, NULL, NULL) == BST_CHECKED ? true : false;
+    // ? true : false is the Czech setup's: the optimized builds compile the bare compare alike
+    value = SendDlgItemMessageA(dialog_state.windows.main, id, BM_GETCHECK, 0, 0) == BST_CHECKED ? true : false;
 }
 
 // Every call of these four is inlined, in every build; their names are ours. The Czech setup shows three of them
@@ -134,17 +133,17 @@ inline void EnableItem(uint id, BOOL enable)
 
 inline void AddString(int id, const char *text)
 {
-    SendDlgItemMessageA(dialog_state.windows.main, id, CB_ADDSTRING, NULL, (LPARAM)text);
+    SendDlgItemMessageA(dialog_state.windows.main, id, CB_ADDSTRING, 0, (LPARAM)text);
 }
 
 inline void SetSelection(int id, int index)
 {
-    SendDlgItemMessageA(dialog_state.windows.main, id, CB_SETCURSEL, index, NULL);
+    SendDlgItemMessageA(dialog_state.windows.main, id, CB_SETCURSEL, index, 0);
 }
 
 inline void SetCheck(int id, bool checked)
 {
-    SendDlgItemMessageA(dialog_state.windows.main, id, BM_SETCHECK, checked ? BST_CHECKED : BST_UNCHECKED, NULL);
+    SendDlgItemMessageA(dialog_state.windows.main, id, BM_SETCHECK, checked ? BST_CHECKED : BST_UNCHECKED, 0);
 }
 
 // FUNCTION: SETUP 0x401220
@@ -240,7 +239,7 @@ void ToggleExpertSettings()
 // FUNCTION: SETUPCZ 0x4014f0
 // FUNCTION: SETUPPL 0x4013e0
 // FUNCTION: SETUPSTEAM 0x401550
-INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
+INT_PTR CALLBACK DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
 {
     switch (Msg)
     {
@@ -298,7 +297,8 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
             char buffer[256];
             if (LoadStringA(NULL, IDS_SETUPERROR, buffer, sizeof(buffer)) == 0)
             {
-                // This loads in different error message than it reads from resources
+                // The original's slip: IDS_SETUPERROR is the caption's text (Error loads it again), where this
+                // fallback and 1.0 have the message, IDS_DIRECTXENUMERROR's
                 // STRING: SETUP 0x40e0e8
                 // STRING: SETUPCZ 0x40e104
                 // STRING: SETUPPL 0x40e0e8
@@ -307,11 +307,9 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
             Error(buffer);
 #endif
         }
-        // The controls are refreshed here, after WM_INITDIALOG and for the command cases that jump back. Steam's build
-        // has its strings before the command cases' (VS2008 keeps string literals in order of first use); the code is
-        // the same either way.
+        // The controls are refreshed from here on, for WM_INITDIALOG and for the command cases that jump back. Steam's
+        // build has this block's strings before those cases' (VS2008 keeps string literals in order of first use).
     refresh:
-        // Both builds test each flag (setne): a bool passed as it is would be zero-extended
         SetCheck(IDC_CHECK_FULLSCREEN, settings.fullscreen);
         SetCheck(IDC_CHECK_TRIPLEBUFFERING, settings.triple_buffering);
         SetCheck(IDC_CHECK_HARDWARETRANSFORM, settings.hardware_transform);
@@ -341,7 +339,7 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
         EnableWindow(GetDlgItem(hWnd, IDC_CHECK_WBUFFER), supports_w_buffer);
 #endif
 
-        SendDlgItemMessageA(dialog_state.windows.main, IDC_COMBO_SOUND, CB_RESETCONTENT, NULL, NULL);
+        SendDlgItemMessageA(dialog_state.windows.main, IDC_COMBO_SOUND, CB_RESETCONTENT, 0, 0);
 #if SETUP_DATE < SETUP_DATE_CZECH
         // STRING: SETUP10 0x40d108
         AddString(IDC_COMBO_SOUND, "Stereo headphones");
@@ -353,7 +351,6 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
         AddString(IDC_COMBO_SOUND, "5.1 surround sound speakers");
         SetSelection(IDC_COMBO_SOUND, settings.sound_type);
 #else
-
         char buffer[256];
         if (LoadStringA(NULL, IDS_STEREOHEADPHONES, buffer, sizeof(buffer)) == 0)
         {
@@ -393,48 +390,48 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
         AddString(IDC_COMBO_SOUND, buffer);
         SetSelection(IDC_COMBO_SOUND, settings.sound_type);
 #endif
-        LoadAdapterData(-1);
+        LoadAdapterData(MODE_FROM_SETTINGS);
         ToggleFields();
 
-        // GetDlgItem for every message, as both builds call it
-        SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_RESETCONTENT, NULL, NULL);
+        // GetDlgItem for every message, as every build calls it
+        SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_RESETCONTENT, 0, 0);
         // STRING: SETUP 0x40e088
         // STRING: SETUP10 0x40d0bc
         // STRING: SETUPCZ 0x40e0a4
         // STRING: SETUPPL 0x40e088
-        int item = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_ADDSTRING, NULL, (LPARAM)"English");
+        int item = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_ADDSTRING, 0, (LPARAM)"English");
         SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_SETITEMDATA, item, LANGUAGE_ENGLISH);
-        // The typo is in the binary
+        // The typo is the original's
         // STRING: SETUP 0x40e080
         // STRING: SETUP10 0x40d0b4
         // STRING: SETUPCZ 0x40e09c
         // STRING: SETUPPL 0x40e080
-        item = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_ADDSTRING, NULL, (LPARAM)"Deutch");
+        item = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_ADDSTRING, 0, (LPARAM)"Deutch");
         SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_SETITEMDATA, item, LANGUAGE_GERMAN);
         // STRING: SETUP 0x40e078
         // STRING: SETUP10 0x40d0ac
         // STRING: SETUPCZ 0x40e094
         // STRING: SETUPPL 0x40e078
-        item = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_ADDSTRING, NULL, (LPARAM)"Cesky");
+        item = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_ADDSTRING, 0, (LPARAM)"Cesky");
         SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_SETITEMDATA, item, LANGUAGE_CZECH);
 
-        int language_count = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_GETCOUNT, NULL, NULL);
+        int language_count = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_GETCOUNT, 0, 0);
         for (int i = 0; i < language_count; i++)
         {
             // The item data in item, as the Czech setup has it
-            item = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_GETITEMDATA, i, NULL);
+            item = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_GETITEMDATA, i, 0);
             if (item == settings.language)
             {
-                SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_SETCURSEL, i, NULL);
+                SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_SETCURSEL, i, 0);
                 break;
             }
         }
         break;
     }
     case WM_COMMAND:
-        // The cases in the Czech setup's order. The checkbox case comes before Exit: Steam's build has its "Warning"
-        // first. VS2008 lays out the jump table's targets in source order, and so does VC6, which lays out the rest by
-        // the dispatch tree. Every case breaks to the one return at the end, as in the Czech setup.
+        // The cases in the Czech setup's order; all but the exit prompt's "No" break to the return at the end, as
+        // there. Steam's build agrees where it shows the order: the checkbox case's "Warning" comes before the exit
+        // prompt's strings.
         switch (LOWORD(wParam))
         {
         case IDC_CHECK_FULLSCREEN:
@@ -452,23 +449,25 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
         case IDC_CHECK_CLIPALWAYS:
         case IDC_CHECK_MULTIPASSRENDERING:
         case IDC_CHECK_WBUFFER:
-            HandleComboField(IDC_CHECK_FULLSCREEN, settings.fullscreen);
-            HandleComboField(IDC_CHECK_TRIPLEBUFFERING, settings.triple_buffering);
-            HandleComboField(IDC_CHECK_HARDWARETRANSFORM, settings.hardware_transform);
-            HandleComboField(IDC_CHECK_TEXTURETRUECOLOR, settings.texture_true_color);
-            HandleComboField(IDC_CHECK_TEXTURELOWDETAIL, settings.texture_low_detail);
-            HandleComboField(IDC_CHECK_VSYNC, settings.vsync);
-            HandleComboField(IDC_CHECK_LIGHTMAPTRUECOLOR, settings.lightmap_true_color);
-            HandleComboField(IDC_CHECK_TEXTURECOMPRESSED, settings.texture_compressed);
-            HandleComboField(IDC_CHECK_SOUND, settings.disable_sound);
-            // The Czech setup's conditional of two assignments (see HandleComboField)
+            // Whichever box was clicked, all of them are read
+            GetCheck(IDC_CHECK_FULLSCREEN, settings.fullscreen);
+            GetCheck(IDC_CHECK_TRIPLEBUFFERING, settings.triple_buffering);
+            GetCheck(IDC_CHECK_HARDWARETRANSFORM, settings.hardware_transform);
+            GetCheck(IDC_CHECK_TEXTURETRUECOLOR, settings.texture_true_color);
+            GetCheck(IDC_CHECK_TEXTURELOWDETAIL, settings.texture_low_detail);
+            GetCheck(IDC_CHECK_VSYNC, settings.vsync);
+            GetCheck(IDC_CHECK_LIGHTMAPTRUECOLOR, settings.lightmap_true_color);
+            GetCheck(IDC_CHECK_TEXTURECOMPRESSED, settings.texture_compressed);
+            GetCheck(IDC_CHECK_SOUND, settings.disable_sound);
+            // The box turns the sound on, the setting turns it off. A conditional of two assignments is the Czech
+            // setup's: an if/else of them compiles alike only with optimization, and x = !x in no build
             settings.disable_sound == true ? settings.disable_sound = false : settings.disable_sound = true;
-            HandleComboField(IDC_CHECK_SOFTWAREMIXINGONLY, settings.software_mixing_only);
-            HandleComboField(IDC_CHECK_DISABLEEAX, settings.disable_eax);
-            HandleComboField(IDC_CHECK_SUSPENDWHENINACTIVE, settings.suspend_when_inactive);
-            HandleComboField(IDC_CHECK_CLIPALWAYS, settings.clip_always);
-            HandleComboField(IDC_CHECK_MULTIPASSRENDERING, settings.multipass_rendering);
-            HandleComboField(IDC_CHECK_WBUFFER, settings.w_buffer);
+            GetCheck(IDC_CHECK_SOFTWAREMIXINGONLY, settings.software_mixing_only);
+            GetCheck(IDC_CHECK_DISABLEEAX, settings.disable_eax);
+            GetCheck(IDC_CHECK_SUSPENDWHENINACTIVE, settings.suspend_when_inactive);
+            GetCheck(IDC_CHECK_CLIPALWAYS, settings.clip_always);
+            GetCheck(IDC_CHECK_MULTIPASSRENDERING, settings.multipass_rendering);
+            GetCheck(IDC_CHECK_WBUFFER, settings.w_buffer);
             ToggleFields();
             if (settings.texture_true_color && LOWORD(wParam) == IDC_CHECK_TEXTURETRUECOLOR && dialog_state.vram_size < 64)
             {
@@ -484,7 +483,7 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
                 char buffer[256];
                 if (LoadStringA(NULL, IDS_LOWVRAMWARNING, buffer, sizeof(buffer)) == 0)
                 {
-                    // Loads the wrong string again
+                    // The original's slip: the enumeration error's text for the fallback, not the warning's
                     strcpy(buffer, "DirectX : Display devices could not be enumerated.");
                 }
                 char title[128];
@@ -520,25 +519,26 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
         case IDC_COMBO_SOUND:
             if (HIWORD(wParam) == CBN_SELCHANGE)
             {
-                settings.sound_type = SendDlgItemMessageA(dialog_state.windows.main, IDC_COMBO_SOUND, CB_GETCURSEL, NULL, NULL);
+                settings.sound_type = SendDlgItemMessageA(dialog_state.windows.main, IDC_COMBO_SOUND, CB_GETCURSEL, 0, 0);
                 ToggleFields();
             }
             break;
         case IDC_COMBO_DISPLAY:
             if (HIWORD(wParam) == CBN_SELCHANGE)
             {
-                // The selection is cut to a byte into an int: both builds extend it once, a uchar local at its use
-                int pos = (uchar)SendMessageA(dialog_state.windows.display, CB_GETCURSEL, NULL, NULL);
-                settings.adapter = SendMessageA(dialog_state.windows.display, CB_GETITEMDATA, pos, NULL);
+                // The selection is cut to a byte, into an int: every build extends it once, where a uchar local is
+                // extended at its use
+                int pos = (uchar)SendMessageA(dialog_state.windows.display, CB_GETCURSEL, 0, 0);
+                settings.adapter = SendMessageA(dialog_state.windows.display, CB_GETITEMDATA, pos, 0);
                 LoadAdapterModes();
             }
             break;
         case IDC_COMBO_RESOLUTION:
             if (HIWORD(wParam) == CBN_SELCHANGE)
             {
-                int pos = SendMessageA(dialog_state.windows.resolution, CB_GETCURSEL, NULL, NULL);
+                int pos = SendMessageA(dialog_state.windows.resolution, CB_GETCURSEL, 0, 0);
                 // Two tests and a cast into a second local, as the Czech setup has them
-                LRESULT data = SendMessageA(dialog_state.windows.resolution, CB_GETITEMDATA, pos, NULL);
+                LRESULT data = SendMessageA(dialog_state.windows.resolution, CB_GETITEMDATA, pos, 0);
                 if (!data)
                 {
                     break;
@@ -557,23 +557,23 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
         case IDC_COMBO_ANTIALIASING:
             if (HIWORD(wParam) == CBN_SELCHANGE)
             {
-                int pos = (uchar)SendMessageA(dialog_state.windows.antialiasing, CB_GETCURSEL, NULL, NULL);
-                settings.antialiasing = SendMessageA(dialog_state.windows.antialiasing, CB_GETITEMDATA, pos, NULL);
+                int pos = (uchar)SendMessageA(dialog_state.windows.antialiasing, CB_GETCURSEL, 0, 0);
+                settings.antialiasing = SendMessageA(dialog_state.windows.antialiasing, CB_GETITEMDATA, pos, 0);
             }
             break;
         case IDC_COMBO_REFRESHRATE:
             if (HIWORD(wParam) == CBN_SELCHANGE)
             {
-                int pos = (uchar)SendMessageA(dialog_state.windows.refresh_rate, CB_GETCURSEL, NULL, NULL);
-                // Cut to a byte as well, this is what the original does
-                settings.refresh_rate = (uchar)SendMessageA(dialog_state.windows.refresh_rate, CB_GETITEMDATA, pos, NULL);
+                int pos = (uchar)SendMessageA(dialog_state.windows.refresh_rate, CB_GETCURSEL, 0, 0);
+                // The rate is cut to a byte too, as the original does
+                settings.refresh_rate = (uchar)SendMessageA(dialog_state.windows.refresh_rate, CB_GETITEMDATA, pos, 0);
             }
             break;
         case IDC_COMBO_BITDEPTH:
             if (HIWORD(wParam) == CBN_SELCHANGE)
             {
-                int pos = (uchar)SendMessageA(dialog_state.windows.bit_depth, CB_GETCURSEL, NULL, NULL);
-                settings.bit_depth = SendMessageA(dialog_state.windows.bit_depth, CB_GETITEMDATA, pos, NULL);
+                int pos = (uchar)SendMessageA(dialog_state.windows.bit_depth, CB_GETCURSEL, 0, 0);
+                settings.bit_depth = SendMessageA(dialog_state.windows.bit_depth, CB_GETITEMDATA, pos, 0);
             }
             break;
         case IDC_BUTTON_EXPERTSETTINGS:
@@ -581,18 +581,19 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
             break;
         case IDC_COMBO_LANGUAGE:
         {
-            int pos = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_GETCURSEL, NULL, NULL);
+            int pos = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_GETCURSEL, 0, 0);
             if (pos != CB_ERR)
             {
-                settings.language = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_GETITEMDATA, pos, NULL);
+                settings.language = SendMessageA(GetDlgItem(hWnd, IDC_COMBO_LANGUAGE), CB_GETITEMDATA, pos, 0);
             }
             break;
         }
         case IDC_BUTTON_AUTODETECT:
-            // The autodetection is here once, entered from WM_INITDIALOG too, and returns to it: the Czech setup has it
-            // in this case, which WM_INITDIALOG reaches through VC6's jump stub for a goto into the switch, and both
+            // The autodetection is written once, here: WM_INITDIALOG jumps in, and every branch jumps back there. The
+            // Czech setup has it in this case, reached through the stub VC6 makes for a goto into a switch, and the
             // optimized builds show the join (WM_INITDIALOG sets the constant register, mov edx, 0x20, and jumps past
-            // this case's load of vram_size). Every branch sets all seven settings, as in the Czech setup.
+            // this case's load of vram_size). Each branch sets all seven settings and ends in a goto of its own, as
+            // in the Czech setup. The thresholds are megabytes of video memory.
         autodetect:
             settings.multipass_rendering = false;
             settings.suspend_when_inactive = true;
@@ -664,44 +665,45 @@ INT_PTR __stdcall DialogFunc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
             EndDialog(hWnd, 0);
             break;
         case IDC_BUTTON_EXIT:
-        S_settings saved_settings;
-        LoadSettings(saved_settings);
+            // No braces around this case: with them the Czech setup's frame comes out different
+            S_settings saved_settings;
+            LoadSettings(saved_settings);
 
-        if (memcmp(&saved_settings, &settings, sizeof(S_settings)) != 0)
-        {
+            if (memcmp(&saved_settings, &settings, sizeof(S_settings)) != 0)
+            {
 #if SETUP_DATE < SETUP_DATE_CZECH
-            // 1.2 has "Warning" as the title here too
-            if (MessageBoxA(
-                    hWnd,
-                    // STRING: SETUP10 0x40d1c4
-                    "Discard changes ?!",
-                    // STRING: SETUP10 0x40d1d8
-                    "WARNING...",
-                    MB_YESNO | MB_ICONEXCLAMATION) == IDNO)
+                // 1.2 has "Warning" as the title here too
+                if (MessageBoxA(
+                        hWnd,
+                        // STRING: SETUP10 0x40d1c4
+                        "Discard changes ?!",
+                        // STRING: SETUP10 0x40d1d8
+                        "WARNING...",
+                        MB_YESNO | MB_ICONEXCLAMATION) == IDNO)
 #else
-            char buffer[256];
-            if (LoadStringA(NULL, IDS_DISCARDCHANGES, buffer, sizeof(buffer)) == 0)
-            {
-                // STRING: SETUP 0x40e124
-                // STRING: SETUPCZ 0x40e078
-                // STRING: SETUPPL 0x40e124
-                strcpy(buffer, "Discard changes ?!");
-            }
+                char buffer[256];
+                if (LoadStringA(NULL, IDS_DISCARDCHANGES, buffer, sizeof(buffer)) == 0)
+                {
+                    // STRING: SETUP 0x40e124
+                    // STRING: SETUPCZ 0x40e078
+                    // STRING: SETUPPL 0x40e124
+                    strcpy(buffer, "Discard changes ?!");
+                }
 
-            char title[128];
-            if (LoadStringA(NULL, IDS_WARNING, title, sizeof(title)) == 0)
-            {
-                strcpy(title, "Warning");
-            }
-            if (MessageBoxA(hWnd, buffer, title, MB_YESNO | MB_ICONEXCLAMATION) == IDNO)
+                char title[128];
+                if (LoadStringA(NULL, IDS_WARNING, title, sizeof(title)) == 0)
+                {
+                    strcpy(title, "Warning");
+                }
+                if (MessageBoxA(hWnd, buffer, title, MB_YESNO | MB_ICONEXCLAMATION) == IDNO)
 #endif
-            {
-                return 0;
+                {
+                    return 0;
+                }
             }
-        }
 
-        EndDialog(hWnd, -1);
-        break;
+            EndDialog(hWnd, -1);
+            break;
         }
         break;
     }

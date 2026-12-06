@@ -7,7 +7,7 @@
 0x004011f0  100.00%   Error
 0x00401270  100.00%   SetText
 0x004012e0  100.00%   WinMain
-0x00401340  100.00%   HandleComboField
+0x00401340  100.00%   GetCheck
 0x00401370  100.00%   ToggleFields
 0x00401470  100.00%   ToggleExpertSettings
 0x00401550  100.00%   DialogFunc

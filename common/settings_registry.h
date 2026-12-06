@@ -39,15 +39,14 @@ inline bool LoadSettings(S_settings &settings)
     // STRING: SETUPCZ 0x40e048
     // STRING: SETUPPL 0x40e048
     // STRING: GAME 0x637970
-    if (RegQueryValueExA(registry_key, "LS3D_setup", NULL, &type, (LPBYTE)&buffer, &value_size))
+    if (RegQueryValueExA(registry_key, "LS3D_setup", NULL, &type, (BYTE *)&buffer, &value_size) != ERROR_SUCCESS)
     {
         value_size = 0;
     }
     RegCloseKey(registry_key);
 
-    // Two checks, not one with ||: 1.2 keeps each failure return inline after its check, which an || would
-    // merge into one shared exit.
-    // The magic of the passed settings is checked, not the one read from the registry, this is what the original does
+    // Two checks, not one with ||, which would merge 1.2's two failure returns into one shared exit. The magic
+    // checked is the passed settings', not the one just read: the original's slip.
     if (value_size != sizeof(S_settings))
     {
         return false;
@@ -66,12 +65,12 @@ inline bool SaveSettings(S_settings &settings)
 {
     HKEY registry_key;
     DWORD action;
-    if (RegCreateKeyExA(SETTINGS_ROOT, "Software\\Illusion Softworks\\Mafia", NULL, NULL, REG_OPTION_NON_VOLATILE, SETTINGS_ACCESS, NULL, &registry_key, &action) != ERROR_SUCCESS)
+    if (RegCreateKeyExA(SETTINGS_ROOT, "Software\\Illusion Softworks\\Mafia", 0, NULL, REG_OPTION_NON_VOLATILE, SETTINGS_ACCESS, NULL, &registry_key, &action) != ERROR_SUCCESS)
     {
         return false;
     }
 
-    if (RegSetValueExA(registry_key, "LS3D_setup", NULL, REG_BINARY, (BYTE *)&settings, sizeof(S_settings)) != ERROR_SUCCESS)
+    if (RegSetValueExA(registry_key, "LS3D_setup", 0, REG_BINARY, (BYTE *)&settings, sizeof(S_settings)) != ERROR_SUCCESS)
     {
         RegCloseKey(registry_key);
         return false;

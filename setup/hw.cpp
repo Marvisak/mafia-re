@@ -8,8 +8,7 @@
 // CRT's thunks (1.2 with KERNEL32's, Steam's after MSVCR90's), not with the import libraries of the command line
 #pragma comment(lib, "d3d8.lib")
 
-// The shapes the comments credit to "the Czech setup" come from Steam's Czech setup, built without optimization
-// (main.cpp)
+// The statements here have the shape Steam's Czech setup shows, built without optimization (main.cpp says how)
 
 #if SETUP_DATE >= SETUP_DATE_1_2
 // The first initialized data of this file in 1.2. 1.0 has none: its literals start this file's data.
@@ -55,8 +54,9 @@ S_settings settings;
 // GLOBAL: SETUPSTEAM 0x4053c0
 S_adapter_mode adapter_modes[MAX_ADAPTER_MODES];
 
-// The numbers are in megabytes, the result is rounded up to a power of two
-// Requires DirectDraw7 which was already deprecated at the time
+// The display driver's local video memory in megabytes, rounded up to a power of two, or 0 if DirectDraw can't tell.
+// Through DirectDraw 7: Direct3D 8 only tells a device's free texture memory. Every call passes NULL, the primary
+// display's driver.
 // FUNCTION: SETUP 0x4026f0
 // FUNCTION: SETUP10 0x4022e0
 // FUNCTION: SETUPCZ 0x402e00
@@ -70,7 +70,6 @@ int GetTotalVRAM(GUID *guid)
     {
         return 0;
     }
-    // Cleared whole and then dwCaps set: 1.2 stores all four dwords, an initializer leaves dwCaps out
     DDSCAPS2 caps;
     memset(&caps, 0, sizeof(caps));
     caps.dwCaps = DDSCAPS_LOCALVIDMEM;
@@ -84,8 +83,8 @@ int GetTotalVRAM(GUID *guid)
     }
     dd->Release();
 
-    // In place, and an empty for, as in the Czech setup
-    vram /= 0x100000;                       // in megabytes
+    vram /= 1024 * 1024;
+    // An empty for: a while loop compiles alike only with optimization
     uint size;
     for (size = 1; vram > size; size <<= 1)
     {
@@ -100,15 +99,13 @@ int GetTotalVRAM(GUID *guid)
 // FUNCTION: SETUPSTEAM 0x402750
 bool LoadAdapterRefreshRates()
 {
-#if SETUP_DATE < SETUP_DATE_CZECH
     if (dialog_state.windows.refresh_rate)
     {
-        SendMessageA(dialog_state.windows.refresh_rate, CB_RESETCONTENT, NULL, NULL);
+#if SETUP_DATE < SETUP_DATE_CZECH
+        SendMessageA(dialog_state.windows.refresh_rate, CB_RESETCONTENT, 0, 0);
         // STRING: SETUP10 0x40d1f8
         int item = SendMessageA(dialog_state.windows.refresh_rate, CB_INSERTSTRING, -1, (LPARAM)"Default");
 #else
-    if (dialog_state.windows.refresh_rate)
-    {
         char buffer[128];
         if (LoadStringA(NULL, IDS_DEFAULT, buffer, sizeof(buffer)) == 0)
         {
@@ -117,7 +114,7 @@ bool LoadAdapterRefreshRates()
             // STRING: SETUPPL 0x40e14c
             strcpy(buffer, "Default");
         }
-        SendMessageA(dialog_state.windows.refresh_rate, CB_RESETCONTENT, NULL, NULL);
+        SendMessageA(dialog_state.windows.refresh_rate, CB_RESETCONTENT, 0, 0);
         int item = SendMessageA(dialog_state.windows.refresh_rate, CB_INSERTSTRING, -1, (LPARAM)buffer);
 #endif
         SendMessageA(dialog_state.windows.refresh_rate, CB_SETITEMDATA, item, D3DPRESENT_RATE_DEFAULT);
@@ -128,7 +125,6 @@ bool LoadAdapterRefreshRates()
         return false;
     }
 
-    // Early returns, a result local and a continue for each test, as in the Czech setup
     if (!dialog_state.windows.refresh_rate)
     {
         return true;
@@ -191,7 +187,7 @@ bool LoadAdapterRefreshRates()
         }
     }
 
-    SendMessageA(dialog_state.windows.refresh_rate, CB_SETCURSEL, selected, NULL);
+    SendMessageA(dialog_state.windows.refresh_rate, CB_SETCURSEL, selected, 0);
     if (selected == 0)
     {
         settings.refresh_rate = D3DPRESENT_RATE_DEFAULT;
@@ -208,7 +204,7 @@ bool LoadAdapterModes()
 {
     if (dialog_state.windows.resolution)
     {
-        SendMessageA(dialog_state.windows.resolution, CB_RESETCONTENT, NULL, NULL);
+        SendMessageA(dialog_state.windows.resolution, CB_RESETCONTENT, 0, 0);
     }
 
     if (!direct3d8)
@@ -279,8 +275,6 @@ bool LoadAdapterModes()
         return true;
     }
 
-    // The flags initialized before the loop, the result locals, the continues and the listing loop reusing new_entry and
-    // index, as in the Czech setup
     int number_of_modes = direct3d8->GetAdapterModeCount(settings.adapter);
     int cached_modes = 0;
     int bit_depth_flags = 0;
@@ -310,30 +304,29 @@ bool LoadAdapterModes()
         }
 
 #if SETUP_DATE >= SETUP_DATE_1_2
-        // The multisample flags are collected directly in the next free slot, even when the display_mode turns out to be a
-        // duplicate. 1.0 checks them only for a new display_mode, below.
-        if (direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, TRUE, D3DMULTISAMPLE_2_SAMPLES) >= D3D_OK)
+        // The multisample flags are collected in the next free entry, also when the mode's resolution turns out to be
+        // listed already. 1.0 checks them only for a new resolution, below.
+        if (SUCCEEDED(direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, TRUE, D3DMULTISAMPLE_2_SAMPLES)))
         {
             new_entry->flags |= MULTISAMPLE_2X_WINDOWED;
         }
 
-        if (direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, TRUE, D3DMULTISAMPLE_4_SAMPLES) >= D3D_OK)
+        if (SUCCEEDED(direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, TRUE, D3DMULTISAMPLE_4_SAMPLES)))
         {
             new_entry->flags |= MULTISAMPLE_4X_WINDOWED;
         }
 
-        if (direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, FALSE, D3DMULTISAMPLE_2_SAMPLES) >= D3D_OK)
+        if (SUCCEEDED(direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, FALSE, D3DMULTISAMPLE_2_SAMPLES)))
         {
             new_entry->flags |= MULTISAMPLE_2X_FULLSCREEN;
         }
 
-        if (direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, FALSE, D3DMULTISAMPLE_4_SAMPLES) >= D3D_OK)
+        if (SUCCEEDED(direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, FALSE, D3DMULTISAMPLE_4_SAMPLES)))
         {
             new_entry->flags |= MULTISAMPLE_4X_FULLSCREEN;
         }
 #endif
 
-        // Both loops walk a pointer assigned before them: the builds load adapter_modes ahead of the loop's guard test
         S_adapter_mode *cached_mode = adapter_modes;
         for (int j = 0; j < cached_modes; ++j, ++cached_mode)
         {
@@ -352,33 +345,33 @@ bool LoadAdapterModes()
             {
                 cached_mode->flags |= bit_depth_flags;
             }
-            // A found flag tested after the loop is threaded away into the same jump, but moves the outer loop's
-            // counter and bound into other registers and hoists the SendMessageA load out of the listing loop
+            // A goto: a found flag tested after the loop gives the optimized builds the same jump, but other registers
+            // for the outer loop's counter and bound
             goto next_mode;
         }
 
-        // In 1.2 the multisample flags collected above are lost for a new display_mode, this is what the original does. 1.0
-        // keeps those of the first format a resolution comes in.
+        // In 1.2 this store loses the multisample flags collected above for a new resolution, the original's slip: only
+        // a resolution listed again gets them. 1.0 keeps those of the first format a resolution comes in.
         new_entry->width = display_mode.Width;
         new_entry->height = display_mode.Height;
         new_entry->flags = bit_depth_flags;
 #if SETUP_DATE < SETUP_DATE_1_2
-        if (direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, TRUE, D3DMULTISAMPLE_2_SAMPLES) >= D3D_OK)
+        if (SUCCEEDED(direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, TRUE, D3DMULTISAMPLE_2_SAMPLES)))
         {
             new_entry->flags |= MULTISAMPLE_2X_WINDOWED;
         }
 
-        if (direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, TRUE, D3DMULTISAMPLE_4_SAMPLES) >= D3D_OK)
+        if (SUCCEEDED(direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, TRUE, D3DMULTISAMPLE_4_SAMPLES)))
         {
             new_entry->flags |= MULTISAMPLE_4X_WINDOWED;
         }
 
-        if (direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, FALSE, D3DMULTISAMPLE_2_SAMPLES) >= D3D_OK)
+        if (SUCCEEDED(direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, FALSE, D3DMULTISAMPLE_2_SAMPLES)))
         {
             new_entry->flags |= MULTISAMPLE_2X_FULLSCREEN;
         }
 
-        if (direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, FALSE, D3DMULTISAMPLE_4_SAMPLES) >= D3D_OK)
+        if (SUCCEEDED(direct3d8->CheckDeviceMultiSampleType(settings.adapter, D3DDEVTYPE_HAL, display_mode.Format, FALSE, D3DMULTISAMPLE_4_SAMPLES)))
         {
             new_entry->flags |= MULTISAMPLE_4X_FULLSCREEN;
         }
@@ -405,7 +398,7 @@ bool LoadAdapterModes()
         SendMessageA(dialog_state.windows.resolution, CB_SETITEMDATA, pos, (LPARAM)new_entry);
         if (new_entry->width == settings.width && new_entry->height == settings.height)
         {
-            SendMessageA(dialog_state.windows.resolution, CB_SETCURSEL, pos, NULL);
+            SendMessageA(dialog_state.windows.resolution, CB_SETCURSEL, pos, 0);
         }
         new_entry++;
     }
@@ -419,7 +412,7 @@ bool LoadAdapterModes()
 // FUNCTION: SETUPCZ 0x4035f0
 // FUNCTION: SETUPPL 0x402c50
 // FUNCTION: SETUPSTEAM 0x402ca0
-bool LoadAdapterData(int adapter)
+bool LoadAdapterData(int mode)
 {
 #if SETUP_DATE >= SETUP_DATE_CZECH
     char buffer[128];
@@ -432,8 +425,8 @@ bool LoadAdapterData(int adapter)
     }
 #endif
 
-    SendMessageA(dialog_state.windows.bit_depth, CB_RESETCONTENT, NULL, NULL);
-    SendMessageA(dialog_state.windows.antialiasing, CB_RESETCONTENT, NULL, NULL);
+    SendMessageA(dialog_state.windows.bit_depth, CB_RESETCONTENT, 0, 0);
+    SendMessageA(dialog_state.windows.antialiasing, CB_RESETCONTENT, 0, 0);
 #if SETUP_DATE < SETUP_DATE_CZECH
     // STRING: SETUP10 0x40d24c
     int sel = SendMessageA(dialog_state.windows.antialiasing, CB_INSERTSTRING, -1, (LPARAM)" OFF");
@@ -441,9 +434,10 @@ bool LoadAdapterData(int adapter)
     int sel = SendMessageA(dialog_state.windows.antialiasing, CB_INSERTSTRING, -1, (LPARAM)buffer);
 #endif
     SendMessageA(dialog_state.windows.antialiasing, CB_SETITEMDATA, sel, D3DMULTISAMPLE_NONE);
-    if (adapter == -1)
+    if (mode == MODE_FROM_SETTINGS)
     {
-        // Uses the adapter mode count as the bound, not the number of cached modes, this is what the original does
+        // The original's slips: the bound is the adapter's mode count, not the number of cached modes, and the index
+        // found in adapter_modes is taken for the box's, whose entries the dialog sorts (CBS_SORT)
         int adapter_mode_count = direct3d8->GetAdapterModeCount(settings.adapter);
         int i;
         for (i = 0; i < adapter_mode_count; ++i)
@@ -458,15 +452,15 @@ bool LoadAdapterData(int adapter)
         {
             return false;
         }
-        adapter = i;
+        mode = i;
     }
 
-    S_adapter_mode *adapter_data = (S_adapter_mode *)SendMessageA(dialog_state.windows.resolution, CB_GETITEMDATA, adapter, NULL);
+    S_adapter_mode *adapter_data = (S_adapter_mode *)SendMessageA(dialog_state.windows.resolution, CB_GETITEMDATA, mode, 0);
     if (!settings.antialiasing
         || settings.fullscreen && (adapter_data->flags & MULTISAMPLE_FULLSCREEN) != MULTISAMPLE_FULLSCREEN
         || !settings.fullscreen && (adapter_data->flags & MULTISAMPLE_WINDOWED) != MULTISAMPLE_WINDOWED)
     {
-        SendMessageA(dialog_state.windows.antialiasing, CB_SETCURSEL, NULL, NULL);
+        SendMessageA(dialog_state.windows.antialiasing, CB_SETCURSEL, 0, 0);
     }
 
     if (adapter_data->flags & BIT_DEPTH_16)
@@ -499,11 +493,11 @@ bool LoadAdapterData(int adapter)
 
     if (settings.bit_depth == 16 || (adapter_data->flags & (BIT_DEPTH_16 | BIT_DEPTH_32)) != (BIT_DEPTH_16 | BIT_DEPTH_32))
     {
-        SendMessageA(dialog_state.windows.bit_depth, CB_SETCURSEL, 0, NULL);
+        SendMessageA(dialog_state.windows.bit_depth, CB_SETCURSEL, 0, 0);
     }
     else
     {
-        SendMessageA(dialog_state.windows.bit_depth, CB_SETCURSEL, 1, NULL);
+        SendMessageA(dialog_state.windows.bit_depth, CB_SETCURSEL, 1, 0);
     }
 
     if (settings.fullscreen)
@@ -514,7 +508,7 @@ bool LoadAdapterData(int adapter)
             SendMessageA(dialog_state.windows.antialiasing, CB_SETITEMDATA, pos, D3DMULTISAMPLE_2_SAMPLES);
             if (settings.antialiasing == D3DMULTISAMPLE_2_SAMPLES)
             {
-                SendMessageA(dialog_state.windows.antialiasing, CB_SETCURSEL, pos, NULL);
+                SendMessageA(dialog_state.windows.antialiasing, CB_SETCURSEL, pos, 0);
             }
         }
         if (adapter_data->flags & MULTISAMPLE_4X_FULLSCREEN)
@@ -523,7 +517,7 @@ bool LoadAdapterData(int adapter)
             SendMessageA(dialog_state.windows.antialiasing, CB_SETITEMDATA, pos, D3DMULTISAMPLE_4_SAMPLES);
             if (settings.antialiasing == D3DMULTISAMPLE_4_SAMPLES)
             {
-                SendMessageA(dialog_state.windows.antialiasing, CB_SETCURSEL, pos, NULL);
+                SendMessageA(dialog_state.windows.antialiasing, CB_SETCURSEL, pos, 0);
             }
         }
     }
@@ -539,7 +533,7 @@ bool LoadAdapterData(int adapter)
             SendMessageA(dialog_state.windows.antialiasing, CB_SETITEMDATA, pos, D3DMULTISAMPLE_2_SAMPLES);
             if (settings.antialiasing == D3DMULTISAMPLE_2_SAMPLES)
             {
-                SendMessageA(dialog_state.windows.antialiasing, CB_SETCURSEL, pos, NULL);
+                SendMessageA(dialog_state.windows.antialiasing, CB_SETCURSEL, pos, 0);
             }
         }
         if (adapter_data->flags & MULTISAMPLE_4X_WINDOWED)
@@ -552,7 +546,7 @@ bool LoadAdapterData(int adapter)
             SendMessageA(dialog_state.windows.antialiasing, CB_SETITEMDATA, pos, D3DMULTISAMPLE_4_SAMPLES);
             if (settings.antialiasing == D3DMULTISAMPLE_4_SAMPLES)
             {
-                SendMessageA(dialog_state.windows.antialiasing, CB_SETCURSEL, pos, NULL);
+                SendMessageA(dialog_state.windows.antialiasing, CB_SETCURSEL, pos, 0);
             }
         }
     }
@@ -577,7 +571,7 @@ bool LoadD3D8()
         return true;
     }
 
-    SendMessageA(dialog_state.windows.display, CB_RESETCONTENT, NULL, NULL);
+    SendMessageA(dialog_state.windows.display, CB_RESETCONTENT, 0, 0);
     direct3d8 = Direct3DCreate8(D3D_SDK_VERSION);
     if (!direct3d8)
     {
@@ -585,8 +579,8 @@ bool LoadD3D8()
     }
 
     int adapters = direct3d8->GetAdapterCount();
-    // Two checks, which VC6 merges into one store: an || gives the same code but other registers, in both builds (the
-    // locals' declaration order and place change nothing)
+    // Two checks, not one with ||: the Czech setup has both stores, and the optimized builds merge them into one with
+    // registers an || doesn't give
     if (settings.adapter >= adapters)
     {
         settings.adapter = 0;
@@ -610,10 +604,10 @@ bool LoadD3D8()
         SendMessageA(dialog_state.windows.display, CB_SETITEMDATA, index, i);
         if (settings.adapter == i)
         {
-            current_adapter = SendMessageA(dialog_state.windows.display, CB_GETCOUNT, NULL, NULL) - 1;
+            current_adapter = SendMessageA(dialog_state.windows.display, CB_GETCOUNT, 0, 0) - 1;
         }
     }
-    SendMessageA(dialog_state.windows.display, CB_SETCURSEL, current_adapter, NULL);
+    SendMessageA(dialog_state.windows.display, CB_SETCURSEL, current_adapter, 0);
     LoadAdapterModes();
 
 #if SETUP_DATE >= SETUP_DATE_1_2
