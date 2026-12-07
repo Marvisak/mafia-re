@@ -25,17 +25,20 @@
 // - The center is scaled through S_vector::operator*=: while it is summed, its members then sit on the FPU stack in
 //   the original's order (y, z, x); a reciprocal multiplied into each member gives z, y, x.
 // - Float sums whose term order VC6 picks itself: Ortho's spread sum is (d.z * d.z + d.x * d.x) + d.y * d.y, the
-//   original's x, z, y (the parentheses count: unparenthesized, the same terms compile differently), and Persp's
-//   lift sum n.x * n.x + (n.y * n.y + n.z * n.z) (with count, the plain sum squares x first); the other sums are
-//   written plainly.
+//   original's x, z, y (the parentheses count: unparenthesized, the same terms compile differently), Persp's lift sum
+//   n.x * n.x + (n.y * n.y + n.z * n.z) (with count, the plain sum squares x first), and the cull's threshold (x * x +
+//   y * y) + n.z * n.z (with the facing helper, the plain sum squares z first); the other sums are written plainly.
 // - Ortho's last pass sets clip_poly_num before closing the polygon (the other two passes after it): its value is
 //   then computed in a register of its own while out stays live.
 // - Persp's triangulation: the first index after the nearest vertex is a local (first), which keeps VC6 from
 //   reassociating n - (min_i + 1); the fan's i and j are declared before the first triangle's stores.
-// Open: Persp's tessellation step (b->pos - a->pos) / dz. The original consumes dz in the reciprocal (fxch st(2);
-// fdivr [1.0]), which VC6 gives only when S_vector::operator/ reuses its parameter (f = 1.0f / f; return S_vector(x *
-// f, y * f, z * f)), a change to the math header; the header's local reciprocal keeps dz on the FPU stack (fld 1.0;
-// fdiv st(3)). No spelling in this file gives it. The order of the float literals (0.0 before -1.0) follows the code.
+// - The cull's facing test is a helper of its own (IsTurnedAway), which both functions inline: the original's data has
+//   0.0 ahead of -1.0, where the functions' own first uses give -1.0 first (VC6 emits each function's new literals
+//   after its code, in reverse order of first use). The helper isn't static, so VC6 also compiles a copy of it where it
+//   is defined, which nothing calls and the linker drops, and that copy's 0.0 comes first; as clipping.cpp's
+//   CheckClipFaces.
+// - Persp's tessellation step (b->pos - a->pos) / dz consumes dz in the reciprocal (fxch st(2); fdivr [1.0]) through
+//   S_vector::operator/, which computes the reciprocal into its parameter (I3d_math.h).
 #include <new>
 
 #include "I3D/render/clipper.h"
@@ -54,6 +57,12 @@ int clip_vert_count;
 // GLOBAL: LS3DF 0x100af3c8
 // GLOBAL: LS3DF11 0x100ac4e8
 ushort clip_poly_buf1[512];
+
+// The face, by its normal in clip space, is turned away from the projector (the name is a guess)
+bool IsTurnedAway(const S_vector &n)
+{
+    return n.z > 0.0f;
+}
 
 // The faces of an orthogonal volume, in the unit box
 // FUNCTION: LS3DF 0x100013e0
@@ -76,11 +85,11 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces)
         if (!clip_two_sided) {
             S_vector n;
             n.GetNormal(v0->pos, v1->pos, v2->pos);
-            if (n.z > 0.0f) {
+            if (IsTurnedAway(n)) {
                 if (IsMrgZeroLess(clip_rev_factor))
                     continue;
                 float x = clip_ratio_x * n.x, y = clip_ratio_y * n.y;
-                if (clip_inv_reverse * n.z * n.z > x * x + y * y + n.z * n.z)
+                if (clip_inv_reverse * n.z * n.z > (x * x + y * y) + n.z * n.z)
                     continue;
             }
         }
@@ -497,11 +506,11 @@ bool ClipFacesPersp(const I3D_triface *faces, int num_faces)
         if (!clip_two_sided) {
             S_vector n;
             n.GetNormal(v0->pos, v1->pos, v2->pos);
-            if (n.z > 0.0f) {
+            if (IsTurnedAway(n)) {
                 if (IsMrgZeroLess(clip_rev_factor))
                     continue;
                 float x = clip_ratio_x * n.x, y = clip_ratio_y * n.y;
-                if (clip_inv_reverse * n.z * n.z > x * x + y * y + n.z * n.z)
+                if (clip_inv_reverse * n.z * n.z > (x * x + y * y) + n.z * n.z)
                     continue;
             }
         }

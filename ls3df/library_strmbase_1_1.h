@@ -152,10 +152,10 @@
 // ?QueryInterface@CBaseInputPin@@UAGJABU_GUID@@PAPAX@Z
 
 // LIBRARY: LS3DF11 0x10084d70
-// ?AddRef@CBaseFilter@@UAGKXZ
+// ?AddRef@CBaseInputPin@@UAGKXZ
 
 // LIBRARY: LS3DF11 0x10084d90
-// ?Release@CBaseFilter@@UAGKXZ
+// ?Release@CBaseInputPin@@UAGKXZ
 
 // LIBRARY: LS3DF11 0x10084da0
 // ?EndOfStream@CRendererInputPin@@UAGJXZ
@@ -209,7 +209,7 @@
 // ?OnStopStreaming@CBaseVideoRenderer@@UAEJXZ
 
 // LIBRARY: LS3DF11 0x10085350
-// ?OnWaitStart@CBaseVideoRenderer@@UAEXXZ
+// ?OnWaitEnd@CBaseVideoRenderer@@UAEXXZ
 
 // LIBRARY: LS3DF11 0x10085360
 // ?PreparePerformanceData@CBaseVideoRenderer@@QAEXHH@Z
@@ -275,7 +275,7 @@
 // ?JoinFilterGraph@CBaseVideoRenderer@@UAGJPAUIFilterGraph@@PBG@Z
 
 // LIBRARY: LS3DF11 0x10086000
-// ?QueryInterface@CBaseInputPin@@W3AGJABU_GUID@@PAPAX@Z
+// ?QueryInterface@CBaseFilter@@W3AGJABU_GUID@@PAPAX@Z
 
 // LIBRARY: LS3DF11 0x10086010
 // ?AddRef@CBaseFilter@@W3AGKXZ
@@ -524,7 +524,7 @@
 // ?Notify@CBaseInputPin@@UAGJPAUIBaseFilter@@UtagQuality@@@Z
 
 // LIBRARY: LS3DF11 0x10088240
-// ?GetAllocatorRequirements@CBaseInputPin@@UAGJPAU_AllocatorProperties@@@Z
+// ?QueryVendorInfo@CBaseFilter@@UAGJPAPAG@Z
 
 // LIBRARY: LS3DF11 0x10088250
 // ?CheckStreaming@CBaseInputPin@@UAEJXZ

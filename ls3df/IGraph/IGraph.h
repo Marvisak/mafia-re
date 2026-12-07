@@ -573,9 +573,9 @@ public:
 // in-class void functions (renbase.cpp's, with I3D_visual::m_AddFGroups), which our 1.2 link keeps from this file.
 // By name: the names our PDB keeps for the groups' copies (tools/foldfix.py).
 // LIBRARY: LS3DF11 0x100726c0
-// ?OnStartStreaming@CBaseRenderer@@UAEJXZ
+// ?OnStopStreaming@CBaseRenderer@@UAEJXZ
 // LIBRARY: LS3DF11 0x100726e0
-// ?OnWaitStart@CBaseRenderer@@UAEXXZ
+// ?OnWaitEnd@CBaseRenderer@@UAEXXZ
 // LIBRARY: LS3DF 0x10088970
 // ?PrepareRender@CBaseRenderer@@UAEXXZ
 
@@ -749,7 +749,7 @@ DWORD WINAPI RenderThreadProc(void *param);
 // ??1?$C_list@UGLOW_STRUCT@@@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x1004e760
-// ??1?$C_list@PAVI3D_shadow@@@@QAE@XZ
+// ??1?$C_list@US_texture_slot@@@@QAE@XZ
 
 // The destructors ITexture.cpp's thunks register for managed_textures and for pool_textures, through the vector
 // destructor iterator: the eleventh $E5 in link order, after IShowStream.cpp's, and the fourth $E10, after
