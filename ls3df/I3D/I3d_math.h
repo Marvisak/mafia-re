@@ -43,7 +43,7 @@ struct S_vector2 {
     S_vector2 operator*(const S_vector2 &v) const;
     S_vector2 operator*(float f) const;
     S_vector2 operator/(float f) const;
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // The game's (C_shvestky::TestOverRed). Not declared for LS3DF: with S_vector::IsNull it changes 1.1's
     // I3D_lit_object::m_AddFGroups and I3D_singlemesh::UpdateLodVertices (equivalent, no longer identical)
     S_vector2 &operator+=(const S_vector2 &v);
@@ -121,7 +121,7 @@ struct S_vector {
         return S_vector(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
     }
 
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // Whether the vector is null, its square below MRG_ZERO's (the game's C_shvestky::TestOverRed; the name is a
     // guess). Not declared for LS3DF, as S_vector2::operator+=
     bool IsNull() const;
@@ -214,7 +214,7 @@ struct S_vector {
     }
 
     S_vector &operator-=(const S_vector &v);
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // Insanity3D's (the game's: defined in VE_BreakageGlass.cpp, its only user; declared
     // for LS3DF too, it changes 1.1's I3D_singlemesh::UpdateLodVertices)
     float DistanceToPlane(const S_vector &p, const S_vector &n) const;
@@ -270,7 +270,7 @@ struct S_vector {
         return *this;
     }
 
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // The game's (C_dyn_object's): Insanity3D's, component by component, its out-of-line copy after
     // C_dyn_object::BoxesOverlap. Not declared for LS3DF, whose code doesn't use it (an inline body moves its files'
     // deferred items)
@@ -301,7 +301,7 @@ struct S_vector {
         return S_vector(x * f, y * f, z * f);
     }
 
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // The game's (the AI's): Insanity3D's, the reciprocal computed into the parameter as in operator/. Not declared
     // for LS3DF, whose code doesn't use it (an inline body moves its files' deferred items)
     // FUNCTION: GAME 0x4f9bb0
@@ -482,7 +482,7 @@ struct S_plane {
     __forceinline void NormalizeNormal();
 
     I3D_MATH_API bool __stdcall IntersectionLine(const S_plane &pl, S_vector &xpt, S_vector &xdir) const;
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // The game's: the plane from its normal's components and d, and the plane moved by a matrix (Insanity3D's
     // operator*: the normal rotated, d from a point of the plane moved), which the wheels' MoveWheel inlines
     S_plane(float x, float y, float z, float d1);
@@ -565,7 +565,7 @@ struct I3D_triface {
 // projector's and the shadows' visual's constructors and render.cpp's mirrors read it. PS2's files also construct
 // a ZeroSQuat; the PC's construct only the vector. Every file's copy is annotated at the end of this header. The
 // game's files have none: the original's initializer table has no $E for it in them.
-#ifdef LS3DF_EXPORTS
+#ifdef I3D_FULL
 static S_vector ZeroSVector(0.0f, 0.0f, 0.0f);
 #endif
 
@@ -584,7 +584,7 @@ static const D3DMATRIX IdentityMatrixData = {
     0.0f, 0.0f, 0.0f, 1.0f,
 };
 #define IdentityMatrix (*(const S_matrix *)&IdentityMatrixData)
-#ifdef LS3DF_EXPORTS
+#ifdef I3D_FULL
 inline const S_matrix &I3DGetIdentityMatrix() { return IdentityMatrix; }
 #endif
 
@@ -629,7 +629,7 @@ inline S_vector2 S_vector2::operator/(float f) const
     return S_vector2(x * f, y * f);
 }
 
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
 inline S_vector2 &S_vector2::operator+=(const S_vector2 &v)
 {
     x += v.x;
@@ -648,7 +648,7 @@ inline S_vector2 &S_vector2::operator*=(float f)
 inline void S_vector2::Normalize()
 {
     float len = Magnitude();
-#ifdef LS3DF_EXPORTS
+#ifdef I3D_FULL
     if (len > MRG_ZERO) {
         float r = 1.0f / len;
         x *= r;
@@ -673,7 +673,7 @@ inline float S_vector2::DistanceToLine(const S_vector2 &p, const S_vector2 &dir)
     return Dot(n) - p.Dot(n);
 }
 
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
 inline bool S_vector::IsNull() const
 {
     return x * x + y * y + z * z < 1e-16f;
@@ -756,7 +756,7 @@ inline S_vector &S_vector::operator-=(const S_vector &v)
 // Insanity3D's: the occluders' UpdateShadow assigns its plane along the view through a temporary of it
 inline S_plane::S_plane(const S_vector &n, float d1) : normal(n), d(d1) {}
 
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
 inline S_plane::S_plane(float x, float y, float z, float d1) : normal(x, y, z), d(d1) {}
 
 inline S_plane S_plane::operator*(const S_matrix &m) const

@@ -413,11 +413,11 @@ public:
     }
 
     // The game was compiled against the engine's interface as it shipped, which differs from the engine's own build
-    // (LS3DF_EXPORTS, ls3df/CMakeLists.txt) in a few inline functions: the game's out-of-line copies return GetType,
+    // (I3D_FULL, ls3df/CMakeLists.txt) in a few inline functions: the game's out-of-line copies return GetType,
     // NumChildren, I3D_visual::GetVisualType and I3D_object::GetMesh by reference, and its SetRot normalizes the
     // rotation, where the engine's code matches with them by value and without the normalization (SetDir inlines
     // that SetRot).
-#ifdef LS3DF_EXPORTS
+#ifdef I3D_FULL
     // Insanity3D's name
     void SetRot(const S_quat &q)
     {
@@ -530,7 +530,7 @@ public:
     // The hierarchy's bound volume in the frame's space, updated first if it isn't (the name is a guess, after
     // GetHRBoundVolumeW; the game's garage reaches the private UpdateHRBoundVol through it). Defined at the file's end.
     const I3D_bvolume &GetHRBoundVolume();
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // The same copied out (the game's; the name is ours): the doors' AI and SaveGameLoad call it out of line
     // FUNCTION: GAME 0x43bd30
     void GetHRBoundVolume(I3D_bvolume &bvol)
@@ -609,7 +609,7 @@ public:
         return m_UserData;
     }
 
-#ifdef LS3DF_EXPORTS
+#ifdef I3D_FULL
     I3D_FRAME_TYPE GetType() const
     {
         return m_Type;
@@ -1873,7 +1873,7 @@ public:
         return inv_matrix;
     }
 
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // The game's (the name is a guess): C_mission::OpenBin calls the copy in Mission.cpp's range
     // FUNCTION: GAME 0x546d10
     void SetBBox(const I3D_bbox &bb)
@@ -2013,7 +2013,7 @@ public:
 
     // The game's (defined at the file's end)
     const float &GetFOV() const;
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // The game's (Insanity3D's name): C_game::CheatKey's, whose push of near1 goes through the FPU as an inline
     // function's result does
     void GetRange(float &near1, float &far1) const
@@ -2772,7 +2772,7 @@ public:
     void SetBoundVolume(const I3D_bvolume &bvol);
 
     // Insanity3D's name (its GetVisualType1); the game's by reference (see I3D_frame::SetRot)
-#ifdef LS3DF_EXPORTS
+#ifdef I3D_FULL
     I3D_VISUAL_TYPE GetVisualType() const
     {
         return visual_type;
@@ -2803,7 +2803,7 @@ public:
         return vis_bound;
     }
 
-#ifdef LS3DF_EXPORTS
+#ifdef I3D_FULL
     // The engine's two, which read the identity matrix: in the game's view of the class (whose code calls neither),
     // their bodies would give every game file a copy of it, where Game.exe has five (I3D/I3d_math.h)
     // The inverse of the world matrix, identity in world space (Insanity3D's name; other files inline it)
@@ -2924,7 +2924,7 @@ public:
     void SetFade(float f);
 
     // Insanity3D's name; the game's by reference (see I3D_frame::SetRot)
-#ifdef LS3DF_EXPORTS
+#ifdef I3D_FULL
     I3D_mesh_object *GetMesh() const
     {
         return mesh;
@@ -3044,7 +3044,7 @@ public:
     float range;                        // 0x274, 300
     float near_scale;                   // 0x278
 
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // The game's (the names are guesses): C_mission::OpenBin passes the values through the FPU into the members, as an
     // inline setter's parameter does, and each fade stores the other one again, so one setter takes both
     void SetSize(float f)
@@ -3600,7 +3600,7 @@ public:
         return sector;
     }
 
-#ifndef LS3DF_EXPORTS
+#ifndef I3D_FULL
     // The game's (the names are ours). The setters set the value and have m_AddFGroups write the colors again: inline
     // methods, the game loads the visual once for both stores, where written out it loads it again for the flags.
     const float &GetTransparency() const
