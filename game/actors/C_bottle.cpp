@@ -38,8 +38,13 @@ bool C_bottle::Init(I3D_frame *frm)
 // reflection, or comes to rest on a floor at a low speed; without a hit it moves on and falls faster. Then it turns
 // about its axis. The fall's (float)time is the conversion the step's division made (time * .01 converts again).
 // Open: the frame, the original's code with two slots in another order. The first Magnitude's IsMrgZeroLess parameter
-// shares len's slot in the original, the normalizations' sq in ours, and the sort then puts their slot below step; no
-// declaration order or spelling tried (len, dist, ext, from, the locals at the top) moved it.
+// shares len's slot in the original, the normalizations' sq in ours, and the sort then puts their slot below step.
+// The frame model gives the original's only with that parameter weighing 4 or more (ours 1 or 2: its __asm operands
+// don't count, nine of them moved nothing) or a normalization's sq 7 or more, so the original had references to one
+// of them that its code lacks. Not scope: dist, spilled in a probe, took the parameter's slot. Tried without effect:
+// len and dist at the top or split, len as a const float & or in a nested block, hit_pos and normal swapped, col =
+// NULL, ext(step), the early returns as an else chain, if (speed), step through a temporary; Magnitude written in both
+// branches of the speed test isn't merged back.
 // FUNCTION: GAME 0x4123f0
 void C_bottle::AI(uint time)
 {
