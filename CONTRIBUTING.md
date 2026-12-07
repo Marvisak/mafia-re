@@ -44,7 +44,7 @@ So most of C++ features everybody is used to and comfortable with are off the ta
    - `setup.steam.exe`, the secondary target `SETUPSTEAM`: Steam's 2010 `setup.exe`, at the top of the game's folder. The `vs2008` build builds it.
    - `setup.<language>.exe` for `german`, `french`, `italian`, `spanish`, `russian`, `polish` and `czech`: the same `setup.exe` of Steam's version in that language (the game's language setting in Steam), saved under that name. The `vs2008` build makes the first four as `setup_<language>/setup.exe`, the `vc6` builds the others as `setup_russian`, `setup_polish` and `setup_czech`. The Polish and Czech ones are the secondary targets `SETUPPL` and `SETUPCZ`; the others have the code of `SETUP` or `SETUPSTEAM` and no reccmp targets of their own (step 5).
    - `LS3DF.1.1.dll`, the secondary target `LS3DF11`: `Patch\LS3DF.dll` from the official 1.1 patch, `mafiapatchv1.1en.exe`, saved under that name. The `vc6` and `vc6-pdb` builds build it too, as `ls3df_1_1`.
-   - `Game.exe`: no unprotected copy survives, and Steam's is a SafeDisc unwrap. `tools/reconstruct_game_exe.py` rebuilds the original as `target/Game.orig.exe` from Steam's `Game.exe`, CD 2's `MafiaGame\Game.exe` (saved as `target/Game.cd2.exe`) and the patch exe.
+   - `Game.exe`: no unprotected copy survives, and Steam's is a SafeDisc unwrap. `tools/reconstruct_game_exe.py` rebuilds the original as `target/Game.orig.exe` from Steam's `Game.exe`, CD 2's `MafiaGame\Game.exe` (saved as `target/Game.cd2.exe`) and the patch exe. The Japanese 1.2 patch, `mafia_patch_1.2_jap.exe`, is optional: in `target/` it adds a cross-check.
 4. Build:
    ```bash
    cmake --preset vc6 && cmake --build --preset vc6              # the byte-exact build, in build/vc6
