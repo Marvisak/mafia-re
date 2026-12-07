@@ -303,6 +303,10 @@ def compile_object(cmd: str, env: dict, source: Path, texts: dict, options: dict
     obj = work / "v.obj"
     c = re.sub(r"/Fo\S+", lambda _: f"/Fo{obj}", cmd)
     c = re.sub(r"/Fd\S+", lambda _: f"/Fd{work}\\", c)
+    # A source that creates a precompiled header (/Yc, LS3DF's clipper.cpp) writes it next to the object: at the
+    # build's path it would replace the build tree's, which the next incremental compile of a file using it would read
+    if "/Yc" in c:
+        c = re.sub(r"/Fp\S+", lambda _: f"/Fp{work / 'own.pch'}", c)
     c = re.sub(re.escape(str(source)) + r"\s*$", "", c, flags=re.I)
     mirrors = iter(work / f"inc{k}" for k in range(len(dirs)))
 
