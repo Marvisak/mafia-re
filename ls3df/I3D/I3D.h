@@ -2803,6 +2803,9 @@ public:
         return vis_bound;
     }
 
+#ifdef LS3DF_EXPORTS
+    // The engine's two, which read the identity matrix: in the game's view of the class (whose code calls neither),
+    // their bodies would give every game file a copy of it, where Game.exe has five (I3D/I3d_math.h)
     // The inverse of the world matrix, identity in world space (Insanity3D's name; other files inline it)
     const S_matrix &GetInvMatrix()
     {
@@ -2825,6 +2828,7 @@ public:
             return IdentityMatrix;
         return GetMatrix();
     }
+#endif
 
     S_matrix inv_matrix;                // 0x144, the inverse of the world matrix (identity in world space)
     I3D_bvolume vis_bound_w;            // 0x184, the visual's own, in world space

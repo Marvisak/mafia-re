@@ -13,10 +13,13 @@ when all of this holds:
   order stays); one our build keeps in another file is `elsewhere`, or `fold` where the linker folded it with
   identical code and kept another copy (LINK's qsort, settled at the end); one only the original has is `missing`;
   one our file has and the original's range doesn't is `extra` (a copy the original keeps in another file, or none),
-  or `kept` where it is a folded copy.
+  or `kept` where it is a folded copy. The EH handler stubs and funclets, which the linker puts after all files' code,
+  count with their file by their bytes and order.
 - Data: the `.rdata`, `.data` and `.bss` objects of our object of the file have the original's bytes and come in the
-  original's order within each section's initialized and uninitialized part. The data the original has and ours
-  doesn't can't be given a file (the summary counts it).
+  original's order within each section's initialized and uninitialized part. The zero padding after a file's last
+  object in each doesn't count: it comes from where the file starts. Data of ours that filediff can't place in the
+  original (no room where ours has it) is `extra`; the data the original has and ours doesn't can't be given a file
+  (the summary counts it).
 
 Differences that are only pointers to code or data reccmp hasn't paired (a float constant, a copy of a header's
 static, a function without a marker) are counted apart as `pointers`: they depend on what the pointer reaches, not on
@@ -127,12 +130,28 @@ def nearest_symbol_map(from_map: dict[str, int], to_map: dict[str, int]):
     return convert
 
 
-def diff_kinds(o: filediff.Obj, orig: filediff.PE, ours: filediff.PE, translate, same_code: bool) -> tuple[bool, bool]:
+def padding_only(o: filediff.Obj, orig: filediff.PE, ours: filediff.PE) -> bool:
+    """Whether the object's size differs only by zeros after it (or in .bss), less than an alignment's worth: the
+    padding before the next object of another file, which comes from where the file starts, not from the file."""
+    osz, usz = o.orig_end - o.orig, o.ours_end - o.ours
+    n = min(osz, usz)
+    # both ends no further than the next 16-byte boundary after the common part: alignment, not another object
+    if any((start + n + 15) & ~15 < end for start, end in ((o.orig, o.orig_end), (o.ours, o.ours_end))):
+        return False
+    a, b = orig.read(o.orig, osz), ours.read(o.ours, usz)
+    if a is None or b is None:
+        return True
+    return not (a[n:] if osz > usz else b[n:]).strip(b"\0")
+
+
+def diff_kinds(o: filediff.Obj, orig: filediff.PE, ours: filediff.PE, translate, same_code: bool,
+               ignore_size: bool = False) -> tuple[bool, bool]:
     """(real, pointers): whether the object differs in its own bytes, and whether in pointers to targets that no
     paired object holds (nothing to compare them by yet). In a function reccmp scores identical (`same_code`), reccmp
     has compared the operands already, so every pointer into the same section on both sides counts as such: a target
-    filediff pairs only by extent (an unannotated header static inside a paired object's extent) proves nothing."""
-    real, pointers = o.status == "size", False
+    filediff pairs only by extent (an unannotated header static inside a paired object's extent) proves nothing.
+    `ignore_size`: a size difference (padding) doesn't count."""
+    real, pointers = o.status == "size" and not ignore_size, False
     if not o.diffs:
         return real, pointers
     a = orig.read(o.orig, o.orig_end - o.orig) or b""
@@ -249,6 +268,11 @@ def assess(files: list[File], comparison: Compare, target, pdb_path: Path, orig:
             g = owner(o)
             if g is not None:
                 data.setdefault(g.number, []).append(o)
+        else:
+            # only ours has it, and filediff found no room for it in the original where ours has it
+            g = owner(o)
+            if g is not None:
+                g.data.append(("extra", o))
 
     # What follows a file's marker (the precompiled headers' deferred copies, the rest of a long file whose marker
     # comes mid-file) lies in the next file's range: the objects that start a range and are the previous file's in
@@ -261,15 +285,23 @@ def assess(files: list[File], comparison: Compare, target, pdb_path: Path, orig:
         code[prev.number] += objs_f[:n]
         code[f.number] = objs_f[n:]
     placed = {id(o): number for number, objs_f in code.items() for o in objs_f}
+    eh_code = {}
     for o in code_objs:
         g = owner(o)
-        if g is not None and placed.get(id(o)) != g.number:
+        if g is None or placed.get(id(o)) == g.number:
+            continue
+        if o.orig is not None and file_at(o.orig) is None:
+            # outside every file's range: the EH handler stubs and funclets (.text$x), which the linker puts after
+            # the code of all files, each object's in link order
+            eh_code.setdefault(g.number, []).append(o)
+        else:
             g.code.append(("kept" if names_at[o.ours] > 1 else "extra", o))
 
     identical = {addr for f in files for status, addr, _ in f.functions if status == "100.00%"}
 
-    def category(o: filediff.Obj, moved: set[int]) -> str | None:
-        real, pointers = diff_kinds(o, orig, ours, translate, o.orig in identical)
+    def category(o: filediff.Obj, moved: set[int], last: bool = False) -> str | None:
+        ignore_size = last and o.status == "size" and padding_only(o, orig, ours)
+        real, pointers = diff_kinds(o, orig, ours, translate, o.orig in identical, ignore_size)
         return "differs" if real else "order" if id(o) in moved else "pointers" if pointers else None
 
     for f in files:
@@ -285,6 +317,13 @@ def assess(files: list[File], comparison: Compare, target, pdb_path: Path, orig:
                 cat = category(o, moved)
             if cat:
                 f.code.append((cat, o))
+        eh = sorted(eh_code.get(f.number, []), key=lambda o: o.orig)
+        f.code_count += len(eh)
+        moved = out_of_order(eh)
+        for o in eh:
+            cat = category(o, moved)
+            if cat:
+                f.code.append((cat, o))
 
         objs_f = data.get(f.number, [])
         f.data_count = len(objs_f)
@@ -293,8 +332,9 @@ def assess(files: list[File], comparison: Compare, target, pdb_path: Path, orig:
             groups.setdefault((orig.section_of(o.orig).name, o.status == "bss"), []).append(o)
         for group in groups.values():
             moved = out_of_order(group)
-            for o in sorted(group, key=lambda o: o.orig):
-                cat = category(o, moved)
+            group.sort(key=lambda o: o.orig)
+            for o in group:
+                cat = category(o, moved, o is group[-1])
                 if cat:
                     f.data.append((cat, o))
     return missing_data

@@ -7,7 +7,7 @@
 #include "mission/game.h"
 
 // GLOBAL: GAME 0x63d78c
-std::vector<C_public_physics *> C_public_physics::temporary_things;
+std::vector<C_public_physics *> C_public_physics::spawned_things;
 
 // FUNCTION: GAME 0x47c3a0
 C_public_physics::C_public_physics()
@@ -22,7 +22,7 @@ C_public_physics::~C_public_physics()
 }
 
 // The base's, then the frame kept (PS2's the same). The PC also counts the things that come into the game while it
-// runs: past MAX_TEMPORARY_THINGS the oldest is taken out of the game.
+// runs: past MAX_SPAWNED_THINGS the oldest is taken out of the game.
 // FUNCTION: GAME 0x47c3f0
 void C_public_physics::GameInit()
 {
@@ -32,21 +32,21 @@ void C_public_physics::GameInit()
     if (act_mission->game->initialized)
     {
         bool found = false;
-        for (int i = temporary_things.size(); i--;)
+        for (int i = spawned_things.size(); i--;)
         {
-            if (temporary_things[i] == this)
+            if (spawned_things[i] == this)
             {
                 found = true;
                 break;
             }
         }
         if (!found)
-            temporary_things.push_back(this);
-        if (temporary_things.size() > MAX_TEMPORARY_THINGS)
+            spawned_things.push_back(this);
+        if (spawned_things.size() > MAX_SPAWNED_THINGS)
         {
-            act_mission->game->InvalidateActor(temporary_things[0], false);
-            act_mission->game->RemoveTemporaryActor(temporary_things[0]);
-            temporary_things.erase(temporary_things.begin());
+            act_mission->game->InvalidateActor(spawned_things[0], false);
+            act_mission->game->RemoveTemporaryActor(spawned_things[0]);
+            spawned_things.erase(spawned_things.begin());
         }
     }
 }

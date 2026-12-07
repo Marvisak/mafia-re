@@ -3153,7 +3153,7 @@
 0x0059d500  100.00%   C_cutscene_recording::RecAddActor
 0x0059d740  100.00%   C_cutscene_recording::AddEntry
 0x0059da60  100.00%   C_cutscene_recording::AddActor
-0x0059dcd0  100.00%   C_cutscene_recording::RecLoad
+0x0059dcd0  100.00%*  C_cutscene_recording::RecLoad
 0x0059df40  100.00%   C_cutscene_recording::DetachActor
 0x0059dfb0  100.00%   C_cutscene_recording::AttachActor
 0x0059e020  100.00%   C_recorder::GetAnimEndTime
@@ -3399,7 +3399,7 @@
 0x005bc840  100.00%   std::copy(struct C_game::S_frame_placement *, struct C_game::S_frame_placement *, struct C_game::S_frame_placement *)
 0x005bc870  100.00%   std::copy(struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *, struct C_game::S_box_placement_temp *)
 0x005bc8d0  100.00%   std::copy(struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *, struct C_game::S_npc_kill_event *)
-0x005bc900  100.00%   std::copy(struct C_game::S_driver_man *, struct C_game::S_driver_man *, struct C_game::S_driver_man *)
+0x005bc900  100.00%   std::copy(struct g_collision::gcol_CurveSphereStruct *, struct g_collision::gcol_CurveSphereStruct *, struct g_collision::gcol_CurveSphereStruct *)
 0x005bc940  100.00%   std::_Construct(struct C_game::S_RoadBlock *, struct C_game::S_RoadBlock const &)
 0x005bc9e0  100.00%   std::_Construct(struct S_shoot *, struct S_shoot const &)
 0x005bca00  100.00%   std::_Construct(struct C_game::S_driver_man *, struct C_game::S_driver_man const &)
@@ -4545,7 +4545,7 @@
 0x0060f8a0  100.00%   $CRT_CPP_Initializer(371)
 0x0060f8b0  100.00%   $CRT_CPP_Initializer(372)
 0x0060f8c0  100.00%   S_unknown_15dc::S_unknown_15dc
-0x0060f8f0  91.78%    S_unknown_15dc::Init
+0x0060f8f0  100.00%   S_unknown_15dc::Init
 0x0060f9d0  100.00%   $CRT_CPP_Initializer(373)
 0x0060f9f0  100.00%   $E21(6)
 0x0060fa00  100.00%   $CRT_CPP_Initializer(374)

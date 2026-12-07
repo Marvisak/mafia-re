@@ -575,7 +575,8 @@ static S_vector ZeroSVector(0.0f, 0.0f, 0.0f);
 // 0x1009b2c0), though only 12 read theirs. VC6 puts one into an object only where the source references it, inline
 // functions nobody calls included, so the header has one every file sees: I3DGetIdentityMatrix (Insanity3D's name,
 // which has it out of line), never called. After the zero vector: its body before it would move the files' $Es (the
-// driver's one function late, tools/autopch.py). Every file's copy is annotated at the end of this header.
+// driver's one function late, tools/autopch.py). Every file's copy is annotated at the end of this header. Game.exe has
+// 5 copies (0x625388 to 0x625f30): its files have one only where their code reads it, so the accessor is the engine's.
 static const D3DMATRIX IdentityMatrixData = {
     1.0f, 0.0f, 0.0f, 0.0f,
     0.0f, 1.0f, 0.0f, 0.0f,
@@ -583,7 +584,9 @@ static const D3DMATRIX IdentityMatrixData = {
     0.0f, 0.0f, 0.0f, 1.0f,
 };
 #define IdentityMatrix (*(const S_matrix *)&IdentityMatrixData)
+#ifdef LS3DF_EXPORTS
 inline const S_matrix &I3DGetIdentityMatrix() { return IdentityMatrix; }
+#endif
 
 // The lit objects' (Construct). Defined after the zero vector, as inline code before it moves the files' $Es (see
 // ZeroSVector). Magnitude too, though the original's copy comes before Dot's and the lit object file's $E: defined

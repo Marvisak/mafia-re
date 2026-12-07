@@ -17,8 +17,7 @@ void DrawLines();
 // Forgets the frame's lines
 void ClearLines();
 
-// g_lines.cpp's copy of the engine header's identity matrix, which DrawLines passes, one of the original's five. Ours are
-// in every game file (the engine's headers give each one, docs/game-files.md), so reccmp pairs the name with our first
-// copy, not g_lines.cpp's: the push reads equal by name all the same.
+// g_lines.cpp's copy of the engine header's identity matrix, which DrawLines passes, the last of the original's five
+// (the others are annotated in zero_vector.h, in address order)
 // GLOBAL: GAME 0x625f30
 // IdentityMatrixData

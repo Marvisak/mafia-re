@@ -12,8 +12,7 @@ public:
     C_clock();
     // The hands turned on by the time
     virtual void AI(uint time);
-    // FUNCTION: GAME 0x56ae10
-    virtual ~C_clock() {}
+    virtual ~C_clock();
     // The hands: false without the hour's and the minute's
     virtual bool Init(I3D_frame *frm);
     // Inline: the vtable's copy (0x443860) is in another file's range and jumps to C_actor's (PS2 has a C_clock

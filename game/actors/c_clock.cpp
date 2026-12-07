@@ -1,7 +1,7 @@
 // The clocks (PS2 c_clock.cpp; the PC's file is the one at 0x56add0-0x56b17c, docs/game-files.md), which starts with
 // the constructor. Written so far: the constructor and Init, which C_mission::CreateActor and OpenBin call, the
-// destructor (c_clock.h), GameInit and GameDone, which C_game::Init and Done call, and AI (PS2's name), which turns
-// the hands: the whole file.
+// destructor, GameInit and GameDone, which C_game::Init and Done call, and AI (PS2's name), which turns the hands: the
+// whole file.
 
 #include "actors/c_clock.h"
 
@@ -9,6 +9,13 @@
 C_clock::C_clock()
 {
     type = ACTOR_CLOCK;
+}
+
+// Out of line, as the other actors' files have theirs: the original has it right after the constructor, where an
+// inline copy would come after the file's other functions (the precompiled headers' deferred copies)
+// FUNCTION: GAME 0x56ae10
+C_clock::~C_clock()
+{
 }
 
 // FUNCTION: GAME 0x56ae20

@@ -4,7 +4,7 @@
 
 // The public physics that came into the game while it runs that GameInit keeps; past this many the oldest is taken
 // out (PC only; the name is ours)
-#define MAX_TEMPORARY_THINGS 30
+#define MAX_SPAWNED_THINGS 30
 
 // The public physics (PS2 C_public_physics, C_public_physics.cpp), a physical thing without members of its own,
 // 0x38c bytes (PS2's 0x650): C_mission::CreateActor's for ACTOR_PUBLIC_PHYSICS, and the things C_human::FreeHand
@@ -54,8 +54,9 @@ public:
         uint u, I3D_frame *frm);
 
     // The things GameInit took into the game while it runs (temporary actors), the oldest first, which C_game::Init
-    // clears (PC only; the name is ours)
-    static std::vector<C_public_physics *> temporary_things;
+    // clears (PC only; the name is ours, one whose .bss bucket, 996, puts it after its destructor's guard, as the
+    // original has them)
+    static std::vector<C_public_physics *> spawned_things;
 };
 
 // SYNTHETIC: GAME 0x47c3c0

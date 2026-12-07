@@ -2323,7 +2323,9 @@ void C_cutscene_recording::AddActor(C_actor *actor)
 
 // RECLOAD: the records of a recording file for the actors RecAddActor named, by the records' name and the actor's type,
 // each a copy of its own (not in the data), then the names cleared and the cutscene played; false where the file
-// can't be read
+// can't be read. Equivalent: one load (mov ebx, [esp + 0x28]) comes an instruction early since the game's view of
+// I3D_visual lost GetInvMatrix's and GetRenderMatrix's bodies (they gave every game file an identity matrix copy);
+// with them it is identical, with their declarations alone not.
 // FUNCTION: GAME 0x59dcd0
 bool C_cutscene_recording::RecLoad(const char *name)
 {

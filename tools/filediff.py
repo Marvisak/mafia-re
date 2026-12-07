@@ -4,7 +4,9 @@ functions and data, and header fields.
 
 Pointers that differ only because their target moved count as equal. Base relocations say which
 fields are pointers (in an EXE without them, any differing dword whose target translates counts),
-and reccmp's matches say where each target ended up. reccmp works on the
+and reccmp's matches say where each target ended up; besides them, the float constants a csv gives
+only in the original pair by value, the EH data through the functions that use it and the initializer
+tables' entries through the initializers they point to. reccmp works on the
 vc6-pdb build, so its addresses are carried over to the byte-exact vc6 build by symbol name
 through the two map files.
 
@@ -192,6 +194,17 @@ def load_map(path: Path) -> dict[str, int]:
     return syms
 
 
+def load_map_objects(path: Path) -> dict[tuple[str, str], int]:
+    """Every symbol of a map by (name, object file): every file's own `$E20` and static functions, and a folded group's
+    names under the object whose copy the link kept."""
+    syms = {}
+    for line in open(path, encoding="latin-1"):
+        m = re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+(?:f\s+)?(?:i\s+)?(\S+)\s*$", line)
+        if m:
+            syms.setdefault((m.group(1), m.group(3)), int(m.group(2), 16))
+    return syms
+
+
 @dataclass
 class Obj:
     orig: int | None
@@ -240,14 +253,19 @@ class Contributions:
 
 
 def build_objects(compare: Compare, pdb_map: dict, ours_map: dict, orig: PE, ours: PE,
-                  contributions: Contributions) -> list[Obj]:
-    # recomp address in the vc6-pdb build -> address in the vc6 build, via the nearest symbol below; one of the same
-    # contribution where there is one, since the builds' layouts differ between contributions (the debug directory
-    # moves .rdata) and unnamed data (a header's static) starts some
-    pdb_by_addr = sorted((a, n) for n, a in pdb_map.items() if n in ours_map)
+                  contributions: Contributions, pdb_objects: dict, ours_objects: dict) -> list[Obj]:
+    # recomp address in the vc6-pdb build -> address in the vc6 build, via the nearest symbol below that both maps list
+    # for the same object file (the two links keep some folded groups' copies in different objects, so a name alone can
+    # stand at another place); one of the same contribution where there is one, since the builds' layouts differ
+    # between contributions (the debug directory moves .rdata) and unnamed data (a header's static) starts some
+    pdb_by_addr = sorted((a, key) for key, a in pdb_objects.items() if key in ours_objects)
     pdb_addrs = [a for a, _ in pdb_by_addr]
+    # a symbol itself goes by its name: a folded group's to the copy our link kept, wherever that is
+    exact = {a: n for n, a in pdb_map.items() if n in ours_map}
 
     def to_ours(addr: int) -> int:
+        if addr in exact:
+            return ours_map[exact[addr]]
         i = bisect.bisect_right(pdb_addrs, addr) - 1
         span = contributions.span(addr)
         if span is not None and (i < 0 or pdb_addrs[i] < span[0]) and i + 1 < len(pdb_addrs) \
@@ -255,8 +273,8 @@ def build_objects(compare: Compare, pdb_map: dict, ours_map: dict, orig: PE, our
             i += 1
         if i < 0:
             return addr
-        a, n = pdb_by_addr[i]
-        return ours_map[n] + addr - a
+        a, key = pdb_by_addr[i]
+        return ours_objects[key] + addr - a
 
     objs = {}
     floats = []  # (original address, size) of the float constants reccmp knows only in the original
@@ -311,6 +329,126 @@ def build_objects(compare: Compare, pdb_map: dict, ours_map: dict, orig: PE, our
             result.append(Obj(None, addr, name, "ours only", pdb_map.get(name)))
             matched_ours.add(addr)
     return result
+
+
+EH_MAGIC = 0x19930520  # VC6's FuncInfo.magicNumber
+
+
+class Pairer:
+    """Pairs objects reccmp doesn't know in the original with ours, merging with what is known on either side."""
+
+    def __init__(self, objs: list[Obj]):
+        self.objs = objs
+        self.by_orig = {o.orig: o for o in objs if o.orig is not None}
+        self.by_ours = {o.ours: o for o in objs if o.ours is not None}
+        self.dropped = set()
+
+    def add(self, a: int, b: int, kind: str, name: str) -> bool:
+        """Pair a with b unless either is paired already; False then."""
+        oa, ob = self.by_orig.get(a), self.by_ours.get(b)
+        if (oa is not None and oa.ours is not None) or (ob is not None and ob.orig is not None):
+            return False
+        if oa is not None:
+            oa.ours = b
+            if ob is not None:
+                oa.pdb = ob.pdb
+                self.dropped.add(id(ob))
+        elif ob is not None:
+            ob.orig = a
+            if ob.kind == "ours only":
+                ob.kind = kind
+            oa = ob
+        else:
+            oa = Obj(a, b, name, kind)
+            self.objs.append(oa)
+        self.by_orig[a] = self.by_ours[b] = oa
+        return True
+
+    def finish(self) -> None:
+        self.objs[:] = [o for o in self.objs if id(o) not in self.dropped]
+
+
+def u32_at(pe: PE, va: int) -> int | None:
+    data = pe.read(va, 4)
+    return struct.unpack("<I", data)[0] if data and len(data) == 4 else None
+
+
+def pair_initializer_tables(objs: list[Obj], orig: PE, ours: PE) -> None:
+    """The entries of the initializer tables (.CRT$XCU, .CRT$XI*) through the initializers they point to, which reccmp
+    pairs: entries have no name in the original, and filediff can't place ours where nothing in a table is paired."""
+    pairer = Pairer(objs)
+    named = {o.name: o for o in objs if o.orig is not None and o.ours is not None}
+    for first, last in (("___xc_a", "___xc_z"), ("___xi_a", "___xi_z")):
+        a, z = named.get(first), named.get(last)
+        if a is None or z is None:
+            continue
+        ours_entries = {}
+        for p in range(a.ours + 4, z.ours, 4):
+            ours_entries.setdefault(u32_at(ours, p), p)
+        for p in range(a.orig + 4, z.orig, 4):
+            target = pairer.by_orig.get(u32_at(orig, p))
+            if target is not None and target.ours in ours_entries:
+                pairer.add(p, ours_entries[target.ours], "data", f"initializer table entry ({target.name})")
+    pairer.finish()
+
+
+def pair_eh(objs: list[Obj], orig: PE, ours: PE) -> None:
+    """VC6's exception handling data has no names reccmp knows in the original: pair it through the functions that
+    use it. A paired function's prologue pushes its handler stub (`push -1; push handler`), the stub loads the
+    function's FuncInfo (`mov eax, funcinfo; jmp __CxxFrameHandler`), and the FuncInfo points to the unwind map, whose
+    entries point to the unwind funclets, and to the try block map, whose catch entries point to the type descriptors
+    and the catch funclets."""
+    pairer = Pairer(objs)
+    add = pairer.add
+
+    def in_section(pe: PE, va: int, executable: bool) -> bool:
+        s = pe.section_of(va)
+        return s is not None and bool(s.characteristics & 0x20000000) == executable
+
+    u32 = u32_at
+
+    for f in [o for o in objs if o.kind == "function" and o.orig is not None and o.ours is not None]:
+        a, b = orig.read(f.orig, 0x20), ours.read(f.ours, 0x20)
+        if not a or not b:
+            continue
+        k = a.find(b"\x6a\xff\x68")
+        if k < 0 or k > 0x10 or a[:k + 3] != b[:k + 3]:
+            continue
+        ha, hb = struct.unpack_from("<I", a, k + 3)[0], struct.unpack_from("<I", b, k + 3)[0]
+        if not (in_section(orig, ha, True) and in_section(ours, hb, True)):
+            continue
+        sa, sb = orig.read(ha, 10), ours.read(hb, 10)
+        if not sa or not sb or sa[0] != 0xB8 or sb[0] != 0xB8 or sa[5] != 0xE9 or sb[5] != 0xE9:
+            continue
+        add(ha, hb, "eh", f"__ehhandler${f.name}")
+        fa, fb = struct.unpack_from("<I", sa, 1)[0], struct.unpack_from("<I", sb, 1)[0]
+        if u32(orig, fa) != EH_MAGIC or u32(ours, fb) != EH_MAGIC:
+            continue
+        add(fa, fb, "eh", f"__ehfuncinfo${f.name}")
+        states, unwind_a, unwind_b = u32(orig, fa + 4), u32(orig, fa + 8), u32(ours, fb + 8)
+        if states and unwind_a and unwind_b:
+            add(unwind_a, unwind_b, "eh", f"__unwindtable${f.name}")
+            for i in range(states):
+                act_a, act_b = u32(orig, unwind_a + 8 * i + 4), u32(ours, unwind_b + 8 * i + 4)
+                if act_a and act_b and in_section(orig, act_a, True) and in_section(ours, act_b, True):
+                    add(act_a, act_b, "eh", f"__unwindfunclet${f.name}${i}")
+        tries, try_a, try_b = u32(orig, fa + 12), u32(orig, fa + 16), u32(ours, fb + 16)
+        if tries and try_a and try_b:
+            add(try_a, try_b, "eh", f"__tryblocktable${f.name}")
+            for i in range(tries):
+                n = u32(orig, try_a + 0x14 * i + 12)
+                arr_a, arr_b = u32(orig, try_a + 0x14 * i + 16), u32(ours, try_b + 0x14 * i + 16)
+                if not (n and arr_a and arr_b):
+                    continue
+                add(arr_a, arr_b, "eh", f"__catchsym${f.name}${i}")
+                for j in range(n):
+                    type_a, type_b = u32(orig, arr_a + 16 * j + 4), u32(ours, arr_b + 16 * j + 4)
+                    if type_a and type_b:
+                        add(type_a, type_b, "eh", f"type descriptor ({f.name})")
+                    h_a, h_b = u32(orig, arr_a + 16 * j + 12), u32(ours, arr_b + 16 * j + 12)
+                    if h_a and h_b and in_section(orig, h_a, True) and in_section(ours, h_b, True):
+                        add(h_a, h_b, "eh", f"__catch${f.name}${i}${j}")
+    pairer.finish()
 
 
 def infer_ours_only(objs: list[Obj], orig: PE, ours: PE) -> None:
@@ -482,7 +620,10 @@ def analyse(compare: Compare, target, orig: PE, ours: PE) -> tuple[list[Obj], Ca
     pdb_map = load_map(pdb_path.with_suffix(".map"))
     ours_map = load_map(ours.path.with_suffix(".map"))
     contributions = Contributions(Path(target.recompiled_pdb), PE(pdb_path))
-    objs = build_objects(compare, pdb_map, ours_map, orig, ours, contributions)
+    objs = build_objects(compare, pdb_map, ours_map, orig, ours, contributions,
+                         load_map_objects(pdb_path.with_suffix(".map")), load_map_objects(ours.path.with_suffix(".map")))
+    pair_eh(objs, orig, ours)
+    pair_initializer_tables(objs, orig, ours)
     infer_ours_only(objs, orig, ours)
     assign_extents(objs, orig, ours)
     pairs = sorted((o for o in objs if o.orig is not None and o.ours is not None), key=lambda o: o.orig)

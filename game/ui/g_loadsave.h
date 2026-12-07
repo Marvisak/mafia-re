@@ -735,7 +735,7 @@ struct S_garage_item
 // The saved games' vector's helpers, which SaveGameEnumFiles' inlined push_back and SaveGameCreate call: the
 // original's copies are folded ones in other files' ranges
 // TEMPLATE: GAME 0x5bc800
-// ?_Ucopy@?$vector@US_sound_play@C_game@@V?$allocator@US_sound_play@C_game@@@std@@@std@@IAEPAUS_sound_play@C_game@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@IAEPAUS_AXLE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x4d2a70
 // ?_Ufill@?$vector@US_EXHAUST@@V?$allocator@US_EXHAUST@@@std@@@std@@IAEXPAUS_EXHAUST@@IABU3@@Z

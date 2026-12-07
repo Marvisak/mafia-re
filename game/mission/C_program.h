@@ -886,4 +886,4 @@ void UnloadPatchFiles();
 // ?_Construct@std@@YIXPAUS_driver_man@C_game@@ABU23@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@Uraildummy@@V?$allocator@Uraildummy@@@std@@@std@@IAEXPAUraildummy@@IABU3@@Z
+// ?_Ufill@?$vector@UG_CameraPushPop@@V?$allocator@UG_CameraPushPop@@@std@@@std@@IAEXPAUG_CameraPushPop@@IABU3@@Z

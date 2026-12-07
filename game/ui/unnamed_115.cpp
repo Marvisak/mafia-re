@@ -6,11 +6,15 @@
 // same and a pull of -0.0001 along y. The file's name, the object's and the members' are ours, and what the class was
 // isn't known (PS2 has no such object). Its size is that to the next global (the text database, 0x6d8714). The
 // constructor and Init are out of line in the original, so they are defined outside the class here (VC6 expands a
-// function defined in its class), and after the object, whose initializers come before them.
+// function defined in its class), and after the object, whose initializers come before them. The entries' vectors are
+// the engine's S_vector, which Init clears through Zero(): written out member by member, VC6 walks the first loop's
+// entries from another member (entry + 4, the original's entry + 0x14).
 
 #include <string>
 
 #include <types.h>
+
+#include "I3D/I3d_math.h"
 
 float rnd();
 
@@ -22,18 +26,13 @@ float rnd();
 #define UNKNOWN_34_PLACE_Y 5.0f
 #define UNKNOWN_34_PULL_Y -0.0001f
 
-struct S_unknown_vec3
-{
-    float x, y, z;
-};
-
-// 0x34 bytes
+// 0x34 bytes (the members' names are guesses)
 struct S_unknown_34
 {
-    S_unknown_vec3 unknown_0;           // 0x0
-    S_unknown_vec3 unknown_c;           // 0xc
-    S_unknown_vec3 unknown_18;          // 0x18
-    S_unknown_vec3 unknown_24;          // 0x24
+    S_vector pos;                       // 0x0
+    S_vector prev_pos;                  // 0xc
+    S_vector unknown_18;                // 0x18
+    S_vector pull;                      // 0x24
     uchar flags;                        // 0x30
     uchar unknown_31[3];
 };
@@ -73,30 +72,21 @@ void S_unknown_15dc::Init()
     {
         if (!(entries[i].flags & UNKNOWN_34_FLAG_KEEP))
         {
-            entries[i].unknown_0.x = 0.0f;
-            entries[i].unknown_0.y = 0.0f;
-            entries[i].unknown_0.z = 0.0f;
-            entries[i].unknown_c.x = 0.0f;
-            entries[i].unknown_c.y = 0.0f;
-            entries[i].unknown_c.z = 0.0f;
-            entries[i].unknown_18.x = 0.0f;
-            entries[i].unknown_18.y = 0.0f;
-            entries[i].unknown_18.z = 0.0f;
-            entries[i].unknown_24.x = 0.0f;
-            entries[i].unknown_24.y = 0.0f;
-            entries[i].unknown_24.z = 0.0f;
+            entries[i].pos.Zero();
+            entries[i].prev_pos.Zero();
+            entries[i].unknown_18.Zero();
+            entries[i].pull.Zero();
         }
     }
     for (i = 0; i < count; i++)
     {
         if (!(entries[i].flags & UNKNOWN_34_FLAG_KEEP))
         {
-            entries[i].unknown_0.x = rnd();
-            entries[i].unknown_0.y = rnd() + UNKNOWN_34_PLACE_Y;
-            entries[i].unknown_0.z = rnd();
-            entries[i].unknown_c = entries[i].unknown_0;
-            S_unknown_vec3 pull = {0.0f, UNKNOWN_34_PULL_Y, 0.0f};
-            entries[i].unknown_24 = pull;
+            entries[i].pos.x = rnd();
+            entries[i].pos.y = rnd() + UNKNOWN_34_PLACE_Y;
+            entries[i].pos.z = rnd();
+            entries[i].prev_pos = entries[i].pos;
+            entries[i].pull = S_vector(0.0f, UNKNOWN_34_PULL_Y, 0.0f);
         }
     }
 }
