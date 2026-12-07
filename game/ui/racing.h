@@ -508,9 +508,9 @@ int __cdecl comparePos(const void *a, const void *b);
 // What the PC's racing menu and file 33 (the segments) use of racing.cpp: the car's segment from its id (PS2 name)
 uint GetSegmentIdFromCarIdG(uint car_id);
 
-// racing_loop.cpp's (PS2's Main.cpp's): the racing's menus (g_m_race.cpp), with CRacing created
+// multiloop.cpp's: the racing's menus (g_m_race.cpp), with CRacing created
 void ExecuteRacingMenu();
-// The racing's pieces (PS2 names; PlayMovie, StartPodiumCutscene and EndPodiumCutscene are the PC's own): the menu's
+// multiloop.cpp's pieces (PS2 names but StartPodiumCutscene and EndPodiumCutscene, the PC's own): the menu's
 // mission, the final movie, the podium's scene, the race's loop and the race with its menus
 void OpenMenuScene();
 void PlayMovie();

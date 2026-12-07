@@ -1,6 +1,6 @@
-// The bones the shots test against (PS2 C_ShotSkeleton, whose file sorts between g_menu.cpp and g_textdb.cpp on PS2;
-// the file's name is ours: the PC's file is the one at 0x5d6f80-0x5d767c, docs/game-files.md). The class is in
-// actors/C_ShotSkeleton.h, a member of C_human.
+// The bones the shots test against (PS2's file, which has C_ShotSkeleton's Init and TestCollision too, between
+// g_menu.cpp and g_textdb.cpp there; the PC's file is the one at 0x5d6f80-0x5d767c, docs/game-files.md). The class is
+// in actors/g_shot.h, a member of C_human.
 
 #include "actors/C_human.h"
 

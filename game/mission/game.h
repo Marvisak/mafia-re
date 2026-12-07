@@ -20,7 +20,7 @@
 class C_mission;
 class C_human;
 class C_car;
-class C_stone;
+class C_smoke_trail;
 class C_cartridge;
 class C_grenade;
 class C_don_ocas;
@@ -514,10 +514,10 @@ public:
     int next_sound_number;              // 0x30c
     int sounds_fading;                  // 0x310
     std::vector<C_fire *> fires;        // 0x314 (PS2 0x33c), Done deletes them
-    // The actors Init creates for the game from 2stone.i3d (PC only) and the cartridges' models, each with a count
-#define MAX_STONES 32                   // stones' size (the name is ours)
-    C_stone *stones[MAX_STONES];        // 0x324
-    int num_stones;                     // 0x3a4
+    // The actors Init creates for the game, the smoke trails (2stone.i3d) and the cartridges, each with a count
+#define MAX_SMOKE_TRAILS 32             // smoke_trails' size (the name is ours)
+    C_smoke_trail *smoke_trails[MAX_SMOKE_TRAILS]; // 0x324
+    int num_smoke_trails;               // 0x3a4
     C_cartridge *cartridges[100];       // 0x3a8, 2nabojnice.i3d
     int num_cartridges;                 // 0x538
     C_cartridge *cartridges_b[30];      // 0x53c, 2nabojniceb.i3d
@@ -654,10 +654,10 @@ public:
     // 0x3638, WEATHER_PREPAREBUFFER's count of the weather's particles, which Tick sets the weather to and clears, -1
     // once it has turned it off (the name is ours)
     int weather_buffer;
-    // What Init loads and DoneIntern releases once per mission (the textures, projectors, stones, cartridges, holes,
-    // the shots' sounds and lights, the sheet and the money; the names are ours): C_mission::Open sets intern_load and
-    // clears intern_loaded (PS2 0x1538 and 0x1539 the same), Init loads with the first and swaps them, DoneIntern
-    // releases with the second
+    // What Init loads and DoneIntern releases once per mission (the textures, projectors, smoke trails, cartridges,
+    // holes, the shots' sounds and lights, the sheet and the money; the names are ours): C_mission::Open sets
+    // intern_load and clears intern_loaded (PS2 0x1538 and 0x1539 the same), Init loads with the first and swaps them,
+    // DoneIntern releases with the second
     bool intern_load;                   // 0x363c
     bool intern_loaded;                 // 0x363d
     bool score_on;                      // 0x363e (PS2 ScoreSetOn's)
@@ -869,7 +869,7 @@ public:
     // at the centre), big takes the larger particle, smoke throws the smoke trails, sound is the sound table's
     void NewExplosion(C_actor *actor, S_vector &pos, float range, float power, bool damage, bool big, bool smoke,
         int sound);
-    // A piece thrown from an explosion at pos, one of the stones, at min_speed to max_speed (PS2 name; the parameters'
+    // A smoke trail thrown from an explosion at pos, at min_speed to max_speed (PS2 name; the parameters'
     // names are ours): NewExplosion's smoke trails
     void NewSmokeTrail(S_vector &pos, float min_speed, float max_speed);
     // A sound of the sound cache played at the frame (the vector by value, PS2's by reference): its number, which

@@ -2,7 +2,7 @@
 
 #include "actors/C_actor.h"
 #include "actors/C_animations.h"
-#include "actors/C_ShotSkeleton.h"
+#include "actors/g_shot.h"
 #include "actors/g_inventory.h"
 #include "tools.h"
 

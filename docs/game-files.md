@@ -25,6 +25,10 @@ columns and reports, file by file, what is left before the file matches the orig
   The PC's order as a whole isn't PS2's (`C_mission`, PS2's Mission.cpp, comes before `Main.cpp`, and the menus after
   it), but it is alphabetical in runs: the actors' constructors put PS2's files in order through files 3 to 48 and 78
   to 87. So a PC only file within a run gets a name that sorts between its neighbours'.
+- **PS2's files whole.** Every PS2 game file has a `__sinit_` (the math header's statics need one), so PS2's list is
+  complete, and `tools/ps2fn.py --file <name>` lists a PS2 file's functions. A PC file is PS2's where the functions
+  are (`multiloop.cpp`, `g_shot.cpp`, `C_smoke_trail.cpp`, which had names of ours before); one whose code no PS2
+  file has, or that holds nothing, keeps a name of ours.
 
 ## The map
 
@@ -72,7 +76,7 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 36 | `499090–499b3c` | 0xaac | `C_rmorf.cpp` | whole | `missions\%s\rmorf.bin`: the initializer of a global `C_rmorf` first |
 | 37 | `499b40–4a031c` | 0x67dc | `C_shvestky.cpp` | whole | the police, in PS2's order: constructor `499b40` first, `S_shvestky`'s destructor `49a120` after `GameDone`, `Tick` (PS2's `TestOverRed` and `CreateShvestkyTest` inline) with `I3d_math.h`'s `S_vector2` and `S_vector` copies after it (`49b7a0–49b853`), the road blocks' `CreateIris`, `CreateEnemy` and `CreateRoadBlock` (PC only) after `CreateCar`, `GetTempIris` (PC only) after `GetFreeEnemy`, `C_shvestky::AddNasrany` (PC only) before `S_shvestky`'s, `C_roads::GetPos`'s copy `4a02a0` last |
 | 38 | `4a0320–4aa2ac` | 0x9f8c | `C_sledovacka.cpp` | whole | the chases: constructor `4a0320` first |
-| 39 | `4aa2b0–4aa48c` | 0x1dc | `C_stone.cpp` (ours) | whole | the stones (PC only, a `C_bottle`): constructor `4aa2b0` (vtable `624c00`) first |
+| 39 | `4aa2b0–4aa48c` | 0x1dc | `C_smoke_trail.cpp` | whole | PS2's file, between C_sledovacka.cpp and C_trf_c.cpp as here: `C_smoke_trail` (actor type 0xf), a `C_bottle` that `C_game::NewSmokeTrail` throws up from an explosion (2stone.i3d on the PC), `AI` and `GameInit` as PS2's; constructor `4aa2b0` (vtable `624c00`) first |
 | 40 | `4aa490–4bc35c` | 0x11ecc | `C_trf_c.cpp` | whole | the traffic's `C_traffic_car`, in PS2's order: the initializers of six vectors (`v_elems_external`, `v_bridges`, `v_elems`, `v_elems_parking`, `v_car_corovacka`, `v_mafian`), constructor `4aa7a0` (vtable `624c98`), `S_ELEMENT`'s destructor `4ab900` after `DeactivateElem`, `ActivateElems` with `S_vector2::Intersection`'s copy `4af150` after it (`road_web.h`), `GetNewPosInfo`, `FindLastCrossing`, `AI`, then `PrepareNextDir`, `ClearBlocking` (inline: `DeactivateElem` inlines it, `AI` calls its copy) and `LockCrossing` (PS2 has the first two before `AI`), `S_ELEMENT`'s constructor `4b8000` after `GameInit`, the templates after `SaveGameLoad` (`4bc1c0`–`4bc32a`) |
 | 41 | `4bc360–4bd64c` | 0x12ec | `C_turnout.cpp` | whole | the rails' switches, in PS2's order: constructor `4bc360` (vtable `624d58`) first |
 | 42 | `4bd650–4d34ac` | 0x15e5c | `C_Vehicle.cpp` | whole | the vehicles' shared part, in PS2's order: `col_resp`'s empty initializer (BodyCollision's last hit, `4bd650`, first) and the tables' initializers (`v_tyre`, `v_materials`, `v_particle`, the sectors), constructor `4bd8f0` (vtable `624df0`), `Init` and `InitRest` (PC only, PS2's `Init` split in two), the axles, the lights, the destructor (PS2's `CloseVehicle`), the resets, `GameInit`, the tables, `InitCar`, the controls' setters, the forces and collisions, the seats' masses, the recordings' packed positions, the doors, the dynamic collisions, the sectors, `CalmVehicle`, the saved state, the frame enumerations' callbacks and the `SetCallback*` setters |
@@ -91,11 +95,11 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 55 | `538580–538c7c` | 0x6fc | `jp_ai_main.cpp`? | whole | only `AIManager`'s initializer, constructor and destructor |
 | 56 | `538c80–53e4ac` | 0x582c | `jp_ai_prislusnici.cpp`? | whole | the police's actions (`ai_police_action`) and their notice board (`ai_police_nastenka`), in PS2's order |
 | 57 | `53e4b0–53ef4c` | 0xa9c | `jp_ai_segments.cpp`? | whole | the AI's segments (`check_seg`, `check_seg_clusters`), in PS2's order |
-| 58 | `53ef50–53ef7c` | 0x2c | `unnamed_58.cpp` (ours) | whole | no code, only the marker: a file that includes `<string>` and has nothing else on the PC; nothing in the binary names it (between jp_ai_segments.cpp and Mission.cpp, where many PS2 files sort) |
+| 58 | `53ef50–53ef7c` | 0x2c | `unnamed_58.cpp` (ours) | whole | no code, only the marker: a file that includes `<string>` and has nothing else on the PC; nothing in the binary names it (between jp_ai_segments.cpp and Mission.cpp). PS2 has three files there: Load_progress.cpp and Main.cpp (90 and 91 here) and MemoryCard.cpp, its memory card functions (`MC_Process`, `MC_SaveData`, …), which would leave only the marker on the PC: one of 58 and 59 is likely MemoryCard.cpp |
 | 59 | `53ef80–53efac` | 0x2c | `unnamed_59.cpp` (ours) | whole | no code, only the marker: a file that includes `<string>` and has nothing else on the PC; nothing in the binary names it (as 58) |
 | 60 | `53efb0–54913c` | 0xa18c | `Mission.cpp`? | whole | `C_mission`: constructor `53f010`, `Open` (`5409d0`), `OpenBin` (`541030`) |
-| 61 | `549140–549e9c` | 0xd5c | `racing_loop.cpp` (ours) | whole | `RunRacing` (`5493d0`), `ExecuteRacingMenu` (`549b80`) and mission 6's race (`RacingMisse06`, `RacingMisse06ExecuteLoop`), with helpers: PS2 has the four in its Main.cpp, after `GameLoopSingle1`; the PC split them into a file of their own, after Mission.cpp |
-| 62 | `549ea0–549ecc` | 0x2c | `unnamed_62.cpp` (ours) | whole | no code, only the marker: a file that includes `<string>` and has nothing else on the PC; nothing in the binary names it (between 61 and pathweb.cpp; 62 to 66 are five of them in a row) |
+| 61 | `549140–549e9c` | 0xd5c | `multiloop.cpp` | whole | PS2's file, between Mission.cpp and pathweb.cpp as here, its seven functions in PS2's order: `OpenMenuScene` (`549140`) first, `PlayMovie` (PS2's takes a bool, which of two videos), `GameLoopSingle1` (`5493d0`), `RunRacing` (`549920`), `ExecuteRacingMenu` (`549b80`) and mission 6's race (`RacingMisse06`, `RacingMisse06ExecuteLoop`); the PC's own `StartPodiumCutscene` and `EndPodiumCutscene` after `PlayMovie` |
+| 62 | `549ea0–549ecc` | 0x2c | `unnamed_62.cpp` (ours) | whole | no code, only the marker: a file that includes `<string>` and has nothing else on the PC; nothing in the binary names it (between multiloop.cpp and pathweb.cpp, where no PS2 file sorts; 62 to 66 are five of them in a row) |
 | 63 | `549ed0–549efc` | 0x2c | `unnamed_63.cpp` (ours) | whole | no code, only the marker: a file that includes `<string>` and has nothing else on the PC; nothing in the binary names it (as 62) |
 | 64 | `549f00–549f2c` | 0x2c | `unnamed_64.cpp` (ours) | whole | no code, only the marker: a file that includes `<string>` and has nothing else on the PC; nothing in the binary names it (as 62) |
 | 65 | `549f30–549f5c` | 0x2c | `unnamed_65.cpp` (ours) | whole | no code, only the marker: a file that includes `<string>` and has nothing else on the PC; nothing in the binary names it (as 62) |
@@ -132,13 +136,13 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 | 96 | `5cafb0–5d58fc` | 0xa94c | `g_c_sph.cpp` | whole | PS2's file: `g_collision`'s sphere tests in PS2's order, `SphereInDynamics` first (PS2's `SphereInAACapsule` missing, the PC's sliding test after `_TestSphereB`) |
 | 97 | `5d5900–5d6e4c` | 0x154c | `g_colls.cpp` | whole | the tests' wrappers: PS2's g_colls.cpp has exactly this range's functions |
 | 98 | `5d6e50–5d6f7c` | 0x12c | `g_lines.cpp` (ours) | whole | the lines drawn over each frame (PC only) |
-| 99 | `5d6f80–5d767c` | 0x6fc | `C_ShotSkeleton.cpp` (ours) | whole | `C_ShotSkeleton`, the bones the shots test against (PS2's class) |
+| 99 | `5d6f80–5d767c` | 0x6fc | `g_shot.cpp` | whole | `C_ShotSkeleton`, the bones the shots test against: PS2's g_shot.cpp has its `Init` and `TestCollision` and nothing else. After g_lines.cpp as the names sort, the end of a run (g_m_carc.cpp starts the next) |
 | 100 | `5d7680–5d87dc` | 0x115c | `g_m_carc.cpp` | whole | `GM_Carcyclopedia`, the car encyclopedia |
 | 101 | `5d87e0–5dd65c` | 0x4e7c | `g_m_comps.cpp` | whole | the menus' components: the factories of 29 classes first |
 | 102 | `5dd660–5dfdac` | 0x274c | `g_m_comps2.cpp`? | whole | more components (the combo box, the list box, the scroll bar, the text input) |
 | 103 | `5dfdb0–5e063c` | 0x88c | `g_m_compsm.cpp`? | whole | the PC's grid component |
 | 104 | `5e0640–5e48ec` | 0x42ac | `g_m_func.cpp` | whole | the game's menus, from the main menu's quit question (`5e0640`) |
-| 105 | `5e48f0–5e491c` | 0x2c | `g_m_psx.cpp`? | whole | no code, only the marker: PS2's g_m_psx.cpp (the PlayStation's memory card and controller menus, compiled out of the PC's build) or g_m_garage.cpp, the two PS2 files that sort between g_m_func.cpp and g_m_race.cpp; the code doesn't settle which |
+| 105 | `5e48f0–5e491c` | 0x2c | `g_m_psx.cpp`? | whole | no code, only the marker: PS2's g_m_psx.cpp (the PlayStation's memory card and controller menus, compiled out of the PC's build) or g_m_garage.cpp, the two PS2 files that sort between g_m_func.cpp and g_m_race.cpp; the code doesn't settle which. g_m_psx.cpp is likelier: PS2 lists it among its files, where g_m_garage.cpp is one of those it adds at the end of its list, with the garage menus the PC has in g_m_func.cpp |
 | 106 | `5e4920–5e84bc` | 0x3b9c | `g_m_race.cpp` | whole | the racing menus, PS2's g_m_race.cpp in PS2's order (its first function is `GM_Racing::OnClick` too), and the PC's own `GM_SelectChampCarManufacturer` ("selectchampcarmanufacturer"); the classes in g_m_race.h |
 | 107 | `5e84c0–5e8d0c` | 0x84c | `g_m_start.cpp` | whole | the profiles' menu, `GM_ProfileSelect` |
 | 108 | `5e8d10–5ece6c` | 0x415c | `g_menu.cpp` | whole | `GM_Menu`: `menuScreenScale`'s initializer first |
@@ -155,7 +159,10 @@ blank nothing. *Evidence*: what identifies the file; *first* means the range sta
 
 - **Unnamed ranges.** The second file without a marker, and the names of the files of the ranges that hold nothing
   (29, 49, 58, 59, 62 to 66, 81, 105: only the marker) or a global object nothing reads (71, 114, 115); no PS2 file
-  name settles them but 34's and, between two, 105's.
+  name settles them but 34's and, between two, 105's. PS2's files not placed here are its own (MemoryCard.cpp,
+  g_m_psx.cpp, g_vid.cpp) or have their code in other files on the PC (g_inventory.cpp and g_garage.cpp in
+  g_loadsave.cpp, g_m_garage.cpp in g_m_func.cpp), besides C_ParticleManager.cpp (25's place), _m_cache_ex.cpp and
+  g_c_convex.cpp: of the empty ranges only 49 (where the `g_` names sort), 58, 59 and 105 have such a name to take.
 - **`.bss` under `/Yu`.** The uninitialized globals of `g_indicators.cpp` and of the menu components' factories
   (files 101 and 102) lie in the reverse of their definition order. That is what another file's precompiled header
   (`/Yu`) gives, where ours are compiled with `/YX` and laid out by VC6's hash. Which file's header they used, and

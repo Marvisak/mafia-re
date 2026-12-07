@@ -26,7 +26,7 @@
 // (PS2 name), which GameInit computes. PS2 defines the globals in this order: the original's .bss has them in the
 // exact reverse, the order of another file's precompiled header (/Yu), where ours follows the names' buckets.
 // GLOBAL: GAME 0x647060
-S_parnik_node uzly[PARNIK_ROUTES][PARNIK_NODES];
+G_ParnikUzel uzly[PARNIK_ROUTES][PARNIK_NODES];
 // GLOBAL: GAME 0x646ff0
 float uzlyDist[PARNIK_ROUTES][PARNIK_NODES];
 // GLOBAL: GAME 0x646fa8

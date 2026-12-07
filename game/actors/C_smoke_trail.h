@@ -2,14 +2,14 @@
 
 #include "actors/C_bottle.h"
 
-// The stones (PC only; the names are ours), ACTOR_STONE, 0x138 bytes: a bottle's physics. C_game::Init creates the game's
-// from 2stone.i3d.
+// The smoke trails (PS2's class), ACTOR_SMOKE_TRAIL, 0x138 bytes: a bottle's physics. C_game::Init creates the game's
+// from 2stone.i3d, and C_game::NewSmokeTrail throws one up from an explosion.
 // VTABLE: GAME 0x624c00
-class C_stone : public C_bottle
+class C_smoke_trail : public C_bottle
 {
 public:
-    C_stone();
-    virtual ~C_stone();
+    C_smoke_trail();
+    virtual ~C_smoke_trail();
     // The vtable's other overrides (the slots' names are C_actor's), but the linker's folded constant functions and
     // those that only call the base's
     virtual void AI(uint time);
@@ -45,4 +45,4 @@ public:
 };
 
 // SYNTHETIC: GAME 0x4aa2e0
-// C_stone::`scalar deleting destructor'
+// C_smoke_trail::`scalar deleting destructor'

@@ -36,7 +36,7 @@ struct S_shot_bone {
 // The bones (the name is ours)
 #define SHOT_BONE_COUNT 10
 
-// The bones the shots test against (PS2 C_ShotSkeleton; the name of its file isn't known, PC 0x5d6f80-0x5d767c), a
+// The bones the shots test against (PS2 C_ShotSkeleton, g_shot.cpp's on PS2 and the PC, 0x5d6f80-0x5d767c), a
 // member of C_human, 0x130 bytes
 class C_ShotSkeleton
 {

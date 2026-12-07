@@ -1,5 +1,5 @@
-// The racing's game loop and menu (PC only, the name is ours; PS2 has RunRacing, ExecuteRacingMenu and mission 6's
-// race in its Main.cpp, after GameLoopSingle1; the PC's file is the one at 0x549140-0x549e9c, docs/game-files.md):
+// The racing's game loop and menu (PS2's file, between Mission.cpp and pathweb.cpp as here, its functions in PS2's
+// order with the podium's two added; the PC's file is the one at 0x549140-0x549e9c, docs/game-files.md):
 // ExecuteRacingMenu runs the racing's menus (g_m_race.cpp) and RunRacing the races they choose, GameLoopSingle1 a race
 // until its menu ends it, with the podium's cutscene after a race; RacingMisse06 and RacingMisse06ExecuteLoop run the
 // race of mission 6, which its script starts. Written whole.
@@ -34,7 +34,7 @@ static inline void SetFPUControl(ushort control)
     __asm fldcw control
 }
 
-// The racing's menu scene (PS2 name, Main.cpp's): the mission "00menu", which the racing's menus are drawn over
+// The racing's menu scene (PS2 name): the mission "00menu", which the racing's menus are drawn over
 // FUNCTION: GAME 0x549140
 void OpenMenuScene()
 {
@@ -43,8 +43,8 @@ void OpenMenuScene()
     act_mission->game->Init();
 }
 
-// The championship's final movie (PS2 name, PS2 plays a video: the PC runs the mission "fmvchamp" with its own game
-// loop, without the racing, which it puts back after it)
+// The championship's final movie (PS2 name; PS2's PlayMovie(bool) plays one of two videos: the PC runs the mission
+// "fmvchamp" with its own game loop, without the racing, which it puts back after it)
 // FUNCTION: GAME 0x549170
 void PlayMovie()
 {
@@ -108,7 +108,7 @@ void EndPodiumCutscene()
     SetRecordPlaying(false);
 }
 
-// The race's loop (PS2 name, Main.cpp's), as GameLoopSingle's with the racing's changes: the timer first, the car's
+// The race's loop (PS2 name), as GameLoopSingle's with the racing's changes: the timer first, the car's
 // replacement on its key, the end of the race (the championship's results, the podium and its scene, the movie after
 // the last circuit) and the racing's menu on Escape, which ends or restarts the race.
 // FUNCTION: GAME 0x5493d0
@@ -243,7 +243,7 @@ void GameLoopSingle1()
     }
 }
 
-// The race (PS2 name, Main.cpp's): opens the circuit's mission (mirrored if the race is), runs the race with its loop
+// The race (PS2 name): opens the circuit's mission (mirrored if the race is), runs the race with its loop
 // until it is not to be repeated, and opens the menu it ends in, which the racing menu runs; result is what the menu
 // returns while it runs (0x100001 for none)
 // FUNCTION: GAME 0x549920
@@ -321,7 +321,7 @@ GM_Menu *RunRacing(uint &result)
     return NULL;
 }
 
-// The racing's menu (PS2 name, Main.cpp's): the racing's main menu with CRacing created, whose choices run a race of
+// The racing's menu (PS2 name): the racing's main menu with CRacing created, whose choices run a race of
 // that mode (RunRacing opens the menu it ends in) or the replay of the best one, until the player leaves
 // FUNCTION: GAME 0x549b80
 void ExecuteRacingMenu()
@@ -366,7 +366,7 @@ void ExecuteRacingMenu()
     }
 }
 
-// The race of mission 6 (PS2 name, Main.cpp's): creates the racing the mission's script asks for, a race on the
+// The race of mission 6 (PS2 name): creates the racing the mission's script asks for, a race on the
 // circuit of that number with that many laps and opponents, and the player's car (the parameters' names are ours)
 // FUNCTION: GAME 0x549d00
 void RacingMisse06(uint laps, uint opponents, uint circuit, uint car_id)
@@ -390,7 +390,7 @@ void RacingMisse06(uint laps, uint opponents, uint circuit, uint car_id)
     }
 }
 
-// The race of mission 6's frame (PS2 name, Main.cpp's): runs the race, and gives the script its result, 1 for a win
+// The race of mission 6's frame (PS2 name): runs the race, and gives the script its result, 1 for a win
 // and 2 for a race not finished, otherwise 0; 3 where there is no race
 // FUNCTION: GAME 0x549e20
 uint RacingMisse06ExecuteLoop()

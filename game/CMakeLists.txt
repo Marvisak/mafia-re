@@ -53,7 +53,7 @@ add_executable(game WIN32
     mission/C_rmorf.cpp
     ai/C_shvestky.cpp
     ai/C_sledovacka.cpp
-    actors/C_stone.cpp
+    actors/C_smoke_trail.cpp
     vehicles/C_trf_c.cpp
     vehicles/C_turnout.cpp
     vehicles/C_Vehicle.cpp
@@ -75,7 +75,7 @@ add_executable(game WIN32
     mission/unnamed_58.cpp
     mission/unnamed_59.cpp
     mission/Mission.cpp
-    ui/racing_loop.cpp
+    ui/multiloop.cpp
     ui/unnamed_62.cpp
     ui/unnamed_63.cpp
     ui/unnamed_64.cpp
@@ -113,7 +113,7 @@ add_executable(game WIN32
     collision/g_c_sph.cpp
     collision/g_colls.cpp
     g_lines.cpp
-    actors/C_ShotSkeleton.cpp
+    actors/g_shot.cpp
     ui/g_m_carc.cpp
     ui/g_m_comps.cpp
     ui/g_m_comps2.cpp

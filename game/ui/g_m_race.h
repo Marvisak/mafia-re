@@ -28,7 +28,7 @@ class C_champ_circuit;
 
 // The racing menus (PS2 g_m_race.cpp, the PC's file at 0x5e4920-0x5e84bc, docs/game-files.md), in PS2's order, and
 // the PC's own GM_SelectChampCarManufacturer. Each menu's OnBeforeCreate is inline, its copy after the first function
-// that constructs the menu (racing_loop.cpp's, this file's, g_m_func.cpp's or racing.cpp's). The ones that clear
+// that constructs the menu (multiloop.cpp's, this file's, g_m_func.cpp's or racing.cpp's). The ones that clear
 // MENUF_DRAW_PARENT draw without the menu under them. The members are placeholders by offset until the code shows
 // them; the sizes are the original's (the constructors' `new`).
 

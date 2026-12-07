@@ -31,7 +31,7 @@ struct tDynamicCollObject;
 #define ACTOR_UNKNOWN_B 0xb
 #define ACTOR_TRAFFIC_CAR 0xc
 #define ACTOR_GRENADE 0xe               // PS2 C_grenade's constructor; C_human::MovementIntern pushes it as a bottle
-#define ACTOR_STONE 0xf                 // PC only, C_game::Init's 2stone.i3d
+#define ACTOR_SMOKE_TRAIL 0xf           // PS2 C_smoke_trail's constructor; C_game::Init's 2stone.i3d
 #define ACTOR_CARTRIDGE 0x10            // C_game::Init's cartridges
 #define ACTOR_TRAFFIC_GENERATOR 0x12
 #define ACTOR_DROP_OUT 0x11             // PS2 C_DropOut's constructor, a C_PhThing's (TickShoot takes its material)
@@ -480,12 +480,12 @@ public:
 // ?IsPossibleColl@C_actor@@UAE_NPAV1@US_vector@@1MAAMPAPAV1@@Z
 
 // SYNTHETIC: GAME 0x4aa450
-// ?Collision@C_stone@@UAE_NPAVC_actor@@ABUS_vector@@11MPAVI3D_frame@@@Z
+// ?Collision@C_smoke_trail@@UAE_NPAVC_actor@@ABUS_vector@@11MPAVI3D_frame@@@Z
 
 // The derived classes' constant overrides the linker folded the same way: Hit's return of false, returns of true (in
 // the class and out of line, one argument) and of 0 (out of line, none)
 // SYNTHETIC: GAME 0x4bd260
-// ?Hit@C_stone@@UAE_NHABUS_vector@@00MPAVC_actor@@IPAVI3D_frame@@@Z
+// ?Hit@C_smoke_trail@@UAE_NHABUS_vector@@00MPAVC_actor@@IPAVI3D_frame@@@Z
 
 // SYNTHETIC: GAME 0x4aa440
 // ?LoadData@C_wagon@@UAE_NPAVC_chunk@@@Z
@@ -494,7 +494,7 @@ public:
 // ?SaveData@C_actor@@UAE_NPAVC_chunk@@@Z
 
 // SYNTHETIC: GAME 0x4aa430
-// ?SaveGameGetSize@C_stone@@UAEHXZ
+// ?SaveGameGetSize@C_smoke_trail@@UAEHXZ
 
 // GetActFlags's and GetFrameActor's copies, folded with g_indicators.cpp's vectors' begin and end: by name, after the
 // copy our linker keeps (foldfix)

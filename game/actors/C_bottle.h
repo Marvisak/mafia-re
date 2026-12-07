@@ -28,7 +28,7 @@ struct S_bottle_savegame
 #define BOTTLE_SAVEGAME_VERSION 1
 
 // The bottles (PS2 C_bottle, C_bottle.cpp), 0x138 bytes (PS2's 0x190): a thrown object's physics, which the cartridge
-// cases and the stones take over. C_mission::CreateActor creates one for ACTOR_BOTTLE.
+// cases and the smoke trails take over. C_mission::CreateActor creates one for ACTOR_BOTTLE.
 // VTABLE: GAME 0x6233f0
 class C_bottle : public C_actor
 {
@@ -70,9 +70,9 @@ public:
     S_vector move_dir;                  // 0x70
     float speed;                        // 0x7c
     float fall_speed;                   // 0x80
-    // 0x84, true from GameInit (the cartridges' and the stones' clear it): AI sets the actor's state where it stops,
-    // ACTSTATE_INACTIVE at rest and ACTSTATE_NONE for the fast fall, and clears moving where it isn't set (the name is a
-    // guess)
+    // 0x84, true from GameInit (the cartridges' and the smoke trails' clear it): AI sets the actor's state where it
+    // stops, ACTSTATE_INACTIVE at rest and ACTSTATE_NONE for the fast fall, and clears moving where it isn't set (the
+    // name is a guess)
     bool set_states;
     // 0x88, the share of the speed a bounce keeps, .4 from GameInit (the shotgun shells' .2; the name is ours)
     float bounce;
@@ -81,16 +81,16 @@ public:
     S_vector hit_normal;
     // 0x98, the axis AI turns the bottle about, at its speed: random from GameInit, Collision and Hit (the name is ours)
     S_vector rot_axis;
-    // 0xa4, GameInit's from the frame's bounding box (the cartridges' and the stones' .1), which scales the step AI
-    // tests for collisions (the name is a guess)
+    // 0xa4, GameInit's from the frame's bounding box (the cartridges' and the smoke trails' .1), which scales the step
+    // AI tests for collisions (the name is a guess)
     float radius;
-    // 0xa8, the frame's up axis in the world from GameInit, (0, 1, 0) for the cartridges and the stones, which AI turns
-    // with dir and Update makes the frame's (the name is a guess)
+    // 0xa8, the frame's up axis in the world from GameInit, (0, 1, 0) for the cartridges and the smoke trails, which AI
+    // turns with dir and Update makes the frame's (the name is a guess)
     S_vector axis;
     // Its constructor clears it before the vtable is stored (PS2's 0x60 bytes at 0x100)
     tDynamicCollObject coll;            // 0xb4 (the name is ours)
-    // 0xfc, true from the constructor (the cartridges' and stones' clear it): GameInit fills coll and DynInserts it
-    // only where it is set, Update moves it and GameDone DynErases it (the name is ours)
+    // 0xfc, true from the constructor (the cartridges' and smoke trails' clear it): GameInit fills coll and DynInserts
+    // it only where it is set, Update moves it and GameDone DynErases it (the name is ours)
     bool use_coll;
     // AI's collision test of each step (the names are ours): the hits so far (the cartridges stop after 15), whether
     // the last test hit, and the material it hit

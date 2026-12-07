@@ -35,7 +35,7 @@
 #include "actors/C_human.h"
 #include "actors/C_player.h"
 #include "actors/C_public_physics.h"
-#include "actors/C_stone.h"
+#include "actors/C_smoke_trail.h"
 #include "ai/C_person_traffic.h"
 #include "ai/jp_ai_entity.h"
 #include "ai/jp_ai_main.h"
@@ -724,9 +724,9 @@ bool C_game::Init()
         }
         _show_progress_(.78f);
 
-        // The stones
-        num_stones = 0;
-        memset(stones, 0, sizeof(stones));
+        // The smoke trails
+        num_smoke_trails = 0;
+        memset(smoke_trails, 0, sizeof(smoke_trails));
         if (anim_preload)
         {
             I3D_model *mod = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
@@ -745,15 +745,15 @@ bool C_game::Init()
                             if (!obj)
                                 continue;
                             obj->Duplicate(vis);
-                            C_stone *stone = new C_stone;
-                            if (stone->Init(obj))
+                            C_smoke_trail *trail = new C_smoke_trail;
+                            if (trail->Init(obj))
                             {
                                 obj->SetOn(false);
-                                stone->GameInit();
-                                stones[i] = stone;
+                                trail->GameInit();
+                                smoke_trails[i] = trail;
                             }
                             else
-                                stone->Release();
+                                trail->Release();
                         }
                     }
                 }
@@ -1491,10 +1491,10 @@ void C_game::DoneIntern()
     }
     for (i = 0; i < 32; i++)
     {
-        if (stones[i])
+        if (smoke_trails[i])
         {
-            stones[i]->GameDone();
-            stones[i]->Release();
+            smoke_trails[i]->GameDone();
+            smoke_trails[i]->Release();
         }
     }
     for (i = 0; i < 100; i++)
@@ -3291,17 +3291,17 @@ static void _explosion(C_actor *act, float dist2, C_actor *exploder, S_vector &p
     act->Hit(HIT_EXPLOSION, dir, pos, pos, f * power, NULL, 0, NULL);
 }
 
-// A piece thrown from an explosion at pos (PS2 name; NewExplosion's smoke trails): the game's next stone (num_stones,
+// A smoke trail thrown from an explosion at pos (PS2 name; NewExplosion's): the game's next one (num_smoke_trails,
 // 2stone.i3d) unless it flies already, thrown upwards in a random direction at a random speed from min_speed to
 // max_speed, as a temporary actor with a reference more on it and its frame
 // FUNCTION: GAME 0x5ab8f0
 void C_game::NewSmokeTrail(S_vector &pos, float min_speed, float max_speed)
 {
-    if (!stones[num_stones])
+    if (!smoke_trails[num_smoke_trails])
         return;
     for (int i = temporary_actors.size(); i--;)
     {
-        if (temporary_actors[i] == stones[num_stones])
+        if (temporary_actors[i] == smoke_trails[num_smoke_trails])
             return;
     }
     S_vector dir(rnd() * 2.0f - 1.0f, rnd() + .3f, rnd() * 2.0f - 1.0f);
@@ -3309,14 +3309,14 @@ void C_game::NewSmokeTrail(S_vector &pos, float min_speed, float max_speed)
         dir.y += .4f;
     dir.Normalize();
     dir *= rnd() * (max_speed - min_speed) + min_speed;
-    AddTemporaryActor(stones[num_stones]);
-    stones[num_stones]->ref++;
-    stones[num_stones]->frame->m_RefCount++;
-    stones[num_stones]->frame->SetOn(true);
-    stones[num_stones]->SetPos(pos);
-    stones[num_stones]->AbsoluteImpulse(dir);
-    if (++num_stones >= MAX_STONES)
-        num_stones = 0;
+    AddTemporaryActor(smoke_trails[num_smoke_trails]);
+    smoke_trails[num_smoke_trails]->ref++;
+    smoke_trails[num_smoke_trails]->frame->m_RefCount++;
+    smoke_trails[num_smoke_trails]->frame->SetOn(true);
+    smoke_trails[num_smoke_trails]->SetPos(pos);
+    smoke_trails[num_smoke_trails]->AbsoluteImpulse(dir);
+    if (++num_smoke_trails >= MAX_SMOKE_TRAILS)
+        num_smoke_trails = 0;
 }
 
 // count small fires around pos, with the particles at High (PS2 name): each where a line from half a random direction

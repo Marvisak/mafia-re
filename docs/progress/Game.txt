@@ -1428,13 +1428,13 @@
 0x004aa250  100.00%   std::copy(struct S_car_node *, struct S_car_node *, struct S_car_node *)
 0x004aa280  100.00%   $CRT_CPP_Initializer(82)
 0x004aa2a0  100.00%   $E55
-0x004aa2b0  100.00%   C_stone::C_stone
-0x004aa2e0  100.00%   C_stone::`scalar deleting destructor'
-0x004aa300  100.00%   C_stone::~C_stone
-0x004aa310  100.00%   C_stone::AI
-0x004aa380  100.00%   C_stone::Update
-0x004aa3a0  100.00%   C_stone::GameInit
-0x004aa400  100.00%   C_stone::GameDone
+0x004aa2b0  100.00%   C_smoke_trail::C_smoke_trail
+0x004aa2e0  100.00%   C_smoke_trail::`scalar deleting destructor'
+0x004aa300  100.00%   C_smoke_trail::~C_smoke_trail
+0x004aa310  100.00%   C_smoke_trail::AI
+0x004aa380  100.00%   C_smoke_trail::Update
+0x004aa3a0  100.00%   C_smoke_trail::GameInit
+0x004aa400  100.00%   C_smoke_trail::GameDone
 0x004aa430  100.00%   C_cartridge::SaveGameGetSize
 0x004aa440  100.00%   C_cartridge::SaveGameLoad
 0x004aa450  100.00%   C_actor::Collision
@@ -4598,7 +4598,7 @@
 0x00624990  100.00%   vtable C_pumper::`vftable'
 0x00624a70  100.00%   vtable C_railway::`vftable'
 0x00624b50  100.00%   vtable C_rmorf::`vftable'
-0x00624c00  100.00%   vtable C_stone::`vftable'
+0x00624c00  100.00%   vtable C_smoke_trail::`vftable'
 0x00624c98  100.00%   vtable C_traffic_car::`vftable'
 0x00624d58  100.00%   vtable C_turnout::`vftable'
 0x00624df0  100.00%   vtable C_Vehicle::`vftable'

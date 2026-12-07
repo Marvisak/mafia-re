@@ -26,7 +26,7 @@ C_cartridge::~C_cartridge()
 {
 }
 
-// The linker folded it with C_stone's, the same code
+// The linker folded it with C_smoke_trail's, the same code
 // FUNCTION: GAME 0x430830 FOLDED
 bool C_cartridge::Init(I3D_frame *frm)
 {

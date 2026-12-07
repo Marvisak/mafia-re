@@ -22,8 +22,8 @@ struct tDynamicCollObject;
 // The steamships, two (parnik; the name is ours)
 #define PARNIKS 2
 
-// A node of a steamship's route (the names are ours), 0x18 bytes, tables\parnik.def's (C_bridge::LoadData)
-struct S_parnik_node
+// A node of a steamship's route (PS2 name, Czech; the members' names are ours), 0x18 bytes (PS2's 0x20), parnik.def's
+struct G_ParnikUzel
 {
     S_vector pos;                       // 0x0
     S_vector dir;                       // 0xc

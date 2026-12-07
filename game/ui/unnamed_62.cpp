@@ -1,4 +1,4 @@
-// An empty file of the original (the PC's file is the one at 0x549ea0-0x549ecc, docs/game-files.md, between racing_loop.cpp's and pathweb.cpp's files in
+// An empty file of the original (the PC's file is the one at 0x549ea0-0x549ecc, docs/game-files.md, between multiloop.cpp's and pathweb.cpp's files in
 // the link order): it includes <string> and nothing else of it is left, so its only code is the initializer of
 // std::ctype<unsigned short>::id that ends every game file (0x6d8a48's guard, then the atexit of 0x404990). Nothing
 // in the binary names it: the file's name is ours, and what was in it (a header's classes, code compiled out of
