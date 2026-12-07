@@ -124,7 +124,7 @@ public:
 // ?_Ufill@?$vector@UI3D_triface@@V?$allocator@UI3D_triface@@@std@@@std@@IAEXPAUI3D_triface@@IABU3@@Z
 
 // TEMPLATE: GAME 0x564820
-// ?_Construct@std@@YIXPAUI3D_vertex@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_LIGHT@@ABU2@@Z
 
 // TEMPLATE: GAME 0x564840
 // ?_Construct@std@@YIXPAUI3D_triface@@ABU2@@Z

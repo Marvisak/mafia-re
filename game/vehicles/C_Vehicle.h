@@ -2029,10 +2029,10 @@ public:
 // ?insert@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QAEXPAUS_SRFC@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e140
-// ?size@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2010
-// ?size@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
 // ?_Ufill@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEXPAUS_SRFC@@IABU3@@Z
@@ -2053,7 +2053,7 @@ public:
 // ?insert@?$vector@US_COLBODY_HEAD@@V?$allocator@US_COLBODY_HEAD@@@std@@@std@@QAEXPAUS_COLBODY_HEAD@@IABU3@@Z
 
 // TEMPLATE: GAME 0x498cc0
-// ?insert@?$vector@Urentry@@V?$allocator@Urentry@@@std@@@std@@QAEXPAUrentry@@IABU3@@Z
+// ?insert@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@QAEXPAUI3D_vertex@@IABU3@@Z
 
 // TEMPLATE: GAME 0x4d23e0
 // ?insert@?$vector@US_DOOR@@V?$allocator@US_DOOR@@@std@@@std@@QAEXPAUS_DOOR@@IABU3@@Z
@@ -2099,13 +2099,13 @@ public:
 // ??A?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@QAEAAUS_LPROJECTOR@@I@Z
 
 // TEMPLATE: GAME 0x5490d0
-// ?_Construct@std@@YIXPAUai_ghost_actor@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_LPROJECTOR@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
-// ?_Ucopy@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEPAUS_shoot@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEPAUS_seagull@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@US_tshift_elem@@V?$allocator@US_tshift_elem@@@std@@@std@@IAEPAUS_tshift_elem@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@IAEPAUS_DEBRIS@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
-// ?_Ufill@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@IAEXPAUS_VEH_PARTICLE@@IABU3@@Z
+// ?_Ufill@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@IAEXPAUS_DEBRIS@@IABU3@@Z

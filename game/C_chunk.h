@@ -233,7 +233,8 @@ public:
 // The stack's out-of-line functions: push_back's insert(P, x), which the parts' Load calls, and the insert(P, n, x)
 // it calls, which RAscend's copies call where they inline the first. The original kept insert(P, x) from the range at
 // 0x401030, ours is C_effects.cpp's, which inlines _Destroy (see RAscend), and the original copies the value into a
-// stack slot for the element's construction
+// stack slot for the element's construction (the dead parameter's, passed to _Construct): the allocator's construct
+// by value or by placement new, and m_cache.cpp's copy with a precompiled header, don't give it
 // TEMPLATE: GAME 0x403740
 // ?insert@?$vector@HV?$C_chunk_allocator@H@@@std@@QAEPAHPAHABH@Z
 
@@ -256,4 +257,4 @@ public:
 // ?insert@?$vector@HV?$C_chunk_allocator@H@@@std@@QAEXPAHIABH@Z
 
 // TEMPLATE: GAME 0x598390
-// ?size@?$vector@PAUS_lightness@C_game@@V?$allocator@PAUS_lightness@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@PAUS_effect@C_ff_manager@@V?$allocator@PAUS_effect@C_ff_manager@@@std@@@std@@QBEIXZ

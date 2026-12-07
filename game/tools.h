@@ -348,7 +348,7 @@ extern C_sound_table sound_table;
 
 // The groups' push_back's insert(P, n, x), which AddGroup calls out of line
 // TEMPLATE: GAME 0x55fdc0
-// ?insert@?$vector@US_sound_group@@V?$allocator@US_sound_group@@@std@@@std@@QAEXPAUS_sound_group@@IABU3@@Z
+// ?insert@?$vector@US_vehicle_seat@@V?$allocator@US_vehicle_seat@@@std@@@std@@QAEXPAUS_vehicle_seat@@IABU3@@Z
 
 // The vectors' helpers, which LoadTables calls out of line: the sounds' clear's erase and push_back's insert(P, n, x)
 // TEMPLATE: GAME 0x55fd40

@@ -8,10 +8,9 @@
 // copies; PS2's AssociateBaseBlocks, GetNumModelVisual, IsModelOnlyObject, ShowObject, HideObject and ClearUnusedModels
 // have no PC counterpart. The copies of the inline functions the file calls out of line and of its templates follow
 // (m_cache.h, ls3df/I3D/I3d_math.h, common/C_str.h).
-// Open: Open (see its comment); OpenModel's inlined model cache Open sends I3DERR_FILECORRUPTED past the result test,
-// one jump (C_I3D_cache::Open's tests as a switch fix it, and LoadParticles', but move five other files' /YX order);
-// DeactivateBlock's copy adds the inlined HideModel's set and copy offsets the other way round; the precompiled
-// header (below).
+// Open: Open (see its comment); DeactivateBlock's own copy adds the inlined HideModel's set and copy offsets the other
+// way round, where VisibleAllFrames' copy of it has the original's (c2's range ids: references to the model, the set or
+// the block and HideModel's tests in other forms don't give it); the precompiled header (below).
 
 // The original was compiled with a precompiled header: C_str's copies follow IsBlockInRange, not OpenModel, their
 // first caller (and the chunks' Descend and Read at 0x404ce0, which Open calls, are most likely this file's copies
@@ -118,9 +117,10 @@ I3DENUMRET __stdcall C_cache_base_block::S_hlp::cbDupl(I3D_frame *frm, uint user
 // model cache. The name buffer grows as longer names come. A missing model is reported in a message box (Czech
 // "Chybi model", the model is missing); 0rek23.i3d is replaced by 0rek17.i3d.
 // Open: the original calls blocks.size() out of line (0x4036c0) where ours inlines it: its budget is about three
-// dead statements smaller (a Spend(0) of three, or three statements less anywhere, gives it; no real spelling found),
-// and three reload orders (name_size, name, this) are the reverse of ours (c2's build ids: the original numbers name
-// and name_size after this)
+// dead statements smaller (a Spend(0) of three, or three statements less anywhere, gives it; no real spelling found:
+// an accessor for the count, int, uint or a static helper, calls size() but then inlines ~S_cache_base_block, which
+// the original calls), and three reload orders (name_size, name, this) are the reverse of ours (c2's build ids: the
+// original numbers name and name_size after this)
 // FUNCTION: GAME 0x4013f0
 int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
 {

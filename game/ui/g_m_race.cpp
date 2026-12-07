@@ -1225,8 +1225,8 @@ int GM_Championship::OnClick(uint id)
     return 0;
 }
 
-// GM_SelectInRound's is folded with it
-// FUNCTION: GAME 0x5e6fc0
+// GM_SelectInRound's is folded with it: which copy the linker keeps moves with LINK's qsort
+// FUNCTION: GAME 0x5e6fc0 FOLDED
 int GM_Championship::OnTick(uint time)
 {
     if (lastKameraTargetID != MENUCAM_CHAMPION)
@@ -1307,7 +1307,8 @@ int GM_SelectInRound::OnClick(uint id)
     return 0;
 }
 
-// The original's is 0x5e6fc0, folded
+// The same code as GM_Championship's, folded
+// FUNCTION: GAME 0x5e6fc0 FOLDED
 int GM_SelectInRound::OnTick(uint time)
 {
     if (lastKameraTargetID != MENUCAM_CHAMPION)

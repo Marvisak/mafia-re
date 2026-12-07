@@ -880,10 +880,10 @@ void UnloadPatchFiles();
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@Uai_seg_stat@@V?$allocator@Uai_seg_stat@@@std@@@std@@IAEPAUai_seg_stat@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_GameItem@@V?$allocator@US_GameItem@@@std@@@std@@IAEPAUS_GameItem@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bca00
-// ?_Construct@std@@YIXPAUS_driver_man@C_game@@ABU23@@Z
+// ?_Construct@std@@YIXPAUai_seg_stat@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
 // ?_Ufill@?$vector@UG_CameraPushPop@@V?$allocator@UG_CameraPushPop@@@std@@@std@@IAEXPAUG_CameraPushPop@@IABU3@@Z
