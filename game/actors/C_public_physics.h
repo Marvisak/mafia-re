@@ -61,3 +61,15 @@ public:
 
 // SYNTHETIC: GAME 0x47c3c0
 // C_public_physics::`scalar deleting destructor'
+
+// The guard spawned_things' destructor tests and sets (0x63d788), as our PDB names it. Two .CRT$XCU entries have the
+// name too, unnamed_71.cpp's (0x62e1cc) and C_scatter.cpp's (0x62e214), and reccmp pairs globals of one name in
+// address order, so all three are annotated: the names hold while no other object has a $S22
+// GLOBAL: GAME 0x62e1cc
+// $S22
+
+// GLOBAL: GAME 0x62e214
+// $S22
+
+// GLOBAL: GAME 0x63d788
+// $S22

@@ -1107,7 +1107,7 @@
 0x0047c320  100.00%   $CRT_CPP_Initializer(63)
 0x0047c330  100.00%   $CRT_CPP_Initializer(64)
 0x0047c350  100.00%   $E23(4)
-0x0047c360  87.50%    $E21(2)
+0x0047c360  100.00%   $E21(2)
 0x0047c3a0  100.00%   C_public_physics::C_public_physics
 0x0047c3c0  100.00%   C_public_physics::`scalar deleting destructor'
 0x0047c3e0  100.00%   C_public_physics::~C_public_physics
