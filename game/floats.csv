@@ -53,6 +53,7 @@ address|type|size
 0x623598|float|4
 0x62359c|float|4
 0x6235a0|float|4
+0x6235b0|float|8
 0x6235e8|float|4
 0x6235f0|float|8
 0x6235f8|float|8
