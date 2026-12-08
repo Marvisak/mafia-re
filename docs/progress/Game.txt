@@ -294,10 +294,10 @@
 0x00419b00  100.00%   C_dyn_object::GameDone
 0x00419b20  100.00%   C_dyn_object::SaveData
 0x00419b80  100.00%   C_dyn_object::LoadData
-0x00419c70  89.39%    C_dyn_object::AI
+0x00419c70  89.45%    C_dyn_object::AI
 0x0041b620  100.00%   C_dyn_object::PlaceFrame
 0x0041b6b0  100.00%   C_dyn_object::AddToCutscene
-0x0041b6d0  99.64%    C_dyn_object::RecordKey
+0x0041b6d0  100.00%   C_dyn_object::RecordKey
 0x0041ba90  100.00%   C_dyn_object::ClampMatrix
 0x0041bae0  100.00%   C_dyn_object::GetRecordPos
 0x0041bb00  100.00%   C_dyn_object::GetRecordRot
