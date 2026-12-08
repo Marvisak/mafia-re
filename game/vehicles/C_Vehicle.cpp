@@ -1242,7 +1242,7 @@ C_Vehicle::~C_Vehicle()
     I3D_frame *frm = model_frame;
     if (frm)
     {
-        delete (C_actor **)frm->m_UserData;
+        delete (C_actor **)frm->GetData();
         frm->m_UserData = 0;
         model_frame->Release();
     }
@@ -1510,8 +1510,8 @@ void C_Vehicle::Reset1()
         w->unknown_28 = w->world_pos + up * f;
         for (j = w->slaifs.size(); j--;)
         {
-            w->slaifs[j].model_1->LinkTo(scene->primary_sector, 0);
-            w->slaifs[j].model_2->LinkTo(scene->primary_sector, 0);
+            w->slaifs[j].model_1->LinkTo(scene->GetPrimarySector(), 0);
+            w->slaifs[j].model_2->LinkTo(scene->GetPrimarySector(), 0);
         }
         w->flags &= 0xeeffff67;
         w->unknown_124 = 0;
@@ -3922,7 +3922,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
         I3D_frame *front = wheels[0]->parent;
         I3D_frame *rear = wheels[num_wheels - 2]->parent;
         S_vector delta = front->GetPos() - rear->GetPos();
-        S_vector scale = front->m_pParent->GetWorldScale();
+        S_vector scale = front->GetParent()->GetWorldScale();
         float v = delta.z * scale.z;
         if (wheels[0]->flags & 1)
         {
@@ -4553,13 +4553,13 @@ int C_Vehicle::DecodeIndexDan(uint code)
 uint C_Vehicle::unknown_4ccd20(int bits, int index)
 {
     S_vector pos;
-    I3D_frame *parent = deform_zones[index].frame->m_pParent;
+    I3D_frame *parent = deform_zones[index].frame->GetParent();
     if (parent == model_frame)
         pos = deform_zones[index].frame->GetPos();
     else
     {
         pos = deform_zones[index].frame->GetPos() * parent->GetLocalMatrix();
-        parent = parent->m_pParent;
+        parent = parent->GetParent();
         while (parent != model_frame)
         {
             pos *= parent->GetLocalMatrix();
@@ -4586,17 +4586,17 @@ int C_Vehicle::unknown_4ccf20(int bits, uint code, ushort id, bool flag)
                 if (deform_zones[i].type == id)
                 {
                     S_vector pos;
-                    I3D_frame *parent = deform_zones[i].frame->m_pParent;
+                    I3D_frame *parent = deform_zones[i].frame->GetParent();
                     if (parent == model_frame)
                         pos = deform_zones[i].frame->GetPos();
                     else
                     {
                         pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                        parent = parent->m_pParent;
+                        parent = parent->GetParent();
                         while (parent != model_frame)
                         {
                             pos *= parent->GetLocalMatrix();
-                            parent = parent->m_pParent;
+                            parent = parent->GetParent();
                         }
                     }
                     float dist = (pos - target).Square();
@@ -4615,17 +4615,17 @@ int C_Vehicle::unknown_4ccf20(int bits, uint code, ushort id, bool flag)
                 if (deform_zones[i].type == id && !(deform_zones[i].flags & 1))
                 {
                     S_vector pos;
-                    I3D_frame *parent = deform_zones[i].frame->m_pParent;
+                    I3D_frame *parent = deform_zones[i].frame->GetParent();
                     if (parent == model_frame)
                         pos = deform_zones[i].frame->GetPos();
                     else
                     {
                         pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                        parent = parent->m_pParent;
+                        parent = parent->GetParent();
                         while (parent != model_frame)
                         {
                             pos *= parent->GetLocalMatrix();
-                            parent = parent->m_pParent;
+                            parent = parent->GetParent();
                         }
                     }
                     float dist = (pos - target).Square();
@@ -4645,17 +4645,17 @@ int C_Vehicle::unknown_4ccf20(int bits, uint code, ushort id, bool flag)
             for (int i = deform_zones.size(); i--;)
             {
                 S_vector pos;
-                I3D_frame *parent = deform_zones[i].frame->m_pParent;
+                I3D_frame *parent = deform_zones[i].frame->GetParent();
                 if (parent == model_frame)
                     pos = deform_zones[i].frame->GetPos();
                 else
                 {
                     pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                    parent = parent->m_pParent;
+                    parent = parent->GetParent();
                     while (parent != model_frame)
                     {
                         pos *= parent->GetLocalMatrix();
-                        parent = parent->m_pParent;
+                        parent = parent->GetParent();
                     }
                 }
                 float dist = (pos - target).Square();
@@ -5143,7 +5143,7 @@ uint C_Vehicle::GetVehicleStateSize()
         zones_size += count * 4;
         a->UnlockVertices();
         b->UnlockVertices();
-        if (deform_zones_orig[z].mesh->num_lods > 1)
+        if (deform_zones_orig[z].mesh->NumLODs() > 1)
         {
         count = 0;
         a = deform_zones_orig[z].mesh->GetLOD(1);
@@ -5311,7 +5311,7 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         }
         a->UnlockVertices();
         b->UnlockVertices();
-        if (deform_zones_orig[z].mesh->num_lods > 1)
+        if (deform_zones_orig[z].mesh->NumLODs() > 1)
         {
         a = deform_zones_orig[z].mesh->GetLOD(1);
         b = deform_zones[z].mesh->GetLOD(1);
@@ -5560,7 +5560,7 @@ bool C_Vehicle::LoadVehicleState(void *buf)
                 deform_zones[i].mesh->GetLOD(0)->UpdateBBox();
                 deform_zones[i].mesh->UpdateBoundVolume();
             }
-            if (deform_zones_orig[i].mesh->num_lods > 1)
+            if (deform_zones_orig[i].mesh->NumLODs() > 1)
             {
                 uint *delta1 = delta + z->num_lod0;
                 int n = z->num_lod1;

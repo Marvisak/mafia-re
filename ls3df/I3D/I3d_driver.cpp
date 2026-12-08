@@ -1,16 +1,14 @@
 // The 3D driver (PS2 I3d_driver.cpp), at 0x10015530-0x1001a1e0 in the original: I3D_driver in PS2's order, with the
 // PC's resource icon and shadow texture rasterizer after GetState, and the C_list templates' out-of-line functions at
-// the end. The header's zero vector has its $E at 0x10016fd0, after DrawLines. The order of the file's .bss
-// (0x100af8e8-0x100c0010, VC6's hash) isn't worked out. Names are the PS2 build's unless noted.
+// the end. The header's zero vector has its $E at 0x10016fd0, after DrawLines. The file's .bss (0x100af8e8-0x100c0010)
+// follows VC6's hash, the zero-initialized I3DIsInit and pFontMat last; the names of some objects are guesses that
+// don't sit in the original's buckets. Names are the PS2 build's unless noted.
 //
-// The debugging draws set D3D's render states through IGraph's caches with the rendering's inline helpers (I3D.h's and
-// render.h's): SetFog(FALSE, ...) for the fog, as render.cpp turns it off, SetCullState, SetBlendState and
-// SetVertexFormat. Which calls VC6 inlines is the inline budget's: the short draws call SetBlendState and
-// SetVertexFormat, the long ones inline them until the budget runs out (DrawSprite calls them from its second branch's
-// SetBlendState on, DrawTriangles in its transformed branch). Written out instead, those blocks left the budget too
-// large in the long draws; the fog block written out, too large in all of them, and the clipping block as SetClipping
-// too small in the short ones. The lists are filled as load4ds.cpp fills its, reserve(n) and then used_size, except in
-// DrawText (see there).
+// The debugging draws set D3D's render states with the rendering's inline helpers (I3D.h's and render.h's): SetFog,
+// SetCullState, SetBlendState and SetVertexFormat. They are calls of the helpers, not their blocks written out: the
+// original inlines them only while each draw's inline budget lasts (the short draws call SetBlendState and
+// SetVertexFormat, the long ones inline the first of them), and the clipping block is written out for the same
+// budget. The lists are filled as load4ds.cpp fills its, reserve(n) and then used_size, except in DrawText.
 #include "I3D/I3D.h"
 #include "I3D/mesh/I3d_material.h"
 #include "IGraph/IGraph.h"
@@ -24,7 +22,7 @@
 // VBManager.cpp
 extern C_VBManager cVBMan;
 
-// Set when the geometry has to be recomputed (another I3D file's)
+// render.cpp's: set when the geometry has to be recomputed
 extern bool RecomputeAllGeometry;
 
 // clipper.cpp's
@@ -68,7 +66,7 @@ int renderState[RS_LAST];
 
 // GLOBAL: LS3DF 0x100c0009
 // GLOBAL: LS3DF11 0x100bd129
-bool I3DIsInit;
+bool I3DIsInit = false;
 
 // GLOBAL: LS3DF 0x100afb84
 // GLOBAL: LS3DF11 0x100acca4
@@ -129,7 +127,7 @@ uint RenderNumberMinus1;
 // The texts' font, LS3DF's bitmap 125
 // GLOBAL: LS3DF 0x100c000c
 // GLOBAL: LS3DF11 0x100bd12c
-static I3D_material *pFontMat;
+static I3D_material *pFontMat = NULL;
 
 // The shadow rasterizer's spans: the leftmost and rightmost pixel of each row (PC only, the name is a guess)
 // GLOBAL: LS3DF 0x100bfda8
@@ -716,10 +714,10 @@ I3D_material *I3D_driver::GetIcon(uint res_id)
     return mat;
 }
 
-// The draws' color: the alpha byte is a transparency. The components go through locals: as one expression it spends
-// less of the inline budget, and DrawCircle2D inlines S_vector's constructor, which the original calls. The text draws
+// The draws' color; the alpha is a transparency. The components go through locals: as one expression it spends less
+// of the inline budget, and DrawCircle2D then inlines S_vector's constructor, which the original calls. The text draws
 // write it out with the material's color, which the original reads through the material's register.
-static inline uint MakeColor(float a, const S_vector &color)
+static uint MakeColor(float a, const S_vector &color)
 {
     int ia = FloatToInt(a * 255.0f), r = FloatToInt(color.x * 255.0f), g = FloatToInt(color.y * 255.0f),
         b = FloatToInt(color.z * 255.0f);
@@ -852,16 +850,12 @@ void I3D_driver::DrawLines(const S_vector *verts, uint num_verts, const ushort *
         &LVertList[0], sizeof(LVERTEX));
 }
 
-// The textured loops walk a pointer to the coordinates and one to the texture coordinates (the original addresses the
-// second at a fixed offset from the first). Each branch of the texture test takes the vertex pointer itself: VC6
-// hoists the two loads, and in the transformed branch keeps reserve's new array in its register across the join, as
-// the original does; taken once before the test, it loads the array again after the join. With render.h's helpers the
-// budget runs out at the transformed branch's SetVertexFormat, which the original calls.
-// With the helpers' asserts (I3D.h) it runs out before the last SetCullState too, which the original inlines: the
-// parameters' asserts at the top (which ones is a guess; compiled out, they count for the budget all the same) give the
-// original's calls. Two, or the checks joined with &&, don't; (void)x;, unused locals, SetFog's spellings, other
-// locals for the flags, SetClipping(TRUE) as a call (reserve goes out of line) and the fog turned off written out
-// don't. PS2's DrawTriangles has the same statements in the same order (no clipping, which is PC only).
+// The textured loops walk a pointer to the coordinates and one to the texture coordinates. Each branch of the texture
+// test takes the vertex pointer itself: taken once before the test, VC6 loads reserve's array again after the join,
+// which the original doesn't. The asserts at the top are compiled out but count for the inline budget: with them the
+// original's calls come out (its last SetCullState inline, the transformed branch's SetVertexFormat a call). Which
+// parameters they test is a guess. PS2's DrawTriangles has the same statements in the same order, without the
+// clipping (PC only).
 // FUNCTION: LS3DF 0x10016ff0
 // FUNCTION: LS3DF11 0x10016b10
 LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, uint num_verts, const ushort *indx, uint num_indx,
@@ -1009,12 +1003,10 @@ void I3D_driver::DrawCircle2D(const S_vector2 &pos, float radius, const S_vector
 }
 
 // The size goes into two locals, the width for the x coordinates and the height for the y ones (the original stores
-// it twice, fst and fstp). The list is sized through C_list::resize, whose nested reserve gets only a share of the
-// inline budget and stays out of line, as in the original. Open: written as in the other draws (reserve, then
-// used_size), our build inlines it; about one SetAlphaState's worth of spending more before it fixes that, and the
-// same amount fixes DrawSprite with its color written out, so both probably had something in the camera block that
-// ours lacks (spellings of the block tried: a reference to the matrix, assignment, UpdateWMatrix and the member, the
-// global tested directly, an if around the rest).
+// it twice). The list is sized through C_list::resize, whose nested reserve stays out of line, as in the original.
+// Open: the other draws' reserve and used_size would inline here unless about one SetAlphaState's worth more were
+// spent before them, and the same amount fixes DrawSprite with its color written out: both draws probably had
+// something in the camera block that ours lacks.
 // FUNCTION: LS3DF 0x10017890
 // FUNCTION: LS3DF11 0x100173b0
 void I3D_driver::DrawText(const S_vector &pos, const char *text, uchar alpha, float size)
@@ -1058,7 +1050,7 @@ void I3D_driver::DrawText(const S_vector &pos, const char *text, uchar alpha, fl
     for (int i = 0; i < len; i++) {
         uchar ch = text[i];
         float u = ch % 16 * du;
-        float t = (ch >> 4) * dv;
+        float t = ch / 16 * dv;
         v[0].x = i * w;
         v[0].y = 0.0f;
         v[0].z = 0.0f;
@@ -1135,7 +1127,7 @@ void I3D_driver::DrawText2D(int x, int y, const char *text, uchar alpha, float s
     for (int i = 0; i < len; i++) {
         uchar ch = text[i];
         float u = ch % 16 * du;
-        float t = (ch >> 4) * dv;
+        float t = ch / 16 * dv;
         v[0].x = i * w + x;
         v[0].y = (float)y;
         v[0].z = 1.0f;
@@ -1612,7 +1604,7 @@ I3D_frame *I3D_driver::FindFrameFast(I3D_scene *scene, const char *name) const
             frm = frm->m_pFFRight;
         } else if (!cmp) {
             do {
-                for (I3D_frame *f = frm; f; f = f->m_pParent) {
+                for (I3D_frame *f = frm; f; f = f->GetParent()) {
                     if (f->GetType() == FRAME_SECTOR && ((I3D_sector *)f)->scene == scene)
                         return frm;
                 }
@@ -1771,9 +1763,3 @@ void I3D_driver::DeleteFromAllTargets(I3D_frame *frame)
 void I3D_driver::m_RecomputeUsedVRAM()
 {
 }
-
-// The other files' globals
-
-// GLOBAL: LS3DF 0x100a93f0
-// GLOBAL: LS3DF11 0x100a6558
-bool RecomputeAllGeometry;

@@ -56,8 +56,8 @@ usually one that sorts between its neighbours'.
 | `100333d0–10034350` | `10034330` | `10033b50`, `10033ba0` | `I3d_model.cpp` | `I3D_model` |
 | `10034350–100367b0` | `10036520` | | `I3d_morph.cpp` | `morphBase` and `I3D_morph` |
 | `100367b0–1003a430` | `10039260` | | `I3d_object.cpp` | `I3D_object` and the PC's `lod` |
-| `1003a430–1003c070` | `1003c050` | | `I3d_occluder.cpp` | `I3D_occluder` and the occlusion pass |
-| `1003c070–10041800` | `1003eaa0` | | `I3d_particle.cpp` | the particles' renderer (PC only), `I3D_emitor`, `I3D_part_element` and `I3D_part_base` |
+| `1003a430–1003cbb0` | `1003c050` | | `I3d_occluder.cpp` | `I3D_occluder` and the occlusion pass; the marker before `ProcessOccluders` |
+| `1003cbb0–10041800` | `1003eaa0` | | `I3d_particle.cpp` | the particles' renderer (PC only), `I3D_emitor`, `I3D_part_element` and `I3D_part_base` |
 | `10041800–10045930` | `100437d0` | `10041de0` (empty) | `I3d_portal.cpp` | `I3D_portal` and the walk through the portals |
 | `10045930–10045e30` | `10045e10` | | `I3d_pose.cpp` | `I3D_pose` and `I3D_pose_set` |
 | `10045e30–10048060` | `10048040` | `10046730` | `I3d_projector.cpp` | `I3D_projector` and its receivers |

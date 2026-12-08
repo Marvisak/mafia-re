@@ -9,14 +9,16 @@
 // products. The Xbox build has the same instructions, out of line where VC6 inlines them. Their tells: the inline
 // assembler encodes a local's address with a 32-bit displacement (lea esi, r), and a block that reads this or a
 // parameter by name keeps it in memory (this spilled to a stack slot).
-// Parameter and local names are Insanity3D's where its code is the same (m1, m2, rtn, acos_val).
+// Parameter and local names are Insanity3D's where its code is the same (m1, m2, rtn, acos_val). The quaternion code
+// is Nick Bobic's (Gamasutra, July 1998), with its names: QuatToMatrix's x2, xx, wx and 1.0 - (yy + zz) in SetRot3,
+// RotationMatrix, GetDir and Make, QuatSlerp's to1, cosom, omega, sinom, scale0, scale1 and DELTA in Slerp.
 #include "I3D/I3d_math.h"
 
 #include <stdlib.h>
 
-// The angle comparisons that need a constant other than MRG_ZERO
+// The angle comparisons that need a constant other than MRG_ZERO (Bobic's article names DELTA but not its value)
 #define QUAT_ONE_LIMIT (1.0 - MRG_ZERO)
-#define SLERP_DELTA 0.0001
+#define DELTA 0.0001
 
 // FUNCTION: LS3DF 0x1002cda0
 // FUNCTION: LS3DF11 0x1002c0a0
@@ -216,7 +218,8 @@ S_matrix S_matrix::RotateByMatrix(const S_matrix &mat) const
 // Sets the matrix to the inverse of mat, an affine matrix; a singular one gives the identity. m[3][1] sums its last two
 // terms first, which gives the original's term order there.
 // Not matching yet: m[3][1]'s inner pair and m[3][2] load their factors the other way round (the original loads the
-// member of this it has just stored first); no factor swap or grouping moves them.
+// member of this it has just stored first); factor and term swaps and a local for the reciprocal compile alike, and
+// a reference to mat's last row does worse.
 // FUNCTION: LS3DF 0x1002d0b0
 // FUNCTION: LS3DF11 0x1002c3b0
 bool S_matrix::Inverse(const S_matrix &mat)
@@ -1040,11 +1043,10 @@ void S_quat::Make(const S_vector &axis, float angle)
 // diagonal are assigned from temporaries, the diagonal a copy of y_axis plus += (PS2's operator+=); the constant
 // quaternions use the four-float constructor, and both acos paths assign the axis and Normalize it in place; the
 // rotated (1, 1, 0) is assigned an S_vector(...) in both branches (stores into its fields get merged with the other
-// branch's and spill its products), each component a flat sum of two matrix elements (VC6 reorders a flat chain, a
-// pair in parentheses would stay a group). The element accessors are inline calls too, which keep GetScale's and row
-// 0's constructors out of line, as in the original. The const element accessor's asserts (I3d_math.h) give the
-// original's calls: with S_vector::Normalize __forceinline its two forced bodies here charge the budget without adding
-// source, and without the asserts q1 * q2 was inlined where the original calls S_quat::operator*.
+// branch's and spill its products), each component a flat sum of two matrix elements (a pair in parentheses would
+// stay a group). The element accessors are inline calls too, which keep GetScale's and row 0's constructors out of
+// line, as in the original, and the const one's asserts (I3d_math.h) leave q1 * q2 a call of S_quat::operator*:
+// Normalize's two forced bodies here charge the budget without adding source.
 // Not matching yet: the rows' inlined Cross multiply their operands in the other order (no spelling of Cross or of the
 // row accessor changes it), the term order of d1.Dot(d2) and of the Cross and Dot test, and two swapped stack slots
 // (Magnitude's sq and the assembly helper's argument).
@@ -1055,9 +1057,7 @@ void S_quat::Make(const S_matrix &m)
     S_vector scale = m.GetScale();
     if (scale.x + scale.y + scale.z < MRG_ZERO) {
         s = 1.0f;
-        v.z = 0.0f;
-        v.y = 0.0f;
-        v.x = 0.0f;
+        v.x = v.y = v.z = 0.0f;
         return;
     }
     if (scale.x * scale.y * scale.z < MRG_ZERO) {
@@ -1091,9 +1091,7 @@ void S_quat::Make(const S_matrix &m)
         S_vector scale2 = mm.GetScale();
         if (scale2.x * scale2.y * scale2.z < MRG_ZERO) {
             s = 1.0f;
-            v.z = 0.0f;
-            v.y = 0.0f;
-            v.x = 0.0f;
+            v.x = v.y = v.z = 0.0f;
             return;
         }
         S_quat q;
@@ -1185,6 +1183,7 @@ void S_quat::Inverse(S_vector &axis, float &angle) const
         angle = (float)acos(s) * 2.0f;
 }
 
+// shorten isn't read: the shorter arc is always taken (PS2's Slerp doesn't read it either)
 // FUNCTION: LS3DF 0x1002fee0
 // FUNCTION: LS3DF11 0x1002f1e0
 S_quat S_quat::Slerp(const S_quat &q, float t, bool shorten) const
@@ -1204,7 +1203,7 @@ S_quat S_quat::Slerp(const S_quat &q, float t, bool shorten) const
         to1[3] = q.s;
     }
     float scale0, scale1;
-    if ((1.0f - cosom) > SLERP_DELTA) {
+    if ((1.0f - cosom) > DELTA) {
         // Two divisions by sinom, which VC6 turns into one reciprocal and two multiplications
         float omega = (float)acos(cosom);
         float sinom = (float)sin(omega);

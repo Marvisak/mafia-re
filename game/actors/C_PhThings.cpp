@@ -110,7 +110,7 @@ void C_PhThing::GameInit()
     sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
     if (sound)
     {
-        sound->LinkTo(act_mission->scene->primary_sector, 0);
+        sound->LinkTo(act_mission->scene->GetPrimarySector(), 0);
         sound->SetPos(S_vector(0.0f, 0.0f, 0.0f));
     }
     memset(contact_materials, 0, sizeof(contact_materials));

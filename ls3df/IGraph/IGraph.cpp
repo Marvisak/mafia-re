@@ -1,8 +1,10 @@
 // The graphics interface (PS2 IGraph.cpp): the window, Direct3D 8, DirectInput 8 and the timer, at
 // 0x1006bd40-0x10073398 in the original. The file defines all of IGraph's globals; the header's zero vector has its
-// $E in the middle (0x1006deb0, after WindowProc; see tools/autopch.py). The copies of C_str's
-// inline functions (common/C_str.h) come after Init's SortModesCallback (from 0x1006fe20), ours earlier: the
-// constructor after GetMainHWND, Release after GetAppName, operator[] after ResetRenderProps.
+// $E in the middle (0x1006deb0, directly after WindowProc; see tools/autopch.py). The out-of-line copies of C_str's
+// inline functions (common/C_str.h) lie together in the original, from 0x1006fe20 to 0x10070100 after Init's
+// SortModesCallback; ours come one by one after the functions that first call them (the constructor after
+// GetMainHWND, Release after GetAppName, operator[] after ResetRenderProps) and operator+ before the $E. They are
+// /YX's deferred items, whose place waits (the engine's headers had more inline code before them).
 //
 // The .bss: VC6's hash (tools/bsshash.py) puts the PS2 names at their PC addresses, so the PC's names are the PS2
 // ones where a PS2 name fits; the PC-only globals' names are guesses. The globals initialized to zero follow, in
@@ -26,6 +28,12 @@
 // throw(), so VC6 doesn't set the EH state before a C_str's destructor (CreateITexture, WindowProc,
 // C_str::operator+). The other files' destructors set it: they didn't include it.
 #include <new>
+
+// The keyboard's keys (DirectInput's state has a byte for each), the characters WM_CHAR queues (from index 1) and the
+// keys DefineKeys takes (a bit of ReadKeys' result for each). The names are guesses.
+#define IGRAPH_NUM_KEYS 256
+#define IGRAPH_KEY_BUFFER_SIZE 32
+#define IGRAPH_READ_KEYS_MAX 64
 
 // Guards the frame counter of the game's render thread (PC only)
 // GLOBAL: LS3DF 0x101c52a0
@@ -58,7 +66,7 @@ uint m_CurrZBias;
 
 // GLOBAL: LS3DF 0x101c5300
 // GLOBAL: LS3DF11 0x101c2400
-uchar m_KeyboardData[256];
+uchar m_KeyboardData[IGRAPH_NUM_KEYS];
 
 // GLOBAL: LS3DF 0x101c5400
 // GLOBAL: LS3DF11 0x101c2500
@@ -128,7 +136,7 @@ uint m_CurrVertexFormat;
 
 // GLOBAL: LS3DF 0x101c5488
 // GLOBAL: LS3DF11 0x101c2588
-uchar m_OldKeyboardData[256];
+uchar m_OldKeyboardData[IGRAPH_NUM_KEYS];
 
 // GLOBAL: LS3DF 0x101c5588
 // GLOBAL: LS3DF11 0x101c2688
@@ -169,7 +177,7 @@ int m_CurrFogType;
 
 // GLOBAL: LS3DF 0x101c55f8
 // GLOBAL: LS3DF11 0x101c26f8
-uchar m_ReadKeysBuffer[64];
+uchar m_ReadKeysBuffer[IGRAPH_READ_KEYS_MAX];
 
 // GLOBAL: LS3DF 0x101c5638
 // GLOBAL: LS3DF11 0x101c2738
@@ -187,7 +195,7 @@ DIDEVCAPS m_MouseCaps;
 // The characters of WM_CHAR, from index 1
 // GLOBAL: LS3DF 0x101c5670
 // GLOBAL: LS3DF11 0x101c2770
-static uint m_KeyBuffer[32];
+static uint m_KeyBuffer[IGRAPH_KEY_BUFFER_SIZE];
 
 // GLOBAL: LS3DF 0x101c56f0
 // GLOBAL: LS3DF11 0x101c27f0
@@ -384,9 +392,10 @@ static int m_FPSResult = 0;
 // GLOBAL: LS3DF11 0x101c2acc
 bool m_ShowFPS = false;
 
+// Ctrl+Alt+Shift+F11 toggles it, as F12 does m_ShowFPS; nothing reads it (PC only, the name is a guess)
 // GLOBAL: LS3DF 0x101c59cd
 // GLOBAL: LS3DF11 0x101c2acd
-bool unknown_59cd = false;
+bool m_F11Toggle = false;
 
 // Whether the game's render thread runs (PC only)
 // GLOBAL: LS3DF 0x101c59ce
@@ -398,19 +407,19 @@ bool m_RenderThreadRunning = false;
 // GLOBAL: LS3DF11 0x101c2ad0
 HANDLE m_RenderThread = NULL;
 
-// The alpha reference of DXS_ALPHA mode 3 (PC only)
+// The alpha reference of DXS_ALPHA mode 3
 // GLOBAL: LS3DF 0x100a9948
 // GLOBAL: LS3DF11 0x100a6a68
-uint m_AlphaRef = 0x20;
+uint m_AlphaRefValue = 0x20;
 
-// The device type, D3DDEVTYPE_REF with IGRAPH_REFERENCE (PC only)
+// The device type, D3DDEVTYPE_REF with IGRAPH_REFERENCE
 // GLOBAL: LS3DF 0x100a994c
 // GLOBAL: LS3DF11 0x100a6a6c
-D3DDEVTYPE m_DeviceType = D3DDEVTYPE_HAL;
+D3DDEVTYPE m_D3DDevType = D3DDEVTYPE_HAL;
 
 // GLOBAL: LS3DF 0x100a9950
 // GLOBAL: LS3DF11 0x100a6a70
-uint m_CurrZFunc = ZFUNC_LESSEQUAL;
+uint m_CurrZCompare = ZFUNC_LESSEQUAL;
 
 // The frames presented, counted for the game's render thread (PC only)
 // GLOBAL: LS3DF 0x100a9954
@@ -532,7 +541,7 @@ IGraph::IGraph()
     m_VBPos = 0;
     m_IBPos = 0;
     memset(&m_IB, 0, sizeof(m_IB));
-    m_AlphaRef = 0x20;
+    m_AlphaRefValue = 0x20;
     m_CachedTextureList.reserve(0x1000);
     m_UncachedTextureList.reserve(0x1000);
     CoInitialize(NULL);
@@ -716,7 +725,7 @@ void IGraph::ProcessWinMessages()
         }
         // lParam's bit 31, the transition state, is set when the key is released
         if (msg.message == WM_CHAR && !(msg.lParam & 0x80000000)) {
-            for (int j = 1; j < 32; j++) {
+            for (int j = 1; j < IGRAPH_KEY_BUFFER_SIZE; j++) {
                 if (!m_KeyBuffer[j]) {
                     m_KeyBuffer[j] = msg.wParam;
                     break;
@@ -802,7 +811,7 @@ void IGraph::ResetRenderProps()
     m_CurrFogState = 0;
     m_CurrFogType = 0;
     m_CurrFogEnd = 300.0f;
-    m_CurrFogStart = 0;
+    m_CurrFogStart = 0.0f;
     m_CurrFogColor = 0xffffffff;
     m_CurrClipState = 1;
     m_CurrAlphaState = ALPHASTATE_NONE;
@@ -812,7 +821,7 @@ void IGraph::ResetRenderProps()
     m_CurrColorOp1 = D3DTOP_DISABLE;
     m_CurrColorOp2 = D3DTOP_DISABLE;
     m_CurrZBias = 0;
-    m_CurrZFunc = ZFUNC_LESSEQUAL;
+    m_CurrZCompare = ZFUNC_LESSEQUAL;
     m_CurrAddressU = D3DTADDRESS_WRAP;
     m_CurrAddressV = D3DTADDRESS_WRAP;
     m_CurrVertexFormat = VF_LVERTEX;
@@ -840,7 +849,7 @@ void IGraph::SetState(DX_STATE state, uint value)
         case ALPHASTATE_TEST:
             m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
             m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
-            m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRef);
+            m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
             break;
         case ALPHASTATE_BLEND_ALL:
             m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
@@ -938,13 +947,13 @@ void IGraph::SetState(DX_STATE state, uint value)
         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, value);
         break;
     case DXS_ALPHAREF:
-        m_AlphaRef = value;
+        m_AlphaRefValue = value;
         m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, value);
         break;
     case DXS_ZFUNC:
-        if (m_CurrZFunc == value)
+        if (m_CurrZCompare == value)
             break;
-        m_CurrZFunc = value;
+        m_CurrZCompare = value;
         m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, value ? D3DCMP_LESSEQUAL : D3DCMP_ALWAYS);
         break;
     case DXS_ZWRITE:
@@ -1003,11 +1012,11 @@ uint IGraph::GetState(DX_STATE state)
     case DXS_ADDRESSV:
         return m_CurrAddressU;
     case DXS_ALPHAREF:
-        return m_AlphaRef;
+        return m_AlphaRefValue;
     case DXS_FOG:
         return m_CurrFogState;
     case DXS_ZFUNC:
-        return m_CurrZFunc;
+        return m_CurrZCompare;
     case DXS_ZWRITE:
         m_pD3DDevice8->GetRenderState(D3DRS_ZWRITEENABLE, &value);
         return value;
@@ -1124,14 +1133,14 @@ LS3D_RESULT IGraph::DrawPrimitiveList(PRIMITIVE_TYPE type, uint num_prims, const
             m_CurrVertexFormat = VF_LVERTEX;
             m_pD3DDevice8->SetVertexShader(m_LVertexVS);
         }
-        stride = 0x18;                  // LVERTEX
+        stride = sizeof(LVERTEX);
         break;
     case LS3D_STREAM_TLVERTEX:
         if (m_CurrVertexFormat != VF_TLVERTEX) {
             m_CurrVertexFormat = VF_TLVERTEX;
             m_pD3DDevice8->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1);
         }
-        stride = 0x20;                  // LS3D_TLVERTEX
+        stride = sizeof(LS3D_TLVERTEX);
         break;
     default:
         return I3DERR_INVALIDPARAMS;
@@ -1178,29 +1187,31 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, uint num_verts
     switch (stream) {
     case LS3D_STREAM_LVERTEX:
         if (m_HardwareCaps & HWCAPS_HWTL) {
-            // The LVERTEXs' 24 bytes each, 16-bit indices
+            // LVERTEXs, 16-bit indices
             BYTE *vb_data, *ib_data;
             if (m_VBPos + num_verts < IGRAPH_VB_SIZE)
-                m_VB.vb->Lock((m_VBPos + m_VB.base) * 0x18, num_verts * 0x18, &vb_data, D3DLOCK_NOOVERWRITE);
+                m_VB.vb->Lock((m_VBPos + m_VB.base) * sizeof(LVERTEX), num_verts * sizeof(LVERTEX), &vb_data,
+                    D3DLOCK_NOOVERWRITE);
             else {
-                m_VB.vb->Lock(m_VB.base * 0x18, num_verts * 0x18, &vb_data, D3DLOCK_DISCARD);
+                m_VB.vb->Lock(m_VB.base * sizeof(LVERTEX), num_verts * sizeof(LVERTEX), &vb_data, D3DLOCK_DISCARD);
                 m_VBPos = 0;
             }
-            memcpy(vb_data, verts, num_verts * 0x18);
+            memcpy(vb_data, verts, num_verts * sizeof(LVERTEX));
             m_VB.vb->Unlock();
             if (m_IBPos + num_prims * 3 < IGRAPH_IB_SIZE)
-                m_IB.ib->Lock((m_IB.base + m_IBPos) * 2, num_prims * 3 * 2, &ib_data, D3DLOCK_NOOVERWRITE);
+                m_IB.ib->Lock((m_IB.base + m_IBPos) * sizeof(ushort), num_prims * 3 * sizeof(ushort), &ib_data,
+                    D3DLOCK_NOOVERWRITE);
             else {
-                m_IB.ib->Lock(m_IB.base * 2, num_prims * 3 * 2, &ib_data, D3DLOCK_DISCARD);
+                m_IB.ib->Lock(m_IB.base * sizeof(ushort), num_prims * 3 * sizeof(ushort), &ib_data, D3DLOCK_DISCARD);
                 m_IBPos = 0;
             }
-            memcpy(ib_data, indices, num_prims * 3 * 2);
+            memcpy(ib_data, indices, num_prims * 3 * sizeof(ushort));
             m_IB.ib->Unlock();
             if (m_CurrVertexFormat) {
                 m_CurrVertexFormat = VF_LVERTEX;
                 m_pD3DDevice8->SetVertexShader(m_LVertexVS);
             }
-            m_pD3DDevice8->SetStreamSource(0, m_VB.vb, 0x18);
+            m_pD3DDevice8->SetStreamSource(0, m_VB.vb, sizeof(LVERTEX));
             m_pD3DDevice8->SetIndices(m_IB.ib, m_VB.base + m_VBPos);
             m_pD3DDevice8->DrawIndexedPrimitive(d3d_type, 0, num_verts, m_IB.base + m_IBPos, num_prims);
             if (m_VBPos + num_verts < IGRAPH_VB_SIZE)
@@ -1213,14 +1224,14 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, uint num_verts
             m_CurrVertexFormat = VF_LVERTEX;
             m_pD3DDevice8->SetVertexShader(m_LVertexVS);
         }
-        stride = 0x18;                  // LVERTEX
+        stride = sizeof(LVERTEX);
         break;
     case LS3D_STREAM_TLVERTEX:
         if (m_CurrVertexFormat != VF_TLVERTEX) {
             m_CurrVertexFormat = VF_TLVERTEX;
             m_pD3DDevice8->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1);
         }
-        stride = 0x20;                  // LS3D_TLVERTEX
+        stride = sizeof(LS3D_TLVERTEX);
         break;
     default:
         return I3DERR_INVALIDPARAMS;
@@ -1425,7 +1436,7 @@ const char *IGraph::GetFormatName(D3DFORMAT format) const
 }
 
 // A float's bits, for SetRenderState
-inline DWORD F2DW(float f)
+static DWORD F2DW(float f)
 {
     return *(DWORD *)&f;
 }
@@ -1455,8 +1466,8 @@ LS3D_RESULT ResetDevice(bool reset)
             return I3DERR_GENERIC;
         }
         if ((m_HardwareCaps & HWCAPS_HWTL) && !m_VB.vb) {
-            if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, 0x18,
-                    IGRAPH_VB_SIZE, m_VB, VF_LVERTEX, false))
+            if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY,
+                    sizeof(LVERTEX), IGRAPH_VB_SIZE, m_VB, VF_LVERTEX, false))
                 dbgPrintf("Error creating Global Vertex Buffer !");
             if (!cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, IGRAPH_IB_SIZE, m_IB))
                 dbgPrintf("Error creating Global Index Buffer !");
@@ -1555,18 +1566,18 @@ LS3D_VIEWPORT *IGraph::GetViewPort()
 }
 
 // The DirectX 8 SDK sample's checks (PS2 names). PS2 has them out of line; the PC inlines them into Init.
-static inline BOOL IsDepthFormatOk(D3DFORMAT depth_format, D3DFORMAT adapter_format, D3DFORMAT back_buffer_format)
+static BOOL IsDepthFormatOk(D3DFORMAT depth_format, D3DFORMAT adapter_format, D3DFORMAT back_buffer_format)
 {
-    if (FAILED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_DeviceType, adapter_format,
+    if (FAILED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format,
             D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_SURFACE, depth_format)))
         return FALSE;
-    return SUCCEEDED(m_pD3D8->CheckDepthStencilMatch(m_InitDesc.adapter, m_DeviceType, adapter_format,
+    return SUCCEEDED(m_pD3D8->CheckDepthStencilMatch(m_InitDesc.adapter, m_D3DDevType, adapter_format,
         back_buffer_format, depth_format));
 }
 
-static inline BOOL IsTextureFormatOk(D3DFORMAT texture_format, D3DFORMAT adapter_format)
+static BOOL IsTextureFormatOk(D3DFORMAT texture_format, D3DFORMAT adapter_format)
 {
-    return SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_DeviceType, adapter_format, 0,
+    return SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format, 0,
         D3DRTYPE_TEXTURE, texture_format));
 }
 
@@ -1774,7 +1785,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
     dbgPrintGuid(&id.DeviceIdentifier);
     dbgPrintf("");
     D3DCAPS8 caps;
-    hr = m_pD3D8->GetDeviceCaps(m_InitDesc.adapter, m_DeviceType, &caps);
+    hr = m_pD3D8->GetDeviceCaps(m_InitDesc.adapter, m_D3DDevType, &caps);
     if (FAILED(hr)) {
         DX_ERROR(hr, 2167);
         return I3DERR_GENERIC;
@@ -1904,7 +1915,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
         depth = depth16;
     else
         depth = depth32;
-    for (int num_depth = 4; num_depth--; ) {
+    for (int num_depth = sizeof(depth16) / sizeof(*depth16); num_depth--; ) {
         if (IsDepthFormatOk(depth[num_depth], m_D3DPresentParams.BackBufferFormat,
                 m_D3DPresentParams.BackBufferFormat)) {
             m_D3DPresentParams.AutoDepthStencilFormat = depth[num_depth];
@@ -1965,9 +1976,9 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
     }
     if (m_InitDesc.flags & IGRAPH_REFERENCE) {
         dbgPrintf("\nIGraph::Init() - Warning. SLOW REFERENCE RASTERIZER used !!\n");
-        m_DeviceType = D3DDEVTYPE_REF;
+        m_D3DDevType = D3DDEVTYPE_REF;
     }
-    hr = m_pD3D8->CreateDevice(m_InitDesc.adapter, m_DeviceType, m_MainHWnd, (m_HardwareCaps & HWCAPS_HWTL ?
+    hr = m_pD3D8->CreateDevice(m_InitDesc.adapter, m_D3DDevType, m_MainHWnd, (m_HardwareCaps & HWCAPS_HWTL ?
         D3DCREATE_MIXED_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING) | D3DCREATE_MULTITHREADED,
         &m_D3DPresentParams, &m_pD3DDevice8);
     if (FAILED(hr)) {
@@ -1987,7 +1998,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
     if (!(m_HardwareCaps & HWCAPS_HWTL))
         m_pD3DDevice8->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, TRUE);
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MIPMAPLODBIAS, F2DW(0.0f));
-    m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRef);
+    m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
     ResetDevice(false);
     hr = m_pD3D8->GetAdapterDisplayMode(m_InitDesc.adapter, &mode);
     if (FAILED(hr)) {
@@ -2068,8 +2079,8 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
     m_LeftHandedMouse = GetSystemMetrics(SM_SWAPBUTTON) != 0;
     ResetRenderProps();
     if (m_HardwareCaps & HWCAPS_HWTL) {
-        if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, 0x18,
-                IGRAPH_VB_SIZE, m_VB, VF_LVERTEX, false))
+        if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY,
+                sizeof(LVERTEX), IGRAPH_VB_SIZE, m_VB, VF_LVERTEX, false))
             dbgPrintf("Error creating Global Vertex Buffer !");
         if (!cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, IGRAPH_IB_SIZE, m_IB))
             dbgPrintf("Error creating Global Index Buffer !");
@@ -2080,7 +2091,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
         GetGammaRamp(&ramp);
         // Whether the card's ramp has 8 bits only (GetGammaRamp then widens it)
         m_HardwareCaps |= HWCAPS_GAMMA8;
-        for (i = 256; i--; ) {
+        for (i = sizeof(ramp.red) / sizeof(*ramp.red); i--; ) {
             if (ramp.red[i] > 0xff || ramp.green[i] > 0xff || ramp.blue[i] > 0xff)
                 m_HardwareCaps &= ~HWCAPS_GAMMA8;
         }
@@ -2307,12 +2318,12 @@ LS3D_RESULT IGraph::GetImageInfo(const char *name, ushort &sx, ushort &sy, uchar
 }
 
 // The RLA file's numbers are big-endian (PC only, names guessed)
-inline short Swap16(short x)
+static short Swap16(short x)
 {
     return ((x & 0xff) << 8) | ((x >> 8) & 0xff);
 }
 
-inline uint Swap32(int x)
+static uint Swap32(int x)
 {
     return ((uint)x >> 24) | ((x >> 8) & 0xff00) | ((x & 0xff00) << 8) | (x << 24);
 }
@@ -2792,7 +2803,7 @@ LS3D_RESULT IGraph::UpdateKeyboardData()
         if ((m_KeyboardData[DIK_F12] & 0x80) && !(m_OldKeyboardData[DIK_F12] & 0x80))
             m_ShowFPS = !m_ShowFPS;
         if ((m_KeyboardData[DIK_F11] & 0x80) && !(m_OldKeyboardData[DIK_F11] & 0x80))
-            unknown_59cd = !unknown_59cd;
+            m_F11Toggle = !m_F11Toggle;
     }
     return I3D_OK;
 }
@@ -2803,7 +2814,7 @@ LS3D_RESULT IGraph::UpdateKeyboardData()
 uint IGraph::ReadCharBuffer()
 {
     memmove(m_KeyBuffer, m_KeyBuffer + 1, sizeof(m_KeyBuffer) - sizeof(m_KeyBuffer[0]));
-    m_KeyBuffer[31] = 0;
+    m_KeyBuffer[IGRAPH_KEY_BUFFER_SIZE - 1] = 0;
     return m_KeyBuffer[0];
 }
 
@@ -2827,7 +2838,7 @@ uint IGraph::ReadKey()
         m_KBLastChar1 = 0;
         return key;
     }
-    for (int i = 0; i < 256; i++) {
+    for (int i = 0; i < IGRAPH_NUM_KEYS; i++) {
         if (!(m_KeyboardData[i] & 0x80) || m_OldKeyboardData[i])
             continue;
         if (i == DIK_LCONTROL || i == DIK_RCONTROL || i == DIK_LSHIFT || i == DIK_RSHIFT || i == DIK_LMENU ||
@@ -2855,12 +2866,12 @@ bool IGraph::TestKey(uchar key)
     return m_KeyboardData[key] >> 7;
 }
 
-// The keys ReadKeys reports, at most 64
+// The keys ReadKeys reports, at most IGRAPH_READ_KEYS_MAX
 // FUNCTION: LS3DF 0x10071a50
 // FUNCTION: LS3DF11 0x1006eae0
 LS3D_RESULT IGraph::DefineKeys(const uchar *keys, uint count)
 {
-    if (!keys || count > 64)
+    if (!keys || count > IGRAPH_READ_KEYS_MAX)
         return I3DERR_INVALIDPARAMS;
     memset(m_ReadKeysBuffer, 0, sizeof(m_ReadKeysBuffer));
     memcpy(m_ReadKeysBuffer, keys, count);
@@ -2873,7 +2884,7 @@ LS3D_RESULT IGraph::DefineKeys(const uchar *keys, uint count)
 ulong IGraph::ReadKeys()
 {
     ulong keys = 0;
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < IGRAPH_READ_KEYS_MAX; i++) {
         if (m_ReadKeysBuffer[i] > 0 && (m_KeyboardData[m_ReadKeysBuffer[i]] & 0x80))
             keys |= (ulong)1 << i;
     }
@@ -2973,7 +2984,7 @@ LS3D_RESULT IGraph::MouseInit(int mode)
 {
     if (mode == MOUSEMODE_NONE)
         return (LS3D_RESULT)m_MouseMode;
-    if (m_pDIMouse8 && !m_MouseMode && mode == MOUSEMODE_EXCLUSIVE) {
+    if (m_pDIMouse8 && m_MouseMode == MOUSEMODE_CURSOR && mode == MOUSEMODE_EXCLUSIVE) {
         do {
             ProcessWinMessages();
             UpdateMouseData();
@@ -2993,7 +3004,7 @@ LS3D_RESULT IGraph::MouseInit(int mode)
         DX_ERROR(hr, 4460);
         return I3DERR_GENERIC;
     }
-    if (!mode)
+    if (mode == MOUSEMODE_CURSOR)
         hr = m_pDIMouse8->SetCooperativeLevel(m_MainHWnd, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
     else
         hr = m_pDIMouse8->SetCooperativeLevel(m_MainHWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
@@ -3046,7 +3057,7 @@ LS3D_RESULT IGraph::UpdateMouseData()
     // No wheel, the third axis
     if (m_MouseCaps.dwAxes < 3)
         m_MouseData.lZ = 0;
-    if (!m_MouseMode) {
+    if (m_MouseMode == MOUSEMODE_CURSOR) {
         POINT pt;
         GetCursorPos(&pt);
         RECT rc;
@@ -3117,7 +3128,7 @@ void IGraph::SetMousePos(int x, int y)
         m_MousePos.x += rc.left;
         m_MousePos.y += rc.top;
     }
-    if (!m_MouseMode)
+    if (m_MouseMode == MOUSEMODE_CURSOR)
         SetCursorPos(m_MousePos.x, m_MousePos.y);
 }
 
@@ -3345,7 +3356,7 @@ bool IGraph::GetGammaRamp(LS3DGAMMARAMP *ramp)
         return false;
     m_pD3DDevice8->GetGammaRamp((D3DGAMMARAMP *)ramp);
     if (m_HardwareCaps & HWCAPS_GAMMA8) {
-        for (int i = 256; i--; ) {
+        for (int i = sizeof(ramp->red) / sizeof(*ramp->red); i--; ) {
             ramp->red[i] |= ramp->red[i] << 8;
             ramp->green[i] |= ramp->green[i] << 8;
             ramp->blue[i] |= ramp->blue[i] << 8;

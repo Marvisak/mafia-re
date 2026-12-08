@@ -103,13 +103,13 @@
 0x1000dea0  100.00%   $CRT_CPP_Initializer(12)
 0x1000dec0  100.00%   I3D_scene::TestColGeo
 0x1000e370  100.00%*  testSubtree
-0x1000e780  47.18%    testVisual
+0x1000e780  49.57%    testVisual
 0x100112a0  100.00%   S_vector::operator*(float const &)
 0x100112d0  100.00%   S_vector::operator+
 0x10011300  100.00%   DefaultTexelCallback
 0x10011430  100.00%   I3D_scene::TestColGeo1
 0x100118e0  100.00%   I3D_scene::TestColHierarchy
-0x10011d10  100.00%   $E18(1)
+0x10011d10  100.00%   $E19(1)
 0x10011d20  100.00%   $CRT_CPP_Initializer(13)
 0x10011d30  100.00%   $CRT_CPP_Initializer(14)
 0x10011d40  100.00%   $CRT_CPP_Initializer(15)
@@ -142,7 +142,7 @@
 0x10015e80  100.00%   I3D_driver::DrawShadowTriangles
 0x100160d0  100.00%   I3D_driver::DrawShadowTrianglesSW
 0x10016310  100.00%   I3D_driver::RenderShadowTexture
-0x100165e0  100.00%   $E25
+0x100165e0  100.00%   $E25(1)
 0x10016600  100.00%   I3D_driver::GetIcon
 0x100166c0  100.00%   I3D_driver::DrawPoint
 0x100168f0  100.00%   I3D_driver::DrawPoint2D
@@ -322,7 +322,7 @@
 0x10027760  100.00%   I3D_lit_object::SetMesh
 0x10027830  100.00%   I3D_lit_object::GetTotalLMMemory
 0x10027880  100.00%   I3D_lit_object::m_AddFGroups
-0x10028d20  100.00%   $E13(1)
+0x10028d20  100.00%   $E14(1)
 0x10028d40  100.00%   I3D_lit_object::m_RenderFGroup
 0x10029ef0  100.00%   SetCullState
 0x10029f30  100.00%   SetColorOp1
@@ -554,7 +554,7 @@
 0x1003a520  100.00%   I3D_occluder::~I3D_occluder
 0x1003a650  100.00%   I3D_occluder::AddToRemoveFromSceneRing
 0x1003a770  100.00%   I3D_occluder::LinkTo
-0x1003a800  85.81%    I3D_occluder::UpdateV
+0x1003a800  100.00%   I3D_occluder::UpdateV
 0x1003ac00  100.00%   I3D_occluder::Duplicate
 0x1003ac60  100.00%   I3D_occluder::Build(struct S_vector const *, unsigned int, unsigned short const *, unsigned int, unsigned int)
 0x1003ad90  100.00%   I3D_occluder::Build(void)
@@ -654,7 +654,7 @@
 0x100464a0  100.00%   I3D_projector::UpdateV
 0x100464d0  100.00%   I3D_projector::AddFGroups
 0x10046730  100.00%   $CRT_CPP_Initializer(46)
-0x10046760  100.00%   $E13(2)
+0x10046760  100.00%   $E14(2)
 0x10046780  100.00%   I3D_projector::m_AddFGroups
 0x10046930  100.00%   ProcessProjectors
 0x10046960  100.00%   I3D_projector::ProcessRecList
@@ -665,12 +665,12 @@
 0x100485f0  100.00%   I3D_projector::m_RenderFGroup
 0x10048960  100.00%   I3D_projector::LoadImage
 0x10048a00  100.00%   $CRT_CPP_Initializer(48)
-0x10048a30  100.00%   $E13(3)
+0x10048a30  100.00%   $E14(3)
 0x10048a50  100.00%   $CRT_CPP_Initializer(49)
-0x10048a80  100.00%   $E18(2)
+0x10048a80  100.00%   $E19(2)
 0x10048aa0  100.00%   $CRT_CPP_Initializer(50)
 0x10048ab0  100.00%   I3D_scene::I3D_scene
-0x10048ea0  100.00%   $E26
+0x10048ea0  100.00%   $E27
 0x10048eb0  100.00%   I3D_scene::`scalar deleting destructor'
 0x10048ed0  100.00%   I3D_scene::~I3D_scene
 0x10049120  100.00%   I3D_scene::SetCallback
@@ -725,7 +725,7 @@
 0x1004bce0  99.26%    I3D_scene::SetWeatherSystemParam
 0x1004c4d0  100.00%   I3D_scene::GetWeatherSystemParam
 0x1004c660  92.40%    I3D_scene::m_UpdateWeatherSystem
-0x1004ddc0  100.00%   $E29
+0x1004ddc0  100.00%   $E30
 0x1004ddd0  100.00%   I3D_scene::m_RenderWeatherSystem
 0x1004e390  100.00%   SetFog
 0x1004e550  100.00%*  I3D_scene::TestVisibility
@@ -760,13 +760,13 @@
 0x100508b0  100.00%   I3D_sector::SetGroupBits
 0x100508d0  100.00%   C_list<I3D_sound *>::find
 0x10050900  100.00%   $CRT_CPP_Initializer(53)
-0x10050930  100.00%   $E13(4)
+0x10050930  100.00%   $E14(4)
 0x10050950  100.00%   I3D_shadow::I3D_shadow
 0x10050b70  100.00%   I3D_shadow::`scalar deleting destructor'
 0x10050b90  100.00%   I3D_shadow::~I3D_shadow
 0x10050c60  100.00%   I3D_shadow::Duplicate
 0x10050d30  100.00%   $CRT_CPP_Initializer(54)
-0x10050d60  100.00%   $E18(3)
+0x10050d60  100.00%   $E19(3)
 0x10050d80  99.12%    I3D_shadow::SetTo
 0x10051260  100.00%   FindParts
 0x100513d0  100.00%   I3D_shadow::LinkTo
@@ -791,7 +791,7 @@
 0x10052e70  100.00%   I3D_shadow_visual::`scalar deleting destructor'
 0x10052e90  100.00%   I3D_shadow_visual::~I3D_shadow_visual
 0x10052f30  100.00%   $CRT_CPP_Initializer(56)
-0x10052f60  100.00%   $E24
+0x10052f60  100.00%   $E25(2)
 0x10052f80  100.00%   I3D_shadow_visual::m_AddFGroups
 0x10053060  100.00%   I3D_shadow_visual::AddFGroups
 0x10053250  100.00%   ProcessShadows
@@ -899,10 +899,10 @@
 0x1005a820  100.00%   I3D_volume::`scalar deleting destructor'
 0x1005a840  100.00%   I3D_volume::~I3D_volume
 0x1005a850  100.00%   I3D_volume::GetVolumeType
-0x1005a860  73.31%    I3D_volume::UpdateV
+0x1005a860  77.16%    I3D_volume::UpdateV
 0x1005aab0  100.00%   $CRT_CPP_Initializer(64)
 0x1005aad0  100.00%   $CRT_CPP_Initializer(65)
-0x1005aaf0  100.00%   $E9(1)
+0x1005aaf0  100.00%   $E10(3)
 0x1005ab00  100.00%   std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::~multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >
 0x1005abf0  87.36%    C_IBuffer::~C_IBuffer
 0x1005ae00  100.00%   C_IBuffer::m_Init
@@ -981,14 +981,14 @@
 0x10061990  100.00%   $CRT_CPP_Initializer(74)
 0x100619b0  100.00%   RadixSort32
 0x10061cd0  100.00%   $CRT_CPP_Initializer(75)
-0x10061d00  100.00%   $E13(5)
+0x10061d00  100.00%   $E14(5)
 0x10061d20  100.00%   $CRT_CPP_Initializer(76)
-0x10061d50  100.00%   $E18(4)
+0x10061d50  100.00%   $E19(4)
 0x10061d70  100.00%   $CRT_CPP_Initializer(77)
-0x10061d90  100.00%   $E23(1)
+0x10061d90  100.00%   $E24(1)
 0x10061da0  100.00%   ADD_FG_HELP_STRUCT::~ADD_FG_HELP_STRUCT
 0x10061dd0  100.00%   $CRT_CPP_Initializer(78)
-0x10061df0  100.00%   $E28(1)
+0x10061df0  100.00%   $E29(1)
 0x10061e00  100.00%   PARTICLE_HLP_STRUCT::~PARTICLE_HLP_STRUCT
 0x10061e30  100.00%   GetObjectLOD
 0x10062010  100.00%   I3D_driver::initRender
@@ -1017,10 +1017,10 @@
 0x10068760  100.00%   SwapVertexBytes
 0x10068840  100.00%   I3D_dummy::GetInvMatrix
 0x10068880  100.00%   $CRT_CPP_Initializer(83)
-0x100688a0  100.00%   $E9(2)
+0x100688a0  100.00%   $E10(4)
 0x100688b0  100.00%   C_VBuffer::C_VBuffer
 0x10068a00  100.00%   std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::~multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >
-0x10068af0  65.68%    C_VBuffer::~C_VBuffer
+0x10068af0  73.26%    C_VBuffer::~C_VBuffer
 0x10068cf0  100.00%   C_VBuffer::m_Init
 0x10068f10  100.00%   C_VBuffer::m_Alloc
 0x100690d0  100.00%   C_VBuffer::m_Free
@@ -1069,25 +1069,25 @@
 0x1006ba70  100.00%   dbgPrintGuid
 0x1006bb80  100.00%   $CRT_CPP_Initializer(86)
 0x1006bc00  100.00%   BBoxVertices
-0x1006bc90  100.00%   $E13(6)
+0x1006bc90  100.00%   $E13
 0x1006bca0  100.00%   $CRT_CPP_Initializer(87)
 0x1006bcc0  100.00%   $CRT_CPP_Initializer(88)
 0x1006bce0  100.00%   ErrorHandler
 0x1006bd20  100.00%   $CRT_CPP_Initializer(89)
 0x1006bd40  100.00%   $CRT_CPP_Initializer(90)
-0x1006bd70  100.00%   $E13(7)
+0x1006bd70  100.00%   $E14(6)
 0x1006bd90  100.00%   $CRT_CPP_Initializer(91)
-0x1006bdb0  100.00%   $E18(5)
+0x1006bdb0  100.00%   $E19(5)
 0x1006bde0  100.00%   $CRT_CPP_Initializer(92)
-0x1006be10  100.00%   $E23(2)
+0x1006be10  100.00%   $E24(2)
 0x1006be30  100.00%   $CRT_CPP_Initializer(93)
-0x1006be60  100.00%   $E28(2)
+0x1006be60  100.00%   $E29(2)
 0x1006be80  100.00%   $CRT_CPP_Initializer(94)
-0x1006beb0  100.00%   $E33
+0x1006beb0  100.00%   $E34
 0x1006bed0  100.00%   $CRT_CPP_Initializer(95)
-0x1006bf00  100.00%   $E38
+0x1006bf00  100.00%   $E39
 0x1006bf20  100.00%   $CRT_CPP_Initializer(96)
-0x1006bf50  100.00%   $E43
+0x1006bf50  100.00%   $E44
 0x1006bf70  100.00%   $CRT_CPP_Initializer(97)
 0x1006bf80  100.00%   IGraph::IGraph
 0x1006c1a0  100.00%   IGraph::~IGraph
@@ -1258,7 +1258,7 @@
 0x1007a570  100.00%   $CRT_CPP_Initializer(103)
 0x1007a5a0  100.00%   $E5(7)
 0x1007a5c0  100.00%   $CRT_CPP_Initializer(104)
-0x1007a5f0  100.00%   $E10(3)
+0x1007a5f0  100.00%   $E10(5)
 0x1007a610  100.00%   ReleaseManagedTextures
 0x1007a710  86.98%    RestoreManagedTextures
 0x1007a910  100.00%   ITexture::Request
@@ -1320,7 +1320,7 @@
 0x1007c2a0  100.00%   $CRT_CPP_Initializer(108)
 0x1007c2d0  100.00%   $E5(8)
 0x1007c2f0  100.00%   $CRT_CPP_Initializer(109)
-0x1007c320  100.00%   $E10(4)
+0x1007c320  100.00%   $E10(6)
 0x1007c340  100.00%   UpdateAllTerminatedBuffs
 0x1007c6d0  100.00%   TraceDSErrors
 0x1007c8e0  100.00%   ISND_sound::ISND_sound

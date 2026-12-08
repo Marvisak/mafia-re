@@ -4,20 +4,21 @@
 #include "IGraph/IGraph.h"
 #include "ISound/ISound.h"
 
-// The IShow objects with a stream open, which the callback looks through
+// The IShow objects with a stream open, which the callback looks through (PS2's name)
 // GLOBAL: LS3DF 0x101c5db8
 // GLOBAL: LS3DF11 0x101c2eb8
-C_list<IShow *> stream_shows;
+C_list<IShow *> m_IShowList;
 
-// The driver tells the end of a stream (ISND_STREAM_END)
+// The driver tells the end of a stream (ISND_STREAM_END). Not static: a static function comes out after its first
+// caller, OpenStream, and the original's is before it. A switch: an if compiles to other code.
 // FUNCTION: LS3DF 0x100758e0
 // FUNCTION: LS3DF11 0x10072770
-static void __stdcall StreamCallback(int stream, int event)
+void __stdcall StreamCallback(int stream, int event)
 {
     switch (event) {
     case ISND_STREAM_END:
-        for (int i = stream_shows.size(); i--;) {
-            IShow *show = stream_shows[i];
+        for (int i = m_IShowList.size(); i--;) {
+            IShow *show = m_IShowList[i];
             if (stream == show->m_Stream)
                 show->m_StreamDone = true;
         }
@@ -30,17 +31,17 @@ static void __stdcall StreamCallback(int stream, int event)
 LS3D_RESULT IShow::OpenStream(const char *name, int unused)
 {
     CloseStream();
-    if (FAILED(pISndDriver->streams->Init(0)))
+    if (FAILED(pISndDriver->GetStreams()->Init(0)))
         return I3DERR_UNSUPPORTED;
     m_StreamInit = true;
-    if (FAILED(pISndDriver->streams->Open(0, &m_Stream, StreamCallback, name, 0)))
+    if (FAILED(pISndDriver->GetStreams()->Open(0, &m_Stream, StreamCallback, name, 0)))
         return I3DERR_NOFILE;
     // Added once. The pointer and the count are set before the size is tested: assigned after it, they take other
     // registers.
     bool found = false;
-    IShow **p = &stream_shows[0];
-    int i = stream_shows.size();
-    if (stream_shows.size()) {
+    IShow **p = &m_IShowList[0];
+    int i = m_IShowList.size();
+    if (m_IShowList.size()) {
         while (i--) {
             if (*p == this) {
                 found = true;
@@ -50,7 +51,7 @@ LS3D_RESULT IShow::OpenStream(const char *name, int unused)
         }
     }
     if (!found)
-        stream_shows.push_back(this);
+        m_IShowList.push_back(this);
     return I3D_OK;
 }
 
@@ -60,15 +61,15 @@ void IShow::CloseStream()
 {
     m_StreamPaused = false;
     m_StreamDone = false;
-    stream_shows.remove(this);
+    m_IShowList.remove(this);
     if (m_Stream != -1) {
         StopStream();
-        if (FAILED(pISndDriver->streams->CloseStream(m_Stream)))
+        if (FAILED(pISndDriver->GetStreams()->CloseStream(m_Stream)))
             return;
         m_Stream = -1;
     }
     if (m_StreamInit) {
-        if (SUCCEEDED(pISndDriver->streams->Close(0)))
+        if (SUCCEEDED(pISndDriver->GetStreams()->Close(0)))
             m_StreamInit = false;
     }
 }
@@ -79,9 +80,9 @@ LS3D_RESULT IShow::PlayStream(bool loop)
 {
     if (m_StreamPaused) {
         m_StreamPaused = false;
-        if (FAILED(pISndDriver->streams->Resume(m_Stream)))
+        if (FAILED(pISndDriver->GetStreams()->Resume(m_Stream)))
             return I3DERR_GENERIC;
-    } else if (FAILED(pISndDriver->streams->Play(m_Stream, loop)))
+    } else if (FAILED(pISndDriver->GetStreams()->Play(m_Stream, loop)))
         return I3DERR_GENERIC;
     return I3D_OK;
 }
@@ -90,14 +91,14 @@ LS3D_RESULT IShow::PlayStream(bool loop)
 // FUNCTION: LS3DF11 0x100729c0
 LS3D_RESULT IShow::StopStream()
 {
-    return FAILED(pISndDriver->streams->Stop(m_Stream)) ? I3DERR_GENERIC : I3D_OK;
+    return FAILED(pISndDriver->GetStreams()->Stop(m_Stream)) ? I3DERR_GENERIC : I3D_OK;
 }
 
 // FUNCTION: LS3DF 0x10075b60
 // FUNCTION: LS3DF11 0x100729f0
 LS3D_RESULT IShow::PauseStream()
 {
-    if (FAILED(pISndDriver->streams->Pause(m_Stream)))
+    if (FAILED(pISndDriver->GetStreams()->Pause(m_Stream)))
         return I3DERR_GENERIC;
     m_StreamPaused = true;
     return I3D_OK;
@@ -107,12 +108,12 @@ LS3D_RESULT IShow::PauseStream()
 // FUNCTION: LS3DF11 0x10072a20
 LS3D_RESULT IShow::SetStreamVolume(int volume)
 {
-    return FAILED(pISndDriver->streams->SetVolume(m_Stream, 0, volume)) ? I3DERR_GENERIC : I3D_OK;
+    return FAILED(pISndDriver->GetStreams()->SetVolume(m_Stream, 0, volume)) ? I3DERR_GENERIC : I3D_OK;
 }
 
 // FUNCTION: LS3DF 0x10075bc0
 // FUNCTION: LS3DF11 0x10072a50
 LS3D_RESULT IShow::SetStreamPan(int pan)
 {
-    return FAILED(pISndDriver->streams->SetPan(m_Stream, 0, pan)) ? I3DERR_GENERIC : I3D_OK;
+    return FAILED(pISndDriver->GetStreams()->SetPan(m_Stream, 0, pan)) ? I3DERR_GENERIC : I3D_OK;
 }

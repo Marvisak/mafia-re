@@ -92,7 +92,7 @@ I3DENUMRET __stdcall C_cache_base_block::S_hlp::cbDupl(I3D_frame *frm, uint user
             frm->LinkTo(*first, I3DLINK_UPDMATRIX);
         else
         {
-            frm->LinkTo(act_mission->scene->primary_sector, I3DLINK_UPDMATRIX);
+            frm->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
             frm->SetOn(false);
             *first = frm;
         }
@@ -104,7 +104,7 @@ I3DENUMRET __stdcall C_cache_base_block::S_hlp::cbDupl(I3D_frame *frm, uint user
             frm->LinkTo(*first, I3DLINK_UPDMATRIX);
         else
         {
-            frm->LinkTo(act_mission->scene->primary_sector, I3DLINK_UPDMATRIX);
+            frm->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
             frm->SetOn(false);
             *first = frm;
         }

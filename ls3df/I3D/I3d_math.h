@@ -73,14 +73,6 @@ struct S_vector {
     // FUNCTION: LS3DF11 0x1000d900
     S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
 
-    // PS2 has these out of line (Dot__8S_vectorCFRC8S_vector, Cross__8S_vectorCFRC8S_vector)
-    // FUNCTION: LS3DF 0x1000ddb0
-    // FUNCTION: LS3DF11 0x1000d950
-    float Dot(const S_vector &v) const
-    {
-        return x * v.x + y * v.y + z * v.z;
-    }
-
     // Sets the vector to v normalized (the name is a guess). The out-of-line copy the linker kept is in collision code.
     // The sum is written out, as in Magnitude: through Dot, the math's callers leave that call out of line. The
     // reciprocal goes into sq, one variable: as two, the inlined copies' locals weigh less and take other frame slots
@@ -114,13 +106,6 @@ struct S_vector {
         z = v.z * sq;
     }
 
-    // FUNCTION: LS3DF 0x1002e360
-    // FUNCTION: LS3DF11 0x1002d660
-    S_vector Cross(const S_vector &v) const
-    {
-        return S_vector(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
-    }
-
 #ifndef I3D_FULL
     // Whether the vector is null, its square below MRG_ZERO's (the game's C_shvestky::TestOverRed; the name is a
     // guess). Not declared for LS3DF, as S_vector2::operator+=
@@ -151,13 +136,13 @@ struct S_vector {
 
     // PS2 Normalize__8S_vectorFv. A null vector becomes the unit vector along its first non-zero axis. The sum is
     // written out, as in Magnitude.
-    // __forceinline: the original has no out-of-line copy of it, while the linker kept one of every other inline of
-    // the vector, and it is inlined wherever a nested call would be starved of inline budget (in GetDir and
-    // GetWorldDir: the light's constructor, I3D_target::UpdateFrames, the mirror's UpdateVisibility and
-    // PrepareReflection; after the camera's starved GetNormal calls; LightMap::m_ConvertRGB). Plain inline, those stay
-    // out of line in ours, and no amount of source in the callers (dead code worth 70 statements in the mirror's
-    // UpdateVisibility) or fewer later inline calls brings them in. Forced, its body still charges the budget:
-    // S_quat::Make(const S_matrix &) then inlines S_quat::operator*, which the original calls (see there).
+    // __forceinline: the original inlines it where a plain inline function of any spelling gets too little budget:
+    // nested in GetDir and GetWorldDir (the light's constructor, I3D_target::UpdateFrames, the mirror's
+    // UpdateVisibility and PrepareReflection, the game's C_ShotSkeleton::TestCollision; a one-statement body fits
+    // there, three don't, and the body written out in GetDir and GetWorldDir changes the light's constructor and
+    // UpdateV) and S_quat::Make(const S_matrix &)'s second call. Forced, its body still charges the budget but adds
+    // no source of its own. The linker kept no copy of it, while it kept one of every other inline of the
+    // vector.
     __forceinline void Normalize()
     {
         float sq = x * x + y * y + z * z;
@@ -214,6 +199,15 @@ struct S_vector {
     }
 
     S_vector &operator-=(const S_vector &v);
+
+    // PS2 has it out of line (Dot__8S_vectorCFRC8S_vector). After the binary operator-, as in H&D's header: the
+    // camera file's out-of-line copies come in that order
+    // FUNCTION: LS3DF 0x1000ddb0
+    // FUNCTION: LS3DF11 0x1000d950
+    float Dot(const S_vector &v) const
+    {
+        return x * v.x + y * v.y + z * v.z;
+    }
 #ifndef I3D_FULL
     // Insanity3D's (the game's: defined in VE_BreakageGlass.cpp, its only user; declared
     // for LS3DF too, it changes 1.1's I3D_singlemesh::UpdateLodVertices)
@@ -288,11 +282,11 @@ struct S_vector {
     }
 #endif
 
-    // Insanity3D's: the reciprocal goes into a local, which keeps a stack slot where VC6 inlines it
-    // (VertexLightingProcess)
-    // The reciprocal is computed into the parameter: a local for it kept the divisor on the FPU stack in
-    // ClipFacesPersp's tessellation step (fld 1.0; fdiv st(3)), where the original consumes it (fxch st(2);
-    // fdivr [1.0]); the parameter also gives I3D_part_element::Tick's color step, and changes nothing else in the DLL.
+    // Insanity3D's. The reciprocal is computed into the parameter, which keeps it in a stack slot where VC6 inlines
+    // it: VertexLightingProcess stores it and multiplies each component by it, as the original does. A local for it
+    // kept the divisor on the FPU stack in ClipFacesPersp's tessellation step (fld 1.0; fdiv st(3)), where the
+    // original consumes it (fxch st(2); fdivr [1.0]). The parameter also gives I3D_part_element::Tick's color step,
+    // and changes nothing else in the DLL.
     // The game's out-of-line copy follows g_collision::LocalityInNonface
     // FUNCTION: GAME 0x5ca370
     S_vector operator/(float f) const
@@ -341,6 +335,15 @@ struct S_vector {
         x = u.y * v.z - u.z * v.y;
         y = u.z * v.x - u.x * v.z;
         z = u.x * v.y - u.y * v.x;
+    }
+
+    // PS2 has it out of line (Cross__8S_vectorCFRC8S_vector). The last of the inline bodies: from here
+    // I3d_math.cpp's copy comes where the original's does, after SetRot
+    // FUNCTION: LS3DF 0x1002e360
+    // FUNCTION: LS3DF11 0x1002d660
+    S_vector Cross(const S_vector &v) const
+    {
+        return S_vector(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
     }
 
     I3D_MATH_API float __stdcall CosAngleTo(const S_vector &v) const;
@@ -778,8 +781,8 @@ inline S_plane::S_plane(const S_vector &v0, const S_vector &v1, const S_vector &
     ComputePlane(v0, v1, v2);
 }
 
-// Through the constructor VC6 inlines the three calls as the area's UpdateV does; the three calls written at the call
-// site sum the normal's squares and scale it in another order, and ComputePlane called there in yet another.
+// The normal, normalized, then d: Insanity3D's and H&D Deluxe's order (both normalize through S_vector::Normalize,
+// which the plane can't, see NormalizeNormal)
 inline void S_plane::ComputePlane(const S_vector &v0, const S_vector &v1, const S_vector &v2)
 {
     normal.GetNormal(v0, v1, v2);
@@ -790,9 +793,9 @@ inline void S_plane::ComputePlane(const S_vector &v0, const S_vector &v1, const 
 // The plane's own normalization, not S_vector::Normalize: where a null normal gets its unit vector, the planes built by
 // ComputePlane (the area's and occluder's UpdateV, the occluder's UpdateShadow, the portal's UpdatePortal) store x's
 // and y's -1 or 1 as integer constants, which these if/else statements give, while Normalize's ternaries store y
-// through the FPU, as the vectors normalized directly need (S_quat::Inverse, the light's UpdateV, UnmapScreenPoint).
-// __forceinline like Normalize: written out in ComputePlane it costs ComputePlane the budget that inlines GetNormal
-// in the portal's UpdatePortal, and as a plain inline function it is starved there; ComputePlane itself forced
+// through the FPU, as the vectors normalized directly need (S_quat::Inverse, the light's UpdateV, UnmapScreenPoint);
+// through Normalize the area's UpdateV changes. __forceinline: plain inline, the portal's UpdatePortal leaves it out
+// of line; written out in ComputePlane it takes the budget that inlines GetNormal there, and ComputePlane forced
 // inlines more than the original in the occluder's UpdateShadow. (The name is a guess: nothing names it.)
 __forceinline void S_plane::NormalizeNormal()
 {
@@ -835,7 +838,7 @@ const S_vector *BBoxVertices(const I3D_bbox &bbox);
 // The guard of BBoxVertices' static buffer, and the function its first call registers with atexit (it has nothing
 // to destroy). VC6 numbers both per file, after the zero vector's three numbers, so the names hold only while no
 // other file has them. Other files have a $E13 too: reccmp pairs the annotations of a name with our functions of that
-// name in address order, so this one holds with every earlier file's annotated (the sixth, after render.cpp's, I3D.h).
+// name in address order, so this one holds with every earlier file's annotated (I3D.h, at the scene's).
 // GLOBAL: LS3DF 0x101c5290
 // GLOBAL: LS3DF11 0x101c2390
 // $S12
@@ -844,8 +847,7 @@ const S_vector *BBoxVertices(const I3D_bbox &bbox);
 // $E13
 
 // More of Globals.cpp's $Es, annotated for later files' of the same names: the destructor StaticInstance's thunk
-// registers (the ninth $E5 in link order, after T&l.cpp's), UnitBBox's initializer (the third $E10, after the driver's
-// and the model file's) and ZeroVector's (the fifth $E18, after render.cpp's)
+// registers, UnitBBox's initializer and ZeroVector's
 // SYNTHETIC: LS3DF 0x1006b660
 // SYNTHETIC: LS3DF11 0x100686f0
 // $E5
@@ -1344,3 +1346,13 @@ inline const T &Max(const T &a, const T &b)
 // GLOBAL: LS3DF 0x1009db50
 // GLOBAL: LS3DF11 0x1009ab50
 // IdentityMatrixData
+
+// Globals.cpp's function statics, which VC6's PDB lists under their plain names: the buffer of the result's text
+// (the driver's two str are in I3D.h; globals of one name pair in address order) and BBoxVertices' vertices
+// GLOBAL: LS3DF 0x101c5148
+// GLOBAL: LS3DF11 0x101c2248
+// str
+
+// GLOBAL: LS3DF 0x101c5230
+// GLOBAL: LS3DF11 0x101c2330
+// v

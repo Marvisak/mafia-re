@@ -80,6 +80,9 @@ struct S_wave_format {
 // VTABLE: LS3DF 0x1009db90
 // VTABLE: LS3DF11 0x1009ab90
 class ISND_source {
+    // A sound duplicates its buffer and reads its format; the sound frame copies its flags
+    friend class ISND_sound;
+    friend class I3D_sound;
 public:
     ISND_source();
     ~ISND_source();
@@ -109,6 +112,7 @@ public:
         return filename ? filename : C_str("");
     }
 
+private:
     // open_flags, filename, wf, lpDSB8 and the lock members are Insanity3D's names, in its order
     int ref;                            // 0x04
     uint open_flags;                    // 0x08, ISND_*
@@ -172,6 +176,7 @@ public:
         return (freq_mult);
     }
 
+protected:
     // lpDSB8 and freq_mult are Insanity3D's names
     int ref;                            // 0x04
     IDirectSoundBuffer *lpDSB8;         // 0x08, a duplicate of the source's
@@ -189,6 +194,8 @@ public:
 // VTABLE: LS3DF 0x1009d9e0
 // VTABLE: LS3DF11 0x1009a9e0
 class ISND_3Dsound : public ISND_sound {
+    // The sound frame switches its 3D processing
+    friend class I3D_sound;
 public:
     ISND_3Dsound();
 
@@ -203,6 +210,7 @@ public:
     virtual LS3D_RESULT __stdcall SetCone(float in_angle, float out_angle);
     virtual LS3D_RESULT __stdcall SetOutVolume(float out_vol);
 
+private:
     bool is3d_init;                     // 0x1c
     IDirectSound3DBuffer *lpDSB3D8;     // 0x20, Insanity3D's name
 };
@@ -215,6 +223,8 @@ public:
 // VTABLE: LS3DF 0x1009d968
 // VTABLE: LS3DF11 0x1009a968
 class ISND_3Dlistener {
+    // The driver reads the listener's parameters into ds_data
+    friend class ISND_driver;
 public:
     ISND_3Dlistener();
     ~ISND_3Dlistener();
@@ -233,6 +243,7 @@ public:
     virtual LS3D_RESULT __stdcall Update();
     virtual LS3D_RESULT __stdcall CommitDeferredSettings();
 
+private:
     int ref;                            // 0x04
     DS3DLISTENER ds_data;               // 0x08, Insanity3D's name
 };
@@ -302,6 +313,9 @@ struct ISND_STREAM_FUNCS {
 // VTABLE: LS3DF 0x1009da88
 // VTABLE: LS3DF11 0x1009aa88
 class ISND_driver {
+    // A source and a frame's sound keep the source in the driver's list
+    friend class ISND_source;
+    friend class I3D_sound;
 public:
     ISND_driver();
     ~ISND_driver();
@@ -327,6 +341,18 @@ private:
     bool InitDSound(void *hwnd, int mix_freq, int num_chan, int bps, uint flags);
 
 public:
+    // For the sounds, the listener and the video's streams. GetDSInterface is H&D Deluxe's name; the others
+    // are guesses
+    IDirectSound8 *const &GetDSInterface() const { return lpDS8; }
+    IKsPropertySet *const &GetEaxPropertySet() const { return eax_property_set; }
+    ISND_STREAM_FUNCS *const &GetStreams() const { return streams; }
+    IDirectSound3DListener *const &GetDSListener() const { return ds_listener8; }
+    const uint &GetCreateFlags() const { return create_flags; }
+    const float &GetVolume() const { return volume; }
+    const uint &GetMaxFreq() const { return max_freq; }
+    const uint &GetMinFreq() const { return min_freq; }
+
+private:
     // lpDS8, eax_property_set, ds_property, lpDSP, ds_listener8 (its listener's), create_flags and volume are
     // Insanity3D's names
     void *hwnd;                             // 0x04

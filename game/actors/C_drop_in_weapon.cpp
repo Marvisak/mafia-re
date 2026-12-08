@@ -134,7 +134,7 @@ void C_drop_in_weapon::GameDone()
     {
         saved_pos = frame->GetPos();
         saved_rot = frame->GetRot();
-        saved_parent = frame->m_pParent;
+        saved_parent = frame->GetParent();
     }
     C_PhThing::GameDone();
     if (item.id > GAMEITEM_NONE && act_state == ACTSTATE_ACTIVE && frame)

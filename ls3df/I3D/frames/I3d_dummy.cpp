@@ -19,8 +19,8 @@ I3D_dummy::I3D_dummy()
 I3D_dummy::~I3D_dummy()
 {
     if (m_FrmFlags & FRMFLAGS_WEATHER) {
-        for (int i = pI3DDriver->scenes.size(); i--; )
-            pI3DDriver->scenes[i]->WeatherSystemDelDummy(this);
+        for (int i = pI3DDriver->GetScenes().size(); i--; )
+            pI3DDriver->GetScenes()[i]->WeatherSystemDelDummy(this);
     }
 }
 

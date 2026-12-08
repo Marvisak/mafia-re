@@ -3,13 +3,17 @@
 // functions of the weather's structures, and of the scene's inline functions, the linker kept. Names are the PS2
 // build's unless noted. 1.1's SetAnimTime leaves last_time; its weather's vertex buffer has 1.1's own Lock and m_Free
 // (VBManager.h).
-// - /YX (tools/autopch.py): the header's zero vector has its $E after SetBackdropRange (0x1004a860), ours after Close,
-//   and the copies of the class's in-class functions come at the file's end, ours after GetAnimBlend: the original's
-//   headers have more inline code before them.
-// - .bss: the function-local statics' names are guesses that don't hash into the original's order (see I3D.h).
+// - /YX (tools/autopch.py): the header's zero vector has its $E after SetBackdropRange (0x1004a860), ours after
+//   DeleteMirror; the copies of the class's in-class functions (folded: UpdateEnvTexture, vfunc_66, Duplicate, LinkTo)
+//   come at the file's end, after the templates, ours after m_PrepareDummyStruct. SetFog's comes where the original's
+//   does, after m_RenderWeatherSystem, with render.h included before the buffer headers.
+// - .bss: the statics and their guards come where their decorated names hash to (tools/bsshash.py), which takes
+//   the constructor, m_UpdateSoundProperties and m_UpdateWeatherSystem private (as H&D's scene has its constructor
+//   and UpdateSoundProperties), the number the buffer headers' <list> gives the guards, and last_time in the
+//   function's 13th block (m_UpdateSoundProperties' comment).
 #include "I3D/I3D.h"
-#include "I3D/render/IBManager.h"
 #include "I3D/render/render.h"
+#include "I3D/render/IBManager.h"
 #include "I3D/render/VBManager.h"
 #include "IGraph/IGraph.h"
 #include "ISound/ISound.h"
@@ -58,6 +62,12 @@ S_sector_sound_properties InitialSoundProp;
 // GLOBAL: LS3DF11 0x101b1f7c
 bool SetSpaceParam;
 
+// Four bytes nothing references, in both versions, right after the file's hashed globals: a global of the original's
+// that left no use, zero-initialized or one whose name hashes last (its type and name are unknown)
+// GLOBAL: LS3DF 0x101b4ef8
+// GLOBAL: LS3DF11 0x101b2018
+int unknown_101b4ef8 = 0;
+
 // The weather system's state the scenes share. VC6 lays out zero-initialized globals in declaration order after the
 // ones its hash places, and these come in PS2's .sbss order: the particles' vertex buffer, the scene whose colors it
 // holds, the number of particles it has room for, the scenes, the particles in it and their texture.
@@ -85,6 +95,24 @@ uint CurrentWECnt = 0;
 // GLOBAL: LS3DF11 0x101b2038
 ITexture *pSnowTexture = NULL;
 
+// The scene's sectors' names: PS2's arrays, which the original's .data has in this order (as literals they would come
+// reversed)
+// GLOBAL: LS3DF 0x100a85b8
+// GLOBAL: LS3DF11 0x100a5720
+static char primarySectorName[] = "Primary sector";
+
+// GLOBAL: LS3DF 0x100a85c8
+// GLOBAL: LS3DF11 0x100a5730
+static char backSectorName[] = "Backdrop sector";
+
+// GLOBAL: LS3DF 0x100a85d8
+// GLOBAL: LS3DF11 0x100a5740
+static char omniSectorName[] = "Omni sector";
+
+// GLOBAL: LS3DF 0x100a85e4
+// GLOBAL: LS3DF11 0x100a574c
+static char nearSectorName[] = "Near sector";
+
 // FUNCTION: LS3DF 0x10048ab0
 // FUNCTION: LS3DF11 0x10046a00
 I3D_scene::I3D_scene()
@@ -105,7 +133,7 @@ I3D_scene::I3D_scene()
     sector_version = 0;
     num_occluders = 0;
     occluders = NULL;
-    unknown_274 = false;
+    occluder_added = false;
     occluders_changed = false;
     num_areas = 0;
     areas = NULL;
@@ -116,24 +144,24 @@ I3D_scene::I3D_scene()
     static I3D_bbox bigBox(S_vector(-10000.0f, -10000.0f, -10000.0f), S_vector(10000.0f, 10000.0f, 10000.0f));
 
     primary_sector = (I3D_sector *)pI3DDriver->CreateFrame(FRAME_SECTOR);
-    primary_sector->I3D_frame::SetName("Primary sector");
+    primary_sector->I3D_frame::SetName(primarySectorName);
     primary_sector->scene = this;
     primary_sector->sct_flags |= SCTF_PRIMARY;
     primary_sector->m_FrmFlags |= FRMFLAGS_LOCKED;
     primary_sector->SetBoundVolume(bigBox);
     backdrop_sector = (I3D_sector *)pI3DDriver->CreateFrame(FRAME_SECTOR);
-    backdrop_sector->I3D_frame::SetName("Backdrop sector");
+    backdrop_sector->I3D_frame::SetName(backSectorName);
     backdrop_sector->scene = this;
     backdrop_sector->sct_flags |= SCTF_BACKDROP;
     backdrop_sector->m_FrmFlags |= FRMFLAGS_LOCKED;
     backdrop_sector->SetBoundVolume(bigBox);
     omni_sector = (I3D_sector *)pI3DDriver->CreateFrame(FRAME_SECTOR);
-    omni_sector->I3D_frame::SetName("Omni sector");
+    omni_sector->I3D_frame::SetName(omniSectorName);
     omni_sector->scene = this;
     omni_sector->sct_flags |= SCTF_OMNI;
     omni_sector->m_FrmFlags |= FRMFLAGS_LOCKED;
     near_sector = (I3D_sector *)pI3DDriver->CreateFrame(FRAME_SECTOR);
-    near_sector->I3D_frame::SetName("Near sector");
+    near_sector->I3D_frame::SetName(nearSectorName);
     near_sector->scene = this;
     near_sector->sct_flags |= SCTF_NEAR;
     near_sector->m_FrmFlags |= FRMFLAGS_LOCKED;
@@ -685,8 +713,8 @@ static void sceneSS(I3D_frame *frm)
     I3D_FRAME_TYPE type = frm->GetType();
     if (type == FRAME_VOLUME || type == FRAME_MODEL)
         return;
-    if ((type == FRAME_VISUAL && ((I3D_visual *)frm)->visual_type == I3D_VISUAL_OBJECT) ||
-        ((I3D_visual *)frm)->visual_type == I3D_VISUAL_LIT_OBJECT)
+    if ((type == FRAME_VISUAL && ((I3D_visual *)frm)->GetVisualType() == I3D_VISUAL_OBJECT) ||
+        ((I3D_visual *)frm)->GetVisualType() == I3D_VISUAL_LIT_OBJECT)
         ((I3D_visual *)frm)->SetSpace(SetSpaceParam);
     for (I3D_frame *f = frm->m_pChild; f; f = f->m_pNext)
         sceneSS(f);
@@ -729,14 +757,15 @@ void I3D_scene::m_UpdateSoundProperties(I3D_sector *sector, I3D_sector *prev_sec
     const S_sector_sound_properties &sp = sector->sound_props;
     bool done = false;
     S_sector_sound_properties props;
-    if (IsAbsMrgZero(1.0 - blend)) {
-        done = true;
-        props = sp;
-    } else if (!prev_sector)
+    // One statement, as H&D's sources write a flag next to an assignment (`if (x) pose = y, may_turn = true;`):
+    // braces here would number the block of last_time below one higher, and its name would hash elsewhere
+    if (IsAbsMrgZero(1.0 - blend))
+        done = true, props = sp;
+    else if (!prev_sector)
         props.MakeBlend(InitialSoundProp, sp, blend, true);
     else
         props.MakeBlend(prev_sector->sound_props, sp, blend, true);
-    if (pISndDriver->create_flags & ISNDINIT_EAX30) {
+    if (pISndDriver->GetCreateFlags() & ISNDINIT_EAX30) {
         static uint last_time = timeGetTime();
         uint time = timeGetTime();
         if (done || time - last_time > 100) {
@@ -979,8 +1008,8 @@ I3D_interpolator **I3D_scene::GetInterpolators() const
     return &ipol_set->interpolators[0];
 }
 
-// Rain, or snow with WSF_SNOW; the other flags but WSF_ON are reset. Open in 1.1: the list's reset is scheduled one
-// FPU instruction later (its place in the source and the sqrt's spellings don't move it).
+// Rain, or snow with WSF_SNOW; the other flags but WSF_ON are reset. Open in both versions: the list's reset is
+// scheduled one FPU instruction later (its place in the source and the sqrt's spellings don't move it).
 // FUNCTION: LS3DF 0x1004b3b0
 // FUNCTION: LS3DF11 0x10049310
 void I3D_scene::WeatherSystemReset()
@@ -1338,7 +1367,7 @@ void I3D_scene::m_UpdateWeatherSystem()
     LastUpdateTime = driverTickTime;
     CurrentWECnt = 0;
     float cos_fov = (float)cos((float)sqrt(pCurrentCamera->aspect_ratio * pCurrentCamera->aspect_ratio + 1.0f) *
-        pCurrentCamera->fov_a * .5f);
+        pCurrentCamera->GetFOV() * .5f);
     S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
     S_vector cam_dir = pCurrentCamera->GetMatrix()(2);
     cam_dir.Normalize();
@@ -1621,9 +1650,9 @@ void I3D_scene::m_RenderWeatherSystem()
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }
 
-// Whether the frame's bounding sphere is inside the camera's view. Open in 1.1: the products' order in its sums (the
-// near plane's x term pos first, the side planes' x, y, z). The order moves with changes elsewhere (1.1's VBManager.h
-// changed it, parentheses and the locals' order then matter or don't), so 1.1's other header differences come first.
+// Whether the frame's bounding sphere is inside the camera's view. Open in both versions: the products' order in its
+// sums (the near plane's x term pos first, the side planes' x, y, z). The order moves with changes elsewhere (headers;
+// parentheses and the locals' order then matter or don't).
 // FUNCTION: LS3DF 0x1004e550
 // FUNCTION: LS3DF11 0x1004c3e0
 bool I3D_scene::TestVisibility(I3D_frame *frame, I3D_camera *cam)
@@ -1640,7 +1669,7 @@ bool I3D_scene::TestVisibility(I3D_frame *frame, I3D_camera *cam)
     }
     const S_vector &pos = bvol->bsphere.pos;
     float r = bvol->bsphere.radius;
-    const S_frustum &f = cam->frustums[0];
+    const S_frustum &f = cam->frustums[CAMFRUSTUM_VIEW];
     float d = f.normal[0].x * pos.x + f.normal[0].y * pos.y + f.normal[0].z * pos.z + f.d[0];
     if (d + r < cam->ncp)
         return false;

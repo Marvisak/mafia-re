@@ -115,11 +115,10 @@ void I3D_portal::UpdatePortal()
 {
     S_vector bmin(1e6f, 1e6f, 1e6f);
     S_vector bmax(-1e6f, -1e6f, -1e6f);
-    I3D_sector *sct = sector;
     int i = num_verts;
     const S_vector *v = (const S_vector *)verts;
     S_vector *vw = (S_vector *)verts_w;
-    const S_matrix &m = sct->GetMatrix();
+    const S_matrix &m = sector->GetMatrix();
     while (i--) {
         *vw = *v++ * m;
         if (bmin.x > vw->x)
@@ -217,7 +216,7 @@ void CTP_EnumProcFirst(I3D_frame *root)
         S_vector pos = frm->GetHRBoundVolumeW().bsphere.pos;
         float r = frm->m_HRBoundVolW.bsphere.radius;
         float d = CTP_VFnormals[0].x * pos.x + CTP_VFnormals[0].y * pos.y + CTP_VFnormals[0].z * pos.z + CTP_VFds[0];
-        if (frm->m_Type == FRAME_VISUAL) {
+        if (frm->GetType() == FRAME_VISUAL) {
             // The sort key: the depth from 10000 behind the view plane, times 1000, never below 0
             float f = d + 10000.0f;
             if (f < 0.0f)
@@ -696,7 +695,7 @@ void CTP_EnumProcFirst(I3D_frame *root)
             }
             frm->m_FrmFlags |= clip;
             frm->m_RenderNumber = RenderNumber;
-            if (frm->m_Type == FRAME_VISUAL) {
+            if (frm->GetType() == FRAME_VISUAL) {
                 CTP_pSector->last_visual->m_pNextVisual = (I3D_visual *)frm;
                 frm->m_pNextVisual = NULL;
                 CTP_pSector->last_visual = frm;
@@ -709,11 +708,10 @@ void CTP_EnumProcFirst(I3D_frame *root)
     if (root->m_Type == FRAME_SECTOR) {
         // The sector's occluders in front of the camera, between its planes and the corners of the near plane (the
         // camera's own view, through any portal)
-        I3D_camera *cam = pCurrentCamera;
-        float x = cam->ncp_x * 100.0f;
-        float y = cam->ncp_y * 100.0f;
-        float z = cam->ncp * 100.0f;
-        S_vector p0 = S_vector(-x, y, z) * cam->view_inv;
+        float x = pCurrentCamera->ncp_x * 100.0f;
+        float y = pCurrentCamera->ncp_y * 100.0f;
+        float z = pCurrentCamera->ncp * 100.0f;
+        S_vector p0 = S_vector(-x, y, z) * pCurrentCamera->view_inv;
         S_vector p1 = S_vector(-x, -y, z) * pCurrentCamera->view_inv;
         S_vector p2 = S_vector(x, y, z) * pCurrentCamera->view_inv;
         S_vector p3 = S_vector(x, -y, z) * pCurrentCamera->view_inv;
@@ -1208,14 +1206,14 @@ void CTP_EnumProc(I3D_frame *root)
             }
             frm->m_FrmFlags |= clip;
             frm->m_RenderNumber = RenderNumber;
-            if (frm->m_Type == FRAME_VISUAL) {
+            if (frm->GetType() == FRAME_VISUAL) {
                 CTP_pSector->last_visual->m_pNextVisual = (I3D_visual *)frm;
                 frm->m_pNextVisual = NULL;
                 CTP_pSector->last_visual = frm;
             }
         }
-        if (frm->m_pChild && (!CTP_PartlyOffPortal || (frm->m_pParent->m_Type == FRAME_SECTOR &&
-            !(((I3D_sector *)frm->m_pParent)->sct_flags & SCTF_FAR_NO_CHILDREN))))
+        if (frm->m_pChild && (!CTP_PartlyOffPortal || (frm->GetParent()->GetType() == FRAME_SECTOR &&
+            !(((I3D_sector *)frm->GetParent())->sct_flags & SCTF_FAR_NO_CHILDREN))))
             CTP_EnumProc(frm);
     }
 }
@@ -1239,16 +1237,15 @@ void CTP_EnumProc(I3D_frame *root)
 // FUNCTION: LS3DF11 0x10041870
 void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
 {
-    I3D_camera *cam = pCurrentCamera;
     CTP_pPortalW = portal;
     CTP_SectFlg = flags;
-    float x = cam->ncp_x * 100.0f;
-    float y = cam->ncp_y * 100.0f;
-    float z = cam->ncp * 100.0f;
+    float x = pCurrentCamera->ncp_x * 100.0f;
+    float y = pCurrentCamera->ncp_y * 100.0f;
+    float z = pCurrentCamera->ncp * 100.0f;
     S_vector v0, v1, v2, v3;
     S_vector cpos;
     if (!portal) {
-        S_matrix m = flags == SCTF_BACKDROP ? cam->m_bd_view_inv : cam->view_inv;
+        S_matrix m = flags == SCTF_BACKDROP ? pCurrentCamera->m_bd_view_inv : pCurrentCamera->view_inv;
         v0.x = m.m[2][0] * z + m.m[3][0];
         v0.y = m.m[2][1] * z + m.m[3][1];
         v0.z = m.m[2][2] * z + m.m[3][2];
@@ -1455,6 +1452,8 @@ void ParsePortal(I3D_portal *parent, I3D_portal *p, bool in)
         q--;
         d1 -= *q;
         q++;
+        // Never true: q against itself plus the count, as the original (cmp q, q + n * 12) and PS2 compare it, where
+        // pv + num_verts was meant; the vertices twice make the wrap unneeded.
         if (q >= q + p->num_verts)
             q -= p->num_verts;
         p->rect_min = *q;
@@ -1755,8 +1754,8 @@ void UpdatePortalInterconnection(I3D_scene *scene)
                 }
             }
             if (!p->connect_sector) {
-                p->connect_sector = scene->primary_sector;
-                scene->primary_sector->portals_in.push_back(p);
+                p->connect_sector = scene->GetPrimarySector();
+                scene->GetPrimarySector()->portals_in.push_back(p);
             }
         }
         p = p->next_in_scene;
@@ -1810,11 +1809,11 @@ void ProcessPortals(I3D_scene *scene)
         s->sct_flags &= ~(SCTF_VISIBLE | SCTF_CULLED | SCTF_OCCLUDER_OFF);
         s = s->next_in_scene;
     }
-    scene->primary_sector->m_pNextVisual = NULL;
+    scene->GetPrimarySector()->m_pNextVisual = NULL;
     scene->backdrop_sector->m_pNextVisual = NULL;
     scene->omni_sector->m_pNextVisual = NULL;
     scene->near_sector->m_pNextVisual = NULL;
-    scene->primary_sector->sct_flags &= ~(SCTF_VISIBLE | SCTF_CULLED | SCTF_OCCLUDER_OFF);
+    scene->GetPrimarySector()->sct_flags &= ~(SCTF_VISIBLE | SCTF_CULLED | SCTF_OCCLUDER_OFF);
     ParsePortalsInSector_Begin(cam_sector);
     scene->backdrop_sector->sct_flags &= ~(SCTF_VISIBLE | SCTF_CULLED | SCTF_OCCLUDER_OFF);
     CullThruPortal_First(scene->backdrop_sector, NULL, SCTF_BACKDROP);
@@ -1824,13 +1823,13 @@ void ProcessPortals(I3D_scene *scene)
     CullThruPortal_First(scene->near_sector, NULL, SCTF_NEAR);
 }
 
-// The vertex count (a byte), then the flags and the rest up to the vertices (0x1c bytes; PS2's own layout has 0x20),
-// and the vertices
+// The vertex count (a byte), then the members from the flags to the last vertex: 0x1c bytes before the vertices, where
+// PS2's reads 0x20, its own layout's
 // FUNCTION: LS3DF 0x100458f0
 // FUNCTION: LS3DF11 0x10043970
 void I3D_portal::LoadImage()
 {
     num_verts = 0;
     dtaRead(LoadImageHandle, &num_verts, 1);
-    dtaRead(LoadImageHandle, &portal_flags, num_verts * sizeof(S_vector) + 0x1c);
+    dtaRead(LoadImageHandle, &portal_flags, (char *)&verts[num_verts] - (char *)&portal_flags);
 }

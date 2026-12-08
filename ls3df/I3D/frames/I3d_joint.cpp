@@ -74,6 +74,6 @@ LS3D_RESULT I3D_joint::Duplicate(I3D_frame *frame)
 void I3D_joint::LoadImage()
 {
     I3D_frame::LoadImage();
-    dtaRead(LoadImageHandle, &bone_matrix, sizeof(S_matrix) + sizeof(uint));
+    dtaRead(LoadImageHandle, &bone_matrix, sizeof(bone_matrix) + sizeof(index));
     joint_flags = JOINTF_LOADED;
 }

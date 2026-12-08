@@ -7986,7 +7986,7 @@ inline void S_help::SwitchLightMap(I3D_frame *frm, int level)
     if (frm->GetType() == FRAME_VISUAL && ((I3D_visual *)frm)->GetVisualType() == I3D_VISUAL_LIT_OBJECT &&
         ((I3D_lit_object *)frm)->GetLevel(level).constructed)
         ((I3D_lit_object *)frm)->SetActiveLevel(level);
-    for (I3D_frame *child = frm->m_pChild; child; child = child->m_pNext)
+    for (I3D_frame *child = frm->GetFirstChild(); child; child = child->m_pNext)
     {
         if (child->GetType() != FRAME_SECTOR)
             SwitchLightMap(child, level);

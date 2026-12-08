@@ -120,10 +120,10 @@ static bool ClipFacegroups(I3D_face_group *fg)
     clip_next_face_t = clip_faces_t + num_clip_faces_t;
     clip_added_faces = 0;
     clip_added_transp = 0;
-    for (; fg; fg = fg->next) {
-        I3D_material *mat = fg->material;
+    for (; fg; fg = fg->GetNext()) {
+        I3D_material *mat = fg->GetMaterial();
         if (mat) {
-            if (mat->flags & (MATF_CKEY_ALPHA | MATF_TXT_ALPHA | MATF_ADD_MODE) || mat->alpha < 1.0f) {
+            if (mat->flags & (MATF_CKEY_ALPHA | MATF_TXT_ALPHA | MATF_ADD_MODE) || mat->GetAlpha() < 1.0f) {
                 clip_fg_blend = true;
                 if (!clip_with_alpha)
                     continue;
@@ -137,8 +137,8 @@ static bool ClipFacegroups(I3D_face_group *fg)
         if (clip_backfaces)
             clip_two_sided = 1;
         if (clip_is_ortho)
-            ClipFacesOrtho(fg->GetFaces(), fg->num_faces);
-        else if (!ClipFacesPersp(fg->GetFaces(), fg->num_faces))
+            ClipFacesOrtho(fg->GetFaces(), fg->NumFaces());
+        else if (!ClipFacesPersp(fg->GetFaces(), fg->NumFaces()))
             return false;
     }
     if (!clip_added_faces && !clip_added_transp)

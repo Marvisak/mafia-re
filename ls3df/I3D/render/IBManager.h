@@ -3,9 +3,8 @@
 #include "I3D/I3D.h"
 
 #include <set>
-#if ENGINE_VERSION < 395
+// Only 1.1's buffers use it; 1.2 still includes it (VBManager.h)
 #include <list>
-#endif
 
 // The index buffers (PS2 IBManager.cpp, here IBManager.cpp). The engine shares a few large index buffers out in
 // blocks: C_IBManager keeps the buffers, each C_IBuffer its free blocks, ordered by size, and the blocks it gave out.
@@ -40,12 +39,14 @@ struct S_IBuffer_less {
 
 // The index buffers (PS2 name)
 class C_IBManager {
-public:
+    // A buffer lists itself in locked_buffers while it is locked
+    friend class C_IBuffer;
 #if ENGINE_VERSION >= 395
     C_list<C_IBuffer *> locked_buffers;
 #endif
     std::multiset<C_IBuffer *, S_IBuffer_less> buffers;
 
+public:
     C_IBManager();
     ~C_IBManager();
     bool m_Alloc(uint usage, uint count, COMPLETE_IB_STRUCT &ib);
@@ -59,7 +60,9 @@ public:
 // One index buffer of 16-bit indices, 0x40 bytes (PS2 name; 1.1's 0x34). It stays locked, in C_IBManager's list,
 // until C_IBManager::m_UnlockAllIBuffers.
 class C_IBuffer {
-public:
+    // The manager allocates from it and unlocks it, and orders its buffers by their free space
+    friend class C_IBManager;
+    friend struct S_IBuffer_less;
     uchar *data;                        // the locked buffer, NULL if unlocked
 #if ENGINE_VERSION >= 395
     uint flags;                         // the D3DLOCK_* flags it is locked with
@@ -79,6 +82,7 @@ public:
     int lock_index;                     // its place in C_IBManager's list of locked buffers, -1 if unlocked
 #endif
 
+public:
     C_IBuffer();
     ~C_IBuffer();
     bool m_Init(uint usage, uint count);
@@ -98,23 +102,21 @@ inline bool S_IBuffer_less::operator()(C_IBuffer *const &b1, C_IBuffer *const &b
 // PS2 name
 extern C_IBManager cIBMan;
 
-// Its initializer's thunk and the destructor it registers: the first $E11 in link order, annotated for T&l.cpp's after
-// it, and the second $E9, after the collision file's
-// SYNTHETIC: LS3DF 0x1005aad0
-// $E11
-
+// Its initializer's thunk and the destructor it registers, by name (I3D.h has how the names pair, at the scene's). The
+// first two $E12 are the driver's and the model file's thunks, annotated for that pairing.
+// SYNTHETIC: LS3DF 0x10015530
 // SYNTHETIC: LS3DF11 0x10015050
 // $E12
 
+// SYNTHETIC: LS3DF 0x10033ba0
 // SYNTHETIC: LS3DF11 0x10032bb0
 // $E12
 
+// SYNTHETIC: LS3DF 0x1005aad0
 // SYNTHETIC: LS3DF11 0x10058180
 // $E12
 
 // SYNTHETIC: LS3DF 0x1005aaf0
-// $E9
-
 // SYNTHETIC: LS3DF11 0x100581a0
 // $E10
 
@@ -179,8 +181,8 @@ inline void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
 // constructors whose unwinding needs them; the rest comes after IBManager.cpp's functions, the buffer tree's before
 // the blocks', interrupted by the header's zero vector's $E (0x1005c740). The copies that don't depend on the tree
 // (begin, _Construct, the pair's constructor, _Buynode, C_list::reserve) are folded with VBManager.cpp's, and which of
-// the names our PDB keeps changes from one build to the next: annotate the one it has. In both files operator++(int)
-// and the buffer tree's _Inc don't come where the original's do yet.
+// the names our PDB keeps changes from one build to the next: annotate the one it has. In both files the block
+// tree's operator++(int) doesn't come where the original's does yet (ours follows the $E, the original's _Rrotate).
 // TEMPLATE: LS3DF 0x1005ab00
 // TEMPLATE: LS3DF11 0x100581b0
 // ??1?$multiset@PAUS_IB_block@@US_IB_block_less@@V?$allocator@PAUS_IB_block@@@std@@@std@@QAE@XZ

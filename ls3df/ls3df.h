@@ -42,9 +42,9 @@ enum LS3D_RESULT {
     I3DERR_LIMITEXCEEDED = 0x80000015,      // "Some limit of engine is exceeded"
 };
 
-// The engine's threshold for zero ("marginal zero") and its bits. The names are those of Insanity3D's I3d_math.h
-// (Lonely Cat Games' later engine of the same lineage, published with source), which has both helpers below as
-// inline assembly too.
+// The engine's threshold for zero ("marginal zero") and its bits. The names are Insanity3D's (I3d_math.h), whose
+// helpers below are inline assembly too; H&D Deluxe's engine has them as well, IsMrgZeroLess named IsMrgZero. Both
+// store |f| back into f (fstp f) where IsAbsMrgZero here goes through a pushed temporary, as the binary has it.
 #define MRG_ZERO 1e-8f
 #define MRG_ZERO_BITMASK 0x322bcc77
 
@@ -79,7 +79,7 @@ inline bool IsMrgZeroLess(float f)
 }
 #pragma warning(pop)
 
-// Rounds f to an int with the FPU's rounding, without __ftol (Insanity3D's FloatToInt, the same assembly)
+// Rounds f to an int with the FPU's rounding, without __ftol (Insanity3D's and H&D's FloatToInt, the same assembly)
 inline int FloatToInt(float f)
 {
     __asm {
@@ -214,8 +214,8 @@ public:
 
     // The size is stored before the copy, as PS2's is: the out-of-line C_list<TEXBL_STRUCT>::push_back (lightmap.cpp)
     // and I3D_projector::ProcessRecList are exact only this way. It spends one statement less of inline budget than
-    // array[used_size] = v; used_size++, to which I3d_singlemesh.cpp's UpdateLodVertices and I3D_part_base::m_AddFGroups
-    // had been fitted (100% and 96% with it, 62% and 67% now): their sources need refitting.
+    // array[used_size] = v; used_size++, so its callers' inline decisions depend on it (I3d_singlemesh.cpp's
+    // UpdateLodVertices, I3D_part_base::m_AddFGroups).
     void push_back(const T &v)
     {
         if (used_size >= res_size) {
@@ -229,9 +229,9 @@ public:
         array[used_size++] = v;
     }
 
-    // Appends v unless the list has it, and tells whether it did (the name is a guess). Render's area list and the scene's
-    // AddTickFrame use it (the search keeps the count in a register the inlined push_back's size test reuses). Render: the Xbox build has it out of line, PS2 and PC inline it, its own search and all, but call the push_back in
-    // it, which the other lists' push_backs around it inline. A helper's nested call gets only a share of the budget.
+    // Appends v unless the list has it, and tells whether it did (the name is a guess; Render's area list, the scene's
+    // AddTickFrame): the search keeps the count in a register the inlined push_back's size test reuses. Xbox has it
+    // out of line; PS2 and PC inline it but call its push_back, which the other lists' push_backs in Render inline.
     bool push_back_unique(const T &v)
     {
         const T *p = array;
@@ -269,8 +269,8 @@ public:
             used_size--;
     }
 
-    // Inserts v before element i, moving the ones after it up (the name is a guess; lightmap.cpp's sorted list)
-    void insert(int i, const T &v)
+    // Inserts v before element i, moving the ones after it up (Insanity3D's name; lightmap.cpp's sorted list)
+    void insert_index(int i, const T &v)
     {
         if (i == used_size) {
             push_back(v);
@@ -283,8 +283,8 @@ public:
         }
     }
 
-    // Removes element i, moving the ones after it down (the name is a guess)
-    void erase_ordered(int i)
+    // Removes element i, moving the ones after it down (Insanity3D's name)
+    void remove_index(int i)
     {
         if (i == used_size - 1) {
             pop_back();
@@ -363,7 +363,7 @@ enum {
 #define ALPHASTATE_NONE 0               // neither blended nor tested
 #define ALPHASTATE_BLEND 1              // blended, and tested against 1: what has alpha 0 isn't drawn
 #define ALPHASTATE_BLEND_ALL 2          // blended, tested against 0
-#define ALPHASTATE_TEST 3               // not blended, tested against m_AlphaRef (the color keys)
+#define ALPHASTATE_TEST 3               // not blended, tested against m_AlphaRefValue (the color keys)
 
 // m_CurrBlendState, as DXS_BLEND and render.h's SetBlendState set it: D3DRS_SRCBLEND and D3DRS_DESTBLEND (the names
 // are guesses; Insanity3D's I3D_BLENDMODE has these blends under other numbers)
@@ -402,35 +402,26 @@ void dbgPrintGuid(const void *guid);
 // The destructors IGraph.cpp's thunks in .CRT$XCU register with atexit, by name: m_DlgHWndList's, the one for
 // m_AppName and m_SleepAppName, m_AdapterModeList's, then m_AdapterFormatList's, m_CachedTextureList's,
 // m_UncachedTextureList's and m_MapsList's. VC6 numbers these functions per file, and reccmp pairs the annotations of
-// a name with our functions of that name in address order (with an "Ambiguous match" warning for each): the first
-// three are the seventh $E13, the sixth $E18 (both after Globals.cpp's) and the fourth $E23 (after render.cpp's).
-// 1.1's are numbered one higher: the buffer headers' <list> takes a number (tools/enames.py keeps LS3DF11's current).
+// a name with our functions of that name in address order (with an "Ambiguous match" warning for each);
+// tools/enames.py re-points them when a header moves the numbers.
 // SYNTHETIC: LS3DF 0x1006bd70
-// $E13
 // SYNTHETIC: LS3DF11 0x10068e00
 // $E14
 // SYNTHETIC: LS3DF 0x1006bdb0
-// $E18
 // SYNTHETIC: LS3DF11 0x10068e40
 // $E19
 // SYNTHETIC: LS3DF 0x1006be10
-// $E23
 // SYNTHETIC: LS3DF11 0x10068ea0
 // $E24
 // SYNTHETIC: LS3DF 0x1006be60
-// $E28
 // SYNTHETIC: LS3DF11 0x10068ef0
 // $E29
 // SYNTHETIC: LS3DF 0x1006beb0
-// $E33
 // SYNTHETIC: LS3DF11 0x10068f40
 // $E34
 // SYNTHETIC: LS3DF 0x1006bf00
-// $E38
 // SYNTHETIC: LS3DF11 0x10068f90
 // $E39
 // SYNTHETIC: LS3DF 0x1006bf50
-// $E43
-
 // SYNTHETIC: LS3DF11 0x10068fe0
 // $E44

@@ -49,8 +49,8 @@ void C_ParticleEmitter::Init(I3D_frame *at, const S_vector &p, const S_vector &d
     offset = v30;
     unknown_3c = v3c;
     I3D_driver *drv = I3DGetDriver();
-    ushort n = drv->next_emitor_id;
-    drv->next_emitor_id = n + 1;
+    ushort n = drv->GetNextEmitorId();
+    drv->SetNextEmitorId(n + 1);
     id = n;
 }
 

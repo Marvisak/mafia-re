@@ -115,7 +115,7 @@ void I3D_interpolator::Update()
                             v1 = v + j;
                             v0 = v1 - 1;
                         }
-                        float f = (ipol_set->anims[i].time * 0.025f - t0) / (t1 - t0);
+                        float f = (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0);
                         v_ipol = (*v1 - *v0) * f + *v0;
                         v = &v_ipol;
                     }
@@ -162,7 +162,7 @@ void I3D_interpolator::Update()
                     q1 = q + j;
                     q0 = q1 - 1;
                 }
-                q_ipol = q0->Slerp(*q1, (ipol_set->anims[i].time * 0.025f - t0) / (t1 - t0), false);
+                q_ipol = q0->Slerp(*q1, (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0), false);
                 p = &q_ipol;
             }
             if (num_rot && !(ipol_set->anims[i].blend >= 1.0f)) {
@@ -206,7 +206,7 @@ void I3D_interpolator::Update()
                             v1 = v + j;
                             v0 = v1 - 1;
                         }
-                        float f = (ipol_set->anims[i].time * 0.025f - t0) / (t1 - t0);
+                        float f = (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0);
                         v_ipol = (*v1 - *v0) * f + *v0;
                         v = &v_ipol;
                     }
@@ -356,8 +356,8 @@ I3D_IPolSet::~I3D_IPolSet()
     Clear();
 }
 
-// The original calls it from the destructor: VC6 inlines it automatically unless it is a little larger than it is
-// without the local in the first loop
+// The destructor calls it out of line, as VC6 decides by its size: the loop's body is a block (H&D's engine takes the
+// element into a local in such loops); without the braces VC6 inlines it there
 // FUNCTION: LS3DF 0x1001e2e0
 // FUNCTION: LS3DF11 0x1001de00
 void I3D_IPolSet::Clear()

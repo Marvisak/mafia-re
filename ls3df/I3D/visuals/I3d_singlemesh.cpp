@@ -160,18 +160,19 @@ LS3D_RESULT I3D_singlemesh::Duplicate(I3D_frame *frame)
     memset(lods, 0, sizeof(lods));
     {
         I3D_singlemesh *sm = (I3D_singlemesh *)frame;
-        switch (sm->visual_type) {
+        switch (sm->GetVisualType()) {
         case I3D_VISUAL_OBJECT:
         case I3D_VISUAL_LIT_OBJECT:
         case I3D_VISUAL_BILLBOARD:
         case I3D_VISUAL_LENSF:
         case I3D_VISUAL_MORPH:
         obj:
-            SetMesh(sm->mesh, false);
+            SetMesh(sm->GetMesh(), false);
             lightness = sm->lightness;
             transparency = sm->transparency;
             fade = sm->fade;
             break;
+        // The two cases' identical bodies are written out: one case pair gives other code
         case I3D_VISUAL_SINGLEMESH:
             if (vis_flags & VISF_PROXY)
                 goto obj;
@@ -179,7 +180,7 @@ LS3D_RESULT I3D_singlemesh::Duplicate(I3D_frame *frame)
                 lightness = sm->lightness;
                 transparency = sm->transparency;
                 fade = sm->fade;
-                SetMesh(sm->mesh, false);
+                SetMesh(sm->GetMesh(), false);
                 LS3D_RESULT r = DuplicateSinglemeshDef(sm);
                 if (r < 0)
                     return r;
@@ -192,7 +193,7 @@ LS3D_RESULT I3D_singlemesh::Duplicate(I3D_frame *frame)
                 lightness = sm->lightness;
                 transparency = sm->transparency;
                 fade = sm->fade;
-                SetMesh(sm->mesh, false);
+                SetMesh(sm->GetMesh(), false);
                 LS3D_RESULT r = DuplicateSinglemeshDef(sm);
                 if (r < 0)
                     return r;
@@ -222,7 +223,8 @@ void I3D_singlemesh::UpdateBoundProc()
 }
 
 // The first level's box, grown by each joint's box where the joint is now. A moved corner goes into a local, which
-// Absorb reads from its slot; passed as the temporary, it is read through the returned pointer.
+// Absorb reads from its slot; passed as the temporary, it is read through the returned pointer. The radius' sum is
+// written out: half.Square() gives other code.
 // FUNCTION: LS3DF 0x10054810
 // FUNCTION: LS3DF11 0x10052590
 void I3D_singlemesh::UpdateBVolumeProc()
@@ -464,7 +466,7 @@ void I3D_singlemesh::CopyRigidPositions(uchar *dst, uint stride, int lod_index)
 {
     I3D_singlemesh *sm = this;
     while (sm->vis_flags & VISF_PROXY)
-        sm = (I3D_singlemesh *)sm->m_UserData;
+        sm = (I3D_singlemesh *)sm->GetData();
     if (!sm->joints)
         sm->DBuild();
     SMeshLod *l = (SMeshLod *)sm->lods[lod_index];
@@ -476,7 +478,7 @@ void I3D_singlemesh::CopyRigidPositions(uchar *dst, uint stride, int lod_index)
     int num = def->num_rigid;
     if (!num)
         return;
-    I3D_mesh_level *level = sm->mesh->levels[lod_index];
+    I3D_mesh_level *level = sm->GetMesh()->levels[lod_index];
     if (!level)
         return;
     int first = level->num_vertices - num;
@@ -495,7 +497,7 @@ void I3D_singlemesh::CopyMovedPositions(uchar *dst, uint stride, int lod_index)
 {
     I3D_singlemesh *sm = this;
     while (sm->vis_flags & VISF_PROXY)
-        sm = (I3D_singlemesh *)sm->m_UserData;
+        sm = (I3D_singlemesh *)sm->GetData();
     if (!sm->joints)
         sm->DBuild();
     SMeshLod *l = (SMeshLod *)sm->lods[lod_index];
@@ -504,7 +506,7 @@ void I3D_singlemesh::CopyMovedPositions(uchar *dst, uint stride, int lod_index)
     SMeshDef *def = l->def;
     if (!def)
         return;
-    I3D_mesh_level *level = sm->mesh->levels[lod_index];
+    I3D_mesh_level *level = sm->GetMesh()->levels[lod_index];
     if (!level)
         return;
     int num = level->num_vertices - def->num_rigid;
@@ -521,21 +523,19 @@ void I3D_singlemesh::CopyMovedPositions(uchar *dst, uint stride, int lod_index)
 
 // As I3D_object's, with the lod's vertices moved by the joints: the lod's vertex buffer gets their positions, and is
 // lit and transformed from them.
-// The position copies and FogProcess are an if/else with a call in each branch (the original hoists lod_index's push
-// above the hardware test, and pushes FogProcess' stride in the branches). The inline budget: the original inlines
-// C_list::push_back in the alpha block's Lock and calls it in the environment map's, which takes no inline call
-// between the two (the alpha block's and the environment test's flags read as the member; through GetFlags both
-// Locks inline it) and enough pending after them: EnvProcess' two GetFlags and the face groups' GetNext and
-// GetMaterial, as in the particles' m_AddFGroups (one of the last two would do; written as the members, both Locks
-// inline it).
-// Not matching yet: the face group loop keeps fg in edx and reloads it after the texture updates, ours reloads it
-// at the loop's top and reads it from its slot at the latch. fg runs out of callee-saved registers and VC6 splits it
-// by regions; the original's has the four call blocks out of the loop body's region and the latch in it, which ours
-// gives with the loop head's block using esi and edi as well when fg is split (tools/c2trace.py --use 714=esi,edi,
-// 97.58%), and no spelling of the loop tried does. The original loads the material's alpha before fade (every spelling of the product compiles the
-// same), and swaps which of num_transparent++ and the push_back's size increment are a read-modify-write; the stack
-// slots of some temporaries follow. 1.1's differs the same way; there, without the Locks' push_back, the flags and the
-// face group read through the accessors or as the members compile alike.
+// Pinned by the bytes: the position copies and FogProcess are an if/else with a call in each branch (the original
+// hoists lod_index's push above the hardware test and pushes FogProcess' stride in the branches); the original inlines
+// C_list::push_back in the alpha block's Lock and calls it in the environment map's, so those two flags are read as
+// the member (through GetFlags both Locks inline it) with enough calls pending after them (EnvProcess' two GetFlags,
+// the face groups' GetNext and GetMaterial, as in the particles' m_AddFGroups).
+// Not matching yet: the face group loop keeps fg in edx and reloads it after the texture updates; ours reloads it at
+// the loop's top and reads it from its slot at the latch. fg runs out of callee-saved registers and VC6 splits it by
+// regions; the original's has the four call blocks out of the loop body's region and the latch in it, which ours gives
+// with the loop head's block using esi and edi as well when fg is split (tools/c2trace.py --use 714=esi,edi, 97.58%),
+// and no spelling of the loop tried does. The original also loads the material's alpha before fade (every spelling of
+// the product compiles the same), swaps which of num_transparent++ and the push_back's size increment is a
+// read-modify-write, and some temporaries' stack slots follow. 1.1's differs the same way; there, without the Locks'
+// push_back, the flags and the face group read through the accessors or as the members compile alike.
 // FUNCTION: LS3DF 0x10055930
 // FUNCTION: LS3DF11 0x100535d0
 void I3D_singlemesh::m_AddFGroups()
@@ -543,18 +543,18 @@ void I3D_singlemesh::m_AddFGroups()
     if (!mesh)
         return;
     if (vis_flags & VISF_PROXY) {
-        I3D_visual *vis = (I3D_visual *)m_UserData;
-        I3D_frame *frm = vis->m_pParent;
+        I3D_visual *vis = (I3D_visual *)GetData();
+        I3D_frame *frm = vis->GetParent();
         while (true) {
             if (!frm) {
-                AddFGHlpStruct.sector = pCurrentScene->primary_sector;
+                AddFGHlpStruct.sector = pCurrentScene->GetPrimarySector();
                 break;
             }
-            if (frm->m_Type == FRAME_SECTOR) {
+            if (frm->GetType() == FRAME_SECTOR) {
                 AddFGHlpStruct.sector = (I3D_sector *)frm;
                 break;
             }
-            frm = frm->m_pParent;
+            frm = frm->GetParent();
         }
         int first = AddFGHlpStruct.fgroups.size();
         vis->m_AddFGroups();
@@ -590,10 +590,10 @@ void I3D_singlemesh::m_AddFGroups()
         l->update_count = (uint)-1;
     }
 
-    if (lod_index == mesh->num_lods - 1 && level->lod_dist > 0.0f) {
+    if (lod_index == mesh->NumLODs() - 1 && level->lod_dist > 0.0f) {
         float f = level->lod_dist * 0.5f;
-        if (mesh->num_lods > 1)
-            f += mesh->levels[lod_index - 1]->lod_dist;
+        if (mesh->NumLODs() > 1)
+            f += mesh->levels[lod_index - 1]->lod_dist;   // without the * 0.5f of I3D_object's, as the original
         float s = RSLodQuality * m_WorldScale;
         float d = 1.0f - (dist_2 / (s * s) - f) / (level->lod_dist - f);
         if (d > 1.0f)
@@ -612,7 +612,7 @@ void I3D_singlemesh::m_AddFGroups()
     IDirect3DVertexBuffer8 *dest = l->vb.vb;
     uchar *lv = NULL;
     if (vis_flags & VISF_PROXY)
-        joints_changed = ((I3D_singlemesh *)m_UserData)->joints_changed;
+        joints_changed = ((I3D_singlemesh *)m_UserData)->joints_changed;   // GetData() here scores lower
     if (l->joints_changed != joints_changed) {
         UpdateLodVertices(lod_index);
         l->update_count = m_UpdateCount;
@@ -702,11 +702,13 @@ void I3D_singlemesh::m_AddFGroups()
                 if (!lv)
                     lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
                 if (level->GetFlags() & MESHF_ENVMAP)
-                    FogProcess((uchar *)&((TLVERTEX *)lv)->specular + 3, &((TLVERTEX *)lv)->z, sizeof(TLVERTEX2),
-                        num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & HWCAPS_SINGLEPASS));
+                    FogProcess((uchar *)&((TLVERTEX2 *)lv)->specular + 3, &((TLVERTEX2 *)lv)->z, sizeof(TLVERTEX2),
+                        num_verts, AddFGHlpStruct.sector->fog_light,
+                        m_HardwareCaps & HWCAPS_SINGLEPASS ? FOGPROC_FACTOR : FOGPROC_ALPHA);
                 else
                     FogProcess((uchar *)&((TLVERTEX *)lv)->specular + 3, &((TLVERTEX *)lv)->z, sizeof(TLVERTEX),
-                        num_verts, AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & HWCAPS_SINGLEPASS));
+                        num_verts, AddFGHlpStruct.sector->fog_light,
+                        m_HardwareCaps & HWCAPS_SINGLEPASS ? FOGPROC_FACTOR : FOGPROC_ALPHA);
             }
         }
     }
@@ -753,7 +755,7 @@ void I3D_singlemesh::LoadImage()
     I3D_object::LoadImage();
     if (!mesh)
         return;
-    for (uint i = 0; i < mesh->num_lods; i++) {
+    for (uint i = 0; i < mesh->NumLODs(); i++) {
         int num = 0;
         dtaRead(LoadImageHandle, &num, 1);
         if (!num) {

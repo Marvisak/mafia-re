@@ -7,6 +7,10 @@
 
 #include <dxerr8.h>
 
+// The free blocks C_VBuffer::m_Free joins a given-back block with (the names are guesses)
+#define JOINED_NEXT 1                   // the block right after it
+#define JOINED_PREV 2                   // the block right before it
+
 // IGraph.cpp
 extern IDirect3DDevice8 *m_pD3DDevice8;
 
@@ -40,11 +44,10 @@ C_VBuffer::C_VBuffer()
 }
 
 // Clears the COMPLETE_VB_STRUCT of every block still given out
-// Not matching yet: the original's inlined ~multiset calls its last begin() out of line (a little inline budget short).
-// An empty destructor declared in S_VB_block gives that (and the registers), with either loop's delete going
-// through it, but then VC6 tests the pointer before each delete, which the original doesn't. An inline call of about
-// 4 dead statements at the start or the end gives it too; zero-cost inline calls, Unlock() for the if (data) block and
-// the loops' spellings don't.
+// Not matching yet: the original calls the free blocks' _Min out of line, and in the inlined ~multiset begin() once,
+// where ours inlines _Min and calls begin() twice; and the inlined Unlock() loads lock_index before it clears data,
+// the original after (as in its out-of-line copy). Unlock() gives the original's frame and registers, its body
+// written out (C_IBuffer's way) neither; a for loop over the free blocks scores lower.
 // FUNCTION: LS3DF 0x10068af0
 // FUNCTION: LS3DF11 0x10065c80
 C_VBuffer::~C_VBuffer()
@@ -60,13 +63,6 @@ C_VBuffer::~C_VBuffer()
         delete *it;
         it++;
     }
-    if (data) {
-        vb->Unlock();
-        data = NULL;
-        cVBMan.locked_buffers[cVBMan.locked_buffers.size() - 1]->lock_index = lock_index;
-        cVBMan.locked_buffers.erase(lock_index);
-        lock_index = -1;
-    }
 #else
     // Both loops with ++, the free blocks' as a for: it++ or the while inline _Inc's _Min and leave the inlined
     // ~multiset's erase out of line
@@ -78,8 +74,8 @@ C_VBuffer::~C_VBuffer()
     std::multiset<S_VB_block *, S_VB_block_less>::iterator it;
     for (it = free_blocks.begin(); it != free_blocks.end(); ++it)
         delete *it;
-    Unlock();
 #endif
+    Unlock();
     if (vb)
         vb->Release();
     if (pI3DDriver)
@@ -184,7 +180,7 @@ bool C_VBuffer::m_Free(uint index)
             used_blocks.erase(i);
             uint start = block->index;
             uint size = block->size;
-            uchar joined = 0;                   // 1: joined with the next block, 2: with the previous one
+            uchar joined = 0;                   // JOINED_*
             // ++it, where the other loops have it++: each gives the original's inlining
             std::multiset<S_VB_block *, S_VB_block_less>::iterator it;
         restart:
@@ -194,8 +190,8 @@ bool C_VBuffer::m_Free(uint index)
                     size += b->size;
                     free_blocks.erase(it);
                     delete b;
-                    joined |= 1;
-                    if (joined != 3)
+                    joined |= JOINED_NEXT;
+                    if (joined != (JOINED_NEXT | JOINED_PREV))
                         goto restart;
                     break;
                 }
@@ -204,8 +200,8 @@ bool C_VBuffer::m_Free(uint index)
                     size += b->size;
                     free_blocks.erase(it);
                     delete b;
-                    joined |= 2;
-                    if (joined != 3)
+                    joined |= JOINED_PREV;
+                    if (joined != (JOINED_NEXT | JOINED_PREV))
                         goto restart;
                     break;
                 }
@@ -236,8 +232,9 @@ C_VBManager::C_VBManager()
 // FUNCTION: LS3DF11 0x10066490
 C_VBManager::~C_VBManager()
 {
+    // ++it, as in 1.1: 1.2 compiles it++ alike, but 1.1 inlines less with it
     std::multiset<C_VBuffer *, S_VBuffer_less>::iterator it;
-    for (it = buffers.begin(); it != buffers.end(); it++)
+    for (it = buffers.begin(); it != buffers.end(); ++it)
         delete *it;
     buffers.clear();
 }

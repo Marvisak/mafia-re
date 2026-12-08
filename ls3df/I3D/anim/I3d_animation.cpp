@@ -4,8 +4,8 @@
 // A set is an animation file loaded into one block: for each frame it animates, the frame's name and keys (ANIMF_* in
 // I3D.h), which the interpolators read directly (I3D_IPolSet::SetAnimation) and the game through the key functions.
 // Shapes the original needs: the key functions walk one pointer through the tracks and reach a key's value by adding
-// the count and the key's offset before the alignment (k += n + key * 8;), and GetAnimIndex walks a pointer of its own,
-// stepped before the counter.
+// the count and the key's offset in words before the alignment, and GetAnimIndex walks a pointer of its own, stepped
+// before the counter.
 // Open: the original's .data has a 4-byte zero of this file that nothing references and ours lacks, between Release's
 // message and NumRotKeys' (0x100a6344, where an empty string would go), as the sectors' file has.
 #include "I3D/I3D.h"
@@ -200,7 +200,7 @@ LS3D_RESULT I3D_animation_set::GetRotKey(uint link, uint key, int &time, S_quat 
     }
     k++;
     time = k[key] * ANIM_TIME_UNIT;
-    k += n + key * 8;
+    k += n + key * (sizeof(S_quat) / sizeof(ushort));
     if (!(n & 1))
         k++;
     rot = *(const S_quat *)k;
@@ -251,7 +251,7 @@ LS3D_RESULT I3D_animation_set::GetPosKey(uint link, uint key, int &time, S_vecto
     }
     k++;
     time = k[key] * ANIM_TIME_UNIT;
-    k += n + key * 6;
+    k += n + key * (sizeof(S_vector) / sizeof(ushort));
     if (!(n & 1))
         k++;
     pos = *(const S_vector *)k;
@@ -306,7 +306,7 @@ LS3D_RESULT I3D_animation_set::GetSclKey(uint link, uint key, int &time, S_vecto
     }
     k++;
     time = k[key] * ANIM_TIME_UNIT;
-    k += n + key * 6;
+    k += n + key * (sizeof(S_vector) / sizeof(ushort));
     if (!(n & 1))
         k++;
     scale = *(const S_vector *)k;
@@ -403,7 +403,7 @@ LS3D_RESULT I3D_animation_set::GetNoteKeyStr(uint link, uint key, int &time, con
     }
     k++;
     time = k[key] * ANIM_TIME_UNIT;
-    k += n + key * 2;
+    k += n + key * (sizeof(const char *) / sizeof(ushort));
     if (!(n & 1))
         k++;
     note = *(const char *const *)k;

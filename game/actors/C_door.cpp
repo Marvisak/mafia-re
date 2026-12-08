@@ -265,7 +265,7 @@ void C_door::GameInit()
         frame->LinkTo(act_mission->scene->omni_sector, I3DLINK_UPDMATRIX);
     else if (in_sector)
     {
-        frame->LinkTo(act_mission->scene->primary_sector, I3DLINK_UPDMATRIX);
+        frame->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
         I3D_frame *frm = frame;
         I3D_scene *scene = act_mission->scene;
         scene->SetFrameSectorPos(frm, frm->GetWorldPos());

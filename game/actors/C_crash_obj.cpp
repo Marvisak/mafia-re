@@ -61,7 +61,7 @@ bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power
                 return;
             frm->m_RefCount++;
             model->DeleteFrame(frm);
-            frm->LinkTo(act_mission->scene->primary_sector, 1);
+            frm->LinkTo(act_mission->scene->GetPrimarySector(), 1);
             I3D_scene *scene = act_mission->scene;
             scene->SetFrameSectorPos(frm, frm->GetWorldPos());
             frm->Update();

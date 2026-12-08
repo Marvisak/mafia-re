@@ -41,7 +41,7 @@ I3D_lit_object::I3D_lit_object()
 {
     visual_type = I3D_VISUAL_LIT_OBJECT;
     active_level = 0;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < I3D_MAX_LIT_LEVELS; i++) {
         levels[i].constructed = false;
         levels[i].mode = LITMODE_LIGHTMAP;
         levels[i].resolution = 5.0f;
@@ -54,7 +54,7 @@ I3D_lit_object::I3D_lit_object()
 // FUNCTION: LS3DF11 0x10021130
 I3D_lit_object::~I3D_lit_object()
 {
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < I3D_MAX_LIT_LEVELS; i++) {
         for (int j = 0; j < I3D_MAX_LODS; j++) {
             delete levels[i].lods[j];
             levels[i].lods[j] = NULL;
@@ -88,7 +88,7 @@ void I3D_lit_object::SetActiveLevel(int index)
 // FUNCTION: LS3DF11 0x10021270
 void I3D_lit_object::UpdateVertices()
 {
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < I3D_MAX_LIT_LEVELS; i++) {
         for (int j = 0; j < I3D_MAX_LODS; j++) {
             if (levels[i].lods[j]) {
                 levels[i].lods[j]->dirty = true;
@@ -103,7 +103,7 @@ void I3D_lit_object::UpdateVertices()
 // FUNCTION: LS3DF11 0x100212c0
 void I3D_lit_object::UpdateVertices(int index)
 {
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < I3D_MAX_LIT_LEVELS; i++) {
         if (levels[i].lods[index]) {
             levels[i].lods[index]->dirty = true;
             levels[i].lods[index]->lights_changed = (uint)-1;
@@ -163,14 +163,14 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod_index, int index)
     while (num--) {
         bool rotated;
         int x;
-        if (ri->u < 2.0f) {
+        if (ri->u < LM_ROTATED_U) {
             rotated = false;
             float w = lm->m_pTexture->m_Width;
             x = (int)(w * ri->u);
         } else {
             rotated = true;
             float w = lm->m_pTexture->m_Width;
-            x = (int)(w * (ri->u - 2.0f));
+            x = (int)(w * (ri->u - LM_ROTATED_U));
         }
         int y = (int)(lm->m_pTexture->m_Height * ri->v);
         uchar *p = dst;
@@ -289,16 +289,17 @@ struct LIT_VERTEX {
     float u, v;                         // 0x04
 };
 
-// How far a texel's point outside the faces is moved into the nearest one, from the nearest edge (Insanity3D's)
+// How far a texel's point outside the faces is moved into the nearest one, from the nearest edge (Insanity3D's and
+// H&D's, as the next three: their EDGE_OUT_DISTANCE is 3.1f, their MIN_PROGRESS_DELAY 300 and 100)
 #define INSIDE_PUSH_RATIO .0075f
+// How far outside a face's edge, in texels, a texel still takes its lighting from the face
+#define EDGE_OUT_DISTANCE 2.1f
+// The texels a rectangle is expanded by on each side
+#define EXPAND_LUMEL_SIZE .5f
+// How often the progress is reported, in ms
+#define MIN_PROGRESS_DELAY 250
 
-// The blur's weights of a texel's neighbours
-static const float blur_kernel[9] = {
-    1.0f, 2.0f, 1.0f,
-    2.0f, 4.0f, 2.0f,
-    1.0f, 2.0f, 1.0f,
-};
-
+// PS2's T_swap<ushort> and T_swap<const S_vector2 *>
 template<class T>
 inline void T_swap(T &a, T &b)
 {
@@ -307,15 +308,9 @@ inline void T_swap(T &a, T &b)
     b = t;
 }
 
-// A lightmap rectangle's texels per side (the names are guesses)
-#define LM_RECT_MIN 4
-#define LM_RECT_MAX 256
-
 // Computes the active lighting: the lights of the object's sector and the scene's color on the faces, in lightmaps
 // of resolution texels per unit, or per vertex (the lighting's mode). cb gets CBM_PROGRESS, its second parameter
-// LOAD_PROGRESS_BEGIN, LOAD_PROGRESS_STEP with the progress, or one of Construct's own: 3 the fill, 4 the blur, 5 a
-// face grouped (the first parameter MAKELONG(faces left, the group's size)), 6 the rectangle search
-// (MAKELONG(vertices, those done)).
+// LOAD_PROGRESS_BEGIN, LOAD_PROGRESS_STEP with the progress, or one of Construct's own LOAD_PROGRESS_LM_*.
 // For the lightmaps, each level's faces are grouped into rectangles: from a free face, every free face that shares an
 // edge with one in the group and whose normal is within the lighting's angle of the first one's. The rectangle is the
 // smallest one around the group's vertices projected onto the plane of their mean normal. Its texels are lit at the
@@ -324,15 +319,12 @@ inline void T_swap(T &a, T &b)
 // Not matching yet: the original's inline budget runs out late in the lightmaps' branch. From there it calls out of
 // line what ours inlines: the lists' destructors at the branch's end (so the lists' addresses are taken, and VC6 reads
 // their sizes again after calls and keeps the copy loops of their reserve), and in the colors' branch every helper (the
-// list's constructor, GetRenderMatrix, push_back and operator[], the accessors, I3DFloatAsInt, GetMSCount). About 2000
-// more expression operations anywhere in the function reproduce that (dead code works too: 600 statements like
-// x = x * k + 1 give the original's calls; with fewer the budget grows, as the model in CLAUDE.md says, so the cap is
-// the function's total size), but no source the original could have had is found yet. Where the dead code sits doesn't
-// matter. Three dead statements in C_list::operator[] give the same calls at the end and keep the earlier nested
-// decisions (FACE_STRUCT::SetNormal's operator- out of line, which more source in the function inlines), so the extra
-// cost is more likely in the headers' helpers than here; with FloatToInt __forceinline too, the colors' branch calls
-// out of line exactly what the original does (it inlines only FloatToInt there). The frame is 0x10 bytes larger in the
-// original, and the registers and slots differ all through.
+// list's constructor, GetRenderMatrix, push_back and operator[], the accessors, I3DFloatAsInt, GetMSCount). More source
+// anywhere in the function (about 2000 expression operations) reproduces those calls, but no source the original could
+// have had is found. A slightly dearer C_list::operator[] gives the same calls at the end and keeps the earlier nested
+// decisions (FACE_STRUCT::SetNormal's operator- out of line), so the extra cost is more likely in the headers' helpers;
+// with FloatToInt forced inline too, the colors' branch calls out of line exactly what the original does. The frame is
+// 0x10 bytes larger in the original, and the registers and slots differ all through.
 // FUNCTION: LS3DF 0x10021bb0
 // FUNCTION: LS3DF11 0x10021650
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float resolution, uint flags,
@@ -430,7 +422,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                             faces[i].free = false;
                             if (cb) {
                                 count--;
-                                cb(CBM_PROGRESS, MAKELONG(count, 1), 5, context);
+                                cb(CBM_PROGRESS, MAKELONG(count, 1), LOAD_PROGRESS_LM_GROUP, context);
                             }
                         }
                     }
@@ -444,7 +436,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                 faces[i].free = false;
                                 if (cb) {
                                     count--;
-                                    cb(CBM_PROGRESS, MAKELONG(count, 1), 5, context);
+                                    cb(CBM_PROGRESS, MAKELONG(count, 1), LOAD_PROGRESS_LM_GROUP, context);
                                 }
                             } else {
                                 for (int j = 0; j < group.size(); j++) {
@@ -463,7 +455,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                         normal += faces[i].normal;
                                         if (cb) {
                                             count--;
-                                            cb(CBM_PROGRESS, MAKELONG(count, group.size()), 5, context);
+                                            cb(CBM_PROGRESS, MAKELONG(count, group.size()), LOAD_PROGRESS_LM_GROUP,
+                                                context);
                                         }
                                         faces[i].free = false;
                                         i = 0;
@@ -498,7 +491,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     S_matrix best_mat;
                     for (int k = group_verts.size(); k--; ) {
                         if (cb)
-                            cb(CBM_PROGRESS, MAKELONG(group_verts.size(), group_verts.size() - k), 6, context);
+                            cb(CBM_PROGRESS, MAKELONG(group_verts.size(), group_verts.size() - k),
+                                LOAD_PROGRESS_LM_RECTANGLE, context);
                         S_vector p0 = verts[group_verts[k]].pos - normal * (verts[group_verts[k]].pos.Dot(normal) + d);
                         for (int n = k; n--; ) {
                             S_vector p1 = verts[group_verts[n]].pos - normal *
@@ -531,11 +525,11 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     S_vector size = best_bb.max - best_bb.min;
                     S_matrix rm = best_mat;
                     float fx = (size.x * level.resolution + 1.0f) / (lod_index + 1);
-                    float nx = max(LM_RECT_MIN, min(LM_RECT_MAX, (int)fx));
+                    float nx = max(LM_MIN_COMPUTE_SIZE, min(LM_MAX_COMPUTE_SIZE, (int)fx));
                     float fy = (size.y * level.resolution + 1.0f) / (lod_index + 1);
-                    float ny = max(LM_RECT_MIN, min(LM_RECT_MAX, (int)fy));
-                    float du = .5f * (lod_index + 1) / level.resolution * (1.0f + fx / nx);
-                    float dv = .5f * (lod_index + 1) / level.resolution * (1.0f + fy / ny);
+                    float ny = max(LM_MIN_COMPUTE_SIZE, min(LM_MAX_COMPUTE_SIZE, (int)fy));
+                    float du = EXPAND_LUMEL_SIZE * (lod_index + 1) / level.resolution * (1.0f + fx / nx);
+                    float dv = EXPAND_LUMEL_SIZE * (lod_index + 1) / level.resolution * (1.0f + fy / ny);
                     best_bb.min.x -= du;
                     best_bb.min.y -= dv;
                     best_bb.max.x += du;
@@ -552,9 +546,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     RECTANGLE_INFO rect;
                     memset(&rect, 0, sizeof(rect));
                     int isx = (int)((size.x * level.resolution + 1.0f) / (lod_index + 1));
-                    rect.tex_sx = max(LM_RECT_MIN, min(LM_RECT_MAX, isx));
+                    rect.tex_sx = max(LM_MIN_COMPUTE_SIZE, min(LM_MAX_COMPUTE_SIZE, isx));
                     int isy = (int)((size.y * level.resolution + 1.0f) / (lod_index + 1));
-                    rect.tex_sy = max(LM_RECT_MIN, min(LM_RECT_MAX, isy));
+                    rect.tex_sy = max(LM_MIN_COMPUTE_SIZE, min(LM_MAX_COMPUTE_SIZE, isy));
                     // the faces' vertices in the rectangle
                     for (j = 0; j < group.size(); j++) {
                         ushort *vi = faces[group[j]].face.vi;
@@ -657,7 +651,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                                 float dd = pt.DistanceToLine(p, dir);
                                                 if (dd < .001f) {
                                                     inside = false;
-                                                    if (dd > -2.1f) {
+                                                    if (dd > -EDGE_OUT_DISTANCE) {
                                                         dd = -dd;
                                                         if (min_dist > dd) {
                                                             min_dist = dd;
@@ -796,7 +790,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                 data[(y * sx + x) * 3 + 2] = b;
                                 if (cb) {
                                     int time = GetMSCount();
-                                    if (time - last_time >= 250) {     // the progress every 250 ms
+                                    if (time - last_time >= MIN_PROGRESS_DELAY) {
                                         progress = (pct * faces_done + (float)(y * sx) / area * share) / 100.0;
                                         cb(CBM_PROGRESS, I3DFloatAsInt(progress), LOAD_PROGRESS_STEP, context);
                                         last_time = time;
@@ -816,7 +810,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                             return I3DERR_OUTOFMEM;
                         }
                         if (cb)
-                            cb(CBM_PROGRESS, 0, 3, context);
+                            cb(CBM_PROGRESS, 0, LOAD_PROGRESS_LM_FILL, context);
                         uint filled;
                         do {
                             filled = 0;
@@ -891,19 +885,24 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                             rect.sx = LM_SINGLE_COLOR_SIZE;
                             rect.tex_sy = LM_SINGLE_COLOR_SIZE;
                             rect.sy = LM_SINGLE_COLOR_SIZE;
-                            rect.area = 9;
+                            rect.area = LM_SINGLE_COLOR_SIZE * LM_SINGLE_COLOR_SIZE;
                             delete[] data;
                             delete[] tmp;
                             // the color itself, opaque; black where no face reached a texel (all magenta)
                             if (r0 == 0xff && !g0 && b0 == 0xff)
                                 rect.data = (uchar *)0xff000000;
                             else
-                                rect.data = (uchar *)(0xff000000 | (r0 << 8 | g0) << 8 | b0);
+                                rect.data = (uchar *)(0xff000000 | r0 << 16 | g0 << 8 | b0);
                         } else {
                             if (flags & I3D_LIGHT_BLUR) {
                                 // blurred, outside the faces too
+                                static const float blur_mat[3][3] = {
+                                    1.0f, 2.0f, 1.0f,
+                                    2.0f, 4.0f, 2.0f,
+                                    1.0f, 2.0f, 1.0f,
+                                };
                                 if (cb)
-                                    cb(CBM_PROGRESS, 0, 4, context);
+                                    cb(CBM_PROGRESS, 0, LOAD_PROGRESS_LM_BLUR, context);
                                 for (y = 0; y < h; y++) {
                                     for (int x = 0; x < w; x++) {
                                         uchar r, g, b;
@@ -932,7 +931,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                                 uchar g = s[1];
                                                 uchar b = s[2];
                                                 if (r != 0xff || g || b != 0xff) {
-                                                    float k = blur_kernel[(dy + 1) * 3 + dx + 1];
+                                                    float k = blur_mat[dy + 1][dx + 1];
                                                     col.x += r * k;
                                                     col.y += g * k;
                                                     col.z += b * k;
@@ -1104,7 +1103,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                         }
                         if (cb) {
                             int time = GetMSCount();
-                            if (time - last_time >= 250) {
+                            if (time - last_time >= MIN_PROGRESS_DELAY) {
                                 progress = 100.0f / total * num / 100.0f;
                                 cb(CBM_PROGRESS, I3DFloatAsInt(progress), LOAD_PROGRESS_STEP, context);
                                 last_time = time;
@@ -1135,22 +1134,28 @@ LS3D_RESULT I3D_lit_object::Destruct(uint flags)
     return I3D_OK;
 }
 
-// The header of a lighting in the file
-#define LM_VERSION 0x21                 // the lightings' format (the name is a guess)
+// The header of a lighting in the file, and of a lightmapped lod's data (H&D's names; its LM_SAVE_VERSION is 17, its
+// S_lobj_data_header has an unused float for the resolution, angle and level)
+#define LM_SAVE_VERSION 0x21
 #pragma pack(push, 1)
-struct S_lm_header {
-    uchar version;                      // LM_VERSION
+struct S_lobj_data_header {
+    uchar version;                      // LM_SAVE_VERSION
     uchar mode;                         // S_lit_level's
     int num_lods;                       // the mesh's
     float resolution;
     float angle;
     uchar level;                        // the lighting, from 1
 };
+
+struct S_lmap_header {
+    ushort num_LM_rectangles, num_face_groups;
+};
 #pragma pack(pop)
 
 // The lightings saved in the scene file: a byte with a bit set for each, then each's header and lods
-// A map's read result is a local: compared in the call's expression, VC6 keeps sx * sy in a register across the call,
-// where the original computes it again after it and keeps the result in a slot. The rectangles' loop steps ri first.
+// The texels' read result is a local: compared in the call's expression, VC6 keeps sx * sy in a register across the
+// call, where the original computes it again after it and keeps the result in a slot. The rectangles' loop steps ri
+// first.
 // Not matching yet: the bits' count tests num_levels & bit with the operands the other way round (PS2's and is
 // bit & num_levels, the same on PC), the face groups' loop has f and rects in each other's register, and
 // SetNumFGI's m_numPIndex store comes before the memset's xor eax, eax.
@@ -1164,7 +1169,7 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
         return I3DERR_INVALIDPARAMS;
     }
     uchar num_levels;
-    dtaRead(handle, &num_levels, 1);
+    dtaRead(handle, &num_levels, sizeof(num_levels));
     if (num_levels) {
         uchar n = 0;
         int bit = 1;
@@ -1174,19 +1179,19 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
         }
         num_levels = n;
         for (int k = 0; k < num_levels; k++) {
-            S_lm_header hdr;
+            S_lobj_data_header hdr;
             if (dtaRead(handle, &hdr, sizeof(hdr)) != sizeof(hdr)) {
                 dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
                     GetName(), handle);
                 return I3DERR_FILECORRUPTED;
             }
-            if (hdr.level > 6)
+            if (hdr.level > I3D_MAX_LIT_LEVELS)
                 hdr.level = 1;
             S_lit_level &lev = levels[hdr.level - 1];
             lev.mode = hdr.mode;
             lev.resolution = hdr.resolution;
             lev.angle = hdr.angle;
-            if (hdr.version != LM_VERSION) {
+            if (hdr.version != LM_SAVE_VERSION) {
                 dbgPrintf("!! bad lightmap version:%d   I3D_lit_object::Load()  this:0x%x %s", hdr.version, this,
                     GetName());
                 return I3DERR_INVALIDPARAMS;
@@ -1198,7 +1203,7 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
             for (int j = 0; j < hdr.num_lods; j++) {
                 I3D_mesh_level *level = mesh->levels[j];
                 ushort lod_flags;
-                if (dtaRead(handle, &lod_flags, 2) != 2) {
+                if (dtaRead(handle, &lod_flags, sizeof(lod_flags)) != sizeof(lod_flags)) {
                     dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
                         GetName(), handle);
                     return I3DERR_FILECORRUPTED;
@@ -1213,33 +1218,30 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
                     }
                 }
                 if (hdr.mode & LITMODE_LIGHTMAP) {
-                    struct {
-                        ushort num_rects;
-                        ushort num_fgroups;
-                    } counts;
-                    if (dtaRead(handle, &counts, 4) != 4) {
+                    S_lmap_header counts;
+                    if (dtaRead(handle, &counts, sizeof(counts)) != sizeof(counts)) {
                         dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
                             GetName(), handle);
                         delete l;
                         return I3DERR_FILECORRUPTED;
                     }
-                    if (counts.num_fgroups != level->num_fgroups) {
+                    if (counts.num_face_groups != level->NumFGroups()) {
                         dbgPrintf("!! bad num_face_groups:%d  mesh num_face_groups:%d  I3D_lit_object::Load()  "
-                            "this:0x%x %s", counts.num_fgroups, level->num_fgroups, this, GetName());
+                            "this:0x%x %s", counts.num_face_groups, level->NumFGroups(), this, GetName());
                         delete l;
                         return I3DERR_INVALIDPARAMS;
                     }
-                    RECTANGLE_INFO *ri = (RECTANGLE_INFO *)new uchar[counts.num_rects * sizeof(RECTANGLE_INFO)];
+                    RECTANGLE_INFO *ri = (RECTANGLE_INFO *)new uchar[counts.num_LM_rectangles * sizeof(RECTANGLE_INFO)];
                     if (!ri) {
                         dbgPrintf("!! out of memory  I3D_lit_object::Load()  this:0x%x %s", this, GetName());
                         delete l;
                         ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
                         return I3DERR_OUTOFMEM;
                     }
-                    memset(ri, 0, counts.num_rects * sizeof(RECTANGLE_INFO));
+                    memset(ri, 0, counts.num_LM_rectangles * sizeof(RECTANGLE_INFO));
                     l->m_pRectangles = ri;
-                    l->m_numRectangles = counts.num_rects;
-                    for (int r = 0; r < counts.num_rects; ri++, r++) {
+                    l->m_numRectangles = counts.num_LM_rectangles;
+                    for (int r = 0; r < counts.num_LM_rectangles; ri++, r++) {
                         uchar single;
                         if (dtaRead(handle, &single, 1) != 1) {
                             dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x",
@@ -1252,30 +1254,30 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
                             ri->sx = LM_SINGLE_COLOR_SIZE;
                             ri->tex_sy = LM_SINGLE_COLOR_SIZE;
                             ri->sy = LM_SINGLE_COLOR_SIZE;
-                            ri->area = 9;
-                            if (dtaRead(handle, &ri->data, 4) != 4) {
+                            ri->area = LM_SINGLE_COLOR_SIZE * LM_SINGLE_COLOR_SIZE;
+                            if (dtaRead(handle, &ri->data, sizeof(ri->data)) != sizeof(ri->data)) {
                                 dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  "
                                     "handle:0x%x", this, GetName(), handle);
                                 delete l;
                                 return I3DERR_FILECORRUPTED;
                             }
                         }
-                        uint num_maps;
-                        if (dtaRead(handle, &num_maps, 4) != 4) {
+                        uint num_lods;              // the rectangle's, of which only the first is kept
+                        if (dtaRead(handle, &num_lods, sizeof(num_lods)) != sizeof(num_lods)) {
                             dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x",
                                 this, GetName(), handle);
                             delete l;
                             return I3DERR_FILECORRUPTED;
                         }
-                        for (uint m = 0; m < num_maps; m++) {
+                        for (uint m = 0; m < num_lods; m++) {
                             int sx, sy;
-                            if (dtaRead(handle, &sx, 4) != 4) {
+                            if (dtaRead(handle, &sx, sizeof(sx)) != sizeof(sx)) {
                                 dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  "
                                     "handle:0x%x", this, GetName(), handle);
                                 delete l;
                                 return I3DERR_FILECORRUPTED;
                             }
-                            if (dtaRead(handle, &sy, 4) != 4) {
+                            if (dtaRead(handle, &sy, sizeof(sy)) != sizeof(sy)) {
                                 dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  "
                                     "handle:0x%x", this, GetName(), handle);
                                 delete l;
@@ -1314,7 +1316,7 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
                         }
                     }
                     int num_lverts;
-                    if (!dtaRead(handle, &num_lverts, 4)) {
+                    if (!dtaRead(handle, &num_lverts, sizeof(num_lverts))) {
                         dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x", this,
                             GetName(), handle);
                         delete l;
@@ -1344,7 +1346,7 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
                         return I3DERR_FILECORRUPTED;
                     }
                     int num_indices;
-                    if (!dtaRead(handle, &num_indices, 4)) {
+                    if (!dtaRead(handle, &num_indices, sizeof(num_indices))) {
                         dbgPrintf("!! Error reading data   I3D_lit_object::load()  this:0x%x %s  handle:0x%x", this,
                             GetName(), handle);
                         delete l;
@@ -1369,24 +1371,24 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
                         delete l;
                         return I3DERR_FILECORRUPTED;
                     }
-                    if (!l->SetNumFGI(counts.num_fgroups)) {
+                    if (!l->SetNumFGI(counts.num_face_groups)) {
                         dbgPrintf("!! Out of memory  I3D_lit_object::Load()  this:0x%x %s", this, GetName());
                         delete l;
                         ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
                         return I3DERR_OUTOFMEM;
                     }
                     I3D_face_group *fg = level->fgroups;
-                    for (int f = 0; f < counts.num_fgroups; f++) {
+                    for (int f = 0; f < counts.num_face_groups; f++) {
                         int num_faces;
-                        if (dtaRead(handle, &num_faces, 4) != 4) {
+                        if (dtaRead(handle, &num_faces, sizeof(num_faces)) != sizeof(num_faces)) {
                             dbgPrintf("!! Error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x",
                                 this, GetName(), handle);
                             delete l;
                             return I3DERR_FILECORRUPTED;
                         }
-                        if (num_faces != fg->num_faces) {
+                        if (num_faces != fg->NumFaces()) {
                             dbgPrintf("!! Different  num_faces:%d   mesh num_faces:%d   I3D_lit_object::Load() %s",
-                                num_faces, fg->num_faces, GetName());
+                                num_faces, fg->NumFaces(), GetName());
                             delete l;
                             return I3DERR_FILECORRUPTED;
                         }
@@ -1405,7 +1407,7 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
                             return I3DERR_FILECORRUPTED;
                         }
                         l->AddFGindex(rects, f);
-                        fg = fg->next;
+                        fg = fg->GetNext();
                     }
                     if (!l->postProcess(mesh->levels[j], true)) {
                         dbgPrintf("!! lightmap can't be loaded  %s", GetName());
@@ -1414,7 +1416,7 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
                     }
                 } else {
                     if (lev.mode & LITMODE_NUM_VERTS) {
-                        dtaRead(handle, &l->m_numLVertices, 4);
+                        dtaRead(handle, &l->m_numLVertices, sizeof(l->m_numLVertices));
                         if (l->m_numLVertices != level->num_vertices) {
                             dbgPrintf("!! Different  num_verts:%d   mesh num_verts:%d   I3D_lit_object::Load()  %s",
                                 l->m_numLVertices, level->num_vertices, GetName());
@@ -1446,6 +1448,7 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
     return I3D_OK;
 }
 
+// Compiled out in the final build (LS3D_FINAL, as the message says)
 // FUNCTION: LS3DF 0x10027580
 // FUNCTION: LS3DF11 0x10026f60
 LS3D_RESULT I3D_lit_object::Save(int handle)
@@ -1481,7 +1484,7 @@ LS3D_RESULT I3D_lit_object::Duplicate(I3D_frame *frame)
     I3D_lit_object *obj = (I3D_lit_object *)frame;
     switch (obj->visual_type) {
     case I3D_VISUAL_LIT_OBJECT: {
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < I3D_MAX_LIT_LEVELS; i++) {
             S_lit_level &d = levels[i], &s = obj->levels[i];
             d.mode = s.mode;
             d.resolution = s.resolution;
@@ -1543,8 +1546,8 @@ uint I3D_lit_object::GetTotalLMMemory()
 {
     uint total = 0;
     if (mesh) {
-        for (int i = 0; i < 6; i++) {
-            for (uint j = 0; j < mesh->num_lods; j++) {
+        for (int i = 0; i < I3D_MAX_LIT_LEVELS; i++) {
+            for (uint j = 0; j < mesh->NumLODs(); j++) {
                 if (levels[i].lods[j])
                     total += levels[i].lods[j]->m_MemSize;
             }
@@ -1555,6 +1558,10 @@ uint I3D_lit_object::GetTotalLMMemory()
 
 // Queues the face groups of the level of detail the distance picks, after bringing the active lighting's lod up to
 // date (PS2's renderLitObject() in the messages)
+// The static colors' decorated name carries the number of the blocks before it, which chooses its .bss bucket: 98 puts
+// it before the zero vector and its guard after, as both originals have them. The unlit and per-vertex branches lock
+// without testing lv (still NULL there; VC6 drops the test either way), which gives that number; that it is these two
+// tests is a guess.
 // FUNCTION: LS3DF 0x10027880
 // FUNCTION: LS3DF11 0x10027260
 void I3D_lit_object::m_AddFGroups()
@@ -1563,17 +1570,17 @@ void I3D_lit_object::m_AddFGroups()
         return;
     if (vis_flags & VISF_PROXY) {
         I3D_visual *vis = (I3D_visual *)m_UserData;
-        I3D_frame *frm = vis->m_pParent;
+        I3D_frame *frm = vis->GetParent();
         while (true) {
             if (!frm) {
-                AddFGHlpStruct.sector = pCurrentScene->primary_sector;
+                AddFGHlpStruct.sector = pCurrentScene->GetPrimarySector();
                 break;
             }
-            if (frm->m_Type == FRAME_SECTOR) {
+            if (frm->GetType() == FRAME_SECTOR) {
                 AddFGHlpStruct.sector = (I3D_sector *)frm;
                 break;
             }
-            frm = frm->m_pParent;
+            frm = frm->GetParent();
         }
         int first = AddFGHlpStruct.fgroups.size();
         vis->m_AddFGroups();
@@ -1648,14 +1655,13 @@ void I3D_lit_object::m_AddFGroups()
                 m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
             }
             if (!(m_HardwareCaps & HWCAPS_TABLEFOG)) {
-                if (!lv)
-                    lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+                lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
                 FogProcess((uchar *)&((TLVERTEX2 *)lv)->specular + 3, &((TLVERTEX2 *)lv)->z, sizeof(TLVERTEX2),
                     num_verts, AddFGHlpStruct.sector->fog_light, FOGPROC_FACTOR);
             }
         }
-        for (I3D_face_group *fg = level->fgroups; fg; fg = fg->next) {
-            I3D_material *mat = fg->material;
+        for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNext()) {
+            I3D_material *mat = fg->GetMaterial();
             h.fg = fg;
             if (!mat) {
                 h.texture = NULL;
@@ -1708,8 +1714,7 @@ void I3D_lit_object::m_AddFGroups()
                 m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
             }
             if (!(m_HardwareCaps & HWCAPS_TABLEFOG)) {
-                if (!lv)
-                    lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+                lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
                 FogProcess((uchar *)&((TLVERTEX *)lv)->specular + 3, &((TLVERTEX *)lv)->z, sizeof(TLVERTEX),
                     num_verts, AddFGHlpStruct.sector->fog_light, FOGPROC_FACTOR);
             }
@@ -1781,10 +1786,10 @@ void I3D_lit_object::m_AddFGroups()
         h.env_texture = l->m_pLM->m_pTexture;
         lm_uid = h.env_texture->m_UID;
     }
-    // The opaque face groups sort by the lightmap's texture, then by their own (0x8000 << 15 is PRIM_SORT_CKEY_ALPHA)
+    // The opaque face groups sort by the lightmap's texture, then by their own
     int first = 0;
-    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->next) {
-        I3D_material *mat = fg->material;
+    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNext()) {
+        I3D_material *mat = fg->GetMaterial();
         h.fg = fg;
         h.first = first;
         if (!mat) {
@@ -1802,7 +1807,8 @@ void I3D_lit_object::m_AddFGroups()
                 AddFGHlpStruct.num_transparent++;
             } else {
                 if (mat->flags & MATF_CKEY_ALPHA)
-                    h.sort_value = (lm_uid | 0x8000) << 15 | (h.texture ? h.texture->m_UID : 0) & PRIM_SORT_MAT_MASK;
+                    h.sort_value = (lm_uid & PRIM_SORT_MAT_MASK) << 15 | PRIM_SORT_CKEY_ALPHA |
+                        (h.texture ? h.texture->m_UID : 0) & PRIM_SORT_MAT_MASK;
                 else
                     h.sort_value = (lm_uid & PRIM_SORT_MAT_MASK) << 15 |
                         (h.texture ? h.texture->m_UID : 0) & PRIM_SORT_MAT_MASK;
@@ -1810,9 +1816,16 @@ void I3D_lit_object::m_AddFGroups()
             }
         }
         AddFGHlpStruct.fgroups.push_back(h);
-        first += fg->num_faces * 3;
+        first += fg->NumFaces() * 3;
     }
 }
+
+// The stage states m_RenderFGroup sets back after the draw (the names are guesses)
+#define RESET_TEXCOORDINDEX 0x1         // D3DTSS_TEXCOORDINDEX
+#define RESET_ADDRESSU 0x2              // D3DTSS_ADDRESSU, stage 1's for the lightmaps
+#define RESET_ADDRESSV 0x4              // D3DTSS_ADDRESSV, likewise
+#define RESET_COLORARG2 0x8             // D3DTSS_COLORARG2
+#define RESET_COLORARG1 0x10            // D3DTSS_COLORARG1
 
 // Renders a face group m_AddFGroups queued: not lit yet in the texture factor's color, with its colors per vertex, or
 // with its lightmap (in one pass, the lightmap in the first stage and the texture in the second, or without
@@ -1836,11 +1849,9 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
     litLod *l = lit->lods[lod_index];
     int num_verts = mesh->levels[lod_index]->num_vertices;
     I3D_face_group *fg = help->fg;
-    I3D_material *mat = fg->material;
+    I3D_material *mat = fg->GetMaterial();
     IDirect3DVertexBuffer8 *vb = l->vb.vb;
-    // Set back after the draw: 1 D3DTSS_TEXCOORDINDEX, 2 ADDRESSU, 4 ADDRESSV (stage 1 for the lightmaps), 8
-    // COLORARG2, 0x10 COLORARG1
-    uint reset = 0;
+    uint reset = 0;                     // RESET_*
     SetAlphaOp(D3DTOP_SELECTARG1);
     if (!lit->constructed) {
         m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, 0xff00ffff);   // opaque cyan
@@ -1851,15 +1862,15 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
             SetColorOp(D3DTOP_SELECTARG1);
             SetAlphaState(ALPHASTATE_NONE);
             m_pD3DDevice8->SetTexture(0, NULL);
-            reset |= 0x10;
+            reset |= RESET_COLORARG1;
         } else {
             if (mat->flags & MATF_ADDRESS_U_CLAMP) {
                 m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-                reset |= 2;
+                reset |= RESET_ADDRESSU;
             }
             if (mat->flags & MATF_ADDRESS_V_CLAMP) {
                 m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-                reset |= 4;
+                reset |= RESET_ADDRESSV;
             }
             if (mat->flags & MATF_ADD_MODE) {
                 SetAlphaState(ALPHASTATE_BLEND);
@@ -1879,13 +1890,13 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
             if (help->texture) {
                 m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
                 m_pD3DDevice8->SetTexture(0, help->texture->m_pD3DTexture8);
-                reset |= 8;
+                reset |= RESET_COLORARG2;
             } else {
                 m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
                 SetColorOp(D3DTOP_SELECTARG1);
                 SetAlphaState(ALPHASTATE_NONE);
                 m_pD3DDevice8->SetTexture(0, NULL);
-                reset |= 0x10;
+                reset |= RESET_COLORARG1;
             }
         }
         if (m_HardwareCaps & HWCAPS_HWTL)
@@ -1894,13 +1905,13 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
         m_pD3DDevice8->SetStreamSource(0, vb, l->vb.buffer->stride);
         m_pD3DDevice8->SetIndices(fg->ib.ib, l->vb.base);
         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->num_faces);
-        if (reset & 8)
+        if (reset & RESET_COLORARG2)
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-        if (reset & 0x10)
+        if (reset & RESET_COLORARG1)
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-        if (reset & 2)
+        if (reset & RESET_ADDRESSU)
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-        if (reset & 4)
+        if (reset & RESET_ADDRESSV)
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
     } else if (lit->mode & LITMODE_VERTEX) {
         SetColorOp1(D3DTOP_DISABLE);
@@ -1912,11 +1923,11 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
         } else {
             if (mat->flags & MATF_ADDRESS_U_CLAMP) {
                 m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-                reset |= 2;
+                reset |= RESET_ADDRESSU;
             }
             if (mat->flags & MATF_ADDRESS_V_CLAMP) {
                 m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-                reset |= 4;
+                reset |= RESET_ADDRESSV;
             }
             if (mat->flags & MATF_ADD_MODE) {
                 SetAlphaState(ALPHASTATE_BLEND);
@@ -1944,9 +1955,9 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
         m_pD3DDevice8->SetStreamSource(0, vb, l->vb.buffer->stride);
         m_pD3DDevice8->SetIndices(fg->ib.ib, l->vb.base);
         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->num_faces);
-        if (reset & 2)
+        if (reset & RESET_ADDRESSU)
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-        if (reset & 4)
+        if (reset & RESET_ADDRESSV)
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
     } else {
         num_verts = l->m_numLVertices;
@@ -1960,11 +1971,11 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
             } else {
                 if (mat->flags & MATF_ADDRESS_U_CLAMP) {
                     m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-                    reset |= 2;
+                    reset |= RESET_ADDRESSU;
                 }
                 if (mat->flags & MATF_ADDRESS_V_CLAMP) {
                     m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-                    reset |= 4;
+                    reset |= RESET_ADDRESSV;
                 }
                 if (mat->flags & MATF_ADD_MODE) {
                     SetAlphaState(ALPHASTATE_BLEND);
@@ -1994,7 +2005,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
             m_pD3DDevice8->SetIndices(l->m_IB.ib, l->vb.base);
             m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, l->m_IB.base + help->first,
                 fg->num_faces);
-            if (reset & 1)
+            if (reset & RESET_TEXCOORDINDEX)
                 m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
         } else {
             // The texture first, with the second pair of coordinates, then the lightmap over it
@@ -2007,11 +2018,11 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
             } else {
                 if (mat->flags & MATF_ADDRESS_U_CLAMP) {
                     m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-                    reset |= 2;
+                    reset |= RESET_ADDRESSU;
                 }
                 if (mat->flags & MATF_ADDRESS_V_CLAMP) {
                     m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-                    reset |= 4;
+                    reset |= RESET_ADDRESSV;
                 }
                 if (mat->flags & MATF_ADD_MODE) {
                     SetAlphaState(ALPHASTATE_BLEND);
@@ -2032,7 +2043,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
                     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
                     m_pD3DDevice8->SetTexture(0, help->texture->m_pD3DTexture8);
                     SetColorOp(D3DTOP_SELECTARG1);
-                    reset |= 1;
+                    reset |= RESET_TEXCOORDINDEX;
                 } else {
                     SetColorOp(D3DTOP_SELECTARG1);
                     m_pD3DDevice8->SetTexture(0, NULL);
@@ -2048,7 +2059,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
                 SetColorOp(D3DTOP_SELECTARG1);
             else
                 SetColorOp(D3DTOP_ADD);
-            if (reset & 1) {
+            if (reset & RESET_TEXCOORDINDEX) {
                 SetAlphaState(ALPHASTATE_BLEND);
                 SetBlendState(BLENDSTATE_MODULATE2X);
                 SetAlphaOp(D3DTOP_SELECTARG1);
@@ -2075,9 +2086,9 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
                 m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
             }
         }
-        if (reset & 2)
+        if (reset & RESET_ADDRESSU)
             m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-        if (reset & 4)
+        if (reset & RESET_ADDRESSV)
             m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
     }
 }
@@ -2148,10 +2159,10 @@ bool litLod::Create(I3D_mesh_level *level, I3D_mesh_object *mesh, uint flags)
                 for (int i = m_numLVertices; i; i--) {
                     uint col = *c;
                     uint a = col & 0xff000000;
-                    uint r = col >> 15 & 0x1fe;
+                    uint r = (col >> 16 & 0xff) << 1;
                     if (r > 0xff)
                         r = 0xff;
-                    uint g = col >> 7 & 0x1fe;
+                    uint g = (col >> 8 & 0xff) << 1;
                     if (g > 0xff)
                         g = 0xff;
                     uint b = (col & 0xff) << 1;
@@ -2244,11 +2255,11 @@ bool litLod::postProcess(I3D_mesh_level *level, bool loaded)
         RECTANGLE_INFO *ri = &m_pRectangles[vi->rect];
         float u = lit_uv[0];
         float v = lit_uv[1];
-        if (ri->u < 2.0f) {
+        if (ri->u < LM_ROTATED_U) {
             *lit_uv++ = (ri->tex_sx - 1) * u * su + ri->u + su * .5;
             *lit_uv = (ri->tex_sy - 1) * v * sv + ri->v + sv * .5;
         } else {
-            *lit_uv++ = (ri->tex_sy - 1) * v * su + ri->u - 2.0f + su * .5;
+            *lit_uv++ = (ri->tex_sy - 1) * v * su + ri->u - LM_ROTATED_U + su * .5;
             *lit_uv = (ri->tex_sx - 1) * u * sv + ri->v + sv * .5;
         }
         lit_uv++;
@@ -2258,9 +2269,9 @@ bool litLod::postProcess(I3D_mesh_level *level, bool loaded)
     if (!loaded) {
         ushort *indx = (ushort *)m_IB.buffer->Lock(m_IB.base, BUFFER_LOCK_FLAGS);
         int fg_index = 0;
-        for (I3D_face_group *fg = level->fgroups; fg; fg_index++, fg = fg->next) {
+        for (I3D_face_group *fg = level->fgroups; fg; fg_index++, fg = fg->GetNext()) {
             ushort *rects = m_pPIndex[fg_index];
-            int num = fg->num_faces;
+            int num = fg->NumFaces();
             I3D_triface *faces = fg->GetFaces();
             while (num--) {
                 ushort rect = *rects;

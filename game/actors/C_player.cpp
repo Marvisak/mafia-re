@@ -924,7 +924,7 @@ void C_player::AI_car_fire(uint time, float *values, float *pressed)
         case WEAPON_KIND_SMG:
             if (shot_frame && fire_action[fire_step].action == FIRE_ACTION_END)
             {
-                I3D_frame *cam = act_mission->scene->current_camera;
+                I3D_frame *cam = act_mission->scene->GetActiveCamera();
                 S_vector from = cam->GetWorldPos();
                 S_vector d = cam->GetWorldDir();
                 d.Normalize();
@@ -977,7 +977,7 @@ void C_player::AI_car_fire(uint time, float *values, float *pressed)
         Do_Shoot(false, NULL);
     if (aimed)
     {
-        I3D_frame *cam = act_mission->scene->current_camera;
+        I3D_frame *cam = act_mission->scene->GetActiveCamera();
         S_vector dir = cam->GetWorldDir();
         S_vector from = cam->GetWorldPos();
         dir *= 100.0f;

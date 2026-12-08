@@ -2,11 +2,10 @@
 // constructor, then the occlusion: UOL_EnumProc and OCCL_UpdateOcclLists, the header's zero vector's $E (0x1003c050,
 // where ours comes too), ProcessOccluders with the static CullOcclsEachOther and POIS_EnumProc after it,
 // OCCL_PrepareSector2 and LoadImage, then XSBTree's out-of-line functions. Names are PS2's unless noted.
-// - TestVertListW and ProcessOccludersInSector have no copy of their own on PC: VC6 inlines them everywhere. The second
-//   is declared inline: an out-of-line copy before ProcessOccluders would bring the statics it calls up to it.
+// - TestVertListW and ProcessOccludersInSector (global on PS2) have no copy of their own on PC, so both are declared
+//   inline; a copy of the second before ProcessOccluders would also bring the statics it calls up to it.
 //
 // Not matching yet:
-// - UpdateV: the inline budget for ComputePlane's Dot, see the function.
 // - UpdateShadow, OCCL_PrepareSector2: the order of a few products' operands and of the terms of their sums, see the
 //   functions.
 // - CullOcclsEachOther (and its copy inlined in ProcessOccluders): VC6 keeps a different one of its two floats on the
@@ -139,7 +138,7 @@ void I3D_occluder::AddToRemoveFromSceneRing(I3D_scene *new_scene)
         scene->occluders->prev_in_scene = this;
     }
     scene->num_occluders++;
-    scene->unknown_274 = true;
+    scene->occluder_added = true;
     scene->occluders_changed = true;
 }
 
@@ -158,7 +157,7 @@ LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frame, uint flags)
             scn = (I3D_scene *)frame->m_pOwner;
         else {
             scn = NULL;
-            for (I3D_frame *f = frame; f; f = f->m_pParent) {
+            for (I3D_frame *f = frame; f; f = f->GetParent()) {
                 if (f->GetType() == FRAME_SECTOR) {
                     scn = ((I3D_sector *)f)->scene;
                     break;
@@ -182,11 +181,9 @@ LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frame, uint flags)
 //   sums the normal's squares (x, y, z) and Dot's products (y, z, x) in. A named plane, the vertices in the call or
 //   the references declared from the first on sum them in other orders.
 // - The box loop's count assigned before its pointer: the original computes it first, in edx.
-// Open: the inline budget. The original inlines all of ComputePlane but GetNormal's two operator- calls; ours also
-// calls the Dot of its d. 3 to 19 dead statements (if (0) radius = radius * radius_2 + dist;) at the top give the
-// original's code exactly, and so does ComputePlane declared __forceinline (see I3d_math.h). No spelling of the
-// radius, the box loop, the transform loop or the plane (ComputePlane called on a named plane inlines the Dot but sums
-// the normal's squares in another order) adds that much.
+// - The sphere's half diagonal by member, in two vectors: the original inlines all of ComputePlane but GetNormal's two
+//   operator- calls, and S_vector's inline operators here (`(vmax - vmin) * .5f`) are inline calls still to come when
+//   VC6 decides the plane's nested Dot in the loop above, which then stays a call.
 // FUNCTION: LS3DF 0x1003a800
 // FUNCTION: LS3DF11 0x10038d40
 void I3D_occluder::UpdateV()
@@ -224,7 +221,13 @@ void I3D_occluder::UpdateV()
             vmax.z = v->z;
     }
     center = (vmin + vmax) * .5f;
-    S_vector half = (vmax - vmin) * .5f;
+    S_vector diff, half;
+    diff.x = vmax.x - vmin.x;
+    diff.y = vmax.y - vmin.y;
+    diff.z = vmax.z - vmin.z;
+    half.x = diff.x * .5f;
+    half.y = diff.y * .5f;
+    half.z = diff.z * .5f;
     radius = (float)sqrt(half.x * half.x + half.y * half.y + half.z * half.z);
     radius_2 = radius * radius;
 }
@@ -347,7 +350,7 @@ void I3D_occluder::UpdateShadow()
         return;
     if (!scene) {
         I3D_scene *scn = NULL;
-        for (I3D_frame *f = m_pParent; f; f = f->m_pParent) {
+        for (I3D_frame *f = m_pParent; f; f = f->GetParent()) {
             if (f->GetType() == FRAME_SECTOR) {
                 scn = ((I3D_sector *)f)->scene;
                 break;
@@ -361,7 +364,7 @@ void I3D_occluder::UpdateShadow()
     }
     if (!(m_FrmFlags & FRMFLAGS_IN_VIEW) || !(m_FrmFlags & FRMFLAGS_ON))
         return;
-    if (m_pParent && !(m_pParent->m_FrmFlags & FRMFLAGS_ON))
+    if (m_pParent && !m_pParent->IsOn())
         return;
 
     S_vector v;
@@ -508,18 +511,19 @@ static void CullOcclsEachOther(I3D_sector *sct)
     }
 }
 
-// The visuals to render from frm on, along their chain, that an occluder of pPOISector hides aren't rendered: their
-// render number goes back. A sphere is visible past an occluder when it reaches in front of a face plane (if it
-// reaches past depth_plane) or of a side plane. The tests are written out, as PS2's (no Dot), and the render number to
-// go back to is read before the test, as the original keeps it in a register. One vis for both loops, set false before
-// each test and true on a hit, as PS2's: the original's face hit jumps into the side planes' hit (vis = true). A flag
-// of the face planes' own jumps past it; a goto into the side planes' hit gives the same code but costs less source,
-// and ProcessOccluders then inlines this function in its first sector loop.
-static void POIS_EnumProc(I3D_frame *frm)
+// The visuals to render along the sector's chain that an occluder of pPOISector hides aren't rendered: their render
+// number goes back. A sphere is visible past an occluder when it reaches in front of a face plane (if it reaches past
+// depth_plane) or of a side plane. The tests are written out, as PS2's (no Dot), and the render number to go back to
+// is read before the test, as the original keeps it in a register. One vis for both loops, set false before each test
+// and true on a hit, as PS2's: the original's face hit jumps into the side planes' hit (vis = true). A flag of the face
+// planes' own jumps past it; a goto into the side planes' hit gives the same code but costs less source, and
+// ProcessOccluders then inlines this function in its first sector loop. The flag test compares with OCCLF_ACTIVE
+// (and; cmp dl, 2), which a plain test doesn't give.
+static void POIS_EnumProc(I3D_sector *sct)
 {
     if (!pPOISector->occluders)
         return;
-    for (I3D_frame *f = frm; f; f = f->m_pNextVisual) {
+    for (I3D_frame *f = sct; f; f = f->m_pNextVisual) {
         int rn = RenderNumber - 1;
         if (f->m_RenderNumber != RenderNumber)
             continue;
@@ -580,9 +584,9 @@ inline void ProcessOccludersInSector(I3D_sector *sct)
 void UOL_EnumProc(I3D_frame *frm)
 {
     for (I3D_frame *f = frm->m_pChild; f; f = f->m_pNext) {
-        if (f->m_Type == FRAME_CAMERA || f->m_Type == FRAME_SECTOR)
+        if (f->GetType() == FRAME_CAMERA || f->GetType() == FRAME_SECTOR)
             continue;
-        if (f->m_Type == FRAME_OCCLUDER) {
+        if (f->GetType() == FRAME_OCCLUDER) {
             if (!PO_pSector->occluders)
                 PO_pSector->occluders = (I3D_occluder *)f;
             else
@@ -606,7 +610,7 @@ void OCCL_UpdateOcclLists(I3D_scene *scene)
         sct->occluders = NULL;
         UOL_EnumProc(sct);
     }
-    sct = scene->primary_sector;
+    sct = scene->GetPrimarySector();
     PO_pSector = sct;
     sct->occluders = NULL;
     UOL_EnumProc(sct);
@@ -625,7 +629,7 @@ void ProcessOccluders(I3D_scene *scene)
         if ((sct->sct_flags & SCTF_VISIBLE) && sct->occluders)
             ProcessOccludersInSector(sct);
     }
-    sct = scene->primary_sector;
+    sct = scene->GetPrimarySector();
     if (sct->sct_flags & SCTF_VISIBLE)
         ProcessOccludersInSector(sct);
 }
@@ -701,7 +705,7 @@ void OCCL_PrepareSector2(I3D_sector *sct)
 void I3D_occluder::LoadImage()
 {
     I3D_frame::LoadImage();
-    dtaRead(LoadImageHandle, &num_verts, 8);
+    dtaRead(LoadImageHandle, &num_verts, sizeof(num_verts) + sizeof(num_faces));
     verts = new S_vector[num_verts];
     verts_w = new S_vector[num_verts];
     faces = new ushort[num_faces * 3];

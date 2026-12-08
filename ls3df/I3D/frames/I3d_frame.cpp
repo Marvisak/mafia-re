@@ -83,7 +83,7 @@ I3D_frame::~I3D_frame()
             break;
         }
         I3D_frame *frm_next = frm->m_pNext;
-        if (frm->m_Type == FRAME_SHADOW)
+        if (frm->GetType() == FRAME_SHADOW)
             ((I3D_shadow *)frm)->SetTo(NULL);
         RemoveChild(frm);
         frm = frm_next;
@@ -109,7 +109,7 @@ void I3D_frame::DeleteFromOwner()
 {
     if (!m_pOwner)
         return;
-    switch (m_pOwner->m_Type) {
+    switch (m_pOwner->GetType()) {
     case FRAME_MODEL:
         ((I3D_model *)m_pOwner)->DeleteFrame(this);
         break;
@@ -506,7 +506,7 @@ LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frame, uint flags)
         for (frm = frame; frm; frm = frm->m_pParent)
             frm->m_FrmFlags |= hr_flags;
         for (frm = old_parent; frm; frm = frm->m_pParent) {
-            switch (frm->m_Type) {
+            switch (frm->GetType()) {
             case FRAME_SECTOR:
                 frm->m_FrmFlags &= ~(FRMFLAGS_HR_AREAS | FRMFLAGS_HR_OCCLUDERS);
                 break;
@@ -528,13 +528,13 @@ LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frame, uint flags)
         }
         I3D_scene *old_scene = NULL, *new_scene = NULL;
         for (frm = old_parent; frm; frm = frm->m_pParent) {
-            if (frm->m_Type == FRAME_SECTOR) {
+            if (frm->GetType() == FRAME_SECTOR) {
                 old_scene = ((I3D_sector *)frm)->scene;
                 break;
             }
         }
         for (frm = frame; frm; frm = frm->m_pParent) {
-            if (frm->m_Type == FRAME_SECTOR) {
+            if (frm->GetType() == FRAME_SECTOR) {
                 new_scene = ((I3D_sector *)frm)->scene;
                 break;
             }
@@ -619,7 +619,8 @@ I3D_frame *I3D_frame::GetChild(int index) const
     return NULL;
 }
 
-static inline int I3Dtoupper(int c)
+// EnumSubtree's own upper-casing: the CRT's toupper there costs the function its bytes (GetChildFrame calls toupper)
+static int I3Dtoupper(int c)
 {
     return c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c;
 }
@@ -805,7 +806,7 @@ LS3D_RESULT I3D_frame::Duplicate(I3D_frame *frame)
     delete[] m_pName;
     uint flags = m_FrmFlags;
     memcpy(&m_LocalMatrix, &frame->m_LocalMatrix, sizeof(S_matrix) + sizeof(S_vector) + sizeof(S_quat));
-    m_FrmFlags = (frame->m_FrmFlags & FRMFLAGS_DUPLICATE_MASK) |
+    m_FrmFlags = (frame->m_FrmFlags & ~FRMFLAGS_NO_DUPLICATE) |
         (flags & (FRMFLAGS_TICK | FRMFLAGS_SHADOW | FRMFLAGS_TARGET)) | FRMFLAGS_UPDATE;
     m_pCallback = frame->m_pCallback;
     m_UpdateCount++;
@@ -936,7 +937,7 @@ void I3D_frame::DiscardHRBoundVol()
     for (I3D_frame *frm = m_pParent; frm; frm = frm->m_pParent) {
         if (!(frm->m_FrmFlags & FRMFLAGS_HR_BOUND_VALID))
             break;
-        if (frm->m_Type == FRAME_SECTOR)
+        if (frm->GetType() == FRAME_SECTOR)
             break;
         frm->m_FrmFlags &= ~(FRMFLAGS_HR_BOUND_W_VALID | FRMFLAGS_HR_BOUND_VALID);
     }
@@ -963,7 +964,7 @@ void I3D_frame::UpdateHRBoundVol()
     } else
         m_HRBoundVol.bbox.Invalidate();
     for (I3D_frame *frm = m_pChild; frm; frm = frm->m_pNext) {
-        if (frm->m_Type == FRAME_VOLUME)
+        if (frm->GetType() == FRAME_VOLUME)
             continue;
         if (!(frm->m_FrmFlags & FRMFLAGS_ON))
             continue;
@@ -1038,7 +1039,7 @@ void I3D_frame::LoadImage()
 {
     dtaRead(LoadImageHandle, &m_LocalMatrix(3), sizeof(S_vector));
     // The scale, the rotation and the file's flags byte, which lands in m_FrmFlags' low byte
-    dtaRead(LoadImageHandle, &m_Scale, 0x1d);
+    dtaRead(LoadImageHandle, &m_Scale, sizeof(S_vector) + sizeof(S_quat) + 1);
     int len = 0;
     dtaRead(LoadImageHandle, &len, 1);
     if (len) {

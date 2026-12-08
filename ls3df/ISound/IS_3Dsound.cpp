@@ -81,7 +81,7 @@ LS3D_RESULT ISND_3Dsound::SetCone(float in_angle, float out_angle)
 LS3D_RESULT ISND_3Dsound::SetOutVolume(float out_vol)
 {
     if (lpDSB3D8
-        && FAILED(lpDSB3D8->SetConeOutsideVolume((LONG)((1.0f - out_vol) * -10000.0f), DS3D_IMMEDIATE)))
+        && FAILED(lpDSB3D8->SetConeOutsideVolume((LONG)((1.0f - out_vol) * DSBVOLUME_MIN), DS3D_IMMEDIATE)))
         return I3DERR_GENERIC;
     return I3D_OK;
 }

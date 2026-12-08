@@ -3,18 +3,15 @@
 #include "I3D/I3D.h"
 
 #include <set>
-#if ENGINE_VERSION < 395
+// Only 1.1's buffers use it. 1.2 still includes it: the header takes a number of the file's counter of $E and $S
+// names (tools/enames.py), and with it the scene file's static guards have the names that hash to the original's
+// places in .bss (tools/bsshash.py), as 1.1's do
 #include <list>
-#endif
 
 // The vertex buffers (PS2 VBManager.cpp), the same design as IBManager.h's index buffers, with buffers per vertex
 // format and usage. PS2 names the classes, COMPLETE_VB_STRUCT, VERTEX_FORMAT (ls3df.h) and C_VBManager's functions.
 // 1.1's buffers keep their blocks in a std::list and no list of the locked buffers: a buffer stays locked until
 // C_VBManager::m_UnlockAllVBuffers unlocks every buffer, always with D3DLOCK_NOSYSLOCK.
-
-// The bytes a buffer holds at least (Insanity3D's name for the same constant of its buffer manager, which computes
-// the size the same way)
-#define RB_MANAGER_MEM_SIZE 0x20000
 
 // A block of a C_VBuffer, free or given out
 struct S_VB_block {
@@ -40,12 +37,14 @@ struct S_VBuffer_less {
 
 // The vertex buffers (PS2 name)
 class C_VBManager {
-public:
+    // A buffer lists itself in locked_buffers while it is locked
+    friend class C_VBuffer;
 #if ENGINE_VERSION >= 395
     C_list<C_VBuffer *> locked_buffers;
 #endif
     std::multiset<C_VBuffer *, S_VBuffer_less> buffers;
 
+public:
     C_VBManager();
     ~C_VBManager();
     bool m_Alloc(uint fvf, uint usage, uint stride, uint count, COMPLETE_VB_STRUCT &vb, VERTEX_FORMAT format,
@@ -102,10 +101,8 @@ inline bool S_VBuffer_less::operator()(C_VBuffer *const &b1, C_VBuffer *const &b
 // PS2 name
 extern C_VBManager cVBMan;
 
-// The destructor its initializer's thunk registers: the third $E9 in link order, after IBManager.cpp's
+// The destructor its initializer's thunk registers, by name (see IBManager.h's)
 // SYNTHETIC: LS3DF 0x100688a0
-// $E9
-
 // SYNTHETIC: LS3DF11 0x10065b80
 // $E10
 

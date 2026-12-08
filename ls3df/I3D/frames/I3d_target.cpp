@@ -122,9 +122,6 @@ void I3D_target::UpdateV()
 // space; a frame without a parent takes the whole matrix. Each frame is read through p again after every call, as
 // the original does; the direction is assigned, not initialized, which computes it from x on into a temporary. The
 // parent is tested before it is used (the original tests it in ecx, then copies it).
-// Not matching yet: the inline budget. The original inlines GetWorldDir's Normalize (the same code as in the light's
-// UpdateV), ours calls it. 64 dead statements (if (0) target_flags = 0;) at the top give the original's code exactly,
-// 48 don't; so does a forced inline Normalize (see I3d_math.h), or leaving out the inline calls after GetWorldDir.
 // FUNCTION: LS3DF 0x100599b0
 // FUNCTION: LS3DF11 0x10057070
 void I3D_target::UpdateFrames()
@@ -145,8 +142,8 @@ void I3D_target::UpdateFrames()
                 (*p)->Update();
             }
         } else if (target_flags & (TARGETF_ROT | TARGETF_POS | TARGETF_SCALE)) {
-            if ((*p)->m_pParent) {
-                S_matrix m = (*p)->m_pParent->GetMatrix();
+            if ((*p)->GetParent()) {
+                S_matrix m = (*p)->GetParent()->GetMatrix();
                 m.Inverse(S_matrix(m));
                 m = GetMatrix() * m;
                 if (target_flags & TARGETF_POS)

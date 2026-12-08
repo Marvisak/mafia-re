@@ -339,7 +339,7 @@ LS3D_RESULT duplicateChildren(I3D_frame *dst, I3D_frame *src)
         dup->Release();
         r = duplicateChildren(dup, frm);
         if (frm->GetType() == FRAME_VISUAL) {
-            I3D_VISUAL_TYPE vt = ((I3D_visual *)frm)->visual_type;
+            I3D_VISUAL_TYPE vt = ((I3D_visual *)frm)->GetVisualType();
             if (vt == I3D_VISUAL_SINGLEMESH || vt == I3D_VISUAL_SINGLEMORPH)
                 ((I3D_singlemesh *)dup)->DBuild();
         }
@@ -398,8 +398,8 @@ LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *model)
     }
     I3D_shadow **sp = &DuplShadowList[0];
     for (i = DuplShadowList.size(); i--; sp++) {
-        if ((*sp)->m_pParent)
-            (*sp)->SetTo((*sp)->m_pParent);
+        if ((*sp)->GetParent())
+            (*sp)->SetTo((*sp)->GetParent());
     }
     Update();
     if (model->ipol_set)

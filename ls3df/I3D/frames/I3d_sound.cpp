@@ -138,7 +138,7 @@ LS3D_RESULT I3D_sound::Open(const char *file_name, uint flags, I3D_LOAD_CB_PROC 
     if (open_flags & ISND_3DBUFFER) {
         voice->SetDistances(1e9f, 1e9f);
         SetCone(PI / 3, PI / 2);
-    } else if (snd_type && snd_type != I3DSOUND_AMBIENT) {
+    } else if (snd_type != I3DSOUND_NULL && snd_type != I3DSOUND_AMBIENT) {
         S_wave_format wf;
         snd_src->GetFormat(&wf);
         if (wf.num_channels > 1)
@@ -190,7 +190,7 @@ void I3D_sound::SetSoundType(I3D_SOUNDTYPE type)
 {
     if (snd_type == type)
         return;
-    if (snd_src && !(open_flags & ISND_3DBUFFER) && type && type != I3DSOUND_AMBIENT) {
+    if (snd_src && !(open_flags & ISND_3DBUFFER) && type != I3DSOUND_NULL && type != I3DSOUND_AMBIENT) {
         S_wave_format wf;
         snd_src->GetFormat(&wf);
         if (wf.num_channels > 1)
@@ -351,7 +351,7 @@ void I3D_sound::SetOn(bool on, bool update)
     I3D_frame::SetOn(on);
     if (!voice)
         return;
-    if (!snd_type) {
+    if (snd_type == I3DSOUND_NULL) {
         voice->Stop();
         m_SetState(SOUNDSTATE_STOP);
         return;
@@ -441,8 +441,8 @@ void I3D_sound::ForceUpdate()
 // Gives the voice the volume for the camera's distance (and direction, for a spot sound), the fading and what changed,
 // pauses the sound out of range and plays it when it comes back.
 // - The near range's clamp is an if: windows.h's min stores through a compare that keeps the value (fcom, jnp).
-// - The spot sound's direction is written out: through GetWorldDir() its nested Normalize call doesn't get the inline
-//   budget the original has for it. SetDir's argument is GetWorldDir(), whose result is copied into a temporary.
+// - The spot sound's direction is written out: GetWorldDir()'s result is copied through a temporary, which the
+//   original has only for SetDir's argument.
 // - The fade step's (float) keeps 1.0 / fade_length a factor (VC6 turns a double product into one division), which
 //   the time multiplies with fimul.
 // - Open: the original's fade-out loads fade before the step (fld, fsubp), ours subtracts it from memory (fsubr), two
@@ -474,7 +474,7 @@ void I3D_sound::m_UpdateSound()
             break;
         }
     }
-    if (!snd_type) {
+    if (snd_type == I3DSOUND_NULL) {
         SetOn(false);
         return;
     }
@@ -613,7 +613,7 @@ void I3D_sound::m_UpdateSound()
 // FUNCTION: LS3DF11 0x10056910
 LS3D_RESULT I3D_sound::Duplicate(I3D_frame *frame)
 {
-    if (m_Type == frame->m_Type) {
+    if (m_Type == frame->GetType()) {
         I3D_sound *snd = (I3D_sound *)frame;
         SetOn(false);
         if (voice)

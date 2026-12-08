@@ -822,7 +822,7 @@ void C_railway::trafficAI(uint time)
             pos *= m;
             m(3).x = m(3).y = m(3).z = 0.0f;
             dir *= m;
-            p->frame_model->LinkTo(act_mission->scene->primary_sector, 0);
+            p->frame_model->LinkTo(act_mission->scene->GetPrimarySector(), 0);
             p->frame_model->SetPos(pos);
             p->frame_model->SetDir(dir, 0.0f);
             p->frame_model->Update();
@@ -2268,7 +2268,7 @@ void C_railway::GameInit()
             light->SetOn(true);
             light->LinkTo(frame, 0);
             light->Update();
-            act_mission->GetScene()->primary_sector->AddLight(light);
+            act_mission->GetScene()->GetPrimarySector()->AddLight(light);
             ctx.frame = frame;
             frame->EnumFrames(cbEnumLights, (uint)&ctx, ENUMF_ALL, NULL);
             for (i = 0; i < num_wagons; i++)
@@ -2283,7 +2283,7 @@ void C_railway::GameInit()
                 light->SetOn(true);
                 light->LinkTo(wagon_frames[i], 0);
                 light->Update();
-                act_mission->GetScene()->primary_sector->AddLight(light);
+                act_mission->GetScene()->GetPrimarySector()->AddLight(light);
                 ctx.frame = wagon_frames[i];
                 wagon_frames[i]->EnumFrames(cbEnumLights, (uint)&ctx, ENUMF_ALL, NULL);
             }
@@ -4457,7 +4457,7 @@ void rail_glass::GameInit()
 {
     if (num_windows > 0)
     {
-        orig_material = ((I3D_object *)windows[0].frame)->GetMesh()->GetLOD(0)->GetFGroup(0)->material;
+        orig_material = ((I3D_object *)windows[0].frame)->GetMesh()->GetLOD(0)->GetFGroup(0)->GetMaterial();
         glass_material = driver->CreateMaterial();
         glass_material->Duplicate(orig_material);
         ITexture *texture;
@@ -4532,12 +4532,12 @@ void rail_window::Hit(const S_vector &pos, I3D_material *mat)
         frame->SetOn(false);
         break;
     case RWINDOW_WHOLE:
-        own_mesh = ((I3D_object *)frame)->mesh;
+        own_mesh = ((I3D_object *)frame)->GetMesh();
         cracked_mesh = driver->CreateMesh();
         if (own_mesh && cracked_mesh)
         {
             cracked_mesh->Duplicate(own_mesh);
-            cracked_mesh->GetLOD(0)->GetFGroup(0)->material->ref++;
+            cracked_mesh->GetLOD(0)->GetFGroup(0)->GetMaterial()->ref++;
             if (mat)
                 cracked_mesh->GetLOD(0)->GetFGroup(0)->SetMaterial(mat);
             state = RWINDOW_CRACKED;

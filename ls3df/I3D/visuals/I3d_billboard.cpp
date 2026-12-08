@@ -1,15 +1,15 @@
 // The billboards and lens flares (PS2 I3d_billboard.cpp), at 0x10005db0-0x1000b0c0 in the original: I3D_billboard and
-// I3D_lensflare in PS2's order. The marker $E (0x10008390) comes before the billboard's m_RenderFGroup, and the copies
-// of the render state helpers the linker kept follow the lens flare's Draw. Names are the PS2 build's unless noted.
-// Draw's frame is 4 bytes larger in the original. The kept copies come in the original's order
-// only with SetBlendState between SetAlphaState and SetColorOp in the header the driver sees, and the driver then
-// inlines it into its draws whatever its size (16 dead statements didn't stop it); ours also come due earlier (after
-// the billboard's m_RenderFGroup, in the original after Draw), the headers' inline content again (see autopch.py).
+// I3D_lensflare in PS2's order. The header's zero vector's $E (0x10008390) comes before the billboard's m_RenderFGroup.
+// Names are the PS2 build's unless noted.
+// The copies of the render state helpers the linker kept follow the lens flare's Draw: SetAlphaState, SetBlendState,
+// SetColorOp, SetAlphaOp, then the lens flare's LoadImage and SetVertexFormat. That order is the headers' (/YX, see
+// tools/autopch.py): the first four are I3D.h's, in this order, and SetVertexFormat comes after LoadImage only with
+// IGraph.h's inline code between I3D.h and render.h, which is why IGraph.h is included second.
 // Patch 1.1's (0x10005da0-0x1000ac60) differs in m_AddFGroups's ProcessVertices and in the buffers' locks.
 #include "I3D/I3D.h"
+#include "IGraph/IGraph.h"
 #include "I3D/render/render.h"
 #include "I3D/render/VBManager.h"
-#include "IGraph/IGraph.h"
 #include "rw_data.h"
 #include <mmsystem.h>
 
@@ -19,8 +19,8 @@
 I3D_billboard::I3D_billboard()
 {
     visual_type = I3D_VISUAL_BILLBOARD;
-    rot_axis = 2;
-    axis_mode = 0;
+    rot_axis = BBAXIS_Z;
+    axis_mode = BBMODE_FACE;
     env_dummy = NULL;
 }
 
@@ -87,7 +87,7 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *frame)
         vis_bound_w = bb->GetWBoundVolume();
     else
         vis_flags &= ~VISF_WBOUND_VALID;
-    switch (bb->visual_type) {
+    switch (bb->GetVisualType()) {
     case I3D_VISUAL_BILLBOARD:
         rot_axis = bb->rot_axis;
         axis_mode = bb->axis_mode;
@@ -97,24 +97,24 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *frame)
     case I3D_VISUAL_LENSF:
     case I3D_VISUAL_MORPH:
     case I3D_VISUAL_SINGLEMORPH:
-        SetMesh(bb->mesh, false);
+        SetMesh(bb->GetMesh(), false);
         return I3D_OK;
     }
     return I3DERR_GENERIC;
 }
 
-// The world matrix turned to the camera at cam_pos into m: modes 0 and 1 turn the billboard's local axes to the
-// camera's direction in local space, around the rot_axis (mode 1) or also tilted to it (0); mode 2 takes the camera's
-// axes scaled by the billboard's, mode 3 the local matrix times the camera's. The rows a rotation keeps are copied with
-// assembly. Modes 0 and 1 write the rotation times GetRenderMatrix() out element by element, where PS2 builds the
-// rotation with Identity() and multiplies; the normalized vectors are PS2's (a = v; a.y = 0.0f; a.Normalize(), VC6
-// folding the zero). The sums under e's square roots are written z first: the squares are then the ones a.Normalize()
-// computed, kept on the FPU stack as in the original (x first reorders both). Mode 2's scale is GetWorldScale(): a
-// conditional expression copies through a temporary, 12 bytes more frame.
+// The world matrix turned to the camera at cam_pos into m: BBMODE_FACE and BBMODE_AXIS turn the billboard's local
+// axes to the camera's direction in local space, around the rot_axis (BBMODE_AXIS) or also tilted to it; BBMODE_SCREEN
+// takes the camera's axes scaled by the billboard's, BBMODE_SCREEN_LOCAL the local matrix times the camera's. The rows
+// a rotation keeps are copied with assembly. The first two write the rotation times GetRenderMatrix() out element by
+// element, where PS2 builds the rotation with Identity() and multiplies; the normalized vectors are PS2's (a = v; a.y =
+// 0.0f; a.Normalize(), VC6 folding the zero). The sums under e's square roots are written z first: the squares are then
+// the ones a.Normalize() computed, kept on the FPU stack as in the original (x first reorders both). BBMODE_SCREEN's
+// scale is GetWorldScale(): a conditional expression copies through a temporary, 12 bytes more frame.
 // Not matching yet: the order VC6 loads the two terms of a product sum in (a.x's term first in the original, a.z's in
 // ours; writing them the other way round changes nothing there but reorders the rest of the function), e.Normalize's
-// sum in two cases, a factor order in mode 1 and in the inlined UpdateMatrix of mode 3. 64 combinations of the square
-// roots' term orders and e's initialization (constructor or assignment) don't do better.
+// sum in two cases, a factor order in BBMODE_AXIS and in BBMODE_SCREEN_LOCAL's inlined UpdateMatrix. 64 combinations
+// of the square roots' term orders and e's initialization (constructor or assignment) don't do better.
 // The elements are read as m[r][c], not through S_matrix's const accessor, whose asserts would cost the inline budget
 // and leave more of the function's calls out of line than the original's (the same code otherwise).
 // FUNCTION: LS3DF 0x10006090
@@ -122,9 +122,9 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *frame)
 void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
 {
     switch (axis_mode) {
-    case 0:
+    case BBMODE_FACE:
         switch (rot_axis) {
-        case 0: {
+        case BBAXIS_X: {
             S_vector v = cam_pos * GetInvMatrix();
             S_vector a = v;
             a.y = 0.0f;
@@ -157,7 +157,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             }
             break;
         }
-        case 1: {
+        case BBAXIS_Y: {
             S_vector v = cam_pos * GetInvMatrix();
             S_vector e;
             e = S_vector((float)sqrt(v.z * v.z + v.x * v.x), v.y, 0.0f);
@@ -191,7 +191,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             }
             break;
         }
-        case 2: {
+        case BBAXIS_Z: {
             S_vector v = cam_pos * GetInvMatrix();
             S_vector a = v;
             a.y = 0.0f;
@@ -226,9 +226,9 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
         }
         }
         break;
-    case 1:
+    case BBMODE_AXIS:
         switch (rot_axis) {
-        case 0: {
+        case BBAXIS_X: {
             const S_matrix &inv = GetInvMatrix();
             S_vector d(0.0f, cam_pos.x * inv(0, 1) + cam_pos.y * inv(1, 1) + cam_pos.z * inv(2, 1) + inv(3, 1),
                 cam_pos.x * inv(0, 2) + cam_pos.y * inv(1, 2) + cam_pos.z * inv(2, 2) + inv(3, 2));
@@ -257,7 +257,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             m->m[2][3] = -(d.y * mat.m[1][3]) - d.z * mat.m[2][3];
             break;
         }
-        case 1: {
+        case BBAXIS_Y: {
             const S_matrix &inv = GetInvMatrix();
             S_vector a(cam_pos.x * inv(0, 0) + cam_pos.y * inv(1, 0) + cam_pos.z * inv(2, 0) + inv(3, 0), 0.0f,
                 cam_pos.x * inv(0, 2) + cam_pos.y * inv(1, 2) + cam_pos.z * inv(2, 2) + inv(3, 2));
@@ -288,7 +288,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             m->m[2][3] = -(a.x * mat.m[0][3]) - a.z * mat.m[2][3];
             break;
         }
-        case 2: {
+        case BBAXIS_Z: {
             const S_matrix &inv = GetInvMatrix();
             S_vector d(cam_pos.x * inv(0, 0) + cam_pos.y * inv(1, 0) + cam_pos.z * inv(2, 0) + inv(3, 0),
                 cam_pos.x * inv(0, 1) + cam_pos.y * inv(1, 1) + cam_pos.z * inv(2, 1) + inv(3, 1), 0.0f);
@@ -317,7 +317,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
         }
         }
         break;
-    case 2: {
+    case BBMODE_SCREEN: {
         *m = AddFGHlpStruct.camera->view_inv;
         S_vector s = GetWorldScale();
         S_vector r1 = (*m)(1);
@@ -327,7 +327,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
         (*m)(3) = GetMatrix()(3);
         break;
     }
-    case 3:
+    case BBMODE_SCREEN_LOCAL:
         *m = GetLocalMatrix() * AddFGHlpStruct.camera->view_inv;
         (*m)(3) = GetMatrix()(3);
         break;
@@ -350,20 +350,20 @@ void I3D_billboard::m_AddFGroups()
     if (!mesh)
         return;
     if (vis_flags & VISF_PROXY) {
-        I3D_billboard *vis = (I3D_billboard *)m_UserData;
+        I3D_billboard *vis = (I3D_billboard *)GetData();
         rot_axis = vis->rot_axis;
         axis_mode = vis->axis_mode;
-        I3D_frame *frm = vis->m_pParent;
+        I3D_frame *frm = vis->GetParent();
         while (true) {
             if (!frm) {
-                AddFGHlpStruct.sector = pCurrentScene->primary_sector;
+                AddFGHlpStruct.sector = pCurrentScene->GetPrimarySector();
                 break;
             }
-            if (frm->m_Type == FRAME_SECTOR) {
+            if (frm->GetType() == FRAME_SECTOR) {
                 AddFGHlpStruct.sector = (I3D_sector *)frm;
                 break;
             }
-            frm = frm->m_pParent;
+            frm = frm->GetParent();
         }
         int first = AddFGHlpStruct.fgroups.size();
         vis->m_AddFGroups();
@@ -410,9 +410,9 @@ void I3D_billboard::m_AddFGroups()
         l->light_key = (uint)-1;
     }
 
-    if (lod_index == mesh->num_lods - 1 && level->lod_dist > 0.0f) {
+    if (lod_index == mesh->NumLODs() - 1 && level->lod_dist > 0.0f) {
         float f = level->lod_dist * 0.5f;
-        if (mesh->num_lods > 1)
+        if (mesh->NumLODs() > 1)
             f += mesh->levels[lod_index - 1]->lod_dist;
         float s = RSLodQuality * m_WorldScale;
         float d = 1.0f - (dist_2 / (s * s) - f) / (level->lod_dist - f);
@@ -478,7 +478,7 @@ void I3D_billboard::m_AddFGroups()
     if (level->GetFlags() & MESHF_ENVMAP) {
         if ((level->GetFlags() & MESHF_ENVMAP_MODE) == ENVMODE_DUMMY && !env_dummy && m_pParent) {
             env_dummy = m_pParent->GetChild(0);
-            while (env_dummy && env_dummy->m_Type != FRAME_DUMMY)
+            while (env_dummy && env_dummy->GetType() != FRAME_DUMMY)
                 env_dummy = env_dummy->m_pNext;
         }
         if (m_RenderNumber != RenderNumberMinus1 || moved || renderCameraChanged ||
@@ -525,14 +525,15 @@ void I3D_billboard::m_AddFGroups()
         if (!(m_HardwareCaps & HWCAPS_TABLEFOG)) {
             if (!lv)
                 lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
-            // Into the specular color's alpha, Direct3D's vertex fog; FOGPROC_ALPHA for the fog pass without
-            // HWCAPS_SINGLEPASS
+            // Into the specular color's alpha: Direct3D's vertex fog, or the fog pass's alpha
             if (level->GetFlags() & MESHF_ENVMAP)
-                FogProcess((uchar *)&((TLVERTEX *)lv)->specular + 3, &((TLVERTEX *)lv)->z, sizeof(TLVERTEX2), num_verts,
-                    AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & HWCAPS_SINGLEPASS));
+                FogProcess((uchar *)&((TLVERTEX2 *)lv)->specular + 3, &((TLVERTEX2 *)lv)->z, sizeof(TLVERTEX2),
+                    num_verts, AddFGHlpStruct.sector->fog_light,
+                    m_HardwareCaps & HWCAPS_SINGLEPASS ? FOGPROC_FACTOR : FOGPROC_ALPHA);
             else
                 FogProcess((uchar *)&((TLVERTEX *)lv)->specular + 3, &((TLVERTEX *)lv)->z, sizeof(TLVERTEX), num_verts,
-                    AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & HWCAPS_SINGLEPASS));
+                    AddFGHlpStruct.sector->fog_light,
+                    m_HardwareCaps & HWCAPS_SINGLEPASS ? FOGPROC_FACTOR : FOGPROC_ALPHA);
         }
     }
 
@@ -540,8 +541,8 @@ void I3D_billboard::m_AddFGroups()
     h.clip = m_FrmFlags & FRMFLAGS_CLIP;
     h.vis = this;
     h.sector = AddFGHlpStruct.sector;
-    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->next) {
-        I3D_material *mat = fg->material;
+    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNext()) {
+        I3D_material *mat = fg->GetMaterial();
         h.fg = fg;
         if (mat && mat->flags & MATF_TEXTURE)
             h.texture = mat->GetTexture();
@@ -551,7 +552,7 @@ void I3D_billboard::m_AddFGroups()
             h.env_texture = mat->GetEnvTexture();
         else
             h.env_texture = NULL;
-        if (!mat || !h.texture && mat->alpha * fade * transparency >= 1.0f) {
+        if (!mat || !h.texture && mat->GetAlpha() * fade * transparency >= 1.0f) {
             h.sort_value = 0;
             AddFGHlpStruct.num_opaque++;
         } else if (mat->flags & (MATF_TXT_ALPHA | MATF_ADD_MODE) || mat->alpha * fade * transparency < 1.0f) {
@@ -580,11 +581,11 @@ void I3D_billboard::m_AddFGroups()
 void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
 {
     I3D_face_group *fg = h->fg;
-    I3D_material *mat = fg->material;
+    I3D_material *mat = fg->GetMaterial();
     lod *l;
     int num_verts;
     if (vis_flags & VISF_PROXY) {
-        I3D_object *obj = (I3D_object *)m_UserData;
+        I3D_object *obj = (I3D_object *)GetData();
         l = obj->lods[obj->cur_lod];
         SetCullState(D3DCULL_NONE);
         num_verts = mesh->levels[obj->cur_lod]->num_vertices;
@@ -605,7 +606,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         } else {
             if (h->env_texture) {
                 if (h->texture) {
-                    switch ((mat->flags >> MATF_ENVMAP_BLEND_SHIFT) & 7) {
+                    switch ((mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT) {
                     case ENVBLEND_FACTOR:
                         SetColorOp1(D3DTOP_BLENDFACTORALPHA);
                         m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (uchar)(mat->env_alpha * 255.0f) << 24);
@@ -624,11 +625,11 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                         break;
                     default:
                         dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!",
-                            (mat->flags >> MATF_ENVMAP_BLEND_SHIFT) & 7);
+                            (mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT);
                     }
                     m_pD3DDevice8->SetTexture(1, h->env_texture->m_pD3DTexture8);
                 } else {
-                    switch ((mat->flags >> MATF_ENVMAP_BLEND_SHIFT) & 7) {
+                    switch ((mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT) {
                     case ENVBLEND_FACTOR:
                         SetColorOp(D3DTOP_BLENDFACTORALPHA);
                         m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (uchar)(mat->env_alpha * 255.0f) << 24);
@@ -647,7 +648,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                         break;
                     default:
                         dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!",
-                            (mat->flags >> MATF_ENVMAP_BLEND_SHIFT) & 7);
+                            (mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT);
                     }
                     m_pD3DDevice8->SetTexture(0, h->env_texture->m_pD3DTexture8);
                     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
@@ -667,7 +668,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             if (mat->flags & MATF_ADD_MODE) {
                 SetAlphaState(ALPHASTATE_BLEND);
                 SetBlendState(BLENDSTATE_ADD_ALPHA);
-            } else if (mat->flags & MATF_TXT_ALPHA || fade * transparency * mat->alpha < 1.0f) {
+            } else if (mat->flags & MATF_TXT_ALPHA || fade * transparency * mat->GetAlpha() < 1.0f) {
                 SetAlphaState(ALPHASTATE_BLEND);
                 if ((*(int *)&mat->emissive.x || *(int *)&mat->emissive.y || *(int *)&mat->emissive.z) &&
                         *(int *)&mat->diffuse.x && *(int *)&mat->diffuse.y && *(int *)&mat->diffuse.z)
@@ -689,7 +690,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         }
         if (m_HardwareCaps & HWCAPS_HWTL)
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, &g_matrix);
-        if (rot_axis == 4)
+        if (rot_axis == BBAXIS_NOZWRITE)
             m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
         SetVertexFormat(l->vb.buffer->vertex_format);
         m_pD3DDevice8->SetStreamSource(0, vb, l->vb.buffer->stride);
@@ -738,7 +739,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                     (!(m_ProblemFlags & PROBLEM_NO_BLENDCURRENTALPHA) ||
                         (mat->flags & MATF_ENVMAP_BLEND) != MATF_ENVBLEND_ALPHA) &&
                     (!(m_ProblemFlags & PROBLEM_NO_ADD) || (mat->flags & MATF_ENVMAP_BLEND) != MATF_ENVBLEND_ADD)) {
-                switch ((mat->flags >> MATF_ENVMAP_BLEND_SHIFT) & 7) {
+                switch ((mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT) {
                 case ENVBLEND_FACTOR:
                     SetColorOp(D3DTOP_BLENDFACTORALPHA);
                     m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (uchar)(mat->env_alpha * 255.0f) << 24);
@@ -757,7 +758,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                     break;
                 default:
                     dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!",
-                        (mat->flags >> MATF_ENVMAP_BLEND_SHIFT) & 7);
+                        (mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT);
                 }
                 m_pD3DDevice8->SetTexture(0, h->env_texture->m_pD3DTexture8);
                 m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
@@ -780,7 +781,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             // The environment map as a second pass
             m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
             SetAlphaState(ALPHASTATE_BLEND);
-            switch ((mat->flags >> MATF_ENVMAP_BLEND_SHIFT) & 7) {
+            switch ((mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT) {
             case ENVBLEND_MODULATE:
                 SetBlendState(BLENDSTATE_MODULATE);
                 break;
@@ -792,7 +793,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                 break;
             default:
                 dbgPrintf("renderBillboard() - Undefined environment blend type: %i !!",
-                    (mat->flags >> MATF_ENVMAP_BLEND_SHIFT) & 7);
+                    (mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT);
             }
             m_pD3DDevice8->SetTexture(0, h->env_texture->m_pD3DTexture8);
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
@@ -831,7 +832,7 @@ void I3D_billboard::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
         }
     }
-    if (rot_axis == 4)
+    if (rot_axis == BBAXIS_NOZWRITE)
         m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
     if (reset & 1)
         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
@@ -848,12 +849,12 @@ void I3D_billboard::LoadImage()
 {
     I3D_object::LoadImage();
     dtaRead(LoadImageHandle, &rot_axis, 5);
-    if (rot_axis > 2) {
-        rot_axis = 0;
-        axis_mode = 2;
+    if (rot_axis > BBAXIS_Z) {
+        rot_axis = BBAXIS_X;
+        axis_mode = BBMODE_SCREEN;
     }
-    if (axis_mode > 3)
-        axis_mode = 1;
+    if (axis_mode > BBMODE_SCREEN_LOCAL)
+        axis_mode = BBMODE_AXIS;
 }
 
 // FUNCTION: LS3DF 0x10009520
@@ -911,7 +912,7 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *frame)
     I3D_lensflare *lf = (I3D_lensflare *)frame;
     if (lf->vis_flags & VISF_WORLD_SPACE)
         vis_flags |= VISF_WORLD_SPACE;
-    if (lf->visual_type != I3D_VISUAL_LENSF)
+    if (lf->GetVisualType() != I3D_VISUAL_LENSF)
         return I3D_OK;
     test_interval = lf->test_interval;
     near_scale = lf->near_scale;
@@ -995,7 +996,8 @@ void I3D_lensflare::Draw(bool test)
     if (m > 1.0)
         target_color *= 1.0f / m;
     if (time - last_update) {
-        float f = (IsMrgZeroLess(target_visibility) ? (time - last_update) * fade_out : (time - last_update) * fade_in) * 0.001f;
+        float f = (IsMrgZeroLess(target_visibility) ? (time - last_update) * fade_out :
+            (time - last_update) * fade_in) * 0.001f;
         last_update = time;
         if (visibility < target_visibility)
             visibility = min(visibility + f, target_visibility);
@@ -1095,7 +1097,7 @@ void I3D_lensflare::Draw(bool test)
     pos.Normalize();
     S_vector cam_dir = pCurrentCamera->GetMatrix()(2);
     cam_dir.Normalize();
-    float half_fov = pCurrentCamera->fov_a * 0.5f;
+    float half_fov = pCurrentCamera->GetFOV() * 0.5f;
     float fade = (float)max(0.0, (1.0 - acos(cam_dir.Dot(pos)) / half_fov) * 0.8 + 0.2f);
     S_vector center = cam_dir * 2.0f + cam_pos;
     for (int i = glows.size(); i--; ) {
@@ -1107,7 +1109,7 @@ void I3D_lensflare::Draw(bool test)
             sx = mat->texture->m_Width;
             sy = mat->texture->m_Height;
         }
-        float k = visibility * size;
+        float k = size * visibility;
         float w = sx * k;
         float h = sy * k;
         if (!i) {

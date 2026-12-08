@@ -21,6 +21,10 @@
 // I3d_driver.cpp's
 extern int driverTickTime;
 
+// The 4ds file's material starts with ambient, diffuse, emissive and alpha, and with an environment map env_alpha too
+#define MATERIAL_FILE_COLORS (3 * sizeof(S_vector) + sizeof(float))
+#define MATERIAL_FILE_COLORS_ENV (MATERIAL_FILE_COLORS + sizeof(float))
+
 // FUNCTION: LS3DF 0x1002ade0
 // FUNCTION: LS3DF11 0x1002a0d0
 I3D_material::I3D_material()
@@ -483,7 +487,7 @@ void I3D_material::LoadImage()
     if ((tflags & (ITC_MIPMAP | ITC_COLORKEY)) == (ITC_MIPMAP | ITC_COLORKEY))
         flags |= MATF_TXT_ALPHA;
     if (flags & MATF_ENVMAP) {
-        dtaRead(LoadImageHandle, &ambient, 0x2c);
+        dtaRead(LoadImageHandle, &ambient, MATERIAL_FILE_COLORS_ENV);
         int len = 0;
         dtaRead(LoadImageHandle, &len, 1);
         if (len) {
@@ -496,7 +500,7 @@ void I3D_material::LoadImage()
             }
         }
     } else
-        dtaRead(LoadImageHandle, &ambient, 0x28);
+        dtaRead(LoadImageHandle, &ambient, MATERIAL_FILE_COLORS);
     int len = 0;
     dtaRead(LoadImageHandle, &len, 1);
     if (len) {
@@ -531,14 +535,14 @@ void I3D_anim_material::LoadImage()
 {
     char alpha_name[256], name[256], env_name[256];
     if (flags & MATF_ENVMAP) {
-        dtaRead(LoadImageHandle, &ambient, 0x2c);
+        dtaRead(LoadImageHandle, &ambient, MATERIAL_FILE_COLORS_ENV);
         int len = 0;
         dtaRead(LoadImageHandle, &len, 1);
         if (len)
             dtaRead(LoadImageHandle, env_name, len);
         env_name[len] = 0;
     } else
-        dtaRead(LoadImageHandle, &ambient, 0x28);
+        dtaRead(LoadImageHandle, &ambient, MATERIAL_FILE_COLORS);
     int len = 0;
     dtaRead(LoadImageHandle, &len, 1);
     if (len) {
@@ -561,7 +565,7 @@ void I3D_anim_material::LoadImage()
     int env_num_frames = 0;
     dtaRead(LoadImageHandle, &env_num_frames, 1);
     // loop_frame, frame_delay and the environment map's two
-    dtaRead(LoadImageHandle, &loop_frame, 16);
+    dtaRead(LoadImageHandle, &loop_frame, 4 * sizeof(int));
     uint tflags = GetTextureFlags(flags);
     if ((tflags & (ITC_MIPMAP | ITC_COLORKEY)) == (ITC_MIPMAP | ITC_COLORKEY))
         flags |= MATF_TXT_ALPHA;

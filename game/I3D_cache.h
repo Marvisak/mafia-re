@@ -422,7 +422,7 @@ public:
     virtual void Duplicate(I3D_sound *dst, I3D_sound *src)
     {
         // STRING: GAME 0x63d2a0
-        dst->Open(src->snd_src ? src->snd_src->GetFileName() : "", src->open_flags, NULL, NULL);
+        dst->Open(src->GetSoundSource() ? src->GetSoundSource()->GetFileName() : "", src->GetOpenFlags(), NULL, NULL);
     }
 
     // FUNCTION: GAME 0x5c2430
@@ -536,7 +536,7 @@ extern C_I3D_anim_cache anim_cache;
 // ?size@?$vector@US_sound_light_sector@@V?$allocator@US_sound_light_sector@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x481890
-// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU34@@Z
+// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU34@@Z
 
 // TEMPLATE: GAME 0x410e80
 // ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@ABU34@@Z

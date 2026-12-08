@@ -105,7 +105,7 @@ void C_cartridge::GameDone()
 {
     saved_pos = frame->GetPos();
     saved_rot = frame->GetRot();
-    saved_parent = frame->m_pParent;
+    saved_parent = frame->GetParent();
     C_bottle::GameDone();
 }
 

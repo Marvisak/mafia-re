@@ -1221,10 +1221,10 @@ void G_Camera::Begin()
         cameraInDeath = camera->GetWorldPos();
         interpInDeath = -1.0f;
         destInDeath = cameraInDeath + camera->GetWorldDir();
-        camera->LinkTo(act_mission->scene->primary_sector, I3DLINK_UPDMATRIX);
+        camera->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
         break;
     default:
-        camera->LinkTo(act_mission->scene->primary_sector, I3DLINK_UPDMATRIX);
+        camera->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
     }
     camera->Update();
     mode_changed = true;
@@ -1243,10 +1243,10 @@ void G_Camera::End()
         mafiaIndicators.show_flags |= INDF_CROSSHAIR;
         break;
     case CAMERA_C_RAILWAY_IN:
-        camera->LinkTo(act_mission->scene->primary_sector, I3DLINK_UPDMATRIX);
+        camera->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
         break;
     case CAMERA_P_BEHIND_23:
-        camera->LinkTo(act_mission->scene->primary_sector, I3DLINK_UPDMATRIX);
+        camera->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
         break;
     }
     camera->Update();
@@ -1444,7 +1444,7 @@ void G_Camera::PushMode()
         return;
     G_CameraPushPop pp;
     pp.mode = mode;
-    pp.fov = camera->fov_a;
+    pp.fov = camera->GetFOV();
     pp.ncp = camera->ncp;
     pp.fcp = camera->fcp;
     push_pop.push_back(pp);

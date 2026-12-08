@@ -731,7 +731,7 @@ void C_airplane::InitSounds()
                 sounds[i]->SetOn(false);
                 sounds[i]->SetLoop(true);
                 sounds[i]->LinkTo(frame, 0);
-                act_mission->scene->primary_sector->AddSound(sounds[i]);
+                act_mission->scene->GetPrimarySector()->AddSound(sounds[i]);
             }
         }
     }
@@ -744,7 +744,7 @@ void C_airplane::ReleaseSounds()
     {
         if (sounds[i])
         {
-            act_mission->scene->primary_sector->DeleteSound(sounds[i]);
+            act_mission->scene->GetPrimarySector()->DeleteSound(sounds[i]);
             sounds[i]->Release();
             sounds[i] = NULL;
         }

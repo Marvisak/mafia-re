@@ -3,8 +3,8 @@
 // lights it; the PC lights the vertices itself, PrepareLights picking the lights and an assembly loop lighting each
 // vertex. After the lighting come the lightmaps' VertexLightingProcess (0x10066e90), the header's zero vector's $E
 // (0x10067d00) and the vertex helpers the objects and billboards render with. Names are the PS2 build's unless noted.
-// Not matching yet: the copy of I3D_dummy::GetInvMatrix comes after EnvProcess, its first caller, where the original's
-// is at the file's end (0x10068840), so the original's headers have more inline code before I3D_dummy's.
+// Not matching yet: the copy of I3D_dummy::GetInvMatrix (a /YX deferred item) comes after FogProcess, one function
+// before the original's at the file's end (0x10068840): the original's headers had more inline code before it.
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
 
@@ -174,11 +174,11 @@ static inline uint LightVertex()
 light_loop:
         mov edx, [esi + 0x40]
         mov eax, [edx + 0x154]
-        cmp al, 3
+        cmp al, I3DLIGHT_DIRECTIONAL
         je directional
-        cmp al, 1
+        cmp al, I3DLIGHT_POINT
         je point
-        cmp al, 2
+        cmp al, I3DLIGHT_SPOT
         je spot
         jmp next_light
         align 16
@@ -394,16 +394,15 @@ red_ok:
 // Lights a mesh level's vertices for an object: picks up to 8 of the current sector's lights of the mode (with their
 // position and direction in the object's space, m being the object's inverse world matrix), and writes each vertex's
 // color, or the average of them all for VISF_AVERAGE_LIGHT, unless the lights are the ones rec was lit by. Returns
-// whether it wrote the colors. Its first half is PS2's PrepareLights, which reads the list's size first and increments the
-// light count before it returns it less one, as here.
+// whether it wrote the colors. Its first half is PS2's PrepareLights, which reads the list's size first and increments
+// the light count before it returns it less one, as here.
 // The unused light types are listed: the original's jump table covers all eight. The vertex loops walk a copy of dst
 // made before the branch, which takes mode's stack slot as in the original (and the assembly's t dst's). The clamps
 // store 0xff first. The spot light's square is written out (Square() squares x first, the original z). The key's loop
 // indexes the list: a pointer walked down keeps a guard of its own inside the > 0 test.
 // The point light updates its matrix through pTempLight and reads it through a copy made before: the original tests
 // the flags through the light's own register and copies it after (GetMatrix, GetWorldPos, a matrix local, the update
-// through the copy and the read through the light copy first). TempColor's guard (0x101c4d74) has no marker: i3d_collision.cpp's object has a $S10 too, so
-// a by-name one pairs only with both annotated.
+// through the copy and the read through the light copy first).
 // FUNCTION: LS3DF 0x10065a70
 // FUNCTION: LS3DF11 0x10062d50
 bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uchar *src, uint src_stride,
@@ -417,10 +416,10 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
     // The object's color (the name is a guess)
     static S_color TempColor;
     TempColor.Set(obj->lightness);
-    I3D_material *mat = level->fgroups->material;
+    I3D_material *mat = level->fgroups->GetMaterial();
     if (mat) {
-        TempAlpha = FloatToInt(obj->fade * obj->transparency * mat->alpha * 255.0f) << 24;
-        if (!(level->mesh_flags & MESHF_TEXTURE) || level->mesh_flags & MESHF_KEEP_DIFFUSE) {
+        TempAlpha = FloatToInt(obj->fade * obj->transparency * mat->GetAlpha() * 255.0f) << 24;
+        if (!(level->GetFlags() & MESHF_TEXTURE) || level->GetFlags() & MESHF_KEEP_DIFFUSE) {
             TempColor.x *= mat->diffuse.x;
             TempColor.y *= mat->diffuse.y;
             TempColor.z *= mat->diffuse.z;
@@ -438,7 +437,7 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
     I3D_light **lp = &pCurrentSector->lights[0];
     for (; i--; lp++) {
         pTempLight = *lp;
-        if (!(pTempLight->mode & mode) || !(pTempLight->m_FrmFlags & FRMFLAGS_ON))
+        if (!(pTempLight->mode & mode) || !pTempLight->IsOn())
             continue;
         if (IsAbsMrgZero(pTempLight->power))
             continue;
@@ -535,7 +534,7 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
     }
     *cached = key;
     if (mat) {
-        if (!(level->mesh_flags & MESHF_TEXTURE) || level->mesh_flags & MESHF_KEEP_DIFFUSE) {
+        if (!(level->GetFlags() & MESHF_TEXTURE) || level->GetFlags() & MESHF_KEEP_DIFFUSE) {
             TempAmbient.x *= mat->ambient.x;
             TempAmbient.y *= mat->ambient.y;
             TempAmbient.z *= mat->ambient.z;
@@ -585,10 +584,10 @@ void SetVertexAlpha(uchar *dst, uint dst_stride, I3D_mesh_level *level, I3D_obje
 {
     if (!level || !level->fgroups)
         return;
-    I3D_material *mat = level->fgroups->material;
+    I3D_material *mat = level->fgroups->GetMaterial();
     uchar alpha;
     if (mat)
-        alpha = FloatToInt(obj->fade * obj->transparency * mat->alpha * 255.0f);
+        alpha = FloatToInt(obj->fade * obj->transparency * mat->GetAlpha() * 255.0f);
     else
         alpha = FloatToInt(obj->fade * obj->transparency * 255.0f);
     rec->alpha_dirty = false;
@@ -604,7 +603,7 @@ void SetVertexAlpha(uchar *dst, uint dst_stride, I3D_mesh_level *level, I3D_obje
 
 // A face's texel's effect on the color a ray has gathered (color): 2 if the texel is transparent (alpha below 0.1),
 // 0 if it's opaque (above 0.95), else 1 with the color blended towards itself times the texel's color by the alpha.
-// The texture's bytes are A, R, G, B; a material with bit 31 set takes the texel's luminance for its alpha, one
+// The texture's bytes are A, R, G, B; an additive one (MATF_ADD_MODE) takes the texel's luminance for its alpha, one
 // without pixels its diffuse color and alpha. pos, f and frm are unused. PS2's has the same blend in both branches
 // (the S_vector temporary times a, through __ml__8S_vectorCFRCf); it scales the coordinates by the size - 1 where the
 // PC clamps them. The x clamp is windows.h's min: as an if, VC6 keeps v on the FPU stack, not in a stack slot.
@@ -640,7 +639,7 @@ int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *
             a = c.x * 0.3f + c.y * 0.6f + c.z * 0.1f;
         else
             a = texel[0] * (1.0f / 255.0f);
-        a *= mat->alpha;
+        a *= mat->GetAlpha();
         if (a < 0.1)
             return TEXEL_TRANSPARENT;
         if (a > 0.95)
@@ -649,7 +648,7 @@ int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *
         col += S_vector(col.x * c.x, col.y * c.y, col.z * c.z) * a;
     } else {
         S_vector c = mat->diffuse;
-        float a = mat->alpha;
+        float a = mat->GetAlpha();
         if (a < 0.1)
             return TEXEL_TRANSPARENT;
         if (a > 0.95)
@@ -681,8 +680,8 @@ int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *
 // Not matching yet:
 // - Inlining: ours leaves the directional light's from sum's constructor out of line too. Two or three dead statements
 //   (if (0) x = x;) before the final sum give the original's calls; with one the final sum's operator+ stays out of
-//   line, with four -ldir's constructor is inlined too. Natural candidates (col_flags |= for the x flag, the shadow test through (*lp), Sum()
-//   written out, the frame type read directly) didn't give them.
+//   line, with four -ldir's constructor is inlined too. Natural candidates (col_flags |= for the x flag, the shadow
+//   test through (*lp), Sum() written out, the frame type read directly) didn't give them.
 // - With those, only the FPU operand order differs: the spot and directional lights' Dot(normal) (the original loads
 //   normal's z and y first, as in the point light's), the shadow test's dir.Dot(col_normal), color *= filter and
 //   diff_sum += color. Swapped operands and the declarations' order and place don't change them.
@@ -713,7 +712,7 @@ void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_mat
     S_vector color, dir, from;
     I3D_light **lp = &pCurrentSector->lights[0];
     for (int n = pCurrentSector->lights.size(); n--; lp++) {
-        if (!((*lp)->mode & I3DLIGHTMODE_LIGHTMAP) || !((*lp)->m_FrmFlags & FRMFLAGS_ON))
+        if (!((*lp)->mode & I3DLIGHTMODE_LIGHTMAP) || !(*lp)->IsOn())
             continue;
         if (IsAbsMrgZero((*lp)->power))
             continue;
@@ -800,7 +799,7 @@ void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_mat
             S_vector col_normal;
             I3D_frame *f = scene->TestColGeo(from, dir, col_flags, &col_dist, &col_normal, NULL, &filter, TexelCallback,
                 x > 0 ? frm : NULL, x);
-            if (f && (f->GetType() != FRAME_VISUAL || ((I3D_visual *)f)->visual_type != I3D_VISUAL_BILLBOARD)) {
+            if (f && (f->GetType() != FRAME_VISUAL || ((I3D_visual *)f)->GetVisualType() != I3D_VISUAL_BILLBOARD)) {
                 dir.Normalize();
                 if (dir.Dot(col_normal) >= 0.0f)
                     num_back++;
@@ -1150,8 +1149,8 @@ sphere_y_end:
     }
     case ENVMODE_PROJECT_Y: {
         float f = *(float *)&renderState[RS_ENVMAP_SCALE];
-        // 1 / (2 * sqrt(2))
-        float k = f * scale * 0.3535534f;
+        // over env_scale's default, 2 * sqrt(2) (1.0f / 2.828427f folds to another float)
+        float k = f * scale * (1.4142136f / 4.0f);
         while (count--) {
             const S_vector *v = (const S_vector *)src;
             S_vector p = *v * m;
@@ -1164,7 +1163,7 @@ sphere_y_end:
     }
     case ENVMODE_PROJECT_X: {
         float f = *(float *)&renderState[RS_ENVMAP_SCALE];
-        float k = f * scale * 0.3535534f;
+        float k = f * scale * (1.4142136f / 4.0f);
         while (count--) {
             const S_vector *v = (const S_vector *)src;
             S_vector p = *v * m;
@@ -1177,7 +1176,7 @@ sphere_y_end:
     }
     case ENVMODE_PROJECT_Z: {
         float f = *(float *)&renderState[RS_ENVMAP_SCALE];
-        float k = f * scale * 0.3535534f;
+        float k = f * scale * (1.4142136f / 4.0f);
         while (count--) {
             const S_vector *v = (const S_vector *)src;
             S_vector p = *v * m;

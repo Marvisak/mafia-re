@@ -9,16 +9,19 @@
 typedef unsigned int U32;
 typedef int S32;
 
-// The open video. The engine reads its size, frame count and current frame (the public members at the start) and two
-// members further in, which SetCurrentPos and GetCurrentPos convert between frames and milliseconds with.
+// The open video. The engine reads its size, frame count and current frame (the public members at the start) and the
+// file's frame rate, two members at 0x2bc, which SetCurrentPos and GetCurrentPos convert between frames and
+// milliseconds with. Their names are BINKSUMMARY's: BinkGetSummary in binkw32.dll copies them to its FileFrameRate and
+// FileFrameRateDiv, and divides the first by the second for the data rate (the SDK header's own names for them are not
+// known).
 typedef struct BINK {
     U32 Width;                          // 0x00
     U32 Height;                         // 0x04
     U32 Frames;                         // 0x08
     U32 FrameNum;                       // 0x0c, the frame to be displayed (1 based)
     uchar unknown_10[0x2ac];
-    U32 unknown_2bc;                    // 0x2bc
-    U32 unknown_2c0;                    // 0x2c0
+    U32 FileFrameRate;                  // 0x2bc
+    U32 FileFrameRateDiv;               // 0x2c0
 } BINK, *HBINK;
 
 // BinkCopyToBufferRect's destination formats

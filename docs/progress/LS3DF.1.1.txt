@@ -102,7 +102,7 @@
 0x1000da40  100.00%   $CRT_CPP_Initializer(12)
 0x1000da60  100.00%   I3D_scene::TestColGeo
 0x1000df10  100.00%*  testSubtree
-0x1000e320  55.68%    testVisual
+0x1000e320  63.71%    testVisual
 0x10010dc0  100.00%   S_vector::operator*(float const &)
 0x10010df0  100.00%   S_vector::operator+
 0x10010e20  100.00%   DefaultTexelCallback
@@ -556,7 +556,7 @@
 0x10038a60  100.00%   I3D_occluder::~I3D_occluder
 0x10038b90  100.00%   I3D_occluder::AddToRemoveFromSceneRing
 0x10038cb0  100.00%   I3D_occluder::LinkTo
-0x10038d40  85.81%    I3D_occluder::UpdateV
+0x10038d40  100.00%   I3D_occluder::UpdateV
 0x10039140  100.00%   I3D_occluder::Duplicate
 0x100391a0  100.00%   I3D_occluder::Build(struct S_vector const *, unsigned int, unsigned short const *, unsigned int, unsigned int)
 0x100392d0  100.00%   I3D_occluder::Build(void)
@@ -899,7 +899,7 @@
 0x10057ed0  100.00%   I3D_volume::`scalar deleting destructor'
 0x10057ef0  100.00%   I3D_volume::~I3D_volume
 0x10057f00  100.00%   I3D_volume::GetVolumeType
-0x10057f10  73.31%    I3D_volume::UpdateV
+0x10057f10  77.16%    I3D_volume::UpdateV
 0x10058160  100.00%   $CRT_CPP_Initializer(64)
 0x10058180  100.00%   $CRT_CPP_Initializer(65)
 0x100581a0  100.00%   $E10(3)
@@ -909,7 +909,7 @@
 0x10058670  100.00%   C_IBuffer::m_Alloc
 0x10058810  100.00%   C_IBuffer::m_Free
 0x100589c0  100.00%   C_IBManager::C_IBManager
-0x10058a70  78.71%    C_IBManager::~C_IBManager
+0x10058a70  100.00%   C_IBManager::~C_IBManager
 0x10058bd0  100.00%   std::multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >::~multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >
 0x10058cc0  100.00%   C_IBManager::m_Alloc
 0x10058f30  100.00%   C_IBManager::m_UnlockAllIBuffers
@@ -1018,7 +1018,7 @@
 0x10066080  100.00%   C_VBuffer::m_Alloc
 0x10066220  100.00%   C_VBuffer::m_Free
 0x100663e0  100.00%   C_VBManager::C_VBManager
-0x10066490  78.71%    C_VBManager::~C_VBManager
+0x10066490  100.00%   C_VBManager::~C_VBManager
 0x100665f0  100.00%   std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::~multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >
 0x100666e0  100.00%   C_VBManager::m_Alloc
 0x10066980  100.00%   C_VBManager::m_UnlockAllVBuffers

@@ -8,6 +8,10 @@
 
 #include <dxerr8.h>
 
+// The free blocks C_IBuffer::m_Free joins a given-back block with (the names are guesses)
+#define JOINED_NEXT 1                   // the block right after it
+#define JOINED_PREV 2                   // the block right before it
+
 // IGraph.cpp
 extern IDirect3DDevice8 *m_pD3DDevice8;
 
@@ -40,11 +44,12 @@ C_IBuffer::C_IBuffer()
 }
 
 // Clears the COMPLETE_IB_STRUCT of every block still given out
-// Not matching yet: the original's inlined ~multiset calls its last begin() out of line (a little inline budget short).
-// An empty destructor declared in S_IB_block gives that (and the registers), with either loop's delete going
-// through it, but then VC6 tests the pointer before each delete, which the original doesn't. An inline call of about
-// 4 dead statements at the start or the end gives it too; zero-cost inline calls, Unlock() for the if (data) block and
-// the loops' spellings don't.
+// Not matching yet: the original's inlined ~multiset calls its last begin() out of line (a little inline budget short),
+// and the if (data) block loads lock_index after it clears data, ours before. An empty destructor declared in
+// S_IB_block gives the begin() (and the registers), with either loop's delete going through it, but then VC6 tests
+// the pointer before each delete, which the original doesn't. An inline call of about 4 dead statements at the start
+// or the end gives it too; zero-cost inline calls and the loops' spellings don't, and Unlock() for the block scores
+// lower (VBManager.cpp's destructor is better with it).
 // FUNCTION: LS3DF 0x1005abf0
 // FUNCTION: LS3DF11 0x100582a0
 C_IBuffer::~C_IBuffer()
@@ -89,7 +94,7 @@ C_IBuffer::~C_IBuffer()
         pI3DDriver->m_RecomputeUsedVRAM();
 }
 
-// Creates the buffer, at least 0x10000 indices (the 0x20000 bytes of VBManager.h's RB_MANAGER_MEM_SIZE), in the
+// Creates the buffer, at least RB_MANAGER_MEM_SIZE bytes of indices, in the
 // managed pool if it is static and processed in software, and locks it. Out of video memory it evicts managed
 // resources and tries again, then tries the managed pool.
 // FUNCTION: LS3DF 0x1005ae00
@@ -97,20 +102,20 @@ C_IBuffer::~C_IBuffer()
 bool C_IBuffer::m_Init(uint usage, uint count)
 {
     this->usage = usage;
-    uint num = max(0x10000, count);
+    uint num = max(RB_MANAGER_MEM_SIZE / sizeof(ushort), count);
     num_indices = num;
     num_free = num;
     if (!(usage & D3DUSAGE_DYNAMIC) && (usage & D3DUSAGE_SOFTWAREPROCESSING))
         pool = D3DPOOL_MANAGED;
     else
         pool = D3DPOOL_DEFAULT;
-    HRESULT hr = m_pD3DDevice8->CreateIndexBuffer(num_indices * 2, this->usage, D3DFMT_INDEX16, pool, &ib);
+    HRESULT hr = m_pD3DDevice8->CreateIndexBuffer(num_indices * sizeof(ushort), this->usage, D3DFMT_INDEX16, pool, &ib);
     if (FAILED(hr)) {
         m_pD3DDevice8->ResourceManagerDiscardBytes(0);
-        hr = m_pD3DDevice8->CreateIndexBuffer(num_indices * 2, this->usage, D3DFMT_INDEX16, pool, &ib);
+        hr = m_pD3DDevice8->CreateIndexBuffer(num_indices * sizeof(ushort), this->usage, D3DFMT_INDEX16, pool, &ib);
         if (FAILED(hr)) {
             pool = D3DPOOL_MANAGED;
-            hr = m_pD3DDevice8->CreateIndexBuffer(num_indices * 2, this->usage, D3DFMT_INDEX16, pool, &ib);
+            hr = m_pD3DDevice8->CreateIndexBuffer(num_indices * sizeof(ushort), this->usage, D3DFMT_INDEX16, pool, &ib);
             if (FAILED(hr)) {
 #if ENGINE_VERSION >= 395
                 DX_ERROR(hr, 129);
@@ -181,7 +186,7 @@ bool C_IBuffer::m_Free(uint index)
             used_blocks.erase(i);
             uint start = block->index;
             uint size = block->size;
-            uchar joined = 0;                   // 1: joined with the next block, 2: with the previous one
+            uchar joined = 0;                   // JOINED_*
             // ++it, where the other loops have it++: each gives the original's inlining
             std::multiset<S_IB_block *, S_IB_block_less>::iterator it;
         restart:
@@ -191,8 +196,8 @@ bool C_IBuffer::m_Free(uint index)
                     size += b->size;
                     free_blocks.erase(it);
                     delete b;
-                    joined |= 1;
-                    if (joined != 3)
+                    joined |= JOINED_NEXT;
+                    if (joined != (JOINED_NEXT | JOINED_PREV))
                         goto restart;
                     break;
                 }
@@ -201,8 +206,8 @@ bool C_IBuffer::m_Free(uint index)
                     size += b->size;
                     free_blocks.erase(it);
                     delete b;
-                    joined |= 2;
-                    if (joined != 3)
+                    joined |= JOINED_PREV;
+                    if (joined != (JOINED_NEXT | JOINED_PREV))
                         goto restart;
                     break;
                 }
@@ -232,8 +237,9 @@ C_IBManager::C_IBManager()
 // FUNCTION: LS3DF11 0x10058a70
 C_IBManager::~C_IBManager()
 {
+    // ++it, as in 1.1: 1.2 compiles it++ alike, but 1.1 inlines less with it, and the buffer tree's _Inc comes later
     std::multiset<C_IBuffer *, S_IBuffer_less>::iterator it;
-    for (it = buffers.begin(); it != buffers.end(); it++)
+    for (it = buffers.begin(); it != buffers.end(); ++it)
         delete *it;
     buffers.clear();
 }

@@ -34,8 +34,9 @@ uint I3D_volume::GetVolumeType() const
 
 // A moved volume's scale is made to fit its type; the world matrix is the local one, whatever the parent.
 // Not matching yet: the inline budget. The original calls S_vector::operator*= out of line for all six rows
-// UpdateMatrix scales (its copy at 0x10056e60), ours inlines them, so the original had less budget left here. Empty
-// inline calls after UpdateMatrix leave five of them out of line, but never the first branch's first row.
+// UpdateMatrix scales (its copy at 0x10056e60). Through GetLocalMatrix ours calls the first branch's last two; one
+// empty inline call after the flags' store leaves the second branch's three out of line too, but no probe the first
+// branch's first row.
 // FUNCTION: LS3DF 0x1005a860
 // FUNCTION: LS3DF11 0x10057f10
 void I3D_volume::UpdateV()
@@ -59,7 +60,6 @@ void I3D_volume::UpdateV()
             break;
         }
     }
-    UpdateMatrix();
-    m_Matrix = m_LocalMatrix;
+    m_Matrix = GetLocalMatrix();
     m_FrmFlags |= FRMFLAGS_WMAT_VALID;
 }

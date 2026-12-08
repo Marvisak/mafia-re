@@ -18,7 +18,8 @@
 //   block and the jump target begin with three identical instructions, which VC6 would hoist above the branch were
 //   the target reached from there alone, and the second vertex reloads clip_vert_count where a straight-line copy
 //   keeps it in a register. Written out (nested if/else, one copy per case), each function grew by 60 to 125
-//   instructions and every register moved.
+//   instructions and every register moved. An edge with both vertices beyond the pass's second plane is an empty
+//   block before the else's goto: else if (!(b->clip & CLIP_FAR)) goto far_vertex; changes the jumps.
 // - The face count is a local copy (count); counting the parameter down gives it a register and moves the others.
 // - After each pass the plane flags are collected through a pointer and a count of the remaining vertices (the
 //   count-down loop); for (i = 1; i < n; i++) keeps the index.

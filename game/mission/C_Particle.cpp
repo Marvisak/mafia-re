@@ -61,7 +61,7 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
 {
     if (!visual)
         visual = (I3D_part_base *)I3DGetDriver()->CreateVisual(I3D_VISUAL_PART_BASE);
-    visual->sort_group = id;
+    visual->SetSortGroup(id);
     visual->vis_flags &= ~VISF_PROJECTOR;
     if (!visual || !part || !part->subparts.size())
     {
@@ -71,7 +71,7 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
     visual->Duplicate(part->frame);
     // STRING: GAME 0x632588
     visual->SetName("MaraJe");
-    visual->part_flags = 1 << part->blend | PARTF_UNKNOWN_100;
+    visual->SetPartFlags(1 << part->blend | PARTF_UNKNOWN_100);
     SetSectorPos(visual);
     visual->SetScale(part->scale + part->scale_spread * (rnd() * 2.0f - 1.0f));
     visual->SetPartTransparency((rnd() * 2.0f - 1.0f) * part->transparency_spread + part->transparency);
@@ -107,11 +107,11 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
         visual->SetOn(true);
     else
         visual->SetOn(false);
-    if (visual->GetMesh()->GetLOD(0)->GetFGroup(0)->material->flags & MATF_ANIMATED)
+    if (visual->GetMesh()->GetLOD(0)->GetFGroup(0)->GetMaterial()->flags & MATF_ANIMATED)
     {
         visual->DetachMesh();
         visual->GetMesh()->GetLOD(0)->GetFGroup(0)->DetachMaterial();
-        ((I3D_anim_material *)visual->GetMesh()->GetLOD(0)->GetFGroup(0)->material)->SetCurrentFrame(0);
+        ((I3D_anim_material *)visual->GetMesh()->GetLOD(0)->GetFGroup(0)->GetMaterial())->SetCurrentFrame(0);
     }
     visual->SetBillboard(part->flags & PARTF_BILLBOARD);
     flags = part->flags;

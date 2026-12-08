@@ -645,7 +645,7 @@ int C_mission::Open(const char *name, bool log, uint flags, bool progress)
     scene->WeatherSystemReset();
     scene->SetWeatherSystemParam(WS_PARAM_ON, 0);
     I3D_scene *act_scene = act_mission->scene;
-    cbSectorBitFill(act_scene->primary_sector);
+    cbSectorBitFill(act_scene->GetPrimarySector());
     C_chunk chunk;
     // STRING: GAME 0x6361dc
     if (chunk.ROpen(C_fstr("missions\\%s\\check.bin", name)))
@@ -1225,7 +1225,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                         uint data;
                                         chunk.Read(&data, sizeof(data));
                                         if (!index)
-                                            ((I3D_sector *)frm)->SetSoundData((I3D_SECTOR_SOUND_DATA_INDEX)11, data);
+                                            ((I3D_sector *)frm)->SetSoundData(SSD_ROOM, data);
                                         ((I3D_sector *)frm)->SetSoundData((I3D_SECTOR_SOUND_DATA_INDEX)index, data);
                                         chunk.Descend();
                                     }
@@ -1737,7 +1737,7 @@ void C_mission::FinishTimeTransparentObjects()
 // FUNCTION: GAME 0x545a30
 void C_mission::UpdateSettings()
 {
-    I3D_camera *cam = scene->current_camera;
+    I3D_camera *cam = scene->GetActiveCamera();
     if (cam)
     {
         if (base_cache.IsOpen())
@@ -1756,7 +1756,7 @@ void C_mission::UpdateSettings()
 // FUNCTION: GAME 0x545ad0
 void C_mission::RestoreSettings()
 {
-    I3D_camera *cam = scene->current_camera;
+    I3D_camera *cam = scene->GetActiveCamera();
     if (cam)
     {
         cam->SetRange(.05f, options.far_range);

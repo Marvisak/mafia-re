@@ -11,8 +11,18 @@
 // <new> declares operator delete throw(), so VC6 sets no EH state before the copies' list's destructor in the mirror's
 #include <new>
 
+// The planes of the view box (the cube from -1 to 1) that a visual's corner is inside of: the visual's box reaches
+// into the view box when each has a corner inside
+#define INBOX_XMAX 0x01                 // x < 1
+#define INBOX_XMIN 0x02                 // x > -1
+#define INBOX_YMAX 0x04                 // y < 1
+#define INBOX_YMIN 0x08                 // y > -1
+#define INBOX_ZMAX 0x10                 // z < 1
+#define INBOX_ZMIN 0x20                 // z > -1
+#define INBOX_ALL 0x3f
+
 // The draws' color, as the driver's (I3d_driver.cpp): the alpha byte is a transparency
-static inline uint MakeColor(float a, const S_vector &color)
+static uint MakeColor(float a, const S_vector &color)
 {
     return FloatToInt(a * 255.0f) << 24 | FloatToInt(color.x * 255.0f) << 16 | FloatToInt(color.y * 255.0f) << 8 |
         FloatToInt(color.z * 255.0f);
@@ -91,7 +101,7 @@ LS3D_RESULT I3D_mirror::Duplicate(I3D_frame *frame)
     I3D_frame::Duplicate(frame);
     if (frame->GetType() != FRAME_VISUAL)
         return I3D_OK;
-    if (((I3D_visual *)frame)->visual_type != I3D_VISUAL_MIRROR)
+    if (((I3D_visual *)frame)->GetVisualType() != I3D_VISUAL_MIRROR)
         return I3D_OK;
     I3D_mirror *mir = (I3D_mirror *)frame;
     view_box = mir->view_box;
@@ -222,9 +232,7 @@ void I3D_mirror::Tick(int time)
 // Before the scene is rendered: whether the camera sees the mirror's front (MIRF_VISIBLE), and whether it is near enough
 // to render what it reflects (MIRF_REFLECT), which needs hardware T&L. The distance test is the clearing branch's: the
 // other way round (d.Square() < dist * dist && ...) gives another flag test.
-// Not matching yet: Normalize's inline budget, as in the light's constructor and I3D_target::UpdateFrames. The original
-// inlines GetWorldDir's Normalize, ours calls it. A forced inline Normalize gives the original's code exactly, and so do
-// 40 dead statements (if (0) mirror_flags = 0;) at the top, 20 don't (see I3d_math.h).
+// GetWorldDir's Normalize is inlined, as in the original: S_vector::Normalize is __forceinline (I3d_math.h).
 // FUNCTION: LS3DF 0x100321b0
 // FUNCTION: LS3DF11 0x10031180
 void I3D_mirror::UpdateVisibility()
@@ -234,7 +242,7 @@ void I3D_mirror::UpdateVisibility()
         return;
     }
     S_vector dir = GetWorldDir().RotateByMatrix(pCurrentCamera->m_view);
-    if (dir.z > 0.0f && dir.z / dir.Magnitude() > cos(pCurrentCamera->fov_a * .5f)) {
+    if (dir.z > 0.0f && dir.z / dir.Magnitude() > cos(pCurrentCamera->GetFOV() * .5f)) {
         mirror_flags &= ~(MIRF_VISIBLE | MIRF_REFLECT);
         return;
     }
@@ -277,25 +285,23 @@ void I3D_mirror::CollectVisuals(I3D_frame *frm)
                 vis->UpdateBoundProc();
             const S_vector *v = BBoxVertices(vis->vis_bound.bbox);
             S_matrix m = vis->GetMatrix() * pCurrentMirror->inv_view_box;
-            // A bit for each of the view box's planes (x, y and z at 1 and -1) that a corner is inside of: 0x3f, no
-            // plane has the whole box outside
             uint clip = 0;
             for (int i = 8; i--; v++) {
                 S_vector p = *v * m;
                 if (p.x < 1.0f)
-                    clip |= 1;
+                    clip |= INBOX_XMAX;
                 if (p.x > -1.0f)
-                    clip |= 2;
+                    clip |= INBOX_XMIN;
                 if (p.y < 1.0f)
-                    clip |= 4;
+                    clip |= INBOX_YMAX;
                 if (p.y > -1.0f)
-                    clip |= 8;
+                    clip |= INBOX_YMIN;
                 if (p.z < 1.0f)
-                    clip |= 0x10;
+                    clip |= INBOX_ZMAX;
                 if (p.z > -1.0f)
-                    clip |= 0x20;
+                    clip |= INBOX_ZMIN;
             }
-            if (clip == 0x3f)
+            if (clip == INBOX_ALL)
                 MirroredVisualList.push_back(vis);
         }
     }
@@ -309,8 +315,6 @@ void I3D_mirror::CollectVisuals(I3D_frame *frm)
 // that only what is seen through the mirror is rendered.
 // The search for a visual's copy is written out with a local the match sets, which VC6 threads: the loop running out
 // jumps straight to the copy's creation. The source's bound volume goes through an inline accessor, which reads *p once.
-// Not matching yet: Normalize's inline budget, as in UpdateVisibility; with a forced inline Normalize this is the
-// original's code exactly.
 // FUNCTION: LS3DF 0x10032730
 // FUNCTION: LS3DF11 0x10031700
 int I3D_mirror::PrepareReflection()
@@ -334,7 +338,7 @@ int I3D_mirror::PrepareReflection()
     }
     MirroredVisualList.reset();
     pCurrentMirror = this;
-    CollectVisuals(scene->primary_sector);
+    CollectVisuals(scene->GetPrimarySector());
     CollectVisuals(scene->omni_sector);
     if (!MirroredVisualList.size()) {
         mirror_flags &= ~MIRF_REFLECT;
@@ -363,8 +367,8 @@ int I3D_mirror::PrepareReflection()
         lv++;
         v++;
     }
-    if (m_CurrZFunc) {
-        m_CurrZFunc = ZFUNC_ALWAYS;
+    if (m_CurrZCompare) {
+        m_CurrZCompare = ZFUNC_ALWAYS;
         m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_ALWAYS);
     }
     if (m_CurrFogState) {
@@ -373,6 +377,7 @@ int I3D_mirror::PrepareReflection()
     }
     SetColorOp(D3DTOP_MODULATE);
     SetAlphaState(ALPHASTATE_NONE);
+    // SetCullState's CCW is m_CullMode: the device's mode is set to it again
     m_CullMode = D3DCULL_CCW;
     SetCullState(D3DCULL_NONE);
     SetCullState(D3DCULL_CCW);
@@ -381,8 +386,8 @@ int I3D_mirror::PrepareReflection()
     m_pD3DDevice8->SetTexture(0, NULL);
     pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_verts, faces, num_faces, &LVertList[0],
         LS3D_STREAM_LVERTEX);
-    if (m_CurrZFunc != ZFUNC_LESSEQUAL) {
-        m_CurrZFunc = ZFUNC_LESSEQUAL;
+    if (m_CurrZCompare != ZFUNC_LESSEQUAL) {
+        m_CurrZCompare = ZFUNC_LESSEQUAL;
         m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
     }
 

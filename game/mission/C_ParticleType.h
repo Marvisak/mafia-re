@@ -121,7 +121,7 @@ public:
     I3D_frame *frame;                   // 0x14, the part's frame of the effect's model, a reference of its own
     I3D_frame *parent;                  // 0x18, the frame the effect is at (LoadStaticParticles')
     std::vector<C_Particle *> particles;  // 0x1c
-    int blend;                          // 0x2c, the visuals' blend (1 << it: PARTF_OPAQUE, PARTF_ALPHA)
+    int blend;                          // 0x2c, the visuals' blend (1 << it: PARTF_OPAQUE, PARTF_ALPHA, PARTF_ADD)
     // C_Particle::Init's: each value with the range a particle's spreads it by, at random either way
     S_vector offset;                    // 0x30, the particles' offset from the position
     S_vector offset_spread;             // 0x3c

@@ -444,7 +444,7 @@ bool C_car::LoadParticles()
                             p.emitor->Duplicate(frm);
                             // STRING: GAME 0x632348
                             p.emitor->SetName("Car_particle");
-                            p.emitor->LinkTo(C_Vehicle::scene->primary_sector, 0);
+                            p.emitor->LinkTo(C_Vehicle::scene->GetPrimarySector(), 0);
                             p.emitor->SetScale(S_vector(1.0f, 1.0f, 1.0f));
                             p.emitor->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
                             p.emitor->Update();
@@ -1087,7 +1087,7 @@ void C_car::GameInit()
             shadow_frame = model->FindChildFrame("Box01", ENUMF_VISUAL);
             if (shadow_frame)
             {
-                shadow_frame->LinkTo(scene->primary_sector, 0);
+                shadow_frame->LinkTo(scene->GetPrimarySector(), 0);
                 shadow_frame->m_RefCount++;
                 shadow_frame->SetOn(false);
                 shadow_frame->SetScale(S_vector(vehicle_size.x, 1.0f, vehicle_size.z));
@@ -1213,7 +1213,7 @@ void C_car::GameDone()
     if (temporary)
     {
         I3D_frame *frm = model_frame;
-        delete (void *)frm->m_UserData;
+        delete (void *)frm->GetData();
         frm->m_UserData = 0;
         model_frame->LinkTo(NULL, 0);
         model_frame->Release();
@@ -2108,7 +2108,7 @@ void C_car::Reset(float unknown, bool unknown2)
     if (!dead)
         ShadowCarOn(true);
     if (traffic_car && !act_mission->GetGame()->night_mission)
-        unknown_ac = act_mission->scene->primary_sector;
+        unknown_ac = act_mission->scene->GetPrimarySector();
     mafia_car = false;
     SetActState(ACTSTATE_ACTIVE);
     unknown_20e4 = 0;
@@ -2167,7 +2167,7 @@ void C_car::ResetCar()
     if (!dead)
         ShadowCarOn(true);
     if (traffic_car && !act_mission->GetGame()->night_mission)
-        unknown_ac = act_mission->scene->primary_sector;
+        unknown_ac = act_mission->scene->GetPrimarySector();
     SetActState(ACTSTATE_ACTIVE);
     death_fade_time = 0;
     unknown_20cc = NULL;
@@ -2343,7 +2343,7 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
                 break;
             if (hit->GetType() == FRAME_MODEL)
                 break;
-            hit = hit->m_pParent;
+            hit = hit->GetParent();
         }
         if (hit != model_frame)
         {
@@ -2386,7 +2386,7 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         {
             if (wheels[i]->flags & WHEELF_DROPPED_OUT)
                 continue;
-            if (wheels[i]->frame == fr || wheels[i]->parent == fr->m_pParent || wheels[i]->frame == fr->m_pParent)
+            if (wheels[i]->frame == fr || wheels[i]->parent == fr->GetParent() || wheels[i]->frame == fr->GetParent())
             {
                 int hits = DetectWheel(i, v2, wheels[i]->frame != fr);
                 if (hits & 1)
@@ -4438,7 +4438,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
         for (uint j = wheels.size(); j;)
         {
             j--;
-            I3D_frame *p = wheels[j]->m_pParent;
+            I3D_frame *p = wheels[j]->GetParent();
             if (best < p->GetPos().z)
             {
                 if (left ? p->GetPos().x < 0.0f : p->GetPos().x > 0.0f)
@@ -4455,7 +4455,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
     for (uint s = n; s;)
     {
         s--;
-        I3D_frame *p = sorted[s]->m_pParent;
+        I3D_frame *p = sorted[s]->GetParent();
         p->SetPos(p->GetPos().x, p->GetPos().y - 0.13f, p->GetPos().z);
     }
 
@@ -4571,7 +4571,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
     {
         i--;
         int k = side[i].left ? side[i].index * 2 : side[i].index * 2 + 1;
-        S_vector d = side[i].pos + sorted[k]->GetPos() * sorted[k]->m_pParent->GetLocalMatrix() -
+        S_vector d = side[i].pos + sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() -
             side[i].frame->GetPos();
         side[i].frame->SetScale(S_vector(1.0f, 1.0f, d.Magnitude()));
         d.Normalize();
@@ -4581,13 +4581,13 @@ void C_car::PrepareCarToShow(I3D_model *model)
             if (side[i].left)
             {
                 S_vector c = d.Cross(S_vector(0.0f, 0.0f, 1.0f));
-                I3D_frame *wf = sorted[k]->m_pParent;
+                I3D_frame *wf = sorted[k]->GetParent();
                 wf->SetDir1(wf->GetDir(), c);
             }
             else
             {
                 S_vector c = d.Cross(S_vector(0.0f, 0.0f, -1.0f));
-                I3D_frame *wf = sorted[k]->m_pParent;
+                I3D_frame *wf = sorted[k]->GetParent();
                 wf->SetDir1(wf->GetDir(), c);
             }
         }
@@ -4600,20 +4600,20 @@ void C_car::PrepareCarToShow(I3D_model *model)
         int k = middle[i].index * 2;
         S_vector off = middle[i].pos;
         off.x = -off.x;
-        S_vector p1 = off + sorted[k + 1]->GetPos() * sorted[k + 1]->m_pParent->GetLocalMatrix();
-        S_vector dv = middle[i].pos + sorted[k]->GetPos() * sorted[k]->m_pParent->GetLocalMatrix() - p1;
+        S_vector p1 = off + sorted[k + 1]->GetPos() * sorted[k + 1]->GetParent()->GetLocalMatrix();
+        S_vector dv = middle[i].pos + sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() - p1;
         middle[i].frame->SetPos(p1);
-        S_vector d = sorted[k]->m_pParent->GetPos() - sorted[k + 1]->m_pParent->GetPos();
+        S_vector d = sorted[k]->GetParent()->GetPos() - sorted[k + 1]->GetParent()->GetPos();
         middle[i].frame->SetScale(S_vector(1.0f, 1.0f, dv.Magnitude()));
         d.Normalize();
         middle[i].frame->SetDir(d, 0.0f);
         if (middle[i].single)
         {
             S_vector c1 = d.Cross(S_vector(0.0f, 0.0f, 1.0f));
-            I3D_frame *wf1 = sorted[k]->m_pParent;
+            I3D_frame *wf1 = sorted[k]->GetParent();
             wf1->SetDir1(wf1->GetDir(), c1);
             S_vector c2 = d.Cross(S_vector(0.0f, 0.0f, 1.0f));
-            I3D_frame *wf2 = sorted[k + 1]->m_pParent;
+            I3D_frame *wf2 = sorted[k + 1]->GetParent();
             wf2->SetDir1(wf2->GetDir(), c2);
         }
     }

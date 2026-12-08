@@ -4,10 +4,10 @@
 #include <types.h>
 
 // The reference-counted string of the engine and the game (PS2 C_str), which ls3df.h includes. An empty string has no
-// buffer and converts to the address of its null pointer, which reads as "". Insanity3D's C_str (a later, wider
-// version, in a header of its own, C_str.hpp) has the same design; the names of the buffer and its members are its.
-// Each binary has its own copies of the inline functions, so both have their markers here. A header of its own counts
-// for LS3DF's /YX otherwise than the same class in ls3df.h (IGraph.cpp's and I3d_scene.cpp's comments).
+// buffer and converts to the address of its null pointer, which reads as "". Insanity3D's C_str (C_str.hpp, later
+// and wider) and H&D Deluxe's C_string (earlier) have the same design; the names of the buffer and its members are
+// Insanity3D's. Each binary has its own copies of the inline functions, so both have their markers here. A header of
+// its own counts for LS3DF's /YX otherwise than the same class in ls3df.h (IGraph.cpp's and I3d_scene.cpp's).
 class C_str {
     // LS3DF's out-of-line copies the linker kept are in IGraph.cpp
     struct C_rep {

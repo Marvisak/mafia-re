@@ -62,8 +62,8 @@ static LS3D_TLVERTEX draw_quad_colored[4] = {
 // The texture manager's pools (the name is a guess); a managed texture's file name ends in its pool's number
 #define NUM_TEXTURE_POOLS 3
 
-// How much video memory each pool may take before its thread evicts the least recently used texture of the pool, and
-// the size of its textures
+// How much video memory RestoreManagedTextures gives each pool's textures (the thread adds one when all are in use),
+// and the size of its textures
 // GLOBAL: LS3DF 0x100aae58
 // GLOBAL: LS3DF11 0x100a7f78
 static int pool_budgets[NUM_TEXTURE_POOLS] = {0x100000, 0x100000, 0x100000};
@@ -100,7 +100,8 @@ bool AddTextureToTextureManager(ITexture *texture, const char *name, uint flags)
 bool RemoveTextureFromTextureManager(ITexture *texture);
 
 // The texture size Create makes of an image: half of it with ITC_HALF, scaled down to fit the card's limits, then
-// rounded up to powers of two, at least 4 where the card needs that for DXT (HWCAPS_DXT)
+// rounded up to powers of two, at least 4 where the card needs that for DXT (HWCAPS_DXT). The minimum is tested once
+// per side: one test for both, a ?: or a local compile otherwise.
 #define TEXTURE_SIZE(sx, sy)                                                                                         \
     {                                                                                                                \
         float scale_x = 1.0f;                                                                                        \
@@ -195,8 +196,8 @@ LS3D_RESULT ITexture::Duplicate(ITexture *src)
         D3DSURFACE_DESC desc;
         src->m_pD3DTexture8->GetLevelDesc(0, &desc);
         m_pD3DDevice8->CreateTexture(m_Width, m_Height, m_Levels, 0, desc.Format, D3DPOOL_MANAGED, &m_pD3DTexture8);
-        for (int i = m_Levels; i; ) {
-            src->m_pD3DTexture8->GetSurfaceLevel(--i, &src_surface);
+        for (int i = m_Levels; i--; ) {
+            src->m_pD3DTexture8->GetSurfaceLevel(i, &src_surface);
             m_pD3DTexture8->GetSurfaceLevel(i, &dst_surface);
             m_pD3DDevice8->CopyRects(src_surface, NULL, 0, dst_surface, NULL);
             src_surface->Release();
@@ -220,7 +221,8 @@ LS3D_RESULT ITexture::Reload()
 // Creates the texture from an image file (or one in memory, ITC_FROM_MEMORY), with the alpha from another image if
 // given, or an empty one (ITC_EMPTY). sx and sy override the image's size, levels the number of mipmap levels.
 // SrcBMPPitchAdder is unsigned and halved after i in the 16-bit case: the original stores it back there (dead), and
-// level_sy is declared first (the original loads m_Height first).
+// level_sy is declared first: the other order scores lower, though neither loads m_Height before m_Width as the
+// original does.
 // The DXT formats are tested before they are assigned: an assignment in the condition stores format in each branch,
 // where the original keeps it in esi and the zero of dxt and dxt_format in ecx (cmp esi, ecx).
 // Open: mostly the register allocation and the frame. The TrueColor test still stores format in its branch; the
@@ -253,6 +255,8 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
     m_CreateFlags = flags;
     if (flags & ITC_MANAGED) {
         m_FileName = name;
+        // The name after the last backslash. Without one cp is left at the end, an empty name (CreateITexture's names
+        // always have a directory; PS2 takes the whole name). A NULL start with cp + 1 stored compiles otherwise.
         int len = m_FileName.Size();
         const char *cp = &m_FileName[0], *slash = (const char *)-1;
         for (; len; len--, cp++) {
@@ -425,9 +429,9 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
 
     // The format, and the uncompressed one a DXT texture is converted to first
     D3DFORMAT format;
-    D3DFORMAT dxt_format = (D3DFORMAT)0;
+    D3DFORMAT dxt_format = D3DFMT_UNKNOWN;
     ushort dxt = 0;
-    if (!(m_Flags & ITC_TRUECOLOR) || (format = m_TrueColorTexturePixelFormat) == 0) {
+    if (!(m_Flags & ITC_TRUECOLOR) || (format = m_TrueColorTexturePixelFormat) == D3DFMT_UNKNOWN) {
         m_Flags &= ~ITC_TRUECOLOR;
         if ((m_Flags & (ITC_ALPHA | ITC_USE_ALPHA)) && !(m_Flags & ITC_COLORKEY)) {
             if (m_Flags & ITC_DXT && m_DXTAlphaTexturePixelFormat) {
@@ -470,7 +474,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
         bool presaved = false;
         if (dxt == PRESAVED_DXT1)
             presaved = m_TryPresavedDXT(name, NULL, PRESAVED_DXT1, &SrcBMPLastWriteTime, NULL);
-        else if (dxt > 1)
+        else if (dxt > PRESAVED_DXT1)
             presaved = m_TryPresavedDXT(name, m_pAlphaName, dxt, &SrcBMPLastWriteTime, &SrcOptBMPLastWriteTime);
         else if (m_Format == D3DFMT_R5G6B5 || m_Format == D3DFMT_X1R5G5B5 ||
                 m_Format == D3DFMT_A1R5G5B5)
@@ -676,7 +680,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
         }
     }
 
-    if (!(m_Flags & ITC_FROM_MEMORY) && dxt >= 1) {
+    if (!(m_Flags & ITC_FROM_MEMORY) && dxt >= PRESAVED_DXT1) {
         if (m_TryPresavedDXT(name, m_pAlphaName, dxt, &SrcBMPLastWriteTime, &SrcOptBMPLastWriteTime)) {
             m_Init = true;
             if (!(m_Flags & ITC_UNCACHED))
@@ -863,18 +867,21 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
             dbgPrintf("ITexture::Create() - Can't create %s !!!", file);
             return I3D_OK;
         }
-        // The header: "DXT" and its 0, the version, the size, the image's time and for DXT3 the alpha image's
-        dtaWrite(handle, "DXT", 4);
-        dtaWrite(handle, &DXTCurrentVersion, 2);
+        // The header: "DXT" and its 0, the version, the size, the image's time and for DXT3 the alpha image's. The
+        // literal spells the 0, as PS2's 5-byte one does (8 bytes in the original's .data with the padding)
+        // STRING: LS3DF 0x100aaef4
+        // STRING: LS3DF11 0x100a8014
+        dtaWrite(handle, "DXT\0", 4);
+        dtaWrite(handle, &DXTCurrentVersion, sizeof(DXTCurrentVersion));
         struct {
             int sx, sy;
         } size;
         size.sx = m_Width;
         size.sy = m_Height;
-        dtaWrite(handle, &size, 8);
-        dtaWrite(handle, &SrcBMPLastWriteTime, 8);
+        dtaWrite(handle, &size, sizeof(size));
+        dtaWrite(handle, &SrcBMPLastWriteTime, sizeof(SrcBMPLastWriteTime));
         if (format == D3DFMT_DXT3)
-            dtaWrite(handle, &SrcOptBMPLastWriteTime, 8);
+            dtaWrite(handle, &SrcOptBMPLastWriteTime, sizeof(SrcOptBMPLastWriteTime));
         for (int i = 0; i < m_Levels; i++) {
             IDirect3DSurface8 *surface;
             if (FAILED(m_pD3DTexture8->GetSurfaceLevel(i, &surface))) {
@@ -927,15 +934,17 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
             return I3D_OK;
         }
         // The header: "TEX" and its 0, the version, the size and the image's time
-        dtaWrite(handle, "TEX", 4);
-        dtaWrite(handle, &TEXCurrentVersion, 2);
+        // STRING: LS3DF 0x100aaec0
+        // STRING: LS3DF11 0x100a7fe0
+        dtaWrite(handle, "TEX\0", 4);
+        dtaWrite(handle, &TEXCurrentVersion, sizeof(TEXCurrentVersion));
         struct {
             int sx, sy;
         } size;
         size.sx = m_Width;
         size.sy = m_Height;
-        dtaWrite(handle, &size, 8);
-        dtaWrite(handle, &SrcBMPLastWriteTime, 8);
+        dtaWrite(handle, &size, sizeof(size));
+        dtaWrite(handle, &SrcBMPLastWriteTime, sizeof(SrcBMPLastWriteTime));
         for (int i = 0; i < m_Levels; i++) {
             IDirect3DSurface8 *surface;
             if (FAILED(m_pD3DTexture8->GetSurfaceLevel(i, &surface))) {
@@ -966,6 +975,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
 
 // Loads the levels Create saved (<name>[_<alpha name>]_<levels>[L].DX<type>), if the file is there and fits. The alpha
 // time is read in a block of its own and the level loop has its locked rect: the original's frame overlaps the two.
+// The times are read but never compared with the images' (time and alpha_time go unused), here and for 555/565.
 // FUNCTION: LS3DF 0x10078190
 // FUNCTION: LS3DF11 0x10075000
 bool ITexture::m_TryPresavedDXT(const char *name, const char *alpha_name, int dxt, FILETIME *time,
@@ -1001,20 +1011,20 @@ bool ITexture::m_TryPresavedDXT(const char *name, const char *alpha_name, int dx
     dtaRead(handle, header, 4);
     if (header[0] == 'D' && header[1] == 'X' && header[2] == 'T') {
         ushort version = 0xffff;
-        dtaRead(handle, &version, 2);
+        dtaRead(handle, &version, sizeof(version));
         if (version == DXTCurrentVersion) {
             struct {
                 int sx, sy;
             } size;
             size.sx = 0;
             size.sy = 0;
-            dtaRead(handle, &size, 8);
+            dtaRead(handle, &size, sizeof(size));
             if (size.sx == m_Width && size.sy == m_Height) {
                 FILETIME file_time;
-                dtaRead(handle, &file_time, 8);
+                dtaRead(handle, &file_time, sizeof(file_time));
                 if (dxt == PRESAVED_DXT3) {
                     FILETIME file_alpha_time;
-                    dtaRead(handle, &file_alpha_time, 8);
+                    dtaRead(handle, &file_alpha_time, sizeof(file_alpha_time));
                 }
                 m_MemSize = 0;
                 for (int i = 0; i < m_Levels; i++) {
@@ -1070,17 +1080,17 @@ bool ITexture::m_TryPresaved_555_565(const char *name, FILETIME *time)
     dtaRead(handle, header, 4);
     if (header[0] == 'T' && header[1] == 'E' && header[2] == 'X') {
         ushort version = 0xffff;
-        dtaRead(handle, &version, 2);
+        dtaRead(handle, &version, sizeof(version));
         if (version == TEXCurrentVersion) {
             struct {
                 int sx, sy;
             } size;
             size.sx = 0;
             size.sy = 0;
-            dtaRead(handle, &size, 8);
+            dtaRead(handle, &size, sizeof(size));
             if (size.sx == m_Width && size.sy == m_Height) {
                 FILETIME file_time;
-                dtaRead(handle, &file_time, 8);
+                dtaRead(handle, &file_time, sizeof(file_time));
                 m_MemSize = 0;
                 for (int i = 0; i < m_Levels; i++) {
                     IDirect3DSurface8 *surface;
@@ -1126,7 +1136,7 @@ void ITexture::Close()
     }
     m_Width = 0;
     m_Height = 0;
-    m_Format = (D3DFORMAT)0;
+    m_Format = D3DFMT_UNKNOWN;
     m_Flags = 0;
     m_ColorKey = 0;
     m_MemSize = 0;
@@ -1397,8 +1407,8 @@ bool ITexture::SaveToTGA(const char *name)
     case D3DFMT_R5G6B5: {
         ushort *row = new ushort[header.width];
         for (int y = header.height; y; y--) {
-            for (int x = header.width; x; ) {
-                ushort c = ((ushort *)p)[--x];
+            for (int x = header.width; x--; ) {
+                ushort c = ((ushort *)p)[x];
                 row[x] = c >> 1 & 0x7fe0 | c & 0x1f;
             }
             dtaWrite(handle, row, header.bits_per_pixel / 8 * header.width);
@@ -1410,8 +1420,8 @@ bool ITexture::SaveToTGA(const char *name)
     case D3DFMT_A4R4G4B4: {
         uint *row = new uint[header.width];
         for (int y = header.height; y; y--) {
-            for (int x = header.width; x; ) {
-                ushort c = ((ushort *)p)[--x];
+            for (int x = header.width; x--; ) {
+                ushort c = ((ushort *)p)[x];
                 row[x] = (c & 0xf000) << 16 | (c & 0xf00) << 12 | (c & 0xf0) << 8 | (c & 0xf) << 4;
             }
             dtaWrite(handle, row, header.bits_per_pixel / 8 * header.width);
@@ -1513,7 +1523,7 @@ bool LoadImage(const char *name, uint sx, uint sy, uint flags, void **bits, void
         return false;
     }
     uchar bpp = (uchar)(info.biBitCount / 8);
-    if (!type) {
+    if (type == IMAGE_BMP) {
         // BMP rows are padded to 4 bytes
         int row = bpp * info.biWidth, dwords = row / 4;
         info.biXPelsPerMeter = flags & ITC_NOALIGN || dwords * 4 == row ? row : (dwords + 1) * 4;
@@ -1521,13 +1531,12 @@ bool LoadImage(const char *name, uint sx, uint sy, uint flags, void **bits, void
     if (!info.biClrUsed && info.biBitCount <= 8)
         info.biClrUsed = 1 << info.biBitCount;
     if (info.biClrUsed > 0) {
-        // 256 RGBQUADs
-        pal = new uchar[0x400];
+        pal = new uchar[256 * sizeof(RGBQUAD)];
         if (!pal) {
             dtaClose(handle);
             return false;
         }
-        memset(pal, 0, 0x400);
+        memset(pal, 0, 256 * sizeof(RGBQUAD));
         if (from_memory) {
             memcpy(pal, mem, info.biClrUsed * 4);
             mem += info.biClrUsed * 4;
@@ -1634,7 +1643,8 @@ struct S_vector4 {
 };
 
 // Converts a level from ARGB bytes to the surface's format. The plain conversions are assembly, the dithered ones
-// (ITC_DITHER, which no_dither turns off) Floyd-Steinberg. L8 holds three planes, of R, G and B.
+// (ITC_DITHER, which no_dither turns off) Floyd-Steinberg. L8 holds three planes, of R, G and B. A4R4G4B4's error is
+// taken modulo 8, as for the 5-bit channels, not 16.
 // FUNCTION: LS3DF 0x100798c0
 // FUNCTION: LS3DF11 0x10076730
 bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint sy, int no_dither)
@@ -1645,7 +1655,7 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
         // Bytes, by a shift: new S_vector4[n] shares n * 16 with the clearing below, which takes sy's register
         err = (S_vector4 *)new uchar[n << 4];
         // Up to 1024x1024 cleared with memset, larger ones float by float
-        if (sx <= 0x400 && sy <= 0x400)
+        if (sx <= 1024 && sy <= 1024)
             memset(err, 0, (sx + 2) * sizeof(S_vector4) * (sy + 1));
         else {
             while (n--) {
@@ -1706,8 +1716,8 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
                 for (int x = 0; x < (int)sx; x++, src++) {
                     S_vector4 &e = err[y * (sx + 2) + x + 1];
                     float a = *src + e.w, r = *++src + e.x, g = *++src + e.y, b = *++src + e.z;
-                    float ea = (float)fmod(a, 8.0) * 0.0625f, er = (float)fmod(r, 8.0) * 0.0625f,
-                        eg = (float)fmod(g, 8.0) * 0.0625f, eb = (float)fmod(b, 8.0) * 0.0625f;
+                    float ea = (float)fmod(a, 8.0) / 16.0f, er = (float)fmod(r, 8.0) / 16.0f,
+                        eg = (float)fmod(g, 8.0) / 16.0f, eb = (float)fmod(b, 8.0) / 16.0f;
                     S_vector4 &e1 = err[y * (sx + 2) + x + 2], &e2 = err[(y + 1) * (sx + 2) + x];
                     S_vector4 &e3 = err[(y + 1) * (sx + 2) + x + 1], &e4 = err[(y + 1) * (sx + 2) + x + 2];
                     e1.w += ea * 7.0f;
@@ -1783,8 +1793,8 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
                 for (int x = 0; x < (int)sx; x++, src++) {
                     S_vector4 &e = err[y * (sx + 2) + x + 1];
                     float r = *++src + e.x, g = *++src + e.y, b = *++src + e.z;
-                    float er = (float)fmod(r, 8.0) * 0.0625f, eg = (float)fmod(g, 4.0) * 0.0625f,
-                        eb = (float)fmod(b, 8.0) * 0.0625f;
+                    float er = (float)fmod(r, 8.0) / 16.0f, eg = (float)fmod(g, 4.0) / 16.0f,
+                        eb = (float)fmod(b, 8.0) / 16.0f;
                     S_vector4 &e1 = err[y * (sx + 2) + x + 2], &e2 = err[(y + 1) * (sx + 2) + x];
                     S_vector4 &e3 = err[(y + 1) * (sx + 2) + x + 1], &e4 = err[(y + 1) * (sx + 2) + x + 2];
                     e1.x += er * 7.0f;
@@ -1859,8 +1869,8 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
                 for (int x = 0; x < (int)sx; x++, src++) {
                     S_vector4 &e = err[y * (sx + 2) + x + 1];
                     float a = *src + e.w, r = *++src + e.x, g = *++src + e.y, b = *++src + e.z;
-                    float ea = (float)fmod(a, 128.0) * 0.0625f, er = (float)fmod(r, 8.0) * 0.0625f,
-                        eg = (float)fmod(g, 8.0) * 0.0625f, eb = (float)fmod(b, 8.0) * 0.0625f;
+                    float ea = (float)fmod(a, 128.0) / 16.0f, er = (float)fmod(r, 8.0) / 16.0f,
+                        eg = (float)fmod(g, 8.0) / 16.0f, eb = (float)fmod(b, 8.0) / 16.0f;
                     S_vector4 &e1 = err[y * (sx + 2) + x + 2], &e2 = err[(y + 1) * (sx + 2) + x];
                     S_vector4 &e3 = err[(y + 1) * (sx + 2) + x + 1], &e4 = err[(y + 1) * (sx + 2) + x + 2];
                     e1.w += ea * 7.0f;
@@ -2094,7 +2104,8 @@ void ReleaseManagedTextures()
     }
 }
 
-// Creates the pools' textures up to their budgets
+// Creates the pools' textures up to their budgets. flags are IGraph::Init's (m_InitDesc.flags), which name no 0x80000:
+// the test has ITC_MANAGED_DXT's value. The game sets neither it nor IGRAPH_RENDER_THREAD, which IGraph calls it for.
 // Open: VC6's pointer into pool_textures is on res_size in the original, on used_size in ours.
 // FUNCTION: LS3DF 0x1007a710
 // FUNCTION: LS3DF11 0x10077580
@@ -2239,8 +2250,8 @@ DWORD WINAPI RenderThreadProc(void *param)
             texture->m_Width = (ushort)slot->desc.Width;
             texture->m_Height = (ushort)slot->desc.Height;
             int handle = dtaOpen(managed->file_name, false);
-            // After the header: "DXT", the version, the size and the image's time
-            dtaSeek(handle, 0x16, FILE_CURRENT);
+            // After the header: "DXT" or "TEX", the version, the size and the image's time
+            dtaSeek(handle, 4 + 2 + 8 + 8, FILE_CURRENT);
             dtaRead(handle, lr.pBits, slot->desc.Size);
             dtaClose(handle);
             sysmem_textures[pool].surface->UnlockRect();
@@ -2287,6 +2298,7 @@ bool AddTextureToTextureManager(ITexture *texture, const char *name, uint flags)
         strncat(file, "_1.565", 7);
         managed->format = m_TexturePixelFormat;
         size = len + 7;
+        // The original's slip: len + 1 is the level's digit, not the 6, so a 555 texture's file is <name>_5.565
         if (m_TexturePixelFormat != D3DFMT_R5G6B5)
             file[len + 1] = '5';
     }

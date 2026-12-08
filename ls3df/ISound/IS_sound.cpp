@@ -22,7 +22,7 @@ C_list<TERMINATED_CHANNEL_STRUCT> TerminatedChannelList(512);
 // FUNCTION: LS3DF11 0x10079170
 void UpdateAllTerminatedBuffs()
 {
-    if (!MaxHWChannels || !(pISndDriver->create_flags & ISNDINIT_EAX))
+    if (!MaxHWChannels || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX))
         return;
     uint time = timeGetTime();
     DWORD status;
@@ -186,7 +186,7 @@ LS3D_RESULT ISND_sound::Open(ISND_source *source, uint flags)
     Close();
     if (!source->lpDSB8)
         return I3DERR_GENERIC;
-    HRESULT hr = pISndDriver->lpDS8->DuplicateSoundBuffer(source->lpDSB8, &lpDSB8);
+    HRESULT hr = pISndDriver->GetDSInterface()->DuplicateSoundBuffer(source->lpDSB8, &lpDSB8);
     if (FAILED(hr)) {
         TraceDSErrors(hr);
         return I3DERR_GENERIC;
@@ -232,8 +232,8 @@ LS3D_RESULT ISND_sound::Play(uint flags, uint priority)
     if (!(flags & ISND_NOREWIND))
         lpDSB8->SetCurrentPosition(0);
     DWORD play_flags, play_priority;
-    if (!(pISndDriver->create_flags & ISNDINIT_NOHWCHANNELS) && !(this->flags & ISND_SYSMEM)) {
-        if (pISndDriver->create_flags & ISNDINIT_EAX) {
+    if (!(pISndDriver->GetCreateFlags() & ISNDINIT_NOHWCHANNELS) && !(this->flags & ISND_SYSMEM)) {
+        if (pISndDriver->GetCreateFlags() & ISNDINIT_EAX) {
             play_flags = 0;
             play_priority = 0;
         } else {
@@ -243,79 +243,82 @@ LS3D_RESULT ISND_sound::Play(uint flags, uint priority)
         if (MaxHWChannels > 0) {
             // Playing already
             int i = ChannelList.size();
+            bool playing = false;
             while (i--) {
                 if (ChannelList[i].sound == this) {
                     ChannelList[i].priority = priority;
                     ChannelList[i].loop = flags & ISND_LOOP;
                     ChannelList[i].start_time = timeGetTime();
-                    goto play;
-                }
-            }
-            i = TerminatedChannelList.size();
-            while (i--) {
-                if (TerminatedChannelList[i].sound == this) {
-                    TerminatedChannelList.erase(i);
+                    playing = true;
                     break;
                 }
             }
-            if (MaxHWChannels <= ChannelList.size()) {
-                // Take a stopped channel, or the one of the lowest priority, the loudest of equal ones
-                CHANNEL_STRUCT *best = NULL;
-                uint lowest = priority;
-                i = ChannelList.size();
+            if (!playing) {
+                i = TerminatedChannelList.size();
                 while (i--) {
-                    DWORD status;
-                    ChannelList[i].buffer->GetStatus(&status);
-                    if (!(status & DSBSTATUS_PLAYING)) {
-                        best = &ChannelList[i];
+                    if (TerminatedChannelList[i].sound == this) {
+                        TerminatedChannelList.erase(i);
                         break;
                     }
-                    if (ChannelList[i].priority < lowest
-                        || ChannelList[i].priority == lowest && best
-                            && ChannelList[i].sound->GetVolume() > best->sound->GetVolume()) {
-                        lowest = ChannelList[i].priority;
-                        best = &ChannelList[i];
-                    }
                 }
-                if (!best) {
-                    // No channel: the sound waits for one
+                if (MaxHWChannels <= ChannelList.size()) {
+                    // Take a stopped channel, or the one of the lowest priority, the loudest of equal ones
+                    CHANNEL_STRUCT *best = NULL;
+                    uint lowest = priority;
+                    i = ChannelList.size();
+                    while (i--) {
+                        DWORD status;
+                        ChannelList[i].buffer->GetStatus(&status);
+                        if (!(status & DSBSTATUS_PLAYING)) {
+                            best = &ChannelList[i];
+                            break;
+                        }
+                        if (ChannelList[i].priority < lowest
+                            || ChannelList[i].priority == lowest && best
+                                && ChannelList[i].sound->GetVolume() > best->sound->GetVolume()) {
+                            lowest = ChannelList[i].priority;
+                            best = &ChannelList[i];
+                        }
+                    }
+                    if (!best) {
+                        // No channel: the sound waits for one
+                        TERMINATED_CHANNEL_STRUCT &t = TerminatedChannelList.push_back();
+                        t.loop = flags & ISND_LOOP;
+                        t.buffer = lpDSB8;
+                        t.sound = this;
+                        t.priority = priority;
+                        lpDSB8->GetCurrentPosition(&t.position, NULL);
+                        t.stop_time = timeGetTime();
+                        return I3D_OK;
+                    }
                     TERMINATED_CHANNEL_STRUCT &t = TerminatedChannelList.push_back();
-                    t.loop = flags & ISND_LOOP;
-                    t.buffer = lpDSB8;
-                    t.sound = this;
-                    t.priority = priority;
+                    t.loop = best->loop;
+                    t.buffer = best->buffer;
+                    t.sound = best->sound;
+                    t.priority = best->priority;
+                    // The new sound's position, not the stopped one's
                     lpDSB8->GetCurrentPosition(&t.position, NULL);
                     t.stop_time = timeGetTime();
-                    return I3D_OK;
+                    best->buffer->Stop();
+                    best->sound = this;
+                    best->buffer = lpDSB8;
+                    best->priority = priority;
+                    best->loop = flags & ISND_LOOP;
+                    best->start_time = t.stop_time;
+                } else {
+                    CHANNEL_STRUCT &c = ChannelList.push_back();
+                    c.sound = this;
+                    c.buffer = lpDSB8;
+                    c.priority = priority;
+                    c.loop = flags & ISND_LOOP;
+                    c.start_time = timeGetTime();
                 }
-                TERMINATED_CHANNEL_STRUCT &t = TerminatedChannelList.push_back();
-                t.loop = best->loop;
-                t.buffer = best->buffer;
-                t.sound = best->sound;
-                t.priority = best->priority;
-                // The new sound's position, not the stopped one's
-                lpDSB8->GetCurrentPosition(&t.position, NULL);
-                t.stop_time = timeGetTime();
-                best->buffer->Stop();
-                best->sound = this;
-                best->buffer = lpDSB8;
-                best->priority = priority;
-                best->loop = flags & ISND_LOOP;
-                best->start_time = t.stop_time;
-            } else {
-                CHANNEL_STRUCT &c = ChannelList.push_back();
-                c.sound = this;
-                c.buffer = lpDSB8;
-                c.priority = priority;
-                c.loop = flags & ISND_LOOP;
-                c.start_time = timeGetTime();
             }
         }
     } else {
         play_flags = 0;
         play_priority = 0;
     }
-play:
     // In software when the hardware can't
     if (flags & ISND_LOOP) {
         if (FAILED(lpDSB8->Play(0, play_priority, play_flags | DSBPLAY_LOOPING))
@@ -335,8 +338,8 @@ LS3D_RESULT ISND_sound::Stop()
     if (!lpDSB8)
         return I3DERR_GENERIC;
     lpDSB8->Stop();
-    if (MaxHWChannels > 0 && (pISndDriver->create_flags & ISNDINIT_EAX)
-        && !(pISndDriver->create_flags & ISNDINIT_NOHWCHANNELS) && !(flags & ISND_SYSMEM)) {
+    if (MaxHWChannels > 0 && (pISndDriver->GetCreateFlags() & ISNDINIT_EAX)
+        && !(pISndDriver->GetCreateFlags() & ISNDINIT_NOHWCHANNELS) && !(flags & ISND_SYSMEM)) {
         int i = ChannelList.size();
         while (i--) {
             if (ChannelList[i].sound == this) {
@@ -379,8 +382,8 @@ LS3D_RESULT ISND_sound::SetCurrTime(uint time)
     if (position < 0)
         position = 0;
     lpDSB8->SetCurrentPosition(position);
-    if (MaxHWChannels > 0 && (pISndDriver->create_flags & ISNDINIT_EAX)
-        && !(pISndDriver->create_flags & ISNDINIT_NOHWCHANNELS) && !(flags & ISND_SYSMEM)) {
+    if (MaxHWChannels > 0 && (pISndDriver->GetCreateFlags() & ISNDINIT_EAX)
+        && !(pISndDriver->GetCreateFlags() & ISNDINIT_NOHWCHANNELS) && !(flags & ISND_SYSMEM)) {
         int i = ChannelList.size();
         while (i--) {
             if (ChannelList[i].sound == this) {
@@ -400,7 +403,7 @@ LS3D_RESULT ISND_sound::SetVolume(float volume)
     if ((flags & ISND_NOVOLUME) || !lpDSB8)
         return I3DERR_GENERIC;
     this->volume = volume;
-    volume *= pISndDriver->volume;
+    volume *= pISndDriver->GetVolume();
     int db;
     if (volume < MRG_ZERO)
         db = DSBVOLUME_MIN;
@@ -422,7 +425,7 @@ LS3D_RESULT ISND_sound::SetVolumeLOG(float volume)
     this->volume = volume;
     if ((flags & ISND_NOVOLUME) || !lpDSB8)
         return I3DERR_GENERIC;
-    lpDSB8->SetVolume((LONG)((1.0f - volume * pISndDriver->volume) * -10000.0f));
+    lpDSB8->SetVolume((LONG)((1.0f - volume * pISndDriver->GetVolume()) * DSBVOLUME_MIN));
     return I3D_OK;
 }
 
@@ -434,7 +437,7 @@ LS3D_RESULT ISND_sound::SetVolumeLOG(int volume)
     if ((flags & ISND_NOVOLUME) || !lpDSB8)
         return I3DERR_GENERIC;
     // The driver's attenuation. Without the cast to float, VC6 folds the two minus signs into an add.
-    volume -= (int)(float)(log(pISndDriver->volume) * -866.0);
+    volume -= (int)(float)(log(pISndDriver->GetVolume()) * -866.0);
     if (volume < DSBVOLUME_MIN)
         volume = DSBVOLUME_MIN;
     else if (volume > DSBVOLUME_MAX)
@@ -451,10 +454,10 @@ LS3D_RESULT ISND_sound::SetFrequency(float frequency)
     if (!(flags & ISND_FREQUENCY) || !lpDSB8)
         return I3DERR_GENERIC;
     uint freq = (uint)(frequency * source->wf.samples_per_sec);
-    if (freq > pISndDriver->max_freq)
-        freq = pISndDriver->max_freq;
-    if (freq < pISndDriver->min_freq)
-        freq = pISndDriver->min_freq;
+    if (freq > pISndDriver->GetMaxFreq())
+        freq = pISndDriver->GetMaxFreq();
+    if (freq < pISndDriver->GetMinFreq())
+        freq = pISndDriver->GetMinFreq();
     freq_mult = (float)freq / source->wf.samples_per_sec;
     lpDSB8->SetFrequency(freq);
     return I3D_OK;

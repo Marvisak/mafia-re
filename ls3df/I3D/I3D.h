@@ -43,6 +43,10 @@ struct COMPLETE_IB_STRUCT {
     int base;                           // the block's first index
 };
 
+// The bytes a vertex or index buffer holds at least (Insanity3D's name for the same constant of its buffer manager,
+// which computes the size the same way)
+#define RB_MANAGER_MEM_SIZE 0x20000
+
 // A block of one of the vertex buffers, as the engine uses it (PS2 name; VBManager.h has the buffers)
 struct COMPLETE_VB_STRUCT {
     C_VBuffer *buffer;                  // NULL if none
@@ -286,9 +290,11 @@ inline float I3DIntAsFloat(int i)
 #define FRMFLAGS_FFTREE 0x20000000      // in the driver's fast find tree
 #define FRMFLAGS_UPDATE 0x40000000      // to update
 #define FRMFLAGS_WEATHER 0x80000000     // a dummy in a scene's weather system (I3D_scene::WeatherSystemAddDummy)
-// The flags Duplicate copies: all but the world matrix's and bound volumes' validity, the lists the frame is in (target,
-// shadow, tick, fast find tree, weather), the interpolator, the sector and occluder hierarchy bits and FRMFLAGS_UPDATE
-#define FRMFLAGS_DUPLICATE_MASK 0xfa73e9f
+// The flags Duplicate doesn't copy: the world matrix's and bound volumes' validity, the lists the frame is in, the
+// interpolator, the sector and occluder hierarchy bits and FRMFLAGS_UPDATE
+#define FRMFLAGS_NO_DUPLICATE (FRMFLAGS_WMAT_VALID | FRMFLAGS_HR_BOUND_VALID | FRMFLAGS_HR_BOUND_W_VALID | \
+    FRMFLAGS_TARGET | FRMFLAGS_SHADOW | FRMFLAGS_HR_SECTORS | FRMFLAGS_HR_OCCLUDERS | FRMFLAGS_TICK | \
+    FRMFLAGS_INTERPOLATOR | FRMFLAGS_FFTREE | FRMFLAGS_UPDATE | FRMFLAGS_WEATHER)
 
 // What a frame's callback is told (PS2 type; the names are guesses). SetCallback's flags are the messages to send.
 enum LS3D_CALLBACK_MESSAGE {
@@ -324,6 +330,11 @@ typedef void __stdcall I3D_LOAD_CB_PROC(LS3D_CALLBACK_MESSAGE msg, uint prm1, ui
 #define LOAD_PROGRESS_BEGIN 0
 #define LOAD_PROGRESS_STEP 1
 #define LOAD_PROGRESS_END 2
+// I3D_lit_object::Construct's own (the names are guesses)
+#define LOAD_PROGRESS_LM_FILL 3         // the texels outside the faces are being filled
+#define LOAD_PROGRESS_LM_BLUR 4         // the rectangle is being blurred
+#define LOAD_PROGRESS_LM_GROUP 5        // a face joined a group: MAKELONG(the faces left, the group's size)
+#define LOAD_PROGRESS_LM_RECTANGLE 6    // the group's rectangle is being searched: MAKELONG(its vertices, those done)
 
 // A bounding box and the sphere around it (PS2 I3D_bvolume)
 struct I3D_bvolume {
@@ -647,7 +658,7 @@ public:
     }
 #endif
 
-    // Insanity3D's name; the game's, defined at the file's end
+    // Insanity3D's name; defined at the file's end, where the game's copy is
     I3D_frame *const &GetParent() const;
 
     void DeleteFromOwner();
@@ -764,6 +775,12 @@ enum {
 // VTABLE: LS3DF 0x1009ce78
 // VTABLE: LS3DF11 0x10099e78
 class I3D_sound : public I3D_frame {
+    // The driver's Render updates the sounds and their voices; a sector and an area keep themselves in a sound's
+    // lists; the sound driver stops the sounds it closes
+    friend class I3D_driver;
+    friend class I3D_sector;
+    friend class I3D_area;
+    friend class ISND_driver;
 public:
     I3D_sound();
     ~I3D_sound();
@@ -810,9 +827,19 @@ public:
     // The game's (defined at the file's end)
     const float &GetVolume() const;
 
+    // For the code outside the class and its friends. GetSoundSource, GetOutVol and GetOpenFlags are H&D Deluxe's
+    // names (virtual there); GetLoop's is a guess
+    ISND_source *const &GetSoundSource() const { return snd_src; }
+    const bool &GetLoop() const { return loop; }
+    const float &GetOutVol() const { return volume_out; }
+    const uint &GetOpenFlags() const { return open_flags; }
+
+private:
     uint snd_flags;                     // 0x140, SOUNDF_*
     uchar state;                        // 0x144, SOUNDSTATE_*
+public:
     uint priority;                      // 0x148, the voice's Play's
+private:
     uint last_update_count;             // 0x14c, the frame's m_UpdateCount as of the voice's last placing (the name is
                                         // ours): the renderer places the voice again where the count differs, and
                                         // sets the count back to it, which stays the constructor's 0
@@ -884,7 +911,7 @@ struct S_sector_sound_properties {
 
     void SetupDefaults();
     // The blend of a and b at t (b's at 1)
-    void MakeBlend(const S_sector_sound_properties &a, const S_sector_sound_properties &b, float t, bool unknown);
+    void MakeBlend(const S_sector_sound_properties &a, const S_sector_sound_properties &b, float t, bool all);
 };
 
 // SetSoundData's and GetSoundData's index (PS2 type): the members of S_sector_sound_properties in order, the two pans
@@ -1147,7 +1174,8 @@ public:
 
     int ref;                            // 0x04
     uint options;                       // 0x08, the animations' I3DANIMOP_* where SetAnimation gets none
-    uint unknown_0c;                    // the PS2's name is here; the PC's constructor leaves it alone
+    uint unknown_0c;                    // 0x0c, nothing touches it, not even the constructor (PS2's set keeps its
+                                        // file's name after the options)
     S_anim_set_data *data;              // 0x10
 };
 
@@ -1163,6 +1191,9 @@ public:
 // VTABLE: LS3DF 0x1009c790
 // VTABLE: LS3DF11 0x10099790
 class I3D_pose {
+    // The interpolator blends by its flags, the set returns its name; both add references
+    friend class I3D_interpolator;
+    friend class I3D_pose_set;
 public:
     I3D_pose();
     ~I3D_pose();
@@ -1207,6 +1238,7 @@ public:
         return rot;
     }
 
+private:
     int ref;                            // 0x04
     char *name;                         // 0x08
     uint pose_flags;                    // 0x0c, POSEF_*
@@ -1220,6 +1252,8 @@ public:
 // VTABLE: LS3DF 0x1009c7b4
 // VTABLE: LS3DF11 0x100997b4
 class I3D_pose_set {
+    // The interpolator set walks its poses (SetPose, the blend)
+    friend class I3D_IPolSet;
 public:
     I3D_pose_set();
     ~I3D_pose_set();
@@ -1231,6 +1265,7 @@ public:
     // The name of the frame of a pose, "" past the end
     virtual const char *__stdcall GetFrameName(int index) const;
 
+private:
     int ref;                            // 0x04
     C_list<I3D_pose *> poses;           // 0x08
 };
@@ -1275,6 +1310,8 @@ struct S_anim_keys {
 // VTABLE: LS3DF 0x1009ba58
 // VTABLE: LS3DF11 0x10098a58
 class I3D_interpolator {
+    // The set gives it its frame, its keys and its pose
+    friend class I3D_IPolSet;
 public:
     I3D_interpolator(I3D_IPolSet *set);
     ~I3D_interpolator();
@@ -1288,16 +1325,23 @@ public:
     // PS2 name
     void Update();
 
+private:
     I3D_pose *pose;                     // 0x04
     float pose_blend;                   // 0x08
     S_anim_keys keys[I3D_MAX_ANIMS];    // 0x0c, by the set's animations
+public:
     I3D_frame *frame;                   // 0xec
+private:
     I3D_IPolSet *ipol_set;              // 0xf0
 };
 
 // The animations a scene or a model plays (PS2 I3D_IPolSet, 0xf8 bytes on PC; I3d_interpolator.cpp): an interpolator
 // for each frame that an animation or a pose moves
 class I3D_IPolSet {
+    // The model's and the scene's animation calls set its animations; an interpolator blends by them
+    friend class I3D_interpolator;
+    friend class I3D_model;
+    friend class I3D_scene;
 public:
     // Out of line on PS2, inlined on PC
     I3D_IPolSet(I3D_frame *f) : frame(f)
@@ -1323,6 +1367,7 @@ public:
     I3D_interpolator *GetFrameInterpolator(I3D_frame *frm);
     I3D_interpolator *GetFrameInterpolator(const char *frame_name);
 
+private:
     I3D_frame *frame;                   // the model or scene
     bool changed;                       // 0x04, an animation's blend or time was set
     S_ipol_anim anims[I3D_MAX_ANIMS];   // 0x08
@@ -1460,8 +1505,10 @@ struct I3D_COLLISION {
 // VTABLE: LS3DF 0x1009c8f8
 // VTABLE: LS3DF11 0x100998f8
 class I3D_scene : public I3D_frame {
-public:
+    // CreateFrame makes it, Render updates its sound and weather (the statics' names hash so)
+    friend class I3D_driver;
     I3D_scene();
+public:
     ~I3D_scene();
 
     virtual void __stdcall SetDir(const S_vector &dir, float roll) {}
@@ -1543,14 +1590,16 @@ public:
     virtual int __stdcall WeatherSystemGetDummyCnt();
     virtual DUMMY_STRUCT *__stdcall WeatherSystemGetDumies();
     virtual LS3D_RESULT __stdcall SetViewport(uint x, uint y, uint sx, uint sy);
-    // PC only, empty (the name is a guess)
+    // PC only, empty; nothing calls it
     virtual void __stdcall vfunc_66(uint a, uint b) {}
 
     // PS2 names
     void MakeReadySectors();
     void SetViewProjMatrix(const S_matrix &m);
+private:
     void m_UpdateSoundProperties(I3D_sector *sector, I3D_sector *prev_sector, float blend);
     void m_UpdateWeatherSystem();
+public:
     void m_RenderWeatherSystem();
 
     // PC only: the shadows and mirrors in the scene (the names are guesses after DeleteShadow's and DeleteMirror's
@@ -1560,8 +1609,8 @@ public:
     void AddMirror(I3D_mirror *mirror);
     LS3D_RESULT DeleteMirror(I3D_mirror *mirror);
 
-    // The game's (Insanity3D's names; defined at the file's end): the active camera and the primary sector, and
-    // the frame's sector set from its world position
+    // The active camera and the primary sector (Insanity3D's names; defined at the file's end, where the game's
+    // copies are), and the game's: the frame's sector set from its world position
     I3D_camera *const &GetActiveCamera() const;
     I3D_sector *const &GetPrimarySector() const;
     LS3D_RESULT SetFrameSector(I3D_frame *frame) const;
@@ -1594,7 +1643,8 @@ public:
     int sector_version;                 // 0x268, sectorVersion when the sectors were made ready
     int num_occluders;                  // 0x26c, the ring of occluders
     I3D_occluder *occluders;            // 0x270
-    bool unknown_274;                   // set when an occluder joins the ring
+    bool occluder_added;                // 0x274, set when an occluder joins the ring; nothing reads it (the name is
+                                        // a guess)
     bool occluders_changed;             // 0x275, the sectors' lists of occluders are to be made again
                                         // (OCCL_UpdateOcclLists)
     int num_areas;                      // 0x278, the ring of areas
@@ -1611,7 +1661,7 @@ public:
     float ws_range_x;                   // 0x2b8
     float ws_range_y;                   // 0x2bc
     int ws_count;                       // 0x2c0
-    uint ws_unknown_2c4;                // 0x2c4
+    uint ws_unknown_2c4;                // 0x2c4, 3000 from WeatherSystemReset; nothing reads it (PS2's neither)
     S_vector ws_wind;                   // 0x2c8
     S_vector ws_dir;                    // 0x2d4, the wind when it was reset
     S_matrix ws_matrix;                 // 0x2e0, along ws_dir
@@ -1625,58 +1675,43 @@ public:
 // SYNTHETIC: LS3DF11 0x10046e00
 // I3D_scene::`scalar deleting destructor'
 
-// The collision file's $Es, the first of each name in link order (the scene's, the shadows' and render.cpp's pair with
-// theirs after them): the empty initializers of normala, lineBase and lineDir, the destructor TestColHierarchy registers
-// for its static retNormal (it has nothing to destroy), and the empty initializers of sphBox, lineDest, colPointSph and
-// kolBod. An empty initializer uses no global, so reccmp can pair it only by name.
+// The collision file's $Es: the empty initializers of normala, lineBase and lineDir, the destructor TestColHierarchy
+// registers for its static retNormal (it has nothing to destroy), and the empty initializers of sphBox, lineDest,
+// colPointSph and kolBod. An empty initializer uses no global, so reccmp can pair it only by name (how the names pair
+// is at the scene's, below). The second $E27 is the driver's last initializer thunk, annotated for that pairing.
 // SYNTHETIC: LS3DF 0x1000de70
-// $E9
-
 // SYNTHETIC: LS3DF11 0x1000da10
 // $E10
 
 // SYNTHETIC: LS3DF 0x1000de80
-// $E12
-
 // SYNTHETIC: LS3DF11 0x1000da20
 // $E13
 
 // SYNTHETIC: LS3DF 0x1000de90
-// $E15
-
 // SYNTHETIC: LS3DF11 0x1000da30
 // $E16
 
 // SYNTHETIC: LS3DF 0x10011d10
-// $E18
-
 // SYNTHETIC: LS3DF11 0x10011830
 // $E19
 
 // SYNTHETIC: LS3DF 0x10011d20
-// $E20
-
 // SYNTHETIC: LS3DF11 0x10011840
 // $E21
 
 // SYNTHETIC: LS3DF 0x10011d30
-// $E23
-
 // SYNTHETIC: LS3DF11 0x10011850
 // $E24
 
 // SYNTHETIC: LS3DF 0x10011d40
-// $E26
-
-// SYNTHETIC: LS3DF11 0x100183c0
-// $E27
-
 // SYNTHETIC: LS3DF11 0x10011860
 // $E27
 
-// SYNTHETIC: LS3DF 0x10011d50
-// $E29
+// SYNTHETIC: LS3DF 0x100188a0
+// SYNTHETIC: LS3DF11 0x100183c0
+// $E27
 
+// SYNTHETIC: LS3DF 0x10011d50
 // SYNTHETIC: LS3DF11 0x10011870
 // $E30
 
@@ -1706,66 +1741,45 @@ public:
 // The destructors the scene file's thunks register for WSNearSectorList and WSNearDummyList, and the one
 // m_UpdateWeatherSystem's CamOldPos registers (it has nothing to destroy). VC6 numbers them per file, and other files
 // have these names too. reccmp pairs the annotations of one name with our functions of that name in address order, so
-// every file's up to the last one that needs it is annotated: the scene's are the third $E13 in link order (after the
-// lit objects' and the projector file's) and the second $E18 (after the collision file's).
+// every file's up to the last one that needs it is annotated; tools/enames.py re-points them when a header moves the
+// numbers.
 // SYNTHETIC: LS3DF 0x10048a30
-// $E13
-
 // SYNTHETIC: LS3DF11 0x10046980
 // $E14
 
 // SYNTHETIC: LS3DF 0x10048a80
-// $E18
-
 // SYNTHETIC: LS3DF11 0x100469d0
 // $E19
 
-// The scene's empty initializer, the second $E23 in link order, after the collision file's
+// The scene's empty initializer
 // SYNTHETIC: LS3DF 0x10048aa0
-// $E23
-
 // SYNTHETIC: LS3DF11 0x100469f0
 // $E24
 
-// The destructor the constructor's static bigBox registers (it has nothing to destroy): the second $E26 in link order,
-// after the collision file's
+// The destructor the constructor's static bigBox registers (it has nothing to destroy)
 // SYNTHETIC: LS3DF 0x10048ea0
-// $E26
-
 // SYNTHETIC: LS3DF11 0x10046df0
 // $E27
 
 // SYNTHETIC: LS3DF 0x1004ddc0
-// $E29
-
 // SYNTHETIC: LS3DF11 0x1004bc50
 // $E30
 
 // The destructors render.cpp's thunks register for CurrentActiveAreaList, SoundsForDeactivation, AddFGHlpStruct and
-// ParticleElementsList: the fifth $E13 in link order (after the lit objects', the projector file's, the scene's and the
-// shadows', before Globals.cpp's), the fourth $E18 (after the collision file's, the scene's and the shadows'), the
-// third $E23 (after the collision file's and the scene's) and the first $E28 (before IGraph.cpp's)
+// ParticleElementsList
 // SYNTHETIC: LS3DF 0x10061d00
-// $E13
-
 // SYNTHETIC: LS3DF11 0x1005ef70
 // $E14
 
 // SYNTHETIC: LS3DF 0x10061d50
-// $E18
-
 // SYNTHETIC: LS3DF11 0x1005efc0
 // $E19
 
 // SYNTHETIC: LS3DF 0x10061d90
-// $E23
-
 // SYNTHETIC: LS3DF11 0x1005f000
 // $E24
 
 // SYNTHETIC: LS3DF 0x10061df0
-// $E28
-
 // SYNTHETIC: LS3DF11 0x1005f060
 // $E29
 
@@ -1820,9 +1834,8 @@ public:
 // `vector constructor iterator'
 
 // The scene's function-local statics (VC6 writes them into the PDB under their plain names, but not
-// m_UpdateSoundProperties' last_time at 0x101b4e70, which is in a block). The names are guesses, and their order in .bss
-// isn't the original's yet: CamOldPos and LastUpdateTime come before the header's zero vector and WSNearSectorList
-// there, the constructor's guard after the weather system's, bigBox after InitialSoundProp.
+// m_UpdateSoundProperties' last_time at 0x101b4e70, which is in a block). PS2's names but last_time's; their .bss
+// order follows from the functions' access (I3d_scene.cpp's header comment).
 // GLOBAL: LS3DF 0x101b4ee0
 // GLOBAL: LS3DF11 0x101b2000
 // bigBox
@@ -1883,6 +1896,7 @@ public:
 #endif
 
     I3D_bbox bbox;                      // 0x140, in local space
+private:
     S_matrix inv_matrix;                // 0x158, PC only
     uint dummy_flags;                   // 0x198, DUMMYF_*
 };
@@ -1901,8 +1915,8 @@ enum I3D_LIGHTTYPE {
     I3DLIGHT_FOG,
     I3DLIGHT_POINTAMBIENT,
     I3DLIGHT_POINTFOG,
-    I3DLIGHT_UNKNOWN_8,                 // only the shadows know it: it adds to their lights' sum as a point light
-                                        // does, but never gives their direction (Insanity3D has its layered fog here)
+    I3DLIGHT_LAYEREDFOG,                // only the shadows know it: it adds to their lights' sum as a point light
+                                        // does, but never gives their direction (Insanity3D's name for the value)
 };
 
 // I3D_light::mode: what the light lights (Insanity3D's names; PrepareLights is given the first, the lightmaps' code
@@ -2011,7 +2025,7 @@ public:
     void UpdateProjMatrix();
     void UpdateSector();
 
-    // The game's (defined at the file's end)
+    // Defined at the file's end, where the game's copy is
     const float &GetFOV() const;
 #ifndef I3D_FULL
     // The game's (Insanity3D's name): C_game::CheatKey's, whose push of near1 goes through the FPU as an inline
@@ -2064,6 +2078,7 @@ public:
 
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
 
+private:
     uint add_data;                      // 0x140
 };
 
@@ -2085,6 +2100,9 @@ class I3D_singlemesh;
 // VTABLE: LS3DF 0x1009baa8
 // VTABLE: LS3DF11 0x10098aa8
 class I3D_joint : public I3D_frame {
+    // The single meshes find it by its index, and set and clear its owner
+    friend class I3D_singlemesh;
+    friend class I3D_singlemorph;
 public:
     I3D_joint();
     ~I3D_joint();
@@ -2096,6 +2114,7 @@ public:
     // joint_matrix, made again if the joint moved (PS2 name; defined after the single meshes' classes)
     const S_matrix &GetJointMatrix();
 
+private:
     S_matrix bone_matrix;               // 0x140, the file's; a scale of 0.01 by default
     uint index;                         // 0x180, among the single mesh's joints; loaded with bone_matrix
     S_matrix matrix_184;                // 0x184, bone_matrix at first
@@ -2122,6 +2141,7 @@ public:
     // PS2 name
     virtual uint __stdcall GetVolumeType() const;
 
+private:
     // The type: UpdateV keeps 1 at scale 1, 4 at y scale 1, and gives 5 and 6 x's scale on all axes (Insanity3D's
     // types, sphere, rectangle, box, cylinder and capped cylinder, end at 5, so its names aren't taken)
     uint volume_type;                   // 0x140
@@ -2160,7 +2180,7 @@ enum PARTICLE_PARAM {
     PP_VELOCITY_END_X,                  // and at its end
     PP_VELOCITY_END_Y,
     PP_VELOCITY_END_Z,
-    PP_FLAGS,                           // the particles' part_flags (3 and 0x600)
+    PP_FLAGS,                           // the particles' part_flags: their blend bits and PARTF_RENDERER
     PP_MAX_PARTICLES,                   // the emitter switches itself off after so many, 0 never; turns it on
     PP_VELOCITY_WORLD,                  // the velocities are in world space, not turned with the emitter
     PP_VELOCITY_END_WORLD,
@@ -2209,10 +2229,13 @@ public:
     // Switches its particles on or off
     virtual void __stdcall SetElementsOn(bool on);
 
-    ushort id;                          // 0x140, from the driver: the particles' sort_group with 0x600
+private:
+    ushort id;                          // 0x140, from the driver: the particles' sort_group with PARTF_RENDERER
     uint part_flags;                    // 0x144, PP_FLAGS
+public:
     I3D_mesh_object *mesh;              // 0x148, its particles' (I3D_object::Duplicate)
     C_list<I3D_part_element *> elements; // 0x14c, the living particles it created
+private:
     uint time;                          // 0x15c, since the last particle
     uint emit_time;                     // 0x160, until the next one
     int num_emitted;                    // 0x164
@@ -2283,6 +2306,7 @@ public:
     void UpdateFrames();
 
     C_list<I3D_frame *> frames;         // 0x140, the frames it moves
+private:
     uint target_flags;                  // 0x150, TARGETF_*
 };
 
@@ -2362,8 +2386,7 @@ public:
 // SYNTHETIC: LS3DF11 0x10032430
 // I3D_model::`scalar deleting destructor'
 
-// The destructors the model file's thunks register for DuplTargetList and DuplShadowList: the fourth $E5 in link order,
-// after I3d_landscape.cpp's, and the second $E10, after the driver's and before render.cpp's
+// The destructors the model file's thunks register for DuplTargetList and DuplShadowList (by name: see the scene's)
 // SYNTHETIC: LS3DF 0x10033b80
 // SYNTHETIC: LS3DF11 0x10032b90
 // $E5
@@ -2454,6 +2477,8 @@ public:
 // VTABLE: LS3DF 0x1009b460
 // VTABLE: LS3DF11 0x10098460
 class I3D_area : public I3D_frame {
+    // The driver's Render walks the scene's areas and fades their sounds
+    friend class I3D_driver;
 public:
     I3D_area();
     ~I3D_area();
@@ -2491,6 +2516,7 @@ public:
     // PS2 name
     void AddToRemoveFromSceneRing(I3D_scene *new_scene);
 
+private:
     int num_verts;                      // 0x140
     S_vector *verts;                    // 0x144, in local space
     S_vector *verts_w;                  // 0x148, in world space (UpdateV)
@@ -2592,6 +2618,9 @@ class I3D_shadow_visual;
 // VTABLE: LS3DF 0x1009cb40
 // VTABLE: LS3DF11 0x10099b40
 class I3D_shadow : public I3D_frame {
+    // Its visual draws by its settings; the scene sets and clears its owner
+    friend class I3D_shadow_visual;
+    friend class I3D_scene;
 public:
     I3D_shadow();
     ~I3D_shadow();
@@ -2627,6 +2656,7 @@ public:
     bool UpdateLight();
     bool RenderTexture();
 
+private:
     bool orthogonal;                    // 0x140, PS2's
     ShadowDef *def;                     // 0x144
     S_vector *verts;                    // 0x148, the parts' vertices, in their frames' spaces
@@ -2662,24 +2692,17 @@ public:
 // SYNTHETIC: LS3DF11 0x1004e9f0
 // I3D_shadow::`scalar deleting destructor'
 
-// The destructors the shadow file's thunks register for globalShadowList, SetTo's FoundFrames and ShadowVisualQueue.
-// reccmp pairs the annotations of one name with our functions of that name in address order: the shadow file's $E13
-// comes between the scene's and Globals.cpp's (I3d_math.h), its $E18 after the collision file's and the scene's.
+// The destructors the shadow file's thunks register for globalShadowList, SetTo's FoundFrames and ShadowVisualQueue
+// (by name: see the scene's)
 // SYNTHETIC: LS3DF 0x10050930
-// $E13
-
 // SYNTHETIC: LS3DF11 0x1004e7b0
 // $E14
 
 // SYNTHETIC: LS3DF 0x10050d60
-// $E18
-
 // SYNTHETIC: LS3DF11 0x1004ebe0
 // $E19
 
 // SYNTHETIC: LS3DF 0x10052f60
-// $E24
-
 // SYNTHETIC: LS3DF11 0x10050de0
 // $E25
 
@@ -2737,7 +2760,7 @@ enum SHADOW_MODE {
 
 struct RENDER_FG_HELP_STRUCT;
 
-// A frame with something to render (PS2 I3D_visual, 0x1dc bytes on PC; I3d_visual.cpp), the base of the visuals the
+// A frame with something to render (PS2 I3D_visual, 0x1e0 bytes on PC; I3d_visual.cpp), the base of the visuals the
 // driver creates. Its own bound volume is in vis_bound, which the derived classes' UpdateBoundProc computes; the
 // frame's bound volume takes its box from there (I3D_frame::UpdateHRBoundVol). PS2's virtual GetVisualType and
 // SetBoundBox aren't in LS3DF, and SetBoundVolume isn't virtual on PC.
@@ -2835,6 +2858,8 @@ public:
     I3D_bvolume vis_bound;              // 0x1ac, in local space
     I3D_VISUAL_TYPE visual_type;        // 0x1d4, set by the derived classes
     uint vis_flags;                     // 0x1d8, VISF_*
+    float sort_dist;                    // 0x1dc, orders the transparent face groups (CTP_EnumProcFirst sets it for
+                                        // every visual; the objects' and the particles' rendering use it)
 };
 
 // 1.1's copy of UpdateBoundProc is I3d_morph.cpp's object's, out of I3d_visual.cpp's order
@@ -2945,7 +2970,6 @@ public:
         return vis_flags & VISF_TEXTURE_LOD ? 0 : cur_lod;
     }
 
-    float sort_dist;                    // 0x1dc, orders the transparent face groups (set by the rendering)
     I3D_mesh_object *mesh;              // 0x1e0
     lod *lods[I3D_MAX_LODS];            // 0x1e4, one per level of the mesh
     uint cur_lod;                       // 0x20c
@@ -2957,6 +2981,18 @@ public:
 // SYNTHETIC: LS3DF 0x10036820
 // SYNTHETIC: LS3DF11 0x10035580
 // I3D_object::`scalar deleting destructor'
+
+// I3D_billboard::rot_axis: the axis modes 0 and 1 turn about, or no depth writes
+#define BBAXIS_X 0
+#define BBAXIS_Y 1
+#define BBAXIS_Z 2
+#define BBAXIS_NOZWRITE 4               // no axis: rendered without depth writes (with BBMODE_SCREEN or
+                                        // BBMODE_SCREEN_LOCAL; the other modes leave the matrix as it was)
+// I3D_billboard::axis_mode, how ProductBillMatrix turns it to the camera
+#define BBMODE_FACE 0                   // its local axes to the camera's direction, about rot_axis and tilted to it
+#define BBMODE_AXIS 1                   // about rot_axis only (H&D's BBRDF_AXIS_MODE)
+#define BBMODE_SCREEN 2                 // the camera's axes, scaled by its own
+#define BBMODE_SCREEN_LOCAL 3           // its local matrix times the camera's
 
 // A visual that turns to the camera (PS2 I3D_billboard, 0x268 bytes on PC; I3d_billboard.cpp): its mesh is rendered
 // with g_matrix, which ProductBillMatrix computes for the camera. Names are Insanity3D's (rot_axis, g_matrix) or guesses.
@@ -2981,8 +3017,8 @@ public:
     // The matrix the billboard is rendered with, turned to the camera at cam_pos (PS2 name)
     void ProductBillMatrix(S_vector &cam_pos, S_matrix *m);
 
-    uint rot_axis;                      // 0x21c, 0 x, 1 y, 2 z
-    int axis_mode;                      // 0x220, 0 to 3, see ProductBillMatrix (0 faces the camera)
+    uint rot_axis;                      // 0x21c, BBAXIS_*
+    int axis_mode;                      // 0x220, BBMODE_*
     S_matrix g_matrix;                  // 0x224, the matrix rendered with
     I3D_frame *env_dummy;               // 0x264, the parent's first dummy child, EnvProcess' mode 5 maps into its box
 };
@@ -3100,6 +3136,8 @@ struct VERTEX_INFO {
 // VTABLE: LS3DF 0x1009be5c
 // VTABLE: LS3DF11 0x10098e5c
 class litLod : public lod {
+    // The lit object builds it, draws it and loads it
+    friend class I3D_lit_object;
 public:
     litLod()
     {
@@ -3161,6 +3199,7 @@ public:
         return true;
     }
 
+private:
     int m_numLVertices;                 // 0x30, the lit vertices, or the level's vertices with colors
     I3D_text_coor *m_pUV;               // 0x34, the lit vertices' texture coordinates (the level's, postProcess)
     I3D_text_coor *m_pLitUV;            // 0x38, their lightmap coordinates, in their rectangles until postProcess
@@ -3187,6 +3226,8 @@ public:
 #define LITMODE_VERTEX 0x1              // colors per vertex
 #define LITMODE_LIGHTMAP 0x2            // lightmaps
 #define LITMODE_NUM_VERTS 0x4           // with colors per vertex: the file has their count first (Load)
+
+#define I3D_MAX_LIT_LEVELS 6            // a lit object's lightings (the name is a guess, after I3D_MAX_LODS)
 
 // One of a lit object's lightings (PC only, the names are guessed). PS2 has the same with three lods.
 struct S_lit_level {
@@ -3238,8 +3279,9 @@ public:
     // The game's (the name is ours; defined at the file's end)
     const S_lit_level &GetLevel(const int &index) const;
 
+private:
     int active_level;                   // 0x21c, of levels
-    S_lit_level levels[6];              // 0x220
+    S_lit_level levels[I3D_MAX_LIT_LEVELS]; // 0x220
 };
 
 // SYNTHETIC: LS3DF 0x100215e0
@@ -3247,10 +3289,8 @@ public:
 // I3D_lit_object::`scalar deleting destructor'
 
 // The destructor m_AddFGroups registers for its static list of PrepareLights' colors (0x101b42f8, in a block, so not
-// in the PDB): the first $E13 in link order (see the scene's)
+// in the PDB), by name (see the scene's)
 // SYNTHETIC: LS3DF 0x10028d20
-// $E13
-
 // SYNTHETIC: LS3DF11 0x100283b0
 // $E14
 
@@ -3347,6 +3387,8 @@ public:
 // VTABLE: LS3DF 0x1009cc88 I3D_void_interface
 // VTABLE: LS3DF11 0x10099c88 I3D_void_interface
 class I3D_singlemesh : public I3D_object {
+    // A joint takes itself out of its joints and counts its moves
+    friend class I3D_joint;
 public:
     I3D_singlemesh();
     ~I3D_singlemesh();
@@ -3380,9 +3422,11 @@ public:
     void CopyRigidPositions(uchar *dst, uint stride, int lod_index);
     void CopyMovedPositions(uchar *dst, uint stride, int lod_index);
 
+protected:
     int num_joints;                     // 0x21c
     I3D_joint **joints;                 // 0x220, by their index (PS2 0x214)
     uint joints_changed;                // 0x224, counts the moves of its joints (PS2 0x218; the name is a guess)
+private:
     uint bvol_joints_changed;           // 0x228, joints_changed when the bound volume was computed
 };
 
@@ -3470,11 +3514,13 @@ struct S_morph_unknown {
 // morphBase::m_Flags (names guessed; PS2's are other bits, a dirty bit for each lod, 0x10000 and 0x20000)
 #define MORPHF_DIRTY 0x1                // the weights changed: UpdateMorphLod moves the vertices
 #define MORPHF_LOADED 0x2               // m_pMorphDef holds the levels (LoadImageB, or Duplicate's copy)
-#define MORPHF_UNKNOWN_4 0x4            // set by the constructor, cleared by LoadImage and Duplicate; nothing tests it
+#define MORPHF_NO_IMAGE 0x4             // set by the constructor, cleared by LoadImage and Duplicate; nothing tests it
 
 // What a morph is besides its visual (PS2 morphBase, 0x1c bytes on PC): the weights and the levels. The PS2's is
 // polymorphic, the PC's isn't. Its destructor is the PS2's BogusDestructor.
 class morphBase {
+    // The single morph's Duplicate reads a morph's flags
+    friend class I3D_singlemorph;
 public:
     morphBase();
     ~morphBase()
@@ -3497,6 +3543,7 @@ public:
     LS3D_RESULT DuplicateMorphDef(morphBase *mb);
     void LoadImageB();
 
+protected:
     uint m_Flags;                       // 0x00, MORPHF_*
     int m_numLevels;                    // 0x04
     int m_numRegions;                   // 0x08
@@ -3561,18 +3608,21 @@ public:
 // SYNTHETIC: LS3DF11 0x100545b0
 // I3D_singlemorph::`scalar deleting destructor'
 
-// I3D_part_base::part_flags (names guessed)
+// I3D_part_base::part_flags (names guessed). The blend is one of the first three bits: the game sets 1 << its blend.
 #define PARTF_OPAQUE 0x1                // rendered opaque while not faded, else blended
 #define PARTF_ALPHA 0x2                 // with PARTF_OPAQUE (PARTF_ALPHA_MASK): blended by alpha (else added), sort_dist
                                         // in the rendering's key
 #define PARTF_ALPHA_MASK 0x3
-#define PARTF_UNKNOWN_4 0x4             // the emitter gives it to its particles with the blend bits; nothing tests it
-#define PARTF_UNKNOWN_100 0x100         // in the defaults (the base's constructor, the emitter's Reset); nothing tests it
+#define PARTF_ADD 0x4                   // added, what the renderers do without PARTF_ALPHA_MASK, so nothing tests it
+                                        // (the emitter's default, the game's blend 2)
+#define PARTF_UNKNOWN_100 0x100         // in every default (the base's constructor, the emitter's Reset, the game's
+                                        // particles and emitters); nothing tests it
 #define PARTF_MESH 0x200                // the particles' renderer draws the mesh, else a quad
 #define PARTF_RENDERER 0x600            // queued for the particles' renderer (VisualProc)
 
-// The particles (PS2 I3D_part_base and I3D_part_element, 0x284 and 0x310 bytes on PC; I3d_particle.cpp): billboards
-// of one color, which turn to the camera only with billboard set. The rendering queues them for the particles'
+// The particles (PC only, 0x284 and 0x310 bytes; I3d_particle.cpp), named after VisualType2String's
+// I3D_VISUAL_PART_BASE and I3D_VISUAL_PART_ELEMENT: billboards of one color, which turn to the camera only with
+// billboard set. The rendering queues them for the particles'
 // renderer with a key from sort_group and sort_dist (VisualProc), or renders them itself. An element is an emitter's
 // particle, which moves, turns, grows and fades over its life. The names but the classes' are guesses.
 // VTABLE: LS3DF 0x1009c660 I3D_frame
@@ -3580,6 +3630,8 @@ public:
 // VTABLE: LS3DF 0x1009c650 I3D_void_interface
 // VTABLE: LS3DF11 0x10099650 I3D_void_interface
 class I3D_part_base : public I3D_billboard {
+    // The particles' renderer reads the color through a macro of its own
+    friend class I3D_part_renderer;
 public:
     I3D_part_base();
 
@@ -3621,10 +3673,20 @@ public:
     }
 #endif
 
+    // For the game's particles, which set both, and the engine's code outside the class (the names are guesses)
+    void SetSortGroup(ushort v) { sort_group = v; }
+    void SetPartFlags(uint v) { part_flags = v; }
+#ifdef I3D_FULL
+    const ushort &GetSortGroup() const { return sort_group; }
+    const uint &GetPartFlags() const { return part_flags; }
+#endif
+
+protected:
     ushort sort_group;                  // 0x268, the high word of the rendering's key
     uint part_flags;                    // 0x26c, PARTF_*
     S_vector color;                     // 0x270
     bool billboard;                     // 0x27c, turned to the camera
+private:
     I3D_sector *sector;                 // 0x280
 };
 
@@ -3642,6 +3704,8 @@ public:
 // VTABLE: LS3DF 0x1009c5a4 I3D_void_interface
 // VTABLE: LS3DF11 0x100995a4 I3D_void_interface
 class I3D_part_element : public I3D_part_base {
+    // The emitter sets up each element it emits
+    friend class I3D_emitor;
 public:
     I3D_part_element();
     ~I3D_part_element();
@@ -3649,10 +3713,11 @@ public:
     virtual void __stdcall Tick(int time);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
 
+private:
     I3D_emitor *emitor;                 // 0x284, which created it, until it dies
     uint life;                          // 0x288
     int life_max;                       // 0x28c, the emitter's longest
-    uint unknown_290;
+    uint unknown_290;                   // 0x290, 0 from the constructor, copied by Duplicate; nothing reads it
     S_vector dir_start;                 // 0x294, the start velocity's direction
     S_vector dir_end;                   // 0x2a0, the end velocity's
     S_vector dir;                       // 0x2ac, where it heads, dir_end strayed
@@ -3745,7 +3810,7 @@ public:
     virtual uchar RecursComputeVariance(int leftX, int leftY, uchar leftZ, int rightX, int rightY, uchar rightZ,
         int apexX, int apexY, uchar apexZ, int node);
 
-    uint unknown_1dc;
+private:
     uchar *m_HeightMap;                 // 0x1e0, at the patch's corner in the landscape's map
     int m_WorldX, m_WorldY;             // 0x1e4, the patch's place in the map
     uchar m_VarianceLeft[1 << VARIANCE_DEPTH]; // 0x1ec, by node, one more than the variance
@@ -3794,6 +3859,7 @@ public:
     void Tessellate();
     void Render();
 
+private:
     I3D_landpatch m_Patches[NUM_PATCHES_PER_SIDE][NUM_PATCHES_PER_SIDE]; // 0x140
     uchar *m_HeightMap;                 // 0x62140, Init's
 };
@@ -3824,6 +3890,9 @@ public:
 // VTABLE: LS3DF 0x1009c090 I3D_void_interface
 // VTABLE: LS3DF11 0x10099090 I3D_void_interface
 class I3D_mirror : public I3D_visual {
+    // The driver's Render tests its flags; the scene sets and clears its owner
+    friend class I3D_driver;
+    friend class I3D_scene;
 public:
     I3D_mirror();
     ~I3D_mirror();
@@ -3847,7 +3916,7 @@ public:
     // Adds the visuals in the branch from frm that are in pCurrentMirror's view box to MirroredVisualList
     static void CollectVisuals(I3D_frame *frm);
 
-    uint unknown_1dc;
+private:
     I3D_scene *scene;                   // 0x1e0, the scene's AddMirror
     C_list<I3D_visual *> copies;        // 0x1e4, of the visuals it reflects
     I3D_bsphere bsphere;                // 0x1f4, the view box's, in world space
@@ -3858,6 +3927,7 @@ public:
     S_matrix view_box;                  // 0x28c, in local space; LoadImage reads the members from here to num_faces
     S_vector color;                     // 0x2cc
     float range;                        // 0x2d8, 100: the reflection is rendered nearer than this (FOVDistCorrection
+public:
                                         // scales it)
     int num_verts;                      // 0x2dc
     int num_faces;                      // 0x2e0
@@ -3897,7 +3967,7 @@ public:
                                         // MESHF_KEEP_DIFFUSE (after Insanity3D's loader's keep_diffuse)
 #define MATF_TWO_SIDED 0x10000000       // not culled
 // The last three are Insanity3D's names for the same roles (its values differ)
-#define MATF_CKEY_ALPHA 0x20000000      // alpha tested against m_AlphaRef
+#define MATF_CKEY_ALPHA 0x20000000      // alpha tested against m_AlphaRefValue
 #define MATF_TXT_ALPHA 0x40000000       // the texture has alpha: blended (I3D_driver::GetIcon sets it)
 #define MATF_ADD_MODE 0x80000000        // blended additively
 
@@ -4152,7 +4222,7 @@ public:
         return mesh_flags;
     }
 
-    // The game's (the name is ours; defined at the file's end)
+    // The name is ours; defined at the file's end, where the game's copy is
     const uint &NumFGroups() const;
 };
 
@@ -4182,7 +4252,7 @@ public:
         ref++;
     }
 
-    // The game's (the name is ours; defined at the file's end)
+    // The name is ours; defined at the file's end, where the game's copy is
     const uint &NumLODs() const;
 
     int ref;                            // 0x04
@@ -4246,19 +4316,14 @@ public:
 // GLOBAL: LS3DF11 0x100bd0e0
 // $S24
 
-// The guard of I3D_scene's constructor's static bigBox (I3d_scene.cpp), the only $S25 among our function statics; in
-// 1.1 the only $S26 (the buffer headers' <list> takes a number in the file)
+// The guard of I3D_scene's constructor's static bigBox (I3d_scene.cpp), the only $S26 among our function statics
+// (the buffer headers' <list> takes a number in the file)
 // GLOBAL: LS3DF 0x101b4e5e
-// $S25
-
 // GLOBAL: LS3DF11 0x101b1f7e
 // $S26
 
-// The guard of I3D_scene::m_UpdateWeatherSystem's static LastUpdateTime (I3d_scene.cpp), as our PDB names it; 1.1's
-// one higher, as bigBox's
+// The guard of I3D_scene::m_UpdateWeatherSystem's static LastUpdateTime (I3d_scene.cpp), as our PDB names it
 // GLOBAL: LS3DF 0x101b4e5d
-// $S28
-
 // GLOBAL: LS3DF11 0x101b1f7d
 // $S29
 
@@ -4266,13 +4331,12 @@ public:
 // SYNTHETIC: LS3DF11 0x10016100
 // $E25
 
-// The destructor the driver's thunk registers for IconMaterialList: the first $E10 in link order, before the model
-// file's and render.cpp's
+// The destructor the driver's thunk registers for IconMaterialList (by name: see the scene's)
 // SYNTHETIC: LS3DF 0x10015560
 // SYNTHETIC: LS3DF11 0x10015080
 // $E10
 
-// And those for TLVertList and LVertList: the second $E15 and $E20 in link order, after the collision file's
+// And those for TLVertList and LVertList
 // SYNTHETIC: LS3DF 0x100155b0
 // SYNTHETIC: LS3DF11 0x100150d0
 // $E15
@@ -4367,6 +4431,12 @@ struct TLVERTEX2 {
 // VTABLE: LS3DF 0x1009b830
 // VTABLE: LS3DF11 0x10098830
 class I3D_driver {
+    // Each keeps itself (the light maps their textures) in the driver's lists, and an emitter takes its number
+    friend class I3D_scene;
+    friend class I3D_sound;
+    friend class I3D_landscape;
+    friend class I3D_emitor;
+    friend class LightMap;
 public:
     I3D_driver();
     ~I3D_driver();
@@ -4444,6 +4514,16 @@ private:
     void OFFD_RebuildBranchOfFFTree_(I3D_frame **branch, int first, int num);
 
 public:
+    // For the code outside the class and its friends: the game's emitters take their number as the engine's do
+    // (the names are guesses)
+#ifdef I3D_FULL
+    const C_list<I3D_sound *> &GetSounds() const { return sounds; }
+    const C_list<I3D_scene *> &GetScenes() const { return scenes; }
+#endif
+    const ushort &GetNextEmitorId() const { return next_emitor_id; }
+    void SetNextEmitorId(ushort v) { next_emitor_id = v; }
+
+private:
     uint init_flags;                    // 0x04, Init's
     C_list<ITexture *> textures;        // 0x08, the loader's
     C_list<I3D_landscape *> landscapes; // 0x18, the landscapes' constructor and destructor keep it
@@ -4469,7 +4549,7 @@ extern uint m_CurrClipState;
 extern uint m_CurrColorOp1;
 extern uint m_CurrFogState;
 // D3DRS_ZFUNC as IGraph set it last
-extern uint m_CurrZFunc;
+extern uint m_CurrZCompare;
 #define ZFUNC_ALWAYS 0                  // D3DCMP_ALWAYS
 #define ZFUNC_LESSEQUAL 1               // D3DCMP_LESSEQUAL
 extern uint m_CurrFogColor;
@@ -4490,12 +4570,13 @@ extern uint m_ProblemFlags;
 // What the device can do (HWCAPS_*, ls3df.h)
 extern uint m_HardwareCaps;
 
-extern uint m_AlphaRef;
+extern uint m_AlphaRefValue;
 extern D3DVIEWPORT8 m_D3DViewPort8;
 
-// Functions that set a render state where it changed (names guessed). PS2 inlines them all. On PC they are inline, in
-// I3D/render/render.h with SetBlendState and SetVertexFormat: VC6 inlines them where the inline budget allows it, and the
-// copies the linker kept are in the billboard file's code.
+// Functions that set a render state where it changed (names guessed). PS2 inlines them all. On PC they are inline,
+// these four here and the rest in I3D/render/render.h: VC6 inlines them where the inline budget allows it, and the
+// copies the linker kept are in the billboard file's code, in this order (/YX: a header's functions come out in the
+// order the headers define them).
 // They return early when the state is set already, as IGraph::SetState's cases break, and each has one statement that
 // compiles to nothing, an assert (NDEBUG, ls3df/CMakeLists.txt): one ((void)0) less in each costs Render the
 // post-render SetAlphaOp and the lens flares' SetClipping and erase, and the object's, lit object's and billboard's
@@ -4524,13 +4605,46 @@ inline void SetAlphaState(uint state)
     case ALPHASTATE_TEST:
         m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
         m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
-        m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRef);
+        m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
         break;
     case ALPHASTATE_BLEND_ALL:
         m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
         m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
         m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, 0);
         break;
+    }
+}
+
+// FUNCTION: LS3DF 0x1000ab40
+// FUNCTION: LS3DF11 0x1000a7d0
+inline void SetBlendState(uint state)
+{
+    if (m_CurrBlendState == state)
+        return;
+    m_CurrBlendState = state;
+    switch (state) {
+    case BLENDSTATE_ALPHA:
+        m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+        m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+        break;
+    case BLENDSTATE_ADD_ALPHA:
+        m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+        m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+        break;
+    case BLENDSTATE_ADD:
+        m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
+        m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+        break;
+    case BLENDSTATE_MODULATE:
+        m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+        m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
+        break;
+    case BLENDSTATE_MODULATE2X:
+        m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+        m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
+        break;
+    default:
+        assert(0);
     }
 }
 
@@ -4606,8 +4720,7 @@ int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *
 // SYNTHETIC: LS3DF11 0x10062cf0
 // $E5
 
-// And the destructor PrepareLights registers for its static color (S_color's, empty): the second $E11 in link order,
-// after IBManager.cpp's
+// And the destructor PrepareLights registers for its static color (S_color's, empty)
 // SYNTHETIC: LS3DF 0x10066b40
 // SYNTHETIC: LS3DF11 0x10063e20
 // $E11
@@ -4755,7 +4868,8 @@ struct __declspec(align(16)) ADD_FG_HELP_STRUCT {
 // A particle visual queued for the particles' renderer, with its key (PC only, the names are guesses)
 struct S_particle_item {
     I3D_visual *vis;
-    uint sort_value;                    // 0x04, the particle's sort_group, and with 3 in its part_flags its sort_dist
+    uint sort_value;                    // 0x04, the particle's sort_group << 16, with PARTF_ALPHA_MASK or'd with its
+                                        // sort_dist
 };
 
 // The particle visuals the rendering queues (VisualProc) for the particles' renderer, which sorts and renders them
@@ -4796,6 +4910,8 @@ struct S_shadow_vertex {
 // VTABLE: LS3DF 0x1009cbc4 I3D_void_interface
 // VTABLE: LS3DF11 0x10099bc4 I3D_void_interface
 class I3D_shadow_visual : public I3D_visual {
+    // The shadow sets itself as its owner
+    friend class I3D_shadow;
 public:
     I3D_shadow_visual();
     ~I3D_shadow_visual();
@@ -4817,7 +4933,7 @@ public:
     void AddFGroups();
     void ProcessShadow();
 
-    uint unknown_1dc;                   // 0x1dc, nothing in LS3DF uses it (the objects' sort_dist is here)
+private:
     I3D_shadow *shadow;                 // 0x1e0
     S_shadow_vertex *verts;             // 0x1e4, in system memory, without I3DLOCK_RECEIVERS
     int verts_alloc;                    // 0x1e8
@@ -4907,7 +5023,7 @@ public:
     void ProcessShadow();
     static void CollectReceivers(I3D_frame *frm);
 
-    uint unknown_1dc;                   // 0x1dc, nothing in LS3DF uses it (the objects' sort_dist is here)
+private:
     bool orthogonal;                    // 0x1e0
     float visible_range;                // 0x1e4, scaled by FOVDistCorrection: farther from the camera it isn't
                                         // rendered (100 by default)
@@ -4924,8 +5040,10 @@ public:
     COMPLETE_VB_STRUCT vb;              // 0x218, the vertices with a lock
     COMPLETE_IB_STRUCT ib;              // 0x224, the faces
     int faces_alloc;                    // 0x230
+public:
     int num_faces;                      // 0x234, the opaque materials'
     int num_faces_t;                    // 0x238, the transparent ones', after them
+private:
     RENDER_FG_HELP_STRUCT *rfg;         // 0x23c, two, what m_AddFGroups queues for the opaque and the transparent faces
     S_vector center_t;                  // 0x240, of the transparent faces, in world space
     int receivers_update;               // 0x24c, the update count the receivers were collected at, -1
@@ -4940,11 +5058,8 @@ public:
 // SYNTHETIC: LS3DF11 0x10044060
 // I3D_projector::`scalar deleting destructor'
 
-// The destructor the projector file's thunk registers for ProjectorsToRender, the second $E13 in link order (see the
-// scene's)
+// The destructor the projector file's thunk registers for ProjectorsToRender, by name (see the scene's)
 // SYNTHETIC: LS3DF 0x10046760
-// $E13
-
 // SYNTHETIC: LS3DF11 0x100447f0
 // $E14
 

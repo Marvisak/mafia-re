@@ -1854,16 +1854,16 @@ void C_traffic_car::AI(uint time)
                     int num_levels = 0;
                     int j = 0;
                     I3D_frame *base = elems[i]->driver_model->FindChildFrame("base", 0xffff);
-                    if (base && base->m_Type == FRAME_VISUAL &&
-                        ((I3D_visual *)base)->visual_type == I3D_VISUAL_SINGLEMESH)
+                    if (base && base->GetType() == FRAME_VISUAL &&
+                        ((I3D_visual *)base)->GetVisualType() == I3D_VISUAL_SINGLEMESH)
                     {
                         I3D_object *obj = (I3D_object *)base;
-                        for (j = 0; j < obj->mesh->num_lods; j++)
+                        for (j = 0; j < obj->GetMesh()->NumLODs(); j++)
                         {
                             if (j > 1)
                                 break;
                             num_levels++;
-                            levels[j] = obj->mesh->GetLOD(j);
+                            levels[j] = obj->GetMesh()->GetLOD(j);
                         }
                     }
                     for (j = 0; j < num_levels; j++)
@@ -1871,7 +1871,7 @@ void C_traffic_car::AI(uint time)
                         I3D_mesh_level *level = levels[j];
                         if (level)
                         {
-                            for (uint m = 0; m < level->num_fgroups; m++)
+                            for (uint m = 0; m < level->NumFGroups(); m++)
                                 level->GetFGroup(j)->material->SetAlpha(1.0f);
                         }
                         ((I3D_object *)base)->UpdateVertices();
@@ -1881,7 +1881,7 @@ void C_traffic_car::AI(uint time)
                     human->m_UserData = 0;
                     human->SetPos(elems[i]->driver_model->GetPos());
                     human->SetDir(elems[i]->driver_model->GetDir(), 0.0f);
-                    human->LinkTo(elems[i]->driver_model->m_pParent, 0);
+                    human->LinkTo(elems[i]->driver_model->GetParent(), 0);
                     human->Update();
                     C_actor::DebustizeFrame(human);
                     C_human::HideLegs(human, false);
@@ -3652,7 +3652,7 @@ void C_traffic_car::HulaaaaaMuf(C_actor *act, std::vector<C_car *> &cars, int i,
                     }
                     else
                     {
-                        model->LinkTo(act_mission->scene->primary_sector, 0);
+                        model->LinkTo(act_mission->scene->GetPrimarySector(), 0);
                         model->SetPos(v_elems[index]->frame->GetWorldPos());
                         model->SetRot(v_elems[index]->frame->GetWorldRot());
                         act_mission->game->AddTemporaryActor(new_car);
@@ -3680,7 +3680,7 @@ void C_traffic_car::HulaaaaaMuf(C_actor *act, std::vector<C_car *> &cars, int i,
             if (new_car->act_state == ACTSTATE_NONE)
                 MessageBeep(-1);
             new_car->frame->SetOn(true);
-            new_car->frame->LinkTo(act_mission->scene->primary_sector, 0);
+            new_car->frame->LinkTo(act_mission->scene->GetPrimarySector(), 0);
             new_car->frame->SetPos(v_elems[index]->frame->GetWorldPos());
             new_car->frame->SetRot(v_elems[index]->frame->GetWorldRot());
         }
@@ -3798,7 +3798,7 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
                         model->Release();
                         continue;
                     }
-                    model->LinkTo(act_mission->scene->primary_sector, 0);
+                    model->LinkTo(act_mission->scene->GetPrimarySector(), 0);
                     car->DeactivateCar(0);
                     model->SetPos(v_elems[i]->frame->GetWorldPos());
                     model->SetRot(v_elems[i]->frame->GetWorldRot());
@@ -4006,7 +4006,7 @@ C_car *C_traffic_car::SebraliMiKaaaruSvine(C_car *car)
                         // STRING: GAME 0x634ac8
                         sprintf(model_name, "Corle auto%d", cores_count++);
                         model->SetName(model_name);
-                        model->LinkTo(act_mission->scene->primary_sector, 0);
+                        model->LinkTo(act_mission->scene->GetPrimarySector(), 0);
                         model->SetPos(v_elems[i]->frame->GetWorldPos());
                         model->SetRot(v_elems[i]->frame->GetWorldRot());
                         if (copy->Init(model))

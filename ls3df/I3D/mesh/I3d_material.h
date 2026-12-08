@@ -39,6 +39,7 @@ public:
         frame_delay = d;
     }
 
+private:
     std::vector<ITexture *> textures;   // 0x40, the frames
     int last_time;                      // 0x50, driverTickTime at the last change (0: none yet)
     int elapsed;                        // 0x54, the time since the last frame change

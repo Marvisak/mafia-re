@@ -82,13 +82,19 @@ public:
 
 #if ENGINE_VERSION >= 395
 // The Ogg Vorbis sound buffer: 11 notifications, one every 0xc000 bytes
-#define OGG_BUFFER_SIZE 0x84000
 #define OGG_NOTIFY_COUNT 11
+#define OGG_NOTIFY_SIZE 0xc000
 #else
 // 1.1's: 22 notifications, one every 0x4000 bytes, each refilling the part that has just played
-#define OGG_BUFFER_SIZE 0x58000
 #define OGG_NOTIFY_COUNT 22
+#define OGG_NOTIFY_SIZE 0x4000
 #endif
+#define OGG_BUFFER_SIZE (OGG_NOTIFY_COUNT * OGG_NOTIFY_SIZE)
+
+// The decoded sound: 16-bit samples, which ov_read gets as bytes per sample, little endian (0) and signed (1), and
+// reads 4 KB at a time
+#define OGG_BITDEPTH 16
+#define OGG_READ_SIZE 0x1000
 
 DWORD WINAPI OggThreadProc(void *param);
 static size_t read_func(void *ptr, size_t size, size_t nmemb, void *datasource);
@@ -209,8 +215,7 @@ int IShow::Release()
 
 #if ENGINE_VERSION >= 395
 // Decodes the Ogg file into the sound buffer: all of it at the start, else from where it was filled up to the play
-// position, wrapping around at the end. Past the file's end the buffer is filled with silence. Both versions' ov_read
-// asks for little endian (0), 16-bit (2), signed (1) samples, up to 4 KB at a time.
+// position, wrapping around at the end. Past the file's end the buffer is filled with silence.
 // play is declared at the top with the other address-taken locals: declared in its block, it takes the dead
 // parameter's slot, where the original gives it one of its own and a spilled copy the parameter's.
 // FUNCTION: LS3DF 0x100735d0
@@ -228,7 +233,7 @@ void IShow::m_FillBuffer(bool first)
             char *buffer = ptr;
             int left = size;
             while (left > 0) {
-                int n = ov_read(m_pVorbisFile, ptr, min(left, 0x1000), 0, 2, 1, &bitstream);
+                int n = ov_read(m_pVorbisFile, ptr, min(left, OGG_READ_SIZE), 0, OGG_BITDEPTH / 8, 1, &bitstream);
                 ptr += n;
                 left -= n;
                 if (n <= 0) {
@@ -244,8 +249,10 @@ void IShow::m_FillBuffer(bool first)
         if (SUCCEEDED(m_pDSBuffer8->GetCurrentPosition((DWORD *)&play, NULL))) {
             if (play < m_WritePos) {
                 if (FAILED(m_pDSBuffer8->Lock(m_WritePos, m_BufferSize - m_WritePos, (void **)&ptr, &size, NULL, NULL,
-                        0)))
-                    goto done;
+                        0))) {
+                    m_Filling = false;
+                    return;
+                }
                 m_WritePos = 0;
                 char *buffer = ptr;
                 if (m_Flags & ISHOW_EOF)
@@ -253,7 +260,8 @@ void IShow::m_FillBuffer(bool first)
                 else {
                     int left = size;
                     while (left > 0) {
-                        int n = ov_read(m_pVorbisFile, ptr, min(left, 0x1000), 0, 2, 1, &bitstream);
+                        int n = ov_read(m_pVorbisFile, ptr, min(left, OGG_READ_SIZE), 0, OGG_BITDEPTH / 8, 1,
+                            &bitstream);
                         ptr += n;
                         left -= n;
                         if (n <= 0) {
@@ -266,8 +274,10 @@ void IShow::m_FillBuffer(bool first)
                 m_pDSBuffer8->Unlock(buffer, size, NULL, 0);
             }
             if (play > m_WritePos) {
-                if (FAILED(m_pDSBuffer8->Lock(m_WritePos, play - m_WritePos, (void **)&ptr, &size, NULL, NULL, 0)))
-                    goto done;
+                if (FAILED(m_pDSBuffer8->Lock(m_WritePos, play - m_WritePos, (void **)&ptr, &size, NULL, NULL, 0))) {
+                    m_Filling = false;
+                    return;
+                }
                 m_WritePos = play;
                 char *buffer = ptr;
                 if (m_Flags & ISHOW_EOF)
@@ -275,7 +285,8 @@ void IShow::m_FillBuffer(bool first)
                 else {
                     int left = size;
                     while (left > 0) {
-                        int n = ov_read(m_pVorbisFile, ptr, min(left, 0x1000), 0, 2, 1, &bitstream);
+                        int n = ov_read(m_pVorbisFile, ptr, min(left, OGG_READ_SIZE), 0, OGG_BITDEPTH / 8, 1,
+                            &bitstream);
                         ptr += n;
                         left -= n;
                         if (n <= 0) {
@@ -289,7 +300,6 @@ void IShow::m_FillBuffer(bool first)
             }
         }
     }
-done:
     m_Filling = false;
 }
 #else
@@ -306,7 +316,7 @@ void IShow::m_FillBuffer(bool first)
             char *buffer = ptr;
             int left = size;
             while (left > 0) {
-                int n = ov_read(m_pVorbisFile, ptr, min(left, 0x1000), 0, 2, 1, &bitstream);
+                int n = ov_read(m_pVorbisFile, ptr, min(left, OGG_READ_SIZE), 0, OGG_BITDEPTH / 8, 1, &bitstream);
                 ptr += n;
                 left -= n;
                 if (n <= 0) {
@@ -318,15 +328,15 @@ void IShow::m_FillBuffer(bool first)
             m_pDSBuffer8->Unlock(buffer, size, NULL, 0);
         }
     } else {
-        if (SUCCEEDED(m_pDSBuffer8->Lock(m_NotifyCount * (OGG_BUFFER_SIZE / OGG_NOTIFY_COUNT),
-                OGG_BUFFER_SIZE / OGG_NOTIFY_COUNT, (void **)&ptr, &size, NULL, NULL, 0))) {
+        if (SUCCEEDED(m_pDSBuffer8->Lock(m_NotifyCount * OGG_NOTIFY_SIZE, OGG_NOTIFY_SIZE, (void **)&ptr, &size, NULL,
+                NULL, 0))) {
             char *buffer = ptr;
             if (m_Flags & ISHOW_EOF)
                 memset(ptr, 0, size);
             else {
                 int left = size;
                 while (left > 0) {
-                    int n = ov_read(m_pVorbisFile, ptr, min(left, 0x1000), 0, 2, 1, &bitstream);
+                    int n = ov_read(m_pVorbisFile, ptr, min(left, OGG_READ_SIZE), 0, OGG_BITDEPTH / 8, 1, &bitstream);
                     ptr += n;
                     left -= n;
                     if (n <= 0) {
@@ -352,7 +362,7 @@ void CopyFrameToAllTextures(IShow *show)
         uint pitch;
         void *bits = region.texture->Lock(NULL, pitch, 0);
         U32 format = 0;
-        switch (region.texture->m_Format) {
+        switch (region.texture->GetFormat()) {
         case D3DFMT_A8R8G8B8:
         case D3DFMT_X8R8G8B8:
             format = BINKSURFACE32;
@@ -366,7 +376,7 @@ void CopyFrameToAllTextures(IShow *show)
             break;
         default:
             dbgPrintf("CopyFrameToAllTextures() - ERROR! Unsupported destination texture format: %s !",
-                pGlobalIGraph->GetFormatName(region.texture->m_Format));
+                pGlobalIGraph->GetFormatName(region.texture->GetFormat()));
         }
         BinkCopyToBufferRect(show->m_pBink, bits, pitch, region.sy, 0, 0, region.x, region.y, region.sx, region.sy,
             format | BINKCOPYALL);
@@ -402,7 +412,7 @@ D3DFORMAT CreateRegions(int width, int height, IShow *show)
             ITexture *texture = pGlobalIGraph->CreateITexture();
             region.texture = texture;
             texture->Create(NULL, NULL, show->m_Flags & ISHOW_TRUECOLOR | ITC_EMPTY, sx, sy, 0);
-            switch (texture->m_Format) {
+            switch (texture->GetFormat()) {
             case D3DFMT_A8R8G8B8:
             case D3DFMT_X8R8G8B8:
                 texture->Fill(NULL, 0xff000000, 0);
@@ -420,7 +430,7 @@ D3DFORMAT CreateRegions(int width, int height, IShow *show)
         }
         y += sy;
     }
-    return show->m_RegionList[0].texture->m_Format;
+    return show->m_RegionList[0].texture->GetFormat();
 }
 
 // FUNCTION: LS3DF 0x10073ba0
@@ -442,7 +452,7 @@ LS3D_RESULT IShow::Open(const char *name, uint open_flags)
                 m_pGraphBuilder->QueryInterface(IID_IBasicAudio, (void **)&m_pBasicAudio);
             }
             WCHAR wname[250];
-            MultiByteToWideChar(CP_ACP, 0, name, -1, wname, 250);
+            MultiByteToWideChar(CP_ACP, 0, name, -1, wname, sizeof(wname) / sizeof(*wname));
             HRESULT hr;
             if (!strstr(name, ".avi") && !strstr(name, ".AVI"))
                 hr = m_pGraphBuilder->RenderFile(wname, NULL);
@@ -454,7 +464,7 @@ LS3D_RESULT IShow::Open(const char *name, uint open_flags)
             }
         } else {
             if (pISndDriver->IsInit())
-                BinkSoundUseDirectSound(pISndDriver->lpDS8);
+                BinkSoundUseDirectSound(pISndDriver->GetDSInterface());
             m_pBink = BinkOpen(name, 0);
             // As an else, the failure shares the DirectShow failure's code
             if (m_pBink)
@@ -479,7 +489,7 @@ LS3D_RESULT IShow::Open(const char *name, uint open_flags)
             memset(&format, 0, sizeof(format));
             format.wf.wFormatTag = WAVE_FORMAT_PCM;
             format.wf.nChannels = info->channels;
-            format.wBitsPerSample = 16;
+            format.wBitsPerSample = OGG_BITDEPTH;
             format.wf.nSamplesPerSec = info->rate;
             format.wf.nBlockAlign = format.wf.nChannels * format.wBitsPerSample / 8;
             format.wf.nAvgBytesPerSec = format.wf.nSamplesPerSec * format.wf.nBlockAlign;
@@ -496,7 +506,7 @@ LS3D_RESULT IShow::Open(const char *name, uint open_flags)
             desc.dwBufferBytes = m_BufferSize;
             desc.lpwfxFormat = (WAVEFORMATEX *)&format;
             IDirectSoundBuffer *buffer;
-            if (FAILED(pISndDriver->lpDS8->CreateSoundBuffer(&desc, &buffer, NULL)))
+            if (FAILED(pISndDriver->GetDSInterface()->CreateSoundBuffer(&desc, &buffer, NULL)))
                 return I3DERR_GENERIC;
             if (FAILED(buffer->QueryInterface(IID_IDirectSoundBuffer8, (void **)&m_pDSBuffer8)))
                 return I3DERR_GENERIC;
@@ -506,7 +516,7 @@ LS3D_RESULT IShow::Open(const char *name, uint open_flags)
             m_Event = CreateEvent(NULL, FALSE, FALSE, NULL);
             DSBPOSITIONNOTIFY positions[OGG_NOTIFY_COUNT];
             for (uint i = 0; i < OGG_NOTIFY_COUNT; i++) {
-                positions[i].dwOffset = (i + 1) * (OGG_BUFFER_SIZE / OGG_NOTIFY_COUNT) - 1;
+                positions[i].dwOffset = (i + 1) * OGG_NOTIFY_SIZE - 1;
                 positions[i].hEventNotify = m_Event;
             }
             if (FAILED(m_pDSNotify->SetNotificationPositions(OGG_NOTIFY_COUNT, positions)))
@@ -555,8 +565,8 @@ DWORD WINAPI OggThreadProc(void *param)
     }
 }
 
-// vorbisfile reads the Ogg file through rw_data; the data source is the handle. The names are those of Insanity3D's
-// Ogg loader, ov_callbacks' fields.
+// vorbisfile reads the Ogg file through rw_data; the data source is the address of m_DtaHandle. The names are
+// ov_callbacks' fields, which Insanity3D's Ogg loader uses too.
 // FUNCTION: LS3DF 0x10074060
 // FUNCTION: LS3DF11 0x10070f80
 static size_t read_func(void *ptr, size_t size, size_t nmemb, void *datasource)
@@ -763,7 +773,7 @@ void IShow::m_PrepareVerts()
 LS3D_RESULT IShow::SetRect(const RECT *rc)
 {
     HWND hwnd = m_InitDesc.flags & IGRAPH_CHILD_WINDOW ? m_ChildHWnd : m_MainHWnd;
-    RECT r = {0, 0, 640, 480};          // both branches overwrite it
+    RECT r = {0, 0, 640, 480};          // both branches overwrite it, but without it SetRect and the constructor differ
     if (!rc)
         GetClientRect(hwnd, &r);
     else
@@ -852,7 +862,9 @@ int IShow::GetEvent()
     return ISHOW_EVENT_PLAYING;
 }
 
-// In milliseconds
+// In milliseconds. The Bink branches' frame and time conversions are the original's, and wrong: the frame rate is
+// FileFrameRate / FileFrameRateDiv, so a position of pos milliseconds is frame pos * rate / (div * 1000), where this
+// divides by the rate, and GetCurrentPos multiplies by it. Only position 0 gives the right frame.
 // FUNCTION: LS3DF 0x10074800
 // FUNCTION: LS3DF11 0x100716c0
 LS3D_RESULT IShow::SetCurrentPos(uint pos)
@@ -860,7 +872,7 @@ LS3D_RESULT IShow::SetCurrentPos(uint pos)
     if (!m_Init)
         return I3DERR_NOTINITIALIZED;
     if (m_pBink) {
-        BinkGoto(m_pBink, (U32)(m_pBink->unknown_2c0 * pos / (m_pBink->unknown_2bc * 0.001f)), 0);
+        BinkGoto(m_pBink, (U32)(m_pBink->FileFrameRateDiv * pos / (m_pBink->FileFrameRate * 0.001f)), 0);
         return I3D_OK;
     }
     if (m_Flags & ISHOW_OGG) {
@@ -892,7 +904,7 @@ LS3D_RESULT IShow::GetCurrentPos(uint *pos)
     if (!m_Init)
         return I3DERR_NOTINITIALIZED;
     if (m_pBink) {
-        *pos = (uint)(m_pBink->unknown_2bc * m_pBink->FrameNum * 0.001f / m_pBink->unknown_2c0);
+        *pos = (uint)(m_pBink->FileFrameRate * m_pBink->FrameNum * 0.001f / m_pBink->FileFrameRateDiv);
         return I3D_OK;
     }
     if (m_Flags & ISHOW_OGG) {
@@ -941,7 +953,7 @@ int IShow::GetRegionCnt()
 // FUNCTION: LS3DF11 0x100719b0
 S_show_region *IShow::GetRegions()
 {
-    Sleep(0);
+    Sleep(0);                           // PS2's too
     return &m_RegionList[0];
 }
 
@@ -995,12 +1007,12 @@ LS3D_RESULT IShow::RenderCurrentFrame()
         m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
         m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
     }
-    if (m_CurrFogState != 0) {
-        m_CurrFogState = 0;
+    if (m_CurrFogState != FALSE) {
+        m_CurrFogState = FALSE;
         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
     }
-    if (m_CurrClipState != 1) {
-        m_CurrClipState = 1;
+    if (m_CurrClipState != TRUE) {
+        m_CurrClipState = TRUE;
         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
     }
     m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
@@ -1040,8 +1052,8 @@ LS3D_RESULT IShow::RenderVideoUntilKeyPressOrEnd()
         m_pD3DDevice8->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
         m_pD3DDevice8->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
     }
-    if (m_CurrFogState != 0) {
-        m_CurrFogState = 0;
+    if (m_CurrFogState != FALSE) {
+        m_CurrFogState = FALSE;
         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
     }
     int frame = m_DecodedFrameNum - 1;
@@ -1052,6 +1064,7 @@ LS3D_RESULT IShow::RenderVideoUntilKeyPressOrEnd()
             Stop();
             break;
         }
+        // Written in both branches: one block under `m_pBink || frame != m_DecodedFrameNum` compiles to other code
         if (m_pBink) {
             pGlobalIGraph->Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
             pGlobalIGraph->BeginScene();
@@ -1167,11 +1180,12 @@ HRESULT IShow::m_CreateCTextureRenderer(const WCHAR *name)
     if (splitter) {
         // Its first pin with an audio type goes to the sound renderer
         splitter->EnumPins(&pin_enum);
-        pin_enum->Next(20, pins_list, (ULONG *)&pins_found);
+        pin_enum->Next(sizeof(pins_list) / sizeof(*pins_list), pins_list, (ULONG *)&pins_found);
         IPin *audio_pin = NULL;
         for (int i = 0; i < pins_found; i++) {
             pins_list[i]->EnumMediaTypes(&enum_mt);
-            enum_mt->Next(20, media_types_array, (ULONG *)&types_found);
+            enum_mt->Next(sizeof(media_types_array) / sizeof(*media_types_array), media_types_array,
+                (ULONG *)&types_found);
             for (int j = 0; j < types_found; j++) {
                 if (!audio_pin && media_types_array[j]->majortype == MEDIATYPE_Audio) {
                     audio_pin = pins_list[i];
@@ -1231,7 +1245,8 @@ CTextureRenderer::~CTextureRenderer()
 }
 
 // Accepts only RGB video in the textures' format: 32 bits for a true color movie if the card has a true color texture
-// format, else the 16-bit format of the card's textures (the sample accepts RGB24)
+// format, else the 16-bit format of the card's textures (the sample accepts RGB24). pvi is the sample's, unused there
+// too; without it the code is the same.
 // FUNCTION: LS3DF 0x10075480
 // FUNCTION: LS3DF11 0x100722e0
 HRESULT CTextureRenderer::CheckMediaType(const CMediaType *pmt)

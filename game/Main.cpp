@@ -373,11 +373,11 @@ void InternMissionInit()
     }
 
     // At the entry
-    I3D_frame *entry = act_mission->GetScene()->primary_sector->FindChildFrame(NewMission_ENTRY, ENUMF_ALL);
+    I3D_frame *entry = act_mission->GetScene()->GetPrimarySector()->FindChildFrame(NewMission_ENTRY, ENUMF_ALL);
     std::vector<C_actor *> &active_actors = act_mission->GetGame()->active_actors;
     if (NewMissionActors[0] && NewMissionActors[0]->frame)
     {
-        NewMissionActors[0]->frame->LinkTo(act_mission->GetScene()->primary_sector, 0);
+        NewMissionActors[0]->frame->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
         NewMissionActors[0]->frame->Update();
         if (entry)
         {

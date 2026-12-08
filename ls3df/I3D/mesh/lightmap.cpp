@@ -22,6 +22,15 @@ extern D3DFORMAT m_Alpha1TexturePixelFormat;
 extern uint m_MaxTextureWidth;
 extern uint m_MaxTextureHeight;
 
+// How a rectangle fits the first free rectangle m_AddTexture finds it room in (the names are guesses)
+#define LM_FIT_AS_IS 1                  // only as it is
+#define LM_FIT_EITHER 2                 // either way: the larger piece left decides
+#define LM_FIT_ROTATED 3                // rotated: so it fits exactly, or only so
+
+// What m_AddTexture returns (the names are guesses)
+#define LM_ADD_OK 0
+#define LM_ADD_NO_ROOM 1
+
 // A texture's free room (PS2 TEXBL_STRUCT, 0x28 bytes): its free rectangles, and the rectangles packed into it.
 // Defined here: the copy of its constructor follows the destructor, its first user, where a precompiled header's
 // inline function would come later (tools/autopch.py).
@@ -59,9 +68,10 @@ void FreeTexBlList(int *mem)
     GlobalRemainTexBlList.clear();
 }
 
-// Converts a rectangle's texels to the lightmaps' texture format: copied for the 24 and 32-bit formats, to 16 bits
-// for the 1-5-5-5 ones, dithered with RS_LMDITHER (Floyd-Steinberg, each texel's error an S_vector, as PS2's; new[]
-// skips S_vector's empty constructor). A 3x3 rectangle keeps its single color.
+// Converts a rectangle's texels to the lightmaps' texture format: copied as RGB for the 24 and 32-bit formats and L8
+// (m_CreateLM converts them as it fills the texture), to 16 bits for the 1-5-5-5 ones, dithered with RS_LMDITHER
+// (Floyd-Steinberg, each texel's error an S_vector, as PS2's; new[] skips S_vector's empty constructor). A 3x3
+// rectangle keeps its single color.
 // The 16-bit colors: green masked before the shift ((g & 0xf8) << 2) and the dithered blue masked after it give the
 // original's byte loads and shifts (and sx in bx from the start), the blue texel read inside the expression (*s++)
 // and the dithered loop's third s++ after the store its late increments. The memset's size starts with the sizeof, as
@@ -179,7 +189,7 @@ LightMap::~LightMap()
             for (int i = 0; i < GlobalRemainTexBlList.size(); i++) {
                 if (GlobalRemainTexBlList[i].texture == m_pTexture) {
                     m_EraseRectList(&GlobalRemainTexBlList[i]);
-                    GlobalRemainTexBlList.erase_ordered(i);
+                    GlobalRemainTexBlList.remove_index(i);
                     break;
                 }
             }
@@ -192,7 +202,7 @@ LightMap::~LightMap()
             if (i > -1) {
                 TEXBL_STRUCT tb;
                 memcpy(&tb, &GlobalRemainTexBlList[i], sizeof(tb));
-                GlobalRemainTexBlList.erase_ordered(i);
+                GlobalRemainTexBlList.remove_index(i);
                 for (int j = 0; j < m_OrderList.size(); j++) {
                     RECT rc;
                     if (m_OffsetList[j].rotated)
@@ -209,7 +219,7 @@ LightMap::~LightMap()
                 bool inserted = false;
                 for (i = 0; i < GlobalRemainTexBlList.size(); i++) {
                     if (GlobalRemainTexBlList[i].free_area >= tb.free_area) {
-                        GlobalRemainTexBlList.insert(i, tb);
+                        GlobalRemainTexBlList.insert_index(i, tb);
                         inserted = true;
                         break;
                     }
@@ -373,8 +383,8 @@ bool LightMap::m_DuplicateRectList(TEXBL_STRUCT *src, TEXBL_STRUCT *dst)
 }
 
 // Packs a rectangle into the first free rectangle it fits, rotated where that fits better, records where it went in the
-// texture's offsets and splits the rest of the free rectangle in two, keeping the larger piece whole. 1 where it
-// doesn't fit, 0 where it does. A texture without free rectangles yet gets all of itself as one.
+// texture's offsets and splits the rest of the free rectangle in two, keeping the larger piece whole. A texture without
+// free rectangles yet gets all of itself as one.
 // The offsets are initialized in each block ({x, y, rotated}, as PS2's from a template), which gives the second
 // push_back's registers; each split subtracts from the new rectangle's bottom in both branches (PS2's order), which VC6
 // hoists but which keeps its adds in memory (add dword ptr [nr.top], sx): written once before the if, it loads them.
@@ -393,28 +403,28 @@ int LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri)
     for (r = tb->first; r; r = r->next) {
         if (r->rc.right >= sx && r->rc.bottom >= sy) {
             if (r->rc.bottom >= sx && r->rc.right == sy)
-                mode = 3;
+                mode = LM_FIT_ROTATED;
             else if (r->rc.bottom == sx && r->rc.right >= sy)
-                mode = 3;
+                mode = LM_FIT_ROTATED;
             else if (r->rc.bottom >= sx && r->rc.right >= sy)
-                mode = 2;
+                mode = LM_FIT_EITHER;
             else
-                mode = 1;
+                mode = LM_FIT_AS_IS;
             break;
         }
         if (r->rc.bottom >= sx && r->rc.right >= sy) {
-            mode = 3;
+            mode = LM_FIT_ROTATED;
             break;
         }
     }
     if (!mode)
-        return 1;
-    if (mode != 1 && mode != 2) {
+        return LM_ADD_NO_ROOM;
+    if (mode != LM_FIT_AS_IS && mode != LM_FIT_EITHER) {
         OFFSET_STRUCT o = {r->rc.left, r->rc.top, true};
         tb->offsets.push_back(o);
         if (r->rc.right == sy && r->rc.bottom == sx) {
             m_RemoveRectFromRectList(tb, r);
-            return 0;
+            return LM_ADD_OK;
         }
         tb->free_area -= r->area;
         if (r->rc.right == sy) {
@@ -422,14 +432,14 @@ int LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri)
             r->rc.bottom -= sx;
             r->area = r->rc.right * r->rc.bottom;
             m_ReplaceRectFromRectList(tb, r);
-            return 0;
+            return LM_ADD_OK;
         }
         if (r->rc.bottom == sx) {
             r->rc.left += sy;
             r->rc.right -= sy;
             r->area = r->rc.right * r->rc.bottom;
             m_ReplaceRectFromRectList(tb, r);
-            return 0;
+            return LM_ADD_OK;
         }
         int b1 = (r->rc.bottom - sx) * r->rc.right;
         int b2 = (r->rc.right - sy) * r->rc.bottom;
@@ -449,13 +459,13 @@ int LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri)
         r->area = r->rc.bottom * r->rc.right;
         m_ReplaceRectFromRectList(tb, r);
         m_AddRectToRectList(tb, &nr);
-        return 0;
+        return LM_ADD_OK;
     } else {
         OFFSET_STRUCT o = {r->rc.left, r->rc.top, false};
         tb->offsets.push_back(o);
         if (r->rc.right == sx && r->rc.bottom == sy) {
             m_RemoveRectFromRectList(tb, r);
-            return 0;
+            return LM_ADD_OK;
         }
         tb->free_area -= r->area;
         if (r->rc.right == sx) {
@@ -463,14 +473,14 @@ int LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri)
             r->rc.bottom -= sy;
             r->area = r->rc.right * r->rc.bottom;
             m_ReplaceRectFromRectList(tb, r);
-            return 0;
+            return LM_ADD_OK;
         }
         if (r->rc.bottom == sy) {
             r->rc.left += sx;
             r->rc.right -= sx;
             r->area = r->rc.right * r->rc.bottom;
             m_ReplaceRectFromRectList(tb, r);
-            return 0;
+            return LM_ADD_OK;
         }
         int a1 = (r->rc.right - sx) * r->rc.bottom;
         int a2 = (r->rc.bottom - sy) * r->rc.right;
@@ -478,7 +488,7 @@ int LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri)
         int a4 = (r->rc.right - sy) * r->rc.bottom;
         int m = max(a1, max(a2, max(a3, a4)));
         RECT nr;
-        if (mode == 1 || m == a1 || m == a2) {
+        if (mode == LM_FIT_AS_IS || m == a1 || m == a2) {
             nr = r->rc;
             nr.top += sy;
             r->rc.left += sx;
@@ -511,7 +521,7 @@ int LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri)
         r->area = r->rc.bottom * r->rc.right;
         m_ReplaceRectFromRectList(tb, r);
         m_AddRectToRectList(tb, &nr);
-        return 0;
+        return LM_ADD_OK;
     }
 }
 
@@ -578,9 +588,9 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int sx, int sy, uchar **dst)
 // From the original's code and PS2's: the copy loop reads each rectangle's offset into a local first (the original
 // copies x, y and rotated to the stack before the switch), the texture is created in the if block, the candidate's
 // members are set in PS2's order (which gives the original's stores), m_AddTexture's results are a switch (PS2 tests
-// 1 first, the original 0x80000001: VC6 compares by value; m_AddTexture returns only 0 and 1 on PC), each 3x3 branch
-// computes its stride first, from tex_sx, as PS2 does, and a failed fit ends its loop through used_size, which VC6
-// reads as a word (size() reads a dword).
+// LM_ADD_NO_ROOM first, the original 0x80000001: VC6 compares by value; 0x80000001, I3DERR_NOFILE's value, is a result
+// m_AddTexture returns on neither PC nor PS2), each 3x3 branch computes its stride first, from tex_sx, as PS2 does,
+// and a failed fit ends its loop through used_size, which VC6 reads as a word (size() reads a dword).
 // The copy loop reads the texture's format through GetFormat(), and C_list's destructor is clear() (ls3df.h): with
 // both the out-of-line calls are the original's, the candidates' vector deleting destructor at all six failing
 // returns in their scope and their push_back's grow inlined.
@@ -637,7 +647,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                 break;
             }
             switch (m_AddTexture(&tb, &r)) {
-            case 1:
+            case LM_ADD_NO_ROOM:
                 m_EraseRectList(&tb);
                 k = m_OrderList.used_size;
                 failed = true;
@@ -650,7 +660,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
         if (failed)
             continue;
         m_EraseRectList(&GlobalRemainTexBlList[j]);
-        GlobalRemainTexBlList.erase_ordered(j);
+        GlobalRemainTexBlList.remove_index(j);
         best = &tb;
         break;
     }
@@ -675,7 +685,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                 bool failed = false;
                 for (ushort k = 0; k < m_OrderList.size(); k++) {
                     switch (m_AddTexture(&t, &ri[m_OrderList[k]])) {
-                    case 1:
+                    case LM_ADD_NO_ROOM:
                         m_EraseRectList(&t);
                         k = m_OrderList.used_size;
                         failed = true;
@@ -702,10 +712,10 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
             int old_area = m_Area;
             for (int k = 0; k < m_OrderList.size(); k++) {
                 RECTANGLE_INFO &r = ri[m_OrderList[k]];
-                if (r.tex_sx >= 4 && r.tex_sy >= 4) {
+                if (r.tex_sx >= LM_MIN_COMPUTE_SIZE && r.tex_sy >= LM_MIN_COMPUTE_SIZE) {
                     m_Area -= r.area;
-                    ushort sx = max(4, r.tex_sx >> 1);
-                    ushort sy = max(4, r.tex_sy >> 1);
+                    ushort sx = max(LM_MIN_COMPUTE_SIZE, r.tex_sx >> 1);
+                    ushort sy = max(LM_MIN_COMPUTE_SIZE, r.tex_sy >> 1);
                     uchar *data = NULL;
                     m_Resize(&r, sx, sy, &data);
                     r.tex_sx = sx;
@@ -749,7 +759,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
         m_pTexture = best->texture;
         m_pTexture->m_RefCount++;
     }
-    switch (m_pTexture->m_Format) {
+    switch (m_pTexture->GetFormat()) {
     case D3DFMT_A8R8G8B8:
     case D3DFMT_X8R8G8B8:
         *mem += m_Area * 4;
@@ -780,7 +790,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
         case D3DFMT_X1R5G5B5:
         case D3DFMT_A1R5G5B5: {
             ushort *src = (ushort *)r.tex_data;
-            uint pitch2 = pitch >> 1;
+            uint pitch2 = pitch / 2;
             ushort *d = (ushort *)bits + off.y * pitch2 + off.x;
             if (r.tex_sx == LM_SINGLE_COLOR_SIZE && r.tex_sy == LM_SINGLE_COLOR_SIZE) {
                 int stride = pitch2 - r.tex_sx;
@@ -801,11 +811,11 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                     d += stride;
                 }
             } else if (off.rotated) {
-                r.u = (float)off.x / best->sx + 2.0f;
+                r.u = (float)off.x / best->sx + LM_ROTATED_U;
                 r.v = (float)off.y / best->sy;
                 for (int y = 0; y < r.tex_sy; y++) {
                     ushort *dd = d;
-                    m_FillLineWord(&src, &dd, r.tex_sx, pitch >> 1);
+                    m_FillLineWord(&src, &dd, r.tex_sx, pitch / 2);
                     d++;
                 }
             } else {
@@ -840,7 +850,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                     d += stride;
                 }
             } else if (off.rotated) {
-                r.u = (float)off.x / best->sx + 2.0f;
+                r.u = (float)off.x / best->sx + LM_ROTATED_U;
                 r.v = (float)off.y / best->sy;
                 for (int y = 0; y < r.tex_sy; y++) {
                     uchar *dd = d;
@@ -881,7 +891,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                     d2 += stride;
                 }
             } else if (off.rotated) {
-                r.u = (float)off.x / best->sx + 2.0f;
+                r.u = (float)off.x / best->sx + LM_ROTATED_U;
                 r.v = (float)off.y / best->sy;
                 for (int y = 0; y < r.tex_sy; y++) {
                     uchar *dd0 = d0;
@@ -921,7 +931,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
     bool inserted = false;
     for (i = 0; i < GlobalRemainTexBlList.size(); i++) {
         if (GlobalRemainTexBlList[i].free_area >= best->free_area) {
-            GlobalRemainTexBlList.insert(i, *best);
+            GlobalRemainTexBlList.insert_index(i, *best);
             inserted = true;
             break;
         }
@@ -930,7 +940,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
         GlobalRemainTexBlList.push_back(*best);
     for (i = 0; i < m_OrderList.size(); i++) {
         // Larger than a single color's 3x3, so its data and tex_data were allocated
-        if (ri[m_OrderList[i]].area > 9) {
+        if (ri[m_OrderList[i]].area > LM_SINGLE_COLOR_SIZE * LM_SINGLE_COLOR_SIZE) {
             delete[] ri[m_OrderList[i]].data;
             ri[m_OrderList[i]].data = NULL;
             delete[] (uchar *)ri[m_OrderList[i]].tex_data;

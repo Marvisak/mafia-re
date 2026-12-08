@@ -96,7 +96,7 @@ LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *frame)
     I3D_frame::Duplicate(frame);
     uint &changed = joints_changed;
     changed++;
-    m_Flags &= ~(MORPHF_LOADED | MORPHF_UNKNOWN_4);
+    m_Flags &= ~(MORPHF_LOADED | MORPHF_NO_IMAGE);
     if (frame->GetType() != FRAME_VISUAL) {
         if (frame->GetType() == FRAME_EMITOR) {
             Clear();
@@ -131,13 +131,13 @@ LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *frame)
     frame->UpdateV();
     {
         I3D_singlemorph *sm = (I3D_singlemorph *)frame;
-        switch (sm->visual_type) {
+        switch (sm->GetVisualType()) {
         case I3D_VISUAL_OBJECT:
         case I3D_VISUAL_LIT_OBJECT:
         case I3D_VISUAL_BILLBOARD:
         case I3D_VISUAL_LENSF:
         obj:
-            SetMesh(sm->mesh, false);
+            SetMesh(sm->GetMesh(), false);
             lightness = sm->lightness;
             transparency = sm->transparency;
             break;
@@ -149,11 +149,11 @@ LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *frame)
                 transparency = sm->transparency;
                 I3D_morph *mo = (I3D_morph *)frame;
                 if (!(mo->m_Flags & MORPHF_LOADED))
-                    SetMesh(sm->mesh, false);
+                    SetMesh(sm->GetMesh(), false);
                 else {
                     LS3D_RESULT r = DuplicateMorphDef(mo);
                     if (r < 0) {
-                        SetMesh(sm->mesh, false);
+                        SetMesh(sm->GetMesh(), false);
                         return r;
                     }
                     I3D_mesh_object *m = pI3DDriver->CreateMesh();
@@ -161,6 +161,7 @@ LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *frame)
                         dbgPrintf("!! Out of memory  I3D_singlemorph::Duplicate()");
                         return I3DERR_OUTOFMEM;
                     }
+                    // Duplicate takes the mesh as the member: through GetMesh() it is another code
                     r = m->Duplicate(sm->mesh);
                     if (r < 0) {
                         m->Release();
@@ -190,11 +191,11 @@ LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *frame)
                 lightness = sm->lightness;
                 transparency = sm->transparency;
                 if (!(sm->m_Flags & MORPHF_LOADED))
-                    SetMesh(sm->mesh, false);
+                    SetMesh(sm->GetMesh(), false);
                 else {
                     LS3D_RESULT r = DuplicateMorphDef(sm);
                     if (r < 0) {
-                        SetMesh(sm->mesh, false);
+                        SetMesh(sm->GetMesh(), false);
                         return r;
                     }
                     I3D_mesh_object *m = pI3DDriver->CreateMesh();
@@ -252,7 +253,7 @@ void I3D_singlemorph::UpdateLodVertices(int lod_index)
 // FUNCTION: LS3DF11 0x10054c90
 void I3D_singlemorph::LoadImage()
 {
-    m_Flags &= ~MORPHF_UNKNOWN_4;
+    m_Flags &= ~MORPHF_NO_IMAGE;
     I3D_singlemesh::LoadImage();
     if (ImageErrFlg)
         return;

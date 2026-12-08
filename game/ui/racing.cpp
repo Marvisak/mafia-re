@@ -584,7 +584,7 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
     char start_name[0x20];
     // STRING: GAME 0x636358
     sprintf(start_name, "start%i", index);
-    start_frame = act_mission->scene->primary_sector->FindChildFrame(start_name, ENUMF_ALL);
+    start_frame = act_mission->scene->GetPrimarySector()->FindChildFrame(start_name, ENUMF_ALL);
     C_circuit *c1 = CRacing->GetCurrentCircuit();
     float ax = c1->paths_a[0]->pos.x;
     float az = c1->paths_a[0]->pos.z;

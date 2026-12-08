@@ -5,8 +5,8 @@
 // in-class functions. PS2's file has an emitter of another design (PS2's I3D_emitor draws its own elements, the Xbox
 // build's too), so the PC's names are guesses but I3D_emitor, SetParam, GetParam, Reset and KillElements.
 // 1.1's code is 1.2's but for the buffers' locking (VBManager.h, IBManager.h). The renderer's m_RenderFGroup (the
-// zero-initialized locals first, the quad indices counted down) and the particles' m_AddFGroups (ProcessVertices in
-// each clip branch, lv first) are spelled as 1.1's original shows them, which gives 1.2's too.
+// zero-initialized locals first, the quad indices with counters of their own) and the particles' m_AddFGroups
+// (ProcessVertices in each clip branch, lv first) are spelled as 1.1's original shows them, which gives 1.2's too.
 //
 // Not matching yet:
 // - The emitter's Tick: life_max's two loads, in the other order. With both in memory VC6 loads first the operand read
@@ -16,9 +16,9 @@
 // - The element's Tick: the scale's copy (one store scheduled after the QUAT_VALID test in the original; the emitter's
 //   constructed vector, a reference or a local don't move it). 1.1's original is 1.2's.
 // - The particles' m_AddFGroups in 1.2: l reloaded once more in the original.
-// - SetSector and GetSector, in the class: ours come after the element's Tick, the original's at the file's end (its
-//   headers had more inline code before them, see tools/autopch.py). The pointer lists' push_back the original keeps
-//   is this file's (0x10041700), ours another's.
+// - SetSector and GetSector, in the class: ours come after the particles' m_AddFGroups, the original's at the file's
+//   end (its headers had more inline code before them, see tools/autopch.py). The pointer lists' push_back the
+//   original keeps is this file's (0x10041700), ours another's.
 #include "I3D/I3D.h"
 #include "I3D/render/render.h"
 #include "I3D/render/VBManager.h"
@@ -30,8 +30,8 @@
 // The particles' renderer's buffers: quads of 4 vertices and 6 indices (the names are guesses; nothing checks a group
 // against them)
 #define PART_RENDER_QUADS 0x800
-#define PART_RENDER_VERTS 0x2000
-#define PART_RENDER_INDICES 0x3000
+#define PART_RENDER_VERTS (PART_RENDER_QUADS * 4)
+#define PART_RENDER_INDICES (PART_RENDER_QUADS * 6)
 
 // The particles' renderer (PC only, the name is a guess; pParticleVisual): renders the particles the rendering queued
 // in ParticleElementsList (PARTF_RENDERER), sorted, a group of one sort_group with one draw from a buffer of its own,
@@ -48,7 +48,6 @@ public:
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
 
-    uint unknown_1dc;
     COMPLETE_VB_STRUCT mesh_vb;         // 0x1e0, the meshes' vertices, transformed
     COMPLETE_IB_STRUCT mesh_ib;         // 0x1ec
     COMPLETE_VB_STRUCT quad_vb;         // 0x1f8, 0x800 quads
@@ -118,8 +117,8 @@ void I3D_part_renderer::m_AddFGroups()
     do {
         I3D_part_base *part = (I3D_part_base *)ParticleElementsList.visuals[ParticleElementsList.sort[j]].vis;
         h.sector = part->GetSector() ? part->GetSector() : AddFGHlpStruct.sector;
-        I3D_face_group *fg = part->mesh->levels[0]->fgroups;
-        I3D_material *mat = fg->material;
+        I3D_face_group *fg = part->GetMesh()->levels[0]->fgroups;
+        I3D_material *mat = fg->GetMaterial();
         h.first = j;
         h.num = 1;
         h.fg = fg;
@@ -187,7 +186,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         ushort *indices = (ushort *)mesh_ib.buffer->Lock(mesh_ib.base, BUFFER_LOCK_FLAGS);
         for (int i = first; i >= last; i--) {
             I3D_part_base *part = (I3D_part_base *)ParticleElementsList.visuals[ParticleElementsList.sort[i]].vis;
-            I3D_mesh_level *level = part->mesh->levels[0];
+            I3D_mesh_level *level = part->GetMesh()->levels[0];
             S_matrix m;
             if (part->billboard) {
                 m = part->GetMatrix() * AddFGHlpStruct.camera->view_inv;
@@ -205,9 +204,9 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                 v++;
             }
             I3D_face_group *fg = level->fgroups;
-            num_faces += fg->num_faces;
+            num_faces += fg->NumFaces();
             const I3D_triface *faces = fg->GetFaces();
-            for (int k = fg->num_faces; k; k--) {
+            for (int k = fg->NumFaces(); k; k--) {
                 indices[0] = faces->vi[0] + num_verts;
                 indices[1] = faces->vi[1] + num_verts;
                 indices[2] = faces->vi[2] + num_verts;
@@ -227,7 +226,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                 return;
             verts = (LVERTEX *)quad_vb.buffer->Lock(quad_vb.base, D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK);
             LVERTEX *v = verts;
-            for (int k = PART_RENDER_QUADS; k; k--) {
+            for (int k = 0; k < PART_RENDER_QUADS; k++) {
                 v[0].u = 0.0f;
                 v[0].v = 1.0f;
                 v[1].u = 1.0f;
@@ -243,11 +242,11 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             if (!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, PART_RENDER_INDICES, quad_ib))
                 return;
             ushort *indices = (ushort *)quad_ib.buffer->Lock(quad_ib.base, BUFFER_LOCK_FLAGS);
-            // Counted down, the vertex and the index with counters of their own (the original's loop walks the
-            // indices from the third, its count in a stack slot)
+            // The vertex and the index with counters of their own (the original's loop walks the indices from the
+            // third, its count in a stack slot)
             ushort base = 0;
             int n = 0;
-            for (int k = PART_RENDER_QUADS; k; k--) {
+            for (int k = 0; k < PART_RENDER_QUADS; k++) {
                 indices[n] = base + 2;
                 indices[n + 1] = base;
                 indices[n + 2] = base + 3;
@@ -286,12 +285,14 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
     SetColorOp(m_Modulate2X);
     SetAlphaOp(D3DTOP_MODULATE);
     SetColorOp1(D3DTOP_DISABLE);
-    I3D_material *mat = h->fg->material;
+    I3D_material *mat = h->fg->GetMaterial();
     int zwrite = 0;
     if (!mat) {
         SetAlphaState(ALPHASTATE_NONE);
         m_pD3DDevice8->SetTexture(0, NULL);
     } else {
+        // The same statements in both branches, as in the particles' m_RenderFGroup: written once before the test,
+        // they change the whole function
         if (flags & PARTF_ALPHA_MASK) {
             m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
             zwrite = 1;
@@ -513,7 +514,7 @@ LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, uint value)
 
 // A byte parameter as an int, the way I3DFloatAsInt gives a float's (I3D.h): copied to a local and read back as a
 // dword, masked. The original stores the byte to the stack and reloads it; a plain return gives movzx.
-inline uint I3DByteAsInt(const uchar &b)
+static uint I3DByteAsInt(const uchar &b)
 {
     uchar t = b;
     return *(uint *)&t & 0xff;
@@ -629,12 +630,12 @@ void I3D_emitor::Reset()
     p_rot_speed_2 = PI * .4f;
     p_pre_tick = 0;
     p_billboard = true;
-    p_rot_axis = 0;
-    p_axis_mode = 3;
+    p_rot_axis = BBAXIS_X;
+    p_axis_mode = BBMODE_SCREEN_LOCAL;
     p_color = UnitVector;
     p_color_end = UnitVector;
     p_omni_sector = false;
-    part_flags = PARTF_UNKNOWN_100 | PARTF_UNKNOWN_4;
+    part_flags = PARTF_UNKNOWN_100 | PARTF_ADD;
 }
 
 // Switched on, it starts again. The frame's SetOn written out, then a test VC6 can't fold into it.
@@ -679,7 +680,8 @@ void I3D_emitor::Tick(int t)
             return;
         }
         if (!sector) {
-            for (I3D_frame *frm = m_pParent; frm; frm = frm->m_pParent) {
+            // The type read directly: GetType() here changes the function
+            for (I3D_frame *frm = m_pParent; frm; frm = frm->GetParent()) {
                 if (frm->m_Type == FRAME_SECTOR) {
                     sector = (I3D_sector *)frm;
                     break;
@@ -704,8 +706,8 @@ void I3D_emitor::Tick(int t)
             e->part_flags |= part_flags & PARTF_RENDERER;
             e->sort_group = id;
         }
-        e->part_flags &= ~(PARTF_OPAQUE | PARTF_ALPHA | PARTF_UNKNOWN_4);
-        e->part_flags |= part_flags & (PARTF_OPAQUE | PARTF_ALPHA | PARTF_UNKNOWN_4);
+        e->part_flags &= ~(PARTF_OPAQUE | PARTF_ALPHA | PARTF_ADD);
+        e->part_flags |= part_flags & (PARTF_OPAQUE | PARTF_ALPHA | PARTF_ADD);
         float sc = p_scale;
         S_vector s = GetScale();
         e->SetScale(S_vector(s.x * sc, s.y * sc, s.z * sc));
@@ -778,7 +780,7 @@ LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *frame)
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;
     I3D_frame::Duplicate(frame);
-    if (frame->m_Type == FRAME_EMITOR) {
+    if (frame->GetType() == FRAME_EMITOR) {
         I3D_emitor *e = (I3D_emitor *)frame;
         SetMesh(e->mesh);
         p_emit_time = e->p_emit_time;
@@ -812,7 +814,7 @@ LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *frame)
         p_omni_sector = e->p_omni_sector;
         return I3D_OK;
     }
-    if (frame->m_Type != FRAME_VISUAL)
+    if (frame->GetType() != FRAME_VISUAL)
         return I3D_OK;
     p_billboard = false;
     switch (((I3D_visual *)frame)->GetVisualType()) {
@@ -824,7 +826,7 @@ LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *frame)
     case I3D_VISUAL_LENSF:
     case I3D_VISUAL_MORPH:
     case I3D_VISUAL_SINGLEMORPH:
-        SetMesh(((I3D_object *)frame)->mesh);
+        SetMesh(((I3D_object *)frame)->GetMesh());
         return I3D_OK;
     }
     return I3DERR_GENERIC;
@@ -923,7 +925,7 @@ LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *frame)
     LS3D_RESULT r = I3D_part_base::Duplicate(frame);
     if (r < I3D_OK)
         return r;
-    if (frame->m_Type == FRAME_VISUAL && ((I3D_visual *)frame)->GetVisualType() == I3D_VISUAL_PART_ELEMENT) {
+    if (frame->GetType() == FRAME_VISUAL && ((I3D_visual *)frame)->GetVisualType() == I3D_VISUAL_PART_ELEMENT) {
         I3D_part_element *e = (I3D_part_element *)frame;
         life = e->life;
         life_max = e->life_max;
@@ -1038,8 +1040,8 @@ I3D_part_base::I3D_part_base()
     visual_type = I3D_VISUAL_PART_BASE;
     color = UnitVector;
     billboard = true;
-    rot_axis = 0;
-    axis_mode = 3;
+    rot_axis = BBAXIS_X;
+    axis_mode = BBMODE_SCREEN_LOCAL;
     sector = NULL;
     sort_group = 0xffff;                // no emitter's (they number theirs from 0, I3D_driver::next_emitor_id)
     part_flags = PARTF_OPAQUE | PARTF_UNKNOWN_100;
@@ -1054,7 +1056,7 @@ LS3D_RESULT I3D_part_base::Duplicate(I3D_frame *frame)
     if (r < I3D_OK)
         return r;
     sector = NULL;
-    if (frame->m_Type == FRAME_VISUAL) {
+    if (frame->GetType() == FRAME_VISUAL) {
         switch (((I3D_visual *)frame)->GetVisualType()) {
         case I3D_VISUAL_PART_BASE:
         case I3D_VISUAL_PART_ELEMENT: {
@@ -1084,22 +1086,22 @@ void I3D_part_base::m_AddFGroups()
     if (!mesh)
         return;
     if (vis_flags & VISF_PROXY) {
-        I3D_part_base *vis = (I3D_part_base *)m_UserData;
+        I3D_part_base *vis = (I3D_part_base *)GetData();
         part_flags = vis->part_flags;
         if (vis->GetSector())
             AddFGHlpStruct.sector = vis->GetSector();
         else {
-            I3D_frame *frm = vis->m_pParent;
+            I3D_frame *frm = vis->GetParent();
             while (true) {
                 if (!frm) {
-                    AddFGHlpStruct.sector = pCurrentScene->primary_sector;
+                    AddFGHlpStruct.sector = pCurrentScene->GetPrimarySector();
                     break;
                 }
-                if (frm->m_Type == FRAME_SECTOR) {
+                if (frm->GetType() == FRAME_SECTOR) {
                     AddFGHlpStruct.sector = (I3D_sector *)frm;
                     break;
                 }
-                frm = frm->m_pParent;
+                frm = frm->GetParent();
             }
         }
         int first = AddFGHlpStruct.fgroups.size();
@@ -1141,9 +1143,9 @@ void I3D_part_base::m_AddFGroups()
         l->light_key = (uint)-1;
     }
 
-    if (lod_index == mesh->num_lods - 1 && level->lod_dist > 0.0f) {
+    if (lod_index == mesh->NumLODs() - 1 && level->lod_dist > 0.0f) {
         float f = level->lod_dist * 0.5f;
-        if (mesh->num_lods > 1)
+        if (mesh->NumLODs() > 1)
             f += mesh->levels[lod_index - 1]->lod_dist;
         float s = RSLodQuality * m_WorldScale;
         float d = 1.0f - (dist_2 / (s * s) - f) / (level->lod_dist - f);
@@ -1245,11 +1247,11 @@ void I3D_part_base::m_AddFGroups()
 void I3D_part_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
 {
     I3D_face_group *fg = h->fg;
-    I3D_material *mat = fg->material;
+    I3D_material *mat = fg->GetMaterial();
     lod *l;
     int num_verts;
     if (vis_flags & VISF_PROXY) {
-        I3D_object *obj = (I3D_object *)m_UserData;
+        I3D_object *obj = (I3D_object *)GetData();
         l = obj->lods[obj->cur_lod];
         SetCullState(D3DCULL_NONE);
         num_verts = mesh->levels[obj->cur_lod]->num_vertices;
@@ -1296,7 +1298,7 @@ void I3D_part_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
     SetVertexFormat(l->vb.buffer->vertex_format);
     m_pD3DDevice8->SetStreamSource(0, vb, l->vb.buffer->stride);
     m_pD3DDevice8->SetIndices(fg->ib.ib, l->vb.base);
-    m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->num_faces);
+    m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->NumFaces());
     if (zwrite > 0)
         m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }

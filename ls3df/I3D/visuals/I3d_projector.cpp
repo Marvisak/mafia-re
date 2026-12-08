@@ -6,11 +6,8 @@
 // unless noted. Patch 1.1's (0x10043eb0-0x10046950) differs only in the buffer managers' frees and locks (their
 // headers).
 //
-// Not matching yet: ProcessRecList inlines C_list::push_back into the vertex buffer's Lock, as the original does, only
-// with about 11 more statements' worth of source anywhere in the function (dead code measures it; the alpha in more
-// statements, int literals, casts, a helper for the vertex loops or __forceinline float helpers don't count). Ours
-// calls it, and the registers differ from there to the end. The original's push_back, which stores the size in the
-// copy's statement (ls3df.h), gives the function exactly.
+// ProcessRecList inlines the push_back of the vertex buffers' list (cVBMan.m_Alloc's) only while C_list::push_back
+// stores the size in the copy's statement (ls3df.h); with the size stored after it the call stays out of line.
 #include "I3D/I3D.h"
 #include "I3D/render/IBManager.h"
 #include "I3D/render/clipper.h"
@@ -69,7 +66,7 @@ I3D_projector::I3D_projector()
     alpha = 1.0f;
     reverse_factor = .5f;
     vis_bound.bbox = I3D_bbox(S_vector(-1.0f, -1.0f, 0.0f), S_vector(1.0f, 1.0f, 1.0f));
-    vis_bound.bsphere.radius = (float)sqrt(2.25);
+    vis_bound.bsphere.radius = (float)sqrt(2.25); // computed at run time: 1.5f gives other code
     vis_bound.bsphere.pos = S_vector(0.0f, 0.0f, .5f);
     verts = NULL;
     verts_alloc = 0;
@@ -114,9 +111,9 @@ LS3D_RESULT I3D_projector::Duplicate(I3D_frame *frame)
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;
     I3D_frame::Duplicate(frame);
-    if (frame->m_Type != FRAME_VISUAL)
+    if (frame->GetType() != FRAME_VISUAL)
         return I3D_OK;
-    switch (((I3D_visual *)frame)->visual_type) {
+    switch (((I3D_visual *)frame)->GetVisualType()) {
     case I3D_VISUAL_PROJECTOR: {
         I3D_projector *proj = (I3D_projector *)frame;
         SetTexture(proj->texture);
@@ -139,13 +136,13 @@ LS3D_RESULT I3D_projector::Duplicate(I3D_frame *frame)
     case I3D_VISUAL_SINGLEMESH:
     case I3D_VISUAL_SINGLEMORPH:
     case I3D_VISUAL_LENSF: {
-        I3D_mesh_object *mesh = ((I3D_object *)frame)->mesh;
+        I3D_mesh_object *mesh = ((I3D_object *)frame)->GetMesh();
         if (mesh) {
             I3D_mesh_level *level = mesh->GetLOD(0);
             if (level) {
                 I3D_face_group *fg = level->GetFGroup(0);
                 if (fg)
-                    SetMaterial(fg->material);
+                    SetMaterial(fg->GetMaterial());
             }
         }
     } break;
@@ -310,9 +307,9 @@ void I3D_projector::m_AddFGroups()
         while (true) {
             if (!frm)
                 return;
-            if (frm->m_Type == FRAME_SECTOR)
+            if (frm->GetType() == FRAME_SECTOR)
                 break;
-            frm = frm->m_pParent;
+            frm = frm->GetParent();
         }
         sector = (I3D_sector *)frm;
     }
@@ -332,7 +329,8 @@ void I3D_projector::m_AddFGroups()
     ProjectorsToRender.push_back(this);
 }
 
-// What the rendering calls once the visuals are queued (render.cpp; PC only, the name is a guess), as ProcessShadows
+// What the rendering calls once the visuals are queued (render.cpp; PC only, the name is a guess), as ProcessShadows.
+// A do-while under the count's test, as there: a for loop gives other code.
 // FUNCTION: LS3DF 0x10046930
 // FUNCTION: LS3DF11 0x100449c0
 void ProcessProjectors()
@@ -368,34 +366,32 @@ void I3D_projector::ProcessRecList()
     for (i = receiver_count; i--; rp++) {
         const S_vector *corners = BBoxVertices((*rp)->GetBoundVolume().bbox);
         S_matrix m = (*rp)->GetMatrix() * GetInvMatrix();
-        // A bit for each of the volume's planes (x at 1 and -1, y at 1 and -1, z at 0 and 1) that a corner is inside
-        // of: 0x3f, no plane has the whole box outside
         uint clip = 0;
         for (int j = 8; j--; corners++) {
             S_vector v = *corners * m;
             if (v.x < 1.0f)
-                clip |= 1;
+                clip |= INVOL_XMAX;
             if (v.x > -1.0f)
-                clip |= 2;
+                clip |= INVOL_XMIN;
             if (v.y < 1.0f)
-                clip |= 4;
+                clip |= INVOL_YMAX;
             if (v.y > -1.0f)
-                clip |= 8;
+                clip |= INVOL_YMIN;
             if (v.z > 0.0f)
-                clip |= 0x10;
+                clip |= INVOL_ZNEAR;
             if (v.z < 1.0f)
-                clip |= 0x20;
+                clip |= INVOL_ZFAR;
         }
-        if (clip != 0x3f)
+        if (clip != INVOL_ALL)
             continue;
         I3D_object *obj = (I3D_object *)*rp;
-        if (!obj->mesh)
+        if (!obj->GetMesh())
             continue;
-        I3D_mesh_level *level = obj->mesh->GetLOD(obj->GetMeshLOD());
+        I3D_mesh_level *level = obj->GetMesh()->GetLOD(obj->GetMeshLOD());
         if (!level)
             continue;
         I3D_visual *vis = *rp;
-        if (vis->visual_type == I3D_VISUAL_SINGLEMESH || vis->visual_type == I3D_VISUAL_SINGLEMORPH) {
+        if (vis->GetVisualType() == I3D_VISUAL_SINGLEMESH || vis->GetVisualType() == I3D_VISUAL_SINGLEMORPH) {
             if ((*rp)->vis_flags & VISF_WORLD_SPACE)
                 ClipSingleMeshW(((I3D_singlemesh *)*rp)->GetVertexPos(((I3D_object *)*rp)->GetMeshLOD()),
                     level->num_vertices, level->fgroups, level->NumFaces(), (*rp)->vis_flags & VISF_PROJECTOR_2);
@@ -714,7 +710,7 @@ void I3D_projector::ProcessShadow()
         last = fg->vis;
         if (!last)
             continue;
-        switch (last->visual_type) {
+        switch (last->GetVisualType()) {
         case I3D_VISUAL_OBJECT:
         case I3D_VISUAL_LIT_OBJECT:
         case I3D_VISUAL_SINGLEMESH:
@@ -767,9 +763,9 @@ void I3D_projector::MakeProjection(uint flags, I3D_frame *frame)
         while (true) {
             if (!frm)
                 return;
-            if (frm->m_Type == FRAME_SECTOR)
+            if (frm->GetType() == FRAME_SECTOR)
                 break;
-            frm = frm->m_pParent;
+            frm = frm->GetParent();
         }
         sector = (I3D_sector *)frm;
     }
@@ -791,7 +787,7 @@ void I3D_projector::MakeProjection(uint flags, I3D_frame *frame)
             num_verts = 0;
             return;
         }
-        CollectReceivers(scene->primary_sector);
+        CollectReceivers(scene->GetPrimarySector());
         if (flags & PROJF_OMNI_SECTOR)
             CollectReceivers(scene->omni_sector);
     }
@@ -815,29 +811,27 @@ void I3D_projector::CollectReceivers(I3D_frame *frm)
     if (hb.min.x > projection_bbox->max.x || hb.min.y > projection_bbox->max.y || hb.min.z > projection_bbox->max.z ||
         hb.max.x < projection_bbox->min.x || hb.max.y < projection_bbox->min.y || hb.max.z < projection_bbox->min.z)
         return;
-    switch (frm->m_Type) {
+    switch (frm->GetType()) {
     case FRAME_VISUAL: {
         I3D_visual *vis = (I3D_visual *)frm;
-        switch (vis->visual_type) {
+        switch (vis->GetVisualType()) {
         case I3D_VISUAL_OBJECT:
         case I3D_VISUAL_LIT_OBJECT:
         case I3D_VISUAL_SINGLEMESH:
         case I3D_VISUAL_MORPH:
-        case I3D_VISUAL_SINGLEMORPH:
-            break;
-        default:
-            goto children;
+        case I3D_VISUAL_SINGLEMORPH: {
+            if (!(vis->vis_flags & VISF_PROJECTOR))
+                break;
+            const I3D_bbox &bb = vis->GetWBoundVolume().bbox;
+            if (bb.min.x > projection_bbox->max.x || bb.min.y > projection_bbox->max.y ||
+                bb.min.z > projection_bbox->max.z || bb.max.x < projection_bbox->min.x ||
+                bb.max.y < projection_bbox->min.y || bb.max.z < projection_bbox->min.z)
+                break;
+            *projection_rp++ = vis;
+            if (++receiver_count >= MAX_SHADOW_RECEIVERS)
+                dbgPrintf("!! Maximum projector receivers reached:%d", MAX_SHADOW_RECEIVERS);
+        } break;
         }
-        if (!(vis->vis_flags & VISF_PROJECTOR))
-            break;
-        const I3D_bbox &bb = vis->GetWBoundVolume().bbox;
-        if (bb.min.x > projection_bbox->max.x || bb.min.y > projection_bbox->max.y ||
-            bb.min.z > projection_bbox->max.z || bb.max.x < projection_bbox->min.x ||
-            bb.max.y < projection_bbox->min.y || bb.max.z < projection_bbox->min.z)
-            break;
-        *projection_rp++ = vis;
-        if (++receiver_count >= MAX_SHADOW_RECEIVERS)
-            dbgPrintf("!! Maximum projector receivers reached:%d", MAX_SHADOW_RECEIVERS);
     } break;
     case FRAME_SECTOR:
         if (frm != projection_sector) {
@@ -852,7 +846,6 @@ void I3D_projector::CollectReceivers(I3D_frame *frm)
             return;
         break;
     }
-children:
     if (projection_mode & PROJF_NO_CHILDREN)
         return;
     for (I3D_frame *f = frm->m_pChild; f; f = f->m_pNext)

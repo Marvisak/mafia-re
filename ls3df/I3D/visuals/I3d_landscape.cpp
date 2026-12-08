@@ -20,7 +20,8 @@
 
 #include <new>
 
-#define MAX_TESS_NODE 0x800             // the node the patches split to, two levels below the variance trees
+// The node the patches split to, two levels below the variance trees
+#define MAX_TESS_NODE (1 << (VARIANCE_DEPTH + 2))
 #define LAND_DETAIL_REPEAT 40           // the detail texture's repeats over a patch (the names are guesses)
 
 // The camera's position, which the patches' tessellation measures from (Reset's). Its $E is the file's first function.

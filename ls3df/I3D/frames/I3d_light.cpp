@@ -7,13 +7,7 @@
 // <new> declares operator delete throw(), so VC6 sets no EH state before the sector list's destructor in the light's
 #include <new>
 
-// Computes what UpdateV and the setters would, for a directional light shining down at an angle.
-// Not matching yet: the inline budget. The original inlines the Normalize calls of GetDir and GetWorldDir, ours leaves
-// both out of line. About 27 dead statements' worth of source more (if (0) { power = 1.0f; ... } at the top) gives
-// the original's code exactly, so its source had more budget here or fewer inline calls after GetDir (the color's
-// constructor, the bound sphere's four). Neither moving the color, nor the frame's inline functions spelled with
-// UpdateWMatrix(), nor GetWorldDir's body written out changes it; GetDir's written out inlines both, but with a local
-// instead of the return value the branches end differently.
+// Computes what UpdateV and the setters would, for a directional light shining down at an angle
 // FUNCTION: LS3DF 0x100201f0
 // FUNCTION: LS3DF11 0x1001fd20
 I3D_light::I3D_light()
@@ -168,9 +162,9 @@ void I3D_light::SetCone(float inner, float outer)
 }
 
 // A fog light that is on becomes its sectors' fog_light; one turned off gives the place to another fog light of the
-// sector that is on. The lists are read through their members, not size() and operator[]: those are inline calls,
-// and with them after the GetWorldDir calls VC6 leaves the Normalize calls in those out of line (with them only in the
-// first loop, it orders the directional light's sum of squares differently).
+// sector that is on. The lists are read through their members, not size() and operator[]: with those inline calls, in
+// the first loop or in the fog loops, VC6 orders the directional light's sum of squares (GetWorldDir's Normalize)
+// differently. The fog ranges' factor is a double here (fmul qword), a float in SetRange.
 // FUNCTION: LS3DF 0x10020d10
 // FUNCTION: LS3DF11 0x10020840
 void I3D_light::UpdateV()
@@ -223,7 +217,7 @@ void I3D_light::UpdateV()
                     s->fog_light = NULL;
                     I3D_light **lp = s->lights.array;
                     for (int j = s->lights.used_size; j--; lp++) {
-                        if (((*lp)->m_FrmFlags & FRMFLAGS_ON) && ((*lp)->ltype == I3DLIGHT_FOG ||
+                        if ((*lp)->IsOn() && ((*lp)->ltype == I3DLIGHT_FOG ||
                             (*lp)->ltype == I3DLIGHT_POINTAMBIENT || (*lp)->ltype == I3DLIGHT_POINTFOG)) {
                             s->fog_light = *lp;
                             break;
@@ -290,6 +284,5 @@ LS3D_RESULT I3D_light::Duplicate(I3D_frame *frame)
 void I3D_light::LoadImage()
 {
     I3D_frame::LoadImage();
-    // The members from mode to cone_out
-    dtaRead(LoadImageHandle, &mode, 0x28);
+    dtaRead(LoadImageHandle, &mode, offsetof(I3D_light, w_pos) - offsetof(I3D_light, mode));
 }

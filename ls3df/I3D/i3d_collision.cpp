@@ -39,7 +39,7 @@ static I3D_TEXEL_CALLBACK *lpCallbackGeoTex = NULL;
 
 // GLOBAL: LS3DF 0x100af824
 // GLOBAL: LS3DF11 0x100ac944
-static int cbResult;                    // the callback's last answer (COLL_ENUMRET)
+static COLL_ENUMRET cbResult;           // the callback's last answer
 
 // GLOBAL: LS3DF 0x100af8cc
 // GLOBAL: LS3DF11 0x100ac9ec
@@ -224,11 +224,13 @@ inline bool AcceptHit(I3D_visual *vis)
 // Each test that rejects a face steps to the next face itself (PS2 has the increments there too): with the step in the
 // for statement VC6 jumps to it directly and lays out the loop's end after the rest. The face groups' loops count a
 // copy of the count: counting num itself, VC6 stores it before the GetFaces call, the original after.
-// Not matching yet: the frame (4 bytes smaller than the original's, and laid out otherwise), a few nested inline
-// decisions (the mirror's GetNormal leaves both operator- calls out of line, the two-sided normal its first operator*
-// and second operator-: the original had less inline budget there), the operands VC6 keeps on the FPU stack in some
-// products (as in sphTestVisual), and the register allocation (the original keeps I3D_VISUAL_BILLBOARD in ebx and zero
-// in edi; no spelling of mat's selection gives that); 97% with registers and stack offsets masked.
+// The hit tests read the face group's material through GetMaterial, the other sites directly: the accessor brings both
+// versions closer in the hit tests and costs at the texel calls and the two-sided normal.
+// Not matching yet: the frame (16 bytes smaller than the original's, in 1.1 8, and laid out otherwise), a few nested
+// inline decisions (the mirror's GetNormal leaves both operator- calls out of line, the two-sided normal its first
+// operator* and second operator-: the original had less inline budget there), the operands VC6 keeps on the FPU stack
+// in some products (as in sphTestVisual), and the register allocation (the original keeps I3D_VISUAL_BILLBOARD in ebx
+// and zero in edi; no spelling of mat's selection gives that); 98% with registers and stack offsets masked (1.1: 96%).
 static void testVisual(I3D_visual *vis)
 {
     S_vector dir, base;
@@ -242,20 +244,20 @@ static void testVisual(I3D_visual *vis)
         if (vis->GetVisualType() == I3D_VISUAL_BILLBOARD) {
             I3D_billboard *bill = (I3D_billboard *)vis;
             switch (bill->axis_mode) {
-            case 3: {
+            case BBMODE_SCREEN_LOCAL: {
                 m.Identity();
                 m.SetDir3(-lineDir, S_vector(0.0f, 1.0f, 0.0f));
                 S_vector r1 = m(1);
-                m(0) *= vis->m_Scale.x;
-                m(1) = m(2) * vis->m_Scale.y;
-                m(2) = r1 * vis->m_Scale.z;
+                m(0) *= vis->GetScale().x;
+                m(1) = m(2) * vis->GetScale().y;
+                m(2) = r1 * vis->GetScale().z;
                 m(3) = vis->GetMatrix()(3);
                 bill_matrix = m;
                 S_matrix tmp = m;
                 m.Inverse(tmp);
                 break;
             }
-            case 2: {
+            case BBMODE_SCREEN: {
                 m.Identity();
                 m.SetDir3(-lineDir, S_vector(0.0f, 1.0f, 0.0f));
                 S_vector s = vis->GetWorldScale();
@@ -407,7 +409,7 @@ static void testVisual(I3D_visual *vis)
         const uchar *verts;
         uint stride;
         if (vis->GetVisualType() != I3D_VISUAL_SINGLEMESH && vis->GetVisualType() != I3D_VISUAL_SINGLEMORPH) {
-            verts = (const uchar *)level->LockVertices(1);
+            verts = (const uchar *)level->LockVertices(I3DMESHLOCK_READONLY);
             stride = sizeof(I3D_vertex);
         } else {
             verts = (const uchar *)((I3D_singlemesh *)vis)->GetVertexPos(vis == pSFrame ? specLod : colLod);
@@ -415,7 +417,7 @@ static void testVisual(I3D_visual *vis)
         }
         if (!verts)
             return;
-        for (I3D_face_group *fg = level->fgroups; fg; fg = fg->next) {
+        for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNext()) {
             if (!(colFlags & COLF_TWO_SIDED) && (!fg->material || !(fg->material->flags & MATF_TWO_SIDED))) {
                 // One-sided: the faces turned away from the ray are left out
                 int num = fg->num_faces;
@@ -462,11 +464,11 @@ static void testVisual(I3D_visual *vis)
                         // No texel test without a material, or for an opaque one without a texture to read or
                         // with an unblended texture (flags up to MATF_TWO_SIDED: none of the bits above it,
                         // MATF_CKEY_ALPHA, MATF_TXT_ALPHA and MATF_ADD_MODE)
-                        if (!fg->material ||
-                            (!fg->material->texture || !fg->material->texture->m_pPixels) &&
-                                IsAbsMrgZero(fg->material->alpha - 1.0f) ||
-                            fg->material->texture && fg->material->flags <= MATF_TWO_SIDED &&
-                                IsAbsMrgZero(fg->material->alpha - 1.0f)) {
+                        if (!fg->GetMaterial() ||
+                            (!fg->GetMaterial()->texture || !fg->GetMaterial()->texture->m_pPixels) &&
+                                IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f) ||
+                            fg->GetMaterial()->texture && fg->GetMaterial()->flags <= MATF_TWO_SIDED &&
+                                IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f)) {
                             if (AcceptHit(vis))
                                 return;
                         } else if (fg->material->texture) {
@@ -590,11 +592,11 @@ static void testVisual(I3D_visual *vis)
                         // No texel test without a material, or for an opaque one without a texture to read or
                         // with an unblended texture (flags up to MATF_TWO_SIDED: none of the bits above it,
                         // MATF_CKEY_ALPHA, MATF_TXT_ALPHA and MATF_ADD_MODE)
-                        if (!fg->material ||
-                            (!fg->material->texture || !fg->material->texture->m_pPixels) &&
-                                IsAbsMrgZero(fg->material->alpha - 1.0f) ||
-                            fg->material->texture && fg->material->flags <= MATF_TWO_SIDED &&
-                                IsAbsMrgZero(fg->material->alpha - 1.0f)) {
+                        if (!fg->GetMaterial() ||
+                            (!fg->GetMaterial()->texture || !fg->GetMaterial()->texture->m_pPixels) &&
+                                IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f) ||
+                            fg->GetMaterial()->texture && fg->GetMaterial()->flags <= MATF_TWO_SIDED &&
+                                IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f)) {
                             if (AcceptHit(vis))
                                 return;
                         } else if (fg->material->texture) {
@@ -825,9 +827,9 @@ static int __stdcall DefaultTexelCallback(const S_vector &pos, float dist, I3D_f
             a = c.x * 0.3f + c.y * 0.6f + c.z * 0.1f;
         } else
             a = texture->m_pPixels[(y * texture->m_Width + x) * 4] * (1.0f / 255.0f);
-        if (a * mat->alpha < 0.1)
+        if (a * mat->GetAlpha() < 0.1)
             return TEXEL_TRANSPARENT;
-    } else if (mat->alpha < 0.1f)
+    } else if (mat->GetAlpha() < 0.1f)
         return TEXEL_TRANSPARENT;
     return TEXEL_PARTIAL;
 }
@@ -1072,17 +1074,17 @@ static void sphTestVisual(I3D_visual *vis)
     } else {
         if (vis->GetVisualType() == I3D_VISUAL_BILLBOARD) {
             switch (((I3D_billboard *)vis)->axis_mode) {
-            case 3: {
+            case BBMODE_SCREEN_LOCAL: {
                 m.Identity();
                 m.SetDir3(-lineDir, S_vector(0.0f, 1.0f, 0.0f));
                 S_vector r1 = m(1);
-                m(0) *= vis->m_Scale.x;
+                m(0) *= vis->GetScale().x;
                 m(1) = m(2) * vis->m_Scale.y;
                 m(2) = r1 * vis->m_Scale.z;
                 m(3) = vis->GetMatrix()(3);
                 break;
             }
-            case 2: {
+            case BBMODE_SCREEN: {
                 m.Identity();
                 m.SetDir3(-lineDir, S_vector(0.0f, 1.0f, 0.0f));
                 S_vector s = vis->GetWorldScale();
@@ -1102,6 +1104,7 @@ static void sphTestVisual(I3D_visual *vis)
             mat = &vis->GetInvMatrix();
         lb = lineBase * *mat;
         ld = lineDest * *mat;
+        // The move's direction in the visual's space, which nothing reads: the original computes it too
         S_vector dir;
         dir.SetNormalized(ld - lb);
         r = radiusA / mat->GetUScale();
@@ -1116,7 +1119,7 @@ static void sphTestVisual(I3D_visual *vis)
     const uchar *verts;
     uint stride;
     if (vis->GetVisualType() != I3D_VISUAL_SINGLEMESH && vis->GetVisualType() != I3D_VISUAL_SINGLEMORPH) {
-        verts = (const uchar *)level->LockVertices(1);
+        verts = (const uchar *)level->LockVertices(I3DMESHLOCK_READONLY);
         stride = sizeof(I3D_vertex);
     } else {
         verts = (const uchar *)((I3D_singlemesh *)vis)->GetVertexPos(vis == pSFrame ? specLod : colLod);

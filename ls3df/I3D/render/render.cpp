@@ -13,8 +13,19 @@
 #include "ISound/ISound.h"
 #include <mmsystem.h>
 
-// I3d_driver.cpp
-extern bool RecomputeAllGeometry;
+// Set at the start, so the first Render recomputes all the geometry (the driver's SetState sets it again). The file's
+// .data starts with it and two floats nothing references (PS2 has neither).
+// GLOBAL: LS3DF 0x100a93f0
+// GLOBAL: LS3DF11 0x100a6558
+bool RecomputeAllGeometry = true;
+
+// GLOBAL: LS3DF 0x100a93f4
+// GLOBAL: LS3DF11 0x100a655c
+float unknown_100a93f4 = .390625f;
+
+// GLOBAL: LS3DF 0x100a93f8
+// GLOBAL: LS3DF11 0x100a6560
+float unknown_100a93f8 = .390625f;
 
 // The globals, in PS2's order. The ones PS2 initializes are zero-initialized here too, which keeps them out of VC6's
 // hash: they follow the others in .bss, in this order, where the others are in their names' buckets' order.
@@ -116,9 +127,9 @@ uint unknown_4CA8[2];
 // FUNCTION: LS3DF11 0x1005f0a0
 int GetObjectLOD(I3D_object *obj, const float &dist_2)
 {
-    I3D_mesh_object *mesh = obj->mesh;
+    I3D_mesh_object *mesh = obj->GetMesh();
     int lod;
-    int num = mesh->num_lods;
+    int num = mesh->NumLODs();
     if (num == 1) {
         I3D_mesh_level *level = mesh->levels[0];
         if (!level)
@@ -152,17 +163,17 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2)
     if (lod != obj->cur_lod && obj->m_FrmFlags & LS3D_CALLBACK_LOD)
         obj->m_pCallback(obj, LS3D_CALLBACK_LOD, obj->cur_lod, lod);
     if (obj->vis_flags & VISF_TEXTURE_LOD) {
-        int last = mesh->num_lods - 1;
+        int last = mesh->NumLODs() - 1;
         if (lod <= last) {
             if (renderState[RS_TEXTURELOWDETAIL] && lod < last)
                 lod++;
-            ITexture *tex = mesh->levels[lod]->fgroups->material->GetTexture();
+            ITexture *tex = mesh->levels[lod]->fgroups->GetMaterial()->GetTexture();
             if (tex && !tex->Request()) {
                 int i;
                 for (i = 0; i < last; i++) {
                     if (i == lod)
                         continue;
-                    if (mesh->levels[i]->fgroups->material->GetTexture()->m_Flags & ITC_LOADED) {
+                    if (mesh->levels[i]->fgroups->GetMaterial()->GetTexture()->m_Flags & ITC_LOADED) {
                         lod = i;
                         break;
                     }
@@ -217,6 +228,8 @@ inline void AddSectorFGroups(I3D_sector *sct)
 // The lens flares' setup calls SetBlendState(BLENDSTATE_ADD_ALPHA) out of line and inlines SetClipping(TRUE) and the
 // erase after it, and the post-render callback calls SetAlphaOp out of line, as the original does, only with the
 // render-state helpers' asserts (I3D.h) and the fog colors packed flat in m_DrawAllSortedFG.
+// As in the original, the sounds leaving the areas fade over the switch time of area as the walk leaves it (back at
+// the ring's first area); a sound's update tests snd_flags > 0 (the original's jbe, where a plain test gives je).
 // FUNCTION: LS3DF 0x10062030
 // FUNCTION: LS3DF11 0x1005f2a0
 LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
@@ -297,7 +310,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
         }
     }
 
-    FOVDistCorrection = PI / 2 / pCurrentCamera->fov_a;
+    FOVDistCorrection = PI / 2 / pCurrentCamera->GetFOV();
     FOVDistCorrection2 = FOVDistCorrection * FOVDistCorrection;
     ForceLodIndex = renderState[RS_LOD_INDEX];
     // The state holds a float's bits: stored as they are and read back as the float (I3DIntAsFloat goes through a
@@ -428,7 +441,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
         int i;
         for (i = sounds.size(); i--; ) {
             I3D_sound *snd = sounds[i];
-            if (snd->m_FrmFlags & FRMFLAGS_ON && snd->state != SOUNDSTATE_STOP) {
+            if (snd->IsOn() && snd->state != SOUNDSTATE_STOP) {
                 if (snd->m_UpdateCount != snd->last_update_count) {
                     snd->m_UpdateCount = snd->last_update_count;
                     snd->snd_flags |= SOUNDF_POS | SOUNDF_DIR | SOUNDF_SCALE;
@@ -745,11 +758,11 @@ static void VisualProc(I3D_visual *vis)
     case I3D_VISUAL_PART_BASE:
     case I3D_VISUAL_PART_ELEMENT: {
         I3D_part_base *part = (I3D_part_base *)vis;
-        if (part->part_flags & PARTF_RENDERER) {
+        if (part->GetPartFlags() & PARTF_RENDERER) {
             S_particle_item item;
             item.vis = vis;
-            item.sort_value = (uint)part->sort_group << 16;
-            if (part->part_flags & PARTF_ALPHA_MASK)
+            item.sort_value = (uint)part->GetSortGroup() << 16;
+            if (part->GetPartFlags() & PARTF_ALPHA_MASK)
                 item.sort_value |= FloatToInt(part->sort_dist);
             ParticleElementsList.visuals.push_back(item);
         } else
@@ -781,19 +794,18 @@ static void VisualProc(I3D_visual *vis)
 void NextFFrameProc(I3D_frame *frm)
 {
     for (; frm; frm = frm->m_pNext) {
-        if (frm->m_FrmFlags & FRMFLAGS_ON) {
-            if (frm->m_Type == FRAME_VISUAL) {
+        if (frm->IsOn()) {
+            if (frm->GetType() == FRAME_VISUAL) {
                 I3D_visual *vis = (I3D_visual *)frm;
-                if (vis->vis_flags & VISF_OBJECT && ((I3D_object *)vis)->mesh) {
-                    I3D_mesh_object *mesh = ((I3D_object *)vis)->mesh;
+                if (vis->vis_flags & VISF_OBJECT && ((I3D_object *)vis)->GetMesh()) {
                     float prev = 0.0f;
                     int num = 1;
                     if (!(vis->vis_flags & VISF_TEXTURE_LOD))
-                        num = mesh->num_lods;
+                        num = ((I3D_object *)vis)->GetMesh()->NumLODs();
                     for (int i = 0; i < num; i++) {
                         AddFGHlpStruct.cam_pos = vis->GetWBoundVolume().bsphere.pos;
                         RSLodQuality = 1.0f / vis->m_WorldScale;
-                        float d = (float)sqrt(sqrt(((I3D_object *)vis)->mesh->GetLOD(i)->lod_dist));
+                        float d = (float)sqrt(sqrt(((I3D_object *)vis)->GetMesh()->GetLOD(i)->lod_dist));
                         AddFGHlpStruct.cam_pos.z += (d + prev) * .5f;
                         vis->m_AddFGroups();
                         prev = d;

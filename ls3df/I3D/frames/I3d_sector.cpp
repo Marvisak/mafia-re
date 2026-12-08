@@ -2,10 +2,14 @@
 // I3D_sector in PS2's order, without PS2's SetBBox, Clear and CheckPointDepth. The header's zero vector has its $E at
 // the end (0x10050890), after it come SetGroupBits (an in-class function the vtable needs) and C_list::find. Names are
 // the PS2 build's unless noted.
-// Open: the original's .data has two 4-byte items of this file that nothing references and ours lacks, an int 1 after
-// SetName's buffer (0x100a8720) and a zero among Duplicate's messages (0x100a883c, where an empty string would go).
+// Open: the original's .data has two 4-byte items of this file that nothing references and ours lacks: an int 1 after
+// SetName's buffer (0x100a8720, before UpdateCHPlanesW's message), and a zero among Duplicate's messages (0x100a883c,
+// where a "" first used between its first two messages would go: a function's literals come in reverse order of
+// first use).
 #include "I3D/I3D.h"
 #include "rw_data.h"
+#include <mmsystem.h>
+#include "ISound/eax.h"
 
 // <new> declares operator delete throw(), so VC6 sets no EH state before the lists' destructors in the sector's
 #include <new>
@@ -21,34 +25,36 @@ int portalVersion;
 // GLOBAL: LS3DF11 0x101b204c
 int sectorVersion;
 
-// The listener's defaults: EAX 3.0's generic environment, scaled as the members are, without the room, and half a
-// second to blend into it. PS2's only clears the struct and sets the blend time.
+// The listener's defaults: EAX 3.0's generic environment (Creative's EAXLISTENER_DEFAULT*), scaled to 0..1 as
+// I3D_scene::m_UpdateSoundProperties scales them back and the times in ms (the float seconds times 1000, truncated:
+// 0.011f gives 10), without the room, and half a second to blend into it. PS2's only clears the struct and sets the
+// blend time.
 // FUNCTION: LS3DF 0x1004e9b0
 // FUNCTION: LS3DF11 0x1004c810
 void S_sector_sound_properties::SetupDefaults()
 {
     memset(this, 0, sizeof(S_sector_sound_properties));
     room_lf = 1.0f;                     // 0 mB
-    room_hf = .99f;                     // -100 mB
-    decay_time = 1490;                  // 1.49 s
-    decay_hf_ratio = .38421053f;        // 0.83
-    reflections = .67254543f;           // -2602 mB
-    reflections_delay = 7;              // 0.007 s
-    reverb = .85f;                      // 200 mB
-    reverb_delay = 10;                  // 0.011 s (0.011f times 1000, truncated)
+    room_hf = (-100.0f + 10000.0f) / 10000.0f;
+    decay_time = (int)(1.49f * 1000);
+    decay_hf_ratio = (.83f - .1f) / 1.9f;
+    reflections = (-2602.0f + 10000.0f) / 11000.0f;
+    reflections_delay = (int)(.007f * 1000);
+    reverb = (200.0f + 10000.0f) / 12000.0f;
+    reverb_delay = (int)(.011f * 1000);
     environment_diffusion = 1.0f;
-    decay_lf_ratio = .47368422f;        // 1.0
+    decay_lf_ratio = (1.0f - .1f) / 1.9f;
     room = 0.0f;
     reflections_pan.Zero();
     reverb_pan.Zero();
-    echo_time = 250;                    // 0.25 s
+    echo_time = (int)(.25f * 1000);
     echo_depth = 0.0f;
-    modulation_time = 250;              // 0.25 s
+    modulation_time = (int)(.25f * 1000);
     modulation_depth = 0.0f;
     room_rolloff_factor = 0.0f;
-    air_absorption_hf = .95f;           // -5 mB
-    hf_reference = .21052632f;          // 5000 Hz
-    lf_reference = .23469388f;          // 250 Hz
+    air_absorption_hf = (-5.0f + 100.0f) / 100.0f;
+    hf_reference = (5000.0f - 1000.0f) / 19000.0f;
+    lf_reference = (250.0f - 20.0f) / 980.0f;
     blend_time = 500;
 }
 
@@ -117,7 +123,7 @@ I3D_sector::I3D_sector()
     occluders = NULL;
     occluder = NULL;
     m_FrmFlags |= FRMFLAGS_HR_SECTORS;
-    sound_blend = 0;
+    sound_blend = 0.0f;
     sound_blend_time = 0;
     sound_props.SetupDefaults();
     m_FrmFlags |= FRMFLAGS_NO_CULL;
@@ -209,8 +215,8 @@ void I3D_sector::AddToRemoveFromSceneRing(I3D_scene *new_scene)
         }
         new_scene->num_sectors++;
         scene->portal_version = 0;
-        if (occluder && occluder->m_pParent == this)
-            occluder->LinkTo(scene->primary_sector, I3DLINK_UPDMATRIX);
+        if (occluder && occluder->GetParent() == this)
+            occluder->LinkTo(scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
     }
     sectorVersion++;
     for (I3D_portal **it = portals.begin(); it != portals.end(); it++)
@@ -229,7 +235,7 @@ void I3D_sector::AddLight(I3D_light *light)
     case I3DLIGHT_POINTAMBIENT:
     case I3DLIGHT_POINTFOG:
         num_fog_lights++;
-        if (light->m_FrmFlags & FRMFLAGS_ON)
+        if (light->IsOn())
             fog_light = light;
         break;
     }
@@ -254,7 +260,7 @@ LS3D_RESULT I3D_sector::DeleteLight(I3D_light *light)
         fog_light = NULL;
         if (num_fog_lights) {
             for (int i = 0; i < lights.size(); i++) {
-                if ((lights[i]->m_FrmFlags & FRMFLAGS_ON) && (lights[i]->ltype == I3DLIGHT_FOG ||
+                if (lights[i]->IsOn() && (lights[i]->ltype == I3DLIGHT_FOG ||
                     lights[i]->ltype == I3DLIGHT_POINTAMBIENT || lights[i]->ltype == I3DLIGHT_POINTFOG)) {
                     fog_light = lights[i];
                     break;
@@ -269,7 +275,8 @@ LS3D_RESULT I3D_sector::DeleteLight(I3D_light *light)
     return I3D_OK;
 }
 
-// PS2's also puts a sector without a scene into the scene of the sector it is in
+// PS2's also puts a sector without a scene into the scene of the sector it is in. The count is the pointers'
+// difference, end() - begin() (the original's shl, sub and sar), not size().
 // FUNCTION: LS3DF 0x1004f6d0
 // FUNCTION: LS3DF11 0x1004d530
 void I3D_sector::UpdateV()
@@ -280,9 +287,9 @@ void I3D_sector::UpdateV()
         (*it)->UpdatePortal();
 }
 
-// The planes of the hull's faces in world space, each once, facing out. Each plane is ComputePlane's: the original
-// calls GetNormal out of line, nested in it, and normalizes through NormalizeNormal (y's and z's null-normal constants
-// stored as integers); written out here, GetNormal is inlined with its operator- calls out of line.
+// The planes of the hull's faces in world space, each once, facing out. Each plane is ComputePlane's, with GetNormal
+// out of line in it as the original has it (through S_plane's constructor VC6 calls Dot out of line instead), and the
+// corners are assigned after their declaration (initialized there, they are copied otherwise).
 // Not matching yet: NormalizeNormal's last product (the original keeps z on the FPU stack, fmul st(1), ours multiplies
 // from memory), one movzx scheduled earlier and the order of push_back's copy of pl.
 // FUNCTION: LS3DF 0x1004f710
@@ -342,7 +349,7 @@ void I3D_sector::MakeReady()
         if (!occl)
             dbgPrintf(" !! Out of memory !!  I3D_sector::MakeReady() [2]");
         else {
-            occl->Build(verts, num_verts, faces, num_faces, 0xc);
+            occl->Build(verts, num_verts, faces, num_faces, sizeof(S_vector));
             if (!m_pOwner)
                 dbgPrintf("!!+ Sector has no owner. I3D_sector::MakeReady() this:0x%x %s", this, GetName());
             else {
@@ -354,7 +361,7 @@ void I3D_sector::MakeReady()
             }
             if (scene) {
                 occl->SetLocalMatrix(GetMatrix());
-                occl->LinkTo(scene->primary_sector, 0);
+                occl->LinkTo(scene->GetPrimarySector(), 0);
             } else
                 occl->LinkTo(this, 0);
             occl->Update();
@@ -417,21 +424,23 @@ LS3D_RESULT I3D_sector::SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, uint dat
     case SSD_LF_REFERENCE:
         data = I3DFloatAsInt(Min(1.0f, Max(0.0f, I3DIntAsFloat(data))));
         break;
-    // The times in ms: EAX 3.0's ranges (EAXLISTENER_MIN*, MAX*, in s) times 1000, truncated (0.04f gives 39)
+    // The times in ms: EAX 3.0's ranges in s times 1000, truncated (0.04f gives 39)
     case SSD_DECAY_TIME:
-        data = Max(100, Min(20000, (int)data));
+        data = Max((int)(EAXLISTENER_MINDECAYTIME * 1000), Min((int)(EAXLISTENER_MAXDECAYTIME * 1000), (int)data));
         break;
     case SSD_REFLECTIONS_DELAY:
-        data = Max(0, Min(300, (int)data));
+        data = Max((int)(EAXLISTENER_MINREFLECTIONSDELAY * 1000), Min((int)(EAXLISTENER_MAXREFLECTIONSDELAY * 1000),
+            (int)data));
         break;
     case SSD_REVERB_DELAY:
-        data = Max(0, Min(100, (int)data));
+        data = Max((int)(EAXLISTENER_MINREVERBDELAY * 1000), Min((int)(EAXLISTENER_MAXREVERBDELAY * 1000), (int)data));
         break;
     case SSD_ECHO_TIME:
-        data = Max(75, Min(250, (int)data));
+        data = Max((int)(EAXLISTENER_MINECHOTIME * 1000), Min((int)(EAXLISTENER_MAXECHOTIME * 1000), (int)data));
         break;
     case SSD_MODULATION_TIME:
-        data = Max(39, Min(4000, (int)data));
+        data = Max((int)(EAXLISTENER_MINMODULATIONTIME * 1000), Min((int)(EAXLISTENER_MAXMODULATIONTIME * 1000),
+            (int)data));
         break;
     case SSD_REFLECTIONS_PAN:
         {
@@ -491,7 +500,7 @@ void I3D_sector::AddSound(I3D_sound *sound)
     sounds.push_back(sound);
     if (!sound->sectors.find(this))
         sound->sectors.push_back(this);
-    if (sound->m_FrmFlags & FRMFLAGS_ON)
+    if (sound->IsOn())
         sound->SetOn(true);
 }
 
@@ -501,14 +510,15 @@ LS3D_RESULT I3D_sector::DeleteSound(I3D_sound *sound)
 {
     if (!sounds.find(sound))
         return I3DERR_OBJECTNOTFOUND;
-    if (sound->sectors.remove(this) && scene && scene->current_camera && scene->current_camera->sector == this &&
+    if (sound->sectors.remove(this) && scene && scene->GetActiveCamera() && scene->GetActiveCamera()->sector == this &&
         sound->sectors.size() > 0)
         sound->SetOn(false);
     sounds.remove(sound);
     return I3D_OK;
 }
 
-// Copies the hull, which a prepared sector can't take any more (the message: "explain to dlouhy@..."). PS2's copies the
+// Copies the hull, which a prepared sector can't take any more (the message: "explain to dlouhy@..."). The old hull is
+// freed as PS2's Clear ends (the original keeps the zero store that the copied count overwrites). PS2's copies the
 // portals too.
 // FUNCTION: LS3DF 0x10050430
 // FUNCTION: LS3DF11 0x1004e290
@@ -524,8 +534,8 @@ LS3D_RESULT I3D_sector::Duplicate(I3D_frame *frame)
         delete[] verts;
         verts = NULL;
         delete[] faces;
-        num_verts = 0;
         faces = NULL;
+        num_verts = 0;
         num_faces = 0;
         num_verts = sct->num_verts;
         if (num_verts) {

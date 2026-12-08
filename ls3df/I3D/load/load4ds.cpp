@@ -44,6 +44,10 @@ struct S_shadow_info {
 // GLOBAL: LS3DF11 0x101c0cf8
 static S_shadow_info ShadowInfo;
 
+// A level's vertex count in the file that means no vertices: texture coordinates for the first level's vertices (the
+// name is a guess)
+#define LEVEL_UVS_ONLY 0xffff
+
 // The visuals' types by their index in the file (PC only, the name is a guess; PS2's types are the indices)
 // GLOBAL: LS3DF 0x100a915c
 // GLOBAL: LS3DF11 0x100a62c4
@@ -207,7 +211,7 @@ LS3D_RESULT LoadImage(const char *file_name, const FILETIME *time)
 }
 
 // An object's mesh from the file: a reference to an earlier object's (the frame's index), or its levels, each with its
-// distance, vertices (0xffff: texture coordinates for the first level's vertices) and face groups. Errors set
+// distance, vertices (or LEVEL_UVS_ONLY) and face groups. Errors set
 // ImageErrFlg and return NULL; a bad material ends the level's face groups.
 // FUNCTION: LS3DF 0x10061120
 // FUNCTION: LS3DF11 0x1005e400
@@ -216,7 +220,7 @@ I3D_mesh_object *LoadMeshImage()
     int index = 0;
     dtaRead(LoadImageHandle, &index, 2);
     if (index) {
-        I3D_mesh_object *mesh = ((I3D_object *)LoadFramy[index - 1])->mesh;
+        I3D_mesh_object *mesh = ((I3D_object *)LoadFramy[index - 1])->GetMesh();
         mesh->AddRef();
         return mesh;
     }
@@ -240,7 +244,7 @@ I3D_mesh_object *LoadMeshImage()
         dtaRead(LoadImageHandle, &level->lod_dist, 4);
         int num_vertices = 0;
         dtaRead(LoadImageHandle, &num_vertices, 2);
-        if (num_vertices == 0xffff) {
+        if (num_vertices == LEVEL_UVS_ONLY) {
             // An older level's m_pUV, which the PC's level has its vertex buffer's pointer in place of
             num_vertices = mesh->levels[0]->num_vertices;
             level->vb.buffer = (C_VBuffer *)new I3D_text_coor[num_vertices];

@@ -1521,7 +1521,7 @@ bool C_human::SaveGameLoad(void **buf)
                 break;
             }
         }
-        frame->LinkTo(act_mission->scene->primary_sector, 0);
+        frame->LinkTo(act_mission->scene->GetPrimarySector(), 0);
     }
     S_human_savegame *s = (S_human_savegame *)*buf;
     if (s->version != HUMAN_SAVEGAME_VERSION)
@@ -2207,7 +2207,7 @@ void C_human::Intern_UseRailway(bool in)
         frame->SetPos(pos);
         frame->SetDir(dir, 0.0f);
         frame->Update();
-        frame->LinkTo(act_mission->scene->primary_sector, 0);
+        frame->LinkTo(act_mission->scene->GetPrimarySector(), 0);
         if (base_frame)
             act_mission->scene->SetFrameSectorPos(frame, base_frame->GetWorldPos());
         anim_machine.RecompileMatrix(anim_m);
@@ -2276,7 +2276,7 @@ void C_human::_intern_UseCarTruck(C_car_ex *truck, bool in)
         pos *= truck->frame->GetMatrix();
         dir = truck->GetWorldDir();
         _get_delta_nodyn_y_(pos);
-        frame->LinkTo(act_mission->scene->primary_sector, 0);
+        frame->LinkTo(act_mission->scene->GetPrimarySector(), 0);
         frame->SetPos(pos);
         frame->SetDir(dir, 0.0f);
         frame->Update();
@@ -2309,7 +2309,7 @@ void C_human::ThrowFromCarTruck(S_vector dir, float damage)
         return;
     car = NULL;
     using_car = NULL;
-    frame->LinkTo(act_mission->scene->primary_sector, I3DLINK_UPDMATRIX);
+    frame->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
     pos = frame->GetPos();
     this->dir = frame->GetDir();
     frame->Update();
@@ -5681,7 +5681,7 @@ void C_human::Intern_FromCar(I3D_frame *frm)
     frame->SetPos(pos);
     frame->SetDir(dir, 0.0f);
     frame->Update();
-    frame->LinkTo(act_mission->GetScene()->primary_sector, 0);
+    frame->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
     if (base_frame)
         act_mission->scene->SetFrameSectorPos(frame, base_frame->GetWorldPos());
     if (act_mission->GetGame()->player == this)
@@ -6476,7 +6476,7 @@ bool C_human::ZasrateLezeniZAuta_ve2rano()
     frame->SetPos(pos);
     frame->SetDir(dir, 0.0f);
     frame->Update();
-    frame->LinkTo(act_mission->GetScene()->primary_sector, 0);
+    frame->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
     if (base_frame)
         act_mission->scene->SetFrameSectorPos(frame, base_frame->GetWorldPos());
     c->SetOwner(NULL, seat, 0.0f);
@@ -6583,7 +6583,7 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
     GetFrame()->SetPos(pos);
     GetFrame()->SetDir(dir, 0.0f);
     GetFrame()->Update();
-    GetFrame()->LinkTo(act_mission->GetScene()->primary_sector, 0);
+    GetFrame()->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
     if (base_frame)
         act_mission->scene->SetFrameSectorPos(GetFrame(), base_frame->GetWorldPos());
     if (act_mission->GetGame()->player == this)
@@ -6843,7 +6843,7 @@ void C_human::Use_Actor(C_actor *act, int how, int b, int c)
                 frame->SetPos(pos);
                 frame->SetDir(dir, 0.0f);
                 frame->Update();
-                frame->LinkTo(act_mission->scene->primary_sector, 0);
+                frame->LinkTo(act_mission->scene->GetPrimarySector(), 0);
                 act_mission->scene->SetFrameSectorPos(frame, base_frame->GetWorldPos());
                 next_anim_id = GetAnimIDForUseCar(s1, s2, s3, s4, true,
                     vehicle->seats.size() && !vehicle->seats[0].door);
@@ -8410,7 +8410,7 @@ void C_human::_intern_ThrowMeFromCar()
     frame->SetPos(pos);
     frame->SetDir(dir, 0.0f);
     frame->Update();
-    frame->LinkTo(act_mission->scene->primary_sector, 0);
+    frame->LinkTo(act_mission->scene->GetPrimarySector(), 0);
     if (base_frame)
         act_mission->scene->SetFrameSectorPos(frame, base_frame->GetWorldPos());
     anim_id = 0;

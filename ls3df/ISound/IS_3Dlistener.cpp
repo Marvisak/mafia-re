@@ -103,7 +103,8 @@ LS3D_RESULT ISND_3Dlistener::SetRolloffFactor(float factor)
 // FUNCTION: LS3DF11 0x10077ff0
 LS3D_RESULT ISND_3Dlistener::Update()
 {
-    return SUCCEEDED(pISndDriver->ds_listener8->SetAllParameters(&ds_data, DS3D_IMMEDIATE)) ? I3D_OK : I3DERR_GENERIC;
+    return SUCCEEDED(pISndDriver->GetDSListener()->SetAllParameters(&ds_data, DS3D_IMMEDIATE)) ? I3D_OK :
+        I3DERR_GENERIC;
 }
 
 // Set takes the property's address: a scalar value is copied into a static for it, a vector is passed by address in
@@ -114,7 +115,7 @@ LS3D_RESULT ISND_3Dlistener::Update()
 // FUNCTION: LS3DF11 0x10078020
 LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int property, uint value)
 {
-    if (!pISndDriver->eax_property_set || !(pISndDriver->create_flags & ISNDINIT_EAX30))
+    if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
         return I3DERR_UNSUPPORTED;
     // GLOBAL: LS3DF 0x101c62c0
     // GLOBAL: LS3DF11 0x101c33c0
@@ -128,7 +129,7 @@ LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int property, uint value)
     case DSPROPERTY_EAXLISTENER_REFLECTIONS:
     case DSPROPERTY_EAXLISTENER_REVERB:
     case DSPROPERTY_EAXLISTENER_FLAGS:
-        pISndDriver->eax_property_set->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, &data,
+        pISndDriver->GetEaxPropertySet()->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, &data,
             sizeof(long));
         break;
     case DSPROPERTY_EAXLISTENER_ENVIRONMENTSIZE:
@@ -146,12 +147,12 @@ LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int property, uint value)
     case DSPROPERTY_EAXLISTENER_HFREFERENCE:
     case DSPROPERTY_EAXLISTENER_LFREFERENCE:
     case DSPROPERTY_EAXLISTENER_ROOMROLLOFFFACTOR:
-        pISndDriver->eax_property_set->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, &data,
+        pISndDriver->GetEaxPropertySet()->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, &data,
             sizeof(float));
         break;
     case DSPROPERTY_EAXLISTENER_REFLECTIONSPAN:
     case DSPROPERTY_EAXLISTENER_REVERBPAN:
-        pISndDriver->eax_property_set->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, (void *)value,
+        pISndDriver->GetEaxPropertySet()->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, (void *)value,
             sizeof(EAXVECTOR));
         break;
     }
@@ -162,9 +163,9 @@ LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int property, uint value)
 // FUNCTION: LS3DF11 0x100780c0
 LS3D_RESULT ISND_3Dlistener::SetEAX3Property(uint property, void *data, uint size)
 {
-    if (!pISndDriver->eax_property_set || !(pISndDriver->create_flags & ISNDINIT_EAX30))
+    if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
         return I3DERR_UNSUPPORTED;
-    pISndDriver->eax_property_set->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, data, size);
+    pISndDriver->GetEaxPropertySet()->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, data, size);
     return I3D_OK;
 }
 
@@ -172,9 +173,9 @@ LS3D_RESULT ISND_3Dlistener::SetEAX3Property(uint property, void *data, uint siz
 // FUNCTION: LS3DF11 0x10078110
 LS3D_RESULT ISND_3Dlistener::GetEAX3Property(uint property, void *data, uint size, uint *returned)
 {
-    if (!pISndDriver->eax_property_set || !(pISndDriver->create_flags & ISNDINIT_EAX30))
+    if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
         return I3DERR_UNSUPPORTED;
-    pISndDriver->eax_property_set->Get(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, data, size,
+    pISndDriver->GetEaxPropertySet()->Get(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, data, size,
         (ULONG *)returned);
     return I3D_OK;
 }
@@ -183,5 +184,5 @@ LS3D_RESULT ISND_3Dlistener::GetEAX3Property(uint property, void *data, uint siz
 // FUNCTION: LS3DF11 0x10078160
 LS3D_RESULT ISND_3Dlistener::CommitDeferredSettings()
 {
-    return SUCCEEDED(pISndDriver->ds_listener8->CommitDeferredSettings()) ? I3D_OK : I3DERR_GENERIC;
+    return SUCCEEDED(pISndDriver->GetDSListener()->CommitDeferredSettings()) ? I3D_OK : I3DERR_GENERIC;
 }

@@ -964,7 +964,7 @@ void C_actor::InternalPlacementReset()
         return;
     saved_pos = frame->GetPos();
     saved_rot = frame->GetRot();
-    saved_parent = frame->m_pParent;
+    saved_parent = frame->GetParent();
 }
 
 // GameDone's placement, without its frame turned on first and its pointer to the actor kept
@@ -999,9 +999,9 @@ void C_actor::GameInit()
     if (frame)
     {
         // A car anywhere but in a sector goes into the primary sector, a metre higher
-        if (type == ACTOR_CAR && frame->m_pParent && frame->m_pParent->GetType() != FRAME_SECTOR)
+        if (type == ACTOR_CAR && frame->GetParent() && frame->GetParent()->GetType() != FRAME_SECTOR)
         {
-            frame->LinkTo(act_mission->scene->primary_sector, I3DLINK_UPDMATRIX);
+            frame->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
             act_mission->scene->SetFrameSectorPos(frame, frame->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
         }
         I3D_frame *frm = frame;
@@ -1023,21 +1023,21 @@ void C_actor::GameInit()
         saved_pos = frame->GetPos();
         saved_rot = frame->GetRot();
         frm = frame;
-        saved_parent = frm->m_pParent;
+        saved_parent = frm->GetParent();
         // The actors but the plain ones and the shots: one in a sector is put in the sector of its position, a model
         // under another frame is linked to the sector above it
-        if (type != ACTOR_ACTOR && type != ACTOR_ACTOR_SHOT && frm->m_pParent &&
-            frm->m_pParent->GetType() == FRAME_SECTOR)
+        if (type != ACTOR_ACTOR && type != ACTOR_ACTOR_SHOT && frm->GetParent() &&
+            frm->GetParent()->GetType() == FRAME_SECTOR)
         {
             I3D_scene *scene = act_mission->scene;
             scene->SetFrameSectorPos(frm, frm->GetWorldPos());
         }
         if (type != ACTOR_ACTOR && type != ACTOR_ACTOR_SHOT && frame->GetType() == FRAME_MODEL)
         {
-            I3D_frame *sector = frame->m_pParent;
+            I3D_frame *sector = frame->GetParent();
             while (sector && sector->GetType() != FRAME_SECTOR)
-                sector = sector->m_pParent;
-            if (sector && sector != frame->m_pParent)
+                sector = sector->GetParent();
+            if (sector && sector != frame->GetParent())
             {
                 frame->LinkTo(sector, I3DLINK_UPDMATRIX);
                 frame->Update();

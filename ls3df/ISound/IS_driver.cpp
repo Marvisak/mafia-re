@@ -7,6 +7,14 @@
 #include "I3D/I3D.h"
 #include "ISound/eax.h"
 
+// DirectSound's voice manager property set (DSPROPSETID_VoiceManager; the DirectX 8 SDKs' headers don't declare it).
+// Nothing reads it: the original has these 16 bytes of initialized data ahead of the file's first literal, so it is
+// a global of the file's own, neither const nor static. The file is a guess: IS_3Dsound.cpp, which has no
+// initialized data of its own, would give the same bytes.
+// GLOBAL: LS3DF 0x100ab35c
+// GLOBAL: LS3DF11 0x100a847c
+GUID DSPROPSETID_VoiceManager = { 0x62a69bae, 0xdf9d, 0x11d1, { 0x99, 0xa6, 0x00, 0xc0, 0x4f, 0xc9, 0x9d, 0x46 } };
+
 // Zero-initialized globals follow the ones VC6's hash places (the zero vector), in declaration order
 
 // GLOBAL: LS3DF 0x101c62dc
@@ -115,8 +123,8 @@ LS3D_RESULT ISND_driver::SetVolume(float vol)
     if (ISndIsInit && !IsAbsMrgZero(vol - volume)) {
         // windows.h's macros: VC6 threads their repeated arguments, which puts the 1.0 before the 0.0 block
         volume = max(min(vol, 1.0f), 0.0f);
-        for (int i = pI3DDriver->sounds.size(); i--; ) {
-            I3D_sound *sound = pI3DDriver->sounds[i];
+        for (int i = pI3DDriver->GetSounds().size(); i--; ) {
+            I3D_sound *sound = pI3DDriver->GetSounds()[i];
             if (sound->IsPlaying(false))
                 sound->snd_flags |= SOUNDF_VOLUME;
         }
@@ -221,8 +229,8 @@ int ISND_driver::InitEAX()
             format.nChannels = 1;
             format.nSamplesPerSec = 22050;
             format.wBitsPerSample = 16;
-            format.nBlockAlign = 2;
-            format.nAvgBytesPerSec = 44100;
+            format.nBlockAlign = format.wBitsPerSample / 8 * format.nChannels;
+            format.nAvgBytesPerSec = format.nBlockAlign * format.nSamplesPerSec;
             DSBUFFERDESC desc;
             memset(&desc, 0, sizeof(desc));
             desc.dwSize = sizeof(desc);
@@ -328,7 +336,8 @@ bool ISND_driver::InitDSound(void *hwnd, int mix_freq, int num_chan, int bps, ui
         return false;
 
     if (eax_property_set && (create_flags & ISNDINIT_EAX30)) {
-        // EAX 3.0's generic preset without the room. VC6 stores these in statement order, and this is the original's.
+        // The values of EAX 3.0's generic preset with the environment undefined and the room effect off. VC6 stores
+        // these in statement order, so this is the original's.
         EAXLISTENERPROPERTIES props;
         props.ulEnvironment = EAX_ENVIRONMENT_UNDEFINED;
         props.ulFlags = EAXLISTENERFLAGS_DEFAULT;

@@ -586,7 +586,7 @@ void G_LoadSaveClass::SaveGameLoad()
                     {
                         I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                         model_cache.Open(model, actor_head.model, 0, NULL, NULL, NULL);
-                        model->LinkTo(act_mission->GetScene()->primary_sector, 0);
+                        model->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
                         act_mission->GetScene()->AddFrame(model);
                         model->Release();
                         model->SetName(actor_head.name);

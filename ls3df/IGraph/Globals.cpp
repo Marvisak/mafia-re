@@ -23,7 +23,7 @@
 // GLOBAL: LS3DF11 0x101c2148
 static char log_name[256];
 
-// QueryPerformanceFrequency's ticks per 1/16 of a microsecond, for the engine's timer
+// QueryPerformanceFrequency's ticks per 16 microseconds (BreBre sets it, nothing reads it)
 // GLOBAL: LS3DF 0x101c51a0
 // GLOBAL: LS3DF11 0x101c22a0
 ulong timer_frequency;
@@ -65,7 +65,7 @@ public:
         dbgPrintf("LS3D Engine V3.93.4\t\t\t%s    GetVer:%d\n", "Feb  4 2003", ENGINE_VERSION);
 #endif
         QueryPerformanceFrequency((LARGE_INTEGER *)&timer_frequency);
-        timer_frequency = (timer_frequency << 4) / 1000000;
+        timer_frequency = (timer_frequency << 4) / 1000000;      // `* 16` compiles to other code
         if (!timer_frequency)
             timer_frequency = 1;
         pGlobalIGraph = new IGraph;
@@ -178,8 +178,6 @@ const char *__cdecl I3DGetResultMessage(LS3D_RESULT result)
     case I3DERR_LIMITEXCEEDED:
         return "Some limit of engine is exceeded";
     }
-    // GLOBAL: LS3DF 0x101c5148
-    // GLOBAL: LS3DF11 0x101c2248
     static char str[64];
     sprintf(str, "Unknown result:0x%x", result);
     return str;
@@ -270,8 +268,6 @@ I3D_bbox UnitBBox(S_vector(-1.0f, -1.0f, -1.0f), S_vector(1.0f, 1.0f, 1.0f));
 // FUNCTION: LS3DF11 0x10068c90
 const S_vector *BBoxVertices(const I3D_bbox &bbox)
 {
-    // GLOBAL: LS3DF 0x101c5230
-    // GLOBAL: LS3DF11 0x101c2330
     static S_vector v[8];
     S_vector *p = v;
     for (int i = 0; i < 2; i++) {

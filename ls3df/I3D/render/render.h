@@ -6,42 +6,8 @@
 // the budget doesn't inline them the calls go to the copies the linker kept (in the billboard file's code).
 // They are inline functions because the original's I3D_object::m_RenderFGroup inlines SetBlendState and
 // SetVertexFormat in its first calls and calls them in later ones. Written out instead, our build inlined the
-// multipass helpers the original calls.
+// multipass helpers the original calls. SetBlendState is in I3D.h, with the three its copy comes between.
 #include "I3D/I3D.h"
-
-// Its assert is Insanity3D's, the default of SetupBlendInternal's switch (I3D.h has the helpers' asserts)
-// FUNCTION: LS3DF 0x1000ab40
-// FUNCTION: LS3DF11 0x1000a7d0
-inline void SetBlendState(uint state)
-{
-    if (m_CurrBlendState == state)
-        return;
-    m_CurrBlendState = state;
-    switch (state) {
-    case BLENDSTATE_ALPHA:
-        m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-        m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-        break;
-    case BLENDSTATE_ADD_ALPHA:
-        m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-        m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-        break;
-    case BLENDSTATE_ADD:
-        m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-        m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-        break;
-    case BLENDSTATE_MODULATE:
-        m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-        m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
-        break;
-    case BLENDSTATE_MODULATE2X:
-        m_pD3DDevice8->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-        m_pD3DDevice8->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
-        break;
-    default:
-        assert(0);
-    }
-}
 
 // FUNCTION: LS3DF 0x1000ae50
 // FUNCTION: LS3DF11 0x1000aae0

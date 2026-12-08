@@ -215,7 +215,7 @@ bool C_Vehicle::PrepareDeformZone()
             return false;
         if (zone.mesh->Duplicate(deform_zones[i].mesh))
             return false;
-        for (int lod = zone.mesh->num_lods - 1; lod > 1; lod--)
+        for (int lod = zone.mesh->NumLODs() - 1; lod > 1; lod--)
             zone.mesh->SetLOD(NULL, lod);
         if (deform_zones[i].type == DEFZONE_GLASS)
         {

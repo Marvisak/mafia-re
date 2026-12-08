@@ -102,7 +102,7 @@ LS3D_RESULT I3D_area::LinkTo(I3D_frame *frame, uint flags)
                 if (f->GetType() == FRAME_SECTOR)
                     scn = ((I3D_sector *)f)->scene;
                 else
-                    f = f->m_pParent;
+                    f = f->GetParent();
             }
         }
         AddToRemoveFromSceneRing(scn);

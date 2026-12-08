@@ -4865,7 +4865,7 @@ void G_IndicatorsClass::SetCameraFOV(I3D_camera *cam, float fov)
 void G_IndicatorsClass::ParheliaSetCenter(bool center)
 {
     parhelia_center = center;
-    I3D_camera *cam = act_mission->GetScene()->current_camera;
+    I3D_camera *cam = act_mission->GetScene()->GetActiveCamera();
     if (center)
     {
         switch (parheliaIndex)

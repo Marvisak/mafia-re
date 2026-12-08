@@ -9,6 +9,7 @@ I3D_visual::I3D_visual()
 {
     m_Type = FRAME_VISUAL;
     inv_matrix.Identity();
+    // The centers are assigned a temporary (Zero() gives other code)
     vis_bound.bbox.Invalidate();
     vis_bound.bsphere.pos = S_vector(0.0f, 0.0f, 0.0f);
     vis_bound.bsphere.radius = 0.0f;
@@ -73,7 +74,7 @@ SHADOW_MODE I3D_visual::GetShadowMode() const
 {
     if (vis_flags & VISF_SHADOW_2)
         return SHADOW_MODE_2;
-    return (SHADOW_MODE)((vis_flags & VISF_SHADOW) != 0);
+    return vis_flags & VISF_SHADOW ? SHADOW_MODE_1 : SHADOW_MODE_0;
 }
 
 // FUNCTION: LS3DF 0x1005a480
@@ -99,7 +100,7 @@ SHADOW_MODE I3D_visual::GetProjectorMode() const
 {
     if (vis_flags & VISF_PROJECTOR_2)
         return SHADOW_MODE_2;
-    return (SHADOW_MODE)((vis_flags & VISF_PROJECTOR) != 0);
+    return vis_flags & VISF_PROJECTOR ? SHADOW_MODE_1 : SHADOW_MODE_0;
 }
 
 // FUNCTION: LS3DF 0x1005a4f0

@@ -1601,7 +1601,7 @@ inline void C_game::TickEffects(uint time)
     {
         if (sound_play[i].sound->IsPlaying(false))
         {
-            if (!sound_play[i].sound->loop)
+            if (!sound_play[i].sound->GetLoop())
             {
                 if (sound_play[i].time > sound_play[i].sound->GetCurrTime())
                     goto stopped;
@@ -3052,7 +3052,7 @@ void C_game::TickShoot(uint time)
                             d.Normalize();
                             S_vector pos = old_pos + d * col.dist;
                             pos += col.normal * .02f;
-                            holes[num_holes]->LinkTo(act_mission->scene->primary_sector, 0);
+                            holes[num_holes]->LinkTo(act_mission->scene->GetPrimarySector(), 0);
                             holes[num_holes]->SetPos(pos);
                             holes[num_holes]->SetDir(col.normal, 0.0f);
                             holes[num_holes]->Update();
@@ -3535,7 +3535,7 @@ int C_game::Play3DSound(I3D_frame *frm, const char *name, I3D_SOUNDTYPE type, S_
         return -1;
     }
     snd->SetPos(pos);
-    snd->LinkTo(frm ? frm : act_mission->GetScene()->primary_sector, 0);
+    snd->LinkTo(frm ? frm : act_mission->GetScene()->GetPrimarySector(), 0);
     snd->SetSoundType(type);
     snd->SetRange(near_range, far_range, .4f, .3f);
     snd->SetCone(PI * 2, PI * 2);
@@ -3807,7 +3807,7 @@ I3DENUMRET __stdcall C_game::S_hlp::cbFindSemaphores(I3D_frame *frm, uint user)
 void C_game::LoadSemaphores()
 {
     semaphores.clear();
-    act_mission->scene->primary_sector->EnumFrames(S_hlp::cbFindSemaphores, (uint)&semaphores, ENUMF_MODEL, NULL);
+    act_mission->scene->GetPrimarySector()->EnumFrames(S_hlp::cbFindSemaphores, (uint)&semaphores, ENUMF_MODEL, NULL);
 }
 
 // The lights all on again (PS2 name)
@@ -3846,7 +3846,7 @@ void C_game::TickSemaphores()
 void C_game::LoadCityMusicAreas()
 {
     city_music_areas.clear();
-    act_mission->scene->primary_sector->EnumFrames(S_hlp::cbCityMusic, (uint)&city_music_areas, ENUMF_AREA,
+    act_mission->scene->GetPrimarySector()->EnumFrames(S_hlp::cbCityMusic, (uint)&city_music_areas, ENUMF_AREA,
         NULL);
 }
 
@@ -4020,7 +4020,7 @@ void C_game::LoadDiffData(const char *name)
                 buf[len] = 0;
                 I3D_frame *parent = act_mission->GetScene()->FindFrame(buf, ENUMF_ALL);
                 if (!parent)
-                    parent = act_mission->GetScene()->primary_sector;
+                    parent = act_mission->GetScene()->GetPrimarySector();
                 frm->LinkTo(parent, 0);
                 switch (frm->GetType())
                 {
@@ -6167,9 +6167,9 @@ void C_game::IShowFade(int id, float from, float to, int time)
 void C_game::LoadRoadBlocks()
 {
     road_blocks.clear();
-    act_mission->scene->primary_sector->EnumFrames(S_hlp::cbRoadBlock, (uint)&road_blocks, ENUMF_WILDMASK | ENUMF_DUMMY,
+    act_mission->scene->GetPrimarySector()->EnumFrames(S_hlp::cbRoadBlock, (uint)&road_blocks,
         // STRING: GAME 0x6377c0
-        "ROADBLOCK*");
+        ENUMF_WILDMASK | ENUMF_DUMMY, "ROADBLOCK*");
 }
 
 // A road block at the roads' node nearest to the dummy, where there is one
@@ -6189,7 +6189,7 @@ I3DENUMRET __stdcall C_game::S_hlp::cbRoadBlock(I3D_frame *frm, uint user)
 void C_game::LoadTaxiPoints()
 {
     taxi_points.clear();
-    act_mission->scene->primary_sector->EnumFrames(S_hlp::cbFindTaxiPoints, (uint)&taxi_points,
+    act_mission->scene->GetPrimarySector()->EnumFrames(S_hlp::cbFindTaxiPoints, (uint)&taxi_points,
         ENUMF_WILDMASK | ENUMF_DUMMY,
         // STRING: GAME 0x6377cc
         "taxi_point*");
@@ -6237,7 +6237,7 @@ void C_game::DelSemaphore(I3D_frame *frm)
 void C_game::LoadTelephones()
 {
     telephones.clear();
-    act_mission->scene->primary_sector->EnumFrames(S_hlp::cbTelephones, (uint)&telephones, ENUMF_MODEL, NULL);
+    act_mission->scene->GetPrimarySector()->EnumFrames(S_hlp::cbTelephones, (uint)&telephones, ENUMF_MODEL, NULL);
     if (!base_cache.IsOpen())
         return;
     ushort alarm = 0xffff, box = 0xffff;
@@ -6590,9 +6590,9 @@ void C_game::S_hlp::cbPauseSounds(I3D_frame *frm, std::vector<S_stop_sounds> &li
             S_stop_sounds s;
             s.sound = (I3D_sound *)child;
             s.time = s.sound->GetCurrTime();
-            s.volume = s.sound->volume;
-            s.volume_out = s.sound->volume_out;
-            s.loop = s.sound->loop;
+            s.volume = s.sound->GetVolume();
+            s.volume_out = s.sound->GetOutVol();
+            s.loop = s.sound->GetLoop();
             s.sound->SetOn(false, true);
             list.push_back(s);
         }
@@ -6832,7 +6832,7 @@ bool C_game::DelCreatedFrameToVector(I3D_frame *frm)
 void C_game::LoadScreamAreas()
 {
     scream_areas.clear();
-    act_mission->scene->primary_sector->EnumFrames(S_hlp::cbScreamArea, (uint)&scream_areas, ENUMF_AREA, NULL);
+    act_mission->scene->GetPrimarySector()->EnumFrames(S_hlp::cbScreamArea, (uint)&scream_areas, ENUMF_AREA, NULL);
 }
 
 // The areas named enm_scrm_ and more, each with the hexadecimal number in its name's parentheses, 0 without one

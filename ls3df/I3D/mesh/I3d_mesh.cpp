@@ -116,7 +116,8 @@ LS3D_RESULT I3D_face_group::DetachMaterial()
     return I3D_OK;
 }
 
-// Inline: the scalar deleting destructor that a next face group needs has its code
+// Inline, so that the object has no copy of its own: the original's code is only in the scalar deleting destructor
+// that deleting the next face group needs
 inline I3D_face_group::~I3D_face_group()
 {
     if (material)
@@ -286,7 +287,7 @@ LS3D_RESULT I3D_mesh_level::Duplicate(I3D_mesh_level *level)
     LS3D_RESULT r = SetVertexMesh(level->LockVertices(0), level->num_vertices);
     if (r < 0)
         return r;
-    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->next) {
+    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNext()) {
         I3D_face_group *fg1 = new I3D_face_group;
         r = fg1->Duplicate(fg);
         if (r < 0) {
@@ -309,7 +310,7 @@ I3D_face_group *I3D_mesh_level::GetFGroup(int index)
     }
     I3D_face_group *fg = fgroups;
     while (index-- > 0)
-        fg = fg->next;
+        fg = fg->GetNext();
     return fg;
 }
 
@@ -318,8 +319,8 @@ I3D_face_group *I3D_mesh_level::GetFGroup(int index)
 int I3D_mesh_level::NumFaces() const
 {
     int num = 0;
-    for (I3D_face_group *fg = fgroups; fg; fg = fg->next)
-        num += fg->num_faces;
+    for (I3D_face_group *fg = fgroups; fg; fg = fg->GetNext())
+        num += fg->NumFaces();
     return num;
 }
 
@@ -342,16 +343,16 @@ void I3D_mesh_level::AddFGroup(I3D_face_group *fg, bool last)
 {
     if (!fg)
         return;
-    if (fg->material) {
-        if (fg->material->flags & MATF_TEXTURE)
+    if (fg->GetMaterial()) {
+        if (fg->GetMaterial()->flags & MATF_TEXTURE)
             mesh_flags |= MESHF_TEXTURE;
-        if (fg->material->flags & MATF_KEEP_DIFFUSE)
+        if (fg->GetMaterial()->flags & MATF_KEEP_DIFFUSE)
             mesh_flags |= MESHF_KEEP_DIFFUSE;
-        if (fg->material->flags & MATF_ENVMAP) {
+        if (fg->GetMaterial()->flags & MATF_ENVMAP) {
             mesh_flags |= MESHF_ENVMAP;
             mesh_flags = (mesh_flags & ~MESHF_ENVMAP_MODE) |
-                ((fg->material->flags >> MATF_ENVMAP_MODE_SHIFT) & MESHF_ENVMAP_MODE);
-            env_scale = (float)(sqrt(2.0) * 2) / (fg->material->flags & MATF_ENVMAP_SCALE);
+                ((fg->GetMaterial()->flags >> MATF_ENVMAP_MODE_SHIFT) & MESHF_ENVMAP_MODE);
+            env_scale = (float)(sqrt(2.0) * 2) / (fg->GetMaterial()->flags & MATF_ENVMAP_SCALE);
         }
     }
     if (!fgroups) {
@@ -363,10 +364,11 @@ void I3D_mesh_level::AddFGroup(I3D_face_group *fg, bool last)
     num_fgroups++;
     // A range test: above MATF_TWO_SIDED means MATF_CKEY_ALPHA, MATF_TXT_ALPHA or MATF_ADD_MODE, or two-sided with any
     // lower bit (the environment scale is 1 by default). Those and the translucent ones go to the end.
-    if (fg->material && (fg->material->flags > MATF_TWO_SIDED || fg->material->alpha < 1.0) || last) {
+    if (fg->GetMaterial() && (fg->GetMaterial()->flags > MATF_TWO_SIDED || fg->GetMaterial()->GetAlpha() < 1.0) ||
+        last) {
         I3D_face_group *p = fgroups;
-        while (p->next)
-            p = p->next;
+        while (p->GetNext())
+            p = p->GetNext();
         p->next = fg;
         fg->next = NULL;
     } else {
@@ -423,6 +425,7 @@ void I3D_mesh_object::UpdateBoundVolume()
     for (int i = num_lods - 1; i >= 0; i--) {
         I3D_mesh_level *level = levels[i];
         if (level && level->bbox.IsValid()) {
+            // Two Absorbs compare in another order
             if (bvol.bbox.min.x > level->bbox.min.x)
                 bvol.bbox.min.x = level->bbox.min.x;
             if (bvol.bbox.max.x < level->bbox.max.x)
@@ -510,7 +513,7 @@ LS3D_RESULT I3D_mesh_object::DetachMaterials()
 {
     for (int i = 0; i < I3D_MAX_LODS; i++) {
         if (levels[i]) {
-            for (I3D_face_group *fg = levels[i]->fgroups; fg; fg = fg->next) {
+            for (I3D_face_group *fg = levels[i]->fgroups; fg; fg = fg->GetNext()) {
                 LS3D_RESULT r = fg->DetachMaterial();
                 if (r < 0)
                     return r;

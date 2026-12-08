@@ -14,7 +14,7 @@
 // FUNCTION: LS3DF11 0x100333d0
 morphBase::morphBase()
 {
-    m_Flags = MORPHF_DIRTY | MORPHF_UNKNOWN_4;
+    m_Flags = MORPHF_DIRTY | MORPHF_NO_IMAGE;
     m_numLevels = 0;
     m_numRegions = 0;
     m_pWeights = NULL;
@@ -369,7 +369,7 @@ LS3D_RESULT I3D_morph::Duplicate(I3D_frame *frame)
     else
         vis_flags &= ~VISF_WBOUND_VALID;
     I3D_frame::Duplicate(frame);
-    m_Flags &= ~(MORPHF_LOADED | MORPHF_UNKNOWN_4);
+    m_Flags &= ~(MORPHF_LOADED | MORPHF_NO_IMAGE);
     if (frame->GetType() != FRAME_VISUAL) {
         if (frame->GetType() == FRAME_EMITOR) {
             memset(lods, 0, sizeof(lods));
@@ -449,14 +449,14 @@ void I3D_morph::m_AddFGroups()
     if (!mesh)
         return;
     if (vis_flags & VISF_PROXY) {
-        I3D_visual *vis = (I3D_visual *)m_UserData;
-        I3D_frame *frm = vis->m_pParent;
+        I3D_visual *vis = (I3D_visual *)GetData();
+        I3D_frame *frm = vis->GetParent();
         while (true) {
             if (!frm) {
                 AddFGHlpStruct.sector = pCurrentScene->primary_sector;
                 break;
             }
-            if (frm->m_Type == FRAME_SECTOR) {
+            if (frm->GetType() == FRAME_SECTOR) {
                 AddFGHlpStruct.sector = (I3D_sector *)frm;
                 break;
             }
@@ -501,10 +501,10 @@ void I3D_morph::m_AddFGroups()
         l->light_key = (uint)-1;
     }
 
-    if (lod_index == mesh->num_lods - 1 && level->lod_dist > 0.0f) {
+    if (lod_index == mesh->NumLODs() - 1 && level->lod_dist > 0.0f) {
         float f = level->lod_dist * 0.5f;
-        if (mesh->num_lods > 1)
-            f += mesh->levels[lod_index - 1]->lod_dist;
+        if (mesh->NumLODs() > 1)
+            f += mesh->levels[lod_index - 1]->lod_dist;   // without the * 0.5f of I3D_object's, as the original
         float s = RSLodQuality * m_WorldScale;
         float d = 1.0f - (dist_2 / (s * s) - f) / (level->lod_dist - f);
         if (d > 1.0f)
@@ -615,11 +615,13 @@ void I3D_morph::m_AddFGroups()
             if (!lv)
                 lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
             if (level->GetFlags() & MESHF_ENVMAP)
-                FogProcess((uchar *)&((TLVERTEX *)lv)->specular + 3, &((TLVERTEX *)lv)->z, sizeof(TLVERTEX2), num_verts,
-                    AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & HWCAPS_SINGLEPASS));
+                FogProcess((uchar *)&((TLVERTEX2 *)lv)->specular + 3, &((TLVERTEX2 *)lv)->z, sizeof(TLVERTEX2),
+                    num_verts, AddFGHlpStruct.sector->fog_light,
+                    m_HardwareCaps & HWCAPS_SINGLEPASS ? FOGPROC_FACTOR : FOGPROC_ALPHA);
             else
                 FogProcess((uchar *)&((TLVERTEX *)lv)->specular + 3, &((TLVERTEX *)lv)->z, sizeof(TLVERTEX), num_verts,
-                    AddFGHlpStruct.sector->fog_light, !(m_HardwareCaps & HWCAPS_SINGLEPASS));
+                    AddFGHlpStruct.sector->fog_light,
+                    m_HardwareCaps & HWCAPS_SINGLEPASS ? FOGPROC_FACTOR : FOGPROC_ALPHA);
         }
     }
 
@@ -627,7 +629,7 @@ void I3D_morph::m_AddFGroups()
     h.clip = m_FrmFlags & FRMFLAGS_CLIP;
     h.sector = AddFGHlpStruct.sector;
     h.vis = this;
-    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->next) {
+    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNext()) {
         I3D_material *mat = fg->GetMaterial();
         h.fg = fg;
         if (mat && mat->flags & MATF_TEXTURE)
@@ -638,10 +640,10 @@ void I3D_morph::m_AddFGroups()
             h.env_texture = mat->GetEnvTexture();
         else
             h.env_texture = NULL;
-        if (!mat || !h.texture && mat->alpha * fade * transparency >= 1.0f) {
+        if (!mat || !h.texture && mat->GetAlpha() * fade * transparency >= 1.0f) {
             h.sort_value = 0;
             AddFGHlpStruct.num_opaque++;
-        } else if (mat->flags & (MATF_TXT_ALPHA | MATF_ADD_MODE) || mat->alpha * fade * transparency < 1.0f) {
+        } else if (mat->flags & (MATF_TXT_ALPHA | MATF_ADD_MODE) || mat->GetAlpha() * fade * transparency < 1.0f) {
             h.sort_value = (FloatToInt(sort_dist) & PRIM_SORT_DIST_MASK) | PRIM_SORT_ALPHA;
             AddFGHlpStruct.num_transparent++;
         } else {
@@ -740,7 +742,7 @@ morph_region::~morph_region()
 // FUNCTION: LS3DF11 0x100354b0
 void I3D_morph::LoadImage()
 {
-    m_Flags &= ~MORPHF_UNKNOWN_4;
+    m_Flags &= ~MORPHF_NO_IMAGE;
     I3D_object::LoadImage();
     LoadImageB();
     if (m_pMorphDef)

@@ -1678,7 +1678,7 @@ void C_Vehicle::SoundInit(char *name, I3D_sound **snd, uint flags, float a, floa
     {
         if (*snd)
         {
-            ISND_source *src = (*snd)->snd_src;
+            ISND_source *src = (*snd)->GetSoundSource();
             strcpy(old_name, src ? src->GetFileName() : "");
             if (!strcmp(name, old_name))
                 return;
@@ -1698,7 +1698,7 @@ void C_Vehicle::SoundInit(char *name, I3D_sound **snd, uint flags, float a, floa
             {
                 (*snd)->SetSoundType(I3DSOUND_AMBIENT);
                 (*snd)->SetCone(0.0f, 0.0f);
-                (*snd)->LinkTo(scene->primary_sector, 0);
+                (*snd)->LinkTo(scene->GetPrimarySector(), 0);
             }
             else
             {
@@ -1734,7 +1734,7 @@ void C_Vehicle::SoundInit(char *name, I3D_sound **snd, uint flags, float a, floa
             {
                 (*snd)->SetSoundType(I3DSOUND_AMBIENT);
                 (*snd)->SetCone(0.0f, 0.0f);
-                (*snd)->LinkTo(scene->primary_sector, 0);
+                (*snd)->LinkTo(scene->GetPrimarySector(), 0);
             }
             else
             {

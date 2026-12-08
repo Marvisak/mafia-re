@@ -77,6 +77,13 @@ void LoadProgress(float p)
     }
 }
 
+// The callback's progress report: the value and CBM_PROGRESS' second parameter
+#define LOAD_REPORT(value, step)                                                                                      \
+    if (LoadCBflags & I3DLOAD_PROGRESS) {                                                                             \
+        progress = value;                                                                                             \
+        pLoadCallback(CBM_PROGRESS, *(uint *)&progress, step, LoadCbContext);                                         \
+    }
+
 #define LOAD_DEADLOCK_TIME 4000         // ms a loader waits for another load to end (the name is a guess)
 
 // Loads a .4ds file into root, a model or a scene's primary sector: the frames without a parent are linked to root, and
@@ -106,10 +113,7 @@ LS3D_RESULT LoadHierarchy(const char *file_name, uint flags, I3D_LOAD_CB_PROC *c
     if (!cb)
         LoadCBflags &= I3DLOAD_LOG;
     lastProgress = 0.0f;
-    if (LoadCBflags & I3DLOAD_PROGRESS) {
-        progress = 0.0f;
-        pLoadCallback(CBM_PROGRESS, *(uint *)&progress, LOAD_PROGRESS_BEGIN, LoadCbContext);
-    }
+    LOAD_REPORT(0.0f, LOAD_PROGRESS_BEGIN)
     LoadAnimCount = 0;
     LoadFramu = 0;
     // The name cut at 269 characters, which leaves room for the extension
@@ -125,10 +129,7 @@ LS3D_RESULT LoadHierarchy(const char *file_name, uint flags, I3D_LOAD_CB_PROC *c
     }
     if (i <= 0 || !strcmpi(ext, ".4ds") || *ext == '\\') {
         dbgPrintf("!! Bad file name: %s  load.cpp  ?::Open()", file_name);
-        if (LoadCBflags & I3DLOAD_PROGRESS) {
-            progress = 1.0f;
-            pLoadCallback(CBM_PROGRESS, *(uint *)&progress, LOAD_PROGRESS_END, LoadCbContext);
-        }
+        LOAD_REPORT(1.0f, LOAD_PROGRESS_END)
         loading = false;
         return I3DERR_INVALIDPARAMS;
     }
@@ -137,9 +138,9 @@ LS3D_RESULT LoadHierarchy(const char *file_name, uint flags, I3D_LOAD_CB_PROC *c
     LS3D_RESULT r = LoadImage(name, NULL);
     m_DisableSleeping = false;
     I3D_frame **frm = LoadFramy;
-    if (root->m_Type == FRAME_MODEL) {
+    if (root->GetType() == FRAME_MODEL) {
         while (LoadFramu--) {
-            if (!(*frm)->m_pParent)
+            if (!(*frm)->GetParent())
                 (*frm)->LinkTo(root, 0);
             ((I3D_model *)root)->AddFrame(*frm);
             (*frm)->Release();
@@ -148,7 +149,7 @@ LS3D_RESULT LoadHierarchy(const char *file_name, uint flags, I3D_LOAD_CB_PROC *c
     } else {
         I3D_scene *scene = ((I3D_sector *)root)->scene;
         while (LoadFramu--) {
-            if (!(*frm)->m_pParent)
+            if (!(*frm)->GetParent())
                 (*frm)->LinkTo(root, 0);
             scene->AddFrame(*frm);
             (*frm)->Release();
@@ -169,10 +170,7 @@ LS3D_RESULT LoadHierarchy(const char *file_name, uint flags, I3D_LOAD_CB_PROC *c
         dbgPrintf("!! Bad file version load.cpp  ?::Open() %s", file_name);
     default:
     fail:
-        if (LoadCBflags & I3DLOAD_PROGRESS) {
-            progress = 1.0f;
-            pLoadCallback(CBM_PROGRESS, *(uint *)&progress, LOAD_PROGRESS_END, LoadCbContext);
-        }
+        LOAD_REPORT(1.0f, LOAD_PROGRESS_END)
         loading = false;
         return r;
     }
@@ -180,17 +178,14 @@ LS3D_RESULT LoadHierarchy(const char *file_name, uint flags, I3D_LOAD_CB_PROC *c
         I3D_animation_set *set = pI3DDriver->CreateAnimationSet();
         if (!set) {
             dbgPrintf(" !! Out of memory  load.cpp  ?::Open()  %s", file_name);
-            if (LoadCBflags & I3DLOAD_PROGRESS) {
-                progress = 1.0f;
-                pLoadCallback(CBM_PROGRESS, *(uint *)&progress, LOAD_PROGRESS_END, LoadCbContext);
-            }
+            LOAD_REPORT(1.0f, LOAD_PROGRESS_END)
             loading = false;
             return I3DERR_OUTOFMEM;
         }
         r = set->Open(file_name, flags, NULL, NULL);
         if (r == I3D_OK) {
-            set->options = I3DANIMOP_LOOP;
-            if (root->m_Type == FRAME_MODEL)
+            set->SetOptions(I3DANIMOP_LOOP);
+            if (root->GetType() == FRAME_MODEL)
                 ((I3D_model *)root)->SetAnimation(set, 0, 1.0f, 0);
             else
                 ((I3D_sector *)root)->scene->SetAnimation(set, 0, 1.0f, 0);
@@ -199,10 +194,7 @@ LS3D_RESULT LoadHierarchy(const char *file_name, uint flags, I3D_LOAD_CB_PROC *c
     }
     root->m_FrmFlags = (root->m_FrmFlags & ~FRMFLAGS_HR_BOUND_W_VALID) | FRMFLAGS_UPDATE;
     root->Update();
-    if (LoadCBflags & I3DLOAD_PROGRESS) {
-        progress = 1.0f;
-        pLoadCallback(CBM_PROGRESS, *(uint *)&progress, LOAD_PROGRESS_END, LoadCbContext);
-    }
+    LOAD_REPORT(1.0f, LOAD_PROGRESS_END)
     loading = false;
     return r;
 }

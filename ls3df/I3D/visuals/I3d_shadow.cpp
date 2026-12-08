@@ -13,9 +13,9 @@
 // - SetTo keeps the vertex base in memory (add [esp + 0x10], eax), where the original loads it into edi after the
 //   vertex copy and stores it with the loop's counters.
 // - UpdateLight: the spot light's squares and its dot product are scheduled differently on the FPU (the original
-//   stores d.z and sums y, z, x). Its frame (0xd0 bytes, so sorted) is the original's since SetNormalized's
-//   reciprocal is one variable with the squares' sum (I3d_math.h).
-// - The visual's constructor finishes copying the zero vector later, so its stores of 1 take eax, not ecx.
+//   stores d.z and sums y, z, x), and the box's center adds its x and y in the original's other order. Its frame
+//   (0xd0 bytes, so sorted) is the original's since SetNormalized's reciprocal is one variable with the squares' sum
+//   (I3d_math.h).
 #include "I3D/I3D.h"
 #include "I3D/render/IBManager.h"
 #include "I3D/render/clipper.h"
@@ -144,7 +144,7 @@ static int SetToNumParts = 0;
 // GLOBAL: LS3DF11 0x101b2098
 static int SetToNumVerts = 0;
 
-static inline void FindParts(I3D_frame *frame);
+static void FindParts(I3D_frame *frame);
 
 // Takes the geometry's parts whose frames are found under frame: their vertices, and their faces with the indices
 // moved by the vertices before them. NULL leaves the scene. The vertices' 2D points aren't freed (the original's too).
@@ -159,7 +159,7 @@ void I3D_shadow::SetTo(I3D_frame *frame)
 {
     if (!frame && scene)
         scene->DeleteShadow(this);
-    if (visual && visual->m_pParent)
+    if (visual && visual->GetParent())
         visual->LinkTo(NULL, 0);
     S_shadow_frame *sf = frames;
     int i;
@@ -199,7 +199,7 @@ void I3D_shadow::SetTo(I3D_frame *frame)
         delete[] verts;
         verts = NULL;
         delete[] points;
-        verts = NULL;
+        verts = NULL; // not points (the original's too)
         delete[] faces;
         faces = NULL;
         delete[] frames;
@@ -239,10 +239,10 @@ void I3D_shadow::SetTo(I3D_frame *frame)
 
 // The frames under frame that are on and whose names (without the model's) are the parts', each for its first part of
 // the name. Recursive: SetTo has its first level inlined, the copy follows SetTo. Defined after SetTo, as its marker's
-// address is; VC6 inlines a static inline function defined after its caller too. The loop steps p before i.
+// address is; VC6 inlines a static function defined after its caller too. The loop steps p before i.
 // FUNCTION: LS3DF 0x10051260
 // FUNCTION: LS3DF11 0x1004f0e0
-static inline void FindParts(I3D_frame *frame)
+static void FindParts(I3D_frame *frame)
 {
     for (I3D_frame *frm = frame->m_pChild; frm; frm = frm->m_pNext) {
         if (!(frm->m_FrmFlags & FRMFLAGS_ON))
@@ -291,13 +291,13 @@ void I3D_shadow::UpdateV()
     while (true) {
         if (!frm)
             return;
-        if (frm->m_Type == FRAME_SECTOR) {
+        if (frm->GetType() == FRAME_SECTOR) {
             ((I3D_sector *)frm)->scene->AddShadow(this);
             shd_flags = 0;
             lights_count = -1;
             return;
         }
-        frm = frm->m_pParent;
+        frm = frm->GetParent();
     }
 }
 
@@ -433,7 +433,8 @@ void I3D_shadow::SetOrthogonal(bool b)
     shd_flags = 0;
 }
 
-// The powers of two from 4 up to 128 that hold the sizes. Both are computed from x (the original's too).
+// The powers of two from 4 up to 128 that hold the sizes. Both are computed from x (the original's too). The doubling
+// is a shift: `size *= 2` gives an add.
 // FUNCTION: LS3DF 0x10051a20
 // FUNCTION: LS3DF11 0x1004f8a0
 LS3D_RESULT I3D_shadow::SetTextureSize(int x, int y)
@@ -462,6 +463,7 @@ LS3D_RESULT I3D_shadow::SetTextureSize(int x, int y)
 // FUNCTION: LS3DF11 0x1004f930
 bool I3D_shadow::UpdateVertices()
 {
+    // Four tests: one || of them compiles to other code
     if (!def)
         return false;
     if (!verts)
@@ -514,7 +516,7 @@ bool I3D_shadow::UpdateLight()
     while (true) {
         if (!frm)
             break;
-        if (frm->m_Type == FRAME_SECTOR) {
+        if (frm->GetType() == FRAME_SECTOR) {
             if (sector != frm) {
                 sector = (I3D_sector *)frm;
                 lights_count = -1;
@@ -569,7 +571,7 @@ bool I3D_shadow::UpdateLight()
                     case I3DLIGHT_DIRECTIONAL:
                         f = (*lp)->color.x + (*lp)->color.y + (*lp)->color.z;
                         break;
-                    case I3DLIGHT_UNKNOWN_8: {
+                    case I3DLIGHT_LAYEREDFOG: {
                         S_vector d = (*lp)->GetWorldPos() - m_Matrix(3);
                         float dist_2 = d.x * d.x + d.y * d.y + d.z * d.z;
                         if ((*lp)->range_f_2 <= dist_2)
@@ -673,7 +675,7 @@ bool I3D_shadow::UpdateLight()
                 bbox.min.z = (dz > 0.0f ? max_texture_distance : -max_texture_distance) + z;
             visual->SetDir(light_dir, 0.0f);
             visual->SetScale(S_vector((bbox.max.x - bbox.min.x) * .5f, (bbox.max.y - bbox.min.y) * .5f, range));
-            S_vector pos((bbox.max.x + bbox.min.x) * .5f, (bbox.min.y + bbox.max.y) * .5f, bbox.min.z);
+            S_vector pos((bbox.min.x + bbox.max.x) * .5f, (bbox.min.y + bbox.max.y) * .5f, bbox.min.z);
             S_matrix m;
             m.SetDir3(light_dir, S_vector(0.0f, 1.0f, 0.0f));
             pos = pos.RotateByMatrix(m);
@@ -681,7 +683,7 @@ bool I3D_shadow::UpdateLight()
             visual->UpdateV();
             return shd_flags & SHDF_NONE ? false : true;
         }
-        frm = frm->m_pParent;
+        frm = frm->GetParent();
     }
     opacity = 0.0f;
     shd_flags |= SHDF_NONE | SHDF_LIGHT_VALID | SHDF_OPACITY_CHANGED | SHDF_DIR_CHANGED;
@@ -716,7 +718,8 @@ bool I3D_shadow::RenderTexture()
 
 // A shadow that is on, set to a frame that is on and near enough to the camera has its visual in the scene's omni
 // sector, once its vertices, light and texture are ready; otherwise the visual leaves it. The original has the failure
-// inline after the last step's test, which the earlier tests jump into.
+// inline after the last step's test, which the earlier tests jump into (an || of the steps and a copy of the failure
+// at each test both compile to other code).
 // FUNCTION: LS3DF 0x10052a90
 // FUNCTION: LS3DF11 0x10050910
 void I3D_shadow::Prepare()
@@ -724,13 +727,13 @@ void I3D_shadow::Prepare()
     if (!m_pParent) {
         if (scene)
             scene->DeleteShadow(this);
-        if (visual && visual->m_pParent)
+        if (visual && visual->GetParent())
             visual->LinkTo(NULL, 0);
         shd_flags = 0;
         return;
     }
     if (!(m_FrmFlags & FRMFLAGS_ON) || !(m_pParent->m_FrmFlags & FRMFLAGS_ON)) {
-        if (visual && visual->m_pParent)
+        if (visual && visual->GetParent())
             visual->LinkTo(NULL, 0);
         shd_flags = 0;
         return;
@@ -756,12 +759,12 @@ void I3D_shadow::Prepare()
         goto hide;
     if (!RenderTexture()) {
 hide:
-        if (visual && visual->m_pParent)
+        if (visual && visual->GetParent())
             visual->LinkTo(NULL, 0);
         shd_flags &= ~SHDF_RECEIVERS_VALID;
         return;
     }
-    if (!visual->m_pParent)
+    if (!visual->GetParent())
         visual->LinkTo(scene->omni_sector, 0);
 }
 
@@ -888,8 +891,8 @@ void ProcessShadows()
 // buffer managers' buffers, which keep them from frame to frame.
 // Shapes the original needs: the receivers read through (*rp) at each use, so GetRenderMatrix tests the flag again
 // after the branch on it, with the single meshes' matrix a local before the call; their lod index through
-// I3D_object::GetMeshLOD; the lift through I3DIntAsFloat; the buffer's failure jumping into the system memory one; the
-// two empty results as copies, joined for the flags.
+// I3D_object::GetMeshLOD; the lift through I3DIntAsFloat; the buffer's failure jumping into the system memory one (a
+// copy of it compiles to other code); the two empty results as copies, joined for the flags.
 // FUNCTION: LS3DF 0x10053280
 // FUNCTION: LS3DF11 0x10051100
 void I3D_shadow_visual::ProcessShadow()
@@ -908,7 +911,7 @@ void I3D_shadow_visual::ProcessShadow()
         last = fg->vis;
         if (!last)
             continue;
-        switch (last->visual_type) {
+        switch (last->GetVisualType()) {
         case I3D_VISUAL_OBJECT:
         case I3D_VISUAL_LIT_OBJECT:
         case I3D_VISUAL_SINGLEMESH:
@@ -926,18 +929,22 @@ void I3D_shadow_visual::ProcessShadow()
         if (bb.min.x > bvol.bbox.max.x || bb.min.y > bvol.bbox.max.y || bb.min.z > bvol.bbox.max.z ||
             bb.max.x < bvol.bbox.min.x || bb.max.y < bvol.bbox.min.y || bb.max.z < bvol.bbox.min.z)
             continue;
+        bool own = false;
         for (I3D_frame *frm = last; frm; frm = frm->m_pParent) {
-            if (frm == shadow->m_pParent)
-                goto next;
-            if (frm->m_Type == FRAME_MODEL || frm->m_Type == FRAME_SECTOR)
+            if (frm == shadow->m_pParent) {
+                own = true;
+                break;
+            }
+            if (frm->GetType() == FRAME_MODEL || frm->GetType() == FRAME_SECTOR)
                 break;
         }
+        if (own)
+            continue;
         *rp++ = last;
         if (++num >= MAX_SHADOW_RECEIVERS) {
             dbgPrintf("!! Maximum shadow receivers reached:%d", MAX_SHADOW_RECEIVERS);
             break;
         }
-    next:;
     }
     if (!num) {
         num_verts = 0;
@@ -967,28 +974,26 @@ void I3D_shadow_visual::ProcessShadow()
         for (i = num; i--; rp++) {
             const S_vector *corners = BBoxVertices((*rp)->GetBoundVolume().bbox);
             S_matrix m = (*rp)->GetMatrix() * inv;
-            // A bit for each of the volume's planes (x at 1 and -1, y at 1 and -1, z at 0 and 1) that a corner is
-            // inside of: 0x3f, no plane has the whole box outside
             uint clip = 0;
             for (int j = 8; j--; corners++) {
                 S_vector v = *corners * m;
                 if (v.x < 1.0f)
-                    clip |= 1;
+                    clip |= INVOL_XMAX;
                 if (v.x > -1.0f)
-                    clip |= 2;
+                    clip |= INVOL_XMIN;
                 if (v.y < 1.0f)
-                    clip |= 4;
+                    clip |= INVOL_YMAX;
                 if (v.y > -1.0f)
-                    clip |= 8;
+                    clip |= INVOL_YMIN;
                 if (v.z > 0.0f)
-                    clip |= 0x10;
+                    clip |= INVOL_ZNEAR;
                 if (v.z < 1.0f)
-                    clip |= 0x20;
+                    clip |= INVOL_ZFAR;
             }
-            if (clip != 0x3f)
+            if (clip != INVOL_ALL)
                 continue;
             I3D_object *obj = (I3D_object *)*rp;
-            if (!obj->mesh)
+            if (!obj->GetMesh())
                 continue;
             I3D_mesh_level *level = obj->mesh->GetLOD(obj->GetMeshLOD());
             if (!level)

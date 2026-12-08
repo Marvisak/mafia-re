@@ -15,13 +15,21 @@ struct RECTANGLE_INFO {
     short sx, sy;                       // 0x00, data's size
     short tex_sx, tex_sy;               // 0x04, its size in the texture (m_CreateLM may halve it, m_Resize)
     int area;                           // 0x08, tex_sx * tex_sy
-    float u, v;                         // 0x0c, its corner in the texture; u is 2 more for a rotated rectangle
+    float u, v;                         // 0x0c, its corner in the texture; u is LM_ROTATED_U more for a rotated one
     uchar *data;                        // 0x14, sx * sy RGB texels; a 3x3 rectangle's single color instead
     void *tex_data;                     // 0x18, the texels in the texture's format (m_ConvertRGB)
 };
 
 // A rectangle of 3x3 texels holds a single color (in data); a free rectangle narrower than that is lost
 #define LM_SINGLE_COLOR_SIZE 3
+
+// What a rotated rectangle's u has added, so that it is 2 or more (the name is a guess)
+#define LM_ROTATED_U 2.0f
+
+// A lit rectangle's texels per side: the lit object's Construct makes 4 to 256, m_CreateLM halves them down to 4 at
+// least (H&D's LM_MAX_COMPUTE_SIZE, the same value and role; the minimum's name is a guess after it)
+#define LM_MIN_COMPUTE_SIZE 4
+#define LM_MAX_COMPUTE_SIZE 256
 
 // The lightmaps' textures: 128 to 512 texels a side, powers of two (m_CreateLM)
 #define LM_TEXTURE_SIZE_MIN 128
@@ -46,6 +54,9 @@ struct TEXBL_STRUCT;
 // A lit object level's lightmaps (PS2 LightMap): their texture, where each rectangle is in it, and the rectangles,
 // the largest first
 class LightMap {
+    // The lit object and its lods write into its texture and draw with it
+    friend class I3D_lit_object;
+    friend class litLod;
 public:
     LightMap();
     ~LightMap();
@@ -64,6 +75,7 @@ public:
     bool m_Resize(RECTANGLE_INFO *ri, int sx, int sy, uchar **dst);
     bool m_CreateLM(ushort *indices, RECTANGLE_INFO *rects, int num, uint *mem);
 
+private:
     ITexture *m_pTexture;               // 0x00
     C_list<OFFSET_STRUCT> m_OffsetList; // 0x04, of the rectangles in order
     RECTANGLE_INFO *m_pRects;           // 0x14, the lit object's

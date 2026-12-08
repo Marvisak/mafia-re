@@ -52,16 +52,16 @@ bool PrepareGlassSingleObject(S_DICE &dice)
             int k;
             for (k = parents.size(); k--;)
             {
-                if (dice.objs[i].frame->m_pParent == parents[k])
+                if (dice.objs[i].frame->GetParent() == parents[k])
                     break;
             }
             if (k < 0)
-                parents.push_back(dice.objs[i].frame->m_pParent);
+                parents.push_back(dice.objs[i].frame->GetParent());
         }
         else
-            parents.push_back(dice.objs[i].frame->m_pParent);
+            parents.push_back(dice.objs[i].frame->GetParent());
     }
-    I3D_material *mat = ((I3D_object *)dice.objs[0].frame)->mesh->GetLOD(0)->fgroups->material;
+    I3D_material *mat = ((I3D_object *)dice.objs[0].frame)->GetMesh()->GetLOD(0)->fgroups->material;
     for (int p = parents.size(); p--;)
     {
         I3D_frame *obj = driver->CreateVisual(I3D_VISUAL_OBJECT);
@@ -72,7 +72,7 @@ bool PrepareGlassSingleObject(S_DICE &dice)
         int count = 0;
         for (int q = dice.num_objs; q--;)
         {
-            if (dice.objs[q].frame->m_pParent == parents[p])
+            if (dice.objs[q].frame->GetParent() == parents[p])
             {
                 center += dice.objs[q].frame->GetPos();
                 count++;
@@ -100,20 +100,20 @@ bool PrepareGlassSingleObject(S_DICE &dice)
         I3D_vertex *v = verts;
         for (int c = 0; c < dice.num_objs; c++)
         {
-            if (dice.objs[c].frame->m_pParent == parents[p])
+            if (dice.objs[c].frame->GetParent() == parents[p])
             {
-                I3D_vertex *src = ((I3D_object *)dice.objs[c].frame)->mesh->GetLOD(0)->LockVertices(0);
+                I3D_vertex *src = ((I3D_object *)dice.objs[c].frame)->GetMesh()->GetLOD(0)->LockVertices(0);
                 v[0] = src[0];
                 v[1] = src[1];
                 v[2] = src[2];
-                ((I3D_object *)dice.objs[c].frame)->mesh->GetLOD(0)->UnlockVertices();
+                ((I3D_object *)dice.objs[c].frame)->GetMesh()->GetLOD(0)->UnlockVertices();
                 v += 3;
             }
         }
         v = verts;
         for (int t = 0; t < dice.num_objs; t++)
         {
-            if (dice.objs[t].frame->m_pParent == parents[p])
+            if (dice.objs[t].frame->GetParent() == parents[p])
             {
                 S_matrix m = dice.objs[t].frame->GetMatrix();
                 v[0].pos *= m;
@@ -472,10 +472,10 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
     I3D_mesh_level *lod = ((I3D_object *)frm)->GetMesh()->GetLOD(0);
     I3D_vertex *vertices = lod->LockVertices(0);
     I3D_face_group *fg = lod->GetFGroup(0);
-    mat->Duplicate(fg->material);
+    mat->Duplicate(fg->GetMaterial());
     S_vector normal = vertices[fg->GetFaces()[0].vi[0]].normal;
     uint i;
-    for (i = 0; i < fg->num_faces; i++)
+    for (i = 0; i < fg->NumFaces(); i++)
     {
         if (vertices[fg->GetFaces()[i].vi[0]].normal.Dot(normal) > 0.0f)
             list.push_back(i);

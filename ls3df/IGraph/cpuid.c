@@ -5,11 +5,19 @@
 #include <mmsystem.h>
 #include <string.h>
 
-// What _cpuid returns: the features found
-#define CPU_FEATURE_MMX 0x0001
-#define CPU_FEATURE_SSE 0x0002
-#define CPU_FEATURE_SSE2 0x0004
-#define CPU_FEATURE_3DNOW 0x0008
+// What _cpuid returns: the features found (the sample's names)
+#define _CPU_FEATURE_MMX 0x0001
+#define _CPU_FEATURE_SSE 0x0002
+#define _CPU_FEATURE_SSE2 0x0004
+#define _CPU_FEATURE_3DNOW 0x0008
+
+// The bit flags that get set on calling cpuid with register eax set to 1
+#define _MMX_FEATURE_BIT 0x00800000
+#define _SSE_FEATURE_BIT 0x02000000
+#define _SSE2_FEATURE_BIT 0x04000000
+
+// This bit is set when cpuid is called with register set to 80000001h (only applicable to AMD)
+#define _3DNOW_FEATURE_BIT 0x80000000
 
 // The sample's _p_info, which IGraph.h declares again for the C++ files
 typedef struct {
@@ -18,14 +26,14 @@ typedef struct {
     int family;
     int model;
     int stepping;
-    int feature;                        // CPU_FEATURE_*
+    int feature;                        // _CPU_FEATURE_*
     int checks;                         // the features tested for
 } _p_info;
 
 // Whether the CPU has the cpuid instruction
 // FUNCTION: LS3DF 0x1006ad40
 // FUNCTION: LS3DF11 0x10067dd0
-BOOL IsCPUID()
+int IsCPUID()
 {
     __try {
         __asm {
@@ -33,12 +41,13 @@ BOOL IsCPUID()
             cpuid
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return FALSE;
+        return 0;
     }
-    return TRUE;
+    return 1;
 }
 
-// The model's name: "Unknown" for a model of a known family, nothing for an unknown family
+// The model's name by vendor, family and model. "Unknown" for the other vendors and the models the sample doesn't
+// list; the name stays as it was for AMD's models 4 and 5 and for a family it doesn't list.
 // FUNCTION: LS3DF 0x1006adc0
 // FUNCTION: LS3DF11 0x10067e50
 void map_mname(int family, int model, const char *v_name, char *m_name)
@@ -58,7 +67,7 @@ void map_mname(int family, int model, const char *v_name, char *m_name)
                 break;
             case 4:
             case 5:
-                break;
+                break;                  // not really used
             case 6:
             case 7:
                 strcpy(m_name, "AMD K6");
@@ -185,7 +194,7 @@ int _cpuid(_p_info *pinfo)
         push ecx
         push edx
 
-        // the vendor
+        // get the vendor string
         xor eax, eax
         cpuid
         mov dwMax, eax
@@ -193,36 +202,36 @@ int _cpuid(_p_info *pinfo)
         mov Ident.s.dw1, edx
         mov Ident.s.dw2, ecx
 
-        // the standard features
+        // get the Standard bits
         mov eax, 1
         cpuid
         mov dwStandard, eax
         mov dwFeature, edx
 
-        // AMD's extended features
+        // get AMD-specials
         mov eax, 0x80000000
         cpuid
         cmp eax, 0x80000000
-        jb no_extended
+        jb notamd
         mov eax, 0x80000001
         cpuid
         mov dwExt, edx
 
-no_extended:
+notamd:
         // in the sample's order, which swaps ebx and ecx
         pop ecx
         pop ebx
         pop edx
     }
 
-    if (dwFeature & 0x00800000)
-        feature |= CPU_FEATURE_MMX;
-    if (dwExt & 0x80000000)
-        feature |= CPU_FEATURE_3DNOW;
-    if (dwFeature & 0x02000000)
-        feature |= CPU_FEATURE_SSE;
-    if (dwFeature & 0x04000000)
-        feature |= CPU_FEATURE_SSE2;
+    if (dwFeature & _MMX_FEATURE_BIT)
+        feature |= _CPU_FEATURE_MMX;
+    if (dwExt & _3DNOW_FEATURE_BIT)
+        feature |= _CPU_FEATURE_3DNOW;
+    if (dwFeature & _SSE_FEATURE_BIT)
+        feature |= _CPU_FEATURE_SSE;
+    if (dwFeature & _SSE2_FEATURE_BIT)
+        feature |= _CPU_FEATURE_SSE2;
 
     if (pinfo) {
         memset(pinfo, 0, sizeof(_p_info));
@@ -233,7 +242,7 @@ no_extended:
         Ident.cBuf[12] = 0;
         strcpy(pinfo->v_name, Ident.cBuf);
         map_mname(pinfo->family, pinfo->model, pinfo->v_name, pinfo->model_name);
-        pinfo->checks = CPU_FEATURE_MMX | CPU_FEATURE_SSE | CPU_FEATURE_SSE2 | CPU_FEATURE_3DNOW;
+        pinfo->checks = _CPU_FEATURE_MMX | _CPU_FEATURE_SSE | _CPU_FEATURE_SSE2 | _CPU_FEATURE_3DNOW;
     }
     return feature;
 }

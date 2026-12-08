@@ -421,11 +421,12 @@ struct BINK;
 struct OggVorbis_File;
 class CTextureRenderer;
 
-// A movie playing into textures (PS2 IShow.cpp, 0x8c bytes): a Bink video, an AVI file through DirectShow (rendered
-// by CTextureRenderer, the DirectX SDK's texture renderer sample) or any other file DirectShow plays, or an Ogg
-// Vorbis file, which plays through DirectSound (PC only). PS2 names; the PC-only functions and the members have
-// guessed names, but m_RefCount, which Release's message names. The members' follow it and IGraph's PS2 globals
-// (m_pD3DDevice8, m_SceneBegun): m_ and the name in mixed case, p for pointers, no other type prefix.
+// A movie playing into textures (PS2 IShow.cpp; 0x8c bytes on PC, 0x44 on PS2): a Bink video, an AVI file through
+// DirectShow (rendered by CTextureRenderer, the DirectX SDK's texture renderer sample) or any other file DirectShow
+// plays, or an Ogg Vorbis file, which plays through DirectSound (PC only). PS2 names; the PC-only functions and the
+// members have guessed names, but m_RefCount, which Release's message names. The other members' names follow it and
+// IGraph's PS2 globals (m_pD3DDevice8, m_SceneBegun): m_ and the name in mixed case, p for pointers, no other type
+// prefix.
 // VTABLE: LS3DF 0x1009d670
 // VTABLE: LS3DF11 0x1009a670
 class IShow {
@@ -622,7 +623,7 @@ public:
 // GLOBAL: LS3DF11 0x101c2ea8
 // pin_enum
 
-// The destructor IShowStream.cpp's thunk registers for stream_shows: the tenth $E5 in link order, after Globals.cpp's
+// The destructor IShowStream.cpp's thunk registers for m_IShowList: the tenth $E5 in link order, after Globals.cpp's
 // SYNTHETIC: LS3DF 0x100758c0
 // SYNTHETIC: LS3DF11 0x10072750
 // $E5
@@ -643,7 +644,7 @@ enum {
     ITC_FILL = 0x4000,                  // ITC_EMPTY: clear the texture
     ITC_EMPTY = 0x8000,                 // no image, only the texture
     ITC_NOALIGN = 0x40000,              // LoadImage: a BMP's rows aren't padded to 4 bytes
-    ITC_MANAGED_DXT = 0x80000,          // the texture manager's textures are DXT1
+    ITC_MANAGED_DXT = 0x80000,          // Create ignores it (env maps, lightmaps pass it); see RestoreManagedTextures
     ITC_UNCACHED = 0x200000,            // not in the cache that IGraph::CreateITexture searches
     ITC_ANYSIZE = 0x400000,             // keep the image's size, not a power of two within the card's limits
     ITC_QUEUED = 0x40000000,            // the texture manager: waiting for the loading thread
@@ -752,8 +753,7 @@ DWORD WINAPI RenderThreadProc(void *param);
 // ??1?$C_list@US_texture_slot@@@@QAE@XZ
 
 // The destructors ITexture.cpp's thunks register for managed_textures and for pool_textures, through the vector
-// destructor iterator: the eleventh $E5 in link order, after IShowStream.cpp's, and the fourth $E10, after
-// Globals.cpp's
+// destructor iterator (by name: I3D.h has how the names pair, at the scene's)
 // SYNTHETIC: LS3DF 0x1007a5a0
 // SYNTHETIC: LS3DF11 0x10077410
 // $E5

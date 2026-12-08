@@ -26,6 +26,16 @@ struct S_clip_vertex {
 #define CLIP_NEAR 0x10                  // z < 0
 #define CLIP_FAR 0x20                   // z > 1
 
+// The planes of a projector's or shadow's volume (x and y from -1 to 1, z from 0 to 1) that a receiver's corner is
+// inside of: the receiver's box reaches into the volume when each has a corner inside
+#define INVOL_XMAX 0x01                 // x < 1
+#define INVOL_XMIN 0x02                 // x > -1
+#define INVOL_YMAX 0x04                 // y < 1
+#define INVOL_YMIN 0x08                 // y > -1
+#define INVOL_ZNEAR 0x10                // z > 0
+#define INVOL_ZFAR 0x20                 // z < 1
+#define INVOL_ALL 0x3f
+
 // The clipper's arrays (ReserveClipArrays, ClipFacegroups; the names are guesses): 512 to 65000 vertices, and 128 to
 // 32000 faces in each of the two lists
 #define CLIP_MIN_VERTICES 512
