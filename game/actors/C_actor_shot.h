@@ -33,7 +33,10 @@ public:
     // run the base's (C_dyn_object's, folded), the rest written or the linker's folded constant functions
     virtual void PlayRecord(int a);
     virtual void PlayStep(int a) {}
-    virtual bool PlaceAtTime(int a);
+    virtual bool PlaceAtTime(int a)
+    {
+        return true;
+    }
     virtual S_vector GetRecordPos(int a);
     virtual S_quat GetRecordRot(int a);
     virtual bool AddToCutscene();
@@ -42,14 +45,8 @@ public:
     virtual void NetDirect(uint time);
     virtual bool Init(I3D_frame *frm);
     virtual int SaveGameGetSize();
-    virtual bool SaveGameSave(void **buf)
-    {
-        return true;
-    }
-    virtual bool SaveGameLoad(void **buf)
-    {
-        return true;
-    }
+    virtual bool SaveGameSave(void **buf);
+    virtual bool SaveGameLoad(void **buf);
     virtual void GameInit();
     virtual void GameDone();
     // The weapon the shots are of, an item (gameItemTable): its sound, and the frame's name's count (PS2 name)

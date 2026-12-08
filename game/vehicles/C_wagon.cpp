@@ -48,6 +48,17 @@ bool C_wagon::Init(I3D_frame *frm)
     return C_actor::Init(frm) ? true : false;
 }
 
+// The linker's folded copies of the out-of-line kind (0x4aa440)
+bool C_wagon::SaveData(C_chunk *chunk)
+{
+    return true;
+}
+
+bool C_wagon::LoadData(C_chunk *chunk)
+{
+    return true;
+}
+
 // FUNCTION: GAME 0x4f1ca0
 int C_wagon::SaveGameGetSize()
 {
@@ -156,6 +167,20 @@ bool C_wagon::SaveGameLoad(void **buf)
     ((I3D_bsphere &)coll.bsphere).pos = bvol.bsphere.pos * GetFrame()->GetMatrix();
     gifCollision.DynUpdate(&coll);
     return true;
+}
+
+// The base's: the original's jumps there, a copy the linker folded
+// FUNCTION: GAME 0x443860 FOLDED
+void C_wagon::DuplicateFrom(C_actor *act)
+{
+    C_actor::DuplicateFrom(act);
+}
+
+// False, as C_actor's: the linker's folded copy of the out-of-line kind (0x4bd260)
+bool C_wagon::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act, uint u,
+    I3D_frame *frm)
+{
+    return false;
 }
 
 // Extends the back vector with the nodes behind its last one, along the closed connections but the one back to the

@@ -323,6 +323,20 @@ void C_crash_obj::AI(uint time)
         C_PhThing::AI(time);
 }
 
+// The base's: the original's jumps there (C_public_physics's vtable shares the copy)
+// FUNCTION: GAME 0x432090 FOLDED
+void C_crash_obj::Update(uint time)
+{
+    C_PhThing::Update(time);
+}
+
+// The base's: the original's jumps there, a copy the linker folded
+// FUNCTION: GAME 0x443860 FOLDED
+void C_crash_obj::NetDirect(uint time)
+{
+    C_PhThing::NetDirect(time);
+}
+
 // The base's: the original's jumps there
 // FUNCTION: GAME 0x4320a0
 int C_crash_obj::SaveGameGetSize()
@@ -461,6 +475,13 @@ bool C_crash_obj::Init(I3D_frame *frm)
     delete prop;
     frame->SetProperty(NULL);
     return true;
+}
+
+// The base's: the original's jumps there, a copy the linker folded
+// FUNCTION: GAME 0x443860 FOLDED
+void C_crash_obj::DuplicateFrom(C_actor *act)
+{
+    C_PhThing::DuplicateFrom(act);
 }
 
 // FUNCTION: GAME 0x432460

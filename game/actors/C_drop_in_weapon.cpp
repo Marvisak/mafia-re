@@ -21,6 +21,13 @@ C_drop_in_weapon::~C_drop_in_weapon()
 {
 }
 
+// The base's: the original's jumps there (C_public_physics's vtable shares the copy)
+// FUNCTION: GAME 0x443650 FOLDED
+void C_drop_in_weapon::AI(uint time)
+{
+    C_PhThing::AI(time);
+}
+
 // The using object follows the frame, 0.4 m above it
 // FUNCTION: GAME 0x443660
 void C_drop_in_weapon::Update(uint time)
@@ -28,6 +35,14 @@ void C_drop_in_weapon::Update(uint time)
     C_PhThing::Update(time);
     using_object.pos = frame->GetWorldPos();
     using_object.pos.y += .4f;
+}
+
+// The base's: the original's jumps there, a copy the linker folded. The original keeps DuplicateFrom's (0x443860,
+// after Init), our link this one, with today's qsort and VC6's alike: LINK's choice of survivor, open
+// FUNCTION: GAME 0x443860 FOLDED
+void C_drop_in_weapon::NetDirect(uint time)
+{
+    C_PhThing::NetDirect(time);
 }
 
 // Once the thing rests (ACTSTATE_INACTIVE) the actor leaves the game: a weapon's frame stays as a using object of its
@@ -74,6 +89,21 @@ void C_drop_in_weapon::ChangeState()
     }
 }
 
+// The base's: the original's jumps there (C_public_physics's vtable shares the copy)
+// FUNCTION: GAME 0x443850 FOLDED
+bool C_drop_in_weapon::Init(I3D_frame *frm)
+{
+    return C_PhThing::Init(frm);
+}
+
+// The base's: the original's jumps there, the copy the linker keeps of the forwarders to C_actor's empty function,
+// which 14 slots of nine classes' vtables share
+// FUNCTION: GAME 0x443860 FOLDED
+void C_drop_in_weapon::DuplicateFrom(C_actor *act)
+{
+    C_PhThing::DuplicateFrom(act);
+}
+
 // A weapon's using object for the player, 0.4 m above the frame, with the actor's item
 // FUNCTION: GAME 0x443870
 void C_drop_in_weapon::GameInit()
@@ -112,6 +142,19 @@ void C_drop_in_weapon::GameDone()
         frame->LinkTo(NULL, 0);
         frame->Release();
     }
+}
+
+// False, as C_actor's: the linker's folded copies of the out-of-line kind (0x4aa450, 0x4bd260)
+bool C_drop_in_weapon::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
+    I3D_frame *frm)
+{
+    return false;
+}
+
+bool C_drop_in_weapon::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
+    uint u, I3D_frame *frm)
+{
+    return false;
 }
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's

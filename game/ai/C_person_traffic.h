@@ -231,7 +231,8 @@ class C_traffic_generator : public C_actor
 public:
     C_traffic_generator();
     virtual ~C_traffic_generator();
-    // The vtable's other overrides (the slots' names are C_actor's), but the linker's folded constant functions
+    // The vtable's other overrides (the slots' names are C_actor's), but for some of the linker's folded constant
+    // functions
     virtual void AI(uint time);
     virtual void Update(uint time);
     virtual void NetDirect(uint time);
@@ -244,6 +245,10 @@ public:
     virtual bool SaveGameLoad(void **buf);
     virtual void GameInit();
     virtual void GameDone();
+    virtual bool Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
+        I3D_frame *frm);
+    virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
+        uint u, I3D_frame *frm);
 
     // PS2 names and parameters, in PS2's order (PS2's DelTaxiPassGlobAct, InvalidateActor, ChangeSceneInit and
     // ChangeSceneDone have no copy on the PC)

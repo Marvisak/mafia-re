@@ -146,6 +146,17 @@ int C_irenka::SaveGameGetSize()
     return 0;
 }
 
+// The linker's folded copies of the out-of-line kind (0x4aa440)
+bool C_irenka::SaveGameSave(void **buf)
+{
+    return true;
+}
+
+bool C_irenka::SaveGameLoad(void **buf)
+{
+    return true;
+}
+
 // The crossing of the two lines, then its parameter on each, along the axis each line runs more along. VC6's abs is
 // the int one, so the axes are compared by their truncated lengths (PS2's by their lengths). A move without z whose
 // truncated x is 0 counts as a crossing.

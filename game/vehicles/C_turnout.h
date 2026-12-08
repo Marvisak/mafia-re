@@ -33,6 +33,8 @@ public:
     virtual bool SaveGameLoad(void **buf);
     virtual void GameInit();
     virtual void GameDone();
+    virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
+        uint u, I3D_frame *frm);
 
     // Switches the turnout (PS2 name), which C_human::Use_Actor calls
     void Start();

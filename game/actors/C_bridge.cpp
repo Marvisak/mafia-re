@@ -777,6 +777,12 @@ void C_bridge::GameDone()
     globalFirstBridge = true;
 }
 
+// The linker's folded copy of the out-of-line kind (0x4aa440)
+bool C_bridge::SaveData(C_chunk *chunk)
+{
+    return true;
+}
+
 // The two counts before the routes aren't used; without the file each node is at the origin, facing x
 // FUNCTION: GAME 0x56a6b0
 bool C_bridge::LoadData(C_chunk *chunk)
@@ -815,6 +821,12 @@ bool C_bridge::SaveGameSave(void **buf)
     int *p = (int *)*buf;
     p[0] = state;
     p[1] = timer;
+    return true;
+}
+
+// The linker's folded copy of the out-of-line kind (0x4aa440): nothing read back
+bool C_bridge::SaveGameLoad(void **buf)
+{
     return true;
 }
 

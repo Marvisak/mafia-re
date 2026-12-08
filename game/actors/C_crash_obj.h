@@ -27,25 +27,20 @@ public:
     virtual ~C_crash_obj();
     // The vtable's other overrides (the slots' names are C_actor's)
     virtual void AI(uint time);
-    // The base's: the original's jumps there
-    // FUNCTION: GAME 0x432090 FOLDED
-    virtual void Update(uint time)
-    {
-        C_PhThing::Update(time);
-    }
-    // The base's: the original's jumps there, a copy the linker folded
-    // FUNCTION: GAME 0x443860 FOLDED
-    virtual void NetDirect(uint time)
-    {
-        C_PhThing::NetDirect(time);
-    }
+    virtual void Update(uint time);
+    virtual void NetDirect(uint time);
     virtual bool Init(I3D_frame *frm);
-    // The base's: the original's jumps there, a copy the linker folded
-    // FUNCTION: GAME 0x443860 FOLDED
-    virtual void DuplicateFrom(C_actor *act)
+    // True, as C_actor's: PS2 has them among the class's copies at its file's end (the original's slots point
+    // at the folded copy of the in-class kind, 0x4aa490)
+    virtual bool SaveData(C_chunk *chunk)
     {
-        C_PhThing::DuplicateFrom(act);
+        return true;
     }
+    virtual bool LoadData(C_chunk *chunk)
+    {
+        return true;
+    }
+    virtual void DuplicateFrom(C_actor *act);
     virtual int SaveGameGetSize();
     virtual bool SaveGameSave(void **buf);
     virtual bool SaveGameLoad(void **buf);

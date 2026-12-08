@@ -60,10 +60,10 @@ extern bool _is_intro_;
 // ?_Construct@std@@YIXPAPAUS_ELEMENT@C_traffic_car@@ABQAU23@@Z
 
 // TEMPLATE: GAME 0x4d2040
-// ?_Destroy@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@IAEXPAUai_path_node@@0@Z
+// ?_Destroy@?$vector@Uai_character_log@@V?$allocator@Uai_character_log@@@std@@@std@@IAEXPAUai_character_log@@0@Z
 
 // TEMPLATE: GAME 0x563cc0
-// ?_Ucopy@?$vector@MV?$allocator@M@std@@@std@@IAEPAMPBM0PAM@Z
+// ?_Ucopy@?$vector@PAUai_action@@V?$allocator@PAUai_action@@@std@@@std@@IAEPAPAUai_action@@PBQAU3@0PAPAU3@@Z
 
 // TEMPLATE: GAME 0x59e6d0
-// ?_Ufill@?$vector@HV?$allocator@H@std@@@std@@IAEXPAHIABH@Z
+// ?_Ufill@?$vector@MV?$allocator@M@std@@@std@@IAEXPAMIABM@Z

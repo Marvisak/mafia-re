@@ -1216,7 +1216,7 @@ public:
 // std::vector<C_game::S_sound_play,std::allocator<C_game::S_sound_play> >::erase
 
 // TEMPLATE: GAME 0x5bc900
-// ?copy@std@@YIPAUgcol_CurveSphereStruct@g_collision@@PAU23@00@Z
+// ?copy@std@@YIPAUS_GameItem@@PAU2@00@Z
 
 // The templates and compiler-generated functions after the file's last function, in the original's order (folded
 // groups: the names are those of the copies our linker keeps). The original's 0x5bc8a0 is a std::copy no type of
@@ -1250,7 +1250,7 @@ public:
 // ?insert@?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAEXPAUS_RoadBlock@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x5bc700
-// ?_Ucopy@?$vector@US_DEFORM_ZONE@@V?$allocator@US_DEFORM_ZONE@@@std@@@std@@IAEPAUS_DEFORM_ZONE@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_frame_placement@C_game@@V?$allocator@US_frame_placement@C_game@@@std@@@std@@IAEPAUS_frame_placement@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bc740
 // ?_Ucopy@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@IAEPAUI3D_vertex@@PBU3@0PAU3@@Z

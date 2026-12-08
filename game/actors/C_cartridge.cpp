@@ -79,6 +79,13 @@ void C_cartridge::Update(uint time)
     C_bottle::Update(time);
 }
 
+// The base's: the original's jumps there, a copy the linker folded
+// FUNCTION: GAME 0x443860 FOLDED
+void C_cartridge::NetDirect(uint time)
+{
+    C_bottle::NetDirect(time);
+}
+
 // The bottle's, with a case's radius and axis, no states and every collision tested
 // FUNCTION: GAME 0x430a70
 void C_cartridge::GameInit()
@@ -114,6 +121,30 @@ void C_cartridge::SetShotgunShell(bool on)
 int C_cartridge::SaveGameGetSize()
 {
     return 0;
+}
+
+// The linker's folded copies of the out-of-line kind (0x4aa440)
+bool C_cartridge::SaveGameSave(void **buf)
+{
+    return true;
+}
+
+bool C_cartridge::SaveGameLoad(void **buf)
+{
+    return true;
+}
+
+// False, as C_actor's: the linker's folded copies of the out-of-line kind (0x4aa450, 0x4bd260)
+bool C_cartridge::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
+    I3D_frame *frm)
+{
+    return false;
+}
+
+bool C_cartridge::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
+    uint u, I3D_frame *frm)
+{
+    return false;
 }
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's

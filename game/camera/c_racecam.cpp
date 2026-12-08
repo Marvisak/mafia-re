@@ -21,18 +21,6 @@ C_racecam::~C_racecam()
 {
 }
 
-// The linker's folded copy (0x4aa490)
-bool C_racecam::SaveGameSave(void **buf)
-{
-    return true;
-}
-
-// The linker's folded copy (0x4aa490)
-bool C_racecam::SaveGameLoad(void **buf)
-{
-    return true;
-}
-
 // The camera on the frame, with its defaults and no gates yet (PS2's the same)
 // FUNCTION: GAME 0x596250
 bool C_racecam::Init(I3D_frame *frm)

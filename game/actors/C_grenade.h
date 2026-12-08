@@ -38,8 +38,16 @@ public:
     virtual void Update(uint time);
     virtual void NetDirect(uint time);
     virtual bool Init(I3D_frame *frm);
-    virtual bool SaveData(C_chunk *chunk);
-    virtual bool LoadData(C_chunk *chunk);
+    // True, as PS2's, which has them among the class's copies at its file's end (the original's slots point at the
+    // folded copy of the in-class kind, 0x4aa490)
+    virtual bool SaveData(C_chunk *chunk)
+    {
+        return true;
+    }
+    virtual bool LoadData(C_chunk *chunk)
+    {
+        return true;
+    }
     virtual int SaveGameGetSize();
     virtual bool SaveGameSave(void **buf);
     virtual bool SaveGameLoad(void **buf);

@@ -51,25 +51,16 @@ public:
     virtual void Update(uint time);
     virtual void NetDirect(uint time);
     virtual bool Init(I3D_frame *frm);
-    virtual bool SaveData(C_chunk *chunk)
-    {
-        return true;
-    }
-    virtual bool LoadData(C_chunk *chunk)
-    {
-        return true;
-    }
-    // The base's: the original's jumps there, a copy the linker folded
-    // FUNCTION: GAME 0x443860 FOLDED
-    virtual void DuplicateFrom(C_actor *act)
-    {
-        C_actor::DuplicateFrom(act);
-    }
+    virtual bool SaveData(C_chunk *chunk);
+    virtual bool LoadData(C_chunk *chunk);
+    virtual void DuplicateFrom(C_actor *act);
     virtual int SaveGameGetSize();
     virtual bool SaveGameSave(void **buf);
     virtual bool SaveGameLoad(void **buf);
     virtual void GameInit();
     virtual void GameDone();
+    virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
+        uint u, I3D_frame *frm);
 
     // The accessors whose copies are among those at the end of the file at 0x460a50 (the names are ours, after the
     // scripts' WAGON_SETEVENT and WAGON_GETLASTNODE)

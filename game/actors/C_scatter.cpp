@@ -25,18 +25,6 @@ C_scatter::~C_scatter()
 {
 }
 
-// The linker's folded copy (0x4aa490)
-bool C_scatter::SaveGameSave(void **buf)
-{
-    return true;
-}
-
-// The linker's folded copy (0x4aa490)
-bool C_scatter::SaveGameLoad(void **buf)
-{
-    return true;
-}
-
 // Only a model can be a scatter
 // FUNCTION: GAME 0x58e3f0
 bool C_scatter::Init(I3D_frame *frm)

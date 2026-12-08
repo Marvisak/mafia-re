@@ -1353,6 +1353,20 @@ void C_actor::Death()
 {
 }
 
+// False, as PS2's: the vtable's entries are the linker's folded copies of the out-of-line kind (0x4aa450,
+// 0x4bd260, C_actor.h)
+bool C_actor::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
+    I3D_frame *frm)
+{
+    return false;
+}
+
+bool C_actor::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act, uint u,
+    I3D_frame *frm)
+{
+    return false;
+}
+
 // An actor in ACTSTATE_NONE stays in it (only Rebirth takes it back), as PS2's
 // FUNCTION: GAME 0x406da0
 void C_actor::SetActState(int state)
@@ -1889,17 +1903,6 @@ S_quat C_actor::GetRecordRot(int time)
         return rot;
     }
     return next->rot;
-}
-
-// True here (PS2's the same); the original's slots point at the folded copy of the out-of-line kind (0x4aa490, C_actor.h)
-bool C_actor::SaveData(C_chunk *chunk)
-{
-    return true;
-}
-
-bool C_actor::LoadData(C_chunk *chunk)
-{
-    return true;
 }
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's

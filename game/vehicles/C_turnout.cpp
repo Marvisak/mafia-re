@@ -293,6 +293,14 @@ void C_turnout::Start()
     }
 }
 
+// False, as C_actor's: the original keeps this copy of the linker's folded group of the out-of-line kind (0x4bd260,
+// C_actor.h)
+bool C_turnout::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act, uint u,
+    I3D_frame *frm)
+{
+    return false;
+}
+
 // The sphere 0.8 above the turnout, along the frame's y axis: the x and z axes are rotated too, unused
 // FUNCTION: GAME 0x4bd270
 void C_turnout::SetCollPos()

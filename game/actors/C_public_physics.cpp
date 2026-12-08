@@ -21,6 +21,38 @@ C_public_physics::~C_public_physics()
 {
 }
 
+// The overrides that only call the base's (PS2's the same, in this order), each a copy the linker folded: the
+// original keeps C_drop_in_weapon's of AI, Init and DuplicateFrom (NetDirect's too) and C_crash_obj's of Update
+// FUNCTION: GAME 0x443650 FOLDED
+void C_public_physics::AI(uint time)
+{
+    C_PhThing::AI(time);
+}
+
+// FUNCTION: GAME 0x432090 FOLDED
+void C_public_physics::Update(uint time)
+{
+    C_PhThing::Update(time);
+}
+
+// FUNCTION: GAME 0x443860 FOLDED
+void C_public_physics::NetDirect(uint time)
+{
+    C_PhThing::NetDirect(time);
+}
+
+// FUNCTION: GAME 0x443850 FOLDED
+bool C_public_physics::Init(I3D_frame *frm)
+{
+    return C_PhThing::Init(frm);
+}
+
+// FUNCTION: GAME 0x443860 FOLDED
+void C_public_physics::DuplicateFrom(C_actor *act)
+{
+    C_PhThing::DuplicateFrom(act);
+}
+
 // The base's, then the frame kept (PS2's the same). The PC also counts the things that come into the game while it
 // runs: past MAX_SPAWNED_THINGS the oldest is taken out of the game.
 // FUNCTION: GAME 0x47c3f0

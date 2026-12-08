@@ -765,6 +765,19 @@ C_traffic_element *C_traffic_generator::IsPossibleCollElem(C_traffic_element *e)
     return ret;
 }
 
+// False, as C_actor's: the linker's folded copies of the out-of-line kind (0x4aa450, 0x4bd260)
+bool C_traffic_generator::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
+    I3D_frame *frm)
+{
+    return false;
+}
+
+bool C_traffic_generator::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
+    C_actor *act, uint u, I3D_frame *frm)
+{
+    return false;
+}
+
 // The pedestrian into the array, with the animations' machine it uses (made when there is none for its place yet);
 // NULL where it is in already
 // FUNCTION: GAME 0x44ebe0

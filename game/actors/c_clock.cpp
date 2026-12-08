@@ -34,6 +34,13 @@ bool C_clock::Init(I3D_frame *frm)
     return true;
 }
 
+// The base's, as PS2's: the original's jumps there, a copy the linker folded (C_drop_in_weapon.cpp keeps it)
+// FUNCTION: GAME 0x443860 FOLDED
+void C_clock::DuplicateFrom(C_actor *act)
+{
+    C_actor::DuplicateFrom(act);
+}
+
 // The hour hand turns by the minutes too, the second hand starts at 0 (PS2's the same)
 // FUNCTION: GAME 0x56ae90
 void C_clock::GameInit()
@@ -62,17 +69,6 @@ void C_clock::GameInit()
 void C_clock::GameDone()
 {
     C_actor::GameDone();
-}
-
-// Folded with the other returns of true of their kind (0x4aa490, C_actor.h)
-bool C_clock::SaveGameSave(void **buf)
-{
-    return true;
-}
-
-bool C_clock::SaveGameLoad(void **buf)
-{
-    return true;
 }
 
 // Each minute past turns the minute hand on by one, each of its turns the hour hand by PI / 12, half of the PI / 6 an

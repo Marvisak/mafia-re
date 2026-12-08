@@ -49,6 +49,13 @@ void C_smoke_trail::Update(uint time)
     frame->Tick(time);
 }
 
+// The base's: the original's jumps there, a copy the linker folded
+// FUNCTION: GAME 0x443860 FOLDED
+void C_smoke_trail::NetDirect(uint time)
+{
+    C_bottle::NetDirect(time);
+}
+
 // The bottle's, with a piece's radius and axis and no states
 // FUNCTION: GAME 0x4aa3a0
 void C_smoke_trail::GameInit()
@@ -77,6 +84,30 @@ void C_smoke_trail::GameDone()
 int C_smoke_trail::SaveGameGetSize()
 {
     return 0;
+}
+
+// The linker's folded copies of the out-of-line kind (0x4aa440)
+bool C_smoke_trail::SaveGameSave(void **buf)
+{
+    return true;
+}
+
+bool C_smoke_trail::SaveGameLoad(void **buf)
+{
+    return true;
+}
+
+// False, as C_actor's: the linker's folded copies of the out-of-line kind (0x4aa450, 0x4bd260)
+bool C_smoke_trail::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
+    I3D_frame *frm)
+{
+    return false;
+}
+
+bool C_smoke_trail::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
+    uint u, I3D_frame *frm)
+{
+    return false;
 }
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's

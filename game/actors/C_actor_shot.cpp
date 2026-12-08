@@ -38,12 +38,6 @@ S_quat C_actor_shot::GetRecordRot(int a)
     return S_quat(0.0f, 0.0f, 0.0f, 0.0f);
 }
 
-// The linker's folded copy (0x4aa490)
-bool C_actor_shot::PlaceAtTime(int a)
-{
-    return true;
-}
-
 // The linker's folded empty function of the out-of-line kind (0x4ab130)
 void C_actor_shot::AI(uint time)
 {
@@ -144,6 +138,17 @@ void C_actor_shot::GameDone()
 int C_actor_shot::SaveGameGetSize()
 {
     return 0;
+}
+
+// The linker's folded copies of the out-of-line kind (0x4aa440)
+bool C_actor_shot::SaveGameSave(void **buf)
+{
+    return true;
+}
+
+bool C_actor_shot::SaveGameLoad(void **buf)
+{
+    return true;
 }
 
 // FUNCTION: GAME 0x567430

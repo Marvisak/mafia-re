@@ -68,10 +68,7 @@ public:
     virtual void ChangeState();
     // PS2's, which returns false as C_actor's: the linker folded the two (0x4aa450)
     virtual bool Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
-        I3D_frame *frm)
-    {
-        return false;
-    }
+        I3D_frame *frm);
     virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
         uint u, I3D_frame *frm);
     virtual bool GetBoundPoints2D(std::vector<S_vector2> &points, I3D_frame *frm);

@@ -2560,14 +2560,13 @@ bool C_seagull::Init(I3D_frame *frm)
     return C_actor::Init(frm) ? true : false;
 }
 
-// The linker's folded copy (0x4aa490)
-bool C_seagull::SaveGameSave(void **buf)
+// The linker's folded copies of the out-of-line kind (0x4aa440)
+bool C_seagull::SaveData(C_chunk *chunk)
 {
     return true;
 }
 
-// The linker's folded copy (0x4aa490)
-bool C_seagull::SaveGameLoad(void **buf)
+bool C_seagull::LoadData(C_chunk *chunk)
 {
     return true;
 }

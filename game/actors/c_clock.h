@@ -15,21 +15,21 @@ public:
     virtual ~C_clock();
     // The hands: false without the hour's and the minute's
     virtual bool Init(I3D_frame *frm);
-    // Inline: the vtable's copy (0x443860) is in another file's range and jumps to C_actor's (PS2 has a C_clock
-    // DuplicateFrom too)
-    // FUNCTION: GAME 0x443860 FOLDED
-    virtual void DuplicateFrom(C_actor *act)
-    {
-        C_actor::DuplicateFrom(act);
-    }
-    // Nothing to save: the vtable has the copies of other classes' (0x409220, a xor eax, eax, of the in-class kind,
-    // and 0x4aa490, a mov al, 1, of the out-of-line kind)
+    virtual void DuplicateFrom(C_actor *act);
+    // Nothing to save, as PS2's, which has the three among the class's copies at its file's end: the vtable has the
+    // folded copies of the in-class kind (0x409220, a xor eax, eax, and 0x4aa490, a mov al, 1)
     virtual int SaveGameGetSize()
     {
         return 0;
     }
-    virtual bool SaveGameSave(void **buf);
-    virtual bool SaveGameLoad(void **buf);
+    virtual bool SaveGameSave(void **buf)
+    {
+        return true;
+    }
+    virtual bool SaveGameLoad(void **buf)
+    {
+        return true;
+    }
     // The hands set to the computer's time
     virtual void GameInit();
     virtual void GameDone();

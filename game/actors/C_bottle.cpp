@@ -33,6 +33,13 @@ bool C_bottle::Init(I3D_frame *frm)
     return true;
 }
 
+// The base's: the original's jumps there, a copy the linker folded
+// FUNCTION: GAME 0x443860 FOLDED
+void C_bottle::DuplicateFrom(C_actor *act)
+{
+    C_actor::DuplicateFrom(act);
+}
+
 // A step of the time's length (in ms) along the motion, tested against the collisions, but where the bottle rests or
 // falls too fast: at a hit it is put back off the surface, slows to the bounce's share and leaves along the surface's
 // reflection, or comes to rest on a floor at a low speed; without a hit it moves on and falls faster. Then it turns

@@ -20,8 +20,14 @@ public:
     {
         return 0;
     }
-    virtual bool SaveGameSave(void **buf);
-    virtual bool SaveGameLoad(void **buf);
+    virtual bool SaveGameSave(void **buf)
+    {
+        return true;
+    }
+    virtual bool SaveGameLoad(void **buf)
+    {
+        return true;
+    }
     virtual void GameInit();
     virtual void GameDone();
 

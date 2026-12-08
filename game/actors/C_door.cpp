@@ -568,6 +568,13 @@ bool C_door::SaveGameLoad(void **buf)
     return true;
 }
 
+// The linker's folded copy of the out-of-line kind (0x4aa450)
+bool C_door::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
+    I3D_frame *frm)
+{
+    return false;
+}
+
 // The door opened to open (0 to 1) of its way at once, standing open: with nothing after it, TurnFrame is inlined
 // whole
 // FUNCTION: GAME 0x43b810

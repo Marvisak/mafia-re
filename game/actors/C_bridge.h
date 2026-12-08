@@ -71,19 +71,13 @@ public:
     virtual void Update(uint time);
     virtual void NetDirect(uint time);
     virtual bool Init(I3D_frame *frm);
-    virtual bool SaveData(C_chunk *chunk)
-    {
-        return true;
-    }
+    virtual bool SaveData(C_chunk *chunk);
     // Reads the steamships' routes (uzly), whatever the chunk
     virtual bool LoadData(C_chunk *chunk);
     virtual void DuplicateFrom(C_actor *act) {}
     virtual int SaveGameGetSize();
     virtual bool SaveGameSave(void **buf);
-    virtual bool SaveGameLoad(void **buf)
-    {
-        return true;
-    }
+    virtual bool SaveGameLoad(void **buf);
     virtual void GameInit();
     virtual void GameDone();
     // A player touching the bridge falls dead (HIT_LANDING)

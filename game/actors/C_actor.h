@@ -214,9 +214,17 @@ public:
     // name). It gives the actor the mission's next number and turns the frame's targets off.
     virtual bool Init(I3D_frame *frm);
     // The actor's data of the mission's scene2.bin, written and read (PS2 names): true for done (the overrides
-    // return false where the data isn't theirs, C_car's, C_dyn_object's LoadData)
-    virtual bool SaveData(C_chunk *chunk);
-    virtual bool LoadData(C_chunk *chunk);
+    // return false where the data isn't theirs, C_car's, C_dyn_object's LoadData). True here, as PS2's, which has
+    // them among the class's copies at its file's end: the original's slots point at the folded copy of the
+    // in-class kind (0x4aa490)
+    virtual bool SaveData(C_chunk *chunk)
+    {
+        return true;
+    }
+    virtual bool LoadData(C_chunk *chunk)
+    {
+        return true;
+    }
     // PS2 names, the types PS2's; the save functions return true (mov al, 1)
     virtual void DuplicateFrom(C_actor *act);
     virtual int SaveGameGetSize();
@@ -234,7 +242,7 @@ public:
     virtual void GameInit();
     virtual void GameDone();
     // PS2 names from here on, the types PS2's but where noted: empty or constant here, each slot a folded copy, but for
-    // GetBoundPoints2D (C_actor.cpp)
+    // GetBoundPoints2D; Death, Collision and Hit are defined in C_actor.cpp, where PS2 has them
     virtual void ChangeState() {}
     // The actor's speed, none here
     virtual void GetActorSpeed(S_vector &speed)
@@ -244,18 +252,12 @@ public:
     // The actor's death, which Tick runs once (empty, its slot the folded empty function of the out-of-line kind,
     // 0x4aabe0)
     virtual void Death();
+    // A collision with the actor, and a hit of the type, HIT_* (PS2 names, the parameters' names are ours): false, as
+    // PS2's
     virtual bool Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
-        I3D_frame *frm)
-    {
-        return false;
-    }
-    // A hit of the type, HIT_* (PS2 name, the parameters' names are ours): false, as PS2's (the original's slot points
-    // at a folded copy, 0x4bd260)
+        I3D_frame *frm);
     virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
-        uint u, I3D_frame *frm)
-    {
-        return false;
-    }
+        uint u, I3D_frame *frm);
     virtual int GetMaterialID(I3D_frame *frm)
     {
         return 0;
@@ -466,9 +468,9 @@ public:
 
 // The other base functions the linker folded with others of the same code, by name after the copies our linker keeps
 // (foldfix): DuplicateFrom's empty ret 4 of the out-of-line kind, GetActorSpeed, GetMaterialID's return of 0,
-// IsPossibleColl's and Collision's returns of false
+// IsPossibleColl's, Collision's and Hit's returns of false
 // SYNTHETIC: GAME 0x4ab130
-// ?NetDirect@C_traffic_car@@UAEXI@Z
+// ?NetDirect@C_wagon@@UAEXI@Z
 
 // SYNTHETIC: GAME 0x4091f0
 // ?GetActorSpeed@C_actor@@UAEXAAUS_vector@@@Z
@@ -480,18 +482,19 @@ public:
 // ?IsPossibleColl@C_actor@@UAE_NPAV1@US_vector@@1MAAMPAPAV1@@Z
 
 // SYNTHETIC: GAME 0x4aa450
-// ?Collision@C_smoke_trail@@UAE_NPAVC_actor@@ABUS_vector@@11MPAVI3D_frame@@@Z
+// ?Collision@C_actor@@UAE_NPAV1@ABUS_vector@@11MPAVI3D_frame@@@Z
 
-// The derived classes' constant overrides the linker folded the same way: Hit's return of false, returns of true (in
-// the class and out of line, one argument) and of 0 (out of line, none)
 // SYNTHETIC: GAME 0x4bd260
-// ?Hit@C_smoke_trail@@UAE_NHABUS_vector@@00MPAVC_actor@@IPAVI3D_frame@@@Z
+// ?Hit@C_wagon@@UAE_NHABUS_vector@@00MPAVC_actor@@IPAVI3D_frame@@@Z
 
+// The derived classes' constant overrides the linker folded the same way: returns of true (one argument) of the
+// out-of-line kind and of the in-class kind (C_actor's SaveData and LoadData among them), and of 0 (out of line,
+// none)
 // SYNTHETIC: GAME 0x4aa440
 // ?LoadData@C_wagon@@UAE_NPAVC_chunk@@@Z
 
 // SYNTHETIC: GAME 0x4aa490
-// ?SaveData@C_actor@@UAE_NPAVC_chunk@@@Z
+// ?LoadData@C_smoke_trail@@UAE_NPAVC_chunk@@@Z
 
 // SYNTHETIC: GAME 0x4aa430
 // ?SaveGameGetSize@C_smoke_trail@@UAEHXZ

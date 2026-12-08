@@ -681,20 +681,20 @@ public:
     virtual void Update(uint time);
     virtual void NetDirect(uint time);
     virtual bool Init(I3D_frame *frm);
-    virtual bool SaveData(C_chunk *chunk)
-    {
-        return true;
-    }
-    virtual bool LoadData(C_chunk *chunk)
-    {
-        return true;
-    }
+    virtual bool SaveData(C_chunk *chunk);
+    virtual bool LoadData(C_chunk *chunk);
     virtual int SaveGameGetSize()
     {
         return 0;
     }
-    virtual bool SaveGameSave(void **buf);
-    virtual bool SaveGameLoad(void **buf);
+    virtual bool SaveGameSave(void **buf)
+    {
+        return true;
+    }
+    virtual bool SaveGameLoad(void **buf)
+    {
+        return true;
+    }
     virtual void GameInit();
     virtual void GameDone();
     virtual bool Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,

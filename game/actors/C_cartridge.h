@@ -16,34 +16,17 @@ public:
     // those that only call the base's
     virtual void AI(uint time);
     virtual void Update(uint time);
-    // The base's: the original's jumps there, a copy the linker folded
-    // FUNCTION: GAME 0x443860 FOLDED
-    virtual void NetDirect(uint time)
-    {
-        C_bottle::NetDirect(time);
-    }
+    virtual void NetDirect(uint time);
     virtual bool Init(I3D_frame *frm);
     virtual int SaveGameGetSize();
-    virtual bool SaveGameSave(void **buf)
-    {
-        return true;
-    }
-    virtual bool SaveGameLoad(void **buf)
-    {
-        return true;
-    }
+    virtual bool SaveGameSave(void **buf);
+    virtual bool SaveGameLoad(void **buf);
     virtual void GameInit();
     virtual void GameDone();
     virtual bool Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
-        I3D_frame *frm)
-    {
-        return false;
-    }
+        I3D_frame *frm);
     virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
-        uint u, I3D_frame *frm)
-    {
-        return false;
-    }
+        uint u, I3D_frame *frm);
 
     // C_game::NewCartidge's, for the case it throws out (the name is ours)
     void SetShotgunShell(bool on);

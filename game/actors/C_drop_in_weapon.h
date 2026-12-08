@@ -13,45 +13,32 @@ class C_drop_in_weapon : public C_PhThing
 public:
     C_drop_in_weapon();
     virtual ~C_drop_in_weapon();
-    // The vtable's other overrides (the slots' names are C_actor's)
-    // The base's: the original's jumps there
-    // FUNCTION: GAME 0x443650 FOLDED
-    virtual void AI(uint time)
-    {
-        C_PhThing::AI(time);
-    }
+    // The vtable's other overrides (the slots' names are C_actor's). Those that only call the base's are defined in the
+    // .cpp, where PS2 has them: the original's copies lie there (AI after the destructor, Init and DuplicateFrom after
+    // ChangeState), where no copy of a function defined in the class would, and the linker folds a copy only with
+    // others of its kind, so the classes whose vtables share them define theirs in their .cpp too.
+    virtual void AI(uint time);
     virtual void Update(uint time);
-    // The base's: the original's jumps there, a copy the linker folded
-    // FUNCTION: GAME 0x443860 FOLDED
-    virtual void NetDirect(uint time)
+    virtual void NetDirect(uint time);
+    virtual bool Init(I3D_frame *frm);
+    // True, as C_actor's: PS2 has them among the class's copies at its file's end (the original's slots point
+    // at the folded copy of the in-class kind, 0x4aa490)
+    virtual bool SaveData(C_chunk *chunk)
     {
-        C_PhThing::NetDirect(time);
+        return true;
     }
-    // The base's: the original's jumps there
-    // FUNCTION: GAME 0x443850 FOLDED
-    virtual bool Init(I3D_frame *frm)
+    virtual bool LoadData(C_chunk *chunk)
     {
-        return C_PhThing::Init(frm);
+        return true;
     }
-    // The base's: the original's jumps there, a copy the linker folded
-    // FUNCTION: GAME 0x443860 FOLDED
-    virtual void DuplicateFrom(C_actor *act)
-    {
-        C_PhThing::DuplicateFrom(act);
-    }
+    virtual void DuplicateFrom(C_actor *act);
     virtual void GameInit();
     virtual void GameDone();
     virtual void ChangeState();
     virtual bool Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
-        I3D_frame *frm)
-    {
-        return false;
-    }
+        I3D_frame *frm);
     virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
-        uint u, I3D_frame *frm)
-    {
-        return false;
-    }
+        uint u, I3D_frame *frm);
 
     // 0x38c (PS2 0x640), the weapon, or a box's GAMEITEM_NONE with its number in ammo_loaded (the name is ours)
     S_GameItem item;
