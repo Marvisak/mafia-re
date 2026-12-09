@@ -481,6 +481,9 @@ void C_dog::AI(uint time)
             ChooseAction(DOG_STATE_4, 2);
         break;
     }
+    case DOG_STATE_12:
+        ChooseAction(DOG_STATE_4, 2);
+        break;
     case DOG_STATE_3:
     {
         uint anim_time, anim_length;

@@ -507,7 +507,7 @@
 0x00434cd0  60.87%    C_dog::LoseHead
 0x004352a0  96.18%    C_dog::Hit
 0x00435660  100.00%   C_dog::Death
-0x004356e0  99.82%    C_dog::AI
+0x004356e0  100.00%   C_dog::AI
 0x00435e60  59.57%    C_dog::SolvePath
 0x004365b0  100.00%   C_dog::AI_walk_run
 0x00436920  100.00%   C_dog::AI_turn
