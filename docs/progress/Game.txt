@@ -152,7 +152,7 @@
 0x0040ae30  58.94%    C_airplane::AI_fly
 0x0040b9e0  100.00%   S_vector::operator*=(float const &)
 0x0040ba70  100.00%   C_airplane::Vrtule
-0x0040bc10  99.51%    C_airplane::AI
+0x0040bc10  100.00%   C_airplane::AI
 0x0040bec0  98.31%    C_airplane::Update
 0x0040c610  96.80%    C_airplane::Start
 0x0040c7f0  100.00%   C_airplane::Start2
@@ -2526,7 +2526,7 @@
 0x005528e0  100.00%   C_racing::InitRacers
 0x00552a20  100.00%   compareQtime
 0x00552a80  100.00%   compareChampPoint
-0x00552aa0  98.99%    comparePos
+0x00552aa0  100.00%   comparePos
 0x00552b80  100.00%   C_racing::LoadChampsProfile
 0x00552c10  100.00%   C_racing::SaveChampsProfile
 0x00552ca0  100.00%   C_racing::LoadBestTimes

@@ -425,11 +425,13 @@ void C_airplane::AI(uint time)
     {
         S_vector node_pos = node->GetPos();
         if (turn_progress >= 1.0f || (pos - node_pos).Square() < 0.5f)
-            NextNode();
-        if (prev_node->id == start_node_id + 1 && state == AIRPLANE_STATE_STANDING)
         {
-            state = AIRPLANE_STATE_NONE;
-            speed = 0.0f;
+            NextNode();
+            if (prev_node->id == start_node_id + 1 && state == AIRPLANE_STATE_STANDING)
+            {
+                state = AIRPLANE_STATE_NONE;
+                speed = 0.0f;
+            }
         }
         AI_fly(time);
         rot = rot_from.Slerp(rot_to, turn_progress, false);

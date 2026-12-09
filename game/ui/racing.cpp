@@ -1616,7 +1616,8 @@ int __cdecl comparePos(const void *a, const void *b)
     }
     if (x->unknown_4c - y->unknown_4c < 0.0f)
         return 1;
-    return -1;
+    else
+        return -1;
 }
 
 // FUNCTION: GAME 0x552b80
