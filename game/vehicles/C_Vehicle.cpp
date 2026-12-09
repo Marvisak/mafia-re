@@ -32,6 +32,10 @@ static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, uint user);
 S_COL_RESP C_Vehicle::col_resp;
 // GLOBAL: GAME 0x63d9d4
 I3D_scene *C_Vehicle::scene;
+// Compiler-generated destructor guard for static vectors in this file (tests and sets a bit each,
+// as our PDB names it).
+// GLOBAL: GAME 0x63d9c0
+// $S28
 // GLOBAL: GAME 0x63d9c4
 std::vector<S_TYRE> C_Vehicle::v_tyre;
 // GLOBAL: GAME 0x63d9b0

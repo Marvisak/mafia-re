@@ -79,11 +79,11 @@
 0x00405c20  100.00%   $CRT_CPP_Initializer(5)
 0x00405c30  100.00%   $CRT_CPP_Initializer(6)
 0x00405c50  100.00%   $E36(1)
-0x00405c60  87.50%    $E34(1)
+0x00405c60  100.00%   $E34(1)
 0x00405ca0  100.00%   $CRT_CPP_Initializer(7)
 0x00405cb0  100.00%   $CRT_CPP_Initializer(8)
 0x00405cd0  100.00%   $E41(1)
-0x00405ce0  87.50%    $E40(1)
+0x00405ce0  100.00%   $E40(1)
 0x00405d20  100.00%   C_actor::C_actor
 0x00405d70  100.00%   C_actor::`scalar deleting destructor'
 0x00405d90  100.00%   C_actor::~C_actor
@@ -178,7 +178,7 @@
 0x0040df70  100.00%   $CRT_CPP_Initializer(11)
 0x0040df80  100.00%   $CRT_CPP_Initializer(12)
 0x0040dfa0  100.00%   $E37(1)
-0x0040dfb0  92.86%    $E35
+0x0040dfb0  100.00%   $E35
 0x0040e010  100.00%   C_animations_machine_de_luxe::C_animations_machine_de_luxe
 0x0040e020  100.00%   C_animations_machine_de_luxe::LoadTrack
 0x0040e470  100.00%   C_animations_machine_de_luxe::S_track::~S_track
@@ -879,7 +879,7 @@
 0x00460a50  100.00%   $CRT_CPP_Initializer(60)
 0x00460a60  100.00%   $CRT_CPP_Initializer(61)
 0x00460a80  100.00%   $E85
-0x00460a90  87.50%    $E83(1)
+0x00460a90  100.00%   $E83(1)
 0x00460ad0  100.00%   C_program::C_program
 0x00460b20  100.00%   C_program::`scalar deleting destructor'
 0x00460b40  100.00%   C_program::~C_program
@@ -1542,23 +1542,23 @@
 0x004bd670  100.00%   $CRT_CPP_Initializer(100)
 0x004bd680  100.00%   $CRT_CPP_Initializer(101)
 0x004bd6a0  100.00%   $E29(1)
-0x004bd6b0  87.50%    $E27(4)
+0x004bd6b0  100.00%   $E27(4)
 0x004bd6f0  100.00%   $CRT_CPP_Initializer(102)
 0x004bd700  100.00%   $CRT_CPP_Initializer(103)
 0x004bd720  100.00%   $E34(2)
-0x004bd730  87.50%    $E33(2)
+0x004bd730  100.00%   $E33(2)
 0x004bd770  100.00%   $CRT_CPP_Initializer(104)
 0x004bd780  100.00%   $CRT_CPP_Initializer(105)
 0x004bd7a0  100.00%   $E39(2)
-0x004bd7b0  87.50%    $E38(2)
+0x004bd7b0  100.00%   $E38(2)
 0x004bd7f0  100.00%   $CRT_CPP_Initializer(106)
 0x004bd800  100.00%   $CRT_CPP_Initializer(107)
 0x004bd820  100.00%   $E44(1)
-0x004bd830  87.50%    $E43(1)
+0x004bd830  100.00%   $E43(1)
 0x004bd870  100.00%   $CRT_CPP_Initializer(108)
 0x004bd880  100.00%   $CRT_CPP_Initializer(109)
 0x004bd8a0  100.00%   $E49(2)
-0x004bd8b0  87.50%    $E48(1)
+0x004bd8b0  100.00%   $E48(1)
 0x004bd8f0  100.00%   C_Vehicle::C_Vehicle
 0x004bde30  88.45%    C_Vehicle::Init
 0x004bfa50  100.00%*  C_Vehicle::InitRest
@@ -1709,7 +1709,7 @@
 0x004e1ce0  100.00%   C_Vehicle::Engine
 0x004e2090  72.25%    C_Vehicle::Move
 0x004e6af0  54.70%    C_Vehicle::DoWheelsCollision
-0x004e8af0  66.90%    C_Vehicle::BodyCollision
+0x004e8af0  67.11%    C_Vehicle::BodyCollision
 0x004ea9c0  55.56%    $E25(4)
 0x004ea9e0  55.56%    $E24(10)
 0x004eaa00  100.00%   std::vector<S_vector2,std::allocator<S_vector2> >::insert
@@ -2553,8 +2553,8 @@
 0x00555df0  100.00%   C_opponent::GetPrevDriverRoute(unsigned int)
 0x00555e40  92.26%    C_racing::Tick
 0x005564d0  100.00%   GM_DamageDifficulty::OnBeforeCreate
-0x005564e0  98.31%    C_opponent::Finish
-0x00556590  92.98%    C_racing::FlushText
+0x005564e0  100.00%   C_opponent::Finish
+0x00556590  94.74%    C_racing::FlushText
 0x00556640  27.69%    C_racing::TestBestLap
 0x00556960  67.48%    C_racing::TestBestRace
 0x00556b20  75.28%    C_racing::EndRace
@@ -3026,19 +3026,19 @@
 0x00596420  100.00%   $CRT_CPP_Initializer(187)
 0x00596430  100.00%   $CRT_CPP_Initializer(188)
 0x00596450  100.00%   $E48(2)
-0x00596460  87.50%    $E46(2)
+0x00596460  100.00%   $E46(2)
 0x005964a0  100.00%   $CRT_CPP_Initializer(189)
 0x005964b0  100.00%   $CRT_CPP_Initializer(190)
 0x005964d0  100.00%   $E53
-0x005964e0  87.50%    $E52
+0x005964e0  100.00%   $E52
 0x00596520  100.00%   $CRT_CPP_Initializer(191)
 0x00596530  100.00%   $CRT_CPP_Initializer(192)
 0x00596550  100.00%   $E58
-0x00596560  87.50%    $E57(4)
+0x00596560  100.00%   $E57(4)
 0x005965a0  100.00%   $CRT_CPP_Initializer(193)
 0x005965b0  100.00%   $CRT_CPP_Initializer(194)
 0x005965d0  100.00%   $E63(2)
-0x005965e0  87.50%    $E62
+0x005965e0  100.00%   $E62
 0x00596620  100.00%   C_rail_generator::C_rail_generator
 0x00596660  100.00%   C_rail_generator::`scalar deleting destructor'
 0x00596680  100.00%   C_rail_generator::~C_rail_generator
@@ -3075,7 +3075,7 @@
 0x005991e0  100.00%   C_recorder::HasActor
 0x00599240  100.00%   C_recorder::SetActorRecord
 0x00599370  100.00%   C_recorder::HasActor2Only
-0x005993d0  98.83%    C_recorder::GetActors
+0x005993d0  100.00%   C_recorder::GetActors
 0x005995f0  100.00%   $E25(5)
 0x00599610  97.24%    C_recorder::Tick
 0x0059a240  100.00%   C_recorder::RewindActor

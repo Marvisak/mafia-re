@@ -2019,6 +2019,10 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
 {
     bool result = false;
     S_SORT s;
+    // Compiler-generated destructor guard for static vectors in this file (tests and sets a bit each,
+    // as our PDB names it).
+    // GLOBAL: GAME 0x63da0c
+    // $S23
     // GLOBAL: GAME 0x63d9fc
     static std::vector<S_SORT> sorted_heads;
     // GLOBAL: GAME 0x63d9ec

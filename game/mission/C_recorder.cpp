@@ -33,6 +33,10 @@
 // GLOBAL: GAME 0x647a58
 int cutscene_play_ticks;
 
+// Compiler-generated destructor guard for static vectors in this file (tests and sets a bit each,
+// as our PDB names it).
+// GLOBAL: GAME 0x647a48
+// $S24
 // GLOBAL: GAME 0x647a4c
 std::vector<S_cutscene_placement> *saved_placements;
 

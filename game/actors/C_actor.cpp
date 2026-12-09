@@ -883,10 +883,11 @@ S_vector C_actor::GetRecordPos(int time)
     return next->pos;
 }
 
-// Their initializers come before the constructor, global_actors' (0x405c20) first, then posscoll_frame's (0x405ca0).
-// Their destructors (0x405c60, 0x405ce0) test and set a guard byte they share (0x63d2b4), a bit each: VC6's code for
-// these definitions, ours the same. Open: reccmp scores the initializers' first halves 50%, as nothing names the
+// Compiler-generated destructor guard for static vectors in this file (tests and sets a bit each,
+// as our PDB names it). reccmp scores the initializers' first halves 50%, as nothing names the
 // atexit registrations they jump to (0x405c50, 0x405cd0; ours $E numbers).
+// GLOBAL: GAME 0x63d2b4
+// $S35
 // GLOBAL: GAME 0x63d2b8
 std::vector<C_actor *> C_actor::global_actors;
 

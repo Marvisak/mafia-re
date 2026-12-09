@@ -19,6 +19,10 @@
 #include "actors/C_human.h"
 #include "ai/C_person_traffic.h"
 
+// Compiler-generated destructor guard for static vectors in this file (tests and sets a bit each,
+// as our PDB names it).
+// GLOBAL: GAME 0x63d2d4
+// $S36
 // GLOBAL: GAME 0x63d2d8
 std::vector<C_animations_machine_de_luxe::S_track> C_animations_machine_de_luxe::tracks;
 // GLOBAL: GAME 0x63d2e8

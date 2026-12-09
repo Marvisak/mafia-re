@@ -19,6 +19,10 @@
 #include "mission/Mission.h"
 #include "vehicles/C_railway.h"
 
+// Compiler-generated destructor guard for static vectors in this file (tests and sets a bit each,
+// as our PDB names it).
+// GLOBAL: GAME 0x6478e8
+// $S47
 // GLOBAL: GAME 0x6478ec
 std::vector<S_rail_human *> C_rail_generator::actor_persons;
 

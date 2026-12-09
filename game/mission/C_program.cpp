@@ -69,6 +69,10 @@
 // CITYCACHING_TICK's time for C_cache_base_block::Tick: all of it at once (the name is ours)
 #define CITYCACHING_TICK_TIME 0xfffffff
 
+// Compiler-generated destructor guard for static vectors in this file (tests and sets a bit each,
+// as our PDB names it).
+// GLOBAL: GAME 0x63d774
+// $S84
 // GLOBAL: GAME 0x63d778
 std::vector<C_program::S_prog_change> C_program::change_progs;
 

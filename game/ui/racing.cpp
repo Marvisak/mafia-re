@@ -2584,6 +2584,7 @@ void C_opponent::Finish(uint a, uint b)
     finished = true;
     id = a;
     race_time = b;
+    // STRING: GAME 0x6364c0
     sprintf(text, "%u %s", a, name);
     if (CRacing->race_type == RACE_TYPE_CHAMPIONSHIP && CRacing->race_mode == RACE_MODE_RACE)
     {
@@ -2606,6 +2607,7 @@ void C_racing::FlushText(char *text, uint a, uint b)
     char buffer[0x34];
 
     if (text)
+        // STRING: GAME 0x6364d8
         sprintf(buffer, "%s~%s %d:%02d:%03d", text, textDatabase.GetText(a), b / 1000 / 60, b / 1000 % 60, b % 1000);
     else
         sprintf(buffer, "%s %d:%02d:%03d", textDatabase.GetText(a), b / 1000 / 60, b / 1000 % 60, b % 1000);
