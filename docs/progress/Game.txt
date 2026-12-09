@@ -136,7 +136,7 @@
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
 0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
-0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
+0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
 0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
 0x00409360  100.00%   $CRT_CPP_Initializer(9)
 0x00409380  100.00%   $E49(1)
@@ -786,8 +786,8 @@
 0x0044de00  100.00%   C_traffic_generator::SaveGameGetSize
 0x0044de20  100.00%   C_traffic_generator::SaveGameSave
 0x0044e120  88.77%    C_traffic_generator::SaveGameLoad
-0x0044e500  99.50%    C_traffic_generator::GameInit
-0x0044e7f0  97.50%    C_traffic_generator::GameDone
+0x0044e500  100.00%   C_traffic_generator::GameInit
+0x0044e7f0  100.00%   C_traffic_generator::GameDone
 0x0044e870  100.00%   C_traffic_generator::PlayerPromluvilNaTehoChuja
 0x0044e890  100.00%   C_traffic_generator::PlayerHoMaVytaseneho
 0x0044e960  100.00%   C_traffic_generator::SetVisible

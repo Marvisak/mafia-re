@@ -1588,6 +1588,13 @@ C_traffic_element::C_traffic_element()
     machine = NULL;
 }
 
+// Empty; the generator's array new and delete name it. Out of line, as the original's: the copy the
+// linker keeps then joins C_actor::Death's folded group (0x4aabe0); defined in the header it joined
+// the group reccmp names std::ctype<unsigned short>::id, and GameInit's and GameDone's pushes differed.
+C_traffic_element::~C_traffic_element()
+{
+}
+
 // Walks around the actor in the way: two points to either side of the walk, the side nearer the next node's line
 // FUNCTION: GAME 0x451400
 bool C_traffic_element::ObejdiTuPicovinu(C_actor *act, I3D_frame *frm)
