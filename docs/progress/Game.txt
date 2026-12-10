@@ -1685,7 +1685,7 @@
 0x004d54e0  100.00%*  C_Vehicle::InitDamage
 0x004d5610  96.90%    C_Vehicle::Deform
 0x004d6580  100.00%   C_Vehicle::SwitchSpecialProjectorTexture
-0x004d6670  85.94%    C_Vehicle::DeformGlass
+0x004d6670  100.00%   C_Vehicle::DeformGlass
 0x004d6720  100.00%   C_Vehicle::DamageVehicle
 0x004d6840  80.15%    C_Vehicle::UpdateAxis
 0x004d7750  100.00%   C_Vehicle::DoDoors

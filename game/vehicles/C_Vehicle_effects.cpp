@@ -642,9 +642,16 @@ void C_Vehicle::DeformGlass(int zone, const S_vector &dir)
     {
         deform_zones[zone].flags |= DEFZONEF_HIDDEN;
         const char *name = NULL;
-        const char *s = inside_sounds ? init.sound_names_a[9] : init.sound_names_b[9];
-        if (strlen(s))
-            name = s;
+        if (inside_sounds)
+        {
+            if (strlen(init.sound_names_a[9]))
+                name = init.sound_names_a[9];
+        }
+        else
+        {
+            if (strlen(init.sound_names_b[9]))
+                name = init.sound_names_b[9];
+        }
         callback_BG(callback_context, zone, dir, name);
     }
 }
