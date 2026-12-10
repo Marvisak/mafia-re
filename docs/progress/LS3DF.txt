@@ -1432,7 +1432,7 @@
 0x100a1c70  100.00%   vtable CBaseRenderer::`vftable'{for `CUnknown'}
 0x100a1d24  100.00%   vtable CRendererInputPin::`vftable'
 0x100a1d48  100.00%   vtable CRendererInputPin::`vftable'{for `IQualityControl'}
-0x100a1d5c  94.44%    vtable CRendererInputPin::`vftable'{for `IPin'}
+0x100a1d5c  100.00%   vtable CRendererInputPin::`vftable'{for `IPin'}
 0x100a1da4  100.00%   vtable CRendererInputPin::`vftable'{for `CUnknown'}
 0x100a1de0  100.00%   vtable CBaseVideoRenderer::`vftable'{for `IQualityControl'}
 0x100a1df4  100.00%   vtable CBaseVideoRenderer::`vftable'{for `IQualProp'}

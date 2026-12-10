@@ -13,9 +13,14 @@ that name's object, and where the pointers into a contribution disagree, those e
 (a biased table base, [eax + table - 0x20], can fall into whatever lies before the table in our build).
 A source that isn't complete yet links only some of the original's CRT objects, so after a missing one the
 next function is further away: a function not found near the previous offset is looked for in the whole
-of the original's .text, and taken if it fits at exactly one place. Identical functions (_memcpy and _memmove, each in its own object) fit at several; the
-functions reccmp already matches tell them apart, by which of those places the original calls where ours
-calls the twin, and the place left over is the last twin's.
+of the original's .text, and taken if it fits at exactly one place. Where it fits at several, a function
+whose object has other functions placed takes the one place inside that object's range in the original that
+no function found or matched covers, at our copy's offset in its 16-byte line (an object's code keeps its
+alignment): its object's functions can come in another order in ours (COMDATs), and short code also fits
+the end of another function. Not a folded one, whose copy can be any object's. Identical functions
+(_memcpy and _memmove, each in its own object) fit at several; the functions reccmp already matches tell
+them apart, by which of those places the original calls where ours calls the twin, and the place left over
+is the last twin's.
 
 What it writes:
 - LIBRARY for every function found, GLOBAL for the globals the CRT code references (including the
@@ -335,7 +340,9 @@ def main() -> None:
     delta = orig.entry - ours.entry
     found = {}  # original address -> (our address, names)
     failed = []
-    ambiguous = []  # (our address, name, the places it fits in the original, size)
+    # (our address, name, the places it fits in the original, size, and those where its own bytes fit, size)
+    ambiguous = []
+    found_size = {}  # original address -> the size its function was found by
     # our symbol -> original address -> votes, kept apart for operands pointing exactly at the symbol
     exact = defaultdict(lambda: defaultdict(int))
     inside = defaultdict(lambda: defaultdict(int))
@@ -352,6 +359,7 @@ def main() -> None:
 
     def accept(addr: int, orig_addr: int, name: str, size: int) -> None:
         found.setdefault(orig_addr, (addr, []))[1].append(name)
+        found_size[orig_addr] = max(found_size.get(orig_addr, 0), size)
         in_orig[addr] = orig_addr
         for vx, vy in pointer_operands(ours, orig, addr, orig_addr, size):
             sym = max((s for s in data_symbols if s[0] <= vx), default=None)  # the operand may point into it
@@ -392,6 +400,7 @@ def main() -> None:
                 return [], 0
 
             hits, size = search(sizes, len(code))
+            own_hits, own_size = hits, size
             # Several hits: the function is short (strchr up to the entry point inside it) or has twins that
             # differ only in a call (_lseek and _write call their _lk versions). The rest of its object, from
             # the original too, tells them apart.
@@ -402,8 +411,8 @@ def main() -> None:
                 hits, size = search(candidate_sizes(ours, addr, len(whole.rstrip(b"\x00\xcc\x90")) or len(whole)),
                                     len(whole))
                 size = min(size, len(code))
-            if len(hits) > 1:
-                ambiguous.append((addr, name, hits, size))
+            if len(hits) > 1 or not hits and len(own_hits) > 1:
+                ambiguous.append((addr, name, hits, size, own_hits, own_size))
                 continue
             if not hits:
                 failed.append((addr, name))
@@ -418,6 +427,40 @@ def main() -> None:
         matched = sorted((e.orig_addr, e.recomp_addr, e.size(ImageId.RECOMP)) for e in reccmp.get_all()
                          if e.get("type") == EntityType.FUNCTION and e.orig_addr is not None
                          and e.recomp_addr is not None and e.size(ImageId.RECOMP))
+
+        # Its own object first: of the places its own bytes fit, the one in its object's range in the original
+        # (from the object's other functions found or matched) that none of them covers. LS3DF's PDB build
+        # has CBasePin::QueryInternalConnections after CRendererInputPin::Receive, the original before it, and its
+        # 8 bytes also fit the end of CBaseFilter::NotifyEvent; in LS3DF11's original CBaseInputPin's in-class
+        # functions lie between CRendererInputPin's scalar deleting destructor and its destructor, so the rest of
+        # the object fits I3D_part_base's pair instead. A folded group's copy can be any object's (LINK's qsort),
+        # so a function of several names says nothing about where its object lies, nor its object about where it
+        # does; a scalar deleting destructor's two names are one function's.
+        obj_of = {a: obj for a, _, obj in code_symbols}
+        names_at = defaultdict(set)
+        for a, n, _ in code_symbols:
+            names_at[a].add(re.sub(r"^\?\?_[EG]", "??_G", n))
+        spans = [(o, min(o + n, matched[i + 1][0]) if i + 1 < len(matched) else o + n, r)
+                 for i, (o, r, n) in enumerate(matched)]
+        spans += [(o, o + found_size[o], r) for o, (r, _) in found.items()]
+        in_object = []
+        for twin in ambiguous:
+            addr, name, _, _, own_hits, own_size = twin
+            if obj_of.get(addr) is None or len(names_at[addr]) > 1:
+                continue
+            own = [(s, e) for s, e, r in spans
+                   if r != addr and obj_of.get(r) == obj_of.get(addr) and len(names_at[r]) == 1]
+            if not own:
+                continue
+            lo, hi = min(s for s, _ in own), max(e for _, e in own)
+            left = [h for h in own_hits if lo <= h < hi and h % 16 == addr % 16
+                    and not any(s <= h < e and r != addr for s, e, r in spans)]
+            if len(left) == 1:
+                accept(addr, left[0], name, own_size)
+                spans.append((left[0], left[0] + own_size, addr))
+                in_object.append(twin)
+        ambiguous = [twin for twin in ambiguous if twin not in in_object]
+
         calls = []  # (our callees, the original's callees) of each matched function
         for i, (orig_addr, recomp_addr, size) in enumerate(matched):
             end = matched[i + 1][0] if i + 1 < len(matched) else orig_addr + size
@@ -426,7 +469,7 @@ def main() -> None:
         while ambiguous:
             resolved = []
             for twin in ambiguous:
-                addr, name, hits, size = twin
+                addr, name, hits, size, _, _ = twin
                 left = [h for h in hits if h not in found]
                 votes = {h: sum(addr in ours_calls and h in orig_calls for ours_calls, orig_calls in calls)
                          for h in left}
@@ -437,7 +480,7 @@ def main() -> None:
             if not resolved:
                 break
             ambiguous = [twin for twin in ambiguous if twin not in resolved]
-        failed += [(addr, name) for addr, name, _, _ in ambiguous]
+        failed += [(addr, name) for addr, name, *_ in ambiguous]
 
     functions =[(a, kept[ours_addr] if kept.get(ours_addr) in names else names[0])
                  for a, (ours_addr, names) in found.items()]

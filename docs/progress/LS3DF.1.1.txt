@@ -1423,8 +1423,8 @@
 0x1009ec70  100.00%   vtable CBaseRenderer::`vftable'{for `CUnknown'}
 0x1009ed24  100.00%   vtable CRendererInputPin::`vftable'
 0x1009ed48  100.00%   vtable CRendererInputPin::`vftable'{for `IQualityControl'}
-0x1009ed5c  94.44%    vtable CRendererInputPin::`vftable'{for `IPin'}
-0x1009eda4  93.33%    vtable CRendererInputPin::`vftable'{for `CUnknown'}
+0x1009ed5c  100.00%   vtable CRendererInputPin::`vftable'{for `IPin'}
+0x1009eda4  100.00%   vtable CRendererInputPin::`vftable'{for `CUnknown'}
 0x1009ede0  100.00%   vtable CBaseVideoRenderer::`vftable'{for `IQualityControl'}
 0x1009edf4  100.00%   vtable CBaseVideoRenderer::`vftable'{for `IQualProp'}
 0x1009ee18  100.00%   vtable CBaseVideoRenderer::`vftable'{for `IAMovieSetup'}

@@ -163,6 +163,9 @@
 // LIBRARY: LS3DF 0x100880b0
 // ?EndFlush@CRendererInputPin@@UAGJXZ
 
+// LIBRARY: LS3DF 0x10088150
+// ?QueryInternalConnections@CBasePin@@UAGJPAPAUIPin@@PAK@Z
+
 // LIBRARY: LS3DF 0x10088160
 // ?Receive@CRendererInputPin@@UAGJPAUIMediaSample@@@Z
 

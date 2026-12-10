@@ -151,8 +151,14 @@
 // LIBRARY: LS3DF11 0x10084d30
 // ?QueryInterface@CBaseInputPin@@UAGJABU_GUID@@PAPAX@Z
 
+// LIBRARY: LS3DF11 0x10084d50
+// ??_GCRendererInputPin@@UAEPAXI@Z
+
 // LIBRARY: LS3DF11 0x10084d70
 // ?AddRef@CBaseInputPin@@UAGKXZ
+
+// LIBRARY: LS3DF11 0x10084d80
+// ??1CRendererInputPin@@UAE@XZ
 
 // LIBRARY: LS3DF11 0x10084d90
 // ?Release@CBaseInputPin@@UAGKXZ
@@ -165,6 +171,9 @@
 
 // LIBRARY: LS3DF11 0x10084ee0
 // ?EndFlush@CRendererInputPin@@UAGJXZ
+
+// LIBRARY: LS3DF11 0x10084f80
+// ?QueryInternalConnections@CBasePin@@UAGJPAPAUIPin@@PAK@Z
 
 // LIBRARY: LS3DF11 0x10084f90
 // ?Receive@CRendererInputPin@@UAGJPAUIMediaSample@@@Z
