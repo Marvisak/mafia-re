@@ -3380,6 +3380,9 @@ bool C_racing::IsLastChampCircuit()
     return false;
 }
 
+// The levels a distance case leaves as they are have cases of their own: the original's jump tables reach
+// RACING_DIFFICULTY_EXTREME, which a case of only `break;` doesn't give. Their `*= 1.0f` compiles to nothing; any body
+// that does gives the same tables
 // FUNCTION: GAME 0x558520
 void C_racing::UpdateDriverPowerC()
 {
@@ -3415,6 +3418,10 @@ void C_racing::UpdateDriverPowerC()
                         power *= 0.9f;
                         hidden_power *= 0.9f;
                         break;
+                    case RACING_DIFFICULTY_EXTREME:
+                        power *= 1.0f;
+                        hidden_power *= 1.0f;
+                        break;
                     }
                 }
                 else if (d > 100)
@@ -3432,6 +3439,11 @@ void C_racing::UpdateDriverPowerC()
                     case RACING_DIFFICULTY_NORMAL:
                         power *= 0.9f;
                         hidden_power *= 0.9f;
+                        break;
+                    case RACING_DIFFICULTY_HARD:
+                    case RACING_DIFFICULTY_EXTREME:
+                        power *= 1.0f;
+                        hidden_power *= 1.0f;
                         break;
                     }
                 }
