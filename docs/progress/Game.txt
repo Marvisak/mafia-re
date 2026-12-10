@@ -3378,7 +3378,7 @@
 0x005ba310  100.00%   C_game::ItemBlurDone
 0x005ba390  100.00%*  C_game::ItemBlurTick
 0x005baa40  100.00%   C_game::ItemBlurDelItem
-0x005bab20  46.15%    C_game::RecPrepareHumans
+0x005bab20  100.00%   C_game::RecPrepareHumans
 0x005bab80  100.00%   C_game::InterCity_GameInit
 0x005bb570  93.91%    AddInterCityBox
 0x005bbb20  100.00%   C_game::InterCity_GameDoneInGameDone

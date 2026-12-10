@@ -1180,6 +1180,12 @@ public:
         shut_up = b;
     }
 
+    // weapon_displaced set (the name is ours; inline wherever it is called, no copy is left)
+    void SetWeaponDisplaced(bool b)
+    {
+        weapon_displaced = b;
+    }
+
     // The animation set played to its last 250 ms before the human goes on, waiting (PS2 name; inline on the PC,
     // where no copy of it is left)
     void SetWaitAnim()
