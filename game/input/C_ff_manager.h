@@ -190,8 +190,8 @@ public:
 extern C_ff_manager ff_manager;
 
 // The empty functions of the out-of-line kind the linker folded into one (0x4aabe0): Close above, C_web_path::
-// DrawConnections, C_human::HideLegs, C_traffic_generator::DetachMesh and ~C_animations_machine_de_luxe, named after the
-// copy our linker keeps (foldfix)
+// DrawConnections, C_human::HideLegs, C_traffic_generator::DetachMesh, ~C_animations_machine_de_luxe and
+// ~C_traffic_element, named after the copy our linker keeps (foldfix)
 // SYNTHETIC: GAME 0x4aabe0
 // ?Death@C_traffic_car@@UAEXXZ
 

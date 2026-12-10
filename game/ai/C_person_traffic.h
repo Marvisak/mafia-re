@@ -27,8 +27,8 @@ class C_traffic_element
 public:
     // PS2's: clears the collision and the usable object as their constructors do, the members after them last
     C_traffic_element();
-    // Empty: the generator's array new and delete name it (the linker folds it with the other empty functions)
-    ~C_traffic_element() {}
+    // Empty: the generator's array new and delete name it
+    ~C_traffic_element();
 
     // PS2 names and parameters, in PS2's order
     // Steps around an actor in the way, the player or a human (Czech slang): two points to the side

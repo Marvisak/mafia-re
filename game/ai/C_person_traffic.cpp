@@ -1598,6 +1598,12 @@ C_traffic_element::C_traffic_element()
     machine = NULL;
 }
 
+// Empty. Out of line at PS2's place: the generator's array new and delete name the linker's folded empty function of
+// the out-of-line kind (0x4aabe0)
+C_traffic_element::~C_traffic_element()
+{
+}
+
 // Walks around the actor in the way: two points to either side of the walk, the side nearer the next node's line.
 // Open: the original's frame is 0x18 bytes larger and keeps the node's position on the FPU for the line
 // FUNCTION: GAME 0x451400
