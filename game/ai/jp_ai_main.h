@@ -240,7 +240,7 @@ public:
 // ?erase@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEPAUai_path_node@@PAU3@0@Z
 
 // TEMPLATE: GAME 0x504fd0
-// ?erase@?$vector@Uai_path_specnode@@V?$allocator@Uai_path_specnode@@@std@@@std@@QAEPAUai_path_specnode@@PAU3@0@Z
+// ?erase@?$vector@US_road_node@@V?$allocator@US_road_node@@@std@@@std@@QAEPAUS_road_node@@PAU3@0@Z
 
 // TEMPLATE: GAME 0x505070
 // ?insert@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEXPAUai_path_node@@IABU3@@Z

@@ -40,17 +40,17 @@ class C_str {
             return size;
         }
 
-        // The buffer was allocated as a char array (PS2 frees it with delete[]; delete this gives the same code)
+        // Frees the buffer through its sized operator delete, inlined but in ClearDirs' copy (PS2 inlines delete[])
         // FUNCTION: LS3DF 0x1006fec0
         // FUNCTION: LS3DF11 0x1006cf50
         // FUNCTION: GAME 0x403310
         void Release()
         {
             if (!--ref)
-                delete[] (char *)this;
+                delete this;
         }
 
-        static void *operator new(size_t size, int len)
+        static void *operator new(size_t size, size_t len)
         {
             return new char[size + len];   // a new-expression: the original's null path has its own xor eax, eax
         }
@@ -58,7 +58,7 @@ class C_str {
         // FUNCTION: LS3DF 0x1006fed0
         // FUNCTION: LS3DF11 0x1006cf60
         // FUNCTION: GAME 0x408c90
-        static void operator delete(void *p, int)
+        static void operator delete(void *p, size_t)
         {
             delete[] (char *)p;
         }
@@ -244,9 +244,12 @@ public:
 // ??YC_str@@QAEAAV0@PBD@Z
 
 // The buffer's operator new, Mission.cpp's too (OpenBin calls it out of line): it adds its two parameters, the
-// buffer's size 9 (packed) and the length
+// buffer's size 9 (packed) and the length. The length is a size_t, so the buffer's operator delete(void *, size_t) is
+// both the usual delete (delete this passes the size, 9) and the placement delete the unwinding calls with the length:
+// with an int VC6 takes the delete for a placement form only (C2573 on delete this), and new (size_t, int) gets no
+// delete for the unwinding (C4291).
 // FUNCTION: GAME 0x5454c0
-// ??2C_rep@C_str@@SIPAXIH@Z
+// ??2C_rep@C_str@@SIPAXII@Z
 
 // FUNCTION: GAME 0x4033a0
 // ??1C_fstr@@QAE@XZ

@@ -1088,7 +1088,7 @@
 0x10069230  100.00%   IGraph::~IGraph
 0x10069260  100.00%   IGraph::CreateIShow
 0x100692c0  100.00%   IGraph::CreateITexture(void)
-0x10069350  100.00%*  IGraph::CreateITexture(char const *, char const *, unsigned int, class ITexture **)
+0x10069350  96.24%    IGraph::CreateITexture(char const *, char const *, unsigned int, class ITexture **)
 0x10069850  100.00%   IGraph::SetTexture
 0x10069890  100.00%   IGraph::GetMainHWND
 0x100698a0  100.00%   IGraph::GetChildHWND

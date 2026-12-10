@@ -165,13 +165,13 @@ void C_I3D_cache<T>::AddDir(const char *dir)
     dirs.push_back(d);
 }
 
-// Removes a folder, the last one added of that name; the name is formatted and ended as AddDir does.
-// Open: the original's inlined erase destroys the string through C_str's scalar deleting destructor (0x5c24f0, with 0),
-// ours inlines it: the original had one more inline call after the erase (a probe call after it or after the loop gives
-// the original's), not found. Not it: the loop's other forms, a uint counter, d == dirs[i], erase(&dirs[i]), an
-// iterator local, C_str d = C_fstr(dir), a declared ~C_fstr, a one-line helper around the erase (starves _Destroy
-// too); a return for the break gives the call but not the original's shared tail. The model cache's copy also has
-// AddDir's operator+= register order.
+// Removes a folder, the last one added of that name; the name is formatted and ended as AddDir does. The inlined
+// erase destroys the string through C_str's scalar deleting destructor (0x5c24f0, with 0), as the original's copies
+// do: the string's destructor releases the buffer through the buffer's own operator delete (common/C_str.h), one
+// inline call more than a plain delete[], which leaves too little of the budget there to inline the destructor. The
+// same chain, nested deeper, leaves ClearDirs calling that operator delete out of line.
+// Open: the three copies add the inlined operator+='s lengths as [edi + esi + 9] where the original has [esi + edi +
+// 9], as AddDir's model copy does (see AddDir).
 template<class T>
 void C_I3D_cache<T>::DelDir(const char *dir)
 {
@@ -361,11 +361,11 @@ const char *C_I3D_cache<T>::GetDir(int index) const
 // A full path made relative to the folders, in place: cut to the part after the current folder if it is under it, then
 // for the first of the folders it is under, the rest after that folder is copied over the name; false if it is in none
 // (the name unchanged). Both are matched as masks (C_str::Match).
-// Open: the original calls the found path's s[] out of line and inlines Release in the loop's and the end's
-// destructors, ours the other way round: it spends about 2 units of inline budget more between the first Match's
-// conversion (inlined, at the edge) and that s[] without one more pending inline call; nothing in this function's
-// spelling did that (a 3-statement dead-body probe before the first Match gives every later decision, the model copy
-// then 94%).
+// The found path's s[] is called out of line, and the loop's and the end's destructors inline the buffer's release.
+// Open: the sound and anim caches' copies give two of the code generator's temporaries other registers than the
+// original's: C_rep's constructor's data argument goes through edx where the original uses ecx, operator new's size
+// through eax where it uses edx. The source doesn't choose those registers; the model cache's copy has the
+// original's.
 template<class T>
 bool C_I3D_cache<T>::MakeRelative(char *name)
 {
@@ -468,14 +468,14 @@ extern C_I3D_anim_cache anim_cache;
 // ??_GS_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAEPAXI@Z
 
 // TEMPLATE: GAME 0x409230
-// ?_Destroy@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@IAEXPAUS_itm@?$C_I3D_cache@VI3D_model@@@@0@Z
+// ?_Destroy@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@IAEXPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@0@Z
 
 // TEMPLATE: GAME 0x409260
 // ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU23@00@Z
 
 // The items' insert's helpers, C_actor.cpp's copies too: copy_backward and the copy constructor's _Construct
 // TEMPLATE: GAME 0x4092c0
-// ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU23@00@Z
+// ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x409320
 // ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@ABU23@@Z
@@ -535,7 +535,7 @@ extern C_I3D_anim_cache anim_cache;
 
 // The loader's callback, the three caches' folded into one
 // TEMPLATE: GAME 0x410c50
-// ?LoadCallback@?$C_I3D_cache@VI3D_model@@@@CGXW4LS3D_CALLBACK_MESSAGE@@IIPAX@Z
+// ?LoadCallback@?$C_I3D_cache@VI3D_sound@@@@CGXW4LS3D_CALLBACK_MESSAGE@@IIPAX@Z
 
 // The model cache's items' helpers that LoadParticles' inlined Open calls (vehicles/C_car.cpp), folded with the other
 // caches': the default constructor, size, erase of one item and push_back's insert(P, x)
@@ -543,13 +543,13 @@ extern C_I3D_anim_cache anim_cache;
 // ??0S_itm@?$C_I3D_cache@VI3D_model@@@@QAE@XZ
 
 // TEMPLATE: GAME 0x47bbb0
-// ?size@?$vector@US_posscoll_frame@C_actor@@V?$allocator@US_posscoll_frame@C_actor@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_DYN_COLL_SETTINGS@@V?$allocator@US_DYN_COLL_SETTINGS@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x481890
-// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@@Z
+// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU34@@Z
 
 // TEMPLATE: GAME 0x410e80
-// ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU34@ABU34@@Z
+// ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU34@ABU34@@Z
 
 // The items' vector's _Ufill, which its insert calls; the original's first copy is C_animations.cpp's
 // TEMPLATE: GAME 0x4110f0
@@ -566,7 +566,7 @@ extern C_I3D_anim_cache anim_cache;
 // ?Create@?$C_I3D_cache@VI3D_animation_set@@@@UAE?AW4LS3D_RESULT@@PBDPAPAVI3D_animation_set@@P6IX0PAX@Z2@Z
 
 // TEMPLATE: GAME 0x5c1050
-// ?Clear@?$C_I3D_cache@VI3D_animation_set@@@@UAEXXZ
+// ?Clear@?$C_I3D_cache@VI3D_model@@@@UAEXXZ
 
 // The folders' functions, the three caches' folded but MakeRelative's
 // TEMPLATE: GAME 0x5c08f0
@@ -576,7 +576,7 @@ extern C_I3D_anim_cache anim_cache;
 // ?GetDir@?$C_I3D_cache@VI3D_animation_set@@@@UBEPBDH@Z
 
 // TEMPLATE: GAME 0x5c12f0
-// ?ClearDirs@?$C_I3D_cache@VI3D_sound@@@@UAEXXZ
+// ?ClearDirs@?$C_I3D_cache@VI3D_animation_set@@@@UAEXXZ
 
 // TEMPLATE: GAME 0x5c1660
 // ?SetCacheSize@?$C_I3D_cache@VI3D_model@@@@UAEXH@Z
@@ -605,7 +605,7 @@ extern C_I3D_anim_cache anim_cache;
 // ??1?$vector@VC_str@@V?$allocator@VC_str@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: GAME 0x5c24b0
-// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAE@XZ
+// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAE@XZ
 
 // The abstract base's vtables, which the caches' constructors store first, and its scalar deleting destructors
 // VTABLE: GAME 0x625c90
