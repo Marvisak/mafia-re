@@ -923,7 +923,7 @@
 0x0046cf70  100.00%   C_program::SaveGameSave
 0x0046d100  100.00%   C_program::SaveGameLoad
 0x0046d380  100.00%   C_program::FindActorLater
-0x0046d3b0  76.42%    C_program::Process
+0x0046d3b0  76.43%    C_program::Process
 0x0047a070  100.00%   G_IndicatorsClass::SetFlags
 0x0047a080  100.00%   G_IndicatorsClass::AddFlags
 0x0047a0a0  100.00%   G_IndicatorsClass::RemoveFlags

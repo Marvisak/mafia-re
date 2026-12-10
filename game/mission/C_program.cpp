@@ -4734,7 +4734,7 @@ void C_program::Process(uint time)
             else
             {
                 act_mission->GetGame()->StopAllSounds();
-                switch (GM_Menu::ExecuteMenu(new GM_GameFailed(e->value2), true, false))
+                switch (GM_Menu::ExecuteMenu(new GM_GameFailed(e->value2), false, true))
                 {
                 case GAMEFAILED_RESULT_EXIT:
                     act_mission->GetGame()->SetMissionEnd(MISSION_END_EXIT);
