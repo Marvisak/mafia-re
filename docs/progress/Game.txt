@@ -1590,7 +1590,7 @@
 0x004cb460  100.00%   C_Vehicle::SetClutch
 0x004cb4d0  100.00%   C_Vehicle::SetSteer
 0x004cb570  100.00%   C_Vehicle::SetSteeringLinearity
-0x004cb5b0  81.43%    C_Vehicle::SetEngineOn
+0x004cb5b0  100.00%   C_Vehicle::SetEngineOn
 0x004cb6a0  100.00%   C_Vehicle::SetSpeedLimit
 0x004cb6e0  100.00%   C_Vehicle::SetFuel
 0x004cb710  100.00%   C_Vehicle::SetHandbrake
@@ -2565,7 +2565,7 @@
 0x00555e40  94.00%    C_racing::Tick
 0x005564d0  100.00%   GM_DamageDifficulty::OnBeforeCreate
 0x005564e0  100.00%   C_opponent::Finish
-0x00556590  94.74%    C_racing::FlushText
+0x00556590  100.00%   C_racing::FlushText
 0x00556640  85.12%    C_racing::TestBestLap
 0x00556960  100.00%   C_racing::TestBestRace
 0x00556b20  75.28%    C_racing::EndRace
@@ -3341,7 +3341,7 @@
 0x005b6660  100.00%   C_game::IShowFadeDownAll
 0x005b6710  100.00%   C_game::IShowFade
 0x005b69d0  100.00%   C_game::LoadRoadBlocks
-0x005b6a50  80.39%    C_game::S_hlp::cbRoadBlock
+0x005b6a50  100.00%   C_game::S_hlp::cbRoadBlock
 0x005b6b10  100.00%   C_game::LoadTaxiPoints
 0x005b6b60  100.00%   C_game::S_hlp::cbFindTaxiPoints
 0x005b6d10  100.00%   C_game::IsValidTaxiPassenger

@@ -2586,16 +2586,22 @@ void C_opponent::Finish(uint place, uint time)
 // FUNCTION: GAME 0x556590
 void C_racing::FlushText(char *text, uint text_id, uint time)
 {
-    char buffer[0x34];
-
     if (text)
+    {
+        char buffer[0x34];
         // STRING: GAME 0x6364d8
         sprintf(buffer, "%s~%s %d:%02d:%03d", text, textDatabase.GetText(text_id), time / 1000 / 60, time / 1000 % 60, time % 1000);
+        if (!CRacing->human_opponent.finished)
+            mafiaIndicators.RaceFlashText(buffer, 2.0f);
+    }
     else
+    {
+        char buffer[0x34];
         // STRING: GAME 0x6364c8
         sprintf(buffer, "%s %d:%02d:%03d", textDatabase.GetText(text_id), time / 1000 / 60, time / 1000 % 60, time % 1000);
-    if (!CRacing->human_opponent.finished)
-        mafiaIndicators.RaceFlashText(buffer, 2.0f);
+        if (!CRacing->human_opponent.finished)
+            mafiaIndicators.RaceFlashText(buffer, 2.0f);
+    }
 }
 
 // The lap's time among the circuit's best times; open: the time and this (the new times) swap ebx and ebp

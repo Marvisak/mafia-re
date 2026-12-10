@@ -4142,24 +4142,25 @@ bool C_Vehicle::SetEngineOn(bool on, bool immediate)
     if (immediate)
     {
         start_timer = 5000.0f;
-        engine_stalled = false;
         if (on)
         {
             engine_on = true;
             engine_starting = true;
+            engine_stalled = false;
             start_timer = 0.0f;
         }
         else
         {
             engine_on = false;
             engine_starting = false;
+            engine_stalled = false;
         }
     }
     else if (on != engine_on)
     {
         if (detail_flags & VEHDETAIL_DAMAGE)
         {
-            if (!on || tank_fuel > 0.02f && motor_energy > 0.0f)
+            if (on && tank_fuel > 0.02f && motor_energy > 0.0f || !on)
             {
                 EngineSnd(on);
                 if (!engine_on)
@@ -4168,12 +4169,13 @@ bool C_Vehicle::SetEngineOn(bool on, bool immediate)
                     power_reverse = 0.0f;
                     engine_stalled = false;
                 }
-                return true;
             }
+            else if (sounds_enabled)
+                EngineSndNFS();
         }
         else
         {
-            if (!on || tank_fuel > 0.02f)
+            if (on && tank_fuel > 0.02f || !on)
             {
                 EngineSnd(on);
                 if (!engine_on)
@@ -4182,11 +4184,10 @@ bool C_Vehicle::SetEngineOn(bool on, bool immediate)
                     power_reverse = 0.0f;
                     engine_stalled = false;
                 }
-                return true;
             }
+            else if (sounds_enabled)
+                EngineSndNFS();
         }
-        if (sounds_enabled)
-            EngineSndNFS();
     }
     return true;
 }

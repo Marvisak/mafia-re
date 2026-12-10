@@ -6192,6 +6192,7 @@ I3DENUMRET __stdcall C_game::S_hlp::cbRoadBlock(I3D_frame *frm, uint user)
     S_RoadBlock rb;
     rb.active = false;
     rb.node = act_mission->GetRoads()->GetNearNode(frm->GetWorldPos());
+    rb.actors.clear();
     if (rb.node != NEARNODE_NONE)
         ((std::vector<S_RoadBlock> *)user)->push_back(rb);
     return I3DENUMRET_OK;
