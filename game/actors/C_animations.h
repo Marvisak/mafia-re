@@ -102,6 +102,11 @@ public:
                 blend = 0.0f;
         }
     }
+    // The note's callback goes through these (the names are ours): inline there, no copy is left
+    void SetBlend(float value)
+    {
+        blend = value;
+    }
 
     C_actor *actor;                     // 0x0 (PS2 0xc0), Init(C_actor *)'s
     C_traffic_element *element;         // 0x4 (PS2 0xc4), Init(C_traffic_element *)'s

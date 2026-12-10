@@ -1186,6 +1186,90 @@ public:
         weapon_displaced = b;
     }
 
+    // The accessors human_notify_callback goes through (the names are ours): its code is the same with them as with
+    // the members read and set directly, so nothing but that shows the original had them; inline wherever they are
+    // called, no copy is left
+    uint GetStepTime() const
+    {
+        return step_time;
+    }
+    void SetStepTime(uint time)
+    {
+        step_time = time;
+    }
+    const S_vector &GetVelocity() const
+    {
+        return velocity;
+    }
+    I3D_sound *GetStepSound() const
+    {
+        return step_sound;
+    }
+    int GetGroundMaterial() const
+    {
+        return ground_material;
+    }
+    short GetTrackSteps() const
+    {
+        return track_steps;
+    }
+    void DecTrackSteps()
+    {
+        track_steps--;
+    }
+    short GetTrackStepsMax() const
+    {
+        return track_steps_max;
+    }
+    uchar GetTrackTexture() const
+    {
+        return track_texture;
+    }
+    int GetAnimId() const
+    {
+        return anim_id;
+    }
+    C_car *GetUsingCar() const
+    {
+        return using_car;
+    }
+    void SetFireHeld(bool b)
+    {
+        fire_held = b;
+    }
+    void SetNoteFire(bool b)
+    {
+        note_fire = b;
+    }
+    I3D_frame *GetLeftHand() const
+    {
+        return left_hand;
+    }
+    void SetStriking(bool b)
+    {
+        striking = b;
+    }
+    I3D_frame *GetStrikeFrame(int index) const
+    {
+        return strike_frames[index];
+    }
+    void SetStrikePos(int index, const S_vector &pos)
+    {
+        strike_pos[index] = pos;
+    }
+    G_Inventory &GetInventory()
+    {
+        return inventory;
+    }
+    S_vector &GetThrowDir()
+    {
+        return throw_dir;
+    }
+    C_animations_machine_de_luxe &GetAnimMachine()
+    {
+        return anim_machine;
+    }
+
     // The animation set played to its last 250 ms before the human goes on, waiting (PS2 name; inline on the PC,
     // where no copy of it is left)
     void SetWaitAnim()

@@ -790,285 +790,297 @@ extern bool do_snd_car_door;
 
 // The notes of a human's animations, which the model's "notify" frame gets (PS2 name; GameInit and
 // _intern_ChangeModel set it): the steps' sounds and tracks, the car's doors, the weapon from hand to hand, the grenade
-// thrown, the weapons' effects, the screams
+// thrown, the weapons' effects, the screams. The actor's tests are nested, their exits the function's last return (the
+// original saves ebx, esi and edi only after the frame's test), and the type is read through *p before human is
+// assigned, as on PS2: read through human, VC6 keeps it in eax across the switch for NOTE_CAR_SIT's test and every
+// register after it changes. The track's vectors and their call are the foot's block: after an early exit instead,
+// they share stack slots with the other notes' temporaries and the track's position is built in another order.
+// Open: the step reads the game's time twice (ours reuses the first load), and the camera's distance squares z, y,
+// x (ours x, y, z)
 // FUNCTION: GAME 0x56d130
 uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, uint param1, uint param2)
 {
     if (!frm)
         return 0;
     C_actor **p = GetFrameActor(frm->GetParent());
-    if (!p || !*p)
-        return 0;
-    C_human *human = (C_human *)*p;
-    if (human->type != ACTOR_ENTITY && human->type != ACTOR_PLAYER)
-        return 0;
-    switch (param1) {
-    case NOTE_STEP_R:
-    case NOTE_STEP_L:
-    {
-        // A step's sound, at most every 300 ms, louder the faster he goes
-        C_game *game = act_mission->GetGame();
-        if (game->GetGameTime() - human->step_time <= 300)
-            break;
-        human->step_time = game->GetGameTime();
-        float volume = human->velocity.Magnitude() / human->properties[HUMAN_PROPERTY_SPEED] / 2.4f;
-        if (volume > 1.0f)
-            volume = 1.0f;
-        else if (volume < .5f)
-            volume = .5f;
-        if (act_mission->GetOptions().game_sounds >= (human->type == ACTOR_PLAYER ? OPTION_MEDIUM : OPTION_HIGH) &&
-            human->step_sound && materialList[human->ground_material].step_sound &&
-            (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - human->GetFrame()->GetWorldPos()).Square() <
-            625.0f) {
-            if (!human->step_sound->IsPlaying(false))
-                human->step_sound->SetOn(false);
-            if (sound_table.ConstructSound(human->step_sound, materialList[human->ground_material].step_sound)) {
-                human->step_sound->SetOn(true);
-                human->step_sound->SetVolume(volume);
+    if (p && *p) {
+        int type = (*p)->GetType();
+        if (type == ACTOR_ENTITY || type == ACTOR_PLAYER) {
+            C_human *human = (C_human *)*p;
+            switch (param1) {
+            case NOTE_STEP_R:
+            case NOTE_STEP_L:
+            {
+                // A step's sound, at most every 300 ms, louder the faster he goes
+                C_game *game = act_mission->GetGame();
+                if (game->GetGameTime() - human->GetStepTime() <= 300)
+                    break;
+                human->SetStepTime(game->GetGameTime());
+                float volume = human->GetVelocity().Magnitude() / human->properties[HUMAN_PROPERTY_SPEED] / 2.4f;
+                if (volume > 1.0f)
+                    volume = 1.0f;
+                else if (volume < .5f)
+                    volume = .5f;
+                if (act_mission->GetOptions().game_sounds >=
+                    (human->GetType() == ACTOR_PLAYER ? OPTION_MEDIUM : OPTION_HIGH) &&
+                    human->GetStepSound() && materialList[human->GetGroundMaterial()].step_sound &&
+                    (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() -
+                    human->GetFrame()->GetWorldPos()).Square() < 625.0f) {
+                    if (!human->GetStepSound()->IsPlaying(false))
+                        human->GetStepSound()->SetOn(false);
+                    if (sound_table.ConstructSound(human->step_sound,
+                        materialList[human->GetGroundMaterial()].step_sound)) {
+                        human->GetStepSound()->SetOn(true);
+                        human->GetStepSound()->SetVolume(volume);
+                    }
+                }
+                S_vector pos = frm->GetWorldPos();
+                act_mission->GetGame()->GetSoundArena().SoundEmit(pos, volume * 10.0f, .5f, 1, human);
+                // The foot's track, while the steps leave one (cbCollTester's blood)
+                if (!human->GetTrackSteps())
+                    break;
+                human->DecTrackSteps();
+                I3D_frame *foot = human->GetFrame()->FindChildFrame(param1 == NOTE_STEP_R ?
+                    // STRING: GAME 0x63487c
+                    "r_foot" :
+                    // STRING: GAME 0x6369dc
+                    "l_foot", ENUMF_ALL);
+                if (foot) {
+                    const S_vector &foot_pos = foot->GetWorldPos();
+                    S_vector track_pos(foot_pos.x, foot_pos.y + .3f, foot_pos.z);
+                    S_vector normal(0.0f, -1.0f, 0.0f);
+                    S_vector dir = human->GetFrame()->GetWorldDir();
+                    S_vector size(.08f, .16f, .5f);
+                    float alpha = (float)(human->GetTrackSteps() + 2) / human->GetTrackStepsMax();
+                    if (alpha > 1.0f)
+                        alpha = 1.0f;
+                    act_mission->GetGame()->CreateTrackEffect(track_pos, normal, dir, size, 0.0f,
+                        human->GetTrackTexture(), false, alpha, false, false, NULL);
+                }
+                break;
+            }
+            case NOTE_FALL_LOWER:
+            {
+                if (act_mission->GetOptions().game_sounds < OPTION_HIGH)
+                    break;
+                I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
+                if (!sound)
+                    break;
+                if (human->GetAnimId() >= ANIM_JUMPL1 && human->GetAnimId() <= ANIM_JUMPR3)
+                    sound->SetVolume(.5f);
+                else
+                    sound->SetVolume(1.0f);
+                sound->SetPos(human->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
+                sound_table.ConstructSound(sound, SOUND_FALL_LOWER);
+                sound->SetOn(true);
+                act_mission->GetGame()->Play3DSound(sound);
+                break;
+            }
+            case NOTE_DOOR_OPEN:
+                if (!do_snd_car_door)
+                    break;
+                if (human->GetUsingCar() && human->GetUsingCar()->GetType() == ACTOR_CAR)
+                    human->GetUsingCar()->OpenDoor(human->seat, 1.0f, false);
+                else if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR)
+                    human->GetCar()->OpenDoor(human->seat, 1.0f, false);
+                else if (human->last_car && human->last_car->GetType() == ACTOR_CAR)
+                    human->last_car->OpenDoor(human->seat, 1.0f, false);
+                break;
+            case NOTE_DOOR_CLOSE:
+                if (!do_snd_car_door)
+                    break;
+                if (human->GetUsingCar() && human->GetUsingCar()->GetType() == ACTOR_CAR)
+                    human->GetUsingCar()->OpenDoor(human->seat, 0.0f, false);
+                else if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR)
+                    human->GetCar()->OpenDoor(human->seat, 0.0f, false);
+                else if (human->last_car && human->last_car->GetType() == ACTOR_CAR)
+                    human->last_car->OpenDoor(human->seat, 0.0f, false);
+                break;
+            case NOTE_FIRE_HOLD:
+                human->SetFireHeld(true);
+                human->SetNoteFire(true);
+                break;
+            case NOTE_FIRE_RELEASE:
+                human->SetFireHeld(false);
+                human->SetNoteFire(false);
+                break;
+            case NOTE_WEAPON_TO_TARGET:
+                if ((human->weapon_kind == WEAPON_KIND_RIFLE || human->weapon_kind == WEAPON_KIND_SMG) &&
+                    human->left_hand_target && !human->loading_shells)
+                    ((I3D_target *)human->left_hand_target)->AddToTarget(human->weapon_model);
+                break;
+            case NOTE_WEAPON_FROM_TARGET:
+                if (human->left_hand_target &&
+                    (human->weapon_kind == WEAPON_KIND_RIFLE || human->weapon_kind == WEAPON_KIND_SMG)) {
+                    ((I3D_target *)human->left_hand_target)->DeleteFromTarget(human->weapon_model);
+                    human->SetWeaponDisplaced(true);
+                }
+                break;
+            case NOTE_WEAPON_TO_LEFT_HAND:
+                if ((human->weapon_kind == WEAPON_KIND_RIFLE || human->weapon_kind == WEAPON_KIND_SMG) &&
+                    human->left_hand_target && human->weapon_model) {
+                    ((I3D_target *)human->left_hand_target)->DeleteFromTarget(human->weapon_model);
+                    human->weapon_model->LinkTo(human->GetLeftHand(), I3DLINK_UPDMATRIX);
+                    human->SetWeaponDisplaced(true);
+                }
+                break;
+            case NOTE_WEAPON_TO_RIGHT_HAND:
+                if (!human->loading_shells && human->left_hand_target && human->weapon_model && human->weapon_kind) {
+                    human->weapon_model->SetPos(S_vector(0.0f, 0.0f, 0.0f));
+                    human->weapon_model->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
+                    human->weapon_model->LinkTo(human->right_hand, 0);
+                    human->weapon_model->Update();
+                    if (human->weapon_kind == WEAPON_KIND_RIFLE || human->weapon_kind == WEAPON_KIND_SMG)
+                        ((I3D_target *)human->left_hand_target)->AddToTarget(human->weapon_model);
+                }
+                break;
+            case NOTE_CHANGE_WEAPON:
+                if (human->changing_weapon)
+                    human->ChangeWeaponModel();
+                break;
+            case NOTE_WEAPON_SOUND:
+                if (human->num_strike_frames) {
+                    human->SetStriking(true);
+                    for (int i = 0; i < human->num_strike_frames; i++)
+                        human->SetStrikePos(i, human->GetStrikeFrame(i)->GetWorldPos());
+                }
+                if (human->weapon_sound) {
+                    if (human->weapon_sound->IsPlaying(false))
+                        human->weapon_sound->SetOn(false);
+                    if (human->crouching)
+                        human->weapon_sound->SetPos(S_vector(0.0f, .6f, 1.0f));
+                    else
+                        human->weapon_sound->SetPos(S_vector(0.0f, 1.3f, 1.0f));
+                    human->weapon_sound->Update();
+                    sound_table.ConstructSound(human->weapon_sound,
+                        human->GetInventory().GetWeaponInRightHand()->sound);
+                    human->weapon_sound->SetOn(true, true);
+                }
+                break;
+            case NOTE_THROW:
+            {
+                // The grenade or the Molotov cocktail in the hand thrown along throw_dir
+                if (!human->weapon_model)
+                    break;
+                I3D_frame *grenade = driver->CreateFrame(FRAME_MODEL);
+                grenade->Duplicate(human->weapon_model);
+                S_vector pos = human->weapon_model->GetWorldPos();
+                S_vector dir = human->GetThrowDir();
+                dir.Normalize();
+                pos += dir;
+                G_Inventory &inv = human->GetInventory();
+                act_mission->GetGame()->NewGrenade(inv.GetItemInRightHand(NULL) == GAMEITEM_GRENADE ?
+                    NEWGRENADE_GRENADE : NEWGRENADE_MOLOTOV, pos, human->GetThrowDir(), true, grenade);
+                inv.RemoveByIdx(0, INVENTORY_HAND);
+                human->ChangeWeaponModel();
+                break;
+            }
+            case NOTE_STAGE_BLEND_END:
+                if (human->GetAnimMachine().stage_blending) {
+                    if (human->GetAnimMachine().blend_speed > 0.0f)
+                        human->GetAnimMachine().SetBlend(1.0f);
+                    else
+                        human->GetAnimMachine().SetBlend(0.0f);
+                }
+                break;
+            case WEAPON_EFFECT_OPEN:
+            case WEAPON_EFFECT_CLOSE:
+            case WEAPON_EFFECT_PUMP:
+            case WEAPON_EFFECT_SHELLS:
+            case WEAPON_EFFECT_NEW_CLIP:
+                if (human->reload_effects || param1 == WEAPON_EFFECT_PUMP)
+                    human->StartWeaponEffect(param1);
+                break;
+            case NOTE_CAR_SIT:
+            {
+                if (act_mission->GetOptions().game_sounds <
+                    (human->GetType() == ACTOR_PLAYER ? OPTION_MEDIUM : OPTION_HIGH))
+                    break;
+                uint id = SOUND_CAR_SIT;
+                if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR && human->GetCar()->IsFormula())
+                    id = SOUND_SPORTCAR_SIT;
+                if (human->GetUsingCar() && human->GetUsingCar()->GetType() == ACTOR_CAR &&
+                    human->GetUsingCar()->IsFormula())
+                    id = SOUND_SPORTCAR_SIT;
+                I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
+                if (!sound)
+                    break;
+                sound->SetPos(human->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
+                sound_table.ConstructSound(sound, id);
+                sound->SetOn(true);
+                act_mission->GetGame()->Play3DSound(sound);
+                break;
+            }
+            case NOTE_FALL_UPPER:
+            {
+                if (act_mission->GetOptions().game_sounds < OPTION_HIGH)
+                    break;
+                I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
+                if (sound) {
+                    if (human->GetAnimId() >= ANIM_JUMPL1 && human->GetAnimId() <= ANIM_JUMPR3)
+                        sound->SetVolume(.3f);
+                    else
+                        sound->SetVolume(1.0f);
+                    sound->SetPos(human->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
+                    sound_table.ConstructSound(sound, SOUND_FALL_UPPER);
+                    sound->SetOn(true);
+                    act_mission->GetGame()->Play3DSound(sound);
+                }
+                if (human->GetRendered()) {
+                    I3D_frame *back = human->GetFrame()->FindChildFrame("back2", ENUMF_ALL);
+                    if (back && act_mission->GetOptions().GetParticles() >= OPTION_HIGH)
+                        act_mission->GetEffects()->CreateParticle(PARTICLE_LANDING, back->GetWorldPos(),
+                            S_vector(0.0f, 1.0f, 0.0f), 0, NULL);
+                }
+                break;
+            }
+            case NOTE_POLICE_SCREAM_1:
+                switch (act_mission->GetGame()->GetShvestky()->PocetPrestupku(act_mission->GetGame()->GetPlayer() ?
+                    act_mission->GetGame()->GetPlayer() : human)) {
+                case 1:
+                    human->NewScream(VOICE_POLICE_SCREAM1_OFFENCES1);
+                    break;
+                case 2:
+                    human->NewScream(VOICE_POLICE_SCREAM1_OFFENCES2);
+                    break;
+                case 3:
+                    human->NewScream(VOICE_POLICE_SCREAM1_OFFENCES3);
+                    break;
+                }
+                break;
+            case NOTE_POLICE_SCREAM_2:
+                switch (act_mission->GetGame()->GetShvestky()->PocetPrestupku(act_mission->GetGame()->GetPlayer() ?
+                    act_mission->GetGame()->GetPlayer() : human)) {
+                case 1:
+                    human->NewScream(VOICE_POLICE_SCREAM2_OFFENCES1);
+                    break;
+                case 2:
+                    human->NewScream(VOICE_POLICE_SCREAM2_OFFENCES2);
+                    break;
+                case 3:
+                    human->NewScream(VOICE_POLICE_SCREAM2_OFFENCES2);
+                    break;
+                }
+                break;
+            case NOTE_POLICE_SCREAM_3:
+                switch (act_mission->GetGame()->GetShvestky()->PocetPrestupku(act_mission->GetGame()->GetPlayer() ?
+                    act_mission->GetGame()->GetPlayer() : human)) {
+                case 1:
+                    human->NewScream(VOICE_POLICE_SCREAM3_OFFENCES1);
+                    break;
+                case 2:
+                    human->NewScream(VOICE_POLICE_SCREAM3_OFFENCES2);
+                    break;
+                case 3:
+                    human->NewScream(VOICE_POLICE_SCREAM3_OFFENCES3);
+                    break;
+                }
+                break;
+            case NOTE_SCREAM_88:
+                human->NewScream(VOICE_UNKNOWN_88);
+                break;
             }
         }
-        S_vector pos = frm->GetWorldPos();
-        act_mission->GetGame()->GetSoundArena().SoundEmit(pos, volume * 10.0f, .5f, 1, human);
-        // The foot's track, while the steps leave one (cbCollTester's blood)
-        if (!human->track_steps)
-            break;
-        human->track_steps--;
-        I3D_frame *foot = human->frame->FindChildFrame(param1 == NOTE_STEP_R ?
-            // STRING: GAME 0x63487c
-            "r_foot" :
-            // STRING: GAME 0x6369dc
-            "l_foot", ENUMF_ALL);
-        if (!foot)
-            break;
-        const S_vector &foot_pos = foot->GetWorldPos();
-        S_vector track_pos(foot_pos.x, foot_pos.y + .3f, foot_pos.z);
-        S_vector normal(0.0f, -1.0f, 0.0f);
-        S_vector dir = human->GetFrame()->GetWorldDir();
-        S_vector size(.08f, .16f, .5f);
-        float alpha = (float)(human->track_steps + 2) / human->track_steps_max;
-        if (alpha > 1.0f)
-            alpha = 1.0f;
-        act_mission->GetGame()->CreateTrackEffect(track_pos, normal, dir, size, 0.0f, human->track_texture, false,
-            alpha, false, false, NULL);
-        break;
-    }
-    case NOTE_FALL_LOWER:
-    {
-        if (act_mission->GetOptions().game_sounds < OPTION_HIGH)
-            break;
-        I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
-        if (!sound)
-            break;
-        if (human->anim_id >= ANIM_JUMPL1 && human->anim_id <= ANIM_JUMPR3)
-            sound->SetVolume(.5f);
-        else
-            sound->SetVolume(1.0f);
-        sound->SetPos(human->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
-        sound_table.ConstructSound(sound, SOUND_FALL_LOWER);
-        sound->SetOn(true);
-        act_mission->GetGame()->Play3DSound(sound);
-        break;
-    }
-    case NOTE_DOOR_OPEN:
-        if (!do_snd_car_door)
-            break;
-        if (human->using_car && human->using_car->type == ACTOR_CAR)
-            human->using_car->OpenDoor(human->seat, 1.0f, false);
-        else if (human->GetCar() && human->GetCar()->type == ACTOR_CAR)
-            human->GetCar()->OpenDoor(human->seat, 1.0f, false);
-        else if (human->last_car && human->last_car->type == ACTOR_CAR)
-            human->last_car->OpenDoor(human->seat, 1.0f, false);
-        break;
-    case NOTE_DOOR_CLOSE:
-        if (!do_snd_car_door)
-            break;
-        if (human->using_car && human->using_car->type == ACTOR_CAR)
-            human->using_car->OpenDoor(human->seat, 0.0f, false);
-        else if (human->car && human->car->type == ACTOR_CAR)
-            human->car->OpenDoor(human->seat, 0.0f, false);
-        else if (human->last_car && human->last_car->type == ACTOR_CAR)
-            human->last_car->OpenDoor(human->seat, 0.0f, false);
-        break;
-    case NOTE_FIRE_HOLD:
-        human->fire_held = true;
-        human->note_fire = true;
-        break;
-    case NOTE_FIRE_RELEASE:
-        human->fire_held = false;
-        human->note_fire = false;
-        break;
-    case NOTE_WEAPON_TO_TARGET:
-        if ((human->weapon_kind == WEAPON_KIND_RIFLE || human->weapon_kind == WEAPON_KIND_SMG) &&
-            human->left_hand_target && !human->loading_shells)
-            ((I3D_target *)human->left_hand_target)->AddToTarget(human->weapon_model);
-        break;
-    case NOTE_WEAPON_FROM_TARGET:
-        if (human->left_hand_target &&
-            (human->weapon_kind == WEAPON_KIND_RIFLE || human->weapon_kind == WEAPON_KIND_SMG)) {
-            ((I3D_target *)human->left_hand_target)->DeleteFromTarget(human->weapon_model);
-            human->weapon_displaced = true;
-        }
-        break;
-    case NOTE_WEAPON_TO_LEFT_HAND:
-        if ((human->weapon_kind == WEAPON_KIND_RIFLE || human->weapon_kind == WEAPON_KIND_SMG) &&
-            human->left_hand_target && human->weapon_model) {
-            ((I3D_target *)human->left_hand_target)->DeleteFromTarget(human->weapon_model);
-            human->weapon_model->LinkTo(human->left_hand, I3DLINK_UPDMATRIX);
-            human->weapon_displaced = true;
-        }
-        break;
-    case NOTE_WEAPON_TO_RIGHT_HAND:
-        if (!human->loading_shells && human->left_hand_target && human->weapon_model && human->weapon_kind) {
-            human->weapon_model->SetPos(S_vector(0.0f, 0.0f, 0.0f));
-            human->weapon_model->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
-            human->weapon_model->LinkTo(human->right_hand, 0);
-            human->weapon_model->Update();
-            if (human->weapon_kind == WEAPON_KIND_RIFLE || human->weapon_kind == WEAPON_KIND_SMG)
-                ((I3D_target *)human->left_hand_target)->AddToTarget(human->weapon_model);
-        }
-        break;
-    case NOTE_CHANGE_WEAPON:
-        if (human->changing_weapon)
-            human->ChangeWeaponModel();
-        break;
-    case NOTE_WEAPON_SOUND:
-        if (human->num_strike_frames) {
-            human->striking = true;
-            for (int i = 0; i < human->num_strike_frames; i++)
-                human->strike_pos[i] = human->strike_frames[i]->GetWorldPos();
-        }
-        if (human->weapon_sound) {
-            if (human->weapon_sound->IsPlaying(false))
-                human->weapon_sound->SetOn(false);
-            if (human->crouching)
-                human->weapon_sound->SetPos(S_vector(0.0f, .6f, 1.0f));
-            else
-                human->weapon_sound->SetPos(S_vector(0.0f, 1.3f, 1.0f));
-            human->weapon_sound->Update();
-            sound_table.ConstructSound(human->weapon_sound, human->inventory.GetWeaponInRightHand()->sound);
-            human->weapon_sound->SetOn(true, true);
-        }
-        break;
-    case NOTE_THROW:
-    {
-        // The grenade or the Molotov cocktail in the hand thrown along throw_dir
-        if (!human->weapon_model)
-            break;
-        I3D_frame *grenade = driver->CreateFrame(FRAME_MODEL);
-        grenade->Duplicate(human->weapon_model);
-        S_vector pos = human->weapon_model->GetWorldPos();
-        S_vector dir = human->throw_dir;
-        dir.Normalize();
-        pos += dir;
-        G_Inventory &inv = human->inventory;
-        act_mission->GetGame()->NewGrenade(inv.right_hand.id == GAMEITEM_GRENADE ? NEWGRENADE_GRENADE :
-            NEWGRENADE_MOLOTOV, pos, human->throw_dir, true, grenade);
-        inv.RemoveByIdx(0, INVENTORY_HAND);
-        human->ChangeWeaponModel();
-        break;
-    }
-    case NOTE_STAGE_BLEND_END:
-        if (human->anim_machine.stage_blending) {
-            if (human->anim_machine.blend_speed > 0.0f)
-                human->anim_machine.blend = 1.0f;
-            else
-                human->anim_machine.blend = 0.0f;
-        }
-        break;
-    case WEAPON_EFFECT_OPEN:
-    case WEAPON_EFFECT_CLOSE:
-    case WEAPON_EFFECT_PUMP:
-    case WEAPON_EFFECT_SHELLS:
-    case WEAPON_EFFECT_NEW_CLIP:
-        if (human->reload_effects || param1 == WEAPON_EFFECT_PUMP)
-            human->StartWeaponEffect(param1);
-        break;
-    case NOTE_CAR_SIT:
-    {
-        if (act_mission->GetOptions().game_sounds < (human->type == ACTOR_PLAYER ? OPTION_MEDIUM : OPTION_HIGH))
-            break;
-        uint id = SOUND_CAR_SIT;
-        if (human->car && human->car->type == ACTOR_CAR && human->car->IsFormula())
-            id = SOUND_SPORTCAR_SIT;
-        if (human->using_car && human->using_car->type == ACTOR_CAR && human->using_car->IsFormula())
-            id = SOUND_SPORTCAR_SIT;
-        I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
-        if (!sound)
-            break;
-        sound->SetPos(human->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
-        sound_table.ConstructSound(sound, id);
-        sound->SetOn(true);
-        act_mission->GetGame()->Play3DSound(sound);
-        break;
-    }
-    case NOTE_FALL_UPPER:
-    {
-        if (act_mission->GetOptions().game_sounds < OPTION_HIGH)
-            break;
-        I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
-        if (sound) {
-            if (human->anim_id >= ANIM_JUMPL1 && human->anim_id <= ANIM_JUMPR3)
-                sound->SetVolume(.3f);
-            else
-                sound->SetVolume(1.0f);
-            sound->SetPos(human->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
-            sound_table.ConstructSound(sound, SOUND_FALL_UPPER);
-            sound->SetOn(true);
-            act_mission->GetGame()->Play3DSound(sound);
-        }
-        if (human->GetRendered()) {
-            I3D_frame *back = human->frame->FindChildFrame("back2", ENUMF_ALL);
-            if (back && act_mission->GetOptions().particles >= OPTION_HIGH)
-                act_mission->GetEffects()->CreateParticle(PARTICLE_LANDING, back->GetWorldPos(),
-                    S_vector(0.0f, 1.0f, 0.0f), 0, NULL);
-        }
-        break;
-    }
-    case NOTE_POLICE_SCREAM_1:
-        switch (act_mission->GetGame()->shvestky.PocetPrestupku(act_mission->GetGame()->GetPlayer() ?
-            act_mission->GetGame()->GetPlayer() : human)) {
-        case 1:
-            human->NewScream(VOICE_POLICE_SCREAM1_OFFENCES1);
-            break;
-        case 2:
-            human->NewScream(VOICE_POLICE_SCREAM1_OFFENCES2);
-            break;
-        case 3:
-            human->NewScream(VOICE_POLICE_SCREAM1_OFFENCES3);
-            break;
-        }
-        break;
-    case NOTE_POLICE_SCREAM_2:
-        switch (act_mission->GetGame()->shvestky.PocetPrestupku(act_mission->GetGame()->GetPlayer() ?
-            act_mission->GetGame()->GetPlayer() : human)) {
-        case 1:
-            human->NewScream(VOICE_POLICE_SCREAM2_OFFENCES1);
-            break;
-        case 2:
-            human->NewScream(VOICE_POLICE_SCREAM2_OFFENCES2);
-            break;
-        case 3:
-            human->NewScream(VOICE_POLICE_SCREAM2_OFFENCES2);
-            break;
-        }
-        break;
-    case NOTE_POLICE_SCREAM_3:
-        switch (act_mission->GetGame()->shvestky.PocetPrestupku(act_mission->GetGame()->GetPlayer() ?
-            act_mission->GetGame()->GetPlayer() : human)) {
-        case 1:
-            human->NewScream(VOICE_POLICE_SCREAM3_OFFENCES1);
-            break;
-        case 2:
-            human->NewScream(VOICE_POLICE_SCREAM3_OFFENCES2);
-            break;
-        case 3:
-            human->NewScream(VOICE_POLICE_SCREAM3_OFFENCES3);
-            break;
-        }
-        break;
-    case NOTE_SCREAM_88:
-        human->NewScream(VOICE_UNKNOWN_88);
-        break;
     }
     return 0;
 }

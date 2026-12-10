@@ -135,7 +135,7 @@
 0x00409210  100.00%   C_actor::GetMaterialID
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
-0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
+0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
 0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
 0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
 0x00409360  100.00%   $CRT_CPP_Initializer(9)
@@ -1167,7 +1167,7 @@
 0x004822b0  100.00%   C_racing::GetSegmentIdFromCarId
 0x004822c0  100.00%   C_racing::NextSegment
 0x00482460  100.00%   C_racing::GetSegmentTotalTime
-0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(unsigned int *, unsigned int const &)
+0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_effect_subpart **, class C_effect_subpart *const &)
 0x00482660  100.00%   $CRT_CPP_Initializer(67)
 0x00482680  100.00%   $E18(3)
 0x00482690  100.00%   $CRT_CPP_Initializer(68)
@@ -2816,7 +2816,7 @@
 0x0056c6e0  100.00%   C_human::DumpRecords
 0x0056c7c0  58.95%    C_human::GetRecordPos
 0x0056cc70  67.02%    C_human::GetRecordRot
-0x0056d130  81.26%    human_notify_callback
+0x0056d130  97.01%    human_notify_callback
 0x0056e370  100.00%   ai_loc::Init
 0x0056e3b0  87.78%    ai_loc::Update
 0x0056e6f0  100.00%   ai_loc::AddSegment
@@ -2859,7 +2859,7 @@
 0x00575f60  100.00%   C_human::DeactivateColls
 0x00575fc0  100.00%   C_human::ActivateColls
 0x00576040  100.00%   C_human::UpdateDynColl
-0x005762a0  100.00%   C_human::Hit
+0x005762a0  99.84%    C_human::Hit
 0x00578290  100.00%   C_human::HitInCar
 0x005784a0  100.00%   C_human::Collision
 0x00578c60  100.00%   C_human::IsPossibleColl
