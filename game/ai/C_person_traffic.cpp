@@ -398,9 +398,9 @@ bool C_traffic_generator::LoadData(C_chunk *chunk)
         {
             model_counts = new int[num_models];
             chunk->Read(model_counts, num_models * sizeof(int));
+            for (int k = 0; k < num_models; k++)
+                max_active += model_counts[k];
         }
-        for (int k = 0; k < num_models; k++)
-            max_active += model_counts[k];
         break;
     }
     case TRAFFIC_DATA_VERSION:

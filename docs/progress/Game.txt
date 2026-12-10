@@ -783,7 +783,7 @@
 0x0044d4a0  100.00%   C_traffic_generator::~C_traffic_generator
 0x0044d510  100.00%   C_traffic_generator::DuplicateFrom
 0x0044d670  100.00%   C_traffic_generator::SaveData
-0x0044d820  99.80%    C_traffic_generator::LoadData
+0x0044d820  100.00%   C_traffic_generator::LoadData
 0x0044de00  100.00%   C_traffic_generator::SaveGameGetSize
 0x0044de20  100.00%   C_traffic_generator::SaveGameSave
 0x0044e120  88.77%    C_traffic_generator::SaveGameLoad
