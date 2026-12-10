@@ -224,6 +224,36 @@ bool PrusecikPrimek(S_vector2 &p, S_vector2 &p_dir, S_vector2 &q, S_vector2 &q_d
 bool PrusecikUsecek(const S_vector2 &p, const S_vector2 &p_dir, const S_vector2 &q, const S_vector2 &q_dir, S_vector2 &hit,
     float t_min, float t_max, float s_min, float s_max);
 
+// A timer of the race and of its cars (the names are ours): the time counted up by the frames' and the period it is
+// to pass, 200 ms until set
+class C_racing_timer
+{
+public:
+    C_racing_timer() : time(0), period(200)
+    {
+    }
+    // A new period, counted from 0
+    void Set(uint new_period)
+    {
+        time = 0;
+        period = new_period;
+    }
+    // The frame's time added: true once the period has passed, which the time then leaves
+    bool Tick(uint frame_time)
+    {
+        time += frame_time;
+        if (time > period)
+        {
+            time -= period;
+            return true;
+        }
+        return false;
+    }
+
+    uint time;                          // 0x0
+    uint period;                        // 0x4
+};
+
 // A car in the race (PS2 C_opponent), 0x1ac bytes (the new of AddOpponent and GenerateOpponents; PS2's is 0x1f0): its
 // driver and the path the driver follows, the laps and times, getting round a car in the way (Ojed) and getting back
 // on the track (Recover).
@@ -314,8 +344,7 @@ public:
     uint unusable_timer;                    // 0x7c, Tick: ms the car isn't usable, over 5000 it is repaired (a guess)
     uint still_timer;                    // 0x80, Tick: ms within 1 m of start_pos, over 15000 Recover runs (a guess)
     S_vector start_pos;                // 0x84, the starting frame's place GameInit copies (the name is a guess)
-    uint recover_timer;                    // 0x90
-    uint recover_period;                    // 0x94, 200 from the constructors
+    C_racing_timer recover_timer;       // 0x90, TickRecover's steps, a second each
     // 0x98, 5 from GameInit (a byte, not a bool); TickRecover steps it from 0 to RACE_START_DONE while the car is
     // placed again and blinks, then RECOVER_DONE (the name is a guess)
     uchar recover_step;
@@ -506,8 +535,7 @@ public:
     // start_time (the name is a guess)
     uint pause_time;
     uint start_time;                   // 0x2a8, the time added up
-    uint tick_timer;                   // 0x2ac
-    uint tick_period;                   // 0x2b0
+    C_racing_timer tick_timer;          // 0x2ac
     int race_state;                    // 0x2b4
     int start_step;                    // 0x2b8
     int wrong_way_time;                    // 0x2bc
@@ -521,8 +549,7 @@ public:
     bool keep_best_segments;
     bool damage;                        // 0x2c7 (PS2 0xb07, SetDamage's), the humans take hits only while it is set
     uint rcam_index;                    // 0x2c8, SetRCamIndex's (the name is ours)
-    uint rcam_timer;                   // 0x2cc
-    uint rcam_period;                   // 0x2d0
+    C_racing_timer rcam_timer;          // 0x2cc
     // 0x2d4, the segments of each car's circuit (the name is ours): 0x2c vectors, which the vector constructor
     // iterator constructs
     std::vector<C_racing_osegment *> osegments[RACING_SEGMENT_IDS];
@@ -533,8 +560,7 @@ public:
     S_vector prev_car_pos;               // 0x644, a position (the player's car's, GameInit's)
     C_actor *podium_actors[PODIUM_PLACES * 2]; // 0x650, CreatePodium's (the names are ours)
     I3D_model *podium_frames[PODIUM_PLACES * 2]; // 0x668, the models loaded for them
-    uint power_timer;                   // 0x680
-    uint power_period;                   // 0x684
+    C_racing_timer power_timer;         // 0x680
 
     // The accessors whose copies are among those at the end of the file at 0x460a50 (the names are ours; PS2's
     // GetOpponentCount, out of line at 0x552620, returns the other count)

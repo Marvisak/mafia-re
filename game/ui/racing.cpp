@@ -490,8 +490,6 @@ void C_racing::FillChampResults()
 // FUNCTION: GAME 0x54e930
 C_opponent::C_opponent()
 {
-    recover_timer = 0;
-    recover_period = 200;
     start_lane_length = 1000;
     track_pos = 1.0f / 3.0f;
     car_id = -1;
@@ -530,8 +528,6 @@ C_opponent::C_opponent()
 // FUNCTION: GAME 0x54ea00
 C_opponent::C_opponent(uint index)
 {
-    recover_timer = 0;
-    recover_period = 200;
     car_id = index;
     // STRING: GAME 0x636324
     strcpy(name, "***");
@@ -864,8 +860,7 @@ void C_opponent::DoRecover(S_vector &pos, S_vector &dir)
         car->invisible = true;
         car->SetDynamicCollsOff(true);
         car->SetTransparency(0.2f);
-        recover_timer = 0;
-        recover_period = 1000;
+        recover_timer.Set(1000);
         recover_step = 0;
     }
     if (act_mission->GetGame()->GetCamera().GetCar() == car)
@@ -875,10 +870,8 @@ void C_opponent::DoRecover(S_vector &pos, S_vector &dir)
 // FUNCTION: GAME 0x5507c0
 void C_opponent::TickRecover(uint time)
 {
-    recover_timer += time;
-    if (recover_timer > recover_period)
+    if (recover_timer.Tick(time))
     {
-        recover_timer -= recover_period;
         if (this == &CRacing->human_opponent)
             mafiaIndicators.RaceSetStartFlag(recover_step);
         recover_step++;
@@ -895,11 +888,10 @@ void C_opponent::TickRecover(uint time)
         }
         else
         {
-            recover_timer = 0;
-            recover_period = 1000;
+            recover_timer.Set(1000);
         }
     }
-    float t = (float)(recover_step * 1000 + recover_timer) / 4000.0f;
+    float t = (float)(recover_step * 1000 + recover_timer.time) / 4000.0f;
     float alpha = t * 0.8f + 0.2f;
     if (alpha > 1.0f)
         alpha = 1.0f;
@@ -1007,11 +999,10 @@ void C_racing::SetRCamIndex(uint index)
         rcam_index = 0;
     else
         rcam_index = index;
-    rcam_timer = 0;
     if (opponents[rcam_index]->dead)
-        rcam_period = 1000;
+        rcam_timer.Set(1000);
     else
-        rcam_period = 10000;
+        rcam_timer.Set(10000);
     act_mission->GetGame()->GetCamera().SetCar(opponents[rcam_index]->car);
     act_mission->GetGame()->GetCamera().SetMode(CAMERA_C_RACING, true);
 }
@@ -1084,7 +1075,6 @@ void C_opponent::SetDeath(bool dead)
 
 // FUNCTION: GAME 0x551830
 C_racing::C_racing()
-    : tick_timer(0), tick_period(200), rcam_timer(0), rcam_period(200), power_timer(0), power_period(200)
 {
     damage = true;
     LoadCircuits();
@@ -1754,23 +1744,20 @@ bool C_racing::CanRunRace()
 // FUNCTION: GAME 0x552e40
 void C_racing::GameInit()
 {
-    power_timer = 0;
-    power_period = 2000;
+    power_timer.Set(2000);
     for (int i = 0; i < PODIUM_PLACES * 2; i++)
     {
         podium_actors[i] = NULL;
         podium_frames[i] = NULL;
     }
-    rcam_timer = 0;
-    rcam_period = 0;
+    rcam_timer.Set(0);
     act_mission->GetWebPath()->Resize(15000);
     current_circuit->LoadGatesFromScene();
     current_circuit->LoadPaths(CIRCUIT_PATH_A_NODE, &current_circuit->left_path);
     current_circuit->LoadPaths(CIRCUIT_PATH_B_NODE, &current_circuit->right_path);
     current_circuit->DetermineRaceCams();
     act_mission->GetGame()->GetCamera().InitRaceCameras();
-    tick_timer = 0;
-    tick_period = 500;
+    tick_timer.Set(500);
     race_time = 0;
     start_step = 0;
     race_state = RACE_STATE_START;
@@ -2426,21 +2413,6 @@ uint C_opponent::GetPrevDriverRoute(uint index)
     return index;
 }
 
-// Whether a counter that grows by the frame's time has passed its period, which it then leaves (the name is ours; PS2
-// computes the result as a value too, written out it compiles worse)
-static inline bool TimerPassed(uint &counter, const uint &period, uint time)
-{
-    counter += time;
-    if (counter > period)
-    {
-        counter -= period;
-        return true;
-    }
-    return false;
-}
-
-
-
 // FUNCTION: GAME 0x555e40
 void C_racing::Tick(uint time)
 {
@@ -2473,7 +2445,7 @@ void C_racing::Tick(uint time)
             } else
                 mafiaIndicators.show_flags &= ~INDF_CAR_DAMAGE;
         }
-        if (TimerPassed(tick_timer, tick_period, time))
+        if (tick_timer.Tick(time))
         {
             mafiaIndicators.RaceSetStartFlag(start_step);
             start_step++;
@@ -2500,18 +2472,16 @@ void C_racing::Tick(uint time)
                     opponents[0]->SetDeath(true);
                 }
             }
-            tick_timer = 0;
-            tick_period = 1000;
+            tick_timer.Set(1000);
         }
         break;
     case RACE_STATE_RUN:
         race_time = timeGetTime() - start_time;
         mafiaIndicators.RaceSetTime(race_time);
         mafiaIndicators.RaceSetLapTime(race_time - human_opponent.lap_start_time);
-        if (TimerPassed(tick_timer, tick_period, time))
+        if (tick_timer.Tick(time))
         {
-            tick_timer = 0;
-            tick_period = 500;
+            tick_timer.Set(500);
             if (race_mode == RACE_MODE_QUALIFYING)
             {
                 DoGates(&human_opponent);
@@ -2565,10 +2535,9 @@ void C_racing::Tick(uint time)
             if (CRacing->damage && human_opponent.car)
                 mafiaIndicators.car_damage = 1.0f - human_opponent.car->ShowCarEnergy();
         }
-        if (TimerPassed(power_timer, power_period, time))
+        if (power_timer.Tick(time))
         {
-            power_timer = 0;
-            power_period = 500;
+            power_timer.Set(500);
             UpdateDriverPowerC();
         }
         break;
@@ -2582,9 +2551,9 @@ void C_racing::Tick(uint time)
     // the original's loop: without it the function compiles worse (PS2 has no such code)
     for (i = 0; i < opponent_count; i++)
         prev_car_pos = human_opponent.car->GetPos();
-    if (rcam_period)
+    if (rcam_timer.period)
     {
-        if (TimerPassed(rcam_timer, rcam_period, time))
+        if (rcam_timer.Tick(time))
             CRacing->SetRCamIndex(CRacing->rcam_index + 1);
     }
 }

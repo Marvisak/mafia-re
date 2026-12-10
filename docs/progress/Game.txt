@@ -2424,7 +2424,7 @@
 0x00549170  100.00%   PlayMovie
 0x005491e0  100.00%   StartPodiumCutscene
 0x00549300  100.00%   EndPodiumCutscene
-0x005493d0  84.28%    GameLoopSingle1
+0x005493d0  81.19%    GameLoopSingle1
 0x005498f0  100.00%   GM_Menu::OnKey
 0x00549910  100.00%   GM_GameMenuRacing::OnBeforeCreate
 0x00549920  100.00%   RunRacing
@@ -2506,15 +2506,15 @@
 0x0054e5f0  100.00%   C_championship::SetOpponents
 0x0054e7f0  100.00%   C_racing::FillChampResults
 0x0054e930  100.00%   C_opponent::C_opponent(void)
-0x0054ea00  93.62%    C_opponent::C_opponent(unsigned int)
+0x0054ea00  100.00%   C_opponent::C_opponent(unsigned int)
 0x0054eab0  100.00%   C_opponent::GameDone
 0x0054eb40  77.97%    C_opponent::GameInit
 0x0054fc00  100.00%   C_opponent::CreateDriver
 0x0054fcd0  52.17%    C_opponent::Recover
-0x00550690  100.00%*  C_opponent::DoRecover
+0x00550690  100.00%   C_opponent::DoRecover
 0x005507c0  100.00%   C_opponent::TickRecover
 0x005508f0  56.45%    C_opponent::CreateDriverPath
-0x005515e0  62.86%    C_racing::SetRCamIndex
+0x005515e0  100.00%   C_racing::SetRCamIndex
 0x00551670  100.00%   C_opponent::GetRacePoints(void)
 0x005516e0  100.00%   C_opponent::GetRacePoints(unsigned int)
 0x00551750  100.00%   C_opponent::SetDeath
@@ -2543,7 +2543,7 @@
 0x00552ca0  100.00%   C_racing::LoadBestTimes
 0x00552d50  100.00%   C_racing::SaveBestTimes
 0x00552e00  100.00%   C_racing::CanRunRace
-0x00552e40  100.00%*  C_racing::GameInit
+0x00552e40  100.00%   C_racing::GameInit
 0x00552f90  100.00%   C_racing::GameDone
 0x00553040  68.26%    C_racing::ActivateRacers
 0x00553240  100.00%   C_opponent::PlayDeath
@@ -2562,7 +2562,7 @@
 0x00555d50  100.00%   C_opponent::GetPrevDriverRoute(void)
 0x00555da0  100.00%   C_opponent::GetNextDriverRoute(unsigned int)
 0x00555df0  100.00%   C_opponent::GetPrevDriverRoute(unsigned int)
-0x00555e40  92.26%    C_racing::Tick
+0x00555e40  94.00%    C_racing::Tick
 0x005564d0  100.00%   GM_DamageDifficulty::OnBeforeCreate
 0x005564e0  100.00%   C_opponent::Finish
 0x00556590  94.74%    C_racing::FlushText

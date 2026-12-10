@@ -151,8 +151,7 @@ void GameLoopSingle1()
             if (!podium)
             {
                 CRacing->EndRace();
-                CRacing->rcam_timer = 0;
-                CRacing->rcam_period = 0;
+                CRacing->rcam_timer.Set(0);
                 if (CRacing->mission_race || CRacing->repeat_race || CRacing->race_mode != RACE_MODE_RACE)
                     return;
                 uint place = CRacing->human_opponent.GetId();
