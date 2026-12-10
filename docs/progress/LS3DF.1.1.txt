@@ -564,8 +564,8 @@
 0x1003a400  100.00%   UOL_EnumProc
 0x1003a470  100.00%   OCCL_UpdateOcclLists
 0x1003a590  100.00%   $CRT_CPP_Initializer(41)
-0x1003a5b0  82.52%    ProcessOccluders
-0x1003a820  79.18%    CullOcclsEachOther
+0x1003a5b0  100.00%   ProcessOccluders
+0x1003a820  100.00%   CullOcclsEachOther
 0x1003a9c0  100.00%   POIS_EnumProc
 0x1003ab50  98.50%    OCCL_PrepareSector2
 0x1003aef0  100.00%   I3D_occluder::LoadImage

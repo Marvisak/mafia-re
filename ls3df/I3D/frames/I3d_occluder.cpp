@@ -8,8 +8,6 @@
 // Not matching yet:
 // - UpdateShadow, OCCL_PrepareSector2: the order of a few products' operands and of the terms of their sums, see the
 //   functions.
-// - CullOcclsEachOther (and its copy inlined in ProcessOccluders): VC6 keeps a different one of its two floats on the
-//   x87 stack (see the function).
 #include "I3D/I3D.h"
 #include "I3D/frames/XSBTree.h"
 #include "rw_data.h"
@@ -453,22 +451,17 @@ inline bool I3D_occluder::TestVertListW(int num, S_vector *v)
     return true;
 }
 
-// Each nearest occluder takes the volumes behind it out of the work, so that the others test fewer. The plane tests
-// are written out, as PS2's (no Dot).
-// Open: VC6 keeps last on the x87 stack in the original (loaded before the prologue) and best in memory, cached on the
-// stack only in the first loop; ours keeps best on the stack for the whole loop and last in memory. No spelling of the
-// loops (do-while, last assigned in a for's step or at the end), the declarations, the assignment of last, the second
-// loop's compare (best or last) or best's address taken changed that; last as a double goes on the stack but best is
-// then never cached.
+// Each nearest occluder takes the volumes behind it out of the work, so that the others test fewer: a pass for each
+// distance, from the camera on, until no active occluder is farther than the last one taken. The plane tests are
+// written out, as PS2's (no Dot), and each loop reads the sector's list again.
 static void CullOcclsEachOther(I3D_sector *sct)
 {
     float last = 0.0f;
     while (true) {
-        I3D_occluder *first = sct->occluders;
         float best = 1e12f;
         I3D_occluder *nearest = NULL;
         I3D_occluder *o;
-        for (o = first; o; o = o->next_in_sector) {
+        for (o = sct->occluders; o; o = o->next_in_sector) {
             if (o->occl_flags & OCCLF_ACTIVE) {
                 if (o->dist > last && o->dist < best) {
                     best = o->dist;
@@ -476,10 +469,10 @@ static void CullOcclsEachOther(I3D_sector *sct)
                 }
             }
         }
-        last = best;
         if (!nearest)
             return;
-        for (o = first; o; o = o->next_in_sector) {
+        last = best;
+        for (o = sct->occluders; o; o = o->next_in_sector) {
             if ((o->occl_flags & OCCLF_ACTIVE) && o->dist > best) {
                 S_vector pos = o->center;
                 bool vis = false;
