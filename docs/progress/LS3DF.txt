@@ -376,7 +376,7 @@
 0x1002ceb0  100.00%   S_vector2::AngleTo
 0x1002cf20  100.00%   S_matrix::Identity
 0x1002cf40  100.00%   S_matrix::RotateByMatrix
-0x1002d0b0  96.40%    S_matrix::Inverse
+0x1002d0b0  100.00%   S_matrix::Inverse
 0x1002d220  100.00%   S_matrix::operator*=
 0x1002d3a0  100.00%   S_matrix::operator*
 0x1002d520  100.00%   S_matrix::Mult4X4
