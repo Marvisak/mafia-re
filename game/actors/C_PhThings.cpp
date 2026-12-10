@@ -69,7 +69,7 @@ void C_PhThing::GameInit()
     dir_x = matrix(0);
     dir_y = matrix(1);
     dir = matrix(2);
-    pos = frame->GetMatrix()(3);
+    pos = frame->GetWorldPos();
     I3D_bbox bbox = frame->GetHRBoundVolume().bbox;
     float sq = bbox.max.Square() > bbox.min.Square() ? bbox.max.Square() : bbox.min.Square();
     float sphere_radius;
@@ -1025,8 +1025,8 @@ void C_PhThing::UpdateImportantVariables()
     if (has_center_offset)
         center = center_offset * matrix;
     else
-        center = frame->GetMatrix()(3);
-    pos = frame->GetMatrix()(3);
+        center = frame->GetWorldPos();
+    pos = frame->GetWorldPos();
     dir_x = matrix(0);
     dir_y = matrix(1);
     dir = matrix(2);

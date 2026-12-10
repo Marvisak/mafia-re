@@ -1,8 +1,8 @@
 // The animation sets (PS2 I3d_animation.cpp), at 0x10004890-0x10005180 in the original: I3D_animation_set in PS2's
 // order, with the PC's GetAnimLink after GetEndTime and the rotation's, position's and scale's key functions before the
 // notes'. The header's zero vector has its $E at the end (0x10005160). Names are the PS2 build's unless noted.
-// A set is an animation file loaded into one block: for each frame it animates, the frame's name and keys (ANIMF_* in
-// I3D.h), which the interpolators read directly (I3D_IPolSet::SetAnimation) and the game through the key functions.
+// A set is an animation file loaded into one block: for each frame it animates, the frame's name and keys (ANIMF_*),
+// which the interpolators read directly (I3D_IPolSet::SetAnimation) and the game through the key functions.
 // Shapes the original needs: the key functions walk one pointer through the tracks and reach a key's value by adding
 // the count and the key's offset in words before the alignment, and GetAnimIndex walks a pointer of its own, stepped
 // before the counter.

@@ -49,7 +49,7 @@ struct S_temp_light {
 
 // The file's .bss isn't laid out yet: the original has TempLightList (PS2 name, bucket 286) after pTempLight (704),
 // and two 12-byte objects nothing references at 0x101c4d24 and 0x101c4d64. TempLightList's $E (0x10065a10) is annotated
-// by name in I3D.h.
+// by name in render_state.h.
 // GLOBAL: LS3DF 0x101c4d20
 // GLOBAL: LS3DF11 0x101c1e30
 int TempLightIndex;

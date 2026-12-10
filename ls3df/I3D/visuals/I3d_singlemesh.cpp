@@ -7,13 +7,13 @@
 // its calls) and with S_vector::operator*='s right after UpdateLodVertices, its first caller there; its $E is at
 // 0x100541e0. 1.1's buffers lock without flags (VBManager.h).
 //
-// Still open: m_AddFGroups' face group loop (see there); GetJointMatrix's copy (I3D.h); and in UpdateBVolumeProc the
+// Still open: m_AddFGroups' face group loop (see there); GetJointMatrix's copy; and in UpdateBVolumeProc the
 // operands of the sphere center's x sum, which come the other way round (the allocator's live-range ids: every
 // spelling of the sum compiles the same). Our linker keeps this file's copy of the empty SetSpace, which it folds with
-// the billboard's and the morphs', where the original keeps the billboard file's (I3D.h). In 1.1 ours has
+// the billboard's and the morphs', where the original keeps the billboard file's. In 1.1 ours has
 // S_vector::operator*= after CopyMovedPositions: the file's source up to UpdateLodVertices' end is short by about 16
-// statements for /YX (SMeshDef's functions and GetJointMatrix defined here, not in I3D.h, give the original's place,
-// but then other files' deferred copies move: the billboard's SetAlphaState, the particles' SetSector).
+// statements for /YX (SMeshDef's functions and GetJointMatrix defined here, not in their headers, give the original's
+// place, but then other files' deferred copies move: the billboard's SetAlphaState, the particles' SetSector).
 #include "I3D/I3D.h"
 #include "I3D/render/render.h"
 #include "I3D/render/VBManager.h"
@@ -377,7 +377,7 @@ const S_clip_sm_vertex *I3D_singlemesh::GetVertexPos(int lod_index)
 // inline call pending between the second and the third Lock), the rigid copy counting num_rigid itself down (a
 // post-decrement loop of post-increments; a counter of its own is a little more source, which inlines the second
 // Lock's push_back), and jp stepped before info (the loop's last register).
-// 1.1's Lock has no push_back: its shape comes from 1.1's GetJointMatrix (I3D.h), the proxy's visual read as m_UserData
+// 1.1's Lock has no push_back: its shape comes from 1.1's GetJointMatrix, the proxy's visual read as m_UserData
 // and the rigid copy counting a counter of its own down (the original's registers and operand orders, no other code).
 // FUNCTION: LS3DF 0x10054f60
 // FUNCTION: LS3DF11 0x10052c40
@@ -735,7 +735,7 @@ void I3D_singlemesh::m_AddFGroups()
             h.sort_value = (FloatToInt(sort_dist) & PRIM_SORT_DIST_MASK) | PRIM_SORT_ALPHA;
             AddFGHlpStruct.num_transparent++;
         } else {
-            if (mat->flags & MATF_CKEY_ALPHA)
+            if (mat->IsCkey())
                 h.sort_value = ((h.texture ? h.texture->m_UID : 0) & PRIM_SORT_MAT_MASK) | PRIM_SORT_CKEY_ALPHA;
             else
                 h.sort_value = (h.texture ? h.texture->m_UID : 0) & PRIM_SORT_MAT_MASK;
@@ -814,7 +814,7 @@ void I3D_singlemesh::LoadImage()
     }
 }
 
-// Inline, so that its copy comes after the scalar deleting destructor that calls it (I3D.h)
+// Inline, so that its copy comes after the scalar deleting destructor that calls it (I3d_singlemesh.h)
 // FUNCTION: LS3DF 0x10056af0
 // FUNCTION: LS3DF11 0x10054490
 inline SMeshLod::~SMeshLod()

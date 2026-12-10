@@ -1,7 +1,7 @@
 // The poses (PS2 I3d_pose.cpp), at 0x10045930-0x10045e30 in the original: I3D_pose, then I3D_pose_set, each from its
 // constructor, the PS2's out-of-line functions in PS2's order. The header's zero vector has its $E at the end
 // (0x10045e10). Names are the PS2 build's unless noted.
-// A pose holds a position, a scale and a rotation for one frame, each set or not (POSEF_* in I3D.h); a model's or
+// A pose holds a position, a scale and a rotation for one frame, each set or not (POSEF_* in I3d_pose.h); a model's or
 // scene's interpolator blends it into the frame's animations. A pose set gives its poses the names of their frames.
 #include "I3D/I3D.h"
 

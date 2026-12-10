@@ -1,0 +1,35 @@
+#pragma once
+
+#include "I3D/I3d_common.h"
+#include "I3D/frames/I3d_frame.h"
+
+// A collision volume (PS2 I3D_volume, 0x174 bytes on PC; I3d_volume.cpp). Its world matrix is its local one, made
+// again in every UpdateV. LS3DF uses none of its members but the type (the 4ds loader reads a volume as a frame), so
+// only the type and the box have names (Insanity3D's volume has both; its other members aren't the PC's).
+// VTABLE: LS3DF 0x1009d158
+// VTABLE: LS3DF11 0x1009a158
+class I3D_volume : public I3D_frame {
+public:
+    I3D_volume();
+    ~I3D_volume();
+
+    virtual void UpdateV();
+    // PS2 name
+    virtual uint __stdcall GetVolumeType() const;
+
+private:
+    // The type: UpdateV keeps 1 at scale 1, 4 at y scale 1, and gives 5 and 6 x's scale on all axes (Insanity3D's
+    // types, sphere, rectangle, box, cylinder and capped cylinder, end at 5, so its names aren't taken)
+    uint volume_type;                   // 0x140
+    uint unknown_144;
+    uint unknown_148;
+    uint unknown_14c;
+    uint unknown_150;
+    I3D_bbox bbox;                      // 0x154
+    uint unknown_16c;
+    uint unknown_170;
+};
+
+// SYNTHETIC: LS3DF 0x1005a820
+// SYNTHETIC: LS3DF11 0x10057ed0
+// I3D_volume::`scalar deleting destructor'

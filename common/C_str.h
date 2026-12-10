@@ -93,6 +93,15 @@ public:
             rep->Release();
     }
 
+    // != NULL makes the body big enough that a call nested in an inlined function goes by the budget, as the game's
+    // originals have it (the mask in the caches' Match, the folder's path in LoadParticles' Open); rep ? … is inlined
+    // there whatever the budget. LS3DF's WindowProc then matches with the render states' loop written out.
+    // Behind the destructor, as in H&D Deluxe's C_string: the base blocks' file's copies come in that order.
+    operator const char *() const
+    {
+        return rep != NULL ? rep->data : (const char *)&rep;
+    }
+
     // FUNCTION: GAME 0x5c08b0
     C_str &operator=(const C_str &s)
     {
@@ -225,14 +234,6 @@ public:
                     return false;
             }
         }
-    }
-
-    // != NULL makes the body big enough that a call nested in an inlined function goes by the budget, as the game's
-    // originals have it (the mask in the caches' Match, the folder's path in LoadParticles' Open); rep ? … is inlined
-    // there whatever the budget. LS3DF's WindowProc then matches with the render states' loop written out.
-    operator const char *() const
-    {
-        return rep != NULL ? rep->data : (const char *)&rep;
     }
 };
 

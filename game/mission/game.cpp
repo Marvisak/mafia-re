@@ -3780,7 +3780,7 @@ I3DENUMRET __stdcall C_game::S_hlp::cbFindSemaphores(I3D_frame *frm, uint user)
 {
     if (frm->GetType() != FRAME_MODEL)
         return I3DENUMRET_OK;
-    const char *name = ((I3D_model *)frm)->file_name ? ((I3D_model *)frm)->file_name : "";
+    const char *name = ((I3D_model *)frm)->GetFileName();
     const char *file = strrchr(name, '\\');
     file = file ? file + 1 : name;
     // STRING: GAME 0x637798
@@ -6278,7 +6278,7 @@ void C_game::LoadTelephones()
 // FUNCTION: GAME 0x5b71b0
 I3DENUMRET __stdcall C_game::S_hlp::cbTelephones(I3D_frame *frm, uint user)
 {
-    const char *name = ((I3D_model *)frm)->file_name ? ((I3D_model *)frm)->file_name : "";
+    const char *name = ((I3D_model *)frm)->GetFileName();
     const char *file = strrchr(name, '\\');
     file = file ? file + 1 : name;
     if (!_stricmp(file, "alarm01.i3d"))

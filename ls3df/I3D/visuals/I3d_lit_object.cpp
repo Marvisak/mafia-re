@@ -1831,7 +1831,7 @@ void I3D_lit_object::m_AddFGroups()
 // with its lightmap (in one pass, the lightmap in the first stage and the texture in the second, or without
 // HWCAPS_SINGLEPASS in two, and a fog pass)
 // The single pass's SetColorOp1(m_Modulate2X) is out of line in the original, as the render-state helpers' asserts
-// (I3D.h) leave the budget.
+// (render_state.h) leave the budget.
 // FUNCTION: LS3DF 0x10028d40
 // FUNCTION: LS3DF11 0x100283d0
 void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)

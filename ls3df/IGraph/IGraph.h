@@ -430,6 +430,15 @@ class CTextureRenderer;
 // VTABLE: LS3DF 0x1009d670
 // VTABLE: LS3DF11 0x1009a670
 class IShow {
+    // The renderer filter and the frame copy fill its regions; the Ogg thread and the stream's callback
+    // (IShowStream.cpp) drive its sound buffer
+    friend class CTextureRenderer;
+#ifdef I3D_FULL
+    friend void CopyFrameToAllTextures(IShow *show);
+    friend D3DFORMAT CreateRegions(int width, int height, IShow *show);
+    friend DWORD WINAPI OggThreadProc(void *param);
+    friend void __stdcall StreamCallback(int stream, int event);
+#endif
 public:
     IShow();
     ~IShow();
@@ -494,6 +503,7 @@ public:
     void m_PrepareVerts();
     HRESULT m_CreateCTextureRenderer(const WCHAR *name);
 
+private:
     IGraphBuilder *m_pGraphBuilder;     // 0x04, DirectShow
     IMediaControl *m_pMediaControl;     // 0x08
     IMediaSeeking *m_pMediaSeeking;     // 0x0c
@@ -570,7 +580,7 @@ public:
 // ?Release@CBaseVideoRenderer@@WNI@AGKXZ
 
 // Copies of the base classes' empty in-class functions, which 1.1's linker kept from this file and 1.2's from others
-// (OnReceiveFirstSample's, 0x100726d0 between them, is in the scene's group, I3D.h), and 1.2's copy of the empty
+// (OnReceiveFirstSample's, 0x100726d0 between them, is in the scene's group, I3d_scene.h), and 1.2's copy of the empty
 // in-class void functions (renbase.cpp's, with I3D_visual::m_AddFGroups), which our 1.2 link keeps from this file.
 // By name: the names our PDB keeps for the groups' copies (tools/foldfix.py).
 // LIBRARY: LS3DF11 0x100726c0
@@ -753,7 +763,7 @@ DWORD WINAPI RenderThreadProc(void *param);
 // ??1?$C_list@US_texture_slot@@@@QAE@XZ
 
 // The destructors ITexture.cpp's thunks register for managed_textures and for pool_textures, through the vector
-// destructor iterator (by name: I3D.h has how the names pair, at the scene's)
+// destructor iterator (by name: I3d_scene.h has how the names pair)
 // SYNTHETIC: LS3DF 0x1007a5a0
 // SYNTHETIC: LS3DF11 0x10077410
 // $E5

@@ -817,7 +817,7 @@
 0x10053420  100.00%   S_vector::operator*=(float const &)
 0x10053440  100.00%   I3D_singlemesh::CopyRigidPositions
 0x10053510  100.00%   I3D_singlemesh::CopyMovedPositions
-0x100535d0  93.42%    I3D_singlemesh::m_AddFGroups
+0x100535d0  94.43%    I3D_singlemesh::m_AddFGroups
 0x100541e0  100.00%   $CRT_CPP_Initializer(57)
 0x10054200  100.00%   I3D_singlemesh::LoadImage
 0x10054470  100.00%   SMeshLod::`scalar deleting destructor'

@@ -6,8 +6,8 @@
 // their first callers, TestColHierarchy's static's atexit thunk, the sphere tests' globals' empty $Es and the sphere
 // tests. The copies of the header's inline functions the linker kept follow their first callers: S_vector's
 // operator* and operator+, Square, SetNormalized, I3D_bbox::Absorb, and the file's SphereIntersect. The markers that
-// would be out of address order here are in I3D.h, by name. Names are the PS2 build's unless noted. The texel test of
-// testVisual inlines C_VBuffer::Lock (VBManager.h).
+// would be out of address order here are in I3d_scene.h, by name. Names are the PS2 build's unless noted. The texel
+// test of testVisual inlines C_VBuffer::Lock (VBManager.h).
 #include "I3D/I3D.h"
 #include "I3D/render/VBManager.h"
 #include "IGraph/IGraph.h"
@@ -251,7 +251,7 @@ static void testVisual(I3D_visual *vis)
                 m(0) *= vis->GetScale().x;
                 m(1) = m(2) * vis->GetScale().y;
                 m(2) = r1 * vis->GetScale().z;
-                m(3) = vis->GetMatrix()(3);
+                m(3) = vis->GetWorldPos();
                 bill_matrix = m;
                 S_matrix tmp = m;
                 m.Inverse(tmp);
@@ -265,7 +265,7 @@ static void testVisual(I3D_visual *vis)
                 m(0) *= s.x;
                 m(1) = m(2) * s.y;
                 m(2) = r1 * s.z;
-                m(3) = vis->GetMatrix()(3);
+                m(3) = vis->GetWorldPos();
                 bill_matrix = m;
                 S_matrix tmp = m;
                 m.Inverse(tmp);
@@ -1081,7 +1081,7 @@ static void sphTestVisual(I3D_visual *vis)
                 m(0) *= vis->GetScale().x;
                 m(1) = m(2) * vis->m_Scale.y;
                 m(2) = r1 * vis->m_Scale.z;
-                m(3) = vis->GetMatrix()(3);
+                m(3) = vis->GetWorldPos();
                 break;
             }
             case BBMODE_SCREEN: {

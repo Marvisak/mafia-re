@@ -943,7 +943,7 @@ void I3D_frame::DiscardHRBoundVol()
     }
 }
 
-// Empty for a frame of no other type, folded with the other out-of-line empty functions (I3D.h)
+// Empty for a frame of no other type, folded with the other out-of-line empty functions (I3d_frame.h)
 void I3D_frame::UpdateV()
 {
 }

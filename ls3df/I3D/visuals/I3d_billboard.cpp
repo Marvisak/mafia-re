@@ -3,8 +3,8 @@
 // Names are the PS2 build's unless noted.
 // The copies of the render state helpers the linker kept follow the lens flare's Draw: SetAlphaState, SetBlendState,
 // SetColorOp, SetAlphaOp, then the lens flare's LoadImage and SetVertexFormat. That order is the headers' (/YX, see
-// tools/autopch.py): the first four are I3D.h's, in this order, and SetVertexFormat comes after LoadImage only with
-// IGraph.h's inline code between I3D.h and render.h, which is why IGraph.h is included second.
+// tools/autopch.py): the first four are render_state.h's, in this order, and SetVertexFormat comes after LoadImage
+// only with IGraph.h's inline code between I3D.h and render.h, which is why IGraph.h is included second.
 // Patch 1.1's (0x10005da0-0x1000ac60) differs in m_AddFGroups's ProcessVertices and in the buffers' locks.
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
@@ -574,7 +574,7 @@ void I3D_billboard::m_AddFGroups()
 // test, but spends the inline budget the original spent). The fog pass calls SwapVertexBytes in each branch of the
 // stride: the original pushes 0x28 or 0x20 in two arms where the conditional expression gives sete/lea.
 // The multipass switch calls cases 4 and 5's SetColorOp out of line as the original does only with the render-state
-// helpers' asserts (I3D.h). 1.1's fog pass locks with D3DLOCK_NOSYSLOCK, which its out-of-line Lock takes as an
+// helpers' asserts. 1.1's fog pass locks with D3DLOCK_NOSYSLOCK, which its out-of-line Lock takes as an
 // argument; the constant also gives the texture factor of the single pass's first blend switch 1.1's registers.
 // FUNCTION: LS3DF 0x100083b0
 // FUNCTION: LS3DF11 0x10008030
@@ -959,8 +959,8 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *frame)
 // FUNCTION: LS3DF11 0x10009520
 void I3D_lensflare::Draw(bool test)
 {
-    S_vector pos = GetMatrix()(3);
-    S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
+    S_vector pos = GetWorldPos();
+    S_vector cam_pos = pCurrentCamera->GetWorldPos();
     if (!glows.size())
         return;
     S_vector dir;

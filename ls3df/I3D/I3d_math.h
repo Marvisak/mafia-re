@@ -62,6 +62,10 @@ struct S_vector2 {
     I3D_MATH_API float __stdcall AngleTo(const S_vector2 &v) const;
 };
 
+// The members come in the order of H&D Deluxe's I3D_math.h, which the copies in the engine's and the game's objects
+// follow wherever two lie in one run of a file's deferred items (operator*(float) before operator+, operator*=(float)
+// before operator+=, operator-(vector) before Dot, the component product before Magnitude, Square before
+// SetNormalized, Dot before GetNormal); the members H&D lacks sit next to their kind.
 struct S_vector {
     float x, y, z;
 
@@ -73,44 +77,142 @@ struct S_vector {
     // FUNCTION: LS3DF11 0x1000d900
     S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
 
-    // Sets the vector to v normalized (the name is a guess). The out-of-line copy the linker kept is in collision code.
-    // The sum is written out, as in Magnitude: through Dot, the math's callers leave that call out of line. The
-    // reciprocal goes into sq, one variable: as two, the inlined copies' locals weigh less and take other frame slots
-    // (I3D_shadow::UpdateLight's).
-    // FUNCTION: LS3DF 0x10014970
-    // FUNCTION: LS3DF11 0x10014490
-    void SetNormalized(const S_vector &v)
+#ifndef I3D_FULL
+    // The game's (C_dyn_object's): Insanity3D's, component by component, its out-of-line copy after
+    // C_dyn_object::BoxesOverlap. Not declared for LS3DF, whose code doesn't use it (an inline body moves its files'
+    // deferred items)
+    // FUNCTION: GAME 0x417820
+    bool operator==(const S_vector &v) const
     {
-        x = v.x;
-        y = v.y;
-        z = v.z;
-        float sq = v.x * v.x + v.y * v.y + v.z * v.z;
-        if (fabs(sq - 1.0f) < MRG_ZERO) {
-            x = v.x;
-            y = v.y;
-            z = v.z;
-            return;
-        }
-        if (sq < MRG_ZERO) {
-            if (v.x != 0.0f)
-                x = v.x < 0.0f ? -1.0f : 1.0f;
-            else if (v.z != 0.0f)
-                z = v.z < 0.0f ? -1.0f : 1.0f;
-            else
-                y = v.y < 0.0f ? -1.0f : 1.0f;
-            return;
-        }
-        sq = 1.0f / (float)sqrt(sq);
-        x = v.x * sq;
-        y = v.y * sq;
-        z = v.z * sq;
+        return x == v.x && y == v.y && z == v.z;
+    }
+
+    // The game's too: BoxesOverlap's two tests inline it and call operator== out of line, as a call nested in an
+    // inlined function is where the caller has inline calls still to come
+    bool operator!=(const S_vector &v) const
+    {
+        return !(*this == v);
+    }
+#endif
+
+    // PS2 __ml__8S_vectorCFRCf: the factor by reference, so it is read again for each component. Before operator+:
+    // the collision file's out-of-line copies of the two, deferred items of the precompiled header, come in header
+    // order.
+    // FUNCTION: LS3DF 0x100112a0
+    // FUNCTION: LS3DF11 0x10010dc0
+    S_vector operator*(const float &f) const
+    {
+        return S_vector(x * f, y * f, z * f);
+    }
+
+    // Insanity3D's, component by component (the game's out-of-line copy follows C_PhThing::CollisionCount)
+    // FUNCTION: GAME 0x45ed00
+    S_vector &operator*=(const S_vector &v)
+    {
+        x *= v.x;
+        y *= v.y;
+        z *= v.z;
+        return *this;
+    }
+
+    // Insanity3D's. Through these the members are addressed from the vector, not from the struct that holds it
+    // (S_quat::Make(const S_vector &, float)). The single meshes' file has the out-of-line copy, for its
+    // I3D_joint::GetJointMatrix.
+    // FUNCTION: LS3DF 0x10056e60
+    // FUNCTION: LS3DF11 0x10053420
+    // FUNCTION: GAME 0x40b9e0
+    S_vector &operator*=(const float &f)
+    {
+        x *= f;
+        y *= f;
+        z *= f;
+        return *this;
+    }
+
+    // The game's out-of-line copy follows C_PhThing::MoveWheel
+    // FUNCTION: GAME 0x45d1f0
+    S_vector operator-() const
+    {
+        return S_vector(-x, -y, -z);
+    }
+
+    // Insanity3D's. The reciprocal is computed into the parameter, which keeps it in a stack slot where VC6 inlines
+    // it: VertexLightingProcess stores it and multiplies each component by it, as the original does. A local for it
+    // kept the divisor on the FPU stack in ClipFacesPersp's tessellation step (fld 1.0; fdiv st(3)), where the
+    // original consumes it (fxch st(2); fdivr [1.0]). The parameter also gives I3D_part_element::Tick's color step,
+    // and changes nothing else in the DLL.
+    // The game's out-of-line copy follows g_collision::LocalityInNonface
+    // FUNCTION: GAME 0x5ca370
+    S_vector operator/(float f) const
+    {
+        f = 1.0f / f;
+        return S_vector(x * f, y * f, z * f);
     }
 
 #ifndef I3D_FULL
-    // Whether the vector is null, its square below MRG_ZERO's (the game's C_shvestky::TestOverRed; the name is a
-    // guess). Not declared for LS3DF, as S_vector2::operator+=
-    bool IsNull() const;
+    // The game's (the AI's): Insanity3D's, the reciprocal computed into the parameter as in operator/. Not declared
+    // for LS3DF, whose code doesn't use it (an inline body moves its files' deferred items)
+    // FUNCTION: GAME 0x4f9bb0
+    S_vector &operator/=(float f)
+    {
+        f = 1.0f / f;
+        x *= f;
+        y *= f;
+        z *= f;
+        return *this;
+    }
 #endif
+
+    // PS2 __pl__8S_vectorCFRC8S_vector
+    // FUNCTION: LS3DF 0x100112d0
+    // FUNCTION: LS3DF11 0x10010df0
+    S_vector operator+(const S_vector &v) const
+    {
+        return S_vector(x + v.x, y + v.y, z + v.z);
+    }
+
+    // PS2 __apl__8S_vectorFRC8S_vector
+    S_vector &operator+=(const S_vector &v)
+    {
+        x += v.x;
+        y += v.y;
+        z += v.z;
+        return *this;
+    }
+
+    // The out-of-line copy the linker kept is in camera code
+    // FUNCTION: LS3DF 0x1000dd80
+    // FUNCTION: LS3DF11 0x1000d920
+    S_vector operator-(const S_vector &v) const
+    {
+        return S_vector(x - v.x, y - v.y, z - v.z);
+    }
+
+    S_vector &operator-=(const S_vector &v);
+
+    // FUNCTION: GAME 0x51ad20
+    void Zero()
+    {
+        x = 0.0f;
+        y = 0.0f;
+        z = 0.0f;
+    }
+
+    // Insanity3D's, component by component (the game's out-of-line copy follows C_dyn_object::CalcForces)
+    // FUNCTION: GAME 0x415ab0
+    S_vector operator*(const S_vector &v) const
+    {
+        return S_vector(x * v.x, y * v.y, z * v.z);
+    }
+
+    // PS2 has it out of line (Dot__8S_vectorCFRC8S_vector). After the binary operator-, as in H&D's header: the
+    // camera file's out-of-line copies come in that order
+    // FUNCTION: LS3DF 0x1000ddb0
+    // FUNCTION: LS3DF11 0x1000d950
+    float Dot(const S_vector &v) const
+    {
+        return x * v.x + y * v.y + z * v.z;
+    }
 
     // The out-of-line copy the linker kept is in collision code
     // FUNCTION: LS3DF 0x10012500
@@ -163,51 +265,59 @@ struct S_vector {
         z *= f;
     }
 
-    // PS2 __ml__8S_vectorCFRCf: the factor by reference, so it is read again for each component. Before operator+:
-    // the collision file's out-of-line copies of the two, deferred items of the precompiled header, come in header
-    // order.
-    // FUNCTION: LS3DF 0x100112a0
-    // FUNCTION: LS3DF11 0x10010dc0
-    S_vector operator*(const float &f) const
+    // Sets the vector to v normalized (the name is a guess). The out-of-line copy the linker kept is in collision code.
+    // The sum is written out, as in Magnitude: through Dot, the math's callers leave that call out of line. The
+    // reciprocal goes into sq, one variable: as two, the inlined copies' locals weigh less and take other frame slots
+    // (I3D_shadow::UpdateLight's).
+    // FUNCTION: LS3DF 0x10014970
+    // FUNCTION: LS3DF11 0x10014490
+    void SetNormalized(const S_vector &v)
     {
-        return S_vector(x * f, y * f, z * f);
+        x = v.x;
+        y = v.y;
+        z = v.z;
+        float sq = v.x * v.x + v.y * v.y + v.z * v.z;
+        if (fabs(sq - 1.0f) < MRG_ZERO) {
+            x = v.x;
+            y = v.y;
+            z = v.z;
+            return;
+        }
+        if (sq < MRG_ZERO) {
+            if (v.x != 0.0f)
+                x = v.x < 0.0f ? -1.0f : 1.0f;
+            else if (v.z != 0.0f)
+                z = v.z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = v.y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x = v.x * sq;
+        y = v.y * sq;
+        z = v.z * sq;
     }
 
-    // PS2 __pl__8S_vectorCFRC8S_vector
-    // FUNCTION: LS3DF 0x100112d0
-    // FUNCTION: LS3DF11 0x10010df0
-    S_vector operator+(const S_vector &v) const
+    // PS2 has it out of line (Cross__8S_vectorCFRC8S_vector). I3d_math.cpp's copy comes where the original's
+    // does, after SetRot
+    // FUNCTION: LS3DF 0x1002e360
+    // FUNCTION: LS3DF11 0x1002d660
+    S_vector Cross(const S_vector &v) const
     {
-        return S_vector(x + v.x, y + v.y, z + v.z);
+        return S_vector(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
     }
 
-    // PS2 __apl__8S_vectorFRC8S_vector
-    S_vector &operator+=(const S_vector &v)
+    // Insanity3D's
+    float Sum() const
     {
-        x += v.x;
-        y += v.y;
-        z += v.z;
-        return *this;
+        return x + y + z;
     }
 
-    // The out-of-line copy the linker kept is in camera code
-    // FUNCTION: LS3DF 0x1000dd80
-    // FUNCTION: LS3DF11 0x1000d920
-    S_vector operator-(const S_vector &v) const
-    {
-        return S_vector(x - v.x, y - v.y, z - v.z);
-    }
-
-    S_vector &operator-=(const S_vector &v);
-
-    // PS2 has it out of line (Dot__8S_vectorCFRC8S_vector). After the binary operator-, as in H&D's header: the
-    // camera file's out-of-line copies come in that order
-    // FUNCTION: LS3DF 0x1000ddb0
-    // FUNCTION: LS3DF11 0x1000d950
-    float Dot(const S_vector &v) const
-    {
-        return x * v.x + y * v.y + z * v.z;
-    }
+#ifndef I3D_FULL
+    // Whether the vector is null, its square below MRG_ZERO's (the game's C_shvestky::TestOverRed; the name is a
+    // guess). Not declared for LS3DF, as S_vector2::operator+=
+    bool IsNull() const;
+#endif
 #ifndef I3D_FULL
     // Insanity3D's (the game's: defined in VE_BreakageGlass.cpp, its only user; declared
     // for LS3DF too, it changes 1.1's I3D_singlemesh::UpdateLodVertices)
@@ -226,103 +336,6 @@ struct S_vector {
     }
 #endif
 
-    // The game's out-of-line copy follows C_PhThing::MoveWheel
-    // FUNCTION: GAME 0x45d1f0
-    S_vector operator-() const
-    {
-        return S_vector(-x, -y, -z);
-    }
-
-    // Insanity3D's. Through these the members are addressed from the vector, not from the struct that holds it
-    // (S_quat::Make(const S_vector &, float)). The single meshes' file has the out-of-line copy, for its
-    // I3D_joint::GetJointMatrix.
-    // FUNCTION: LS3DF 0x10056e60
-    // FUNCTION: LS3DF11 0x10053420
-    // FUNCTION: GAME 0x40b9e0
-    S_vector &operator*=(const float &f)
-    {
-        x *= f;
-        y *= f;
-        z *= f;
-        return *this;
-    }
-
-    // Insanity3D's, component by component (the game's out-of-line copy follows C_dyn_object::CalcForces)
-    // FUNCTION: GAME 0x415ab0
-    S_vector operator*(const S_vector &v) const
-    {
-        return S_vector(x * v.x, y * v.y, z * v.z);
-    }
-
-    // Insanity3D's, component by component (the game's out-of-line copy follows C_PhThing::CollisionCount)
-    // FUNCTION: GAME 0x45ed00
-    S_vector &operator*=(const S_vector &v)
-    {
-        x *= v.x;
-        y *= v.y;
-        z *= v.z;
-        return *this;
-    }
-
-#ifndef I3D_FULL
-    // The game's (C_dyn_object's): Insanity3D's, component by component, its out-of-line copy after
-    // C_dyn_object::BoxesOverlap. Not declared for LS3DF, whose code doesn't use it (an inline body moves its files'
-    // deferred items)
-    // FUNCTION: GAME 0x417820
-    bool operator==(const S_vector &v) const
-    {
-        return x == v.x && y == v.y && z == v.z;
-    }
-
-    // The game's too: BoxesOverlap's two tests inline it and call operator== out of line, as a call nested in an
-    // inlined function is where the caller has inline calls still to come
-    bool operator!=(const S_vector &v) const
-    {
-        return !(*this == v);
-    }
-#endif
-
-    // Insanity3D's. The reciprocal is computed into the parameter, which keeps it in a stack slot where VC6 inlines
-    // it: VertexLightingProcess stores it and multiplies each component by it, as the original does. A local for it
-    // kept the divisor on the FPU stack in ClipFacesPersp's tessellation step (fld 1.0; fdiv st(3)), where the
-    // original consumes it (fxch st(2); fdivr [1.0]). The parameter also gives I3D_part_element::Tick's color step,
-    // and changes nothing else in the DLL.
-    // The game's out-of-line copy follows g_collision::LocalityInNonface
-    // FUNCTION: GAME 0x5ca370
-    S_vector operator/(float f) const
-    {
-        f = 1.0f / f;
-        return S_vector(x * f, y * f, z * f);
-    }
-
-#ifndef I3D_FULL
-    // The game's (the AI's): Insanity3D's, the reciprocal computed into the parameter as in operator/. Not declared
-    // for LS3DF, whose code doesn't use it (an inline body moves its files' deferred items)
-    // FUNCTION: GAME 0x4f9bb0
-    S_vector &operator/=(float f)
-    {
-        f = 1.0f / f;
-        x *= f;
-        y *= f;
-        z *= f;
-        return *this;
-    }
-#endif
-
-    // Insanity3D's
-    float Sum() const
-    {
-        return x + y + z;
-    }
-
-    // FUNCTION: GAME 0x51ad20
-    void Zero()
-    {
-        x = 0.0f;
-        y = 0.0f;
-        z = 0.0f;
-    }
-
     // The normal of the triangle u1, v1, w1: (w1 - v1) x (u1 - v1), not normalized (PS2
     // GetNormal__8S_vectorFRC8S_vectorRC8S_vectorRC8S_vector; Insanity3D has the same arithmetic with six floats). The
     // differences are vectors: the copy the linker kept in camera code keeps one in a frame of its own, and where the
@@ -335,15 +348,6 @@ struct S_vector {
         x = u.y * v.z - u.z * v.y;
         y = u.z * v.x - u.x * v.z;
         z = u.x * v.y - u.y * v.x;
-    }
-
-    // PS2 has it out of line (Cross__8S_vectorCFRC8S_vector). The last of the inline bodies: from here
-    // I3d_math.cpp's copy comes where the original's does, after SetRot
-    // FUNCTION: LS3DF 0x1002e360
-    // FUNCTION: LS3DF11 0x1002d660
-    S_vector Cross(const S_vector &v) const
-    {
-        return S_vector(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
     }
 
     I3D_MATH_API float __stdcall CosAngleTo(const S_vector &v) const;
@@ -557,8 +561,8 @@ struct I3D_bbox {
     }
 };
 
-// A triangle's vertex indices (PS2 I3D_triface). Here, not in I3D.h: the clipper's arrays (clipper.cpp, which
-// includes only this header) hold them.
+// A triangle's vertex indices (PS2 I3D_triface). Here, not with the meshes' types: the clipper's arrays (clipper.cpp,
+// which includes only this header) hold them.
 struct I3D_triface {
     ushort vi[3];
 };
@@ -593,27 +597,15 @@ inline const S_matrix &I3DGetIdentityMatrix() { return IdentityMatrix; }
 
 // The lit objects' (Construct). Defined after the zero vector, as inline code before it moves the files' $Es (see
 // ZeroSVector). Magnitude too, though the original's copy comes before Dot's and the lit object file's $E: defined
-// in the class, it moves the driver's $E past DrawTriangles.
+// in the class, it moves the driver's $E past DrawTriangles. The order is H&D Deluxe's, as S_vector's (the game's
+// copies: operator*(float) before operator+=, the component product before operator+, operator- before Magnitude).
 inline S_vector2::S_vector2() {}
-
-// FUNCTION: LS3DF 0x100268c0
-// FUNCTION: LS3DF11 0x10026360
-// FUNCTION: GAME 0x402550
-inline float S_vector2::Magnitude() const
-{
-    return (float)sqrt(x * x + y * y);
-}
 
 inline S_vector2::S_vector2(float x1, float y1) : x(x1), y(y1) {}
 
-inline S_vector2 S_vector2::operator+(const S_vector2 &v) const
+inline S_vector2 S_vector2::operator*(float f) const
 {
-    return S_vector2(x + v.x, y + v.y);
-}
-
-inline S_vector2 S_vector2::operator-(const S_vector2 &v) const
-{
-    return S_vector2(x - v.x, y - v.y);
+    return S_vector2(x * f, y * f);
 }
 
 inline S_vector2 S_vector2::operator*(const S_vector2 &v) const
@@ -621,15 +613,24 @@ inline S_vector2 S_vector2::operator*(const S_vector2 &v) const
     return S_vector2(x * v.x, y * v.y);
 }
 
-inline S_vector2 S_vector2::operator*(float f) const
+#ifndef I3D_FULL
+inline S_vector2 &S_vector2::operator*=(float f)
 {
-    return S_vector2(x * f, y * f);
+    x *= f;
+    y *= f;
+    return *this;
 }
+#endif
 
 inline S_vector2 S_vector2::operator/(float f) const
 {
     f = 1.0f / f;
     return S_vector2(x * f, y * f);
+}
+
+inline S_vector2 S_vector2::operator+(const S_vector2 &v) const
+{
+    return S_vector2(x + v.x, y + v.y);
 }
 
 #ifndef I3D_FULL
@@ -639,14 +640,20 @@ inline S_vector2 &S_vector2::operator+=(const S_vector2 &v)
     y += v.y;
     return *this;
 }
-
-inline S_vector2 &S_vector2::operator*=(float f)
-{
-    x *= f;
-    y *= f;
-    return *this;
-}
 #endif
+
+inline S_vector2 S_vector2::operator-(const S_vector2 &v) const
+{
+    return S_vector2(x - v.x, y - v.y);
+}
+
+// FUNCTION: LS3DF 0x100268c0
+// FUNCTION: LS3DF11 0x10026360
+// FUNCTION: GAME 0x402550
+inline float S_vector2::Magnitude() const
+{
+    return (float)sqrt(x * x + y * y);
+}
 
 inline void S_vector2::Normalize()
 {
@@ -838,7 +845,7 @@ const S_vector *BBoxVertices(const I3D_bbox &bbox);
 // The guard of BBoxVertices' static buffer, and the function its first call registers with atexit (it has nothing
 // to destroy). VC6 numbers both per file, after the zero vector's three numbers, so the names hold only while no
 // other file has them. Other files have a $E13 too: reccmp pairs the annotations of a name with our functions of that
-// name in address order, so this one holds with every earlier file's annotated (I3D.h, at the scene's).
+// name in address order, so this one holds with every earlier file's annotated (I3d_scene.h).
 // GLOBAL: LS3DF 0x101c5290
 // GLOBAL: LS3DF11 0x101c2390
 // $S12
@@ -1348,7 +1355,7 @@ inline const T &Max(const T &a, const T &b)
 // IdentityMatrixData
 
 // Globals.cpp's function statics, which VC6's PDB lists under their plain names: the buffer of the result's text
-// (the driver's two str are in I3D.h; globals of one name pair in address order) and BBoxVertices' vertices
+// (the driver's two str are in I3d_driver.h; globals of one name pair in address order) and BBoxVertices' vertices
 // GLOBAL: LS3DF 0x101c5148
 // GLOBAL: LS3DF11 0x101c2248
 // str

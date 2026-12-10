@@ -7926,7 +7926,7 @@ void C_entity::Update(uint time)
             party_target = NULL;
     }
     C_human::Update(time);
-    if (frame && (ai_state >= ENTITY_STATE_666 || (frame->m_FrmFlags & FRMFLAGS_ON)))
+    if (frame && (ai_state >= ENTITY_STATE_666 || frame->IsOn()))
         return;
     std::vector<C_actor *> &actors = act_mission->GetGame()->active_actors;
     for (uint i = 0; i < actors.size(); i++)

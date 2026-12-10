@@ -4,7 +4,7 @@
 //   vtable needs (the frame's empty Tick, the fade time's) come right after the constructor. Under /YX
 //   (tools/autopch.py) both wait for the file's end; #pragma hdrstop before the includes leaves the file without one.
 // - The original keeps this file's copies of the empty Tick (0x10005240) and of C_list::remove (0x10005d20), which the
-//   linker folds with other functions; ours are the scene's and the sector's (I3D.h, ls3df.h).
+//   linker folds with other functions; ours are other files' (the markers: I3d_driver.h, ls3df.h).
 #pragma hdrstop
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
@@ -227,7 +227,7 @@ void I3D_area::SaveImage()
     dbgPrintf("** nepodporovany typ:%s  SaveImage()  %s", pI3DDriver->FrameType2String(m_Type), GetName());
 }
 
-// Folded with I3D_sound::LoadImage, so the marker is in I3D.h, by name
+// Folded with I3D_sound::LoadImage, so the marker is in I3d_area.h, by name
 void I3D_area::LoadImage()
 {
     dbgPrintf("** nepodporovany typ:%s  LoadImage()  %s", pI3DDriver->FrameType2String(m_Type), GetName());

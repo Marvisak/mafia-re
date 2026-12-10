@@ -638,7 +638,7 @@ bool C_pumper::AI_turn(uint time, S_vector target)
 // FUNCTION: GAME 0x47f560
 void C_pumper::Update(uint time)
 {
-    if (pumpa_pumpa && !(pumpa_pumpa->m_FrmFlags & FRMFLAGS_ON))
+    if (pumpa_pumpa && !pumpa_pumpa->IsOn())
     {
         hadice->SetOn(false);
         if (state != PUMPER_STATE_PANIC)

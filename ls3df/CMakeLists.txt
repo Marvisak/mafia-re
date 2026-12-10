@@ -81,7 +81,7 @@ add_library(${engine} SHARED
 # The engine's own build of the headers the game includes too, I3D_FULL in both targets for CMake's default, each
 # target's own (ls3df_EXPORTS, ls3df_1_1_EXPORTS). The name is the one H&D Deluxe's Insanity engine gives the same
 # switch: its precompiled header defines it, and its I3D2.h, which the game includes too, hides the game's view behind
-# it. Here the game sees a few inline functions as the engine's shipped interface had them (I3D/I3D.h).
+# it. Here the game sees a few inline functions as the engine's shipped interface had them (I3D/I3D.h's headers).
 set_target_properties(${engine} PROPERTIES DEFINE_SYMBOL I3D_FULL)
 # The export directory names the DLL
 set_target_properties(${engine} PROPERTIES OUTPUT_NAME LS3DF)
@@ -116,7 +116,7 @@ if (MSVC_VERSION EQUAL 1200)
     #        plain function of the same file (I3D code calls it out of line)
     target_compile_options(${engine} PRIVATE /MT /GX /G6 /Ob2)
     # NDEBUG - a VC6 release configuration: the render-state helpers' asserts compile to nothing but count for the
-    #          inline budget (I3D.h)
+    #          inline budget (I3D/render/render_state.h)
     target_compile_definitions(${engine} PRIVATE NDEBUG)
     # /Gr is a per-file option: IShow.cpp is __cdecl by default (/Gd), as its helpers take their arguments on the stack,
     # and so do vorbisfile's callbacks, which libvorbis' header declares without a calling convention

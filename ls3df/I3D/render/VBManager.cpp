@@ -3,8 +3,8 @@
 // it was probably copied from or to. The header's zero vector (0x101c5008) has its $E at 0x10069de0, among the
 // multisets' functions (ours comes earlier among them: see tools/autopch.py).
 #include "I3D/render/VBManager.h"
+#include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
-
 #include <dxerr8.h>
 
 // The free blocks C_VBuffer::m_Free joins a given-back block with (the names are guesses)

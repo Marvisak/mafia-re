@@ -2188,7 +2188,7 @@ void C_railway::GameInit()
         box.max *= coll_frame->GetWorldScale();
         ((I3D_bsphere &)colls[0].bsphere).radius = radius;
         colls[0].bbox = box;
-        ((I3D_bsphere &)colls[0].bsphere).pos = coll_frame->GetMatrix()(3);
+        ((I3D_bsphere &)colls[0].bsphere).pos = coll_frame->GetWorldPos();
         colls[0].matrix = &coll_matrix;
     }
     colls[0].inv_matrix = &inv_matrices[0];
@@ -4537,7 +4537,7 @@ void rail_window::Hit(const S_vector &pos, I3D_material *mat)
         if (own_mesh && cracked_mesh)
         {
             cracked_mesh->Duplicate(own_mesh);
-            cracked_mesh->GetLOD(0)->GetFGroup(0)->GetMaterial()->ref++;
+            cracked_mesh->GetLOD(0)->GetFGroup(0)->GetMaterial()->AddRef();
             if (mat)
                 cracked_mesh->GetLOD(0)->GetFGroup(0)->SetMaterial(mat);
             state = RWINDOW_CRACKED;

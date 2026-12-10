@@ -341,7 +341,7 @@ float I3D_scene::GetLightness(const S_vector &pos, I3D_sector *sector, uint flag
     I3D_light **lights = &sector->lights[0];
     for (int i = sector->lights.size(); i--; ) {
         I3D_light *lt = lights[i];
-        if (!(lt->m_FrmFlags & FRMFLAGS_ON))
+        if (!lt->IsOn())
             continue;
         if (!(lt->mode & I3DLIGHTMODE_LIGHTNESS))
             continue;
@@ -409,7 +409,7 @@ void I3D_scene::SetActiveCamera(I3D_camera *cam)
     if (cam) {
         cam->m_RefCount++;
         current_camera->scene = this;
-        current_camera->sector = GetSector(current_camera->GetMatrix()(3), NULL);
+        current_camera->sector = GetSector(current_camera->GetWorldPos(), NULL);
     }
 }
 
@@ -432,7 +432,7 @@ LS3D_RESULT I3D_scene::UnmapScreenPoint(int x, int y, S_vector &pos, S_vector &d
         v.Normalize();
         dir = v;
     } else {
-        pos = cam->GetMatrix()(3);
+        pos = cam->GetWorldPos();
         S_vector v(fx * current_camera->ncp_x, -(fy * current_camera->ncp_y), current_camera->ncp);
         S_matrix m = current_camera->view_inv;
         dir = v.RotateByMatrix(m);
@@ -1368,10 +1368,10 @@ void I3D_scene::m_UpdateWeatherSystem()
     CurrentWECnt = 0;
     float cos_fov = (float)cos((float)sqrt(pCurrentCamera->aspect_ratio * pCurrentCamera->aspect_ratio + 1.0f) *
         pCurrentCamera->GetFOV() * .5f);
-    S_vector cam_pos = pCurrentCamera->GetMatrix()(3);
+    S_vector cam_pos = pCurrentCamera->GetWorldPos();
     S_vector cam_dir = pCurrentCamera->GetMatrix()(2);
     cam_dir.Normalize();
-    static S_vector CamOldPos = pCurrentCamera->GetMatrix()(3);
+    static S_vector CamOldPos = pCurrentCamera->GetWorldPos();
     S_vector cam_move = cam_pos - CamOldPos;
     S_vector move = CamOldPos - cam_pos;
     move.y = 0.0f;

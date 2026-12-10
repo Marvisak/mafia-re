@@ -4,13 +4,13 @@
 // follows VC6's hash, the zero-initialized I3DIsInit and pFontMat last; the names of some objects are guesses that
 // don't sit in the original's buckets. Names are the PS2 build's unless noted.
 //
-// The debugging draws set D3D's render states with the rendering's inline helpers (I3D.h's and render.h's): SetFog,
+// The debugging draws set D3D's render states with the rendering's inline helpers (render_state.h, render.h): SetFog,
 // SetCullState, SetBlendState and SetVertexFormat. They are calls of the helpers, not their blocks written out: the
 // original inlines them only while each draw's inline budget lasts (the short draws call SetBlendState and
 // SetVertexFormat, the long ones inline the first of them), and the clipping block is written out for the same
 // budget. The lists are filled as load4ds.cpp fills its, reserve(n) and then used_size, except in DrawText.
 #include "I3D/I3D.h"
-#include "I3D/mesh/I3d_material.h"
+#include "I3D/mesh/I3d_anim_material.h"
 #include "IGraph/IGraph.h"
 #include "I3D/render/VBManager.h"
 #include "ISound/ISound.h"
@@ -835,8 +835,7 @@ void I3D_driver::DrawLines(const S_vector *verts, uint num_verts, const ushort *
     SetBlendState(BLENDSTATE_ALPHA);
     m_pD3DDevice8->SetTexture(0, NULL);
     SetVertexFormat(VF_LVERTEX);
-    LVertList.reserve(num_verts);
-    LVertList.used_size = num_verts;
+    LVertList.resize(num_verts);
     LVERTEX *lv = &LVertList[0];
     for (uint i = 0; i < num_verts; i++) {
         const S_vector *v = (const S_vector *)((const uchar *)verts + i * vstride);
@@ -983,8 +982,7 @@ void I3D_driver::DrawCircle2D(const S_vector2 &pos, float radius, const S_vector
     SetBlendState(BLENDSTATE_ALPHA);
     S_matrix m = RotateZMatrix(PI * 2.0f / num_segments);
     num_segments++;
-    TLVertList.reserve(num_segments);
-    TLVertList.used_size = num_segments;
+    TLVertList.resize(num_segments);
     TLVERTEX *v = &TLVertList[0];
     S_vector dir(0.0f, -radius, 0.0f);
     for (int i = num_segments; i--; v++) {
@@ -1759,7 +1757,7 @@ void I3D_driver::DeleteFromAllTargets(I3D_frame *frame)
 }
 
 // Empty, as on PS2. The linker folds it with the DirectShow base classes' empty CBaseRenderer::OnRenderEnd, whose
-// copy the original kept (0x10087ec0; see the markers of folded base class functions in I3D.h).
+// copy the original kept (0x10087ec0; see the markers of folded base class functions in I3d_driver.h).
 void I3D_driver::m_RecomputeUsedVRAM()
 {
 }

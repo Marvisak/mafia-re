@@ -256,7 +256,7 @@ uint m_CurrColorOp2;
 // GLOBAL: LS3DF11 0x101c2a68
 float m_CurrFogStart;
 
-// What Init found the hardware lacks or gets wrong (PROBLEM_*, I3D/I3D.h)
+// What Init found the hardware lacks or gets wrong (PROBLEM_*, I3D/render/render_state.h)
 // GLOBAL: LS3DF 0x101c5970
 // GLOBAL: LS3DF11 0x101c2a70
 uint m_ProblemFlags;

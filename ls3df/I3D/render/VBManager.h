@@ -1,6 +1,6 @@
 #pragma once
 
-#include "I3D/I3D.h"
+#include "I3D/I3d_common.h"
 
 #include <set>
 // Only 1.1's buffers use it. 1.2 still includes it: the header takes a number of the file's counter of $E and $S
@@ -125,7 +125,7 @@ inline uchar *C_VBuffer::Lock(int index, uint lock_flags)
     return data + stride * index;
 }
 #else
-// 1.1's locks only an unlocked buffer, with the caller's flags (BUFFER_LOCK_FLAGS, I3D.h)
+// 1.1's locks only an unlocked buffer, with the caller's flags (BUFFER_LOCK_FLAGS, I3d_common.h)
 // FUNCTION: LS3DF11 0x1000ac10
 inline uchar *C_VBuffer::Lock(int index, uint lock_flags)
 {

@@ -858,7 +858,7 @@ void I3D_object::m_AddFGroups()
 // fog color over the face group with the vertices' fog in their alpha (SwapVertexBytes)
 // The cull mode goes through render.h's SetCullState, the multipass's last SetColorOp is written out and the fog pass
 // calls SwapVertexBytes in each branch of the stride (the original pushes 0x28 and 0x20 in two arms), as in
-// I3D_billboard's. The out-of-line calls, and with them the registers, need the render-state helpers' asserts (I3D.h).
+// I3D_billboard's. The out-of-line calls, and with them the registers, need the render-state helpers' asserts.
 // FUNCTION: LS3DF 0x10039280
 // FUNCTION: LS3DF11 0x100377c0
 void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)

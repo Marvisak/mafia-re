@@ -8,7 +8,7 @@
 // ClipFacegroups, which the messages name.
 // clipper.cpp includes only the math header (I3d_math.h), the others I3D.h too: the clipper's object is the first one
 // the linker reads, and its default library requests start the original's list (libcpmt, LIBCMT, OLDNAMES), which
-// I3D.h's d3d8.h would put uuid ahead of.
+// I3d_common.h's d3d8.h would put uuid ahead of.
 #include "I3D/I3d_math.h"
 
 // A vertex of the clipper (0x14 bytes): a mesh vertex in clip space, or one the clipping made
@@ -43,7 +43,7 @@ struct S_clip_vertex {
 #define CLIP_MIN_FACES 128
 #define CLIP_MAX_FACES 32000
 
-// A single mesh's or single morph's vertex (I3D.h)
+// A single mesh's or single morph's vertex (I3D/visuals/I3d_singlemesh.h)
 struct S_clip_sm_vertex;
 
 // The driver's (I3d_driver.cpp): the frustum's edges are split where they span more depth than this
@@ -89,7 +89,7 @@ extern int clip_two_sided;              // the face group's faces aren't culled
 extern int num_clip_results_t;          // what the projector divides clip_center_t by; nothing counts it
 
 // The initializer of clip_center_t, empty (S_vector's constructor is): the first $E5 in link order. reccmp pairs the
-// annotations of one name with our functions of that name in address order, so it is annotated, before I3D.h's.
+// annotations of one name with our functions of that name in address order, so it is annotated, before the others'.
 // SYNTHETIC: LS3DF 0x10001000
 // SYNTHETIC: LS3DF11 0x10001000
 // $E5

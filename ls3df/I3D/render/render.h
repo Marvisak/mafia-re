@@ -6,8 +6,9 @@
 // the budget doesn't inline them the calls go to the copies the linker kept (in the billboard file's code).
 // They are inline functions because the original's I3D_object::m_RenderFGroup inlines SetBlendState and
 // SetVertexFormat in its first calls and calls them in later ones. Written out instead, our build inlined the
-// multipass helpers the original calls. SetBlendState is in I3D.h, with the three its copy comes between.
-#include "I3D/I3D.h"
+// multipass helpers the original calls. SetBlendState is in render_state.h, with the three its copy comes between.
+#include "I3D/I3d_common.h"
+#include "I3D/render/render_state.h"
 
 // FUNCTION: LS3DF 0x1000ae50
 // FUNCTION: LS3DF11 0x1000aae0
@@ -42,22 +43,9 @@ inline void SetVertexFormat(uint format)
     }
 }
 
-// The second texture stage's color op (the name is a guess). The rendering calls it out of line; the copy the linker
-// keeps is I3d_lit_object.cpp's.
-// FUNCTION: LS3DF 0x10029f30
-// FUNCTION: LS3DF11 0x100295c0
-inline void SetColorOp1(uint op)
-{
-    assert(m_pD3DDevice8);
-    if (m_CurrColorOp1 == op)
-        return;
-    m_CurrColorOp1 = op;
-    m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, op);
-}
-
 // D3DRS_CULLMODE, D3DCULL_CCW being the driver's m_CullMode (the billboards' rendering; the name is a guess). The
 // weather renderer calls it out of line; the linker keeps I3d_lit_object.cpp's copy (I3D_driver::DrawTriangles, which
-// comes before it, inlines it, as in the original).
+// comes before it, inlines it, as in the original). Before SetColorOp1, as that file's copies are.
 // FUNCTION: LS3DF 0x10029ef0
 // FUNCTION: LS3DF11 0x10029580
 inline void SetCullState(uint cull)
@@ -70,6 +58,19 @@ inline void SetCullState(uint cull)
         m_pD3DDevice8->SetRenderState(D3DRS_CULLMODE, m_CullMode);
     else
         m_pD3DDevice8->SetRenderState(D3DRS_CULLMODE, cull);
+}
+
+// The second texture stage's color op (the name is a guess). The rendering calls it out of line; the copy the linker
+// keeps is I3d_lit_object.cpp's.
+// FUNCTION: LS3DF 0x10029f30
+// FUNCTION: LS3DF11 0x100295c0
+inline void SetColorOp1(uint op)
+{
+    assert(m_pD3DDevice8);
+    if (m_CurrColorOp1 == op)
+        return;
+    m_CurrColorOp1 = op;
+    m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, op);
 }
 
 // D3DRS_CLIPPING (Insanity3D has the same helper, commented out, under this name). Two calls, as IGraph::SetState's

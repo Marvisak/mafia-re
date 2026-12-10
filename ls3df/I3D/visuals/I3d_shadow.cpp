@@ -245,7 +245,7 @@ void I3D_shadow::SetTo(I3D_frame *frame)
 static void FindParts(I3D_frame *frame)
 {
     for (I3D_frame *frm = frame->m_pChild; frm; frm = frm->m_pNext) {
-        if (!(frm->m_FrmFlags & FRMFLAGS_ON))
+        if (!frm->IsOn())
             continue;
         S_shadow_part *p = SetToParts;
         for (int i = 0; i < SetToNumParts; p++, i++) {
@@ -732,7 +732,7 @@ void I3D_shadow::Prepare()
         shd_flags = 0;
         return;
     }
-    if (!(m_FrmFlags & FRMFLAGS_ON) || !(m_pParent->m_FrmFlags & FRMFLAGS_ON)) {
+    if (!(m_FrmFlags & FRMFLAGS_ON) || !m_pParent->IsOn()) {
         if (visual && visual->GetParent())
             visual->LinkTo(NULL, 0);
         shd_flags = 0;

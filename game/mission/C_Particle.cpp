@@ -9,7 +9,7 @@
 #include "actors/C_actor.h"
 
 #include "I3D/I3D.h"
-#include "I3D/mesh/I3d_material.h"
+#include "I3D/mesh/I3d_anim_material.h"
 
 // Puts the frame into the sector of its position (the name is ours). The scene is read before the position, which a
 // call written as act_mission->GetScene()->SetFrameSectorPos(...) reads after it.

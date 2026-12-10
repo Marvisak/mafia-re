@@ -3,7 +3,7 @@
 // (0x10031800). Names are the PS2 build's unless noted. 1.1's is at 0x1002f860-0x100307f0, its $E at 0x100307d0; only
 // the vertex locking differs.
 #include "I3D/I3D.h"
-#include "I3D/mesh/I3d_material.h"
+#include "I3D/mesh/I3d_anim_material.h"
 #include "I3D/render/IBManager.h"
 #include "I3D/render/VBManager.h"
 #include "IGraph/IGraph.h"

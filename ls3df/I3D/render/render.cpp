@@ -227,7 +227,7 @@ inline void AddSectorFGroups(I3D_sector *sct)
 // scene's callback is told of the stages in its cb_flags.
 // The lens flares' setup calls SetBlendState(BLENDSTATE_ADD_ALPHA) out of line and inlines SetClipping(TRUE) and the
 // erase after it, and the post-render callback calls SetAlphaOp out of line, as the original does, only with the
-// render-state helpers' asserts (I3D.h) and the fog colors packed flat in m_DrawAllSortedFG.
+// render-state helpers' asserts (render_state.h) and the fog colors packed flat in m_DrawAllSortedFG.
 // As in the original, the sounds leaving the areas fade over the switch time of area as the walk leaves it (back at
 // the ring's first area); a sound's update tests snd_flags > 0 (the original's jbe, where a plain test gives je).
 // FUNCTION: LS3DF 0x10062030

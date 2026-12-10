@@ -1,6 +1,6 @@
 #pragma once
 
-#include "I3D/I3D.h"
+#include "I3D/I3d_common.h"
 
 #include <set>
 // Only 1.1's buffers use it; 1.2 still includes it (VBManager.h)
@@ -102,7 +102,7 @@ inline bool S_IBuffer_less::operator()(C_IBuffer *const &b1, C_IBuffer *const &b
 // PS2 name
 extern C_IBManager cIBMan;
 
-// Its initializer's thunk and the destructor it registers, by name (I3D.h has how the names pair, at the scene's). The
+// Its initializer's thunk and the destructor it registers, by name (I3d_scene.h has how the names pair). The
 // first two $E12 are the driver's and the model file's thunks, annotated for that pairing.
 // SYNTHETIC: LS3DF 0x10015530
 // SYNTHETIC: LS3DF11 0x10015050
@@ -138,7 +138,7 @@ inline uchar *C_IBuffer::Lock(int index, uint lock_flags)
     return data + index * sizeof(ushort);
 }
 #else
-// 1.1's locks only an unlocked buffer, with the caller's flags (BUFFER_LOCK_FLAGS, I3D.h)
+// 1.1's locks only an unlocked buffer, with the caller's flags (BUFFER_LOCK_FLAGS, I3d_common.h)
 inline uchar *C_IBuffer::Lock(int index, uint lock_flags)
 {
     if (data)

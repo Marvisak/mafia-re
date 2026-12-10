@@ -1,5 +1,5 @@
 // The landscape (PC only), at 0x1001ef60-0x100201d0 in the original: Bryan Turner's ROAM demo in the engine's classes
-// (see I3D.h), I3D_landpatch, then I3D_landscape, each in the demo's order from its constructor. The header's zero
+// (I3d_landscape.h), I3D_landpatch then I3D_landscape, each in the demo's order from its constructor. The header's zero
 // vector has its $E at the end (0x100201b0), then the copy of GetHeight. Names are the demo's where the roles agree.
 // The file's name sorts between I3d_joint.cpp and I3d_light.cpp, but is a guess.
 // The PC's patches always split down to node 0x800 and no deeper: the demo's variance test and the frame variance
@@ -9,7 +9,7 @@
 // through a reference in the constructor, the patch number computed from the loop counters in Init.
 // Still open: I3D_landpatch::Init (88%) keeps heightX in a register and stores m_HeightMap late, ours adds heightX
 // from memory, which moves the loop's registers; no spelling that compiles to the same code changed it. Our linker
-// keeps this file's copy of the empty m_RenderFGroup's fold group, the original the base classes' (I3D.h).
+// keeps this file's copy of the empty m_RenderFGroup's fold group, the original the base classes' (I3d_driver.h).
 #include "I3D/I3D.h"
 #include "I3D/render/render.h"
 #include "IGraph/IGraph.h"

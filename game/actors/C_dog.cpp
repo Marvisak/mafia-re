@@ -264,7 +264,7 @@ void C_dog::LoseHead(const S_vector &hit_dir)
         f->SetScale(S_vector(.01f, .01f, .01f));
         f->Update();
     }
-    head->SetPos(f->GetMatrix()(3));
+    head->SetPos(f->GetWorldPos());
     head->SetDir(f->GetDir(), 0.0f);
     head->LinkTo(NULL, 0);
     head->Update();

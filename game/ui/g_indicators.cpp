@@ -3067,7 +3067,7 @@ void G_IndicatorsClass::DrawAll()
             for (G_RadarCar *rc = radar_cars.begin(); rc < radar_cars.end(); rc++)
             {
                 uint color = rc->color;
-                if (radar_player_car == rc->car || rc->car->frame->m_FrmFlags & FRMFLAGS_ON)
+                if (radar_player_car == rc->car || rc->car->frame->IsOn())
                 {
                     mat = rc->car->frame->GetLocalMatrix() * m;
                     S_vector min = -rc->car->GetVehiclePivotPos(false);

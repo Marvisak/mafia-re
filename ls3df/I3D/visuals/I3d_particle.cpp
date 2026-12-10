@@ -19,12 +19,11 @@
 // - SetSector and GetSector, in the class: ours come after the particles' m_AddFGroups, the original's at the file's
 //   end (its headers had more inline code before them, see tools/autopch.py). The pointer lists' push_back the
 //   original keeps is this file's (0x10041700), ours another's.
-#include "I3D/I3D.h"
 #include "I3D/render/render.h"
 #include "I3D/render/VBManager.h"
 #include "I3D/render/IBManager.h"
 #include "IGraph/IGraph.h"
-
+#include "I3D/I3D.h"
 #include <string.h>
 
 // The particles' renderer's buffers: quads of 4 vertices and 6 indices (the names are guesses; nothing checks a group
@@ -512,7 +511,7 @@ LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, uint value)
     return I3D_OK;
 }
 
-// A byte parameter as an int, the way I3DFloatAsInt gives a float's (I3D.h): copied to a local and read back as a
+// A byte parameter as an int, the way I3DFloatAsInt gives a float's: copied to a local and read back as a
 // dword, masked. The original stores the byte to the stack and reloads it; a plain return gives movzx.
 static uint I3DByteAsInt(const uchar &b)
 {

@@ -1400,7 +1400,7 @@ void C_car::Update(uint time)
     if (siren)
         range = 12100.0f;
     if (dist < range && sounds_on &&
-        ((model_frame->m_FrmFlags & FRMFLAGS_ON) || hidden_by_camera))
+        (model_frame->IsOn() || hidden_by_camera))
         EnableSounds(true);
     else
         EnableSounds(false);

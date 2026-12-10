@@ -1569,7 +1569,7 @@ static bool SctLookStckStop = false;
 // FUNCTION: LS3DF11 0x10042e20
 void ParsePortalsInSector(I3D_sector *sct, I3D_portal *p)
 {
-    if (!(sct->m_FrmFlags & FRMFLAGS_ON) || (p && !(p->portal_flags & PORTALF_ON)))
+    if (!sct->IsOn() || (p && !(p->portal_flags & PORTALF_ON)))
         return;
     if (p) {
         S_vector d = p->center - pCurrentCamera->GetWorldPos();

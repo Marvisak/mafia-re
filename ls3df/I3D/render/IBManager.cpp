@@ -4,8 +4,8 @@
 // The header's zero vector (0x101b50ec) has its $E at 0x1005c740, among the multisets' functions (ours comes earlier
 // among them: see tools/autopch.py).
 #include "I3D/render/IBManager.h"
+#include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
-
 #include <dxerr8.h>
 
 // The free blocks C_IBuffer::m_Free joins a given-back block with (the names are guesses)

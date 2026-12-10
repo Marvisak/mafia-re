@@ -814,7 +814,7 @@
 0x10054f60  100.00%   I3D_singlemesh::UpdateLodVertices
 0x10055640  100.00%   I3D_singlemesh::CopyRigidPositions
 0x100557c0  100.00%   I3D_singlemesh::CopyMovedPositions
-0x10055930  93.37%    I3D_singlemesh::m_AddFGroups
+0x10055930  94.02%    I3D_singlemesh::m_AddFGroups
 0x10056840  100.00%   $CRT_CPP_Initializer(57)
 0x10056860  100.00%   I3D_singlemesh::LoadImage
 0x10056ad0  100.00%   SMeshLod::`scalar deleting destructor'

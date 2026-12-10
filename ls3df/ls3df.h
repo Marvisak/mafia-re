@@ -358,8 +358,8 @@ enum {
     HWCAPS_SINGLEPASS = 0x80,           // not IGRAPH_MULTIPASS: the environment map blends in the texture's pass
 };
 
-// IGraph.cpp's m_CurrAlphaState, as IGraph::SetState's DXS_ALPHA and I3D.h's SetAlphaState set it (the names are
-// guesses). D3DRS_ALPHAFUNC is D3DCMP_GREATEREQUAL.
+// IGraph.cpp's m_CurrAlphaState, as IGraph::SetState's DXS_ALPHA and render_state.h's SetAlphaState set it (the names
+// are guesses). D3DRS_ALPHAFUNC is D3DCMP_GREATEREQUAL.
 #define ALPHASTATE_NONE 0               // neither blended nor tested
 #define ALPHASTATE_BLEND 1              // blended, and tested against 1: what has alpha 0 isn't drawn
 #define ALPHASTATE_BLEND_ALL 2          // blended, tested against 0
