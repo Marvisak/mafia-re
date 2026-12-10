@@ -2596,6 +2596,7 @@ void C_opponent::Finish(uint place, uint time)
     finished = true;
     id = place;
     race_time = time;
+    // STRING: GAME 0x6364c0
     sprintf(text, "%u %s", place, name);
     if (CRacing->race_type == RACE_TYPE_CHAMPIONSHIP && CRacing->race_mode == RACE_MODE_RACE)
     {
@@ -2618,8 +2619,10 @@ void C_racing::FlushText(char *text, uint text_id, uint time)
     char buffer[0x34];
 
     if (text)
+        // STRING: GAME 0x6364d8
         sprintf(buffer, "%s~%s %d:%02d:%03d", text, textDatabase.GetText(text_id), time / 1000 / 60, time / 1000 % 60, time % 1000);
     else
+        // STRING: GAME 0x6364c8
         sprintf(buffer, "%s %d:%02d:%03d", textDatabase.GetText(text_id), time / 1000 / 60, time / 1000 % 60, time % 1000);
     if (!CRacing->human_opponent.finished)
         mafiaIndicators.RaceFlashText(buffer, 2.0f);
@@ -3315,7 +3318,6 @@ void C_racing::DoGates(C_opponent *opponent)
                 gate->pass_time = lap;
                 if (opponent == &human_opponent && !opponent->finished)
                 {
-                    // STRING: GAME 0x6364c8
                     sprintf(text, "%s %d:%02d:%03d", textDatabase.GetText(RACING_TEXT_CHECKPOINT), lap / 1000 / 60, lap / 1000 % 60, lap % 1000);
                     if (!CRacing->human_opponent.finished)
                         mafiaIndicators.RaceFlashText(text, 2.0f);

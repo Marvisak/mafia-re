@@ -270,3 +270,16 @@ public:
 
 // TEMPLATE: GAME 0x411b80
 // ?copy@std@@YIPAUS_vector@@PBU2@0PAU2@@Z
+
+// The guard the destructors of C_animations.cpp's static vectors test and set (0x63d2d4), a bit each, as our PDB names
+// it. Two .CRT$XCU entries have the name too, C_Vehicle.cpp's (0x62e120) and C_bridge.cpp's (0x62e200), and reccmp
+// pairs globals of one name in address order, so all three are annotated: the names hold while no other object has a
+// $S36
+// GLOBAL: GAME 0x62e120
+// $S36
+
+// GLOBAL: GAME 0x62e200
+// $S36
+
+// GLOBAL: GAME 0x63d2d4
+// $S36

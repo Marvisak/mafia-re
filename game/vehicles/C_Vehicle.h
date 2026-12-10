@@ -2134,3 +2134,51 @@ public:
 
 // TEMPLATE: GAME 0x604da0
 // ?_Ufill@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@IAEXPAUai_ghost_actor@@IABU3@@Z
+
+// The guard the destructors of C_Vehicle.cpp's static vectors test and set (0x63d9c0), a bit each, as our PDB names it.
+// Four .CRT$XCU entries have the name too, C_effects.cpp's (0x62e08c), C_cutscene_records.cpp's (0x62e288),
+// g_colls.cpp's (0x62e2a0) and g_shot.cpp's (0x62e2a8), and reccmp pairs globals of one name in address order, so all
+// five are annotated: the names hold while no other object has a $S28
+// GLOBAL: GAME 0x62e08c
+// $S28
+
+// GLOBAL: GAME 0x62e288
+// $S28
+
+// GLOBAL: GAME 0x62e2a0
+// $S28
+
+// GLOBAL: GAME 0x62e2a8
+// $S28
+
+// GLOBAL: GAME 0x63d9c0
+// $S28
+
+// The guard of BodyCollision's statics (C_Vehicle_kernel.cpp, 0x63da0c), as our PDB names it. Seven .CRT$XCU entries
+// have the name too, C_dyn_object.cpp's (0x62e034), C_effects.cpp's (0x62e088), console.cpp's (0x62e14c),
+// jp_ai_checkbuild.cpp's (0x62e160), C_recorder.cpp's (0x62e238), unnamed_114.cpp's (0x62e3c8) and unnamed_115.cpp's
+// (0x62e3d0), and reccmp pairs globals of one name in address order, so all eight are annotated: the names hold while
+// no other object has a $S23
+// GLOBAL: GAME 0x62e034
+// $S23
+
+// GLOBAL: GAME 0x62e088
+// $S23
+
+// GLOBAL: GAME 0x62e14c
+// $S23
+
+// GLOBAL: GAME 0x62e160
+// $S23
+
+// GLOBAL: GAME 0x62e238
+// $S23
+
+// GLOBAL: GAME 0x62e3c8
+// $S23
+
+// GLOBAL: GAME 0x62e3d0
+// $S23
+
+// GLOBAL: GAME 0x63da0c
+// $S23

@@ -803,3 +803,16 @@ void InitAnimIndex();
 void DoneAnimIndex();
 // The index of the animation of that id in _anim_info_, -1 for none (PS2 name), a binary search of _anim_index_
 int GetAnimIndex(uint id);
+
+// The guard the destructors of global_actors and posscoll_frame test and set (0x63d2b4), a bit each, as our PDB names
+// it. Two .CRT$XCU entries have the name too, C_dyn_object.cpp's (0x62e03c) and g_indicators.cpp's (0x62e3a8), and
+// reccmp pairs globals of one name in address order, so all three are annotated: the names hold while no other object
+// has a $S35
+// GLOBAL: GAME 0x62e03c
+// $S35
+
+// GLOBAL: GAME 0x62e3a8
+// $S35
+
+// GLOBAL: GAME 0x63d2b4
+// $S35

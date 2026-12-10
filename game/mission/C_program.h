@@ -886,3 +886,12 @@ void UnloadPatchFiles();
 
 // TEMPLATE: GAME 0x5f4af0
 // ?_Ufill@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@IAEXPAUS_driver_man@C_game@@IABU34@@Z
+
+// The guard change_progs' destructor tests and sets (0x63d774), as our PDB names it. A .CRT$XCU entry has the name too,
+// Main.cpp's (0x62e260), and reccmp pairs globals of one name in address order, so both are annotated: the names hold
+// while no other object has a $S84
+// GLOBAL: GAME 0x62e260
+// $S84
+
+// GLOBAL: GAME 0x63d774
+// $S84

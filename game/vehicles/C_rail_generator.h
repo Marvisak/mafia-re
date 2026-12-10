@@ -69,3 +69,19 @@ public:
 
 // SYNTHETIC: GAME 0x596660
 // C_rail_generator::`scalar deleting destructor'
+
+// The guard the destructors of C_rail_generator's static vectors test and set (0x6478e8), a bit each, as our PDB names
+// it. Three .CRT$XCU entries have the name too, C_wagon.cpp's (0x62e144), g_menu.cpp's (0x62e364) and g_camera.cpp's
+// (0x62e38c), and reccmp pairs globals of one name in address order, so all four are annotated: the names hold while no
+// other object has a $S47
+// GLOBAL: GAME 0x62e144
+// $S47
+
+// GLOBAL: GAME 0x62e364
+// $S47
+
+// GLOBAL: GAME 0x62e38c
+// $S47
+
+// GLOBAL: GAME 0x6478e8
+// $S47

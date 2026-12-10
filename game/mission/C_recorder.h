@@ -727,5 +727,13 @@ public:
 // GLOBAL: GAME 0x647a38
 // all_actors
 
+// Its guard (0x647a48), as our PDB names it. A .CRT$XCU entry has the name too, g_dabing.cpp's (0x62e3a0), and reccmp
+// pairs globals of one name in address order, so both are annotated: the names hold while no other object has a $S24
+// GLOBAL: GAME 0x62e3a0
+// $S24
+
+// GLOBAL: GAME 0x647a48
+// $S24
+
 // SYNTHETIC: GAME 0x59e830
 // C_seagull::`scalar deleting destructor'
