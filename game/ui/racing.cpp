@@ -3398,6 +3398,12 @@ void C_racing::UpdateDriverPowerC()
                         a *= 0.9f;
                         b *= 0.9f;
                         break;
+                    // The original's jump table reaches difficulty 4, so this switch has a label for
+                    // it; VC6 folds the neutral multiplications away.
+                    case 4:
+                        a *= 1.0f;
+                        b *= 1.0f;
+                        break;
                     }
                 }
                 else if (d > 100)
@@ -3415,6 +3421,12 @@ void C_racing::UpdateDriverPowerC()
                     case 2:
                         a *= 0.9f;
                         b *= 0.9f;
+                        break;
+                    // Likewise reaching 4; both the levels it leaves out are neutral.
+                    case 3:
+                    case 4:
+                        a *= 1.0f;
+                        b *= 1.0f;
                         break;
                     }
                 }
@@ -3469,8 +3481,13 @@ void C_racing::UpdateDriverPowerC()
             }
             a *= opponent->unknown_50;
             b *= opponent->unknown_50;
-            opponent->driver->unknown_7c = a;
-            opponent->driver->unknown_80 = b;
+            // The copies make VC6 spill both products and reload them for the stores, as the original does;
+            // with `driver->unknown_7c = a;` it keeps the first product on the FPU stack (fst/fxch) instead.
+            float ca = a;
+            float cb = b;
+            C_driver *driver = opponent->driver;
+            driver->unknown_7c = ca;
+            driver->unknown_80 = cb;
         }
     }
 }

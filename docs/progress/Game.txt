@@ -2586,7 +2586,7 @@
 0x00557f00  100.00%*  C_racing::InternTestGate
 0x00558190  89.41%    C_racing::DoGates
 0x005584d0  100.00%   C_racing::IsLastChampCircuit
-0x00558520  72.33%    C_racing::UpdateDriverPowerC
+0x00558520  100.00%   C_racing::UpdateDriverPowerC
 0x00558790  100.00%   C_racing::GetDistanceByGates
 0x005588a0  67.85%    C_racing::TestniPredvidaciKolize
 0x00558f10  62.56%    C_racing::FillDriverCurve

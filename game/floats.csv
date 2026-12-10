@@ -324,6 +324,8 @@ address|type|size
 0x625298|float|4
 0x62529c|float|4
 0x625360|float|8
+0x625368|float|4
+0x62536c|float|4
 0x625380|float|4
 0x625384|float|4
 0x625408|float|4
