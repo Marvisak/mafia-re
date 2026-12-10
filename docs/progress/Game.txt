@@ -325,7 +325,7 @@
 0x0041df80  100.00%   C_car::SaveData
 0x0041e070  100.00%   C_car::LoadData
 0x0041e270  80.05%    C_car::LoadLevelTables
-0x0041e690  75.17%    C_car::_RepairPosition
+0x0041e690  100.00%   C_car::_RepairPosition
 0x0041e9b0  100.00%   C_car::SetTrafficCar
 0x0041e9c0  100.00%   C_car::GetLevelsCount
 0x0041e9f0  100.00%   C_car::GetActualLevel
@@ -335,7 +335,7 @@
 0x0041ed00  100.00%*  C_car::GameInit
 0x0041f5e0  100.00%   C_car::GameDone
 0x0041f780  100.00%   C_car::AI
-0x0041fac0  75.72%    C_car::Update
+0x0041fac0  89.63%    C_car::Update
 0x00421b00  69.09%    C_car::UpdateFromRecord
 0x00421d60  75.12%    C_car::CarExplosion
 0x00422ad0  100.00%   C_car::DeactivateCar
@@ -415,14 +415,14 @@
 0x0042e300  100.00%   C_car_ex::~C_car_ex
 0x0042e3a0  100.00%   C_car_ex::Init
 0x0042e3c0  100.00%   C_car_ex::GameInit
-0x0042e4b0  71.27%    cbEnumProp
+0x0042e4b0  98.17%    cbEnumProp
 0x0042ee30  100.00%   C_car_ex::GameDone
 0x0042f110  100.00%   C_car_ex::LoadData
 0x0042f130  100.00%   C_car_ex::SaveData
 0x0042f150  100.00%   C_car_ex::DuplicateFrom
 0x0042f160  100.00%   C_car_ex::DCAddPerson
 0x0042f320  100.00%   C_car_ex::DCDelPerson
-0x0042f390  81.56%    C_car_ex::Update
+0x0042f390  91.03%    C_car_ex::Update
 0x00430100  100.00%   std::vector<S_clap,std::allocator<S_clap> >::erase
 0x00430150  100.00%   std::vector<S_clap,std::allocator<S_clap> >::insert
 0x00430470  100.00%   std::vector<S_exh_top,std::allocator<S_exh_top> >::insert
@@ -1687,7 +1687,7 @@
 0x004d6580  100.00%   C_Vehicle::SwitchSpecialProjectorTexture
 0x004d6670  100.00%   C_Vehicle::DeformGlass
 0x004d6720  100.00%   C_Vehicle::DamageVehicle
-0x004d6840  80.15%    C_Vehicle::UpdateAxis
+0x004d6840  100.00%   C_Vehicle::UpdateAxis
 0x004d7750  100.00%   C_Vehicle::DoDoors
 0x004d7a80  100.00%   C_Vehicle::OpenWindow
 0x004d7ad0  100.00%   C_Vehicle::DoWindows
@@ -1696,7 +1696,7 @@
 0x004dc170  39.32%    C_Vehicle::UpdateStrips
 0x004dd7a0  92.77%    C_Vehicle::UpdateMotorParticles
 0x004ddc60  100.00%*  C_Vehicle::UpdateSteeringWheels
-0x004de020  96.95%    C_Vehicle::UpdateRotationWheels
+0x004de020  100.00%*  C_Vehicle::UpdateRotationWheels
 0x004de500  100.00%   C_Vehicle::UpdateWheelParticles
 0x004dee90  100.00%   C_Vehicle::UpdateExhaustParticles
 0x004df510  100.00%   C_Vehicle::UpdateBodyParticles
@@ -1710,8 +1710,8 @@
 0x004e1830  100.00%   C_Vehicle::ComputeMoment
 0x004e19d0  100.00%   C_Vehicle::MotorRot
 0x004e1ce0  100.00%   C_Vehicle::Engine
-0x004e2090  72.79%    C_Vehicle::Move
-0x004e6af0  55.35%    C_Vehicle::DoWheelsCollision
+0x004e2090  74.85%    C_Vehicle::Move
+0x004e6af0  55.51%    C_Vehicle::DoWheelsCollision
 0x004e8af0  67.11%    C_Vehicle::BodyCollision
 0x004ea9c0  55.56%    $E25(4)
 0x004ea9e0  55.56%    $E24(10)

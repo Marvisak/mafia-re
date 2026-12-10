@@ -714,7 +714,8 @@ void C_Vehicle::UpdateAxis()
                 w = side_axles[i].index * 2 + 1;
             S_vector d = wheels[w]->frame->GetPos() * wheels[w]->parent->GetLocalMatrix() + side_axles[i].pos -
                 side_axles[i].frame->GetPos();
-            side_axles[i].frame->SetScale(S_vector(1.0f, 1.0f, d.Magnitude()));
+            S_vector scale(1.0f, 1.0f, d.Magnitude());
+            side_axles[i].frame->SetScale(scale);
             d.Normalize();
             side_axles[i].frame->SetDir(d, 0.0f);
             if (side_axles[i].single)
@@ -737,18 +738,23 @@ void C_Vehicle::UpdateAxis()
             S_vector p = middle_axles[i].pos;
             p.x = -p.x;
             S_vector a = p + wheels[w + 1]->frame->GetPos() * wheels[w + 1]->parent->GetLocalMatrix();
-            S_vector b = middle_axles[i].pos + wheels[w]->frame->GetPos() * wheels[w]->parent->GetLocalMatrix();
+            S_vector b = wheels[w]->frame->GetPos() * wheels[w]->parent->GetLocalMatrix() + middle_axles[i].pos;
+            S_vector s = b - a;
             S_vector d = wheels[w]->parent->GetPos() - wheels[w + 1]->parent->GetPos();
             middle_axles[i].frame->SetPos(a);
-            middle_axles[i].frame->SetScale(S_vector(1.0f, 1.0f, (b - a).Magnitude()));
+            s.z = s.Magnitude();
+            s.x = 1.0f;
+            s.y = 1.0f;
+            middle_axles[i].frame->SetScale(s);
             d.Normalize();
             middle_axles[i].frame->SetDir(d, 0.0f);
             if (middle_axles[i].single)
             {
-                S_vector up = d.Cross(S_vector(0.0f, 0.0f, 1.0f));
+                S_vector z(0.0f, 0.0f, 1.0f);
+                S_vector up = d.Cross(z);
                 wheels[w]->parent->SetDir1(wheels[w]->parent->GetDir(), up);
-                up = d.Cross(S_vector(0.0f, 0.0f, -1.0f));
-                wheels[w + 1]->parent->SetDir1(wheels[w + 1]->parent->GetDir(), up);
+                S_vector up2 = d.Cross(z);
+                wheels[w + 1]->parent->SetDir1(wheels[w + 1]->parent->GetDir(), up2);
             }
         }
     }
@@ -2296,7 +2302,7 @@ void C_Vehicle::UpdateSteeringWheels(float time)
 // FUNCTION: GAME 0x4de020
 void C_Vehicle::UpdateRotationWheels(float time)
 {
-    float k = 2.0f * PI / gear_ratios[gear] * rotations * time;
+    float k = 6.283185f / gear_ratios[gear] * rotations * time;
     for (int i = num_wheels; i--;)
     {
         S_wheel *wheel = wheels[i];
@@ -2306,10 +2312,10 @@ void C_Vehicle::UpdateRotationWheels(float time)
             if (!(wheel->flags & (WHEELF_DRIVE | WHEELF_STRIP)))
             {
                 wheel->roll_angle = wheel->roll_angle - wheel->roll_travel.Dot(wheel->roll_dir) / wheel->radius;
-                if (wheel->roll_angle > 2.0f * PI)
-                    wheel->roll_angle -= 2.0f * PI;
+                if (wheel->roll_angle > 6.283185f)
+                    wheel->roll_angle -= 6.283185f;
                 else if (wheel->roll_angle < 0.0f)
-                    wheel->roll_angle += 2.0f * PI;
+                    wheel->roll_angle += 6.283185f;
                 q.Make(S_vector(1.0f, 0.0f, 0.0f), wheel->roll_angle);
             }
             else
@@ -2330,14 +2336,15 @@ void C_Vehicle::UpdateRotationWheels(float time)
                         dist = wheel->roll_travel.Dot(model_dir);
                     wheel->roll_angle -= dist / wheel->radius;
                 }
-                if (wheel->roll_angle > 2.0f * PI)
-                    wheel->roll_angle -= 2.0f * PI;
+                if (wheel->roll_angle > 6.283185f)
+                    wheel->roll_angle -= 6.283185f;
                 else if (wheel->roll_angle < 0.0f)
-                    wheel->roll_angle += 2.0f * PI;
+                    wheel->roll_angle += 6.283185f;
                 q.Make(S_vector(1.0f, 0.0f, 0.0f), wheel->roll_angle);
             }
             S_quat q2;
-            q2.Make(wheel->frame->GetDir(), wheel->bend_angle);
+            S_vector dir = wheel->frame->GetDir();
+            q2.Make(dir, wheel->bend_angle);
             q *= q2;
             wheel->frame->SetRot(q);
         }

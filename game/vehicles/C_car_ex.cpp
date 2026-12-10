@@ -61,7 +61,7 @@ void cbEnumProp(I3D_frame *frm, C_car_ex *car)
         {
             S_exh_top exh;
             exh.frm = frm;
-            exh.phase = rnd() * 2.0f * PI;
+            exh.phase = rnd() * 6.283185f;
             exh.rot = frm->GetRot();
             car->exh_tops.push_back(exh);
         }
@@ -113,8 +113,9 @@ void cbEnumProp(I3D_frame *frm, C_car_ex *car)
                 clap.axis = S_vector(1.0f, 1.0f, 1.0f);
                 break;
             }
-            clap.phase = rnd() * 2.0f * PI;
+            clap.phase = rnd() * 6.283185f;
             p++;
+            clap.frm = frm;
             char *end = strchr(p, '~');
             if (end)
                 *end = 0;
@@ -153,15 +154,13 @@ void cbEnumProp(I3D_frame *frm, C_car_ex *car)
             dc.coll->type = DYNCOLL_OBB;
             dc.coll->frame = frm;
             dc.coll->owner = car;
-            S_vector scale = frm->GetScale();
             I3D_bbox bb = ((I3D_dummy *)frm)->bbox;
-            S_vector mn(scale.x * bb.min.x, scale.y * bb.min.y, scale.z * bb.min.z);
-            bb.max.x *= scale.x;
-            bb.max.y *= scale.y;
-            bb.max.z *= scale.z;
-            dc.coll->bbox.min = mn;
-            dc.coll->bbox.max = bb.max;
-            float r = mn.Square() > bb.max.Square() ? mn.Magnitude() : bb.max.Magnitude();
+            S_vector scale = frm->GetScale();
+            dc.coll->bbox.min = S_vector(bb.min.x * scale.x, scale.y * bb.min.y, scale.z * bb.min.z);
+            dc.coll->bbox.max = S_vector(bb.max.x * scale.x, bb.max.y * scale.y, bb.max.z * scale.z);
+            bb.min *= scale;
+            bb.max *= scale;
+            float r = bb.min.Square() > bb.max.Square() ? bb.min.Magnitude() : bb.max.Magnitude();
             ((I3D_bsphere &)dc.coll->bsphere).pos = frm->GetPos();
             ((I3D_bsphere &)dc.coll->bsphere).radius = r;
             dc.coll->flags = 0;
@@ -354,8 +353,8 @@ void C_car_ex::Update(uint time)
             for (int k = claps.size(); k--;)
             {
                 claps[k].phase += step;
-                if (claps[k].phase > 2.0f * PI)
-                    claps[k].phase -= 2.0f * PI;
+                if (claps[k].phase > 6.283185f)
+                    claps[k].phase -= 6.283185f;
                 switch (claps[k].rotate)
                 {
                 case false:
@@ -380,12 +379,12 @@ void C_car_ex::Update(uint time)
                 }
                 }
             }
-            float step2 = dt * .006f;
+            step = dt * .006f;
             for (int m = exh_tops.size(); m--;)
             {
-                exh_tops[m].phase += step2;
-                if (exh_tops[m].phase > 2.0f * PI)
-                    exh_tops[m].phase -= 2.0f * PI;
+                exh_tops[m].phase += step;
+                if (exh_tops[m].phase > 6.283185f)
+                    exh_tops[m].phase -= 6.283185f;
                 S_quat base = exh_tops[m].rot;
                 S_quat t;
                 t.Make(S_vector(0.0f, 0.0f, 1.0f), -((1.0f - ratio) * (PI / 2) - (float)fabs(sin(exh_tops[m].phase)) * (1.0f - ratio)));

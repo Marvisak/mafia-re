@@ -889,16 +889,12 @@ void C_car::_RepairPosition(bool repair)
     S_vector hit = pos;
     S_vector from = world_pos;
     from.y += 1.0f;
-    S_vector line(0.0f, -200.0f, 0.0f);
-    if (!gifCollision.TestLineV(from, line, &hit, &normal, COLF_ALL, 0))
+    if (!gifCollision.TestLineV(from, S_vector(0.0f, -200.0f, 0.0f), &hit, &normal, COLF_ALL, 0))
     {
-        line.x = 0.0f;
-        line.z = 0.0f;
         from.y = 1000.0f;
-        line.y = -2000.0f;
-        gifCollision.TestLineV(from, line, &hit, &normal, COLF_ALL, 0);
+        gifCollision.TestLineV(from, S_vector(0.0f, -2000.0f, 0.0f), &hit, &normal, COLF_ALL, 0);
     }
-    dir = normal.Cross(dir);
+    dir = normal.Cross(dir).Cross(normal);
     dir.Normalize();
     model_frame->SetDir1(dir, normal);
     model_frame->SetPos(S_vector(hit.x, hit.y + 0.3f, hit.z));
@@ -1406,7 +1402,10 @@ void C_car::Update(uint time)
         detail_flags &= ~VEHDETAIL_PARTICLES;
     if (act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY))
         detail_flags = ~VEHDETAIL_PROJECTOR_LIGHTS;     // the original assigns, it doesn't clear the one bit
-    ShadowCarOn(model_frame->IsOn() && !dead);
+    if (model_frame->IsOn() && !dead)
+        ShadowCarOn(true);
+    else
+        ShadowCarOn(false);
     model_rendered = rendered;
     // section 2: the seats' using objects, where the player can get in
     if (v_seats.size()) {
@@ -1475,13 +1474,16 @@ void C_car::Update(uint time)
                     ff_manager.SetGain(ff_impact, strength);
                     if (!ff_manager.IsWheel(ff_impact)) {
                         accel *= inv_model_rot_matrix;
-                        float angle = AngleTo2(S_vector2(accel.x, accel.z), S_vector2(0.0f, 1.0f)) + PI;
-                        if (angle > PI * 2.0f)
-                            angle -= PI * 2.0f;
+                        S_vector2 a2, b2;
+                        a2 = S_vector2(accel.x, accel.z);
+                        b2 = S_vector2(0.0f, 1.0f);
+                        float angle = AngleTo2(a2, b2) + PI;
+                        if (angle > 6.283185f)
+                            angle -= 6.283185f;
                         if (fabs(ff_manager.GetEffect(ff_impact)->direction - angle) > 0.5)
                             ff_manager.SetDirection(ff_impact, angle);
                     } else {
-                        if (fabs(ff_manager.GetEffect(ff_impact)->direction - PI / 2.0f) > 0.1)
+                        if (fabs(ff_manager.GetEffect(ff_impact)->direction - PI / 2.0f) > 0.1f)
                             ff_manager.SetDirection(ff_impact, PI / 2.0f);
                     }
                     ff_manager.Stop(ff_impact);
@@ -1496,8 +1498,9 @@ void C_car::Update(uint time)
             int num = num_wheels;
             if (num) {
                 int i = num;
+                S_wheel **pw = &wheels[num];
                 do {
-                    S_wheel *w = wheels[i - 1];
+                    S_wheel *w = *--pw;
                     load += w->grip_lat_max * w->spring_force;
                     switch (w->material) {
                     case MAT_PAVING:
@@ -1510,14 +1513,14 @@ void C_car::Update(uint time)
                     case MAT_SAND:
                         surface += 0.4f;
                         break;
+                    case MAT_RAILS:
+                        surface += 0.2f;
+                        break;
                     case MAT_SOIL:
                     case MAT_WOOD_0:
                     case MAT_WOOD_30:
                     case MAT_WOOD_70:
                         surface += 1.0f;
-                        break;
-                    case MAT_RAILS:
-                        surface += 0.2f;
                         break;
                     case MAT_DIRTY_ALLEY:
                         surface += 0.15f;
@@ -1540,7 +1543,7 @@ void C_car::Update(uint time)
                 if (grip < 0.034f)
                     grip = 0.034f;
                 grip = (ff_tire_grip * ff_volume * load) * grip;
-                if (fabs(ff_tire_gain - grip) > 0.05 || (grip == 0.0f && ff_tire_gain > 0.0f)) {
+                if (fabs(ff_tire_gain - grip) > 0.05f || (grip == 0.0f && ff_tire_gain > 0.0f)) {
                     ff_tire_gain = grip;
                     cond[0].offset = 0.0f;
                     cond[0].pos_coeff = grip;
@@ -1566,14 +1569,14 @@ void C_car::Update(uint time)
                 float f = speed * 0.5f;
                 if (f > 1.0f)
                     f = 1.0f;
-                float force = ff_tire_grip * ff_volume * load * f;
+                float force = (ff_tire_grip * ff_volume * load) * f;
                 float offset = steer_angle / steer_max;
                 if (offset > 1.0f)
                     offset = 1.0f;
                 if (model_right.Dot(velocity) < 0.0f)
                     offset = -offset;
-                if (fabs(ff_steering_strength - force) > 0.05 || (force == 0.0f && ff_steering_strength > 0.0f) ||
-                    fabs(ff_steer_offset - offset) > 0.05) {
+                if (fabs(ff_steering_strength - force) > 0.05f || (force == 0.0f && ff_steering_strength > 0.0f) ||
+                    fabs(ff_steer_offset - offset) > 0.05f) {
                     if (force > 0.1f || ff_steering_strength > 0.1f) {
                         memset(cond, 0, sizeof(cond));
                         cond[0].offset = offset;
@@ -1599,7 +1602,7 @@ void C_car::Update(uint time)
                 if (ff_engine_time > 120) {
                     ff_engine_time = 0;
                     float gain = ff_revs * ff_volume * 0.4f;
-                    if (fabs(ff_manager.GetEffect(ff_engine)->gain - gain) > 0.04 ||
+                    if (fabs(ff_manager.GetEffect(ff_engine)->gain - gain) > 0.04f ||
                         (gain == 0.0f && ff_manager.GetEffect(ff_engine)->gain > 0.0f))
                         ff_manager.SetGain(ff_engine, gain);
                     float period = 140000.0f - rotations / max_rotations * 120000.0f;
@@ -1623,8 +1626,8 @@ void C_car::Update(uint time)
                 if (fabs((float)((C_ff_manager::S_periodic_effect *)ff_manager.GetEffect(ff_road))->period - period) >
                     20000.0)
                     ff_manager.SetPeriodicForce(ff_road, 1.0f, 0.0f, 0.0f, (uint)period);
-                bump = ff_suspension * ff_volume * load * roughness * bump;
-                if (fabs(ff_manager.GetEffect(ff_road)->gain - bump) > 0.05 ||
+                bump = (ff_suspension * ff_volume * load) * roughness * bump;
+                if (fabs(ff_manager.GetEffect(ff_road)->gain - bump) > 0.05f ||
                     (bump == 0.0f && ff_manager.GetEffect(ff_road)->gain > 0.0f))
                     ff_manager.SetGain(ff_road, bump);
                 if (!ff_manager.GetEffect(ff_road)->IsPlaying())
@@ -1669,9 +1672,12 @@ void C_car::Update(uint time)
     power_boost = slope_power_coeff;
     I3D_frame *sector = model_sector;
     if (!(act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY)) && !main_lights_manual && !in_tunnel) {
-        if (engine_on && (model_frame->IsOn() || hidden_by_camera))
-            SetMainLights(act_mission->GetGame()->night_mission);
-        else
+        if (engine_on && (model_frame->IsOn() || hidden_by_camera)) {
+            if (act_mission->GetGame()->night_mission)
+                SetMainLights(true);
+            else
+                SetMainLights(false);
+        } else
             SetMainLights(false);
     }
     if (!engine_on) {
@@ -1728,7 +1734,7 @@ void C_car::Update(uint time)
     // section 5: the shadow's frame under the car (PS2's UpdateShadow)
     if (shadow_frame) {
         if (!shadow_frame->IsOn() && !reset_at_rest) {
-            shadow_frame->SetPos(0.0f, -1000.0f, 0.0f);
+            shadow_frame->SetPos(S_vector(0.0f, -1000.0f, 0.0f));
             shadow_frame->Update();
         } else {
             S_vector hit_pos;
@@ -1737,15 +1743,19 @@ void C_car::Update(uint time)
             if (gifCollision.TestLineV(world_pos, down, &hit_pos, &normal,
                 DYNCOLLF_UPPER | DYNCOLLF_HUMAN | DYNCOLLF_VEHICLE | DYNCOLLF_BOTTLE |
                 DYNCOLLF_PHTHING, 0)) {
-                S_vector u = normal.Cross(model_dir.Cross(normal));
+                S_vector u;
+                u = normal.Cross(model_dir.Cross(normal));
                 u.Normalize();
-                shadow_frame->SetPos(hit_pos - (u * pivot_pos.z + u * empty_center_of_mass.z) + normal * 0.05f);
+                shadow_frame->SetPos(hit_pos - (pivot_pos.z * u + empty_center_of_mass.z * u) + 0.05f * normal);
                 shadow_frame->SetDir1(u, normal);
                 shadow_frame->Update();
                 C_Vehicle::scene->SetFrameSector(shadow_frame);
-            } else
-                shadow_frame->SetPos(0.0f, -1000.0f, 0.0f);
-            shadow_frame->Update();
+                shadow_frame->Update();
+            } else {
+                S_vector off(0.0f, -1000.0f, 0.0f);
+                shadow_frame->SetPos(off);
+                shadow_frame->Update();
+            }
         }
     }
     if (!net_direct) {
@@ -1762,7 +1772,7 @@ void C_car::Update(uint time)
                 break;
             }
         }
-        if (found && v_seats.size()) {
+        if (found) {
             int j = v_seats.size();
             while (j--) {
                 C_human *owner = v_seats[j].owner;

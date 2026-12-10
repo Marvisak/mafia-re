@@ -935,8 +935,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     S_vector torque(0.0f, 0.0f, 0.0f);
     bool odd = false;
     float drive_speed = rotations / gear_ratios[gear] * drive_wheel_circumference;
-    float sum_a = 0.0f;
     float sum_b = 0.0f;
+    float sum_a = 0.0f;
     int i = num_wheels;
     if (i != 0)
     {
@@ -1101,28 +1101,30 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                 if (w->tyre == 0)
                 {
                     if (w->flags & WHEELF_PUNCTURED)
-                    {
                         w->grip_long = Min(w->grip_long, w->flat_grip_max);
-                        w->grip_lat = Min(w->grip_lat, w->flat_grip_max);
-                    }
                     else
-                    {
                         w->grip_long = Min(w->grip_long, w->grip_max);
-                        w->grip_lat = Min(w->grip_lat, w->grip_max);
-                    }
                 }
                 else
                 {
                     if (w->flags & WHEELF_PUNCTURED)
-                    {
                         w->grip_long = Min(w->grip_long, (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_max);
-                        w->grip_lat = Min(w->grip_lat, (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_max);
-                    }
                     else
-                    {
                         w->grip_long = Min(w->grip_long, (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].grip_max);
+                }
+                if (w->tyre == 0)
+                {
+                    if (w->flags & WHEELF_PUNCTURED)
+                        w->grip_lat = Min(w->grip_lat, w->flat_grip_max);
+                    else
+                        w->grip_lat = Min(w->grip_lat, w->grip_max);
+                }
+                else
+                {
+                    if (w->flags & WHEELF_PUNCTURED)
+                        w->grip_lat = Min(w->grip_lat, (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_max);
+                    else
                         w->grip_lat = Min(w->grip_lat, (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].grip_max);
-                    }
                 }
                 if (w->flags & (WHEELF_DRIVE | WHEELF_STRIP))
                 {
@@ -1146,7 +1148,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     }
     if (detail_flags & VEHDETAIL_DOWNFORCE)
     {
-        S_vector pos_1 = downforce_front_pos * model_matrix;
+        S_vector pos_1;
+        pos_1 = downforce_front_pos * model_matrix;
         force = down * downforce_front;
         torque = force.Cross(pos_1 - world_pos);
         S_vector pos_2;
@@ -1235,7 +1238,9 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     S_matrix inv = inv_model_matrix;
     brake_force_max = 0.0f;
     side_force_max = 0.0f;
-    S_vector unused_1(0.0f, 0.0f, 0.0f); // unused; PS2 computes it too
+    inv(3).x = 0.0f; // a direction's matrix: no translation
+    inv(3).y = 0.0f;
+    inv(3).z = 0.0f;
     S_vector local_angvel = angular_velocity * inv;
     S_vector dir;
     float len;
@@ -1273,12 +1278,13 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                             dir *= w->slip_sin / w->slip_angle;
                     }
                 } else {
+                    float slip = w->slip_sin;
                     float *p;
                     if (w->flags & WHEELF_PUNCTURED)
                         p = &(*v_tyre[w->tyre].surfaces)[w->surface].curve[1].angle;
                     else
                         p = &(*v_tyre[w->tyre].surfaces)[w->surface].curve[0].angle;
-                    if (w->slip_sin < *p)
+                    if (slip < *p)
                         dir *= w->slip_sin / *p;
                 }
             }
@@ -1407,8 +1413,9 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             w->unknown_17c = 0.0f;
             w->unknown_180 = 0.0f;
             float tn = (float)tan(dir.AngleTo(w->roll_dir) - PI / 2);
-            float px = w->grip_long * w->grip_lat / (float)sqrt(w->grip_long * w->grip_long + w->grip_lat *
-                                                                   w->grip_lat * tn * tn);
+            float px = (float)sqrt(w->grip_long * w->grip_long + w->grip_lat * w->grip_lat * tn * tn) *
+                       (w->grip_long / (w->grip_long * w->grip_long + w->grip_lat * w->grip_lat * tn * tn)) *
+                       w->grip_lat;
             float py = px * tn;
             float limit = (float)sqrt(py * py + px * px);
             float mag = dir.Magnitude();
@@ -1427,10 +1434,11 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             w->tyre_force = dir;
             if (w->flags & (WHEELF_DRIVE | WHEELF_STRIP)) {
                 drive_wheel_grounded = true;
+                const float &rad = w->radius;
                 if (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING)
-                    wheel_grip_moment += w->grip_long * w->radius;
+                    wheel_grip_moment += w->grip_long * rad;
                 else if (control_mode == VEHCONTROL_TRACKS)
-                    wheel_grip_moment += (float)fabs(odd ? power_forward_applied : power_reverse_applied) * (w->grip_long * w->radius);
+                    wheel_grip_moment += fabs(odd ? power_forward_applied : power_reverse_applied) * (w->grip_long * rad);
             }
             force += w->support_force;
             torque += w->support_force.Cross(w->contact_pos - world_pos);
@@ -1446,11 +1454,11 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     force += force_sum;
     torque += torque_sum;
     if (speed < 3.0f && moved) {
-        len = 0.0f;
         S_matrix im = inv_model_matrix;
-        S_vector unused_2(0.0f, 0.0f, 0.0f); // unused; PS2 computes it too
+        im(3).Zero();
         S_vector vb(0.0f, 0.0f, 0.0f);
         float sum_a0 = 0.0f;
+        len = 0.0f;
         for (j = num_wheels; j != 0;) {
             S_wheel *w = wheels[--j];
             if ((w->flags & WHEELF_COLLISION) && !(w->flags & WHEELF_DROPPED_OUT)) {
@@ -1461,7 +1469,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         }
         sum_up = sum_a0 - sum_up;
         vb = vb * im;
-        step = weight_force * im;
+        S_vector step = weight_force * im;
         step.x += vb.x;
         step.z += vb.z;
         hold_force.y = 0.0f;
@@ -1485,12 +1493,13 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                 hold_force.z = -((1.0f - speed * 0.5f) * step.z);
             }
         }
+        im = model_matrix;
+        im(3).x = im(3).y = im(3).z = 0.0f; // the members in a chain, not Zero()
+        hold_force *= im;
+        force += hold_force;
     }
-    S_matrix rot = model_matrix;
-    rot(3).x = rot(3).y = rot(3).z = 0.0f; // the members in a chain, not Zero()
-    hold_force *= rot;
-    force += hold_force;
     force += weight_force;
+    S_vector &vel = velocity;
     velocity += force * (dt / mass);
     velocity_dir = velocity;
     velocity_dir.Normalize();
@@ -1508,31 +1517,39 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     tq *= inv_inertia;
     tq *= model_rot_matrix;
     angular_velocity += tq * dt;
-    step = S_vector(dt * velocity.x, dt * velocity.y, dt * velocity.z);
+    step = S_vector(dt * vel.x, dt * vel.y, dt * vel.z);
     step_distance += step.Magnitude();
     S_vector old_pos, old_dir, old_up, old_right;
     old_pos = model_pos;
     old_dir = model_dir;
     old_up = model_up;
     old_right = model_right;
-    S_vector turn(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
-    S_vector spin = turn * inv;
     S_quat q, t;
-    q.Make(model_right, spin.x);
-    t.Make(model_up, spin.y);
-    q *= t;
-    t.Make(model_dir, spin.z);
-    q *= t;
-    inv = q.RotationMatrix();
-    model_dir *= inv;
-    model_up *= inv;
-    S_matrix t_to, t_from;
-    t_to.Identity();
-    t_from.Identity();
-    t_to(3) = world_pos;
-    t_from(3) = -world_pos;
-    inv = t_from * inv;
-    inv = inv * t_to;
+    {
+        S_vector turn, spin;
+        turn = S_vector(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
+        spin = turn * inv;
+        t.Make(model_right, spin.x);
+        q = t;
+        t.Make(model_up, spin.y);
+        q *= t;
+        t.Make(model_dir, spin.z);
+        q *= t;
+        inv = q.RotationMatrix();
+        model_dir *= inv;
+        model_up *= inv;
+        S_matrix t_to, t_from;
+        t_to.Identity();
+        t_from.Identity();
+        t_to(3).x = world_pos.x;
+        t_to(3).y = world_pos.y;
+        t_to(3).z = world_pos.z;
+        t_from(3).x = -world_pos.x;
+        t_from(3).y = -world_pos.y;
+        t_from(3).z = -world_pos.z;
+        inv = t_from * inv;
+        inv = inv * t_to;
+    }
     model_right = model_up.Cross(model_dir);
     model_up = model_dir.Cross(model_right);
     model_right.Normalize();
@@ -1569,24 +1586,31 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             model_right = old_right;
             model_frame->SetPos(model_pos);
             model_frame->SetDir1(model_dir, model_up);
-            S_vector disp2(dt * velocity.x, dt * velocity.y, dt * velocity.z);
-            S_vector turn2(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
+            S_vector disp2(dt * vel.x, dt * vel.y, dt * vel.z);
+            S_vector turn2;
+            turn2 = S_vector(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
             S_matrix rm = start_inv_matrix;
-            S_vector spin2 = turn2 * rm;
-            S_quat q2, t2;
-            q2.Make(model_right, spin2.x);
-            t2.Make(model_up, spin2.y);
-            q2 *= t2;
-            t2.Make(model_dir, spin2.z);
-            q2 *= t2;
-            rm = q2.RotationMatrix();
+            rm(3).x = rm(3).y = rm(3).z = 0.0f;
+            S_vector spin2;
+            spin2 = turn2 * rm;
+            t.Make(model_right, spin2.x);
+            q = t;
+            t.Make(model_up, spin2.y);
+            q *= t;
+            t.Make(model_dir, spin2.z);
+            q *= t;
+            rm = q.RotationMatrix();
             model_dir *= rm;
             model_up *= rm;
             S_matrix t_to2, t_from2;
             t_to2.Identity();
             t_from2.Identity();
-            t_to2(3) = world_pos;
-            t_from2(3) = -world_pos;
+            t_to2(3).x = world_pos.x;
+            t_to2(3).y = world_pos.y;
+            t_to2(3).z = world_pos.z;
+            t_from2(3).x = -world_pos.x;
+            t_from2(3).y = -world_pos.y;
+            t_from2(3).z = -world_pos.z;
             rm = t_from2 * rm;
             rm = rm * t_to2;
             model_right = model_up.Cross(model_dir);
@@ -1596,8 +1620,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             model_dir.Normalize();
             model_pos *= rm;
             model_pos += disp2;
-            bool moved = false;
             if (old_body_hit) {
+                bool moved = false;
                 if (normal_sum.Square() > 0.0025f) {
                     model_pos += normal_sum;
                     moved = true;
@@ -1616,7 +1640,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     }
     model_matrix = model_frame->GetMatrix();
     inv_model_matrix = model_matrix;
-    inv_model_matrix.Inverse(S_matrix(inv_model_matrix));
+    inv_model_matrix.Invert();
     model_rot_matrix = model_matrix;
     inv_model_rot_matrix = inv_model_matrix;
     model_rot_matrix(3).Zero();
@@ -1625,11 +1649,14 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     world_pos = center_of_mass * model_matrix;
     if (steer_to_point) {
         S_vector to = steer_point - model_pos;
-        float steer = to.AngleTo(model_dir) / steer_max;
+        float angle = to.AngleTo(model_dir);
+        float steer;
         if (to.Dot(model_right) > 0.0f) {
+            steer = angle / steer_max;
             if (steer > 1.0f)
                 steer = 1.0f;
         } else {
+            steer = angle / steer_max;
             steer = -steer;
             if (steer < -1.0f)
                 steer = -1.0f;
@@ -1669,9 +1696,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     if (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING)
         MotorRot(dt, force_f + force_r);
     else if (control_mode == VEHCONTROL_TRACKS) {
-        float x = force_f;
-        if (power_forward_applied <= 0.0f)
-            x = -x;
+        float x = power_forward_applied > 0.0f ? force_f : -force_f;
         MotorRot(dt, x + x);
     }
     velocity_angle = model_dir.AngleTo(velocity);
@@ -1961,7 +1986,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                 on_bridge = true;
             S_vector rel = w->world_pos - world_pos;
             S_vector vw = velocity - angular_velocity.Cross(rel);
-            w->ground_velocity = vw.Cross(w->ground_normal).Cross(w->ground_normal);
+            w->ground_velocity = w->ground_normal.Cross(vw.Cross(w->ground_normal));
             if (w->flags & WHEELF_STEERED)
             {
                 S_vector axis = w->parent->GetMatrix()(2);
