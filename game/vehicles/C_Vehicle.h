@@ -2054,13 +2054,13 @@ public:
 // ?insert@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QAEXPAUS_SRFC@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e140
-// ?size@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2010
 // ?size@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
-// ?_Ufill@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEXPAUS_SRFC@@IABU3@@Z
+// ?_Ufill@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEXPAUS_seagull@@IABU3@@Z
 
 // The vector helpers and the implicit S_COLBODY_HEAD functions whose original copies end this file's range (0x4d1410
 // on): the body collisions', the path nodes', the lights' (its copy is in the railways' range), the doors', the dynamic
@@ -2078,7 +2078,7 @@ public:
 // ?insert@?$vector@US_COLBODY_HEAD@@V?$allocator@US_COLBODY_HEAD@@@std@@@std@@QAEXPAUS_COLBODY_HEAD@@IABU3@@Z
 
 // TEMPLATE: GAME 0x498cc0
-// ?insert@?$vector@Urentry@@V?$allocator@Urentry@@@std@@@std@@QAEXPAUrentry@@IABU3@@Z
+// ?insert@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@QAEXPAUI3D_vertex@@IABU3@@Z
 
 // TEMPLATE: GAME 0x4d23e0
 // ?insert@?$vector@US_DOOR@@V?$allocator@US_DOOR@@@std@@@std@@QAEXPAUS_DOOR@@IABU3@@Z
@@ -2114,7 +2114,7 @@ public:
 // ?copy@std@@YIPAUS_COLBODY_EMITOR@@PBU2@0PAU2@@Z
 
 // TEMPLATE: GAME 0x4bc2c0
-// ?erase@?$vector@US_SORT@@V?$allocator@US_SORT@@@std@@@std@@QAEPAUS_SORT@@PAU3@0@Z
+// ?erase@?$vector@US_BRIDGE@C_traffic_car@@V?$allocator@US_BRIDGE@C_traffic_car@@@std@@@std@@QAEPAUS_BRIDGE@C_traffic_car@@PAU34@0@Z
 
 // DoLights' out-of-line element accesses: it is so large that VC6 inlines nothing
 // TEMPLATE: GAME 0x4df940
@@ -2127,10 +2127,10 @@ public:
 // ?_Construct@std@@YIXPAUS_LPROJECTOR@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
-// ?_Ucopy@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEPAUS_shoot@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEPAUS_SRFC@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@IAEPAUS_VEH_PARTICLE@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@IAEPAUS_LPROJECTOR@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
 // ?_Ufill@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@IAEXPAUai_ghost_actor@@IABU3@@Z

@@ -312,9 +312,16 @@ public:
 // TEMPLATE: GAME 0x536460
 // ?_Destroy@?$vector@Uai_group@@V?$allocator@Uai_group@@@std@@@std@@IAEXPAUai_group@@0@Z
 
-// What the fights' Tick calls out of line: the parties' _Destroy (its erase's) and implicit operator= (the erase's
-// copy); the original's push_back calls insert(P, x) out of line too (0x536490, with insert(P, 1, x) inlined in it),
-// which ours inlines
+// What the fights' Tick calls out of line: the parties' insert(P, x) (its push_back's, with insert(P, 1, x) inlined
+// in it, which calls the helpers below out of line), _Destroy (its erase's) and implicit operator= (the erase's
+// copy).
+// Open: ours inlines the push_back's insert(P, x), so it has none of those helpers
+// TEMPLATE: GAME 0x536490
+// ?insert@?$vector@Uai_fight_followship@@V?$allocator@Uai_fight_followship@@@std@@@std@@QAEPAUai_fight_followship@@PAU3@ABU3@@Z
+
+// TEMPLATE: GAME 0x536660
+// ?size@?$vector@Uai_fight_followship@@V?$allocator@Uai_fight_followship@@@std@@@std@@QBEIXZ
+
 // TEMPLATE: GAME 0x536690
 // ?_Destroy@?$vector@Uai_fight_followship@@V?$allocator@Uai_fight_followship@@@std@@@std@@IAEXPAUai_fight_followship@@0@Z
 
@@ -326,8 +333,21 @@ public:
 // TEMPLATE: GAME 0x537090
 // ?_Ufill@?$vector@UG_CameraDialog@@V?$allocator@UG_CameraDialog@@@std@@@std@@IAEXPAUG_CameraDialog@@IABU3@@Z
 
+// The parties' insert(P, x)'s helpers (above)
+// TEMPLATE: GAME 0x5370c0
+// ?_Ucopy@?$vector@Uai_fight_followship@@V?$allocator@Uai_fight_followship@@@std@@@std@@IAEPAUai_fight_followship@@PBU3@0PAU3@@Z
+
+// TEMPLATE: GAME 0x537100
+// ?_Ufill@?$vector@Uai_fight_followship@@V?$allocator@Uai_fight_followship@@@std@@@std@@IAEXPAUai_fight_followship@@IABU3@@Z
+
 // TEMPLATE: GAME 0x537130
-// ?copy@std@@YIPAUS_i_show@C_game@@PAU23@00@Z
+// ?copy@std@@YIPAUai_group_event@@PAU2@00@Z
+
+// TEMPLATE: GAME 0x537160
+// ?fill@std@@YIXPAUai_fight_followship@@0ABU2@@Z
+
+// TEMPLATE: GAME 0x5373d0
+// ?copy_backward@std@@YIPAUai_fight_followship@@PAU2@00@Z
 
 // TEMPLATE: GAME 0x537910
 // ?_Construct@std@@YIXPAUai_group_event@@ABU2@@Z
@@ -369,7 +389,7 @@ public:
 
 // The parties' members' operator=, folded with the groups' events' (both elements 0x14 bytes)
 // TEMPLATE: GAME 0x538280
-// ??4?$vector@Uai_group_event@@V?$allocator@Uai_group_event@@@std@@@std@@QAEAAV01@ABV01@@Z
+// ??4?$vector@Uai_fight_member@@V?$allocator@Uai_fight_member@@@std@@@std@@QAEAAV01@ABV01@@Z
 
 // The parties' destructor, folded with the police actions' (both a vector at 0x18): the original kept AIManager's
 // file's copy

@@ -240,13 +240,16 @@ public:
 // ??0S_ELEMENT@C_traffic_car@@QAE@XZ
 
 // The file's templates after SaveGameLoad: the crossings' size() (0x4bc1c0, the linker's copy of every file's), the
-// locks' size(), erase(P) (0x4bc220), clear()'s erase (0x4bc280) and the copy erase inlines, and the bridges' erase
-// (0x4bc2c0, folded with other vectors' of 8-byte elements): those our build inlines aren't annotated
+// locks' size(), erase(P), clear() (C_traffic_car::AI's, its erase inlined) and the copy erase inlines, and the
+// bridges' erase (0x4bc2c0, folded with other vectors' of 8-byte elements)
 // TEMPLATE: GAME 0x4bc1f0
 // ?size@?$vector@US_LOCKCROSS@@V?$allocator@US_LOCKCROSS@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4bc220
 // ?erase@?$vector@US_LOCKCROSS@@V?$allocator@US_LOCKCROSS@@@std@@@std@@QAEPAUS_LOCKCROSS@@PAU3@@Z
+
+// TEMPLATE: GAME 0x4bc280
+// ?clear@?$vector@US_LOCKCROSS@@V?$allocator@US_LOCKCROSS@@@std@@@std@@QAEXXZ
 
 // TEMPLATE: GAME 0x4bc300
 // ?copy@std@@YIPAUS_LOCKCROSS@@PAU2@00@Z

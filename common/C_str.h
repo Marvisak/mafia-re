@@ -9,7 +9,8 @@
 // Insanity3D's. Each binary has its own copies of the inline functions, so both have their markers here. A header of
 // its own counts for LS3DF's /YX otherwise than the same class in ls3df.h (IGraph.cpp's and I3d_scene.cpp's).
 class C_str {
-    // LS3DF's out-of-line copies the linker kept are in IGraph.cpp
+    // Packed, as H&D Deluxe's C_str_base; LS3DF's out-of-line copies the linker kept are in IGraph.cpp
+#pragma pack(push, 1)
     struct C_rep {
         int ref;
         int size;
@@ -49,12 +50,9 @@ class C_str {
                 delete[] (char *)this;
         }
 
-        // The buffer holds the string after the counts. The unwinding after a constructor that throws calls the
-        // delete out of line, with the length in edx (/Gr). The buffer is constructed by a new-expression: the
-        // original's null path has a new-expression's own xor eax, eax.
-        static void *operator new(size_t, int len)
+        static void *operator new(size_t size, int len)
         {
-            return new char[len + 9];      // the two counts, the string and its end
+            return new char[size + len];   // a new-expression: the original's null path has its own xor eax, eax
         }
 
         // FUNCTION: LS3DF 0x1006fed0
@@ -64,7 +62,9 @@ class C_str {
         {
             delete[] (char *)p;
         }
-    } *rep;
+    };
+#pragma pack(pop)
+    C_rep *rep;
 
 public:
     C_str() : rep(NULL) {}
@@ -242,6 +242,11 @@ public:
 // the frames' map's pair's (named after the copy our linker keeps, foldfix).
 // FUNCTION: GAME 0x5454d0
 // ??YC_str@@QAEAAV0@PBD@Z
+
+// The buffer's operator new, Mission.cpp's too (OpenBin calls it out of line): it adds its two parameters, the
+// buffer's size 9 (packed) and the length
+// FUNCTION: GAME 0x5454c0
+// ??2C_rep@C_str@@SIPAXIH@Z
 
 // FUNCTION: GAME 0x4033a0
 // ??1C_fstr@@QAE@XZ

@@ -462,15 +462,20 @@ extern C_I3D_anim_cache anim_cache;
 // SYNTHETIC: GAME 0x410c30
 // ??1S_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAE@XZ
 
+// The scalar deleting destructor through which the anim cache's Create and Open destroy the erased items (with 0; see
+// Open's comment): C_animations.cpp's copy
+// SYNTHETIC: GAME 0x4118e0
+// ??_GS_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAEPAXI@Z
+
 // TEMPLATE: GAME 0x409230
 // ?_Destroy@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@IAEXPAUS_itm@?$C_I3D_cache@VI3D_model@@@@0@Z
 
 // TEMPLATE: GAME 0x409260
-// ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU23@00@Z
+// ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU23@00@Z
 
 // The items' insert's helpers, C_actor.cpp's copies too: copy_backward and the copy constructor's _Construct
 // TEMPLATE: GAME 0x4092c0
-// ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU23@00@Z
+// ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x409320
 // ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@ABU23@@Z
@@ -494,6 +499,11 @@ extern C_I3D_anim_cache anim_cache;
 
 // TEMPLATE: GAME 0x566f00
 // ?_Construct@std@@YIXPAVC_str@@ABV2@@Z
+
+// The folders' scalar deleting destructor, through which the three caches' DelDir destroy the erased folder (with 0;
+// see DelDir's comment): Main.cpp's copy
+// SYNTHETIC: GAME 0x5c24f0
+// ??_GC_str@@QAEPAXI@Z
 
 // TEMPLATE: GAME 0x5665a0
 // C_I3D_cache<I3D_model>::AddDir
@@ -543,7 +553,7 @@ extern C_I3D_anim_cache anim_cache;
 
 // The items' vector's _Ufill, which its insert calls; the original's first copy is C_animations.cpp's
 // TEMPLATE: GAME 0x4110f0
-// ?_Ufill@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@IAEXPAUS_itm@?$C_I3D_cache@VI3D_model@@@@IABU34@@Z
+// ?_Ufill@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@IAEXPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@IABU34@@Z
 
 // The caches' Create, each its own, and Clear, the three's folded
 // TEMPLATE: GAME 0x5c0290
@@ -566,7 +576,7 @@ extern C_I3D_anim_cache anim_cache;
 // ?GetDir@?$C_I3D_cache@VI3D_animation_set@@@@UBEPBDH@Z
 
 // TEMPLATE: GAME 0x5c12f0
-// ?ClearDirs@?$C_I3D_cache@VI3D_animation_set@@@@UAEXXZ
+// ?ClearDirs@?$C_I3D_cache@VI3D_sound@@@@UAEXXZ
 
 // TEMPLATE: GAME 0x5c1660
 // ?SetCacheSize@?$C_I3D_cache@VI3D_model@@@@UAEXH@Z
@@ -595,7 +605,7 @@ extern C_I3D_anim_cache anim_cache;
 // ??1?$vector@VC_str@@V?$allocator@VC_str@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: GAME 0x5c24b0
-// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAE@XZ
+// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAE@XZ
 
 // The abstract base's vtables, which the caches' constructors store first, and its scalar deleting destructors
 // VTABLE: GAME 0x625c90

@@ -7973,7 +7973,7 @@ void C_entity::Death()
 
 // The parameters' copy, which ExtrudeParams cuts into the commas' parameters, so that the script's own text stays whole
 // for C_program::DecodeParams, and which each way out frees (PS2 frees the first member too, which nothing sets; the
-// name is ours)
+// name is ours). The destructor's copy follows DecodeParams, whose unwinding alone calls it
 struct S_params_copy
 {
     void *unknown;
@@ -7984,6 +7984,7 @@ struct S_params_copy
         unknown = NULL;
         text = NULL;
     }
+    // FUNCTION: GAME 0x51cd90
     ~S_params_copy()
     {
         if (unknown)

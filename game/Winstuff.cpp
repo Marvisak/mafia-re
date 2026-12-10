@@ -1,7 +1,7 @@
 // The startup's Windows helpers, the file at 0x5661f0-0x566f3c (docs/game-files.md); the name is a guess, PS2's
 // Winstuff.cpp, which has no functions left. Written so far: the message box (MsgBox), which the sound table calls,
 // what InitSystem calls (LoadResString, SetWindowIcon, FindGameFile) and the CD check (WaitForCD, FileExists,
-// CheckCD), all names ours, and the caches' AddDir that follow.
+// CheckCD), all names ours, and the caches' AddDir and the string's growth that follow, through stand-ins.
 
 #include "Winstuff.h"
 #include "I3D_cache.h"
@@ -171,6 +171,16 @@ bool CheckCD()
     return false;
 }
 
+// The string's growth (Winstuff.h) lies after the AddDirs, before the folders' insert, and in 1.0's object after the CD
+// check: something here used a std::string, which the linker dropped, in template code, whose instantiations VC6
+// compiles at the file's end in the order of the calls (a plain function's string gives it before the AddDirs). This
+// stand-in, which the linker drops too, has that.
+template<class T>
+void StringStandIn(const T *text)
+{
+    std::basic_string<T> s(text);
+}
+
 // The caches' AddDir (I3D_cache.h) lie at this file's end, after the CD check, with the C_str helpers they are the first
 // to need, though InitSystem is their only caller: something here called them, which the linker dropped. This stand-in,
 // which the linker drops too, has VC6 compile them here (it ignores explicit instantiations of member functions).
@@ -179,6 +189,7 @@ void AddCacheDirs(const char *dir)
     model_cache.AddDir(dir);
     sound_cache.AddDir(dir);
     anim_cache.AddDir(dir);
+    StringStandIn(dir);
 }
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's

@@ -2,9 +2,9 @@
 // (PS2's InterCity, Garage and Freeride functions have no PC counterpart). Five functions nothing written calls yet are
 // kept with /INCLUDE (game/CMakeLists.txt): AddTimeTransparentObject, FrmActBuff_StoreModel, FrmActBuff_GetModel,
 // FrmActBuff_StoreActorSound and FrmActBuff_GetActorSound.
-// Open: OpenBin (see its comment); C_str's buffer's operator new, whose copy OpenBin calls (0x5454c0: the original's
-// adds its two parameters, the size 9, so its buffer is packed, where ours adds 9 to the length; a packed C_rep moves
-// LS3DF); the time shift's Add (0x545280) and the order of the inline copies after OpenBin.
+// Open: OpenBin (see its comment), the time shift's Add (0x545280) and the order of the inline copies after OpenBin.
+// The copy of C_str's buffer's operator new that OpenBin calls (0x5454c0) adds its two parameters, the buffer's size 9
+// (packed, common/C_str.h) and the length.
 
 // The engine's headers first (behind windows.h whole): under /YX two more of their copies then come in the
 // original's order among the file's.

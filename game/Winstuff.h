@@ -32,3 +32,9 @@ bool FileExists(const char *name);
 // Looks for a1.dta in \MafiaDE, \MafiaEN, \MafiaSP, \MafiaFR, \MafiaIT and the root's \MafiaGame on each drive C: to Z:
 // that has a volume
 bool CheckCD();
+
+// The string's growth, which libcp's string functions call: the original's copy is this file's, compiled with the
+// game's code (it pushes ebx first), between AddDir and the folders' insert, so the file instantiated it (a stand-in
+// in Winstuff.cpp); the link then drops libcp's own copy (string.obj's)
+// TEMPLATE: GAME 0x566b40
+// ?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z

@@ -420,7 +420,7 @@ public:
 // which the readers call: folded with those of every other vector of pointers, whose later files' copies the original
 // kept
 // TEMPLATE: GAME 0x4824c0
-// ?insert@?$vector@PAUtDynamicCollObject@@V?$allocator@PAUtDynamicCollObject@@@std@@@std@@QAEPAPAUtDynamicCollObject@@PAPAU3@ABQAU3@@Z
+// ?insert@?$vector@PAEV?$allocator@PAE@std@@@std@@QAEPAPAEPAPAEABQAE@Z
 
 // TEMPLATE: GAME 0x5479c0
 // ??0?$vector@Uai_anim_item@@V?$allocator@Uai_anim_item@@@std@@@std@@QAE@ABV?$allocator@Uai_anim_item@@@1@@Z
