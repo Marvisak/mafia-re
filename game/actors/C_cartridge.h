@@ -2,6 +2,9 @@
 
 #include "actors/C_bottle.h"
 
+// The sounds the cases play at once (the name is ours)
+#define CARTRIDGE_SOUNDS 3
+
 // The cartridge cases the guns throw out (PS2 C_cartridge, C_cartridge.cpp, whose code the PS2 build doesn't have),
 // ACTOR_CARTRIDGE, 0x13c bytes: a bottle's physics. C_game::Init creates the game's from 2nabojnice.i3d and
 // 2nabojniceb.i3d ("nabojnice" is Czech for a cartridge case; the second ones are the shotguns' shells, which
@@ -31,11 +34,11 @@ public:
     // C_game::NewCartidge's, for the case it throws out (the name is ours)
     void SetShotgunShell(bool on);
 
-    // 0x138, a shotgun's shell (cartridges_b's), which sounds as one and bounces less (the name is ours)
+    // 0x138, a shotgun's shell (C_game::shotgun_shells'), which sounds as one and bounces less (the name is ours)
     bool shotgun_shell;
 
     // The cases' sounds, which C_game::Init creates and DoneIntern releases (PS2 name)
-    static I3D_sound *sounds[3];
+    static I3D_sound *sounds[CARTRIDGE_SOUNDS];
 };
 
 // SYNTHETIC: GAME 0x430800

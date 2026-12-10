@@ -54,9 +54,9 @@ void C_ShotSkeleton::Init(I3D_frame *frm)
 // Each bone is a rectangle facing the line: along the bone from start to end, radius wide on either side of it across
 // the line. The line has to pass between its long edges and between its ends, and then meets its plane; the bones
 // later in the list count a little farther.
-// The five vectors are declared together and assigned: the original builds each in a temporary and copies it, and
-// pos among them (its copy is the same either way) gives the budget that inlines the second test's from - p0. A
-// failed t >= best continues (and eax, 0x100; je), where t < best around the stores tests ah, 5.
+// The five vectors are declared together and assigned, as the original builds each in a temporary and copies it:
+// initialized where they are used, the function differs.
+// A failed t >= best continues (and eax, 0x100; je), where t < best around the stores tests ah, 5.
 // FUNCTION: GAME 0x5d6fe0
 int C_ShotSkeleton::TestCollision(const S_vector &from, const S_vector &dir, float dist2)
 {
@@ -73,7 +73,7 @@ int C_ShotSkeleton::TestCollision(const S_vector &from, const S_vector &dir, flo
         p0 = pos + axis * b.start;
         p1 = pos + axis * b.end;
         S_vector p0_side = p0 + side;
-        // Never read (PS2 computes it too)
+        // Never read: PS2 computes it too
         S_vector p1_side = p1 + side;
         p0 -= side;
         p1 -= side;

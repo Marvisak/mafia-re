@@ -94,24 +94,24 @@ struct S_menu_target
 // The frames the main menu's camera goes to (PS2's name), the file's first data; the last one ends the table
 // GLOBAL: GAME 0x6384d8
 S_menu_target _GM_MainMenuTargets[] = {
-    {990001, "camera_start"},
-    {990101, "intro_pos"},
-    {990102, "training_pos"},
-    {990103, "new_game_pos"},
-    {990104, "load_game_pos"},
-    {990105, "free_ride_pos"},
-    {990106, "free_ride_pos"},
-    {990107, "racing_pos"},
-    {990108, "multiplayer_pos"},
-    {990109, "carcyclopedia_pos"},
-    {990110, "options_pos"},
-    {990111, "credits_pos"},
-    {990112, "profile_pos"},
-    {990113, "exit_pos"},
-    {990411, "single_pos"},
-    {990412, "champion_pos"},
-    {990413, "multiplayer_pos"},
-    {990416, "racing_pos"},
+    {990001, "camera_start"},           // no menu has an item of this id
+    {MAINMENU_ITEM_INTRO, "intro_pos"},
+    {MAINMENU_ITEM_TUTORIAL, "training_pos"},
+    {MAINMENU_ITEM_NEW_GAME, "new_game_pos"},
+    {MAINMENU_ITEM_LOAD_GAME, "load_game_pos"},
+    {MAINMENU_ITEM_FREE_RIDE, "free_ride_pos"},
+    {MAINMENU_ITEM_FREE_RIDE_EXTREME, "free_ride_pos"},
+    {MAINMENU_ITEM_RACING, "racing_pos"},
+    {MAINMENU_ITEM_MULTIPLAYER, "multiplayer_pos"},
+    {MAINMENU_ITEM_CARCYCLOPEDIA, "carcyclopedia_pos"},
+    {MAINMENU_ITEM_OPTIONS, "options_pos"},
+    {MAINMENU_ITEM_CREDITS, "credits_pos"},
+    {MAINMENU_ITEM_CHANGE_PROFILE, "profile_pos"},
+    {MAINMENU_ITEM_QUIT, "exit_pos"},
+    {RACING_SINGLE_RACE, "single_pos"},
+    {RACING_CHAMPIONSHIP, "champion_pos"},
+    {RACING_UNUSED, "multiplayer_pos"},
+    {RACING_EXIT, "racing_pos"},
     {0, ""},
 };
 
@@ -640,12 +640,13 @@ GM_Component::GM_Component(GM_Component *component)
         parent->InsertComponentAfter(this, component);
 }
 
+// The loops over the vectors compare their iterators with `<` throughout: `!=` compiles to other code
 // FUNCTION: GAME 0x5e9d60
 void GM_Component::BaseDraw(uint draw_flags)
 {
     if (flags & COMPF_VISIBLE)
     {
-        draw_flags &= flags | 0xff000000;
+        draw_flags &= flags | MENUDRAW_PASSED;
         Draw(draw_flags);
         for (std::vector<GM_Component *>::iterator it = children.begin(); it < children.end(); it++)
             (*it)->BaseDraw(draw_flags);
@@ -750,7 +751,7 @@ struct S_menu_header
     char magic[4];                      // "Menu"
     uint version;                       // 1
     uint count;                         // 0x8, of the items
-    uint unknown_c;
+    uint unknown_c;                     // 0xc, 0 in every menu file
 };
 
 // PS2's takes a char *, and looks into the menus it preloaded first; the PC's looks for the language's menu first,
@@ -877,7 +878,7 @@ int GM_Menu::Tick(int mouse_rx, int mouse_ry, int mouse_rz, uint buttons, uint k
     int result = 0;
     GM_Component *new_active = NULL;
     if (!components.size())
-        MenuClose((uint)-1);
+        MenuClose(-1);
     mouseX += mouse_rx;
     mouseY += mouse_ry;
     if (mouseX < 0)
@@ -1035,7 +1036,7 @@ void GM_Menu::MenuCloseAll(uint code, uint result)
 {
     MenuClose(code);
     for (GM_Menu *menu = parent; menu; menu = menu->parent)
-        menu->MenuClose((uint)-1);
+        menu->MenuClose(-1);
     zz_globalReturnCode = result;
 }
 
@@ -1505,9 +1506,8 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
         menuScreenScale.x = igraph->Scrn_sx() * (1.0f / 800.0f);
     }
     menuScreenScale.y = igraph->Scrn_sy() * (1.0f / 600.0f);
-    mafiaIndicators.show_flags_stack.push_back(mafiaIndicators.show_flags);
-    mafiaIndicators.show_flags =
-        (mafiaIndicators.show_flags & (INDF_WIDESCREEN | INDF_FADE | INDF_SNIPER)) | INDF_MENU;
+    mafiaIndicators.PushFlags();
+    mafiaIndicators.SetFlags((mafiaIndicators.show_flags & (INDF_WIDESCREEN | INDF_FADE | INDF_SNIPER)) | INDF_MENU);
     SetCameraTargetID(MENUCAM_NONE);
     zz_globalReturnCode = 0;
     if (!menu->root)
@@ -1534,7 +1534,7 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
         if (tick_mission)
             act_mission->Tick(time);
         else
-            act_mission->game->camera.Tick(time);
+            act_mission->GetGame()->GetCamera().Tick(time);
         if (zz_blinkTime > time)
             zz_blinkTime -= time;
         else
@@ -1566,17 +1566,13 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
             TickCamera(time);
         if (!zz_globalReturnCode)
         {
-            act_mission->scene->Render();
+            act_mission->GetScene()->Render();
             igraph->Present();
         }
     }
     activeMenuWindow->Destroy();
     activeMenuWindow = NULL;
-    if (mafiaIndicators.show_flags_stack.size())
-    {
-        mafiaIndicators.show_flags = mafiaIndicators.show_flags_stack.back();
-        mafiaIndicators.show_flags_stack.erase(mafiaIndicators.show_flags_stack.end() - 1);
-    }
+    mafiaIndicators.PopFlags();
     if (controls_read)
     {
         controls.Update(false);
@@ -1603,10 +1599,8 @@ S_vector GM_Menu::tc_speedCamera, GM_Menu::tc_speedTarget;
 // GLOBAL: GAME 0x6bd830
 S_vector GM_Menu::circlePos;
 
-// PS2's is the same switch, its cases in this order. Open: the original calls S_vector's constructor of
-// "camera_start"'s `dir * 10.0f` out of line too (its frame is 0x58 bytes, ours 0x4c); two empty inline calls after
-// the camera's Update, or between there and case 0's sum, give that and the original's instruction count, so its
-// source had about that many more inline calls there.
+// PS2's is the same switch, its cases in this order. Open: the order of two squares in the sum of an inlined vector
+// length (x87 loads), the only difference left.
 // FUNCTION: GAME 0x5ebe80
 void GM_Menu::SetCameraTargetID(uint id)
 {
@@ -1615,9 +1609,9 @@ void GM_Menu::SetCameraTargetID(uint id)
     switch (id)
     {
     case MENUCAM_START:
-        tc_frame = act_mission->scene->current_camera;
+        tc_frame = act_mission->GetScene()->GetActiveCamera();
         // STRING: GAME 0x638638
-        frame = act_mission->scene->FindFrame("camera_start", ENUMF_CAMERA);
+        frame = act_mission->GetScene()->FindFrame("camera_start", ENUMF_CAMERA);
         if (frame)
         {
             tc_actCamera = frame->GetWorldPos();
@@ -1648,7 +1642,7 @@ void GM_Menu::SetCameraTargetID(uint id)
         circleScale = 0.0f;
         break;
     case MENUCAM_NONE:
-        tc_frame = act_mission->scene->current_camera;
+        tc_frame = act_mission->GetScene()->GetActiveCamera();
         if (tc_frame)
         {
             tc_actCamera = tc_frame->GetWorldPos();
@@ -1668,7 +1662,7 @@ void GM_Menu::SetCameraTargetID(uint id)
         for (uint i = 0; i < sizeof(_GM_MainMenuTargets) / sizeof(*_GM_MainMenuTargets); i++)
             if (_GM_MainMenuTargets[i].id == id)
             {
-                frame = act_mission->scene->FindFrame(_GM_MainMenuTargets[i].name, ENUMF_ALL);
+                frame = act_mission->GetScene()->FindFrame(_GM_MainMenuTargets[i].name, ENUMF_ALL);
                 if (frame)
                 {
                     tc_destCamera = frame->GetWorldPos();
@@ -1684,10 +1678,10 @@ void GM_Menu::SetCameraTargetID(uint id)
 // FUNCTION: GAME 0x5ec8a0
 void GM_Menu::TickCamera(uint time)
 {
-    circleScale += time * 0.0001f;
+    circleScale += time / 10000.0f;
     if (circleScale > 1.0f)
         circleScale = 1.0f;
-    circleTime += time * 0.0002f;
+    circleTime += time / 5000.0f;
     while (circleTime > 2 * PI)
         circleTime -= 2 * PI;
     if (tc_frame)
@@ -1696,7 +1690,7 @@ void GM_Menu::TickCamera(uint time)
         circlePos = (S_vector(dir.z, 0.0f, -dir.x) * (float)sin(circleTime) * 0.1f +
             S_vector(0.0f, 1.0f, 0.0f) * (float)cos(circleTime) * 0.05f) * circleScale;
     }
-    float t = time * 0.001f;
+    float t = time * .001f;
     tc_actTarget += tc_speedTarget * t * 0.3f;
     tc_actCamera += tc_speedCamera * t * 0.3f;
     if (tc_frame)

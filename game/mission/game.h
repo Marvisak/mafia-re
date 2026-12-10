@@ -50,8 +50,8 @@ struct S_semaphore
 #define SEMAPHORE_GREEN 4
 
 // The shadows' types, which AddFrameForShadow and DelFrameForShadow take (PS2's E_shadow_type, a global enum; the
-// enumerator's name is ours, by value): FRM_SETON passes 0
-enum E_shadow_type { SHADOW_TYPE_0 };
+// humans' value, which FRM_SETON passes as 0; the name is a guess: the cars' are cast from numbers)
+enum E_shadow_type { SHADOW_TYPE_HUMAN };
 
 // C_game::race6_state, RACING_MISSION6_START's states (the names are ours): the command starts the race at
 // RACE6_STATE_NONE and goes on at RACE6_STATE_END
@@ -166,7 +166,7 @@ struct S_i_show_savegame
     uint name_len;                      // 0x8, the name's length without its 0, 0 for none
     bool playing;                       // 0xc, the video had no event (IShow::GetEvent's 0): it plays again from pos
     uint pos;                           // 0xd, IShow::GetCurrentPos's
-    int unknown_11;                     // 0x11, 0
+    int pos_high;                       // 0x11, 0 when saved, never read: pos's high dword (the name is a guess)
     float volume;                       // 0x15, its volume relative to the music's, at most 1 (0 with the music off)
 };
 #pragma pack(pop)
@@ -345,7 +345,7 @@ public:
         // 0x4, its "Pick up box" (GAMEITEM_SPECIAL_ACTION, USING_ACTION_PICK_UP_BOX), which BoxPlacementRecompile adds
         // while the box can be picked up
         C_using_object::S_using_object *using_object;
-        // 0x8, DYNCOLL_UNKNOWN_40, of the frame's bound volume: in the collisions unless the box lies on an actor
+        // 0x8, DYNCOLL_OBB, of the frame's bound volume: in the collisions unless the box lies on an actor
         tDynamicCollObject coll;
         S_matrix inv_matrix;            // 0x50, the inverse of the frame's world matrix, coll's
 #define BOXID_NONE 121212               // S_box_placement::id: a box put down, which goes to no destination (the name is ours)
@@ -439,8 +439,10 @@ public:
     // is ours)
     bool initialized;                   // 0x40
     C_mission *mission;                 // 0x44, the mission that created it (PS2 0x5c)
-    // 0x48 (PS2 0x60, which PS2's C_mission::Init clears), how the mission ends (the name is ours): 1 when it ends
-    // (ENDOFMISSION's) or the failure menu's exit, 2 its GAMEFAILED_RESULT_4FC, 3 its retry or a saved game loaded
+    // 0x48 (PS2 0x60, which PS2's C_mission::Init clears), how the mission ends, MISSION_END_* (the name is ours)
+#define MISSION_END_EXIT 1              // ENDOFMISSION's, or the failure menu's exit: Main's loop leaves
+#define MISSION_END_4FC 2               // the failure menu's GAMEFAILED_RESULT_4FC
+#define MISSION_END_RETRY 3             // its retry, or a saved game loaded: Main's loop loads it
     int mission_end;
     G_Camera camera;                    // 0x4c (PS2 0x70)
     // 0xe4, the player: the mission's last actor of ACTOR_PLAYER (PS2 0x150, which PS2's Init sets; the name is ours)
@@ -518,18 +520,23 @@ public:
 #define MAX_SMOKE_TRAILS 32             // smoke_trails' size (the name is ours)
     C_smoke_trail *smoke_trails[MAX_SMOKE_TRAILS]; // 0x324
     int num_smoke_trails;               // 0x3a4
-    C_cartridge *cartridges[100];       // 0x3a8, 2nabojnice.i3d
+#define MAX_CARTRIDGES 100
+    C_cartridge *cartridges[MAX_CARTRIDGES]; // 0x3a8, 2nabojnice.i3d
     int num_cartridges;                 // 0x538
-    C_cartridge *cartridges_b[30];      // 0x53c, 2nabojniceb.i3d
-    int num_cartridges_b;               // 0x5b4
-    I3D_frame *holes[100];              // 0x5b8, copies of the holes' models' dUra_fiRe
+#define MAX_SHOTGUN_SHELLS 30
+    C_cartridge *shotgun_shells[MAX_SHOTGUN_SHELLS];    // 0x53c, 2nabojniceb.i3d
+    int num_shotgun_shells;             // 0x5b4
+#define MAX_HOLES 100
+    I3D_frame *holes[MAX_HOLES];        // 0x5b8, copies of the holes' models' dUra_fiRe
     int num_holes;                      // 0x748
     std::vector<I3D_frame *> hole_models;  // 0x74c, a dUra_fiRe of each of the holes' models
     // The tracks' projectors, the textures of the tracks (CreateTrackEffect's index: the blood's, the dirt's and the
     // scratches'), the projector CreateTrackEffect takes next (it wraps at 100), and the count of the projectors Tick
     // grows to their full size (the names are ours)
-    S_track_projector track_projectors[100];  // 0x75c (PS2 0x3b0, 20 of them)
-    ITexture *track_textures[10];       // 0x29bc
+#define MAX_TRACK_PROJECTORS 100
+    S_track_projector track_projectors[MAX_TRACK_PROJECTORS];  // 0x75c (PS2 0x3b0, 20 of them)
+#define NUM_TRACK_TEXTURES 10
+    ITexture *track_textures[NUM_TRACK_TEXTURES];  // 0x29bc
     int track_projector_next;           // 0x29e4
     int growing_projectors;             // 0x29e8
     C_using_object using_object;        // 0x29ec (PS2 0xde0)
@@ -539,9 +546,12 @@ public:
     S_vector player_pos;                // 0x2a10
     C_don_ocas *don_ocas;               // 0x2a1c
     // The shots' sounds, played where they end, and their lights (the names are ours)
-    I3D_sound *shoot_sounds[10];        // 0x2a20
-    S_shoot_light shoot_lights[10];     // 0x2a48
-    S_delayed_sound delayed_sounds[3];  // 0x2ac0 (the name is ours)
+#define NUM_SHOOT_SOUNDS 10
+    I3D_sound *shoot_sounds[NUM_SHOOT_SOUNDS];  // 0x2a20
+#define NUM_SHOOT_LIGHTS 10
+    S_shoot_light shoot_lights[NUM_SHOOT_LIGHTS];  // 0x2a48
+#define NUM_DELAYED_SOUNDS 3
+    S_delayed_sound delayed_sounds[NUM_DELAYED_SOUNDS];  // 0x2ac0 (the name is ours)
     // 0x2ad8, the player's failure (C_human sets it, C_car clears it, the racing menu reads it): Tick runs the failure
     // menu once the screen has faded out (the name is ours)
     bool game_failed;
@@ -611,12 +621,12 @@ public:
     std::vector<S_i_show> i_shows;      // 0x2f18 (PS2 0x133c)
     std::vector<S_i_show_fade> i_show_fades;  // 0x2f28 (PS2 0x1348)
     int next_i_show_id;                 // 0x2f38, the id CreateIShow gives next (the name is ours)
-    int unknown_2f3c;                   // 0x2f3c
+    int unknown_2f3c;                   // 0x2f3c, never touched
     std::vector<S_enemy_talk> enemy_talks;  // 0x2f40 (PS2 0x135c)
     // DoubleKiss's guns on the player's car (PS2 0x1368 to 0x1390; the names are ours). Nothing of the PC's creates
-    // the frames: Init clears kiss_frame and unknown_2f54, Done releases them.
+    // the frames: Init clears kiss_frame and kiss_gun_models, Done releases them.
     I3D_frame *kiss_frame;              // 0x2f50, linked to the car, turned to the target
-    I3D_frame *unknown_2f54[2];         // 0x2f54
+    I3D_frame *kiss_gun_models[2];      // 0x2f54, the guns' models (the name is a guess)
     I3D_frame *kiss_guns[2];            // 0x2f5c, where the shots start
     I3D_frame *kiss_cartridges[2];      // 0x2f64, where the cartridges fly out
     C_car *kiss_car;                    // 0x2f6c, the car kiss_frame is linked to
@@ -641,7 +651,8 @@ public:
     std::vector<int> film_music_streams;
     // 0x2fd4, 7000 from Init: the time before the player's death fades to the menu (the name is ours)
     int death_fade_time;
-    S_scratch scratches[100];           // 0x2fd8 (the name is ours)
+#define MAX_SCRATCHES 100
+    S_scratch scratches[MAX_SCRATCHES];  // 0x2fd8 (the name is ours)
     // The scream areas (PS2's LoadScreamAreas'), the ids of those the camera is in, ORed (1 in none, which C_human
     // reads), and the time left until TickScreamAreas runs again (the names are ours)
     std::vector<S_scream_area> scream_areas;  // 0x3618
@@ -667,7 +678,7 @@ public:
     bool camera_rot_repair;             // 0x3644
     S_quat camera_rot;                  // 0x3648
     I3D_model *sheet;                   // 0x3658, 9sheet.i3d
-    I3D_frame *unknown_365c;            // 0x365c
+    I3D_frame *unknown_365c;            // 0x365c, Init clears it and Done releases it; nothing creates it
     I3D_model *money;                   // 0x3660, 9money.i3d
     // 0x3664, set by Init: the cheat KREFJEZIVOT heals the player while it is set, and clears it (CheatKey; the name
     // is ours)
@@ -708,16 +719,9 @@ public:
     // Inline in the original too, as PS2's C_mission::UnInit shows (it has it inlined): the copy C_mission::UnInit calls
     // is in Mission.cpp's range. The stacks emptied, then the members destroyed: the vectors from 0x3688 to 0x2d68 with
     // their ~vector inlined and _Destroy called (an empty ret 8), those from 0x2adc down with ~vector called, as the
-    // original. Open: the original also inlines _Destroy (nothing left of it) in 0x2ee4's, 0x2afc's and 0x2aec's. Not
-    // the element types (scalars, pointers, char's specialization, classes with destructors), padding (any amount
-    // inlines 0x2adc's ~vector first), fewer pending inline calls (20 fewer flip the first three), a struct or base
-    // class around them, nor an earlier function inlining their clear() change only those three. With the members'
-    // types of 2026-10-27 (vectors of distinct pointer types where they were vector<uint>) ours inlines it in 0x2ee4's
-    // and 0x2aec's as the original, but also in 0x2fc4's, 0x2f8c's and 0x2e60's, and calls it in 0x2afc's: the
-    // instantiations a member's type picks move the decisions. Open too: the EH state
-    // stores before some of the out-of-line ~vector calls, which the original has none of. They come and go with
-    // Mission.cpp's other functions (AddActor, DelActors and FrmActBuff_ClearAll added several), though the copy is
-    // compiled after them, at the object's end.
+    // original. Open: the original also inlines _Destroy (nothing left of it) in 0x2ee4's, 0x2afc's and 0x2aec's,
+    // and stores no EH state before the out-of-line ~vector calls; the members' types and Mission.cpp's other
+    // functions move both.
     // FUNCTION: GAME 0x547a60
     ~C_game()
     {
@@ -772,7 +776,7 @@ public:
     void CreateSignalMarkIDX();
     // PS2 name: each ACTOR_ENTITY of active_actors and inactive_actors, from the last, blocked
     // (C_entity::SedniNaPrdelASledujKino, with the second flag) or woken (VzbudSeUzSouTitulky)
-    void EntityBlock(bool block, bool unknown);
+    void EntityBlock(bool block, bool hide);
     void StopAllSounds();
     void LoadScreamAreas();
     // The weather (PS2 name: Czech for "deal with the weather")
@@ -996,8 +1000,7 @@ public:
     // and RECLOADFULL's)
     void RecPrepareHumans();
 
-    // The file's functions nothing written calls yet (stubs; PS2 names but where said, Unknown_<address> for those
-    // whose role isn't settled)
+    // The functions of game.cpp the rest of the game calls (PS2 names but where said)
     void SetHuman(C_actor *act);
     bool CheatKey(char key);
     // count small fires around pos (PS2 name), which the code at 0x4452bb calls
@@ -1189,7 +1192,7 @@ public:
         static I3DENUMRET __stdcall cbFindTaxiPoints(I3D_frame *frm, uint user);
         static I3DENUMRET __stdcall cbTelephones(I3D_frame *frm, uint user);
         static I3DENUMRET __stdcall cbScreamArea(I3D_frame *frm, uint user);
-        // Stubs: LightnessTick's and PauseAllSounds' walks (the names are ours) and the lights of a subtree (PS2 name)
+        // The walks of LightnessTick and PauseAllSounds (the names are ours) and of a subtree's lights (PS2 name)
         static void cbLightness(I3D_frame *frm, float lightness);
         static void cbLight(I3D_frame *frm, std::vector<I3D_light *> &lights);
         static void cbPauseSounds(I3D_frame *frm, std::vector<S_stop_sounds> &list);
@@ -1216,7 +1219,7 @@ public:
 // std::vector<C_game::S_sound_play,std::allocator<C_game::S_sound_play> >::erase
 
 // TEMPLATE: GAME 0x5bc900
-// ?copy@std@@YIPAUS_GameItem@@PAU2@00@Z
+// ?copy@std@@YIPAUS_driver_man@C_game@@PAU23@00@Z
 
 // The templates and compiler-generated functions after the file's last function, in the original's order (folded
 // groups: the names are those of the copies our linker keeps). The original's 0x5bc8a0 is a std::copy no type of
@@ -1244,16 +1247,16 @@ public:
 // ?erase@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEPAUS_i_show@C_game@@PAU34@0@Z
 
 // TEMPLATE: GAME 0x5bc0f0
-// ?insert@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEXPAUS_i_show@C_game@@IABU34@@Z
+// ?insert@?$vector@Uai_fight_member@@V?$allocator@Uai_fight_member@@@std@@@std@@QAEXPAUai_fight_member@@IABU3@@Z
 
 // TEMPLATE: GAME 0x5bc3f0
 // ?insert@?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAEXPAUS_RoadBlock@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x5bc700
-// ?_Ucopy@?$vector@US_frame_placement@C_game@@V?$allocator@US_frame_placement@C_game@@@std@@@std@@IAEPAUS_frame_placement@C_game@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_DEFORM_ZONE@@V?$allocator@US_DEFORM_ZONE@@@std@@@std@@IAEPAUS_DEFORM_ZONE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc740
-// ?_Ucopy@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@IAEPAUI3D_vertex@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@IAEPAUS_LIGHT@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc840
 // ?copy@std@@YIPAUS_frame_placement@C_game@@PAU23@00@Z

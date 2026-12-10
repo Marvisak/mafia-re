@@ -6,7 +6,7 @@
 // (from 0x5e2170) and question box (from 0x5e2310), the saved games (from 0x5e2400), the mission's failure (from
 // 0x5e2880), the inventory (from 0x5e2990), the items' pick-up (from 0x5e2f20), the gun shop (from 0x5e3610), the
 // loading screen (GM_LoadProgress, from 0x5e3aa0) and the garage's three menus (from 0x5e3da0), PS2's in PS2's order.
-// Written whole. The car manufacturer's menu, which the free ride opens, is g_m_race.cpp's (g_m_race.h).
+// The car manufacturer's menu, which the free ride opens, is g_m_race.cpp's (g_m_race.h).
 
 #include "ui/g_m_func.h"
 #include "ui/g_m_race.h"
@@ -26,22 +26,8 @@
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
 
-// The main menu's items, tables\menu\mainmenu.mnu, and mainmenurac.mnu with Racing (the names are ours, after their
-// texts). Decimal, as _GM_MainMenuTargets (g_menu.cpp) gives them: 9901 and the item's number.
+// The main menu's window, tables\menu\mainmenu.mnu (the items are g_menu.h's)
 #define MAINMENU_WINDOW 1               // "Main Menu:"
-#define MAINMENU_ITEM_INTRO 990101
-#define MAINMENU_ITEM_TUTORIAL 990102
-#define MAINMENU_ITEM_NEW_GAME 990103
-#define MAINMENU_ITEM_LOAD_GAME 990104
-#define MAINMENU_ITEM_FREE_RIDE 990105
-#define MAINMENU_ITEM_FREE_RIDE_EXTREME 990106
-#define MAINMENU_ITEM_RACING 990107     // mainmenurac's only
-#define MAINMENU_ITEM_MULTIPLAYER 990108 // in neither menu, though it has a camera frame and a case in OnClick
-#define MAINMENU_ITEM_CARCYCLOPEDIA 990109
-#define MAINMENU_ITEM_OPTIONS 990110
-#define MAINMENU_ITEM_CREDITS 990111
-#define MAINMENU_ITEM_CHANGE_PROFILE 990112
-#define MAINMENU_ITEM_QUIT 990113
 
 // The failure menu's items, tables\menu\gamefailed.mnu (the names are ours, after their texts)
 #define GAMEFAILED_WINDOW 0xa           // "Game Over"
@@ -78,10 +64,10 @@
 #define LOADPROGRESS_MISSION_NAME 0xc8
 #define LOADPROGRESS_TITLE 0x190        // the constructor's text
 #define LOADPROGRESS_ABORT 0x191        // under it, "press <ESC> to Abort"
-// An 'R', a text and a second bar, which OnCreate hides
-#define LOADPROGRESS_UNKNOWN_1000 1000
-#define LOADPROGRESS_UNKNOWN_2000 2000
-#define LOADPROGRESS_UNKNOWN_3000 3000
+// An 'R', a text and a second bar, which OnCreate hides (the names are guesses: debug items of the menu)
+#define LOADPROGRESS_DEBUG_LABEL 1000
+#define LOADPROGRESS_DEBUG_TEXT 2000
+#define LOADPROGRESS_DEBUG_BAR 3000
 
 // The options' items, tables\menu\optionsb.mnu (the names are ours, after their texts)
 #define OPTIONSB_WINDOW 2               // "Options:"
@@ -245,8 +231,10 @@
 #define ITEMPICKUP_LIST 0x100
 #define ITEMPICKUP_LIST_END 0x200       // OnClick's bound of the list's ids
 #define ITEMPICKUP_EXIT 0x3e9           // OnCreate's, "0. Exit"
-// How many items the menu lists at most (the name is ours)
+// How many items the menu lists at most, and how many of them are numbered for the keys DIK_1 to DIK_9 (the names are
+// ours)
 #define ITEMPICKUP_MAX_ITEMS 63
+#define ITEMPICKUP_KEYS 9
 
 // The texts of the items by their id (gameItemTable's), from the id 0's (the names are ours, after the texts): the
 // console's "... collected" ("Nothing found" for 0; the items' names, TEXT_ITEM_NAMES, have "Empty hands" for 0 and
@@ -485,10 +473,10 @@ int GM_MainMenuExit::OnClick(uint id)
     switch (id)
     {
     case EXITYESNO_NO:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     case EXITYESNO_YES:
-        MenuCloseAll((uint)-1, MAINMENU_QUIT);
+        MenuCloseAll(-1, MAINMENU_QUIT);
         break;
     }
     return 0;
@@ -501,6 +489,9 @@ struct S_load_def
     char picture[0x20];                 // 0x20, "M01.tga"
     uint name_id;                       // 0x40, of the text database ("An Offer You Can't Refuse"), 0 for none
 };
+
+// The size of the buffer tables\load.def is read into (117 entries at most; the name is ours)
+#define LOAD_DEF_SIZE 8000
 
 // PS2's is always "mainmenu", without Racing
 // FUNCTION: GAME 0x5e0670
@@ -545,13 +536,13 @@ int GM_MainMenu::OnClick(uint id)
     switch (id)
     {
     case MAINMENU_ITEM_INTRO:
-        MenuCloseAll((uint)-1, MAINMENU_INTRO);
+        MenuCloseAll(-1, MAINMENU_INTRO);
         break;
     case MAINMENU_ITEM_TUTORIAL:
-        MenuCloseAll((uint)-1, MAINMENU_TUTORIAL);
+        MenuCloseAll(-1, MAINMENU_TUTORIAL);
         break;
     case MAINMENU_ITEM_NEW_GAME:
-        MenuCloseAll((uint)-1, MAINMENU_NEW_GAME);
+        MenuCloseAll(-1, MAINMENU_NEW_GAME);
         break;
     case MAINMENU_ITEM_LOAD_GAME:
         MenuOpen(new GM_LoadGame, id);
@@ -560,25 +551,25 @@ int GM_MainMenu::OnClick(uint id)
         MenuOpen(new GM_FreeRide, id);
         break;
     case MAINMENU_ITEM_FREE_RIDE_EXTREME:
-        MenuCloseAll((uint)-1, MAINMENU_EXTREME);
+        MenuCloseAll(-1, MAINMENU_EXTREME);
         break;
     case MAINMENU_ITEM_RACING:
-        MenuCloseAll((uint)-1, MAINMENU_RACING);
+        MenuCloseAll(-1, MAINMENU_RACING);
         break;
     case MAINMENU_ITEM_MULTIPLAYER:
-        MenuCloseAll((uint)-1, MAINMENU_MULTIPLAYER);
+        MenuCloseAll(-1, MAINMENU_MULTIPLAYER);
         break;
     case MAINMENU_ITEM_CARCYCLOPEDIA:
-        MenuCloseAll((uint)-1, MAINMENU_CARCYCLOPEDIA);
+        MenuCloseAll(-1, MAINMENU_CARCYCLOPEDIA);
         break;
     case MAINMENU_ITEM_OPTIONS:
         MenuOpen(new GM_Options, id);
         break;
     case MAINMENU_ITEM_CREDITS:
-        MenuCloseAll((uint)-1, MAINMENU_CREDITS);
+        MenuCloseAll(-1, MAINMENU_CREDITS);
         break;
     case MAINMENU_ITEM_CHANGE_PROFILE:
-        MenuCloseAll((uint)-1, MAINMENU_PROFILE_CHANGE);
+        MenuCloseAll(-1, MAINMENU_PROFILE_CHANGE);
         break;
     case MAINMENU_ITEM_QUIT:
         MenuOpen(new GM_MainMenuExit, id);
@@ -630,10 +621,10 @@ int GM_GameMenuExit::OnClick(uint id)
     switch (id)
     {
     case EXITYESNO_NO:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     case EXITYESNO_YES:
-        MenuCloseAll((uint)-1, GAMEMENU_RESULT_EXIT);
+        MenuCloseAll(-1, GAMEMENU_RESULT_EXIT);
         break;
     }
     return 0;
@@ -643,7 +634,7 @@ int GM_GameMenuExit::OnClick(uint id)
 int GM_GameMenu::OnKey(uchar key, uint)
 {
     if (key == DIK_ESCAPE)
-        MenuCloseAll((uint)-1, GAMEMENU_RESULT_RESUME);
+        MenuCloseAll(-1, GAMEMENU_RESULT_RESUME);
     return 0;
 }
 
@@ -662,7 +653,7 @@ int GM_GameMenu::OnClick(uint id)
         MenuOpen(new GM_Options, id);
         break;
     case GAMEMENU_RESUME:
-        MenuCloseAll((uint)-1, GAMEMENU_RESULT_RESUME);
+        MenuCloseAll(-1, GAMEMENU_RESULT_RESUME);
         break;
     }
     return 0;
@@ -693,7 +684,7 @@ int GM_Options::OnClick(uint id)
         MenuOpen(new GM_OptionsAudioVideo, id);
         break;
     case OPTIONSB_BACK:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     }
     return 0;
@@ -718,16 +709,16 @@ int GM_OptionsAudioVideo::OnCreate()
     SetFloat(OPTIONSA_SPEECH, mafiaLoadSave.settings.speech_volume);
     SetFloat(OPTIONSA_GAMMA, mafiaLoadSave.settings.gamma);
     SetFloat(OPTIONSA_BLOOD, mafiaLoadSave.settings.blood_level);
-    SetFloat(OPTIONSA_LEVEL_OF_DETAIL, (act_mission->options.level_of_detail - .4f) / 1.6f);
-    SetFloat(OPTIONSA_DRAW_DISTANCE, (act_mission->options.draw_distance - .3f) / .7f);
+    SetFloat(OPTIONSA_LEVEL_OF_DETAIL, (act_mission->GetOptions().GetLevelOfDetail() - LOD_MIN) / LOD_RANGE);
+    SetFloat(OPTIONSA_DRAW_DISTANCE, (act_mission->GetOptions().GetDrawDistance() - DRAW_DISTANCE_MIN) / DRAW_DISTANCE_RANGE);
     SetRangeDword(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW, TEXT_QUALITY_HIGH);
-    SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + act_mission->options.game_effects);
+    SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + act_mission->GetOptions().game_effects);
     SetRangeDword(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW, TEXT_QUALITY_HIGH);
-    SetTextID(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW + act_mission->options.game_sounds);
+    SetTextID(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW + act_mission->GetOptions().game_sounds);
     SetRangeDword(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW, TEXT_SHADOWS_HIGHEST);
-    SetTextID(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW + act_mission->options.GetShadows());
+    SetTextID(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW + act_mission->GetOptions().GetShadows());
     SetRangeDword(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW, TEXT_QUALITY_HIGH);
-    SetTextID(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW + act_mission->options.particles);
+    SetTextID(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW + act_mission->GetOptions().GetParticles());
     ActivateByID(OPTIONSA_BACK);
     return 0;
 }
@@ -770,76 +761,76 @@ int GM_OptionsAudioVideo::OnClick(uint id)
         SetFloat(OPTIONSA_SPEECH, mafiaLoadSave.settings.speech_volume);
         SetFloat(OPTIONSA_GAMMA, mafiaLoadSave.settings.gamma);
         SetFloat(OPTIONSA_BLOOD, mafiaLoadSave.settings.blood_level);
-        act_mission->GetOptions().SetGameEffects(2);
-        SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + 2);
-        act_mission->GetOptions().SetGameSounds(2);
-        SetTextID(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW + 2);
-        act_mission->GetOptions().SetShadows(5);
-        SetTextID(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW + 5);
-        act_mission->GetOptions().SetParticles(2);
-        SetTextID(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW + 2);
+        act_mission->GetOptions().SetGameEffects(OPTION_HIGH);
+        SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + OPTION_HIGH);
+        act_mission->GetOptions().SetGameSounds(OPTION_HIGH);
+        SetTextID(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW + OPTION_HIGH);
+        act_mission->GetOptions().SetShadows(SHADOWS_HIGHEST);
+        SetTextID(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW + SHADOWS_HIGHEST);
+        act_mission->GetOptions().SetParticles(OPTION_HIGH);
+        SetTextID(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW + OPTION_HIGH);
         SetFloat(OPTIONSA_LEVEL_OF_DETAIL, 1.0f);
-        act_mission->GetOptions().SetLevelOfDetail(GetFloat(OPTIONSA_LEVEL_OF_DETAIL) * 1.6f + .4f);
+        act_mission->GetOptions().SetLevelOfDetail(GetFloat(OPTIONSA_LEVEL_OF_DETAIL) * LOD_RANGE + LOD_MIN);
         SetFloat(OPTIONSA_DRAW_DISTANCE, 1.0f);
-        act_mission->GetOptions().SetDrawDistance(GetFloat(OPTIONSA_DRAW_DISTANCE) * .7f + .3f);
+        act_mission->GetOptions().SetDrawDistance(GetFloat(OPTIONSA_DRAW_DISTANCE) * DRAW_DISTANCE_RANGE + DRAW_DISTANCE_MIN);
         mafiaLoadSave.Refresh(REFRESH_ALL);
         act_mission->UpdateSettings();
-        act_mission->game->UpdateControls();
+        act_mission->GetGame()->UpdateControls();
         break;
     case OPTIONSA_BACK:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     case OPTIONSA_LOW:
-        act_mission->GetOptions().SetGameEffects(0);
-        SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + 0);
-        act_mission->GetOptions().SetGameSounds(0);
-        SetTextID(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW + 0);
-        act_mission->GetOptions().SetShadows(0);
-        SetTextID(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW + 0);
-        act_mission->GetOptions().SetParticles(0);
-        SetTextID(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW + 0);
+        act_mission->GetOptions().SetGameEffects(OPTION_LOW);
+        SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + OPTION_LOW);
+        act_mission->GetOptions().SetGameSounds(OPTION_LOW);
+        SetTextID(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW + OPTION_LOW);
+        act_mission->GetOptions().SetShadows(SHADOWS_VERY_LOW);
+        SetTextID(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW + SHADOWS_VERY_LOW);
+        act_mission->GetOptions().SetParticles(OPTION_LOW);
+        SetTextID(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW + OPTION_LOW);
         SetFloat(OPTIONSA_LEVEL_OF_DETAIL, 0.0f);
-        act_mission->GetOptions().SetLevelOfDetail(GetFloat(OPTIONSA_LEVEL_OF_DETAIL) * 1.6f + .4f);
+        act_mission->GetOptions().SetLevelOfDetail(GetFloat(OPTIONSA_LEVEL_OF_DETAIL) * LOD_RANGE + LOD_MIN);
         SetFloat(OPTIONSA_DRAW_DISTANCE, 0.0f);
-        act_mission->GetOptions().SetDrawDistance(GetFloat(OPTIONSA_DRAW_DISTANCE) * .7f + .3f);
+        act_mission->GetOptions().SetDrawDistance(GetFloat(OPTIONSA_DRAW_DISTANCE) * DRAW_DISTANCE_RANGE + DRAW_DISTANCE_MIN);
         act_mission->UpdateSettings();
         break;
     case OPTIONSA_MEDIUM:
-        act_mission->GetOptions().SetGameEffects(1);
-        SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + 1);
-        act_mission->GetOptions().SetGameSounds(1);
-        SetTextID(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW + 1);
-        act_mission->GetOptions().SetShadows(2);
-        SetTextID(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW + 2);
-        act_mission->GetOptions().SetParticles(1);
-        SetTextID(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW + 1);
+        act_mission->GetOptions().SetGameEffects(OPTION_MEDIUM);
+        SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + OPTION_MEDIUM);
+        act_mission->GetOptions().SetGameSounds(OPTION_MEDIUM);
+        SetTextID(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW + OPTION_MEDIUM);
+        act_mission->GetOptions().SetShadows(SHADOWS_MEDIUM);
+        SetTextID(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW + SHADOWS_MEDIUM);
+        act_mission->GetOptions().SetParticles(OPTION_MEDIUM);
+        SetTextID(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW + OPTION_MEDIUM);
         SetFloat(OPTIONSA_LEVEL_OF_DETAIL, .5f);
-        act_mission->GetOptions().SetLevelOfDetail(GetFloat(OPTIONSA_LEVEL_OF_DETAIL) * 1.6f + .4f);
+        act_mission->GetOptions().SetLevelOfDetail(GetFloat(OPTIONSA_LEVEL_OF_DETAIL) * LOD_RANGE + LOD_MIN);
         SetFloat(OPTIONSA_DRAW_DISTANCE, .5f);
-        act_mission->GetOptions().SetDrawDistance(GetFloat(OPTIONSA_DRAW_DISTANCE) * .7f + .3f);
+        act_mission->GetOptions().SetDrawDistance(GetFloat(OPTIONSA_DRAW_DISTANCE) * DRAW_DISTANCE_RANGE + DRAW_DISTANCE_MIN);
         act_mission->UpdateSettings();
         break;
     case OPTIONSA_HIGH:
-        act_mission->GetOptions().SetGameEffects(2);
-        SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + 2);
-        act_mission->GetOptions().SetGameSounds(2);
-        SetTextID(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW + 2);
-        act_mission->GetOptions().SetShadows(5);
-        SetTextID(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW + 5);
-        act_mission->GetOptions().SetParticles(2);
-        SetTextID(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW + 2);
+        act_mission->GetOptions().SetGameEffects(OPTION_HIGH);
+        SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + OPTION_HIGH);
+        act_mission->GetOptions().SetGameSounds(OPTION_HIGH);
+        SetTextID(OPTIONSA_GAME_SOUNDS, TEXT_QUALITY_LOW + OPTION_HIGH);
+        act_mission->GetOptions().SetShadows(SHADOWS_HIGHEST);
+        SetTextID(OPTIONSA_SHADOWS, TEXT_SHADOWS_VERY_LOW + SHADOWS_HIGHEST);
+        act_mission->GetOptions().SetParticles(OPTION_HIGH);
+        SetTextID(OPTIONSA_PARTICLES, TEXT_QUALITY_LOW + OPTION_HIGH);
         SetFloat(OPTIONSA_LEVEL_OF_DETAIL, 1.0f);
-        act_mission->GetOptions().SetLevelOfDetail(GetFloat(OPTIONSA_LEVEL_OF_DETAIL) * 1.6f + .4f);
+        act_mission->GetOptions().SetLevelOfDetail(GetFloat(OPTIONSA_LEVEL_OF_DETAIL) * LOD_RANGE + LOD_MIN);
         SetFloat(OPTIONSA_DRAW_DISTANCE, 1.0f);
-        act_mission->GetOptions().SetDrawDistance(GetFloat(OPTIONSA_DRAW_DISTANCE) * .7f + .3f);
+        act_mission->GetOptions().SetDrawDistance(GetFloat(OPTIONSA_DRAW_DISTANCE) * DRAW_DISTANCE_RANGE + DRAW_DISTANCE_MIN);
         act_mission->UpdateSettings();
         break;
     case OPTIONSA_LEVEL_OF_DETAIL:
-        act_mission->GetOptions().SetLevelOfDetail(GetFloat(id) * 1.6f + .4f);
+        act_mission->GetOptions().SetLevelOfDetail(GetFloat(id) * LOD_RANGE + LOD_MIN);
         act_mission->UpdateSettings();
         break;
     case OPTIONSA_DRAW_DISTANCE:
-        act_mission->GetOptions().SetDrawDistance(GetFloat(id) * .7f + .3f);
+        act_mission->GetOptions().SetDrawDistance(GetFloat(id) * DRAW_DISTANCE_RANGE + DRAW_DISTANCE_MIN);
         act_mission->UpdateSettings();
         break;
     case OPTIONSA_BLOOD:
@@ -961,12 +952,12 @@ int GM_OptionsControls::OnClick(uint id)
         OnCreate();
         mafiaLoadSave.ApplyControls();
         mafiaLoadSave.Refresh(REFRESH_ALL);
-        act_mission->game->UpdateControls();
+        act_mission->GetGame()->UpdateControls();
         ForceUpdate();
         ActivateByID(id);
         break;
     case OPTIONSC_BACK:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     case OPTIONSC_STEERING_LINEARITY:
         mafiaLoadSave.settings.steering_linearity = GetFloat(id);
@@ -1058,7 +1049,7 @@ int GM_FreeRide::OnCloseChild(GM_Menu *child, uint id, uint code)
 {
     if (id == FREERIDE_TRACK)
     {
-        if (code != (uint)-1)
+        if (code != -1)
         {
             track = code;
             switch (code)
@@ -1091,7 +1082,7 @@ int GM_FreeRide::OnCloseChild(GM_Menu *child, uint id, uint code)
             SetDisabled(FREERIDE_BACK, true);
         }
     }
-    else if (id == FREERIDE_CAR && code != (uint)-1)
+    else if (id == FREERIDE_CAR && code != -1)
     {
         if ((car & CAR_INDEX_MASK) > 0 && (car & CAR_INDEX_MASK) < mafiaCarDatabase.num_cars)
             SetText(FREERIDE_CAR, (uchar *)mafiaCarDatabase.GetCarName(car));
@@ -1116,7 +1107,7 @@ int GM_FreeRide::OnClick(uint id)
         MenuOpen(new GM_SelectCarManufacturer(&car, mafiaLoadSave.RaceCarsGetEnabled()), id);
         break;
     case FREERIDE_BACK:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     case FREERIDE_OK:
         {
@@ -1136,7 +1127,7 @@ int GM_FreeRide::OnClick(uint id)
             else
             {
                 mafiaLoadSave.FreerideStoreB(1);
-                MenuCloseAll((uint)-1, MAINMENU_FREEITALY);
+                MenuCloseAll(-1, MAINMENU_FREEITALY);
             }
         }
         break;
@@ -1210,7 +1201,7 @@ int GM_FreeRideTrack::OnClick(uint id)
     switch (id)
     {
     case FREERIDETRACK_BACK:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     case FREERIDETRACK_CITY_SMALL:
         MenuClose(MAINMENU_FREEITALY);
@@ -1253,7 +1244,7 @@ int GM_FreeRideStart::OnClick(uint id)
     switch (id)
     {
     case FREERIDESTART_BACK:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     case FREERIDESTART_LOCATIONS + 1:
     case FREERIDESTART_LOCATIONS + 2:
@@ -1263,7 +1254,7 @@ int GM_FreeRideStart::OnClick(uint id)
     case FREERIDESTART_LOCATIONS + 6:
     case FREERIDESTART_LOCATIONS + 7:
         mafiaLoadSave.FreerideStoreB(id - FREERIDESTART_LOCATIONS);
-        MenuCloseAll((uint)-1, track);
+        MenuCloseAll(-1, track);
         break;
     }
     return 0;
@@ -1327,7 +1318,7 @@ int GM_SimpleMessage::OnCreate()
 int GM_SimpleMessage::OnKey(uchar key, uint)
 {
     if (key == DIK_ESCAPE || key == DIK_RETURN)
-        MenuCloseAll((uint)-1, (uint)-1);
+        MenuCloseAll(-1, -1);
     return 0;
 }
 
@@ -1335,7 +1326,7 @@ int GM_SimpleMessage::OnKey(uchar key, uint)
 int GM_SimpleMessage::OnClick(uint id)
 {
     if (id)
-        MenuCloseAll((uint)-1, (uint)-1);
+        MenuCloseAll(-1, -1);
     return 0;
 }
 
@@ -1390,7 +1381,7 @@ int GM_MessageBox::OnCreate()
 int GM_MessageBox::OnKey(uchar key, uint)
 {
     if (key == DIK_ESCAPE || key == DIK_RETURN)
-        MenuCloseAll((uint)-1, (uint)-1);
+        MenuCloseAll(-1, -1);
     return 0;
 }
 
@@ -1398,7 +1389,7 @@ int GM_MessageBox::OnKey(uchar key, uint)
 int GM_MessageBox::OnClick(uint id)
 {
     if (id)
-        MenuCloseAll((uint)-1, (uint)-1);
+        MenuCloseAll(-1, -1);
     return 0;
 }
 
@@ -1431,9 +1422,9 @@ int GM_QuestionBox::OnKey(uchar key, uint)
     if (key == DIK_ESCAPE)
     {
         if (open_id)
-            MenuClose((uint)-1);
+            MenuClose(-1);
         else
-            MenuCloseAll((uint)-1, QUESTIONBOX_RESULT_NO);
+            MenuCloseAll(-1, QUESTIONBOX_RESULT_NO);
     }
     return 0;
 }
@@ -1522,7 +1513,7 @@ int GM_LoadGame::OnKey(uchar key, uint)
     switch (key)
     {
     case DIK_ESCAPE:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     case DIK_NEXT:
         if (active && active->id >= LOADGAME_ITEM && active->id < LOADGAME_ITEM_END)
@@ -1586,7 +1577,7 @@ int GM_LoadGame::OnClick(uint id)
     if (id >= LOADGAME_ITEM && id < LOADGAME_ITEM_END)
     {
         mafiaLoadSave.SaveGameSelect(count - (id - LOADGAME_ITEM) - 1);
-        MenuCloseAll((uint)-1, MAINMENU_LOAD_GAME);
+        MenuCloseAll(-1, MAINMENU_LOAD_GAME);
     }
     return 0;
 }
@@ -1628,10 +1619,10 @@ int GM_GameFailed::OnClick(uint id)
     switch (id)
     {
     case GAMEFAILED_EXIT:
-        MenuCloseAll((uint)-1, GAMEFAILED_RESULT_EXIT);
+        MenuCloseAll(-1, GAMEFAILED_RESULT_EXIT);
         break;
     case GAMEFAILED_RETRY:
-        MenuCloseAll((uint)-1, GAMEFAILED_RESULT_RETRY);
+        MenuCloseAll(-1, GAMEFAILED_RESULT_RETRY);
         break;
     }
     return 0;
@@ -1758,7 +1749,7 @@ int GM_Inventory::OnCloseChild(GM_Menu *child, uint id, uint code)
         item.ammo_loaded = def.ammo_max;
         item.ammo_spare = def.spare_max - item.ammo_loaded;
         inventory->Insert(&item, false);
-        MenuClose((uint)-1);
+        MenuClose(-1);
     }
     return 0;
 }
@@ -1785,27 +1776,27 @@ int GM_Inventory::OnKey(uchar key, uint)
                 {
                 case 0:
                     inventory->Remove(&inventory->right_hand, dropped);
-                    MenuCloseAll((uint)-1, (uint)-1);
+                    MenuCloseAll(-1, -1);
                     break;
                 case INVENTORYMENU_COAT - INVENTORYMENU_HAND:
                     inventory->Remove(&inventory->big_weapon, dropped);
-                    MenuCloseAll((uint)-1, (uint)-1);
+                    MenuCloseAll(-1, -1);
                     break;
                 default:
                     inventory->Remove(&inventory->pockets[active->id - INVENTORYMENU_POCKET], dropped);
-                    MenuCloseAll((uint)-1, (uint)-1);
+                    MenuCloseAll(-1, -1);
                 }
             }
             if (active->id >= INVENTORYMENU_ITEM && active->id < INVENTORYMENU_ITEMS_END)
             {
                 inventory->Remove(&inventory->items[active->id - INVENTORYMENU_ITEM], dropped);
-                MenuCloseAll((uint)-1, (uint)-1);
+                MenuCloseAll(-1, -1);
             }
         }
         break;
     case DIK_ESCAPE:
     case DIK_I:
-        MenuCloseAll((uint)-1, (uint)-1);
+        MenuCloseAll(-1, -1);
         break;
     }
     return 0;
@@ -1833,12 +1824,12 @@ int GM_Inventory::OnClick(uint id)
             default:
                 inventory->Select(id - INVENTORYMENU_POCKET, INVENTORY_POCKET, dropped);
             }
-            MenuCloseAll((uint)-1, (uint)-1);
+            MenuCloseAll(-1, -1);
         }
         if (id >= INVENTORYMENU_ITEM && id < INVENTORYMENU_ITEMS_END)
         {
             inventory->Select(id - INVENTORYMENU_ITEM, INVENTORY_ITEM, dropped);
-            MenuCloseAll((uint)-1, (uint)-1);
+            MenuCloseAll(-1, -1);
         }
     }
     return 0;
@@ -1866,10 +1857,10 @@ int GM_ItemPickUp::OnCreate()
             for (S_GameItem **it = list.begin(); it < list.end(); it++)
                 menu_items.push_back(*it);
         }
-    if (menu_items.size() == 1 && !(bool)(act_mission->game->cheats & GAMEF_NO_AUTO_PICKUP))
+    if (menu_items.size() == 1 && !(bool)(act_mission->GetGame()->cheats & GAMEF_NO_AUTO_PICKUP))
     {
         if (menu_items[0]->id == PICKUP_TEXT)
-            MenuCloseAll((uint)-1, PICKUP_ITEM_FIRST);
+            MenuCloseAll(-1, PICKUP_ITEM_FIRST);
         else
         {
             if (inventory->InsertNew(menu_items[0], dropped))
@@ -1882,7 +1873,7 @@ int GM_ItemPickUp::OnCreate()
                 mafiaIndicators.ConsoleAddTextByID(TEXT_ITEM_COLLECTED + menu_items[0]->id, 0xffffff);
                 PickUp(0, true);
             }
-            MenuCloseAll((uint)-1, PICKUP_TAKE);
+            MenuCloseAll(-1, PICKUP_TAKE);
         }
     }
     if (menu_items.size())
@@ -1903,7 +1894,7 @@ int GM_ItemPickUp::OnCreate()
             PridejComponentPod(id, id + 1, ITEMPICKUP_WINDOW, 0, 0, 0);
             id++;
             item_id = (*it)->id;
-            if (count < 9)
+            if (count < ITEMPICKUP_KEYS)
             {
                 if (item_id == PICKUP_TEXT)
                     sprintf(text, "%d. %s", (count + 1) % 10, textDatabase.GetText((*it)->ammo_loaded));
@@ -1930,7 +1921,7 @@ int GM_ItemPickUp::OnCreate()
     else
     {
         SetDisabled(ITEMPICKUP_LIST, false);
-        MenuCloseAll((uint)-1, PICKUP_EXIT);
+        MenuCloseAll(-1, PICKUP_EXIT);
     }
     UtilCenterV(ITEMPICKUP_WINDOW);
     return 0;
@@ -1945,43 +1936,43 @@ int GM_ItemPickUp::OnKey(uchar key, uint)
     {
     case DIK_1:
         if (FindComponentByID(ITEMPICKUP_LIST))
-            MenuCloseAll((uint)-1, PICKUP_ITEM_FIRST);
+            MenuCloseAll(-1, PICKUP_ITEM_FIRST);
         break;
     case DIK_2:
         if (FindComponentByID(ITEMPICKUP_LIST + 1))
-            MenuCloseAll((uint)-1, PICKUP_ITEM_FIRST + 1);
+            MenuCloseAll(-1, PICKUP_ITEM_FIRST + 1);
         break;
     case DIK_3:
         if (FindComponentByID(ITEMPICKUP_LIST + 2))
-            MenuCloseAll((uint)-1, PICKUP_ITEM_FIRST + 2);
+            MenuCloseAll(-1, PICKUP_ITEM_FIRST + 2);
         break;
     case DIK_4:
         if (FindComponentByID(ITEMPICKUP_LIST + 3))
-            MenuCloseAll((uint)-1, PICKUP_ITEM_FIRST + 3);
+            MenuCloseAll(-1, PICKUP_ITEM_FIRST + 3);
         break;
     case DIK_5:
         if (FindComponentByID(ITEMPICKUP_LIST + 4))
-            MenuCloseAll((uint)-1, PICKUP_ITEM_FIRST + 4);
+            MenuCloseAll(-1, PICKUP_ITEM_FIRST + 4);
         break;
     case DIK_6:
         if (FindComponentByID(ITEMPICKUP_LIST + 5))
-            MenuCloseAll((uint)-1, PICKUP_ITEM_FIRST + 5);
+            MenuCloseAll(-1, PICKUP_ITEM_FIRST + 5);
         break;
     case DIK_7:
         if (FindComponentByID(ITEMPICKUP_LIST + 6))
-            MenuCloseAll((uint)-1, PICKUP_ITEM_FIRST + 6);
+            MenuCloseAll(-1, PICKUP_ITEM_FIRST + 6);
         break;
     case DIK_8:
         if (FindComponentByID(ITEMPICKUP_LIST + 7))
-            MenuCloseAll((uint)-1, PICKUP_ITEM_FIRST + 7);
+            MenuCloseAll(-1, PICKUP_ITEM_FIRST + 7);
         break;
     case DIK_9:
         if (FindComponentByID(ITEMPICKUP_LIST + 8))
-            MenuCloseAll((uint)-1, PICKUP_ITEM_FIRST + 8);
+            MenuCloseAll(-1, PICKUP_ITEM_FIRST + 8);
         break;
     case DIK_ESCAPE:
     case DIK_0:
-        MenuCloseAll((uint)-1, PICKUP_EXIT);
+        MenuCloseAll(-1, PICKUP_EXIT);
         break;
     }
     return 0;
@@ -1996,13 +1987,13 @@ int GM_ItemPickUp::OnClick(uint id)
     switch (id)
     {
     case ITEMPICKUP_EXIT:
-        MenuCloseAll((uint)-1, PICKUP_EXIT);
+        MenuCloseAll(-1, PICKUP_EXIT);
         return 1;
     }
     if (id >= ITEMPICKUP_LIST && id < ITEMPICKUP_LIST_END)
     {
         if (menu_items[id - ITEMPICKUP_LIST]->id == PICKUP_TEXT)
-            MenuCloseAll((uint)-1, id - ITEMPICKUP_LIST + PICKUP_ITEM_FIRST);
+            MenuCloseAll(-1, id - ITEMPICKUP_LIST + PICKUP_ITEM_FIRST);
         else
         {
             if (inventory->InsertNew(menu_items[id - ITEMPICKUP_LIST], dropped))
@@ -2017,7 +2008,7 @@ int GM_ItemPickUp::OnClick(uint id)
                     0xffffff);
                 PickUp(id - ITEMPICKUP_LIST, true);
             }
-            MenuCloseAll((uint)-1, PICKUP_TAKE);
+            MenuCloseAll(-1, PICKUP_TAKE);
         }
     }
     return 0;
@@ -2084,7 +2075,7 @@ int GM_GunShop::OnClick(uint id)
     case 0:
         break;
     case GUNSHOP_EXIT:
-        MenuCloseAll((uint)-1, (uint)-1);
+        MenuCloseAll(-1, -1);
         break;
     default:
         if (id >= GUNSHOP_HAND && id < GUNSHOP_PLACES_END)
@@ -2175,8 +2166,7 @@ void GM_GunShop::RefreshInventory()
     }
 }
 
-// The menus' scale, relative to 800x600 (the HUD's screen of Parhelia's two or three): the constants are quotients, the
-// reciprocals of the sizes
+// The menus' scale, relative to 800x600 (the HUD's screen of Parhelia's two or three)
 // FUNCTION: GAME 0x5e3aa0
 GM_LoadProgress::GM_LoadProgress(uint title, float mission_part, uchar *mission_name) :
     mission_part(mission_part),
@@ -2186,15 +2176,15 @@ GM_LoadProgress::GM_LoadProgress(uint title, float mission_part, uchar *mission_
     switch (parheliaIndex)
     {
     case PARHELIA_DUAL:
-        menuScreenScale.x = igraph->Scrn_sx() * (1.0f / 1600);
+        menuScreenScale.x = igraph->Scrn_sx() / 1600.0f;
         break;
     case PARHELIA_TRIPLE:
-        menuScreenScale.x = igraph->Scrn_sx() * (1.0f / 2400);
+        menuScreenScale.x = igraph->Scrn_sx() / 2400.0f;
         break;
     default:
-        menuScreenScale.x = igraph->Scrn_sx() * (1.0f / 800);
+        menuScreenScale.x = igraph->Scrn_sx() / 800.0f;
     }
-    menuScreenScale.y = igraph->Scrn_sy() * (1.0f / 600);
+    menuScreenScale.y = igraph->Scrn_sy() / 600.0f;
 }
 
 // FUNCTION: GAME 0x5e3b80
@@ -2206,8 +2196,7 @@ const char *GM_LoadProgress::OnBeforeCreate()
 
 // PS2's loads the menus' resources, takes act_mission's name into the screen (without its folders), copies the entry's
 // picture into the screen, has pictures and texts of its own for three missions, and shows the hidden items. Open: the
-// original loads this (mov ecx, esi) for the mission name's SetTextID before it pushes the id, ours after; neither a reference
-// or local for the entry, an inline helper, other types nor other declarations moved it.
+// original loads this (mov ecx, esi) for the mission name's SetTextID before it pushes the id, ours after.
 // FUNCTION: GAME 0x5e3b90
 int GM_LoadProgress::OnCreate()
 {
@@ -2220,17 +2209,17 @@ int GM_LoadProgress::OnCreate()
     SetString(LOADPROGRESS_SIDE, (uchar *)"loadbok.tga");
     // STRING: GAME 0x638378
     SetString(LOADPROGRESS_LOGO, (uchar *)"mafia.tga");
-    S_load_def *defs = (S_load_def *)new char[8000];
+    S_load_def *defs = (S_load_def *)new char[LOAD_DEF_SIZE];
     // STRING: GAME 0x638368
     int file = dtaOpen("tables\\load.def", false);
     if (file >= 0)
     {
-        int read = dtaRead(file, defs, 8000);
+        int read = dtaRead(file, defs, LOAD_DEF_SIZE);
         if (read > 0)
         {
             int count = read / sizeof(S_load_def);
             for (int i = 0; i < count; i++)
-                if (!_stricmp(defs[i].mission, mission_name ? (char *)mission_name : act_mission->mission_name))
+                if (!_stricmp(defs[i].mission, mission_name ? (char *)mission_name : act_mission->GetMissionName()))
                 {
                     SetString(LOADPROGRESS_MISSION_PICTURE, (uchar *)defs[i].picture);
                     if (defs[i].name_id)
@@ -2241,9 +2230,9 @@ int GM_LoadProgress::OnCreate()
         dtaClose(file);
     }
     delete[] (char *)defs;
-    SetHidden(LOADPROGRESS_UNKNOWN_1000, false);
-    SetHidden(LOADPROGRESS_UNKNOWN_2000, false);
-    SetHidden(LOADPROGRESS_UNKNOWN_3000, false);
+    SetHidden(LOADPROGRESS_DEBUG_LABEL, false);
+    SetHidden(LOADPROGRESS_DEBUG_TEXT, false);
+    SetHidden(LOADPROGRESS_DEBUG_BAR, false);
     return 0;
 }
 
@@ -2259,7 +2248,7 @@ int GM_LoadProgress::OnTick(uint time)
 int GM_LoadProgress::OnKey(uchar key, uint)
 {
     if (key == DIK_ESCAPE)
-        MenuCloseAll((uint)-1, LOADPROGRESS_RESULT_ABORT);
+        MenuCloseAll(-1, LOADPROGRESS_RESULT_ABORT);
     return 0;
 }
 
@@ -2319,7 +2308,7 @@ int GM_GarageEndOfMission::OnCreate()
             component->id = GARAGEENDOFMISSION_CAR + j;
         uint car = (*items)[j].car;
         if (!car && (*items)[j].actor)
-            car = mafiaCarDatabase.GetIdxByModel((*items)[j].actor->model_name);
+            car = mafiaCarDatabase.GetIdxByModel((*items)[j].actor->GetModelName());
         char text[256];
         strcpy(text, mafiaCarDatabase.GetCarName(car));
         strcat(text, " ");
@@ -2359,7 +2348,7 @@ int GM_GarageEndOfMission::OnClick(uint id)
     if (id >= GARAGEENDOFMISSION_CAR && id < GARAGEENDOFMISSION_CAR_END)
     {
         discard->push_back(id - GARAGEENDOFMISSION_CAR);
-        MenuCloseAll((uint)-1, GARAGEENDOFMISSION_DONE);
+        MenuCloseAll(-1, GARAGEENDOFMISSION_DONE);
     }
     return 0;
 }
@@ -2428,7 +2417,7 @@ int GM_GarageManager::OnKey(uchar key, uint)
     switch (key)
     {
     case DIK_ESCAPE:
-        MenuCloseAll((uint)-1, GARAGEMANAGER_DONE);
+        MenuCloseAll(-1, GARAGEMANAGER_DONE);
         break;
     }
     return 0;
@@ -2439,12 +2428,12 @@ int GM_GarageManager::OnKey(uchar key, uint)
 // FUNCTION: GAME 0x5e4470
 int GM_GarageManager::OnClick(uint id)
 {
-    if (!id)
-        return 0;
     switch (id)
     {
+    case 0:
+        break;
     case GARAGEMANAGER_CLOSE:
-        MenuCloseAll((uint)-1, GARAGEMANAGER_DONE);
+        MenuCloseAll(-1, GARAGEMANAGER_DONE);
         break;
     default:
         if (id >= GARAGEMANAGER_CAR && id < GARAGEMANAGER_CAR_END)
@@ -2461,7 +2450,7 @@ int GM_GarageManager::OnClick(uint id)
                 destroy->push_back(id - GARAGEMANAGER_CAR);
             if (active)
                 *active = id;
-            MenuCloseAll((uint)-1, GARAGEMANAGER_AGAIN);
+            MenuCloseAll(-1, GARAGEMANAGER_AGAIN);
         }
     }
     return 0;
@@ -2520,7 +2509,7 @@ int GM_GarageSummary::OnCreate()
 // FUNCTION: GAME 0x5e48b0
 int GM_GarageSummary::OnKey(uchar key, uint)
 {
-    MenuClose((uint)-1);
+    MenuClose(-1);
     return 0;
 }
 

@@ -366,7 +366,7 @@ void InternMissionInit()
         {
             ((C_human *)NewMissionActors[i])->inventory = inventory;
             ((C_human *)NewMissionActors[i])->ChangeWeaponModel();
-            if (!act_mission->GetGame()->player)
+            if (!act_mission->GetGame()->GetPlayer())
                 ((C_player *)NewMissionActors[i])->AddAlphaObject(((C_human *)NewMissionActors[i])->weapon_model);
             break;
         }
@@ -374,7 +374,7 @@ void InternMissionInit()
 
     // At the entry
     I3D_frame *entry = act_mission->GetScene()->GetPrimarySector()->FindChildFrame(NewMission_ENTRY, ENUMF_ALL);
-    std::vector<C_actor *> &active_actors = act_mission->GetGame()->active_actors;
+    std::vector<C_actor *> &active_actors = act_mission->GetGame()->GetActiveActors();
     if (NewMissionActors[0] && NewMissionActors[0]->frame)
     {
         NewMissionActors[0]->frame->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
@@ -507,7 +507,10 @@ void InternMissionInit()
     memset(NewMissionActors, 0, sizeof(NewMissionActors));
 }
 
-// The FPU's control word (PC only, the name is ours)
+// The FPU's control word the frame ends with: all exceptions masked, 24-bit precision, round to nearest
+#define FPU_CONTROL_SINGLE 0x3f
+
+// Loads the FPU's control word (PC only, the name is ours)
 static inline void SetFPUControl(ushort control)
 {
     __asm fldcw control
@@ -526,7 +529,7 @@ static inline void SetFPUControl(ushort control)
 void GameLoopSingle()
 {
     igraph->NullTimer();
-    while (act_mission->game->IsInitialized())
+    while (act_mission->GetGame()->IsInitialized())
     {
         igraph->ProcessWinMessages();
         igraph->UpdateMouseData();
@@ -586,16 +589,16 @@ void GameLoopSingle()
         }
         if (act_mission->game->mission_end)
         {
-            if (act_mission->game->mission_end == 1)
+            if (act_mission->game->mission_end == MISSION_END_EXIT)
                 return;
-            if (act_mission->game->mission_end == 3)
+            if (act_mission->game->mission_end == MISSION_END_RETRY)
             {
                 act_mission->ResetMissionNumbers();
                 mafiaLoadSave.SaveGameLoad();
             }
         }
         mafiaIndicators.Tick(time);
-        act_mission->scene->Render();
+        act_mission->GetScene()->Render();
         if (act_mission->PresentFrame())
             igraph->Present();
         if (silver_screen.active)
@@ -605,7 +608,7 @@ void GameLoopSingle()
             ActiveNewMission = false;
             InternMissionInit();
         }
-        SetFPUControl(0x3f);
+        SetFPUControl(FPU_CONTROL_SINGLE);
     }
 }
 
@@ -930,7 +933,7 @@ int main(HINSTANCE hInstance)
     setting.game_effects = act_mission->options.game_effects;
     setting.game_sounds = act_mission->options.game_sounds;
     setting.shadows = act_mission->options.GetShadows();
-    setting.particles = act_mission->options.particles;
+    setting.particles = act_mission->options.GetParticles();
     SaveSettings(setting);
     CloseSystem();
 end:
@@ -943,9 +946,7 @@ end:
 // up; main reads it also after a failure, when it isn't set.
 // The version check and the language are blocks of their own: the language's buffer shares the version's stack slots.
 // Open: from the fatal store on, the code generator's registers are one step on in the rotation from the original's
-// (edx and cl for its ecx and al), and so are those of the version check's failure, which VC6 generates last. A
-// temporary of ours the original doesn't have, most likely in the language's block: initializing the buffer with {0}
-// moves it the other way.
+// (edx and cl for its ecx and al), and so are those of the version check's failure, which VC6 generates last.
 // FUNCTION: GAME 0x5bf5a0
 static bool InitSystem(void *hinstance, bool &fatal)
 {
@@ -1006,14 +1007,14 @@ static bool InitSystem(void *hinstance, bool &fatal)
         int file = dtaOpen("tables\\version.txt", false);
         if (file != DTA_INVALID_HANDLE)
         {
-            dtaRead(file, version, 2);
+            dtaRead(file, version, sizeof(version));
             dtaClose(file);
         }
         // STRING: GAME 0x637c94
         file = dtaOpen("patch\\version.txt", false);
         if (file != DTA_INVALID_HANDLE)
         {
-            dtaRead(file, patch_version, 2);
+            dtaRead(file, patch_version, sizeof(patch_version));
             dtaClose(file);
         }
         if (patch_version[0] != version[0] || patch_version[1] != version[1])
@@ -1067,7 +1068,7 @@ static bool InitSystem(void *hinstance, bool &fatal)
         return false;
     }
     char name[128];
-    LoadResString((HINSTANCE)hinstance, IDS_APP_TITLE, name, 127);
+    LoadResString((HINSTANCE)hinstance, IDS_APP_TITLE, name, sizeof(name) - 1);
     igraph->SetAppName(name);
     igraph->ResetRenderProps();
     igraph->Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
@@ -1135,7 +1136,7 @@ static bool InitSystem(void *hinstance, bool &fatal)
     igraph->SetState(DXS_ALPHAREF, 200);
     driver->SetState(RS_TEXTURELOWDETAIL, setting.texture_low_detail);
     act_mission->Init(driver);
-    act_mission->scene->SetCallback(cbScene, 1 << SCN_CALLBACK_POST_SCENE | 1 << SCN_CALLBACK_POST_RENDER);
+    act_mission->GetScene()->SetCallback(cbScene, 1 << SCN_CALLBACK_POST_SCENE | 1 << SCN_CALLBACK_POST_RENDER);
     igraph->KeyboardInit(KBINIT_EXCLUSIVE);
     igraph->MouseInit(MOUSEMODE_EXCLUSIVE);
     ShowCursor(FALSE);

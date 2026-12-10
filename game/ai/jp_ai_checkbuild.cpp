@@ -46,7 +46,7 @@ uint ai_manager::TestSpace8RExt(S_vector &pos, float range, float *threshold)
     }
     for (uint j = 0; j < 8; j++)
         sum += lens[j];
-    float limit = sum * 0.125f - 0.25f;
+    float limit = sum / 8.0f - 0.25f;
     for (uint k = 0; k < 8; k++)
     {
         if (limit <= lens[k])

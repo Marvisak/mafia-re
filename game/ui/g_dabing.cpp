@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "I3D/I3D.h"
+#include "ISound/ISound.h"
 #include "rw_data.h"
 
 // PS2 names, in PS2's order; the vector's initializer starts the file
@@ -68,7 +69,7 @@ void DabingSetHuman(int chanel, C_human *human)
     S_dabing_chanel *ch = &dabingChanel[chanel];
     if (!human)
         return;
-    ch->speaker_frame = human->frame;
+    ch->speaker_frame = human->GetFrame();
     ch->target_e = human->target_e;
     ch->target_n = human->target_n;
     I3D_frame *base = human->base_frame;
@@ -190,11 +191,11 @@ void DabingSetModel(int chanel, I3D_model *model)
 // FUNCTION: GAME 0x5f53d0
 void DabingInvalidate(C_human *human)
 {
-    if (!human->frame)
+    if (!human->GetFrame())
         return;
     for (int i = 0; i < NUM_DABING_CHANELS; i++)
     {
-        if (dabingChanel[i].speaker_frame != human->frame)
+        if (dabingChanel[i].speaker_frame != human->GetFrame())
             continue;
         if (dabingChanel[i].face)
         {
@@ -226,7 +227,7 @@ void DabingInvalidate(C_human *human)
 // The speech's data (tables\dat\<speech>.dat) and sound (sounds\<speech>.wav, while the speech volume isn't all but
 // off), its sound placed at the face's "neck" or above the speaker, its type and range by kind; a speech without
 // either shows its subtitle only. The subtitle shows where the speaker is near enough the camera (by kind; always for
-// kind 3, the cutscenes'), for as long as the sound plays and half a second.
+// DABING_KIND_CUTSCENE), for as long as the sound plays and half a second.
 // FUNCTION: GAME 0x5f5570
 void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
 {
@@ -235,7 +236,7 @@ void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
         return;
     S_dabing_chanel *ch = &dabingChanel[chanel];
     // the square of the subtitle's distance
-    float range = 144.0f;
+    float range = 12.0f * 12.0f;
     if (ch->data)
         delete ch->data;
     ch->data = NULL;
@@ -261,8 +262,8 @@ void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
         // STRING: GAME 0x638b90
         sprintf(name, "sounds\\%08d.wav", speech);
         LS3D_RESULT result;
-        if (kind == 4)
-            result = ch->sound->Open(name, 0x40, NULL, NULL);
+        if (kind == DABING_KIND_NO_POSITION)
+            result = ch->sound->Open(name, ISND_SYSMEM, NULL, NULL);
         else
             result = ch->sound->Open(name, 0, NULL, NULL);
         if (result != I3D_OK)
@@ -281,8 +282,7 @@ void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
     {
         ch->sound->priority = 0x80;
         // the speech's volume against the sounds' (the sounds' is the sound driver's, so this sets it back)
-        float volume =
-            mafiaLoadSave.settings.speech_volume / (mafiaLoadSave.settings.sound_volume + .01f) * .95f + .05f;
+        float volume = mafiaLoadSave.settings.GetSpeechVolume();
         I3D_frame *neck;
         if (ch->face && (neck = ch->face->FindChildFrame("neck", ENUMF_ALL)))
         {
@@ -297,35 +297,35 @@ void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
         ch->sound->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
         switch (kind)
         {
-        case 1:
+        case DABING_KIND_NEAR:
             ch->sound->SetSoundType(I3DSOUND_POINT);
             ch->sound->SetRange(1.0f, 80.0f, .3f, .25f);
             ch->sound->SetOutVol(volume);
             ch->sound->SetVolume(volume);
-            range = 625.0f;
+            range = 25.0f * 25.0f;
             break;
-        case 2:
+        case DABING_KIND_AMBIENT:
             ch->sound->SetSoundType(I3DSOUND_AMBIENT);
             ch->sound->SetOutVol(volume);
             ch->sound->SetVolume(volume);
-            range = 6.4e9f;
+            range = 80000.0f * 80000.0f;
             break;
-        case 3:
-            ch->sound->SetSoundType(I3DSOUND_AMBIENT);
-            ch->sound->SetOutVol(volume);
-            ch->sound->SetVolume(volume);
-            break;
-        case 4:
+        case DABING_KIND_CUTSCENE:
             ch->sound->SetSoundType(I3DSOUND_AMBIENT);
             ch->sound->SetOutVol(volume);
             ch->sound->SetVolume(volume);
             break;
-        case 6:
+        case DABING_KIND_NO_POSITION:
+            ch->sound->SetSoundType(I3DSOUND_AMBIENT);
+            ch->sound->SetOutVol(volume);
+            ch->sound->SetVolume(volume);
+            break;
+        case DABING_KIND_FAR:
             ch->sound->SetSoundType(I3DSOUND_POINT);
             ch->sound->SetRange(1.0f, 80.0f, .3f, .25f);
             ch->sound->SetOutVol(volume);
             ch->sound->SetVolume(volume);
-            range = 6400.0f;
+            range = 80.0f * 80.0f;
             break;
         default:
             ch->sound->SetSoundType(I3DSOUND_SPOT);
@@ -340,10 +340,10 @@ void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
         ch->sound->Update();
         ch->sound->SetOn(true, true);
     }
-    else if (kind == 5)
+    else if (kind == DABING_KIND_SCENE_SOUND)
     {
         // STRING: GAME 0x638b84
-        ch->sound = (I3D_sound *)act_mission->scene->FindFrame("14_Coucou", ENUMF_SOUND);
+        ch->sound = (I3D_sound *)act_mission->GetScene()->FindFrame("14_Coucou", ENUMF_SOUND);
         if (ch->sound)
         {
             ch->sound->priority = 0x80;
@@ -366,11 +366,11 @@ void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
     if (!subtitle)
         return;
     S_vector dir;
-    if (kind != 4 && ch->speaker_frame && act_mission->scene->GetActiveCamera())
-        dir = ch->speaker_frame->GetWorldPos() - act_mission->scene->GetActiveCamera()->GetWorldPos();
+    if (kind != DABING_KIND_NO_POSITION && ch->speaker_frame && act_mission->GetScene()->GetActiveCamera())
+        dir = ch->speaker_frame->GetWorldPos() - act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
     else
         dir = S_vector(0.0f, 1.0f, 0.0f);
-    if (dir.Square() < range || kind == 3)
+    if (dir.Square() < range || kind == DABING_KIND_CUTSCENE)
     {
         if (ch->sound)
             mafiaIndicators.SubtitlesAdd(speech, ch->sound->GetPlayTime() + 500, true);
@@ -543,15 +543,15 @@ void DabingTick(uint time)
             if (frame >= *dabingChanel[i].data)
                 frame = *dabingChanel[i].data - 2;
             const uchar *fr = ((S_dabing_frame *)dabingChanel[i].data)[frame + 1].weight;
-            w1 = fr[0] * (1.0f / 255);
-            w0 = fr[1] * (1.0f / 255);
-            w2 = fr[2] * (1.0f / 255);
-            w4 = fr[3] * (1.0f / 255);
-            w3 = fr[4] * (1.0f / 255);
-            w5 = fr[5] * (1.0f / 255);
+            w1 = fr[0] / 255.0f;
+            w0 = fr[1] / 255.0f;
+            w2 = fr[2] / 255.0f;
+            w4 = fr[3] / 255.0f;
+            w3 = fr[4] / 255.0f;
+            w5 = fr[5] / 255.0f;
             if (dabingChanel[i].blend < 1.0f)
             {
-                dabingChanel[i].blend += time * .008f;
+                dabingChanel[i].blend += time / 125.0f;
                 if (dabingChanel[i].blend < 1.0f)
                 {
                     float f = dabingChanel[i].blend;
@@ -593,13 +593,13 @@ void DabingTick(uint time)
                 break;
             if (!dabingChanel[i].face)
                 break;
-            w1 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[0] * (1.0f / 255);
-            w0 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[1] * (1.0f / 255);
-            w2 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[2] * (1.0f / 255);
-            w4 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[3] * (1.0f / 255);
-            w3 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[4] * (1.0f / 255);
-            w5 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[5] * (1.0f / 255);
-            float fade = dabingChanel[i].fade_time * (1.0f / DABING_FADE_TIME);
+            w1 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[0] / 255.0f;
+            w0 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[1] / 255.0f;
+            w2 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[2] / 255.0f;
+            w4 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[3] / 255.0f;
+            w3 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[4] / 255.0f;
+            w5 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[5] / 255.0f;
+            float fade = dabingChanel[i].fade_time / (float)DABING_FADE_TIME;
             w1 *= fade;
             w0 *= fade;
             dabingChanel[i].weight[0] = w0;
@@ -665,7 +665,7 @@ void DabingTick(uint time)
 }
 
 // FUNCTION: GAME 0x5f65e0
-void DabingPauseSounds(bool pause, bool unknown)
+void DabingPauseSounds(bool pause, bool unused)
 {
     for (int i = 0; i < NUM_DABING_CHANELS; i++)
     {
@@ -697,13 +697,13 @@ void DabingCutscene(const S_cutscene_dabing *item)
         break;
     case DABING_CUTSCENE_SPEAKER:
     {
-        I3D_frame *frm = act_mission->scene->FindFrame(item->frame_name, ENUMF_MODEL);
+        I3D_frame *frm = act_mission->GetScene()->FindFrame(item->frame_name, ENUMF_MODEL);
         if (!frm)
             break;
         C_actor **actor = GetFrameActor(frm);
         if (!actor)
             break;
-        switch ((*actor)->type)
+        switch ((*actor)->GetType())
         {
         case ACTOR_PLAYER:
         case ACTOR_HUMAN:
@@ -712,8 +712,8 @@ void DabingCutscene(const S_cutscene_dabing *item)
             DabingSetHuman(item->chanel, (C_human *)*actor);
             break;
         case ACTOR_ACTOR:
-            if ((*actor)->frame->GetType() == FRAME_MODEL)
-                DabingSetModel(item->chanel, (I3D_model *)(*actor)->frame);
+            if ((*actor)->GetFrame()->GetType() == FRAME_MODEL)
+                DabingSetModel(item->chanel, (I3D_model *)(*actor)->GetFrame());
             break;
         }
         break;
@@ -722,12 +722,12 @@ void DabingCutscene(const S_cutscene_dabing *item)
     case DABING_CUTSCENE_TARGET_N:
     case DABING_CUTSCENE_TARGET_E:
         if (item->frame_name[0])
-            DabingLinkTargets(item->chanel, act_mission->scene->FindFrame(item->frame_name, ENUMF_ALL), item->speech);
+            DabingLinkTargets(item->chanel, act_mission->GetScene()->FindFrame(item->frame_name, ENUMF_ALL), item->speech);
         else
             DabingLinkTargets(item->chanel, NULL, item->speech);
         break;
     default:
-        DabingSpeak(item->chanel, item->speech, true, 3);
+        DabingSpeak(item->chanel, item->speech, true, DABING_KIND_CUTSCENE);
         break;
     }
 }
@@ -736,7 +736,7 @@ void DabingCutscene(const S_cutscene_dabing *item)
 // FUNCTION: GAME 0x5f6760
 void DabingCutsceneMorph(const S_cutscene_morph *item, uint time)
 {
-    I3D_frame *frm = act_mission->scene->FindFrame(item->frame_name, ENUMF_VISUAL);
+    I3D_frame *frm = act_mission->GetScene()->FindFrame(item->frame_name, ENUMF_VISUAL);
     if (!frm || ((I3D_visual *)frm)->GetVisualType() != I3D_VISUAL_MORPH)
         return;
     G_DabingMorphObj obj;

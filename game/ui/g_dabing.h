@@ -35,13 +35,22 @@ struct S_cutscene_morph;
 #define DABING_FRAME_TIME 40
 #define DABING_FADE_TIME 200
 
+// DabingSpeak's kind, by what it sets (the names are guesses): the sound's type and range and the distance within
+// which the subtitle shows. Any other kind (0, the humans' ordinary speech) is a spot sound with a cone.
+#define DABING_KIND_NEAR 1              // a point sound, the subtitle within 25
+#define DABING_KIND_AMBIENT 2           // an ambient sound, the subtitle everywhere
+#define DABING_KIND_CUTSCENE 3          // an ambient sound, the subtitle always (DabingCutscene's)
+#define DABING_KIND_NO_POSITION 4       // an ambient sound from a software buffer, the subtitle always
+#define DABING_KIND_SCENE_SOUND 5       // the scene's own sound "14_Coucou" (DABING_STATE_SCENE_SOUND)
+#define DABING_KIND_FAR 6               // a point sound, the subtitle within 80
+
 // A frame of a speech's data, tables\dat\<speech>.dat (the name is ours): the weights of the face's levels, 0 to
 // 255, in another order than S_dabing_chanel::weight. The data starts with a header the size of a frame, whose
 // first dword counts the frames and the header.
 struct S_dabing_frame
 {
     uchar weight[6];
-    uchar unknown_6[2];
+    uchar unknown_6[2];                 // the record's last two bytes, file data
 };
 
 // A speaking channel (the name is ours, PS2's array is dabingChanel; the members' names are ours, after DabingSpeak's
@@ -52,8 +61,8 @@ struct S_dabing_chanel
     uint time;                          // 0x4, the speech's time
     uint fade_time;                     // 0x8, the time left of DABING_STATE_FADING or DABING_STATE_SUBTITLE
     int state;                          // 0xc, DABING_STATE_*
-    uchar unknown_10[4];
-    I3D_sound *sound;                   // 0x14, sounds\<speech>.wav, a sound frame of the driver's
+    uchar unknown_10[4];                // 0x10, untouched
+    I3D_sound *sound;                  // 0x14, sounds\<speech>.wav, a sound frame of the driver's
     // 0x18, the speaker's frame (DabingSetHuman's, the actor's; DabingSetModel's), which the sound is linked to where
     // the face has no "neck", and whose distance from the camera decides whether DabingSpeak shows the subtitle
     I3D_frame *speaker_frame;
@@ -127,7 +136,7 @@ void DabingUpdateFrames();
 void DabingTick(uint time);
 // The channels' sounds paused, or played again from the speech's time (PS2 name; PS2's ignores the second parameter,
 // the names are ours), which C_game::PauseAllSounds and PlayAllSounds call
-void DabingPauseSounds(bool pause, bool unknown);
+void DabingPauseSounds(bool pause, bool unused);
 // The cutscene's (C_recorder::Tick's, the names are ours): an item of its dubbing track (a speech of the channel, its
 // speaker or its targets, S_cutscene_dabing::speech), and a morph of its morphs track added to G_DabingMorphActive
 // (the face the scene's morph named in the item)

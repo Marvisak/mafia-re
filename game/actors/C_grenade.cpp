@@ -24,7 +24,7 @@ C_grenade::~C_grenade()
 {
 }
 
-// The linker folded it with C_cartridge's, the same code
+// The base's result converted again, as C_cartridge's, which the linker folded it with
 // FUNCTION: GAME 0x430830 FOLDED
 bool C_grenade::Init(I3D_frame *frm)
 {
@@ -39,58 +39,69 @@ bool C_grenade::Init(I3D_frame *frm)
 void C_grenade::AI(uint time)
 {
     C_bottle::AI(time);
-    if (hit && hit_material < numOfMaterials) {
-        S_vector d = act_mission->scene->GetActiveCamera()->GetWorldPos() - pos;
-        if (act_mission->options.game_sounds >= OPTION_HIGH && d.x * d.x + d.y * d.y + d.z * d.z < 400.0f) {
+    if (hit && hit_material < numOfMaterials)
+    {
+        S_vector d = act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - pos;
+        // written out: d.Square() changes the code
+        if (act_mission->GetOptions().game_sounds >= OPTION_HIGH && d.x * d.x + d.y * d.y + d.z * d.z < 400.0f)
+        {
             I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
-            if (sound) {
+            if (sound)
+            {
                 sound->SetPos(pos);
                 sound->Update();
                 if (sound_table.ConstructSound(sound, materialList[hit_material].grenade_sound))
-                    act_mission->game->Play3DSound(sound);
+                    act_mission->GetGame()->Play3DSound(sound);
                 else
                     sound->Release();
             }
         }
     }
     bool go_off = false;
-    if (timer) {
+    if (timer)
+    {
         fuse_time -= time;
         if (fuse_time < 0)
             go_off = true;
     }
     if (impact)
         go_off = bounces > 0;
-    if (fall_speed > 50.0f) {
-        act_mission->game->RemoveTemporaryActor(this);
+    if (fall_speed > 50.0f)
+    {
+        act_mission->GetGame()->RemoveTemporaryActor(this);
         return;
     }
     if (!go_off)
         return;
-    if (explode) {
+    if (explode)
+    {
         S_vector p = frame->GetWorldPos();
-        act_mission->game->NewExplosion(this, p, explosion_radius, explosion_power, true, false, true,
+        act_mission->GetGame()->NewExplosion(this, p, explosion_radius, explosion_power, true, false, true,
             SOUND_EXPLOSION);
     }
-    if (fire) {
+    if (fire)
+    {
         S_vector p = frame->GetWorldPos();
-        if (act_mission->options.particles >= OPTION_HIGH) {
-            act_mission->game->NewSmallFires(p, 4);
-            act_mission->effects->CreateParticle(PARTICLE_GRENADE_FIRE, p, S_vector(0.0f, 0.0f, 1.0f), 0, NULL);
+        if (act_mission->GetOptions().particles >= OPTION_HIGH)
+        {
+            act_mission->GetGame()->NewSmallFires(p, 4);
+            act_mission->GetEffects()->CreateParticle(PARTICLE_GRENADE_FIRE, p, S_vector(0.0f, 0.0f, 1.0f), 0, NULL);
         }
         I3D_frame *frm = NULL;
-        if (hit_actor) {
-            frm = hit_actor->frame;
-            if (frm) {
+        if (hit_actor)
+        {
+            frm = hit_actor->GetFrame();
+            if (frm)
+            {
                 S_matrix m = frm->GetMatrix();
-                m.Inverse(S_matrix(m));
+                m.Invert();
                 p *= m;
             }
         }
-        act_mission->game->NewFire(p, frm, fire_time, fire_unknown1, fire_unknown2, true);
+        act_mission->GetGame()->NewFire(p, frm, fire_time, fire_range, fire_damage, true);
     }
-    act_mission->game->InvalidateActor(this, false);
-    act_mission->game->RemoveTemporaryActor(this);
+    act_mission->GetGame()->InvalidateActor(this, false);
+    act_mission->GetGame()->RemoveTemporaryActor(this);
 }
 
 // The base's: the original's jumps there, folded with C_cartridge's
@@ -142,8 +153,8 @@ bool C_grenade::SaveGameSave(void **buf)
     s->explosion_power = explosion_power;
     s->fire = fire;
     s->fire_time = fire_time;
-    s->fire_unknown1 = fire_unknown1;
-    s->fire_unknown2 = fire_unknown2;
+    s->fire_range = fire_range;
+    s->fire_damage = fire_damage;
     *buf = (uchar *)*buf + sizeof(S_grenade_savegame);
     return true;
 }
@@ -164,8 +175,8 @@ bool C_grenade::SaveGameLoad(void **buf)
     explosion_power = s->explosion_power;
     fire = s->fire;
     fire_time = s->fire_time;
-    fire_unknown1 = s->fire_unknown1;
-    fire_unknown2 = s->fire_unknown2;
+    fire_range = s->fire_range;
+    fire_damage = s->fire_damage;
     *buf = (uchar *)*buf + sizeof(S_grenade_savegame);
     return true;
 }

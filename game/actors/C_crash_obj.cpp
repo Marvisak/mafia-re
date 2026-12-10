@@ -61,8 +61,8 @@ bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power
                 return;
             frm->m_RefCount++;
             model->DeleteFrame(frm);
-            frm->LinkTo(act_mission->scene->GetPrimarySector(), 1);
-            I3D_scene *scene = act_mission->scene;
+            frm->LinkTo(act_mission->GetScene()->GetPrimarySector(), 1);
+            I3D_scene *scene = act_mission->GetScene();
             scene->SetFrameSectorPos(frm, frm->GetWorldPos());
             frm->Update();
             C_crash_obj *obj = new C_crash_obj;
@@ -86,7 +86,7 @@ bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power
                 obj->InitBox(&box);
                 obj->SetModelFileName(name);
                 obj->crash_number = number;
-                act_mission->game->AddTemporaryActor(obj);
+                act_mission->GetGame()->AddTemporaryActor(obj);
                 obj->health -= 2.0f;
                 objs.insert(objs.end(), obj);
             }
@@ -111,7 +111,7 @@ bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power
     model->SetScale(frm->GetWorldScale());
     model->Update();
     model->LinkTo(NULL, 0);
-    act_mission->scene->SetFrameSectorPos(model, model->GetWorldPos());
+    act_mission->GetScene()->SetFrameSectorPos(model, model->GetWorldPos());
     char buf[32];
     strcpy(buf, name);
     char *dot = strrchr(buf, '.');
@@ -127,7 +127,7 @@ bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power
         }
     }
     I3D_COLLISION col;
-    I3D_frame *hit = act_mission->scene->TestColHierarchy(pos, dir, model, col, 0, NULL, 0, NULL);
+    I3D_frame *hit = act_mission->GetScene()->TestColHierarchy(pos, dir, model, col, 0, NULL, 0, NULL);
     if (hit)
     {
         while (hit->GetType() != FRAME_MODEL && hit->GetType() != FRAME_SECTOR && levels > 0)
@@ -163,8 +163,8 @@ bool CreateCrashModel(I3D_frame *frm, S_vector &pos, S_vector &dir, float power)
         frm = frm->GetParent();
     if (frm->GetType() != FRAME_MODEL)
         return false;
-    act_mission->game->DelSemaphore(frm);
-    act_mission->game->DelTelephones(frm);
+    act_mission->GetGame()->DelSemaphore(frm);
+    act_mission->GetGame()->DelTelephones(frm);
     ModelColiisionsOFF(frm);
     char buf[0x80];
     strcpy(buf, ((I3D_model *)frm)->GetFileName());
@@ -182,7 +182,7 @@ bool CreateCrashModel(I3D_frame *frm, S_vector &pos, S_vector &dir, float power)
         strcat(name, "_c1.i3d");
     }
     CreateCrashActors(frm, pos, dir, power, name, changed, 0, num, false, physics);
-    act_mission->game->hidden_frames.push_back(frm);
+    act_mission->GetGame()->hidden_frames.push_back(frm);
     frm->SetOn(false);
     C_actor::DebustizeFrame(frm);
     return true;
@@ -264,21 +264,21 @@ void C_crash_obj::AI(uint time)
 {
     if (flags & CRASHF_DESTROY)
     {
-        act_mission->game->InvalidateActor(this, false);
-        act_mission->game->RemoveTemporaryActor(this);
+        act_mission->GetGame()->InvalidateActor(this, false);
+        act_mission->GetGame()->RemoveTemporaryActor(this);
         return;
     }
     if ((flags & CRASHF_HEALTH) && health < 0.0f)
     {
         S_vector pos = frame->GetWorldPos();
         if (flags & CRASHF_FIRE)
-            act_mission->game->NewFire(pos, NULL, 5000, 2.0f, 100.0f, true);
+            act_mission->GetGame()->NewFire(pos, NULL, 5000, 2.0f, 100.0f, true);
         if (flags & CRASHF_EXPLODE)
-            act_mission->game->NewExplosion(this, pos, 10.0f, 50.0f, true, false, true, SOUND_EXPLOSION);
+            act_mission->GetGame()->NewExplosion(this, pos, 10.0f, 50.0f, true, false, true, SOUND_EXPLOSION);
         if (flags & CRASHF_GLASS)
         {
             S_vector dir(0.0f, 0.0f, 0.0f);
-            act_mission->game->glass.BreakGlass(frame, &dir, "lustr1.wav", false);
+            act_mission->GetGame()->glass.BreakGlass(frame, &dir, "lustr1.wav", false);
         }
         if (flags & CRASHF_SPARKS)
         {
@@ -293,12 +293,12 @@ void C_crash_obj::AI(uint time)
             init.speed_min = 4.0f;
             init.time_max = 0.25f;
             init.time_min = 0.1f;
-            act_mission->game->debris.GenerateFlash(&init);
+            act_mission->GetGame()->debris.GenerateFlash(&init);
         }
         if (flags & CRASHF_DEBRIS)
         {
             S_vector dir(0.5f, 0.5f, 0.5f);
-            act_mission->game->debris.GenerateDebris(pos, 20, 0.05f, 0.9f, 6.0f, &dir);
+            act_mission->GetGame()->debris.GenerateDebris(pos, 20, 0.05f, 0.9f, 6.0f, &dir);
         }
         if ((flags & CRASHF_MODEL) && model_name)
         {
@@ -311,13 +311,13 @@ void C_crash_obj::AI(uint time)
             strcat(name, number);
             CreateCrashActors(frame, crash_pos, crash_dir, power, name, true, crash_number, 0, false, true);
         }
-        if (act_mission->options.particles >= OPTION_HIGH && (flags & CRASHF_PARTICLE))
+        if (act_mission->GetOptions().particles >= OPTION_HIGH && (flags & CRASHF_PARTICLE))
         {
             S_vector dir = frame->GetWorldDir();
-            act_mission->effects->CreateParticle(particle, frame->GetWorldPos(), dir, 0, NULL);
+            act_mission->GetEffects()->CreateParticle(particle, frame->GetWorldPos(), dir, 0, NULL);
         }
-        act_mission->game->InvalidateActor(this, false);
-        act_mission->game->RemoveTemporaryActor(this);
+        act_mission->GetGame()->InvalidateActor(this, false);
+        act_mission->GetGame()->RemoveTemporaryActor(this);
     }
     else
         C_PhThing::AI(time);
@@ -389,7 +389,7 @@ bool C_crash_obj::Init(I3D_frame *frm)
         if (strchr(s, '+'))
             flags |= CRASHF_MODEL;
         if (strchr(s, 'H'))
-            act_mission->game->AddHydrant(frm);
+            act_mission->GetGame()->AddHydrant(frm);
         if (strchr(s, 'Z'))
             has_physics = false;
         char *num = strchr(s, 'X');
@@ -472,7 +472,7 @@ bool C_crash_obj::Init(I3D_frame *frm)
             *num = c;
         }
     }
-    delete prop;
+    delete[] prop;
     frame->SetProperty(NULL);
     return true;
 }
@@ -497,7 +497,7 @@ void C_crash_obj::GameDone()
     C_PhThing::GameDone();
     if (model_name)
     {
-        delete model_name;
+        delete[] model_name;
         model_name = NULL;
     }
     frame->LinkTo(NULL, 0);
@@ -543,7 +543,7 @@ void C_crash_obj::SetModelFileName(char *name)
 {
     if (model_name)
     {
-        delete model_name;
+        delete[] model_name;
         model_name = NULL;
     }
     if (name && (flags & CRASHF_MODEL))
@@ -558,17 +558,17 @@ void C_crash_obj::DestroyOuterMostCrashObject()
 {
     if (!count)
         return;
-    S_vector cam_pos = act_mission->scene->GetActiveCamera()->GetWorldPos();
+    S_vector cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
     C_crash_obj *farthest = NULL;
     float farthest_dist = -1.0f;
-    std::vector<C_actor *> &actors = act_mission->game->temporary_actors;
+    std::vector<C_actor *> &actors = act_mission->GetGame()->temporary_actors;
     int i = actors.size();
     while (i--)
     {
         C_actor *act = actors[i];
-        if (act->type != ACTOR_CRASH_OBJ)
+        if (act->GetType() != ACTOR_CRASH_OBJ)
             continue;
-        float dist = (cam_pos - act->frame->GetWorldPos()).Square();
+        float dist = (cam_pos - act->GetFrame()->GetWorldPos()).Square();
         if (dist > farthest_dist)
         {
             farthest_dist = dist;

@@ -412,7 +412,7 @@ class I3D_frame;
 
 // The most parameters a command has, which ExtrudeParams splits its text into (the name is ours)
 #define MAX_PARAMS 16
-
+#define LABEL_SIZE 16                   // a label's array: 15 characters and the end (the name is ours)
 // The events the game raises itself, which EVENT names as the scripts do (the names are ours, after the scripts')
 #define EVENT_USE_AB 60000
 #define EVENT_DEATH 60001
@@ -483,7 +483,7 @@ struct S_operand
 struct S_goto_params
 {
     S_operand target;                   // 0x0, only for a register
-    char label[16];                     // 0x8, "" for a register
+    char label[LABEL_SIZE];             // 0x8, "" for a register
 };
 
 // LET's: flt[dest] = a, or a op b
@@ -501,8 +501,8 @@ struct S_if_params
     S_operand a;                        // 0x0
     S_operand b;                        // 0x8
     int op;                             // 0x10, IF_OP_*
-    char label1[16];                    // 0x14
-    char label2[16];                    // 0x24
+    char label1[LABEL_SIZE];            // 0x14
+    char label2[LABEL_SIZE];            // 0x24
 };
 
 // VECT_SET's and CAR_SETPROJECTOR's: a register and three values
@@ -519,7 +519,7 @@ struct S_playanim_params
     int result_reg;                     // 0x40, the float register for the animation's result, -1 without it
     bool simple;                        // 0x44, SIMPLE
     int reg;                            // 0x48
-    bool unknown_4c;                    // 0x4c, true without it
+    bool load_track;                    // 0x4c, true without it; Do_PlayAnim's last argument, SetAnim's load_track
 };
 
 // A register and a name, FINDFRAME's and its group's, MODEL_CREATE's and its group's
@@ -534,7 +534,7 @@ struct S_ifflt_params
 {
     float min, max;                     // 0x0
     int reg;                            // 0x8
-    char label[16];                     // 0xc
+    char label[LABEL_SIZE];             // 0xc
 };
 
 // PLAYSOUND's
@@ -552,8 +552,8 @@ struct S_playsound_params
 struct S_signal_params
 {
     int reg;                            // 0x0
-    char label1[16];                    // 0x4
-    char label2[16];                    // 0x14
+    char label1[LABEL_SIZE];            // 0x4
+    char label2[LABEL_SIZE];            // 0x14
 };
 
 // Two integers and a name, SETEVENT's (a label), SETNPCKILLEVENT's and ENDOFMISSION's (both quoted, the latter's ""
@@ -588,7 +588,7 @@ struct S_change_mission_params
     char name1[64];                     // 0x0
     char name2[64];                     // 0x40
     float value;                        // 0x80
-    int unknown_84;                     // 0x84, not set
+    int unknown_84;                     // 0x84, never set; the struct is new'd, so its size counts
 };
 
 // A float and two integers, CAMERA_SETSWING's group's (the float second) and AIRPLANE_START's group's (the float last)
@@ -659,8 +659,7 @@ struct S_grenade_params
 };
 
 // A script (PS2 C_program, C_program.cpp), 0x68 bytes. PS2's has the same members at offsets 4 lower (its vtable is
-// last), and 4 more lower after each vector (PS2's are 12 bytes). Only what InitSystem, CloseSystem, C_mission::OpenBin
-// and the mission's and the game's Init and Done use so far.
+// last), and 4 more lower after each vector (PS2's are 12 bytes).
 // VTABLE: GAME 0x624858
 class C_program
 {
@@ -874,16 +873,16 @@ void UnloadPatchFiles();
 // The changes' push_back calls insert out of line, and insert its helpers; the linker folded _Ucopy, _Construct and
 // _Ufill with those of every other 16-byte type, whose earlier files' copies the original kept
 // TEMPLATE: GAME 0x47be20
-// ?size@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x47be40
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@US_prog_change@C_program@@V?$allocator@US_prog_change@C_program@@@std@@@std@@IAEPAUS_prog_change@C_program@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_i_show_fade@C_game@@V?$allocator@US_i_show_fade@C_game@@@std@@@std@@IAEPAUS_i_show_fade@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bca00
-// ?_Construct@std@@YIXPAUraildummy@@ABU2@@Z
+// ?_Construct@std@@YIXPAUai_seg_stat@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@UG_MISubtitleStruct@@V?$allocator@UG_MISubtitleStruct@@@std@@@std@@IAEXPAUG_MISubtitleStruct@@IABU3@@Z
+// ?_Ufill@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@IAEXPAUS_driver_man@C_game@@IABU34@@Z

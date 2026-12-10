@@ -6,9 +6,8 @@
 // same and a pull of -0.0001 along y. The file's name, the object's and the members' are ours, and what the class was
 // isn't known (PS2 has no such object). Its size is that to the next global (the text database, 0x6d8714). The
 // constructor and Init are out of line in the original, so they are defined outside the class here (VC6 expands a
-// function defined in its class), and after the object, whose initializers come before them. The entries' vectors are
-// the engine's S_vector, which Init clears through Zero(): written out member by member, VC6 walks the first loop's
-// entries from another member (entry + 4, the original's entry + 0x14).
+// function defined in its class), and after the object, whose initializers come before them. Init clears the entries'
+// vectors through Zero(): member by member, VC6 walks the first loop's entries from another member.
 
 #include <string>
 
@@ -16,6 +15,7 @@
 
 #include "I3D/I3d_math.h"
 
+// actors/C_actor.h's: including it would give this file other initializers' numbers
 float rnd();
 
 // The entries' count and the number of them in use at first, and the flag that keeps an entry (the names are ours)
@@ -34,7 +34,6 @@ struct S_unknown_34
     S_vector unknown_18;                // 0x18
     S_vector pull;                      // 0x24
     uchar flags;                        // 0x30
-    uchar unknown_31[3];
 };
 
 // 0x15dc bytes

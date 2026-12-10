@@ -13,47 +13,47 @@ class C_human;
 // A gear's three values, the elements of the init's arrays at 0x50, 0x7c and 0xa8 (eleven each)
 struct S_STCARS_GEAR
 {
-    float unknown_50;                   // 0x0
-    float unknown_7c;                   // 0x4
-    float unknown_a8;                   // 0x8
+    float gear_ratio;                   // 0x0
+    float upshift_rotations_pct;                   // 0x4
+    float downshift_rotations_pct;                   // 0x8
 };
 
 // A wheel's values, the elements of the init's arrays at 0x120 + 0x28 * n (ten each), then its three bytes and the
 // last five; the tyre is saved as its index in C_Vehicle::v_tyre, the init has its id
 struct S_STCARS_WHEEL
 {
-    float unknown_120;        // 0x0
-    float unknown_148;        // 0x4
-    float unknown_170;        // 0x8
-    float unknown_198;        // 0xc
-    int unknown_1c0;          // 0x10
-    float unknown_1e8;        // 0x14
-    float unknown_210;        // 0x18
-    float unknown_238;        // 0x1c
-    float unknown_260;        // 0x20
-    float unknown_288;        // 0x24
-    float unknown_2b0;        // 0x28
-    float unknown_2d8;        // 0x2c
-    float unknown_300;        // 0x30
-    float unknown_328;        // 0x34
-    float unknown_350;        // 0x38
-    float unknown_378;        // 0x3c
-    float unknown_3a0;        // 0x40
-    float unknown_3c8;        // 0x44
-    float unknown_3f0;        // 0x48
-    float unknown_418;        // 0x4c
-    float unknown_440;        // 0x50
-    float unknown_468;        // 0x54
-    float unknown_490;        // 0x58
-    float unknown_4b8;        // 0x5c
-    uchar unknown_4e0;        // 0x60
-    uchar unknown_4ea;        // 0x61
-    uchar unknown_4f4;        // 0x62
-    float unknown_500;        // 0x63
-    float unknown_528;        // 0x67
-    float unknown_550;        // 0x6b
-    float unknown_578;        // 0x6f
-    float unknown_5a0;        // 0x73
+    float spring_stiffness;        // 0x0
+    float spring_length;        // 0x4
+    float damping_extend;        // 0x8
+    float damping_compress;        // 0xc
+    int tyre_id;          // 0x10
+    float grip_max;        // 0x14
+    float slip_angle;        // 0x18
+    float skid_factor;        // 0x1c
+    float spin_speed;        // 0x20
+    float grip_long_min;        // 0x24
+    float grip_long_max;        // 0x28
+    float grip_lat_min;        // 0x2c
+    float grip_lat_max;        // 0x30
+    float rolling_friction;        // 0x34
+    float flat_grip_max;        // 0x38
+    float flat_slip_angle;        // 0x3c
+    float flat_skid_factor;        // 0x40
+    float flat_spin_speed;        // 0x44
+    float flat_grip_long_min;        // 0x48
+    float flat_grip_long_max;        // 0x4c
+    float flat_grip_lat_min;        // 0x50
+    float flat_grip_lat_max;        // 0x54
+    float flat_rolling_friction;        // 0x58
+    float steer_pct;        // 0x5c
+    uchar axle_drive;        // 0x60
+    uchar axle_steered;        // 0x61
+    uchar axle_handbrake;        // 0x62
+    float brake_pct_left;        // 0x63
+    float brake_pct_right;        // 0x67
+    float skid_angle;        // 0x6b
+    float skid_snd_angle_min;        // 0x6f
+    float skid_snd_angle_max;        // 0x73
 };
 
 // A sound slot's name and curve (the init's S_CAR_SND_CURVES, one element of each of its arrays), 0x30 bytes
@@ -79,10 +79,10 @@ struct S_STCARS_SLOT_F : S_STCARS_SLOT
 // 0xc60; the second sound's likewise), 0x25 bytes
 struct S_STCARS_REC
 {
-    char name_1[0x10];                  // 0x0
-    char name_2[0x10];                  // 0x10
-    float f;                            // 0x20
-    uchar flag;                         // 0x24
+    char crash_1_names[0x10];                  // 0x0, S_CARINIT's without _a/_b (the name is a guess)
+    char crash_2_names[0x10];                  // 0x10, likewise (the name is a guess)
+    float crash_speeds;                            // 0x20, likewise (the name is a guess)
+    uchar crash_airborne;                         // 0x24, likewise (the name is a guess)
 };
 
 // One of the car's two sounds' parameters (the init's 0x7f4 to 0xc50 and 0xca4 to 0x1110), 0x44a bytes
@@ -91,207 +91,216 @@ struct S_STCARS_SND
     S_STCARS_SLOT_F set0[5];            // 0x0
     S_STCARS_SLOT_F set1[5];            // 0xf5
     S_STCARS_SLOT set2[5];              // 0x1ea
-    char name_0[0x10];                  // 0x2da
-    float f_0[2];                       // 0x2ea
-    char name_1[0x10];                  // 0x2f2
-    float f_1[5];                       // 0x302
-    char names[10][0x10];               // 0x316
+    char idle_name[0x10];                  // 0x2da, S_CARINIT's without _a/_b (the name is a guess)
+    float idle_rotations_max_pct;       // 0x2ea, S_CARINIT's idle_rotations_max_pct_a / _b
+    float idle_volume;                  // 0x2ee
+    char environment_name[0x10];                  // 0x2f2, likewise (the name is a guess)
+    float environment_pitch_min;        // 0x302, S_CARINIT's environment_pitch_min_a / _b
+    float environment_pitch_max;        // 0x306
+    float environment_speed_min_pct;    // 0x30a
+    float environment_speed_full_pct;   // 0x30e
+    float environment_volume;           // 0x312
+    char sound_names[10][0x10];               // 0x316, likewise (the name is a guess)
     S_STCARS_REC recs[4];               // 0x3b6
 };
 
 struct STCars
 {
-    float unknown_0[3];           // 0x0
-    float unknown_c;              // 0xc
-    float unknown_10;             // 0x10
-    float unknown_14;             // 0x14
-    float unknown_18;             // 0x18
-    float unknown_1c;             // 0x1c
-    float unknown_20;             // 0x20
-    float unknown_24;             // 0x24
-    float unknown_28;             // 0x28
-    float unknown_2c;             // 0x2c
-    float unknown_30;             // 0x30
-    float unknown_34;             // 0x34
-    float unknown_38;             // 0x38
-    float unknown_3c;             // 0x3c
-    float unknown_40;             // 0x40
-    float unknown_44;             // 0x44
-    float unknown_48;             // 0x48
-    float unknown_4c;             // 0x4c
+    float mass;                   // 0x0, kg (S_CARINIT's first three floats, split as there)
+    float engine_power;           // 0x4, kW
+    float power_pct;              // 0x8, per cent
+    float power_rotations;              // 0xc
+    float max_rotations;             // 0x10
+    float min_rotations;             // 0x14
+    float moment_peak;             // 0x18
+    float moment_at_idle;             // 0x1c
+    float moment_at_max;             // 0x20
+    float peak_start_rotations;             // 0x24
+    float peak_end_rotations;             // 0x28
+    float engine_braking;             // 0x2c
+    float engine_inertia;             // 0x30
+    float clutch_moment;             // 0x34
+    float clutch_disengage_time;             // 0x38
+    float clutch_engage_time;             // 0x3c
+    float clutch_slip_rotations;             // 0x40
+    float clutch_bite_rotations;             // 0x44
+    float clutch_full_rotations;             // 0x48
+    float num_gears;             // 0x4c
     S_STCARS_GEAR gears[11];      // 0x50
-    float unknown_d4;             // 0xd4
-    float unknown_d8;             // 0xd8
-    float unknown_dc;             // 0xdc
-    float unknown_e0;             // 0xe0
-    float unknown_e4;             // 0xe4
-    float unknown_e8;             // 0xe8
-    float unknown_ec;             // 0xec
-    float unknown_f0;             // 0xf0
-    float unknown_f4;             // 0xf4
-    float unknown_f8;             // 0xf8
-    float unknown_fc;             // 0xfc
-    float unknown_100;            // 0x100
-    float unknown_104;            // 0x104
-    float unknown_108;            // 0x108
-    float unknown_10c;            // 0x10c
-    float unknown_110;            // 0x110
-    float unknown_114;            // 0x114
-    float unknown_118;            // 0x118
-    float unknown_11c;            // 0x11c
+    float drag_coef;             // 0xd4
+    float drag_area;             // 0xd8
+    float downforce_front_coef;             // 0xdc
+    float downforce_front_area;             // 0xe0
+    float downforce_rear_coef;             // 0xe4
+    float downforce_rear_area;             // 0xe8
+    float steer_max_slow;             // 0xec
+    float steer_max_fast;             // 0xf0
+    float steer_diff_max;             // 0xf4
+    float steer_speed_slow;             // 0xf8
+    float steer_back_speed_slow;             // 0xfc
+    float steer_speed_fast;            // 0x100
+    float steer_back_speed_fast;            // 0x104
+    float center_of_mass_frac_x;            // 0x108
+    float center_of_mass_frac_y;            // 0x10c
+    float center_of_mass_frac_z;            // 0x110
+    float gravity;            // 0x114
+    float tank_size;            // 0x118
+    float fuel_consumption;            // 0x11c
     S_STCARS_WHEEL wheels[10];    // 0x120
-    float unknown_5c6;            // 0x5c6
-    float unknown_5ca;            // 0x5ca
-    float unknown_5ce;            // 0x5ce
-    float unknown_5d2;            // 0x5d2
-    float unknown_5d6;            // 0x5d6
-    float unknown_5da;            // 0x5da
-    float unknown_5de;            // 0x5de
-    bool unknown_5e2;             // 0x5e2
-    float unknown_5e3;            // 0x5e3
-    float unknown_5e7;            // 0x5e7
-    int unknown_5eb;              // 0x5eb
-    bool unknown_5ef;             // 0x5ef
-    bool unknown_5f0;             // 0x5f0
-    bool unknown_5f1;             // 0x5f1
-    float unknown_5f2;            // 0x5f2
-    bool unknown_5f6;             // 0x5f6
-    int unknown_5f7;              // 0x5f7
-    float unknown_5fb;            // 0x5fb
-    float unknown_5ff;            // 0x5ff
-    float unknown_603;            // 0x603
-    float unknown_607;            // 0x607
-    float unknown_60b;            // 0x60b
-    float unknown_60f;            // 0x60f
-    float unknown_613;            // 0x613
-    bool unknown_617;             // 0x617
-    float unknown_618;            // 0x618
-    float unknown_61c;            // 0x61c
-    float unknown_620;            // 0x620
-    float unknown_624;            // 0x624
-    float unknown_628;            // 0x628
-    float unknown_62c;            // 0x62c
-    float unknown_630;            // 0x630
-    float unknown_634;            // 0x634
-    float unknown_638;            // 0x638
-    float unknown_63c;            // 0x63c
-    float unknown_640;            // 0x640
-    float unknown_644;            // 0x644
-    float unknown_648;            // 0x648
-    int unknown_64c;              // 0x64c, S_CARINIT::unknown_658
-    int unknown_650;              // 0x650
-    float unknown_654;            // 0x654
-    float unknown_658;            // 0x658
-    float unknown_65c;            // 0x65c
-    float unknown_660;            // 0x660
-    float unknown_664;            // 0x664
-    float unknown_668;            // 0x668
-    float unknown_66c;            // 0x66c
-    float unknown_670;            // 0x670
-    float unknown_674;            // 0x674
-    float unknown_678;            // 0x678
-    float unknown_67c;            // 0x67c
-    float unknown_680;            // 0x680
-    float unknown_684;            // 0x684
-    float unknown_688;            // 0x688
-    float unknown_68c;            // 0x68c
-    float unknown_690;            // 0x690
-    float unknown_694;            // 0x694
-    float unknown_698;            // 0x698
-    float unknown_69c;            // 0x69c
-    float unknown_6a0;            // 0x6a0
-    float unknown_6a4;            // 0x6a4
-    float unknown_6a8;            // 0x6a8
-    float unknown_6ac;            // 0x6ac
-    float unknown_6b0;            // 0x6b0
-    float unknown_6b4;            // 0x6b4
-    float unknown_6b8;            // 0x6b8
-    float unknown_6bc;            // 0x6bc
-    float unknown_6c0;            // 0x6c0
-    float unknown_6c4;            // 0x6c4
-    float unknown_6c8;            // 0x6c8
-    float unknown_6cc;            // 0x6cc
-    float unknown_6d0;            // 0x6d0
-    float unknown_6d4;            // 0x6d4
-    float unknown_6d8;            // 0x6d8
-    float unknown_6dc;            // 0x6dc
-    char unknown_6e0[0x10];       // 0x6e0
-    char unknown_6f0[0x10];       // 0x6f0
-    float unknown_700;            // 0x700
-    float unknown_704;            // 0x704
-    float unknown_708;            // 0x708
-    float unknown_70c;            // 0x70c
-    float unknown_710;            // 0x710
-    float unknown_714;            // 0x714
-    float unknown_718;            // 0x718
-    float unknown_71c;            // 0x71c
-    float unknown_720;            // 0x720
-    float unknown_724;            // 0x724
-    float unknown_728;            // 0x728
-    float unknown_72c;            // 0x72c
-    float unknown_730;            // 0x730
-    float unknown_734;            // 0x734
-    float unknown_738;            // 0x738
-    float unknown_73c;            // 0x73c
-    float unknown_740;            // 0x740
-    float unknown_744;            // 0x744
-    float unknown_748;            // 0x748
-    float unknown_74c;            // 0x74c
-    float unknown_750;            // 0x750
-    float unknown_754;            // 0x754
-    float unknown_758;            // 0x758
-    float unknown_75c;            // 0x75c
-    float unknown_760;            // 0x760
-    float unknown_764;            // 0x764
-    float unknown_768;            // 0x768
-    float unknown_76c;            // 0x76c
-    float unknown_770;            // 0x770
-    float unknown_774;            // 0x774
-    float unknown_778;            // 0x778
-    float unknown_77c;            // 0x77c
-    float unknown_780;            // 0x780
-    float unknown_784;            // 0x784
-    float unknown_788;            // 0x788
-    float unknown_78c;            // 0x78c
-    float unknown_790;            // 0x790
-    float unknown_794;            // 0x794
-    float unknown_798;            // 0x798
-    float unknown_79c;            // 0x79c
-    float unknown_7a0;            // 0x7a0
-    float unknown_7a4;            // 0x7a4
-    float unknown_7a8;            // 0x7a8
-    float unknown_7ac;            // 0x7ac
-    float unknown_7b0;            // 0x7b0
-    float unknown_7b4;            // 0x7b4
-    float unknown_7b8;            // 0x7b8
-    float unknown_7bc;            // 0x7bc
-    float unknown_7c0;            // 0x7c0
-    float unknown_7c4;            // 0x7c4
-    bool unknown_7c8;             // 0x7c8
-    char names_a[3][0x10];        // 0x7c9
+    float inertia_y;            // 0x5c6
+    float inertia_z;            // 0x5ca
+    float inertia_x;            // 0x5ce
+    float brake_force;            // 0x5d2
+    float brake_ramp_time;            // 0x5d6
+    float handbrake_force;            // 0x5da
+    float handbrake_ramp_time;            // 0x5de
+    bool own_body_material;             // 0x5e2
+    float body_friction;            // 0x5e3
+    float body_bounce;            // 0x5e7
+    int traction_control_gear;              // 0x5eb
+    bool antilock;             // 0x5ef
+    bool stability_control;             // 0x5f0
+    bool fixed_steering;             // 0x5f1
+    float strip_speed;            // 0x5f2
+    bool has_roof;             // 0x5f6
+    int exhaust_particle;              // 0x5f7
+    float max_speed;            // 0x5fb
+    float exhaust_speed_min;            // 0x5ff
+    float exhaust_speed_max;            // 0x603
+    float unknown_607;            // 0x607, S_CARINIT::unknown_610's, which stays (nothing reads it)
+    float unknown_60b;            // 0x60b, unknown_614's
+    float unknown_60f;            // 0x60f, unknown_618's
+    float unknown_613;            // 0x613, unknown_61c's
+    bool own_bumps;             // 0x617
+    float bump_flat_max;            // 0x618
+    float bump_flat_min;            // 0x61c
+    float bump_len_max;            // 0x620
+    float bump_len_min;            // 0x624
+    float bump_height_max;            // 0x628
+    float motor_full_speed;            // 0x62c
+    float motor_min_speed;            // 0x630
+    float motor_max_energy;            // 0x634
+    float motor_absorb_pct;            // 0x638
+    float motor_min_power_factor;            // 0x63c
+    float smoke_energy;            // 0x640
+    float heavy_smoke_energy;            // 0x644
+    float smoke_max_speed;            // 0x648
+    int smoke_particle;              // 0x64c, S_CARINIT::smoke_particle's
+    int heavy_smoke_particle;              // 0x650
+    float gearbox_full_speed;            // 0x654
+    float gearbox_min_speed;            // 0x658
+    float gearbox_max_energy;            // 0x65c
+    float gearbox_absorb_pct;            // 0x660
+    float wheel_full_speed;            // 0x664
+    float wheel_min_speed;            // 0x668
+    float wheel_max_energy;            // 0x66c
+    float wheel_absorb_pct;            // 0x670
+    float wheel_bend_angle_max;            // 0x674
+    float wheel_bend_energy;            // 0x678
+    float car_full_speed;            // 0x67c
+    float car_min_speed;            // 0x680
+    float car_max_energy;            // 0x684
+    float car_absorb_pct;            // 0x688
+    float body_full_speed;            // 0x68c
+    float body_min_speed;            // 0x690
+    float body_absorb_pct;            // 0x694
+    float body_max_deform_x;            // 0x698
+    float body_max_deform_y;            // 0x69c
+    float body_max_deform_z;            // 0x6a0
+    float bumper_full_speed;            // 0x6a4
+    float bumper_min_speed;            // 0x6a8
+    float bumper_max_energy;            // 0x6ac
+    float bumper_absorb_pct;            // 0x6b0
+    float bumper_max_deform_x;            // 0x6b4
+    float bumper_max_deform_y;            // 0x6b8
+    float bumper_max_deform_z;            // 0x6bc
+    float glass_full_speed;            // 0x6c0
+    float glass_min_speed;            // 0x6c4
+    float glass_max_energy;            // 0x6c8
+    float glass_absorb_pct;            // 0x6cc
+    float glass_max_deform_x;            // 0x6d0
+    float glass_max_deform_y;            // 0x6d4
+    float glass_max_deform_z;            // 0x6d8
+    float glass_break_energy;            // 0x6dc
+    char glass_texture[0x10];       // 0x6e0
+    char glass_alpha_texture[0x10];       // 0x6f0
+    float light_full_speed;            // 0x700
+    float light_min_speed;            // 0x704
+    float light_max_energy;            // 0x708
+    float light_break_energy;            // 0x70c
+    float light_absorb_pct;            // 0x710
+    float light_max_deform_x;            // 0x714
+    float light_max_deform_y;            // 0x718
+    float light_max_deform_z;            // 0x71c
+    float spz_full_speed;            // 0x720
+    float spz_min_speed;            // 0x724
+    float spz_max_energy;            // 0x728
+    float spz_absorb_pct;            // 0x72c
+    float spz_max_deform_x;            // 0x730
+    float spz_max_deform_y;            // 0x734
+    float spz_max_deform_z;            // 0x738
+    float mirror_full_speed;            // 0x73c
+    float mirror_min_speed;            // 0x740
+    float mirror_max_energy;            // 0x744
+    float mirror_absorb_pct;            // 0x748
+    float mirror_max_deform_x;            // 0x74c
+    float mirror_max_deform_y;            // 0x750
+    float mirror_max_deform_z;            // 0x754
+    float wing_full_speed;            // 0x758
+    float wing_min_speed;            // 0x75c
+    float wing_max_energy;            // 0x760
+    float wing_absorb_pct;            // 0x764
+    float wing_max_deform_x;            // 0x768
+    float wing_max_deform_y;            // 0x76c
+    float wing_max_deform_z;            // 0x770
+    float door_full_speed;            // 0x774
+    float door_min_speed;            // 0x778
+    float door_max_energy;            // 0x77c
+    float door_absorb_pct;            // 0x780
+    float door_max_deform_x;            // 0x784
+    float door_max_deform_y;            // 0x788
+    float door_max_deform_z;            // 0x78c
+    float roof_full_speed;            // 0x790
+    float roof_min_speed;            // 0x794
+    float roof_max_energy;            // 0x798
+    float roof_absorb_pct;            // 0x79c
+    float roof_max_deform_x;            // 0x7a0
+    float roof_max_deform_y;            // 0x7a4
+    float roof_max_deform_z;            // 0x7a8
+    float skid_spin_speed;            // 0x7ac
+    float skid_spin_range;            // 0x7b0
+    float skid_volume_rate;            // 0x7b4
+    float load_moment_min_pct;            // 0x7b8
+    float load_moment_max_pct;            // 0x7bc
+    float load_rise_rate;            // 0x7c0
+    float load_fall_rate;            // 0x7c4
+    bool ai_car;             // 0x7c8
+    char engine_switch_names_a[3][0x10];        // 0x7c9
     S_STCARS_SND snd_a;           // 0x7f9
-    char names_a2[6][0x10];       // 0xc43
-    float unknown_ca3;            // 0xca3
-    float unknown_ca7;            // 0xca7
-    float unknown_cab;            // 0xcab
-    float unknown_caf;            // 0xcaf
+    char door_names_a[2][0x10];       // 0xc43, the first set's door names
+    char engine_switch_names_b[3][0x10]; // 0xc63, the second set's engine names (the record mixes the sets' ends)
+    char engine_ai_name_b[0x10];      // 0xc93, the second set's AI engine name
+    float engine_ai_pitch_min_b;            // 0xca3
+    float engine_ai_pitch_max_b;            // 0xca7
+    float engine_ai_rotations_full_pct_b;            // 0xcab
+    float engine_ai_volume_b;            // 0xcaf
     S_STCARS_SND snd_b;           // 0xcb3
-    char names_b[2][0x10];        // 0x10fd
+    char door_names_b[2][0x10];        // 0x10fd
 };
 #pragma pack(pop)
 
 // A surface's grip curve as tables\tyres.bin has it (S_SRFC_CURVE before ConvertTyres), 0x24 bytes; the names are ours
 struct S_TSRFC_CURVE
 {
-    float unknown_00;                   // 0x0
+    float grip_max;                   // 0x0
     float angle;                        // 0x4, in degrees
-    float unknown_08;                   // 0x8
-    float unknown_0c;                   // 0xc
+    float skid_factor;                   // 0x8
+    float spin_speed;                   // 0xc
     float min_1;                        // 0x10
     float max_1;                        // 0x14
     float min_2;                        // 0x18
     float max_2;                        // 0x1c
-    float unknown_20;                   // 0x20
+    float rolling_friction;                   // 0x20
 };
 
 // A tyre on one material as the file has it (PS2 S_TSRFC), after the material: 0x4c bytes in the file, of which
@@ -301,21 +310,18 @@ struct S_TSRFC
     S_TSRFC_CURVE curve[2];             // 0x0
 };
 
-// C_car::unbreakable's value, which the scripts' CAR_UNBREAKABLE sets or clears (the name is ours; PS2's sets 0xc000)
-#define CARF_UNBREAKABLE 0x4000
+// C_car::unbreakable's value, which the scripts' CAR_UNBREAKABLE sets or clears: the detail bits Update takes off the
+// vehicle's (the name is ours; PS2's sets 0xc000, VEHDETAIL_DAMAGE and VEHDETAIL_DEFORM)
+#define CARF_UNBREAKABLE VEHDETAIL_DAMAGE
 
-// C_car::unknown_212c's bits (the names are ours, by value): ChcesMeSejmout has checked the wheels' materials
-#define CAR_UNKNOWN_212C_1 1
+// C_car::cache_flags's bits (the names are ours, by value): ChcesMeSejmout has checked the wheels' materials
+#define CARCACHE_ON_ROAD 1
 
 // What CarExplosion hands C_game::NewExplosion: the range and the power, and the sound table's sound (the names are
 // ours)
 #define CAR_EXPLOSION_RANGE 10.0f
 #define CAR_EXPLOSION_POWER 200.0f
 #define CAR_EXPLOSION_SOUND 0xb7
-
-// C_car::axis's value the chases give the cars they take (C_sledovacka's AddCar functions; PS2's 0xc10; the
-// name is ours, by value)
-#define CARAXIS_UNKNOWN_C00 0xc00
 
 // The value the fights' Tick gives C_car::death_fade_time, 1332 ms of its 4000 (the name is ours)
 #define CAR_DEATH_FADE_START 0x534
@@ -337,10 +343,10 @@ struct S_CARINIT_CAR
     // 0x1124, the six dwords SetActualLevel copies to the car's 0x20b4 (the names are ours, from the car's)
     struct S_tuning
     {
-        S_vector unknown_0;
-        float unknown_c;
-        float unknown_10;
-        bool unknown_14;
+        S_vector car_energy_params;
+        float car_absorb_pct;
+        float car_energy;
+        bool car_energy_taken;          // C_car's (the name is a guess)
     } tuning;
 };
 
@@ -396,7 +402,7 @@ struct S_car_record
 #define CAR_REC_STEER_SHIFT 16
 
 // S_car_record::part: the kind in the low bits (DROPOUT_*, C_DropOut.h), a deform zone's code
-// (C_Vehicle::unknown_4ccf20's) or a wheel's index above them (the names are ours)
+// (C_Vehicle::FindZoneByPos's) or a wheel's index above them (the names are ours)
 #define CAR_PART_KIND 7
 #define CAR_PART_INDEX_SHIFT 8
 
@@ -409,15 +415,15 @@ struct S_car_record
 struct S_car_savegame
 {
     ushort version;                     // 0x0, CAR_SAVEGAME_VERSION
-    bool unknown_2218;                  // 0x2
+    bool reset_at_rest;                  // 0x2, C_car's (the name is a guess)
     bool enter_protected;               // 0x3
     bool police_watched;               // 0x4
     bool break_motor;                   // 0x5
-    uint unknown_2110;                  // 0x6
-    uint unknown_2114;                  // 0xa
-    bool unknown_2118;                  // 0xe
-    int unknown_212c;                   // 0xf
-    bool unknown_2130;                  // 0x13
+    uint break_motor_period;                  // 0x6
+    uint break_motor_timer;                  // 0xa
+    bool break_motor_running;                  // 0xe
+    int cache_flags;                   // 0xf, C_car's (the name is a guess)
+    bool on_road;                  // 0x13
     bool driver_killed;                 // 0x14
     int tank_hits_left;                 // 0x15
     int tank_hit_count;                 // 0x19
@@ -427,15 +433,15 @@ struct S_car_savegame
     int seat_objects;                   // 0x23
     int locks;                          // 0x27
     bool destroy_motor;                 // 0x2b
-    bool unknown_220b;                  // 0x2c
+    bool destroy_motor_braking;                  // 0x2c
     bool temporary;                     // 0x2d
     int death_fade_time;                // 0x2e
-    bool unknown_2214;                  // 0x32
-    bool unknown_2215;                  // 0x33
-    bool unknown_20b3;                  // 0x34
-    float unknown_20d8;                 // 0x35
-    float unknown_20dc;                 // 0x39
-    uint unknown_20e4;                  // 0x3d
+    bool hit_front_static;                  // 0x32
+    bool hit_rear_static;                  // 0x33
+    bool no_projector_lights;                  // 0x34, C_car's (the name is a guess)
+    float driver_power_coeff;                 // 0x35
+    float slope_power_coeff;                 // 0x39
+    uint quiet_timer;                  // 0x3d
     int explosion_time;                 // 0x41
     int explosion_delay;                // 0x45
     bool explosion_pending;             // 0x49
@@ -444,15 +450,15 @@ struct S_car_savegame
     bool must_steal;                    // 0x4c
     int axis;                           // 0x4d
     uint unbreakable;                   // 0x51
-    float unknown_2100;                 // 0x55
+    float max_cut_time;                 // 0x55
     bool police_car;                    // 0x59
-    bool unknown_2105;                  // 0x5a
-    bool unknown_2106;                  // 0x5b
+    bool mafia_driven;                  // 0x5a
+    bool replaced_by_wreck;                  // 0x5b
     int door_lock_time;                 // 0x5c
     bool door_locked;                   // 0x60
-    bool unknown_217c;                  // 0x61
+    bool main_lights_manual;                  // 0x61
     bool invisible;                     // 0x62
-    uchar unknown_20b4[0x18];           // 0x63, the 0x18 bytes from the car's 0x20b4
+    uchar car_energy_block[0x18];           // 0x63, the 0x18 bytes from the car's 0x20b4
 };
 #pragma pack(pop)
 
@@ -473,9 +479,9 @@ public:
         S_vector pos;                       // 0x0, in the car's frame (C_human::Update seats the human there)
         bool occupied;                      // 0xc
         // 0xd, GetSeatProperty's third (inverted); Init sets it for a seat's SM dummy
-        bool unknown_d;
-        bool unknown_e;                     // 0xe (PS2 0xc6)
-        bool unknown_f;                     // 0xf (PS2 0xc7)
+        bool small_seat;
+        bool unknown_e;                     // 0xe (PS2 0xc6), a bool of the original's: nothing reads it
+        bool unknown_f;                     // 0xf (PS2 0xc7), likewise
         C_human *owner;                     // 0x10
         C_using_object::S_using_object using_object;   // 0x14, the using objects of the seat (PS2 0x10 and 0x50)
         C_using_object::S_using_object using_object_2; // 0x4c
@@ -541,10 +547,10 @@ public:
     static void ConvertTyres(S_TSRFC *src, S_SRFC *dst);
     // The actor into a seat, NULL to empty it (PS2 name and parameters; the names are ours): false for a seat the car
     // hasn't
-    bool SetOwner(C_actor *act, int seat, float unknown);
-    // False for a seat the car hasn't (PS2 name; the bools' meanings aren't known, the last opens the door in
-    // C_human::Movement)
-    bool GetSeatProperty(int seat, bool &b1, bool &b2, bool &b3, bool &b4);
+    bool SetOwner(C_actor *act, int seat, float mass);
+    // False for a seat the car hasn't (PS2 name; the bools' names are ours: the seat on the right, in the front row,
+    // of a big car (GetAnimIDForUseCar's table), with its door open (Movement)
+    bool GetSeatProperty(int seat, bool &right, bool &front, bool &big, bool &door_open);
     // The human in a seat (PS2 name), NULL for none
     C_human *GetOwner(int seat);
     // PS2 name and parameter
@@ -552,7 +558,7 @@ public:
     // The car's tuning levels (PS2 name), which GameInit loads
     bool LoadLevelTables();
     // PS2 name; the scripts' CAR_REPAIR passes true
-    void _RepairPosition(bool unknown);
+    void _RepairPosition(bool repair);
     // PS2's SetTrafficCar: a car of the traffic
     void SetTrafficCar(bool on);
     // The number of tuning levels the car has (PS2 name)
@@ -568,15 +574,15 @@ public:
     // position's change (PC only, Update's; the name is a guess)
     void UpdateFromRecord(uint time);
     // Blows the car up (PS2 name); true
-    bool CarExplosion(uint unknown);
+    bool CarExplosion(uint unused);
     // The car taken out of the game (PS2 name and parameter), which C_mission's FrmActBuff_StoreActor and
     // FrmActBuff_StoreActiveActor call with 2 for a kept car
-    void DeactivateCar(uint unknown);
+    void DeactivateCar(uint flags);
     // PS2 name and parameters, which C_mission::FrmActBuff_IsActiveActor calls with 0 and true
-    void Reset(float unknown, bool unknown2);
+    void Reset(float new_speed, bool repair);
     // PS2 name; the scripts call it after C_Vehicle::Deactivate(0), as PS2's
     void ResetCar();
-    // PS2 name (Czech, "do you want to knock me down"): the car itself where it would run the point over, else NULL
+    // PS2 name (Czech): the car itself where it would run the point over, else NULL
     C_car *ChcesMeSejmout(const S_vector &pos, float range);
     // PS2 names, which C_racing calls
     void SetShadowsToMe(bool on);
@@ -584,37 +590,38 @@ public:
     // PS2 name and parameters, Hit's
     int DetectWheel(int wheel, const S_vector &pos, bool local);
     // The vehicle's callbacks, which Init sets (PS2 names, static members as PS2's; the parameters' names are ours)
-    static bool Actor_Col_Info(const void *context, const S_vector &v1, const S_vector &v2, S_vector *p1,
-        S_vector *p2, float *f1, S_vector *p3, float *f2, bool &b);
+    static bool Actor_Col_Info(const void *other, const S_vector &point, const S_vector &axis, S_vector *rel,
+        S_vector *point_vel, float *mass, S_vector *rot_response, float *f2, bool &b);
     static void Call_Collision(const void *context, const void *other, const S_vector &v1, const S_vector &v2,
         const S_vector &v3, float f);
     static void Call_Collision1(const void *context, const void *other, const S_vector &v1, const S_vector &v2,
         const S_vector &v3);
     static bool Actor_Filter(const void *context, const void *other, bool &b);
-    static void Was_Collision(const void *context, const S_vector &v1, const S_vector &v2, const S_vector &v3,
-        float f, const S_vector &v4, const void *p1, const void *p2, bool b);
+    static void Was_Collision(const void *context, const S_vector &impulse, const S_vector &v2, const S_vector &point,
+        float f, const S_vector &rel_vel, const void *other_actor, const void *other_coll, bool b);
     static void Deform_Vehicle_Part(const void *context, I3D_frame *frm, uint flags, const S_vector &v1,
         const S_vector &v2, bool b);
     static void Vehicle_Repair(const void *context);
     static void Break_Glass(const void *context, int i, const S_vector &pos, const char *name);
     static void Wake_Up(const void *context);
-    static const void *Collision_Filter_Body(const void *context, const void *other, const S_vector &v1,
-        const S_vector &v2);
+    static const void *Collision_Filter_Body(const void *context, const void *other, const S_vector &point,
+        const S_vector &normal);
     static const void *Collision_Filter_Wheel(const void *context, const void *other, int wheel);
     static bool Prepare_DropOut_Wheel(const void *context, int wheel, const S_vector &v, const S_vector *p);
     static bool Prepare_DropOut(const void *context, int i, const S_vector &v, const S_vector *p);
     // A part of the car falling off (PS2 name and parameters)
     static bool Drop_Out(C_car *car, I3D_frame *frm, void *p, int i, int j);
     // The car's init to the saved structure and back (PS2 names and parameters)
-    void WriteSaveStruct(STCars *save, S_CARINIT *init, bool b);
-    void ReadSaveStruct(STCars *save, S_CARINIT *init, bool b);
+    void WriteSaveStruct(STCars *save, S_CARINIT *init, bool tyre_indices);
+    void ReadSaveStruct(STCars *save, S_CARINIT *init, bool tyre_indices);
     // The model matrix's inverse, made from the frame's world matrix first with update (PS2 name)
     const S_matrix &GetInvModelMatrix(bool update);
     // The car's energy for the HUD (PS2 name)
     float ShowCarEnergy();
-    // A point of the car in world space: one of the model's two points (0x2080, 0x208c) times the model matrix,
-    // kept in 0x2098 or 0x20a4 (PS2 name and parameter; which point the parameter picks isn't known)
-    const S_vector &GetAIPos(bool b);
+    // A point of the car in world space: one of the model's two points (the AI00 dummy's, ai_point_front, for front,
+    // else the AI01's) times the model matrix, kept in ai_point_front_world or ai_point_back_world (PS2 name and
+    // parameter)
+    const S_vector &GetAIPos(bool front);
     // The tank's place in the world (the name is ours): the AI's actionTick reads it for a burning car
     // FUNCTION: GAME 0x51ad30
     void GetTankPos(S_vector &pos) const
@@ -641,7 +648,7 @@ public:
     static void PrepareCarToShow(I3D_model *model);
     // Whether the seat is on the car's left (PS2 name)
     bool IsSeatLeft(int seat);
-    // Takes the roof of a model off, or puts it back (PS2 name, Czech slang for "rip the roof off"): its frames
+    // Takes the roof of a model off, or puts it back (PS2 name, Czech slang): its frames
     // switched off or on; false for a model without them
     static bool OdjebajTuStrechu(I3D_model *model, bool off);
     // PS2 name
@@ -692,9 +699,9 @@ public:
             locks--;
     }
     // FUNCTION: GAME 0x47b440
-    void SetTemporary(bool b)
+    void SetTemporary(bool on)
     {
-        temporary = b;
+        temporary = on;
     }
     // The old value
     // FUNCTION: GAME 0x47b450
@@ -705,9 +712,9 @@ public:
         return old;
     }
     // FUNCTION: GAME 0x47b470
-    void SetUnknown217c(bool on)
+    void SetMainLightsManual(bool on)
     {
-        unknown_217c = on;
+        main_lights_manual = on;
     }
     // FUNCTION: GAME 0x47b480
     void SetAxis(int value)
@@ -720,32 +727,41 @@ public:
         unbreakable = flags;
     }
     // The vehicle's dynamic collisions off, or on again, their second flag kept (read through its accessor: see
-    // GetUnknown1fac); the name is ours. The chases and CAR_INVISIBLE turn them off for an invisible car, each setting
+    // GetUpperCollOn); the name is ours. The chases and CAR_INVISIBLE turn them off for an invisible car, each setting
     // invisible itself: the copy stores nothing but negates the parameter.
     // FUNCTION: GAME 0x47b4b0
     void SetDynamicCollsOff(bool off)
     {
-        SetDynamicCollsOn(!off, GetUnknown1fac());
+        SetDynamicCollsOn(!off, GetUpperCollOn());
     }
 
-    bool unknown_20b0;                  // 0x20b0
+    // 0x20b0, Hit's HIT_SHOT sets it where the shot's frame belongs to another actor, GetMaterialID skips the deform
+    // zones while it is set (the name is a guess)
+    bool shot_forwarded;
     // 0x20b1 (PS2 0x2468), SoundsChange's: ChangeState turns the sounds on again with it (the name is ours)
     bool sounds_on;
     // 0x20b2 (PS2 0x246a; the name is ours): PS2's Init sets it for the models POLCAD, POLI, POLIMFOR and POLIMTUD;
     // G_LoadSaveClass::GarageGameDone doesn't take such a car into the garage
     bool police_model;
-    bool unknown_20b3;                  // 0x20b3
-    S_vector unknown_20b4;              // 0x20b4
-    float unknown_20c0;                 // 0x20c0
-    float unknown_20c4;                 // 0x20c4
-    bool unknown_20c8;                  // 0x20c8
-    C_actor *unknown_20cc;              // 0x20cc
+    // 0x20b3, Update adds VEHDETAIL_PROJECTOR_LIGHTS for the player's car only while it is clear; nothing sets it (the
+    // name is a guess)
+    bool no_projector_lights;
+    // 0x20b4, the car's own energy: x the impact (mass times speed) that takes all of it, y the least impact that
+    // takes any, z the full energy (Hit, Was_Collision, ShowCarEnergy)
+    S_vector car_energy_params;
+    float car_absorb_pct;                 // 0x20c0
+    float car_energy;                 // 0x20c4
+    // 0x20c8, set where Hit or Was_Collision took energy off, Update clears it each tick (the name is a guess)
+    bool car_energy_taken;
+    C_actor *collision_actor;              // 0x20cc
     int parking_time;                   // 0x20d0, the game's time GetTimeParking counts from (the name is ours)
-    bool unknown_20d4;                  // 0x20d4
-    float unknown_20d8;                 // 0x20d8
-    float unknown_20dc;                 // 0x20dc
-    float unknown_20e0;                 // 0x20e0
-    uint unknown_20e4;                  // 0x20e4
+    bool in_tunnel;                  // 0x20d4
+    float driver_power_coeff;                 // 0x20d8
+    float slope_power_coeff;                 // 0x20dc
+    // 0x20e0, gear_ratios[1] * moment_peak / (mass * drive_wheel_radius): Update boosts a car below 3.4 on a slope by
+    // 3.4 / it (the name is a guess)
+    float first_gear_accel;
+    uint quiet_timer;                  // 0x20e4
     // The car blows up a while after its energy is gone or its tank was hit (the names are ours): Update counts
     // explosion_time up to explosion_delay (10 to 16 s, Hit's 0 to 99 ms) and calls CarExplosion; ChangeState doesn't
     // let such a car sleep (PS2 0x23c0, 0x23c4, 0x246c)
@@ -754,7 +770,9 @@ public:
     bool explosion_pending;             // 0x20f0
     // The names of these are ours, after the scripts' commands
     bool show_damage;                   // 0x20f1, SHOWCARDAMAGE's
-    bool unknown_20f2;                  // 0x20f2
+    // 0x20f2, Collision_Filter_Body's MAT_MASLOVKA branch sets it and pushes the car only while it is clear; Update
+    // clears it each tick (the name is a guess)
+    bool maslovka_handled;
     // 0x20f3 (PS2 0x246f), GameDone counts the traffic's mafia cars down with it (the name is a guess)
     bool mafia_car;
     bool enter_protected;               // 0x20f4 (PS2 0x2470), SetEnterProtect's (the name is ours)
@@ -764,34 +782,35 @@ public:
     bool must_steal;                    // 0x20f6 (PS2 0x2472), CAR_MUSTSTEAL's
     int axis;                           // 0x20f8 (PS2 0x23c8), CAR_SETAXIS sets 1
     uint unbreakable;                   // 0x20fc (PS2 0x23cc), CARF_UNBREAKABLE or 0
-    float unknown_2100;                 // 0x2100, 1 again where the chases let the car go (C_sledovacka::RemoveCar)
+    float max_cut_time;                 // 0x2100, 1 again where the chases let the car go (C_sledovacka::RemoveCar)
     // 0x2104 (PS2 0x2473), a car in the police's service (the name is ours): PS2's C_shvestky sets it for the cars it
     // sends and its PocetPolicejnichPlechovekVRici ("the number of police cans in the region") counts the cars with it;
     // a car leaving the police's faces with it set runs C_traffic_car::ChlupatejVystrik
     bool police_car;
     // 0x2105 (PS2 0x2474), set by C_traffic_car (0x4b6d95), cleared at 0x41f429: C_player::Do_AB_OwnerNULL hijacks a
     // car of the traffic with it set no more than a police car
-    bool unknown_2105;
-    bool unknown_2106;                  // 0x2106
+    bool mafia_driven;
+    bool replaced_by_wreck;                  // 0x2106
     // 0x2108 and 0x210c (PS2 0x23d4 and 0x2476), the doors locked for a while (the names are ours): 2000 ms from
     // C_human::Use_Actor's getting out, 2500 from _intern_ThrowMeFromCar's throw; AI counts it down and locks the vehicle
     // meanwhile
     int door_lock_time;
     bool door_locked;
     bool break_motor;                   // 0x210d (PS2 0x2477), CAR_BREAKMOTOR's
-    uint unknown_2110;                  // 0x2110
-    uint unknown_2114;                  // 0x2114
-    bool unknown_2118;                  // 0x2118
+    uint break_motor_period;                  // 0x2110
+    uint break_motor_timer;                  // 0x2114
+    bool break_motor_running;                  // 0x2118
     // 0x2119 (PS2 0x2479), set with the camera's CAMPF_HIDE_CAR, which turns the car's frame off (G_Camera::Begin),
     // cleared by G_Camera::End (the name is ours)
     bool hidden_by_camera;
     uint color;                         // 0x211c, the model's variant, GetColor's (the name is ours)
-    S_vector unknown_2120;              // 0x2120
-    int unknown_212c;                   // 0x212c, CAR_UNKNOWN_212C_*
-    bool unknown_2130;                  // 0x2130
+    S_vector prev_pos;              // 0x2120
+    // 0x212c, CARCACHE_* bits: what Update clears each tick and ChcesMeSejmout computes once (the name is a guess)
+    int cache_flags;
+    bool on_road;                  // 0x2130
     // 0x2131 (PS2 0x247a), set by C_human::HitInCar when the human in the driver's seat dies (the name is a guess)
     bool driver_killed;
-    float unknown_2134;                 // 0x2134
+    float driver_killed_steer;                 // 0x2134
     // The FUEL and TANK dummies' places in the model (Init) and the tank's radius, which Hit's shots test (the names
     // are ours)
     S_vector fuel_pos;                  // 0x2138
@@ -803,19 +822,21 @@ public:
     int tank_hit_count;                 // 0x2158
     // 0x215c (PS2 0x2462), RefreshActivePlayer's: the player drives (the name is a guess)
     bool driven_by_player;
-    S_vector unknown_2160;              // 0x2160
-    uint unknown_216c;                  // 0x216c
+    S_vector entry_pos;              // 0x2160
+    uint collision_timer;                  // 0x216c
     // 0x2170 (PS2 0x2463), the car drives where it mustn't (the name is ours): PS2's AI clears it and sets it again
     // where it calls C_shvestky::CarIllegalPath, for a wheel on a surface of type 3; the police's SHVF_ILLEGAL_PATH
     // ends without it
     bool illegal_path;
-    float unknown_2174;                 // 0x2174
+    // 0x2174, AI sets CAR_MAX_STEP / time where a tick is longer than CAR_MAX_STEP, else 1; nothing reads it (the name
+    // is a guess)
+    float step_scale;
     int show_energy;                    // 0x2178, CAR_SWITCHSHOWENERGY's (the name is ours)
-    bool unknown_217c;                  // 0x217c (PS2 0x2464), CARLIGHT_MAIN clears it with the lights on, sets it off
+    bool main_lights_manual;                  // 0x217c (PS2 0x2464), CARLIGHT_MAIN clears it with the lights on, sets it off
     // 0x217d (PS2 0x2460), SetTrafficCar's: a car of the traffic (the name is ours, after the setter)
     bool traffic_car;
-    bool unknown_217e;                  // 0x217e (PS2 0x2461)
-    S_vector unknown_2180;              // 0x2180
+    bool lane_change;                  // 0x217e (PS2 0x2461)
+    S_vector lane_change_pos;              // 0x2180
     // 0x218c (PS2 0x240c), the model's name, which the constructor clears and C_traffic_generator::PlayerInTaxi
     // compares with the taxis' (the name is ours)
     char model_name[32];
@@ -838,10 +859,11 @@ public:
     uint record_broken_wheels;          // 0x21e4
     S_vector record_pos;                // 0x21e8
     S_car_dropouts dropouts;            // 0x21f4
-    bool unknown_2208;                  // 0x2208
-    bool unknown_2209;                  // 0x2209
+    bool give_way;                  // 0x2208
+    // 0x2209, with give_way: AI steers +0.2 with it, -0.2 without (the name is a guess)
+    bool give_way_right;
     bool destroy_motor;                 // 0x220a, CAR_SETDESTROYMOTOR's (the name is ours)
-    bool unknown_220b;                  // 0x220b
+    bool destroy_motor_braking;                  // 0x220b
     // 0x220c (PS2 0x247f; the name is a guess), set for the cars the player left in the garage, and by the scripts'
     // DAN_INTERNAL_1; C_game::Done removes such cars (PS2's C_game::VyhjebejTemporaryho, "throw the temporary one
     // out", clears it, CarExplosion sets it)
@@ -850,15 +872,17 @@ public:
     // hunt ends; in ms, which PS2's Update counts up with a flag of its (PS2 0x2480) set, to C_game::AddDeathHumanFade
     // at 4000
     int death_fade_time;
-    bool unknown_2214;                  // 0x2214
-    bool unknown_2215;                  // 0x2215
-    bool unknown_2216;                  // 0x2216
-    bool unknown_2217;                  // 0x2217
-    bool unknown_2218;                  // 0x2218
+    bool hit_front_static;                  // 0x2214
+    bool hit_rear_static;                  // 0x2215
+    bool hit_front;                  // 0x2216
+    bool hit_rear;                  // 0x2217
+    // 0x2218, set by GameInit, ResetCar and Reset with speed 0: the next Update holds an empty car still once and
+    // clears it (the name is a guess)
+    bool reset_at_rest;
     // The names are ours, after the scripts' commands
     bool in_water;                      // 0x2219 (PS2 0x248a), CAR_INWATER reads it
     bool invisible;                     // 0x221a, CAR_INVISIBLE sets it
-    bool unknown_221b;                  // 0x221b
+    bool collided;                  // 0x221b
 };
 
 // SYNTHETIC: GAME 0x41bc90
@@ -870,7 +894,7 @@ public:
 // ?size@?$vector@US_CARINIT_CAR@@V?$allocator@US_CARINIT_CAR@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x42cff0
-// ?insert@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@QAEPAUS_AXLE@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_EXHAUST@@V?$allocator@US_EXHAUST@@@std@@@std@@QAEPAUS_EXHAUST@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x42db00
 // ?insert@?$vector@US_INPOINT@C_car@@V?$allocator@US_INPOINT@C_car@@@std@@@std@@QAEXPAUS_INPOINT@C_car@@IABU34@@Z
@@ -882,7 +906,7 @@ public:
 // ?_Ufill@?$vector@US_CARINIT_CAR@@V?$allocator@US_CARINIT_CAR@@@std@@@std@@IAEXPAUS_CARINIT_CAR@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e1f0
-// ?_Construct@std@@YIXPAUai_path_specnode@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_EXHAUST@@ABU2@@Z
 
 // Set while the scripts' RECLOADFULL plays a cutscene's record; the cars read it (the names are ours)
 extern bool record_playing;

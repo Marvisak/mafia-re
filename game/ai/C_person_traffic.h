@@ -11,6 +11,14 @@ class C_traffic_generator;
 class C_animations_machine_de_luxe;
 struct rentry;
 
+// C_traffic_element::model_type[2], the pedestrian's kind (the names are ours): the police's two and a mafioso's. The
+// values are the property letter less 'A', 'B' and 'D' for the police's (the names are a guess: nothing but one compare
+// in Tick tells the two apart), 'E' for the mafioso
+#define TRAFFIC_KIND_POLICE_B 1
+#define TRAFFIC_KIND_POLICE_D 3
+#define TRAFFIC_KIND_MAFIOSO 4
+#define IS_POLICE_KIND(k) ((k) == TRAFFIC_KIND_POLICE_B || (k) == TRAFFIC_KIND_POLICE_D)
+
 // A pedestrian of the generators (PS2 C_traffic_element; its file is the generator's), 0x200 bytes (PS2's 0x250, its
 // vectors 16 bytes and first). The names but PS2's are ours, PS2's offsets where known. CreateModel and SetModel give a
 // model's members, Activate and ActivateFree a walk's.
@@ -23,7 +31,7 @@ public:
     ~C_traffic_element() {}
 
     // PS2 names and parameters, in PS2's order
-    // Steps around an actor in the way, the player or a human (Czech: "walk around that crap"): two points to the side
+    // Steps around an actor in the way, the player or a human (Czech slang): two points to the side
     // the node's line is farther from, then back to the node; false for another actor (frm isn't read)
     bool ObejdiTuPicovinu(C_actor *act, I3D_frame *frm);
     // The next point of the walk; true
@@ -47,29 +55,35 @@ public:
     // The model given back to the mission's buffer (a generator's) or released
     void DestroyModel();
     // Sets out from where the model stands (a free pedestrian's), or from a node near the camera (the generator's AI,
-    // which passes the near and far limits of the camera's distance); false where no place is found
-    bool ActivateFree(bool b1, bool b2);
-    bool Activate(bool b, float f1, float f2);
+    // which passes the near and far limits of the camera's distance); false where no place is found. The parameters'
+    // names are ours: ActivateFree's both_nets lets it walk the generators' net and the open areas' too, look_ahead
+    // looks for the node at pos + dir * 5; Activate's forced picks the place at 5 m or more instead of between the
+    // limits and skips the test of the generator's near range
+    bool ActivateFree(bool both_nets, bool look_ahead);
+    bool Activate(bool forced, float near_dist, float far_dist);
     // Takes the pedestrian out of the game: a free one deletes itself
     void Deactivate();
     // Hit along dir (PS2's type an E_hit_type, HIT_*), and its three reactions, which PS2's Hit calls: inline on the
     // PC, which has no copy of them
-    void Hit(int type, const S_vector &dir, uint u, C_actor *act, float f);
-    inline void HitFall(const S_vector &dir, uint u);
-    inline void HitGun(const S_vector &dir, uint u, bool b);
-    inline void HitStroke(const S_vector &dir, uint u);
+    // (the parameters' names are ours, C_human::Hit's: part is a HIT_PART_*, hit_damage what energy loses; HitGun's
+    // heavy is unread)
+    void Hit(int type, const S_vector &hit_dir, uint part, C_actor *act, float hit_damage);
+    inline void HitFall(const S_vector &hit_dir, uint part);
+    inline void HitGun(const S_vector &hit_dir, uint part, bool heavy);
+    inline void HitStroke(const S_vector &hit_dir, uint part);
     // The animation anim_next started
     void SetAnim();
-    // A panic at last_panic, and a pedestrian ducking in one of three postures (SetMegaPanic's i, 1 to 3)
+    // A panic at last_panic, and a pedestrian ducking in one of three postures (SetMegaPanic's posture, 1 to 3: the
+    // animation it picks)
     void SetPanic();
-    void SetMegaPanic(int i);
+    void SetMegaPanic(int posture);
     // The player talks to it (Czech: "the player talks to me")
     void PlayerNaMneMluvi();
-    // Greets the player (Czech: "hey, Karel!")
+    // Greets the player (Czech: "Karel, hi")
     void Karle_hoj();
     void DropUmbrella();
     // A mafioso made of a pedestrian hit (CreateMafianos)
-    void CreateMafianos(int type, const S_vector &hit_pos, uint u, C_actor *act, float f);
+    void CreateMafianos(int type, const S_vector &hit_pos, uint part, C_actor *act, float hit_damage);
 
     // The name is a guess. TryGoToAssHole's comparison of the navigation points reads the position through it: the two
     // inline calls still to come starve its first nested Dot, which the original calls out of line.
@@ -115,7 +129,7 @@ public:
     I3D_object *base;                   // 0xb8, the model's "base" object, a single mesh or morph (SetAlpha's)
     float alpha;                        // 0xbc, the model's transparency, 1 for a passenger (SetAlpha's argument)
     int alpha_dir;                      // 0xc0, 1 fading in, -1 fading out, 0 neither
-    // 0xc4, its collision, a DYNCOLL_UNKNOWN_40 (CreateModel's, the frame's world matrix and inv_matrix, the game's
+    // 0xc4, its collision, a DYNCOLL_OBB (CreateModel's, the frame's world matrix and inv_matrix, the game's
     // don_ocas its owner), in the moving objects' grid while in_coll is set
     tDynamicCollObject coll;
     S_matrix inv_matrix;                // 0x10c, the frame's world matrix inverted (coll's)
@@ -125,7 +139,7 @@ public:
     // hundredths
     float scale;
     // 0x158, the first three letters of the "back1" frame's property, 'A' 0: model_type[0] 1 for a woman, model_type[2]
-    // the kind (1 and 3 the police's, 4 a mafioso's)
+    // the kind (TRAFFIC_KIND_*)
     uchar model_type[3];
     float energy;                       // 0x15c, 60 to 80 from the activation, dead at 0
     int anim;                           // 0x160, the animation SetAnim started (an _anim_info_ index)
@@ -141,7 +155,7 @@ public:
     bool neck_reset;                    // 0x18c, the neck turning back
     int wait_time;                      // 0x190, the time it waits
     bool line_walk;                     // 0x194, it walks along the line between the nodes
-    int unknown_198;                    // 0x198
+    int unknown_198;                    // 0x198, only SaveGameSave and SaveGameLoad copy it (PS2's the same)
     bool running;                       // 0x19c, it runs (anim 5) rather than walks (anim 6): SetPanic's
     bool turning;                       // 0x19d, it turns in place at a crossing
     // 0x19e (PS2 0x21e), set once for a panic, with the place it runs to (PS2's SetPanic), cleared by Tick with the
@@ -212,7 +226,7 @@ struct S_traffic_element_savegame
     int ground_timer;                   // 0xa2
     int wait_time;                      // 0xa6
     bool line_walk;                     // 0xaa
-    int unknown_198;                    // 0xab
+    int unknown_198;                    // 0xab, the member's copy
     bool running;                       // 0xaf
     bool turning;                       // 0xb0
     bool fleeing;                       // 0xb1
@@ -252,7 +266,7 @@ public:
 
     // PS2 names and parameters, in PS2's order (PS2's DelTaxiPassGlobAct, InvalidateActor, ChangeSceneInit and
     // ChangeSceneDone have no copy on the PC)
-    // The player talks to the pedestrian of the frame (Czech: "the player spoke to that dude")
+    // The player talks to the pedestrian of the frame (Czech slang)
     static void PlayerPromluvilNaTehoChuja(I3D_frame *frm);
     // The player has a weapon out (Czech, "the player has it drawn"), which C_shvestky::Tick calls for a human on foot
     // with a weapon in the hand: the pedestrians near the player look at him
@@ -278,14 +292,15 @@ public:
     static void ZrusVsechnyMavajici();
     // The pedestrians forgotten and their animations freed
     static void ClearElements();
-    // A pedestrian within range made a policeman for the police (Czech: "cop, get into action"), which
+    // A pedestrian within range made a policeman for the police (Czech slang), which
     // C_shvestky::VasekSelChlastatNaOslavu calls; in_front narrows the range to a cone ahead of the human
-    static void FizlosNamakatDoAkce(C_human *human, uint u, std::vector<C_actor *> &actors, bool b1, float range,
+    // (mode and known go to ai_police_nastenka::MamProVasAkciHosi's)
+    static void FizlosNamakatDoAkce(C_human *human, uint mode, std::vector<C_actor *> &actors, bool known, float range,
         bool in_front);
     // The pedestrians within range of an explosion at pos hit, which C_game::NewExplosion calls
     static void Explosion(S_vector &pos, float range, float power);
     // The pedestrians within range of a fire at pos hurt, which C_fire::Tick calls with its range's square and damage
-    static void Fire(S_vector &pos, float range_2, float damage);
+    static void Fire(S_vector &pos, float range_sq, float damage);
     // The pedestrian whose model the frame is, NULL for none
     static C_traffic_element *GetElemFromFrame(I3D_frame *frm);
     // The active pedestrians taken out of the game
@@ -304,19 +319,20 @@ public:
     static void RailwayInStation(C_railway *rail, std::vector<rentry> &entries);
     // Gives a pedestrian of that model to the generators (a script's command), and one getting out of a car
     // (C_traffic_car's); the actor isn't read
-    static void AddFreePerson(I3D_model *model, C_actor *act, bool b);
+    static void AddFreePerson(I3D_model *model, C_actor *act, bool look_ahead);
     static void AddFreePersonFromCar(I3D_model *model, C_actor *act, S_vector &pos, S_vector &dir);
-    // A pedestrian's scream: the voice's sound (gameVoices' entry i2 - 2) at pos, heard within f2 of the camera
-    // (PS2's parameters; the names are ours)
-    static void ElementNewScream(int i1, int i2, S_vector &pos, float f1, float f2, float f3, float f4);
-    // The pedestrians walking to the car sent away (Czech: "blow off from that machine")
+    // A pedestrian's scream: the voice's sound (gameVoices' entry id - 2, its voice_type's sound) at pos, heard within
+    // far_range of the camera (PS2's parameters; the names are ours: the four floats are I3D_sound::SetRange's)
+    static void ElementNewScream(int voice_type, int id, S_vector &pos, float near_range, float far_range, float mid,
+        float mid_vol);
+    // The pedestrians walking to the car sent away (Czech slang)
     static void VyfunOdTeMasiny(C_car *car);
 
     // The accessors whose copies are among those at the end of the file at 0x460a50 (the names are ours): NPC_SHUTUP's
     // FUNCTION: GAME 0x47b780
-    static void SetGlobalValidScream(bool b)
+    static void SetGlobalValidScream(bool valid)
     {
-        global_valid_scream = b;
+        global_valid_scream = valid;
     }
 
     // 0x70 (PS2 0x80), a generator without a range, 1 by the constructor (SaveData's first): C_game::SetActiveTrafficP
@@ -333,7 +349,9 @@ public:
     // to Activate
     float activate_min;
     float activate_max;
-    float unknown_94;                   // 0x94 (PS2 0xa4), 50
+    // 0x94 (PS2 0xa4), 50 from the constructor: only DuplicateFrom, SaveData, LoadData and PS2's SaveGame* touch it
+    // (activate_min is 50 too, but the AI reads that one)
+    float unknown_94;
     char **models;                      // 0x98 (PS2 0xa8), the models' names, 0x11 bytes each (SaveData's)
     int num_models;                     // 0x9c (PS2 0xac)
     int *model_counts;                  // 0xa0 (PS2 0xb0), the pedestrians of each model

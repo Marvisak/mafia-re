@@ -58,7 +58,7 @@ ushort C_web_node::FindConnIdx(ushort node)
     for (ushort i = 0; i < num_conns; i++)
         if (conns[i].node == node)
             return i;
-    return 0xffff;
+    return WEB_NONE;
 }
 
 // PS2's calls ClearNode, which frees what the path's help memory holds; the PC's has none
@@ -80,6 +80,7 @@ void C_web_path::Resize(uint num)
         C_web_node *n = new C_web_node[max_nodes];
         for (uint i = 0; i < num_nodes; i++) {
             n[i].Resize(nodes[i].num_conns);
+            // The members one by one: n[i].pos = nodes[i].pos compiles to other code
             n[i].pos.x = nodes[i].pos.x;
             n[i].pos.y = nodes[i].pos.y;
             n[i].pos.z = nodes[i].pos.z;
@@ -87,7 +88,7 @@ void C_web_path::Resize(uint num)
             n[i].flags = nodes[i].flags;
             n[i].num_conns = nodes[i].num_conns;
             n[i].width = nodes[i].width;
-            n[i].unknown_14 = nodes[i].unknown_14;
+            n[i].packed_desc = nodes[i].packed_desc;
             memcpy(n[i].conns, nodes[i].conns, nodes[i].num_conns * sizeof(C_web_connection));
         }
         delete[] nodes;
@@ -119,13 +120,13 @@ void C_web_path::DeleteNode(uint node)
         for (i = 0; i < num_nodes; i++)
             if (i != node) {
                 uint c = nodes[i].FindConnIdx(node);
-                if (c != 0xffff)
+                if (c != WEB_NONE)
                     nodes[i].DeleteConn(c);
             }
         for (i = 0; i < num_nodes; i++)
             if (i != node) {
                 uint c = nodes[i].FindConnIdx(num_nodes - 1);
-                if (c != 0xffff)
+                if (c != WEB_NONE)
                     nodes[i].conns[c].node = node;
             }
         delete[] nodes[node].conns;
@@ -181,23 +182,23 @@ bool C_web_path::LegalConnect(uint node1, uint node2, ushort &conn)
     ushort f1 = nodes[node1].flags;
     ushort f2 = nodes[node2].flags;
     uint both = f1 | f2;
-    bool a = (both & WEBF_UNKNOWN_4) || (both & WEBF_STOP);
-    bool b = (both & (WEBF_UNKNOWN_1 | WEBF_UNKNOWN_2 | WEBF_UNKNOWN_10)) != 0;
+    bool a = (both & WEBF_RAIL) || (both & WEBF_STOP);
+    bool b = (both & (WEBF_PEDESTRIAN | WEBF_WALK_AREA | WEBF_PASSAGE)) != 0;
     if ((a && b) || (!a && !b))
         return false;
-    if ((f1 & (WEBF_UNKNOWN_4 | WEBF_STOP)) || (f2 & (WEBF_UNKNOWN_4 | WEBF_STOP))) {
-        conn = WEBF_UNKNOWN_4;
+    if ((f1 & (WEBF_RAIL | WEBF_STOP)) || (f2 & (WEBF_RAIL | WEBF_STOP))) {
+        conn = WEBF_RAIL;
         return true;
     }
-    if ((f1 & WEBF_UNKNOWN_10) || (f2 & WEBF_UNKNOWN_10)) {
-        conn = WEBF_UNKNOWN_10;
+    if ((f1 & WEBF_PASSAGE) || (f2 & WEBF_PASSAGE)) {
+        conn = WEBF_PASSAGE;
         return true;
     }
-    if ((f1 & WEBF_UNKNOWN_2) || (f2 & WEBF_UNKNOWN_2)) {
-        conn = WEBF_UNKNOWN_2;
+    if ((f1 & WEBF_WALK_AREA) || (f2 & WEBF_WALK_AREA)) {
+        conn = WEBF_WALK_AREA;
         return true;
     }
-    conn = WEBF_UNKNOWN_1;
+    conn = WEBF_PEDESTRIAN;
     return true;
 }
 
@@ -301,7 +302,7 @@ void C_web_path::RecompileDistance(uint node)
         float distance = (to - from).Magnitude();
         nodes[node].conns[i].distance = distance;
         ushort back = nodes[other].FindConnIdx(node);
-        if (back != -1)
+        if (back != -1) // always true for a ushort, as the original's
             nodes[other].conns[back].distance = distance;
     }
 }
@@ -348,28 +349,28 @@ bool C_web_path::FindPath_FastByRoads(uint from, uint to, std::vector<uint> *pat
             return false;
     }
     if (near_from & NEARNODE_FLAG) {
-        near_to = act_mission->roads->FindNearCrossingFromNode(near_to, dir, false);
+        near_to = act_mission->GetRoads()->FindNearCrossingFromNode(near_to, dir, false);
         if (near_to == NEARNODE_NONE)
             return false;
     }
     std::vector<ushort> rpath;
     if (cross_from == near_to)
         rpath.push_back(cross_from);
-    else if (!act_mission->roads->FindPathBeweenCross(cross_from, near_to, rpath))
+    else if (!act_mission->GetRoads()->FindPathBeweenCross(cross_from, near_to, rpath))
         return false;
     if (rpath.size() < 1)
         return false;
     std::vector<uint> tmp;
     int next = 0;
     path->push_back(from);
-    int cur = GetNearNode(act_mission->roads->GetPos(rpath[0]), -1.0f, flags);
+    int cur = GetNearNode(act_mission->GetRoads()->GetPos(rpath[0]), -1.0f, flags);
     if (!FindPath(from, cur, &tmp, flags))
         return false;
     for (uint i = 0; i < tmp.size(); i++)
         path->push_back(tmp[i]);
     if (rpath.size() > 1) {
         for (uint i = 0; i < rpath.size() - 1; i++) {
-            next = GetNearNode(act_mission->roads->GetPos(rpath[i + 1]), -1.0f, flags);
+            next = GetNearNode(act_mission->GetRoads()->GetPos(rpath[i + 1]), -1.0f, flags);
             if (next == -1)
                 return false;
             if (!FindPath(cur, next, &tmp, flags))
@@ -391,8 +392,9 @@ bool C_web_path::FindPath_FastByRoads(uint from, uint to, std::vector<uint> *pat
     return true;
 }
 
-// Breadth-first search for the shortest path from one node to another, the nodes' count rounds at most; long ways
-// between two nodes go through the roads' FindPath_FastByRoads
+// Breadth-first search for the shortest path from one node to another, 100 rounds at most; long ways between two
+// nodes go through the roads' FindPath_FastByRoads. The connection is indexed at each use, as in
+// FindPathCompFunc. Open: the reset's distance store takes its address's registers the other way round.
 // FUNCTION: GAME 0x54b540
 bool C_web_path::FindPath(uint from, uint to, std::vector<uint> *path, ushort flags)
 {
@@ -408,7 +410,7 @@ bool C_web_path::FindPath(uint from, uint to, std::vector<uint> *path, ushort fl
     if (!finding_by_roads) {
         S_vector a = nodes[from].GetPos(), b = nodes[to].GetPos();
         S_vector d = a - b;
-        if (d.x * d.x + d.y * d.y + d.z * d.z > 250000.0f && act_mission->GetRoads()->crossings.size()) {
+        if (d.Square() > 500.0f * 500.0f && act_mission->GetRoads()->crossings.size()) {
             finding_by_roads = true;
             bool result = FindPath_FastByRoads(from, to, path, flags);
             finding_by_roads = false;
@@ -421,7 +423,7 @@ bool C_web_path::FindPath(uint from, uint to, std::vector<uint> *path, ushort fl
         num_pathfind = num_nodes;
     } else {
         for (uint i = num_nodes; i--;) {
-            pathfind[i].from = 0xffff;
+            pathfind[i].from = WEB_NONE;
             pathfind[i].distance = 1e10f;
         }
     }
@@ -437,13 +439,12 @@ bool C_web_path::FindPath(uint from, uint to, std::vector<uint> *path, ushort fl
     while (cur->size()) {
         for (uint i = 0; i < cur->size(); i++) {
             for (int j = 0; j < nodes[(*cur)[i]].num_conns; j++) {
-                C_web_connection *conn = &nodes[(*cur)[i]].conns[j];
-                if (!(conn->flags & flags))
+                if (!(nodes[(*cur)[i]].conns[j].flags & flags))
                     continue;
-                if (conn->flags & (WEBF_ONEWAY | WEBF_BLOCKED))
+                if (nodes[(*cur)[i]].conns[j].flags & (WEBF_ONEWAY | WEBF_BLOCKED))
                     continue;
-                float distance = pathfind[(*cur)[i]].distance + conn->distance;
-                if (!(distance >= best) && !(distance >= pathfind[conn->node].distance)) {
+                float distance = pathfind[(*cur)[i]].distance + nodes[(*cur)[i]].conns[j].distance;
+                if (!(distance >= best) && !(distance >= pathfind[nodes[(*cur)[i]].conns[j].node].distance)) {
                     bool is_new = true;
                     for (uint k = 0; k < next->size(); k++) {
                         if ((*next)[k] == nodes[(*cur)[i]].conns[j].node) {
@@ -455,7 +456,7 @@ bool C_web_path::FindPath(uint from, uint to, std::vector<uint> *path, ushort fl
                         next->push_back(nodes[(*cur)[i]].conns[j].node);
                     pathfind[nodes[(*cur)[i]].conns[j].node].distance = distance;
                     pathfind[nodes[(*cur)[i]].conns[j].node].from = (*cur)[i];
-                    if (to == nodes[(*cur)[i]].conns[j].node) {
+                    if (nodes[(*cur)[i]].conns[j].node == to) {
                         best = distance;
                         break;
                     }
@@ -467,10 +468,10 @@ bool C_web_path::FindPath(uint from, uint to, std::vector<uint> *path, ushort fl
         std::vector<uint> *t = cur;
         cur = next;
         next = t;
-        t->erase(t->begin(), t->end());
+        t->clear();
     }
 
-    if (pathfind[to].from == 0xffff)
+    if (pathfind[to].from == WEB_NONE)
         return false;
 
     cur->clear();
@@ -508,7 +509,7 @@ bool C_web_path::FindPathCompFunc(uint from, uint to, std::vector<uint> *path, t
         num_pathfind = num_nodes;
     } else {
         for (uint n = num_nodes; n--;) {
-            pathfind[n].from = 0xffff;
+            pathfind[n].from = WEB_NONE;
             pathfind[n].distance = 1e10f;
         }
     }
@@ -555,17 +556,15 @@ bool C_web_path::FindPathCompFunc(uint from, uint to, std::vector<uint> *path, t
         next->clear();
     }
 
-    if (pathfind[to].from == 0xffff)
+    if (pathfind[to].from == WEB_NONE)
         return false;
 
     cur->clear();
     cur->push_back(to);
-    if (to != from) {
-        uint n = to;
-        do {
-            cur->push_back(pathfind[n].from);
-            n = pathfind[n].from;
-        } while (n != from);
+    uint n = to;
+    while (n != from) {
+        cur->push_back(pathfind[n].from);
+        n = pathfind[n].from;
     }
     path->clear();
     for (int i = cur->size() - 1; i > -1; i--)
@@ -594,7 +593,7 @@ bool C_web_path::FindPathCompFunc(uint from, t_web_end_func end, std::vector<uin
         num_pathfind = num_nodes;
     } else {
         for (uint n = num_nodes; n--;) {
-            pathfind[n].from = 0xffff;
+            pathfind[n].from = WEB_NONE;
             pathfind[n].distance = 1e10f;
         }
     }
@@ -604,7 +603,7 @@ bool C_web_path::FindPathCompFunc(uint from, t_web_end_func end, std::vector<uin
     std::vector<uint> *cur = &list1;
     std::vector<uint> *next = &list2;
     cur->push_back(from);
-    ushort best_node = 0xffff;
+    ushort best_node = WEB_NONE;
     float best = 1e10f;
     bool add_end = true;
     uint rounds = 0;
@@ -651,7 +650,7 @@ bool C_web_path::FindPathCompFunc(uint from, t_web_end_func end, std::vector<uin
         next->clear();
     }
 
-    if (best_node == 0xffff)
+    if (best_node == WEB_NONE)
         return false;
 
     cur->clear();
@@ -687,7 +686,7 @@ void C_web_path::FindSelectedLine(uint &node1, uint &node2)
 void C_web_path::IncludeNode(uint node1, uint node2)
 {
     ushort conn = 0;
-    S_vector half = (nodes[node1].pos - nodes[node2].pos) * 0.5f;
+    S_vector half = (nodes[node1].pos - nodes[node2].pos) * .5f;
     S_vector mid = half + nodes[node2].GetPos();
     if (LegalConnect(node1, node2, conn)) {
         AddNode(mid.x, mid.y, mid.z, conn);
@@ -713,7 +712,7 @@ void C_web_path::FlipOneWay(uint node1, uint node2, bool both)
 {
     uint c1 = nodes[node1].FindConnIdx(node2);
     uint c2 = nodes[node2].FindConnIdx(node1);
-    if (c1 == 0xffff || c2 == 0xffff)
+    if (c1 == WEB_NONE || c2 == WEB_NONE)
         return;
     if (both) {
         nodes[node1].conns[c1].flags &= ~WEBF_ONEWAY;
@@ -745,7 +744,7 @@ int C_web_path::GetNearNode(const S_vector &pos, float radius, ushort flags)
             idx = hi;
         else {
             do {
-                idx = (hi + lo) >> 1;
+                idx = (hi + lo) / 2;
                 if (pos.x < nodes[idx].pos.x)
                     hi = idx;
                 else
@@ -843,8 +842,7 @@ bool C_web_path::IsSorted()
 // FUNCTION: GAME 0x54cd20
 void C_web_path::DeRiciConns()
 {
-    for (int i = num_nodes; i--;)
-    {
+    for (int i = num_nodes; i--;) {
         nodes[i].flags &= ~(WEBF_SEMA_SEARCHED | WEBF_BLOCKED);
         for (int j = nodes[i].num_conns; j--;)
             nodes[i].conns[j].flags &= ~(WEBF_SEMA_SEARCHED | WEBF_BLOCKED);
@@ -873,15 +871,15 @@ void _STDVECTCOPY(std::vector<uint> *dst, std::vector<uint> *src)
 std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost_func cost, float *distance, float add)
 {
     std::vector<uint> *result = NULL;
-    C_web_node *n = &act_mission->web_path->nodes[from];
-    float len = 0;
+    C_web_node *n = &act_mission->GetWebPath()->nodes[from];
+    float len = 0.0f;
     for (uint i = 0; i < n->num_conns; i++) {
         if (n->GetConn(i)->flags & (WEBF_ONEWAY | WEBF_BLOCKED))
             continue;
         uint to = n->GetConn(i)->node;
         if (to == node)
             continue;
-        if (act_mission->web_path->nodes[to].flags & WEBF_BLOCKED)
+        if (act_mission->GetWebPath()->nodes[to].flags & WEBF_BLOCKED)
             continue;
         len = cost(from, to, i);
         switch (end(to)) {

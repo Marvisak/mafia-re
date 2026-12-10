@@ -11,16 +11,18 @@
 // FUNCTION: GAME 0x446030
 bool HumanLookTo(C_human *human, const S_vector &pos, uint time, bool step, bool no_turn)
 {
-    if (human->car && human->car->type == ACTOR_CAR)
+    if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR)
         return true;
-    I3D_frame *frm = human->frame;
-    S_vector to(pos.x - frm->GetPos().x, 0.0f, pos.z - frm->GetPos().z);
+    I3D_frame *frm = human->GetFrame();
+    S_vector to = pos - frm->GetPos();
+    to.y = 0.0f;
     to.Normalize();
     S_vector dir = frm->GetDir();
     float angle = AngleTo2(S_vector2(to.x, to.z), S_vector2(dir.x, dir.z));
     float speed = human->properties[HUMAN_PROPERTY_SPEED] * 0.003f;
     if (!step)
         speed *= 1.5f;
+    // A product, not a negation: the original multiplies by -1.0f
     if (angle > 0.0f)
         speed *= -1.0f;
     float rot = speed * time;
@@ -35,12 +37,8 @@ bool HumanLookTo(C_human *human, const S_vector &pos, uint time, bool step, bool
         {
             human->next_anim_id = ANIM_TURN1;
             human->velocity_ramp = 0.0f;
-            human->last_velocity.x = 0.0f;
-            human->last_velocity.y = 0.0f;
-            human->last_velocity.z = 0.0f;
-            human->velocity.x = 0.0f;
-            human->velocity.y = 0.0f;
-            human->velocity.z = 0.0f;
+            human->last_velocity.Zero();
+            human->velocity.Zero();
             return true;
         }
     }
@@ -51,9 +49,7 @@ bool HumanLookTo(C_human *human, const S_vector &pos, uint time, bool step, bool
         if (angle < -0.087f)
             human->next_anim_id = ANIM_LEFT1;
         human->velocity_ramp = 0.0f;
-        human->last_velocity.x = 0.0f;
-        human->last_velocity.y = 0.0f;
-        human->last_velocity.z = 0.0f;
+        human->last_velocity.Zero();
     }
     RotateDir(dir, rot);
     human->dir = dir;
@@ -67,10 +63,10 @@ bool HumanLookTo(C_human *human, const S_vector &pos, uint time, bool step, bool
 // FUNCTION: GAME 0x446470
 bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_limit, bool snap, bool straight)
 {
-    if (human->car)
+    if (human->GetCar())
         return true;
-    S_vector cur = human->frame->GetWorldPos();
-    S_vector v = human->frame->GetWorldDir();
+    S_vector cur = human->GetFrame()->GetWorldPos();
+    S_vector v = human->GetFrame()->GetWorldDir();
     S_vector d(pos.x - cur.x, pos.y - cur.y, pos.z - cur.z);
     float dist2 = d.x * d.x + d.z * d.z;
     float d2e = dist2 + 0.0001f;
@@ -79,10 +75,7 @@ bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_li
     if (d2e < 0.001f && (float)fabs(d.y) < 2.0f)
     {
         if (!snap)
-        {
             human->Go_Front(run);
-            return false;
-        }
         return false;
     }
     float thr = snap ? 4.0f : 0.64f;
@@ -114,13 +107,9 @@ bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_li
                 human->pos = pos;
             }
             else if (angle > -0.087f && angle < 0.087f)
-            {
                 human->Go_Front(false);
-            }
             human->velocity_ramp = 0.0f;
-            human->last_velocity.x = 0.0f;
-            human->last_velocity.y = 0.0f;
-            human->last_velocity.z = 0.0f;
+            human->last_velocity.Zero();
             return false;
         }
         if (angle >= 0.0f)
@@ -234,9 +223,7 @@ bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_li
     float angle = (float)fabs(AngleTo2(to, dir2));
     if (angle > 1.3f)
     {
-        human->velocity.x = 0.0f;
-        human->velocity.y = 0.0f;
-        human->velocity.z = 0.0f;
+        human->velocity.Zero();
         if (!HumanLookTo(human, pos, time * 2, true, straight))
             human->Do_Breath();
         return true;
@@ -247,12 +234,8 @@ bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_li
     if (turn_time > walk_time)
     {
         human->velocity_ramp = 0.0f;
-        human->last_velocity.x = 0.0f;
-        human->last_velocity.y = 0.0f;
-        human->last_velocity.z = 0.0f;
-        human->velocity.x = 0.0f;
-        human->velocity.y = 0.0f;
-        human->velocity.z = 0.0f;
+        human->last_velocity.Zero();
+        human->velocity.Zero();
         HumanLookTo(human, pos, time, true, straight);
         return true;
     }
@@ -264,12 +247,8 @@ bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_li
             pos.y = cur.y;
             human->pos = pos;
             human->velocity_ramp = 0.0f;
-            human->last_velocity.x = 0.0f;
-            human->last_velocity.y = 0.0f;
-            human->last_velocity.z = 0.0f;
-            human->velocity.x = 0.0f;
-            human->velocity.y = 0.0f;
-            human->velocity.z = 0.0f;
+            human->last_velocity.Zero();
+            human->velocity.Zero();
             return false;
         }
         HumanLookTo(human, pos, time, false, straight);
@@ -277,7 +256,7 @@ bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_li
         return false;
     }
     float speed = run ? 5.0f : 1.7f;
-    S_vector dirc = human->dir;
+    S_vector dirc = human->GetDir();
     human->velocity = dirc * speed * human->properties[HUMAN_PROPERTY_SPEED];
     HumanLookTo(human, pos, time, false, straight);
     human->Go_Front(run);

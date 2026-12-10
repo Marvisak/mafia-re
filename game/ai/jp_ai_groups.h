@@ -20,7 +20,7 @@ class C_human;
 struct ai_group_member
 {
     C_entity *entity;                   // 0x0
-    // 0x4, Add's number: PS2's canCast is false for a member of 1, canReceive for one of 2 (the name is ours)
+    // 0x4, GROUPADD_* (ENTITY_GROUP_ADD's), 0 for both: canCast is false for RECEIVE, canReceive for CAST (our name)
     int role;
 };
 
@@ -30,7 +30,7 @@ struct ai_group_event
 {
     int type;                           // 0x0
     int time;                           // 0x4, the game's time it is processed at (UnderAttack's 1 s ahead)
-    float unknown_8;                    // 0x8, UnderAttack's, whose address the members' Event gets
+    float damage;                    // 0x8, UnderAttack's, whose address the members' Event gets
     C_entity *entity;                   // 0xc, the member attacked
     C_actor *attacker;                  // 0x10
 };
@@ -41,9 +41,9 @@ struct ai_group_event
 struct ai_group
 {
     int id;                             // 0x0, the group's number (PS2's NewGroup; the name is ours)
-    int unknown_4;                      // 0x4
-    int unknown_8;                      // 0x8
-    int unknown_c;                      // 0xc
+    int unknown_4;                      // 0x4, 0 from NewGroup, saved and loaded, read by nothing
+    int unknown_8;                      // 0x8, as unknown_4
+    int unknown_c;                      // 0xc, saved and loaded only
     std::vector<ai_group_member> members;   // 0x10
     // The vectors' names are ours: 0x20 (PS2 0x1c), the attackers ProcessEvents has told the members of, each once
     std::vector<C_actor *> attackers;
@@ -62,9 +62,9 @@ struct ai_group
     // The group's events by the game's time, which ai_groups::Tick calls (PS2 name)
     void ProcessEvents(uint time);
     // PS2 names, which the fights' Tick calls: how much the car counts for the group, and the group's car closest to
-    // the position that its members can use, NULL for none (neither PC nor PS2 uses the other two parameters)
+    // the position that its members can use, NULL for none (the place and its flag are out parameters nothing sets)
     float GetCarFactor(C_car *car);
-    C_car *GetCarClosestAndUsable(S_vector *pos, S_vector *unknown, uint *unknown2);
+    C_car *GetCarClosestAndUsable(S_vector *pos, S_vector *place, uint *has_place);
     // Whether the entity is a member that can receive events (not of role 2) or cast them (not of role 1) (PS2 names)
     bool canReceive(C_entity *e);
     bool canCast(C_entity *e);
@@ -131,13 +131,13 @@ public:
 };
 
 // ai_follow_group::state (the names are ours, by value): what Update does with the group. PS2's AddFollower gives a
-// new group FOLLOWSTATE_0 where the follower sits in the leader's car, else FOLLOWSTATE_5.
-#define FOLLOWSTATE_0 0                 // the leader in a car, the followers getting in
-#define FOLLOWSTATE_1 1                 // the leader without a car, the followers getting out
-#define FOLLOWSTATE_2 2                 // the car driving the group to its place (AddCarHunt or AddCarMoveTo)
-#define FOLLOWSTATE_3 3                 // all in the leader's car, which the AI doesn't drive for them
-#define FOLLOWSTATE_4 4                 // the car stopped until stop_end (PS2's Event 4 stops a driving one for 7 s)
-#define FOLLOWSTATE_5 5                 // the followers with the leader, in the same car or none
+// new group FOLLOWSTATE_GET_IN where the follower sits in the leader's car, else FOLLOWSTATE_WITH_LEADER.
+#define FOLLOWSTATE_GET_IN 0                 // the leader in a car, the followers getting in
+#define FOLLOWSTATE_GET_OUT 1                 // the leader without a car, the followers getting out
+#define FOLLOWSTATE_DRIVE 2                 // the car driving the group to its place (AddCarHunt or AddCarMoveTo)
+#define FOLLOWSTATE_RIDE 3                 // all in the leader's car, which the AI doesn't drive for them
+#define FOLLOWSTATE_STOP 4                 // the car stopped until stop_end (PS2's Event 4 stops a driving one for 7 s)
+#define FOLLOWSTATE_WITH_LEADER 5                 // the followers with the leader, in the same car or none
 
 // ai_follow_group::flags (the names are ours)
 // Set by PS2's AddFollower that takes a position, with pos: a car an entity drives takes the group there
@@ -151,11 +151,13 @@ struct ai_follow_group
 {
     std::vector<C_actor *> followers;   // 0x0 (PS2 0x10)
     S_vector pos;                       // 0x10 (PS2 0x0), where the car takes the group (PS2's AddFollower's)
-    float unknown_1c;                   // 0x1c
+    float pos_w;                        // 0x1c, saved and loaded after pos, set by nothing: PS2's position's w (a guess)
     uint flags;                         // 0x20, FOLLOWF_*
     int state;                          // 0x24, FOLLOWSTATE_*
-    uint stop_end;                      // 0x28, a time in ms: the end of FOLLOWSTATE_4, 0 out of it (the name is ours)
-    uint unknown_2c;                    // 0x2c, a time in ms: 6 s after the car set out
+    uint stop_end;                      // 0x28, a time in ms: the end of FOLLOWSTATE_STOP, 0 out of it (the name is ours)
+    // 0x2c, a time in ms: 6 s after AddCarHunt or AddCarMoveTo set the car out; saved, read by nothing (the name is a
+    // guess)
+    uint drive_time;
     C_actor *leader;                    // 0x30, the actor the group follows (PS2's AddFollower's second parameter)
     C_car *car;                         // 0x34, the car whose chase ended (FOLLOWF_MUSTLEAVE's)
 };
@@ -202,28 +204,28 @@ public:
 
 // A member's state in its party (ai_fight_member::state; the names are ours, by value): the fights' Tick moves the
 // members through them, and locks the entity's substate with the state's number in each but 2
-#define FIGHTSTATE_0 0
-#define FIGHTSTATE_1 1
-#define FIGHTSTATE_2 2
-#define FIGHTSTATE_3 3
-#define FIGHTSTATE_4 4                  // on the way to the car's seat
-#define FIGHTSTATE_5 5                  // at the seat
-#define FIGHTSTATE_6 6                  // out of the car
-#define FIGHTSTATE_7 7                  // in the car, the driver
-#define FIGHTSTATE_8 8                  // in the car
-#define FIGHTSTATE_9 9
-#define FIGHTSTATE_10 10
-#define FIGHTSTATE_11 11                // at a seat someone else has
+#define FIGHTSTATE_NEW 0
+#define FIGHTSTATE_GOTO_CAR 1
+#define FIGHTSTATE_FIGHT 2
+#define FIGHTSTATE_CROUCH 3
+#define FIGHTSTATE_TO_SEAT 4                  // on the way to the car's seat
+#define FIGHTSTATE_GET_IN 5                  // at the seat
+#define FIGHTSTATE_GET_OUT 6                  // out of the car
+#define FIGHTSTATE_DRIVER 7                  // in the car, the driver
+#define FIGHTSTATE_FIRE 8                  // in the car
+#define FIGHTSTATE_CARSTOP 9
+#define FIGHTSTATE_CARAIM 10
+#define FIGHTSTATE_SEAT_TAKEN 11        // at a seat someone else has: no task (the name is a guess)
 
 // A member of a fighting party (PS2 ai_fight_member), 0x14 bytes
 struct ai_fight_member
 {
     C_entity *entity;                   // 0x0
     int state;                          // 0x4, FIGHTSTATE_*
-    int unknown_8;                      // 0x8
+    int unknown_8;                      // 0x8, 0 from AddCarMember, read by nothing (not saved)
     // 0xc, 1 where the entity is of the commander's group, else 0 (PS2's SetCommander; the name is ours)
     int same_group;
-    int unknown_10;                     // 0x10
+    int unknown_10;                     // 0x10, 0 from TakeCar, read by nothing
 };
 
 // ai_fight_followship::type (the names are guesses): the party on foot or in its car
@@ -237,14 +239,16 @@ struct ai_fight_member
 struct ai_fight_followship
 {
     S_vector pos;                       // 0x0, the party's position (ComputePosition's)
-    S_vector unknown_c;                 // 0xc, set from the second vector of ai_group::GetCarClosestAndUsable
+    S_vector car_place;                 // 0xc, set from the second vector of ai_group::GetCarClosestAndUsable
     std::vector<ai_fight_member> members;   // 0x18 (PS2 0x20)
     // 0x28 (PS2 0x2c), the largest square of a member's distance from pos (PS2's ComputePosition)
     float max_dist_sq;
     // 0x2c (PS2 0x30), the game's time at which Tick looks at the party again (unsigned: Tick compares it so)
     uint check_time;
     int type;                           // 0x30 (PS2 0x34), FIGHTPARTY_*
-    int unknown_34;                     // 0x34 (PS2 0x38), 0, 1 or 2
+    // 0x34 (PS2 0x38), 0 for a party not from TakeCar, 1 a car without a place, 2 with car_place: Tick's FIGHTSTATE_NEW
+    // moves the members by it (the name is a guess)
+    int place_mode;
     // 0x38 (PS2 0x3c), while the car hunts: 2 s more at each of Tick's looks that finds it standing with all the
     // members in, else 4 s; FIGHT_HUNT_ENDED once it reaches 10 s (unsigned: Tick compares it so)
     uint stand_time;
@@ -254,6 +258,12 @@ struct ai_fight_followship
     C_human *target;                    // 0x40 (PS2 0x44)
     C_car *car;                         // 0x44 (PS2 0x48), the party's car, GROUP_DISBAND's
 
+    // The party's FIGHTPARTY_* (the name is ours): the fights' readers outside the party go through it, which
+    // their inline budget shows (JoinParty's vector constructor and LeaveParty's second _Destroy out of line)
+    const int &GetType() const
+    {
+        return type;
+    }
     // The commander chosen again (PS2 name): see the member's field; the members' same_group follow it
     void SetCommander();
     // How many seats of the car the party may take, 0 for none (PS2 name; the result's meaning is a guess), which
@@ -285,7 +295,7 @@ public:
     // A new party in the car on the target, which TakeCar fills (PS2 name)
     ai_fight_followship *NewCarParty(C_car *car, C_actor *target);
     // The party in a car goes apart (PS2 name)
-    void DisbandCarParty(ai_fight_followship *party, bool unknown);
+    void DisbandCarParty(ai_fight_followship *party, bool adjust_time);
     // Puts off the next look at the parties on foot that hunt the actor (PS2 name)
     void AdjustFormTime(C_actor *act);
     // The party of the entity, or else of the actor, NULL for none; the third parameter receives its index
@@ -320,7 +330,7 @@ public:
 // ?copy@std@@YIPAUS_i_show@C_game@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x537910
-// ?_Construct@std@@YIXPAUai_fight_member@@ABU2@@Z
+// ?_Construct@std@@YIXPAUai_group_event@@ABU2@@Z
 
 // The groups' and the following groups' insert(P, n, x), which NewGroup's and AddFollower's push_backs call
 // TEMPLATE: GAME 0x5366c0

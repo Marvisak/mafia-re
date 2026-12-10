@@ -18,6 +18,9 @@ class C_chunk;
 // The magic of the nodes' file (the name is ours)
 #define WEB_NODES_MAGIC 0x1abcedf
 
+// No node or connection: FindConnIdx's result, the pathfinding's node before the first (the name is ours)
+#define WEB_NONE 0xffff
+
 // The flags of the nodes and their connections (C_web_node::flags, C_web_connection::flags)
 // The connection is selected in the editor: ReleaseSelect clears it, FindSelectedLine looks for it (the name is ours)
 #define WEBF_SELECTED 0x40
@@ -33,22 +36,33 @@ class C_chunk;
 // connection, GetNearNode skips such a node (the name is ours)
 #define WEBF_BLOCKED 0x4000
 // A stop (the name is ours, after PS2's C_railway::IsStopPoint, which tests it): a node type of LegalConnect's group
-// with WEBF_UNKNOWN_4, on nodes only, never on a connection. The rail vehicles stop there (C_railway's and C_wagon's
+// with WEBF_RAIL, on nodes only, never on a connection. The rail vehicles stop there (C_railway's and C_wagon's
 // IsStopPoint, MustStop, AI), and C_rail_generator::GameInit builds a track from each stop it finds (a track without
-// one isn't built). The game's data has it only on nodes between two of WEBF_UNKNOWN_4: the city's tram stops (up to
+// one isn't built). The game's data has it only on nodes between two of WEBF_RAIL: the city's tram stops (up to
 // 79 in a mission, a node for each direction), and in mise06-autodrom the race's camera points, which
 // C_circuit::LoadGatesFromScene takes by it. C_seagull::GameInit starts its ring at the stop nearest the frame, but no
 // mission's scene has seagulls.
 #define WEBF_STOP 0x8
-// The nodes' flags LegalConnect tests (8 and 4 make a connection's flags 4; the names are ours, by value)
-#define WEBF_UNKNOWN_1 0x1
-#define WEBF_UNKNOWN_2 0x2
-#define WEBF_UNKNOWN_4 0x4
-#define WEBF_UNKNOWN_10 0x10
+// The nodes' flags LegalConnect tests: the nets (8 and 4 make a connection's flags 4; the names are ours)
+// The narrow sidewalk net, ~7300 nodes of 1.5 m a mission: the generators' pedestrians walk only these (the name is a
+// guess)
+#define WEBF_PEDESTRIAN 0x1
+// The wide net of the open areas, ~7600 nodes of 5.4 m: dogs, pumpers and free pedestrians walk it, the generators'
+// pedestrians never (the name is a guess)
+#define WEBF_WALK_AREA 0x2
+// The rail net: the tram lines, ~1450 nodes two connections each, which WEBF_STOP nodes lie beside
+#define WEBF_RAIL 0x4
+// The passages linking the two walking nets, 20 to 43 nodes of 0.5 m a mission at y -4 to -7, reached only by a mode
+// 0x13 search; no code names it but LegalConnect (the name is a guess)
+#define WEBF_PASSAGE 0x10
 // A rail's node a semaphore's crossing lies by (C_railway::GameInit's and C_rail_generator::GameInit's), which
 // IsSemaPoint, MustStop and AI test (the name is ours). The saved webs (WEBF_SEMA_SEARCHED) have it on 21 nodes, each
 // within 6 m of a road node of a crossing with a semaphore, GameInit's test.
 #define WEBF_SEMAPHORE 0x800
+// The node flag of a crossing, where a pedestrian turns or goes back (C_traffic_element's AI; a guess)
+#define WEBF_CROSSING 0x200
+// GetNearNode's flags for a node of any kind (the name is ours)
+#define WEB_NODES_ANY 0xffff
 
 // A node's connection to another (PS2 name), 8 bytes, the size the node's Resize allocates them by. Its destructor is
 // declared and empty: the node's delete[] destroys them through the empty function 0x404990.
@@ -81,7 +95,9 @@ public:
     // the name is a guess): a dword, which the constructor sets and the path's Resize copies whole, read by both builds
     // as its low 16 bits, converted as unsigned
     uint width;
-    uint unknown_14;                    // 0x14
+    // 0x14, the check segment's description packed in one dword, which FindWaySEARCH unpacks with
+    // ai_check_desc::UNPACKDATA; check.bin has real values, the constructor sets 0
+    uint packed_desc;
     C_web_connection *conns;            // 0x18
     uchar max_conns;                    // 0x1c
     uchar num_conns;                    // 0x1d
@@ -96,7 +112,7 @@ public:
         flags = 0;
         id = 0;
         width = 50;
-        unknown_14 = 0;
+        packed_desc = 0;
         conns = NULL;
         max_conns = 0;
         num_conns = 0;
@@ -122,6 +138,12 @@ public:
     {
         return i < num_conns ? &conns[i] : NULL;
     }
+    // The width in centimetres, the dword's low 16 bits (the name is ours): the way points' and the searches'
+    // out-of-line calls in jp_ai_checkpoints.cpp fit it
+    uint GetWidth() const
+    {
+        return width & 0xffff;
+    }
 };
 
 // The pathfinding's callbacks (the names are ours): the cost of the connection from one node to another, and the
@@ -142,7 +164,7 @@ public:
 
         S_pathfind()
         {
-            from = 0xffff;
+            from = WEB_NONE;
             distance = 1e10f;
         }
     };
@@ -205,7 +227,7 @@ public:
     // (SortNodesByX). The parameters' names are ours.
     int GetNearNode(const S_vector &pos, float radius, ushort flags);
     bool IsSorted();
-    // PS2 name (Czech, roughly "of the connections"), which C_game::Init calls
+    // PS2 name, which C_game::Init calls
     void DeRiciConns();
     bool FindPathCompFuncJIPO(uint from, t_web_end_func end, std::vector<uint> *path, t_web_cost_func cost,
         ushort flags);

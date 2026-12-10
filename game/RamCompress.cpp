@@ -8,11 +8,22 @@
 #include <string.h>
 #include <string>
 
-// The packed data's header: the magic, the data's size, the packed size (header included) and the escape byte; then
-// the bytes, a run of more than three (or of the escape itself) as the escape, the byte and the run's length
+// The packed data: a header, then the bytes, a run of more than three (or of the escape itself) as the escape, the
+// byte and the run's length
 #define COMPRESS_MAGIC 0x504d4f43 // "COMP"
-#define COMPRESS_HEADER_SIZE 13
 #define COMPRESS_MAX_RUN 0xff
+
+#pragma pack(push, 1)
+struct S_compress_header
+{
+    uint magic;
+    uint size;                          // of the data
+    uint packed_size;                   // header included
+    uchar esc;                          // the escape byte
+};
+#pragma pack(pop)
+
+#define COMPRESS_HEADER_SIZE sizeof(S_compress_header)
 
 // FUNCTION: GAME 0x559980
 bool Compress(void *data, uint size, void **out, uint *out_size, bool decompress)
@@ -35,7 +46,7 @@ bool Compress(void *data, uint size, void **out, uint *out_size, bool decompress
                 least = counts[i];
             }
         }
-        // The packed size first, then the same runs written
+        // The packed size first, then the same runs written; both passes walk the data by a pointer, not by index
         uchar last = src[0];
         *out_size = 0;
         uint run = 0;
@@ -81,10 +92,11 @@ bool Compress(void *data, uint size, void **out, uint *out_size, bool decompress
         *out = buf;
         last = src[0];
         run = 0;
-        *(uint *)&buf[0] = COMPRESS_MAGIC;
-        *(uint *)&buf[4] = size;
-        *(uint *)&buf[8] = *out_size;
-        buf[12] = esc;
+        S_compress_header *header = (S_compress_header *)buf;
+        header->magic = COMPRESS_MAGIC;
+        header->size = size;
+        header->packed_size = *out_size;
+        header->esc = esc;
         uint pos = COMPRESS_HEADER_SIZE;
         p = src;
         for (i = 0; i < size; i++)
@@ -170,15 +182,16 @@ bool Compress(void *data, uint size, void **out, uint *out_size, bool decompress
     }
     else
     {
-        if (*(uint *)&src[0] != COMPRESS_MAGIC)
+        S_compress_header *header = (S_compress_header *)src;
+        if (header->magic != COMPRESS_MAGIC)
         {
             *out_size = 0;
             *out = NULL;
             return false;
         }
-        *out_size = *(uint *)&src[4];
-        uint packed_size = *(uint *)&src[8];
-        esc = src[12];
+        *out_size = header->size;
+        uint packed_size = header->packed_size;
+        esc = header->esc;
         uint pos = COMPRESS_HEADER_SIZE;
         uchar *buf = new uchar[*out_size];
         if (!buf)

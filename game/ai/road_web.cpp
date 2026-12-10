@@ -63,6 +63,7 @@ bool C_roads::LoadData(C_chunk *chunk)
         nodes.resize(count, zero_node);
         chunk->Read(&nodes[0], count * sizeof(S_road_node));
     }
+    // The speed is stored in every case: an if around the store compiles to other code
     count = crossings.size();
     while (count--)
         crossings[count].speed = fabs(crossings[count].speed - 16.666f) < 1.0 ? 13.3f : crossings[count].speed;
@@ -105,7 +106,7 @@ bool C_roads::MergeData(C_chunk *chunk)
     // The connections are indices of the file's own network: shift them past what was there
     if (old_crossings)
         for (count = old_crossings; count < crossings.size(); count++)
-            for (int j = 0; j < 4; j++)
+            for (int j = 0; j < ROAD_CROSSING_CONNS; j++)
             {
                 if (crossings[count].conns[j] & NEARNODE_FLAG)
                     crossings[count].conns[j] += old_nodes;
@@ -114,7 +115,7 @@ bool C_roads::MergeData(C_chunk *chunk)
             }
     if (old_nodes)
         for (count = old_nodes; count < nodes.size(); count++)
-            for (int j = 0; j < 2; j++)
+            for (int j = 0; j < ROAD_NODE_CONNS; j++)
             {
                 if (nodes[count].conns[j] & NEARNODE_FLAG)
                     nodes[count].conns[j] += old_nodes;
@@ -138,7 +139,7 @@ void C_roads::RecompileDistances()
     // Along each road from a crossing: the nodes' crossings at the ends, the road's length
     for (i = crossings.size(); i--; )
     {
-        for (j = 4; j--; )
+        for (j = ROAD_CROSSING_CONNS; j--; )
         {
             if (crossings[i].conns[j] == NEARNODE_NONE || crossings[i].lanes[j].cross == NEARNODE_NONE)
                 continue;
@@ -181,8 +182,9 @@ void C_roads::RecompileDistances()
     // Each crossing's roads: the used ones first, in the order of their angle round the first
     for (i = crossings.size(); i--; )
     {
-        S_road_lanes tl[4];
-        ushort tc[4];
+        S_road_lanes tl[ROAD_CROSSING_CONNS];
+        ushort tc[ROAD_CROSSING_CONNS];
+        // Written out for each road: a loop compiles to other code
         tl[0] = crossings[i].lanes[0];
         tc[0] = crossings[i].conns[0];
         tl[1] = crossings[i].lanes[1];
@@ -191,8 +193,8 @@ void C_roads::RecompileDistances()
         tc[2] = crossings[i].conns[2];
         tl[3] = crossings[i].lanes[3];
         tc[3] = crossings[i].conns[3];
-        int front = 0, back = 3;
-        for (j = 0; j < 4; j++)
+        int front = 0, back = ROAD_CROSSING_CONNS - 1;
+        for (j = 0; j < ROAD_CROSSING_CONNS; j++)
         {
             if (tl[j].cross != NEARNODE_NONE)
             {
@@ -224,7 +226,7 @@ void C_roads::RecompileDistances()
         ref = S_vector2(v.x, v.z);
         float a[3];
         ushort c;
-        for (j = 1; j < 4; j++)
+        for (j = 1; j < ROAD_CROSSING_CONNS; j++)
         {
             if (crossings[i].conns[j] == NEARNODE_NONE)
                 break;
@@ -325,7 +327,7 @@ void C_roads::RecompileDistances()
         // Each road's angle from the one before it
         crossings[i].lanes[0].angle = 0.0f;
         float angle, prevangle = 0.0f;
-        for (j = 1; j < 4; j++)
+        for (j = 1; j < ROAD_CROSSING_CONNS; j++)
         {
             if (crossings[i].conns[j] == NEARNODE_NONE)
                 break;
@@ -444,7 +446,7 @@ int C_roads::NPC_FindCrossIdxToCross(ushort cross, ushort to, ushort node)
 {
     int found = -1;
     int count = 0;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < ROAD_CROSSING_CONNS; i++)
     {
         if (crossings[cross].lanes[i].cross == to)
         {
@@ -457,7 +459,7 @@ int C_roads::NPC_FindCrossIdxToCross(ushort cross, ushort to, ushort node)
         if (node != NEARNODE_NONE)
         {
             float best = FLT_MAX;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < ROAD_CROSSING_CONNS; i++)
             {
                 if (crossings[cross].lanes[i].cross == to && crossings[cross].lanes[i].distance < best)
                 {
@@ -467,7 +469,7 @@ int C_roads::NPC_FindCrossIdxToCross(ushort cross, ushort to, ushort node)
             }
             return found;
         }
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < ROAD_CROSSING_CONNS; i++)
         {
             if (crossings[cross].lanes[i].cross != to)
                 continue;
@@ -566,9 +568,9 @@ bool C_roads::NPC_FindPathFromNodeToCross(ushort node, S_vector heading, std::ve
         n.road_node = flagged;
         n.lanes = &crossings[cross[other]].lanes[idx[other]];
         path->push_back(n);
-        for (int i = list.size(); i != 0; )
+        for (int i = list.size(); i--; )
         {
-            n.road_node = list[--i];
+            n.road_node = list[i];
             path->push_back(n);
         }
         return true;
@@ -643,7 +645,7 @@ ushort C_roads::FindCrossingFromNode(ushort node, ushort from, float &distance)
         S_vector a = GetPos(cur);
         S_vector b = GetPos(from);
         S_vector d = b - a;
-        distance += d.y * d.y + d.x * d.x + d.z * d.z;
+        distance += d.y * d.y + d.x * d.x + d.z * d.z; // d.Square() compiles to other code
         if (!(from & NEARNODE_FLAG))
             return from;
         S_road_node &n = nodes[from & NEARNODE_INDEX];
@@ -741,7 +743,7 @@ bool C_roads::FindPathBeweenCross(ushort from, ushort to, std::vector<ushort> &p
     {
         for (uint i = 0; i < cur->size(); i++)
         {
-            for (int j = 0; j < 4; j++)
+            for (int j = 0; j < ROAD_CROSSING_CONNS; j++)
             {
                 if (crossings[(*cur)[i]].lanes[j].cross == NEARNODE_NONE)
                     continue;
@@ -891,9 +893,8 @@ bool C_roads::FindPath(ushort from, ushort to, std::vector<ushort> &path)
         std::vector<ushort> node_path;
         FillPathFromNodeToCross(to, nodes[to & NEARNODE_INDEX].conns[to_dir], node_path, NEARNODE_NONE,
             NEARNODE_NONE);
-        for (int i = node_path.size() - 1; i != 0;)
+        for (int i = node_path.size() - 1; i--;)
         {
-            i--;
             if (node_path[i] == from)
                 path.clear();
             path.push_back(node_path[i]);
@@ -922,7 +923,7 @@ void C_roads::SortNodesByX()
         ushort b = min | NEARNODE_FLAG;
         for (int n = nodes.size(); n--;)
         {
-            for (int e = 2; e--;)
+            for (int e = ROAD_NODE_CONNS; e--;)
             {
                 ushort &end = nodes[n].conns[e];
                 if (end == a)
@@ -933,7 +934,7 @@ void C_roads::SortNodesByX()
         }
         for (int c = crossings.size(); c--;)
         {
-            for (int e = 4; e--;)
+            for (int e = ROAD_CROSSING_CONNS; e--;)
             {
                 ushort &conn = crossings[c].conns[e];
                 if (conn == a)
@@ -969,16 +970,16 @@ void C_roads::DestroyAllOffPaths()
     int i = crossings.size();
     while (i--)
     {
-        int j = 4;
+        int j = ROAD_CROSSING_CONNS;
         while (j--)
         {
             if (crossings[i].lanes[j].cross != NEARNODE_NONE)
             {
                 bool off = true;
-                int k = 4;
+                int k = ROAD_LANES;
                 while (k--)
                 {
-                    if (crossings[i].lanes[j].lane[k].type)
+                    if (crossings[i].lanes[j].lane[k].type != LANE_NONE)
                     {
                         off = false;
                         break;

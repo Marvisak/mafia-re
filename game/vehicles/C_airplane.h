@@ -19,6 +19,10 @@ struct tDynamicCollObject;
 // The version of the airplane's saved games (S_airplane_savegame::version; the name is ours)
 #define AIRPLANE_SAVEGAME_VERSION 2
 
+// The engines' sounds (E_AIRPLANE_SOUND) and the collision parts (the frames "Dummy01" to "Dummy04"; the names are ours)
+#define AIRPLANE_SOUNDS 3
+#define AIRPLANE_PARTS 4
+
 // The airplane's part of a saved game, after C_actor's (the name is ours), 0x7c bytes (SaveGameGetSize's 124): what
 // SaveGameSave writes. The nodes are saved as their indices in the web's array
 struct S_airplane_savegame
@@ -29,16 +33,16 @@ struct S_airplane_savegame
     float speed;                        // 0x14
     float turn_progress;                // 0x18
     S_quat rot;                         // 0x1c
-    S_quat rot_e0;                      // 0x2c
-    uchar unknown_3c[0x20];             // 0x3c, not written
+    S_quat rot_init;                    // 0x2c, the class's (the name is a guess)
+    uchar unknown_3c[0x20];             // 0x3c, not written (PS2's SaveGameSave writes nothing there either)
     int node;                           // 0x5c, index into the web's nodes
     int prev_node;                      // 0x60
     float propeller_angle;              // 0x64
     float propeller_turn;               // 0x68
     bool show_on_vrt;                   // 0x6c
     bool show_vrt;                      // 0x6d
-    float engine_energy_1;              // 0x70
-    float engine_energy_2;              // 0x74
+    float engine_energy_left;           // 0x70
+    float engine_energy_right;          // 0x74
     int sound_new;                      // 0x78
 };
 
@@ -101,12 +105,13 @@ public:
     void Vrtule(uint time);
     void InitVrtule();
     void UpdateParticles();
-    // The engines' positions in the world (PS2 name, the parameters' names are ours): the first two; the third, a point
-    // ahead of the plane, isn't used by any caller (GameInit passes a dummy)
-    void GetEnginesPos(S_vector &engine1, S_vector &engine2, S_vector &other);
+    // The engines' positions in the world (PS2 name, the parameters' names are ours): the two engines, at -2.9 and +2.9
+    // on the side axis; the third, a point (0, 0.7, 7.5) ahead of and above the plane in its frame, isn't used by any
+    // caller (GameInit passes a dummy)
+    void GetEnginesPos(S_vector &engine_left, S_vector &engine_right, S_vector &nose);
     // The same without the rotation (PC only, the name is ours): where UpdateParticles gets the positions of the smoke
     // it links to the plane's frame (UpdateParticles calls it, PS2's calls GetEnginesPos). It doesn't use this
-    void GetEnginesPosLocal(S_vector &engine1, S_vector &engine2, S_vector &other);
+    void GetEnginesPosLocal(S_vector &engine_left, S_vector &engine_right, S_vector &nose);
     void InitSounds();
     void ReleaseSounds();
     // Plays sound n of the three, stopping the one playing (which fades out as the new one fades in; PS2 name)
@@ -121,7 +126,7 @@ public:
     float turn_factor;                  // 0x84, 1.0, saved: NextNode scales the turn by it (the name is a guess)
     float pitch_min;                    // 0x88, 0.8 (the name is a guess): the engines' frequency at a standstill
     float pitch_max;                    // 0x8c, 1.5 (the name is a guess): the engines' frequency at max_speed
-    int sound_ids[3];                   // 0x90, 0x82 to 0x84: the sounds of E_AIRPLANE_SOUND, C_sound_table's ids
+    int sound_ids[AIRPLANE_SOUNDS];                   // 0x90, 0x82 to 0x84: the sounds of E_AIRPLANE_SOUND, C_sound_table's ids
     float propeller_turn_start;         // 0x9c, 0.01 (the name is a guess)
     float propeller_turn_max;           // 0xa0, 0.1 (the name is a guess)
     float propeller_turn_accel;         // 0xa4, 0.015 (the name is a guess)
@@ -131,11 +136,13 @@ public:
     int state;                          // 0xb4, AIRPLANE_STATE_*
     float speed;                        // 0xb8, Start's, in m/s
     float turn_progress;                // 0xbc, 0 from NextNode: the part of the turn to the next node done (Slerp's t)
-    // The five rotations (the names are guesses but for rot, which AI_fly gives the frame): GameInit makes rot_c0
-    // of the frame's direction and sets the others from the frame's; rot and rot_e0 are saved
-    S_quat rot_c0;                      // 0xc0
+    // The five rotations (the names are guesses but for rot, which AI_fly gives the frame): GameInit makes rot_pitch
+    // of the frame's direction and sets the others from the frame's; rot and rot_init are saved. NextNode multiplies
+    // rot_pitch (a turn about the side axis, the nose's pitch) into rot_to; nothing but the save reads rot_init, PS2
+    // neither: the rotation at the game's start (the name is a guess)
+    S_quat rot_pitch;                   // 0xc0
     S_quat rot;                         // 0xd0, the current
-    S_quat rot_e0;                      // 0xe0
+    S_quat rot_init;                    // 0xe0
     S_quat rot_from;                    // 0xf0, the turn's start
     S_quat rot_to;                      // 0x100, and its end
     C_web_node *node;                   // 0x110, the node the plane goes to (saved as its index)
@@ -147,7 +154,7 @@ public:
     float propeller_angle;              // 0x138, in radians (Vrtule wraps it at 2 * PI): saved
     float propeller_turn;               // 0x13c, the propellers' speed, propeller_turn_start from GameInit: saved
     S_vector propeller_axis;            // 0x140, Vrtule's SetDir takes it and the angle
-    I3D_sound *sounds[3];               // 0x14c, made by InitSounds, linked to the actor's frame
+    I3D_sound *sounds[AIRPLANE_SOUNDS];               // 0x14c, made by InitSounds, linked to the actor's frame
     int sound_old;                      // 0x158, the sound fading out, -1 for none
     int sound_new;                      // 0x15c, the sound playing, -1 for none (saved)
     float sound_old_volume;             // 0x160, the fading one's, down from 1
@@ -157,26 +164,34 @@ public:
     bool show_damage;                   // 0x16a, ShowDamageIndicator's
     // The collision objects: two for the body (tDynamicCollObject::type 0x42, placed by GetEnginesPos) and one for
     // each of the frames "Dummy01" to "Dummy04" (type 0x40, their matrices at part_matrix and part_inv)
-    tDynamicCollObject *coll_body_1;    // 0x16c
-    tDynamicCollObject *coll_body_2;    // 0x170
-    tDynamicCollObject *coll_parts[4];  // 0x174
+    tDynamicCollObject *coll_engine_left;   // 0x16c, GetEnginesPos's first engine, radius 0.9
+    tDynamicCollObject *coll_engine_right;  // 0x170, the second
+    tDynamicCollObject *coll_parts[AIRPLANE_PARTS];  // 0x174
     S_matrix inv_matrix;                // 0x184, the inverse of the frame's world matrix when GameInit took it
     int start_node_id;                  // 0x1c4, Start's node id (0x29a from the constructor): AI stops a standing plane at the one after
-    float engine_energy_1;              // 0x1c8
-    float engine_energy_2;              // 0x1cc
-    int smoke_particle_1;               // 0x1d0, the engine's smoke (C_effects' particle), -1 for none
-    int smoke_particle_2;               // 0x1d4
-    int smoke_state_1;                  // 0x1d8, which particle it is: 0 none, AIRPLANE_SMOKE_DAMAGED or _DESTROYED
-    int smoke_state_2;                  // 0x1dc
-    I3D_frame *part_frames[4];          // 0x1e0, the frames "Dummy01" to "Dummy04", NULL where there is none
-    S_matrix part_matrix[4];            // 0x1f0, their world matrices, scaled by the frames' own scale
-    S_matrix part_inv[4];               // 0x2f0, and the inverses (the collision objects point at both)
+    float engine_energy_left;           // 0x1c8, GetEnginesPos's first engine, at -2.9 on the side axis (+x is right)
+    float engine_energy_right;          // 0x1cc, the second
+    int smoke_particle_left;            // 0x1d0, the engine's smoke (C_effects' particle), -1 for none
+    int smoke_particle_right;           // 0x1d4
+    int smoke_state_left;               // 0x1d8, which particle it is: 0 none, AIRPLANE_SMOKE_DAMAGED or _DESTROYED
+    int smoke_state_right;              // 0x1dc
+    I3D_frame *part_frames[AIRPLANE_PARTS];          // 0x1e0, the frames "Dummy01" to "Dummy04", NULL where there is none
+    S_matrix part_matrix[AIRPLANE_PARTS];            // 0x1f0, their world matrices, scaled by the frames' own scale
+    S_matrix part_inv[AIRPLANE_PARTS];               // 0x2f0, and the inverses (the collision objects point at both)
 };
 
-// What smoke_state_1 and _2 say (the names are ours, after the particles UpdateParticles creates)
+// What smoke_state_left and smoke_state_right say (the names are ours, after the particles UpdateParticles creates)
 #define AIRPLANE_SMOKE_NONE 0
 #define AIRPLANE_SMOKE_DAMAGED 1
 #define AIRPLANE_SMOKE_DESTROYED 2
+
+// The sound ids (C_sound_table's) of the three sounds and the particles (C_effects') of the damaged and the destroyed
+// engine's smoke, which the constructor starts the settings with (the names are ours)
+#define AIRPLANE_SNDID_IDLE 0x82
+#define AIRPLANE_SNDID_TAKEOFF 0x83
+#define AIRPLANE_SNDID_FLIGHT 0x84
+#define AIRPLANE_PARTICLE_DAMAGED 9
+#define AIRPLANE_PARTICLE_DESTROYED 6
 
 // SYNTHETIC: GAME 0x409500
 // C_airplane::`scalar deleting destructor'

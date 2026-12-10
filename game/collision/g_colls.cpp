@@ -61,8 +61,8 @@ int g_collision::TestSphereB(const S_vector &from, const S_vector &dir, float ra
     return gifCollision._TestSphereB(from, dir, radius, pos, normal, flags, flags2);
 }
 
-// The sliding sphere test (_TestSphereSlide) on gifCollision, whatever it is called on, without flags: its contacts,
-// the planes the sphere slid along, into contacts and their number into num (PC only, the names are ours; only
+// The sliding sphere test (_TestSphereSlide) on gifCollision, whatever it is called on, without flags: the contacts it
+// made, the planes the sphere slid along, into contacts and their number into num (PC only, the names are ours; only
 // C_dyn_object::AI calls it). The end position and normal are dropped.
 // FUNCTION: GAME 0x5d5960
 int g_collision::TestSphereSlide(const S_vector &from, const S_vector &dir, float radius,
@@ -89,9 +89,9 @@ bool g_collision::TestDBox(const I3D_bbox &bbox, const S_matrix &m0, const S_mat
 // the move: the step is the way to its hit, the next move the rest projected onto the plane and a hundredth of the
 // normal away from it, a fifth of it where the sphere started inside the plane. The passes end with one that hits
 // nothing. The collision hit last (0 for none), each pass's into p->hits, the legs' sphere's end into p->pos_out.
-// which starts at 4 (PS2's), so VC6 drops the first test. Each case has a plane and a target of its own at function
-// scope: the original's frame has an area for each, where locals of the case blocks would share one. Open: the inline
-// budget, about one statement's worth short (the final sum's constructor in case 1, case 3's operator-, legs' +=).
+// `which` starts at 4 (PS2's), so VC6 drops the loop's first test. Each case has a plane and a target of its own at
+// function scope: the original's frame has an area for each, where locals of the case blocks would share one. Open: the
+// inline budget, about one statement short (the final sum's constructor in case 1, case 3's operator-, legs' +=).
 // FUNCTION: GAME 0x5d59c0
 int g_collision::TestPanak2(tgcPanak2 *p)
 {

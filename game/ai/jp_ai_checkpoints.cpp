@@ -5,21 +5,26 @@
 // vectors' helpers last (jp_ai_main.h).
 //
 // The searches read the mission's walking web and its nodes through accessors (C_mission::GetWebPath(),
-// C_web_path::GetNode()), and some of them the game's time through C_game::GetGameTime(): their inline budgets show it
-// (the original's out-of-line calls). GetSpecNodeA, whose code fits the direct reads better, reads the members.
+// C_web_path::GetNode(), C_web_node::GetWidth() but in FindWayFORWARD_V2), most of them the game's time through
+// C_game::GetGameTime(); FindStartCheckpoint and GetSpecNodeA/B read the members: the original's out-of-line calls fit
+// each choice.
 //
 // Open:
 // - The inline budget: the original still keeps more calls out of line than ours (S_vector's constructors in loops,
 //   the failure paths' clear() as erase, push_back's insert(P, x), its own size() and _Ucopy copies) in
-//   GetOptimalPath, FindStartCheckpoint, FindEndCheckpoint, the FindWay* searches, GetSpecNodeA/B/C, UpdateSpec,
-//   GetNormalWaypoint and fxForward2FuncV1. GetNormalWaypoint lacks exactly one inline call after its first case
-//   (one anywhere from there on gives the original's code): PS2's clear() sites rule out erase(begin(), end()) there
-//   (PS2 frees the array, as Destroy's clear() does), and a second size() test around the clear isn't it either.
+//   GetOptimalPath, FindEndCheckpoint, FindWayFORWARD_V3 (3 or 4 inline calls after its first blocked loop),
+//   GetSpecNodeA/B/C, UpdateSpec and fxForward2FuncV1.
 // - Frames: GetSpecNodeA/B/C, UpdateSpec and GetOptimalPath have larger ones than the original (the original goes
 //   through memory temporaries where ours keeps the x87 stack, and the reverse), GetLR and ComputeNearestPoint smaller.
 // - Tick's human and its temporaries in each other's registers; the Normalize sums' term order in GetPathNode.
 // - The tables' .bss: the original's is in their definition order, ours in VC6's hash order.
 
+// The engine's math first: under /YX the vector operators' copies then come due among the file's functions, as the
+// original's do, and the functions behind them are compiled knowing them (FindEndCheckpoint). windows.h whole in
+// front of it: lean, its AddJob macro is missing and ai_action_manager::AddJob gets another name than its
+// definition's.
+#include <windows.h>
+#include "I3D/I3d_math.h"
 #include "ai/jp_ai_main.h"
 
 #include "actors/C_dog.h"
@@ -37,6 +42,9 @@
 // The collisions hasCornerVisHide's line to the target takes into account (a mask; jp_ai_entity.h's WATCH_COLL_FLAGS
 // for its watch is the same; the name is a guess)
 #define CORNER_COLL_FLAGS 0x348d02
+
+// How many nodes FindStartCheckpoint and FindEndCheckpoint try for a clear line to the place (the name is ours)
+#define CHECKPOINT_TRIES 16
 
 // The world's up (PS2 name, one of PS2's header statics: tools.cpp's comment lists them). The original's other two
 // here, Dir8TableN and Dir8Table, are jp_ai_checkbuild.cpp's. Their .bss is in their definition order, which VC6's hash
@@ -81,9 +89,9 @@ float fxForwardShortest(ushort from, ushort to, uchar conn)
     S_vector d = b->GetPos() - AIManager.wayfind.to;
     float mult = 1.0f;
     float dist = d.Square();
-    if (dist > AIManager.wayfind.run_dist_2)
-        mult += (dist - AIManager.wayfind.run_dist_2) * .5f;
-    AIManager.wayfind.run_dist_2 = dist;
+    if (dist > AIManager.wayfind.run_dist_sq)
+        mult += (dist - AIManager.wayfind.run_dist_sq) * .5f;
+    AIManager.wayfind.run_dist_sq = dist;
     float cost = a->GetConn(conn)->distance;
     return mult * cost;
 }
@@ -93,7 +101,7 @@ int fxRunawayEndFuncV1(ushort node)
 {
     C_web_node *n = &act_mission->GetWebPath()->GetNode(node);
     S_vector d = n->GetPos() - AIManager.wayfind.from;
-    if (d.Square() > AIManager.wayfind.run_dist_2)
+    if (d.Square() > AIManager.wayfind.run_dist_sq)
     {
         AIManager.wayfind.found_pos = n->GetPos();
         return 1;
@@ -119,7 +127,7 @@ float fxRunawayFuncV1(ushort from, ushort to, uchar conn)
 // FUNCTION: GAME 0x4f8da0
 int fxForward2EndFuncV1(ushort node)
 {
-    switch (AIManager.wayfind.unknown_3c)
+    switch (AIManager.wayfind.forward_state)
     {
     case 0:
         return 0;
@@ -131,8 +139,9 @@ int fxForward2EndFuncV1(ushort node)
     return 0;
 }
 
-// Open: the original's inline decisions here (every S_vector constructor out of line, GetPos, operator-, Magnitude and
-// the first GetConn inline, operator/=, Dot and the last two GetConn calls out of line) aren't reproduced
+// PS2's branch order, and one vector for the three cases (PS2 keeps it in one slot; the original's copy into it in the
+// first case stays, /= takes its address). Open: the original calls the GetPos and found_pos constructors out of line
+// too (a->GetPos() written out there starves the rest)
 // FUNCTION: GAME 0x4f8dc0
 float fxForward2FuncV1(ushort from, ushort to, uchar conn)
 {
@@ -145,39 +154,40 @@ float fxForward2FuncV1(ushort from, ushort to, uchar conn)
     d -= AIManager.wayfind.to;
     float sq = d.Square();
     float result;
+    S_vector diff;
     if (to == last && first != last && from != first)
     {
-        AIManager.wayfind.unknown_3c = 2;
-        result = (b->GetPos() - AIManager.wayfind.to).Magnitude() + a->GetConn(conn)->distance - (float)sqrt(sq);
+        AIManager.wayfind.forward_state = 2;
+        diff = b->GetPos() - AIManager.wayfind.to;
+        result = diff.Magnitude() + a->GetConn(conn)->distance - (float)sqrt(sq);
     }
-    else if (to != first && to != last)
+    else if (to == first || to == last)
+    {
+        AIManager.wayfind.forward_state = 2;
+        diff = a->GetPos() - AIManager.wayfind.to;
+        result = diff.Magnitude() - (float)sqrt(sq);
+    }
+    else
     {
         S_vector pa = a->GetPos();
-        S_vector e = pa - AIManager.wayfind.to;
-        AIManager.wayfind.unknown_3c = 0;
-        if (e.Square() < sq)
+        diff = pa - AIManager.wayfind.to;
+        AIManager.wayfind.forward_state = 0;
+        if (diff.Square() < sq)
         {
             AIManager.wayfind.found_pos = a->pos;
-            AIManager.wayfind.unknown_3c = 1;
+            AIManager.wayfind.forward_state = 1;
             return 666666.0f;
         }
         if (sq < AIManager.wayfind.min_dist)
         {
-            AIManager.wayfind.unknown_3c = 2;
+            AIManager.wayfind.forward_state = 2;
             return a->GetConn(conn)->distance;
         }
         S_vector pb = b->GetPos();
-        S_vector dir = pb - pa;
-        dir /= a->GetConn(conn)->distance;
-        float t = 2.0f - dir.Dot(AIManager.wayfind.dir);
+        diff = pb - pa;
+        diff /= a->GetConn(conn)->distance;
+        float t = 2.0f - diff.Dot(AIManager.wayfind.dir);
         return a->GetConn(conn)->distance * (t * t);
-    }
-    else
-    {
-        AIManager.wayfind.unknown_3c = 2;
-        S_vector pa = a->GetPos();
-        S_vector w = pa - AIManager.wayfind.to;
-        result = w.Magnitude() - (float)sqrt(sq);
     }
     if (result < 0.0f)
         result = 0.0f;
@@ -197,9 +207,9 @@ void ai_check_desc::UNPACKDATA(uint data)
 // FUNCTION: GAME 0x4f9290
 void ai_check_desc::UNPACKRANGES(uint data)
 {
-    unknown_1c = (data & 0xffff) * .01f;
+    width = (data & 0xffff) * .01f;
     unknown_18 = (data >> 16 & 0xff) * .25f;
-    unknown_14 = (data >> 24) * .25f;
+    range_scale = (data >> 24) * .25f;
 }
 
 // The path's node at node, from the way point before and after it (the first or last node of a path has the node
@@ -217,11 +227,11 @@ void ai_wayfind::GetPathNode(C_web_node *prev, C_web_node *node, C_web_node *nex
         pnode->dir.Normalize();
         S_vector side;
         side = pnode->dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
-        side *= (node->width & 0xffff) * 0.01f;
+        side *= node->GetWidth() * 0.01f;
         pnode->pos = node->GetPos();
         pnode->left = pnode->pos + side;
         pnode->right = pnode->pos - side;
-        pnode->type = 0;
+        pnode->type = AIPATHNODE_STRAIGHT;
         return;
     }
     if (next == node) {
@@ -229,15 +239,15 @@ void ai_wayfind::GetPathNode(C_web_node *prev, C_web_node *node, C_web_node *nex
         pnode->dir.Normalize();
         S_vector side;
         side = pnode->dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
-        side *= (node->width & 0xffff) * 0.01f;
+        side *= node->GetWidth() * 0.01f;
         pnode->pos = node->GetPos();
         pnode->left = pnode->pos + side;
         pnode->right = pnode->pos - side;
-        pnode->type = 0;
+        pnode->type = AIPATHNODE_STRAIGHT;
         return;
     }
-    GetLR(&prev->GetPos(), &node->GetPos(), &next->GetPos(), pnode, (prev->width & 0xffff) * 0.01f,
-        (node->width & 0xffff) * 0.01f, (next->width & 0xffff) * 0.01f);
+    GetLR(&prev->GetPos(), &node->GetPos(), &next->GetPos(), pnode, prev->GetWidth() * 0.01f,
+        node->GetWidth() * 0.01f, next->GetWidth() * 0.01f);
 }
 
 // The path's node at node, from the direction it heads in and the place it heads for
@@ -249,10 +259,10 @@ void ai_wayfind::GetPathNode(C_web_node *node, const S_vector &a, const S_vector
     pnode->dir.Normalize();
     S_vector side;
     side = pnode->dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
-    side *= (node->width & 0xffff) * 0.01f;
+    side *= node->GetWidth() * 0.01f;
     pnode->left = node->GetPos() + side;
     pnode->right = node->GetPos() - side;
-    pnode->type = 0;
+    pnode->type = AIPATHNODE_STRAIGHT;
 }
 
 // The way the last search found, as an ai_path: the web's nodes of the way (path_nodes) become the path's nodes, with
@@ -283,12 +293,12 @@ ai_path *ai_wayfind::GetOptimalPath()
     uint count = path_nodes.size();
     if (count > 1)
     {
-        if (place_flags & 1)
+        if (place_flags & WAYFIND_START_OFF_WEB)
         {
             C_web_node *n0 = &act_mission->GetWebPath()->GetNode(path_nodes[0]);
             C_web_node *n1 = &act_mission->GetWebPath()->GetNode(path_nodes[1]);
-            if (ai_path::isInConnection(n0->GetPos(), n1->GetPos(), start_pos, (n0->width & 0xffff) * 0.01f,
-                    (n1->width & 0xffff) * 0.01f))
+            if (ai_path::isInConnection(n0->GetPos(), n1->GetPos(), start_pos, n0->GetWidth() * 0.01f,
+                    n1->GetWidth() * 0.01f))
                 begin_ok = true;
             else
             {
@@ -298,7 +308,7 @@ ai_path *ai_wayfind::GetOptimalPath()
                 {
                     n1 = &act_mission->GetWebPath()->GetNode(n0->GetConn(i)->node);
                     if (ai_path::isInConnection(n1->GetPos(), n0->GetPos(), start_pos,
-                            (n1->width & 0xffff) * 0.01f, (n0->width & 0xffff) * 0.01f))
+                            n1->GetWidth() * 0.01f, n0->GetWidth() * 0.01f))
                     {
                         found = true;
                         break;
@@ -313,8 +323,8 @@ ai_path *ai_wayfind::GetOptimalPath()
                     pm = n1->GetPos();
                     float l1 = (p0 - p1).Magnitude();
                     float l2 = (pm - p0).Magnitude();
-                    if (ai_path::areOverlaped(p1, p0, pm, (n2->width & 0xffff) * 0.01f,
-                            (n1->width & 0xffff) * 0.01f, l1, l2))
+                    if (ai_path::areOverlaped(p1, p0, pm, n2->GetWidth() * 0.01f,
+                            n1->GetWidth() * 0.01f, l1, l2))
                         begin_ok = true;
                     else
                     {
@@ -334,7 +344,7 @@ ai_path *ai_wayfind::GetOptimalPath()
                     if (d1.Dot(d2) > 0.0f)
                     {
                         ComputeNearestPoint(&nearest, &n0->GetPos(), &n1->GetPos(), &start_pos,
-                            (n0->width & 0xffff) * 0.01f, (n1->width & 0xffff) * 0.01f);
+                            n0->GetWidth() * 0.01f, n1->GetWidth() * 0.01f);
                         has_nearest = true;
                     }
                 }
@@ -342,12 +352,12 @@ ai_path *ai_wayfind::GetOptimalPath()
         }
         else
             begin_ok = true;
-        if (place_flags & 2)
+        if (place_flags & WAYFIND_END_OFF_WEB)
         {
             C_web_node *n1 = &act_mission->GetWebPath()->GetNode(path_nodes[count - 2]);
             C_web_node *n0 = &act_mission->GetWebPath()->GetNode(path_nodes[count - 1]);
-            if (ai_path::isInConnection(n1->GetPos(), n0->GetPos(), end_pos, (n1->width & 0xffff) * 0.01f,
-                    (n0->width & 0xffff) * 0.01f))
+            if (ai_path::isInConnection(n1->GetPos(), n0->GetPos(), end_pos, n1->GetWidth() * 0.01f,
+                    n0->GetWidth() * 0.01f))
                 end_ok = true;
             else
             {
@@ -357,7 +367,7 @@ ai_path *ai_wayfind::GetOptimalPath()
                 {
                     n1 = &act_mission->GetWebPath()->GetNode(n0->GetConn(i)->node);
                     if (ai_path::isInConnection(n0->GetPos(), n1->GetPos(), end_pos,
-                            (n0->width & 0xffff) * 0.01f, (n1->width & 0xffff) * 0.01f))
+                            n0->GetWidth() * 0.01f, n1->GetWidth() * 0.01f))
                     {
                         found = true;
                         break;
@@ -391,7 +401,7 @@ ai_path *ai_wayfind::GetOptimalPath()
             d = end_pos - path->nodes[path->nodes.size() - 1].pos;
             d.Normalize();
             pn.web_node = -1;
-            pn.type = 0;
+            pn.type = AIPATHNODE_STRAIGHT;
             pn.width = 0.5f;
             pn.left = end_pos;
             pn.right = end_pos;
@@ -411,14 +421,14 @@ ai_path *ai_wayfind::GetOptimalPath()
     }
     if (count == 1)
     {
-        if (place_flags & 1)
+        if (place_flags & WAYFIND_START_OFF_WEB)
         {
-            C_web_node *n = &act_mission->GetWebPath()->GetNode(path_nodes[0]);
+            C_web_node *n =&act_mission->GetWebPath()->GetNode(path_nodes[0]);
             for (uint i = 0; i < n->num_conns; i++)
             {
                 C_web_node *m = &act_mission->GetWebPath()->GetNode(n->GetConn(i)->node);
-                if (ai_path::isInConnection(m->GetPos(), n->GetPos(), start_pos, (m->width & 0xffff) * 0.01f,
-                        (n->width & 0xffff) * 0.01f))
+                if (ai_path::isInConnection(m->GetPos(), n->GetPos(), start_pos, m->GetWidth() * 0.01f,
+                        n->GetWidth() * 0.01f))
                 {
                     path_nodes.insert(path_nodes.begin(), n->GetConn(i)->node);
                     begin_ok = true;
@@ -426,7 +436,7 @@ ai_path *ai_wayfind::GetOptimalPath()
                 }
             }
         }
-        if (place_flags & 2)
+        if (place_flags & WAYFIND_END_OFF_WEB)
         {
             uint idx;
             if (path_nodes.size() > 1)
@@ -439,8 +449,8 @@ ai_path *ai_wayfind::GetOptimalPath()
             for (i = 0; i < n->num_conns; i++)
             {
                 C_web_node *m = &act_mission->GetWebPath()->GetNode(n->GetConn(i)->node);
-                if (ai_path::isInConnection(n->GetPos(), m->GetPos(), end_pos, (n->width & 0xffff) * 0.01f,
-                        (m->width & 0xffff) * 0.01f))
+                if (ai_path::isInConnection(n->GetPos(), m->GetPos(), end_pos, n->GetWidth() * 0.01f,
+                        m->GetWidth() * 0.01f))
                 {
                     found = true;
                     break;
@@ -486,13 +496,13 @@ ai_path *ai_wayfind::GetOptimalPath()
                 S_vector d;
                 ai_path_node pn;
                 d = end_pos - path->nodes[path->nodes.size() - 1].pos;
-            d.Normalize();
+                d.Normalize();
                 pn.left = end_pos;
                 pn.right = end_pos;
                 pn.pos = end_pos;
                 pn.dir = d;
                 pn.width = 0.5f;
-                pn.type = 0;
+                pn.type = AIPATHNODE_STRAIGHT;
                 pn.web_node = -1;
                 path->nodes.push_back(pn);
             }
@@ -506,7 +516,7 @@ ai_path *ai_wayfind::GetOptimalPath()
                 pn.pos = end_pos;
                 pn.dir = d;
                 pn.width = 0.5f;
-                pn.type = 0;
+                pn.type = AIPATHNODE_STRAIGHT;
                 pn.web_node = -1;
                 path->nodes.push_back(pn);
             }
@@ -527,18 +537,21 @@ ai_path *ai_wayfind::GetOptimalPath()
 // nodes a try finds blocked are marked (WEBF_BLOCKED) so that the next try looks past them (16 tries), unmarked
 // after. start_node is the node, -1 for none; place_flags's bit 1 is set where pos is outside the node's width and
 // inside none of its neighbours' (the position is on a way between nodes). With use_blocked the entities' blocked ways
-// (blocked_cons) are dropped where expired, the others' nodes marked too.
+// (blocked_cons) are dropped where expired, the others' nodes marked too. PS2's shape: the tries loop on a flag, the
+// node's test after it. Open: the frame (12 bytes smaller), the time compare's load order.
 // FUNCTION: GAME 0x4fb220
 void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
 {
     std::vector<uint> marked;
+    uint tries = 0;
+    bool blocked = true;
     start_pos = pos;
     start_node = -1;
     marked.clear();
     if (use_blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             blocked_con &bc = (*blocked_cons)[i];
-            if (bc.time < act_mission->game->game_time)
+            if (bc.time < act_mission->GetGame()->game_time)
                 blocked_cons->erase(blocked_cons->begin() + i);
             else {
                 act_mission->GetWebPath()->GetNode(bc.blocked_node).flags |= WEBF_BLOCKED;
@@ -549,9 +562,7 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
     S_vector p;
     p = pos;
     p.y += 0.5f;
-    uint tries = 0;
-    uint k;
-    while (tries < 16) {
+    while (blocked && tries < CHECKPOINT_TRIES) {
         start_node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, mode);
         if (start_node == -1)
             return;
@@ -562,67 +573,76 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
         d = a - p;
         to = d;
         to.y += 0.2f;
-        if (!gifCollision.TestLineV(p, to, NULL, NULL, COLF_ALL, 0)) {
-            C_web_node *node = &act_mission->GetWebPath()->GetNode(start_node);
-            S_vector e = pos - node->GetPos();
-            if (e.x * e.x + e.y * e.y + e.z * e.z > (float)(node->width & 0xffff) * (float)(node->width & 0xffff) * 0.0001f) {
-                bool matched = false;
-                for (int j = 0; j < node->num_conns; j++) {
-                    uint cn = node->GetConn(j)->node;
-                    C_web_node *other = &act_mission->GetWebPath()->GetNode(cn);
-                    if (mode & other->flags) {
-                        S_vector f;
-                        f = pos - other->GetPos();
-                        if (f.x * f.x + f.y * f.y + f.z * f.z < (float)(other->width & 0xffff) * (float)(other->width & 0xffff) * 0.0001f) {
-                            start_node = cn;
-                            matched = true;
-                            break;
-                        }
-                    }
-                }
-                if (!matched)
-                    place_flags |= 1;
-            }
-            for (k = 0; k < marked.size(); k++)
-                act_mission->GetWebPath()->GetNode(marked[k]).flags &= ~WEBF_BLOCKED;
-            return;
+        if (!gifCollision.TestLineV(p, to, NULL, NULL, COLF_ALL, 0))
+            blocked = false;
+        else {
+            act_mission->GetWebPath()->GetNode(start_node).flags |= WEBF_BLOCKED;
+            marked.push_back(start_node);
+            tries++;
         }
-        act_mission->GetWebPath()->GetNode(start_node).flags |= WEBF_BLOCKED;
-        marked.push_back(start_node);
-        tries++;
+    }
+    uint k;
+    if (blocked) {
+        for (k = 0; k < marked.size(); k++)
+            act_mission->GetWebPath()->GetNode(marked[k]).flags &= ~WEBF_BLOCKED;
+        marked.clear();
+        start_node = -1;
+        return;
+    }
+    C_web_node *node = &act_mission->GetWebPath()->GetNode(start_node);
+    S_vector e = pos - node->GetPos();
+    if (e.Square() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
+        bool matched = false;
+        for (int j = 0; j < node->num_conns; j++) {
+            uint cn = node->GetConn(j)->node;
+            C_web_node *other = &act_mission->GetWebPath()->GetNode(cn);
+            if (mode & other->flags) {
+                S_vector f;
+                f = pos - other->GetPos();
+                if (f.Square() < (float)other->GetWidth() * (float)other->GetWidth() * 0.0001f) {
+                    start_node = cn;
+                    matched = true;
+                    break;
+                }
+            }
+        }
+        if (!matched)
+            place_flags |= WAYFIND_START_OFF_WEB;
     }
     for (k = 0; k < marked.size(); k++)
         act_mission->GetWebPath()->GetNode(marked[k]).flags &= ~WEBF_BLOCKED;
     marked.clear();
-    start_node = -1;
 }
 
 // FindStartCheckpoint's counterpart for the way's end (end_node, bit 2 of place_flags), which doesn't test the blocked
-// ways and unmarks before it tests the connections
+// ways and unmarks before it tests the connections. Open: the original also calls the vector's _Destroy out of line at
+// the first return.
 // FUNCTION: GAME 0x4fb6e0
 void ai_wayfind::FindEndCheckpoint(S_vector &pos, uint mode, bool use_blocked)
 {
     std::vector<uint> marked;
+    uint tries = 0;
+    bool blocked = true;
     end_pos = pos;
     end_node = -1;
-    bool blocked = true;
     marked.clear();
     S_vector p;
     p = pos;
     p.y += 0.5f;
-    for (uint tries = 0; tries < 16; tries++) {
+    while (blocked && tries < CHECKPOINT_TRIES) {
         end_node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, mode);
         if (end_node == -1)
             return;
         S_vector a = act_mission->GetWebPath()->GetNode(end_node).GetPos();
         S_vector to = a - pos;
         to.y += 0.2f;
-        if (!gifCollision.TestLineV(p, to, NULL, NULL, COLF_ALL, 0)) {
+        if (!gifCollision.TestLineV(p, to, NULL, NULL, COLF_ALL, 0))
             blocked = false;
-            break;
+        else {
+            act_mission->GetWebPath()->GetNode(end_node).flags |= WEBF_BLOCKED;
+            marked.push_back(end_node);
+            tries++;
         }
-        act_mission->GetWebPath()->GetNode(end_node).flags |= WEBF_BLOCKED;
-        marked.push_back(end_node);
     }
     for (uint k = 0; k < marked.size(); k++)
         act_mission->GetWebPath()->GetNode(marked[k]).flags &= ~WEBF_BLOCKED;
@@ -633,20 +653,20 @@ void ai_wayfind::FindEndCheckpoint(S_vector &pos, uint mode, bool use_blocked)
     }
     C_web_node *node = &act_mission->GetWebPath()->GetNode(end_node);
     S_vector e = pos - node->GetPos();
-    if (e.x * e.x + e.y * e.y + e.z * e.z > (float)(node->width & 0xffff) * (float)(node->width & 0xffff) * 0.0001f) {
+    if (e.Square() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
         for (uint j = 0; j < node->num_conns; j++) {
             uint cn = node->GetConn(j)->node;
             C_web_node *other = &act_mission->GetWebPath()->GetNode(cn);
             if (mode & other->flags) {
                 S_vector f;
                 f = pos - other->GetPos();
-                if (f.x * f.x + f.y * f.y + f.z * f.z < (float)(other->width & 0xffff) * (float)(other->width & 0xffff) * 0.0001f) {
+                if (f.Square() < (float)other->GetWidth() * (float)other->GetWidth() * 0.0001f) {
                     end_node = cn;
                     goto done;
                 }
             }
         }
-        place_flags |= 2;
+        place_flags |= WAYFIND_END_OFF_WEB;
     }
 done:;
 }
@@ -661,7 +681,9 @@ void ai_wayfind::GetPosition(S_vector &pos, uint *node, uint *found, uint mode)
 }
 
 // The shortest way from one place to another into path_nodes (the web's nodes), false for none. With use_blocked the
-// blocked ways' connections (blocked_con, not the node blocks) are marked for FindPath meanwhile.
+// blocked ways' connections (blocked_con, not the node blocks) are marked for FindPath meanwhile. Open: the unmarking
+// loop indexes the blocked ways as the FORWARD searches do, which gives the original's calls, but its addressing is
+// the marking loop's reference's
 // FUNCTION: GAME 0x4fbb20
 bool ai_wayfind::FindWaySHORTEST(S_vector &from, S_vector &to, uint mode, bool use_blocked)
 {
@@ -674,7 +696,7 @@ bool ai_wayfind::FindWaySHORTEST(S_vector &from, S_vector &to, uint mode, bool u
     if (use_blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             blocked_con &bc = (*blocked_cons)[i];
-            if (bc.time < act_mission->game->GetGameTime())
+            if (bc.time < act_mission->GetGame()->GetGameTime())
                 blocked_cons->erase(blocked_cons->begin() + i);
             else if (bc.conn != BLOCKED_CON_NODE) {
                 C_web_node *node = &act_mission->GetWebPath()->GetNode(bc.node);
@@ -687,11 +709,9 @@ bool ai_wayfind::FindWaySHORTEST(S_vector &from, S_vector &to, uint mode, bool u
         path_nodes.clear();
     if (use_blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
-            blocked_con &bc = (*blocked_cons)[i];
-            if (bc.conn != BLOCKED_CON_NODE) {
-                C_web_node *node = &act_mission->GetWebPath()->GetNode(bc.node);
-                node->GetConn(bc.conn)->flags &= ~WEBF_BLOCKED;
-            }
+            if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
+                act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
+                    (*blocked_cons)[i].conn)->flags &= ~WEBF_BLOCKED;
         }
     }
     return found;
@@ -716,7 +736,7 @@ bool ai_wayfind::FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, a
         for (uint j = 0; j < seg->NumSpecials(); j++)
         {
             seg->GetSpecial(j, &type, &data);
-            if (type == 2)
+            if (type == CHECK_SPECIAL_CORNER)
             {
                 ai_seg_corner *corner = (ai_seg_corner *)data;
                 if (fabs(corner->pos.y - target.y) < 1.5)
@@ -735,7 +755,7 @@ bool ai_wayfind::FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, a
                                 FindEndCheckpoint(hide_pos, mode, avoid_blocked);
                                 if (start_node != -1 && end_node != -1)
                                 {
-                                    AIManager.wayfind.run_dist_2 = 0.0f;
+                                    AIManager.wayfind.run_dist_sq = 0.0f;
                                     AIManager.wayfind.to = target;
                                     int k;
                                     if (avoid_blocked)
@@ -743,7 +763,7 @@ bool ai_wayfind::FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, a
                                         for (k = blocked_cons->size() - 1; k >= 0; k--)
                                         {
                                             blocked_con &con = (*blocked_cons)[k];
-                                            if (con.time < act_mission->game->GetGameTime())
+                                            if (con.time < act_mission->GetGame()->GetGameTime())
                                                 blocked_cons->erase(blocked_cons->begin() + k);
                                             else if (con.conn != BLOCKED_CON_NODE)
                                                 act_mission->GetWebPath()->GetNode(con.node).GetConn(con.conn)->flags |= WEBF_BLOCKED;
@@ -765,7 +785,7 @@ bool ai_wayfind::FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, a
                                     {
                                         info->corner = corner;
                                         info->pos = hide_pos;
-                                        info->unknown_c = hide_dir;
+                                        info->dir = hide_dir;
                                         info->side = side;
                                     }
                                     return found;
@@ -793,7 +813,7 @@ bool ai_wayfind::FindWayRUNAWAY_V1(S_vector &danger, S_vector &pos, float dist, 
     end_node = 0;
     if (blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
-            if ((*blocked_cons)[i].time < act_mission->game->GetGameTime())
+            if ((*blocked_cons)[i].time < act_mission->GetGame()->GetGameTime())
                 blocked_cons->erase(&(*blocked_cons)[i]);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
@@ -803,9 +823,9 @@ bool ai_wayfind::FindWayRUNAWAY_V1(S_vector &danger, S_vector &pos, float dist, 
     AIManager.wayfind.from = danger;
     AIManager.wayfind.dir = pos - danger;
     AIManager.wayfind.dir.Normalize();
-    AIManager.wayfind.run_dist_2 = dist * dist;
-    if (AIManager.wayfind.run_dist_2 > 400.0f)
-        AIManager.wayfind.run_dist_2 = 400.0f;
+    AIManager.wayfind.run_dist_sq = dist * dist;
+    if (AIManager.wayfind.run_dist_sq > 400.0f)
+        AIManager.wayfind.run_dist_sq = 400.0f;
     bool found = act_mission->GetWebPath()->FindPathCompFunc(start_node, fxRunawayEndFuncV1, &path_nodes,
         fxRunawayFuncV1, mode);
     if (!found)
@@ -822,7 +842,7 @@ bool ai_wayfind::FindWayRUNAWAY_V1(S_vector &danger, S_vector &pos, float dist, 
 }
 
 // The way forward from pos to the place to: the web's nodes of it into path_nodes, and where the way ends, to if
-// that is within the last node's width (a hundredth of its square), else the node's place; unknown is the distance
+// that is within the last node's width (a hundredth of its square), else the node's place; min_dist is the distance
 // (squared) the callbacks go by
 // FUNCTION: GAME 0x4fc640
 bool ai_wayfind::FindWayFORWARD_V2(S_vector &pos, S_vector &to, float min_dist, uint mode, bool blocked)
@@ -835,7 +855,7 @@ bool ai_wayfind::FindWayFORWARD_V2(S_vector &pos, S_vector &to, float min_dist, 
     end_node = 0;
     if (blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
-            if ((*blocked_cons)[i].time < act_mission->game->GetGameTime())
+            if ((*blocked_cons)[i].time < act_mission->GetGame()->GetGameTime())
                 blocked_cons->erase(&(*blocked_cons)[i]);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
@@ -865,8 +885,9 @@ bool ai_wayfind::FindWayFORWARD_V2(S_vector &pos, S_vector &to, float min_dist, 
     if (count != 0) {
         C_web_node *node = &act_mission->GetWebPath()->GetNode(path_nodes[count - 1]);
         S_vector d = node->GetPos() - to;
+        // The member read directly: GetWidth() here keeps the blocked loop's std::copy out of line
         float w = (float)(node->width & 0xffff);
-        if (d.x * d.x + d.y * d.y + d.z * d.z < w * w * .0001f) {
+        if (d.Square() < w * w * .0001f) {
             end_pos = to;
             return found;
         }
@@ -891,7 +912,7 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
     end_node = 0;
     if (blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
-            if ((*blocked_cons)[i].time < act_mission->game->GetGameTime())
+            if ((*blocked_cons)[i].time < act_mission->GetGame()->GetGameTime())
                 blocked_cons->erase(&(*blocked_cons)[i]);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
@@ -908,7 +929,7 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
     AIManager.wayfind.min_dist = d2;
     AIManager.wayfind.unknown_48 = false;
     AIManager.wayfind.target_node = target->loc.node;
-    AIManager.wayfind.target_node2 = target->loc.flags & AILOC_CONN ? target->loc.node2 : target->loc.node;
+    AIManager.wayfind.target_node2 = target->loc.GetConnNode();
     if (start_node != AIManager.wayfind.target_node && start_node != AIManager.wayfind.target_node2) {
         found = act_mission->GetWebPath()->FindPathCompFuncJIPO(start_node, fxForward2EndFuncV1, &path_nodes,
             fxForward2FuncV1, mode);
@@ -927,9 +948,9 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
     if (count != 0) {
         C_web_node *node = &act_mission->GetWebPath()->GetNode(path_nodes[count - 1]);
         S_vector d = node->GetPos() - to;
-        float w = (float)(node->width & 0xffff);
-        if (d.x * d.x + d.y * d.y + d.z * d.z < w * w * .0001f)
-            place_flags |= 2;
+        float w = (float)node->GetWidth();
+        if (d.Square() < w * w * .0001f)
+            place_flags |= WAYFIND_END_OFF_WEB;
     }
     end_pos = to;
     return found;
@@ -949,8 +970,8 @@ bool ai_wayfind::FindWaySEARCH(ai_check_search *search, uint mode, uint flags, b
     segs.clear();
     ai_check_desc desc;
     desc.UNPACKRANGES(act_mission->GetWebPath()->GetNode(start_node).width);
-    search->max_dist_2 *= desc.unknown_14;
-    search->max_dist_2 *= search->max_dist_2;
+    search->max_dist_sq *= desc.range_scale;
+    search->max_dist_sq *= search->max_dist_sq;
     WeightCheckpoints(search, &segs, start_node, start_node, mode, flags);
     segs.clear();
     end_node = search->best_node;
@@ -961,7 +982,7 @@ bool ai_wayfind::FindWaySEARCH(ai_check_search *search, uint mode, uint flags, b
     {
         for (int i = blocked_cons->size() - 1; i >= 0; i--)
         {
-            if ((*blocked_cons)[i].time < act_mission->game->GetGameTime())
+            if ((*blocked_cons)[i].time < act_mission->GetGame()->GetGameTime())
                 blocked_cons->erase(&(*blocked_cons)[i]);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn((*blocked_cons)[i].conn)->flags |= WEBF_BLOCKED;
@@ -1001,18 +1022,18 @@ bool ai_wayfind::hasCornerVisHide(ai_seg_corner *corner, S_vector &target, S_vec
     to_target.Normalize();
     range = corner->angle * 1.25f;
     S_vector2 a, b;
-    float angle = AngleTo2(corner->dir_a, to_target);
+    float angle = AngleTo2(corner->edges[0], to_target);
     if (angle < 0.0f)
         angle = -angle;
     if (angle < range)
     {
-        angle = AngleTo2(corner->dir_c, to_target);
+        angle = AngleTo2(corner->across, to_target);
         if (angle < 0.0f)
             angle = -angle;
         if (angle < range)
         {
-            a = corner->dir_b;
-            b = corner->dir_a;
+            a = corner->edges[1];
+            b = corner->edges[0];
             *sides = 0;
         }
         else
@@ -1020,19 +1041,19 @@ bool ai_wayfind::hasCornerVisHide(ai_seg_corner *corner, S_vector &target, S_vec
     }
     else
     {
-        angle = AngleTo2(corner->dir_b, to_target);
+        angle = AngleTo2(corner->edges[1], to_target);
         if (angle < 0.0f)
             angle = -angle;
         if (angle < range)
         {
-            S_vector2 n(-corner->dir_c.x, -corner->dir_c.y);
+            S_vector2 n(-corner->across.x, -corner->across.y);
             angle = AngleTo2(n, to_target);
             if (angle < 0.0f)
                 angle = -angle;
             if (angle < range)
             {
-                a = corner->dir_a;
-                b = corner->dir_b;
+                a = corner->edges[0];
+                b = corner->edges[1];
                 *sides = 1;
             }
             else
@@ -1070,7 +1091,9 @@ void ai_path::Destroy()
     node_index = -1;
 }
 
-// The special nodes around an actor or object in the way (version A, the one with the collision list), PS2's name
+// The special nodes around an actor or object in the way (version A, the one with the collision list), PS2's name;
+// the obstacle's bounding points are taken in each of its three cases (the nearer hit, the farther, the only one), as
+// PS2 and GetSpecNodeC have them
 // FUNCTION: GAME 0x4fd6c0
 void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *act,
     std::vector<g_collision_header *> &colls, uint depth, C_actor *act2)
@@ -1135,11 +1158,11 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
                 blocked.blocked_node = nodes[node_index].web_node;
                 state = AIPATH_BLOCKED;
                 blocked.time = 0;
-                blocked.conn = 0x29a;
-                blocked.time = act_mission->game->game_time + 30000;
+                blocked.conn = BLOCKED_CON_NODE;
+                blocked.time = act_mission->GetGame()->GetGameTime() + 30000;
                 return;
             }
-            frm = door->frame;
+            frm = door->GetFrame();
             d = from - frm->GetWorldPos();
             if (d.x * d.x + d.z * d.z < 9.0f) {
                 obstacle = door;
@@ -1156,7 +1179,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         if (door->state == C_door::STATE_CLOSED) {
             if (act->type == ACTOR_DOG)
                 goto blocked_door;
-            frm = door->frame;
+            frm = door->GetFrame();
             d = from - frm->GetWorldPos();
             if (d.x * d.x + d.z * d.z < 9.0f) {
                 obstacle = door;
@@ -1167,7 +1190,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
                 blocked.blocked_node = nodes[node_index].web_node;
                 state = AIPATH_BLOCKED;
                 blocked.time = 0;
-                blocked.conn = 0x29a;
+                blocked.conn = BLOCKED_CON_NODE;
                 blocked.time = act_mission->game->game_time + 30000;
                 return;
             }
@@ -1178,42 +1201,46 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             return;
         obj = obj2;
     }
-    bool second = false;
+    float oy;
+    C_actor *oa;
+    bool ok;
     if (obj2 && obj != obj2) {
         if (obstacle) {
             for (i = 0; i < evading.size(); i++) {
                 if (evading[i].actor == obstacle) {
-                    if (evading[i].side == 1) {
+                    if (evading[i].side == AIEVADE_LEFT) {
                         if (obj->owner)
                             obj->owner->GetBoundPoints2D(pts, obj->frame);
                         else
                             GetBoundPoints2D(pts, obj->frame);
-                        obj->frame->GetWorldPos();
+                        oy = obj->frame->GetWorldPos().y;
                     } else {
                         if (obj2->owner)
                             obj2->owner->GetBoundPoints2D(pts, obj2->frame);
                         else
                             GetBoundPoints2D(pts, obj2->frame);
-                        obj2->frame->GetWorldPos();
+                        oy = obj2->frame->GetWorldPos().y;
                     }
                 }
             }
         }
         hit1 -= from;
         hit2 -= from;
-        if (!(hit1.Square() < hit2.Square()))
-            second = true;
-    }
-    C_actor *oa;
-    bool ok;
-    float oy;
-    if (second) {
-        oa = obj2->owner;
-        if (oa)
-            ok = oa->GetBoundPoints2D(pts, obj2->frame);
-        else
-            ok = GetBoundPoints2D(pts, obj2->frame);
-        oy = obj2->frame->GetWorldPos().y;
+        if (hit1.Square() < hit2.Square()) {
+            oa = obj->owner;
+            if (oa)
+                ok = oa->GetBoundPoints2D(pts, obj->frame);
+            else
+                ok = GetBoundPoints2D(pts, obj->frame);
+            oy = obj->frame->GetWorldPos().y;
+        } else {
+            oa = obj2->owner;
+            if (oa)
+                ok = oa->GetBoundPoints2D(pts, obj2->frame);
+            else
+                ok = GetBoundPoints2D(pts, obj2->frame);
+            oy = obj2->frame->GetWorldPos().y;
+        }
     } else {
         oa = obj->owner;
         if (oa)
@@ -1261,8 +1288,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     C_web_node *cur = &act_mission->web_path->nodes[nodes[node_index].web_node];
     S_vector prev_pos = prev->pos;
     S_vector cur_pos = cur->pos;
-    if (!isInConnection(prev_pos, cur_pos, pts[max_i], (float)(prev->width & 0xffff) * .01f,
-            (float)(cur->width & 0xffff) * .01f)) {
+    if (!isInConnection(prev_pos, cur_pos, pts[max_i], (float)prev->GetWidth() * .01f,
+            (float)cur->GetWidth() * .01f)) {
         S_vector dv(pts[max_i].x, from.y + .5f, pts[max_i].y);
         dv -= from;
         if (gifCollision.TestLineHStatic(from, dv, NULL, NULL, 0))
@@ -1270,8 +1297,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     }
     S_vector prev_pos2 = prev->pos;
     S_vector cur_pos2 = cur->pos;
-    if (!isInConnection(prev_pos2, cur_pos2, pts[min_i], (float)(prev->width & 0xffff) * .01f,
-            (float)(cur->width & 0xffff) * .01f)) {
+    if (!isInConnection(prev_pos2, cur_pos2, pts[min_i], (float)prev->GetWidth() * .01f,
+            (float)cur->GetWidth() * .01f)) {
         S_vector dv(pts[min_i].x, from.y + .5f, pts[min_i].y);
         dv -= from;
         if (gifCollision.TestLineHStatic(from, dv, NULL, NULL, 0))
@@ -1282,7 +1309,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         if (blk_min) {
             uint delay = 10000;
             if (oa && oa->type == ACTOR_ENTITY) {
-                ((C_entity *)oa)->Event(act, 8, NULL);
+                ((C_entity *)oa)->Event(act, ENTITY_EVENT_STEP_AWAY, NULL);
                 delay = 1000;
             }
             state = AIPATH_BLOCKED;
@@ -1309,8 +1336,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         }
         if (i < evading.size()) {
             if (evading[i].time == act_mission->game->game_time && evading[i].depth < depth)
-                evading[i].side = evading[i].side == 1 ? 2 : 1;
-            sel = evading[i].side == 1 ? max_i : min_i;
+                evading[i].side = evading[i].side == AIEVADE_LEFT ? AIEVADE_RIGHT : AIEVADE_LEFT;
+            sel = evading[i].side == AIEVADE_LEFT ? max_i : min_i;
             goto have_sel;
         }
         if (oa && oa->type == ACTOR_CAR) {
@@ -1318,19 +1345,19 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
                 C_actor *other = evading[k].actor;
                 if (other->type != ACTOR_CAR)
                     continue;
-                S_vector a = oa->frame->GetWorldPos();
-                S_vector b = other->frame->GetWorldPos();
+                S_vector a = oa->GetFrame()->GetWorldPos();
+                S_vector b = other->GetFrame()->GetWorldPos();
                 float dist = (b - a).Magnitude() - ((I3D_bsphere &)((C_car *)oa)->dyn_coll.bsphere).radius - ((I3D_bsphere &)((C_car *)other)->dyn_coll.bsphere).radius;
                 if (dist < 0.0f) {
                     ev.time = act_mission->game->game_time;
                     ev.depth = depth;
                     ev.actor = oa;
-                    if (evading[k].side == 1) {
+                    if (evading[k].side == AIEVADE_LEFT) {
                         sel = max_i;
-                        ev.side = 1;
+                        ev.side = AIEVADE_LEFT;
                     } else {
                         sel = min_i;
-                        ev.side = 2;
+                        ev.side = AIEVADE_RIGHT;
                     }
                     goto push_ev;
                 }
@@ -1365,7 +1392,7 @@ have_sel:
     obstacle = oa;
     obstacle_corner = sel;
     if (oa && oa->frame)
-        obstacle_pos = oa->frame->GetWorldPos();
+        obstacle_pos = oa->GetFrame()->GetWorldPos();
     GetSpecNodeA(from, dv, plane, act, colls, depth + 1, oa);
     if (spec_found)
         return;
@@ -1412,7 +1439,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
     tDynamicCollObject *obj2;
     S_vector hit;
     S_vector hit2;
-    if (stuck_count > 0x14) {
+    if (stuck_count > 20) {
         obj = NULL;
         TestDetailLines(&from, &right, &to, &obj);
         obj2 = obj;
@@ -1450,7 +1477,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                 blocked.time = 0;
                 goto block_way;
             }
-            wp = &door->frame->GetWorldPos();
+            wp = &door->GetFrame()->GetWorldPos();
             dx = from.x - wp->x;
             dz = from.z - wp->z;
             if (dx * dx + dz * dz < 9.0f)
@@ -1466,7 +1493,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                 blocked.time = 0;
                 goto block_way;
             }
-            wp = &door->frame->GetWorldPos();
+            wp = &door->GetFrame()->GetWorldPos();
             dx = from.x - wp->x;
             dz = from.z - wp->z;
             if (dx * dx + dz * dz < 2.25f) {
@@ -1479,7 +1506,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                 state = AIPATH_BLOCKED;
                 blocked.node = nodes[node_index].web_node;
                 blocked.blocked_node = nodes[node_index].web_node;
-                blocked.conn = 666;
+                blocked.conn = BLOCKED_CON_NODE;
                 blocked.time = act_mission->game->game_time + 30000;
                 goto end;
             }
@@ -1499,33 +1526,33 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
     bool near1;
     near1 = true;
     if (obj2 && obj != obj2) {
-    if (obstacle) {
-        for (i = 0; i < evading.size(); i++) {
-            if (evading[i].actor == obstacle) {
-                if (evading[i].side == 1) {
-                    if (obj->owner)
-                        obj->owner->GetBoundPoints2D(points, obj->frame);
-                    else
-                        GetBoundPoints2D(points, obj->frame);
-                    obj->frame->GetWorldPos();
-                } else {
-                    if (obj2->owner)
-                        obj2->owner->GetBoundPoints2D(points, obj2->frame);
-                    else
-                        GetBoundPoints2D(points, obj2->frame);
-                    obj2->frame->GetWorldPos();
+        if (obstacle) {
+            for (i = 0; i < evading.size(); i++) {
+                if (evading[i].actor == obstacle) {
+                    if (evading[i].side == AIEVADE_LEFT) {
+                        if (obj->owner)
+                            obj->owner->GetBoundPoints2D(points, obj->frame);
+                        else
+                            GetBoundPoints2D(points, obj->frame);
+                        hit_y = obj->frame->GetWorldPos().y;
+                    } else {
+                        if (obj2->owner)
+                            obj2->owner->GetBoundPoints2D(points, obj2->frame);
+                        else
+                            GetBoundPoints2D(points, obj2->frame);
+                        hit_y = obj2->frame->GetWorldPos().y;
+                    }
                 }
             }
         }
-    }
-    hit.x -= from.x;
-    hit.y -= from.y;
-    hit.z -= from.z;
-    hit2.x -= from.x;
-    hit2.y -= from.y;
-    hit2.z -= from.z;
-    near1 = hit.x * hit.x + hit.z * hit.z + hit.y * hit.y
-        < hit2.x * hit2.x + hit2.z * hit2.z + hit2.y * hit2.y;
+        hit.x -= from.x;
+        hit.y -= from.y;
+        hit.z -= from.z;
+        hit2.x -= from.x;
+        hit2.y -= from.y;
+        hit2.z -= from.z;
+        near1 = hit.x * hit.x + hit.z * hit.z + hit.y * hit.y
+            < hit2.x * hit2.x + hit2.z * hit2.z + hit2.y * hit2.y;
     }
     if (near1) {
         hit_actor = obj->owner;
@@ -1550,8 +1577,8 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
         float min_angle = 666.0f;
         float max_angle = -666.0f;
         uint imin, imax;
-        float l2 = (float)sqrt(dir2d.x * dir2d.x + dir2d.y * dir2d.y);
-        if (l2 > 1e-8) {
+        float l2 = dir2d.Magnitude();
+        if (l2 > MRG_ZERO) {
             float r = 1.0f / l2;
             dir2d.x *= r;
             dir2d.y *= r;
@@ -1600,7 +1627,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                     if (node_index == 0) {
                         blocked.node = nodes[0].web_node;
                         blocked.blocked_node = nodes[0].web_node;
-                        blocked.conn = 666;
+                        blocked.conn = BLOCKED_CON_NODE;
                         blocked.time = act_mission->game->game_time + time;
                     }
                 }
@@ -1611,28 +1638,28 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                 }
                 if (i < evading.size()) {
                     if (evading[i].time == act_mission->game->game_time && evading[i].depth < depth)
-                        evading[i].side = evading[i].side == 1 ? 2 : 1;
-                    idx = evading[i].side == 1 ? imax : imin;
+                        evading[i].side = evading[i].side == AIEVADE_LEFT ? AIEVADE_RIGHT : AIEVADE_LEFT;
+                    idx = evading[i].side == AIEVADE_LEFT ? imax : imin;
                     goto have_idx;
                 }
                 if (hit_actor && hit_actor->type == ACTOR_CAR) {
                     for (i = 0; i < evading.size(); i++) {
                         C_actor *other = evading[i].actor;
                         if (other->type == ACTOR_CAR) {
-                            S_vector pa = hit_actor->frame->GetWorldPos();
-                            S_vector pb = other->frame->GetWorldPos();
+                            S_vector pa = hit_actor->GetFrame()->GetWorldPos();
+                            S_vector pb = other->GetFrame()->GetWorldPos();
                             float dist = (pb - pa).Magnitude();
                             if (dist - ((I3D_bsphere &)((C_car *)hit_actor)->dyn_coll.bsphere).radius - ((I3D_bsphere &)((C_car *)other)->dyn_coll.bsphere).radius < 0.0f) {
                                 ai_actor_evading e;
                                 e.time = act_mission->game->game_time;
                                 e.depth = depth;
                                 e.actor = hit_actor;
-                                if (evading[i].side == 1) {
+                                if (evading[i].side == AIEVADE_LEFT) {
                                     idx = imax;
-                                    e.side = 1;
+                                    e.side = AIEVADE_LEFT;
                                 } else {
                                     idx = imin;
-                                    e.side = 2;
+                                    e.side = AIEVADE_RIGHT;
                                 }
                                 evading.push_back(e);
                                 goto have_idx;
@@ -1672,7 +1699,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
             obstacle_corner = idx;
             S_vector dir = corner - from;
             if (hit_actor && hit_actor->frame)
-                obstacle_pos = hit_actor->frame->GetWorldPos();
+                obstacle_pos = hit_actor->GetFrame()->GetWorldPos();
             GetSpecNodeB(from, dir, plane, act, depth + 1, hit_actor);
             if (spec_found)
                 return;
@@ -1719,7 +1746,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
     S_vector hit;
     S_vector hit2;
     S_vector lift(0.0f, 0.75f, 0.0f);
-    if (stuck_count > 0x14) {
+    if (stuck_count > 20) {
         obj = NULL;
         TestDetailLines(&from, &right, &to, &obj);
         obj2 = obj;
@@ -1754,7 +1781,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                 blocked.time = 0;
                 goto block_way;
             }
-            fp = &door->frame->GetWorldPos();
+            fp = &door->GetFrame()->GetWorldPos();
             dx = from.x - fp->x;
             dz = from.z - fp->z;
             if (dx * dx + dz * dz < 2.25f) {
@@ -1766,8 +1793,8 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                 state = AIPATH_BLOCKED;
                 blocked.node = nodes[node_index].web_node;
                 blocked.blocked_node = nodes[node_index].web_node;
-                blocked.conn = 666;
-                blocked.time = act_mission->game->GetGameTime() + 30000;
+                blocked.conn = BLOCKED_CON_NODE;
+                blocked.time = act_mission->GetGame()->GetGameTime() + 30000;
                 return;
             }
         }
@@ -1783,7 +1810,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                 blocked.time = 0;
                 goto block_way2;
             }
-            fp = &door->frame->GetWorldPos();
+            fp = &door->GetFrame()->GetWorldPos();
             dx = from.x - fp->x;
             dz = from.z - fp->z;
             if (dx * dx + dz * dz < 2.25f) {
@@ -1795,7 +1822,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                 state = AIPATH_BLOCKED;
                 blocked.node = nodes[node_index].web_node;
                 blocked.blocked_node = nodes[node_index].web_node;
-                blocked.conn = 666;
+                blocked.conn = BLOCKED_CON_NODE;
                 blocked.time = act_mission->game->GetGameTime() + 30000;
                 return;
             }
@@ -1816,7 +1843,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
         if (obstacle) {
             for (uint i = 0; i < evading.size(); i++) {
                 if (evading[i].actor == obstacle) {
-                    if (evading[i].side == 1) {
+                    if (evading[i].side == AIEVADE_LEFT) {
                         if (obj->owner)
                             obj->owner->GetBoundPoints2D(points, obj->frame);
                         else
@@ -1904,12 +1931,12 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
     bool min_blocked = false;
     C_web_node *wnode = &act_mission->GetWebPath()->GetNode(nodes[0].web_node);
     uint idx;
-    if (!isInCheckpoint(wnode->GetPos(), points[max_idx], (wnode->width & 0xffff) * 0.01f)) {
+    if (!isInCheckpoint(wnode->GetPos(), points[max_idx], wnode->GetWidth() * 0.01f)) {
         S_vector pt(points[max_idx].x, obj_y + 0.5f, points[max_idx].y);
         if (gifCollision.TestLineHStatic(from, pt - from, NULL, NULL, 0))
             max_blocked = true;
     }
-    if (!isInCheckpoint(wnode->GetPos(), points[min_idx], (wnode->width & 0xffff) * 0.01f)) {
+    if (!isInCheckpoint(wnode->GetPos(), points[min_idx], wnode->GetWidth() * 0.01f)) {
         S_vector pt(points[min_idx].x, obj_y + 0.5f, points[min_idx].y);
         if (gifCollision.TestLineHStatic(from, pt - from, NULL, NULL, 0))
             min_blocked = true;
@@ -1927,7 +1954,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
             blocked.time = 0;
             blocked.node = nodes[0].web_node;
             blocked.blocked_node = nodes[0].web_node;
-            blocked.conn = 666;
+            blocked.conn = BLOCKED_CON_NODE;
             blocked.time = act_mission->game->GetGameTime() + delay;
             return;
         }
@@ -1942,29 +1969,29 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
         if (i < evading.size()) {
             ai_actor_evading &e = evading[i];
             if (e.time == act_mission->game->GetGameTime() && e.depth < depth)
-                e.side = e.side == 1 ? 2 : 1;
-            idx = evading[i].side == 1 ? max_idx : min_idx;
+                e.side = e.side == AIEVADE_LEFT ? AIEVADE_RIGHT : AIEVADE_LEFT;
+            idx = evading[i].side == AIEVADE_LEFT ? max_idx : min_idx;
         } else {
             idx = min_idx;
             if (owner && owner->type == ACTOR_CAR) {
                 for (uint j = 0; j < evading.size(); j++) {
                     C_actor *other = evading[j].actor;
                     if (other->type == ACTOR_CAR) {
-                        S_vector pa = owner->frame->GetWorldPos();
-                        S_vector pb = other->frame->GetWorldPos();
+                        S_vector pa = owner->GetFrame()->GetWorldPos();
+                        S_vector pb = other->GetFrame()->GetWorldPos();
                         S_vector d = pb - pa;
                         if (d.Magnitude() - ((I3D_bsphere &)((C_car *)owner)->dyn_coll.bsphere).radius - ((I3D_bsphere &)((C_car *)other)->dyn_coll.bsphere).radius <
                             0.0f) {
                             ai_actor_evading e;
                             e.time = act_mission->game->GetGameTime();
                             e.depth = depth;
-                            if (evading[j].side == 1) {
-                                e.side = 1;
+                            if (evading[j].side == AIEVADE_LEFT) {
+                                e.side = AIEVADE_LEFT;
                                 e.actor = owner;
                                 evading.push_back(e);
                                 idx = max_idx;
                             } else {
-                                e.side = 2;
+                                e.side = AIEVADE_RIGHT;
                                 e.actor = owner;
                                 evading.push_back(e);
                                 idx = min_idx;
@@ -1995,7 +2022,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
             ai_actor_evading e;
             e.time = act_mission->game->GetGameTime();
             e.depth = depth;
-            e.side = idx != max_idx ? 2 : 1;
+            e.side = idx != max_idx ? AIEVADE_RIGHT : AIEVADE_LEFT;
             e.actor = owner;
             evading.push_back(e);
         }
@@ -2008,7 +2035,7 @@ chosen:
     S_vector spos = np;
     spos.y -= 0.3f;
     if (owner && owner->frame)
-        obstacle_pos = owner->frame->GetWorldPos();
+        obstacle_pos = owner->GetFrame()->GetWorldPos();
     GetSpecNodeC(from, dir, act, depth + 1, owner);
     if (spec_found)
         return;
@@ -2109,6 +2136,8 @@ int ai_path::UpdateSpec(S_vector pos, bool force, C_actor *act)
     return UPDATESPEC_NORMAL;
 }
 
+// The way point indexed at each use (PS2 reads it again after every store); the corners' reach is stored and squared
+// in place, as PS2 stores it twice
 // FUNCTION: GAME 0x5019d0
 void ai_path::GetNextNormalWaypoint(const S_vector &pos, bool find)
 {
@@ -2121,35 +2150,36 @@ void ai_path::GetNextNormalWaypoint(const S_vector &pos, bool find)
             if (isInNextConn(pos))
                 node_index++;
             GetSegments(nodes[node_index].web_node, find);
-            ai_path_node *node = &nodes[node_index];
-            switch (node->type)
+            switch (nodes[node_index].type)
             {
-            case 0:
+            case AIPATHNODE_STRAIGHT:
             {
-                S_vector half = (node->right - node->left) * 0.5f;
-                node_pos = node->left + half;
-                target = node->pos;
-                reach_2 = half.Square();
+                S_vector half;
+                half = (nodes[node_index].right - nodes[node_index].left) * 0.5f;
+                node_pos = nodes[node_index].left + half;
+                target = nodes[node_index].pos;
+                reach_sq = half.Square();
                 state = AIPATH_NORMAL;
                 break;
             }
-            case 1:
+            // The two corner cases have a body each: merged they lower the function
+            case AIPATHNODE_CORNER_LEFT:
             {
-                C_web_node &wn = act_mission->GetWebPath()->GetNode(node->web_node);
+                C_web_node &wn = act_mission->GetWebPath()->GetNode(nodes[node_index].web_node);
                 node_pos = wn.GetPos();
-                target = node->pos;
-                float r = (wn.width & 0xffff) * 0.01f;
-                reach_2 = r * r;
+                target = nodes[node_index].pos;
+                reach_sq = wn.GetWidth() * 0.01f;
+                reach_sq *= reach_sq;
                 state = AIPATH_NORMAL;
                 break;
             }
-            case 2:
+            case AIPATHNODE_CORNER_RIGHT:
             {
-                C_web_node &wn = act_mission->GetWebPath()->GetNode(node->web_node);
+                C_web_node &wn = act_mission->GetWebPath()->GetNode(nodes[node_index].web_node);
                 node_pos = wn.GetPos();
-                target = node->pos;
-                float r = (wn.width & 0xffff) * 0.01f;
-                reach_2 = r * r;
+                target = nodes[node_index].pos;
+                reach_sq = wn.GetWidth() * 0.01f;
+                reach_sq *= reach_sq;
                 state = AIPATH_NORMAL;
                 break;
             }
@@ -2164,6 +2194,7 @@ void ai_path::GetNextNormalWaypoint(const S_vector &pos, bool find)
     state = AIPATH_END;
 }
 
+// The way point indexed at each use, as GetNextNormalWaypoint (PS2 reads it again after every store)
 // FUNCTION: GAME 0x501c60
 void ai_path::GetNormalWaypoint(const S_vector &pos)
 {
@@ -2176,32 +2207,33 @@ void ai_path::GetNormalWaypoint(const S_vector &pos)
                 node_index++;
             switch (nodes[node_index].type)
             {
-            case 0:
+            case AIPATHNODE_STRAIGHT:
             {
-                S_vector half = (nodes[node_index].right - nodes[node_index].left) * 0.5f;
+                S_vector half;
+                half = (nodes[node_index].right - nodes[node_index].left) * 0.5f;
                 node_pos = nodes[node_index].left + half;
                 target = nodes[node_index].pos;
-                reach_2 = half.Square();
+                reach_sq = half.Square();
                 state = AIPATH_NORMAL;
                 break;
             }
-            case 1:
+            case AIPATHNODE_CORNER_LEFT:
             {
                 C_web_node &wn = act_mission->GetWebPath()->GetNode(nodes[node_index].web_node);
                 node_pos = wn.GetPos();
                 target = nodes[node_index].pos;
-                float r = (wn.width & 0xffff) * 0.01f;
-                reach_2 = r * r;
+                reach_sq = wn.GetWidth() * 0.01f;
+                reach_sq *= reach_sq;
                 state = AIPATH_NORMAL;
                 break;
             }
-            case 2:
+            case AIPATHNODE_CORNER_RIGHT:
             {
                 C_web_node &wn = act_mission->GetWebPath()->GetNode(nodes[node_index].web_node);
                 node_pos = wn.GetPos();
                 target = nodes[node_index].pos;
-                float r = (wn.width & 0xffff) * 0.01f;
-                reach_2 = r * r;
+                reach_sq = wn.GetWidth() * 0.01f;
+                reach_sq *= reach_sq;
                 state = AIPATH_NORMAL;
                 break;
             }
@@ -2272,7 +2304,6 @@ bool ai_path::isInConnection(const S_vector &a, const S_vector &b, const S_vecto
     if ((pos.x - b2.x) * (a2.z - b2.z) - (a2.x - b2.x) * (pos.z - b2.z) > 0)
         return false;
     return true;
-
 }
 
 // FUNCTION: GAME 0x502310
@@ -2308,7 +2339,6 @@ bool ai_path::isInConnection(const S_vector &a, const S_vector &b, const S_vecto
     if ((pos.x - b2.x) * (a2.z - b2.z) - (a2.x - b2.x) * (pos.y - b2.z) > 0)
         return false;
     return true;
-
 }
 
 // FUNCTION: GAME 0x502680
@@ -2324,8 +2354,8 @@ bool ai_path::isInCheckpoint(const S_vector &pos, const S_vector2 &dir, float ra
 // FUNCTION: GAME 0x5026c0
 void ai_path::Tick(uint time, C_human *human, bool run, bool turning)
 {
-    S_vector pos = human->frame->GetWorldPos();
-    S_vector dir = human->frame->GetWorldDir();
+    S_vector pos = human->GetFrame()->GetWorldPos();
+    S_vector dir = human->GetFrame()->GetWorldDir();  // unread; PS2 computes it too
     if (walk_only)
         run = false;
     switch (state)
@@ -2337,7 +2367,8 @@ void ai_path::Tick(uint time, C_human *human, bool run, bool turning)
         if (!last)
         {
             S_vector d = pos - node_pos;
-            if (reach_2 > d.x * d.x + d.y * d.y + d.z * d.z)
+            // The squares are written out in both cases: Square() lowers Tick
+            if (reach_sq > d.x * d.x + d.y * d.y + d.z * d.z)
                 reached = true;
         }
         if (!turning && !last && isTurningNormalNode(pos))
@@ -2352,19 +2383,19 @@ void ai_path::Tick(uint time, C_human *human, bool run, bool turning)
         if (!isLastNormalWaypoint())
         {
             S_vector d = pos - node_pos;
-            if (reach_2 > d.x * d.x + d.y * d.y + d.z * d.z)
+            if (reach_sq > d.x * d.x + d.y * d.y + d.z * d.z)
                 reached = true;
         }
         if (!reached)
         {
             if (spec_index >= 0)
             {
-                uint now = act_mission->game->GetGameTime();
+                uint now = act_mission->GetGame()->GetGameTime();
                 ai_path_specnode *node = &specnodes[spec_index];
                 C_actor *act = node->actor;
                 if (act)
                 {
-                    switch (act->type)
+                    switch (act->GetType())
                     {
                     case ACTOR_CAR:
                         ((C_entity *)human)->ghost.Add(act, node->coll, now + 500, 0.09f);
@@ -2388,10 +2419,10 @@ void ai_path::Tick(uint time, C_human *human, bool run, bool turning)
                 case AIPATH_END:
                     switch (UpdateSpec(pos, true, human))
                     {
-                    case 1:
+                    case UPDATESPEC_NORMAL:
                         GetNormalWaypoint(pos);
                         break;
-                    case 2:
+                    case UPDATESPEC_SPECIAL:
                         GetNextSpecWaypoint(pos);
                         break;
                     }
@@ -2410,7 +2441,7 @@ void ai_path::Tick(uint time, C_human *human, bool run, bool turning)
     case AIPATH_NORMAL:
         switch (UpdateSpec(pos, true, human))
         {
-        case 2:
+        case UPDATESPEC_SPECIAL:
             GetNextSpecWaypoint(pos);
         }
     }
@@ -2421,11 +2452,11 @@ void ai_path::Update(C_actor *act)
 {
     if (state == AIPATH_BLOCKED || state == AIPATH_FAILED)
         return;
-    S_vector pos = act->frame->GetWorldPos();
+    S_vector pos = act->GetFrame()->GetWorldPos();
     if (walk_only && stuck_count == 0)
         walk_only = false;
     C_entity *entity = (C_entity *)act;
-    if (act->type == ACTOR_ENTITY)
+    if (act->GetType() == ACTOR_ENTITY)
     {
         float ratio = entity->move_ratio;
         if (ratio > 0.5f)
@@ -2442,7 +2473,7 @@ void ai_path::Update(C_actor *act)
         if (stuck_count >= 5 && entity->move_coll)
         {
             S_vector dir, from;
-            dir = act->frame->GetWorldDir();
+            dir = act->GetFrame()->GetWorldDir();
             from = pos - dir * 0.2f;
             gifCollision.DynSetNextCollOwnerMult(entity->colls, entity->num_colls, 0);
             entity->move_coll = (g_collision_header *)gifCollision.TestSphereB(from, dir, 0.2f, NULL, NULL,
@@ -2451,7 +2482,7 @@ void ai_path::Update(C_actor *act)
         }
         if (entity->move_coll)
         {
-            if (entity->move_coll->flags & COLLHF_UNKNOWN_40)
+            if (entity->move_coll->flags & COLLHF_DYNAMIC)
             {
                 walk_only = true;
                 g_collision_header *coll = entity->move_coll;
@@ -2460,19 +2491,19 @@ void ai_path::Update(C_actor *act)
                 {
                     if (stuck_count > 10)
                         ForceRight();
-                    switch (owner->type)
+                    switch (owner->GetType())
                     {
                     case ACTOR_ENTITY:
                         if (stuck_count > 25)
                         {
-                            ((C_entity *)owner)->Event(act, 8, NULL);
+                            ((C_entity *)owner)->Event(act, ENTITY_EVENT_STEP_AWAY, NULL);
                             stuck_count = 0;
                         }
                         if (stuck_count > 100)
                         {
-                            entity->Event(owner, 7, NULL);
+                            entity->Event(owner, ENTITY_EVENT_AVOID, NULL);
                             stuck_count = 0;
-                            entity->ghost.AddHuman((C_human *)owner, act_mission->game->GetGameTime() + 1000, 1.0f);
+                            entity->ghost.AddHuman((C_human *)owner, act_mission->GetGame()->GetGameTime() + 1000, 1.0f);
                             return;
                         }
                         break;
@@ -2480,7 +2511,7 @@ void ai_path::Update(C_actor *act)
                     case ACTOR_DOG:
                         if (stuck_count > 100)
                         {
-                            entity->Event(owner, 7, NULL);
+                            entity->Event(owner, ENTITY_EVENT_AVOID, NULL);
                             stuck_count = 0;
                             return;
                         }
@@ -2488,10 +2519,10 @@ void ai_path::Update(C_actor *act)
                     case ACTOR_DOOR:
                         if (stuck_count > 0)
                         {
-                            switch (((C_door *)owner)->state)
+                            switch (((C_door *)owner)->GetState())
                             {
                             case C_door::STATE_CLOSED:
-                                entity->Use_Actor(owner, 2, 0, 0);
+                                entity->Use_Actor(owner, HUMAN_USE_OUT, 0, 0);
                             }
                             stuck_count = 0;
                             return;
@@ -2501,7 +2532,7 @@ void ai_path::Update(C_actor *act)
                         if (stuck_count > 50)
                         {
                             stuck_count = 0;
-                            entity->ghost.Add(owner, (tDynamicCollObject *)coll, act_mission->game->GetGameTime() + 1000, 0.09f);
+                            entity->ghost.Add(owner, (tDynamicCollObject *)coll, act_mission->GetGame()->GetGameTime() + 1000, 0.09f);
                         }
                         break;
                     default:
@@ -2535,15 +2566,15 @@ void ai_path::Update(C_actor *act)
             state = AIPATH_FAILED;
             return;
         }
-        last_pos = act->frame->GetWorldPos();
+        last_pos = act->GetFrame()->GetWorldPos();
     }
-    S_vector dir = act->frame->GetWorldDir();
+    S_vector dir = act->GetFrame()->GetWorldDir();  // unread; PS2 computes it too
     switch (UpdateSpec(pos, false, act))
     {
-    case 1:
+    case UPDATESPEC_NORMAL:
         GetNormalWaypoint(pos);
         break;
-    case 2:
+    case UPDATESPEC_SPECIAL:
         GetNextSpecWaypoint(pos);
         break;
     }
@@ -2564,7 +2595,7 @@ bool ai_path::GetDestination(S_vector &pos)
 // FUNCTION: GAME 0x503060
 void ai_path::DelayTest()
 {
-    search_time = act_mission->game->GetGameTime() + 1000;
+    search_time = act_mission->GetGame()->GetGameTime() + 1000;
 }
 
 // FUNCTION: GAME 0x503080
@@ -2581,7 +2612,7 @@ void ai_path::GetSegments(uint index, bool find)
     for (i = 0; i < AIManager.segments.NumSegments(); i++)
     {
         check_seg *seg = AIManager.segments.GetSegment(i);
-        uint n = seg->unknown_c.size();
+        uint n = seg->NumIndexes();
         if (n && seg->existIndex(index, 0, n - 1))
         {
             uint j;
@@ -2592,7 +2623,7 @@ void ai_path::GetSegments(uint index, bool find)
                 seg->GetSpecial(j, &type, &data);
                 switch (type)
                 {
-                case CHECK_SEG_UNKNOWN_1:
+                case CHECK_SPECIAL_ACTOR:
                 {
                     special = (check_seg_special_1 *)data;
                     if (find)
@@ -2639,7 +2670,7 @@ bool ai_wayfind::FindCORNERNEAR(S_vector &pos, S_vector &target, ai_corner_hide_
             uint type;
             void *data;
             seg->GetSpecial(j, &type, &data);
-            if (type == 2)
+            if (type == CHECK_SPECIAL_CORNER)
             {
                 ai_seg_corner *corner = (ai_seg_corner *)data;
                 if (fabs(corner->pos.y - target.y) < 1.5)
@@ -2655,7 +2686,7 @@ bool ai_wayfind::FindCORNERNEAR(S_vector &pos, S_vector &target, ai_corner_hide_
                             best = dist;
                             info->corner = corner;
                             info->pos = hide_pos;
-                            info->unknown_c = hide_dir;
+                            info->dir = hide_dir;
                             info->side = side;
                             info->distance = dist;
                         }
@@ -2683,9 +2714,9 @@ void ai_wayfind::WeightCheckpoints(ai_check_search *search, std::vector<uint> *s
     if (!(mode & n->flags))
         return;
     float dist_2 = (n->GetPos() - search->pos).Square();
-    if ((flags & 1) && dist_2 > search->max_dist_2)
+    if ((flags & 1) && dist_2 > search->max_dist_sq)
         return;
-    if ((flags & 2) && (n->GetPos() - search->center).Square() > search->max_center_dist_2)
+    if ((flags & 2) && (n->GetPos() - search->center).Square() > search->max_center_dist_sq)
         return;
     S_vector dir;
     dir = n->GetPos() - search->pos;
@@ -2696,7 +2727,7 @@ void ai_wayfind::WeightCheckpoints(ai_check_search *search, std::vector<uint> *s
     {
         ai_check_desc desc;
         float a, b;
-        desc.UNPACKDATA(n->unknown_14);
+        desc.UNPACKDATA(n->packed_desc);
         switch (desc.unknown_4)
         {
         case 2:
@@ -2839,7 +2870,7 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
             }
             S_vector2 cross;
             if (Compute2DIntersection(&cross, &p1, &p2, &dir1, &dir2)) {
-                pnode->type = 1;
+                pnode->type = AIPATHNODE_CORNER_LEFT;
                 pnode->dir.x = d2.x + d1.x;
                 pnode->dir.y = 0.0f;
                 pnode->dir.z = d2.y + d1.y;
@@ -2875,7 +2906,7 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
             }
             S_vector2 cross;
             if (Compute2DIntersection(&cross, &p1, &p2, &dir1, &dir2)) {
-                pnode->type = 2;
+                pnode->type = AIPATHNODE_CORNER_RIGHT;
                 pnode->dir.x = d2.x + d1.x;
                 pnode->dir.y = 0.0f;
                 pnode->dir.z = d2.y + d1.y;
@@ -2894,7 +2925,7 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
             }
         }
     }
-    pnode->type = 0;
+    pnode->type = AIPATHNODE_STRAIGHT;
     pnode->dir.x = d2.x + d1.x;
     pnode->dir.y = 0.0f;
     pnode->dir.z = d2.y + d1.y;
@@ -2917,7 +2948,7 @@ void ai_wayfind::ComputeNearestPoint(S_vector *out, S_vector *from, S_vector *to
     d.y = to->z - pz;
     b.x = pos->x;
     b.y = pos->z;
-    float len = (float)sqrt(d.x * d.x + d.y * d.y);
+    float len = d.Magnitude();
     float r = 1.0f / len;
     d *= r;
     float t = (b.x - px) * d.x + (b.y - pz) * d.y;
@@ -2954,7 +2985,7 @@ void ai_wayfind::ComputeNearestPoint(S_vector *out, S_vector *from, S_vector *to
 void ai_path::ForceRight()
 {
     for (uint i = 0; i < evading.size(); i++)
-        evading[i].side = 2;
+        evading[i].side = AIEVADE_RIGHT;
 }
 
 // FUNCTION: GAME 0x5047a0
@@ -2985,7 +3016,7 @@ bool ai_path::isInNextConn(const S_vector &pos)
         return isInConnection(a, b, pos, width_a, width_b) ? true : false;
     C_web_node &na = act_mission->GetWebPath()->GetNode(nodes[node_index].web_node);
     C_web_node &nb = act_mission->GetWebPath()->GetNode(nodes[node_index + 1].web_node);
-    return isInConnection(na.GetPos(), nb.GetPos(), pos, (na.width & 0xffff) * 0.01f, (nb.width & 0xffff) * 0.01f) ? true : false;
+    return isInConnection(na.GetPos(), nb.GetPos(), pos, na.GetWidth() * 0.01f, nb.GetWidth() * 0.01f) ? true : false;
 }
 
 // Four horizontal sweeps of the line pair across the heights 0.5..1.5, 0.4..0.2 down, 1.5..1.8 up, each line from

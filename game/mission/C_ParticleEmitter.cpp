@@ -38,16 +38,16 @@ void C_ParticleEmitter::Reset()
 }
 
 // FUNCTION: GAME 0x448680
-void C_ParticleEmitter::Init(I3D_frame *at, const S_vector &p, const S_vector &d, bool v4a, bool v4b,
-    const S_vector &v30, const S_vector &v3c)
+void C_ParticleEmitter::Init(I3D_frame *at, const S_vector &p, const S_vector &d, bool pos_local, bool dir_local,
+    const S_vector &off, const S_vector &off_spread)
 {
     parent = at;
     dir = d;
     pos = p;
-    local_pos = v4a;
-    local_dir = v4b;
-    offset = v30;
-    unknown_3c = v3c;
+    local_pos = pos_local;
+    local_dir = dir_local;
+    offset = off;
+    offset_spread = off_spread;
     I3D_driver *drv = I3DGetDriver();
     ushort n = drv->GetNextEmitorId();
     drv->SetNextEmitorId(n + 1);
@@ -55,7 +55,7 @@ void C_ParticleEmitter::Init(I3D_frame *at, const S_vector &p, const S_vector &d
 }
 
 // A free particle or a new one for the part: at the effect's position plus offset (both through the frame's matrix
-// where local_pos is set), in the effect's direction where the part has PARTF_DIR (turned by the matrix where
+// where local_pos is set), in the effect's direction where the part has PTYPEF_DIR (turned by the matrix where
 // local_dir is), into the part's list, or back to the free ones if it can't be
 // FUNCTION: GAME 0x448710
 void C_ParticleEmitter::CreateParticle(C_ParticleType *type, int time)
@@ -68,7 +68,7 @@ void C_ParticleEmitter::CreateParticle(C_ParticleType *type, int time)
     }
     else
         p = new C_Particle;
-    S_vector d = type->flags & PARTF_DIR ? dir : S_vector(0.0f, 0.0f, 0.0f);
+    S_vector d = type->flags & PTYPEF_DIR ? dir : S_vector(0.0f, 0.0f, 0.0f);
     S_vector at;
     if (parent && local_pos)
         at = pos * parent->GetMatrix() + offset.RotateByMatrix(parent->GetMatrix());

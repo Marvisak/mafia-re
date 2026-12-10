@@ -1,7 +1,7 @@
 // The racing menus (PS2 g_m_race.cpp, whose first function is GM_Racing::OnClick too; the PC's file is the one at
 // 0x5e4920-0x5e84bc, docs/game-files.md), in PS2's order: the racing's main menu, the single race and its choices
 // (circuit, car, opponents), the results, the championship and its rounds, the race's menu, the bonus car. The classes
-// are in g_m_race.h. Written whole.
+// are in g_m_race.h.
 
 #include "ui/g_m_race.h"
 #include "ui/g_m_comps.h"
@@ -13,12 +13,6 @@
 
 #include <stdio.h>
 #include <string.h>
-
-// The racing's menu's items (tables\menu\racing.mnu; the names are ours)
-#define RACING_SINGLE_RACE 0xf1ccb
-#define RACING_CHAMPIONSHIP 0xf1ccc
-#define RACING_UNUSED 0xf1ccd           // not in the menu, the code is PS2's
-#define RACING_EXIT 0xf1cd0
 
 // The single race's items (tables\menu\singlerace.mnu; the names are ours)
 #define SINGLERACE_CIRCUIT 0x1d7
@@ -45,7 +39,11 @@
 #define SELECTCARMANUFACTURER_ITEM 0x64
 #define SELECTCARMANUFACTURER_ITEM_END 0x96
 #define SELECTCARMANUFACTURER_BACK 0x1f4
-#define SELECTCARMANUFACTURER_COUNT 20  // the manufacturers
+#define MANUFACTURERS 20                // the manufacturers, the text database's from TEXT_MANUFACTURER on
+
+// The freeride cars' letter Z (FreerideEnableCar's bit for it, G_LoadSaveClass::freeride_cars), which the menus always
+// allow (the name is a guess)
+#define FREERIDE_CARS_Z (1 << ('Z' - 'A'))
 
 // The car model's menu's items (selectcarmodel.mnu)
 #define SELECTCARMODEL_NAME 6           // the car's name above its description
@@ -78,7 +76,7 @@
 #define SINGLERACESECOND_PRACTICE 0x1c3
 #define SINGLERACESECOND_QUALIFY 0x1c4
 #define SINGLERACESECOND_RACE 0x1c5
-#define SINGLERACESECOND_UNKNOWN_1C6 0x1c6      // PS2 has it too, the menu doesn't
+#define SINGLERACESECOND_UNKNOWN_1C6 0x1c6      // an item PS2 has too, the menu file doesn't; no text of that id either
 #define SINGLERACESECOND_DAMAGE 0x1c8           // the menu doesn't have it (the name is a guess, after its texts)
 #define SINGLERACESECOND_BACK 0x1c9
 #define SINGLERACESECOND_TIMES 0x44c            // the best times' numbers
@@ -97,6 +95,7 @@
 // "You finished" line and the best lap and race times under it, the new record, the best lap times' list (the
 // numbers', names' and times' items, their copies below), the race's competitors by their places (numbers, names,
 // points and times: the item of a place is the first one's + place - 1) and OnClick's items
+#define SINGLERACERESULTS_WINDOW 1              // its title the kind of race; the F2 toggle hides the results with it
 #define SINGLERACERESULTS_FINISHED 0x65
 #define SINGLERACERESULTS_BEST_LAP 0x69
 #define SINGLERACERESULTS_RACE_TIME 0x6a
@@ -104,7 +103,7 @@
 #define SINGLERACERESULTS_RECORD_LAP 0x6f
 #define SINGLERACERESULTS_RECORD_TIME 0x70
 #define SINGLERACERESULTS_CONTINUE 0x1f5
-#define SINGLERACERESULTS_UNKNOWN_1F6 0x1f6     // OnClick has these two and 0x2c6, 0x2c7 too, the menu doesn't
+#define SINGLERACERESULTS_UNKNOWN_1F6 0x1f6     // OnClick has these two and 0x2c6, 0x2c7 too, the menu file doesn't
 #define SINGLERACERESULTS_UNKNOWN_1F7 0x1f7
 #define SINGLERACERESULTS_RETRY 0x1f8
 #define SINGLERACERESULTS_UNKNOWN_2C6 0x2c6
@@ -146,8 +145,7 @@
 #define CHAMPIONSHIP_WINDOW 1
 #define CHAMPIONSHIP_CLASS 0x64                 // "Class A": the texts of CHAMPIONSHIP_CLASS_TEXT on
 #define CHAMPIONSHIP_CLASS_TEXT 0x1b1
-#define CHAMPIONSHIP_CLASS_TEXT_UNKNOWN 0x1b1
-#define CHAMPIONSHIP_UNKNOWN_1A6 0x1a6          // moved with the exit's, the menu doesn't have it
+#define CHAMPIONSHIP_UNKNOWN_1A6 0x1a6          // moved with the exit's, the menu file doesn't have it, nor a text
 #define CHAMPIONSHIP_EXIT 0x1a7
 #define CHAMPIONSHIP_MAX 20                     // the round items' limit, to 0x1cc
 
@@ -181,9 +179,6 @@
 #define CHAMPIONSHIPRACE_NAME_OFFSET 0x64       // the names' items are the numbers' + this, the times' and points' + 0xc8
 #define CHAMPIONSHIPRACE_TIME_OFFSET 0xc8
 
-// The camera's frame of the championship's menus, "champion_pos" (g_menu.cpp's _GM_MainMenuTargets; the name is ours)
-#define MENUCAM_CHAMPION 990412
-
 // The race's menu's items, tables\menu\gamemenuracing.mnu (the names are ours, after their texts)
 #define GAMEMENURACING_EXIT 0x3e9
 #define GAMEMENURACING_OPTIONS 0x3ea
@@ -198,6 +193,10 @@
 #define CHAMPRESULTS_RECORD_LABEL 0x6e  // "New Record:"
 #define CHAMPRESULTS_RECORD_TEXT 0x6f   // "Best Total Race Time"
 #define CHAMPRESULTS_RECORD_TIME 0x70
+#define CHAMPRESULTS_CONTINUE 0x1f5
+#define CHAMPRESULTS_RETRY 0x1f8
+#define CHAMPRESULTS_UNKNOWN_2C6 0x2c6          // OnClick has these two, the menu file doesn't; no text
+#define CHAMPRESULTS_UNKNOWN_2C7 0x2c7
 // The best times' three columns, each racer's row a copy of the first, below it: the place, the name, the time
 #define CHAMPRESULTS_TIME_PLACE 0x44c
 #define CHAMPRESULTS_TIME_NAME 0x4b0
@@ -220,7 +219,6 @@
 #define SELECTCHAMPCAR_BACK 0x1f4
 #define SELECTCHAMPCAR_LINE 0x1f5       // the line above BACK
 #define TEXT_MANUFACTURER 0x244         // the first manufacturer's name, "Bolt"; the cars' manufacturers' numbers on
-#define MANUFACTURERS 20
 
 // The bonus car's items, tables\menu\bonus_car.mnu (the names are ours)
 #define BONUSCAR_NAME 0xa               // "Car Name"
@@ -242,10 +240,10 @@ int GM_Racing::OnClick(uint id)
         MenuOpen(new GM_Championship, id);
         break;
     case RACING_UNUSED:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_UNUSED);
+        MenuCloseAll(-1,RACEMENU_RESULT_UNUSED);
         break;
     case RACING_EXIT:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_EXIT);
+        MenuCloseAll(-1,RACEMENU_RESULT_EXIT);
         break;
     }
     return 0;
@@ -329,7 +327,7 @@ int GM_SingleRace::OnCreate()
     sprintf(picture, "circuit%d.bmp", CRacing->GetCurrentCircuitID());
     SetString(SINGLERACE_PICTURE, (uchar *)picture);
     SetText(SINGLERACE_CIRCUIT_NAME, (uchar *)CRacing->GetCurrentCircuit()->name);
-    car = CRacing->human_opponent.car_id;
+    car = CRacing->human_opponent.car_id;   // PS2 stores it twice
     if (car && car < (uint)-1)
         SetText(SINGLERACE_CAR_NAME, (uchar *)mafiaCarDatabase.GetCarName(car));
     return 0;
@@ -362,7 +360,7 @@ int GM_SingleRace::OnClick(uint id)
         MenuOpen(new GM_SingleRaceSecond, id);
         break;
     case SINGLERACE_EXIT:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     }
     return 0;
@@ -425,11 +423,11 @@ int GM_SelectCircuit::OnCreate()
 int GM_SelectCircuit::OnClick(uint id)
 {
     if (id == SELECTCIRCUIT_BACK)
-        MenuClose((uint)-1);
+        MenuClose(-1);
     else if (id >= SELECTCIRCUIT_ITEM && id < SELECTCIRCUIT_ITEM_END && CRacing->circuits.size() > 0)
     {
         CRacing->SetCurrentCircuit(CRacing->circuits[id - SELECTCIRCUIT_ITEM]);
-        MenuClose((uint)-1);
+        MenuClose(-1);
     }
     return 0;
 }
@@ -453,7 +451,7 @@ int GM_SelectCircuit::OnChange(GM_Component *active, GM_Component *previous)
 int GM_SelectCarManufacturer::OnCreate()
 {
     chosen = (uint)-1;
-    uint freeride_cars = mafiaLoadSave.FreerideGetEnabledCars() | 0x2000000;
+    uint freeride_cars = mafiaLoadSave.FreerideGetEnabledCars() | FREERIDE_CARS_Z;
     uint race_cars_enabled;
     uint champ_classes;
     if (CRacing)
@@ -466,7 +464,7 @@ int GM_SelectCarManufacturer::OnCreate()
         champ_classes = (uint)-1;
     std::vector<uint> cars;
     std::vector<uint>::iterator it;
-    for (int manufacturer = 0; manufacturer < SELECTCARMANUFACTURER_COUNT; manufacturer++)
+    for (int manufacturer = 0; manufacturer < MANUFACTURERS; manufacturer++)
     {
         cars.clear();
         mafiaCarDatabase.GetCarsByManufacturer(manufacturer, &cars, NULL);
@@ -509,7 +507,7 @@ int GM_SelectCarManufacturer::OnClick(uint id)
     switch (id)
     {
     case SELECTCARMANUFACTURER_BACK:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     default:
         if (id >= SELECTCARMANUFACTURER_ITEM && id < SELECTCARMANUFACTURER_ITEM_END)
@@ -538,7 +536,7 @@ int GM_SelectCarModel::OnCreate()
 {
     mafiaCarDatabase.LoadDetails();
     mafiaCarDatabase.GetCarsByManufacturer(manufacturer, &cars, NULL);
-    uint freeride_cars = mafiaLoadSave.FreerideGetEnabledCars() | 0x2000000;
+    uint freeride_cars = mafiaLoadSave.FreerideGetEnabledCars() | FREERIDE_CARS_Z;
     uint race_cars_enabled = mafiaLoadSave.RaceCarsGetEnabled();
     uint champ_classes;
     if (CRacing && CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
@@ -614,7 +612,7 @@ int GM_SelectCarModel::OnCloseChild(GM_Menu *child, uint id, uint code)
 int GM_SelectCarModel::OnClick(uint id)
 {
     if (id >= SELECTCARMODEL_BACK && id <= SELECTCARMODEL_LINE)
-        MenuClose((uint)-1);
+        MenuClose(-1);
     else if (id >= SELECTCARMODEL_ITEM && id < SELECTCARMODEL_ITEM_END && cars.size() > id - SELECTCARMODEL_ITEM)
     {
         if (mafiaCarDatabase.GetCarMaxColor(cars[id - SELECTCARMODEL_ITEM]) > 1)
@@ -671,8 +669,9 @@ int GM_SelectCarModification::OnClick(uint id)
     {
     case SELECTCARMODIFICATION_OK:
         *chosen = car;
+        // falls through
     case SELECTCARMODIFICATION_BACK:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     default:
         if (id >= SELECTCARMODIFICATION_ITEM && id < SELECTCARMODIFICATION_ITEM_END)
@@ -695,7 +694,7 @@ int GM_SelectOpponents::OnCreate()
     uint id = SELECTOPPONENTS_ITEM;
     for (i = 0; i < racers - 1; i++, id++)
         PridejComponentPod(id, id + 1, 1, SELECTOPPONENTS_OK, SELECTOPPONENTS_CANCEL, 0);
-    for (uint slot = 0; slot < 10; slot++)
+    for (uint slot = 0; slot < sizeof(cars) / sizeof(*cars); slot++)
         cars[slot] = 0;
     for (i = 0; i < racers; i++)
     {
@@ -725,10 +724,10 @@ int GM_SelectOpponents::OnClick(uint id)
     case SELECTOPPONENTS_OK:
         CRacing->ClearOpponents();
         CRacing->AddOpponents(cars, CRacing->GetCurrentCircuit()->racer_count);
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     case SELECTOPPONENTS_CANCEL:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     default:
         if (id >= SELECTOPPONENTS_ITEM && id < SELECTOPPONENTS_ITEM_END)
@@ -747,17 +746,17 @@ int GM_SingleRaceSecond::OnCreate()
     car = CRacing->human_opponent.car_id;
     C_circuit *circuit = CRacing->GetCurrentCircuit();
     std::vector<C_best_time *> &times = circuit->best_times;
-    C_best_time best_time;
+    C_best_time best_time;  // nothing reads it; PS2 constructs it too
     uint n = 1;
     C_best_time **it = times.begin();
     if (times.size())
     {
         SetDword(SINGLERACESECOND_TIMES, n++);
-        SetDword(SINGLERACESECOND_TIME_VALUES, (*it)->time);
+        SetDword(SINGLERACESECOND_TIME_VALUES, (*it)->GetTime());
         // STRING: GAME 0x63848c
         sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->name_index));
         SetText(SINGLERACESECOND_TIME_NAMES, (uchar *)text);
-        if (strncmp((*it)->name, CRacing->human_opponent.name, 0x20) == 0)
+        if (strncmp((*it)->name, CRacing->human_opponent.name, sizeof(CRacing->human_opponent.name)) == 0)
         {
             SetAlternateColor(SINGLERACESECOND_TIMES, false);
             SetAlternateColor(SINGLERACESECOND_TIME_NAMES, false);
@@ -787,10 +786,10 @@ int GM_SingleRaceSecond::OnCreate()
             SetDword(id_number, n++);
             id_name++;
             id_time++;
-            SetDword(id_time, (*it)->time);
+            SetDword(id_time, (*it)->GetTime());
             sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->name_index));
             SetText(id_name, (uchar *)text);
-            if (strncmp((*it)->name, CRacing->human_opponent.name, 0x20) == 0)
+            if (strncmp((*it)->name, CRacing->human_opponent.name, sizeof(CRacing->human_opponent.name)) == 0)
             {
                 SetAlternateColor(id_number, false);
                 SetAlternateColor(id_name, false);
@@ -853,19 +852,19 @@ int GM_SingleRaceSecond::OnClick(uint id)
     switch (id)
     {
     case SINGLERACESECOND_PRACTICE:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_PRACTICE);
+        MenuCloseAll(-1,RACEMENU_RESULT_PRACTICE);
         break;
     case SINGLERACESECOND_QUALIFY:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_QUALIFY);
+        MenuCloseAll(-1,RACEMENU_RESULT_QUALIFY);
         break;
     case SINGLERACESECOND_RACE:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_RACE);
+        MenuCloseAll(-1,RACEMENU_RESULT_RACE);
         break;
     case SINGLERACESECOND_UNKNOWN_1C6:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_REPLAY);
+        MenuCloseAll(-1,RACEMENU_RESULT_REPLAY);
         break;
     case SINGLERACESECOND_BACK:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     }
     return 0;
@@ -885,20 +884,20 @@ int GM_SingleRaceResults::OnCreate()
         return -1;
     std::vector<C_best_time *> &times = CRacing->GetCurrentCircuit()->best_times;
     C_best_time *record = CRacing->human_opponent.best_lap_record;
-    uint place = CRacing->human_opponent.id;
+    uint place = CRacing->human_opponent.GetId();
     uint record_number = 0;
     uint record_name = 0;
     uint record_time = 0;
     switch (CRacing->race_mode)
     {
     case RACE_MODE_PRACTICE:
-        SetTextID(1, TEXT_RESULTS_PRACTICE);
+        SetTextID(SINGLERACERESULTS_WINDOW, TEXT_RESULTS_PRACTICE);
         break;
     case RACE_MODE_QUALIFYING:
-        SetTextID(1, TEXT_RESULTS_QUALIFYING);
+        SetTextID(SINGLERACERESULTS_WINDOW, TEXT_RESULTS_QUALIFYING);
         break;
     case RACE_MODE_RACE:
-        SetTextID(1, TEXT_RESULTS_RACE);
+        SetTextID(SINGLERACERESULTS_WINDOW, TEXT_RESULTS_RACE);
         break;
     }
     char *ordinal = textDatabase.GetText(TEXT_ORDINALS);
@@ -924,7 +923,7 @@ int GM_SingleRaceResults::OnCreate()
     }
     if (record)
     {
-        SetDword(SINGLERACERESULTS_RECORD_TIME, record->time);
+        SetDword(SINGLERACERESULTS_RECORD_TIME, record->GetTime());
         SetText(SINGLERACERESULTS_RECORD, (uchar *)textDatabase.GetText(TEXT_NEW_RECORD));
     }
     else
@@ -938,8 +937,8 @@ int GM_SingleRaceResults::OnCreate()
     {
         uint n = 1;
         SetDword(SINGLERACERESULTS_TIMES, n++);
-        SetDword(SINGLERACERESULTS_TIME_VALUES, (*it)->time);
-        if (CRacing->mission_race && !strncmp((*it)->name, "Martin Lichtenberg", 0x20))
+        SetDword(SINGLERACERESULTS_TIME_VALUES, (*it)->GetTime());
+        if (CRacing->mission_race && !strncmp((*it)->name, "Martin Lichtenberg", sizeof((*it)->name)))
             sprintf(text, "%s", "Georgio Popino");
         else
             sprintf(text, "%s", (*it)->name);
@@ -963,8 +962,8 @@ int GM_SingleRaceResults::OnCreate()
             SetDword(id_number, n++);
             id_name++;
             id_time++;
-            SetDword(id_time, (*it)->time);
-            if (CRacing->mission_race && !strncmp((*it)->name, "Martin Lichtenberg", 0x20))
+            SetDword(id_time, (*it)->GetTime());
+            if (CRacing->mission_race && !strncmp((*it)->name, "Martin Lichtenberg", sizeof((*it)->name)))
                 sprintf(text, "%s", "Georgio Popino");
             else
                 sprintf(text, "%s", (*it)->name);
@@ -1020,8 +1019,8 @@ int GM_SingleRaceResults::OnCreate()
     }
     for (i = 0; i < CRacing->num_opponents; i++)
     {
-        C_opponent *opponent = CRacing->opponents[i];
-        uint place = opponent->id;
+        C_opponent *opponent = CRacing->GetOpponents()[i];
+        uint place = opponent->GetId();
         if (place)
         {
             uint name_id = SINGLERACERESULTS_COMPETITOR_NAMES + place - 1;
@@ -1071,22 +1070,22 @@ int GM_SingleRaceResults::OnClick(uint id)
     switch (id)
     {
     case SINGLERACERESULTS_CONTINUE:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_CONTINUE);
+        MenuCloseAll(-1,RACEMENU_RESULT_CONTINUE);
         break;
     case SINGLERACERESULTS_UNKNOWN_1F6:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_30);
+        MenuCloseAll(-1,RACEMENU_RESULT_30);
         break;
     case SINGLERACERESULTS_UNKNOWN_1F7:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_31);
+        MenuCloseAll(-1,RACEMENU_RESULT_31);
         break;
     case SINGLERACERESULTS_RETRY:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_RETRY);
+        MenuCloseAll(-1,RACEMENU_RESULT_RETRY);
         break;
     case SINGLERACERESULTS_UNKNOWN_2C6:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_39);
+        MenuCloseAll(-1,RACEMENU_RESULT_39);
         break;
     case SINGLERACERESULTS_UNKNOWN_2C7:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_3A);
+        MenuCloseAll(-1,RACEMENU_RESULT_3A);
         break;
     }
     return 0;
@@ -1100,7 +1099,7 @@ int GM_SingleRaceResults::OnKey(uchar key, uint)
     {
         CRacing->GMenuTogleResultsVisibility();
         if (CRacing)
-            SetHidden(1, CRacing->GMenuGetResultsVisibility());
+            SetHidden(SINGLERACERESULTS_WINDOW, CRacing->GMenuGetResultsVisibility());
     }
     return 0;
 }
@@ -1113,7 +1112,7 @@ int GM_SingleRaceResults::OnTick(uint time)
     {
         refresh_time = 0;
         MenuExchange();
-        SetHidden(1, CRacing->GMenuGetResultsVisibility());
+        SetHidden(SINGLERACERESULTS_WINDOW, CRacing->GMenuGetResultsVisibility());
     }
     return 0;
 }
@@ -1136,12 +1135,12 @@ int GM_DamageDifficulty::OnClick(uint id)
     switch (id)
     {
     case DAMAGEDIFFICULTY_CANCEL:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         return 0;
     case DAMAGEDIFFICULTY_OK:
         CRacing->difficulty = difficulty;
         CRacing->SetDamage(GetBool(DAMAGEDIFFICULTY_OPPONENT_CARS));
-        MenuClose((uint)-1);
+        MenuClose(-1);
         return 0;
     case DAMAGEDIFFICULTY_DIFFICULTY:
         if (++difficulty >= DIFFICULTY_COUNT)
@@ -1205,7 +1204,8 @@ int GM_Championship::OnCreate()
     return 0;
 }
 
-// A championship's item opens the menu of its circuits, Exit closes
+// A championship's item opens the menu of its circuits, Exit closes (the tests are nested as the original's: one
+// condition changes the code)
 // FUNCTION: GAME 0x5e6ed0
 int GM_Championship::OnClick(uint id)
 {
@@ -1221,7 +1221,7 @@ int GM_Championship::OnClick(uint id)
         }
     }
     else
-        MenuClose((uint)-1);
+        MenuClose(-1);
     return 0;
 }
 
@@ -1229,8 +1229,8 @@ int GM_Championship::OnClick(uint id)
 // FUNCTION: GAME 0x5e6fc0 FOLDED
 int GM_Championship::OnTick(uint time)
 {
-    if (lastKameraTargetID != MENUCAM_CHAMPION)
-        SetCameraTargetID(MENUCAM_CHAMPION);
+    if (lastKameraTargetID != RACING_CHAMPIONSHIP)
+        SetCameraTargetID(RACING_CHAMPIONSHIP);
     return 0;
 }
 
@@ -1287,7 +1287,7 @@ int GM_SelectInRound::OnCreate()
     return 0;
 }
 
-// A circuit's item opens the championship's race, Back closes
+// A circuit's item opens the championship's race, Back closes (nested tests, as Championship's)
 // FUNCTION: GAME 0x5e70f0
 int GM_SelectInRound::OnClick(uint id)
 {
@@ -1303,7 +1303,7 @@ int GM_SelectInRound::OnClick(uint id)
         }
     }
     else
-        MenuClose((uint)-1);
+        MenuClose(-1);
     return 0;
 }
 
@@ -1311,8 +1311,8 @@ int GM_SelectInRound::OnClick(uint id)
 // FUNCTION: GAME 0x5e6fc0 FOLDED
 int GM_SelectInRound::OnTick(uint time)
 {
-    if (lastKameraTargetID != MENUCAM_CHAMPION)
-        SetCameraTargetID(MENUCAM_CHAMPION);
+    if (lastKameraTargetID != RACING_CHAMPIONSHIP)
+        SetCameraTargetID(RACING_CHAMPIONSHIP);
     return 0;
 }
 
@@ -1337,16 +1337,16 @@ int GM_ChampionshipRace::OnCreate()
     }
     SetDisabled(CHAMPIONSHIPRACE_REPLAY, false);
     std::vector<C_best_time *> &times = CRacing->current_champ_circuit->best_times;
-    C_best_time best_time;
+    C_best_time best_time;  // nothing reads it; PS2 constructs it too
     uint n = 1;
     C_best_time **it = times.begin();
     if (times.size())
     {
         SetDword(CHAMPIONSHIPRACE_TIMES, n++);
-        SetDword(CHAMPIONSHIPRACE_TIME_VALUES, (*it)->time);
+        SetDword(CHAMPIONSHIPRACE_TIME_VALUES, (*it)->GetTime());
         sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->name_index));
         SetText(CHAMPIONSHIPRACE_TIME_NAMES, (uchar *)text);
-        if (strncmp((*it)->name, CRacing->human_opponent.name, 0x20) == 0)
+        if (strncmp((*it)->name, CRacing->human_opponent.name, sizeof(CRacing->human_opponent.name)) == 0)
         {
             SetAlternateColor(CHAMPIONSHIPRACE_TIMES, false);
             SetAlternateColor(CHAMPIONSHIPRACE_TIME_NAMES, false);
@@ -1376,10 +1376,10 @@ int GM_ChampionshipRace::OnCreate()
             SetDword(id, n++);
             id_name++;
             id_time++;
-            SetDword(id_time, (*it)->time);
+            SetDword(id_time, (*it)->GetTime());
             sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->name_index));
             SetText(id_name, (uchar *)text);
-            if (strncmp((*it)->name, CRacing->human_opponent.name, 0x20) == 0)
+            if (strncmp((*it)->name, CRacing->human_opponent.name, sizeof(CRacing->human_opponent.name)) == 0)
             {
                 SetAlternateColor(id, false);
                 SetAlternateColor(id_name, false);
@@ -1460,16 +1460,16 @@ int GM_ChampionshipRace::OnClick(uint id)
     switch (id)
     {
     case CHAMPIONSHIPRACE_PRACTICE:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_PRACTICE);
+        MenuCloseAll(-1,RACEMENU_RESULT_PRACTICE);
         break;
     case CHAMPIONSHIPRACE_QUALIFY:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_QUALIFY);
+        MenuCloseAll(-1,RACEMENU_RESULT_QUALIFY);
         break;
     case CHAMPIONSHIPRACE_RACE:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_RACE);
+        MenuCloseAll(-1,RACEMENU_RESULT_RACE);
         break;
     case CHAMPIONSHIPRACE_REPLAY:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_REPLAY);
+        MenuCloseAll(-1,RACEMENU_RESULT_REPLAY);
         break;
     case CHAMPIONSHIPRACE_GARAGE:
         MenuOpen(new GM_SelectChampCarManufacturer(&car), id);
@@ -1478,7 +1478,7 @@ int GM_ChampionshipRace::OnClick(uint id)
         MenuOpen(new GM_DamageDifficulty, id);
         break;
     case CHAMPIONSHIPRACE_BACK:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     }
     return 0;
@@ -1508,10 +1508,10 @@ int GM_GameMenuRacing::OnClick(uint id)
         MenuOpen(new GM_Options, id);
         break;
     case GAMEMENURACING_RESUME:
-        MenuCloseAll((uint)-1, GAMEMENU_RESULT_RESUME);
+        MenuCloseAll(-1,GAMEMENU_RESULT_RESUME);
         break;
     case GAMEMENURACING_SKIP:
-        MenuCloseAll((uint)-1, GAMEMENURACING_RESULT_SKIP);
+        MenuCloseAll(-1,GAMEMENURACING_RESULT_SKIP);
         break;
     }
     return 0;
@@ -1531,25 +1531,21 @@ int GM_ChampionshipResults::OnCreate()
     uint place = CRacing->current_champ->GetChampionshipPos(&CRacing->human_opponent);
     switch (CRacing->race_mode)
     {
-    case 1:
+    case RACE_MODE_PRACTICE:
         SetTextID(CHAMPRESULTS_WINDOW, TEXT_RESULTS_PRACTICE);
         break;
-    case 2:
+    case RACE_MODE_QUALIFYING:
         SetTextID(CHAMPRESULTS_WINDOW, TEXT_RESULTS_QUALIFYING);
         break;
-    case 3:
+    case RACE_MODE_RACE:
         SetTextID(CHAMPRESULTS_WINDOW, TEXT_RESULTS_RACE);
         break;
     }
     char *places = textDatabase.GetText(TEXT_PLACES);
-    if (place > 1)
+    for (uint skip = 1; skip < place; skip++)
     {
-        place--;
-        do
-        {
-            if (places)
-                places = strchr(places + 1, ';');
-        } while (--place);
+        if (places)
+            places = strchr(places + 1, ';');
     }
     char text[0x100];
     if (places)
@@ -1565,7 +1561,7 @@ int GM_ChampionshipResults::OnCreate()
         SetText(CHAMPRESULTS_PLACE, (uchar *)title);
     }
     if (record)
-        SetDword(CHAMPRESULTS_RECORD_TIME, record->time);
+        SetDword(CHAMPRESULTS_RECORD_TIME, record->GetTime());
     else
     {
         DeleteComponent(CHAMPRESULTS_RECORD_LABEL);
@@ -1578,7 +1574,7 @@ int GM_ChampionshipResults::OnCreate()
         uint time_rank = 1;
         std::vector<C_best_time *>::iterator it = times.begin();
         SetDword(place_id, time_rank++);
-        SetDword(time_id, (*it)->time);
+        SetDword(time_id, (*it)->GetTime());
         sprintf(text, "%s", (*it)->name);
         SetText(name_id, (uchar *)text);
         if (*it == record)
@@ -1597,7 +1593,7 @@ int GM_ChampionshipResults::OnCreate()
             SetDword(place_id, time_rank++);
             name_id++;
             time_id++;
-            SetDword(time_id, (*it)->time);
+            SetDword(time_id, (*it)->GetTime());
             sprintf(text, "%s", (*it)->name);
             SetText(name_id, (uchar *)text);
             if (*it == record)
@@ -1648,7 +1644,7 @@ int GM_ChampionshipResults::OnCreate()
     }
     for (uint i = 0; i < CRacing->num_opponents; i++)
     {
-        C_opponent *opponent = CRacing->opponents[i];
+        C_opponent *opponent = CRacing->GetOpponents()[i];
         uint standing = CRacing->current_champ->GetChampionshipPos(opponent);
         uint place_id = standing + CHAMPRESULTS_STANDING_PLACE - 1;
         uint name_id = standing + CHAMPRESULTS_STANDING_NAME - 1;
@@ -1692,7 +1688,7 @@ int GM_ChampionshipResults::OnTick(uint time)
     }
     exchange_timer = 500;
     MenuExchange();
-    SetHidden(1, CRacing->GMenuGetResultsVisibility());
+    SetHidden(CHAMPRESULTS_WINDOW, CRacing->GMenuGetResultsVisibility());
     return 0;
 }
 
@@ -1701,17 +1697,17 @@ int GM_ChampionshipResults::OnClick(uint id)
 {
     switch (id)
     {
-    case 0x1f5:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_33);
+    case CHAMPRESULTS_CONTINUE:
+        MenuCloseAll(-1,RACEMENU_RESULT_CHAMP_CONTINUE);
         break;
-    case 0x1f8:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_RETRY);
+    case CHAMPRESULTS_RETRY:
+        MenuCloseAll(-1,RACEMENU_RESULT_RETRY);
         break;
-    case 0x2c6:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_39);
+    case CHAMPRESULTS_UNKNOWN_2C6:
+        MenuCloseAll(-1,RACEMENU_RESULT_39);
         break;
-    case 0x2c7:
-        MenuCloseAll((uint)-1, RACEMENU_RESULT_3A);
+    case CHAMPRESULTS_UNKNOWN_2C7:
+        MenuCloseAll(-1,RACEMENU_RESULT_3A);
         break;
     }
     return 0;
@@ -1725,12 +1721,14 @@ int GM_ChampionshipResults::OnKey(uchar key, uint)
     {
         CRacing->GMenuTogleResultsVisibility();
         if (CRacing)
-            SetHidden(1, CRacing->GMenuGetResultsVisibility());
+            SetHidden(CHAMPRESULTS_WINDOW, CRacing->GMenuGetResultsVisibility());
     }
     return 0;
 }
 
-// The manufacturers that have a car of the championship's classes: an item for each, the others left out
+// The manufacturers that have a car of the championship's classes: an item for each, the others left out. The two
+// branches repeat the item's text as the original does (one statement after the test changes the code); the first two
+// calls' results aren't used, the calls are there
 // FUNCTION: GAME 0x5e80b0
 int GM_SelectChampCarManufacturer::OnCreate()
 {
@@ -1775,7 +1773,7 @@ int GM_SelectChampCarManufacturer::OnCreate()
     return 0;
 }
 
-// A manufacturer's item opens its cars' menu, BACK closes this one
+// A manufacturer's item opens its cars' menu, BACK closes this one (nested tests, as Championship's)
 // FUNCTION: GAME 0x5e8260
 int GM_SelectChampCarManufacturer::OnClick(uint id)
 {
@@ -1788,7 +1786,7 @@ int GM_SelectChampCarManufacturer::OnClick(uint id)
         }
     }
     else
-        MenuClose((uint)-1);
+        MenuClose(-1);
     return 0;
 }
 
@@ -1837,11 +1835,12 @@ int GM_BonusCar::OnCreate()
     return 0;
 }
 
-// Any item closes it: the only one is Continue
+// Any item closes it: the only one is Continue. The PC's arguments are the other way round from the other menus' (PS2's
+// are as theirs)
 // FUNCTION: GAME 0x5e8480
 int GM_BonusCar::OnClick(uint id)
 {
-    MenuCloseAll(RACEMENU_RESULT_34, (uint)-1);
+    MenuCloseAll(RACEMENU_RESULT_BONUS_CAR, -1);
     return 0;
 }
 

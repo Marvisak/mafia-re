@@ -1,14 +1,14 @@
 // The in-engine cutscenes (PC only, the file's name is ours, after its class's; the PC's file is the one at
-// 0x5983e0-0x5a075c, docs/game-files.md), written whole: the keys' interpolation (Ease, InterpolateCamera,
-// InterpolateTarget), the actors' records (CreateRecords to GetActors), Tick and the actors it plays and records, the
-// recording files (RecLoadFull, RecSaveFull) and the saved games' buffers, the animations' names and the animations
-// (LoadTCK), Close, the object's initializer (0x59cc20) and inline constructor mid-file, the recording, the show, and
-// the seagulls after them (C_seagull, from 0x59e7e0). It starts with a zero vector's initializer (0x5983e0, nothing
-// reads the vector; as files 9's and 92's) and ends with the std::ctype<unsigned short>::id initializer every game file
-// ends with (0x5a0730). Open: RecLoadFull (the entries' three induction pointers), RecSaveFull, HasTCK (its frame is
-// 0x18 bytes larger in the original, and it calls two vector destructors out of line), the seagulls' GameInit (the
-// ring walk keeps GetConn's bound tests in the original, and its push_back's calls), registers in Tick, AI and the
-// two interpolations; GetActors' atexit helper isn't annotated (C_recorder.h).
+// 0x5983e0-0x5a075c, docs/game-files.md): the keys' interpolation (Ease, InterpolateCamera, InterpolateTarget), the
+// actors' records (CreateRecords to GetActors), Tick and the actors it plays and records, the recording files
+// (RecLoadFull, RecSaveFull) and the saved games' buffers, the animations' names and the animations (LoadTCK), Close,
+// the object's initializer (0x59cc20) and inline constructor mid-file, the recording, the show, and the seagulls after
+// them (C_seagull, from 0x59e7e0). It starts with a zero vector's initializer (0x5983e0, nothing reads the vector; as
+// files 9's and 92's) and ends with the std::ctype<unsigned short>::id initializer every game file ends with (0x5a0730).
+// Open: RecLoadFull (the entries' three induction pointers), RecSaveFull, HasTCK (its frame is 0x18 bytes larger in the
+// original, and it calls two vector destructors out of line), the seagulls' GameInit (the ring walk keeps GetConn's
+// bound tests in the original, and its push_back's calls), registers in Tick, AI and the two interpolations;
+// GetActors' atexit helper isn't annotated (C_recorder.h).
 
 #include "mission/C_recorder.h"
 #include "I3D_cache.h"
@@ -26,9 +26,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "I3D_cache.h"
-
 #include "zero_vector.h"
+
+// What records_data holds before a recording file is loaded (the name is ours)
+#define RECORDS_DATA_NONE ((uchar *)1)
 
 // GLOBAL: GAME 0x647a58
 int cutscene_play_ticks;
@@ -45,7 +46,7 @@ IShow *movie;
 int cutscene_show_start;
 
 // The time between two keys eased: accelerated over a, at constant speed, then slowed over b (a and b scaled down to
-// a sum of 1); the time itself where they add up to nothing
+// a sum of 1); the time itself where they add up to nothing. The last result goes through a local, as the original's.
 // FUNCTION: GAME 0x598410
 float Ease(float u, float a, float b)
 {
@@ -210,26 +211,26 @@ void C_recorder::SetState(int new_state)
         return;
     switch (state)
     {
-    case CUTSCENE_STATE_0:
-        for (i = 0; i < actors_2.size(); i++)
+    case CUTSCENE_IDLE:
+        for (i = 0; i < recorded_actors.size(); i++)
         {
-            actors_2[i]->act_flags &= ~ACTF_CUTSCENE;
-            actors_2[i]->SetCutsceneRecord(false);
-            actors_2[i]->SetCutscenePlay(false);
+            recorded_actors[i]->act_flags &= ~ACTF_CUTSCENE;
+            recorded_actors[i]->SetCutsceneRecord(false);
+            recorded_actors[i]->SetCutscenePlay(false);
         }
         for (i = 0; i < actors.size(); i++)
         {
             actors[i]->act_flags &= ~ACTF_CUTSCENE;
             actors[i]->SetCutscenePlay(false);
         }
-        unknown_128 = false;
+        closed = false;
         break;
-    case CUTSCENE_STATE_1:
-        for (i = 0; i < actors_2.size(); i++)
+    case CUTSCENE_PLAY:
+        for (i = 0; i < recorded_actors.size(); i++)
         {
-            actors_2[i]->act_flags |= ACTF_CUTSCENE;
-            actors_2[i]->SetCutsceneRecord(false);
-            actors_2[i]->SetCutscenePlay(true);
+            recorded_actors[i]->act_flags |= ACTF_CUTSCENE;
+            recorded_actors[i]->SetCutsceneRecord(false);
+            recorded_actors[i]->SetCutscenePlay(true);
         }
         for (i = 0; i < actors.size(); i++)
         {
@@ -237,12 +238,12 @@ void C_recorder::SetState(int new_state)
             actors[i]->SetCutscenePlay(true);
         }
         break;
-    case CUTSCENE_STATE_2:
-        for (i = 0; i < actors_2.size(); i++)
+    case CUTSCENE_RECORD:
+        for (i = 0; i < recorded_actors.size(); i++)
         {
-            actors_2[i]->act_flags &= ~ACTF_CUTSCENE;
-            actors_2[i]->SetCutscenePlay(false);
-            actors_2[i]->SetCutsceneRecord(true);
+            recorded_actors[i]->act_flags &= ~ACTF_CUTSCENE;
+            recorded_actors[i]->SetCutscenePlay(false);
+            recorded_actors[i]->SetCutsceneRecord(true);
         }
         for (i = 0; i < actors.size(); i++)
         {
@@ -268,7 +269,7 @@ int CutsceneTime(int time)
 }
 
 // Jumps to a time: cur_time, and scaled_time and time_speed by the speed key it falls into (by cur_time itself
-// without the speed keys), the subtitles past it skipped; in CUTSCENE_STATE_0 and CUTSCENE_STATE_3 every actor placed
+// without the speed keys), the subtitles past it skipped; in CUTSCENE_IDLE and CUTSCENE_STATE_3 every actor placed
 // at the time, and those that can't place themselves (C_actor::PlaceAtTime's false) played there from their records'
 // start
 // FUNCTION: GAME 0x598b80
@@ -305,16 +306,16 @@ void C_recorder::SetTime(int time)
     uint i;
     switch (state)
     {
-    case CUTSCENE_STATE_0:
+    case CUTSCENE_IDLE:
         for (i = 0; i < actors.size(); i++)
         {
             if (!actors[i]->PlaceAtTime(scaled_time))
                 ReplayActor(actors[i], 0);
         }
-        for (i = 0; i < actors_2.size(); i++)
+        for (i = 0; i < recorded_actors.size(); i++)
         {
-            if (!actors_2[i]->PlaceAtTime(scaled_time))
-                ReplayActor(actors_2[i], 0);
+            if (!recorded_actors[i]->PlaceAtTime(scaled_time))
+                ReplayActor(recorded_actors[i], 0);
         }
         break;
     case CUTSCENE_STATE_3:
@@ -323,10 +324,10 @@ void C_recorder::SetTime(int time)
             if (!actors[i]->PlaceAtTime(scaled_time))
                 ReplayActor(actors[i], 0);
         }
-        for (i = 0; i < actors_2.size(); i++)
+        for (i = 0; i < recorded_actors.size(); i++)
         {
-            if (!actors_2[i]->PlaceAtTime(scaled_time))
-                ReplayActor(actors_2[i], 0);
+            if (!recorded_actors[i]->PlaceAtTime(scaled_time))
+                ReplayActor(recorded_actors[i], 0);
         }
         break;
     }
@@ -363,7 +364,7 @@ C_actor *C_recorder::AddActor(C_actor *actor, int size1, int size2, int size3)
 }
 
 // Adds the actor to the cutscene's played actors without records, unless it is in a list already (the name is ours).
-// GetActFlags is the inline call still to come that leaves the push_back's insert out of line, as the original calls it.
+// The GetActFlags call after the push_back leaves the push_back's insert out of line, as the original calls it.
 // FUNCTION: GAME 0x598fb0
 C_actor *C_recorder::AddPlayedActor(C_actor *actor)
 {
@@ -379,9 +380,9 @@ C_actor *C_recorder::AddPlayedActor(C_actor *actor)
 }
 
 // FUNCTION: GAME 0x599010
-bool C_recorder::RemoveActor(C_actor *actor, bool unknown)
+bool C_recorder::RemoveActor(C_actor *actor, bool drop_records)
 {
-    recording.RemoveActor(actor, unknown);
+    recording.RemoveActor(actor, drop_records);
     uint i;
     for (i = 0; i < actors.size(); i++)
     {
@@ -392,11 +393,11 @@ bool C_recorder::RemoveActor(C_actor *actor, bool unknown)
             return true;
         }
     }
-    for (i = 0; i < actors_2.size(); i++)
+    for (i = 0; i < recorded_actors.size(); i++)
     {
-        if (actor == actors_2[i])
+        if (actor == recorded_actors[i])
         {
-            actors_2.erase(actors_2.begin() + i);
+            recorded_actors.erase(recorded_actors.begin() + i);
             return true;
         }
     }
@@ -407,12 +408,12 @@ bool C_recorder::RemoveActor(C_actor *actor, bool unknown)
 void C_recorder::RemoveActors()
 {
     uint i;
-    if (records_data == (uchar *)1)
+    if (records_data == RECORDS_DATA_NONE)
     {
         for (i = 0; i < actors.size(); i++)
             RemoveActor(actors[i], true);
-        for (i = 0; i < actors_2.size(); i++)
-            RemoveActor(actors_2[i], true);
+        for (i = 0; i < recorded_actors.size(); i++)
+            RemoveActor(recorded_actors[i], true);
     }
     else
     {
@@ -422,11 +423,11 @@ void C_recorder::RemoveActors()
             actors[i]->act_flags &= ~ACTF_CUTSCENE;
             actors[i]->records = NULL;
         }
-        for (i = 0; i < actors_2.size(); i++)
+        for (i = 0; i < recorded_actors.size(); i++)
         {
-            delete actors_2[i]->records;
-            actors_2[i]->act_flags &= ~ACTF_CUTSCENE;
-            actors_2[i]->records = NULL;
+            delete recorded_actors[i]->records;
+            recorded_actors[i]->act_flags &= ~ACTF_CUTSCENE;
+            recorded_actors[i]->records = NULL;
         }
         recording.Clear();
     }
@@ -442,15 +443,16 @@ bool C_recorder::HasActor(C_actor *actor)
         if (actor == actors[i])
             return true;
     }
-    for (i = 0; i < actors_2.size(); i++)
+    for (i = 0; i < recorded_actors.size(); i++)
     {
-        if (actor == actors_2[i])
+        if (actor == recorded_actors[i])
             return true;
     }
     return false;
 }
 
-// Moves an actor of the cutscene from the played actors to the recorded ones (actors_2), or back (the name is ours)
+// Moves an actor of the cutscene from the played actors to the recorded ones (recorded_actors), or back (the name is ours).
+// A switch on the flag, as the original has it: an if/else compiles to other code
 // FUNCTION: GAME 0x599240
 void C_recorder::SetActorRecord(C_actor *actor, bool record)
 {
@@ -467,7 +469,7 @@ void C_recorder::SetActorRecord(C_actor *actor, bool record)
                 if (actor == actors[i])
                 {
                     actors.erase(actors.begin() + i);
-                    actors_2.push_back(actor);
+                    recorded_actors.push_back(actor);
                     break;
                 }
             }
@@ -478,11 +480,11 @@ void C_recorder::SetActorRecord(C_actor *actor, bool record)
         {
             actor->SetCutsceneRecord(false);
             actor->act_flags |= ACTF_CUTSCENE;
-            for (i = 0; i < actors_2.size(); i++)
+            for (i = 0; i < recorded_actors.size(); i++)
             {
-                if (actor == actors_2[i])
+                if (actor == recorded_actors[i])
                 {
-                    actors_2.erase(actors_2.begin() + i);
+                    recorded_actors.erase(recorded_actors.begin() + i);
                     actors.push_back(actor);
                     break;
                 }
@@ -492,7 +494,7 @@ void C_recorder::SetActorRecord(C_actor *actor, bool record)
     }
 }
 
-// Whether the actor is among the recorded actors (actors_2), and not among the played ones
+// Whether the actor is among the recorded actors (recorded_actors), and not among the played ones
 // FUNCTION: GAME 0x599370
 bool C_recorder::HasActor2Only(C_actor *actor)
 {
@@ -502,9 +504,9 @@ bool C_recorder::HasActor2Only(C_actor *actor)
         if (actor == actors[i])
             return false;
     }
-    for (i = 0; i < actors_2.size(); i++)
+    for (i = 0; i < recorded_actors.size(); i++)
     {
-        if (actor == actors_2[i])
+        if (actor == recorded_actors[i])
             return true;
     }
     return false;
@@ -519,8 +521,8 @@ std::vector<C_actor *> *C_recorder::GetActors()
     uint i;
     for (i = 0; i < actors.size(); i++)
         all_actors.push_back(actors[i]);
-    for (i = 0; i < actors_2.size(); i++)
-        all_actors.push_back(actors_2[i]);
+    for (i = 0; i < recorded_actors.size(); i++)
+        all_actors.push_back(recorded_actors[i]);
     return &all_actors;
 }
 
@@ -536,19 +538,19 @@ void C_recorder::Tick(uint time)
         return;
     if (cutscene_play_ticks)
         cutscene_play_ticks--;
-    if (state != CUTSCENE_STATE_0 && state != CUTSCENE_STATE_2 && camera.num_keys && camera.num_targets)
+    if (state != CUTSCENE_IDLE && state != CUTSCENE_RECORD && camera.num_keys && camera.num_targets)
     {
         const S_cutscene_camera_key *key;
         S_cutscene_camera_key key_at;
         uint i;
-        unknown_128 = false;
+        closed = false;
         if (camera.keys[0].time >= cur_time)
         {
             key = &camera.keys[0];
             camera.cur_key = 0;
             if (key->fov == CUTSCENE_END_FOV)
             {
-                SetState(CUTSCENE_STATE_0);
+                SetState(CUTSCENE_IDLE);
                 return;
             }
         }
@@ -558,7 +560,7 @@ void C_recorder::Tick(uint time)
             camera.cur_key = camera.num_keys - 1;
             if (key->fov == CUTSCENE_END_FOV)
             {
-                SetState(CUTSCENE_STATE_0);
+                SetState(CUTSCENE_IDLE);
                 return;
             }
         }
@@ -569,7 +571,7 @@ void C_recorder::Tick(uint time)
             {
                 if (camera.keys[i].fov == CUTSCENE_END_FOV && camera.keys[i].time <= cur_time)
                 {
-                    SetState(CUTSCENE_STATE_0);
+                    SetState(CUTSCENE_IDLE);
                     return;
                 }
                 if (camera.keys[i].flags & (CUTKEYF_UNKNOWN_1 | CUTKEYF_UNKNOWN_2) && camera.keys[i].time <= cur_time)
@@ -630,9 +632,9 @@ void C_recorder::Tick(uint time)
             target = &target_at;
             InterpolateTarget(&target_at, &camera.targets[from], &camera.targets[to], cur_time);
         }
-        if (!unknown_128)
+        if (!closed)
         {
-            I3D_camera *cam = act_mission->scene->GetActiveCamera();
+            I3D_camera *cam = act_mission->GetScene()->GetActiveCamera();
             S_vector dir;
             dir = target->pos - key->pos;
             dir.Normalize();
@@ -640,7 +642,7 @@ void C_recorder::Tick(uint time)
             cam->SetDir(dir, key->roll);
             mafiaIndicators.SetCameraFOV(cam, key->fov);
             cam->Update();
-            act_mission->scene->SetFrameSector(cam);
+            act_mission->GetScene()->SetFrameSector(cam);
         }
     }
     if (overlay.num_keys)
@@ -760,7 +762,7 @@ void C_recorder::Tick(uint time)
             ((S_cutscene_sound *)sounds.items)[sounds.last + 1].time < cur_time)
         {
             sounds.last++;
-            I3D_frame *frm = act_mission->scene->FindFrame(((S_cutscene_sound *)sounds.items)[sounds.last].frame_name,
+            I3D_frame *frm = act_mission->GetScene()->FindFrame(((S_cutscene_sound *)sounds.items)[sounds.last].frame_name,
                 ENUMF_SOUND);
             if (frm)
             {
@@ -779,17 +781,17 @@ void C_recorder::Tick(uint time)
     uint i;
     switch (state)
     {
-    case CUTSCENE_STATE_1:
-        if (prev_state != CUTSCENE_STATE_1)
+    case CUTSCENE_PLAY:
+        if (prev_state != CUTSCENE_PLAY)
         {
-            for (i = 0; i < actors_2.size(); i++)
-                actors_2[i]->SetCutscenePlay(true);
+            for (i = 0; i < recorded_actors.size(); i++)
+                recorded_actors[i]->SetCutscenePlay(true);
             for (i = 0; i < actors.size(); i++)
                 actors[i]->SetCutscenePlay(true);
             for (i = 0; i < actors.size(); i++)
                 ReplayActor(actors[i], scaled_time + time);
-            for (i = 0; i < actors_2.size(); i++)
-                ReplayActor(actors_2[i], scaled_time + time);
+            for (i = 0; i < recorded_actors.size(); i++)
+                ReplayActor(recorded_actors[i], scaled_time + time);
         }
         else
         {
@@ -798,18 +800,18 @@ void C_recorder::Tick(uint time)
                 actors[i]->UpdateCutsceneFlags();
                 PlayActor(actors[i], time);
             }
-            for (i = 0; i < actors_2.size(); i++)
+            for (i = 0; i < recorded_actors.size(); i++)
             {
-                actors_2[i]->UpdateCutsceneFlags();
-                PlayActor(actors_2[i], time);
+                recorded_actors[i]->UpdateCutsceneFlags();
+                PlayActor(recorded_actors[i], time);
             }
         }
         break;
     case CUTSCENE_STATE_3:
         if (prev_state != CUTSCENE_STATE_3)
         {
-            for (i = 0; i < actors_2.size(); i++)
-                actors_2[i]->SetCutscenePlay(true);
+            for (i = 0; i < recorded_actors.size(); i++)
+                recorded_actors[i]->SetCutscenePlay(true);
             for (i = 0; i < actors.size(); i++)
                 actors[i]->SetCutscenePlay(true);
         }
@@ -818,17 +820,17 @@ void C_recorder::Tick(uint time)
             actors[i]->UpdateCutsceneFlags();
             PlayActor(actors[i], time);
         }
-        for (i = 0; i < actors_2.size(); i++)
+        for (i = 0; i < recorded_actors.size(); i++)
         {
-            actors_2[i]->UpdateCutsceneFlags();
-            PlayActor(actors_2[i], time);
+            recorded_actors[i]->UpdateCutsceneFlags();
+            PlayActor(recorded_actors[i], time);
         }
         break;
-    case CUTSCENE_STATE_2:
-        if (prev_state != CUTSCENE_STATE_2)
+    case CUTSCENE_RECORD:
+        if (prev_state != CUTSCENE_RECORD)
         {
-            for (i = 0; i < actors_2.size(); i++)
-                actors_2[i]->SetCutscenePlay(false);
+            for (i = 0; i < recorded_actors.size(); i++)
+                recorded_actors[i]->SetCutscenePlay(false);
             for (i = 0; i < actors.size(); i++)
                 actors[i]->SetCutscenePlay(true);
         }
@@ -837,13 +839,13 @@ void C_recorder::Tick(uint time)
             actors[i]->UpdateCutsceneFlags();
             PlayActor(actors[i], time);
         }
-        for (i = 0; i < actors_2.size(); i++)
+        for (i = 0; i < recorded_actors.size(); i++)
         {
-            actors_2[i]->UpdateCutsceneFlags();
-            RecordActor(actors_2[i], time);
+            recorded_actors[i]->UpdateCutsceneFlags();
+            RecordActor(recorded_actors[i], time);
         }
         break;
-    case CUTSCENE_STATE_0:
+    case CUTSCENE_IDLE:
         prev_state = state;
         return;
     }
@@ -888,7 +890,7 @@ void C_recorder::RewindActor(C_actor *actor)
     {
         if (actor->records->first_block)
             actor->records->cur = actor->records->unknown_8 = actor->records->unknown_10 =
-                actor->records->first_block + 8;
+                actor->records->first_block + RECORDS_BLOCK_HEADER;
         else
             actor->records->cur = actor->records->unknown_8 = actor->records->unknown_10 = NULL;
         actor->records->next = actor->records->cur;
@@ -952,7 +954,7 @@ void C_recorder::RecordActor(C_actor *actor, uint time)
 // be opened or isn't one. The cutscene is cleared first; the file gives the animations' names, the actors' records
 // (one buffer, which the recording keeps), each given to every mission actor whose frame has the entry's frame name, or
 // to none for "<none>", the two tracks of keys, the speed keys, the overlay's keys, the programs and the sounds, then
-// the other tracks (LoadTracks). The cutscene then starts (CUTSCENE_STATE_1) and keeps the placements of its humans,
+// the other tracks (LoadTracks). The cutscene then starts (CUTSCENE_PLAY) and keeps the placements of its humans,
 // entities (their poses off) and doors for Close; the camera's range, the HUD in cutscene mode.
 // FUNCTION: GAME 0x59a3c0
 bool C_recorder::RecLoadFull(const char *name)
@@ -1015,7 +1017,7 @@ bool C_recorder::RecLoadFull(const char *name)
             for (uint j = 0; j < mission_actors.size(); j++)
             {
                 C_actor *act = mission_actors[j];
-                if (!strcmp(act->frame->GetName(), e.frame_name))
+                if (!strcmp(act->GetFrame()->GetName(), e.frame_name))
                 {
                     C_cutscene_records *rec = new C_cutscene_records;
                     rec->ended = e.ended;
@@ -1032,7 +1034,7 @@ bool C_recorder::RecLoadFull(const char *name)
             data += e.size;
         }
     }
-    if (records_data == (uchar *)1)
+    if (records_data == RECORDS_DATA_NONE)
     {
         if (camera.num_keys && camera.keys)
             delete[] camera.keys;
@@ -1048,7 +1050,7 @@ bool C_recorder::RecLoadFull(const char *name)
     if (lists_size)
     {
         uchar *p = lists_data;
-        uint pos = 0x10;
+        uint pos = 4 * sizeof(uint);
         uint speed_keys_size = ((uint *)p)[0];
         uint overlay_size = ((uint *)p)[1];
         uint programs_size = ((uint *)p)[2];
@@ -1093,16 +1095,16 @@ bool C_recorder::RecLoadFull(const char *name)
     cutscene_play_ticks = 5;
     scaled_time = 0;
     cur_time = 0;
-    SetState(CUTSCENE_STATE_0);
-    SetState(CUTSCENE_STATE_1);
+    SetState(CUTSCENE_IDLE);
+    SetState(CUTSCENE_PLAY);
     saved_placements = new std::vector<S_cutscene_placement>;
     for (C_actor **p = actors.begin(); p < actors.end(); p++)
     {
-        switch ((*p)->type)
+        switch ((*p)->GetType())
         {
         case ACTOR_DOOR:
             placement.actor = *p;
-            placement.frame = (*p)->frame;
+            placement.frame = (*p)->GetFrame();
             placement.pos = placement.frame->GetPos();
             placement.rot = placement.frame->GetRot();
             saved_placements->push_back(placement);
@@ -1110,7 +1112,7 @@ bool C_recorder::RecLoadFull(const char *name)
         case ACTOR_HUMAN:
         case ACTOR_ENTITY:
             placement.actor = *p;
-            placement.frame = (*p)->frame;
+            placement.frame = (*p)->GetFrame();
             saved_placements->push_back(placement);
             ((I3D_model *)(*p)->GetFrame())->SetPoseBlend(0.0f);
             break;
@@ -1127,7 +1129,8 @@ bool C_recorder::RecLoadFull(const char *name)
 
 // Saves the cutscene as a recording file RecLoadFull loads (the name is ours): the header, the animations' names, an
 // entry for each of the recording's actors, their records one after another, the camera's keys and its target's, the speed
-// keys, the overlay's keys, the programs and the sounds, then the other tracks (SaveTracks); false where the file can't be made
+// keys, the overlay's keys, the programs and the sounds, then the other tracks (SaveTracks); false where the file can't
+// be made. The names' GetSaveSize after their SaveFile is a call whose result is dropped, as the original has it.
 // FUNCTION: GAME 0x59ac30
 bool C_recorder::RecSaveFull(const char *name)
 {
@@ -1145,7 +1148,7 @@ bool C_recorder::RecSaveFull(const char *name)
     for (i = 0; i < recording.actors.size(); i++)
     {
         header.num_actors++;
-        header.data_size += recording.actors[i].records->GetRecordsSize() + 8;
+        header.data_size += recording.actors[i].records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
     }
     uint keys_size = camera.num_keys * sizeof(S_cutscene_camera_key) +
         camera.num_targets * sizeof(S_cutscene_target_key);
@@ -1158,11 +1161,11 @@ bool C_recorder::RecSaveFull(const char *name)
         entries[i].type = recording.actors[i].type;
         entries[i].ended = recording.actors[i].records->ended;
         entries[i].last_key_time = recording.actors[i].records->last_key_time;
-        entries[i].size = recording.actors[i].records->GetRecordsSize() + 8;
+        entries[i].size = recording.actors[i].records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
         entries[i].offset = i > 0 ? entries[i - 1].size + entries[i - 1].offset : 0;
         for (int j = 0; j < 4; j++)
             entries[i].record_sizes[j] = recording.actors[i].records->record_sizes[j];
-        strcpy(entries[i].frame_name, recording.actors[i].actor ? recording.actors[i].actor->frame->GetName() :
+        strcpy(entries[i].frame_name, recording.actors[i].actor ? recording.actors[i].actor->GetFrame()->GetName() :
             "<none>");
         strcpy(entries[i].name, recording.actors[i].records->name);
         memcpy(p, recording.actors[i].records->first_block, entries[i].size);
@@ -1183,7 +1186,7 @@ bool C_recorder::RecSaveFull(const char *name)
     uint overlay_size = overlay.num_keys * sizeof(S_cutscene_overlay_key);
     uint programs_size = programs.num_items * sizeof(S_cutscene_program);
     uint sounds_size = sounds.num_items * sizeof(S_cutscene_sound);
-    uint lists_size = speed_keys_size + overlay_size + programs_size + sounds_size + 0x10;
+    uint lists_size = speed_keys_size + overlay_size + programs_size + sounds_size + 4 * sizeof(uint);
     uchar *lists = new uchar[lists_size];
     q = lists;
     *(uint *)q = speed_keys_size;
@@ -1276,13 +1279,15 @@ int C_recorder::GetSaveSize()
         S_cutscene_actor &a = recording.actors[i];
         // STRING: GAME 0x636150
         if (!strcmp(a.frame_name, "<NONE>"))
-            size += a.records->GetRecordsSize() + 0x4c;
+            size += a.records->GetRecordsSize() + RECORDS_BLOCK_HEADER + 4 + sizeof(a.name) + 7 * sizeof(int);
     }
     return size;
 }
 
 // Saves the recording's actors without one ("<NONE>") to memory (the name is ours): their count, then each one's
-// records' size, name, sizes of the record types, ended flag, last key's time, actor type and the records
+// records' size, name, sizes of the record types, ended flag, last key's time, actor type and the records. The buffer is
+// written dword by dword through a stepped pointer, as the original does (a struct of the entry compiles to other code),
+// and the size GetSaveSize gives is dropped.
 // FUNCTION: GAME 0x59b2a0
 void C_recorder::SaveBuffer(void *buf)
 {
@@ -1302,7 +1307,7 @@ void C_recorder::SaveBuffer(void *buf)
         S_cutscene_actor &a = recording.actors[i];
         if (!strcmp(a.frame_name, "<NONE>"))
         {
-            uint size = a.records->GetRecordsSize() + 8;
+            uint size = a.records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
             *(uint *)p = size;
             p += 4;
             memcpy(p, a.name, sizeof(a.name));
@@ -1327,7 +1332,8 @@ void C_recorder::SaveBuffer(void *buf)
     }
 }
 
-// Loads what SaveBuffer saved (the name is ours): records for each actor, added to the recording without an actor
+// Loads what SaveBuffer saved (the name is ours): records for each actor, added to the recording without an actor.
+// Read dword by dword as SaveBuffer writes (a struct of the entry compiles to other code).
 // FUNCTION: GAME 0x59b430
 void C_recorder::LoadBuffer(void *buf)
 {
@@ -1680,10 +1686,10 @@ S_cutscene_anim *C_recorder::GetAnim(const char *name)
 
 // An animation's track (the file's name as given): as C_animations_machine_de_luxe::LoadTrack reads it, with
 // messages, its keys added to the track's vectors; true once the file opened, whatever its version. The locals are
-// declared first (their slots are the original's that way). Open: the original calls the chunk stack's constructor
-// out of line (ours inlines it and calls the allocator's copy out of line): chunk.ROpen(name) gives that, but then
-// inlines the failure's destructor, which the original calls; some 2 units of budget spent near the end (a Spend(0)
-// probe) give 100% with ROpen, no source found for them yet
+// declared first (their slots are the original's that way).
+// Open: the original calls the chunk stack's constructor out of line, ours inlines it and calls the allocator's copy out
+// of line; chunk.ROpen(name) gives the original's call but then inlines the failure's destructor, which the original
+// calls.
 // FUNCTION: GAME 0x59bdf0
 bool C_recorder::LoadTCK(const char *name, S_cutscene_tck *tck)
 {
@@ -1748,7 +1754,7 @@ bool C_recorder::HasTCK(int id)
 {
     S_cutscene_tck tck;
     char path[1024];
-    const char *name = vfunc_19(id);
+    const char *name = GetAnimFileName(id);
     if (name)
     {
         sprintf(path, "%s", name);
@@ -1818,7 +1824,7 @@ int C_recorder::AddAnimName(const char *name)
 
 // The two have the same code: the original's slots point to one copy
 // FUNCTION: GAME 0x59c5c0 FOLDED
-const char *C_recorder::vfunc_19(int id)
+const char *C_recorder::GetAnimFileName(int id)
 {
     return anim_names.GetName(id);
 }
@@ -1897,21 +1903,20 @@ void C_recorder::RecUpdateActors()
 }
 
 // The actors' placements back where they still exist: a human's or an entity's model gets its pose back, a door its
-// position and rotation (SetRot with a normalization, written out as C_actor::GameDone's). The accessors after the
-// two clears (GetType, GetGame, SetFlags) are the inline calls still to come that leave both clears' _Destroy out
-// of line, as the original calls it.
+// position and rotation. The inline calls after the two clears (GetType, GetGame, RemoveFlags) leave both clears'
+// _Destroy out of line, as the original calls it.
 // FUNCTION: GAME 0x59c6a0
 void C_recorder::Close()
 {
-    if (act_mission->skip_frames < 2)
-        act_mission->skip_frames = 2;
+    if (act_mission->GetSkipFrames() < 2)
+        act_mission->SetSkipFrames(2);
     ReleaseAnims();
     anim_names.Clear();
-    SetState(CUTSCENE_STATE_0);
+    SetState(CUTSCENE_IDLE);
     SetState(CUTSCENE_STOPPED);
     recording.Clear();
     RemoveActors();
-    unknown_128 = true;
+    closed = true;
     if (keys_data)
         delete[] keys_data;
     if (lists_data)
@@ -1939,7 +1944,7 @@ void C_recorder::Close()
     mafiaIndicators.SetOverlayTexture(NULL, false, false);
     mafiaIndicators.SetOverlayFade(0.0f, 0);
     actors.clear();
-    actors_2.clear();
+    recorded_actors.clear();
     if (saved_placements)
     {
         for (S_cutscene_placement *p = saved_placements->begin(); p < saved_placements->end(); p++)
@@ -1955,11 +1960,7 @@ void C_recorder::Close()
                 case ACTOR_DOOR:
                     {
                         p->frame->SetPos(p->pos);
-                        I3D_frame *frm = p->frame;
-                        frm->m_Rot = p->rot;
-                        frm->m_Rot.Normalize();
-                        frm->m_FrmFlags = (frm->m_FrmFlags & ~(FRMFLAGS_HR_BOUND_W_VALID | FRMFLAGS_WMAT_VALID |
-                            FRMFLAGS_MAT_VALID | FRMFLAGS_ROT_VALID)) | FRMFLAGS_UPDATE | FRMFLAGS_QUAT_VALID;
+                        p->frame->SetRot(p->rot);
                         p->frame->Update();
                     }
                     break;
@@ -1974,7 +1975,7 @@ void C_recorder::Close()
     SetWBuffer(true);
     mafiaIndicators.ParheliaSetCenter(false);
     mafiaIndicators.SubtitlesClear();
-    mafiaIndicators.SetFlags(mafiaIndicators.show_flags & ~INDF_CUTSCENE);
+    mafiaIndicators.RemoveFlags(INDF_CUTSCENE);
 }
 
 // The dubbing's, the subtitles' and the morphs' tracks into a buffer and back out of it, and the size they take there:
@@ -1992,16 +1993,16 @@ void C_recorder::SaveTracks(void *buf)
     uchar *p = (uchar *)buf + sizeof(head);
     if (head.num_dabing > 0)
     {
-        memcpy(p, dabing.items, dabing.num_items * 0x24);
-        p += head.num_dabing * 0x24;
+        memcpy(p, dabing.items, dabing.num_items * sizeof(S_cutscene_dabing));
+        p += head.num_dabing * sizeof(S_cutscene_dabing);
     }
     if (head.num_subtitles > 0)
     {
-        memcpy(p, subtitles.items, subtitles.num_items * 0xc);
-        p += head.num_subtitles * 0xc;
+        memcpy(p, subtitles.items, subtitles.num_items * sizeof(S_cutscene_subtitle));
+        p += head.num_subtitles * sizeof(S_cutscene_subtitle);
     }
     if (head.num_morphs > 0)
-        memcpy(p, morphs.items, morphs.num_items * 0x2c);
+        memcpy(p, morphs.items, morphs.num_items * sizeof(S_cutscene_morph));
 }
 
 // FUNCTION: GAME 0x59ca90
@@ -2018,23 +2019,23 @@ void C_recorder::LoadTracks(void *buf)
     subtitles.items = NULL;
     morphs.items = NULL;
     if (head.num_dabing > 0)
-        dabing.items = new uchar[dabing.num_items * 0x24];
+        dabing.items = new uchar[dabing.num_items * sizeof(S_cutscene_dabing)];
     if (head.num_subtitles > 0)
-        subtitles.items = new uchar[subtitles.num_items * 0xc];
+        subtitles.items = new uchar[subtitles.num_items * sizeof(S_cutscene_subtitle)];
     if (head.num_morphs > 0)
-        morphs.items = new uchar[morphs.num_items * 0x2c];
+        morphs.items = new uchar[morphs.num_items * sizeof(S_cutscene_morph)];
     if (head.num_dabing > 0)
     {
-        memcpy(dabing.items, p, dabing.num_items * 0x24);
-        p += head.num_dabing * 0x24;
+        memcpy(dabing.items, p, dabing.num_items * sizeof(S_cutscene_dabing));
+        p += head.num_dabing * sizeof(S_cutscene_dabing);
     }
     if (head.num_subtitles > 0)
     {
-        memcpy(subtitles.items, p, subtitles.num_items * 0xc);
-        p += head.num_subtitles * 0xc;
+        memcpy(subtitles.items, p, subtitles.num_items * sizeof(S_cutscene_subtitle));
+        p += head.num_subtitles * sizeof(S_cutscene_subtitle);
     }
     if (head.num_morphs > 0)
-        memcpy(morphs.items, p, morphs.num_items * 0x2c);
+        memcpy(morphs.items, p, morphs.num_items * sizeof(S_cutscene_morph));
     dabing.next = 0;
     subtitles.next = 0;
     morphs.next = 0;
@@ -2043,8 +2044,8 @@ void C_recorder::LoadTracks(void *buf)
 // FUNCTION: GAME 0x59cbf0
 int C_recorder::GetTracksSize()
 {
-    return sizeof(S_cutscene_tracks_head) + dabing.num_items * 0x24 + subtitles.num_items * 0xc +
-        morphs.num_items * 0x2c;
+    return sizeof(S_cutscene_tracks_head) + dabing.num_items * sizeof(S_cutscene_dabing) +
+        subtitles.num_items * sizeof(S_cutscene_subtitle) + morphs.num_items * sizeof(S_cutscene_morph);
 }
 
 // The cutscene stopped with nothing loaded: the lists empty, the tracks without items, the time 0 at the speed 1 and
@@ -2055,9 +2056,9 @@ int C_recorder::GetTracksSize()
 inline C_recorder::C_recorder()
 {
     state = CUTSCENE_STOPPED;
-    prev_state = CUTSCENE_STATE_0;
+    prev_state = CUTSCENE_IDLE;
     actors.clear();
-    actors_2.clear();
+    recorded_actors.clear();
     unknown_24.clear();
     anims.clear();
     programs.last = -1;
@@ -2080,9 +2081,9 @@ inline C_recorder::C_recorder()
     sounds.items = NULL;
     morphs.num_items = 0;
     morphs.items = NULL;
-    unknown_128 = true;
+    closed = true;
     speed_keys_on = true;
-    records_data = (uchar *)1;
+    records_data = RECORDS_DATA_NONE;
     anim_names.Reset();
     overlay.num_keys = 0;
     overlay.cur_key = 0;
@@ -2163,13 +2164,13 @@ bool C_cutscene_recording::FindActor(const char *name, const char *frame_name, S
 }
 
 // FUNCTION: GAME 0x59d1f0
-void C_cutscene_recording::RemoveActor(C_actor *actor, bool unknown)
+void C_cutscene_recording::RemoveActor(C_actor *actor, bool drop_records)
 {
     for (uint i = 0; i < actors.size(); i++)
     {
         if (actors[i].actor == actor)
         {
-            if (unknown)
+            if (drop_records)
             {
                 if (!actors[i].in_data)
                     actors[i].records->Reset();
@@ -2236,9 +2237,9 @@ void C_cutscene_recording::UpdateActors()
         if (actor && actor->records && actor->records->first_block)
             AddEntry(true, false, actor->records->name, actor, actor->records, actor->GetType());
     }
-    for (i = 0; i < cutscene.actors_2.size(); i++)
+    for (i = 0; i < cutscene.recorded_actors.size(); i++)
     {
-        C_actor *actor = cutscene.actors_2[i];
+        C_actor *actor = cutscene.recorded_actors[i];
         if (actor && actor->records && actor->records->first_block)
             AddEntry(true, false, actor->records->name, actor, actor->records, actor->GetType());
     }
@@ -2290,7 +2291,7 @@ void C_cutscene_recording::AddEntry(bool add, bool shared, const char *name, C_a
             strcpy(e.name, name);
             strcpy(e.frame_name, "<NONE>");
             if (actor)
-                strcpy(e.frame_name, actor->frame->GetName());
+                strcpy(e.frame_name, actor->GetFrame()->GetName());
             e.actor = actor;
             e.records = records;
             e.in_data = shared ? 1 : 0;
@@ -2312,7 +2313,7 @@ void C_cutscene_recording::AddActor(C_actor *actor)
     {
         S_cutscene_actor e;
         strcpy(e.name, actor->records->name);
-        strcpy(e.frame_name, actor->frame->GetName());
+        strcpy(e.frame_name, actor->GetFrame()->GetName());
         e.type = actor->GetType();
         e.records = actor->records;
         e.actor = actor;
@@ -2323,9 +2324,7 @@ void C_cutscene_recording::AddActor(C_actor *actor)
 
 // RECLOAD: the records of a recording file for the actors RecAddActor named, by the records' name and the actor's type,
 // each a copy of its own (not in the data), then the names cleared and the cutscene played; false where the file
-// can't be read. Equivalent: one load (mov ebx, [esp + 0x28]) comes an instruction early since the game's view of
-// I3D_visual lost GetInvMatrix's and GetRenderMatrix's bodies (they gave every game file an identity matrix copy);
-// with them it is identical, with their declarations alone not.
+// can't be read.
 // FUNCTION: GAME 0x59dcd0
 bool C_cutscene_recording::RecLoad(const char *name)
 {
@@ -2372,7 +2371,7 @@ bool C_cutscene_recording::RecLoad(const char *name)
     if (file_data)
         delete file_data;
     RecClear();
-    cutscene.SetState(CUTSCENE_STATE_1);
+    cutscene.SetState(CUTSCENE_PLAY);
     return true;
 }
 
@@ -2398,7 +2397,7 @@ void C_cutscene_recording::AttachActor(C_actor *actor, const char *name)
     S_cutscene_actor *a;
     if (actor && FindActor(name, &a) && a->type == actor->GetType())
     {
-        strcpy(a->frame_name, actor->frame->GetName());
+        strcpy(a->frame_name, actor->GetFrame()->GetName());
         a->actor = actor;
         cutscene.AddPlayedActor(actor);
         actor->records = a->records;
@@ -2413,7 +2412,7 @@ int C_recorder::GetAnimEndTime(uint id)
     char buf[256];
     if (id < CUTSCENE_ANIM_ID_BASE)
         return 0;
-    const char *name = vfunc_19(id - CUTSCENE_ANIM_ID_BASE);
+    const char *name = GetAnimFileName(id - CUTSCENE_ANIM_ID_BASE);
     if (!name)
         return 0;
     I3D_animation_set *set = driver->CreateAnimationSet();
@@ -2444,17 +2443,17 @@ void C_recorder::SetOverlay(float fade, uint color, const char *name, bool opaqu
     mafiaIndicators.SetOverlayFade(fade, color);
 }
 
-// A speech of the channel by the actor's frame, with its subtitle (kind 3)
+// A speech of the channel by the actor's frame, with its subtitle (DABING_KIND_CUTSCENE)
 // FUNCTION: GAME 0x59e140
 void C_recorder::Speak(int chanel, C_actor *actor, uint speech)
 {
     DabingStop(chanel);
-    DabingSetModel(chanel, (I3D_model *)actor->frame);
-    DabingSpeak(chanel, speech, true, 3);
+    DabingSetModel(chanel, (I3D_model *)actor->GetFrame());
+    DabingSpeak(chanel, speech, true, DABING_KIND_CUTSCENE);
 }
 
 // FUNCTION: GAME 0x59e170
-void C_recorder::vfunc_49(uint time)
+void C_recorder::TickDabing(uint time)
 {
     DabingTick(time);
 }
@@ -2477,9 +2476,9 @@ void C_recorder::OpenShow(const char *name)
 }
 
 // FUNCTION: GAME 0x59e1e0
-void C_recorder::SetShowStart(int unknown)
+void C_recorder::SetShowStart(int start)
 {
-    cutscene_show_start = unknown;
+    cutscene_show_start = start;
 }
 
 // The show kept at the cutscene's time from its start: stopped before it, paused but in the states 1 to 3, put at the
@@ -2493,7 +2492,7 @@ void C_recorder::TickShow(int time)
         int t = time > cutscene_show_start ? time - cutscene_show_start : -1;
         if (t == -1)
             movie->Stop();
-        else if (state > CUTSCENE_STATE_0 && state <= CUTSCENE_STATE_3)
+        else if (state > CUTSCENE_IDLE && state <= CUTSCENE_STATE_3)
         {
             uint pos;
             movie->GetCurrentPos(&pos);
@@ -2511,9 +2510,9 @@ void C_recorder::TickShow(int time)
 void C_recorder::Stop()
 {
     cutscene_play_ticks = 0;
-    SetState(CUTSCENE_STATE_0);
-    if (act_mission->skip_frames < 4)
-        act_mission->skip_frames = 4;
+    SetState(CUTSCENE_IDLE);
+    if (act_mission->GetSkipFrames() < 4)
+        act_mission->SetSkipFrames(4);
 }
 
 // FUNCTION: GAME 0x59e2d0
@@ -2521,7 +2520,7 @@ bool C_recorder::IsPlaying()
 {
     if (cutscene_play_ticks)
         return true;
-    if (state == CUTSCENE_STATE_0)
+    if (state == CUTSCENE_IDLE)
         return false;
     return state != CUTSCENE_STOPPED ? true : false;
 }
@@ -2585,33 +2584,31 @@ void C_seagull::NetDirect(uint time)
 // to two, with a wall through each pair of the ring's neighbours, its floor and its ceiling; a box collision of it;
 // and five seagulls at random places in it, each flying its random way. The walls go into planes from the first on,
 // so the floor and the ceiling replace the first two (as the original does).
-// Open: VC6 knows num_conns is 2 after the walk's test and drops GetConn's tests, which the original keeps (no loop
-// shape, accessor or GetConn spelling tried keeps them); the push_back's nested calls, which the original calls out of
-// line (size, _Ucopy, _Ufill, _Destroy), as one more inline call after it would give; and registers.
+// Open: VC6 knows num_conns is 2 after the walk's test and drops GetConn's tests, which the original keeps; the
+// push_back's nested calls, which the original calls out of line (size, _Ucopy, _Ufill, _Destroy), as one more inline
+// call after it would give; and registers.
 // FUNCTION: GAME 0x59e890
 void C_seagull::GameInit()
 {
     C_actor::GameInit();
     bbox.min = S_vector(FLT_MAX, FLT_MAX, FLT_MAX);
     bbox.max = S_vector(-FLT_MAX, -FLT_MAX, -FLT_MAX);
-    unknown_65 = true;
+    not_saved = true;
     num_planes = 0;
-    int first = act_mission->web_path->GetNearNode(frame->GetWorldPos(), -1.0f, WEBF_STOP);
+    int first = act_mission->GetWebPath()->GetNearNode(frame->GetWorldPos(), -1.0f, WEBF_STOP);
     int cur = first;
-    int prev = act_mission->web_path->nodes[first].num_conns ? act_mission->web_path->nodes[first].GetConn(0)->node :
+    int prev = act_mission->GetWebPath()->nodes[first].num_conns ? act_mission->GetWebPath()->nodes[first].GetConn(0)->node :
         first;
     int next = -2;
     S_vector p1, p2;
-    while (true)
+    while (next != first)
     {
-        if (next == first)
-            break;
-        C_web_node &node = act_mission->web_path->nodes[cur];
+        C_web_node &node = act_mission->GetWebPath()->nodes[cur];
         if (node.num_conns != 2)
             break;
         next = node.GetConn(0)->node == prev ? node.GetConn(1)->node : node.GetConn(0)->node;
         p1 = node.GetPos();
-        p2 = act_mission->web_path->nodes[next].GetPos();
+        p2 = act_mission->GetWebPath()->nodes[next].GetPos();
         S_plane pl;
         pl.ComputePlane(p1, p2, S_vector(p2.x, p2.y + 1.0f, p2.z));
         planes[num_planes] = pl;
@@ -2646,7 +2643,7 @@ void C_seagull::GameInit()
     planes[0] = S_plane(S_vector(0.0f, 1.0f, 0.0f), -S_vector(0.0f, 1.0f, 0.0f).Dot(bbox.min));
     planes[1] = S_plane(S_vector(0.0f, -1.0f, 0.0f), -S_vector(0.0f, -1.0f, 0.0f).Dot(bbox.max));
     memset(&coll, 0, sizeof(coll));
-    coll.type = DYNCOLL_UNKNOWN_40;
+    coll.type = DYNCOLL_OBB;
     coll.bbox.min = bbox.min;
     coll.owner = this;
     coll.bbox.max = bbox.max;
@@ -2654,7 +2651,7 @@ void C_seagull::GameInit()
     coll.matrix = &matrix;
     coll.inv_matrix = &matrix;
     ((I3D_bsphere &)coll.bsphere).radius = (bbox.max - bbox.min).Magnitude() * .5f;
-    coll.flags = DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_4 | DYNCOLLF_UNKNOWN_40000;
+    coll.flags = DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_4 | DYNCOLLF_SEAGULL;
     ((I3D_bsphere &)coll.bsphere).pos = (bbox.max + bbox.min) * .5f;
     for (int i = 0; i < 5; i++)
     {
@@ -2664,7 +2661,7 @@ void C_seagull::GameInit()
         gull.model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
         gull.model->SetPos(0.0f, 0.0f, (float)i);
         gull.model->SetDir(S_vector((float)(5 - i), 0.0f, 0.0f), 0.0f);
-        gull.model->LinkTo(act_mission->scene->GetPrimarySector(), 0);
+        gull.model->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
         gull.model->Update();
         act_mission->scene->SetFrameSector(gull.model);
         // STRING: GAME 0x636fe0
@@ -2765,18 +2762,18 @@ void C_seagull::AI(uint time)
             bool ok;
             do
             {
-            pos.x = (rand() * (1.0f / RAND_MAX)) * (bbox.max.x - bbox.min.x) + bbox.min.x;
-            pos.y = (rand() * (1.0f / RAND_MAX)) * (bbox.max.y - bbox.min.y) + bbox.min.y;
-            pos.z = (rand() * (1.0f / RAND_MAX)) * (bbox.max.z - bbox.min.z) + bbox.min.z;
-            ok = true;
-            for (uint i = 0; i < num_planes; i++)
-            {
-                if (pos.Dot(planes[i].normal) + planes[i].d < 0.0f)
+                pos.x = (rand() * (1.0f / RAND_MAX)) * (bbox.max.x - bbox.min.x) + bbox.min.x;
+                pos.y = (rand() * (1.0f / RAND_MAX)) * (bbox.max.y - bbox.min.y) + bbox.min.y;
+                pos.z = (rand() * (1.0f / RAND_MAX)) * (bbox.max.z - bbox.min.z) + bbox.min.z;
+                ok = true;
+                for (uint i = 0; i < num_planes; i++)
                 {
-                    ok = false;
-                    break;
+                    if (pos.Dot(planes[i].normal) + planes[i].d < 0.0f)
+                    {
+                        ok = false;
+                        break;
+                    }
                 }
-            }
             } while (!ok);
             g->target = pos;
             g->dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, (rand() % 100 - 100) * .01f);
@@ -2802,7 +2799,8 @@ void C_seagull::AI(uint time)
                 g->target += g->dir * t;
                 g->target.y = 15.0f;
                 g->turn_time -= t;
-            } else
+            }
+            else
             {
                 g->target += g->dir * g->turn_time;
                 float best = 1000.0f;
@@ -2824,7 +2822,8 @@ void C_seagull::AI(uint time)
                                 g->next_dir += S_vector((rand() % 100 - 100) * .001f, (rand() % 100 - 100) * .001f,
                                     (rand() % 100 - 100) * .001f);
                                 g->next_dir.Normalize();
-                            } else
+                            }
+                            else
                             {
                                 g->next_dir = planes[i].normal * -2.0f;
                                 g->next_dir += S_vector((rand() % 100 - 100) * .001f, (rand() % 100 - 100) * .001f,
@@ -2854,7 +2853,8 @@ void C_seagull::AI(uint time)
                 g->model->Update();
                 act_mission->GetGame()->NewExplosion(this, hit_pos, 5.0f, 5.0f, false, true, true, SOUND_EXPLOSION);
                 g->state = SEAGULL_RESPAWN;
-            } else
+            }
+            else
             {
                 g->model->SetPos(pos + step);
                 g->model->Update();

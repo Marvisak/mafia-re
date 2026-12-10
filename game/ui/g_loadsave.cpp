@@ -1,7 +1,7 @@
 // The saved games and profiles (PS2 g_loadsave.cpp; the PC's file is the one at 0x604e60-0x60f5bc,
 // docs/game-files.md), with the car database and the save files' G_Stream, as PS2's, and on the PC also the PC's
 // controls and options, G_Inventory's functions (PS2 g_inventory.cpp), the garage (PS2 g_garage.cpp's
-// G_GarageClass, in G_LoadSaveClass here), the replay, the credits and the free ride's setup. Written whole.
+// G_GarageClass, in G_LoadSaveClass here), the replay, the credits and the free ride's setup.
 
 #include "ui/g_loadsave.h"
 #include "ui/g_indicators.h"
@@ -60,6 +60,12 @@ uint controlTextIDs[NUM_CONTROLS] = {
 // GetControlTextID's for an index outside the table (the name is ours)
 #define TEXT_MAFIA 0x64
 
+// The inventory's console messages, of the text database (the names are ours)
+#define TEXT_WEAPON_NO_SPACE 0xd70      // "You don't have space to hide this weapon!"
+#define TEXT_WEAPON_HAVE 0xd6e          // "You already have this weapon"
+#define TEXT_WEAPON_FULL 0xd6f          // "The weapon is fully loaded"
+#define TEXT_NOTHING_FOUND 0xd48        // "Nothing found"
+
 // G_CreditsStruct::type, how a line of the credits is laid out (the names are ours): a title is the text database's
 // text, the others the line's own. ParseCredits gives each its height.
 #define CREDIT_HEADING 'A'              // a title, 30 high, centered
@@ -87,10 +93,6 @@ struct G_CreditsStruct
 G_CreditsStruct *g_credits;
 // GLOBAL: GAME 0x6c4530
 uint g_numOfCredits;
-
-// The credits' helpers (PS2 names), which ExecuteCredits calls
-void RenderOneCredit(G_CreditsStruct *credit, float time);
-void ParseCredits();
 
 // GLOBAL: GAME 0x6d4540
 S_freeride freeride;
@@ -298,7 +300,7 @@ void G_LoadSaveClass::ProfileDelete(uint index)
     profiles.erase(profiles.begin() + index);
 }
 
-// The file: the head (the PC's version 1), the controls, the options and unknown_520, and nothing after them; anything
+// The file: the head (the PC's PROFILE_VERSION), the controls, the options and unknown_520, and nothing after them; anything
 // else leaves the defaults. Then the sniper mode's binding, the tests taking FindBinding's result as a bool, so that its
 // -1 counts as found: unless the first control shares the binding, it is cleared, or put on R if the first control has
 // R.
@@ -316,7 +318,7 @@ void G_LoadSaveClass::ProfileLoad()
         if (stream.ReadAdr(&profile, sizeof(profile)) == sizeof(profile))
         {
             profile.number = number;
-            if (profile.magic == PROFILE_MAGIC && profile.version == 1)
+            if (profile.magic == PROFILE_MAGIC && profile.version == PROFILE_VERSION)
             {
                 stream.ReadAdr(bindings, sizeof(bindings));
                 stream.ReadAdr(&settings, sizeof(settings));
@@ -356,8 +358,7 @@ void G_LoadSaveClass::ProfileLoad()
     skip_save = false;
 }
 
-// PS2's sets the head before it opens the file, with the time it saves. The order of the head's stores: unknown_4c's
-// before freeride_enabled's (three other orders give the same code)
+// PS2's sets the head before it opens the file, with the time it saves. unknown_4c is stored before freeride_enabled
 // FUNCTION: GAME 0x6059f0
 void G_LoadSaveClass::ProfileSave()
 {
@@ -368,7 +369,7 @@ void G_LoadSaveClass::ProfileSave()
     if (stream.OpenWrite(name))
     {
         profile.magic = PROFILE_MAGIC;
-        profile.version = 1;
+        profile.version = PROFILE_VERSION;
         profile.unknown_c = 0;
         profile.race_cars = race_cars;
         profile.unknown_4c = 0;
@@ -524,7 +525,7 @@ void G_LoadSaveClass::SaveGameLoad()
                 steal_cars = info->steal_cars;
                 delete info;
                 stream.ReadAdr(&head, sizeof(head));
-                if (strcmp(head.mission, act_mission->mission_name))
+                if (strcmp(head.mission, act_mission->GetMissionName()))
                 {
                     progress = new GM_LoadProgress(0, .7f, (uchar *)head.mission);
                     act_mission->Close();
@@ -538,11 +539,11 @@ void G_LoadSaveClass::SaveGameLoad()
                 mafiaCarDatabase.LoadDetails();
                 for (int i = 0; i < MAX_GARAGE_CARS; i++)
                 {
-                    shown_cars[i] = head.unknown_8c[i];
-                    shown_cars[i] &= ~(0xff << CAR_LEVEL_SHIFT);
+                    shown_cars[i] = head.shown_cars[i];
+                    shown_cars[i] &= ~CAR_LEVEL_MASK;
                     garage[i].actor = NULL;
                     garage[i].car = head.garage_cars[i];
-                    garage[i].car &= ~(0xff << CAR_LEVEL_SHIFT);
+                    garage[i].car &= ~CAR_LEVEL_MASK;
                     mafiaCarDatabase.RepairIndex(shown_cars[i]);
                     mafiaCarDatabase.RepairIndex(garage[i].car);
                 }
@@ -737,13 +738,13 @@ void G_LoadSaveClass::SaveGameLoad()
 void G_LoadSaveClass::_SaveProc(G_Stream *stream, C_actor *actor, G_SaveGame_ActorHead *head, uint size)
 {
     void *buf = NULL;
-    I3D_frame *frame = actor->frame;
+    I3D_frame *frame = actor->GetFrame();
     if (!frame)
         return;
     strncpy(head->name, frame->GetName(), sizeof(head->name));
     head->name[sizeof(head->name) - 1] = 0;
     head->size = size;
-    head->type = actor->type;
+    head->type = actor->GetType();
     if (frame->GetType() == FRAME_MODEL)
     {
         const char *file_name = ((I3D_model *)frame)->GetFileName();
@@ -800,10 +801,11 @@ void G_LoadSaveClass::SaveGameSave(bool full)
         savegame.mission_name_id = mission_name_id;
         stream.WriteAdr(&savegame, sizeof(savegame));
         info.number = savegame.number;
-        if (act_mission->game->player && act_mission->game->initialized)
+        // The game's members are read directly here, as the original does
+        if (act_mission->game->GetPlayer() && act_mission->game->initialized)
         {
-            info.health = (int)(act_mission->game->player->properties[HUMAN_PROPERTY_ENERGY] /
-                act_mission->game->player->max_properties[HUMAN_PROPERTY_ENERGY] * 100.0f);
+            info.health = (int)(act_mission->game->GetPlayer()->properties[HUMAN_PROPERTY_ENERGY] /
+                act_mission->game->GetPlayer()->max_properties[HUMAN_PROPERTY_ENERGY] * 100.0f);
             if (!act_mission->game->player->dead && info.health < 1)
                 info.health = 1;
         }
@@ -816,15 +818,15 @@ void G_LoadSaveClass::SaveGameSave(bool full)
         info.date = st.wYear << 16 | st.wMonth << 8 | st.wDay;
         info.steal_cars = steal_cars;
         stream.WriteAdr(&info, sizeof(info));
-        uint size = act_mission->game->SaveGameGetSize(full);
+        uint size = act_mission->GetGame()->SaveGameGetSize(full);
         strncpy(game_head.mission, act_mission->mission_name, sizeof(game_head.mission));
         game_head.mission[sizeof(game_head.mission) - 1] = 0;
         for (int i = 0; i < MAX_GARAGE_CARS; i++)
         {
             game_head.garage_cars[i] = garage[i].car;
-            game_head.garage_cars[i] &= ~(0xff << CAR_LEVEL_SHIFT);
-            game_head.unknown_8c[i] = shown_cars[i];
-            game_head.unknown_8c[i] &= ~(0xff << CAR_LEVEL_SHIFT);
+            game_head.garage_cars[i] &= ~CAR_LEVEL_MASK;
+            game_head.shown_cars[i] = shown_cars[i];
+            game_head.shown_cars[i] &= ~CAR_LEVEL_MASK;
         }
         game_head.size = size;
         game_head.groups_size = AIManager.groups.GetSize();
@@ -835,7 +837,7 @@ void G_LoadSaveClass::SaveGameSave(bool full)
         game_head.freeride_pedestrian_density = freeride.pedestrian_density;
         stream.WriteAdr(&game_head, sizeof(game_head));
         buf = stream.WantWrite(size);
-        act_mission->game->SaveGameSave(&buf, full);
+        act_mission->GetGame()->SaveGameSave(&buf, full);
         stream.Write();
         if (game_head.groups_size)
         {
@@ -849,7 +851,7 @@ void G_LoadSaveClass::SaveGameSave(bool full)
             AIManager.follow.Save(&buf);
             stream.Write();
         }
-        C_game *game = act_mission->game;
+        C_game *game = act_mission->GetGame();
         if (full || game->carried_actors.size())
         {
             std::vector<C_actor *> *actors = full ? &C_actor::global_actors : &game->carried_actors;
@@ -857,7 +859,7 @@ void G_LoadSaveClass::SaveGameSave(bool full)
             C_actor **it;
             for (it = actors->begin(); it < actors->end(); it++)
             {
-                if (((*it)->type == ACTOR_CAR || (*it)->type == ACTOR_RAILWAY) && !(*it)->unknown_65)
+                if (((*it)->GetType() == ACTOR_CAR || (*it)->GetType() == ACTOR_RAILWAY) && !(*it)->not_saved)
                 {
                     uint actor_size = (*it)->SaveGameGetSize();
                     if (actor_size)
@@ -866,7 +868,7 @@ void G_LoadSaveClass::SaveGameSave(bool full)
             }
             for (it = actors->begin(); it < actors->end(); it++)
             {
-                if ((*it)->type != ACTOR_CAR && (*it)->type != ACTOR_RAILWAY && !(*it)->unknown_65)
+                if ((*it)->GetType() != ACTOR_CAR && (*it)->GetType() != ACTOR_RAILWAY && !(*it)->not_saved)
                 {
                     uint actor_size = (*it)->SaveGameGetSize();
                     if (actor_size)
@@ -911,7 +913,7 @@ void G_LoadSaveClass::LanguageSelect(uint language)
 {
     if (language == (uint)-1)
     {
-        if (act_mission->game->initialized)
+        if (act_mission->GetGame()->IsInitialized())
             return;
         language = 'cz';
     }
@@ -1277,8 +1279,7 @@ S_item_def *G_Inventory::GetWeaponInLeftHand()
 }
 
 // The kinds' code in the source order of the jump table's targets (the car's before the items'). The items' drop is
-// spelled insert(end(), x), the others' push_back(x): the inline budget left at the end inlines only the items'
-// vector insert, as the original's
+// insert(end(), x) and its swap written out: only that insert is inlined in the original.
 // FUNCTION: GAME 0x607bc0
 bool G_Inventory::Select(uint index, uint kind, std::vector<S_GameItem> *dropped)
 {
@@ -1381,8 +1382,7 @@ void G_Inventory::Holster(std::vector<S_GameItem> *dropped, bool keep, bool play
     }
     if (player) {
         if (messages)
-            // "You don't have space to hide this weapon!"
-            mafiaIndicators.ConsoleAddText(textDatabase.GetText(0xd70), 0xffffff);
+            mafiaIndicators.ConsoleAddText(textDatabase.GetText(TEXT_WEAPON_NO_SPACE), 0xffffff);
         return;
     }
     if (!keep) {
@@ -1574,11 +1574,9 @@ bool G_Inventory::DobijNaboje(S_GameItem *item, S_GameItem *from)
     uint max = gameItemTable[item->id].spare_max;
     if (messages) {
         if (item->ammo_spare >= max)
-            // "You already have this weapon"
-            mafiaIndicators.ConsoleAddText(textDatabase.GetText(0xd6e), 0xffffff);
+            mafiaIndicators.ConsoleAddText(textDatabase.GetText(TEXT_WEAPON_HAVE), 0xffffff);
         else
-            // "The weapon is fully loaded"
-            mafiaIndicators.ConsoleAddText(textDatabase.GetText(0xd6f), 0xffffff);
+            mafiaIndicators.ConsoleAddText(textDatabase.GetText(TEXT_WEAPON_FULL), 0xffffff);
     }
     if (total > max) {
         item->ammo_spare = max;
@@ -1589,7 +1587,7 @@ bool G_Inventory::DobijNaboje(S_GameItem *item, S_GameItem *from)
         from->ammo_loaded = 0;
         from->ammo_spare = 0;
     }
-    return from->ammo_spare ? false : true;
+    return from->ammo_spare ? false : true;     // !from->ammo_spare compiles to other code
 }
 
 // FUNCTION: GAME 0x608ce0
@@ -1874,7 +1872,7 @@ void G_Inventory::EnemyToList(std::vector<S_GameItem *> *list)
     for (uint j = 0; j < num_items; j++)
         list->push_back(&items[j]);
     if (!list->size())
-        mafiaIndicators.ConsoleAddTextByID(3400, 0xffffff);     // "Nothing found"
+        mafiaIndicators.ConsoleAddTextByID(TEXT_NOTHING_FOUND, 0xffffff);
 }
 
 // FUNCTION: GAME 0x609cb0
@@ -2080,6 +2078,7 @@ bool G_EnabledCars::HaveCar(uint car, bool by_level)
     if (by_level)
     {
         uint index = car & CAR_INDEX_MASK;
+        // A case for each level, as the original has them
         switch ((car >> CAR_LEVEL_SHIFT) & 0xff)
         {
         case 0:
@@ -2215,6 +2214,7 @@ uint G_CarDatabase::GetCarSecondName(uint car, uint color)
         return 0;
     if (!color)
         color = car >> CAR_VARIANT_SHIFT;
+    // A case for each variant, as the original has them
     switch (color)
     {
     case 1:
@@ -2256,6 +2256,7 @@ bool G_CarDatabase::GetCarModel(uint car, char *name, bool second)
     uint index = car & CAR_INDEX_MASK;
     if (index >= num_cars)
         return false;
+    // Written for each case, as the original's
     if (second)
         // STRING: GAME 0x6396b8
         sprintf(name, "%s%02d.i3d", cars[index].id, (car >> CAR_VARIANT_SHIFT) + 10);
@@ -2278,7 +2279,7 @@ bool G_CarDatabase::GetCarParams(uint car, uint *index, uint *level, uint *varia
         return false;
     if (index)
         *index = car & CAR_INDEX_MASK;
-    car &= ~(0xff << CAR_LEVEL_SHIFT);
+    car &= ~CAR_LEVEL_MASK;
     if (level)
     {
         *level = (car >> CAR_LEVEL_SHIFT) & 0xff;
@@ -2354,7 +2355,7 @@ uint G_CarDatabase::GetIDByActor(C_car *car)
 {
     if (!car)
         return 0;
-    const char *file_name = ((I3D_model *)car->frame)->file_name;
+    const char *file_name = ((I3D_model *)car->GetFrame())->file_name;
     uint variant;
     uint id = GetIdxByModelLong(file_name ? file_name : "", variant);
     id |= variant << CAR_VARIANT_SHIFT;
@@ -2362,11 +2363,11 @@ uint G_CarDatabase::GetIDByActor(C_car *car)
     if (level < 0)
         level = 0;
     id |= level << CAR_LEVEL_SHIFT;
-    return id & ~(0xff << CAR_LEVEL_SHIFT);
+    return id & ~CAR_LEVEL_MASK;
 }
 
-// A model whose name starts with "FMV" is looked up without it. The first car, index 0, is never found (as
-// GetIdxByModel's).
+// A model whose name starts with "FMV" is looked up without it, the search written in both branches as the original's.
+// The first car, index 0, is never found (as GetIdxByModel's).
 // FUNCTION: GAME 0x60a970
 const char *G_CarDatabase::GetWreckageByModel(const char *model)
 {
@@ -2582,7 +2583,7 @@ G_Stream::G_Stream()
 {
     unknown_2d = false;
     unknown_2c = false;
-    unknown_34 = 0;
+    pos = 0;
     size = 0;
     file = NULL;
     buffer = NULL;
@@ -2681,7 +2682,7 @@ void *G_Stream::Read(uint size)
 void G_Stream::Crypt(void *data, uint size)
 {
     uint *p = (uint *)data;
-    uint count = size / 4;
+    uint count = size / sizeof(uint);
     for (uint i = 0; i < count; i++)
     {
         key2 += p[i];
@@ -2694,7 +2695,7 @@ void G_Stream::Crypt(void *data, uint size)
 void G_Stream::Decrypt(void *data, uint size)
 {
     uint *p = (uint *)data;
-    uint count = size / 4;
+    uint count = size / sizeof(uint);
     for (uint i = 0; i < count; i++)
     {
         p[i] ^= key1;
@@ -2920,7 +2921,7 @@ void G_LoadSaveClass::AddCarByIdx(uint car, uint color, uint level)
         if (!garage[i].car && !garage[i].actor)
         {
             garage[i].car = mafiaCarDatabase.GetIDByParams(car, level, color);
-            garage[i].car &= ~(0xff << CAR_LEVEL_SHIFT);
+            garage[i].car &= ~CAR_LEVEL_MASK;
             garage[i].actor = NULL;
             break;
         }
@@ -2935,7 +2936,7 @@ void G_LoadSaveClass::AddCarByActor(C_car *car)
 {
     if (!car)
         return;
-    uint id = mafiaCarDatabase.GetIDByModel(car->model_name, car->GetActualLevel(), car->GetColor());
+    uint id = mafiaCarDatabase.GetIDByModel(car->GetModelName(), car->GetActualLevel(), car->GetColor());
     int i;
     for (i = 0; i < MAX_GARAGE_CARS; i++)
     {
@@ -2947,7 +2948,7 @@ void G_LoadSaveClass::AddCarByActor(C_car *car)
         if (!garage[i].car && !garage[i].actor)
         {
             garage[i].car = id;
-            garage[i].car &= ~(0xff << CAR_LEVEL_SHIFT);
+            garage[i].car &= ~CAR_LEVEL_MASK;
             garage[i].actor = car;
             break;
         }
@@ -3041,6 +3042,7 @@ void G_LoadSaveClass::GarageGameInit()
                 car->SetActualLevel(level);
                 car->GameInit();
                 car->CalmVehicle(40);
+                // The cast passes car itself, not a converted copy of it
                 act_mission->game->inactive_actors.push_back((C_actor *&)car);
                 garage[i].actor = car;
                 mafiaIndicators.RadarAddCar(car, 0xffc0c0c0);
@@ -3089,7 +3091,7 @@ static inline S_vector MaxVector(const S_vector &a, const S_vector &b)
     return S_vector(Max(a.x, b.x), Max(a.y, b.y), Max(a.z, b.z));
 }
 
-// A frame with "please wait" (text 0x581) at the screen's bottom right (the name is ours, after PS2's
+// A frame with "please wait" at the screen's bottom right (the name is ours, after PS2's
 // G_IndicatorsClass::PleaseWait, which draws more; C_game::Done draws the same)
 static inline void PleaseWait()
 {
@@ -3097,9 +3099,9 @@ static inline void PleaseWait()
     igraph->Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
     igraph->BeginScene();
     igraph->SetState(DXS_ALPHA, ALPHASTATE_BLEND);
-    mafiaIndicators.OutText(textDatabase.GetText(0x581), mafiaIndicators.screen_scale.x * 780.0f + levyOkraj.x,
-        mafiaIndicators.screen_scale.y * 545.0f, mafiaIndicators.screen_scale.x * 0.0f,
-        mafiaIndicators.screen_scale.y * 40.0f, (uint)-1, OUTTEXT_RIGHT, 1, NULL);
+    mafiaIndicators.OutText(textDatabase.GetText(TEXT_PLEASE_WAIT),
+        mafiaIndicators.screen_scale.x * 780.0f + levyOkraj.x, mafiaIndicators.screen_scale.y * 545.0f,
+        mafiaIndicators.screen_scale.x * 0.0f, mafiaIndicators.screen_scale.y * 40.0f, (uint)-1, OUTTEXT_RIGHT, 1, NULL);
     igraph->EndScene();
     igraph->Present();
 }
@@ -3108,9 +3110,9 @@ static inline void PleaseWait()
 // they are) and the mission's cars standing in the garage's box (between the regions oblast_garaze_a and
 // oblast_garaze_b), but a frame named "nesahat" ("don't touch") and the trucks, and with show_results or add_last_stolen
 // set last_stolen. Past GARAGE_ROOM the menu chooses which go; then the garage's actors leave the mission, kept for the
-// next one unless they are its own, the kept cars fill the free slots, and a frame with "please wait" (text 0x581) is
-// drawn. Open: the loop over cars at the start has an empty body (PS2's forgets its last stolen car there), and the
-// last search through cars reads cars->end() without a test of cars, as the original does.
+// next one unless they are its own, the kept cars fill the free slots, and a frame with "please wait" is drawn. The loop
+// over cars at the start has an empty body on the PC (PS2's clears last_stolen there if it is one of cars), and the last
+// search through cars reads cars->end() without a test of cars, as the original does.
 // FUNCTION: GAME 0x60c640
 void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
 {
@@ -3145,7 +3147,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
         {
             if (garage[i].car)
             {
-                item.car = garage[i].car & ~(0xff << CAR_LEVEL_SHIFT);
+                item.car = garage[i].car & ~CAR_LEVEL_MASK;
                 item.actor = garage[i].actor;
                 item.slot = i;
                 items.push_back(item);
@@ -3167,15 +3169,15 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
         if (!mission_car && !garage[i].actor->IsCarUsable(1))
             continue;
         item.actor = garage[i].actor;
-        item.car = garage[i].car & ~(0xff << CAR_LEVEL_SHIFT);
+        item.car = garage[i].car & ~CAR_LEVEL_MASK;
         item.slot = i;
         items.push_back(item);
         RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
     }
 
     // The mission's cars in the garage's box, of its actors and of the garage's cars
-    C_game *game = act_mission->game;
-    for (C_actor **a = game->active_actors.begin(); a < game->active_actors.end(); a++)
+    C_game *game = act_mission->GetGame();
+    for (C_actor **a = game->GetActiveActors().begin(); a < game->GetActiveActors().end(); a++)
     {
         if ((*a)->GetType() != ACTOR_CAR)
             continue;
@@ -3202,13 +3204,13 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
         uint index = item.car & CAR_INDEX_MASK;
         if (index == CAR_TRUCK_FLATBED || index == CAR_TRUCK_COVERED || index == CAR_TRUCK)
             continue;
-        item.car &= ~(0xff << CAR_LEVEL_SHIFT);
+        item.car &= ~CAR_LEVEL_MASK;
         item.actor = (C_car *)*a;
         item.slot = -1;
         items.push_back(item);
         RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
     }
-    game = act_mission->game;
+    game = act_mission->GetGame();
     for (C_actor **b = game->inactive_actors.begin(); b < game->inactive_actors.end(); b++)
     {
         if ((*b)->GetType() != ACTOR_CAR)
@@ -3235,7 +3237,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
         uint index = item.car & CAR_INDEX_MASK;
         if (index == CAR_TRUCK_FLATBED || index == CAR_TRUCK_COVERED || index == CAR_TRUCK)
             continue;
-        item.car &= ~(0xff << CAR_LEVEL_SHIFT);
+        item.car &= ~CAR_LEVEL_MASK;
         item.actor = (C_car *)*b;
         item.slot = -1;
         items.push_back(item);
@@ -3250,7 +3252,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
             index != CAR_RACING_BUGATTI)
         {
             item.actor = last_stolen;
-            item.car &= ~(0xff << CAR_LEVEL_SHIFT);
+            item.car &= ~CAR_LEVEL_MASK;
             item.slot = -1;
             for (p = items.begin(); p < items.end(); p++)
             {
@@ -3268,7 +3270,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
     // The player chooses which go, until the rest fits
     std::vector<uint> discard;
     discard.clear();
-    if (act_mission->game->mission_passed)
+    if (act_mission->GetGame()->mission_passed)
     {
         int extra = 0;
         if (show_results)
@@ -3346,22 +3348,22 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
             C_human *owner = garage[n].actor->GetOwner(seat);
             if (owner)
             {
-                if (owner->type == ACTOR_ENTITY)
-                    owner->Intern_FromCar(garage[n].actor->frame);
-                if (owner->type == ACTOR_PLAYER)
-                    owner->Intern_FromCar(garage[n].actor->frame);
+                if (owner->GetType() == ACTOR_ENTITY)
+                    owner->Intern_FromCar(garage[n].actor->GetFrame());
+                if (owner->GetType() == ACTOR_PLAYER)
+                    owner->Intern_FromCar(garage[n].actor->GetFrame());
             }
         }
-        game = act_mission->game;
+        game = act_mission->GetGame();
         for (C_actor **a = game->active_actors.begin(); a < game->active_actors.end(); a++)
         {
             if (*a == garage[n].actor)
             {
-                game->active_actors.erase(a);
+                game->GetActiveActors().erase(a);
                 a--;
             }
         }
-        game = act_mission->game;
+        game = act_mission->GetGame();
         for (C_actor **b = game->inactive_actors.begin(); b < game->inactive_actors.end(); b++)
         {
             if (*b == garage[n].actor)
@@ -3371,10 +3373,10 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
             }
         }
         mafiaIndicators.RadarRemoveCar(garage[n].actor);
-        act_mission->game->InvalidateActor(garage[n].actor, false);
+        act_mission->GetGame()->InvalidateActor(garage[n].actor, false);
         if (!act_mission->IsOwnActor(garage[n].actor))
         {
-            garage[n].actor->temporary = true;
+            garage[n].actor->SetTemporary(true);
             act_mission->UnloadActor(garage[n].actor);
             act_mission->FrmActBuff_StoreActor(garage[n].actor, false);
         }
@@ -3418,7 +3420,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
             garage[slot].actor = NULL;
     }
 
-    if (act_mission->game->mission_passed && show_results)
+    if (act_mission->GetGame()->mission_passed && show_results)
         GarageShowResultsProc();
     PleaseWait();
     show_results = false;
@@ -3469,7 +3471,7 @@ void G_LoadSaveClass::CarManager()
         }
         else
         {
-            if (garage[i].actor->frame && !garage[i].actor->frame->IsOn())
+            if (garage[i].actor->GetFrame() && !garage[i].actor->GetFrame()->IsOn())
                 continue;
         }
         item.car = garage[i].car;
@@ -3480,8 +3482,8 @@ void G_LoadSaveClass::CarManager()
 
     // The mission's cars in the garage's box, of its actors and of the garage's cars
     S_garage_item *p;
-    C_game *game = act_mission->game;
-    for (C_actor **a = game->active_actors.begin(); a < game->active_actors.end(); a++)
+    C_game *game = act_mission->GetGame();
+    for (C_actor **a = game->GetActiveActors().begin(); a < game->GetActiveActors().end(); a++)
     {
         if ((*a)->GetType() != ACTOR_CAR)
             continue;
@@ -3506,7 +3508,7 @@ void G_LoadSaveClass::CarManager()
         item.slot = -1;
         items.push_back(item);
     }
-    game = act_mission->game;
+    game = act_mission->GetGame();
     for (C_actor **b = game->inactive_actors.begin(); b < game->inactive_actors.end(); b++)
     {
         if ((*b)->GetType() != ACTOR_CAR)
@@ -3573,9 +3575,9 @@ void G_LoadSaveClass::DestroyCar(S_garage_item *item)
         {
             item->actor->DeactivateCar(0);
             item->actor->SetActState(ACTSTATE_NONE);
-            item->actor->frame->SetOn(false);
-            act_mission->game->InvalidateActor(item->actor, false);
-            std::vector<C_actor *> &active = act_mission->game->active_actors;
+            item->actor->GetFrame()->SetOn(false);
+            act_mission->GetGame()->InvalidateActor(item->actor, false);
+            std::vector<C_actor *> &active = act_mission->GetGame()->GetActiveActors();
             for (C_actor **a = active.begin(); a < active.end(); a++)
             {
                 if (*a == item->actor)
@@ -3584,7 +3586,7 @@ void G_LoadSaveClass::DestroyCar(S_garage_item *item)
                     a--;
                 }
             }
-            std::vector<C_actor *> &inactive = act_mission->game->inactive_actors;
+            std::vector<C_actor *> &inactive = act_mission->GetGame()->inactive_actors;
             for (C_actor **b = inactive.begin(); b < inactive.end(); b++)
             {
                 if (*b == item->actor)
@@ -3594,7 +3596,7 @@ void G_LoadSaveClass::DestroyCar(S_garage_item *item)
                 }
             }
             mafiaIndicators.RadarRemoveCar(item->actor);
-            act_mission->game->InvalidateActor(item->actor, false);
+            act_mission->GetGame()->InvalidateActor(item->actor, false);
             item->actor->GameDone();
             act_mission->UnloadActor(item->actor);
             item->actor->Release();
@@ -3607,8 +3609,8 @@ void G_LoadSaveClass::DestroyCar(S_garage_item *item)
     {
         item->actor->DeactivateCar(0);
         item->actor->SetActState(ACTSTATE_NONE);
-        item->actor->frame->SetOn(false);
-        act_mission->game->InvalidateActor(item->actor, false);
+        item->actor->GetFrame()->SetOn(false);
+        act_mission->GetGame()->InvalidateActor(item->actor, false);
     }
 }
 
@@ -3732,13 +3734,13 @@ void G_LoadSaveClass::Refresh(uint flags)
     if (flags & REFRESH_SOUND && isound)
         isound->SetVolume(settings.sound_volume);
     if (flags & REFRESH_MUSIC)
-        act_mission->game->IShowSetVolume();
+        act_mission->GetGame()->IShowSetVolume();
     if (flags & (REFRESH_SOUND | REFRESH_CARS))
         C_Vehicle::SetSoundVolume(settings.car_volume / (settings.sound_volume + .01f));
     if (flags & REFRESH_GAMMA)
     {
         LS3DGAMMARAMP ramp;
-        float exponent = 1.0f / (settings.gamma + settings.gamma + 1.0f);
+        float exponent = 1.0f / (settings.gamma * 2.0f + 1.0f);
         for (int i = 0; i < 0x100; i++)
         {
             uint value = (uint)(pow(i * (1.0 / 255), exponent) * 255.0 + .5);
@@ -3753,7 +3755,7 @@ void G_LoadSaveClass::Refresh(uint flags)
             settings.ff_revs);
     if (settings.camera < 1 || settings.camera >= 4)
         settings.camera = 1;
-    if (settings.car_camera < 7 || settings.car_camera >= 0x10)
+    if (settings.car_camera < 7 || settings.car_camera >= 16)
         settings.car_camera = 7;
 }
 
@@ -3950,7 +3952,7 @@ void G_LoadSaveClass::FreerideSetupFromScript()
 // FUNCTION: GAME 0x60e9d0
 void G_LoadSaveClass::FreerideSetup()
 {
-    char name[0x100];
+    char name[256];
     freeride.active = true;
     C_actor *player = act_mission->CreateActor(ACTOR_PLAYER);
     C_actor *car = act_mission->CreateActor(ACTOR_CAR);

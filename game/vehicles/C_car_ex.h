@@ -52,11 +52,7 @@ public:
     virtual bool SaveData(C_chunk *chunk);
     virtual bool LoadData(C_chunk *chunk);
     // The base's: the original's jumps there
-    // FUNCTION: GAME 0x42f150 FOLDED
-    virtual void DuplicateFrom(C_actor *act)
-    {
-        C_car::DuplicateFrom(act);
-    }
+    virtual void DuplicateFrom(C_actor *act);
     virtual void GameInit();
     virtual void GameDone();
     // A human onto the truck's back and off it (PS2 names; DC most likely the dynamic collisions)
@@ -68,13 +64,13 @@ public:
     // FUNCTION: GAME 0x47b6d0
     bool CanUseTruck() const
     {
-        return unknown_223c && dyn_colls;
+        return has_truck_pos && dyn_colls;
     }
 
     // 0x221c, 0x222c: what GameInit's walk of the model finds (PS2 0x2490, 0x24a0)
     std::vector<S_clap> claps;          // 0x221c
     std::vector<S_exh_top> exh_tops;    // 0x222c
-    bool unknown_223c;                  // 0x223c, CanUseTruck's
+    bool has_truck_pos;                  // 0x223c, CanUseTruck's
     // Where C_human::_intern_UseCarTruck places a human on the truck, in its frame (the names are ours)
     S_vector truck_pos;                 // 0x2240
     S_vector truck_dir;                 // 0x224c

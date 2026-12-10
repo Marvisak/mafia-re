@@ -13,11 +13,12 @@ class ITexture;
 
 // GM_Menu::flags (the names are ours: by value where the meaning isn't known yet)
 #define MENUF_DRAW_PARENT 0x10000       // Draw draws the parent first, under it; set by the constructor
-#define MENUF_UNKNOWN_80000 0x80000     // the main menu's, and the menus' it opens (not the quit question's)
+#define MENUF_UNKNOWN_80000 0x80000     // the main menu's, and the menus' it opens (not the quit question's); unread
 #define MENUF_INVENTORY_CLOSES 0x100000 // ExecuteMenu reads the controls: the inventory's acts as Escape
 
 // GM_Menu::Draw's flags, which reach the components' Draw (the names are ours)
 #define MENUDRAW_ALL 0xffffffff
+#define MENUDRAW_PASSED 0xff000000      // BaseDraw: the bits every child gets; the others only where its flags have them
 #define MENUDRAW_CURSOR 0x10000000      // the cursor's blink: cleared for the second's last 300 ms
 #define MENUDRAW_ACTIVE_MENU 0x40000000 // cleared for the parent menu: a window's title bar is lit only in the active
                                         // menu
@@ -38,6 +39,26 @@ class ITexture;
 // names are ours)
 #define MENUCAM_NONE 0                  // the scene's camera where it is
 #define MENUCAM_START ((uint)-1)        // the frame "camera_start", where the main menu opens
+
+// The items whose ids _GM_MainMenuTargets gives a camera frame: the main menu's, tables\menu\mainmenu.mnu, and
+// mainmenurac.mnu with Racing (the names are ours, after their texts), and the racing menu's (g_m_race.cpp's)
+#define MAINMENU_ITEM_INTRO 990101
+#define MAINMENU_ITEM_TUTORIAL 990102
+#define MAINMENU_ITEM_NEW_GAME 990103
+#define MAINMENU_ITEM_LOAD_GAME 990104
+#define MAINMENU_ITEM_FREE_RIDE 990105
+#define MAINMENU_ITEM_FREE_RIDE_EXTREME 990106
+#define MAINMENU_ITEM_RACING 990107     // mainmenurac's only
+#define MAINMENU_ITEM_MULTIPLAYER 990108 // in neither menu, though it has a camera frame and a case in OnClick
+#define MAINMENU_ITEM_CARCYCLOPEDIA 990109
+#define MAINMENU_ITEM_OPTIONS 990110
+#define MAINMENU_ITEM_CREDITS 990111
+#define MAINMENU_ITEM_CHANGE_PROFILE 990112
+#define MAINMENU_ITEM_QUIT 990113
+#define RACING_SINGLE_RACE 0xf1ccb
+#define RACING_CHAMPIONSHIP 0xf1ccc     // also the camera frame "champion_pos" of the championship's menus
+#define RACING_UNUSED 0xf1ccd           // not in the menu, the code is PS2's
+#define RACING_EXIT 0xf1cd0
 
 // Triangle's directions, where its point is (the names are ours)
 #define TRIANGLE_UP 0
@@ -147,7 +168,7 @@ public:
 // and the copies of the inline ones are in the run of out-of-line accessors at 0x47a400, but OnKey's: the menus of that
 // file override it, so LINK kept the copy of the first object that needs it, the file at 0x549140 (after 0x5493d0,
 // which creates the menu of vtable 0x625234, the first vtable in .rdata to point to it). PS2's has the members in the
-// same order, 4 bytes lower (its vtable is at the end). Only what ExecuteMenu, Create and Draw use so far.
+// same order, 4 bytes lower (its vtable is at the end).
 // VTABLE: GAME 0x627834
 class GM_Menu
 {
@@ -170,7 +191,7 @@ public:
     virtual int OnKey(uchar key, uint)
     {
         if (key == 1)
-            MenuClose((uint)-1);
+            MenuClose(-1);
         return 0;
     }
     virtual int OnMouse(int x, int y, int z, uint, uint) { return 0; }
@@ -226,7 +247,7 @@ public:
     // name, and its code the same
     void SetHidden(uint id, bool visible);
     // Sets or clears COMPF_ALTERNATE_STYLE and COMPF_ALTERNATE_COLOR of the component of that id, if the menu has one
-    // (PS2's names and code; the PC's are 0x5eaf50 and 0x5eaf90, not written yet)
+    // (PS2's names and code)
     void SetAlternateStyle(uint id, bool style);
     void SetAlternateColor(uint id, bool color);
     // Sets the text, of the text database, of the component of that id, if the menu has one

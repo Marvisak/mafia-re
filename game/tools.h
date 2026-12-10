@@ -21,8 +21,8 @@ struct S_timer
 
     S_timer() : time(0), period(200) {}
 
-    // Starts again with another period (the name is ours): C_shvestky::GameInit sets its timers through it, as the
-    // inline calls its inline budget needs show
+    // Starts again with another period (the name is ours): C_shvestky::GameInit sets its timers through it, and
+    // so does C_fire::Init
     void Reset(uint p)
     {
         time = 0;
@@ -48,22 +48,22 @@ struct S_timer
 // C_using_object's invalid items hold: those C_human::Do_FuckingBox and Do_DeadBody turn off while the player
 // carries something, and the dead body's two, which C_human::ChangeState gives its using objects (the names are
 // ours, after the labels the text database has for the same ids)
-#define USING_ACTION_OPEN_DOOR 0x7d0             // "Open door"
-#define USING_ACTION_CLOSE_DOOR 0x7d1            // "Close door"
-#define USING_ACTION_USE_SWITCH 0x7d2            // "Use switch"
-#define USING_ACTION_GET_IN_FRONT 0x7d3          // "Get in the front"
-#define USING_ACTION_GET_IN_BACK 0x7d4           // "Get in the back"
-#define USING_ACTION_BOARD_TRAIN 0x7d7           // "Board train"
-#define USING_ACTION_EXIT_TRAIN 0x7d8            // "Exit train"
-#define USING_ACTION_HIJACK_CAR 0x7d9            // "Hijack car"
-#define USING_ACTION_PICK_UP_BOX 0x7da           // "Pick up box"
-#define USING_ACTION_DROP_BOX 0x7db              // "Drop box"
-#define USING_ACTION_SEARCH_DEAD_BODY 0x7dc      // "Search dead body"
-#define USING_ACTION_MOVE_DEAD_BODY 0x7dd        // "Move dead body"
-#define USING_ACTION_TALK 0x7de                  // "Talk to the pedestrian"
-#define USING_ACTION_GET_IN_AS_DRIVER 0x7df      // "Get in the car as the driver"
-#define USING_ACTION_BOARD_TROLLEY 0x7e0         // "Board Trolley Car"
-#define USING_ACTION_EXIT_TROLLEY 0x7e1          // "Exit Trolley Car"
+#define USING_ACTION_OPEN_DOOR 2000              // "Open door"
+#define USING_ACTION_CLOSE_DOOR 2001             // "Close door"
+#define USING_ACTION_USE_SWITCH 2002             // "Use switch"
+#define USING_ACTION_GET_IN_FRONT 2003           // "Get in the front"
+#define USING_ACTION_GET_IN_BACK 2004            // "Get in the back"
+#define USING_ACTION_BOARD_TRAIN 2007            // "Board train"
+#define USING_ACTION_EXIT_TRAIN 2008             // "Exit train"
+#define USING_ACTION_HIJACK_CAR 2009             // "Hijack car"
+#define USING_ACTION_PICK_UP_BOX 2010            // "Pick up box"
+#define USING_ACTION_DROP_BOX 2011               // "Drop box"
+#define USING_ACTION_SEARCH_DEAD_BODY 2012       // "Search dead body"
+#define USING_ACTION_MOVE_DEAD_BODY 2013         // "Move dead body"
+#define USING_ACTION_TALK 2014                   // "Talk to the pedestrian"
+#define USING_ACTION_GET_IN_AS_DRIVER 2015       // "Get in the car as the driver"
+#define USING_ACTION_BOARD_TROLLEY 2016          // "Board Trolley Car"
+#define USING_ACTION_EXIT_TROLLEY 2017           // "Exit Trolley Car"
 
 // The objects the player can use (PS2 C_using_object, tools.cpp), the game's 0x29ec, which the game's inline
 // constructor constructs (PS2's also clears its 0x18 and 0x1c).
@@ -78,7 +78,7 @@ public:
     {
         S_vector pos;                   // 0x0, the frame's world position, 1 higher
         // 0xc, the square of the horizontal distance within which the player reaches the object: 0.5 for a weapon
-        float radius_2;
+        float radius_sq;
         // 0x10, the space pos is in, transformed by it where it isn't NULL (every user of the PC's sets NULL; the name
         // is ours)
         const S_matrix *matrix;
@@ -101,7 +101,7 @@ public:
         S_GameItem item;                // 0x0
         S_vector pos;                   // 0x10, the frame's world position
         S_quat rot;                     // 0x1c, its world rotation
-        float radius_2;                 // 0x2c
+        float radius_sq;                 // 0x2c
     };
 
     std::vector<S_using_object *> objects;  // 0x0 (PS2's first, destroyed last)
@@ -140,12 +140,12 @@ class C_compass
 {
 public:
     I3D_frame *frame;                   // 0x0, where it points, NULL when off (the name is ours)
-    // Activate sets them from the screen's size: a twentyfifth, a fortieth, a fifteenth and a twentieth of its width
-    // or height, most likely the compass's place and size on the screen
-    int unknown_4;                      // 0x4, width / 15
-    int unknown_8;                      // 0x8, height / 20
-    int unknown_c;                      // 0xc, width / 25
-    int unknown_10;                     // 0x10, height / 40
+    // Activate sets them from the screen's size, nothing reads them: most likely the compass's size and place on the
+    // screen (the names are a guess)
+    int size_x;                         // 0x4, width / 15
+    int size_y;                         // 0x8, height / 20
+    int pos_x;                          // 0xc, width / 25
+    int pos_y;                          // 0x10, height / 40
 
     C_compass() : frame(NULL) {}
     ~C_compass() {}
@@ -167,7 +167,7 @@ public:
     float amount;                       // 0x8, 0 to 1
     int direction;                      // 0xc, 1 or -1
     float ratio;                        // 0x10, 1 / 1.85, the cinema's (most likely the picture's between the bars)
-    uchar unknown_14[0x10];             // 0x14
+    uchar unknown_14[0x10];             // 0x14, up to PS2's 0x24 bytes; PS2 doesn't touch it either (a global of Main.cpp)
 
     C_silver_screen() : active(false), speed(1.0f), amount(0.0f), ratio(1.0f / 1.85f) {}
     ~C_silver_screen() {}
@@ -215,8 +215,8 @@ public:
 };
 
 // The effects' particle and the sound table's sound of a fire, which C_fire::Init starts (the names are ours)
-#define PARTICLE_FIRE 0x15
-#define SOUND_FIRE_BURNING 0x14
+#define PARTICLE_FIRE 21
+#define SOUND_FIRE_BURNING 20
 
 // A fire (PS2 C_fire, tools.cpp), 0x30 bytes (C_game::NewFire's new), which the game keeps (its 0x314) and deletes at
 // Done. The members' names are ours.
@@ -238,7 +238,7 @@ public:
     // 0xc (PS2 0x10), the frame it burns on: C_game::InvalidateActor deletes the fires of an actor's frame
     I3D_frame *frame;
     int life;                           // 0x10, the time left (PS2 0x14)
-    float range_2;                      // 0x14, the square of the range it hurts within
+    float range_sq;                      // 0x14, the square of the range it hurts within
     float damage;                       // 0x18
     S_timer timer;                      // 0x1c, when it hurts, every 450 to 550 ms (PS2 0x20)
     I3D_sound *sound;                   // 0x24 (PS2 0x28)
@@ -263,6 +263,8 @@ extern std::vector<S_sound_group> sound_group;
 #define SOUNDPARAM_POINT 1
 #define SOUNDPARAM_SPOT 2
 #define SOUNDPARAM_VOLUME 3
+#define SOUND_TABLE_FILES 6             // the files of a sound of the table (the name is ours)
+#define SOUND_TABLE_PARAMS 4            // its parameter sets (the name is ours)
 
 // The game's sounds by number (PS2 C_sound_table, tools.cpp), from tables\sounds.dat, 0x1c bytes. The members' names
 // are ours. The virtual functions but the last two are the editor's.
@@ -290,12 +292,12 @@ public:
         char *name;                     // 0x0, the editor's: the game skips it in the file
         uint id;                        // 0x4, the number the game asks for
         int group;                      // 0x8, its S_sound_group's id
-        char *file_names[6];            // 0xc
-        int file_probability[6];        // 0x24, the files' cumulative chances in percent
+        char *file_names[SOUND_TABLE_FILES];    // 0xc
+        int file_probability[SOUND_TABLE_FILES];    // 0x24, the files' cumulative chances in percent
         uchar num_files;                // 0x3c
         uchar num_params;               // 0x3d
         bool visible;                   // 0x3e, cleared when the sound fails to construct, ClearInvisibleFlag sets it again
-        S_sound_param params[4];        // 0x40
+        S_sound_param params[SOUND_TABLE_PARAMS];   // 0x40
     };
 
     int next_group_id;                  // 0x4
@@ -348,7 +350,7 @@ extern C_sound_table sound_table;
 
 // The groups' push_back's insert(P, n, x), which AddGroup calls out of line
 // TEMPLATE: GAME 0x55fdc0
-// ?insert@?$vector@US_vehicle_seat@@V?$allocator@US_vehicle_seat@@@std@@@std@@QAEXPAUS_vehicle_seat@@IABU3@@Z
+// ?insert@?$vector@US_sound_group@@V?$allocator@US_sound_group@@@std@@@std@@QAEXPAUS_sound_group@@IABU3@@Z
 
 // The vectors' helpers, which LoadTables calls out of line: the sounds' clear's erase and push_back's insert(P, n, x)
 // TEMPLATE: GAME 0x55fd40

@@ -23,6 +23,7 @@ S_material_def *materialList = NULL;
 // GLOBAL: GAME 0x6d4c28
 uint numOfMaterials = 0;
 
+// Each table is a char array of the file's size, as new S_item_def[n] differs
 // FUNCTION: GAME 0x60f5c0
 bool LoadMaterialsFromBin()
 {

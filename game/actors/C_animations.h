@@ -88,7 +88,7 @@ public:
     // that goes on with the machine keeps in a register (C_human::Do_ThrowGrenade)
     bool IsBlocking() const
     {
-        return ext_on && unknown_10c;
+        return ext_on && ext_blocking;
     }
     // blend 1 or 0 by blend_speed's sign while stage_blending is set (the name is ours): an inline method, whose
     // object C_human::ZasrateLezeniZAuta_ve2rano keeps in ecx for the GetActiveAnimTime after it (Movement and the
@@ -146,7 +146,7 @@ public:
     float correction_speed;             // 0xe0
     float correction;                   // 0xe4
     S_vector correction_offset;         // 0xe8
-    // The extended animation in slot 2 (SetExtendedAnim's): on (with unknown_10c, the human isn't ready), fading in
+    // The extended animation in slot 2 (SetExtendedAnim's): on (with ext_blocking, the human isn't ready), fading in
     // or out, its blend, the blend it fades to, the change per second (negative fading out), played once, and the
     // time it starts fading out at (250 ms before its end, or half of a shorter one)
     bool ext_on;                        // 0xf4 (PS2 0x110), cleared by Reset
@@ -156,10 +156,12 @@ public:
     float ext_speed;                    // 0x100
     bool ext_once;                      // 0x104
     int ext_end;                        // 0x108
-    bool unknown_10c;                   // 0x10c, cleared by SetExtendedAnim
-    // 0x10e (PS2 0x12a), 0xc while the reload's extended animation of the weapons of gun_anim 8 plays (C_human::AI),
-    // 0xffff otherwise
-    ushort unknown_10e;
+    bool ext_blocking;                  // 0x10c, cleared by SetExtendedAnim; set with a strike's animation
+    // 0x10e (PS2 0x12a), which extended animation the callers started: EXT_ID_SHOTGUN_RELOAD for the reload of the
+    // weapons of gun_anim 8 (C_human::AI), the waving animation of a pedestrian, 0xffff for none (the names are ours)
+#define EXT_ID_SHOTGUN_RELOAD 0xc
+#define WAVE_ANIM_ID 0xdca9
+    ushort ext_id;                      // the name is a guess
     // 0x110 (PS2 0x12c), set by C_human::EineMeineKleineAutoInLuft and _intern_ForceDeath: the machine does nothing
     // while it is set (the name is a guess)
     bool disabled;
@@ -267,4 +269,4 @@ public:
 // ?capacity@?$vector@US_vector@@V?$allocator@US_vector@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x411b80
-// ?copy@std@@YIPAUS_find_actor@C_game@@PAU23@00@Z
+// ?copy@std@@YIPAUS_vector@@PBU2@0PAU2@@Z

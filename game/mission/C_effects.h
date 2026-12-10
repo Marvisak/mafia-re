@@ -144,7 +144,7 @@ public:
     }
 };
 
-// An effect's part, 0x9c bytes: the values of the emitters' parts (C_ParticleType, C_ParticleType.h), but unknown_94
+// An effect's part, 0x9c bytes: the values of the emitters' parts (C_ParticleType, C_ParticleType.h), but variant
 // VTABLE: GAME 0x623ef0
 class C_effect_part : public C_effect_item
 {
@@ -168,8 +168,8 @@ public:
     float repeats;                      // 0x88
     float restart_delay;                // 0x8c
     int blend;                          // 0x90, an integer: the emitter's part takes it as one
-    float unknown_94;                   // 0x94, if above 0, CreateParticle's fourth argument above 0 must be it
-    int flags;                          // 0x98, PARTF_*
+    float variant;                      // 0x94, CreateParticle's 4th argument must be it (the name is a guess)
+    int flags;                          // 0x98, PTYPEF_*
 
     // The order of the two values outside their places is the original's stores'
     // FUNCTION: GAME 0x44b820
@@ -192,7 +192,7 @@ public:
         fall_delay = 0.0f;
         repeats = 0.0f;
         restart_delay = 0.0f;
-        unknown_94 = 0.0f;
+        variant = 0.0f;
         flags = 0;
         burst = 0;
     }
@@ -265,7 +265,7 @@ public:
                     chunk.Read(&repeats, sizeof(repeats));
                     chunk.Read(&restart_delay, sizeof(restart_delay));
                     chunk.Read(&blend, sizeof(blend));
-                    chunk.Read(&unknown_94, sizeof(unknown_94));
+                    chunk.Read(&variant, sizeof(variant));
                     chunk.Read(&flags, sizeof(flags));
                     chunk.Descend();
                     break;
@@ -282,7 +282,7 @@ class C_effect : public C_effect_item
 public:
     std::vector<C_effect_part *> parts; // 0xc
     S_vector offset;                    // 0x1c, the particles' offset from the effect's position (C_ParticleEmitter's)
-    S_vector unknown_28;                // 0x28, null in all of the table's effects; the emitter keeps it, unread
+    S_vector offset_spread;             // 0x28, null in the table; the emitter keeps it, unread (the name is a guess)
     C_str model;                        // 0x34, the model's file (an .I3D)
     bool local_dir;                     // 0x38, the emitter's direction turned by its frame's matrix
     bool local_pos;                     // 0x39, its position and offset turned by it
@@ -291,7 +291,7 @@ public:
     {
         type = EFFECT_ITEM_EFFECT;
         offset.Zero();
-        unknown_28.Zero();
+        offset_spread.Zero();
         local_dir = local_pos = false;
     }
 
@@ -336,7 +336,7 @@ public:
                     break;
                 default:            // CT_EFFECT_PARAMS
                     chunk.Read(&offset, sizeof(offset));
-                    chunk.Read(&unknown_28, sizeof(unknown_28));
+                    chunk.Read(&offset_spread, sizeof(offset_spread));
                     chunk.Descend();
                     break;
                 }
@@ -376,9 +376,9 @@ public:
     void Mission_Done();
     // An emitter of the effect at the position and the direction, at the frame (PS2's particle manager's; PS2 has the
     // frame fourth and two bools): its particle's number, which DestroyParticle takes, -1 for an effect not loaded
-    int CreateParticle(int effect, const S_vector &pos, const S_vector &dir, int unknown, I3D_frame *frm);
+    int CreateParticle(int effect, const S_vector &pos, const S_vector &dir, int variant, I3D_frame *frm);
     // The same for the effect itself, which the other calls (the PC's; the overload is ours)
-    int CreateParticle(C_effect *e, const S_vector &pos, const S_vector &dir, int unknown, I3D_frame *frm);
+    int CreateParticle(C_effect *e, const S_vector &pos, const S_vector &dir, int variant, I3D_frame *frm);
     void DestroyParticle(int particle);
     // PS2's particle manager's names, which C_game::Tick calls: the emitters by the time passed, whether a particle's
     // emitter is still at work, and whether it makes new particles (the flag is C_ParticleEmitter::emitting's)
@@ -394,12 +394,12 @@ public:
 
 // The classes' scalar deleting destructors; the subparts' is folded with their base's
 // SYNTHETIC: GAME 0x44be90
-// ??_EC_effect_item@@UAEPAXI@Z
+// ??_EC_effect_subpart@@UAEPAXI@Z
 
 // The item's destructor, folded with the subparts' implicit one: which of the two copies our linker keeps changes with
 // the build
 // SYNTHETIC: GAME 0x44beb0
-// ??1C_effect_item@@UAE@XZ
+// ??1C_effect_subpart@@UAE@XZ
 
 // SYNTHETIC: GAME 0x44bed0
 // C_effect_part::`scalar deleting destructor'
@@ -420,10 +420,10 @@ public:
 // which the readers call: folded with those of every other vector of pointers, whose later files' copies the original
 // kept
 // TEMPLATE: GAME 0x4824c0
-// ?insert@?$vector@PAVC_effect_subpart@@V?$allocator@PAVC_effect_subpart@@@std@@@std@@QAEPAPAVC_effect_subpart@@PAPAV3@ABQAV3@@Z
+// ?insert@?$vector@PAUtDynamicCollObject@@V?$allocator@PAUtDynamicCollObject@@@std@@@std@@QAEPAPAUtDynamicCollObject@@PAPAU3@ABQAU3@@Z
 
 // TEMPLATE: GAME 0x5479c0
-// ??0?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAE@ABV?$allocator@Uai_path_node@@@1@@Z
+// ??0?$vector@Uai_anim_item@@V?$allocator@Uai_anim_item@@@std@@@std@@QAE@ABV?$allocator@Uai_anim_item@@@1@@Z
 
 // The engine's S_vector(float, float, float) (I3d_math.h), which the subparts' constructor calls out of line where the
 // parts' Load inlines it: the original kept the copy of the range at 0x401030 (docs/game-files.md)

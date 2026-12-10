@@ -106,12 +106,12 @@ public:
     S_vector start_pos;                 // 0x108
     S_vector start_motion;              // 0x114, move_dir times speed
     float start_fall_speed;             // 0x120
-    int unknown_124;                    // 0x124, 0 from GameInit
+    int unknown_124;                    // 0x124, 0 from GameInit, nothing reads it
     // 0x128, true from the constructor: AI clears it where the bottle stops and set_states isn't set (the name is a
     // guess)
     bool moving;
     int hit_material;                   // 0x12c, materialList's index
-    // 0x130, the actor whose collision AI's test hit, where the collision has COLLHF_UNKNOWN_40, NULL otherwise (the
+    // 0x130, the actor whose collision AI's test hit, where the collision has COLLHF_DYNAMIC, NULL otherwise (the
     // name is ours)
     C_actor *hit_actor;
     // 0x134, false from GameInit (the cartridges' sets it): AI's TestLineV leaves out every moving object where it is

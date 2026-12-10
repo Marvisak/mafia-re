@@ -19,6 +19,9 @@
 #include "mission/Mission.h"
 #include "vehicles/C_railway.h"
 
+// The id of a node of the elevated railway's track (the name is ours)
+#define RAIL_METRO_ID 999
+
 // GLOBAL: GAME 0x6478ec
 std::vector<S_rail_human *> C_rail_generator::actor_persons;
 
@@ -82,7 +85,7 @@ bool C_rail_generator::LoadData(C_chunk *chunk)
 // The web's nodes (PS2's GetCheckpoints takes a bool more, for the second web)
 inline C_web_path *C_rail_generator::GetCheckpoints()
 {
-    return act_mission->web_path;
+    return act_mission->GetWebPath();
 }
 
 // Creates the trams and the elevated railway's trains, the tracks they run on (the closed ways of the web's rail
@@ -90,7 +93,7 @@ inline C_web_path *C_rail_generator::GetCheckpoints()
 // FUNCTION: GAME 0x596860
 void C_rail_generator::GameInit()
 {
-    uint i, m;
+    uint i;
     for (i = 0; i < num_vehicles; i++)
     {
         // STRING: GAME 0x636eec
@@ -125,7 +128,7 @@ void C_rail_generator::GameInit()
             }
         }
     }
-    for (m = 0; m < num_vehicles; m++)
+    for (i = 0; i < num_vehicles; i++)
     {
         I3D_model *model = act_mission->FrmActBuff_GetModel("metro.i3d");
         if (!model)
@@ -141,7 +144,7 @@ void C_rail_generator::GameInit()
         {
             char name[24];
             // STRING: GAME 0x636ed8
-            sprintf(name, "metro%u", m);
+            sprintf(name, "metro%u", i);
             model->SetName(name);
             model->SetOn(false);
             C_railway *train = new C_railway;
@@ -160,7 +163,7 @@ void C_rail_generator::GameInit()
     }
     // The tracks: the closed way through each stop (WEBF_STOP), the other plain stops on it taken off the list
     std::vector<C_web_node *> nodes;
-    for (i = 0; i < act_mission->web_path->num_nodes; i++)
+    for (i = 0; i < GetCheckpoints()->num_nodes; i++)
     {
         C_web_node *node = &GetCheckpoints()->nodes[i];
         if (node->flags & WEBF_STOP)
@@ -170,7 +173,7 @@ void C_rail_generator::GameInit()
     {
         S_rail_track *track = new S_rail_track;
         C_web_node *start = nodes[0];
-        if (start->id == 999)
+        if (start->id == RAIL_METRO_ID)
             track->metro = true;
         track->nodes.push_back(start);
         nodes.erase(nodes.begin());
@@ -184,7 +187,7 @@ void C_rail_generator::GameInit()
         }
         while (cur != start && cur)
         {
-            if (cur->id == 999)
+            if (cur->id == RAIL_METRO_ID)
                 track->metro = true;
             track->nodes.push_back(cur);
             if (cur->flags == WEBF_STOP)
@@ -223,7 +226,7 @@ void C_rail_generator::GameInit()
             for (int k = 0; k < 4; k++)
             {
                 ushort cn = crossing->conns[k];
-                if (cn == 0xffff)
+                if (cn == NEARNODE_NONE)
                     continue;
                 if (!rail_tracks[t]->nodes.size())
                     continue;
@@ -254,7 +257,7 @@ void C_rail_generator::GameInit()
     for (i = 0; i < act_mission->GetActors().size(); i++)
     {
         C_traffic_generator *gen = (C_traffic_generator *)act_mission->GetActors()[i];
-        if (gen->type != ACTOR_TRAFFIC_GENERATOR)
+        if (gen->GetType() != ACTOR_TRAFFIC_GENERATOR)
             continue;
         gen->no_range = true;
         for (uint p = 0; p < max_person_count; p++)
@@ -280,6 +283,8 @@ void C_rail_generator::GameInit()
                 if (strlen(prop) > 3)
                 {
                     strupr(prop);
+                    // The letters are the police's and the mafioso's kinds (TRAFFIC_KIND_*, which the pedestrians read
+                    // at [2]); this tests a seventh letter (the pedestrians' properties have six)
                     if (prop[6] == 'B' || prop[6] == 'D' || prop[6] == 'E')
                     {
                         mdl->Release();
@@ -288,8 +293,8 @@ void C_rail_generator::GameInit()
                 }
             }
             S_rail_human *person = new S_rail_human;
-            person->unknown_8c |= 2;
-            person->unknown_8c |= 1;
+            person->flags |= RAILHF_FREE;
+            person->flags |= RAILHF_POOLED;
             person->frame_model = mdl;
             person->should_keep_sitting = rnd(3);
             I3D_frame *target_e = person->frame_model->FindChildFrame("targetE", ENUMF_TARGET);
@@ -323,15 +328,15 @@ void C_rail_generator::GameDone()
     for (i = 0; i < actor_tram.size(); i++)
     {
         actor_tram[i]->GameDone();
-        actor_tram[i]->frame->LinkTo(NULL, 0);
-        act_mission->FrmActBuff_StoreModel((I3D_model *)actor_tram[i]->frame);
+        actor_tram[i]->GetFrame()->LinkTo(NULL, 0);
+        act_mission->FrmActBuff_StoreModel((I3D_model *)actor_tram[i]->GetFrame());
         delete actor_tram[i];
     }
     actor_tram.clear();
     for (i = 0; i < actor_metro.size(); i++)
     {
         actor_metro[i]->GameDone();
-        act_mission->FrmActBuff_StoreModel((I3D_model *)actor_metro[i]->frame);
+        act_mission->FrmActBuff_StoreModel((I3D_model *)actor_metro[i]->GetFrame());
         delete actor_metro[i];
     }
     actor_metro.clear();
@@ -354,7 +359,7 @@ void C_rail_generator::GameDone()
 void C_rail_generator::AI(uint time)
 {
     ai_timer += time;
-    if (ai_timer > ai_period && act_mission->scene->GetActiveCamera())
+    if (ai_timer > ai_period && act_mission->GetScene()->GetActiveCamera())
     {
         ai_timer -= ai_period;
         C_web_node *node;
@@ -362,11 +367,10 @@ void C_rail_generator::AI(uint time)
         if (track != -1)
         {
             C_web_node *next = GetNextTrackNode(node);
-            S_vector from = node->GetPos();
-            S_vector to = next->GetPos();
-            S_vector dir = to - from;
-            S_vector cam_dir = act_mission->scene->GetActiveCamera()->GetDir();
-            bool forward = rnd() < 0.5f ? (cam_dir.Dot(dir) > 0.0f ? false : true) : (cam_dir.Dot(dir) > 0.0f ? true : false);
+            S_vector dir = next->GetPos() - node->GetPos();
+            S_vector cam_dir = act_mission->GetScene()->GetActiveCamera()->GetDir();
+            bool forward = rnd() < .5f ? (cam_dir.Dot(dir) > 0.0f ? false : true)
+                                       : (cam_dir.Dot(dir) > 0.0f ? true : false);
             if (GetNodeOutOfRange(forward, node))
             {
                 C_railway *tram = GetFreeTram();
@@ -383,14 +387,14 @@ void C_rail_generator::AI(uint time)
         S_rail_track *track = rail_tracks[i];
         if (track->vehicle)
         {
-            if (track->vehicle->visibility == 3 && track->time > ai_period)
+            if (track->vehicle->visibility == RAILVIS_HIDDEN && track->time > ai_period)
             {
-                std::vector<C_actor *> &actors = act_mission->game->active_actors;
+                std::vector<C_actor *> &actors = act_mission->GetGame()->GetActiveActors();
                 for (uint j = 0; j < actors.size(); j++)
                 {
                     if (actors[j] == track->vehicle)
                     {
-                        act_mission->game->InvalidateActor(actors[j], false);
+                        act_mission->GetGame()->InvalidateActor(actors[j], false);
                         actors.erase(actors.begin() + j);
                         rail_tracks[i]->vehicle = NULL;
                         rail_tracks[i]->time = 0;
@@ -415,7 +419,7 @@ int C_rail_generator::GetNearFreeTrackIDandNodeInRange(C_web_node **node)
     float best = -1.0f;
     int best_track = -1;
     *node = NULL;
-    if (act_mission->scene->GetActiveCamera())
+    if (act_mission->GetScene()->GetActiveCamera())
     {
         for (uint i = 0; i < rail_tracks.size(); i++)
         {
@@ -426,7 +430,7 @@ int C_rail_generator::GetNearFreeTrackIDandNodeInRange(C_web_node **node)
             {
                 C_web_node *n = track->nodes[j];
                 S_vector pos = n->GetPos();
-                float dist = (act_mission->scene->GetActiveCamera()->GetWorldPos() - pos).Square();
+                float dist = (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - pos).Square();
                 if (dist < range * range && (best == -1.0f || dist < best))
                 {
                     best = dist;
@@ -449,7 +453,7 @@ C_web_node *C_rail_generator::GetNextTrackNode(C_web_node *node)
     {
         C_web_connection *conn = node->GetConn(i);
         if (!(conn->flags & WEBF_ONEWAY))
-            next = &act_mission->web_path->nodes[conn->node];
+            next = &GetCheckpoints()->nodes[conn->node];
     }
     return next;
 }
@@ -463,7 +467,7 @@ C_web_node *C_rail_generator::GetPrevTrackNode(C_web_node *node)
     {
         C_web_connection *conn = node->GetConn(i);
         if (conn->flags & WEBF_ONEWAY)
-            prev = &act_mission->web_path->nodes[conn->node];
+            prev = &GetCheckpoints()->nodes[conn->node];
     }
     return prev;
 }
@@ -472,15 +476,15 @@ C_web_node *C_rail_generator::GetPrevTrackNode(C_web_node *node)
 // FUNCTION: GAME 0x598230
 C_web_node *C_rail_generator::GetNodeOutOfRange(bool forward, C_web_node *node)
 {
-    if (act_mission->scene->GetActiveCamera())
+    if (act_mission->GetScene()->GetActiveCamera())
     {
-        S_vector cam = act_mission->scene->GetActiveCamera()->GetPos();
+        S_vector cam = act_mission->GetScene()->GetActiveCamera()->GetPos();
         C_web_node *cur = forward ? GetNextTrackNode(node) : GetPrevTrackNode(node);
         while (cur != node)
         {
-            float range_2 = range * range;
+            float range_sq = range * range;
             S_vector d = cam - cur->GetPos();
-            if (d.Square() > range_2)
+            if (d.Square() > range_sq)
                 return cur;
             cur = forward ? GetNextTrackNode(cur) : GetPrevTrackNode(cur);
         }

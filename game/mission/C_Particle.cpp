@@ -11,14 +11,6 @@
 #include "I3D/I3D.h"
 #include "I3D/mesh/I3d_anim_material.h"
 
-// Puts the frame into the sector of its position (the name is ours). The scene is read before the position, which a
-// call written as act_mission->GetScene()->SetFrameSectorPos(...) reads after it.
-static inline void SetSectorPos(I3D_frame *frm)
-{
-    I3D_scene *scene = act_mission->scene;
-    scene->SetFrameSectorPos(frm, frm->GetWorldPos());
-}
-
 // Turns dir at random about spread and the axis across both, by up to spread's length each way, and normalizes it (the
 // name is ours; SetPhase's)
 // FUNCTION: GAME 0x446f20
@@ -72,12 +64,12 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
     // STRING: GAME 0x632588
     visual->SetName("MaraJe");
     visual->SetPartFlags(1 << part->blend | PARTF_UNKNOWN_100);
-    SetSectorPos(visual);
+    act_mission->GetScene()->SetFrameSector(visual);
     visual->SetScale(part->scale + part->scale_spread * (rnd() * 2.0f - 1.0f));
     visual->SetPartTransparency((rnd() * 2.0f - 1.0f) * part->transparency_spread + part->transparency);
     if (!part->dir.IsNull())
     {
-        if (part->parent && part->flags & PARTF_LOCAL_DIR)
+        if (part->parent && part->flags & PTYPEF_LOCAL_DIR)
             velocity = part->dir.RotateByMatrix(part->parent->GetMatrix());
         else
             velocity = part->dir;
@@ -87,7 +79,7 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
     type = part;
     SetPhase(0);
     S_vector spread;
-    if (part->parent && part->flags & PARTF_LOCAL_DIR)
+    if (part->parent && part->flags & PTYPEF_LOCAL_DIR)
         spread = part->dir_spread.RotateByMatrix(part->parent->GetMatrix());
     else
         spread = part->dir_spread;
@@ -100,7 +92,7 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
     offset.y = (rnd() * 2.0f - 1.0f) * part->offset_spread.y;
     offset.z = (rnd() * 2.0f - 1.0f) * part->offset_spread.z;
     at += offset;
-    if (part->parent && part->flags & PARTF_LOCAL_POS)
+    if (part->parent && part->flags & PTYPEF_LOCAL_POS)
         at = at.RotateByMatrix(part->parent->GetMatrix());
     visual->SetPos(at + pos);
     if (type->subparts[0]->IsOn())
@@ -113,11 +105,11 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
         visual->GetMesh()->GetLOD(0)->GetFGroup(0)->DetachMaterial();
         ((I3D_anim_material *)visual->GetMesh()->GetLOD(0)->GetFGroup(0)->GetMaterial())->SetCurrentFrame(0);
     }
-    visual->SetBillboard(part->flags & PARTF_BILLBOARD);
+    visual->SetBillboard(part->flags & PTYPEF_BILLBOARD);
     flags = part->flags;
-    if (flags & PARTF_TURN)
+    if (flags & PTYPEF_TURN)
         visual->SetDir(velocity, 0.0f);
-    SetSectorPos(visual);
+    act_mission->GetScene()->SetFrameSector(visual);
     visual->Update();
     if (time)
         Tick(time);
@@ -138,7 +130,7 @@ void C_Particle::SetPhase(int phase)
         if (!sp->dir_spread.IsNull())
             SpreadDir(dir, sp->dir_spread);
         dir.Normalize();
-        if (type->parent && type->flags & PARTF_LOCAL_DIR)
+        if (type->parent && type->flags & PTYPEF_LOCAL_DIR)
             dir = dir.RotateByMatrix(type->parent->GetMatrix());
         S_vector cur = velocity;
         cur.Normalize();
@@ -186,9 +178,7 @@ void C_Particle::SetPhase(int phase)
 // axes, scaled and faded, then the speed's change and the fall. move is a product (the original calls the constructor
 // of the second's result out of line), and the visual's transparency is read through GetTransparency, whose pending
 // call leaves that constructor out of line as the original. Open: the original calls the three operator* of the
-// speed's change out of line, ours inlines them: it had less inline budget left there (about 14 statements' worth of
-// dead code before that statement gives the original's code), and fewer statements elsewhere (one S_quat for the
-// three turns) bring the constructor back in.
+// speed's change out of line, ours inlines them: it had less inline budget left there.
 // FUNCTION: GAME 0x447c20
 void C_Particle::Tick(int time)
 {
@@ -205,7 +195,7 @@ void C_Particle::Tick(int time)
     }
     if (!(sp->flags & SUBPARTF_STILL))
         move = velocity * (float)time * .001f;
-    if (flags & PARTF_TURN)
+    if (flags & PTYPEF_TURN)
     {
         S_vector dir = move;
         dir.Normalize();

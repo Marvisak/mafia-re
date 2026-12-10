@@ -1,13 +1,10 @@
-// The cars (PS2 C_car.cpp; the PC's file is the one at 0x41bb50-0x42e23c, docs/game-files.md), written whole, in PS2's
-// order: the force feedback's statics (PC only; the velocity's initializer is the file's first code), the constructor,
-// Init, the seats' places, the tables InitSystem loads (PS2's Load_Particle and Change_Particle after LoadParticles are
-// PS2's own), the seats' owners, the saved data and the tuning levels (LoadLevelTables), the force feedback effects (PC
-// only), the actor's life (GameInit, AI, Update and the cutscenes' replay of its state), the explosion and the resets,
-// the hits and collisions, the vehicle's callbacks (static, as PS2's) and the parts that fall off, the saved structure
-// (STCars), the accessors, the car encyclopedia's models, the saved games and the cutscenes' records (PC only);
-// CbEnumRoof last. C_actor::GetRecordRot's copy lies between GetRecordPos and CbEnumRoof (C_actor.cpp), the vector
-// helpers after them. Open: see the functions' comments (Update, CarExplosion, PrepareCarToShow, IsPossibleColl,
-// SetOwner and the callbacks' registers and budgets).
+// The cars (PS2 C_car.cpp; the PC's file is the one at 0x41bb50-0x42e23c, docs/game-files.md), in PS2's order: the force
+// feedback's statics (PC only), the constructor, Init, the seats' places, the tables InitSystem loads, the seats'
+// owners, the saved data and the tuning levels, the force feedback effects (PC only), the actor's life (GameInit, AI,
+// Update and the cutscenes' replay of its state), the explosion and the resets, the hits and collisions, the vehicle's
+// callbacks and the parts that fall off, the saved structure, the accessors, the car encyclopedia's models, the saved
+// games and the cutscenes' records (PC only); CbEnumRoof last, C_actor::GetRecordRot's copy (C_actor.cpp) before it.
+// Open: Update, CarExplosion, PrepareCarToShow, IsPossibleColl, SetOwner and the callbacks.
 
 #include "vehicles/C_car.h"
 #include "actors/C_animations.h"
@@ -42,13 +39,16 @@
 
 // The sounds' priority of the car the player drives (I3D_sound::priority; the name is ours)
 #define CAR_SOUND_PRIORITY_PLAYER 0x14
+#define CAR_MAX_STEP 83                 // the longest step a tick takes, in ms (the names here are ours)
+#define CAR_SEAT_INDEX 0xffff           // GetPlacementFromTCK's seat: the index in the low half,
+#define CAR_SEAT_LOCAL 0x80000000       // the flag that keeps the place in the car's frame above
 
 static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user);
 
 // The velocity the force feedback's impacts last saw (PC only, the name is ours): the file's first dynamic
 // initializer constructs it
 // GLOBAL: GAME 0x63d6a4
-static S_vector ff_last_velocity(0.0f, 0.0f, 0.0f);
+static S_vector ff_velocity(0.0f, 0.0f, 0.0f);
 
 // The cars' force feedback effects (PC only, the names are ours): the effects' ids, which InitFFEffects creates in this
 // order (the steering wheel's friction and spring, the collisions' square, the road's and the engine's sines), and
@@ -89,21 +89,21 @@ float C_car::ff_revs = 1.0f;
 // GLOBAL: GAME 0x63d6b0
 S_car_dropouts *car_dropouts;
 
-// What the force feedback's effects were last set to (PC only, the names are ours); SetOwner clears them for the
-// player's car
+// What the force feedback's effects were last set to (PC only, the names are ours: .bss follows them, tools/bsshash.py);
+// SetOwner clears them for the player's car
 // GLOBAL: GAME 0x63d6b4
-static float ff_last_impact;
+static float ff_impact_force;
 // GLOBAL: GAME 0x63d6b8
-static float ff_last_tires;
+static float ff_tire_gain;
 // GLOBAL: GAME 0x63d6bc
-static float ff_last_steering_force;
+static float ff_steering_strength;
 // GLOBAL: GAME 0x63d6c0
-static float ff_last_steering_offset;
+static float ff_steer_offset;
 
 // GLOBAL: GAME 0x63d6c4
 bool record_playing;
 
-// A bool parameter's bits, the way I3DFloatAsInt gives a float's (I3D.h): the original stores the byte to a slot of its
+// A bool parameter's bits, the way I3DFloatAsInt gives a float's (I3d_common.h): the original stores the byte to a slot of its
 // own for each call and pushes the whole dword. The name is ours.
 inline uint I3DBoolAsInt(const bool &b)
 {
@@ -119,12 +119,12 @@ C_car::C_car()
     type = ACTOR_CAR;
     callback_context = this;
     traffic_car = false;
-    unknown_217e = false;
+    lane_change = false;
     memset(model_name, 0, sizeof(model_name));
     record_state = 0;
     record_broken_wheels = 0;
     police_model = false;
-    unknown_212c = 0;
+    cache_flags = 0;
     tank_hit_count = rand() % 5 + 5;
     temporary = false;
     death_fade_time = 0;
@@ -154,12 +154,12 @@ bool C_car::Init(I3D_frame *frm)
 {
     shadow_frame = 0;
     if (C_actor::Init(frm)) {
-        unknown_20b4.z = 100.0f;
-        unknown_20b4.x = 27.7f;
-        unknown_20b4.y = 3.0f;
-        unknown_20c0 = 10.0f;
-        unknown_20c4 = 100.0f;
-        unknown_20c8 = false;
+        car_energy_params.z = 100.0f;
+        car_energy_params.x = 27.7f;
+        car_energy_params.y = 3.0f;
+        car_absorb_pct = 10.0f;
+        car_energy = 100.0f;
+        car_energy_taken = false;
         if (C_Vehicle::Init(frm)) {
             SetCallbackACI(Actor_Col_Info);
             SetCallbackCC(Call_Collision);
@@ -174,22 +174,22 @@ bool C_car::Init(I3D_frame *frm)
             SetCallbackCFW(Collision_Filter_Wheel);
             SetCallbackDVP(Deform_Vehicle_Part);
             SetCallbackVR(Vehicle_Repair);
-            unknown_2028.Zero();
-            unknown_2034.Zero();
-            unknown_2010.Zero();
-            unknown_201c.Zero();
+            ai_point_front_world.Zero();
+            ai_point_back_world.Zero();
+            ai_point_front.Zero();
+            ai_point_back.Zero();
 
             I3D_frame *ai1 = NULL;
             I3D_frame *ai0 = NULL;
             // STRING: GAME 0x632340
             model_frame->EnumFrames(CbEnumObj1, (uint)&ai0, ENUMF_DUMMY, "AI00");
-            if ((unknown_c70 & 2) || ai0) {
+            if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai0) {
                 // STRING: GAME 0x632338
                 model_frame->EnumFrames(CbEnumObj1, (uint)&ai1, ENUMF_DUMMY, "AI01");
-                if ((unknown_c70 & 2) || ai1) {
+                if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai1) {
                     if (ai0 && ai1) {
-                        unknown_2010 = ai0->GetPos() * body_frame->GetLocalMatrix();
-                        unknown_201c = ai1->GetPos() * body_frame->GetLocalMatrix();
+                        ai_point_front = ai0->GetPos() * body_frame->GetLocalMatrix();
+                        ai_point_back = ai1->GetPos() * body_frame->GetLocalMatrix();
                         ai0->LinkTo(NULL, 0);
                         ((I3D_model *)model_frame)->DeleteFrame(ai0);
                         ai1->LinkTo(NULL, 0);
@@ -208,9 +208,9 @@ bool C_car::Init(I3D_frame *frm)
                             // STRING: GAME 0x632328
                             sprintf(name, "LG%d*", i);
                             f = frm->FindChildFrame(name, ENUMF_DUMMY | ENUMF_WILDMASK);
-                            seat.unknown_d = false;
+                            seat.small_seat = false;
                         } else
-                            seat.unknown_d = true;
+                            seat.small_seat = true;
                         if (f) {
                             seat.occupied = true;
                             seat.pos = f->GetPos() * f->GetParent()->GetLocalMatrix();
@@ -233,7 +233,7 @@ bool C_car::Init(I3D_frame *frm)
                             if (GetSeatProperty(i, b1, b2, b3, b4)) {
                                 int id = C_human::GetAnimIDForUseCar(b1, b2, b3, b4, false,
                                     seats.size() && !seats[0].door);
-                                GetPlacementFromTCK(i | 0x80000000, id, v_seats[i].place_a, v_seats[i].place_b);
+                                GetPlacementFromTCK(i | CAR_SEAT_LOCAL, id, v_seats[i].place_a, v_seats[i].place_b);
                             }
                         } while (i);
                     }
@@ -299,7 +299,7 @@ bool C_car::Init(I3D_frame *frm)
 // FUNCTION: GAME 0x41c550
 bool C_car::GetPlacementFromTCK(int seat, int anim, S_vector &pos, S_vector &dir)
 {
-    if (!v_seats[seat & 0xffff].occupied)
+    if (!v_seats[seat & CAR_SEAT_INDEX].occupied)
         return false;
     int i = GetAnimIndex(anim);
     if (i < 0)
@@ -311,8 +311,8 @@ bool C_car::GetPlacementFromTCK(int seat, int anim, S_vector &pos, S_vector &dir
         *ext = 0;
     strcat(name, ".tck");
     C_animations_machine_de_luxe::GetPlacementFromTCK(name, pos, dir);
-    pos += v_seats[seat & 0xffff].pos;
-    if (!(seat & 0xffff0000)) {
+    pos += v_seats[seat & CAR_SEAT_INDEX].pos;
+    if (!(seat & ~CAR_SEAT_INDEX)) {
         pos *= model_matrix;
         S_matrix m = model_matrix;
         m(3).x = m(3).y = m(3).z = 0.0f;
@@ -347,7 +347,7 @@ int C_car::GetUSindex(const C_using_object::S_using_object *obj)
         if (obj == &v_seats[i].using_object || obj == &v_seats[i].using_object_2)
             return i;
     }
-    return i - 1;
+    return i - 1;   // always -1, but the original's code computes it
 }
 
 // Materials 1 to 4 (asphalt, paving, pavement, concrete), 9, 10 and 38 (rock, rails and brick wall) get the two flags.
@@ -360,51 +360,51 @@ bool C_car::LoadMaterials()
         S_VEH_MATERIAL m;
         memset(&m, 0, sizeof(m));
         m.id = 0;
-        m.unknown_18 = .35f;
-        m.unknown_1c = 1.0f;
-        m.unknown_08 = 100.0f;
-        m.unknown_04 = 100.0f;
-        m.unknown_10 = 100.0f;
-        m.unknown_0c = 100.0f;
-        m.unknown_14 = 0.0f;
-        m.unknown_20 = 0;
-        m.unknown_24 = 0;
-        m.unknown_28 = 0;
+        m.friction = .35f;
+        m.bounce = 1.0f;
+        m.bump_flat_max = 100.0f;
+        m.bump_flat_min = 100.0f;
+        m.bump_len_max = 100.0f;
+        m.bump_len_min = 100.0f;
+        m.bump_height_max = 0.0f;
+        m.wheel_fast_particle = 0;
+        m.wheel_particle = 0;
+        m.body_particle = 0;
         materials.push_back(m);
     } else {
         for (int i = 0; i < numOfMaterials; i++) {
             S_VEH_MATERIAL m;
             memset(&m, 0, sizeof(m));
             m.id = i;
-            m.unknown_18 = materialList[i].unknown_108;
-            m.unknown_1c = materialList[i].unknown_10c;
-            m.unknown_08 = materialList[i].unknown_110;
-            m.unknown_04 = materialList[i].unknown_114;
-            m.unknown_10 = materialList[i].unknown_118;
-            m.unknown_0c = materialList[i].unknown_11c;
-            m.unknown_14 = materialList[i].unknown_120;
-            m.unknown_20 = materialList[i].unknown_124;
-            m.unknown_24 = materialList[i].unknown_128;
-            m.unknown_28 = materialList[i].unknown_12c;
-            if (m.unknown_18 < 0.0f)
-                m.unknown_18 = 0.0f;
-            else if (m.unknown_18 > 1.0f)
-                m.unknown_18 = 1.0f;
-            if (m.unknown_1c < 1.0f)
-                m.unknown_1c = 1.0f;
-            else if (m.unknown_1c > 2.0f)
-                m.unknown_1c = 2.0f;
-            if (m.unknown_04 > m.unknown_08)
-                m.unknown_04 = m.unknown_08;
-            if (m.unknown_0c > m.unknown_10)
-                m.unknown_0c = m.unknown_10;
-            if (m.unknown_14 < 0.0f)
-                m.unknown_14 = 0.0f;
-            else if (m.unknown_14 > .2f)
-                m.unknown_14 = .2f;
+            m.friction = materialList[i].friction;
+            m.bounce = materialList[i].bounce;
+            m.bump_flat_max = materialList[i].bump_flat_max;
+            m.bump_flat_min = materialList[i].bump_flat_min;
+            m.bump_len_max = materialList[i].bump_len_max;
+            m.bump_len_min = materialList[i].bump_len_min;
+            m.bump_height_max = materialList[i].bump_height_max;
+            m.wheel_fast_particle = materialList[i].wheel_fast_particle;
+            m.wheel_particle = materialList[i].wheel_particle;
+            m.body_particle = materialList[i].body_particle;
+            if (m.friction < 0.0f)
+                m.friction = 0.0f;
+            else if (m.friction > 1.0f)
+                m.friction = 1.0f;
+            if (m.bounce < 1.0f)
+                m.bounce = 1.0f;
+            else if (m.bounce > 2.0f)
+                m.bounce = 2.0f;
+            if (m.bump_flat_min > m.bump_flat_max)
+                m.bump_flat_min = m.bump_flat_max;
+            if (m.bump_len_min > m.bump_len_max)
+                m.bump_len_min = m.bump_len_max;
+            if (m.bump_height_max < 0.0f)
+                m.bump_height_max = 0.0f;
+            else if (m.bump_height_max > .2f)
+                m.bump_height_max = .2f;
             if (i > 0 && i < 5 || i == 9 || i == 10 || i == 38) {
-                m.unknown_2c = true;
-                m.unknown_2d = true;
+                m.has_skid_sound = true;
+                m.has_slaifs = true;
             }
             materials.push_back(m);
         }
@@ -418,9 +418,8 @@ bool C_car::LoadMaterials()
 // whose model doesn't load still gets its place, without an emitter. The model cache's Open is inlined, as in the
 // original (I3D_cache.h). PP_DIR_RND gets the float converted to an integer, where the emitter takes a float's bits.
 // Open: the original gives each float parameter's copy a stack slot of its own (frame 0xc4, ours 0x88), as compiler
-// temporaries get; ours share one, with every helper spelling tried (by value, by reference, forced, a template, a
-// union, casts). The registers differ with it, and the child and no-children failures share their emitter's release
-// with the outer one's in the original.
+// temporaries get, where ours share one; the registers differ with it, and the child and no-children failures share
+// their emitter's release with the outer one's in the original.
 // FUNCTION: GAME 0x41ca80
 bool C_car::LoadParticles()
 {
@@ -440,7 +439,6 @@ bool C_car::LoadParticles()
                     if (model->NumChildren()) {
                         I3D_frame *frm = model->GetChild(0);
                         if (frm && frm->GetType() == FRAME_VISUAL) {
-                            S_particle_def &def = gameParticleTable[i];
                             p.emitor->Duplicate(frm);
                             // STRING: GAME 0x632348
                             p.emitor->SetName("Car_particle");
@@ -584,28 +582,28 @@ bool C_car::LoadTyres()
 // FUNCTION: GAME 0x41d770
 void C_car::ConvertTyres(S_TSRFC *src, S_SRFC *dst)
 {
-    dst->curve[0].unknown_00 = src->curve[0].unknown_00 * 1000.0f;
+    dst->curve[0].grip_max = src->curve[0].grip_max * 1000.0f;
     dst->curve[0].angle = src->curve[0].angle * 3.14159f / 180.0f;
-    dst->curve[0].unknown_08 = src->curve[0].unknown_08;
-    dst->curve[0].unknown_0c = src->curve[0].unknown_0c;
-    dst->curve[0].min_1 = src->curve[0].min_1;
-    dst->curve[0].max_1 = src->curve[0].max_1;
-    dst->curve[0].range_1 = dst->curve[0].max_1 - dst->curve[0].min_1;
-    dst->curve[0].min_2 = src->curve[0].min_2;
-    dst->curve[0].max_2 = src->curve[0].max_2;
-    dst->curve[0].range_2 = dst->curve[0].max_2 - dst->curve[0].min_2;
-    dst->curve[0].unknown_28 = src->curve[0].unknown_20;
-    dst->curve[1].unknown_00 = src->curve[1].unknown_00 * 1000.0f;
+    dst->curve[0].skid_factor = src->curve[0].skid_factor;
+    dst->curve[0].spin_speed = src->curve[0].spin_speed;
+    dst->curve[0].grip_long_min = src->curve[0].min_1;
+    dst->curve[0].grip_long_max = src->curve[0].max_1;
+    dst->curve[0].grip_long_range = dst->curve[0].grip_long_max - dst->curve[0].grip_long_min;
+    dst->curve[0].grip_lat_min = src->curve[0].min_2;
+    dst->curve[0].grip_lat_max = src->curve[0].max_2;
+    dst->curve[0].grip_lat_range = dst->curve[0].grip_lat_max - dst->curve[0].grip_lat_min;
+    dst->curve[0].rolling_friction = src->curve[0].rolling_friction;
+    dst->curve[1].grip_max = src->curve[1].grip_max * 1000.0f;
     dst->curve[1].angle = src->curve[1].angle * 3.14159f / 180.0f;
-    dst->curve[1].unknown_08 = src->curve[1].unknown_08;
-    dst->curve[1].unknown_0c = src->curve[1].unknown_0c;
-    dst->curve[1].min_1 = src->curve[1].min_1;
-    dst->curve[1].max_1 = src->curve[1].max_1;
-    dst->curve[1].range_1 = dst->curve[1].max_1 - dst->curve[1].min_1;
-    dst->curve[1].min_2 = src->curve[1].min_2;
-    dst->curve[1].max_2 = src->curve[1].max_2;
-    dst->curve[1].range_2 = dst->curve[1].max_2 - dst->curve[1].min_2;
-    dst->curve[1].unknown_28 = src->curve[1].unknown_20;
+    dst->curve[1].skid_factor = src->curve[1].skid_factor;
+    dst->curve[1].spin_speed = src->curve[1].spin_speed;
+    dst->curve[1].grip_long_min = src->curve[1].min_1;
+    dst->curve[1].grip_long_max = src->curve[1].max_1;
+    dst->curve[1].grip_long_range = dst->curve[1].grip_long_max - dst->curve[1].grip_long_min;
+    dst->curve[1].grip_lat_min = src->curve[1].min_2;
+    dst->curve[1].grip_lat_max = src->curve[1].max_2;
+    dst->curve[1].grip_lat_range = dst->curve[1].grip_lat_max - dst->curve[1].grip_lat_min;
+    dst->curve[1].rolling_friction = src->curve[1].rolling_friction;
 }
 
 // The actor into a seat, NULL to empty it (PS2 name and parameters; the names are ours): false for a seat the car
@@ -624,11 +622,11 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
         SetSeatMass(seat, mass);
         if (seat == 0) {
             has_driver = true;
-            if (act == act_mission->game->player) {
-                ff_last_impact = 0;
-                ff_last_tires = 0;
-                ff_last_steering_force = 0;
-                ff_last_steering_offset = 0;
+            if (act == act_mission->GetGame()->GetPlayer()) {
+                ff_impact_force = 0;
+                ff_tire_gain = 0;
+                ff_steering_strength = 0;
+                ff_steer_offset = 0;
                 driven_by_player = true;
                 for (i = 0; i < 5; i++) {
                     if (engine_snd_1_a[i])
@@ -664,7 +662,7 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
         }
         v_seats[seat].using_object.item.ammo_loaded = USING_ACTION_HIJACK_CAR;
         if (seat < 2 && v_seats.size() > 1 && v_seats[1].occupied)
-            act_mission->game->using_object.DelObject(&v_seats[1].using_object_2);
+            act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
     } else {
         SetSeatMass(seat, 0.0f);
         if (seat == 0) {
@@ -702,7 +700,7 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
         }
         if (seat < 2 && v_seats.size() > 1 && v_seats[1].occupied && seats[0].mass <= 0.0f && seats[1].mass <= 0.0f &&
             !enter_protected && (enter_protect & 2)) {
-            act_mission->game->using_object.AddObject(&v_seats[1].using_object_2);
+            act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[1].using_object_2);
         }
     }
     v_seats[seat].owner = (C_human *)act;
@@ -722,13 +720,13 @@ bool C_car::GetSeatProperty(int seat, bool &b1, bool &b2, bool &b3, bool &b4)
         b1 = true;
     else
         b1 = false;
-    b3 = !v_seats[seat].unknown_d;
+    b3 = !v_seats[seat].small_seat;
     b2 = true;
     b4 = false;
     S_DOOR *door = seats[seat].door;
     if (door) {
         S_vector dir = door->frame->GetDir();
-        if (dir.z < 0.0f || (door->flags & 4))
+        if (dir.z < 0.0f || (door->flags & DOORF_I))
             b2 = false;
         if (door->angle > 0.0f)
             b4 = true;
@@ -752,12 +750,12 @@ void C_car::SetDriver(bool driver)
     has_driver = driver;
 }
 
-// A car's the vehicle's init copied over: the actor's data first, then the other car's init through GetInit
+// Another car's init copied over (InitCar): the actor's data first, then the car's init through GetInit
 // FUNCTION: GAME 0x41df30
 void C_car::DuplicateFrom(C_actor *act)
 {
     S_CARINIT init;
-    if (act->type == ACTOR_CAR)
+    if (act->GetType() == ACTOR_CAR)
     {
         C_actor::DuplicateFrom(act);
         ((C_car *)act)->GetInit(&init);
@@ -868,7 +866,7 @@ bool C_car::LoadLevelTables()
                 ReadSaveStruct((STCars *)data, &car_init, false);
                 S_CARINIT_CAR level;
                 level.init = car_init;
-                memcpy(&level.tuning, &unknown_20b4, sizeof(level.tuning));
+                memcpy(&level.tuning, &car_energy_params, sizeof(level.tuning));
                 v_levels.push_back(level);
                 delete[] data;
             }
@@ -885,7 +883,7 @@ bool C_car::LoadLevelTables()
 // a metre above the car down 200, else from 1000 down 2000, finds the ground and its normal; the direction is made
 // perpendicular to it
 // FUNCTION: GAME 0x41e690
-void C_car::_RepairPosition(bool unknown)
+void C_car::_RepairPosition(bool repair)
 {
     S_vector normal(0.0f, 1.0f, 0.0f);
     S_vector hit = pos;
@@ -906,7 +904,7 @@ void C_car::_RepairPosition(bool unknown)
     model_frame->SetPos(S_vector(hit.x, hit.y + 0.3f, hit.z));
     model_frame->Update();
     C_Vehicle::Deactivate(0);
-    Reset(0.0f, unknown);
+    Reset(0.0f, repair);
     SetEngineOn(true, true);
 }
 
@@ -936,17 +934,17 @@ bool C_car::SetActualLevel(int level)
     if (level >= v_levels.size())
         return false;
     DeleteSoundsFromSectors();
-    v_levels[level].init.unknown_1c = unknown_478 - 1.0f;
-    if (!InitCar(&v_levels[level].init, 2))
+    v_levels[level].init.moment_at_idle = moment_peak - 1.0f;
+    if (!InitCar(&v_levels[level].init, INITCARF_SOUNDS))
     {
         AddSoundsToSectors();
         return false;
     }
     AddSoundsToSectors();
-    float keep = unknown_20c4;
-    memcpy(&unknown_20b4, &v_levels[level].tuning, sizeof(v_levels[level].tuning));
-    unknown_20c4 = keep;
-    unknown_20e0 = gear_ratios[1] * unknown_478 / (mass * unknown_5b0);
+    float keep = car_energy;
+    memcpy(&car_energy_params, &v_levels[level].tuning, sizeof(v_levels[level].tuning));
+    car_energy = keep;
+    first_gear_accel = gear_ratios[1] * moment_peak / (mass * drive_wheel_radius);
     actual_level = level;
     return true;
 }
@@ -1002,12 +1000,12 @@ void C_car::GameInit()
     shadow_on = false;
     in_water = false;
     driver_killed = false;
-    unknown_2134 = (rand() % 200 - 100) * 0.01f;
+    driver_killed_steer = (rand() % 200 - 100) * 0.01f;
     seat_objects = 0;
     for (i = 0; i < v_seats.size(); i++)
     {
         memset(&v_seats[i].using_object, 0, sizeof(C_using_object::S_using_object));
-        v_seats[i].using_object.radius_2 = 0.6f;
+        v_seats[i].using_object.radius_sq = 0.6f;
         v_seats[i].using_object.matrix = &model_matrix;
         v_seats[i].using_object.flags = 0;
         v_seats[i].using_object.frame = NULL;
@@ -1029,12 +1027,12 @@ void C_car::GameInit()
                     GetVehiclePivotPos(false).x + 0.05f;
             v_seats[i].using_object.pos.y += 0.5f;
             seat_objects |= 1 << i;
-            act_mission->game->using_object.AddObject(&v_seats[i].using_object);
+            act_mission->GetGame()->using_object.AddObject(&v_seats[i].using_object);
             v_seats[i].using_object_2 = v_seats[i].using_object;
             v_seats[i].using_object_2.item.ammo_loaded = USING_ACTION_GET_IN_AS_DRIVER;
             v_seats[i].using_object_2.item.using_object = &v_seats[i].using_object_2;
             if (i == 1)
-                act_mission->game->using_object.AddObject(&v_seats[1].using_object_2);
+                act_mission->GetGame()->using_object.AddObject(&v_seats[1].using_object_2);
         }
         if (i > 1)
             SetMaxDoorAngle(i, 1.54f);
@@ -1045,10 +1043,11 @@ void C_car::GameInit()
         SetActualLevel(0);
     else
         SetActualLevel(0);
-    unknown_20d8 = unknown_20dc = 1.0f;
-    unknown_20e0 = gear_ratios[1] * unknown_478 / (mass * unknown_5b0);
+    driver_power_coeff = slope_power_coeff = 1.0f;
+    first_gear_accel = gear_ratios[1] * moment_peak / (mass * drive_wheel_radius);
     model_pos = pos;
-    unknown_c3c = dir;
+    model_dir = dir;
+    // Through a C_Vehicle pointer, as the original's code goes (the members straight give another code)
     C_Vehicle *veh = this;
     veh->analog_steer = false;
     veh->analog_power = false;
@@ -1057,22 +1056,21 @@ void C_car::GameInit()
     C_Vehicle::GameInit();
     SetFuel(1000.0f);
     SetIndicatorAuto(true);
-    SetLightUnknown800(true);
-    SetLightUnknown8000(true);
+    SetBrakeLightAuto(true);
+    SetReverseLightAuto(true);
     SetLight(false);
-    SetLightUnknown10(false);
-    SetLightUnknown20(false);
+    SetLightL(false);
+    SetLightR(false);
     SetIndicatorL(false);
     SetIndicatorR(false);
     SetProjectorSize(-1, S_vector(15.0f, 15.0f, 15.0f));
-    if (act_mission->game->night_mission)
+    if (act_mission->GetGame()->night_mission)
         SetProjectors(VLIGHT_PROJECTORS);
     else
         SetProjectors(0);
     i = v_seats.size();
-    while (i)
+    while (i--)
     {
-        i--;
         v_seats[i].owner = NULL;
         v_seats[i].damage = 0;
     }
@@ -1081,7 +1079,7 @@ void C_car::GameInit()
     if (model)
     {
         // STRING: GAME 0x632388
-        if (!model_cache.Open(model, "cars low shadow.I3D", 0, NULL, NULL, NULL))
+        if (model_cache.Open(model, "cars low shadow.I3D", 0, NULL, NULL, NULL) == I3D_OK)
         {
             // STRING: GAME 0x632380
             shadow_frame = model->FindChildFrame("Box01", ENUMF_VISUAL);
@@ -1101,77 +1099,76 @@ void C_car::GameInit()
         else
             model->Release();
     }
-    unknown_2214 = false;
-    unknown_2215 = false;
-    unknown_2216 = false;
-    unknown_2217 = false;
+    hit_front_static = false;
+    hit_rear_static = false;
+    hit_front = false;
+    hit_rear = false;
     destroy_motor = false;
-    unknown_220b = false;
+    destroy_motor_braking = false;
     dead = false;
     explosion_pending = false;
     explosion_time = 0;
     locks = 0;
     tank_hits_left = tank_hit_count;
-    unknown_2218 = true;
+    reset_at_rest = true;
     police_watched = false;
     enter_protected = false;
     illegal_path = false;
     break_motor = false;
     ShadowCarOn(true);
     dropouts.items.clear();
-    dropouts.recording = (uint)act_flags >> 1 & 1;
+    dropouts.recording = (act_flags & ACTF_CUTSCENE_RECORDED) ? true : false;
     SetShadowsToMe(false);
     DebustizeFrame(model_frame);
     model_frame->Update();
     scene->SetFrameSectorPos(model_frame, model_frame->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
-    unknown_20c4 = unknown_20b4.z;
-    unknown_2120 = pos;
+    car_energy = car_energy_params.z;
+    prev_pos = pos;
     must_steal = false;
     police_car = false;
-    unknown_2105 = false;
+    mafia_driven = false;
     show_damage = false;
     record_state = 0;
     record_broken_wheels = 0;
     invisible = false;
     door_lock_time = 0;
     door_locked = false;
-    unknown_2208 = false;
+    give_way = false;
     axis = 0;
     unbreakable = 0;
-    unknown_217c = false;
-    unknown_20cc = NULL;
-    unknown_2100 = 1000.0f;
-    unknown_2174 = 1.0f;
+    main_lights_manual = false;
+    collision_actor = NULL;
+    max_cut_time = 1000.0f;
+    step_scale = 1.0f;
     show_energy = 3;
     i = seats.size();
-    while (i)
+    while (i--)
     {
-        i--;
         OpenDoor(i, 0.0f, true);
         SetSpeedDoorOpen(i, 2.0f);
     }
-    unknown_2160 = S_vector(0.0f, -900000.0f, 0.0f);
-    unknown_20b0 = false;
-    unknown_2106 = false;
+    entry_pos = S_vector(0.0f, -900000.0f, 0.0f);
+    shot_forwarded = false;
+    replaced_by_wreck = false;
     parking_time = 0;
     explosion_delay = 0;
-    unknown_20f2 = false;
-    unknown_212c = 0;
-    unknown_2110 = 0;
-    unknown_2114 = 0;
-    unknown_2118 = false;
-    unknown_216c = 1000;
-    unknown_217e = false;
+    maslovka_handled = false;
+    cache_flags = 0;
+    break_motor_period = 0;
+    break_motor_timer = 0;
+    break_motor_running = false;
+    collision_timer = 1000;
+    lane_change = false;
     record_playing = false;
-    unknown_20b3 = false;
+    no_projector_lights = false;
     death_fade_time = 0;
-    unknown_20d4 = false;
+    in_tunnel = false;
     odometer = (uint)(rand() * 150 + 251000);
     mafia_car = false;
     driven_by_player = false;
-    unknown_20e4 = 0;
+    quiet_timer = 0;
     hidden_by_camera = false;
-    unknown_221b = false;
+    collided = false;
     sounds_on = true;
     EnableSounds(true);
 }
@@ -1185,9 +1182,8 @@ void C_car::GameDone()
     C_Vehicle::GameDone();
     C_actor::GameDone();
     i = v_seats.size();
-    while (i)
+    while (i--)
     {
-        i--;
         if (v_seats[i].occupied)
         {
             act_mission->GetGame()->using_object.DelObject(&v_seats[i].using_object);
@@ -1205,9 +1201,8 @@ void C_car::GameDone()
         shadow_frame = NULL;
     }
     i = seats.size();
-    while (i)
+    while (i--)
     {
-        i--;
         OpenDoor(i, 0.0f, true);
     }
     if (temporary)
@@ -1231,53 +1226,53 @@ void C_car::GameDone()
 void C_car::AI(uint time)
 {
     int i;
-    if (traffic_car && unknown_2208)
+    if (traffic_car && give_way)
     {
         if (speed > 0.2f)
         {
-            float x = unknown_148 * 0.7f;
+            float x = brake_force_max * 0.7f;
             if (x > GetForwardForceMax())
                 x = GetForwardForceMax() * 0.7f;
             SetBrake(x / GetForwardForceMax() * 0.4f);
         }
-        if (unknown_2209)
+        if (give_way_right)
             SetSteer(0.2f);
         else
             SetSteer(-0.2f);
     }
     if (break_motor)
     {
-        unknown_2114 += time;
-        if (unknown_2114 > unknown_2110)
+        break_motor_timer += time;
+        if (break_motor_timer > break_motor_period)
         {
-            unknown_2114 = 0;
-            if (unknown_2118)
-                unknown_2110 = rand() % 300 + 100;
+            break_motor_timer = 0;
+            if (break_motor_running)
+                break_motor_period = rand() % 300 + 100;
             else
-                unknown_2110 = rand() % 200 + 100;
-            unknown_2118 = !unknown_2118;
+                break_motor_period = rand() % 200 + 100;
+            break_motor_running = !break_motor_running;
         }
-        if (!unknown_2118)
+        if (!break_motor_running)
         {
-            unknown_1fa8 = true;
+            motor_cut = true;
             SetBrake(0.3f);
             if (speed < 1.0f)
                 SetEngineOn(false, false);
         }
         else
-            unknown_1fa8 = false;
+            motor_cut = false;
     }
     else
-        unknown_1fa8 = false;
-    unknown_2214 = false;
-    unknown_2215 = false;
-    unknown_2216 = false;
-    unknown_2217 = false;
-    unknown_2174 = 1.0f;
-    if (time > 83)
+        motor_cut = false;
+    hit_front_static = false;
+    hit_rear_static = false;
+    hit_front = false;
+    hit_rear = false;
+    step_scale = 1.0f;
+    if (time > CAR_MAX_STEP)
     {
-        unknown_2174 = 83.0f / time;
-        time = 83;
+        step_scale = (float)CAR_MAX_STEP / time;
+        time = CAR_MAX_STEP;
     }
     indicator_steer_min = steer_max * 0.9f;
     if (door_lock_time > 0)
@@ -1303,14 +1298,14 @@ void C_car::AI(uint time)
     }
     if (destroy_motor)
     {
-        if ((!unknown_220b && speed > 4.0f) || (unknown_220b && speed < 1.0f))
-            unknown_220b = !unknown_220b;
-        if (unknown_220b)
+        if ((!destroy_motor_braking && speed > 4.0f) || (destroy_motor_braking && speed < 1.0f))
+            destroy_motor_braking = !destroy_motor_braking;
+        if (destroy_motor_braking)
             SetBrake(1.0f);
     }
     if (driver_killed)
     {
-        SetSteer(unknown_2134);
+        SetSteer(driver_killed_steer);
         SetPower(0.0f, true);
         SetBrake(0.0f);
     }
@@ -1322,7 +1317,7 @@ void C_car::AI(uint time)
         illegal_path = false;
         for (i = num_wheels; i--;)
         {
-            if (wheels[i]->material == 3)
+            if (wheels[i]->material == MAT_SIDEWALK)
                 break;
         }
         if (i >= 0)
@@ -1331,7 +1326,7 @@ void C_car::AI(uint time)
             illegal_path = true;
         }
     }
-    dropouts.recording = (uint)act_flags >> 1 & 1;
+    dropouts.recording = (act_flags & ACTF_CUTSCENE_RECORDED) ? true : false;
     car_dropouts = &dropouts;
 }
 
@@ -1339,7 +1334,7 @@ void C_car::AI(uint time)
 void C_car::Update(uint time)
 {
     // section 1: the car stands still while its first seat has no weight
-    if (unknown_2218 && v_seats.size() && !(seats[0].mass > 0.0f)) {
+    if (reset_at_rest && v_seats.size() && !(seats[0].mass > 0.0f)) {
         speed = 0.0f;
         velocity.x = 0.0f;
         velocity.y = 0.0f;
@@ -1348,15 +1343,15 @@ void C_car::Update(uint time)
         angular_velocity.y = 0.0f;
         angular_velocity.z = 0.0f;
     }
-    if (time > 83)
-        time = 83;
-    detail_flags &= ~(VEHDETAIL_AXLES | VEHDETAIL_STEERING_WHEEL | VEHDETAIL_ROTATION_WHEELS | VEHDETAIL_UNKNOWN_8 |
+    if (time > CAR_MAX_STEP)
+        time = CAR_MAX_STEP;
+    detail_flags &= ~(VEHDETAIL_AXLES | VEHDETAIL_STEERING_WHEEL | VEHDETAIL_ROTATION_WHEELS | VEHDETAIL_DOWNFORCE |
                       VEHDETAIL_SLAIF | VEHDETAIL_LIGHTS | VEHDETAIL_PROJECTORS | VEHDETAIL_PARTICLES |
-                      VEHDETAIL_UNKNOWN_800 | VEHDETAIL_PROJECTOR_LIGHTS | VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM);
+                      VEHDETAIL_WHEEL_RAYS | VEHDETAIL_PROJECTOR_LIGHTS | VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM);
     // what is near the camera is what is worth working on
     S_vector camera_pos = C_Vehicle::scene->GetActiveCamera()->GetWorldPos();
     float dist = (pos - camera_pos).Square();
-    detail_flags |= VEHDETAIL_UNKNOWN_8;
+    detail_flags |= VEHDETAIL_DOWNFORCE;
     detail_flags |= VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM;
     if (dist < 600.0f)
         detail_flags |= VEHDETAIL_ROTATION_WHEELS;
@@ -1369,33 +1364,34 @@ void C_car::Update(uint time)
     if (dist < 10000.0f) {
         detail_flags |= VEHDETAIL_PARTICLES;
         detail_flags |= VEHDETAIL_PROJECTORS;
-        if (v_seats.size() && driven_by_player && !unknown_20b3)
+        if (v_seats.size() && driven_by_player && !no_projector_lights)
             detail_flags |= VEHDETAIL_PROJECTOR_LIGHTS;
     }
     if (dist < 22500.0f)
         detail_flags |= VEHDETAIL_LIGHTS;
     if (rendered && dist < 400.0f)
-        detail_flags |= VEHDETAIL_UNKNOWN_800;
-    if (unknown_216c < 1000 || unknown_2208)
-        detail_flags |= VEHDETAIL_UNKNOWN_400;
-    unknown_216c += time;
+        detail_flags |= VEHDETAIL_WHEEL_RAYS;
+    if (collision_timer < 1000 || give_way)
+        detail_flags |= VEHDETAIL_BODY_COLLS_EACH_STEP;
+    collision_timer += time;
     if (v_seats.size() && driven_by_player)
         detail_flags |= VEHDETAIL_PLAYER;
     detail_flags |= axis;
     detail_flags &= ~unbreakable;
     if (v_seats.size() && v_seats[0].owner && driven_by_player) {
+        // Through a C_Vehicle pointer again, as in GameInit
         C_Vehicle *veh = this;
         veh->wheel_coll_flags2 = 0;
         veh->body_coll_flags2 = 0;
         cut_time = 0.028f;
     } else {
         C_Vehicle *veh = this;
-        veh->wheel_coll_flags2 = COLF2_UNKNOWN_80000;
-        veh->body_coll_flags2 = COLF2_UNKNOWN_80000;
+        veh->wheel_coll_flags2 = COLF2_PLAYER_ONLY;
+        veh->body_coll_flags2 = COLF2_PLAYER_ONLY;
         cut_time = 0.042f;
     }
-    if (cut_time > unknown_2100)
-        cut_time = unknown_2100;
+    if (cut_time > max_cut_time)
+        cut_time = max_cut_time;
     float range = 3600.0f;
     if (siren)
         range = 12100.0f;
@@ -1406,12 +1402,12 @@ void C_car::Update(uint time)
         EnableSounds(false);
     if (!act_mission->options.game_effects)
         detail_flags &= ~VEHDETAIL_SLAIF;
-    if (!act_mission->options.particles)
+    if (!act_mission->options.GetParticles())
         detail_flags &= ~VEHDETAIL_PARTICLES;
     if (act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY))
-        detail_flags = ~VEHDETAIL_PROJECTOR_LIGHTS;
-    ShadowCarOn((model_frame->m_FrmFlags & FRMFLAGS_ON) && !dead);
-    unknown_2e0 = rendered;
+        detail_flags = ~VEHDETAIL_PROJECTOR_LIGHTS;     // the original assigns, it doesn't clear the one bit
+    ShadowCarOn(model_frame->IsOn() && !dead);
+    model_rendered = rendered;
     // section 2: the seats' using objects, where the player can get in
     if (v_seats.size()) {
         if (!(speed > 0.3f) && !enter_protected && IsCarUsable(2)) {
@@ -1456,7 +1452,7 @@ void C_car::Update(uint time)
             }
         }
     }
-    unknown_2208 = false;
+    give_way = false;
     // section 3: the force feedback (PC only)
     if (ff_steering != -1 && v_seats.size() && v_seats[0].owner && driven_by_player) {
         if (analog_steer) {
@@ -1466,19 +1462,19 @@ void C_car::Update(uint time)
             ff_tires_time += time;
             // the impact: the change of the velocity
             S_vector vel = velocity;
-            S_vector accel = vel - ff_last_velocity;
-            ff_last_velocity = vel;
+            S_vector accel = vel - ff_velocity;
+            ff_velocity = vel;
             float strength = accel.Magnitude() * 0.2f;
             if (strength > 1.0f)
                 strength = 1.0f;
             if (strength > 0.4f) {
                 if (!ff_manager.GetEffect(ff_impact)->IsPlaying())
-                    ff_last_impact = 0.0f;
+                    ff_impact_force = 0.0f;
                 strength = ff_collisions * ff_volume * strength;
-                if (strength - ff_last_impact > 0.1f) {
+                if (strength - ff_impact_force > 0.1f) {
                     ff_manager.SetGain(ff_impact, strength);
                     if (!ff_manager.IsWheel(ff_impact)) {
-                        accel *= unknown_da8;
+                        accel *= inv_model_rot_matrix;
                         float angle = AngleTo2(S_vector2(accel.x, accel.z), S_vector2(0.0f, 1.0f)) + PI;
                         if (angle > PI * 2.0f)
                             angle -= PI * 2.0f;
@@ -1489,7 +1485,7 @@ void C_car::Update(uint time)
                             ff_manager.SetDirection(ff_impact, PI / 2.0f);
                     }
                     ff_manager.Stop(ff_impact);
-                    ff_last_impact = strength;
+                    ff_impact_force = strength;
                     if (!ff_manager.GetEffect(ff_impact)->IsPlaying())
                         ff_manager.Start(ff_impact);
                 }
@@ -1502,28 +1498,28 @@ void C_car::Update(uint time)
                 int i = num;
                 do {
                     S_wheel *w = wheels[i - 1];
-                    load += w->unknown_dc * w->unknown_90;
+                    load += w->grip_lat_max * w->spring_force;
                     switch (w->material) {
-                    case 2:
-                    case 8:
+                    case MAT_PAVING:
+                    case MAT_GRAVEL:
                         surface += 0.3f;
                         break;
-                    case 5:
+                    case MAT_GRASS:
                         surface += 0.7f;
                         break;
-                    case 6:
+                    case MAT_SAND:
                         surface += 0.4f;
                         break;
-                    case 7:
-                    case 13:
-                    case 14:
-                    case 15:
+                    case MAT_SOIL:
+                    case MAT_WOOD_0:
+                    case MAT_WOOD_30:
+                    case MAT_WOOD_70:
                         surface += 1.0f;
                         break;
-                    case 10:
+                    case MAT_RAILS:
                         surface += 0.2f;
                         break;
-                    case 37:
+                    case MAT_DIRTY_ALLEY:
                         surface += 0.15f;
                         break;
                     }
@@ -1544,8 +1540,8 @@ void C_car::Update(uint time)
                 if (grip < 0.034f)
                     grip = 0.034f;
                 grip = (ff_tire_grip * ff_volume * load) * grip;
-                if (fabs(ff_last_tires - grip) > 0.05 || (grip == 0.0f && ff_last_tires > 0.0f)) {
-                    ff_last_tires = grip;
+                if (fabs(ff_tire_gain - grip) > 0.05 || (grip == 0.0f && ff_tire_gain > 0.0f)) {
+                    ff_tire_gain = grip;
                     cond[0].offset = 0.0f;
                     cond[0].pos_coeff = grip;
                     cond[0].neg_coeff = grip;
@@ -1562,7 +1558,7 @@ void C_car::Update(uint time)
                     ff_manager.Start(ff_tires);
             }
             // the steering
-            float steer_angle = unknown_c3c.AngleTo(velocity);
+            float steer_angle = model_dir.AngleTo(velocity);
             if (dir.Dot(velocity) < 0.0f)
                 steer_angle = PI - steer_angle;
             if (ff_steering_time > 80) {
@@ -1574,11 +1570,11 @@ void C_car::Update(uint time)
                 float offset = steer_angle / steer_max;
                 if (offset > 1.0f)
                     offset = 1.0f;
-                if (unknown_c48.Dot(velocity) < 0.0f)
+                if (model_right.Dot(velocity) < 0.0f)
                     offset = -offset;
-                if (fabs(ff_last_steering_force - force) > 0.05 || (force == 0.0f && ff_last_steering_force > 0.0f) ||
-                    fabs(ff_last_steering_offset - offset) > 0.05) {
-                    if (force > 0.1f || ff_last_steering_force > 0.1f) {
+                if (fabs(ff_steering_strength - force) > 0.05 || (force == 0.0f && ff_steering_strength > 0.0f) ||
+                    fabs(ff_steer_offset - offset) > 0.05) {
+                    if (force > 0.1f || ff_steering_strength > 0.1f) {
                         memset(cond, 0, sizeof(cond));
                         cond[0].offset = offset;
                         cond[0].pos_coeff = force;
@@ -1592,8 +1588,8 @@ void C_car::Update(uint time)
                         cond[1].neg_sat = 1.0f;
                         ff_manager.SetCondition(ff_steering, &cond[0], &cond[1]);
                     }
-                    ff_last_steering_force = force;
-                    ff_last_steering_offset = offset;
+                    ff_steering_strength = force;
+                    ff_steer_offset = offset;
                 }
                 if (!ff_manager.GetEffect(ff_steering)->IsPlaying())
                     ff_manager.Start(ff_steering);
@@ -1645,11 +1641,11 @@ void C_car::Update(uint time)
     // section 4
     if (!net_direct && (act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY)))
         UpdateFromRecord(time);
-    unknown_212c = 0;
+    cache_flags = 0;
     if (net_direct)
         UpdateImportantVariables();
     if (!explosion_pending) {
-        if (unknown_1b4 < 0.0001f) {
+        if (motor_energy < 0.0001f) {
             if (!dead) {
                 explosion_pending = true;
                 explosion_delay = rand() % 6000 + 10000;
@@ -1661,20 +1657,20 @@ void C_car::Update(uint time)
         if (explosion_time > explosion_delay)
             CarExplosion(0);
     }
-    unknown_20dc = 0.0f;
-    if (unknown_c3c.y > 0.17f && unknown_20e0 < 3.4f) {
-        float y = unknown_c3c.y;
+    slope_power_coeff = 0.0f;
+    if (model_dir.y > 0.17f && first_gear_accel < 3.4f) {
+        float y = model_dir.y;
         if (y > 0.29f)
             y = 0.29f;
-        unknown_20dc = ((y - 0.17f) * 8.333334f) * (3.4f / unknown_20e0 - 1.0f) + 1.0f;
+        slope_power_coeff = ((y - 0.17f) / 0.12f) * (3.4f / first_gear_accel - 1.0f) + 1.0f;
     }
-    if (unknown_20d8 > unknown_20dc)
-        unknown_20dc = unknown_20d8;
-    unknown_44 = unknown_20dc;
-    I3D_frame *sector = unknown_ac;
-    if (!(act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY)) && !unknown_217c && !unknown_20d4) {
-        if (engine_on && ((model_frame->m_FrmFlags & FRMFLAGS_ON) || hidden_by_camera))
-            SetMainLights(act_mission->game->night_mission);
+    if (driver_power_coeff > slope_power_coeff)
+        slope_power_coeff = driver_power_coeff;
+    power_boost = slope_power_coeff;
+    I3D_frame *sector = model_sector;
+    if (!(act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY)) && !main_lights_manual && !in_tunnel) {
+        if (engine_on && (model_frame->IsOn() || hidden_by_camera))
+            SetMainLights(act_mission->GetGame()->night_mission);
         else
             SetMainLights(false);
     }
@@ -1684,19 +1680,19 @@ void C_car::Update(uint time)
     }
     int result = C_Vehicle::Update(time);
     if (!(act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY))) {
-        if (sector != unknown_ac) {
+        if (sector != model_sector) {
             // STRING: GAME 0x63239c
-            if (strcmp(unknown_ac->GetName(), "sector tunelmnh") == 0) {
+            if (strcmp(model_sector->GetName(), "sector tunelmnh") == 0) {
                 if (engine_on)
-                    unknown_20d4 = true;
+                    in_tunnel = true;
             } else {
-                if (!act_mission->game->night_mission)
+                if (!act_mission->GetGame()->night_mission)
                     SetProjectors(0);
-                unknown_20d4 = false;
-                unknown_217c = false;
+                in_tunnel = false;
+                main_lights_manual = false;
             }
         }
-        if (unknown_20d4 && !unknown_217c && ((model_frame->m_FrmFlags & FRMFLAGS_ON) || hidden_by_camera)) {
+        if (in_tunnel && !main_lights_manual && (model_frame->IsOn() || hidden_by_camera)) {
             SetMainLights(true);
             SetProjectors(VLIGHT_PROJECTORS);
         }
@@ -1706,8 +1702,8 @@ void C_car::Update(uint time)
         if (fuel > 2.0f)
             SetFuel(fuel - (float)((tank_hit_count - tank_hits_left) * time) * 0.0005f);
     }
-    unknown_20c8 = false;
-    unknown_20f2 = false;
+    car_energy_taken = false;
+    maslovka_handled = false;
     seats_damage = 0.0f;
     // the damage the seats took
     if (v_seats.size()) {
@@ -1715,7 +1711,7 @@ void C_car::Update(uint time)
         while (i--) {
             if (v_seats[i].damage > 0.0f) {
                 if (v_seats[i].owner) {
-                    v_seats[i].owner->Hit(5, S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 0.0f),
+                    v_seats[i].owner->Hit(HIT_IN_CAR, S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 0.0f),
                         S_vector(0.0f, 0.0f, 0.0f), v_seats[i].damage, this, 0, NULL);
                     seats_damage += v_seats[i].damage;
                 }
@@ -1729,9 +1725,9 @@ void C_car::Update(uint time)
         else if (result == 0 && !traffic_car)
             SetActState(ACTSTATE_NONE);
     }
-    // section 5: the frame under the car
+    // section 5: the shadow's frame under the car (PS2's UpdateShadow)
     if (shadow_frame) {
-        if (!(shadow_frame->m_FrmFlags & FRMFLAGS_ON) && !unknown_2218) {
+        if (!shadow_frame->IsOn() && !reset_at_rest) {
             shadow_frame->SetPos(0.0f, -1000.0f, 0.0f);
             shadow_frame->Update();
         } else {
@@ -1739,9 +1735,9 @@ void C_car::Update(uint time)
             S_vector normal;
             S_vector down(0.0f, -10.0f, 0.0f);
             if (gifCollision.TestLineV(world_pos, down, &hit_pos, &normal,
-                DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UNKNOWN_200 | DYNCOLLF_UNKNOWN_400 |
-                DYNCOLLF_UNKNOWN_800, 0)) {
-                S_vector u = normal.Cross(unknown_c3c.Cross(normal));
+                DYNCOLLF_UPPER | DYNCOLLF_HUMAN | DYNCOLLF_VEHICLE | DYNCOLLF_BOTTLE |
+                DYNCOLLF_PHTHING, 0)) {
+                S_vector u = normal.Cross(model_dir.Cross(normal));
                 u.Normalize();
                 shadow_frame->SetPos(hit_pos - (u * pivot_pos.z + u * empty_center_of_mass.z) + normal * 0.05f);
                 shadow_frame->SetDir1(u, normal);
@@ -1753,7 +1749,7 @@ void C_car::Update(uint time)
         }
     }
     if (!net_direct) {
-        dir = unknown_c3c;
+        dir = model_dir;
         pos = model_pos;
     }
     // section 6: the driver is hurt by what the wheels roll on
@@ -1761,7 +1757,7 @@ void C_car::Update(uint time)
         bool found = false;
         int i = num_wheels;
         while (i--) {
-            if (wheels[i]->material == 40 || wheels[i]->material == 31) {
+            if (wheels[i]->material == MAT_DEATH || wheels[i]->material == MAT_WATER_DEATH) {
                 found = true;
                 break;
             }
@@ -1770,30 +1766,32 @@ void C_car::Update(uint time)
             int j = v_seats.size();
             while (j--) {
                 C_human *owner = v_seats[j].owner;
-                if (owner && (int)owner > 100 && (owner->type == ACTOR_PLAYER || owner->type == ACTOR_ENTITY))
-                    owner->Hit(5, dir, dir, dir, owner->properties[HUMAN_PROPERTY_ENERGY] + 1.0f, NULL, 5, NULL);
+                // the original compares the owner pointer with 100 too (PS2 as well)
+                if (owner && (int)owner > 100 && (owner->GetType() == ACTOR_PLAYER || owner->GetType() == ACTOR_ENTITY))
+                    owner->Hit(HIT_IN_CAR, dir, dir, dir, owner->properties[HUMAN_PROPERTY_ENERGY] + 1.0f, NULL,
+                        HIT_PART_BODY, NULL);
             }
         }
     }
-    if (unknown_2218) {
+    if (reset_at_rest) {
         if (v_seats.size() && !(seats[0].mass > 0.0f)) {
             if (!(act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY)))
                 SetActState(ACTSTATE_INACTIVE);
             speed = 0.0f;
         }
-        unknown_2218 = false;
+        reset_at_rest = false;
     }
     // section 7: the traffic's cars that are in the car's way
     if (!traffic_car) {
-        unknown_20e4 += time;
+        quiet_timer += time;
         if (horn || siren)
-            unknown_20e4 = 0;
-        if (unknown_20e4 < 3000 && (!driven_by_player || speed > 18.0f) && horn_snd_b) {
+            quiet_timer = 0;
+        if (quiet_timer < 3000 && (!driven_by_player || speed > 18.0f) && horn_snd_b) {
             std::vector<C_traffic_car::S_ELEMENT *> elems = C_traffic_car::v_elems;
             int k = elems.size();
             while (k--) {
                 C_car *tcar = elems[k]->car;
-                if (!tcar->police_car && !tcar->unknown_2105) {
+                if (!tcar->police_car && !tcar->mafia_driven) {
                     S_vector tpos = elems[k]->car->pos;
                     S_vector d = tpos - model_pos;
                     float range = speed * (1.0f / 28.0f);
@@ -1802,25 +1800,25 @@ void C_car::Update(uint time)
                     range = range * 2500.0f;
                     if (d.Square() < range && d.AngleTo(velocity) < 0.5f) {
                         bool behind = true;
-                        if (d.Dot(unknown_c48) < 0.0f)
+                        if (d.Dot(model_right) < 0.0f)
                             behind = false;
                         S_vector tdir = elems[k]->car->dir;
                         if (tdir.Dot(dir) < 0.0f)
                             behind = !behind;
-                        elems[k]->car->unknown_2208 = true;
-                        elems[k]->car->unknown_2209 = behind;
+                        elems[k]->car->give_way = true;
+                        elems[k]->car->give_way_right = behind;
                     }
                 }
             }
         }
     }
-    unknown_2120 = pos;
-    if (unknown_2106)
+    prev_pos = pos;
+    if (replaced_by_wreck)
         SetActState(ACTSTATE_NONE);
-    unknown_221b = false;
+    collided = false;
 }
 
-// PC only, Update's (the name is a placeholder). A car a cutscene or a record plays: its speed from the move since the
+// PC only, Update's (the name is ours). A car a cutscene or a record plays: its speed from the move since the
 // last tick, its engine, steering, gear and brake lights from the packed state PlayStep leaves in record_state and
 // record_broken_wheels, then the wheels settled on the ground
 // FUNCTION: GAME 0x421b00
@@ -1828,34 +1826,33 @@ void C_car::UpdateFromRecord(uint time)
 {
     float dt = (float)time * 0.001f;
     if (!(act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY)))
-        velocity = (pos - unknown_2120) / dt;
-    unknown_5b4 = velocity.Magnitude() * dt;
+        velocity = (pos - prev_pos) / dt;
+    step_distance = velocity.Magnitude() * dt;
     UpdateImportantVariables();
     rotations = (ushort)record_state * (1.0f / 65535.0f) * max_rotations;
     if (rotations < 1.0f)
         engine_on = false;
     else
         engine_on = true;
-    record_state >>= 16;
-    SetSteer((char)record_state * (1.0f / 127.0f) * unknown_608);
-    record_state >>= 8;
+    record_state >>= CAR_REC_STEER_SHIFT;
+    SetSteer((char)record_state * (1.0f / 127.0f) * steer_max_slow);
+    record_state >>= CAR_REC_GEAR_SHIFT - CAR_REC_STEER_SHIFT;
     SetGear((record_state & 0xff) - 1);
     uchar bits = record_broken_wheels;
     int i = num_wheels;
-    if (i > 8)
-        i = 8;
-    while (i)
+    if (i > CAR_REC_MAX_WHEELS)
+        i = CAR_REC_MAX_WHEELS;
+    while (i--)
     {
-        i--;
         uint f = wheels[i]->flags;
         if (bits & (1 << i))
-            f |= WHEELF_UNKNOWN_1000000 | WHEELF_UNKNOWN_10;
+            f |= WHEELF_RECORDED_SKID | WHEELF_SKIDDING;
         else
-            f &= ~(WHEELF_UNKNOWN_1000000 | WHEELF_UNKNOWN_10);
+            f &= ~(WHEELF_RECORDED_SKID | WHEELF_SKIDDING);
         wheels[i]->flags = f;
-        wheels[i]->unknown_108 = 0.0f;
+        wheels[i]->slip_sin = 0.0f;
     }
-    S_vector g = -up;
+    S_vector g = -model_up;
     DoWheelsCollision(dt, g, false);
 }
 
@@ -1864,25 +1861,25 @@ void C_car::UpdateFromRecord(uint time)
 // A car of a cutscene (net_direct) throws nothing off and takes no impulse; the humans in the seats are thrown into the
 // air from the wreck, or from the car where the wreck failed
 // FUNCTION: GAME 0x421d60
-bool C_car::CarExplosion(uint unknown)
+bool C_car::CarExplosion(uint unused)
 {
     S_vector pos = world_pos;
     SetIndicatorAuto(false);
-    SetLightUnknown800(false);
-    SetLightUnknown8000(false);
+    SetBrakeLightAuto(false);
+    SetReverseLightAuto(false);
     SetLight(false);
-    SetLightUnknown10(false);
-    SetLightUnknown20(false);
+    SetLightL(false);
+    SetLightR(false);
     SetIndicatorL(false);
     SetIndicatorR(false);
     SetMainLights(false);
-    SetLightUnknown100(false);
-    SetLightUnknown1000(false);
+    SetBrakeLight(false);
+    SetReverseLight(false);
     S_vector explosion_pos = pos;
     act_mission->GetGame()->NewExplosion(this, explosion_pos, CAR_EXPLOSION_RANGE, CAR_EXPLOSION_POWER, !net_direct,
         true, true, CAR_EXPLOSION_SOUND);
     if (act_mission->GetGame()->score_on)
-        act_mission->GetGame()->ScoreSet(act_mission->GetGame()->score + 100);
+        act_mission->GetGame()->ScoreSet(act_mission->GetGame()->GetScore() + 100);
     if (!net_direct)
         ExternalImpuls(S_vector(0.0f, mass, 0.0f), pos, 0, S_vector(1.0f, 1.0f, 1.0f));
     act_mission->GetGame()->debris.GenerateDebris(pos, 30, 0.1f, 0.5f, 10.0f, NULL);
@@ -1898,10 +1895,10 @@ bool C_car::CarExplosion(uint unknown)
             {
                 // STRING: GAME 0x6323ac
                 model->SetName("aaaaa");
-                model->LinkTo(act_mission->scene->primary_sector, 0);
+                model->LinkTo(act_mission->GetScene()->primary_sector, 0);
                 model->SetPos(model_frame->GetWorldPos());
                 model->SetRot(model_frame->GetWorldRot());
-                wreck->unknown_c70 = 3;
+                wreck->init_flags = VEHINITF_NO_SLAIFS | VEHINITF_NO_RUNNING_GEAR;
                 if (wreck->Init(model))
                 {
                     wreck->InitCar(&init, 0);
@@ -1912,22 +1909,21 @@ bool C_car::CarExplosion(uint unknown)
                     ShadowCarOn(false);
                     wreck->SetFuel(0.0f);
                     wreck->SetTemporary(true);
-                    wreck->unknown_1b4 = 0.0f;
-                    wreck->unknown_1ec = 0.0f;
-                    wreck->unknown_20c4 = 0.0f;
-                    unknown_20c4 = 0.0f;
-                    unknown_1b4 = 0.0f;
-                    unknown_1ec = 0.0f;
+                    wreck->motor_energy = 0.0f;
+                    wreck->gearbox_energy = 0.0f;
+                    wreck->car_energy = 0.0f;
+                    car_energy = 0.0f;
+                    motor_energy = 0.0f;
+                    gearbox_energy = 0.0f;
                     wreck->SetVelocity(velocity);
                     wreck->SetAngularVelocity(angular_velocity);
-                    wreck->unknown_2218 = false;
-                    wreck->SetUnknown65(true);
+                    wreck->reset_at_rest = false;
+                    wreck->SetNotSaved(true);
                     if (!net_direct)
                     {
                         int i = num_wheels;
-                        while (i)
+                        while (i--)
                         {
-                            i--;
                             if (!(wheels[i]->flags & WHEELF_DROPPED_OUT))
                             {
                                 S_vector dir = wheels[i]->world_pos - world_pos;
@@ -1938,10 +1934,9 @@ bool C_car::CarExplosion(uint unknown)
                             }
                         }
                         i = deform_zones.size();
-                        while (i)
+                        while (i--)
                         {
-                            i--;
-                            if (!(deform_zones[i].flags & 1))
+                            if (!(deform_zones[i].flags & DEFZONEF_HIDDEN))
                             {
                                 I3D_frame *frm = deform_zones[i].frame;
                                 S_vector dir = frm->GetWorldPos() - world_pos;
@@ -1952,21 +1947,21 @@ bool C_car::CarExplosion(uint unknown)
                                     DeformGlass(i, dir * 0.1f);
                                 else
                                     Prepare_DropOut(this, i, S_vector(0.0f, 0.0f, 0.0f), &dir);
-                                deform_zones[i].unknown_20 = 0.0f;
+                                deform_zones[i].energy = 0.0f;
                             }
                         }
                     }
                     SetIndicatorAuto(false);
-                    SetLightUnknown800(false);
-                    SetLightUnknown8000(false);
+                    SetBrakeLightAuto(false);
+                    SetReverseLightAuto(false);
                     SetLight(false);
-                    SetLightUnknown10(false);
-                    SetLightUnknown20(false);
+                    SetLightL(false);
+                    SetLightR(false);
                     SetIndicatorL(false);
                     SetIndicatorR(false);
                     SetMainLights(false);
-                    SetLightUnknown100(false);
-                    SetLightUnknown1000(false);
+                    SetBrakeLight(false);
+                    SetReverseLight(false);
                     sounds_on = false;
                     EnableSounds(false);
                     DeactivateCar(0);
@@ -1977,7 +1972,7 @@ bool C_car::CarExplosion(uint unknown)
                     model_frame->Update();
                     model->Release();
                     if (!traffic_car)
-                        unknown_2106 = true;
+                        replaced_by_wreck = true;
                     act_mission->GetGame()->shvestky.AddDoRiciActor(wreck);
                 }
                 else
@@ -2003,14 +1998,13 @@ bool C_car::CarExplosion(uint unknown)
     else
         car = this;
     int i = v_seats.size();
-    while (i)
+    while (i--)
     {
-        i--;
         C_human *human = v_seats[i].owner;
         if (human && (human->type == ACTOR_PLAYER || human->type == ACTOR_ENTITY))
             human->EineMeineKleineAutoInLuft(car);
     }
-    unknown_1b4 = 0.0f;
+    motor_energy = 0.0f;
     dead = true;
     SetEngineOn(false, true);
     explosion_pending = false;
@@ -2020,14 +2014,13 @@ bool C_car::CarExplosion(uint unknown)
 // The car taken out of the game: the sounds off, the seats' using objects taken from the game's, the shadow off and the
 // vehicle deactivated; a car of the traffic loses its projector lights (by day)
 // FUNCTION: GAME 0x422ad0
-void C_car::DeactivateCar(uint unknown)
+void C_car::DeactivateCar(uint flags)
 {
     EnableSounds(false);
     seat_objects = 0;
     int i = v_seats.size();
-    while (i)
+    while (i--)
     {
-        i--;
         if (v_seats[i].occupied)
         {
             act_mission->GetGame()->using_object.DelObject(&v_seats[i].using_object);
@@ -2036,7 +2029,7 @@ void C_car::DeactivateCar(uint unknown)
         }
     }
     ShadowCarOn(false);
-    Deactivate(unknown);
+    Deactivate(flags);
     locks = 0;
     if (traffic_car && !act_mission->GetGame()->night_mission)
     {
@@ -2048,21 +2041,20 @@ void C_car::DeactivateCar(uint unknown)
 // seats not yet usable are offered again, then the doors closed and, with the second parameter, the car repaired in
 // the game's data (alive, its tank and motor whole)
 // FUNCTION: GAME 0x422be0
-void C_car::Reset(float unknown, bool unknown2)
+void C_car::Reset(float new_speed, bool repair)
 {
-    if (unknown == 0.0f)
-        unknown_2218 = true;
+    if (new_speed == 0.0f)
+        reset_at_rest = true;
     else
-        unknown_2218 = false;
-    C_Vehicle::Reset(unknown, unknown2);
-    enter_protect = 0xffffffff;
+        reset_at_rest = false;
+    C_Vehicle::Reset(new_speed, repair);
+    enter_protect = -1;
     enter_protected = false;
     if (speed < 0.3f)
     {
         int i = v_seats.size();
-        while (i)
+        while (i--)
         {
-            i--;
             if (v_seats[i].occupied)
             {
                 uint mask = 1 << i;
@@ -2077,9 +2069,9 @@ void C_car::Reset(float unknown, bool unknown2)
                     if (i == 1)
                     {
                         if (!(seats[0].mass > 0.0f) && !(seats[1].mass > 0.0f))
-                            act_mission->GetGame()->using_object.AddObject(&v_seats[1].using_object_2);
+                            act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[1].using_object_2);
                         else
-                            act_mission->GetGame()->using_object.DelObject(&v_seats[1].using_object_2);
+                            act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
                     }
                     act_mission->GetGame()->using_object.AddObject(&v_seats[i].using_object);
                     seat_objects |= mask;
@@ -2089,40 +2081,39 @@ void C_car::Reset(float unknown, bool unknown2)
     }
     EnableSounds(false);
     int door = seats.size();
-    while (door)
+    while (door--)
     {
-        door--;
         OpenDoor(door, 0.0f, true);
     }
-    if (unknown2)
+    if (repair)
     {
-        unknown_20c4 = unknown_20b4.z;
+        car_energy = car_energy_params.z;
         dead = false;
         explosion_pending = false;
         explosion_time = 0;
         driver_killed = false;
-        unknown_220b = false;
+        destroy_motor_braking = false;
         tank_hits_left = tank_hit_count;
         break_motor = false;
     }
     if (!dead)
         ShadowCarOn(true);
     if (traffic_car && !act_mission->GetGame()->night_mission)
-        unknown_ac = act_mission->scene->GetPrimarySector();
+        model_sector = act_mission->GetScene()->GetPrimarySector();
     mafia_car = false;
     SetActState(ACTSTATE_ACTIVE);
-    unknown_20e4 = 0;
+    quiet_timer = 0;
     death_fade_time = 0;
     in_water = false;
     door_lock_time = 0;
     door_locked = false;
     lock_count = 1;
     LockVehicle(false);
-    unknown_20cc = NULL;
-    dir = unknown_c3c;
-    unknown_20d4 = false;
-    unknown_2106 = false;
-    unknown_221b = false;
+    collision_actor = NULL;
+    dir = model_dir;
+    in_tunnel = false;
+    replaced_by_wreck = false;
+    collided = false;
     hidden_by_camera = false;
     sounds_on = true;
     EnableSounds(true);
@@ -2134,16 +2125,15 @@ void C_car::Reset(float unknown, bool unknown2)
 // FUNCTION: GAME 0x422ee0
 void C_car::ResetCar()
 {
-    unknown_2218 = true;
+    reset_at_rest = true;
     Reset1();
-    enter_protect = 0xffffffff;
+    enter_protect = -1;
     enter_protected = false;
     if (speed < 0.3f)
     {
         int i = v_seats.size();
-        while (i)
+        while (i--)
         {
-            i--;
             if (v_seats[i].occupied)
             {
                 if (seats[i].mass > 0.0f)
@@ -2156,9 +2146,9 @@ void C_car::ResetCar()
                 if (i == 1)
                 {
                     if (!(seats[0].mass > 0.0f) && !(seats[1].mass > 0.0f))
-                        act_mission->GetGame()->using_object.AddObject(&v_seats[1].using_object_2);
+                        act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[1].using_object_2);
                     else
-                        act_mission->GetGame()->using_object.DelObject(&v_seats[1].using_object_2);
+                        act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
                 }
                 seat_objects |= 1 << i;
             }
@@ -2167,42 +2157,41 @@ void C_car::ResetCar()
     if (!dead)
         ShadowCarOn(true);
     if (traffic_car && !act_mission->GetGame()->night_mission)
-        unknown_ac = act_mission->scene->GetPrimarySector();
+        model_sector = act_mission->GetScene()->GetPrimarySector();
     SetActState(ACTSTATE_ACTIVE);
     death_fade_time = 0;
-    unknown_20cc = NULL;
-    dir = unknown_c3c;
-    unknown_20d4 = false;
-    unknown_221b = false;
+    collision_actor = NULL;
+    dir = model_dir;
+    in_tunnel = false;
+    collided = false;
     sounds_on = true;
     EnableSounds(true);
 }
 
 // The car pos is close enough behind (the answer is the car, NULL if it isn't); with range 0 or less the range is the
-// car's speed times 1.8 and the wheels' materials (unknown_2130) must all be on the road
+// car's speed times 1.8, and the answer is NULL while all its wheels are on the road (on_road)
 // FUNCTION: GAME 0x4230e0
 C_car *C_car::ChcesMeSejmout(const S_vector &pos, float range)
 {
     if (range <= 0.0f)
     {
-        if (!(unknown_212c & CAR_UNKNOWN_212C_1))
+        if (!(cache_flags & CARCACHE_ON_ROAD))
         {
-            unknown_2130 = true;
-            unknown_212c |= CAR_UNKNOWN_212C_1;
+            on_road = true;
+            cache_flags |= CARCACHE_ON_ROAD;
             int i = num_wheels;
-            while (i)
+            while (i--)
             {
-                i--;
                 S_wheel *wheel = wheels[i];
                 if ((wheel->flags & WHEELF_COLLISION) && !(wheel->flags & WHEELF_DROPPED_OUT) &&
                     wheel->material != MAT_ASPHALT && wheel->material != MAT_RAILS)
                 {
-                    unknown_2130 = false;
+                    on_road = false;
                     break;
                 }
             }
         }
-        if (unknown_2130)
+        if (on_road)
             return NULL;
     }
     S_vector d1 = pos - GetAIPos(true);
@@ -2221,7 +2210,7 @@ C_car *C_car::ChcesMeSejmout(const S_vector &pos, float range)
     if (speed > 1.0f)
         angle = d1.AngleTo(velocity);
     else
-        angle = d1.AngleTo(unknown_c3c);
+        angle = d1.AngleTo(model_dir);
     if (angle > 1.6f)
         return NULL;
     if (sin(angle) * dist < 2.0)
@@ -2243,9 +2232,8 @@ void C_car::SetShadowsToMe(bool on)
     std::vector<I3D_frame *> frames;
     model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
     uint i = frames.size();
-    while (i)
+    while (i--)
     {
-        i--;
         ((I3D_visual *)frames[i])->SetShadowMode(SHADOW_MODE_0);
     }
 }
@@ -2256,21 +2244,18 @@ void C_car::SetTransparency(float alpha)
     std::vector<I3D_frame *> frames;
     model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
     uint i = frames.size();
-    while (i)
+    while (i--)
     {
-        i--;
         uint j = deform_zones.size();
-        while (j)
+        while (j--)
         {
-            j--;
             S_DEFORM_ZONE &zone = deform_zones[j];
-            if (zone.frame == frames[i] && (zone.flags & 1))
+            if (zone.frame == frames[i] && (zone.flags & DEFZONEF_HIDDEN))
                 goto next;
         }
         j = num_wheels;
-        while (j)
+        while (j--)
         {
-            j--;
             if (wheels[j]->frame == frames[i] && (wheels[j]->flags & WHEELF_DROPPED_OUT))
                 goto next;
         }
@@ -2285,29 +2270,27 @@ void C_car::SetTransparency(float alpha)
 // FUNCTION: GAME 0x423540
 int C_car::GetMaterialID(I3D_frame *frm)
 {
-    if (!unknown_20b0)
+    if (!shot_forwarded)
     {
         int i = deform_zones.size();
-        while (i)
+        while (i--)
         {
-            i--;
             S_DEFORM_ZONE &zone = deform_zones[i];
-            if (!(zone.flags & 1) && zone.frame == frm)
+            if (!(zone.flags & DEFZONEF_HIDDEN) && zone.frame == frm)
             {
                 if (zone.type == DEFZONE_GLASS)
                     return MAT_GLASS;
-                if (zone.type == 9)
-                    return 0x12;
+                if (zone.type == DEFZONE_ROOF)
+                    return MAT_CARPET;
             }
         }
         i = num_wheels;
-        while (i)
+        while (i--)
         {
-            i--;
             if (wheels[i]->frame == frm)
                 return MAT_METAL_STRUCTURE;
         }
-        return 0x14;
+        return MAT_SHEET_METAL;
     }
     return -1;
 }
@@ -2333,7 +2316,7 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
             if (!fr)
                 break;
         }
-        unknown_20b0 = false;
+        shot_forwarded = false;
         I3D_frame *hit = fr;
         C_actor **p;
         while (true)
@@ -2347,10 +2330,10 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         }
         if (hit != model_frame)
         {
-            unknown_20b0 = true;
+            shot_forwarded = true;
             if (p)
                 (*p)->Hit(HIT_SHOT, v1, v2, v3, f, act, u, fr);
-            if (!unknown_2105)
+            if (!mafia_driven)
                 C_traffic_car::DostalJsemRanuKachlou(this, hit);
             else
                 C_traffic_car::CoDelasTyCuraku1(this, act, 1000.0f);
@@ -2366,14 +2349,14 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         {
             if (!(deform_zones[i].flags & DEFZONEF_HIDDEN) && deform_zones[i].frame == fr)
             {
-                deform_zones[i].unknown_20 -= f - (deform_zones[i].unknown_24 * 0.01f) * f;
-                unknown_f8 |= VEHDAMAGEF_UNKNOWN_2;
+                deform_zones[i].energy -= f - (deform_zones[i].absorb_pct * 0.01f) * f;
+                damage_flags |= VEHDAMAGEF_PARTS;
                 deform_zones[i].flags |= DEFZONEF_DAMAGED;
-                if (deform_zones[i].unknown_20 < 0.0f)
-                    deform_zones[i].unknown_20 = 0.0f;
+                if (deform_zones[i].energy < 0.0f)
+                    deform_zones[i].energy = 0.0f;
                 if (deform_zones[i].type == DEFZONE_GLASS)
                     DeformGlass(i, v1);
-                else if (deform_zones[i].unknown_20 <= 0.0f)
+                else if (deform_zones[i].energy <= 0.0f)
                 {
                     S_vector impulse = v1 * 40.0f;
                     S_vector pv = velocity - angular_velocity.Cross(deform_zones[i].frame->GetWorldPos() - world_pos);
@@ -2399,12 +2382,12 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
                 }
                 if (hits & 2)
                 {
-                    wheels[i]->unknown_18c -= f - (wheels[i]->unknown_194 * 0.01f) * f;
-                    unknown_f8 |= VEHDAMAGEF_UNKNOWN_2;
-                    wheels[i]->flags |= WHEELF_UNKNOWN_10000000;
-                    if (wheels[i]->unknown_18c < 0.0f)
+                    wheels[i]->energy -= f - (wheels[i]->absorb_pct * 0.01f) * f;
+                    damage_flags |= VEHDAMAGEF_PARTS;
+                    wheels[i]->flags |= WHEELF_DAMAGED;
+                    if (wheels[i]->energy < 0.0f)
                     {
-                        wheels[i]->unknown_18c = 0.0f;
+                        wheels[i]->energy = 0.0f;
                         S_vector pv = velocity - angular_velocity.Cross(wheels[i]->world_pos - world_pos);
                         Prepare_DropOut_Wheel(this, i, pv, NULL);
                     }
@@ -2433,53 +2416,53 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         d.Normalize();
         d *= f * 18.0f;
         S_vector p = world_pos;
-        if (d.Dot(up) > 0.0f)
-            p += up * 0.25f;
+        if (d.Dot(model_up) > 0.0f)
+            p += model_up * 0.25f;
         else
-            p -= up * 0.25f;
-        if (d.Dot(unknown_c3c) > 0.0f)
-            p -= unknown_c3c * 0.6f;
+            p -= model_up * 0.25f;
+        if (d.Dot(model_dir) > 0.0f)
+            p -= model_dir * 0.6f;
         else
-            p += unknown_c3c * 0.6f;
-        if (d.Dot(unknown_c48) > 0.0f)
-            p -= unknown_c48 * 0.4f;
+            p += model_dir * 0.6f;
+        if (d.Dot(model_right) > 0.0f)
+            p -= model_right * 0.4f;
         else
-            p += unknown_c48 * 0.4f;
+            p += model_right * 0.4f;
         ExternalImpuls(d, p, 0, S_vector(1.0f, 1.0f, 1.0f));
         for (int i = deform_zones.size(); i--;)
         {
             if (!(deform_zones[i].flags & DEFZONEF_HIDDEN) && deform_zones[i].type == DEFZONE_GLASS)
             {
-                deform_zones[i].unknown_20 -= f - (deform_zones[i].unknown_24 * 0.01f) * f;
-                unknown_f8 |= VEHDAMAGEF_UNKNOWN_2;
+                deform_zones[i].energy -= f - (deform_zones[i].absorb_pct * 0.01f) * f;
+                damage_flags |= VEHDAMAGEF_PARTS;
                 deform_zones[i].flags |= DEFZONEF_DAMAGED;
-                if (deform_zones[i].unknown_20 < 0.0f)
-                    deform_zones[i].unknown_20 = 0.0f;
-                S_vector n = v1;
+                if (deform_zones[i].energy < 0.0f)
+                    deform_zones[i].energy = 0.0f;
+                S_vector n = v1;    // unused, but the original's code normalizes it
                 n.Normalize();
                 DeformGlass(i, v1 * (f * 0.05f));
             }
         }
         if (detail_flags & VEHDETAIL_DAMAGE)
         {
-            unknown_1b4 -= f - (unknown_1bc * 0.01f) * f;
-            if (unknown_1b4 < 0.0f)
-                unknown_1b4 = 0.0f;
-            unknown_1b0 = unknown_1b4 / unknown_1b8 * (1.0f - unknown_1ac) + unknown_1ac;
-            unknown_f8 |= VEHDAMAGEF_UNKNOWN_4;
-            if (unknown_1b4 <= 0.0f)
-                unknown_5f0 = true;
-            unknown_1ec -= f - (unknown_1f4 * 0.01f) * f;
-            if (unknown_1ec < 0.0f)
-                unknown_1ec = 0.0f;
-            unknown_f8 |= VEHDAMAGEF_UNKNOWN_8;
+            motor_energy -= f - (motor_absorb_pct * 0.01f) * f;
+            if (motor_energy < 0.0f)
+                motor_energy = 0.0f;
+            motor_power_factor = motor_energy / motor_max_energy * (1.0f - motor_min_power_factor) + motor_min_power_factor;
+            damage_flags |= VEHDAMAGEF_MOTOR;
+            if (motor_energy <= 0.0f)
+                engine_stalled = true;
+            gearbox_energy -= f - (gearbox_absorb_pct * 0.01f) * f;
+            if (gearbox_energy < 0.0f)
+                gearbox_energy = 0.0f;
+            damage_flags |= VEHDAMAGEF_GEARBOX;
         }
         float len = d.Magnitude() * 10.0f;
-        unknown_20c4 -= (len - (unknown_20c0 * 0.01f) * len) / unknown_20b4.x * unknown_20b4.z;
-        unknown_20c8 = true;
+        car_energy -= (len - (car_absorb_pct * 0.01f) * len) / car_energy_params.x * car_energy_params.z;
+        car_energy_taken = true;
         wake_request = true;
-        if (unknown_20c4 < 0.0f)
-            unknown_20c4 = 0.0f;
+        if (car_energy < 0.0f)
+            car_energy = 0.0f;
         SetActState(ACTSTATE_ACTIVE);
         break;
     }
@@ -2494,13 +2477,13 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         m *= f * 20.0f;
         S_vector pos = v2;
         ExternalImpuls(m, pos, 1, S_vector(1.0f, 0.0f, 1.0f));
-        if ((detail_flags & VEHDETAIL_DAMAGE) && !unknown_20c8)
+        if ((detail_flags & VEHDETAIL_DAMAGE) && !car_energy_taken)
         {
             float e = mass * 4.0f;
-            unknown_20c4 -= (e - (unknown_20c0 * 0.01f) * e) / unknown_20b4.x * unknown_20b4.z;
-            if (unknown_20c4 < 0.0f)
-                unknown_20c4 = 0.0f;
-            unknown_20c8 = true;
+            car_energy -= (e - (car_absorb_pct * 0.01f) * e) / car_energy_params.x * car_energy_params.z;
+            if (car_energy < 0.0f)
+                car_energy = 0.0f;
+            car_energy_taken = true;
         }
         wake_request = true;
         SetActState(ACTSTATE_ACTIVE);
@@ -2509,12 +2492,12 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
     case HIT_FIRE:
         if (!(detail_flags & VEHDETAIL_DAMAGE))
             break;
-        unknown_1b4 -= f - (unknown_1bc * 0.01f) * f;
-        if (unknown_1b4 < 0.1f)
-            unknown_1b4 = 0.0f;
-        unknown_20c4 -= f - (unknown_20c0 * 0.01f) * f;
-        if (unknown_20c4 < 0.1f)
-            unknown_20c4 = 0.0f;
+        motor_energy -= f - (motor_absorb_pct * 0.01f) * f;
+        if (motor_energy < 0.1f)
+            motor_energy = 0.0f;
+        car_energy -= f - (car_absorb_pct * 0.01f) * f;
+        if (car_energy < 0.1f)
+            car_energy = 0.0f;
         SetActState(ACTSTATE_ACTIVE);
         break;
     }
@@ -2549,59 +2532,24 @@ int C_car::DetectWheel(int wheel, const S_vector &pos, bool local)
     return 0;
 }
 
-// The part of the move after which a sphere of radius r around d (relative to pos) moving by move - dir is first met,
-// 0 where it is met already, negative where it isn't: as C_actor.cpp's PossibleCollSphere, with its center given
-// relative to pos (the name is ours)
-static inline float CarCollSphere(const S_vector &d, const S_vector &move, const S_vector &dir, float r)
-{
-    S_vector v = move - dir;
-    float rr = r * r;
-    float t;
-    if (d.Dot(d) <= rr)
-        t = 0.0f;
-    else
-    {
-        float a = v.Dot(v);
-        if (a <= 0.0f)
-            t = -1.0f;
-        else
-        {
-            float b = v.Dot(d) * 2.0f;
-            float disc = b * b - (d.Dot(d) - rr) * a * 4.0f;
-            if (disc < 0.0f)
-                t = disc;
-            else
-            {
-                float s = (float)sqrt(disc);
-                float inv = 1.0f / (a * 2.0f);
-                float t1 = (s - b) * inv;
-                t = (-b - s) * inv;
-                if (t1 < t)
-                    t = t1;
-            }
-        }
-    }
-    return t;
-}
-
 // Whether the car, moved by its velocity, may run into the actor moving by dir: the part of the move after which the
-// car's spheres (its two points, two places it remembers) meet the sphere of the radius around pos, the nearest into
-// dist (2 where none does); the vectors by value, PS2's by reference. The parameters' names are ours
+// car's spheres (the place it changes lanes at, the one it remembers, its two points) meet the sphere of the radius
+// around pos, the nearest into dist (2 where none does), each by the inline TestSphereSphere: the first three are
+// inlined, the last two call the copy; the vectors by value, PS2's by reference. The parameters' names are ours
 // FUNCTION: GAME 0x4248e0
 bool C_car::IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float radius, float &dist, C_actor **coll)
 {
     if (coll)
         *coll = this;
     S_vector vel = velocity;
-    if (forward_force_max < 0.0001f)
+    if (GetForwardForceMax() < 0.0001f)
         return false;
     float margin = speed * 6.0f + 0.1f;
     dist = 2.0f;
-    if (unknown_217e)
+    if (lane_change)
     {
         S_vector move(0.0f, 0.0f, 0.0f);
-        S_vector d(unknown_2180.x - pos.x, unknown_2180.y - pos.y, unknown_2180.z - pos.z);
-        float t = CarCollSphere(d, move, dir, radius + 0.9f);
+        float t = gifCollision.TestSphereSphere(pos, dir, radius, lane_change_pos, move, 0.9f);
         if (t >= 0.0f && t <= 1.0f && t < dist)
             dist = t;
     }
@@ -2609,31 +2557,31 @@ bool C_car::IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float radiu
     float dx = world_pos.x - pos.x;
     float dy = world_pos.y - pos.y;
     float dz = world_pos.z - pos.z;
-    if (len * len < dx * dx + dy * dy + dz * dz)
-        goto done;
+    if (dx * dx + dy * dy + dz * dz > len * len)
+    {
+        if (dist >= 0.0f)
+            return true;
+        return false;
+    }
     vel.Normalize();
     vel *= margin;
-    if (unknown_2160.y > -100000.0f)
+    if (entry_pos.y > -100000.0f)
     {
-        S_vector d(unknown_2160.x - pos.x, unknown_2160.y - pos.y, unknown_2160.z - pos.z);
-        float t = CarCollSphere(d, vel, dir, radius + 1.2f);
+        float t = gifCollision.TestSphereSphere(pos, dir, radius, entry_pos, vel, 1.2f);
         if (t >= 0.0f && t <= 1.0f && t < dist)
             dist = t;
     }
     {
-        S_vector p0 = unknown_2010 * model_matrix;
-        S_vector d = p0 - pos;
-        float t = CarCollSphere(d, vel, dir, radius + 0.9f);
+        float t = gifCollision.TestSphereSphere(pos, dir, radius, ai_point_front * model_matrix, vel, 0.9f);
         if (t >= 0.0f && t <= 1.0f && t < dist)
             dist = t;
         t = gifCollision.TestSphereSphere(pos, dir, radius, world_pos, vel, 0.9f);
         if (t >= 0.0f && t <= 1.0f && t < dist)
             dist = t;
-        t = gifCollision.TestSphereSphere(pos, dir, radius, unknown_201c * model_matrix, vel, 0.9f);
+        t = gifCollision.TestSphereSphere(pos, dir, radius, ai_point_back * model_matrix, vel, 0.9f);
         if (t >= 0.0f && t <= 1.0f && t < dist)
             dist = t;
     }
-done:
     if (dist >= 0.0f)
         return true;
     return false;
@@ -2642,8 +2590,8 @@ done:
 // FUNCTION: GAME 0x425040
 bool C_car::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, I3D_frame *frm)
 {
-    SetActState(0);
-    unknown_221b = true;
+    SetActState(ACTSTATE_ACTIVE);
+    collided = true;
     switch (act->GetType())
     {
     case ACTOR_DYN_OBJECT:
@@ -2657,9 +2605,10 @@ bool C_car::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, cons
     case ACTOR_PLAYER:
     case ACTOR_ENTITY:
     {
+        S_vector d = v1 - world_pos;
         S_vector pos;
         pos.x = world_pos.x;
-        pos.y = v1.y - world_pos.y + world_pos.y;
+        pos.y = d.y + world_pos.y;
         pos.z = world_pos.z;
         ExternalForce(v2 * 500.0f, pos, 1, S_vector(1.0f, 0.0f, 1.0f));
         break;
@@ -2672,51 +2621,51 @@ bool C_car::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, cons
 // weight and rotation response (the body's own where it has one), the part of the impulse it takes (f2) and whether it
 // gives way (b)
 // FUNCTION: GAME 0x425190
-bool C_car::Actor_Col_Info(const void *context, const S_vector &v1, const S_vector &v2, S_vector *p1, S_vector *p2,
-    float *f1, S_vector *p3, float *f2, bool &b)
+bool C_car::Actor_Col_Info(const void *other, const S_vector &point, const S_vector &axis, S_vector *rel,
+    S_vector *point_vel, float *mass, S_vector *rot_response, float *f2, bool &b)
 {
-    const g_collision_header *coll = (const g_collision_header *)context;
+    const g_collision_header *coll = (const g_collision_header *)other;
     const g_collision_header *owned = NULL;
-    if (coll->flags & COLLHF_UNKNOWN_40)
+    if (coll->flags & COLLHF_DYNAMIC)
         owned = coll;
     C_actor *act = owned->owner;
     b = false;
     if (act)
     {
-        switch (act->type)
+        switch (act->GetType())
         {
         case ACTOR_DYN_OBJECT:
-            ((C_dyn_object *)act)->GetRVelMassJ(v1, v2, p1, p2, f1, p3);
+            ((C_dyn_object *)act)->GetRVelMassJ(point, axis, rel, point_vel, mass, rot_response);
             *f2 = -1.3f;
             return true;
         case ACTOR_CRASH_OBJ:
         case ACTOR_BOX_NEW:
-            ((C_PhThing *)act)->GetRVelMassJ(v1, v2, p1, p2, f1, p3);
+            ((C_PhThing *)act)->GetRVelMassJ(point, axis, rel, point_vel, mass, rot_response);
             *f2 = -1.3f;
             return true;
         case ACTOR_CAR:
-            ((C_car *)act)->GetRVelMassJ(v1, v2, p1, p2, f1, p3);
+            ((C_car *)act)->GetRVelMassJ(point, axis, rel, point_vel, mass, rot_response);
             *f2 = -1.2f;
             b = true;
             return true;
         case ACTOR_DROP_OUT:
-            ((C_PhThing *)act)->GetRVelMassJ(v1, v2, p1, p2, f1, p3);
+            ((C_PhThing *)act)->GetRVelMassJ(point, axis, rel, point_vel, mass, rot_response);
             *f2 = -1.1f;
             return true;
         case ACTOR_PLAYER:
         case ACTOR_DON_OCAS:
         case ACTOR_PUMPER:
         case ACTOR_ENTITY:
-            *p1 = S_vector(0.0f, 0.0f, 0.0f);
-            *p2 = S_vector(0.0f, 0.0f, 0.0f);
-            *f1 = 80.0f;
+            *rel = S_vector(0.0f, 0.0f, 0.0f);
+            *point_vel = S_vector(0.0f, 0.0f, 0.0f);
+            *mass = 80.0f;
             goto common;
         case ACTOR_DOG:
-            *p1 = S_vector(0.0f, 0.0f, 0.0f);
-            *p2 = S_vector(0.0f, 0.0f, 0.0f);
-            *f1 = 30.0f;
+            *rel = S_vector(0.0f, 0.0f, 0.0f);
+            *point_vel = S_vector(0.0f, 0.0f, 0.0f);
+            *mass = 30.0f;
         common:
-            p3->Zero();
+            rot_response->Zero();
             *f2 = -1.0f;
             return true;
         case ACTOR_DOOR:
@@ -2728,10 +2677,10 @@ bool C_car::Actor_Col_Info(const void *context, const S_vector &v1, const S_vect
         return false;
     }
 fixed:
-    *p1 = S_vector(0.0f, 0.0f, 0.0f);
-    *p2 = S_vector(0.0f, 0.0f, 0.0f);
-    *f1 = 800000.0f;
-    p3->x = p3->y = p3->z = 0.0f;
+    *rel = S_vector(0.0f, 0.0f, 0.0f);
+    *point_vel = S_vector(0.0f, 0.0f, 0.0f);
+    *mass = 800000.0f;
+    rot_response->x = rot_response->y = rot_response->z = 0.0f;
     *f2 = -1.0f;
     b = true;
     return true;
@@ -2746,13 +2695,13 @@ void C_car::Call_Collision(const void *context, const void *other, const S_vecto
     C_car *car = (C_car *)context;
     const g_collision_header *coll = (const g_collision_header *)other;
     const g_collision_header *owned = NULL;
-    if (coll->flags & COLLHF_UNKNOWN_40)
+    if (coll->flags & COLLHF_DYNAMIC)
         owned = coll;
     C_actor *act = owned->owner;
     if (!act)
         return;
     float dot = 0.0f;
-    switch (act->type)
+    switch (act->GetType())
     {
     case ACTOR_PLAYER:
     case ACTOR_DON_OCAS:
@@ -2761,7 +2710,7 @@ void C_car::Call_Collision(const void *context, const void *other, const S_vecto
         act->Collision(car, v1, car->velocity, v3, f, owned->frame);
         break;
     case ACTOR_CAR:
-        if (car->police_watched && act_mission->game->shvestky.active || car->driven_by_player)
+        if (car->police_watched && act_mission->GetGame()->shvestky.active || car->driven_by_player)
         {
             dot = (car->velocity - ((C_car *)act)->velocity).Magnitude();
             dot = fabs(dot * cos(car->velocity.AngleTo(v3)));
@@ -2774,11 +2723,11 @@ void C_car::Call_Collision(const void *context, const void *other, const S_vecto
     default:
         act->Collision(car, v1, v2, v3, f, NULL);
     }
-    if (car->police_watched && act_mission->game->shvestky.active)
+    if (car->police_watched && act_mission->GetGame()->shvestky.active)
     {
         if (dot < 0.0001f)
-            dot = car->speed;
-        act_mission->game->shvestky.CarCollision(car, (uint *)other, dot);
+            dot = car->GetSpeed();
+        act_mission->GetGame()->shvestky.CarCollision(car, (uint *)other, dot);
     }
 }
 
@@ -2791,13 +2740,13 @@ void C_car::Call_Collision1(const void *context, const void *other, const S_vect
     C_car *car = (C_car *)context;
     const g_collision_header *coll = (const g_collision_header *)other;
     const g_collision_header *owned = NULL;
-    if (coll->flags & COLLHF_UNKNOWN_40)
+    if (coll->flags & COLLHF_DYNAMIC)
         owned = coll;
     C_actor *act = owned->owner;
     if (!act)
         return;
     S_vector vel;
-    switch (act->type)
+    switch (act->GetType())
     {
     case ACTOR_PLAYER:
     case ACTOR_DON_OCAS:
@@ -2805,9 +2754,9 @@ void C_car::Call_Collision1(const void *context, const void *other, const S_vect
     {
         S_vector n = -v2;
         n.Normalize();
-        if (car->speed < 2.0f)
+        if (car->GetSpeed() < 2.0f)
         {
-            if (!(fabs(car->unknown_c3c.x * v3.x + car->unknown_c3c.y * v3.y + car->unknown_c3c.z * v3.z) > 0.7f))
+            if (!(fabs(car->model_dir.x * v3.x + car->model_dir.y * v3.y + car->model_dir.z * v3.z) > 0.7f))
                 return;
         }
         act->Collision(car, v1, v2, n, car->GetMass(), owned->frame);
@@ -2831,22 +2780,22 @@ bool C_car::Actor_Filter(const void *context, const void *other, bool &b)
 {
     const g_collision_header *coll = (const g_collision_header *)other;
     const g_collision_header *owned = NULL;
-    if (coll->flags & COLLHF_UNKNOWN_40)
+    if (coll->flags & COLLHF_DYNAMIC)
         owned = coll;
     C_actor *act = owned->owner;
     if (act)
     {
-        int type = act->type;
+        int type = act->GetType();
         if (type == ACTOR_DOOR || type == ACTOR_RAILWAY || type == ACTOR_WAGON || type == ACTOR_AIRPLANE)
             return true;
         if (type == ACTOR_CAR)
         {
-            if ((uchar)(((C_car *)act)->vehicle_flags >> 28) & 1)
+            if ((bool)(((C_car *)act)->vehicle_flags & VEHF_LOCKED))
                 return true;
         }
         else if (type == ACTOR_PLAYER || type == ACTOR_ENTITY || type == ACTOR_DON_OCAS)
         {
-            if (((C_car *)context)->speed < 4.0f)
+            if (((C_car *)context)->GetSpeed() < 4.0f)
                 return true;
         }
     }
@@ -2856,17 +2805,16 @@ bool C_car::Actor_Filter(const void *context, const void *other, bool &b)
 // PS2 name: the car was hit (or hit something): debris and flashes where it was hard, the front and the back that took
 // it, damage to the people in it, the police told, the car's damage
 // FUNCTION: GAME 0x4259e0
-void C_car::Was_Collision(const void *context, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
-    const S_vector &v4, const void *p1, const void *p2, bool b)
+void C_car::Was_Collision(const void *context, const S_vector &impulse, const S_vector &v2, const S_vector &point,
+    float f, const S_vector &rel_vel, const void *other_actor, const void *other_coll, bool b)
 {
     C_car *car = (C_car *)context;
-    float power = v1.Magnitude() / car->GetMass();
-    const g_collision_header *coll = (const g_collision_header *)p2;
+    float power = impulse.Magnitude() / car->GetMass();
+    const g_collision_header *coll = (const g_collision_header *)other_coll;
     int material = 0;
     if (coll)
         material = coll->material;
-    if (p1 || C_Vehicle::v_materials[C_Vehicle::s_material_conv_tbl[material]].unknown_28 < 0)
-    {
+    if (other_actor || C_Vehicle::v_materials[C_Vehicle::s_material_conv_tbl[material]].body_particle < 0)
     {
         int count = 0;
         if (power > 6.0f)
@@ -2875,13 +2823,11 @@ void C_car::Was_Collision(const void *context, const S_vector &v1, const S_vecto
             if (count > 10)
                 count = 10;
         }
-        act_mission->game->debris.GenerateDebris(v3, count, 0.05f, 0.9f, 6.0f, NULL);
-    }
-    {
-        float len = v4.Magnitude();
+        act_mission->GetGame()->debris.GenerateDebris(point, count, 0.05f, 0.9f, 6.0f, NULL);
+        float len = rel_vel.Magnitude();
         S_FLASH_INIT fi;
         memset(&fi, 0, sizeof(fi));
-        fi.pos = &v3;
+        fi.pos = &point;
         fi.pos_spread = 0.2f;
         if (power > 5.0f)
         {
@@ -2896,97 +2842,92 @@ void C_car::Was_Collision(const void *context, const S_vector &v1, const S_vecto
             fi.speed_min = 6.0f;
             fi.time_max = 0.2f;
             fi.time_min = 0.085f;
-            act_mission->game->debris.GenerateFlash(&fi);
+            act_mission->GetGame()->debris.GenerateFlash(&fi);
         }
-        else if (!p1 && len > 2.0f)
+        else if (!other_actor && len > 2.0f)
         {
-            float t = len * 0.06666667f;
+            float t = len / 15.0f;
             if (t > 1.0f)
                 t = 1.0f;
             fi.count = (int)(7.0f * t);
             if (fi.count > 7)
                 fi.count = 7;
             S_vector w;
-            w = -v4;
+            w = -rel_vel;
             w.Normalize();
             w = w + S_vector(0.0f, 0.5f, 0.0f);
             w.Normalize();
             fi.dir = &w;
             fi.dir_spread = 1.0f;
-            fi.drift = &v4;
+            fi.drift = &rel_vel;
             fi.speed_max = (fi.speed_min = 4.0f * t + 2.0f) + 3.0f;
             fi.time_min = (1.0f - t) * 0.1f + 0.085f;
             fi.time_max = fi.time_min + 0.075f;
-            act_mission->game->debris.GenerateFlash(&fi);
+            act_mission->GetGame()->debris.GenerateFlash(&fi);
         }
     }
-    }
-    float angle = v1.AngleTo(S_vector(0.0f, 1.0f, 0.0f));
+    float angle = impulse.AngleTo(S_vector(0.0f, 1.0f, 0.0f));
     if (angle > 0.78f && angle < 2.355f)
     {
-        angle = v1.AngleTo(car->unknown_c3c);
+        angle = impulse.AngleTo(car->model_dir);
         if (angle < 0.78f)
         {
-            if (!p1)
-                car->unknown_2215 = true;
-            car->unknown_2217 = true;
+            if (!other_actor)
+                car->hit_rear_static = true;
+            car->hit_rear = true;
         }
         else if (angle > 2.355f)
         {
-            if (!p1)
-                car->unknown_2214 = true;
-            car->unknown_2216 = true;
+            if (!other_actor)
+                car->hit_front_static = true;
+            car->hit_front = true;
         }
     }
-    float dmg = (p1 ? power - 4.0f : power - 8.3f) * 3.71f;
+    float dmg = (other_actor ? power - 4.0f : power - 8.3f) * 3.71f;
     float k = 1.0f;
-    if (v1.AngleTo(car->up) > 2.7f && !p1)
+    if (impulse.AngleTo(car->model_up) > 2.7f && !other_actor)
     {
         k = 2.0f;
-        if (!car->unknown_98)
+        if (!car->has_roof)
             dmg = fabs(dmg);
     }
     if (dmg > 0.0f)
     {
         int i = car->seats.size();
-        if (i)
+        while (i--)
         {
-            do
+            if (car->GetOwner(i))
             {
-                i--;
-                if (car->GetOwner(i))
+                if (car->has_roof)
+                    car->v_seats[i].damage += dmg;
+                else
                 {
-                    if (car->unknown_98)
-                        car->v_seats[i].damage += dmg;
-                    else
-                    {
-                        if (k > 1.0f)
-                            dmg = car->GetOwner(i)->properties[1] + 1.0f;
-                        car->v_seats[i].damage += dmg;
-                    }
+                    if (k > 1.0f)
+                        dmg = car->GetOwner(i)->properties[HUMAN_PROPERTY_ENERGY] + 1.0f;
+                    car->v_seats[i].damage += dmg;
                 }
-            } while (i);
+            }
         }
     }
-    if (car->police_watched && act_mission->game->shvestky.active)
+    if (car->police_watched && act_mission->GetGame()->shvestky.active)
     {
-        float m = v4.Magnitude();
-        m = fabs(m * cos(v4.AngleTo(v1)));
-        act_mission->game->shvestky.CarCollision(car, (uint *)p2, m);
+        float m = rel_vel.Magnitude();
+        m = fabs(m * cos(rel_vel.AngleTo(impulse)));
+        act_mission->GetGame()->shvestky.CarCollision(car, (uint *)other_coll, m);
     }
     float impact = car->GetMass() * power;
-    car->unknown_216c = 0;
-    if (impact > car->unknown_20b4.y)
+    car->collision_timer = 0;
+    if (impact > car->car_energy_params.y)
     {
-        car->unknown_20c4 = car->unknown_20c4 -
-            (impact - (car->unknown_20c0 * 0.01f) * impact) / car->unknown_20b4.x * car->unknown_20b4.z;
-        if (car->unknown_20c4 < 0.0f)
-            car->unknown_20c4 = 0.0f;
-        car->unknown_20c8 = true;
+        car->car_energy = car->car_energy -
+            (impact - (car->car_absorb_pct * 0.01f) * impact) / car->car_energy_params.x * car->car_energy_params.z;
+        if (car->car_energy < 0.0f)
+            car->car_energy = 0.0f;
+        car->car_energy_taken = true;
     }
-    if (p1)
-        car->unknown_20cc = (C_actor *)p1;
-    car->unknown_f8 &= ~1;
+    if (other_actor)
+        car->collision_actor = (C_actor *)other_actor;
+    car->damage_flags &= ~1;
 }
 
 // PS2 name: a part of the car hit, scratched
@@ -3003,10 +2944,10 @@ void C_car::Vehicle_Repair(const void *context)
 {
     C_car *car = (C_car *)context;
     act_mission->GetGame()->ScratchDeleteFromCar(car);
-    act_mission->GetGame()->ClearFrameFromFireHole(car->frame);
+    act_mission->GetGame()->ClearFrameFromFireHole(car->GetFrame());
 }
 
-// PS2 name: the sound is the default when none is given
+// PS2 name: the sound is the default when none is given (two calls: a `?:` or a default for name changes the code)
 // FUNCTION: GAME 0x4262f0
 void C_car::Break_Glass(const void *context, int i, const S_vector &pos, const char *name)
 {
@@ -3024,23 +2965,27 @@ void C_car::Wake_Up(const void *context)
     ((C_car *)context)->SetActState(ACTSTATE_ACTIVE);
 }
 
-// The body's line test: what the car does with the surface it touched, and whether the touch counts (the actor of the
-// surface or NULL). A crash object breaks into pieces, the death material fails the player, the water drowns the car's
-// sound, the Maslovka makes a bounce, and a tyre rolling over an irenka's spikes bursts
+// The body's line test: what the car does with the surface it touched, and the collision that counts (NULL for none). A
+// crash object breaks into pieces, the death material and the water put the car in the water (the player's car fails
+// the game, the water's also splashes, sounds and kills the people in it), on the Maslovka's material the car is
+// pushed off the surface, a tyre rolling over an irenka's spikes bursts, and a control signal is destroyed by a car
+// driving fast enough
 // FUNCTION: GAME 0x426340
-const void *C_car::Collision_Filter_Body(const void *context, const void *other, const S_vector &v1, const S_vector &v2)
+const void *C_car::Collision_Filter_Body(const void *context, const void *other, const S_vector &point,
+    const S_vector &normal)
 {
     C_car *car = (C_car *)context;
-    int material = ((g_collision_header *)other)->material;
+    const g_collision_header *hdr = (const g_collision_header *)other;
+    int material = hdr->material;
     if (material == MAT_CRASH)
     {
-        if (car->GetSpeed() > 0.1f && (((g_collision_header *)other)->flags & (COLLHF_UNKNOWN_40 | COLLHF_UNKNOWN_80)))
+        if (car->GetSpeed() > 0.1f && (hdr->flags & (COLLHF_DYNAMIC | COLLHF_NONFACE)))
         {
             S_vector dir = -car->velocity;
             dir.Normalize();
-            S_vector pos = v1 + dir * 3.0f;
+            S_vector pos = point + dir * 3.0f;
             S_vector vel = car->velocity;
-            CreateCrashModel(((g_collision_header *)other)->frame, pos, vel, 2.0f);
+            CreateCrashModel(hdr->frame, pos, vel, 2.0f);
             return NULL;
         }
         return other;
@@ -3048,9 +2993,9 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
     if (material == MAT_DEATH)
     {
         car->in_water = true;
-        if ((uint)car->GetOwner(0) > 100 && car->GetOwner(0)->type == ACTOR_PLAYER && !car->net_direct)
+        if ((uint)car->GetOwner(0) > 100 && car->GetOwner(0)->GetType() == ACTOR_PLAYER && !car->net_direct)
         {
-            C_game *game = act_mission->game;
+            C_game *game = act_mission->GetGame();
             game->game_failed = true;
             game->WFall_Player();
         }
@@ -3061,33 +3006,32 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
         if (!car->in_water)
         {
             car->in_water = true;
-            if (act_mission->options.particles >= OPTION_MEDIUM)
-                act_mission->GetEffects()->CreateParticle(0x25, car->GetWorldPos(), S_vector(0.0f, 0.0f, 1.0f), 0,
-                    NULL);
-            if ((uint)car->GetOwner(0) > 100 && car->GetOwner(0)->type == ACTOR_PLAYER && !car->net_direct)
+            if (act_mission->GetOptions().particles >= OPTION_MEDIUM)
+                act_mission->GetEffects()->CreateParticle(PARTICLE_WATER_SPLASH, car->GetWorldPos(),
+                    S_vector(0.0f, 0.0f, 1.0f), 0, NULL);
+            if ((uint)car->GetOwner(0) > 100 && car->GetOwner(0)->GetType() == ACTOR_PLAYER && !car->net_direct)
             {
-                C_game *game = act_mission->game;
+                C_game *game = act_mission->GetGame();
                 game->game_failed = true;
                 game->WFall_Player();
             }
-            if (act_mission->options.game_sounds >= OPTION_MEDIUM)
+            if (act_mission->GetOptions().game_sounds >= OPTION_MEDIUM)
             {
-                S_vector d = act_mission->scene->GetActiveCamera()->GetWorldPos() - v1;
+                S_vector d = act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - point;
                 if (d.Square() < 900.0f)
                 {
                     I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
                     if (sound)
                     {
-                        sound->SetPos(v1);
-                        sound_table.ConstructSound(sound, 0xec);
+                        sound->SetPos(point);
+                        sound_table.ConstructSound(sound, SOUND_WATER_SPLASH);
                         sound->SetOn(true);
-                        act_mission->game->Play3DSound(sound);
+                        act_mission->GetGame()->Play3DSound(sound);
                     }
                 }
             }
-            for (int i = car->seats.size(); i; )
+            for (int i = car->seats.size(); i--; )
             {
-                i--;
                 if (!car->traffic_car && car->GetOwner(i))
                     car->v_seats[i].damage = car->GetOwner(i)->properties[HUMAN_PROPERTY_ENERGY] + 1.0f;
             }
@@ -3096,10 +3040,10 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
     }
     if (material == MAT_MASLOVKA)
     {
-        if (!car->unknown_20f2)
+        if (!car->maslovka_handled)
         {
-            float depth = car->world_pos.Dot(v2) - v1.Dot(v2);
-            S_vector dir = v2;
+            float depth = car->world_pos.Dot(normal) - point.Dot(normal);
+            S_vector dir = normal;
             dir.y = 0.0f;
             dir.Normalize();
             float f = (-cos(dir.AngleTo(car->velocity))) * car->speed;
@@ -3108,42 +3052,41 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
                 f -= depth * 6.0f;
                 if (f > 0.0f)
                 {
-                    dir *= f * car->mass;
+                    dir *= f * car->GetMass();
                     car->ExternalImpuls(dir, car->world_pos, 0, S_vector(1.0f, 1.0f, 1.0f));
-                    car->unknown_20f2 = true;
+                    car->maslovka_handled = true;
                     return NULL;
                 }
             }
             else
             {
-                dir *= car->mass * (f + 0.5f);
+                dir *= car->GetMass() * (f + 0.5f);
                 car->ExternalImpuls(dir, car->world_pos, 0, S_vector(1.0f, 1.0f, 1.0f));
-                if (car->unknown_221b)
+                if (car->collided)
                 {
-                    S_vector p = v2 * -depth;
-                    car->frame->SetPos(car->frame->GetPos() + p);
-                    car->frame->Update();
+                    S_vector p = normal * -depth;
+                    car->GetFrame()->SetPos(car->GetFrame()->GetPos() + p);
+                    car->GetFrame()->Update();
                     car->UpdateImportantVariables();
-                    car->unknown_20f2 = true;
+                    car->maslovka_handled = true;
                     return NULL;
                 }
             }
         }
-        car->unknown_20f2 = true;
+        car->maslovka_handled = true;
         return NULL;
     }
-    if ((((g_collision_header *)other)->flags & COLLHF_UNKNOWN_40) && ((g_collision_header *)other)->owner)
+    if ((hdr->flags & COLLHF_DYNAMIC) && hdr->owner)
     {
         if (car->invisible)
             return NULL;
-        if (((g_collision_header *)other)->owner->type == ACTOR_IRENKA && car->num_wheels)
+        if (hdr->owner->GetType() == ACTOR_IRENKA && car->num_wheels)
         {
-            for (int i = car->num_wheels; i; )
+            for (int i = car->num_wheels; i--; )
             {
-                i--;
                 if (!(car->wheels[i]->flags & WHEELF_PUNCTURED) &&
-                    ((C_irenka *)((g_collision_header *)other)->owner)->ZapichameSi(car->wheels[i]->unknown_28,
-                        car->wheels[i]->unknown_28 - car->wheels[i]->unknown_4c))
+                    ((C_irenka *)hdr->owner)->ZapichameSi(car->wheels[i]->contact_pos,
+                        car->wheels[i]->contact_pos - car->wheels[i]->ground_velocity))
                 {
                     car->wheels[i]->flags |= WHEELF_PUNCTURED;
                     car->TyreBreakSnd(i);
@@ -3153,12 +3096,12 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
         }
         return other;
     }
-    if ((((g_collision_header *)other)->flags & COLLHF_CONTROL_SIGNAL) && !car->seats.empty() && car->speed > 6.0f)
+    if ((hdr->flags & COLLHF_CONTROL_SIGNAL) &&!car->seats.empty() && car->GetSpeed() > 6.0f)
     {
         S_vector dir = -car->velocity;
         dir.Normalize();
-        S_vector from = v1 + dir * 3.0f;
-        S_vector pos = v1;
+        S_vector from = point + dir * 3.0f;
+        S_vector pos = point;
         S_vector vel = car->velocity;
         act_mission->GetGame()->DestroyControlSignal((uint *)other, pos, from, vel, car->GetOwner(0));
         return NULL;
@@ -3193,8 +3136,8 @@ bool C_car::Prepare_DropOut_Wheel(const void *context, int wheel, const S_vector
     part.velocity = v;
     if (p)
         part.velocity += *p * (1.0f / part.weight);
-    part.rolling_friction = w->unknown_e0;
-    part.friction = w->unknown_d4;
+    part.rolling_friction = w->rolling_friction;
+    part.friction = w->grip_long_max;
     if (Drop_Out(car, w->frame, &part, DROPOUT_WHEEL, wheel))
     {
         w->flags |= WHEELF_DROPPED_OUT;
@@ -3249,7 +3192,7 @@ bool C_car::Prepare_DropOut(const void *context, int i, const S_vector &v, const
         box.velocity += *p * (1.0f / box.weight);
     if (Drop_Out(car, zone->frame, &box, kind, i))
     {
-        zone->flags |= 1;
+        zone->flags |= DEFZONEF_HIDDEN;
         zone->frame->SetOn(false);
         zone->frame->Update();
         return true;
@@ -3279,260 +3222,260 @@ bool C_car::Drop_Out(C_car *car, I3D_frame *frm, void *p, int i, int j)
             drop->hit_sound = DROPOUT_SOUND_LIGHT;
         else
             drop->hit_sound = DROPOUT_SOUND_HEAVY;
-        drop->material = MAT_UNKNOWN_14;
+        drop->material = MAT_SHEET_METAL;
         break;
     }
-    act_mission->game->AddTemporaryActor(drop);
+    act_mission->GetGame()->AddTemporaryActor(drop);
     if (car_dropouts && car_dropouts->recording)
     {
         drop->AddToCutscene();
         cutscene.SetActorRecord(drop, true);
         S_car_dropped_part item;
         item.actor = drop;
-        int number = i != DROPOUT_WHEEL ? car->unknown_4ccd20(0x18, j) : j;
-        item.part = (i & 0xff) | (number << 8);
+        int number = i != DROPOUT_WHEEL ? car->CodeZonePos(0x18, j) : j;
+        item.part = (i & 0xff) | (number << CAR_PART_INDEX_SHIFT);
         car_dropouts->items.push_back(item);
     }
     return true;
 }
 
-// The car's init into the save's struct: the settings by member, the tyres as their index in v_tyre where b is set,
-// the speed in km/h by the mass (PS2 name; returns nothing: the original leaves eax as the this pointer)
+// The car's init into the save's struct: the settings by member, the tyres as their index in v_tyre where tyre_indices
+// is set, the speed in km/h by the mass (PS2 name; returns nothing: the original leaves eax as the this pointer)
 // FUNCTION: GAME 0x4272f0
-void C_car::WriteSaveStruct(STCars *save, S_CARINIT *init, bool b)
+void C_car::WriteSaveStruct(STCars *save, S_CARINIT *init, bool tyre_indices)
 {
     int i;
 
-    save->unknown_7c8 = !(((uint)detail_flags >> 5) & 1);
-    save->unknown_0[0] = init->unknown_0[0];
-    save->unknown_0[1] = init->unknown_0[1];
-    save->unknown_0[2] = init->unknown_0[2];
-    save->unknown_c = init->unknown_c;
-    save->unknown_10 = init->unknown_10;
-    save->unknown_14 = init->unknown_14;
-    save->unknown_18 = init->unknown_18;
-    save->unknown_1c = init->unknown_1c;
-    save->unknown_20 = init->unknown_20;
-    save->unknown_24 = init->unknown_24;
-    save->unknown_28 = init->unknown_28;
-    save->unknown_2c = init->unknown_2c;
-    save->unknown_30 = init->unknown_30;
-    save->unknown_34 = init->unknown_34;
-    save->unknown_38 = init->unknown_38;
-    save->unknown_3c = init->unknown_3c;
-    save->unknown_40 = init->unknown_40;
-    save->unknown_44 = init->unknown_44;
-    save->unknown_48 = init->unknown_48;
-    save->unknown_4c = init->unknown_4c;
+    save->ai_car = !(detail_flags & VEHDETAIL_PLAYER);
+    save->mass = init->mass;
+    save->engine_power = init->engine_power;
+    save->power_pct = init->power_pct;
+    save->power_rotations = init->power_rotations;
+    save->max_rotations = init->max_rotations;
+    save->min_rotations = init->min_rotations;
+    save->moment_peak = init->moment_peak;
+    save->moment_at_idle = init->moment_at_idle;
+    save->moment_at_max = init->moment_at_max;
+    save->peak_start_rotations = init->peak_start_rotations;
+    save->peak_end_rotations = init->peak_end_rotations;
+    save->engine_braking = init->engine_braking;
+    save->engine_inertia = init->engine_inertia;
+    save->clutch_moment = init->clutch_moment;
+    save->clutch_disengage_time = init->clutch_disengage_time;
+    save->clutch_engage_time = init->clutch_engage_time;
+    save->clutch_slip_rotations = init->clutch_slip_rotations;
+    save->clutch_bite_rotations = init->clutch_bite_rotations;
+    save->clutch_full_rotations = init->clutch_full_rotations;
+    save->num_gears = init->num_gears;
     for (i = 11; i--; )
     {
-        save->gears[i].unknown_50 = (&init->unknown_50)[i];
-        save->gears[i].unknown_7c = (&init->unknown_7c)[i];
-        save->gears[i].unknown_a8 = (&init->unknown_a8)[i];
+        save->gears[i].gear_ratio = init->gear_ratios[i];
+        save->gears[i].upshift_rotations_pct = init->upshift_rotations_pct[i];
+        save->gears[i].downshift_rotations_pct = init->downshift_rotations_pct[i];
     }
-    save->unknown_d4 = init->unknown_d4;
-    save->unknown_d8 = init->unknown_d8;
-    save->unknown_dc = init->unknown_dc;
-    save->unknown_e0 = init->unknown_e0;
-    save->unknown_e4 = init->unknown_e4;
-    save->unknown_e8 = init->unknown_e8;
-    save->unknown_ec = init->unknown_ec;
-    save->unknown_f0 = init->unknown_f0;
-    save->unknown_f4 = init->unknown_f4;
-    save->unknown_f8 = init->unknown_f8;
-    save->unknown_fc = init->unknown_fc;
-    save->unknown_100 = init->unknown_100;
-    save->unknown_104 = init->unknown_104;
-    save->unknown_108 = init->unknown_108;
-    save->unknown_10c = init->unknown_10c;
-    save->unknown_110 = init->unknown_110;
-    save->unknown_114 = init->unknown_114;
-    save->unknown_11c = init->unknown_11c;
-    save->unknown_118 = init->unknown_118;
+    save->drag_coef = init->drag_coef;
+    save->drag_area = init->drag_area;
+    save->downforce_front_coef = init->downforce_front_coef;
+    save->downforce_front_area = init->downforce_front_area;
+    save->downforce_rear_coef = init->downforce_rear_coef;
+    save->downforce_rear_area = init->downforce_rear_area;
+    save->steer_max_slow = init->steer_max_slow;
+    save->steer_max_fast = init->steer_max_fast;
+    save->steer_diff_max = init->steer_diff_max;
+    save->steer_speed_slow = init->steer_speed_slow;
+    save->steer_back_speed_slow = init->steer_back_speed_slow;
+    save->steer_speed_fast = init->steer_speed_fast;
+    save->steer_back_speed_fast = init->steer_back_speed_fast;
+    save->center_of_mass_frac_x = init->center_of_mass_frac_x;
+    save->center_of_mass_frac_y = init->center_of_mass_frac_y;
+    save->center_of_mass_frac_z = init->center_of_mass_frac_z;
+    save->gravity = init->gravity;
+    save->fuel_consumption = init->fuel_consumption;
+    save->tank_size = init->tank_size;
     for (i = 10; i--; )
     {
-        save->wheels[i].unknown_120 = init->unknown_120[i];
-        save->wheels[i].unknown_148 = init->unknown_148[i];
-        save->wheels[i].unknown_170 = init->unknown_170[i];
-        save->wheels[i].unknown_198 = init->unknown_198[i];
-        if (b)
+        save->wheels[i].spring_stiffness = init->spring_stiffness[i];
+        save->wheels[i].spring_length = init->spring_length[i];
+        save->wheels[i].damping_extend = init->damping_extend[i];
+        save->wheels[i].damping_compress = init->damping_compress[i];
+        if (tyre_indices)
         {
             int k;
             for (k = v_tyre.size(); k--;)
-                if (init->unknown_1c0[i] == v_tyre[k].id)
+                if (init->tyre_id[i] == v_tyre[k].id)
                     break;
             if (k < 0)
                 k = 0;
-            save->wheels[i].unknown_1c0 = k;
+            save->wheels[i].tyre_id = k;
         }
         else
-            save->wheels[i].unknown_1c0 = init->unknown_1c0[i];
-        save->wheels[i].unknown_1e8 = init->unknown_1e8[i];
-        save->wheels[i].unknown_210 = init->unknown_210[i];
-        save->wheels[i].unknown_238 = init->unknown_238[i];
-        save->wheels[i].unknown_260 = init->unknown_260[i];
-        save->wheels[i].unknown_288 = init->unknown_288[i];
-        save->wheels[i].unknown_2b0 = init->unknown_2b0[i];
-        save->wheels[i].unknown_2d8 = init->unknown_2d8[i];
-        save->wheels[i].unknown_300 = init->unknown_300[i];
-        save->wheels[i].unknown_328 = init->unknown_328[i];
-        save->wheels[i].unknown_350 = init->unknown_350[i];
-        save->wheels[i].unknown_378 = init->unknown_378[i];
-        save->wheels[i].unknown_3a0 = init->unknown_3a0[i];
-        save->wheels[i].unknown_3c8 = init->unknown_3c8[i];
-        save->wheels[i].unknown_3f0 = init->unknown_3f0[i];
-        save->wheels[i].unknown_418 = init->unknown_418[i];
-        save->wheels[i].unknown_440 = init->unknown_440[i];
-        save->wheels[i].unknown_468 = init->unknown_468[i];
-        save->wheels[i].unknown_490 = init->unknown_490[i];
-        save->wheels[i].unknown_4b8 = init->unknown_4b8[i];
-        save->wheels[i].unknown_4e0 = init->unknown_4e0[i];
-        save->wheels[i].unknown_4ea = init->unknown_4ea[i];
-        save->wheels[i].unknown_4f4 = init->unknown_4f4[i];
-        save->wheels[i].unknown_500 = init->unknown_500[i];
-        save->wheels[i].unknown_528 = init->unknown_528[i];
-        save->wheels[i].unknown_550 = init->unknown_550[i];
-        save->wheels[i].unknown_578 = init->unknown_578[i];
-        save->wheels[i].unknown_5a0 = init->unknown_5a0[i];
+            save->wheels[i].tyre_id = init->tyre_id[i];
+        save->wheels[i].grip_max = init->grip_max[i];
+        save->wheels[i].slip_angle = init->slip_angle[i];
+        save->wheels[i].skid_factor = init->skid_factor[i];
+        save->wheels[i].spin_speed = init->spin_speed[i];
+        save->wheels[i].grip_long_min = init->grip_long_min[i];
+        save->wheels[i].grip_long_max = init->grip_long_max[i];
+        save->wheels[i].grip_lat_min = init->grip_lat_min[i];
+        save->wheels[i].grip_lat_max = init->grip_lat_max[i];
+        save->wheels[i].rolling_friction = init->rolling_friction[i];
+        save->wheels[i].flat_grip_max = init->flat_grip_max[i];
+        save->wheels[i].flat_slip_angle = init->flat_slip_angle[i];
+        save->wheels[i].flat_skid_factor = init->flat_skid_factor[i];
+        save->wheels[i].flat_spin_speed = init->flat_spin_speed[i];
+        save->wheels[i].flat_grip_long_min = init->flat_grip_long_min[i];
+        save->wheels[i].flat_grip_long_max = init->flat_grip_long_max[i];
+        save->wheels[i].flat_grip_lat_min = init->flat_grip_lat_min[i];
+        save->wheels[i].flat_grip_lat_max = init->flat_grip_lat_max[i];
+        save->wheels[i].flat_rolling_friction = init->flat_rolling_friction[i];
+        save->wheels[i].steer_pct = init->steer_pct[i];
+        save->wheels[i].axle_drive = init->axle_drive[i];
+        save->wheels[i].axle_steered = init->axle_steered[i];
+        save->wheels[i].axle_handbrake = init->axle_handbrake[i];
+        save->wheels[i].brake_pct_left = init->brake_pct_left[i];
+        save->wheels[i].brake_pct_right = init->brake_pct_right[i];
+        save->wheels[i].skid_angle = init->skid_angle[i];
+        save->wheels[i].skid_snd_angle_min = init->skid_snd_angle_min[i];
+        save->wheels[i].skid_snd_angle_max = init->skid_snd_angle_max[i];
     }
-    save->unknown_5c6 = init->unknown_5c8;
-    save->unknown_5ca = init->unknown_5cc;
-    save->unknown_5ce = init->unknown_5d0;
-    save->unknown_5d2 = init->unknown_5d4;
-    save->unknown_5d6 = init->unknown_5d8;
-    save->unknown_5da = init->unknown_5dc;
-    save->unknown_5de = init->unknown_5e0;
-    save->unknown_5e2 = init->unknown_5e4;
-    save->unknown_5e3 = init->unknown_5e8;
-    save->unknown_5e7 = init->unknown_5ec;
-    save->unknown_5eb = init->unknown_5f0;
-    save->unknown_5ef = init->unknown_5f4;
-    save->unknown_5f0 = init->unknown_5f5;
-    save->unknown_5f1 = init->unknown_5f6;
-    save->unknown_5f2 = init->unknown_5f8;
-    save->unknown_5f6 = init->unknown_5fc;
-    save->unknown_5f7 = init->unknown_600;
-    save->unknown_5fb = init->unknown_604;
-    save->unknown_5ff = init->unknown_608;
-    save->unknown_603 = init->unknown_60c;
+    save->inertia_y = init->inertia_y;
+    save->inertia_z = init->inertia_z;
+    save->inertia_x = init->inertia_x;
+    save->brake_force = init->brake_force;
+    save->brake_ramp_time = init->brake_ramp_time;
+    save->handbrake_force = init->handbrake_force;
+    save->handbrake_ramp_time = init->handbrake_ramp_time;
+    save->own_body_material = init->own_body_material;
+    save->body_friction = init->body_friction;
+    save->body_bounce = init->body_bounce;
+    save->traction_control_gear = init->traction_control_gear;
+    save->antilock = init->antilock;
+    save->stability_control = init->stability_control;
+    save->fixed_steering = init->fixed_steering;
+    save->strip_speed = init->strip_speed;
+    save->has_roof = init->has_roof;
+    save->exhaust_particle = init->exhaust_particle;
+    save->max_speed = init->max_speed;
+    save->exhaust_speed_min = init->exhaust_speed_min;
+    save->exhaust_speed_max = init->exhaust_speed_max;
     save->unknown_607 = init->unknown_610;
     save->unknown_60b = init->unknown_614;
     save->unknown_60f = init->unknown_618;
     save->unknown_613 = init->unknown_61c;
-    save->unknown_617 = init->unknown_620;
-    save->unknown_618 = init->unknown_624;
-    save->unknown_61c = init->unknown_628;
-    save->unknown_620 = init->unknown_62c;
-    save->unknown_624 = init->unknown_630;
-    save->unknown_628 = init->unknown_634;
-    save->unknown_62c = init->unknown_638;
-    save->unknown_630 = init->unknown_63c;
-    save->unknown_634 = init->unknown_640;
-    save->unknown_638 = init->unknown_644;
-    save->unknown_63c = init->unknown_648;
-    save->unknown_640 = init->unknown_64c;
-    save->unknown_644 = init->unknown_650;
-    save->unknown_648 = init->unknown_654;
-    save->unknown_64c = init->unknown_658;
-    save->unknown_650 = init->unknown_65c;
-    save->unknown_654 = init->unknown_660;
-    save->unknown_658 = init->unknown_664;
-    save->unknown_65c = init->unknown_668;
-    save->unknown_660 = init->unknown_66c;
-    save->unknown_664 = init->unknown_670;
-    save->unknown_668 = init->unknown_674;
-    save->unknown_66c = init->unknown_678;
-    save->unknown_670 = init->unknown_67c;
-    save->unknown_674 = init->unknown_680;
-    save->unknown_678 = init->unknown_684;
-    save->unknown_68c = init->unknown_688;
-    save->unknown_690 = init->unknown_68c;
-    save->unknown_694 = init->unknown_690;
-    save->unknown_698 = init->unknown_694;
-    save->unknown_69c = init->unknown_698;
-    save->unknown_6a0 = init->unknown_69c;
-    save->unknown_6a4 = init->unknown_6a0;
-    save->unknown_6a8 = init->unknown_6a4;
-    save->unknown_6ac = init->unknown_6a8;
-    save->unknown_6b0 = init->unknown_6ac;
-    save->unknown_6b4 = init->unknown_6b0;
-    save->unknown_6b8 = init->unknown_6b4;
-    save->unknown_6bc = init->unknown_6b8;
-    save->unknown_6c0 = init->unknown_6bc;
-    save->unknown_6c4 = init->unknown_6c0;
-    save->unknown_6c8 = init->unknown_6c4;
-    save->unknown_6cc = init->unknown_6c8;
-    save->unknown_6d0 = init->unknown_6cc;
-    save->unknown_6d4 = init->unknown_6d0;
-    save->unknown_6d8 = init->unknown_6d4;
-    save->unknown_6dc = init->unknown_6d8;
-    lstrcpy(save->unknown_6e0, init->unknown_6dc);
-    lstrcpy(save->unknown_6f0, init->unknown_6ec);
-    save->unknown_700 = init->unknown_6fc;
-    save->unknown_704 = init->unknown_700;
-    save->unknown_708 = init->unknown_704;
-    save->unknown_70c = init->unknown_708;
-    save->unknown_710 = init->unknown_70c;
-    save->unknown_714 = init->unknown_710;
-    save->unknown_718 = init->unknown_714;
-    save->unknown_71c = init->unknown_718;
-    save->unknown_720 = init->unknown_71c;
-    save->unknown_724 = init->unknown_720;
-    save->unknown_728 = init->unknown_724;
-    save->unknown_72c = init->unknown_728;
-    save->unknown_730 = init->unknown_72c;
-    save->unknown_734 = init->unknown_730;
-    save->unknown_738 = init->unknown_734;
-    save->unknown_73c = init->unknown_738;
-    save->unknown_740 = init->unknown_73c;
-    save->unknown_744 = init->unknown_740;
-    save->unknown_748 = init->unknown_744;
-    save->unknown_74c = init->unknown_748;
-    save->unknown_750 = init->unknown_74c;
-    save->unknown_754 = init->unknown_750;
-    save->unknown_758 = init->unknown_754;
-    save->unknown_75c = init->unknown_758;
-    save->unknown_760 = init->unknown_75c;
-    save->unknown_764 = init->unknown_760;
-    save->unknown_768 = init->unknown_764;
-    save->unknown_76c = init->unknown_768;
-    save->unknown_770 = init->unknown_76c;
-    save->unknown_774 = init->unknown_770;
-    save->unknown_778 = init->unknown_774;
-    save->unknown_77c = init->unknown_778;
-    save->unknown_780 = init->unknown_77c;
-    save->unknown_784 = init->unknown_780;
-    save->unknown_788 = init->unknown_784;
-    save->unknown_78c = init->unknown_788;
-    save->unknown_790 = init->unknown_78c;
-    save->unknown_794 = init->unknown_790;
-    save->unknown_798 = init->unknown_794;
-    save->unknown_79c = init->unknown_798;
-    save->unknown_7a0 = init->unknown_79c;
-    save->unknown_7a4 = init->unknown_7a0;
-    save->unknown_7a8 = init->unknown_7a4;
-    save->unknown_7ac = init->unknown_7a8;
-    save->unknown_7b0 = init->unknown_7ac;
-    save->unknown_7b4 = init->unknown_7b0;
-    save->unknown_7b8 = init->unknown_7b4;
-    save->unknown_7bc = init->unknown_7b8;
-    save->unknown_7c0 = init->unknown_7bc;
-    save->unknown_7c4 = init->unknown_7c0;
-    lstrcpy(save->names_a[0], init->unknown_7c4[0]);
-    lstrcpy(save->names_a[1], init->unknown_7c4[1]);
-    lstrcpy(save->names_a[2], init->unknown_7c4[2]);
-    lstrcpy(save->snd_a.name_0, init->unknown_8e4);
-    lstrcpy(save->snd_a.name_1, init->unknown_8f4);
-    lstrcpy(save->snd_a.names[0], init->unknown_904[0]);
-    lstrcpy(save->snd_a.names[1], init->unknown_904[1]);
-    lstrcpy(save->snd_a.names[2], init->unknown_904[2]);
-    lstrcpy(save->snd_a.names[3], init->unknown_904[3]);
-    lstrcpy(save->snd_a.names[4], init->unknown_904[4]);
-    lstrcpy(save->snd_a.names[5], init->unknown_904[5]);
-    lstrcpy(save->snd_a.names[6], init->unknown_904[6]);
-    lstrcpy(save->snd_a.names[7], init->unknown_904[7]);
-    lstrcpy(save->snd_a.names[8], init->unknown_904[8]);
-    lstrcpy(save->snd_a.names[9], init->unknown_904[9]);
+    save->own_bumps = init->own_bumps;
+    save->bump_flat_max = init->bump_flat_max;
+    save->bump_flat_min = init->bump_flat_min;
+    save->bump_len_max = init->bump_len_max;
+    save->bump_len_min = init->bump_len_min;
+    save->bump_height_max = init->bump_height_max;
+    save->motor_full_speed = init->motor_full_speed;
+    save->motor_min_speed = init->motor_min_speed;
+    save->motor_max_energy = init->motor_max_energy;
+    save->motor_absorb_pct = init->motor_absorb_pct;
+    save->motor_min_power_factor = init->motor_min_power_factor;
+    save->smoke_energy = init->smoke_energy;
+    save->heavy_smoke_energy = init->heavy_smoke_energy;
+    save->smoke_max_speed = init->smoke_max_speed;
+    save->smoke_particle = init->smoke_particle;
+    save->heavy_smoke_particle = init->heavy_smoke_particle;
+    save->gearbox_full_speed = init->gearbox_full_speed;
+    save->gearbox_min_speed = init->gearbox_min_speed;
+    save->gearbox_max_energy = init->gearbox_max_energy;
+    save->gearbox_absorb_pct = init->gearbox_absorb_pct;
+    save->wheel_full_speed = init->wheel_full_speed;
+    save->wheel_min_speed = init->wheel_min_speed;
+    save->wheel_max_energy = init->wheel_max_energy;
+    save->wheel_absorb_pct = init->wheel_absorb_pct;
+    save->wheel_bend_angle_max = init->wheel_bend_angle_max;
+    save->wheel_bend_energy = init->wheel_bend_energy;
+    save->body_full_speed = init->body_full_speed;
+    save->body_min_speed = init->body_min_speed;
+    save->body_absorb_pct = init->body_absorb_pct;
+    save->body_max_deform_x = init->body_max_deform_x;
+    save->body_max_deform_y = init->body_max_deform_y;
+    save->body_max_deform_z = init->body_max_deform_z;
+    save->bumper_full_speed = init->bumper_full_speed;
+    save->bumper_min_speed = init->bumper_min_speed;
+    save->bumper_max_energy = init->bumper_max_energy;
+    save->bumper_absorb_pct = init->bumper_absorb_pct;
+    save->bumper_max_deform_x = init->bumper_max_deform_x;
+    save->bumper_max_deform_y = init->bumper_max_deform_y;
+    save->bumper_max_deform_z = init->bumper_max_deform_z;
+    save->glass_full_speed = init->glass_full_speed;
+    save->glass_min_speed = init->glass_min_speed;
+    save->glass_max_energy = init->glass_max_energy;
+    save->glass_absorb_pct = init->glass_absorb_pct;
+    save->glass_max_deform_x = init->glass_max_deform_x;
+    save->glass_max_deform_y = init->glass_max_deform_y;
+    save->glass_max_deform_z = init->glass_max_deform_z;
+    save->glass_break_energy = init->glass_break_energy;
+    lstrcpy(save->glass_texture, init->glass_texture);
+    lstrcpy(save->glass_alpha_texture, init->glass_alpha_texture);
+    save->light_full_speed = init->light_full_speed;
+    save->light_min_speed = init->light_min_speed;
+    save->light_max_energy = init->light_max_energy;
+    save->light_break_energy = init->light_break_energy;
+    save->light_absorb_pct = init->light_absorb_pct;
+    save->light_max_deform_x = init->light_max_deform_x;
+    save->light_max_deform_y = init->light_max_deform_y;
+    save->light_max_deform_z = init->light_max_deform_z;
+    save->spz_full_speed = init->spz_full_speed;
+    save->spz_min_speed = init->spz_min_speed;
+    save->spz_max_energy = init->spz_max_energy;
+    save->spz_absorb_pct = init->spz_absorb_pct;
+    save->spz_max_deform_x = init->spz_max_deform_x;
+    save->spz_max_deform_y = init->spz_max_deform_y;
+    save->spz_max_deform_z = init->spz_max_deform_z;
+    save->mirror_full_speed = init->mirror_full_speed;
+    save->mirror_min_speed = init->mirror_min_speed;
+    save->mirror_max_energy = init->mirror_max_energy;
+    save->mirror_absorb_pct = init->mirror_absorb_pct;
+    save->mirror_max_deform_x = init->mirror_max_deform_x;
+    save->mirror_max_deform_y = init->mirror_max_deform_y;
+    save->mirror_max_deform_z = init->mirror_max_deform_z;
+    save->wing_full_speed = init->wing_full_speed;
+    save->wing_min_speed = init->wing_min_speed;
+    save->wing_max_energy = init->wing_max_energy;
+    save->wing_absorb_pct = init->wing_absorb_pct;
+    save->wing_max_deform_x = init->wing_max_deform_x;
+    save->wing_max_deform_y = init->wing_max_deform_y;
+    save->wing_max_deform_z = init->wing_max_deform_z;
+    save->door_full_speed = init->door_full_speed;
+    save->door_min_speed = init->door_min_speed;
+    save->door_max_energy = init->door_max_energy;
+    save->door_absorb_pct = init->door_absorb_pct;
+    save->door_max_deform_x = init->door_max_deform_x;
+    save->door_max_deform_y = init->door_max_deform_y;
+    save->door_max_deform_z = init->door_max_deform_z;
+    save->roof_full_speed = init->roof_full_speed;
+    save->roof_min_speed = init->roof_min_speed;
+    save->roof_max_energy = init->roof_max_energy;
+    save->roof_absorb_pct = init->roof_absorb_pct;
+    save->roof_max_deform_x = init->roof_max_deform_x;
+    save->roof_max_deform_y = init->roof_max_deform_y;
+    save->roof_max_deform_z = init->roof_max_deform_z;
+    save->skid_spin_speed = init->skid_spin_speed;
+    save->skid_spin_range = init->skid_spin_range;
+    save->skid_volume_rate = init->skid_volume_rate;
+    save->load_moment_min_pct = init->load_moment_min_pct;
+    save->load_moment_max_pct = init->load_moment_max_pct;
+    save->load_rise_rate = init->load_rise_rate;
+    save->load_fall_rate = init->load_fall_rate;
+    lstrcpy(save->engine_switch_names_a[0], init->engine_switch_names_a[0]);
+    lstrcpy(save->engine_switch_names_a[1], init->engine_switch_names_a[1]);
+    lstrcpy(save->engine_switch_names_a[2], init->engine_switch_names_a[2]);
+    lstrcpy(save->snd_a.idle_name, init->idle_name_a);
+    lstrcpy(save->snd_a.environment_name, init->environment_name_a);
+    lstrcpy(save->snd_a.sound_names[0], init->sound_names_a[0]);
+    lstrcpy(save->snd_a.sound_names[1], init->sound_names_a[1]);
+    lstrcpy(save->snd_a.sound_names[2], init->sound_names_a[2]);
+    lstrcpy(save->snd_a.sound_names[3], init->sound_names_a[3]);
+    lstrcpy(save->snd_a.sound_names[4], init->sound_names_a[4]);
+    lstrcpy(save->snd_a.sound_names[5], init->sound_names_a[5]);
+    lstrcpy(save->snd_a.sound_names[6], init->sound_names_a[6]);
+    lstrcpy(save->snd_a.sound_names[7], init->sound_names_a[7]);
+    lstrcpy(save->snd_a.sound_names[8], init->sound_names_a[8]);
+    lstrcpy(save->snd_a.sound_names[9], init->sound_names_a[9]);
     for (i = 5; i--; )
     {
         lstrcpy(save->snd_a.set0[i].name, init->curve_names_a[0][i]);
@@ -3571,42 +3514,42 @@ void C_car::WriteSaveStruct(STCars *save, S_CARINIT *init, bool b)
         save->snd_a.set2[i].vol_min = init->curves_a2.vol_min[i];
         save->snd_a.set2[i].vol_max = init->curves_a2.vol_max[i];
     }
-    save->snd_a.f_0[0] = init->unknown_c34;
-    save->snd_a.f_0[1] = init->unknown_c38;
-    save->snd_a.f_1[0] = init->unknown_c3c;
-    save->snd_a.f_1[1] = init->unknown_c40;
-    save->snd_a.f_1[2] = init->unknown_c44;
-    save->snd_a.f_1[3] = init->unknown_c48;
-    save->snd_a.f_1[4] = init->unknown_c4c;
+    save->snd_a.idle_rotations_max_pct = init->idle_rotations_max_pct_a;
+    save->snd_a.idle_volume = init->idle_volume_a;
+    save->snd_a.environment_pitch_min = init->environment_pitch_min_a;
+    save->snd_a.environment_pitch_max = init->environment_pitch_max_a;
+    save->snd_a.environment_speed_min_pct = init->environment_speed_min_pct_a;
+    save->snd_a.environment_speed_full_pct = init->environment_speed_full_pct_a;
+    save->snd_a.environment_volume = init->environment_volume_a;
     for (i = 4; i--; )
     {
-        lstrcpy(save->snd_a.recs[i].name_1, init->unknown_9a4[i]);
-        lstrcpy(save->snd_a.recs[i].name_2, init->unknown_9e4[i]);
-        save->snd_a.recs[i].f = init->unknown_c50[i];
-        save->snd_a.recs[i].flag = init->unknown_c60[i];
+        lstrcpy(save->snd_a.recs[i].crash_1_names, init->crash_1_names_a[i]);
+        lstrcpy(save->snd_a.recs[i].crash_2_names, init->crash_2_names_a[i]);
+        save->snd_a.recs[i].crash_speeds = init->crash_speeds_a[i];
+        save->snd_a.recs[i].crash_airborne = init->crash_airborne_a[i];
     }
-    lstrcpy(save->names_a2[0], init->unknown_a24[0]);
-    lstrcpy(save->names_a2[1], init->unknown_a24[1]);
-    lstrcpy(save->names_a2[2], init->unknown_c64[0]);
-    lstrcpy(save->names_a2[3], init->unknown_c64[1]);
-    lstrcpy(save->names_a2[4], init->unknown_c64[2]);
-    lstrcpy(save->names_a2[5], init->unknown_c94);
-    lstrcpy(save->snd_b.name_0, init->unknown_d94);
-    lstrcpy(save->snd_b.name_1, init->unknown_da4);
-    lstrcpy(save->snd_b.names[0], init->unknown_db4[0]);
-    lstrcpy(save->snd_b.names[1], init->unknown_db4[1]);
-    lstrcpy(save->snd_b.names[2], init->unknown_db4[2]);
-    lstrcpy(save->snd_b.names[3], init->unknown_db4[3]);
-    lstrcpy(save->snd_b.names[4], init->unknown_db4[4]);
-    lstrcpy(save->snd_b.names[5], init->unknown_db4[5]);
-    lstrcpy(save->snd_b.names[6], init->unknown_db4[6]);
-    lstrcpy(save->snd_b.names[7], init->unknown_db4[7]);
-    lstrcpy(save->snd_b.names[8], init->unknown_db4[8]);
-    lstrcpy(save->snd_b.names[9], init->unknown_db4[9]);
-    save->unknown_ca3 = init->unknown_ef4;
-    save->unknown_ca7 = init->unknown_ef8;
-    save->unknown_cab = init->unknown_efc;
-    save->unknown_caf = init->unknown_f00;
+    lstrcpy(save->door_names_a[0], init->door_names_a[0]);
+    lstrcpy(save->door_names_a[1], init->door_names_a[1]);
+    lstrcpy(save->engine_switch_names_b[0], init->engine_switch_names_b[0]);
+    lstrcpy(save->engine_switch_names_b[1], init->engine_switch_names_b[1]);
+    lstrcpy(save->engine_switch_names_b[2], init->engine_switch_names_b[2]);
+    lstrcpy(save->engine_ai_name_b, init->engine_ai_name_b);
+    lstrcpy(save->snd_b.idle_name, init->idle_name_b);
+    lstrcpy(save->snd_b.environment_name, init->environment_name_b);
+    lstrcpy(save->snd_b.sound_names[0], init->sound_names_b[0]);
+    lstrcpy(save->snd_b.sound_names[1], init->sound_names_b[1]);
+    lstrcpy(save->snd_b.sound_names[2], init->sound_names_b[2]);
+    lstrcpy(save->snd_b.sound_names[3], init->sound_names_b[3]);
+    lstrcpy(save->snd_b.sound_names[4], init->sound_names_b[4]);
+    lstrcpy(save->snd_b.sound_names[5], init->sound_names_b[5]);
+    lstrcpy(save->snd_b.sound_names[6], init->sound_names_b[6]);
+    lstrcpy(save->snd_b.sound_names[7], init->sound_names_b[7]);
+    lstrcpy(save->snd_b.sound_names[8], init->sound_names_b[8]);
+    lstrcpy(save->snd_b.sound_names[9], init->sound_names_b[9]);
+    save->engine_ai_pitch_min_b = init->engine_ai_pitch_min_b;
+    save->engine_ai_pitch_max_b = init->engine_ai_pitch_max_b;
+    save->engine_ai_rotations_full_pct_b = init->engine_ai_rotations_full_pct_b;
+    save->engine_ai_volume_b = init->engine_ai_volume_b;
     for (i = 5; i--; )
     {
         lstrcpy(save->snd_b.set0[i].name, init->curve_names_b[0][i]);
@@ -3645,260 +3588,260 @@ void C_car::WriteSaveStruct(STCars *save, S_CARINIT *init, bool b)
         save->snd_b.set2[i].vol_min = init->curves_b2.vol_min[i];
         save->snd_b.set2[i].vol_max = init->curves_b2.vol_max[i];
     }
-    save->snd_b.f_0[0] = init->unknown_10f4;
-    save->snd_b.f_0[1] = init->unknown_10f8;
-    save->snd_b.f_1[0] = init->unknown_10fc;
-    save->snd_b.f_1[1] = init->unknown_1100;
-    save->snd_b.f_1[2] = init->unknown_1104;
-    save->snd_b.f_1[3] = init->unknown_1108;
-    save->snd_b.f_1[4] = init->unknown_110c;
+    save->snd_b.idle_rotations_max_pct = init->idle_rotations_max_pct_b;
+    save->snd_b.idle_volume = init->idle_volume_b;
+    save->snd_b.environment_pitch_min = init->environment_pitch_min_b;
+    save->snd_b.environment_pitch_max = init->environment_pitch_max_b;
+    save->snd_b.environment_speed_min_pct = init->environment_speed_min_pct_b;
+    save->snd_b.environment_speed_full_pct = init->environment_speed_full_pct_b;
+    save->snd_b.environment_volume = init->environment_volume_b;
     for (i = 4; i--; )
     {
-        lstrcpy(save->snd_b.recs[i].name_1, init->unknown_e54[i]);
-        lstrcpy(save->snd_b.recs[i].name_2, init->unknown_e94[i]);
-        save->snd_b.recs[i].f = init->unknown_1110[i];
-        save->snd_b.recs[i].flag = init->unknown_1120[i];
+        lstrcpy(save->snd_b.recs[i].crash_1_names, init->crash_1_names_b[i]);
+        lstrcpy(save->snd_b.recs[i].crash_2_names, init->crash_2_names_b[i]);
+        save->snd_b.recs[i].crash_speeds = init->crash_speeds_b[i];
+        save->snd_b.recs[i].crash_airborne = init->crash_airborne_b[i];
     }
-    lstrcpy(save->names_b[0], init->unknown_ed4[0]);
-    lstrcpy(save->names_b[1], init->unknown_ed4[1]);
-    save->unknown_684 = unknown_20b4.z;
-    save->unknown_67c = 3.6f / mass * unknown_20b4.x;
-    save->unknown_680 = 3.6f / mass * unknown_20b4.y;
-    save->unknown_688 = unknown_20c0;
+    lstrcpy(save->door_names_b[0], init->door_names_b[0]);
+    lstrcpy(save->door_names_b[1], init->door_names_b[1]);
+    save->car_max_energy = car_energy_params.z;
+    save->car_full_speed = 3.6f / mass * car_energy_params.x;
+    save->car_min_speed = 3.6f / mass * car_energy_params.y;
+    save->car_absorb_pct = car_absorb_pct;
 }
 
 // The save's struct into the car's init, the reverse (tyres by their id in v_tyre, 0 for an index out of range)
 // FUNCTION: GAME 0x428380
-void C_car::ReadSaveStruct(STCars *save, S_CARINIT *init, bool b)
+void C_car::ReadSaveStruct(STCars *save, S_CARINIT *init, bool tyre_indices)
 {
     int i;
 
-    init->unknown_0[0] = save->unknown_0[0];
-    init->unknown_0[1] = save->unknown_0[1];
-    init->unknown_0[2] = save->unknown_0[2];
-    init->unknown_c = save->unknown_c;
-    init->unknown_10 = save->unknown_10;
-    init->unknown_14 = save->unknown_14;
-    init->unknown_18 = save->unknown_18;
-    init->unknown_1c = save->unknown_1c;
-    init->unknown_20 = save->unknown_20;
-    init->unknown_24 = save->unknown_24;
-    init->unknown_28 = save->unknown_28;
-    init->unknown_2c = save->unknown_2c;
-    init->unknown_30 = save->unknown_30;
-    init->unknown_34 = save->unknown_34;
-    init->unknown_38 = save->unknown_38;
-    init->unknown_3c = save->unknown_3c;
-    init->unknown_40 = save->unknown_40;
-    init->unknown_44 = save->unknown_44;
-    init->unknown_48 = save->unknown_48;
-    init->unknown_4c = save->unknown_4c;
+    init->mass = save->mass;
+    init->engine_power = save->engine_power;
+    init->power_pct = save->power_pct;
+    init->power_rotations = save->power_rotations;
+    init->max_rotations = save->max_rotations;
+    init->min_rotations = save->min_rotations;
+    init->moment_peak = save->moment_peak;
+    init->moment_at_idle = save->moment_at_idle;
+    init->moment_at_max = save->moment_at_max;
+    init->peak_start_rotations = save->peak_start_rotations;
+    init->peak_end_rotations = save->peak_end_rotations;
+    init->engine_braking = save->engine_braking;
+    init->engine_inertia = save->engine_inertia;
+    init->clutch_moment = save->clutch_moment;
+    init->clutch_disengage_time = save->clutch_disengage_time;
+    init->clutch_engage_time = save->clutch_engage_time;
+    init->clutch_slip_rotations = save->clutch_slip_rotations;
+    init->clutch_bite_rotations = save->clutch_bite_rotations;
+    init->clutch_full_rotations = save->clutch_full_rotations;
+    init->num_gears = save->num_gears;
     for (i = 11; i--; )
     {
-        (&init->unknown_50)[i] = save->gears[i].unknown_50;
-        (&init->unknown_7c)[i] = save->gears[i].unknown_7c;
-        (&init->unknown_a8)[i] = save->gears[i].unknown_a8;
+        init->gear_ratios[i] = save->gears[i].gear_ratio;
+        init->upshift_rotations_pct[i] = save->gears[i].upshift_rotations_pct;
+        init->downshift_rotations_pct[i] = save->gears[i].downshift_rotations_pct;
     }
-    init->unknown_d4 = save->unknown_d4;
-    init->unknown_d8 = save->unknown_d8;
-    init->unknown_dc = save->unknown_dc;
-    init->unknown_e0 = save->unknown_e0;
-    init->unknown_e4 = save->unknown_e4;
-    init->unknown_e8 = save->unknown_e8;
-    init->unknown_ec = save->unknown_ec;
-    init->unknown_f0 = save->unknown_f0;
-    init->unknown_f4 = save->unknown_f4;
-    init->unknown_f8 = save->unknown_f8;
-    init->unknown_100 = save->unknown_100;
-    init->unknown_fc = save->unknown_fc;
-    init->unknown_104 = save->unknown_104;
-    init->unknown_108 = save->unknown_108;
-    init->unknown_10c = save->unknown_10c;
-    init->unknown_110 = save->unknown_110;
-    init->unknown_114 = save->unknown_114;
-    init->unknown_11c = save->unknown_11c;
-    init->unknown_118 = save->unknown_118;
+    init->drag_coef = save->drag_coef;
+    init->drag_area = save->drag_area;
+    init->downforce_front_coef = save->downforce_front_coef;
+    init->downforce_front_area = save->downforce_front_area;
+    init->downforce_rear_coef = save->downforce_rear_coef;
+    init->downforce_rear_area = save->downforce_rear_area;
+    init->steer_max_slow = save->steer_max_slow;
+    init->steer_max_fast = save->steer_max_fast;
+    init->steer_diff_max = save->steer_diff_max;
+    init->steer_speed_slow = save->steer_speed_slow;
+    init->steer_speed_fast = save->steer_speed_fast;
+    init->steer_back_speed_slow = save->steer_back_speed_slow;
+    init->steer_back_speed_fast = save->steer_back_speed_fast;
+    init->center_of_mass_frac_x = save->center_of_mass_frac_x;
+    init->center_of_mass_frac_y = save->center_of_mass_frac_y;
+    init->center_of_mass_frac_z = save->center_of_mass_frac_z;
+    init->gravity = save->gravity;
+    init->fuel_consumption = save->fuel_consumption;
+    init->tank_size = save->tank_size;
     for (i = 10; i--; )
     {
-        init->unknown_120[i] = save->wheels[i].unknown_120;
-        init->unknown_148[i] = save->wheels[i].unknown_148;
-        init->unknown_170[i] = save->wheels[i].unknown_170;
-        init->unknown_198[i] = save->wheels[i].unknown_198;
-        if (b)
+        init->spring_stiffness[i] = save->wheels[i].spring_stiffness;
+        init->spring_length[i] = save->wheels[i].spring_length;
+        init->damping_extend[i] = save->wheels[i].damping_extend;
+        init->damping_compress[i] = save->wheels[i].damping_compress;
+        if (tyre_indices)
         {
-            if (save->wheels[i].unknown_1c0 < v_tyre.size() && save->wheels[i].unknown_1c0 >= 0)
-                init->unknown_1c0[i] = v_tyre[save->wheels[i].unknown_1c0].id;
+            if (save->wheels[i].tyre_id < v_tyre.size() && save->wheels[i].tyre_id >= 0)
+                init->tyre_id[i] = v_tyre[save->wheels[i].tyre_id].id;
             else
-                init->unknown_1c0[i] = 0;
+                init->tyre_id[i] = 0;
         }
         else
-            init->unknown_1c0[i] = save->wheels[i].unknown_1c0;
-        init->unknown_1e8[i] = save->wheels[i].unknown_1e8;
-        init->unknown_210[i] = save->wheels[i].unknown_210;
-        init->unknown_238[i] = save->wheels[i].unknown_238;
-        init->unknown_260[i] = save->wheels[i].unknown_260;
-        init->unknown_288[i] = save->wheels[i].unknown_288;
-        init->unknown_2b0[i] = save->wheels[i].unknown_2b0;
-        init->unknown_2d8[i] = save->wheels[i].unknown_2d8;
-        init->unknown_300[i] = save->wheels[i].unknown_300;
-        init->unknown_328[i] = save->wheels[i].unknown_328;
-        init->unknown_350[i] = save->wheels[i].unknown_350;
-        init->unknown_378[i] = save->wheels[i].unknown_378;
-        init->unknown_3a0[i] = save->wheels[i].unknown_3a0;
-        init->unknown_3c8[i] = save->wheels[i].unknown_3c8;
-        init->unknown_3f0[i] = save->wheels[i].unknown_3f0;
-        init->unknown_418[i] = save->wheels[i].unknown_418;
-        init->unknown_440[i] = save->wheels[i].unknown_440;
-        init->unknown_468[i] = save->wheels[i].unknown_468;
-        init->unknown_490[i] = save->wheels[i].unknown_490;
-        init->unknown_4b8[i] = save->wheels[i].unknown_4b8;
-        init->unknown_4e0[i] = save->wheels[i].unknown_4e0;
-        init->unknown_4ea[i] = save->wheels[i].unknown_4ea;
-        init->unknown_4f4[i] = save->wheels[i].unknown_4f4;
-        init->unknown_500[i] = save->wheels[i].unknown_500;
-        init->unknown_528[i] = save->wheels[i].unknown_528;
-        init->unknown_550[i] = save->wheels[i].unknown_550;
-        init->unknown_578[i] = save->wheels[i].unknown_578;
-        init->unknown_5a0[i] = save->wheels[i].unknown_5a0;
+            init->tyre_id[i] = save->wheels[i].tyre_id;
+        init->grip_max[i] = save->wheels[i].grip_max;
+        init->slip_angle[i] = save->wheels[i].slip_angle;
+        init->skid_factor[i] = save->wheels[i].skid_factor;
+        init->spin_speed[i] = save->wheels[i].spin_speed;
+        init->grip_long_min[i] = save->wheels[i].grip_long_min;
+        init->grip_long_max[i] = save->wheels[i].grip_long_max;
+        init->grip_lat_min[i] = save->wheels[i].grip_lat_min;
+        init->grip_lat_max[i] = save->wheels[i].grip_lat_max;
+        init->rolling_friction[i] = save->wheels[i].rolling_friction;
+        init->flat_grip_max[i] = save->wheels[i].flat_grip_max;
+        init->flat_slip_angle[i] = save->wheels[i].flat_slip_angle;
+        init->flat_skid_factor[i] = save->wheels[i].flat_skid_factor;
+        init->flat_spin_speed[i] = save->wheels[i].flat_spin_speed;
+        init->flat_grip_long_min[i] = save->wheels[i].flat_grip_long_min;
+        init->flat_grip_long_max[i] = save->wheels[i].flat_grip_long_max;
+        init->flat_grip_lat_min[i] = save->wheels[i].flat_grip_lat_min;
+        init->flat_grip_lat_max[i] = save->wheels[i].flat_grip_lat_max;
+        init->flat_rolling_friction[i] = save->wheels[i].flat_rolling_friction;
+        init->steer_pct[i] = save->wheels[i].steer_pct;
+        init->axle_drive[i] = save->wheels[i].axle_drive;
+        init->axle_steered[i] = save->wheels[i].axle_steered;
+        init->axle_handbrake[i] = save->wheels[i].axle_handbrake;
+        init->brake_pct_left[i] = save->wheels[i].brake_pct_left;
+        init->brake_pct_right[i] = save->wheels[i].brake_pct_right;
+        init->skid_angle[i] = save->wheels[i].skid_angle;
+        init->skid_snd_angle_min[i] = save->wheels[i].skid_snd_angle_min;
+        init->skid_snd_angle_max[i] = save->wheels[i].skid_snd_angle_max;
     }
-    init->unknown_5c8 = save->unknown_5c6;
-    init->unknown_5cc = save->unknown_5ca;
-    init->unknown_5d0 = save->unknown_5ce;
-    init->unknown_5d4 = save->unknown_5d2;
-    init->unknown_5d8 = save->unknown_5d6;
-    init->unknown_5dc = save->unknown_5da;
-    init->unknown_5e0 = save->unknown_5de;
-    init->unknown_5e4 = save->unknown_5e2;
-    init->unknown_5e8 = save->unknown_5e3;
-    init->unknown_5ec = save->unknown_5e7;
-    init->unknown_5f0 = save->unknown_5eb;
-    init->unknown_5f4 = save->unknown_5ef;
-    init->unknown_5f5 = save->unknown_5f0;
-    init->unknown_5f6 = save->unknown_5f1;
-    init->unknown_5f8 = save->unknown_5f2;
-    init->unknown_5fc = save->unknown_5f6;
-    init->unknown_600 = save->unknown_5f7;
-    init->unknown_604 = save->unknown_5fb;
-    init->unknown_608 = save->unknown_5ff;
-    init->unknown_60c = save->unknown_603;
+    init->inertia_y = save->inertia_y;
+    init->inertia_z = save->inertia_z;
+    init->inertia_x = save->inertia_x;
+    init->brake_force = save->brake_force;
+    init->brake_ramp_time = save->brake_ramp_time;
+    init->handbrake_force = save->handbrake_force;
+    init->handbrake_ramp_time = save->handbrake_ramp_time;
+    init->own_body_material = save->own_body_material;
+    init->body_friction = save->body_friction;
+    init->body_bounce = save->body_bounce;
+    init->traction_control_gear = save->traction_control_gear;
+    init->antilock = save->antilock;
+    init->stability_control = save->stability_control;
+    init->fixed_steering = save->fixed_steering;
+    init->strip_speed = save->strip_speed;
+    init->has_roof = save->has_roof;
+    init->exhaust_particle = save->exhaust_particle;
+    init->max_speed = save->max_speed;
+    init->exhaust_speed_min = save->exhaust_speed_min;
+    init->exhaust_speed_max = save->exhaust_speed_max;
     init->unknown_610 = save->unknown_607;
     init->unknown_614 = save->unknown_60b;
     init->unknown_618 = save->unknown_60f;
     init->unknown_61c = save->unknown_613;
-    init->unknown_620 = save->unknown_617;
-    init->unknown_624 = save->unknown_618;
-    init->unknown_628 = save->unknown_61c;
-    init->unknown_62c = save->unknown_620;
-    init->unknown_630 = save->unknown_624;
-    init->unknown_634 = save->unknown_628;
-    init->unknown_638 = save->unknown_62c;
-    init->unknown_63c = save->unknown_630;
-    init->unknown_640 = save->unknown_634;
-    init->unknown_644 = save->unknown_638;
-    init->unknown_648 = save->unknown_63c;
-    init->unknown_64c = save->unknown_640;
-    init->unknown_650 = save->unknown_644;
-    init->unknown_654 = save->unknown_648;
-    init->unknown_658 = save->unknown_64c;
-    init->unknown_65c = save->unknown_650;
-    init->unknown_660 = save->unknown_654;
-    init->unknown_664 = save->unknown_658;
-    init->unknown_668 = save->unknown_65c;
-    init->unknown_66c = save->unknown_660;
-    init->unknown_670 = save->unknown_664;
-    init->unknown_674 = save->unknown_668;
-    init->unknown_678 = save->unknown_66c;
-    init->unknown_67c = save->unknown_670;
-    init->unknown_680 = save->unknown_674;
-    init->unknown_684 = save->unknown_678;
-    init->unknown_688 = save->unknown_68c;
-    init->unknown_68c = save->unknown_690;
-    init->unknown_690 = save->unknown_694;
-    init->unknown_694 = save->unknown_698;
-    init->unknown_698 = save->unknown_69c;
-    init->unknown_69c = save->unknown_6a0;
-    init->unknown_6a0 = save->unknown_6a4;
-    init->unknown_6a4 = save->unknown_6a8;
-    init->unknown_6a8 = save->unknown_6ac;
-    init->unknown_6ac = save->unknown_6b0;
-    init->unknown_6b0 = save->unknown_6b4;
-    init->unknown_6b4 = save->unknown_6b8;
-    init->unknown_6b8 = save->unknown_6bc;
-    init->unknown_6bc = save->unknown_6c0;
-    init->unknown_6c0 = save->unknown_6c4;
-    init->unknown_6c4 = save->unknown_6c8;
-    init->unknown_6c8 = save->unknown_6cc;
-    init->unknown_6cc = save->unknown_6d0;
-    init->unknown_6d0 = save->unknown_6d4;
-    init->unknown_6d4 = save->unknown_6d8;
-    init->unknown_6d8 = save->unknown_6dc;
-    init->unknown_6fc = save->unknown_700;
-    init->unknown_700 = save->unknown_704;
-    init->unknown_704 = save->unknown_708;
-    init->unknown_708 = save->unknown_70c;
-    init->unknown_70c = save->unknown_710;
-    init->unknown_710 = save->unknown_714;
-    init->unknown_714 = save->unknown_718;
-    init->unknown_718 = save->unknown_71c;
-    init->unknown_71c = save->unknown_720;
-    init->unknown_720 = save->unknown_724;
-    init->unknown_724 = save->unknown_728;
-    init->unknown_728 = save->unknown_72c;
-    init->unknown_72c = save->unknown_730;
-    init->unknown_730 = save->unknown_734;
-    init->unknown_734 = save->unknown_738;
-    init->unknown_738 = save->unknown_73c;
-    init->unknown_73c = save->unknown_740;
-    init->unknown_740 = save->unknown_744;
-    init->unknown_744 = save->unknown_748;
-    init->unknown_748 = save->unknown_74c;
-    init->unknown_74c = save->unknown_750;
-    init->unknown_750 = save->unknown_754;
-    init->unknown_754 = save->unknown_758;
-    init->unknown_758 = save->unknown_75c;
-    init->unknown_75c = save->unknown_760;
-    init->unknown_760 = save->unknown_764;
-    init->unknown_764 = save->unknown_768;
-    init->unknown_768 = save->unknown_76c;
-    init->unknown_76c = save->unknown_770;
-    init->unknown_770 = save->unknown_774;
-    init->unknown_774 = save->unknown_778;
-    init->unknown_778 = save->unknown_77c;
-    init->unknown_77c = save->unknown_780;
-    init->unknown_780 = save->unknown_784;
-    init->unknown_784 = save->unknown_788;
-    init->unknown_788 = save->unknown_78c;
-    init->unknown_78c = save->unknown_790;
-    init->unknown_790 = save->unknown_794;
-    init->unknown_794 = save->unknown_798;
-    init->unknown_798 = save->unknown_79c;
-    init->unknown_79c = save->unknown_7a0;
-    init->unknown_7a0 = save->unknown_7a4;
-    init->unknown_7a4 = save->unknown_7a8;
-    lstrcpy(init->unknown_6dc, save->unknown_6e0);
-    lstrcpy(init->unknown_6ec, save->unknown_6f0);
-    init->unknown_7a8 = save->unknown_7ac;
-    init->unknown_7ac = save->unknown_7b0;
-    init->unknown_7b0 = save->unknown_7b4;
-    init->unknown_7b4 = save->unknown_7b8;
-    init->unknown_7b8 = save->unknown_7bc;
-    init->unknown_7bc = save->unknown_7c0;
-    init->unknown_7c0 = save->unknown_7c4;
-    lstrcpy(init->unknown_7c4[0], save->names_a[0]);
-    lstrcpy(init->unknown_7c4[1], save->names_a[1]);
-    lstrcpy(init->unknown_7c4[2], save->names_a[2]);
-    lstrcpy(init->unknown_8e4, save->snd_a.name_0);
-    lstrcpy(init->unknown_8f4, save->snd_a.name_1);
-    lstrcpy(init->unknown_904[0], save->snd_a.names[0]);
-    lstrcpy(init->unknown_904[1], save->snd_a.names[1]);
-    lstrcpy(init->unknown_904[2], save->snd_a.names[2]);
-    lstrcpy(init->unknown_904[3], save->snd_a.names[3]);
-    lstrcpy(init->unknown_904[4], save->snd_a.names[4]);
-    lstrcpy(init->unknown_904[5], save->snd_a.names[5]);
-    lstrcpy(init->unknown_904[6], save->snd_a.names[6]);
-    lstrcpy(init->unknown_904[7], save->snd_a.names[7]);
-    lstrcpy(init->unknown_904[8], save->snd_a.names[8]);
-    lstrcpy(init->unknown_904[9], save->snd_a.names[9]);
+    init->own_bumps = save->own_bumps;
+    init->bump_flat_max = save->bump_flat_max;
+    init->bump_flat_min = save->bump_flat_min;
+    init->bump_len_max = save->bump_len_max;
+    init->bump_len_min = save->bump_len_min;
+    init->bump_height_max = save->bump_height_max;
+    init->motor_full_speed = save->motor_full_speed;
+    init->motor_min_speed = save->motor_min_speed;
+    init->motor_max_energy = save->motor_max_energy;
+    init->motor_absorb_pct = save->motor_absorb_pct;
+    init->motor_min_power_factor = save->motor_min_power_factor;
+    init->smoke_energy = save->smoke_energy;
+    init->heavy_smoke_energy = save->heavy_smoke_energy;
+    init->smoke_max_speed = save->smoke_max_speed;
+    init->smoke_particle = save->smoke_particle;
+    init->heavy_smoke_particle = save->heavy_smoke_particle;
+    init->gearbox_full_speed = save->gearbox_full_speed;
+    init->gearbox_min_speed = save->gearbox_min_speed;
+    init->gearbox_max_energy = save->gearbox_max_energy;
+    init->gearbox_absorb_pct = save->gearbox_absorb_pct;
+    init->wheel_full_speed = save->wheel_full_speed;
+    init->wheel_min_speed = save->wheel_min_speed;
+    init->wheel_max_energy = save->wheel_max_energy;
+    init->wheel_absorb_pct = save->wheel_absorb_pct;
+    init->wheel_bend_angle_max = save->wheel_bend_angle_max;
+    init->wheel_bend_energy = save->wheel_bend_energy;
+    init->body_full_speed = save->body_full_speed;
+    init->body_min_speed = save->body_min_speed;
+    init->body_absorb_pct = save->body_absorb_pct;
+    init->body_max_deform_x = save->body_max_deform_x;
+    init->body_max_deform_y = save->body_max_deform_y;
+    init->body_max_deform_z = save->body_max_deform_z;
+    init->bumper_full_speed = save->bumper_full_speed;
+    init->bumper_min_speed = save->bumper_min_speed;
+    init->bumper_max_energy = save->bumper_max_energy;
+    init->bumper_absorb_pct = save->bumper_absorb_pct;
+    init->bumper_max_deform_x = save->bumper_max_deform_x;
+    init->bumper_max_deform_y = save->bumper_max_deform_y;
+    init->bumper_max_deform_z = save->bumper_max_deform_z;
+    init->glass_full_speed = save->glass_full_speed;
+    init->glass_min_speed = save->glass_min_speed;
+    init->glass_max_energy = save->glass_max_energy;
+    init->glass_absorb_pct = save->glass_absorb_pct;
+    init->glass_max_deform_x = save->glass_max_deform_x;
+    init->glass_max_deform_y = save->glass_max_deform_y;
+    init->glass_max_deform_z = save->glass_max_deform_z;
+    init->glass_break_energy = save->glass_break_energy;
+    init->light_full_speed = save->light_full_speed;
+    init->light_min_speed = save->light_min_speed;
+    init->light_max_energy = save->light_max_energy;
+    init->light_break_energy = save->light_break_energy;
+    init->light_absorb_pct = save->light_absorb_pct;
+    init->light_max_deform_x = save->light_max_deform_x;
+    init->light_max_deform_y = save->light_max_deform_y;
+    init->light_max_deform_z = save->light_max_deform_z;
+    init->spz_full_speed = save->spz_full_speed;
+    init->spz_min_speed = save->spz_min_speed;
+    init->spz_max_energy = save->spz_max_energy;
+    init->spz_absorb_pct = save->spz_absorb_pct;
+    init->spz_max_deform_x = save->spz_max_deform_x;
+    init->spz_max_deform_y = save->spz_max_deform_y;
+    init->spz_max_deform_z = save->spz_max_deform_z;
+    init->mirror_full_speed = save->mirror_full_speed;
+    init->mirror_min_speed = save->mirror_min_speed;
+    init->mirror_max_energy = save->mirror_max_energy;
+    init->mirror_absorb_pct = save->mirror_absorb_pct;
+    init->mirror_max_deform_x = save->mirror_max_deform_x;
+    init->mirror_max_deform_y = save->mirror_max_deform_y;
+    init->mirror_max_deform_z = save->mirror_max_deform_z;
+    init->wing_full_speed = save->wing_full_speed;
+    init->wing_min_speed = save->wing_min_speed;
+    init->wing_max_energy = save->wing_max_energy;
+    init->wing_absorb_pct = save->wing_absorb_pct;
+    init->wing_max_deform_x = save->wing_max_deform_x;
+    init->wing_max_deform_y = save->wing_max_deform_y;
+    init->wing_max_deform_z = save->wing_max_deform_z;
+    init->door_full_speed = save->door_full_speed;
+    init->door_min_speed = save->door_min_speed;
+    init->door_max_energy = save->door_max_energy;
+    init->door_absorb_pct = save->door_absorb_pct;
+    init->door_max_deform_x = save->door_max_deform_x;
+    init->door_max_deform_y = save->door_max_deform_y;
+    init->door_max_deform_z = save->door_max_deform_z;
+    init->roof_full_speed = save->roof_full_speed;
+    init->roof_min_speed = save->roof_min_speed;
+    init->roof_max_energy = save->roof_max_energy;
+    init->roof_absorb_pct = save->roof_absorb_pct;
+    init->roof_max_deform_x = save->roof_max_deform_x;
+    init->roof_max_deform_y = save->roof_max_deform_y;
+    init->roof_max_deform_z = save->roof_max_deform_z;
+    lstrcpy(init->glass_texture, save->glass_texture);
+    lstrcpy(init->glass_alpha_texture, save->glass_alpha_texture);
+    init->skid_spin_speed = save->skid_spin_speed;
+    init->skid_spin_range = save->skid_spin_range;
+    init->skid_volume_rate = save->skid_volume_rate;
+    init->load_moment_min_pct = save->load_moment_min_pct;
+    init->load_moment_max_pct = save->load_moment_max_pct;
+    init->load_rise_rate = save->load_rise_rate;
+    init->load_fall_rate = save->load_fall_rate;
+    lstrcpy(init->engine_switch_names_a[0], save->engine_switch_names_a[0]);
+    lstrcpy(init->engine_switch_names_a[1], save->engine_switch_names_a[1]);
+    lstrcpy(init->engine_switch_names_a[2], save->engine_switch_names_a[2]);
+    lstrcpy(init->idle_name_a, save->snd_a.idle_name);
+    lstrcpy(init->environment_name_a, save->snd_a.environment_name);
+    lstrcpy(init->sound_names_a[0], save->snd_a.sound_names[0]);
+    lstrcpy(init->sound_names_a[1], save->snd_a.sound_names[1]);
+    lstrcpy(init->sound_names_a[2], save->snd_a.sound_names[2]);
+    lstrcpy(init->sound_names_a[3], save->snd_a.sound_names[3]);
+    lstrcpy(init->sound_names_a[4], save->snd_a.sound_names[4]);
+    lstrcpy(init->sound_names_a[5], save->snd_a.sound_names[5]);
+    lstrcpy(init->sound_names_a[6], save->snd_a.sound_names[6]);
+    lstrcpy(init->sound_names_a[7], save->snd_a.sound_names[7]);
+    lstrcpy(init->sound_names_a[8], save->snd_a.sound_names[8]);
+    lstrcpy(init->sound_names_a[9], save->snd_a.sound_names[9]);
     for (i = 5; i--; )
     {
         lstrcpy(init->curve_names_a[0][i], save->snd_a.set0[i].name);
@@ -3937,42 +3880,42 @@ void C_car::ReadSaveStruct(STCars *save, S_CARINIT *init, bool b)
         init->curves_a2.vol_min[i] = save->snd_a.set2[i].vol_min;
         init->curves_a2.vol_max[i] = save->snd_a.set2[i].vol_max;
     }
-    init->unknown_c34 = save->snd_a.f_0[0];
-    init->unknown_c38 = save->snd_a.f_0[1];
-    init->unknown_c3c = save->snd_a.f_1[0];
-    init->unknown_c40 = save->snd_a.f_1[1];
-    init->unknown_c44 = save->snd_a.f_1[2];
-    init->unknown_c48 = save->snd_a.f_1[3];
-    init->unknown_c4c = save->snd_a.f_1[4];
+    init->idle_rotations_max_pct_a = save->snd_a.idle_rotations_max_pct;
+    init->idle_volume_a = save->snd_a.idle_volume;
+    init->environment_pitch_min_a = save->snd_a.environment_pitch_min;
+    init->environment_pitch_max_a = save->snd_a.environment_pitch_max;
+    init->environment_speed_min_pct_a = save->snd_a.environment_speed_min_pct;
+    init->environment_speed_full_pct_a = save->snd_a.environment_speed_full_pct;
+    init->environment_volume_a = save->snd_a.environment_volume;
     for (i = 4; i--; )
     {
-        lstrcpy(init->unknown_9a4[i], save->snd_a.recs[i].name_1);
-        lstrcpy(init->unknown_9e4[i], save->snd_a.recs[i].name_2);
-        init->unknown_c50[i] = save->snd_a.recs[i].f;
-        init->unknown_c60[i] = save->snd_a.recs[i].flag;
+        lstrcpy(init->crash_1_names_a[i], save->snd_a.recs[i].crash_1_names);
+        lstrcpy(init->crash_2_names_a[i], save->snd_a.recs[i].crash_2_names);
+        init->crash_speeds_a[i] = save->snd_a.recs[i].crash_speeds;
+        init->crash_airborne_a[i] = save->snd_a.recs[i].crash_airborne;
     }
-    lstrcpy(init->unknown_a24[0], save->names_a2[0]);
-    lstrcpy(init->unknown_a24[1], save->names_a2[1]);
-    lstrcpy(init->unknown_c64[0], save->names_a2[2]);
-    lstrcpy(init->unknown_c64[1], save->names_a2[3]);
-    lstrcpy(init->unknown_c64[2], save->names_a2[4]);
-    lstrcpy(init->unknown_c94, save->names_a2[5]);
-    lstrcpy(init->unknown_d94, save->snd_b.name_0);
-    lstrcpy(init->unknown_da4, save->snd_b.name_1);
-    lstrcpy(init->unknown_db4[0], save->snd_b.names[0]);
-    lstrcpy(init->unknown_db4[1], save->snd_b.names[1]);
-    lstrcpy(init->unknown_db4[2], save->snd_b.names[2]);
-    lstrcpy(init->unknown_db4[3], save->snd_b.names[3]);
-    lstrcpy(init->unknown_db4[4], save->snd_b.names[4]);
-    lstrcpy(init->unknown_db4[5], save->snd_b.names[5]);
-    lstrcpy(init->unknown_db4[6], save->snd_b.names[6]);
-    lstrcpy(init->unknown_db4[7], save->snd_b.names[7]);
-    lstrcpy(init->unknown_db4[8], save->snd_b.names[8]);
-    lstrcpy(init->unknown_db4[9], save->snd_b.names[9]);
-    init->unknown_ef4 = save->unknown_ca3;
-    init->unknown_ef8 = save->unknown_ca7;
-    init->unknown_efc = save->unknown_cab;
-    init->unknown_f00 = save->unknown_caf;
+    lstrcpy(init->door_names_a[0], save->door_names_a[0]);
+    lstrcpy(init->door_names_a[1], save->door_names_a[1]);
+    lstrcpy(init->engine_switch_names_b[0], save->engine_switch_names_b[0]);
+    lstrcpy(init->engine_switch_names_b[1], save->engine_switch_names_b[1]);
+    lstrcpy(init->engine_switch_names_b[2], save->engine_switch_names_b[2]);
+    lstrcpy(init->engine_ai_name_b, save->engine_ai_name_b);
+    lstrcpy(init->idle_name_b, save->snd_b.idle_name);
+    lstrcpy(init->environment_name_b, save->snd_b.environment_name);
+    lstrcpy(init->sound_names_b[0], save->snd_b.sound_names[0]);
+    lstrcpy(init->sound_names_b[1], save->snd_b.sound_names[1]);
+    lstrcpy(init->sound_names_b[2], save->snd_b.sound_names[2]);
+    lstrcpy(init->sound_names_b[3], save->snd_b.sound_names[3]);
+    lstrcpy(init->sound_names_b[4], save->snd_b.sound_names[4]);
+    lstrcpy(init->sound_names_b[5], save->snd_b.sound_names[5]);
+    lstrcpy(init->sound_names_b[6], save->snd_b.sound_names[6]);
+    lstrcpy(init->sound_names_b[7], save->snd_b.sound_names[7]);
+    lstrcpy(init->sound_names_b[8], save->snd_b.sound_names[8]);
+    lstrcpy(init->sound_names_b[9], save->snd_b.sound_names[9]);
+    init->engine_ai_pitch_min_b = save->engine_ai_pitch_min_b;
+    init->engine_ai_pitch_max_b = save->engine_ai_pitch_max_b;
+    init->engine_ai_rotations_full_pct_b = save->engine_ai_rotations_full_pct_b;
+    init->engine_ai_volume_b = save->engine_ai_volume_b;
     for (i = 5; i--; )
     {
         lstrcpy(init->curve_names_b[0][i], save->snd_b.set0[i].name);
@@ -4011,26 +3954,26 @@ void C_car::ReadSaveStruct(STCars *save, S_CARINIT *init, bool b)
         init->curves_b2.vol_min[i] = save->snd_b.set2[i].vol_min;
         init->curves_b2.vol_max[i] = save->snd_b.set2[i].vol_max;
     }
-    init->unknown_10f4 = save->snd_b.f_0[0];
-    init->unknown_10f8 = save->snd_b.f_0[1];
-    init->unknown_10fc = save->snd_b.f_1[0];
-    init->unknown_1100 = save->snd_b.f_1[1];
-    init->unknown_1104 = save->snd_b.f_1[2];
-    init->unknown_1108 = save->snd_b.f_1[3];
-    init->unknown_110c = save->snd_b.f_1[4];
+    init->idle_rotations_max_pct_b = save->snd_b.idle_rotations_max_pct;
+    init->idle_volume_b = save->snd_b.idle_volume;
+    init->environment_pitch_min_b = save->snd_b.environment_pitch_min;
+    init->environment_pitch_max_b = save->snd_b.environment_pitch_max;
+    init->environment_speed_min_pct_b = save->snd_b.environment_speed_min_pct;
+    init->environment_speed_full_pct_b = save->snd_b.environment_speed_full_pct;
+    init->environment_volume_b = save->snd_b.environment_volume;
     for (i = 4; i--; )
     {
-        lstrcpy(init->unknown_e54[i], save->snd_b.recs[i].name_1);
-        lstrcpy(init->unknown_e94[i], save->snd_b.recs[i].name_2);
-        init->unknown_1110[i] = save->snd_b.recs[i].f;
-        init->unknown_1120[i] = save->snd_b.recs[i].flag;
+        lstrcpy(init->crash_1_names_b[i], save->snd_b.recs[i].crash_1_names);
+        lstrcpy(init->crash_2_names_b[i], save->snd_b.recs[i].crash_2_names);
+        init->crash_speeds_b[i] = save->snd_b.recs[i].crash_speeds;
+        init->crash_airborne_b[i] = save->snd_b.recs[i].crash_airborne;
     }
-    lstrcpy(init->unknown_ed4[0], save->names_b[0]);
-    lstrcpy(init->unknown_ed4[1], save->names_b[1]);
-    unknown_20b4.z = save->unknown_684;
-    unknown_20b4.x = save->unknown_67c * mass * (1.0f / 3.6f);
-    unknown_20b4.y = save->unknown_680 * mass * (1.0f / 3.6f);
-    unknown_20c0 = save->unknown_688;
+    lstrcpy(init->door_names_b[0], save->door_names_b[0]);
+    lstrcpy(init->door_names_b[1], save->door_names_b[1]);
+    car_energy_params.z = save->car_max_energy;
+    car_energy_params.x = save->car_full_speed * mass * (1.0f / 3.6f);
+    car_energy_params.y = save->car_min_speed * mass * (1.0f / 3.6f);
+    car_absorb_pct = save->car_absorb_pct;
 }
 
 // PS2's order: the frame's world matrix into the model matrix, that into the inverse, inverted through the
@@ -4057,16 +4000,16 @@ float C_car::ShowCarEnergy()
     switch (show_energy)
     {
     case 0:
-        return unknown_1ec / unknown_1f0;
+        return gearbox_energy / gearbox_max_energy;
     case 1:
-        return unknown_1b4 / unknown_1b8;
+        return motor_energy / motor_max_energy;
     case 2:
-        return unknown_20c4 / unknown_20b4.z;
+        return car_energy / car_energy_params.z;
     case 3:
         for (int i = deform_zones.size(); i--;)
         {
             if (deform_zones[i].type == DEFZONE_BODY)
-                return deform_zones[i].unknown_20 / deform_zones[i].unknown_18;
+                return deform_zones[i].energy / deform_zones[i].max_energy;
         }
         break;
     }
@@ -4075,15 +4018,15 @@ float C_car::ShowCarEnergy()
 
 // One of the two points of the model in the world, which this keeps (PS2 name and parameter)
 // FUNCTION: GAME 0x429510
-const S_vector &C_car::GetAIPos(bool b)
+const S_vector &C_car::GetAIPos(bool front)
 {
-    if (b)
+    if (front)
     {
-        unknown_2028 = unknown_2010 * model_matrix;
-        return unknown_2028;
+        ai_point_front_world = ai_point_front * model_matrix;
+        return ai_point_front_world;
     }
-    unknown_2034 = unknown_201c * model_matrix;
-    return unknown_2034;
+    ai_point_back_world = ai_point_back * model_matrix;
+    return ai_point_back_world;
 }
 
 // The seats' using objects, which the humans use to get in (the hijack, front seat and back seat actions), out of the
@@ -4099,9 +4042,9 @@ void C_car::SetEnterProtect(bool protect)
             int bit = 1 << i;
             if (seat_objects & bit)
             {
-                act_mission->game->using_object.DelObject(&v_seats[i].using_object);
+                act_mission->GetGame()->using_object.DelObject(&v_seats[i].using_object);
                 if (i == 1)
-                    act_mission->game->using_object.DelObject(&v_seats[1].using_object_2);
+                    act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
                 seat_objects &= ~bit;
             }
         }
@@ -4121,9 +4064,9 @@ void C_car::SetEnterProtect(bool protect)
                         v_seats[i].using_object.item.ammo_loaded = USING_ACTION_GET_IN_FRONT;
                     else
                         v_seats[i].using_object.item.ammo_loaded = USING_ACTION_GET_IN_BACK;
-                    act_mission->game->using_object.AddObject(&v_seats[i].using_object);
+                    act_mission->GetGame()->using_object.AddObject(&v_seats[i].using_object);
                     if (i == 1 && !(seats[0].mass > 0.0f) && !(seats[1].mass > 0.0f))
-                        act_mission->game->using_object.AddObject(&v_seats[1].using_object_2);
+                        act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[1].using_object_2);
                     seat_objects |= bit;
                 }
             }
@@ -4177,9 +4120,9 @@ bool C_car::IsCarUsable(uint flags)
     int i;
     if (flags & CARUSABLE_ORDER)
     {
-        if (unknown_1b4 <= 0.0f)
+        if (motor_energy <= 0.0f)
             return false;
-        if (unknown_1ec <= 0.0f)
+        if (gearbox_energy <= 0.0f)
             return false;
         if (tank_fuel <= 0.0f)
             return false;
@@ -4193,7 +4136,7 @@ bool C_car::IsCarUsable(uint flags)
                 return false;
         }
     }
-    if ((flags & CARUSABLE_WHEELS) && speed < 1.0f)
+    if ((flags & CARUSABLE_WHEELS) && GetSpeed() < 1.0f)
     {
         int count = 0;
         for (i = num_wheels; i--;)
@@ -4225,22 +4168,22 @@ bool C_car::IsCarUsable(uint flags)
     return true;
 }
 
-// The four corners of the car's box in its model's space, margin out, all at the height of unknown_2010's (PS2 name;
+// The four corners of the car's box in its model's space, margin out, all at the height of ai_point_front's (PS2 name;
 // the parameter's name is ours)
 // FUNCTION: GAME 0x4299c0
 void C_car::GetNavigationPoints(float margin, S_vector &p1, S_vector &p2, S_vector &p3, S_vector &p4)
 {
     p1.x = -(margin + pivot_pos_2.x);
-    p1.y = unknown_2010.y;
+    p1.y = ai_point_front.y;
     p1.z = vehicle_size_2.z - pivot_pos_2.z + margin;
     p2.x = vehicle_size_2.x - pivot_pos_2.x + margin;
-    p2.y = unknown_2010.y;
+    p2.y = ai_point_front.y;
     p2.z = vehicle_size_2.z - pivot_pos_2.z + margin;
     p3.x = -(margin + pivot_pos_2.x);
-    p3.y = unknown_2010.y;
+    p3.y = ai_point_front.y;
     p3.z = -(margin + pivot_pos_2.z);
     p4.x = vehicle_size_2.x - pivot_pos_2.x + margin;
-    p4.y = unknown_2010.y;
+    p4.y = ai_point_front.y;
     p4.z = -(margin + pivot_pos_2.z);
 }
 
@@ -4259,9 +4202,9 @@ void C_car::ChangeState()
         {
             if (v_seats[i].occupied)
             {
-                act_mission->game->using_object.DelObject(&v_seats[i].using_object);
+                act_mission->GetGame()->using_object.DelObject(&v_seats[i].using_object);
                 if (i == 1)
-                    act_mission->game->using_object.DelObject(&v_seats[1].using_object_2);
+                    act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
             }
         }
         seat_objects = 0;
@@ -4316,36 +4259,6 @@ void C_car::ShadowCarOn(bool on)
             shadow_frame->SetOn(false);
         shadow_on = false;
     }
-}
-
-// g_collision's, which g_c_sph.cpp's TestCurveCurve calls
-// When two spheres of radius r0 and r1, at p0 and p1 and moving by d0 and d1, first touch: 0 where they already do, -1
-// where they never come closer, the discriminant (below 0) where they miss, else the earlier root of the quadratic
-// (PS2 name; the parameters' names are ours), which g_c_sph.cpp's TestCurveCurve calls
-// FUNCTION: GAME 0x429c60
-float g_collision::TestSphereSphere(const S_vector &p0, const S_vector &d0, float r0, const S_vector &p1,
-    const S_vector &d1, float r1)
-{
-    S_vector dp = p1 - p0;
-    S_vector dv = d1 - d0;
-    float R = r0 + r1;
-    if (dp.Square() <= R * R)
-        return 0.0f;
-    float a = dv.Square();
-    if (a <= 0.0f)
-        return -1.0f;
-    float b = 2.0f * dv.Dot(dp);
-    float c = dp.Square() - R * R;
-    float disc = b * b - 4.0f * a * c;
-    if (disc < 0.0f)
-        return disc;
-    float s = (float)sqrt(disc);
-    float inv = 1.0f / (2.0f * a);
-    float t1 = (-b + s) * inv;
-    float t2 = (-b - s) * inv;
-    if (t1 < t2)
-        return t1;
-    return t2;
 }
 
 // FUNCTION: GAME 0x429dd0
@@ -4434,7 +4347,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
     int idx = n;
     for (int c = n; c; c--)
     {
-        double best = -1000.0f;
+        double best = -1000.0;
         for (uint j = wheels.size(); j;)
         {
             j--;
@@ -4505,10 +4418,8 @@ void C_car::PrepareCarToShow(I3D_model *model)
     memset(left_count, 0, sizeof(left_count));
     memset(right_count, 0, sizeof(right_count));
     base = strlen(name) + 6;
-    i = frames.size();
-    while (i)
+    for (i = frames.size(); i--; )
     {
-        i--;
         const char *fname = frames[i]->GetName();
         S_AXLE axle;
         axle.single = false;
@@ -4546,10 +4457,9 @@ void C_car::PrepareCarToShow(I3D_model *model)
             right_count[axle.index]++;
         }
     }
-    i = side.size();
-    while (i)
+    for (i = side.size(); i--; )
     {
-        S_AXLE &a = side[--i];
+        S_AXLE &a = side[i];
         if (a.left)
         {
             if (left_count[a.index] == 1)
@@ -4559,17 +4469,13 @@ void C_car::PrepareCarToShow(I3D_model *model)
             a.single = true;
     }
 
-    i = side.size();
-    while (i)
-        side[--i].frame->SetOn(true);
-    i = middle.size();
-    while (i)
-        middle[--i].frame->SetOn(true);
+    for (i = side.size(); i--; )
+        side[i].frame->SetOn(true);
+    for (i = middle.size(); i--; )
+        middle[i].frame->SetOn(true);
 
-    i = side.size();
-    while (i)
+    for (i = side.size(); i--; )
     {
-        i--;
         int k = side[i].left ? side[i].index * 2 : side[i].index * 2 + 1;
         S_vector d = side[i].pos + sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() -
             side[i].frame->GetPos();
@@ -4593,10 +4499,8 @@ void C_car::PrepareCarToShow(I3D_model *model)
         }
     }
 
-    i = middle.size();
-    while (i)
+    for (i = middle.size(); i--; )
     {
-        i--;
         int k = middle[i].index * 2;
         S_vector off = middle[i].pos;
         off.x = -off.x;
@@ -4618,12 +4522,10 @@ void C_car::PrepareCarToShow(I3D_model *model)
         }
     }
 
-    i = side.size();
-    while (i)
-        side[--i].frame->Update();
-    i = middle.size();
-    while (i)
-        middle[--i].frame->Update();
+    for (i = side.size(); i--; )
+        side[i].frame->Update();
+    for (i = middle.size(); i--; )
+        middle[i].frame->Update();
 }
 
 // Whether the seat is on the car's left: the seats this car hasn't count as left too, and those with x up to 0 (PS2
@@ -4653,11 +4555,11 @@ bool C_car::OdjebajTuStrechu(I3D_model *model, bool off)
     return false;
 }
 
-// Whether the player sits in the first seat (PS2 name)
+// Sets driven_by_player where the player sits in the first seat (PS2 name)
 // FUNCTION: GAME 0x42bb30
 void C_car::RefreshActivePlayer()
 {
-    if (!v_seats.empty() && v_seats[0].owner == act_mission->GetGame()->player)
+    if (!v_seats.empty() && v_seats[0].owner == act_mission->GetGame()->GetPlayer())
         driven_by_player = true;
     else
         driven_by_player = false;
@@ -4690,15 +4592,15 @@ bool C_car::SaveGameSave(void **buf)
     *buf = (uchar *)*buf + GetVehicleStateSize();
     S_car_savegame *s = (S_car_savegame *)*buf;
     s->version = CAR_SAVEGAME_VERSION;
-    s->unknown_2218 = unknown_2218;
+    s->reset_at_rest = reset_at_rest;
     s->enter_protected = enter_protected;
     s->police_watched = police_watched;
     s->break_motor = break_motor;
-    s->unknown_2110 = unknown_2110;
-    s->unknown_2114 = unknown_2114;
-    s->unknown_2118 = unknown_2118;
-    s->unknown_212c = unknown_212c;
-    s->unknown_2130 = unknown_2130;
+    s->break_motor_period = break_motor_period;
+    s->break_motor_timer = break_motor_timer;
+    s->break_motor_running = break_motor_running;
+    s->cache_flags = cache_flags;
+    s->on_road = on_road;
     s->driver_killed = driver_killed;
     s->tank_hits_left = tank_hits_left;
     s->tank_hit_count = tank_hit_count;
@@ -4708,15 +4610,15 @@ bool C_car::SaveGameSave(void **buf)
     s->seat_objects = seat_objects;
     s->locks = locks;
     s->destroy_motor = destroy_motor;
-    s->unknown_220b = unknown_220b;
+    s->destroy_motor_braking = destroy_motor_braking;
     s->temporary = temporary;
     s->death_fade_time = death_fade_time;
-    s->unknown_2214 = unknown_2214;
-    s->unknown_2215 = unknown_2215;
-    s->unknown_20b3 = unknown_20b3;
-    s->unknown_20d8 = unknown_20d8;
-    s->unknown_20dc = unknown_20dc;
-    s->unknown_20e4 = unknown_20e4;
+    s->hit_front_static = hit_front_static;
+    s->hit_rear_static = hit_rear_static;
+    s->no_projector_lights = no_projector_lights;
+    s->driver_power_coeff = driver_power_coeff;
+    s->slope_power_coeff = slope_power_coeff;
+    s->quiet_timer = quiet_timer;
     s->explosion_time = explosion_time;
     s->explosion_delay = explosion_delay;
     s->explosion_pending = explosion_pending;
@@ -4725,15 +4627,15 @@ bool C_car::SaveGameSave(void **buf)
     s->must_steal = must_steal;
     s->axis = axis;
     s->unbreakable = unbreakable;
-    s->unknown_2100 = unknown_2100;
+    s->max_cut_time = max_cut_time;
     s->police_car = police_car;
-    s->unknown_2105 = unknown_2105;
-    s->unknown_2106 = unknown_2106;
+    s->mafia_driven = mafia_driven;
+    s->replaced_by_wreck = replaced_by_wreck;
     s->door_lock_time = door_lock_time;
     s->door_locked = door_locked;
-    s->unknown_217c = unknown_217c;
+    s->main_lights_manual = main_lights_manual;
     s->invisible = invisible;
-    memcpy(s->unknown_20b4, &unknown_20b4, sizeof(s->unknown_20b4));
+    memcpy(s->car_energy_block, &car_energy_params, sizeof(s->car_energy_block));
     *buf = (uchar *)*buf + sizeof(S_car_savegame);
     return true;
 }
@@ -4753,16 +4655,16 @@ bool C_car::SaveGameLoad(void **buf)
     S_car_savegame *s = (S_car_savegame *)*buf;
     if (s->version != CAR_SAVEGAME_VERSION)
         return false;
-    unknown_2218 = s->unknown_2218;
+    reset_at_rest = s->reset_at_rest;
     enter_protected = s->enter_protected;
     SetEnterProtect(enter_protected);
     police_watched = s->police_watched;
     break_motor = s->break_motor;
-    unknown_2110 = s->unknown_2110;
-    unknown_2114 = s->unknown_2114;
-    unknown_2118 = s->unknown_2118;
-    unknown_212c = s->unknown_212c;
-    unknown_2130 = s->unknown_2130;
+    break_motor_period = s->break_motor_period;
+    break_motor_timer = s->break_motor_timer;
+    break_motor_running = s->break_motor_running;
+    cache_flags = s->cache_flags;
+    on_road = s->on_road;
     driver_killed = s->driver_killed;
     tank_hits_left = s->tank_hits_left;
     tank_hit_count = s->tank_hit_count;
@@ -4772,15 +4674,15 @@ bool C_car::SaveGameLoad(void **buf)
     seat_objects = s->seat_objects;
     locks = s->locks;
     destroy_motor = s->destroy_motor;
-    unknown_220b = s->unknown_220b;
+    destroy_motor_braking = s->destroy_motor_braking;
     temporary = s->temporary;
     death_fade_time = s->death_fade_time;
-    unknown_2214 = s->unknown_2214;
-    unknown_2215 = s->unknown_2215;
-    unknown_20b3 = s->unknown_20b3;
-    unknown_20d8 = s->unknown_20d8;
-    unknown_20dc = s->unknown_20dc;
-    unknown_20e4 = s->unknown_20e4;
+    hit_front_static = s->hit_front_static;
+    hit_rear_static = s->hit_rear_static;
+    no_projector_lights = s->no_projector_lights;
+    driver_power_coeff = s->driver_power_coeff;
+    slope_power_coeff = s->slope_power_coeff;
+    quiet_timer = s->quiet_timer;
     explosion_time = s->explosion_time;
     explosion_delay = s->explosion_delay;
     explosion_pending = s->explosion_pending;
@@ -4789,15 +4691,15 @@ bool C_car::SaveGameLoad(void **buf)
     must_steal = s->must_steal;
     axis = s->axis;
     unbreakable = s->unbreakable;
-    unknown_2100 = s->unknown_2100;
+    max_cut_time = s->max_cut_time;
     police_car = s->police_car;
-    unknown_2105 = s->unknown_2105;
-    unknown_2106 = s->unknown_2106;
+    mafia_driven = s->mafia_driven;
+    replaced_by_wreck = s->replaced_by_wreck;
     door_lock_time = s->door_lock_time;
     door_locked = s->door_locked;
-    unknown_217c = s->unknown_217c;
+    main_lights_manual = s->main_lights_manual;
     invisible = s->invisible;
-    memcpy(&unknown_20b4, s->unknown_20b4, sizeof(s->unknown_20b4));
+    memcpy(&car_energy_params, s->car_energy_block, sizeof(s->car_energy_block));
     *buf = (uchar *)*buf + sizeof(S_car_savegame);
     if (act_state == ACTSTATE_NONE)
         ChangeState();
@@ -4833,15 +4735,7 @@ int C_car::RecordKey(int time)
     {
         rec = (S_car_record *)AddRecord(records, CAR_REC_TYPE_PART);
         rec->type = CAR_REC_TYPE_PART;
-        const char *src = dropped->records->name;
-        char *dst = rec->name;
-        char c;
-        do
-        {
-            c = *src++;
-            *dst++ = c;
-        }
-        while (c);
+        strcpy(rec->name, dropped->records->name);
         rec->part = part;
     }
     rec->time = count + time;
@@ -4855,10 +4749,10 @@ int C_car::RecordKey(int time)
     for (int i = 0; i < n; i++)
     {
         uint flags = wheels[i]->flags;
-        if ((flags & WHEELF_UNKNOWN_10) && (flags & WHEELF_COLLISION))
+        if ((flags & WHEELF_SKIDDING) && (flags & WHEELF_COLLISION))
             broken |= 1 << i;
     }
-    uchar steering = (uchar)(int)(steer / unknown_608 * 127.0f);
+    uchar steering = (uchar)(int)(steer / steer_max_slow * 127.0f);
     int revs = 0;
     if (engine_on)
         revs = (int)(rotations / max_rotations * 65535.0f);
@@ -4911,16 +4805,16 @@ void C_car::PlayRecord(int time)
             id = DEFZONE_DOOR;
             break;
         }
-        int zone = unknown_4ccf20(0x18, index, id, true);
+        int zone = FindZoneByPos(0x18, index, id, true);
         if (zone >= 0)
         {
             drop->Init(deform_zones[zone].frame);
-            deform_zones[zone].flags |= 1;
+            deform_zones[zone].flags |= DEFZONEF_HIDDEN;
             deform_zones[zone].frame->SetOn(false);
             deform_zones[zone].frame->Update();
         }
     }
-    act_mission->game->AddTemporaryActor(drop);
+    act_mission->GetGame()->AddTemporaryActor(drop);
     cutscene.AttachActor(drop, rec->name);
     cutscene.SetActorRecord(drop, false);
 }
@@ -4982,7 +4876,7 @@ bool C_car::PlaceAtTime(int time)
 {
     if (!records || !records->first_block)
         return true;
-    S_car_record *rec = (S_car_record *)(records->first_block + 8);
+    S_car_record *rec = (S_car_record *)(records->first_block + RECORDS_BLOCK_HEADER);
     S_car_record *prev = rec;
     while (rec && rec->time <= records->last_key_time)
     {
@@ -5026,7 +4920,7 @@ S_vector C_car::GetRecordPos(int time)
 {
     if (!records->first_block)
         return S_vector(0.0f, 0.0f, 0.0f);
-    S_car_record *rec = (S_car_record *)(records->first_block + 8);
+    S_car_record *rec = (S_car_record *)(records->first_block + RECORDS_BLOCK_HEADER);
     S_car_record *prev = rec;
     while (rec && rec->time <= records->last_key_time)
     {
@@ -5050,7 +4944,6 @@ S_vector C_car::GetRecordPos(int time)
     return next->pos;
 }
 
-// OdjebajTuStrechu's callback (PS2 name)
 // OdjebajTuStrechu's callback (PS2 name): the frames whose property has a "[DEFORM ROOF]" in it into the vector (user)
 // FUNCTION: GAME 0x42cd80
 static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user)

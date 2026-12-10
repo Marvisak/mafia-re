@@ -10,13 +10,13 @@
 // box, each by the sphere around it, its half diagonal widened by radius, which has to reach pos; the volume then goes
 // into colls unless it is there already. min and max are the caller's bounds, which it doesn't read. The cases come in
 // the order the inline budget gives: the axis-aligned box last, where the original calls operator/, Magnitude, the
-// difference and Square out of line. Open: ours has 2 to 4 units of budget more there (a dead body that size before
-// the case gives the original's calls), and the oriented box's sum loads max.x before min.x in the original.
+// difference and Square out of line. Open: ours inlines them (a little more budget than the original's), and the
+// oriented box's sum loads max.x before min.x in the original.
 // FUNCTION: GAME 0x5c9e70
 void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, const S_vector &min,
     const S_vector &max, float radius, std::vector<g_collision_header *> &colls)
 {
-    switch (vol->flags & 0xff)
+    switch (vol->flags & VOLF_TYPE)
     {
     case VOLTYPE_OBB:
     {
@@ -71,8 +71,8 @@ void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, 
     }
 }
 
-// A cell's volumes near pos (PS2's): those that aren't faces and aren't off, whose flags lie from mat_min to mat_max (the
-// material in the high byte), through LocalityInNonface
+// A cell's volumes near pos (PS2's): those that aren't faces and aren't off, whose flags lie from mat_min to mat_max
+// (the material in the high byte), through LocalityInNonface
 // FUNCTION: GAME 0x5ca3a0
 void g_collision::LocalityInTreeLevel(tCollTreeLevel *cell, const S_vector &pos, const S_vector &min,
     const S_vector &max, float radius, uint mat_min, uint mat_max, std::vector<g_collision_header *> &colls)
@@ -94,10 +94,11 @@ void g_collision::LocalityInTreeLevel(tCollTreeLevel *cell, const S_vector &pos,
     }
 }
 
-// The level's static volumes within radius of pos (PS2's): the cells the bounds cover whose volumes reach the lower bound,
-// each through LocalityInTreeLevel, with the material range shifted into the flags' high byte. Open: the original
-// passes the lower bound for both bounds, which ours can't give without the two vectors trading slots, and its clear()
-// calls _Destroy out of line, which in ours takes one more inline call after it.
+// The level's static volumes within radius of pos (PS2's): the cells the bounds cover whose volumes reach the lower
+// bound, each through LocalityInTreeLevel, with the material range shifted into the flags' high byte. Open: the original
+// passes the lower bound for both bounds, which ours can't give without the two vectors trading slots. The cell comes
+// through the level's inline GetCell: the original's clear() calls _Destroy out of line, which takes an inline call
+// after it.
 // FUNCTION: GAME 0x5ca410
 void g_collision::FindStaticCollsInLocality(const S_vector &pos, float radius, uint mat_min, uint mat_max,
     std::vector<g_collision_header *> &colls)
@@ -105,8 +106,8 @@ void g_collision::FindStaticCollsInLocality(const S_vector &pos, float radius, u
     colls.clear();
     if (level)
     {
-        mat_min <<= 24;
-        mat_max = mat_max << 24 | 0xffffff;
+        mat_min <<= VOLF_MATERIAL_SHIFT;
+        mat_max = mat_max << VOLF_MATERIAL_SHIFT | VOLF_BELOW_MATERIAL;
         S_vector v_min = pos - S_vector(radius, radius, radius);
         S_vector v_max = pos + S_vector(radius, radius, radius);
         float f = 1.0f / level->cell_size_x;
@@ -127,7 +128,7 @@ void g_collision::FindStaticCollsInLocality(const S_vector &pos, float radius, u
         {
             for (int x = x0; x < x1; x++)
             {
-                tCollTreeLevel *cell = level->cells[x + z * level->width];
+                tCollTreeLevel *cell = level->GetCell(x, z);
                 if (cell->max_y >= v_min.y)
                     LocalityInTreeLevel(cell, pos, v_min, v_max, radius, mat_min, mat_max, colls);
             }
@@ -195,7 +196,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
     p.min_z = Min(from.z, p.to.z);
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
-    p.dir_sq = dir.Dot(dir);
+    p.dir_sq = dir.Square();
     int x0 = (int)((p.min_x - dyn_grid->min_x) / dyn_grid->cell_size_x - 1.0f);
     int x1 = (int)((p.max_x - dyn_grid->min_x) / dyn_grid->cell_size_x + 2.0f);
     int z0 = (int)((p.min_z - dyn_grid->min_z) / dyn_grid->cell_size_z - 1.0f);
@@ -232,25 +233,25 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                 }
                 if (owner)
                     continue;
-                if (((I3D_bsphere &)obj->bsphere).pos.DistanceToLine(p.from, p.dir) >
-                    ((I3D_bsphere &)obj->bsphere).radius)
+                if (DYNCOLL_BSPHERE(obj).pos.DistanceToLine(p.from, p.dir) >
+                    DYNCOLL_BSPHERE(obj).radius)
                     continue;
-                if (((I3D_bsphere &)obj->bsphere).pos.x + ((I3D_bsphere &)obj->bsphere).radius < p.min_x)
+                if (DYNCOLL_BSPHERE(obj).pos.x + DYNCOLL_BSPHERE(obj).radius < p.min_x)
                     continue;
-                if (((I3D_bsphere &)obj->bsphere).pos.x - ((I3D_bsphere &)obj->bsphere).radius > p.max_x)
+                if (DYNCOLL_BSPHERE(obj).pos.x - DYNCOLL_BSPHERE(obj).radius > p.max_x)
                     continue;
-                if (((I3D_bsphere &)obj->bsphere).pos.z + ((I3D_bsphere &)obj->bsphere).radius < p.min_z)
+                if (DYNCOLL_BSPHERE(obj).pos.z + DYNCOLL_BSPHERE(obj).radius < p.min_z)
                     continue;
-                if (((I3D_bsphere &)obj->bsphere).pos.z - ((I3D_bsphere &)obj->bsphere).radius > p.max_z)
+                if (DYNCOLL_BSPHERE(obj).pos.z - DYNCOLL_BSPHERE(obj).radius > p.max_z)
                     continue;
-                switch (obj->type & 0xff)
+                switch (obj->type & DYNCOLL_TYPE)
                 {
-                case DYNCOLL_UNKNOWN_42:
-                case DYNCOLL_UNKNOWN_44:
+                case DYNCOLL_SPHERE:
+                case DYNCOLL_SPHERE_OUTSIDE:
                 {
-                    S_vector d = ((I3D_bsphere &)obj->bsphere).pos - p.from;
+                    S_vector d = DYNCOLL_BSPHERE(obj).pos - p.from;
                     float b = d.Dot(p.dir);
-                    float r = ((I3D_bsphere &)obj->bsphere).radius;
+                    float r = DYNCOLL_BSPHERE(obj).radius;
                     float disc = b * b - (d.x * d.x + d.y * d.y + d.z * d.z - r * r) * p.dir_sq;
                     if (disc < 0.0f)
                         break;
@@ -262,11 +263,11 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                     colls.push_back((g_collision_header *)obj);
                     break;
                 }
-                case DYNCOLL_UNKNOWN_41:
+                case DYNCOLL_AABB:
                     if (LineInAABox(obj->bbox.min, obj->bbox.max, p))
                         colls.push_back((g_collision_header *)obj);
                     break;
-                case DYNCOLL_UNKNOWN_40:
+                case DYNCOLL_OBB:
                 {
                     tCLineParam lp = p;
                     lp.from *= *obj->inv_matrix;

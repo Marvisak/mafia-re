@@ -10,6 +10,16 @@
 #define TURNOUT_RAIL2 1                 // at -max_angle, rail2_frame on, the node connected to rail2_node_id
 #define TURNOUT_TO_RAIL1 2
 #define TURNOUT_TO_RAIL2 3
+// A turnout's saved game, after the actor's (the name is ours), 0x10 bytes; PS2's SaveGameSave writes the version, the
+// state and the angle
+struct S_turnout_savegame
+{
+    uchar version;                      // 0x0, TURNOUT_SAVEGAME_VERSION
+    int state;                          // 0x4
+    uchar unknown_8[4];                 // 0x8, unwritten: a dword PS2's save and load leave out, no padding
+    float angle;                        // 0xc
+};
+#define TURNOUT_SAVEGAME_VERSION 2
 
 // The rails' turnouts (PS2 C_turnout, C_turnout.cpp), 0x1a0 bytes (PS2's 0x1d0): a frame the player switches
 // (C_human::Use_Actor runs Start through the using object), which swings between two rails and connects the path's

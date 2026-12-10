@@ -10,7 +10,7 @@
 #include "tools.h"
 
 // GLOBAL: GAME 0x63d6c8
-I3D_sound *C_cartridge::sounds[3];
+I3D_sound *C_cartridge::sounds[CARTRIDGE_SOUNDS];
 
 // FUNCTION: GAME 0x4307d0
 C_cartridge::C_cartridge()
@@ -26,7 +26,7 @@ C_cartridge::~C_cartridge()
 {
 }
 
-// The linker folded it with C_smoke_trail's, the same code
+// The base's result converted again, as the original's; the linker folded it with C_smoke_trail's and C_grenade's
 // FUNCTION: GAME 0x430830 FOLDED
 bool C_cartridge::Init(I3D_frame *frm)
 {
@@ -46,9 +46,9 @@ void C_cartridge::AI(uint time)
         done = true;
     if (hit || done)
     {
-        if ((act_mission->scene->GetActiveCamera()->GetWorldPos() - pos).Square() < 100.0f)
+        if ((act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - pos).Square() < 100.0f)
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < CARTRIDGE_SOUNDS; i++)
             {
                 if (sounds[i] && !sounds[i]->IsPlaying(false))
                 {
@@ -56,7 +56,7 @@ void C_cartridge::AI(uint time)
                         materialList[hit_material].shell_sound : materialList[hit_material].cartridge_sound))
                     {
                         sounds[i]->SetPos(pos);
-                        act_mission->scene->SetFrameSector(sounds[i]);
+                        act_mission->GetScene()->SetFrameSector(sounds[i]);
                         sounds[i]->Update();
                         sounds[i]->SetOn(true);
                     }
@@ -66,8 +66,8 @@ void C_cartridge::AI(uint time)
         }
         if (done)
         {
-            act_mission->game->InvalidateActor(this, false);
-            act_mission->game->RemoveTemporaryActor(this);
+            act_mission->GetGame()->InvalidateActor(this, false);
+            act_mission->GetGame()->RemoveTemporaryActor(this);
         }
     }
 }
@@ -95,7 +95,7 @@ void C_cartridge::GameInit()
     set_states = false;
     radius = .1f;
     level_only = true;
-    unknown_65 = true;
+    not_saved = true;
 }
 
 // The frame's placement saved again first, so that the bottle's leaves the case where it lies: C_actor's

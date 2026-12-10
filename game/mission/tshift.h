@@ -52,11 +52,11 @@ public:
     // Moves every element by the game's time, in milliseconds (PS2 name and parameter)
     void Tick(uint time);
 
-    // The name is ours
+    // The name is ours; the original tests the pointer
     // FUNCTION: GAME 0x545280
-    void Add(const S_tshift_elem &elem)
+    void Add(const S_tshift_elem *elem)
     {
-        elems.push_back(elem);
+        if (elem) elems.push_back(*elem);
     }
 };
 

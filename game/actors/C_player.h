@@ -44,32 +44,17 @@ public:
     virtual ~C_player();
     // The vtable's other overrides (the slots' names are C_actor's)
     virtual void AI(uint time);
-    // The base's: the original's jumps there
-    // FUNCTION: GAME 0x594050 FOLDED
-    virtual void Update(uint time)
-    {
-        C_human::Update(time);
-    }
+    virtual void Update(uint time);
     virtual bool Init(I3D_frame *frm);
     virtual bool SaveData(C_chunk *chunk);
     virtual bool LoadData(C_chunk *chunk);
-    // The base's: the original's jumps there
-    // FUNCTION: GAME 0x58f290 FOLDED
-    virtual void DuplicateFrom(C_actor *act)
-    {
-        C_human::DuplicateFrom(act);
-    }
+    virtual void DuplicateFrom(C_actor *act);
     virtual int SaveGameGetSize();
     virtual bool SaveGameSave(void **buf);
     virtual bool SaveGameLoad(void **buf);
     virtual void GameInit();
     virtual void GameDone();
-    // The base's: the original's jumps there
-    // FUNCTION: GAME 0x58f4a0 FOLDED
-    virtual void Death()
-    {
-        C_human::Death();
-    }
+    virtual void Death();
     virtual bool Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
         I3D_frame *frm);
     virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
@@ -117,7 +102,7 @@ public:
     float turn_last;                    // 0xaa0
     float turn_idle;                    // 0xaa4
     float turn_pending;                 // 0xaa8
-    // 0xaac, AI_walk's check every 0x218 ms (GameInit's period) for an object to use within reach, the HUD's
+    // 0xaac, AI_walk's check every 536 ms (GameInit's period) for an object to use within reach, the HUD's
     // INDF_OBJECT_NEAR (the name is ours)
     S_timer use_timer;
     // 0xab4, the frame "base" of the model if it is a single mesh or a single morph (GameInit, _intern_ChangeModel), or

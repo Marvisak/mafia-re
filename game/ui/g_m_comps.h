@@ -32,6 +32,9 @@
 #define COMPF_PRESSED 0x10000000        // (the name is a guess, as above)
 #define COMPF_ACTIVE 0x80000000         // the menu's active component
 
+// The mouse wheel's delta for one detent (winuser.h's, which needs _WIN32_WINNT)
+#define WHEEL_DELTA 120
+
 // A window's title bar on the 800x600 screen, which its client area starts below (the name is ours)
 #define WINDOW_TITLE_HEIGHT 40.0f
 
@@ -649,7 +652,7 @@ public:
     }
 };
 
-// A clipper (PS2's GM_Orezavac, Czech "orezavac", a sharpener: what cuts), 'orez': its Draw sets the viewport to the
+// A clipper (PS2's GM_Orezavac, Czech "orezavac", from "orezat", to trim), 'orez': its Draw sets the viewport to the
 // component, which the components drawn after it are clipped to
 // VTABLE: GAME 0x626580
 class GM_Orezavac : public GM_Component
@@ -764,7 +767,7 @@ public:
         else
             mafiaIndicators.OutText((char *)text, x, y, sx, sy, 0xff7f7f7f, text_flags, flags & COMPF_FONT, NULL);
     }
-    // PS2's has Enter and the keypad's Enter
+    // Three tests, not one `||` (that compiles differently); PS2's has Enter and the keypad's Enter
     virtual uint Key(uint shift_keys, uint key)
     {
         if (key == DIK_SPACE)
@@ -930,7 +933,7 @@ public:
     {
         if (z)
         {
-            int v = value + z / 120;
+            int v = value + z / WHEEL_DELTA;
             if (v < (int)min_value)
                 v = min_value;
             if (v > max_value)
@@ -1212,8 +1215,8 @@ public:
     virtual void Draw(uint draw_flags)
     {
         float bar = value * (sx - 2.0f * sy);
-        float arrow_offset = sy / 4;
-        float arrow_size = sy / 2;
+        float arrow_offset = sy / 4.0f;
+        float arrow_size = sy / 2.0f;
         if (flags & COMPF_ENABLED)
         {
             RectangleFilled(x + sy, y, bar, sy, 0xffbe002c, NULL);
@@ -1342,8 +1345,8 @@ public:
     {
         float offset = value - min_value;
         float bar = offset * (sx - 2.0f * sy) / (max_value - min_value);
-        float arrow_offset = sy / 4;
-        float arrow_size = sy / 2;
+        float arrow_offset = sy / 4.0f;
+        float arrow_size = sy / 2.0f;
         if (flags & COMPF_ENABLED)
         {
             RectangleFilled(x + sy, y, bar, sy, 0xffbe002c, NULL);
@@ -1477,20 +1480,20 @@ public:
         {
             RectangleFilled(x, y, sx, sy, 0xff7f7f7f, NULL);
             mafiaIndicators.OutText(name_text, x + sy, y, sx, sy, 0xff000000, 0, 0, NULL);
-            mafiaIndicators.OutText(car_text, x + sx / 2, y, sx, sy, 0xff000000, 0, 0, NULL);
+            mafiaIndicators.OutText(car_text, x + sx / 2.0f, y, sx, sy, 0xff000000, 0, 0, NULL);
         }
         else
         {
             if (id & 1)
                 RectangleFilled(x, y, sx, sy, 0x7f7f7f7f, NULL);
             Rectangle(x, y, sx, sy, 0xff707070);
-            Rectangle(x + sy, y, sx / 2 - sy, sy, 0xff707070);
+            Rectangle(x + sy, y, sx / 2.0f - sy, sy, 0xff707070);
             if (flags & COMPF_TEXT_RED)
                 mafiaIndicators.OutText(ready_text, x, y, sy, sy, 0xff00ff00, OUTTEXT_CENTER, 0, NULL);
             else if (flags & COMPF_AI)
                 mafiaIndicators.OutText(ai_text, x, y, sy, sy, 0xff1f1fff, OUTTEXT_CENTER, 0, NULL);
             mafiaIndicators.OutText(name_text, x + sy, y, sx, sy * .8f, 0xff000000, 0, 0, NULL);
-            mafiaIndicators.OutText(car_text, x + sx / 2, y, sx, sy * .8f, 0xff000000, 0, 0, NULL);
+            mafiaIndicators.OutText(car_text, x + sx / 2.0f, y, sx, sy * .8f, 0xff000000, 0, 0, NULL);
             if (flags & COMPF_X_BOX)
             {
                 // STRING: GAME 0x638148
@@ -1898,7 +1901,7 @@ public:
     {
         if (z)
         {
-            int v = value + z / 120;
+            int v = value + z / WHEEL_DELTA;
             if (v < (int)min_value)
                 v = min_value;
             if (v > max_value)
@@ -2044,7 +2047,7 @@ public:
 // ?Key@GM_WindowScroll@@UAEIII@Z
 
 // FUNCTION: GAME 0x5d9f60
-// ??1GM_ButtonSelectBool@@UAE@XZ
+// ??1GM_RaceRoundItem@@UAE@XZ
 
 // FUNCTION: GAME 0x5da080
 // ?GetType@GM_StaticText@@UAEIXZ
@@ -2119,7 +2122,7 @@ public:
 // ?GetType@GM_MenuItem@@UAEIXZ
 
 // FUNCTION: GAME 0x5dadc0
-// ?Draw@GM_MenuItem@@UAEXI@Z
+// ?Draw@GM_MenuItemMem@@UAEXI@Z
 
 // FUNCTION: GAME 0x5dae60
 // ?Mouse@GM_MenuItemMem@@UAEIHHHII@Z
@@ -2277,7 +2280,7 @@ public:
 
 // The original kept the copy of the yes or no selection ('bslb'), which draws the same, after its factory's Make
 // FUNCTION: GAME 0x5dd040
-// ?Draw@GM_ButtonSelectBool@@UAEXI@Z
+// ?Draw@GM_ButtonSelect@@UAEXI@Z
 
 // FUNCTION: GAME 0x5dd0d0
 // ?Mouse@GM_ButtonSelectBool@@UAEIHHHII@Z
@@ -2317,7 +2320,7 @@ public:
 
 // In the last file of components (g_m_compsm.cpp)
 // SYNTHETIC: GAME 0x5e0580
-// ??_EGM_SliderInteger@@UAEPAXI@Z
+// ??_EGM_ViewScroll@@UAEPAXI@Z
 
 // The factories' functions
 // TEMPLATE: GAME 0x5d90f0

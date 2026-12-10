@@ -97,21 +97,22 @@ class G_Stream;
 class GM_LoadProgress;
 struct S_garage_item;
 
-// G_Profile_FileHead::magic (the name is ours)
+// G_Profile_FileHead::magic and version (the names are ours)
 #define PROFILE_MAGIC 'Prof'
+#define PROFILE_VERSION 1
 
 // A profile's head (the name is ours, after PS2's G_SaveGame_FileHead), 0x54 bytes: the first record of its file,
 // savegame\mafia<number>.sav, which ProfileSave writes and ProfileEnumFiles reads from each file into the list
 struct G_Profile_FileHead
 {
     uint magic;                         // 0x0, PROFILE_MAGIC
-    uint version;                       // 0x4, 1
+    uint version;                       // 0x4, PROFILE_VERSION
     uint number;                        // 0x8, the file's
-    uint unknown_c;                     // 0xc, 0 when saved
+    uint unknown_c;                     // 0xc, 0 when saved; nothing reads it
     uchar name[0x34];                   // 0x10, the player's, which the profiles' menu shows
     uint freeride_enabled;              // 0x44, G_LoadSaveClass::freeride_enabled
     uint freeride_cars;                 // 0x48, G_LoadSaveClass::freeride_cars
-    uint unknown_4c;                    // 0x4c, 0 when saved
+    uint unknown_4c;                    // 0x4c, 0 when saved; nothing reads it
     uint race_cars;                     // 0x50, G_LoadSaveClass::race_cars
 };
 
@@ -133,6 +134,9 @@ struct G_Profile_FileHead
 // SaveGameFromScript's console message, of the text database (the name is a guess)
 #define TEXT_GAME_SAVED 0x89b
 
+// The text database's "PLEASE WAIT ...", which C_game::Done and g_loadsave.cpp's PleaseWait show (the name is ours)
+#define TEXT_PLEASE_WAIT 0x581
+
 // A saved game's head (PS2's name; PS2's is 0x38 bytes, with G_SaveGame_Info's values), 0x18 bytes: the first record of
 // its file, savegame\mafia<profile>.<number>, which SaveGameEnumFiles reads into the list, numbered after the file
 struct G_SaveGame_FileHead
@@ -151,14 +155,14 @@ struct G_SaveGame_FileHead
 struct G_SaveGame_Info
 {
     uint number;                        // 0x0, the saved game's, which GetScreenShotIdx takes
-    uint unknown_4;                     // 0x4, 0
-    uint time;                          // 0x8, when it was saved: the hour << 16 | the minute << 8 | the second
+    uint unknown_4;                     // 0x4, 0 when saved
+    uint time;                         // 0x8, when it was saved: the hour << 16 | the minute << 8 | the second
     uint date;                          // 0xc, the year << 16 | the month << 8 | the day
     // 0x10, the player's energy in percent of his highest, at least 1 for a player not dead; 100 without a player or C_game
     // not initialized
     uint health;
     uint play_time;                     // 0x14, G_IndicatorsClass::play_time, in ms
-    uint unknown_18;                    // 0x18, 0
+    uint unknown_18;                    // 0x18, 0 when saved
     uint steal_cars;                    // 0x1c, G_LoadSaveClass::steal_cars, which SaveGameLoad takes back
 };
 
@@ -168,11 +172,11 @@ struct G_SaveGame_GameHead
 {
     char mission[0x20];                 // 0x0, the mission's name (C_mission::mission_name), which SaveGameLoad opens
     uint size;                          // 0x20, the game's record's, C_game::SaveGameGetSize's
-    uint unknown_24;                    // 0x24, 0
+    uint unknown_24;                    // 0x24, 0 when saved
     // 0x28, G_LoadSaveClass::garage's cars and shown_cars, their levels cleared (PS2's G_GarageClass::SaveGameSave
     // writes its 10 of each at 0x48 and 0x70)
     uint garage_cars[MAX_GARAGE_CARS];
-    uint unknown_8c[MAX_GARAGE_CARS];   // 0x8c
+    uint shown_cars[MAX_GARAGE_CARS];   // 0x8c
     uint groups_size;                   // 0xf0, AIManager's groups' record's (ai_groups::GetSize's), 0 for none
     uint follow_size;                   // 0xf4, its following's (ai_follow_manager::GetSize's)
     // The free ride's (S_freeride's), the densities in this order (PS2's too)
@@ -206,8 +210,8 @@ struct S_profile_settings
     // them
     float mouse_filter_rate;            // 0x8
     float mouse_filter_base;            // 0xc
-    uchar unknown_10[4];                // 0x10
-    float aiming_sensitivity_x;         // 0x14
+    uchar unknown_10[4];                // 0x10, written with the profile; nothing reads it
+    float aiming_sensitivity_x;        // 0x14
     float aiming_sensitivity_y;         // 0x18
     float aiming_speed_x;               // 0x1c, "Max Aiming Speed X"
     float sound_volume;                 // 0x20, "Sounds"
@@ -233,6 +237,10 @@ struct S_profile_settings
     bool side_roll;                     // 0x59
     bool mouse_inverted;                // 0x5a, "Mouse control": "Inverted" or "Normal"
     bool subtitles;                     // 0x5b
+
+    // The speech's volume against the sounds' (the sounds' is the sound driver's), which the voices and the dubbing
+    // set (the name is ours): an inline call, as Do_ThrowCocotFromCar's out-of-line calls after its sound show
+    float GetSpeechVolume() const { return speech_volume / (sound_volume + .01f) * .95f + .05f; }
 };
 
 // A car in the garage (the names are ours), which the slot's car descriptor and the car's actor occupy
@@ -296,17 +304,17 @@ class G_Stream
 {
 public:
     bool crypt;                         // 0x0, SetParams's
-    bool unknown_1;                     // 0x1, SetParams's
+    bool unknown_1;                     // 0x1, SetParams's fourth parameter; nothing reads it (PS2's neither)
     uint key1;                          // 0x4
     uint key2;                          // 0x8
     uint magic;                         // 0xc, SetParams's, the file's kind (PROFILE_MAGIC)
     // The file's first bytes, which OpenRead reads and OpenWrite writes: the magic, 0, 1, then zeros
     uint head[6];                       // 0x10
     FILE *file;                         // 0x28
-    bool unknown_2c;                    // 0x2c, Close returns whether this or unknown_2d is set
-    bool unknown_2d;                    // 0x2d
+    bool unknown_2c;                    // 0x2c, Close returns whether this or unknown_2d is set; nothing sets them
+    bool unknown_2d;                    // 0x2d, as unknown_2c
     uint size;                          // 0x30, WantWrite's (0x60b1a0)
-    uint unknown_34;                    // 0x34
+    uint pos;                           // 0x34, PS2 adds the bytes moved to it (the name is a guess)
     void *buffer;                       // 0x38, WantWrite's
 
     G_Stream();
@@ -342,7 +350,7 @@ public:
     G_Profile_FileHead profile;         // 0x20, the profile's head
     G_SaveGame_FileHead savegame;       // 0x74, the head SaveGameSelect copied (the name is ours)
     int replay_mode;                    // 0x8c, REPLAY_* (PS2's 0x2ac; the name is ours)
-    bool unknown_90;                    // 0x90, set by Init (PS2's 0x2b0 the same)
+    bool unknown_90;                    // 0x90, set by Init (PS2's 0x2b0 the same); nothing reads it
     // 0x91, set by the constructor and while ProfileLoad reads the profile, cleared once the whole profile was read: a
     // failed load leaves the defaults (the name is ours)
     bool load_failed;
@@ -375,7 +383,7 @@ public:
     S_control bindings[NUM_CONTROLS];   // 0x1f4, the profile's controls, which ApplyControls hands to the controls
     S_profile_settings settings;        // 0x4c4
     uchar unknown_520[0x9c];            // 0x520, which ProfileSave writes last (PS2's 0x2fc, as AllDefault clears it)
-    uchar unknown_5bc[0x18];
+    uchar unknown_5bc[0x18];            // 0x5bc, the constructor clears it; nothing else touches it
     // The loading screen C_mission::Open creates when asked to, which the load callback (cbLoadScene) fills and the
     // game's Init then (PS2's 0x3d0; the name is ours)
     GM_LoadProgress *progress;          // 0x5d4
@@ -563,11 +571,11 @@ struct S_car_index
     // 0x8c, the letters' bits of EnableSteal the car has, one of which CanSteal wants (the name is ours)
     uint steal_mask;
     uint steal_time;                    // 0x90, in milliseconds, GetStealTime's
-    uint unknown_94;                    // 0x94
+    uint unknown_94;                    // 0x94, 0 in every row of carindex.def
     uint civil_mask;                    // 0x98, GetCivilMaskByModel's (the name is ours)
-    uint unknown_9c;                    // 0x9c
+    uint doors;                         // 0x9c, 2 for tudors and coupes, 4 for fordors (the name is a guess)
     uint freeride_mask;                 // 0xa0, IsEnabledForFreeride's
-    uint unknown_a4;                    // 0xa4
+    uint segment_id;                    // 0xa4, PS2's GetSegmentIdFromCarIdG returns it
 };
 
 // A player's model of tables\playerindex.def (the name is ours), 0x24 bytes
@@ -581,9 +589,9 @@ struct S_player_index
 // car of tables\carindex.def, by the same index
 struct S_car_details
 {
-    uchar unknown_0[0xa8];
+    S_car_index car;                    // 0x0, the car's record of carindex.def again
     uint num_colors;                    // 0xa8, the variants, GetCarMaxColor's
-    uint unknown_ac;                    // 0xac
+    uint unknown_ac;                    // 0xac, 3 in every row; nothing reads it
     uint carcyclopedia_mask;            // 0xb0, GetCarsByCarcyclopediaMask's
     // 0xb4, the variants' names, of the text database (GetCarSecondName; the first for variant 0 and those above 4)
     uint color_names[5];
@@ -712,10 +720,10 @@ struct S_garage_item
     int slot;                           // 0x8, its garage slot, -1 for a car new to the garage
 };
 
-// A garage car's descriptor (G_LoadSaveClass::garage, S_garage_car::car; the names are ours): the car database's index,
-// the level and the variant
+// A car descriptor (S_garage_car::car; the names are ours): the car database's index, the level and the variant
 #define CAR_INDEX_MASK 0xffff
 #define CAR_LEVEL_SHIFT 16
+#define CAR_LEVEL_MASK (0xff << CAR_LEVEL_SHIFT)
 #define CAR_VARIANT_SHIFT 24
 
 // The profiles' vector's helpers, which ProfileEnumFiles' inlined push_back calls

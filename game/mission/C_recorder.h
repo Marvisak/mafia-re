@@ -6,10 +6,10 @@
 class IShow;
 
 // C_recorder::state (the names are ours, by value but the stopped one)
-#define CUTSCENE_STATE_0 0
-#define CUTSCENE_STATE_1 1
-#define CUTSCENE_STATE_2 2
-#define CUTSCENE_STATE_3 3
+#define CUTSCENE_IDLE 0                 // SetState(0): no actor plays or records (the name is a guess)
+#define CUTSCENE_PLAY 1
+#define CUTSCENE_RECORD 2
+#define CUTSCENE_STATE_3 3              // nothing sets it
 #define CUTSCENE_STOPPED 4
 
 // A track of timed items (the names are ours), 0xc bytes: Tick takes each item once the cutscene's time (scaled_time)
@@ -86,7 +86,7 @@ public:
     // ours)
     uchar *cur;
     uchar *next;                        // 0x4, the next record to play (PlayStep's), AddRecord's last too
-    // 0x8, RewindActor sets it to the first record, PlayActor to each record it plays whose type has bit 1
+    // 0x8, RewindActor sets it to the first record, PlayActor to each one it plays whose type has bit 1; unread
     uchar *unknown_8;
     uchar *unknown_c;                   // 0xc, NULL from RecLoadFull and LoadBuffer
     // 0x10, RewindActor sets it to the first record, PlayActor to each record it plays whose type has bit 1
@@ -107,12 +107,12 @@ public:
 
 // The last key's time of records without keys (the name is ours)
 #define RECORDS_NO_KEY (-666)
-
-// What every record starts with (the names are ours), 8 bytes: the time it was recorded at and its type (0 to 3), whose
-// size C_cutscene_records::record_sizes gives
-// The end of a block's records, where the next block's start (the name is ours)
-#define RECORDS_BLOCK_END 0xeeeeeeee
-
+// A block of records (the names are ours): the next block's pointer, the limit its records stay below, then the records
+#define RECORDS_BLOCK_SIZE 0x1800
+#define RECORDS_BLOCK_LIMIT 0xff0
+#define RECORDS_BLOCK_HEADER 8
+#define RECORDS_BLOCK_END 0xeeeeeeee    // ends the records where the next block starts
+// What every record starts with (the names are ours), 8 bytes: its time and its type (0 to 3, record_sizes' index)
 struct S_cutscene_record
 {
     int time;                           // 0x0
@@ -151,7 +151,7 @@ public:
     bool FindActor(const char *name, const char *frame_name, S_cutscene_actor **entry);
     // Takes the actor's entry out of the vector of actors; with the flag it also resets its records (unless
     // in_data is set) and takes them from the entry and from the actor
-    void RemoveActor(C_actor *actor, bool unknown);
+    void RemoveActor(C_actor *actor, bool drop_records);
     // Resets the actors' records (those whose entry's in_data is 0) and takes their first blocks from the actors,
     // empties the vector of actors, then ReleaseData
     void Clear();
@@ -421,13 +421,13 @@ class C_recorder
 {
 public:
     C_recorder();
-    // The vtable has 54 functions, the unknown ones named by their slots (the names are ours). From CUTSCENE_STATE_0
-    // on, CUTSCENE_STATE_1 and CUTSCENE_STATE_2 set the two lists' actors' ACTF_CUTSCENE and C_actor::SetCutsceneRecord
-    // and SetCutscenePlay by the state, CUTSCENE_STATE_0 clears them.
+    // The vtable has 54 functions, the unknown ones named by their slots (the names are ours). From CUTSCENE_IDLE
+    // on, CUTSCENE_PLAY and CUTSCENE_RECORD set the two lists' actors' ACTF_CUTSCENE and C_actor::SetCutsceneRecord
+    // and SetCutscenePlay by the state, CUTSCENE_IDLE clears them.
     virtual void SetState(int new_state);
     virtual int GetState();
     // Jumps to a time: cur_time (CutsceneTime's), scaled_time and time_speed by the speed keys, the subtitles
-    // past it skipped, and in CUTSCENE_STATE_0 and CUTSCENE_STATE_3 the actors placed there
+    // past it skipped, and in CUTSCENE_IDLE and CUTSCENE_STATE_3 the actors placed there
     virtual void SetTime(int time);
     virtual int GetCurTime();
     virtual int GetScaledTime();
@@ -441,10 +441,10 @@ public:
     // Adds the actor to the cutscene's lists, which RemoveActor takes it from, with records of the three sizes
     // (CreateRecords'; the name is ours): the actor, NULL where they can't be made
     virtual C_actor *AddActor(C_actor *actor, int size1, int size2, int size3);
-    // Takes the actor from the cutscene's lists (the recording's, which takes the flag too, actors and actors_2), from
+    // Takes the actor from the cutscene's lists (the recording's, which takes the flag too, actors and recorded_actors), from
     // actors with its ACTF_CUTSCENE: true if one of those two held it (C_actor's destructor calls it)
-    virtual bool RemoveActor(C_actor *actor, bool unknown);
-    // Takes every actor out of the two lists where unknown_ec is 1, through RemoveActor with the flag (which skips every
+    virtual bool RemoveActor(C_actor *actor, bool drop_records);
+    // Takes every actor out of the two lists where records_data is 1, through RemoveActor with the flag (which skips every
     // other one, the lists shrinking under the loops); otherwise frees each actor's records and clears its
     // ACTF_CUTSCENE, keeping the lists, and clears the recording
     virtual void RemoveActors();
@@ -461,8 +461,8 @@ public:
     // animation of an item of anim_names by its name and by its index, NULL if there is none (the names are ours)
     virtual S_cutscene_anim *GetAnim(const char *name);
     virtual S_cutscene_anim *GetAnimByIndex(int index);
-    // anim_names's (the original's copies of 19 and 35 are folded into one)
-    virtual const char *vfunc_19(int id);
+    // anim_names's file name by its id, GetAnimName's body folded by the linker (the name is a guess)
+    virtual const char *GetAnimFileName(int id);
     // An animation's track into tck (false where the file doesn't open), whether the id's item has one (HasTCK), and
     // the animations anew for the items (CreateAnims; the names are ours)
     virtual bool LoadTCK(const char *name, S_cutscene_tck *tck);
@@ -505,20 +505,20 @@ public:
     virtual void LoadFile(const char *name);
     // The end time of an animation of anim_names by its id (the name is ours)
     virtual int GetAnimEndTime(uint id);
-    virtual int vfunc_46();
+    virtual int vfunc_46();             // returns 5, nothing calls it (the folded constant function)
     // The HUD's overlay picture and its fade, a speech of a channel by an actor (the names are ours)
     virtual void SetOverlay(float fade, uint color, const char *name, bool opaque);
     virtual void Speak(int chanel, C_actor *actor, uint speech);
-    // The dubbing's tick (DabingTick)
-    virtual void vfunc_49(uint time);
+    // Only calls the dubbing's tick, DabingTick (the name is a guess)
+    virtual void TickDabing(uint time);
     // The show (an IShow, movie): opened by name, its start in the cutscene's time, kept in step (names ours)
     virtual void OpenShow(const char *name);
-    virtual void SetShowStart(int unknown);
-    virtual void TickShow(int unknown);
+    virtual void SetShowStart(int start);
+    virtual void TickShow(int time);
     // The linker's folded return of 0 (0x4aa430)
     virtual int vfunc_53();
     // Whether a cutscene is playing (the name is ours): while cutscene_play_ticks counts down, and in a state but
-    // CUTSCENE_STATE_0 and CUTSCENE_STOPPED
+    // CUTSCENE_IDLE and CUTSCENE_STOPPED
     bool IsPlaying();
     // GameLoopSingle's, every frame (the names are ours but Tick's): while the game is initialized the frame's time
     // advances cur_time and, by the speed keys, scaled_time, and is scaled by the current key's speed; Tick plays the
@@ -546,8 +546,8 @@ public:
 
     // The names are ours
     std::vector<C_actor *> actors;      // 0x4
-    std::vector<C_actor *> actors_2;    // 0x14
-    std::vector<uint> unknown_24;       // 0x24
+    std::vector<C_actor *> recorded_actors;    // 0x14
+    std::vector<uint> unknown_24;       // 0x24, only the constructor clears it
     // 0x34, an animation for each of anim_names' items, NULL where an item has none (CreateAnims), AddAnim's
     std::vector<S_cutscene_anim *> anims;
     // Close clears the rest from unknown_44 to state, and frees the tracks' items first
@@ -582,7 +582,7 @@ public:
     int cur_time;                       // 0x11c, SetTime's, which Tick plays the keys by
     uint scaled_time;                   // 0x120, cur_time through the speed keys, which the tracks' items wait for
     float time_speed;                   // 0x124, the current speed key's (a float), 1.0 without them
-    bool unknown_128;                   // 0x128, cleared by SetState(CUTSCENE_STATE_0) and Tick, set by Close
+    bool closed;                        // 0x128, cleared by SetState(CUTSCENE_IDLE) and Tick, set by Close (a guess)
     bool speed_keys_on;                 // 0x129, SetTime goes by the speed keys (each a time, its scaled_time, a speed)
 };
 
@@ -605,7 +605,7 @@ struct S_cutscene_placement
     S_quat rot;                         // 0xc
     C_actor *actor;                     // 0x1c
     I3D_frame *frame;                   // 0x20
-    uchar unknown_24[8];                // 0x24
+    uchar unknown_24[8];                // 0x24, the entries are written field by field; nothing touches it
 };
 
 // The one object
@@ -658,9 +658,9 @@ struct S_seagull
     float turn_time;                    // 0x20, the time (in seconds) left till the target turns to next_dir
     S_vector next_dir;                  // 0x24
     S_vector unknown_30;                // 0x30, (1, 0, 0) from GameInit and the respawn
-    uchar unknown_3c[0xc];              // 0x3c
+    uchar unknown_3c[0xc];              // 0x3c, never written
     S_vector unknown_48;                // 0x48, (0, 0, 1) from GameInit and the respawn
-    uchar unknown_54[4];                // 0x54
+    uchar unknown_54[4];                // 0x54, never touched
     // 0x58, 50 + 100 times its index from GameInit, 2000 from Hit (written through Hit's loop pointer, so into the
     // element after the last, not the one hit)
     int unknown_58;
@@ -704,7 +704,7 @@ public:
     // A virtual function of its own (the original's last slot)
     virtual void vfunc_38(int a, int b);
 
-    // 0x70, a box's (DYNCOLL_UNKNOWN_40, the box and its matrix the seagulls'), which GameInit fills but nothing puts in
+    // 0x70, a box's (DYNCOLL_OBB, the box and its matrix the seagulls'), which GameInit fills but nothing puts in
     tDynamicCollObject coll;
     S_matrix matrix;                    // 0xb8, the identity: the collision's matrix and its inverse
     I3D_bbox bbox;                      // 0xf8, the box around the ring's nodes

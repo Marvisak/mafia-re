@@ -5,12 +5,12 @@
 // The file's uninitialized globals lie in the exact reverse of PS2's definition order (Tick's local statics oldS and
 // oldSpeed lowest, then its three oldDirY, filteringBuffer, ..., oldDir, oldPos), with the zero-initialized ones after
 // them in PS2's order (naklon to filteringLastPos, then Tick's rot, kl, kl2, cameraDirRot, cameraDirUpDown): what a
-// precompiled header of another file (/Yu) gives (CLAUDE.md), as for g_indicators.cpp. They are defined here in that
-// order. Open: the build compiles the file with /YX, so the .bss order isn't the original's; the original's .bss also
-// has 0xc bytes nothing reads between oldDir and oldDist and 8 between oldDist and camInPos (PS2 defines a
-// lastSphereDistance before oldDist), and its initializers construct six vectors: four before humansInDialog's, two
-// after (ours declares oldPos and oldDir together for the four, as one of the original's declarations has two of the
-// five; which isn't known).
+// precompiled header of another file (/Yu) gives, as for g_indicators.cpp. They are defined here in that order.
+// Open: the build compiles the file with /YX, so the .bss order isn't the original's; the original's .bss also has 0xc
+// bytes nothing reads between oldDir and oldDist and 8 between oldDist and camInPos (PS2 defines a lastSphereDistance
+// before oldDist), and its initializers construct six vectors: four before humansInDialog's, two after (ours declares
+// oldPos and oldDir together for the four, as one of the original's declarations has two of the five; which isn't
+// known).
 
 // The engine's math first: under /YX the copies of S_vector's inline functions then come due before WantPos and
 // CumNaNe, as the original's do. Compiled after them, the out-of-line constructor they call is unknown to VC6 when it
@@ -60,7 +60,7 @@ S_camera_params cameraParams[NUM_CAMERAS] = {
         {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "P In", CAMPF_EYES},
     {CAMERA_DEATH, 0,
         {0.5f, 0.29f, 0.09f, 0.09f, 0.3f, 0.5f, 0.2f, 0.1f, 0.27f, 0.27f}, "P Behind", 0},
-    {CAMERA_C_BEHIND_HELLBOY_11, CAMERA_C_OVER,
+    {CAMERA_C_BEHIND_HELLBOY_VELOCITY, CAMERA_C_OVER,
         {0.08f, 0.14f, 0.27f, 0.35f, 0.86f, 0.4f, 0.2f, 0.6f, 0.14f, 0.54f}, "C Beh. Hellboy", 0},
     {CAMERA_C_BEHIND_HELLBOY, CAMERA_C_BEHIND_EMETH,
         {0.08f, 0.14f, 0.27f, 0.35f, 0.86f, 0.4f, 0.2f, 0.6f, 0.14f, 0.54f}, "C Beh. Hellboy", 0},
@@ -75,17 +75,17 @@ S_camera_params cameraParams[NUM_CAMERAS] = {
     {CAMERA_C_OVER, CAMERA_C_BEHIND_HELLBOY,
         {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C Over", 0},
     {CAMERA_C_RAILWAY_IN, 0,
-        {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C RailwayIn", CAMPF_UNKNOWN_1},
-    {CAMERA_P_BEHIND_23, 0,
-        {0.5f, 0.21f, 0.09f, 0.09f, 0.3f, 0.5f, 0.2f, 0.1f, 0.27f, 0.27f}, "P Behind", CAMPF_UNKNOWN_1},
+        {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C RailwayIn", CAMPF_INSIDE_VIEW},
+    {CAMERA_P_BEHIND_TRUCK, 0,
+        {0.5f, 0.21f, 0.09f, 0.09f, 0.3f, 0.5f, 0.2f, 0.1f, 0.27f, 0.27f}, "P Behind", CAMPF_INSIDE_VIEW},
     {CAMERA_CP_SNIPER, 0,
-        {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "CP Sniper", CAMPF_UNKNOWN_1},
+        {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "CP Sniper", CAMPF_INSIDE_VIEW},
     {CAMERA_C_LOOK_TO, 0,
-        {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C LookTo", CAMPF_UNKNOWN_8},
+        {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C LookTo", CAMPF_SCRIPTED},
     {CAMERA_C_LOCK, 0,
-        {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C Lock", CAMPF_UNKNOWN_8},
+        {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C Lock", CAMPF_SCRIPTED},
     {CAMERA_C_DIALOG, 0,
-        {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C Dialog", CAMPF_UNKNOWN_8},
+        {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C Dialog", CAMPF_SCRIPTED},
     {CAMERA_C_RACING, CAMERA_C_BEHIND_HELLBOY,
         {0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f}, "C Racing", 0},
 };
@@ -200,9 +200,9 @@ void G_Camera::Reset()
     link = NULL;
     mode = mafiaLoadSave.settings.camera;
     next_mode = mode;
-    unknown_20 = false;
+    frozen = false;
     unknown_21 = false;
-    unknown_22 = false;
+    inside_view = false;
     unknown_24 = 5.0f;
     tilt = 0.5f;
     look_around_want = 0.0f;
@@ -277,8 +277,8 @@ void G_Camera::SetSwing(bool on, float amount, I3D_frame *frm)
     swing_frame = frm;
     if (!swing && swing_frame)
     {
-        act_mission->scene->backdrop_sector->SetDir1(S_vector(0.0f, 0.0f, 1.0f), S_vector(0.0f, 1.0f, 0.0f));
-        act_mission->scene->backdrop_sector->Update();
+        act_mission->GetScene()->backdrop_sector->SetDir1(S_vector(0.0f, 0.0f, 1.0f), S_vector(0.0f, 1.0f, 0.0f));
+        act_mission->GetScene()->backdrop_sector->Update();
         swing_frame->SetDir1(S_vector(0.0f, 0.0f, 1.0f), S_vector(0.0f, 1.0f, 0.0f));
         swing_frame->Update();
     }
@@ -381,9 +381,10 @@ void G_Camera::Tick(uint time)
     if (time > MAX_TICK_TIME)
         time = MAX_TICK_TIME;
     float dt = time / 1000.0f;
-    if (mode == CAMERA_MENU && !unknown_20)
+    // Two tests: one `if` fewer renumbers the blocks the statics' names carry (cameraDirUpDown's)
+    if (mode == CAMERA_MENU && !frozen)
         return;
-    if (unknown_20)
+    if (frozen)
         return;
     if (!player)
         return;
@@ -502,7 +503,7 @@ void G_Camera::Tick(uint time)
     }
     if (car)
     {
-        if (unknown_20)
+        if (frozen)
             return;
         if (car->IsVehicleUnstable())
         {
@@ -531,7 +532,7 @@ void G_Camera::Tick(uint time)
         case CAMERA_C_BEHIND3:
             {
                 static float oldDirY;
-                float speed = car->speed / 15.0f;
+                float speed = car->GetSpeed() / 15.0f;
                 float k = dt * 40.0f;
                 // Two statements: VC6 multiplies a flat chain of the five factors by faktorStability first
                 float f = k * p[CAMV_DIR_FILTER] * speed * speed;
@@ -544,8 +545,8 @@ void G_Camera::Tick(uint time)
                     oldDirY = 0.0f;
                 }
                 dir = car->GetDir() * (p[CAMV_C_HEADING] * 10.0f);
-                if (!mode_changed && car->speed > 0.001f)
-                    dir += car->GetVelocity() * (p[CAMV_C_VELOCITY] * 10.0f) / car->speed;
+                if (!mode_changed && car->GetSpeed() > 0.001f)
+                    dir += car->GetVelocity() * (p[CAMV_C_VELOCITY] * 10.0f) / car->GetSpeed();
                 dir.y = (dir.y * f + (1.0f - f) * oldDirY) * faktorStability;
                 oldDirY = dir.y;
                 dir.Normalize();
@@ -586,7 +587,7 @@ void G_Camera::Tick(uint time)
         case CAMERA_C_AROUND:
             {
                 static float oldDirY;
-                float speed = car->speed / 15.0f;
+                float speed = car->GetSpeed() / 15.0f;
                 float t = dt * 40.0f;
                 // Grouped: VC6 multiplies a flat chain of the factors by faktorStability first
                 float k = (t * p[CAMV_DIR_FILTER] * speed * speed) * faktorStability;
@@ -626,10 +627,10 @@ void G_Camera::Tick(uint time)
             }
             break;
         // As the three before, the direction turned towards the velocity at speed (forward or backward by velocity_angle)
-        case CAMERA_C_BEHIND_HELLBOY_11:
+        case CAMERA_C_BEHIND_HELLBOY_VELOCITY:
             {
                 static float oldDirY;
-                float s = car->speed / 15.0f;
+                float s = car->GetSpeed() / 15.0f;
                 float t = dt * 40.0f;
                 float k = t * p[CAMV_DIR_FILTER] * s * s;
                 k *= faktorStability;
@@ -641,8 +642,8 @@ void G_Camera::Tick(uint time)
                     oldDirY = 0.0f;
                 }
                 dir = car->GetDir() * (p[CAMV_C_HEADING] * 10.0f);
-                if (!mode_changed && car->speed > 0.001f)
-                    dir += car->GetVelocity() * (p[CAMV_C_VELOCITY] * 10.0f) / car->speed;
+                if (!mode_changed && car->GetSpeed() > 0.001f)
+                    dir += car->GetVelocity() * (p[CAMV_C_VELOCITY] * 10.0f) / car->GetSpeed();
                 // Three statements, as PS2's three stores
                 dir.y *= k;
                 dir.y += oldDirY * (1.0f - k);
@@ -652,7 +653,7 @@ void G_Camera::Tick(uint time)
                 if (s > 1.0f)
                     s = 1.0f;
                 dir *= s;
-                dir += car->GetDir() * (car->speed > 0.4f ? (car->velocity_angle < PI / 2 ? 1 : -1) : 0.0f) *
+                dir += car->GetDir() * (car->GetSpeed() > 0.4f ? (car->velocity_angle < PI / 2 ? 1 : -1) : 0.0f) *
                     (1.0f - s);
                 dir.Normalize();
                 float c = (float)cos(look_around * PI);
@@ -699,9 +700,9 @@ void G_Camera::Tick(uint time)
         case CAMERA_C_IN:
             {
                 dir = S_vector(sin(look_around * PI), -0.03f, cos(look_around * PI));
-                S_vector sum = car->wheels[0]->unknown_7c;
+                S_vector sum = car->wheels[0]->tyre_force;
                 for (int i = car->num_wheels - 1; i > 0; i--)
-                    sum += car->wheels[i]->unknown_7c;
+                    sum += car->wheels[i]->tyre_force;
                 sum = sum.RotateByMatrix(car->GetInvModelMatrix(false));
                 sum *= 3e-6f;
                 // PS2's names and order: oldSpeed (guard init$2496) first, oldS (init$2499) second
@@ -845,9 +846,9 @@ void G_Camera::Tick(uint time)
                     camera->Update();
                     if (swing_frame)
                     {
-                        act_mission->scene->backdrop_sector->SetDir1(S_vector(0.0f, -roll, 1.0f),
+                        act_mission->GetScene()->backdrop_sector->SetDir1(S_vector(0.0f, -roll, 1.0f),
                             S_vector(0.0f, 1.0f, roll));
-                        act_mission->scene->backdrop_sector->Update();
+                        act_mission->GetScene()->backdrop_sector->Update();
                         swing_frame->SetDir1(S_vector(0.0f, -roll, 1.0f), S_vector(0.0f, 1.0f, roll));
                         swing_frame->Update();
                     }
@@ -884,9 +885,9 @@ void G_Camera::Tick(uint time)
                     camera->Update();
                     if (swing_frame)
                     {
-                        act_mission->scene->backdrop_sector->SetDir1(S_vector(0.0f, -roll, 1.0f),
+                        act_mission->GetScene()->backdrop_sector->SetDir1(S_vector(0.0f, -roll, 1.0f),
                             S_vector(0.0f, 1.0f, roll));
-                        act_mission->scene->backdrop_sector->Update();
+                        act_mission->GetScene()->backdrop_sector->Update();
                         swing_frame->SetDir1(S_vector(0.0f, -roll, 1.0f), S_vector(0.0f, 1.0f, roll));
                         swing_frame->Update();
                     }
@@ -912,7 +913,7 @@ void G_Camera::Tick(uint time)
             }
             break;
         // "P Behind" (camera 23): C RailwayIn lower
-        case CAMERA_P_BEHIND_23:
+        case CAMERA_P_BEHIND_TRUCK:
             {
                 look = player->GetDir();
                 S_vector pos = player->frame->GetPos() + S_vector(0.0f, 1.45f, 0.0f);
@@ -957,7 +958,7 @@ void G_Camera::Tick(uint time)
                 static float cameraDirUpDown = 0.0f;
                 filteringBuffer[filteringLastPos][0] = (float)igraph->Mouse_rx();
                 filteringBuffer[filteringLastPos][1] = (float)igraph->Mouse_ry();
-                filteringBuffer[filteringLastPos][2] = time * 0.001f;
+                filteringBuffer[filteringLastPos][2] = time / 1000.0f;
                 filteringLastPos++;
                 if (filteringLastPos >= FILTERING_SIZE)
                     filteringLastPos = 0;
@@ -1039,7 +1040,7 @@ void G_Camera::WantPosCar(const S_vector &target, const S_vector &look)
         dir.Normalize();
         // Both assigned too: initialized, VC6 builds them in place and the frame shrinks by 8 bytes
         S_vector right;
-        right = dir.Cross(car->up);
+        right = dir.Cross(car->GetModelUp());
         right.Normalize();
         S_vector up;
         up = right.Cross(dir);
@@ -1067,12 +1068,12 @@ void G_Camera::WantPos(const S_vector &target, const S_vector &pos, const S_vect
     if (look.y < 0.0f)
     {
         S_vector head = player->GetWorldPos() + S_vector(0.0f, 1.6f, 0.0f);
-        gifCollision.TestSphereB(head, mid - head, 0.29f, &mid, NULL, DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_100,
-            COLF2_UNKNOWN_100000);
+        gifCollision.TestSphereB(head, mid - head, 0.29f, &mid, NULL, DYNCOLLF_UPPER | DYNCOLLF_HUMAN,
+            COLF2_SEE_THROUGH);
     }
-    gifCollision.TestSphereB(mid, front - mid, 0.29f, &front, NULL, DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_100,
-        COLF2_UNKNOWN_100000);
-    // PS2's also goes back along look (- look * 0.05f), with COLF2_UNKNOWN_100000 for the last flags, and PS2 tests
+    gifCollision.TestSphereB(mid, front - mid, 0.29f, &front, NULL, DYNCOLLF_UPPER | DYNCOLLF_HUMAN,
+        COLF2_SEE_THROUGH);
+    // PS2's also goes back along look (- look * 0.05f), with COLF2_SEE_THROUGH for the last flags, and PS2 tests
     // from the head to camInPos after it
     S_vector cam_pos = front + S_vector(0.0f, 0.1f, 0.0f);
     gifCollision.TestSphereB(front, cam_pos - front, 0.29f, &cam_pos, NULL, COLF_ALL, 0);
@@ -1094,7 +1095,7 @@ void G_Camera::WantPos(const S_vector &target, const S_vector &pos, const S_vect
         // p[CAMV_DIR_FILTER])
         dist = dist * dist * p[CAMV_DIR_FILTER] + oldDist * (1.0f - p[CAMV_DIR_FILTER]);
     }
-    if (!unknown_20)
+    if (!frozen)
     {
         if (swing)
         {
@@ -1112,8 +1113,8 @@ void G_Camera::WantPos(const S_vector &target, const S_vector &pos, const S_vect
             camera->Update();
             if (swing_frame)
             {
-                act_mission->scene->backdrop_sector->SetDir1(S_vector(0.0f, -roll, 1.0f), S_vector(0.0f, 1.0f, roll));
-                act_mission->scene->backdrop_sector->Update();
+                act_mission->GetScene()->backdrop_sector->SetDir1(S_vector(0.0f, -roll, 1.0f), S_vector(0.0f, 1.0f, roll));
+                act_mission->GetScene()->backdrop_sector->Update();
                 swing_frame->SetDir1(S_vector(0.0f, -roll, 1.0f), S_vector(0.0f, 1.0f, roll));
                 swing_frame->Update();
             }
@@ -1157,7 +1158,7 @@ void G_Camera::Begin()
         {
             params = cameraParams[i].values;
             flags = cameraParams[i].flags;
-            unknown_22 = (flags & CAMPF_UNKNOWN_1) != 0;
+            inside_view = (flags & CAMPF_INSIDE_VIEW) != 0;
             next_mode = cameraParams[i].next;
             if (car && car->frame)
             {
@@ -1184,7 +1185,7 @@ void G_Camera::Begin()
     case CAMERA_C_OVER:
         if (car)
         {
-            camera->LinkTo(car->frame, 0);
+            camera->LinkTo(car->GetFrame(), 0);
             camera->SetPos(car->GetWheelCamPos(0, S_vector(0.5f, 0.0f, -1.0f)));
             camera->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
         }
@@ -1192,7 +1193,7 @@ void G_Camera::Begin()
     case CAMERA_C_IN:
         if (car)
         {
-            camera->LinkTo(car->frame, 0);
+            camera->LinkTo(car->GetFrame(), 0);
             camera->SetPos(car->GetHeadPos());
             camera->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
         }
@@ -1201,7 +1202,7 @@ void G_Camera::Begin()
     case CAMERA_C_CHASE:
         if (car)
         {
-            camera->LinkTo(car->frame, 0);
+            camera->LinkTo(car->GetFrame(), 0);
             camera->SetPos((car->GetWheelCamPos(0, S_vector(0.0f, 0.0f, 0.0f)) +
                 car->GetWheelCamPos(1, S_vector(0.0f, 0.0f, 0.0f))) * 0.5f + S_vector(0.0f, 0.2f, 0.0f));
             camera->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
@@ -1210,7 +1211,7 @@ void G_Camera::Begin()
     case CAMERA_C_RAILWAY_IN:
         camera->LinkTo(link, I3DLINK_UPDMATRIX);
         break;
-    case CAMERA_P_BEHIND_23:
+    case CAMERA_P_BEHIND_TRUCK:
         camera->LinkTo(link, I3DLINK_UPDMATRIX);
         break;
     case CAMERA_CP_SNIPER:
@@ -1221,10 +1222,10 @@ void G_Camera::Begin()
         cameraInDeath = camera->GetWorldPos();
         interpInDeath = -1.0f;
         destInDeath = cameraInDeath + camera->GetWorldDir();
-        camera->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
+        camera->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
         break;
     default:
-        camera->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
+        camera->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
     }
     camera->Update();
     mode_changed = true;
@@ -1243,16 +1244,16 @@ void G_Camera::End()
         mafiaIndicators.show_flags |= INDF_CROSSHAIR;
         break;
     case CAMERA_C_RAILWAY_IN:
-        camera->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
+        camera->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
         break;
-    case CAMERA_P_BEHIND_23:
-        camera->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
+    case CAMERA_P_BEHIND_TRUCK:
+        camera->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
         break;
     }
     camera->Update();
     if (car)
     {
-        car->frame->SetOn(true);
+        car->GetFrame()->SetOn(true);
         car->hidden_by_camera = false;
     }
 }
@@ -1413,13 +1414,13 @@ void G_Camera::CumNaNe(C_human *from, C_human *to)
     // 1.55 up and four times the pair's distance away, beside it on one side, then on the other, then beyond from,
     // else beyond to (untested): the first a sphere from mid reaches without a hit
     pos = S_vector(0.0f, 1.0f, 0.0f).Cross(b - a) * 4.0f + mid + S_vector(0.0f, 1.55f, 0.0f);
-    if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, DYNCOLLF_UNKNOWN_100, 0))
+    if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, DYNCOLLF_HUMAN, 0))
     {
         pos = (b - a).Cross(S_vector(0.0f, 1.0f, 0.0f)) * 4.0f + mid + S_vector(0.0f, 1.55f, 0.0f);
-        if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, DYNCOLLF_UNKNOWN_100, 0))
+        if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, DYNCOLLF_HUMAN, 0))
         {
             pos = (a - b) * 4.0f + mid + S_vector(0.0f, 1.55f, 0.0f);
-            if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, DYNCOLLF_UNKNOWN_100, 0))
+            if (gifCollision.TestSphereB(mid, pos - mid, 0.2f, NULL, NULL, DYNCOLLF_HUMAN, 0))
                 pos = (b - a) * 4.0f + mid + S_vector(0.0f, 1.55f, 0.0f);
         }
     }
@@ -1445,8 +1446,7 @@ void G_Camera::PushMode()
     G_CameraPushPop pp;
     pp.mode = mode;
     pp.fov = camera->GetFOV();
-    pp.ncp = camera->ncp;
-    pp.fcp = camera->fcp;
+    camera->GetRange(pp.ncp, pp.fcp);
     push_pop.push_back(pp);
 }
 

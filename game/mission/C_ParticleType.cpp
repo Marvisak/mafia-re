@@ -68,31 +68,31 @@ void C_ParticleType::Reset()
 
 // The rates are per second of times in milliseconds
 // FUNCTION: GAME 0x44c3e0
-void C_ParticleType::Init(I3D_frame *at, I3D_frame *frm, const S_vector &v30, const S_vector &v3c, int v88,
-    float v8c, float v94, int va0, int vb0, int va8)
+void C_ParticleType::Init(I3D_frame *at, I3D_frame *frm, const S_vector &off, const S_vector &off_spread,
+    int num_burst, float per_sec, float fall_per_sec, int delay, int num_runs, int restart)
 {
     parent = at;
     frame = frm;
     frm->m_RefCount++;
-    offset = v30;
-    offset_spread = v3c;
-    burst = v88;
-    rate = v8c;
-    start_rate = v8c;
-    rate_fall = v94;
-    if (v8c != 0.0f)
-        interval = (1.0f / v8c) * 1000.0f;
+    offset = off;
+    offset_spread = off_spread;
+    burst = num_burst;
+    rate = per_sec;
+    start_rate = per_sec;
+    rate_fall = fall_per_sec;
+    if (per_sec != 0.0f)
+        interval = (1.0f / per_sec) * 1000.0f;
     else
         interval = 0.0f;
-    if (v94 != 0.0f)
-        fall_interval = (1.0f / v94) * 1000.0f;
+    if (fall_per_sec != 0.0f)
+        fall_interval = (1.0f / fall_per_sec) * 1000.0f;
     else
         fall_interval = 0.0f;
-    fall_delay = va0;
-    forever = vb0 == -1;
-    repeats = vb0;
+    fall_delay = delay;
+    forever = num_runs == -1;
+    repeats = num_runs;
     run_time = 0;
-    restart_delay = va8;
+    restart_delay = restart;
     wait = -1;
 }
 

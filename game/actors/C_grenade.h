@@ -16,8 +16,8 @@ struct S_grenade_savegame
     float explosion_power;              // 0xc
     bool fire;                          // 0x10
     int fire_time;                      // 0x11
-    float fire_unknown1;                // 0x15
-    float fire_unknown2;                // 0x19
+    float fire_range;                   // 0x15
+    float fire_damage;                  // 0x19
 };
 #pragma pack(pop)
 
@@ -63,12 +63,12 @@ public:
     // range, among the hydrants' functions (a deferred item of the precompiled header): C_game::NewGrenade inlines
     // it for type 2 and calls it for the Molotov cocktail.
     // FUNCTION: GAME 0x5b9b60
-    void SetFire(bool on, int time, float unknown1, float unknown2)
+    void SetFire(bool on, int time, float range, float damage)
     {
         fire = on;
         fire_time = time;
-        fire_unknown1 = unknown1;
-        fire_unknown2 = unknown2;
+        fire_range = range;
+        fire_damage = damage;
     }
 
     // The fuse (the names are ours): AI counts fuse_time (ms) down while timer is set, and sets the grenade off below 0
@@ -86,9 +86,9 @@ public:
     // floats (NewGrenade's 5000, 2.5 and 50; the names are ours): SetFire's
     bool fire;
     int fire_time;                      // 0x150
-    float fire_unknown1;                // 0x154
-    float fire_unknown2;                // 0x158
-    bool unknown_15c;                   // 0x15c, true from the constructor (PS2's 0x1b4 the same)
+    float fire_range;                   // 0x154, NewFire's range (NewGrenade passes 2.5)
+    float fire_damage;                  // 0x158, NewFire's damage (50)
+    bool unknown_15c;                   // 0x15c, true from the constructor, nothing reads it (PS2's 0x1b4 the same)
 };
 
 // SYNTHETIC: GAME 0x445290

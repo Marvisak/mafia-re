@@ -130,7 +130,7 @@ bool FileExists(const char *name)
 }
 
 // Every folder is tested, also after a hit. The drive's type is asked for and not used. The loop ends below 'Z' + 1
-// (jl), as the drive search's does.
+// (jl), as the drive search's does. The (char) of the drive letter is the original's: %c is given a sign-extended byte.
 // FUNCTION: GAME 0x566440
 bool CheckCD()
 {

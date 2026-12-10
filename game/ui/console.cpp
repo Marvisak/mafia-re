@@ -1,8 +1,5 @@
-// The console's text (PS2 console.cpp; the PC's file is most likely the one at 0x4f5dc0-0x4f6a2c, which loads
-// editfont.bmp and fnt_matrix.bin, docs/game-files.md). Written so far: the consoles' vector (PS2 _consoles, whose
-// initializer starts the file), C_console's constructor, destructor, Clear and Render, ConsoleReg, ConsoleUnReg,
-// ConsoleRender, the font, CreateFontTexture, ConsolesInit and ConsolesDone, and C_console::Tick, which C_game::Tick
-// calls.
+// The consoles' text (PS2 console.cpp; the PC's file is most likely the one at 0x4f5dc0-0x4f6a2c, which loads
+// editfont.bmp and fnt_matrix.bin, docs/game-files.md): the C_console class, the registry of consoles and the font.
 
 #include "ui/console.h"
 

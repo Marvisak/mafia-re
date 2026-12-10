@@ -81,6 +81,7 @@ void C_controls::ClearControls()
     memset(mouse_refs, 0, sizeof(mouse_refs));
 }
 
+// `size() < 1`: a negated size() gives other code
 // FUNCTION: GAME 0x4f01a0
 int C_controls::GetValues(float *&list, uint flags)
 {
@@ -273,7 +274,7 @@ static inline int GetPOVDirection(float angle)
 // every control bound to it has seen the press (the copies of the users' counts count them down). A joystick's press
 // is its GetStateChanges.
 // - The mouse's refs are copied before its mask is updated, then the keys': another order schedules the copies and the
-//   masks' stores elsewhere.
+//   masks' stores elsewhere. The key mask is 64 bits wide: written as one expression it gives other code.
 // - The joystick's code goes through an int local, which gives the original's 32-bit signed compares (the member
 //   compares as a word) and the POV number's sar; the button's bit reads the member, through the local the first POV
 //   test's direction lands in edi.
@@ -302,9 +303,7 @@ void C_controls::Update(bool update_input)
     uchar mrefs[4];
     uchar krefs[MAX_CONTROL_KEYS];
     memcpy(mrefs, mouse_refs, sizeof(mrefs));
-    mouse_mask &= buttons;
-    mouse_mask = ~mouse_mask;
-    mouse_mask ^= buttons;
+    mouse_mask = ~(mouse_mask & buttons) ^ buttons;
     memcpy(krefs, key_refs, sizeof(krefs));
     key_mask &= keys_down;
     key_mask = ~key_mask;
@@ -579,6 +578,9 @@ void C_controls::SaveJoyStates()
     }
 }
 
+// How far the mouse moves in a read for GetLastInput to take it as input (the name is ours)
+#define MOUSE_MOVE_MIN 10
+
 // The binding is last_input, cleared first; each kind of input sets what it has. A joystick's button or POV leaves
 // the half as it is.
 // FUNCTION: GAME 0x4f11f0
@@ -660,7 +662,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
     }
     if (!(flags & LASTINPUT_NO_MOUSE_AXES))
     {
-        if (rx > 10)
+        if (rx > MOUSE_MOVE_MIN)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = CONTROL_MOUSE_X;
@@ -668,7 +670,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
             last_input.half = CONTROL_AXIS_POSITIVE;
             return &last_input;
         }
-        if (rx < -10)
+        if (rx < -MOUSE_MOVE_MIN)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = CONTROL_MOUSE_X;
@@ -676,7 +678,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
             last_input.half = CONTROL_AXIS_NEGATIVE;
             return &last_input;
         }
-        if (ry > 10)
+        if (ry > MOUSE_MOVE_MIN)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = CONTROL_MOUSE_Y;
@@ -684,7 +686,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
             last_input.half = CONTROL_AXIS_POSITIVE;
             return &last_input;
         }
-        if (ry < -10)
+        if (ry < -MOUSE_MOVE_MIN)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = CONTROL_MOUSE_Y;
@@ -692,7 +694,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
             last_input.half = CONTROL_AXIS_NEGATIVE;
             return &last_input;
         }
-        if (rz > 10)
+        if (rz > MOUSE_MOVE_MIN)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = CONTROL_MOUSE_Z;
@@ -700,7 +702,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
             last_input.half = CONTROL_AXIS_POSITIVE;
             return &last_input;
         }
-        if (rz < -10)
+        if (rz < -MOUSE_MOVE_MIN)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = CONTROL_MOUSE_Z;
@@ -745,7 +747,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
                     else
                         direction = CONTROL_POV_UP;
                     last_input.device = CONTROL_JOY;
-                    last_input.code = (n + 0x20) * 16 + direction;
+                    last_input.code = CONTROL_JOY_POV + n * 16 + direction;
                     last_input.joy = i;
                     return &last_input;
                 }

@@ -31,14 +31,14 @@ public:
     virtual ~C_actor_shot();
     // The vtable's other overrides (the slots' names are C_actor's): GetRecordPos and GetRecordRot stubs that log and
     // run the base's (C_dyn_object's, folded), the rest written or the linker's folded constant functions
-    virtual void PlayRecord(int a);
-    virtual void PlayStep(int a) {}
-    virtual bool PlaceAtTime(int a)
+    virtual void PlayRecord(int time);
+    virtual void PlayStep(int time) {}
+    virtual bool PlaceAtTime(int time)
     {
         return true;
     }
-    virtual S_vector GetRecordPos(int a);
-    virtual S_quat GetRecordRot(int a);
+    virtual S_vector GetRecordPos(int time);
+    virtual S_quat GetRecordRot(int time);
     virtual bool AddToCutscene();
     virtual void AI(uint time);
     virtual void Update(uint time);

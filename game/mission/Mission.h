@@ -63,6 +63,16 @@ struct S_mission_options
     }
 };
 
+// The ranges of the level of detail (.4 to 2) and the draw distance (.3 to 1), which S_mission_options' setters clamp to
+// and the Audio & Video menu's sliders (0 to 1) cover: the lowest value, the highest and the size of the range (the
+// names are ours)
+#define LOD_MIN .4f
+#define LOD_MAX 2.0f
+#define LOD_RANGE 1.6f
+#define DRAW_DISTANCE_MIN .3f
+#define DRAW_DISTANCE_MAX 1.0f
+#define DRAW_DISTANCE_RANGE .7f
+
 // What C_mission::OpenBin returns (the names are ours)
 #define OPENBIN_OK 0
 #define OPENBIN_CORRUPTED 1             // a chunk that isn't complete
@@ -75,7 +85,7 @@ struct S_mission_options
 
 // The loaded mission (PS2 Mission.cpp): its scene, actors and game, 0xdc bytes. PS2's has these members in the same
 // order (its offsets in the comments) and a few more, its particle manager (0x64) among them. Members without a name
-// are named by their offset.
+// The first two dwords are scene2.bin's mission data (OpenBin).
 class C_mission
 {
 public:
@@ -115,8 +125,8 @@ public:
         I3D_sound *sound;               // 0x8
     };
 
-    int unknown_0;                      // 0x0
-    int unknown_4;                      // 0x4
+    int unknown_0;                      // 0x0, scene2.bin's CT_MISSION_DATA chunk's first dword, read with the next one
+    int unknown_4;                      // 0x4, its second (3 in freeride's); nothing reads either
     // The last number C_actor::Init gave an actor (C_actor::number), cleared by Open, and whether a mission is open:
     // Close does nothing without it, and clears it (the names are ours)
     int last_actor_number;              // 0x8
@@ -297,7 +307,7 @@ public:
     void DelActors();
     void FrmActBuff_ClearAll();
     // Whether to present the frame just rendered (PS2's code is this inline's, GameLoopSingle's and the racing menu's;
-    // the name is ours): not while skip_frames counts frames down
+    // the name is ours): not while skip_frames counts frames down; the weapon changes skip their animation then
     bool PresentFrame()
     {
         if (skip_frames > 0)
@@ -349,16 +359,16 @@ void ShowProgress(C_chunk *chunk);
 // type: the elements' _Ucopy and _Ufill (the original kept the copies of C_animations.cpp's range), size and _Construct
 // (this file's copies)
 // TEMPLATE: GAME 0x411000
-// ?_Ucopy@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@IAEPAUS_MAFIAN@C_traffic_car@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_vector@@V?$allocator@US_vector@@@std@@@std@@IAEPAUS_vector@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x411040
-// ?_Ufill@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@IAEXPAUS_MAFIAN@C_traffic_car@@IABU34@@Z
+// ?_Ufill@?$vector@US_vector@@V?$allocator@US_vector@@@std@@@std@@IAEXPAUS_vector@@IABU3@@Z
 
 // TEMPLATE: GAME 0x5470a0
 // ?size@?$vector@Uai_substate_lock@@V?$allocator@Uai_substate_lock@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x5490b0
-// ?_Construct@std@@YIXPAUai_substate_lock@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_vector@@ABU2@@Z
 
 // What OpenBin calls out of line, its inline budget spent: the frames' map's destructor, operator[] and insert, its
 // tree's functions and the pair's, and the frames' vector's push_back, this file's copies; the 8-byte elements'
@@ -367,7 +377,7 @@ void ShowProgress(C_chunk *chunk);
 // ??1?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAE@XZ
 
 // TEMPLATE: GAME 0x546d30
-// ?push_back@?$vector@US_anim_model@C_mission@@V?$allocator@US_anim_model@C_mission@@@std@@@std@@QAEXABUS_anim_model@C_mission@@@Z
+// ?push_back@?$vector@US_instruction@C_program@@V?$allocator@US_instruction@C_program@@@std@@@std@@QAEXABUS_instruction@C_program@@@Z
 
 // The folded group of the frames' and the programs' push_back (named after the copy our linker keeps)
 // TEMPLATE: GAME 0x546ef0
@@ -377,7 +387,7 @@ void ShowProgress(C_chunk *chunk);
 // ??A?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAEAAPAVI3D_frame@@ABVC_str@@@Z
 
 // TEMPLATE: GAME 0x548040
-// ?insert@?$vector@US_particle_in_use@C_effects@@V?$allocator@US_particle_in_use@C_effects@@@std@@@std@@QAEPAUS_particle_in_use@C_effects@@PAU34@ABU34@@Z
+// ?insert@?$vector@US_sound_light_sector@@V?$allocator@US_sound_light_sector@@@std@@@std@@QAEPAUS_sound_light_sector@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x5481f0
 // ?insert@?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAE?AU?$pair@Viterator@?$_Tree@VC_str@@U?$pair@$$CBVC_str@@PAVI3D_frame@@@std@@U_Kfn@?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3282db0e2

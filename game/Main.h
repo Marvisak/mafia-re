@@ -63,7 +63,7 @@ extern bool _is_intro_;
 // ?_Destroy@?$vector@Uai_character_log@@V?$allocator@Uai_character_log@@@std@@@std@@IAEXPAUai_character_log@@0@Z
 
 // TEMPLATE: GAME 0x563cc0
-// ?_Ucopy@?$vector@PAUai_action@@V?$allocator@PAUai_action@@@std@@@std@@IAEPAPAUai_action@@PBQAU3@0PAPAU3@@Z
+// ?_Ucopy@?$vector@PAVC_champ_circuit@@V?$allocator@PAVC_champ_circuit@@@std@@@std@@IAEPAPAVC_champ_circuit@@PBQAV3@0PAPAV3@@Z
 
 // TEMPLATE: GAME 0x59e6d0
-// ?_Ufill@?$vector@MV?$allocator@M@std@@@std@@IAEXPAMIABM@Z
+// ?_Ufill@?$vector@PAVC_best_time@@V?$allocator@PAVC_best_time@@@std@@@std@@IAEXPAPAVC_best_time@@IABQAV3@@Z

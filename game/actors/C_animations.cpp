@@ -3,8 +3,8 @@
 // and the slots, SetAnim, Tick, the extended animation, the tracks' placements and StageBlendingTick; then the
 // headers' first copies (the anim cache's Create and its items' helpers, the vectors' templates).
 // The tracks' destructor (0x40dfb0, registered by 0x40dfa0) tests and sets a guard byte (0x63d2d4) of its own, as
-// C_actor's static members' do. Open: reccmp scores the initializer's first half 50%, as nothing names the atexit
-// registration it jumps to; the anim cache's Create (0x4104f0) is as far off as the other caches' (game/I3D_cache.h);
+// C_actor's static members' do. Open: nothing names the atexit registration the initializer jumps to; the anim
+// cache's Create (0x4104f0) is as far off as the other caches' (game/I3D_cache.h);
 // the tracks' fill and copy_backward call the keys' size and capacity in the other order (the assignment inlined in
 // them, as S_track::operator= notes).
 
@@ -115,13 +115,13 @@ void C_animations_machine_de_luxe::ClearNoBaseTracks()
         ClearTracks();
 }
 
-// Reset's stores written out in each (the game's /Ob1 inlines no function not declared inline)
+// Reset's stores written out in each (Reset isn't declared inline, so /Ob1 doesn't inline it)
 // FUNCTION: GAME 0x40e660
 void C_animations_machine_de_luxe::Init(C_actor *act)
 {
     actor = act;
     element = NULL;
-    model = act ? (I3D_model *)act->frame : NULL;
+    model = act ? (I3D_model *)act->GetFrame() : NULL;
     anim0_on = anim1_on = false;
     anim0_stop_blended = anim1_stop_blended = false;
     anim0_once = anim1_once = false;
@@ -134,7 +134,7 @@ void C_animations_machine_de_luxe::Init(C_actor *act)
     next_start = -1.0f;
     ext_on = false;
     disabled = false;
-    unknown_10e = 0xffff;
+    ext_id = 0xffff;
     anim0_id = anim1_id = (uint)-1;
 }
 
@@ -156,7 +156,7 @@ void C_animations_machine_de_luxe::Init(C_traffic_element *e)
     next_start = -1.0f;
     ext_on = false;
     disabled = false;
-    unknown_10e = 0xffff;
+    ext_id = 0xffff;
     anim0_id = anim1_id = (uint)-1;
 }
 
@@ -178,7 +178,7 @@ void C_animations_machine_de_luxe::Init(I3D_model *m)
     next_start = -1.0f;
     ext_on = false;
     disabled = false;
-    unknown_10e = 0xffff;
+    ext_id = 0xffff;
     anim0_id = anim1_id = (uint)-1;
 }
 
@@ -197,7 +197,7 @@ void C_animations_machine_de_luxe::Reset()
     next_start = -1.0f;
     ext_on = false;
     disabled = false;
-    unknown_10e = 0xffff;
+    ext_id = 0xffff;
 }
 
 // FUNCTION: GAME 0x40e7f0
@@ -242,7 +242,7 @@ void C_animations_machine_de_luxe::StopAnims()
     }
 }
 
-// The translation cleared through the matrix's element accessor: its three pending inline calls leave GetLocalMatrix's
+// The translation is cleared through the matrix's element accessor: its pending inline calls leave GetLocalMatrix's
 // UpdateMatrix out of line, as the original calls it (the airplane file's copy, 0x40de20)
 // FUNCTION: GAME 0x40e900
 void C_animations_machine_de_luxe::RecompileMatrix(S_matrix &m)
@@ -257,8 +257,7 @@ void C_animations_machine_de_luxe::RecompileMatrix(S_matrix &m)
 // per second, with the track of its name (.tck) if use_track; keep_track keeps the old track going on (prev_track) while
 // the blend lasts, and the correction then moves the actor from the old track's end to the new one's start.
 // The count of the old track's directions is a local: tested directly, VC6 orders the operands of the inlined
-// UpdateMatrix's products the other way round in the correction's GetLocalMatrix (any local declared there gives the
-// original's, I3D_model *mod = model; or a const reference to the matrix as well).
+// UpdateMatrix's products the other way round in the correction's GetLocalMatrix.
 // FUNCTION: GAME 0x40e950
 void C_animations_machine_de_luxe::SetAnim(const char *name, bool stop_blended, bool equal_time, bool once, float speed,
     float start, bool use_track, bool load_track, S_vector *scale, bool keep_track, uint id)
@@ -484,12 +483,10 @@ inline float C_animations_machine_de_luxe::GetLandOffset()
 // (StageBlendingTick's code without its model tick), the actor moves along the track, blended with the previous track
 // while its blend lasts, or along the previous track alone, the correction spreads over the old track's rest, and the
 // extended animation fades. ANIMTICK_END in the track's last 250 ms, ANIMTICK_NO_MODEL without a model.
-// The keys' interpolation is written out three times, as PS2's: key + 1 is a local (computed before size()'s ?:, VC6
-// sends an empty list straight to the else), so is the left part of the key's time (its conversion is stored once for
-// the positions and the directions), and the sum is scaled by the reciprocal written out (`*= 1.0f / key_time`, the
-// temporary kept on the FPU stack). pos is the function's, dir the track's block's: each moves the frame slots of the
-// interpolations' temporaries and the correction's position to the original's, and the order of the correction's
-// operand loads.
+// The keys' interpolation is written out three times, as PS2's: key + 1 is a local (computed before size()'s ?:),
+// so is the left part of the key's time (its conversion is stored once for the positions and the directions), and the
+// sum is scaled by the reciprocal written out (`*= 1.0f / key_time`, the temporary kept on the FPU stack). pos is the
+// function's, dir the track's block's.
 // FUNCTION: GAME 0x40f1b0
 uint C_animations_machine_de_luxe::Tick(uint time)
 {
@@ -719,7 +716,7 @@ uint C_animations_machine_de_luxe::Tick(uint time)
                 ext_fading = false;
                 model->StopAnimation(2);
                 set_blend = false;
-                if (actor && (actor->type == ACTOR_ENTITY || actor->type == ACTOR_PLAYER) &&
+                if (actor && (actor->GetType() == ACTOR_ENTITY || actor->GetType() == ACTOR_PLAYER) &&
                     ((C_human *)actor)->weapon_displaced)
                     ((C_human *)actor)->RepairWeaponPosition();
             }
@@ -746,8 +743,8 @@ void C_animations_machine_de_luxe::SetExtendedAnim(I3D_animation_set *set, float
 {
     if (disabled || !set)
         return;
-    unknown_10c = false;
-    unknown_10e = 0xffff;
+    ext_blocking = false;
+    ext_id = 0xffff;
     set->SetOptions(once ? I3DANIMOP_ONCE : I3DANIMOP_LOOP);
     if (speed > 0.0f)
     {
@@ -781,7 +778,7 @@ void C_animations_machine_de_luxe::DelExtendedAnim(float speed)
 {
     if (disabled || !ext_on)
         return;
-    unknown_10e = 0xffff;
+    ext_id = 0xffff;
     if (speed > 0.0f)
     {
         ext_speed = -speed;

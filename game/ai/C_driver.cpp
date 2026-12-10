@@ -1,6 +1,9 @@
 // The cars' AI drivers (PS2 C_driver.cpp; the PC's file is the one at 0x43bd90-0x4435ac, docs/game-files.md): PS2's
 // functions in PS2's order, the constructor first, then the path's templates (C_driver.h).
 
+// The engine's math first: under /YX the vector operators' copies then come due among the file's functions, as the
+// original's do, and the functions behind them are compiled knowing them (PredvidaciKolize).
+#include "I3D/I3d_math.h"
 #include "ai/C_driver.h"
 #include "ai/road_web.h"
 #include "collision/g_c_glob.h"
@@ -24,31 +27,31 @@ C_driver::C_driver()
     speed_factor = 1.0f;
     speed_factor_time = 0.0f;
     speed_factor_period = 5000.0f;
-    unknown_19c = 0;
+    state = 0;
     flags = 0;
-    unknown_1d8 = 0;
-    unknown_1c4 = 0;
+    traffic_orders = 0;
+    car_axis = 0;
     steer = 0.0f;
     stopped_time = 0;
     flash_time = 0;
     flash_index = 0;
     signals = 0;
-    unknown_1fc = NULL;
-    unknown_200 = NULL;
+    ignored_target = NULL;
+    ignored_chased = NULL;
     chased = NULL;
-    mode = 0;
+    mode = DRIVER_MODE_TRAFFIC;
     clear_time = 2000;
     brake_path = 0.0f;
     follow_path = true;
     end_speed = 0.0f;
     lane_change_distance = 30.0f;
     blocking_car = NULL;
-    unknown_1a4 = NULL;
+    lane_blocker = NULL;
     drive_time = 1;
     moving_time = 0;
     power_factor = 1.0f;
-    unknown_7c = 1.0f;
-    unknown_80 = 1.0f;
+    power_coeff = 1.0f;
+    hidden_power_coeff = 1.0f;
     stop_node = -1;
     road_speeds = false;
 }
@@ -65,7 +68,7 @@ C_driver::~C_driver()
 // FUNCTION: GAME 0x43bf70
 void C_driver::ComputeRadius(int from, int to)
 {
-    S_vector dir = car->dir;
+    S_vector dir = car->GetDir();
     uint i;
     for (i = next_node; i < path.size() - 1; i++)
     {
@@ -76,7 +79,7 @@ void C_driver::ComputeRadius(int from, int to)
         float angle = v.AngleTo(dir);
         if (angle < 3.05f)
         {
-            if (angle < 1.57f && mode == 1)
+            if (angle < 1.57f && mode == DRIVER_MODE_CHASE)
                 angle = 1.57f;
             if (angle < 0.034f)
                 angle = 0.034f;
@@ -99,14 +102,14 @@ void C_driver::Reset()
     else
         prev_pos.Zero();
     lane_change_distance = 30.0f;
-    car->unknown_217e = false;
-    unknown_19c = 0;
+    car->lane_change = false;
+    state = 0;
     flags = 0;
-    unknown_1d8 = 0;
+    traffic_orders = 0;
     car->SetIndicatorAuto(false);
-    car->SetLightUnknown800(false);
-    car->SetLightUnknown8000(true);
-    car->SetLightUnknown100(false);
+    car->SetBrakeLightAuto(false);
+    car->SetReverseLightAuto(true);
+    car->SetBrakeLight(false);
     car->SetIndicatorL(false);
     car->SetIndicatorR(false);
     float rb = rand() * (1.0f / RAND_MAX);
@@ -119,8 +122,8 @@ void C_driver::Reset()
     drive_time = 1;
     moving_time = 0;
     power_factor = 1.0f;
-    unknown_7c = 1.0f;
-    unknown_80 = 1.0f;
+    power_coeff = 1.0f;
+    hidden_power_coeff = 1.0f;
     road_speeds = false;
 }
 
@@ -153,26 +156,26 @@ static const int semaphore_colors[10] = {
     SEMAPHORE_ORANGE,
 };
 
-// The driver's tick (PS2 name; time in ms): false for no path or none left. With DRIVER19C_UNKNOWN_10 it backs in
+// The driver's tick (PS2 name; time in ms): false for no path or none left. With DRIVER_STATE_REVERSE_TO_NODE it backs in
 // reverse to the node it inserted; otherwise by mode, the traffic's driving (0, with the semaphores, the lane changes
 // and the signals), the chases' (1) or the races' (2), each the same helpers in turn: where the path goes, how fast it
 // may, what is in the way, then the steering. Then the vehicle's inputs, the lights and the horn
 // FUNCTION: GAME 0x43c4f0
 bool C_driver::Tick(uint time)
 {
-    car->unknown_3c = false;
+    car->steer_to_point = false;
     num_nodes = path.size();
     if (num_nodes < 1 || next_node >= num_nodes || !car)
         return false;
     drive_time += time;
     bool moved = false;                 // the car went on along its path (PS2's too; the name is ours)
     car->SetHandbrake(false);
-    unknown_1c4 = 0;
+    car_axis = 0;
     tolerance_node = 0;
     throttle = 1.0f;
     brake = 0.0f;
-    flags &= DRIVER_FLAGS_UNKNOWN_10000000 | DRIVER_FLAGS_UNKNOWN_2;
-    if (unknown_19c & DRIVER19C_UNKNOWN_10)
+    flags &= DRIVER_FLAGS_INSERTED_NODE | DRIVER_FLAGS_PARKED;
+    if (state & DRIVER_STATE_REVERSE_TO_NODE)
     {
         FillStartValues(time, false);
         NevimJakToNazvat();
@@ -185,7 +188,7 @@ bool C_driver::Tick(uint time)
             throttle = 0.0f;
             brake = 1.0f;
         }
-        if (mode == 0)
+        if (mode == DRIVER_MODE_TRAFFIC)
             max_speed = end_speed;
         UtekloPraseZase();
         speed_limit = 3.0f;
@@ -204,20 +207,20 @@ bool C_driver::Tick(uint time)
             steer = (-1.0f / car->GetSteerMax()) * steer;
         else
             steer = steer / car->GetSteerMax();
-        if (mode == 1)
+        if (mode == DRIVER_MODE_CHASE)
         {
-            if (next_node > inserted_node || (car->unknown_2215 && car->gear == -1))
+            if (next_node > inserted_node || (car->hit_rear_static && car->gear == -1))
             {
-                unknown_19c &= ~DRIVER19C_UNKNOWN_10;
+                state &= ~DRIVER_STATE_REVERSE_TO_NODE;
                 next_node = inserted_node;
                 path.erase(path.begin() + inserted_node);
             }
         }
-        if (mode == 2)
+        if (mode == DRIVER_MODE_RACE)
         {
-            if (next_node > inserted_node || (car->unknown_2217 && car->gear == -1))
+            if (next_node > inserted_node || (car->hit_rear && car->gear == -1))
             {
-                unknown_19c &= ~DRIVER19C_UNKNOWN_10;
+                state &= ~DRIVER_STATE_REVERSE_TO_NODE;
                 next_node = inserted_node;
                 path.erase(path.begin() + inserted_node);
             }
@@ -228,45 +231,45 @@ bool C_driver::Tick(uint time)
     {
         switch (mode)
         {
-        case 0:
+        case DRIVER_MODE_TRAFFIC:
         {
-            unknown_1fc = unknown_200 = (C_actor *)1;
-            if (unknown_19c & DRIVER19C_UNKNOWN_8)
+            ignored_target = ignored_chased = (C_actor *)1;
+            if (state & DRIVER_STATE_PARKING)
             {
-                if (unknown_1d8 & DRIVER1D8_UNKNOWN_2)
+                if (traffic_orders & DRIVER_ORDER_PARK)
                 {
-                    if (!(flags & DRIVER_FLAGS_UNKNOWN_2) && car->speed < 0.4f)
+                    if (!(flags & DRIVER_FLAGS_PARKED) && car->speed < 0.4f)
                     {
                         car->SetEngineOn(false, false);
                         car->SetIndicatorAuto(true);
-                        car->SetLightUnknown20(false);
-                        car->SetLightUnknown10(false);
+                        car->SetLightR(false);
+                        car->SetLightL(false);
                         car->SetIndicatorL(false);
-                        car->SetLightUnknown800(true);
+                        car->SetBrakeLightAuto(true);
                         car->auto_gearing = true;
                         car->SetSpeedLimit(1000.0f);
                         car->SetAnalogInputs(false, false, false, false);
                         car->horn = false;
                     }
-                    if (!(flags & DRIVER_FLAGS_UNKNOWN_2) && !(car->speed < 0.1f))
+                    if (!(flags & DRIVER_FLAGS_PARKED) && !(car->speed < 0.1f))
                     {
                         throttle = 0.0f;
                     }
                     else
                     {
-                        flags |= DRIVER_FLAGS_UNKNOWN_2;
+                        flags |= DRIVER_FLAGS_PARKED;
                         return true;
                     }
                 }
                 else
                 {
-                    car->SetLightUnknown800(true);
-                    unknown_19c &= ~DRIVER19C_UNKNOWN_8;
+                    car->SetBrakeLightAuto(true);
+                    state &= ~DRIVER_STATE_PARKING;
                 }
             }
             car->SetLight(false);
-            car->SetLightUnknown800(false);
-            unknown_19c &= ~DRIVER19C_UNKNOWN_10000;
+            car->SetBrakeLightAuto(false);
+            state &= ~DRIVER_STATE_CROSSING_PASSED;
             FillStartValues(time, true);
             OptimizeNextCheckpoints();
             NevimJakToNazvat();
@@ -277,37 +280,38 @@ bool C_driver::Tick(uint time)
             MinSOld(time * 0.001f);
             LastRouteInBrakePath();
             MinV();
-            if (unknown_38 <= brake_distance)
+            if (node_distance <= brake_distance)
             {
                 S_car_node &node = path[next_node];
                 if ((node.semaphore_phase && !(semaphore_colors[*node.semaphore_phase] & SEMAPHORE_GREEN)) ||
-                    (node.unknown_58 && !(unknown_19c & (DRIVER19C_SIGNAL_LEFT | DRIVER19C_SIGNAL_RIGHT)) &&
-                     *node.unknown_58 > 0) ||
-                    (node.unknown_5c && (unknown_19c & (DRIVER19C_SIGNAL_LEFT | DRIVER19C_SIGNAL_RIGHT)) &&
-                     *node.unknown_5c > 0) ||
+                    (node.straight_count && !(state & (DRIVER_STATE_SIGNAL_LEFT | DRIVER_STATE_SIGNAL_RIGHT)) &&
+                     *node.straight_count > 0) ||
+                    (node.turn_count && (state & (DRIVER_STATE_SIGNAL_LEFT | DRIVER_STATE_SIGNAL_RIGHT)) &&
+                     *node.turn_count > 0) ||
                     stop_node == next_node)
                     max_speed = 0.0f;
                 to_target.Normalize();
+                // The members one by one (the inline operator and Zero() cost budget Tick lacks)
                 to_target.x *= brake_distance;
                 to_target.y *= brake_distance;
                 to_target.z *= brake_distance;
             }
             PathCorrection();
-            flags &= ~DRIVER_FLAGS_UNKNOWN_1000;
+            flags &= ~DRIVER_FLAGS_CHASED_IN_WAY;
             PrejezdZPruhuDoPruhuAParkovani();
             PredvidaciKoulePripPrejezduMeziPruhy();
             PredvidaciKolize(car->speed * 6.0f);
             float dist = (car_pos - target_pos).Magnitude();
             if (!(signals & (DRIVER_SIGNAL_LEFT | DRIVER_SIGNAL_RIGHT)) &&
-                (unknown_19c & (DRIVER19C_SIGNAL_LEFT | DRIVER19C_SIGNAL_RIGHT)) && dist < 30.0f &&
+                (state & (DRIVER_STATE_SIGNAL_LEFT | DRIVER_STATE_SIGNAL_RIGHT)) && dist < 30.0f &&
                 !(path[next_node + 1].road_node & NEARNODE_FLAG))
             {
-                if (unknown_19c & DRIVER19C_SIGNAL_LEFT)
+                if (state & DRIVER_STATE_SIGNAL_LEFT)
                     signals |= DRIVER_SIGNAL_LEFT;
-                else if (unknown_19c & DRIVER19C_SIGNAL_RIGHT)
+                else if (state & DRIVER_STATE_SIGNAL_RIGHT)
                     signals |= DRIVER_SIGNAL_RIGHT;
             }
-            if (!(signals & DRIVER_SIGNAL_FLASH) && (unknown_19c & DRIVER19C_ONCOMING))
+            if (!(signals & DRIVER_SIGNAL_FLASH) && (state & DRIVER_STATE_ONCOMING))
             {
                 signals |= DRIVER_SIGNAL_FLASH;
                 lights_flash.count = 0;
@@ -322,7 +326,7 @@ bool C_driver::Tick(uint time)
                 flash_time = 0;
                 flash_index = 0;
             }
-            if (!(signals & DRIVER_SIGNAL_HORN) && (unknown_19c & DRIVER19C_ONCOMING))
+            if (!(signals & DRIVER_SIGNAL_HORN) && (state & DRIVER_STATE_ONCOMING))
             {
                 signals |= DRIVER_SIGNAL_HORN;
                 horn_flash.count = 0;
@@ -337,7 +341,7 @@ bool C_driver::Tick(uint time)
                 horn_time = 0;
                 horn_index = 0;
             }
-            if ((unknown_1d8 & DRIVER1D8_UNKNOWN_2) && (unknown_19c & DRIVER19C_UNKNOWN_2))
+            if ((traffic_orders & DRIVER_ORDER_PARK) && (state & DRIVER_STATE_LANE_CHANGE))
             {
                 if (max_speed > 4.0f)
                     max_speed = 4.0f;
@@ -345,7 +349,7 @@ bool C_driver::Tick(uint time)
                     speed_limit = 4.0f;
             }
             SnizRychlostVzatacce();
-            if (unknown_19c & DRIVER19C_UNKNOWN_8)
+            if (state & DRIVER_STATE_PARKING)
             {
                 to_target.x = 0.0f;
                 to_target.y = 0.0f;
@@ -365,19 +369,19 @@ bool C_driver::Tick(uint time)
             clear_time += time;
             if (gifCollision.TestLineHStatic(car_pos, to_target, NULL, NULL, 0))
                 clear_time = 0;
-            if (unknown_19c & DRIVER19C_ONCOMING)
+            if (state & DRIVER_STATE_ONCOMING)
                 drive_time = blocking_car->type != ACTOR_PLAYER ? -1500 : -3000;
             break;
         }
-        case 1:
+        case DRIVER_MODE_CHASE:
         {
-            car->SetLightUnknown800(false);
-            if (unknown_19c & DRIVER19C_UNKNOWN_1)
+            car->SetBrakeLightAuto(false);
+            if (state & DRIVER_STATE_REVERSING)
                 FillStartValues(time, false);
             else
                 FillStartValues(time, true);
-            unknown_19c &= ~DRIVER19C_UNKNOWN_10000;
-            if (unknown_19c & DRIVER19C_UNKNOWN_1)
+            state &= ~DRIVER_STATE_CROSSING_PASSED;
+            if (state & DRIVER_STATE_REVERSING)
             {
                 speed_limit = 3.0f;
                 steer = 0.0f;
@@ -395,13 +399,13 @@ bool C_driver::Tick(uint time)
                 if (car->gear != -1)
                     throttle = 0.0f;
                 brake = 0.0f;
-                if (forward.AngleTo(to_target) < 0.34f && car->gear == -1 || car->unknown_2215)
-                    unknown_19c &= ~DRIVER19C_UNKNOWN_1;
+                if (forward.AngleTo(to_target) < 0.34f && car->gear == -1 || car->hit_rear_static)
+                    state &= ~DRIVER_STATE_REVERSING;
                 moved = true;
             }
             else
             {
-                if (!(flags & DRIVER_FLAGS_UNKNOWN_10000000))
+                if (!(flags & DRIVER_FLAGS_INSERTED_NODE))
                     OptimizeNextCheckpoints();
                 NevimJakToNazvat();
                 if (car->mass * 2.0f > grip)
@@ -415,7 +419,7 @@ bool C_driver::Tick(uint time)
                 if (brake_path > 30.0f)
                     brake_path = 30.0f;
                 float brake_dist = LastRouteInBrakePath();
-                if (!(flags & DRIVER_FLAGS_UNKNOWN_10000000))
+                if (!(flags & DRIVER_FLAGS_INSERTED_NODE))
                 {
                     if (brake_node > next_node)
                     {
@@ -452,9 +456,9 @@ bool C_driver::Tick(uint time)
                         to_target = target_pos - car_pos;
                     }
                 }
-                flags &= ~DRIVER_FLAGS_UNKNOWN_1000;
+                flags &= ~DRIVER_FLAGS_CHASED_IN_WAY;
                 PredvidaciKolize(car->speed * 6.0f);
-                if (SnizRychlostVzatacce() && car->speed > 2.0f && (float)clear_time > 1000.0f)
+                if (SnizRychlostVzatacce() && car->GetSpeed() > 2.0f && (float)clear_time > 1000.0f)
                     car->SetHandbrake(true);
                 if (next_node >= num_nodes - 1 && max_speed > end_speed)
                     max_speed = end_speed;
@@ -476,31 +480,31 @@ bool C_driver::Tick(uint time)
                     if (car->speed > 10.0f)
                         brake = 1.0f;
                 }
-                if (flags & DRIVER_FLAGS_UNKNOWN_10000000)
+                if (flags & DRIVER_FLAGS_INSERTED_NODE)
                 {
                     moved = true;
                     if (next_node > inserted_node)
                     {
                         next_node = inserted_node;
                         path.erase(path.begin() + inserted_node);
-                        flags &= ~DRIVER_FLAGS_UNKNOWN_10000000;
+                        flags &= ~DRIVER_FLAGS_INSERTED_NODE;
                     }
                 }
-                if (car->unknown_2214 && car->speed < 2.0f &&
-                    !(unknown_19c & (DRIVER19C_UNKNOWN_1 | DRIVER19C_UNKNOWN_10)) && car->gear > 0)
+                if (car->hit_front_static && car->speed < 2.0f &&
+                    !(state & (DRIVER_STATE_REVERSING | DRIVER_STATE_REVERSE_TO_NODE)) && car->gear > 0)
                 {
-                    if (flags & DRIVER_FLAGS_UNKNOWN_10000000)
+                    if (flags & DRIVER_FLAGS_INSERTED_NODE)
                     {
                         path.erase(path.begin() + next_node);
-                        flags &= ~DRIVER_FLAGS_UNKNOWN_10000000;
+                        flags &= ~DRIVER_FLAGS_INSERTED_NODE;
                         break;
                     }
-                    S_vector wp = front_probe * car->frame->GetMatrix();
+                    S_vector wp = front_probe * car->GetFrame()->GetMatrix();
                     if (forward.AngleTo(to_target) > 0.5f)
                     {
                         if (gifCollision.TestSphereB(wp, forward, probe_radius, &pos, &nrm,
                                 DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
-                            unknown_19c |= DRIVER19C_UNKNOWN_1;
+                            state |= DRIVER_STATE_REVERSING;
                     }
                     else
                     {
@@ -525,7 +529,7 @@ bool C_driver::Tick(uint time)
                         node.num_type2 = 1;
                         node.speed = 100.0f;
                         node.reach_radius = 1.0f;
-                        node.unknown_54 = true;
+                        node.priority = true;
                         path.insert(path.begin() + next_node, node);
                         memset(&node, 0, sizeof(node));
                         S_vector from3 = car->GetAIPos(false) - forward * 3.5f;
@@ -544,30 +548,30 @@ bool C_driver::Tick(uint time)
                         node.num_type2 = 1;
                         node.speed = 10.0f;
                         node.reach_radius = 1.0f;
-                        node.unknown_54 = true;
+                        node.priority = true;
                         node.distance[0] = (path[prev_node].pos[path[prev_node].cur_lane] - node.pos[0]).Magnitude();
                         path.insert(path.begin() + next_node, node);
                         path[next_node + 1].distance[0]
                             = (path[next_node + 1].pos[path[next_node + 1].cur_lane] - node.pos[0]).Magnitude();
                         inserted_node = next_node;
-                        unknown_19c |= DRIVER19C_UNKNOWN_10;
-                        flags |= DRIVER_FLAGS_UNKNOWN_10000000;
+                        state |= DRIVER_STATE_REVERSE_TO_NODE;
+                        flags |= DRIVER_FLAGS_INSERTED_NODE;
                     }
                 }
             case1_end:
-                if (unknown_19c & DRIVER19C_ONCOMING)
+                if (state & DRIVER_STATE_ONCOMING)
                     moved = true;
             }
             break;
         }
-        case 2:
+        case DRIVER_MODE_RACE:
         {
-            car->unknown_40 = 0.3f;
-            car->unknown_20d8 = car->rendered ? unknown_7c : unknown_80;
-            car->SetLightUnknown800(false);
-            FillStartValues(time, (unknown_19c & DRIVER19C_UNKNOWN_1) ? false : true);
-            unknown_19c &= ~DRIVER19C_UNKNOWN_10000;
-            if (unknown_19c & DRIVER19C_UNKNOWN_1)
+            car->grip_bonus = 0.3f;
+            car->driver_power_coeff = car->rendered ? power_coeff : hidden_power_coeff;
+            car->SetBrakeLightAuto(false);
+            FillStartValues(time, !(state & DRIVER_STATE_REVERSING));
+            state &= ~DRIVER_STATE_CROSSING_PASSED;
+            if (state & DRIVER_STATE_REVERSING)
             {
                 speed_limit = 3.0f;
                 steer = 0.0f;
@@ -585,13 +589,13 @@ bool C_driver::Tick(uint time)
                 if (car->gear != -1)
                     throttle = 0.0f;
                 brake = 0.0f;
-                if (forward.AngleTo(to_target) < 0.34f && car->gear == -1 || car->unknown_2215)
-                    unknown_19c &= ~DRIVER19C_UNKNOWN_1;
+                if (forward.AngleTo(to_target) < 0.34f && car->gear == -1 || car->hit_rear_static)
+                    state &= ~DRIVER_STATE_REVERSING;
                 moved = true;
             }
             else
             {
-                if (!(flags & DRIVER_FLAGS_UNKNOWN_10000000))
+                if (!(flags & DRIVER_FLAGS_INSERTED_NODE))
                     OptimizeNextCheckpoints();
                 NevimJakToNazvat();
                 if (car->mass * 2.0f > grip)
@@ -602,7 +606,7 @@ bool C_driver::Tick(uint time)
                 LastRouteInBrakePath();
                 MinV();
                 PathCorrection();
-                flags &= ~DRIVER_FLAGS_UNKNOWN_1000;
+                flags &= ~DRIVER_FLAGS_CHASED_IN_WAY;
                 PredvidaciKolize(car->speed * 6.0f);
                 SnizRychlostVzatacce();
                 if (next_node >= num_nodes - 1 && max_speed > end_speed)
@@ -625,42 +629,42 @@ bool C_driver::Tick(uint time)
                     if (car->speed > 10.0f)
                         brake = 1.0f;
                 }
-                if (flags & DRIVER_FLAGS_UNKNOWN_10000000)
+                if (flags & DRIVER_FLAGS_INSERTED_NODE)
                 {
                     moved = true;
                     if (next_node > inserted_node)
                     {
                         next_node = inserted_node;
                         path.erase(path.begin() + inserted_node);
-                        flags &= ~DRIVER_FLAGS_UNKNOWN_10000000;
+                        flags &= ~DRIVER_FLAGS_INSERTED_NODE;
                     }
                 }
-                if (car->unknown_2216 && car->speed < 2.0f &&
-                    !(unknown_19c & (DRIVER19C_UNKNOWN_1 | DRIVER19C_UNKNOWN_10)) && car->gear > 0)
+                if (car->hit_front && car->speed < 2.0f &&
+                    !(state & (DRIVER_STATE_REVERSING | DRIVER_STATE_REVERSE_TO_NODE)) && car->gear > 0)
                 {
-                    if (flags & DRIVER_FLAGS_UNKNOWN_10000000)
+                    if (flags & DRIVER_FLAGS_INSERTED_NODE)
                     {
                         path.erase(path.begin() + next_node);
-                        flags &= ~DRIVER_FLAGS_UNKNOWN_10000000;
+                        flags &= ~DRIVER_FLAGS_INSERTED_NODE;
                         break;
                     }
-                    S_vector wp = front_probe * car->frame->GetMatrix();
+                    S_vector wp = front_probe * car->GetFrame()->GetMatrix();
                     if (forward.AngleTo(to_target) > 0.5f)
                     {
                         if (gifCollision.TestSphereB(wp, forward, probe_radius, &pos, &nrm,
                                 DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
-                            unknown_19c |= DRIVER19C_UNKNOWN_1;
+                            state |= DRIVER_STATE_REVERSING;
                     }
                     else
                     {
                         S_vector from1 = wp - side * 3.0f;
                         bool hit = gifCollision.TestSphereB(from1, forward * 2.0f, probe_radius, &pos, &nrm,
-                            DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0) != 0;
+                            DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0);
                         if (hit)
                         {
                             S_vector from2 = wp + side * 3.0f;
                             hit = gifCollision.TestSphereB(from2, forward * 2.0f, probe_radius, &pos, &nrm,
-                                DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0) != 0;
+                                DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0);
                         }
                         if (!hit)
                         {
@@ -676,7 +680,7 @@ bool C_driver::Tick(uint time)
                             node.num_type2 = 1;
                             node.speed = 100.0f;
                             node.reach_radius = 1.0f;
-                            node.unknown_54 = true;
+                            node.priority = true;
                             path.insert(path.begin() + next_node, node);
                             memset(&node, 0, sizeof(node));
                             S_vector from3 = car->GetAIPos(false) - forward * 3.5f;
@@ -696,20 +700,20 @@ bool C_driver::Tick(uint time)
                             node.num_type2 = 1;
                             node.speed = 10.0f;
                             node.reach_radius = 1.0f;
-                            node.unknown_54 = true;
+                            node.priority = true;
                             node.distance[0] =
                                 (path[prev_node].pos[path[prev_node].cur_lane] - node.pos[0]).Magnitude();
                             path.insert(path.begin() + next_node, node);
                             path[next_node + 1].distance[0]
                                 = (path[next_node + 1].pos[path[next_node + 1].cur_lane] - node.pos[0]).Magnitude();
                             inserted_node = next_node;
-                            unknown_19c |= DRIVER19C_UNKNOWN_10;
-                            flags |= DRIVER_FLAGS_UNKNOWN_10000000;
+                            state |= DRIVER_STATE_REVERSE_TO_NODE;
+                            flags |= DRIVER_FLAGS_INSERTED_NODE;
                         }
                     }
                 }
-                car->unknown_224 = 0;
-                car->unknown_229 = true;
+                car->traction_control_gear = 0;
+                car->stability_control = true;
             }
             break;
         }
@@ -746,7 +750,7 @@ void C_driver::FillStartValues(int time, bool first)
     following_node = next_node + 1;
     if (following_node >= num_nodes)
         following_node = 0;
-    if (mode == 0)
+    if (mode == DRIVER_MODE_TRAFFIC)
     {
         speed_factor_time += time;
         if (speed_factor_time > speed_factor_period)
@@ -760,8 +764,8 @@ void C_driver::FillStartValues(int time, bool first)
     else
         speed_limit = 1000.0f;
     ComputeRadius(0, 0);
-    unknown_100 = car->GetUnknown148();
-    grip = car->GetUnknown144();
+    brake_force_max = car->GetBrakeForceMax();
+    grip = car->GetSideForceMax();
     brake_force = forward_force = car->GetForwardForceMax();
     if (brake_force > grip)
     {
@@ -770,18 +774,18 @@ void C_driver::FillStartValues(int time, bool first)
     }
     if (brake_force < 1.0f)
         brake_force = 1.0f;
-    if (brake_force > unknown_100)
+    if (brake_force > brake_force_max)
     {
-        float limit = unknown_100 * 0.9f;
+        float limit = brake_force_max * 0.9f;
         brake_force = limit / brake_force * brake_force;
     }
     if (brake_force < 1.0f)
         brake_force = 1.0f;
     braking_force = brake_share * brake_force;
     least_brake_force = least_brake_share * brake_force;
-    forward = car->dir;
-    up = car->up;
-    side = car->unknown_c48;
+    forward = car->GetDir();
+    up = car->GetModelUp();
+    side = car->GetModelRight();
     car_pos = car->GetAIPos(first);
     if ((path[prev_node].road_node & NEARNODE_FLAG) && (path[next_node].road_node & NEARNODE_FLAG))
         target_pos = path[next_node].pos[path[prev_node].cur_lane];
@@ -796,24 +800,24 @@ void C_driver::FillStartValues(int time, bool first)
 void C_driver::OptimizeNextCheckpoints()
 {
     prev_pos = path[prev_node].pos[path[prev_node].cur_lane];
-    if (!(unknown_19c & (DRIVER19C_UNKNOWN_1 | DRIVER19C_UNKNOWN_10)) && !(flags & DRIVER_FLAGS_UNKNOWN_10000000))
+    if (!(state & (DRIVER_STATE_REVERSING | DRIVER_STATE_REVERSE_TO_NODE)) && !(flags & DRIVER_FLAGS_INSERTED_NODE))
     {
         if (to_target.Dot(forward) < 0.0f)
         {
             if ((path[following_node].pos[path[following_node].cur_lane] - car_pos).Dot(forward) > 0.0f)
             {
                 if ((path[prev_node].pos[path[prev_node].cur_lane] - car_pos).Dot(to_target) > 0.0f)
-                    unknown_19c |= DRIVER19C_SKIP_NODE;
+                    state |= DRIVER_STATE_SKIP_NODE;
             }
         }
-        if (mode == 1 || (mode == 2 && !path[next_node].unknown_54))
+        if (mode == DRIVER_MODE_CHASE || (mode == DRIVER_MODE_RACE && !path[next_node].priority))
         {
             if (next_node < num_nodes - 1)
             {
-                float angle = to_target.AngleTo(car->velocity);
-                float angle2 = car->velocity.AngleTo(path[following_node].pos[path[following_node].cur_lane] - car_pos);
+                float angle = to_target.AngleTo(car->GetVelocityRef());
+                float angle2 = car->GetVelocityRef().AngleTo(path[following_node].pos[path[following_node].cur_lane] - car_pos);
                 if (angle > 0.7f && angle > angle2 && to_target.Square() < 900.0f)
-                    unknown_19c |= DRIVER19C_SKIP_NODE;
+                    state |= DRIVER_STATE_SKIP_NODE;
             }
         }
     }
@@ -825,16 +829,16 @@ void C_driver::OptimizeNextCheckpoints()
 // FUNCTION: GAME 0x43f5b0
 void C_driver::NevimJakToNazvat()
 {
-    if (to_target.Magnitude() < path[next_node].reach_radius || (unknown_19c & DRIVER19C_SKIP_NODE))
+    if (to_target.Magnitude() < path[next_node].reach_radius || (state & DRIVER_STATE_SKIP_NODE))
     {
-        if (!(unknown_19c & DRIVER19C_SKIP_NODE) && path[next_node].semaphore_phase &&
+        if (!(state & DRIVER_STATE_SKIP_NODE) && path[next_node].semaphore_phase &&
             !(semaphore_colors[*path[next_node].semaphore_phase] & SEMAPHORE_GREEN))
             throttle = 0.0f;
-        else if (!(unknown_19c & DRIVER19C_SKIP_NODE) && path[next_node].unknown_58 &&
-            !(unknown_19c & (DRIVER19C_SIGNAL_LEFT | DRIVER19C_SIGNAL_RIGHT)) && *path[next_node].unknown_58 > 0)
+        else if (!(state & DRIVER_STATE_SKIP_NODE) && path[next_node].straight_count &&
+            !(state & (DRIVER_STATE_SIGNAL_LEFT | DRIVER_STATE_SIGNAL_RIGHT)) && *path[next_node].straight_count > 0)
             throttle = 0.0f;
-        else if (!(unknown_19c & DRIVER19C_SKIP_NODE) && path[next_node].unknown_5c &&
-            (unknown_19c & (DRIVER19C_SIGNAL_LEFT | DRIVER19C_SIGNAL_RIGHT)) && *path[next_node].unknown_5c > 0)
+        else if (!(state & DRIVER_STATE_SKIP_NODE) && path[next_node].turn_count &&
+            (state & (DRIVER_STATE_SIGNAL_LEFT | DRIVER_STATE_SIGNAL_RIGHT)) && *path[next_node].turn_count > 0)
             throttle = 0.0f;
         else if (stop_node == next_node)
             throttle = 0.0f;
@@ -842,7 +846,7 @@ void C_driver::NevimJakToNazvat()
         {
             if (!(path[prev_node].road_node & NEARNODE_FLAG))
             {
-                unknown_19c |= DRIVER19C_UNKNOWN_10000;
+                state |= DRIVER_STATE_CROSSING_PASSED;
                 signals &= ~(DRIVER_SIGNAL_LEFT | DRIVER_SIGNAL_RIGHT);
             }
             next_node++;
@@ -865,30 +869,30 @@ void C_driver::NevimJakToNazvat()
             }
             prev_pos = path[prev_node].pos[path[prev_node].cur_lane];
         }
-        unknown_19c &= ~DRIVER19C_SKIP_NODE;
+        state &= ~DRIVER_STATE_SKIP_NODE;
     }
     if (next_node + 2 >= num_nodes)
-        unknown_178 = true;
+        path_ending = true;
 }
 
-// The braking distance at the car's speed, for its forward force and the slope (PS2 name, "what am I to brake on")
+// The braking distance at the car's speed, for its forward force and the slope (PS2 name)
 // FUNCTION: GAME 0x43f920
 void C_driver::TakNaCemToUbrzdim()
 {
     S_vector v = forward;
     v.y = 0.0f;
-    float mass = car->mass;
+    float mass = car->GetMass();
     float force = (float)sin(v.AngleTo(forward)) * mass * 10.0;
     if (forward.y < 0.0f)
         force = -force;
     float a = force + braking_force;
     if (a > 0.1f)
     {
-        unknown_38 = car->GetSpeed() / (a / car->GetMass());
-        brake_distance = (unknown_38 * unknown_38 * (a / car->GetMass()) * 0.5f) * 1.1f;
+        node_distance = car->GetSpeed() / (a / car->GetMass());
+        brake_distance = (node_distance * node_distance * (a / car->GetMass()) * 0.5f) * 1.1f;
     }
     else
-        unknown_38 = brake_distance = 1e9f;
+        node_distance = brake_distance = 1e9f;
 }
 
 // The nodes within the braking distance plus tolerance (PS2 name)
@@ -949,8 +953,8 @@ float C_driver::LastRouteInBrakePath()
             if (len > brake_path)
                 break;
         }
-        if (car->speed > 3.0f && brake_node >= num_nodes - 1)
-            unknown_178 = true;
+        if (car->GetSpeed() > 3.0f && brake_node >= num_nodes - 1)
+            path_ending = true;
     }
     return len;
 }
@@ -967,12 +971,12 @@ void C_driver::MinV()
         for (int i = next_node; i <= brake_node; i++)
         {
             S_car_node &node = path[i];
-            if (mode && !road_speeds)
+            if (mode != DRIVER_MODE_TRAFFIC && !road_speeds)
             {
                 if (node.turn_radius > 4.0f)
                 {
-                    float v = (float)sqrt((grip * node.turn_radius) / car->mass);
-                    if (mode == 2 && node.speed - v < 500.0f)
+                    float v = (float)sqrt((grip * node.turn_radius) / car->GetMass());
+                    if (mode == DRIVER_MODE_RACE && node.speed - v < 500.0f)
                         v = node.speed;
                     if (v < max_speed)
                         max_speed = v;
@@ -986,7 +990,7 @@ void C_driver::MinV()
                     max_speed = node.speed;
                 if (node.turn_radius > 4.0f)
                 {
-                    float v = (float)sqrt((grip * node.turn_radius) / car->mass);
+                    float v = (float)sqrt((grip * node.turn_radius) / car->GetMass());
                     if (v < max_speed)
                         max_speed = v;
                 }
@@ -997,8 +1001,8 @@ void C_driver::MinV()
                 first = max_speed;
         }
     }
-    unknown_38 = to_target.Magnitude() - path[next_node].reach_radius;
-    if (unknown_38 > brake_path)
+    node_distance = to_target.Magnitude() - path[next_node].reach_radius;
+    if (node_distance > brake_path)
         max_speed = first;
 }
 
@@ -1011,7 +1015,7 @@ void C_driver::PathCorrection()
     S_vector v;
     float dist = (car_pos - target_pos).Magnitude();
     float acc = dist;
-    if (path[next_node].unknown_54 && mode == 2)
+    if (path[next_node].priority && mode == DRIVER_MODE_RACE)
     {
         if (dist > 10.0f)
         {
@@ -1020,7 +1024,7 @@ void C_driver::PathCorrection()
             target_pos += dir * (dist - 10.0f);
         }
     }
-    else if (mode && !(flags & DRIVER_FLAGS_UNKNOWN_10000000) && follow_path)
+    else if (mode != DRIVER_MODE_TRAFFIC && !(flags & DRIVER_FLAGS_INSERTED_NODE) && follow_path)
     {
         uint i = next_node;
         if (dist < 10.0f && i < num_nodes - 1)
@@ -1068,7 +1072,7 @@ void C_driver::PrejezdZPruhuDoPruhuAParkovani()
 {
     S_vector to_car = car_pos - path[next_node].pos[path[next_node].cur_lane];
     S_vector step = path[prev_node].pos[path[next_node].cur_lane] - path[next_node].pos[path[next_node].cur_lane];
-    unknown_1a4 = NULL;
+    lane_blocker = NULL;
     if (path[next_node].cur_lane != path[prev_node].cur_lane && (path[next_node].road_node & NEARNODE_FLAG) &&
         next_node > 0 && lane_change_distance * lane_change_distance > to_car.Square())
     {
@@ -1082,7 +1086,7 @@ void C_driver::PrejezdZPruhuDoPruhuAParkovani()
         }
         look_ahead = step;
         look_ahead.Normalize();
-        if (unknown_1d8 & DRIVER1D8_UNKNOWN_2)
+        if (traffic_orders & DRIVER_ORDER_PARK)
         {
             look_from = path[next_node].pos[path[next_node].cur_lane];
             look_ahead *= to_car.Magnitude() + 2.0f;
@@ -1092,20 +1096,20 @@ void C_driver::PrejezdZPruhuDoPruhuAParkovani()
             look_ahead *= (car_pos - target_pos).Magnitude() + 2.0f;
             look_from = target_pos;
         }
-        if ((unknown_1d8 & DRIVER1D8_UNKNOWN_1) ||
-            !car->IsPossibleCollAll(look_from, look_ahead, 0.6f, hit_pos, &unknown_1a4))
+        if ((traffic_orders & DRIVER_ORDER_FORCE_LANE_CHANGE) ||
+            !car->IsPossibleCollAll(look_from, look_ahead, 0.6f, hit_pos, &lane_blocker))
         {
             if (!blocking_car)
             {
                 path[prev_node].cur_lane = path[next_node].cur_lane;
                 prev_pos = path[prev_node].pos[path[prev_node].cur_lane];
                 target_pos = path[next_node].pos[path[next_node].cur_lane];
-                unknown_19c |= DRIVER19C_UNKNOWN_2;
+                state |= DRIVER_STATE_LANE_CHANGE;
                 return;
             }
         }
-        if (unknown_1d8 & DRIVER1D8_UNKNOWN_2)
-            flags |= DRIVER_FLAGS_UNKNOWN_1;
+        if (traffic_orders & DRIVER_ORDER_PARK)
+            flags |= DRIVER_FLAGS_PARK_BLOCKED;
         if (max_speed > 6.0f)
         {
             max_speed = 6.0f;
@@ -1115,22 +1119,10 @@ void C_driver::PrejezdZPruhuDoPruhuAParkovani()
         if (to_car.Square() < 225.0f)
         {
             max_speed = 0.0f;
-            to_target.x = 0.0f;
-            to_target.y = 0.0f;
-            to_target.z = 0.0f;
+            to_target.Zero();
             throttle = 0.0f;
         }
     }
-}
-
-// The distance of point from the line through orig along dir, -1e16 for a null dir (S_vector::DistanceToLine written
-// with the calls nested: the original's calls stay out of line)
-static inline float DistToLine(const S_vector &orig, const S_vector &dir, const S_vector &point)
-{
-    float sq = dir.Square();
-    if (sq < MRG_ZERO)
-        return -1e16f;
-    return ((orig + dir * (dir.Dot(point - orig) / sq)) - point).Magnitude();
 }
 
 // The lane change's look ahead (PS2 name, "predicting spheres when crossing between lanes"): the point across the line
@@ -1138,20 +1130,20 @@ static inline float DistToLine(const S_vector &orig, const S_vector &dir, const 
 // FUNCTION: GAME 0x440f50
 void C_driver::PredvidaciKoulePripPrejezduMeziPruhy()
 {
-    if (unknown_19c & DRIVER19C_UNKNOWN_2)
+    if (state & DRIVER_STATE_LANE_CHANGE)
     {
         S_vector dir = target_pos - prev_pos;
         dir.Normalize();
-        float dist = fabs(DistToLine(prev_pos, dir, car->GetAIPos(false)));
+        float dist = fabs(car->GetAIPos(false).DistanceToLine(prev_pos, dir));
         if (dist > 0.6f)
         {
             dir = S_vector(dir.z, dir.y, -dir.x);
-            if (dir.Dot(car->unknown_c3c) < 0.0f)
+            if (dir.Dot(car->model_dir) < 0.0f)
                 dir *= -1.0f;
             dir *= dist;
             dir += car->GetAIPos(false);
-            car->unknown_2180 = dir;
-            car->unknown_217e = true;
+            car->lane_change_pos = dir;
+            car->lane_change = true;
             if (max_speed > 10.0f)
             {
                 max_speed = 10.0f;
@@ -1162,11 +1154,11 @@ void C_driver::PredvidaciKoulePripPrejezduMeziPruhy()
         }
         else
         {
-            car->unknown_217e = false;
-            unknown_19c &= ~DRIVER19C_UNKNOWN_2;
+            car->lane_change = false;
+            state &= ~DRIVER_STATE_LANE_CHANGE;
             signals &= ~(DRIVER_SIGNAL_LEFT | DRIVER_SIGNAL_RIGHT);
-            if (unknown_1d8 & DRIVER1D8_UNKNOWN_2)
-                unknown_19c |= DRIVER19C_UNKNOWN_8;
+            if (traffic_orders & DRIVER_ORDER_PARK)
+                state |= DRIVER_STATE_PARKING;
         }
     }
 }
@@ -1206,13 +1198,13 @@ void C_driver::PredvidaciKolize(float time)
 {
     blocking_car = NULL;
     look_from = car_pos;
-    unknown_19c &= ~(DRIVER19C_ONCOMING | DRIVER19C_BLOCKED);
+    state &= ~(DRIVER_STATE_ONCOMING | DRIVER_STATE_BLOCKED);
     if (car->speed > 0.1f)
     {
         look_ahead = car->velocity;
         look_ahead.Normalize();
         look_ahead *= (float)fabs(time + 0.1f);
-        if (car->velocity.AngleTo(car->GetDir()) > 1.57f)
+        if (car->GetVelocityRef().AngleTo(car->GetDir()) > 1.57f)
             look_from = car->GetAIPos(false);
     }
     else
@@ -1223,41 +1215,41 @@ void C_driver::PredvidaciKolize(float time)
         if (car->gear < 0)
             look_from = car->GetAIPos(false);
     }
-    if (mode == 2)
+    if (mode == DRIVER_MODE_RACE)
     {
         blocking_car = CRacing->TestniPredvidaciKolize(car, this);
         if (blocking_car && chased == blocking_car)
         {
-            max_speed = 0;
-            throttle = 0;
-            flags |= DRIVER_FLAGS_UNKNOWN_1000;
+            max_speed = 0.0f;
+            throttle = 0.0f;
+            flags |= DRIVER_FLAGS_CHASED_IN_WAY;
         }
         return;
     }
     if (car->IsPossibleCollAll(look_from, look_ahead, 0.9f, hit_pos, (C_actor **)&blocking_car) &&
         (look_from - hit_pos).Magnitude() < brake_path + 1.0f &&
-        blocking_car != unknown_1fc && blocking_car != unknown_200)
+        blocking_car != ignored_target && blocking_car != ignored_chased)
     {
         if (chased == blocking_car)
-            flags |= DRIVER_FLAGS_UNKNOWN_1000;
-        if (mode != 1 || chased == blocking_car)
+            flags |= DRIVER_FLAGS_CHASED_IN_WAY;
+        if (mode != DRIVER_MODE_CHASE || chased == blocking_car)
         {
-            max_speed = 0;
-            throttle = 0;
+            max_speed = 0.0f;
+            throttle = 0.0f;
         }
         to_target.Normalize();
         to_target *= (hit_pos - look_from).Magnitude();
         if (to_target.Square() < 3.0f)
-            unknown_1c4 |= 0x10;
+            car_axis |= VEHDETAIL_BODY_COLLS;
         if (blocking_car)
         {
             if (look_ahead.Dot(blocking_car->GetDir()) < 0.0f)
-                unknown_19c |= DRIVER19C_ONCOMING;
-            if (blocking_car->type == ACTOR_CAR && !(flags & DRIVER_FLAGS_UNKNOWN_1000))
-                unknown_19c |= DRIVER19C_BLOCKED;
+                state |= DRIVER_STATE_ONCOMING;
+            if (blocking_car->type == ACTOR_CAR && !(flags & DRIVER_FLAGS_CHASED_IN_WAY))
+                state |= DRIVER_STATE_BLOCKED;
         }
     }
-    if (blocking_car && mode != 0)
+    if (blocking_car && mode != DRIVER_MODE_TRAFFIC)
     {
         g_collision::gcol_CurveSphereStruct pt;
         curve.clear();
@@ -1280,7 +1272,7 @@ void C_driver::PredvidaciKolize(float time)
                 const S_vector &cur = path[i].pos[path[i].cur_lane];
                 float len = (cur - prev).Magnitude();
                 float total = acc + len;
-                if (!(total > time))
+                if (!(total > time))    // not total <= time: that scores lower
                 {
                     acc = total;
                     pt.pos = cur;
@@ -1333,7 +1325,7 @@ void C_driver::PredvidaciKolize(float time)
         if (best * time > brake_path + 1.0f)
         {
             blocking_car = NULL;
-            unknown_19c &= ~(DRIVER19C_ONCOMING | DRIVER19C_BLOCKED | DRIVER19C_UNKNOWN_1000);
+            state &= ~(DRIVER_STATE_ONCOMING | DRIVER_STATE_BLOCKED | DRIVER_STATE_UNKNOWN_1000);
         }
     }
     last_look_ahead = look_ahead;
@@ -1345,8 +1337,8 @@ void C_driver::PredvidaciKolize(float time)
 bool C_driver::SnizRychlostVzatacce()
 {
     float v = (car->GetMass() * car->GetSpeed() * car->GetSpeed()) / grip;
-    if (v < car->unknown_354)
-        v = car->unknown_354;
+    if (v < car->min_turn_radius)
+        v = car->min_turn_radius;
     S_vector d = target_pos - car->world_pos;
     if (d.Dot(side) > 0.0f)
         curve_point = car->world_pos + side * v;
@@ -1367,11 +1359,11 @@ bool C_driver::SnizRychlostVzatacce()
     return false;
 }
 
-// The brake from the speed to lose before the target (PS2 name, "the pig ran away again")
+// The brake from the speed to lose before the target (PS2 name, Czech slang)
 // FUNCTION: GAME 0x4426c0
 void C_driver::UtekloPraseZase()
 {
-    float excess = car->speed - max_speed;
+    float excess = car->GetSpeed() - max_speed;
     if (excess > 0.0f)
     {
         float m = braking_force / car->GetMass();
@@ -1379,7 +1371,7 @@ void C_driver::UtekloPraseZase()
         float dist = car->GetSpeed() * t - t * t * m * 0.5f;
         if (to_target.Magnitude() - path[next_node].reach_radius > dist)
         {
-            brake = (dist / (to_target.Magnitude() - path[next_node].reach_radius) * m) * car->mass;
+            brake = (dist / (to_target.Magnitude() - path[next_node].reach_radius) * m) * car->GetMass();
             if (brake > brake_force)
                 brake = brake_force;
             else if (brake < least_brake_force)
@@ -1399,7 +1391,7 @@ void C_driver::Zatoc()
     bool back = false;
     to_target = target_pos - car_pos;
     car->SetClutch(1.0f);
-    if (car->speed > 2.0f)
+    if (car->GetSpeed() > 2.0f)
     {
         S_matrix m = car->GetInvModelMatrix(false);
         m(3, 2) = 0.0f;
@@ -1411,9 +1403,9 @@ void C_driver::Zatoc()
         float limit = 0.7f;
         if (fabs(loc.y) > 1.5)
             limit = 0.6f;
-        if (car->unknown_c3c.AngleTo(car->wheels[2]->unknown_4c) > limit)
+        if (car->model_dir.AngleTo(car->wheels[2]->ground_velocity) > limit)
         {
-            to_target = car->velocity;
+            to_target = car->GetVelocityRef();
             brake = 0.0f;
             car->SetHandbrake(false);
             car->SetClutch(0.0f);
@@ -1438,14 +1430,12 @@ void C_driver::Zatoc()
                 back = true;
         }
     }
-    if (mode == 2 || mode == 1)
+    if (mode == DRIVER_MODE_RACE || mode == DRIVER_MODE_CHASE)
     {
         steer_dir.Normalize();
-        steer_dir.x *= 20.0f;
-        steer_dir.y *= 20.0f;
-        steer_dir.z *= 20.0f;
-        car->unknown_30 = car_pos + steer_dir;
-        car->unknown_3c = true;
+        steer_dir *= 20.0f;
+        car->steer_point = car_pos + steer_dir;
+        car->steer_to_point = true;
     }
     if (back)
         steer = -steer / car->GetSteerMax();
@@ -1467,14 +1457,15 @@ void C_driver::DoLights(uint time, float braking)
             if (!(signals & DRIVER_SIGNAL_BRAKE))
             {
                 signals |= DRIVER_SIGNAL_BRAKE;
-                car->SetLightUnknown100(true);
+                car->SetBrakeLight(true);
             }
         }
         if (signals & DRIVER_SIGNAL_BRAKE && stopped_time > 500)
         {
             signals &= ~DRIVER_SIGNAL_BRAKE;
-            car->SetLightUnknown100(false);
+            car->SetBrakeLight(false);
         }
+        // A call in each branch: the flag as the argument changes the code
         if (signals & DRIVER_SIGNAL_LEFT)
             car->SetIndicatorL(true);
         else
@@ -1485,7 +1476,7 @@ void C_driver::DoLights(uint time, float braking)
             car->SetIndicatorR(false);
         if (signals & DRIVER_SIGNAL_FLASH)
         {
-            car->unknown_217c = true;
+            car->SetMainLightsManual(true);
             flash_time += time;
             if (flash_index < lights_flash.count)
             {
@@ -1503,7 +1494,7 @@ void C_driver::DoLights(uint time, float braking)
                 signals &= ~DRIVER_SIGNAL_FLASH;
         }
         else
-            car->unknown_217c = false;
+            car->SetMainLightsManual(false);
     }
     else
         car->SetMainLights(false);
@@ -1522,7 +1513,7 @@ void C_driver::DoSounds(uint time)
         {
             if (horn_time < horn_flash.on[horn_index])
             {
-                car->horn = true;
+                car->SetHorn(true);
                 return;
             }
             if (horn_time >= horn_flash.on[horn_index] + horn_flash.off[horn_index])
@@ -1539,7 +1530,7 @@ void C_driver::DoSounds(uint time)
             return;
         }
     }
-    car->horn = false;
+    car->SetHorn(false);
 }
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's

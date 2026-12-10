@@ -1,9 +1,11 @@
-// The clocks (PS2 c_clock.cpp; the PC's file is the one at 0x56add0-0x56b17c, docs/game-files.md), which starts with
-// the constructor. Written so far: the constructor and Init, which C_mission::CreateActor and OpenBin call, the
-// destructor, GameInit and GameDone, which C_game::Init and Done call, and AI (PS2's name), which turns the hands: the
-// whole file.
+// The clocks (PS2 c_clock.cpp; the PC's file is the one at 0x56add0-0x56b17c, docs/game-files.md): the constructor, Init
+// (which C_mission::CreateActor and OpenBin call), GameInit and GameDone (C_game::Init and Done) and AI, which turns the
+// hands.
 
 #include "actors/c_clock.h"
+
+// The minute hand turns on once a minute (in ms)
+#define CLOCK_MINUTE 60000
 
 // FUNCTION: GAME 0x56add0
 C_clock::C_clock()
@@ -49,11 +51,11 @@ void C_clock::GameInit()
     angle_minute = 0.0f;
     elapsed = 0;
     C_actor::GameInit();
-    unknown_65 = true;
+    not_saved = true;
     SYSTEMTIME st;
     GetLocalTime(&st);
-    angle_hour = (float)(st.wHour * 2) * PI / 12.0f;
-    angle_minute = (float)(st.wMinute * 2) * PI / 60.0f;
+    angle_hour = st.wHour * 2 * PI / 12.0f;
+    angle_minute = st.wMinute * 2 * PI / 60.0f;
     hand_hour->SetDir(S_vector(0.0f, 1.0f, 0.0f), PI - (angle_hour + angle_minute / 12.0f));
     hand_hour->Update();
     hand_minute->SetDir(S_vector(0.0f, 1.0f, 0.0f), PI - angle_minute);
@@ -77,9 +79,9 @@ void C_clock::GameDone()
 void C_clock::AI(uint time)
 {
     elapsed += time;
-    if (elapsed > 60000)
+    if (elapsed > CLOCK_MINUTE)
     {
-        elapsed -= 60000;
+        elapsed -= CLOCK_MINUTE;
         angle_minute += 2 * PI / 60.0f;
         if (angle_minute > 2 * PI)
         {
@@ -95,7 +97,7 @@ void C_clock::AI(uint time)
     }
     if (hand_second)
     {
-        hand_second->SetDir(S_vector(0.0f, 1.0f, 0.0f), PI - (float)elapsed * 2 * PI / 60000.0f);
+        hand_second->SetDir(S_vector(0.0f, 1.0f, 0.0f), PI - (float)elapsed * 2 * PI / CLOCK_MINUTE);
         hand_second->Update();
     }
 }

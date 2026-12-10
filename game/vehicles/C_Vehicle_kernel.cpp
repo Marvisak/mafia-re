@@ -1,5 +1,6 @@
 // The vehicles' physics (PS2 C_Vehicle_kernel.cpp; the PC's file is most likely the one at 0x4df9a0-0x4eac6c,
-// docs/game-files.md, whose functions are PS2's from Tick to BodyCollision, in PS2's order). Nothing written yet.
+// docs/game-files.md, whose functions are PS2's from Tick to BodyCollision, in PS2's order). The wheels are
+// S_wheel's, the engine's curve and clutch are the vehicle's own members.
 
 #include "vehicles/C_Vehicle.h"
 
@@ -19,9 +20,9 @@ void C_Vehicle::Tick(uint time)
 
     if (time == 0)
         time = 1;
-    if (unknown_1fa8)
+    if (motor_cut)
     {
-        unknown_1fa9 = engine_on;
+        motor_cut_engine_on = engine_on;
         engine_on = false;
         power_forward = 0.0f;
         power_reverse = 0.0f;
@@ -31,31 +32,32 @@ void C_Vehicle::Tick(uint time)
     else
         vehicle_flags &= ~VEHF_LOCKED;
     if (velocity_angle > PI / 2 && gear > 0 && power_forward > 0.0f &&
-        (unknown_5e8 & (GEARF_UNKNOWN_4 | GEARF_UNKNOWN_20)) && speed > 1.0f)
+        (gear_flags & (GEARF_SLIPPING | GEARF_CLUTCH_ON)) && speed > 1.0f)
     {
         brake_value = 1.0f;
-        vehicle_flags |= VEHF_UNKNOWN_1000000;
+        vehicle_flags |= VEHF_AUTO_BRAKE;
     }
-    vehicle_flags &= ~VEHF_UNKNOWN_2;
+    vehicle_flags &= ~VEHF_AT_REST;
     if (wake_request)
     {
-        vehicle_flags |= VEHF_UNKNOWN_1;
-        unknown_1a8 = 0;
-        unknown_4 = 0;
+        vehicle_flags |= VEHF_AWAKE;
+        rest_timer = 0;
+        still_timer = 0;
     }
     dt = (float)time * 0.001f;
-    if (control_mode == 2)
+    if (control_mode == VEHCONTROL_FIXED_STEERING)
         UpdateSteeringWheels(dt);
     if (engine_on && tank_fuel > 0.0001f)
     {
         float fuel_use = rotations / max_rotations * 0.2f;
-        fuel_use += (float)(control_mode == 1 ? (fabs(unknown_544) + fabs(unknown_540)) * 0.5 : fabs(unknown_540)) *
+        fuel_use += (float)(control_mode == VEHCONTROL_TRACKS ? (fabs(power_reverse_applied) + fabs(power_forward_applied)) * 0.5 :
+                            fabs(power_forward_applied)) *
                 0.8f;
-        tank_fuel -= fuel_use * unknown_498 * dt;
+        tank_fuel -= fuel_use * fuel_use_rate * dt;
         if (tank_fuel < 0.0001f)
         {
             tank_fuel = 0.0f;
-            unknown_5f0 = true;
+            engine_stalled = true;
             power_forward = 0.0f;
             power_reverse = 0.0f;
         }
@@ -63,7 +65,7 @@ void C_Vehicle::Tick(uint time)
     else if (engine_on)
     {
         tank_fuel = 0.0f;
-        unknown_5f0 = true;
+        engine_stalled = true;
         power_forward = 0.0f;
         power_reverse = 0.0f;
     }
@@ -72,46 +74,46 @@ void C_Vehicle::Tick(uint time)
         if (sounds_enabled)
             EngineFreq(dt);
     }
-    else if (unknown_1fa8)
+    else if (motor_cut)
         MotorSoundOff();
-    else if (unknown_638)
+    else if (engine_starting)
         EngineSnd(true);
     if (detail_flags & VEHDETAIL_PLAYER)
     {
-        if (unknown_434 > 0.0f)
+        if (handbrake_value > 0.0f)
         {
             if (sounds_enabled)
                 HandBrake();
         }
         else
-            unknown_154 = false;
+            handbrake_snd_played = false;
     }
     value = power_forward;
-    unknown_540 = value;
-    unknown_544 = power_reverse;
+    power_forward_applied = value;
+    power_reverse_applied = power_reverse;
     if (analog_clutch)
-        unknown_5e4 = clutch_value;
-    else if (unknown_5e4 > clutch_value)
+        clutch_smoothed = clutch_value;
+    else if (clutch_smoothed > clutch_value)
     {
-        unknown_5e4 -= dt * unknown_5d8;
-        if (unknown_5e4 < clutch_value)
-            unknown_5e4 = clutch_value;
+        clutch_smoothed -= dt * clutch_disengage_rate;
+        if (clutch_smoothed < clutch_value)
+            clutch_smoothed = clutch_value;
     }
-    else if (unknown_5e4 < clutch_value)
+    else if (clutch_smoothed < clutch_value)
     {
-        unknown_5e4 += dt * unknown_5d8;
-        if (unknown_5e4 > clutch_value)
-            unknown_5e4 = clutch_value;
+        clutch_smoothed += dt * clutch_disengage_rate;
+        if (clutch_smoothed > clutch_value)
+            clutch_smoothed = clutch_value;
     }
-    float rpm_diff = rotations - speed / unknown_5ac * gear_ratios[gear];
+    float rotations_diff = rotations - speed / drive_wheel_circumference * gear_ratios[gear];
     can_shift = true;
-    if (fabs(rpm_diff) > 3.0 && rpm_diff > 0.0f)
+    if (fabs(rotations_diff) > 3.0 && rotations_diff > 0.0f)
         can_shift = false;
     if (gear != 0 && can_shift)
     {
         for (j = 0; j < num_wheels; j++)
         {
-            if ((wheels[j]->flags & (WHEELF_DRIVE | WHEELF_UNKNOWN_200)) && (wheels[j]->flags & WHEELF_UNKNOWN_80))
+            if ((wheels[j]->flags & (WHEELF_DRIVE | WHEELF_STRIP)) && (wheels[j]->flags & WHEELF_SPINNING))
             {
                 can_shift = false;
                 break;
@@ -119,37 +121,37 @@ void C_Vehicle::Tick(uint time)
         }
     }
     i = gear + 1;
-    if ((!(detail_flags & VEHDETAIL_DAMAGE) || unknown_1ec > 0.0f) && engine_on && auto_gearing && has_driver &&
-        !(vehicle_flags & VEHF_UNKNOWN_1000000) && (unknown_5dc > 0.9f || (unknown_5e8 & GEARF_UNKNOWN_10)) &&
+    if ((!(detail_flags & VEHDETAIL_DAMAGE) || gearbox_energy > 0.0f) && engine_on && auto_gearing && has_driver &&
+        !(vehicle_flags & VEHF_AUTO_BRAKE) && (clutch_engagement > 0.9f || (gear_flags & GEARF_IDLE)) &&
                 gear != 0 &&
-        (unknown_394 || unknown_99) && !(unknown_5e8 & ~(GEARF_UNKNOWN_10 | GEARF_UNKNOWN_20)))
+        (drive_wheel_grounded || has_strips) && !(gear_flags & ~(GEARF_IDLE | GEARF_CLUTCH_ON)))
     {
         if (gear > 0)
         {
-            if (velocity_angle > PI / 2 && value < 0.3f && !(vehicle_flags & VEHF_UNKNOWN_4) && (control_mode == 0 ||
-                    control_mode == 2) &&
+            if (velocity_angle > PI / 2 && value < 0.3f && !(vehicle_flags & VEHF_GEAR_HOLD) &&
+                (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING) &&
                 speed > 1.0f)
             {
                 gear = -1;
                 wanted_gear = -1;
                 i = 0;
             }
-            else if (rotations > unknown_4d8[i - 2] && gear < num_gears && can_shift)
+            else if (rotations > upshift_rotations[i - 1] && gear < num_gears && can_shift)
             {
-                if (unknown_c3c.y > 0.0f)
+                if (model_dir.y > 0.0f)
                 {
-                    S_vector v = unknown_c3c;
+                    S_vector v = model_dir;
                     v.y = 0.0f;
-                    force_r = sin(unknown_c3c.AngleTo(v)) * mass * gravity;
-                    _GetMaxMomentByRot(unknown_508[i - 1] * 60.0f, &value, gear + 1, false);
-                    value = value / unknown_5b0;
+                    force_r = sin(model_dir.AngleTo(v)) * mass * gravity;
+                    _GetMaxMomentByRot(downshift_rotations[i] * 60.0f, &value, gear + 1, false);
+                    value = value / drive_wheel_radius;
                     if (value > force_r)
                         SetGear(gear + 1);
                 }
                 else
                     SetGear(i);
             }
-            else if (rotations < unknown_508[i - 2] && gear > 1 && brake_value < 0.3f)
+            else if (rotations < downshift_rotations[i - 1] && gear > 1 && brake_value < 0.3f)
             {
                 j = 2;
                 if (i > 2)
@@ -157,29 +159,31 @@ void C_Vehicle::Tick(uint time)
                     value = 1.0f / gear_ratios[i - 1];
                     do
                     {
-                        if ((value * gear_ratios[j - 1]) * rotations >= unknown_508[j - 2] &&
-                            (value * gear_ratios[j - 1]) * rotations < unknown_4d8[j - 2])
+                        if ((value * gear_ratios[j - 1]) * rotations >= downshift_rotations[j - 1] &&
+                            (value * gear_ratios[j - 1]) * rotations < upshift_rotations[j - 1])
                             break;
                         j++;
                     } while (j < i);
                 }
                 SetGear(j - 1);
             }
-            else if (gear > 1 && unknown_4d8[gear - 2] - (unknown_4d8[gear - 2] - unknown_508[gear - 2]) *
-                     0.25f > rotations &&
-                     value > 0.3f && unknown_3bc < 0.3f && (control_mode == 0 || control_mode == 2))
+            else if (gear > 1 && upshift_rotations[gear - 1] -
+                     (upshift_rotations[gear - 1] - downshift_rotations[gear - 1]) * 0.25f > rotations &&
+                     value > 0.3f && prev_power_forward < 0.3f &&
+                     (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING))
                 SetGear(gear - 1);
-            else if (min_rotations + 0.01f >= rotations && (control_mode == 0 || control_mode == 2) &&
+            else if (min_rotations + 0.01f >= rotations &&
+                     (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING) &&
                      brake_value > 0.3f && speed < 1.0f)
             {
-                unknown_494 += dt;
-                if (unknown_494 > 0.002f)
+                reverse_timer += dt;
+                if (reverse_timer > 0.002f)
                     SetGear(-1);
             }
         }
         else if (gear < 0)
         {
-            if (velocity_angle < PI / 2 && value < 0.3f && !(vehicle_flags & (VEHF_UNKNOWN_2 | VEHF_UNKNOWN_4)) &&
+            if (velocity_angle < PI / 2 && value < 0.3f && !(vehicle_flags & (VEHF_AT_REST | VEHF_GEAR_HOLD)) &&
                 speed > 1.0f)
             {
                 gear = 1;
@@ -188,23 +192,23 @@ void C_Vehicle::Tick(uint time)
             }
             else if (brake_value > 0.3f && min_rotations + 0.01f >= rotations && speed < 1.0f)
             {
-                unknown_494 += dt;
-                if (unknown_494 > 0.002f)
+                reverse_timer += dt;
+                if (reverse_timer > 0.002f)
                     SetGear(1);
             }
         }
     }
-    unknown_3bc = unknown_540;
-    vehicle_flags &= ~VEHF_UNKNOWN_1000000;
-    unknown_3c0 = unknown_544;
-    if (control_mode == 0 || control_mode == 2)
+    prev_power_forward = power_forward_applied;
+    vehicle_flags &= ~VEHF_AUTO_BRAKE;
+    prev_power_reverse = power_reverse_applied;
+    if (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING)
     {
-        force_r = MotorForce(dt, unknown_540) * 0.5f;
+        force_r = MotorForce(dt, power_forward_applied) * 0.5f;
         force_f = force_r;
-        if (auto_gearing && (unknown_5e8 & (GEARF_UNKNOWN_1 | GEARF_UNKNOWN_2)) && !(unknown_5e8 & GEARF_UNKNOWN_4))
+        if (auto_gearing && (gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)) && !(gear_flags & GEARF_SLIPPING))
         {
-            float limit = gear_ratios[gear] * unknown_5dc * unknown_5d0 * unknown_44;
-            if ((force_f * 2 > limit && !(unknown_5e8 & GEARF_UNKNOWN_1)) || force_f * 2 * 0.8f > limit)
+            float limit = gear_ratios[gear] * clutch_engagement * clutch_moment * power_boost;
+            if ((force_f * 2 > limit && !(gear_flags & GEARF_ENGAGING)) || force_f * 2 * 0.8f > limit)
             {
                 float k = limit / (force_f * 2);
                 force_f *= k;
@@ -212,189 +216,190 @@ void C_Vehicle::Tick(uint time)
             }
         }
     }
-    else if (control_mode == 1)
+    else if (control_mode == VEHCONTROL_TRACKS)
     {
-        force_f = MotorForce(dt, fabs(unknown_540)) * 0.5f;
-        if (unknown_540 < 0.0f)
+        force_f = MotorForce(dt, fabs(power_forward_applied)) * 0.5f;
+        if (power_forward_applied < 0.0f)
             force_f = -force_f;
-        force_r = MotorForce(dt, fabs(unknown_544)) * 0.5f;
-        if (unknown_544 < 0.0f)
+        force_r = MotorForce(dt, fabs(power_reverse_applied)) * 0.5f;
+        if (power_reverse_applied < 0.0f)
             force_r = -force_r;
     }
-    force_f *= unknown_44;
-    force_r *= unknown_44;
-    if (!(vehicle_flags & VEHF_UNKNOWN_1) || (vehicle_flags & VEHF_LOCKED))
+    force_f *= power_boost;
+    force_r *= power_boost;
+    if (!(vehicle_flags & VEHF_AWAKE) || (vehicle_flags & VEHF_LOCKED))
     {
-        if (!((power_forward > unknown_24 || power_reverse > unknown_24) && gear != 0 || gear == 0 || unknown_550))
+        if (!((power_forward > idle_throttle || power_reverse > idle_throttle) && gear != 0 || gear == 0 || wheelspin))
         {
-            unknown_54c = rotations;
+            prev_rotations = rotations;
             MotorRot(dt, force_r + force_f);
             if (rotations <= min_rotations)
             {
-                unknown_5e8 &= ~GEARF_UNKNOWN_1;
-                unknown_5dc = 0.0f;
-                unknown_5e8 |= GEARF_UNKNOWN_10;
+                gear_flags &= ~GEARF_ENGAGING;
+                clutch_engagement = 0.0f;
+                gear_flags |= GEARF_IDLE;
                 if (engine_on && speed < 0.7f)
                 {
                     brake_value = 1.0f;
-                    vehicle_flags |= VEHF_UNKNOWN_1000000;
+                    vehicle_flags |= VEHF_AUTO_BRAKE;
                 }
             }
             else
             {
-                unknown_5e8 &= ~GEARF_UNKNOWN_10;
-                vehicle_flags |= VEHF_UNKNOWN_1;
+                gear_flags &= ~GEARF_IDLE;
+                vehicle_flags |= VEHF_AWAKE;
             }
-            if (!has_driver && !(vehicle_flags & VEHF_UNKNOWN_1))
+            if (!has_driver && !(vehicle_flags & VEHF_AWAKE))
             {
-                unknown_1a8 += time;
-                if (unknown_1a8 > 1000)
+                rest_timer += time;
+                if (rest_timer > 1000)
                 {
-                    vehicle_flags &= ~VEHF_UNKNOWN_1;
-                    vehicle_flags |= VEHF_UNKNOWN_2;
+                    vehicle_flags &= ~VEHF_AWAKE;
+                    vehicle_flags |= VEHF_AT_REST;
                 }
             }
             return;
         }
-        vehicle_flags |= VEHF_UNKNOWN_1;
+        vehicle_flags |= VEHF_AWAKE;
     }
-    if ((control_mode == 0 || control_mode == 2) && (unknown_5e8 & GEARF_UNKNOWN_20))
+    if ((control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING) &&
+        (gear_flags & GEARF_CLUTCH_ON))
     {
         if (gear != 0)
         {
-            value = speed / unknown_5ac * gear_ratios[gear];
-            unknown_5e8 &= ~GEARF_UNKNOWN_10;
+            value = speed / drive_wheel_circumference * gear_ratios[gear];
+            gear_flags &= ~GEARF_IDLE;
             if (rotations <= min_rotations)
             {
-                unknown_5e8 &= ~GEARF_UNKNOWN_1;
-                unknown_5dc = 0.0f;
-                if (unknown_540 > unknown_24)
+                gear_flags &= ~GEARF_ENGAGING;
+                clutch_engagement = 0.0f;
+                if (power_forward_applied > idle_throttle)
                 {
-                    if (auto_gearing && !(unknown_5e8 & (GEARF_UNKNOWN_1 | GEARF_UNKNOWN_2)) &&
-                        value < unknown_508[gear - 1] && gear > 1)
+                    if (auto_gearing && !(gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)) &&
+                        value < downshift_rotations[gear] && gear > 1)
                     {
                         j = gear;
                         do
                         {
-                            if (1.0f / gear_ratios[gear] * gear_ratios[j - 1] * value >= unknown_508[j - 2] &&
-                                rotations / gear_ratios[i - 1] * gear_ratios[j - 1] < unknown_4d8[j - 2])
+                            if (1.0f / gear_ratios[gear] * gear_ratios[j - 1] * value >= downshift_rotations[j - 1] &&
+                                rotations / gear_ratios[i - 1] * gear_ratios[j - 1] < upshift_rotations[j - 1])
                                 break;
                             j--;
                         } while (j > 1);
                         SetGear(j);
                     }
-                    unknown_5e8 |= GEARF_UNKNOWN_4;
+                    gear_flags |= GEARF_SLIPPING;
                 }
                 else
                 {
-                    unknown_5e8 &= ~GEARF_UNKNOWN_4;
+                    gear_flags &= ~GEARF_SLIPPING;
                     if (speed < 0.7f && engine_on)
                     {
                         brake_value = 1.0f;
-                        vehicle_flags |= VEHF_UNKNOWN_1000000;
+                        vehicle_flags |= VEHF_AUTO_BRAKE;
                     }
                 }
-                unknown_5e8 |= GEARF_UNKNOWN_10;
+                gear_flags |= GEARF_IDLE;
             }
-            else if (unknown_540 <= unknown_24)
+            else if (power_forward_applied <= idle_throttle)
             {
-                if (!(unknown_5e8 & (GEARF_UNKNOWN_1 | GEARF_UNKNOWN_2)))
-                    unknown_5dc = unknown_5e4;
-                unknown_5e8 &= ~GEARF_UNKNOWN_4;
+                if (!(gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)))
+                    clutch_engagement = clutch_smoothed;
+                gear_flags &= ~GEARF_SLIPPING;
             }
-            else if (unknown_5c0 + 0.1f > rotations)
-                unknown_5e8 |= GEARF_UNKNOWN_4;
-            if (unknown_540 > unknown_24 &&
+            else if (clutch_slip_rotations + 0.1f > rotations)
+                gear_flags |= GEARF_SLIPPING;
+            if (power_forward_applied > idle_throttle &&
                 (gear == -1 || gear == 1 || (gear > 1 && !auto_gearing)))
             {
-                if (unknown_5e8 & GEARF_UNKNOWN_4)
+                if (gear_flags & GEARF_SLIPPING)
                 {
-                    if (value < unknown_5c8)
+                    if (value < clutch_full_rotations)
                     {
-                        unknown_5e8 &= ~GEARF_UNKNOWN_1;
-                        if (rotations < unknown_5c8 && unknown_5cc < 0.0f)
+                        gear_flags &= ~GEARF_ENGAGING;
+                        if (rotations < clutch_full_rotations && slip_engagement < 0.0f)
                         {
-                            unknown_5dc = (force_r + force_f) / (gear_ratios[gear] * unknown_5d0 * unknown_44 * 2);
+                            clutch_engagement = (force_r + force_f) / (gear_ratios[gear] * clutch_moment * power_boost * 2);
                         }
                         else
                         {
-                            if (rotations > unknown_488)
+                            if (rotations > peak_end_rotations)
                             {
-                                unknown_5e8 &= ~(GEARF_UNKNOWN_4 | GEARF_UNKNOWN_8);
-                                unknown_5dc = 1.0f;
+                                gear_flags &= ~(GEARF_SLIPPING | GEARF_SLIP_HOLD);
+                                clutch_engagement = 1.0f;
                             }
                             else
                             {
-                                if (unknown_5cc < 0.0f)
+                                if (slip_engagement < 0.0f)
                                 {
-                                    unknown_5dc = (force_r + force_f) / (gear_ratios[gear] * unknown_5d0 * unknown_44);
-                                    if (unknown_5dc > 1.0f)
-                                        unknown_5dc = 1.0f;
-                                    unknown_5cc = unknown_5dc;
+                                    clutch_engagement = (force_r + force_f) / (gear_ratios[gear] * clutch_moment * power_boost);
+                                    if (clutch_engagement > 1.0f)
+                                        clutch_engagement = 1.0f;
+                                    slip_engagement = clutch_engagement;
                                 }
-                                else if (unknown_5e8 & GEARF_UNKNOWN_8)
-                                    unknown_5dc = unknown_5cc;
-                                else if (unknown_5a0 > speed)
+                                else if (gear_flags & GEARF_SLIP_HOLD)
+                                    clutch_engagement = slip_engagement;
+                                else if (prev_speed > speed)
                                 {
-                                    unknown_5e8 |= GEARF_UNKNOWN_8;
-                                    unknown_5cc = -1.0f;
+                                    gear_flags |= GEARF_SLIP_HOLD;
+                                    slip_engagement = -1.0f;
                                 }
-                                else if (value > unknown_5c4)
-                                    unknown_5dc = (1.0f - (unknown_5c8 - value) / (unknown_5c8 - unknown_5c4)) *
-                                                      (1.0f - unknown_5cc) +
-                                                  unknown_5cc;
+                                else if (value > clutch_bite_rotations)
+                                    clutch_engagement = (1.0f - (clutch_full_rotations - value) / (clutch_full_rotations - clutch_bite_rotations)) *
+                                                      (1.0f - slip_engagement) +
+                                                  slip_engagement;
                                 else
-                                    unknown_5dc = unknown_5cc;
+                                    clutch_engagement = slip_engagement;
                                 if (force_r + force_f < 0.0f)
                                 {
-                                    unknown_5cc = -1.0f;
-                                    unknown_5e8 &= ~(GEARF_UNKNOWN_4 | GEARF_UNKNOWN_8);
-                                    unknown_5dc = 1.0f;
+                                    slip_engagement = -1.0f;
+                                    gear_flags &= ~(GEARF_SLIPPING | GEARF_SLIP_HOLD);
+                                    clutch_engagement = 1.0f;
                                 }
                             }
                         }
-                        if (unknown_5e4 < unknown_5dc)
+                        if (clutch_smoothed < clutch_engagement)
                         {
-                            unknown_5cc = -1.0f;
-                            unknown_5dc = unknown_5e4;
-                            unknown_5e8 &= ~(GEARF_UNKNOWN_4 | GEARF_UNKNOWN_8);
+                            slip_engagement = -1.0f;
+                            clutch_engagement = clutch_smoothed;
+                            gear_flags &= ~(GEARF_SLIPPING | GEARF_SLIP_HOLD);
                         }
                     }
                     else
                     {
-                        unknown_5e8 &= ~(GEARF_UNKNOWN_4 | GEARF_UNKNOWN_8);
-                        unknown_5cc = -1.0f;
-                        unknown_5e8 |= GEARF_UNKNOWN_1;
+                        gear_flags &= ~(GEARF_SLIPPING | GEARF_SLIP_HOLD);
+                        slip_engagement = -1.0f;
+                        gear_flags |= GEARF_ENGAGING;
                     }
                 }
-                else if (rotations < unknown_5c0)
-                    unknown_5e8 |= GEARF_UNKNOWN_4;
-                else if (!(unknown_5e8 & (GEARF_UNKNOWN_4 | GEARF_UNKNOWN_10)))
-                    unknown_5e8 |= GEARF_UNKNOWN_1;
+                else if (rotations < clutch_slip_rotations)
+                    gear_flags |= GEARF_SLIPPING;
+                else if (!(gear_flags & (GEARF_SLIPPING | GEARF_IDLE)))
+                    gear_flags |= GEARF_ENGAGING;
             }
             else
             {
                 if (gear > 1)
-                    unknown_5e8 &= ~GEARF_UNKNOWN_4;
-                unknown_5cc = -1.0f;
-                unknown_5e8 &= ~GEARF_UNKNOWN_8;
-                if (!(unknown_5e8 & (GEARF_UNKNOWN_4 | GEARF_UNKNOWN_10)))
-                    unknown_5e8 |= GEARF_UNKNOWN_1;
+                    gear_flags &= ~GEARF_SLIPPING;
+                slip_engagement = -1.0f;
+                gear_flags &= ~GEARF_SLIP_HOLD;
+                if (!(gear_flags & (GEARF_SLIPPING | GEARF_IDLE)))
+                    gear_flags |= GEARF_ENGAGING;
             }
         }
-        else if (unknown_5e8 & GEARF_UNKNOWN_4)
+        else if (gear_flags & GEARF_SLIPPING)
         {
-            unknown_5e8 &= ~(GEARF_UNKNOWN_4 | GEARF_UNKNOWN_8);
-            unknown_5cc = -1.0f;
-            unknown_5e8 |= GEARF_UNKNOWN_1;
+            gear_flags &= ~(GEARF_SLIPPING | GEARF_SLIP_HOLD);
+            slip_engagement = -1.0f;
+            gear_flags |= GEARF_ENGAGING;
         }
     }
-    unknown_5a8 = unknown_5a4;
-    unknown_54c = rotations;
-    unknown_5a0 = speed;
+    prev_roll_speed = roll_speed;
+    prev_rotations = rotations;
+    prev_speed = speed;
     if (!(vehicle_flags & VEHF_LOCKED))
         Engine(dt, force_f, force_r);
-    if (unknown_5f0)
+    if (engine_stalled)
         EngineSnd(false);
     if (!(vehicle_flags & VEHF_UNSTABLE))
     {
@@ -428,7 +433,7 @@ void C_Vehicle::Tick(uint time)
             j = num_wheels;
             while (j--)
             {
-                if (wheels[j]->flags & WHEELF_UNKNOWN_10)
+                if (wheels[j]->flags & WHEELF_SKIDDING)
                 {
                     found = true;
                     break;
@@ -438,22 +443,22 @@ void C_Vehicle::Tick(uint time)
                 vehicle_flags &= ~VEHF_UNSTABLE;
         }
     }
-    S_vector diff = model_pos - unknown_8;
-    if (diff.x * diff.x + diff.y * diff.y + diff.z * diff.z < 0.0225f)
-        unknown_4 += time;
+    S_vector diff = model_pos - still_pos;
+    if (diff.Square() < 0.0225f)
+        still_timer += time;
     else
     {
-        unknown_4 = 0;
-        unknown_8 = model_pos;
+        still_timer = 0;
+        still_pos = model_pos;
     }
-    unknown_1a8 += time;
-    if (!(vehicle_flags & VEHF_UNKNOWN_2))
+    rest_timer += time;
+    if (!(vehicle_flags & VEHF_AT_REST))
     {
-        unknown_1a8 = 0;
+        rest_timer = 0;
         return;
     }
-    if (unknown_1a8 > 1000 || unknown_4 > 4000)
-        vehicle_flags &= ~VEHF_UNKNOWN_1;
+    if (rest_timer > 1000 || still_timer > 4000)
+        vehicle_flags &= ~VEHF_AWAKE;
 }
 
 // The vehicle's update after the physics step: the sounds, the wheels' vibration, the doors, windows, lights and
@@ -463,8 +468,8 @@ void C_Vehicle::Tick(uint time)
 int C_Vehicle::Update(uint time)
 {
     int i;
-    if (unknown_1fa8)
-        engine_on = unknown_1fa9;
+    if (motor_cut)
+        engine_on = motor_cut_engine_on;
     if (!time)
         time = 1;
     float dt = (float)time * 0.001f;
@@ -477,40 +482,40 @@ int C_Vehicle::Update(uint time)
         SirenSnd(siren);
         SkidSnd(dt);
         EnvironmentalSnd();
-        unknown_14 += time;
+        puncture_timer += time;
         for (i = num_wheels; i--; ) {
             uint flags = wheels[i]->flags;
             if ((flags & WHEELF_PUNCTURED) && (flags & WHEELF_COLLISION) &&
-                !(flags & (WHEELF_DROPPED_OUT | WHEELF_UNKNOWN_20))) {
-                unknown_14 = 0;
+                !(flags & (WHEELF_DROPPED_OUT | WHEELF_LOCKED))) {
+                puncture_timer = 0;
                 break;
             }
         }
-        if (unknown_14 < 1000)
+        if (puncture_timer < 1000)
             CrashTyreSnd(true);
         else {
             CrashTyreSnd(false);
-            unknown_14 = 1000;
+            puncture_timer = 1000;
         }
     }
-    unknown_b4 += time;
-    if (unknown_b4 > 300 && unknown_2e0) {
-        unknown_b4 = 0;
-        unknown_b0 = scene->GetLightness(world_pos, NULL, 0, NULL);
+    lightness_timer += time;
+    if (lightness_timer > 300 && model_rendered) {
+        lightness_timer = 0;
+        lightness = scene->GetLightness(world_pos, NULL, 0, NULL);
     }
     if (num_wheels > 0)
-        odometer += velocity_dir.Dot(wheels[0]->unknown_58) * unknown_5b4;
+        odometer += velocity_dir.Dot(wheels[0]->roll_dir) * step_distance;
     DoDoors(dt);
     DoWindows(dt);
     if (detail_flags & VEHDETAIL_SLAIF) {
         for (i = num_wheels; i--; ) {
-            if (wheels[i]->flags & WHEELF_UNKNOWN_10)
+            if (wheels[i]->flags & WHEELF_SKIDDING)
                 Slaif(i);
             else
                 SlaifEnd(i);
         }
     }
-    if (vehicle_flags & VEHF_UNKNOWN_1) {
+    if (vehicle_flags & VEHF_AWAKE) {
         if (dynamic_colls_on) {
             if (special_dynamic_colls) {
                 i = special_colls.size();
@@ -525,67 +530,67 @@ int C_Vehicle::Update(uint time)
                 gifCollision.DynUpdate(&dyn_coll);
             }
         }
-        if (unknown_1fac) {
-            ((I3D_bsphere &)unknown_274.bsphere).pos = model_pos;
-            gifCollision.DynUpdate(&unknown_274);
+        if (upper_coll_on) {
+            ((I3D_bsphere &)upper_coll.bsphere).pos = model_pos;
+            gifCollision.DynUpdate(&upper_coll);
         }
         for (i = num_wheels; i--; ) {
             S_wheel *w = wheels[i];
             if (!(w->flags & WHEELF_DROPPED_OUT)) {
-                if (unknown_2c != 0.0f) {
-                    float limit = w->unknown_1b8.y + w->unknown_1b8.x;
-                    if (unknown_13d) {
-                        if (w->unknown_1c8 > limit) {
-                            w->unknown_1b8.z = 0.0f;
+                if (bump_factor != 0.0f) {
+                    float limit = w->bump.y + w->bump.x;
+                    if (own_bumps) {
+                        if (w->bump_distance > limit) {
+                            w->bump.z = 0.0f;
                             if (limit > 0.0f) {
-                                if ((float)(w->unknown_1c8 - floor(w->unknown_1c8 / limit) * limit) >= w->unknown_1b8.x)
-                                    w->unknown_1b8.z = w->unknown_1c4;
+                                if ((float)(w->bump_distance - floor(w->bump_distance / limit) * limit) >= w->bump.x)
+                                    w->bump.z = w->bump_height;
                             }
-                            w->unknown_1c8 = 0.0f;
-                            w->unknown_1b8.x = ((rand() % 100) * 0.01f) * (w->unknown_1a8 - w->unknown_1a4) +
-                                    w->unknown_1a4;
-                            w->unknown_1b8.y = ((rand() % 100) * 0.01f) * (w->unknown_1b0 - w->unknown_1ac) +
-                                    w->unknown_1ac;
-                            w->unknown_1c4 = ((rand() % 200 - 100) * 0.01f) * w->unknown_1b4;
-                            float half = w->unknown_1b4 * 0.5f;
-                            if (fabs(w->unknown_1c4) < half) {
-                                if (w->unknown_1c4 > 0.0f)
-                                    w->unknown_1c4 = half;
+                            w->bump_distance = 0.0f;
+                            w->bump.x = ((rand() % 100) * 0.01f) * (w->bump_flat_max - w->bump_flat_min) +
+                                    w->bump_flat_min;
+                            w->bump.y = ((rand() % 100) * 0.01f) * (w->bump_len_max - w->bump_len_min) +
+                                    w->bump_len_min;
+                            w->bump_height = ((rand() % 200 - 100) * 0.01f) * w->bump_height_max;
+                            float half = w->bump_height_max * 0.5f;
+                            if (fabs(w->bump_height) < half) {
+                                if (w->bump_height > 0.0f)
+                                    w->bump_height = half;
                                 else
-                                    w->unknown_1c4 = -half;
+                                    w->bump_height = -half;
                             }
                         }
-                        else if (w->unknown_1c8 >= w->unknown_1b8.x)
-                            w->unknown_1b8.z = w->unknown_1c4;
+                        else if (w->bump_distance >= w->bump.x)
+                            w->bump.z = w->bump_height;
                     }
                     else {
-                        if (w->unknown_1c8 > limit) {
-                            w->unknown_1b8.z = 0.0f;
+                        if (w->bump_distance > limit) {
+                            w->bump.z = 0.0f;
                             if (limit > 0.0f) {
-                                if ((float)(w->unknown_1c8 - floor(w->unknown_1c8 / limit) * limit) >= w->unknown_1b8.x)
-                                    w->unknown_1b8.z = w->unknown_1c4;
+                                if ((float)(w->bump_distance - floor(w->bump_distance / limit) * limit) >= w->bump.x)
+                                    w->bump.z = w->bump_height;
                             }
-                            w->unknown_1c8 = 0.0f;
+                            w->bump_distance = 0.0f;
                             int mi = s_material_conv_tbl[w->material];
-                            w->unknown_1b8.x = ((rand() % 100) * 0.01f) *
-                                    (v_materials[mi].unknown_08 - v_materials[mi].unknown_04) +
-                                             v_materials[mi].unknown_04;
+                            w->bump.x = ((rand() % 100) * 0.01f) *
+                                    (v_materials[mi].bump_flat_max - v_materials[mi].bump_flat_min) +
+                                             v_materials[mi].bump_flat_min;
                             int mi2 = s_material_conv_tbl[w->material];
-                            w->unknown_1b8.y = ((rand() % 100) * 0.01f) *
-                                    (v_materials[mi2].unknown_10 - v_materials[mi2].unknown_0c) +
-                                             v_materials[mi2].unknown_0c;
-                            w->unknown_1c4 = ((rand() % 200 - 100) * 0.01f) *
-                                    v_materials[s_material_conv_tbl[w->material]].unknown_14;
-                            float half = v_materials[s_material_conv_tbl[w->material]].unknown_14 * 0.5f;
-                            if (fabs(w->unknown_1c4) < half) {
-                                if (w->unknown_1c4 > 0.0f)
-                                    w->unknown_1c4 = half;
+                            w->bump.y = ((rand() % 100) * 0.01f) *
+                                    (v_materials[mi2].bump_len_max - v_materials[mi2].bump_len_min) +
+                                             v_materials[mi2].bump_len_min;
+                            w->bump_height = ((rand() % 200 - 100) * 0.01f) *
+                                    v_materials[s_material_conv_tbl[w->material]].bump_height_max;
+                            float half = v_materials[s_material_conv_tbl[w->material]].bump_height_max * 0.5f;
+                            if (fabs(w->bump_height) < half) {
+                                if (w->bump_height > 0.0f)
+                                    w->bump_height = half;
                                 else
-                                    w->unknown_1c4 = -half;
+                                    w->bump_height = -half;
                             }
                         }
-                        else if (w->unknown_1c8 >= w->unknown_1b8.x)
-                            w->unknown_1b8.z = w->unknown_1c4;
+                        else if (w->bump_distance >= w->bump.x)
+                            w->bump.z = w->bump_height;
                     }
                 }
             }
@@ -593,12 +598,12 @@ int C_Vehicle::Update(uint time)
                 detail_flags |= VEHDETAIL_BODY_COLLS;
         }
     }
-    if (control_mode == 0)
+    if (control_mode == VEHCONTROL_NORMAL)
         UpdateSteeringWheels(dt);
-    else if (control_mode == 2) {
+    else if (control_mode == VEHCONTROL_FIXED_STEERING) {
         for (i = num_wheels; i--; ) {
             S_wheel *w = wheels[i];
-            if (w->flags & WHEELF_UNKNOWN_1) {
+            if (w->flags & WHEELF_STEERED) {
                 S_quat q;
                 q.Make(S_vector(0.0f, 1.0f, 0.0f), 0.0f);
                 wheels[i]->parent->SetRot(q);
@@ -608,7 +613,7 @@ int C_Vehicle::Update(uint time)
     DoLights(dt);
     if (detail_flags & VEHDETAIL_ROTATION_WHEELS)
         UpdateRotationWheels(dt);
-    if (unknown_2e0) {
+    if (model_rendered) {
         if (steering_wheel && (detail_flags & VEHDETAIL_STEERING_WHEEL))
             steering_wheel->SetDir(steering_wheel_dir, steer / steer_max * 1.57f);
         UpdateWheelParticles(time);
@@ -622,141 +627,140 @@ int C_Vehicle::Update(uint time)
     force_sum.Zero();
     torque_sum.Zero();
     unknown_140 = 0;
-    unknown_550 = false;
-    if (unknown_f8 & VEHDAMAGEF_UNKNOWN_2) {
+    wheelspin = false;
+    if (damage_flags & VEHDAMAGEF_PARTS) {
         for (i = deform_zones.size(); i--; )
             deform_zones[i].flags &= ~DEFZONEF_DAMAGED;
         for (i = num_wheels; i--; ) {
             S_wheel *w = wheels[i];
-            if (w->flags & WHEELF_UNKNOWN_10000000) {
-                if (w->unknown_18c < w->unknown_1a0)
-                    w->unknown_188 = (1.0f - w->unknown_18c / w->unknown_1a0) * w->unknown_184;
+            if (w->flags & WHEELF_DAMAGED) {
+                if (w->energy < w->bend_energy)
+                    w->bend_angle = (1.0f - w->energy / w->bend_energy) * w->bend_angle_max;
             }
-            wheels[i]->flags &= ~WHEELF_UNKNOWN_10000000;
+            wheels[i]->flags &= ~WHEELF_DAMAGED;
         }
-        unknown_f8 &= ~VEHDAMAGEF_UNKNOWN_2;
+        damage_flags &= ~VEHDAMAGEF_PARTS;
     }
-    unknown_f8 &= ~(VEHDAMAGEF_UNKNOWN_4 | VEHDAMAGEF_UNKNOWN_8);
+    damage_flags &= ~(VEHDAMAGEF_MOTOR | VEHDAMAGEF_GEARBOX);
     for (i = seats.size(); i--; ) {
         S_DOOR *d = seats[i].door;
-        if (d && (d->flags & 2)) {
+        if (d && (d->flags & DOORF_MOVING)) {
             idle = false;
             break;
         }
     }
-    unknown_ac = model_frame->GetParent();
+    model_sector = model_frame->GetParent();
     if (idle && (lights & (VLIGHT_LIGHT | VLIGHT_INDICATOR_L | VLIGHT_INDICATOR_R)))
         idle = false;
     old_detail_flags = detail_flags;
-    if (unknown_28) {
-        unknown_1a8 = 0;
-        unknown_4 = 0;
-        vehicle_flags |= VEHF_UNKNOWN_1 | VEHF_UNKNOWN_2000000;
+    if (on_bridge) {
+        rest_timer = 0;
+        still_timer = 0;
+        vehicle_flags |= VEHF_AWAKE | VEHF_ON_BRIDGE;
     }
     else
-        vehicle_flags &= ~VEHF_UNKNOWN_2000000;
-    if (!(vehicle_flags & VEHF_UNKNOWN_1) && idle && !has_driver && !engine_on) {
+        vehicle_flags &= ~VEHF_ON_BRIDGE;
+    bool skip_gear = false;
+    if (!(vehicle_flags & VEHF_AWAKE) && idle && !has_driver && !engine_on) {
         if (!wake_request)
             return 2;
     }
     else if (!wake_request) {
-        if (!(brake_value > 0.9f && unknown_540 > 0.0f))
-            goto done;
+        if (!(brake_value > 0.9f && power_forward_applied > 0.0f))
+            skip_gear = true;
     }
-    if (!(detail_flags & VEHDETAIL_DAMAGE) || unknown_1ec > 0.0f) {
-        if (engine_on && auto_gearing && gear && (unknown_394 || unknown_99) && wanted_gear > 0) {
-            float r = speed / unknown_5ac * gear_ratios[gear];
-            if (num_gears > 1 && r < unknown_508[1])
+    if (!skip_gear && (!(detail_flags & VEHDETAIL_DAMAGE) || gearbox_energy > 0.0f)) {
+        if (engine_on && auto_gearing && gear && (drive_wheel_grounded || has_strips) && wanted_gear > 0) {
+            float r = speed / drive_wheel_circumference * gear_ratios[gear];
+            if (num_gears > 1 && r < downshift_rotations[2])
                 SetGear(1);
-            else if (num_gears > 2 && r < unknown_508[2])
+            else if (num_gears > 2 && r < downshift_rotations[3])
                 SetGear(2);
         }
     }
-done:
     wake_request = false;
-    unknown_28 = false;
-    unknown_3c = false;
+    on_bridge = false;
+    steer_to_point = false;
     return 1;
 }
 
 // PS2 name: the engine's force, the throttle's step first. Returns the engine's moment while it runs
 // FUNCTION: GAME 0x4e15b0
-float C_Vehicle::MotorForce(float a, float b)
+float C_Vehicle::MotorForce(float dt, float throttle)
 {
     int g = gear + 1;
-    if (b < unknown_24)
-        b = unknown_24;
-    vehicle_flags &= ~VEHF_UNKNOWN_4;
+    if (throttle < idle_throttle)
+        throttle = idle_throttle;
+    vehicle_flags &= ~VEHF_GEAR_HOLD;
     if (engine_on) {
-        float moment = ComputeMoment(rotations, b * unknown_1b0);
+        float moment = ComputeMoment(rotations, throttle * motor_power_factor);
         float t = 0.0f;
-        if (moment > unknown_63c) {
-            if (moment > unknown_63c)
+        if (moment > load_moment_min) { // the inner test repeats the outer one (the original's code)
+            if (moment > load_moment_min)
                 t = 1.0f;
             else
-                t = (moment - unknown_63c) / (unknown_640 - unknown_63c);
+                t = (moment - load_moment_min) / (load_moment_max - load_moment_min);
         }
-        float step = a * unknown_644;
-        if (t > unknown_4a0 + step)
-            unknown_4a0 += step;
+        float step = dt * load_rise_rate;
+        if (t > engine_load + step)
+            engine_load += step;
         else {
-            step = a * unknown_648;
-            if (t < unknown_4a0 - step)
-                unknown_4a0 -= step;
+            step = dt * load_fall_rate;
+            if (t < engine_load - step)
+                engine_load -= step;
             else
-                unknown_4a0 = t;
+                engine_load = t;
         }
-        if (unknown_4a0 > 1.0f)
-            unknown_4a0 = 1.0f;
-        else if (unknown_4a0 < 0.0f)
-            unknown_4a0 = 0.0f;
+        if (engine_load > 1.0f)
+            engine_load = 1.0f;
+        else if (engine_load < 0.0f)
+            engine_load = 0.0f;
         moment *= gear_ratios[g - 1];
         if (speed > speed_limit)
             moment = -1.0f;
         if (rotations > max_rotations)
             moment = -1.0f;
         if (moment <= 0.0f) {
-            if (unknown_5dc > 0.9f && gear && speed < 0.5f)
-                vehicle_flags |= VEHF_UNKNOWN_4;
+            if (clutch_engagement > 0.9f && gear && speed < 0.5f)
+                vehicle_flags |= VEHF_GEAR_HOLD;
         }
         return moment;
     }
-    a = 0.0f;
     if (velocity.Magnitude() < 0.5f && gear)
-        vehicle_flags |= VEHF_UNKNOWN_4;
-    return a;
+        vehicle_flags |= VEHF_GEAR_HOLD;
+    return 0.0f;
 }
 
-// The moment the engine gives at rpm revolutions and the throttle (PS2 ComputeMoment: a curve through the points
+// The moment the engine gives at rot revolutions and the throttle (PS2 ComputeMoment: a curve through the points
 // 0x474 to 0x480 at the revolutions 0x5ec, 0x484, 0x488, 0x48c and the highest, plus a braking part)
 // FUNCTION: GAME 0x4e1830
-float C_Vehicle::ComputeMoment(float rpm, float throttle)
+float C_Vehicle::ComputeMoment(float rot, float throttle)
 {
-    float r = rpm;
+    float r = rot;
     if (r < min_rotations)
         r = min_rotations;
     float moment;
-    if (r <= unknown_484) {
-        if (unknown_478 >= unknown_474)
-            moment = (unknown_478 - unknown_474) * ((r - min_rotations) / (unknown_484 - min_rotations)) + unknown_474;
+    if (r <= peak_start_rotations) {
+        if (moment_peak >= moment_at_idle)
+            moment = (moment_peak - moment_at_idle) * ((r - min_rotations) / (peak_start_rotations - min_rotations)) + moment_at_idle;
         else
-            moment = unknown_474 - (unknown_474 - unknown_478) * ((r - min_rotations) / (unknown_484 - min_rotations));
+            moment = moment_at_idle - (moment_at_idle - moment_peak) * ((r - min_rotations) / (peak_start_rotations - min_rotations));
     }
-    else if (r > unknown_484 && r <= unknown_488)
-        moment = unknown_478;
-    else if (r > unknown_488 && r <= unknown_48c) {
-        if (unknown_47c >= unknown_478)
-            moment = (unknown_47c - unknown_478) * ((r - unknown_488) / (unknown_48c - unknown_488)) + unknown_478;
+    else if (r > peak_start_rotations && r <= peak_end_rotations)
+        moment = moment_peak;
+    else if (r > peak_end_rotations && r <= power_rotations) {
+        if (moment_at_power >= moment_peak)
+            moment = (moment_at_power - moment_peak) * ((r - peak_end_rotations) / (power_rotations - peak_end_rotations)) + moment_peak;
         else
-            moment = unknown_478 - (unknown_478 - unknown_47c) * ((r - unknown_488) / (unknown_48c - unknown_488));
+            moment = moment_peak - (moment_peak - moment_at_power) * ((r - peak_end_rotations) / (power_rotations - peak_end_rotations));
     }
     else {
-        if (unknown_480 >= unknown_47c)
-            moment = (unknown_480 - unknown_47c) * ((r - unknown_48c) / (max_rotations - unknown_48c)) + unknown_47c;
+        if (moment_at_max >= moment_at_power)
+            moment = (moment_at_max - moment_at_power) * ((r - power_rotations) / (max_rotations - power_rotations)) + moment_at_power;
         else
-            moment = unknown_47c - (unknown_47c - unknown_480) * ((r - unknown_48c) / (max_rotations - unknown_48c));
+            moment = moment_at_power - (moment_at_power - moment_at_max) * ((r - power_rotations) / (max_rotations - power_rotations));
     }
-    float braking = rpm / max_rotations * unknown_5bc;
+    float braking = rot / max_rotations * engine_braking;
     float result = (moment + braking) * throttle - braking;
     return result;
 }
@@ -764,47 +768,45 @@ float C_Vehicle::ComputeMoment(float rpm, float throttle)
 // PS2 name (PS2's takes three floats): the engine's revolutions follow the wheels' through the clutch, and the
 // clutch moves to the wanted gear and back
 // FUNCTION: GAME 0x4e19d0
-void C_Vehicle::MotorRot(float a, float b)
+void C_Vehicle::MotorRot(float dt, float moment)
 {
     // GLOBAL: GAME 0x634cd4
     static bool rot_above;
-    float max_change = unknown_5d0 * unknown_44 * unknown_5dc;
+    float max_change = clutch_moment * power_boost * clutch_engagement;
     float inv = 1.0f / gear_ratios[gear];
-    float change = inv * unknown_554;
-    float target = (gear_ratios[gear] * speed) / unknown_5ac;
-    float w = inv * b;
+    float change = inv * wheel_grip_moment;
+    float target = (gear_ratios[gear] * speed) / drive_wheel_circumference;
+    float w = inv * moment;
     if (change > max_change)
         change = max_change;
     bool within = false;
     if (change > fabs(w))
         within = true;
     bool changed = false;
-    if (control_mode != 0 && control_mode != 2) {
-        if (control_mode != 1)
-            goto done;
-    }
-    else {
-        if ((velocity_angle > 1.5707964f && gear > 0) || (velocity_angle < 1.5707964f && gear < 0 && speed > 0.0001f)) {
+    bool follow = false;
+    if (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING) {
+        if ((velocity_angle > PI / 2 && gear > 0) || (velocity_angle < PI / 2 && gear < 0 && speed > 0.0001f))
             w -= change;
-            goto done;
+        else if (gear != 0)
+            follow = true;
+    }
+    else if (control_mode == VEHCONTROL_TRACKS)
+        follow = true;
+    if (follow) {
+        if (rotations > target) {
+            w -= change;
+            rot_above = true;
+            changed = true;
         }
-        if (gear == 0)
-            goto done;
+        if (rotations < target) {
+            w += change;
+            changed = true;
+            rot_above = false;
+        }
     }
-    if (rotations > target) {
-        w -= change;
-        rot_above = true;
-        changed = true;
-    }
-    if (rotations < target) {
-        w += change;
-        changed = true;
-        rot_above = false;
-    }
-done:
-    float new_rotations = rotations + w * a / (unknown_41c * 6.283185f);
+    float new_rotations = rotations + w * dt / (engine_inertia * 6.283185f);
     rotations = new_rotations;
-    if (changed && (!(unknown_5e8 & 4) || within)) {
+    if (changed && (!(gear_flags & GEARF_SLIPPING) || within)) {
         if (rot_above) {
             float low = target - 0.1f;
             if (new_rotations < low)
@@ -820,114 +822,119 @@ done:
         rotations = max_rotations;
     if (rotations < 0.0f)
         rotations = 0.0f;
-    if (unknown_5e8 & 2) {
-        unknown_5dc = unknown_5dc - a * unknown_5d8;
-        if (unknown_5dc <= 0.0f) {
-            unknown_5dc = 0.0f;
-            unknown_5e8 = (unknown_5e8 & ~2) | 1;
+    if (gear_flags & GEARF_DISENGAGING) {
+        clutch_engagement = clutch_engagement - dt * clutch_disengage_rate;
+        if (clutch_engagement <= 0.0f) {
+            clutch_engagement = 0.0f;
+            gear_flags = (gear_flags & ~GEARF_DISENGAGING) | GEARF_ENGAGING;
             if (sounds_enabled)
                 GearSnd();
             gear = wanted_gear;
         }
     }
-    else if (unknown_5e8 & 1) {
-        unknown_5dc = unknown_5dc + a * unknown_5d4;
-        if (unknown_5dc > unknown_5e4) {
-            unknown_5dc = unknown_5e4;
-            unknown_5e8 &= ~3;
+    else if (gear_flags & GEARF_ENGAGING) {
+        clutch_engagement = clutch_engagement + dt * clutch_engage_rate;
+        if (clutch_engagement > clutch_smoothed) {
+            clutch_engagement = clutch_smoothed;
+            gear_flags &= ~(GEARF_ENGAGING | GEARF_DISENGAGING);
         }
-        else if (unknown_5dc > 1.0f) {
-            unknown_5e8 &= ~3;
-            unknown_5dc = 1.0f;
+        else if (clutch_engagement > 1.0f) {
+            gear_flags &= ~(GEARF_ENGAGING | GEARF_DISENGAGING);
+            clutch_engagement = 1.0f;
         }
     }
-    else if (!(unknown_5e8 & 0x24))
-        unknown_5dc = unknown_5e4;
-    else if (unknown_5e4 < unknown_5dc)
-        unknown_5dc = unknown_5e4;
+    else if (!(gear_flags & (GEARF_SLIPPING | GEARF_CLUTCH_ON)))
+        clutch_engagement = clutch_smoothed;
+    else if (clutch_smoothed < clutch_engagement)
+        clutch_engagement = clutch_smoothed;
 }
 
 // PS2 name: one step of the engine and the movement, split into steps of at most cut_time (the PC's takes the
 // forces' scale for Move's last two parameters)
 // FUNCTION: GAME 0x4e1ce0
-bool C_Vehicle::Engine(float dt, float a, float b)
+bool C_Vehicle::Engine(float dt, float force_f, float force_r)
 {
-    float drag_x, drag_y, drag_z;
+    float drag, downforce_front, downforce_rear;
     if (speed > 0.0f) {
         float sq = speed * speed;
-        drag_x = unknown_53c * unknown_538 * sq * 0.65f;
-        drag_y = unknown_3d4 * unknown_3d0 * sq * 0.65f;
-        drag_z = unknown_3dc * unknown_3d8 * sq * 0.65f;
+        drag = drag_area * drag_coef * sq * 0.65f;
+        downforce_front = downforce_front_area * downforce_front_coef * sq * 0.65f;
+        downforce_rear = downforce_rear_area * downforce_rear_coef * sq * 0.65f;
     }
     else {
-        drag_x = 0.0f;
-        drag_y = 0.0f;
-        drag_z = 0.0f;
+        drag = 0.0f;
+        downforce_front = 0.0f;
+        downforce_rear = 0.0f;
     }
     if (brake_value == 0.0f)
-        unknown_3cc = 0.0f;
-    S_vector dir = unknown_c3c;
-    unknown_5b4 = 0.0f;
-    unknown_de8 = model_matrix;
-    unknown_e28 = inv_model_matrix;
-    unknown_68 = model_pos;
-    unknown_74 = unknown_c3c;
-    unknown_80 = up;
-    unknown_8c = unknown_c48;
+        brake_timer = 0.0f;
+    S_vector dir = model_dir;
+    step_distance = 0.0f;
+    start_matrix = model_matrix;
+    start_inv_matrix = inv_model_matrix;
+    start_pos = model_pos;
+    start_dir = model_dir;
+    start_up = model_up;
+    start_right = model_right;
     if (dt > cut_time) {
-        unknown_64 = (int)(dt / cut_time) + 1;
-        unknown_66 = 0;
-        float step = dt / unknown_64;
-        for (int i = 0; i < unknown_64; i++)
-            Move(step, drag_x, drag_y, drag_z, a, b);
+        num_steps = (int)(dt / cut_time) + 1;
+        step_index = 0;
+        float step = dt / num_steps;
+        for (int i = 0; i < num_steps; i++)
+            Move(step, drag, downforce_front, downforce_rear, force_f, force_r);
     }
     else {
-        unknown_64 = 1;
-        unknown_66 = 0;
-        Move(dt, drag_x, drag_y, drag_z, a, b);
+        num_steps = 1;
+        step_index = 0;
+        Move(dt, drag, downforce_front, downforce_rear, force_f, force_r);
     }
     for (int n = num_wheels; n--; ) {
         S_wheel *w = wheels[n];
-        w->unknown_1c8 = w->unknown_1c8 + unknown_5b4;
+        w->bump_distance = w->bump_distance + step_distance;
     }
-    dir = up.Cross(dir).Cross(up);
-    float angle = dir.AngleTo(unknown_c3c);
-    unknown_350 = angle;
+    dir = model_up.Cross(dir).Cross(model_up);
+    float angle = dir.AngleTo(model_dir);
+    turn_radius = angle;
     if (angle > 0.0f)
-        unknown_350 = unknown_5b4 / angle;
-    if (unknown_350 > 0.0f && unknown_350 < unknown_354) {
+        turn_radius = step_distance / angle;
+    if (turn_radius > 0.0f && turn_radius < min_turn_radius) {
+        bool blocked = false;
         int i;
         for (i = num_wheels; i--; ) {
-            if ((wheels[i]->flags & WHEELF_UNKNOWN_10) || (wheels[i]->flags & WHEELF_UNKNOWN_80))
-                goto skip;
+            if ((wheels[i]->flags & WHEELF_SKIDDING) || (wheels[i]->flags & WHEELF_SPINNING)) {
+                blocked = true;
+                break;
+            }
         }
-        unknown_354 = unknown_350;
+        if (!blocked)
+            min_turn_radius = turn_radius;
     }
-skip:
-    if (steer != 0.0f && speed < 2.0f && fabs(unknown_350) < 0.001f)
-        unknown_350 = unknown_354;
+    if (steer != 0.0f && speed < 2.0f && fabs(turn_radius) < 0.001f)
+        turn_radius = min_turn_radius;
     if (steer < 0.0f)
-        unknown_350 = -unknown_350;
+        turn_radius = -turn_radius;
     time_step = dt;
     return true;
 }
 
-// One step of the vehicle's motion (PS2 name; a the time step, b the drag, c and d the down forces, e and f the drive's
-// two halves, Engine's): the wheels' grip limits and drive, the down forces, the drag and the speed limiter's brake,
-// then each wheel's forces within its friction ellipse summed into the force and torque, the hold at a standstill, the
-// integration of the velocities and of the model's place, the body's collisions (BodyCollision, the step taken back
-// on a hit), the matrices, the steering towards a target, the wheels' collisions and the engine's revolutions
+// One step of the vehicle's motion (PS2 name; Engine's drag, two down forces and drive forces): the wheels' grip limits
+// and drive, the down forces, the drag and the speed limiter's brake, then each wheel's forces within its friction
+// ellipse summed into the force and torque, the hold at a standstill, the integration of the velocities and of the
+// model's place, the body's collisions (BodyCollision, the step taken back on a hit), the matrices, the steering
+// towards a target, the wheels' collisions and the engine's revolutions. The tyre's curve is written out at each use,
+// not through a reference.
 // FUNCTION: GAME 0x4e2090
-bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
+bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float downforce_rear, float force_f,
+                     float force_r)
 {
-    float zero_2c = 0.0f;
-    S_vector zero_104(0.0f, 0.0f, 0.0f);
-    S_vector down = -up;
-    unknown_66++;
+    float max_force = 0.0f;
+    S_vector max_dir(0.0f, 0.0f, 0.0f);
+    S_vector down = -model_up;
+    step_index++;
     S_vector force(0.0f, 0.0f, 0.0f);
     S_vector torque(0.0f, 0.0f, 0.0f);
     bool odd = false;
-    float drive_speed = rotations / gear_ratios[gear] * unknown_5ac;
+    float drive_speed = rotations / gear_ratios[gear] * drive_wheel_circumference;
     float sum_a = 0.0f;
     float sum_b = 0.0f;
     int i = num_wheels;
@@ -942,64 +949,64 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
                 {
                     if (w->flags & WHEELF_PUNCTURED)
                     {
-                        if (w->flags & WHEELF_UNKNOWN_80)
+                        if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->unknown_c4 < drive_speed)
+                            if (speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
-                                t = (drive_speed - speed) / w->unknown_c4;
+                                t = (drive_speed - speed) / w->spin_speed;
                                 if (t < 0.0f)
                                     t = 0.0f;
                             }
-                            if (t > w->unknown_c8)
-                                w->unknown_c8 += a * w->unknown_cc;
-                            if (t < w->unknown_c8)
-                                w->unknown_c8 = t;
-                            w->unknown_a0 = (w->unknown_f8 - w->unknown_f4 * w->unknown_c8) * w->unknown_90;
-                            w->unknown_a4 = (w->unknown_100 - w->unknown_fc * w->unknown_c8) * w->unknown_90;
+                            if (t > w->spin)
+                                w->spin += dt * w->spin_rate;
+                            if (t < w->spin)
+                                w->spin = t;
+                            w->grip_long = (w->flat_grip_long_max - w->flat_grip_long_range * w->spin) * w->spring_force;
+                            w->grip_lat = (w->flat_grip_lat_max - w->flat_grip_lat_range * w->spin) * w->spring_force;
                         }
                         else
                         {
-                            w->unknown_a0 = w->unknown_f8 * w->unknown_90;
-                            w->unknown_a4 = w->unknown_100 * w->unknown_90;
+                            w->grip_long = w->flat_grip_long_max * w->spring_force;
+                            w->grip_lat = w->flat_grip_lat_max * w->spring_force;
                         }
-                        if ((w->flags & 0x100) || (w->flags & WHEELF_UNKNOWN_20))
+                        if ((w->flags & WHEELF_HARD_SLIP) || (w->flags & WHEELF_LOCKED))
                         {
-                            w->unknown_a0 *= w->unknown_ec;
-                            w->unknown_a4 *= w->unknown_ec;
+                            w->grip_long *= w->flat_skid_factor;
+                            w->grip_lat *= w->flat_skid_factor;
                         }
                     }
                     else
                     {
-                        if (w->flags & WHEELF_UNKNOWN_80)
+                        if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->unknown_c4 < drive_speed)
+                            if (speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
-                                t = (drive_speed - speed) / w->unknown_c4;
+                                t = (drive_speed - speed) / w->spin_speed;
                                 if (t < 0.0f)
                                     t = 0.0f;
                             }
-                            if (t > w->unknown_c8)
-                                w->unknown_c8 += a * w->unknown_cc;
-                            if (t < w->unknown_c8)
-                                w->unknown_c8 = t;
-                            w->unknown_a0 = (w->unknown_d4 - w->unknown_d0 * w->unknown_c8) * w->unknown_90;
-                            w->unknown_a4 = (w->unknown_dc - w->unknown_d8 * w->unknown_c8) * w->unknown_90;
+                            if (t > w->spin)
+                                w->spin += dt * w->spin_rate;
+                            if (t < w->spin)
+                                w->spin = t;
+                            w->grip_long = (w->grip_long_max - w->grip_long_range * w->spin) * w->spring_force;
+                            w->grip_lat = (w->grip_lat_max - w->grip_lat_range * w->spin) * w->spring_force;
                         }
                         else
                         {
-                            w->unknown_a0 = w->unknown_d4 * w->unknown_90;
-                            w->unknown_a4 = w->unknown_dc * w->unknown_90;
+                            w->grip_long = w->grip_long_max * w->spring_force;
+                            w->grip_lat = w->grip_lat_max * w->spring_force;
                         }
-                        if ((w->flags & 0x100) || (w->flags & WHEELF_UNKNOWN_20))
+                        if ((w->flags & WHEELF_HARD_SLIP) || (w->flags & WHEELF_LOCKED))
                         {
-                            w->unknown_a0 *= w->unknown_c0;
-                            w->unknown_a4 *= w->unknown_c0;
+                            w->grip_long *= w->skid_factor;
+                            w->grip_lat *= w->skid_factor;
                         }
                     }
                 }
@@ -1007,161 +1014,168 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
                 {
                     if (w->flags & WHEELF_PUNCTURED)
                     {
-                        if (w->flags & WHEELF_UNKNOWN_80)
+                        if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->unknown_c4 < drive_speed)
+                            if (speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
-                                t = (drive_speed - speed) / w->unknown_c4;
+                                t = (drive_speed - speed) / w->spin_speed;
                                 if (t < 0.0f)
                                     t = 0.0f;
                             }
-                            if (t > w->unknown_c8)
-                                w->unknown_c8 += a * w->unknown_cc;
-                            if (t < w->unknown_c8)
-                                w->unknown_c8 = t;
-                            w->unknown_a0 = ((*v_tyre[w->tyre].surfaces)[w->surface].curve[1].max_1 -
-                                             (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].range_1 * w->unknown_c8) *
-                                            w->unknown_90;
-                            w->unknown_a4 = ((*v_tyre[w->tyre].surfaces)[w->surface].curve[1].max_2 -
-                                             (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].range_2 * w->unknown_c8) *
-                                            w->unknown_90;
+                            if (t > w->spin)
+                                w->spin += dt * w->spin_rate;
+                            if (t < w->spin)
+                                w->spin = t;
+                            w->grip_long =
+                                ((*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_long_max -
+                                 (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_long_range * w->spin) *
+                                w->spring_force;
+                            w->grip_lat =
+                                ((*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_lat_max -
+                                 (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_lat_range * w->spin) *
+                                w->spring_force;
                         }
                         else
                         {
-                            w->unknown_a0 = (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].max_1 * w->unknown_90;
-                            w->unknown_a4 = (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].max_2 * w->unknown_90;
+                            w->grip_long =
+                                (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_long_max * w->spring_force;
+                            w->grip_lat =
+                                (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_lat_max * w->spring_force;
                         }
-                        if ((w->flags & 0x100) || (w->flags & WHEELF_UNKNOWN_20))
+                        if ((w->flags & WHEELF_HARD_SLIP) || (w->flags & WHEELF_LOCKED))
                         {
-                            w->unknown_a0 *= (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].unknown_08;
-                            w->unknown_a4 *= (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].unknown_08;
+                            w->grip_long *= (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].skid_factor;
+                            w->grip_lat *= (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].skid_factor;
                         }
                     }
                     else
                     {
-                        if (w->flags & WHEELF_UNKNOWN_80)
+                        if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->unknown_c4 < drive_speed)
+                            if (speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
-                                t = (drive_speed - speed) / w->unknown_c4;
+                                t = (drive_speed - speed) / w->spin_speed;
                                 if (t < 0.0f)
                                     t = 0.0f;
                             }
-                            if (t > w->unknown_c8)
-                                w->unknown_c8 += a * w->unknown_cc;
-                            if (t < w->unknown_c8)
-                                w->unknown_c8 = t;
-                            w->unknown_a0 = ((*v_tyre[w->tyre].surfaces)[w->surface].curve[0].max_1 -
-                                             (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].range_1 * w->unknown_c8) *
-                                            w->unknown_90;
-                            w->unknown_a4 = ((*v_tyre[w->tyre].surfaces)[w->surface].curve[0].max_2 -
-                                             (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].range_2 * w->unknown_c8) *
-                                            w->unknown_90;
+                            if (t > w->spin)
+                                w->spin += dt * w->spin_rate;
+                            if (t < w->spin)
+                                w->spin = t;
+                            w->grip_long =
+                                ((*v_tyre[w->tyre].surfaces)[w->surface].curve[0].grip_long_max -
+                                 (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].grip_long_range * w->spin) *
+                                w->spring_force;
+                            w->grip_lat =
+                                ((*v_tyre[w->tyre].surfaces)[w->surface].curve[0].grip_lat_max -
+                                 (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].grip_lat_range * w->spin) *
+                                w->spring_force;
                         }
                         else
                         {
-                            w->unknown_a0 = (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].max_1 * w->unknown_90;
-                            w->unknown_a4 = (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].max_2 * w->unknown_90;
+                            w->grip_long =
+                                (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].grip_long_max * w->spring_force;
+                            w->grip_lat =
+                                (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].grip_lat_max * w->spring_force;
                         }
-                        if ((w->flags & 0x100) || (w->flags & WHEELF_UNKNOWN_20))
+                        if ((w->flags & WHEELF_HARD_SLIP) || (w->flags & WHEELF_LOCKED))
                         {
-                            w->unknown_a0 *= (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].unknown_08;
-                            w->unknown_a4 *= (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].unknown_08;
+                            w->grip_long *= (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].skid_factor;
+                            w->grip_lat *= (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].skid_factor;
                         }
                     }
                 }
-                w->unknown_a0 += unknown_40;
-                w->unknown_a4 += unknown_40;
-                w->unknown_34 = w->unknown_40 * w->unknown_90;
-                float dot = up.Dot(w->unknown_40);
+                w->grip_long += grip_bonus;
+                w->grip_lat += grip_bonus;
+                w->support_force = w->ground_normal * w->spring_force;
+                float dot = model_up.Dot(w->ground_normal);
                 if (dot < 0.5f)
                     dot = 0.5f;
-                w->unknown_34 *= 1.0f / dot;
+                w->support_force *= 1.0f / dot;
                 if (w->tyre == 0)
                 {
                     if (w->flags & WHEELF_PUNCTURED)
                     {
-                        w->unknown_a0 = Min(w->unknown_a0, w->unknown_e4);
-                        w->unknown_a4 = Min(w->unknown_a4, w->unknown_e4);
+                        w->grip_long = Min(w->grip_long, w->flat_grip_max);
+                        w->grip_lat = Min(w->grip_lat, w->flat_grip_max);
                     }
                     else
                     {
-                        w->unknown_a0 = Min(w->unknown_a0, w->unknown_b8);
-                        w->unknown_a4 = Min(w->unknown_a4, w->unknown_b8);
+                        w->grip_long = Min(w->grip_long, w->grip_max);
+                        w->grip_lat = Min(w->grip_lat, w->grip_max);
                     }
                 }
                 else
                 {
                     if (w->flags & WHEELF_PUNCTURED)
                     {
-                        w->unknown_a0 = Min(w->unknown_a0, (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].unknown_00);
-                        w->unknown_a4 = Min(w->unknown_a4, (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].unknown_00);
+                        w->grip_long = Min(w->grip_long, (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_max);
+                        w->grip_lat = Min(w->grip_lat, (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].grip_max);
                     }
                     else
                     {
-                        w->unknown_a0 = Min(w->unknown_a0, (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].unknown_00);
-                        w->unknown_a4 = Min(w->unknown_a4, (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].unknown_00);
+                        w->grip_long = Min(w->grip_long, (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].grip_max);
+                        w->grip_lat = Min(w->grip_lat, (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].grip_max);
                     }
                 }
-                if (w->flags & (WHEELF_DRIVE | WHEELF_UNKNOWN_200))
+                if (w->flags & (WHEELF_DRIVE | WHEELF_STRIP))
                 {
                     if (odd)
-                        sum_b += w->unknown_a0;
+                        sum_b += w->grip_long;
                     else
-                        sum_a += w->unknown_a0;
+                        sum_a += w->grip_long;
                 }
             }
             else
             {
-                w->unknown_a0 = 0.0f;
-                w->unknown_a4 = 0.0f;
-                w->unknown_34.x = 0.0f;
-                w->unknown_34.y = 0.0f;
-                w->unknown_34.z = 0.0f;
-                w->unknown_108 = 0.0f;
+                w->grip_long = 0.0f;
+                w->grip_lat = 0.0f;
+                w->support_force.x = 0.0f; // the members one by one, not Zero()
+                w->support_force.y = 0.0f;
+                w->support_force.z = 0.0f;
+                w->slip_sin = 0.0f;
             }
             odd = !odd;
         } while (i != 0);
     }
-    if (detail_flags & VEHDETAIL_UNKNOWN_8)
+    if (detail_flags & VEHDETAIL_DOWNFORCE)
     {
-        S_vector pos_1;
-        pos_1 = unknown_3e0 * model_matrix;
-        force = down * c;
+        S_vector pos_1 = downforce_front_pos * model_matrix;
+        force = down * downforce_front;
         torque = force.Cross(pos_1 - world_pos);
         S_vector pos_2;
-        pos_2 = unknown_3ec * model_matrix;
-        S_vector push_2 = down * d;
+        pos_2 = downforce_rear_pos * model_matrix;
+        S_vector push_2 = down * downforce_rear;
         force += push_2;
         torque += push_2.Cross(pos_2 - world_pos);
     }
-    float neg_b = -b;
-    S_vector zero_50(0.0f, 0.0f, 0.0f);
-    S_vector drag(velocity_dir.x * neg_b, velocity_dir.y * neg_b, velocity_dir.z * neg_b);
-    float e2 = e;
+    float neg_drag = -drag_force;
+    S_vector normal_sum(0.0f, 0.0f, 0.0f);
+    S_vector drag = velocity_dir * neg_drag;
+    float drive_f = force_f;
     force += drag;
-    float max_drive = gear_ratios[gear] * unknown_5dc * unknown_5d0 * unknown_44 * 0.5f;
-    if (fabs(e) > max_drive)
+    float max_drive = gear_ratios[gear] * clutch_engagement * clutch_moment * power_boost * 0.5f;
+    if (fabs(force_f) > max_drive)
     {
-        if (e < 0.0f)
-            e2 = -max_drive;
+        if (force_f < 0.0f)
+            drive_f = -max_drive;
         else
-            e2 = max_drive;
+            drive_f = max_drive;
     }
-    if (control_mode != 0 && control_mode != 2)
+    if (control_mode != VEHCONTROL_NORMAL && control_mode != VEHCONTROL_FIXED_STEERING)
     {
         if (drive_speed < speed)
         {
-            if (velocity_angle < 1.5707964f)
-                e2 = -max_drive;
+            if (velocity_angle < PI / 2)
+                drive_f = -max_drive;
             else
-                e2 = max_drive;
+                drive_f = max_drive;
         }
     }
     else
@@ -1169,31 +1183,31 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
         if (fabs(drive_speed - speed) > 2.0)
         {
             if (drive_speed > speed)
-                e2 = max_drive;
+                drive_f = max_drive;
             else
-                e2 = -max_drive;
+                drive_f = -max_drive;
         }
-        if ((velocity_angle < 1.5707964f && gear < 0) || (velocity_angle > 1.5707964f && gear > 0))
-            e2 = max_drive;
+        if ((velocity_angle < PI / 2 && gear < 0) || (velocity_angle > PI / 2 && gear > 0))
+            drive_f = max_drive;
     }
-    if (control_mode == 0 && !unknown_99 && unknown_42c != 0.0f)
-        e2 = e2 / (unknown_42c * 0.5f);
-    float f2 = f;
-    if (fabs(f) > max_drive)
+    if (control_mode == VEHCONTROL_NORMAL && !has_strips && num_drive_wheels != 0.0f)
+        drive_f = drive_f / (num_drive_wheels * 0.5f);
+    float drive_r = force_r;
+    if (fabs(force_r) > max_drive)
     {
-        if (f < 0.0f)
-            f2 = -max_drive;
+        if (force_r < 0.0f)
+            drive_r = -max_drive;
         else
-            f2 = max_drive;
+            drive_r = max_drive;
     }
-    if (control_mode != 0 && control_mode != 2)
+    if (control_mode != VEHCONTROL_NORMAL && control_mode != VEHCONTROL_FIXED_STEERING)
     {
         if (drive_speed < speed)
         {
-            if (velocity_angle < 1.5707964f)
-                f2 = -max_drive;
+            if (velocity_angle < PI / 2)
+                drive_r = -max_drive;
             else
-                f2 = max_drive;
+                drive_r = max_drive;
         }
     }
     else
@@ -1201,62 +1215,62 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
         if (fabs(drive_speed - speed) > 2.0)
         {
             if (drive_speed > speed)
-                f2 = max_drive;
+                drive_r = max_drive;
             else
-                f2 = -max_drive;
+                drive_r = -max_drive;
         }
-        if ((velocity_angle < 1.5707964f && gear < 0) || (velocity_angle > 1.5707964f && gear > 0))
-            f2 = max_drive;
+        if ((velocity_angle < PI / 2 && gear < 0) || (velocity_angle > PI / 2 && gear > 0))
+            drive_r = max_drive;
     }
-    if (control_mode == 0 && !unknown_99 && unknown_42c != 0.0f)
-        f2 = f2 / (unknown_42c * 0.5f);
-    bool saved_228 = unknown_228;
+    if (control_mode == VEHCONTROL_NORMAL && !has_strips && num_drive_wheels != 0.0f)
+        drive_r = drive_r / (num_drive_wheels * 0.5f);
+    bool saved_limiter = antilock;
     float saved_brake = brake_value;
-    unknown_554 = 0.0f;
+    wheel_grip_moment = 0.0f;
     if (speed > speed_limit && speed_limit + 2.8f > speed)
     {
-        unknown_228 = true;
+        antilock = true;
         brake_value = 1.0f;
     }
     S_matrix inv = inv_model_matrix;
-    unknown_148 = 0.0f;
-    unknown_144 = 0.0f;
-    S_vector zero_194(0.0f, 0.0f, 0.0f);
+    brake_force_max = 0.0f;
+    side_force_max = 0.0f;
+    S_vector unused_1(0.0f, 0.0f, 0.0f); // unused; PS2 computes it too
     S_vector local_angvel = angular_velocity * inv;
     S_vector dir;
     float len;
-    S_vector v88;
+    S_vector hold_force;
     S_vector step;
     int j;
     float sum_up = 0.0f;
-    unknown_394 = false;
+    drive_wheel_grounded = false;
     bool moved = false;
     odd = false;
     i = num_wheels;
     if (i != 0) {
         do {
         S_wheel *w = wheels[--i];
-        w->flags &= ~(WHEELF_UNKNOWN_100 | WHEELF_UNKNOWN_80 | WHEELF_UNKNOWN_20 | WHEELF_UNKNOWN_10);
+        w->flags &= ~(WHEELF_HARD_SLIP | WHEELF_SPINNING | WHEELF_LOCKED | WHEELF_SKIDDING);
         if ((w->flags & WHEELF_COLLISION) && !(w->flags & WHEELF_DROPPED_OUT)) {
             moved = true;
-            float d = w->unknown_4c.Dot(w->unknown_58);
-            dir = w->unknown_58 * d - w->unknown_4c;
-            if (unknown_434 < 0.001f || !(w->flags & WHEELF_UNKNOWN_4)) {
-                w->unknown_108 = (float)sin(w->unknown_58.AngleTo(w->unknown_4c));
+            float along = w->ground_velocity.Dot(w->roll_dir);
+            dir = w->roll_dir * along - w->ground_velocity;
+            if (handbrake_value < 0.001f || !(w->flags & WHEELF_HANDBRAKE)) {
+                w->slip_sin = (float)sin(w->roll_dir.AngleTo(w->ground_velocity));
                 if (dir.Magnitude() > 1.0f) {
-                    if (w->unknown_108 > w->unknown_170 && w->unknown_4c.Square() > 0.0001f)
-                        w->flags |= WHEELF_UNKNOWN_10;
-                    if (w->unknown_108 > 0.6f && w->unknown_4c.Square() > 225.0f)
-                        w->flags |= WHEELF_UNKNOWN_100;
+                    if (w->slip_sin > w->skid_angle && w->ground_velocity.Square() > 0.0001f)
+                        w->flags |= WHEELF_SKIDDING;
+                    if (w->slip_sin > 0.6f && w->ground_velocity.Square() > 225.0f)
+                        w->flags |= WHEELF_HARD_SLIP;
                     dir.Normalize();
                 }
                 if (w->tyre == 0) {
                     if (w->flags & WHEELF_PUNCTURED) {
-                        if (w->unknown_108 < w->unknown_e8)
-                            dir *= w->unknown_108 / w->unknown_e8;
+                        if (w->slip_sin < w->flat_slip_angle)
+                            dir *= w->slip_sin / w->flat_slip_angle;
                     } else {
-                        if (w->unknown_108 < w->unknown_bc)
-                            dir *= w->unknown_108 / w->unknown_bc;
+                        if (w->slip_sin < w->slip_angle)
+                            dir *= w->slip_sin / w->slip_angle;
                     }
                 } else {
                     float *p;
@@ -1264,46 +1278,46 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
                         p = &(*v_tyre[w->tyre].surfaces)[w->surface].curve[1].angle;
                     else
                         p = &(*v_tyre[w->tyre].surfaces)[w->surface].curve[0].angle;
-                    if (w->unknown_108 < *p)
-                        dir *= w->unknown_108 / *p;
+                    if (w->slip_sin < *p)
+                        dir *= w->slip_sin / *p;
                 }
             }
-            dir *= w->unknown_a4;
+            dir *= w->grip_lat;
             len = dir.Magnitude();
-            S_vector t = w->unknown_58;
-            float f;
+            S_vector t = w->roll_dir;
+            float rolling;
             if (w->tyre == 0)
-                f = (w->flags & WHEELF_PUNCTURED) ? w->unknown_104 : w->unknown_e0;
+                rolling = (w->flags & WHEELF_PUNCTURED) ? w->flat_rolling_friction : w->rolling_friction;
             else if (w->flags & WHEELF_PUNCTURED)
-                f = (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].unknown_28;
+                rolling = (*v_tyre[w->tyre].surfaces)[w->surface].curve[1].rolling_friction;
             else
-                f = (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].unknown_28;
-            f = f / w->radius * w->unknown_90;
-            if (w->flags & WHEELF_UNKNOWN_10000)
-                f = -f;
-            dir += t * f;
-            if (unknown_434 > 0.0f && (w->flags & WHEELF_UNKNOWN_4)) {
-                if (unknown_bc) {
-                    dir = w->unknown_4c * -w->unknown_a0;
-                    w->flags |= WHEELF_UNKNOWN_20;
+                rolling = (*v_tyre[w->tyre].surfaces)[w->surface].curve[0].rolling_friction;
+            rolling = rolling / w->radius * w->spring_force;
+            if (w->flags & WHEELF_ROLLING_FORWARD)
+                rolling = -rolling;
+            dir += t * rolling;
+            if (handbrake_value > 0.0f && (w->flags & WHEELF_HANDBRAKE)) {
+                if (handbrake_lock) {
+                    dir = w->ground_velocity * -w->grip_long;
+                    w->flags |= WHEELF_LOCKED;
                 } else {
-                    if (unknown_434 > w->unknown_a0)
-                        w->flags |= WHEELF_UNKNOWN_20;
-                    if (w->flags & WHEELF_UNKNOWN_10000)
-                        dir += w->unknown_58 * -unknown_434;
+                    if (handbrake_value > w->grip_long)
+                        w->flags |= WHEELF_LOCKED;
+                    if (w->flags & WHEELF_ROLLING_FORWARD)
+                        dir += w->roll_dir * -handbrake_value;
                     else
-                        dir += w->unknown_58 * unknown_434;
+                        dir += w->roll_dir * handbrake_value;
                 }
-                if (w->unknown_4c.Square() > 1.0f && (w->flags & WHEELF_UNKNOWN_20))
-                    w->flags |= WHEELF_UNKNOWN_10;
+                if (w->ground_velocity.Square() > 1.0f && (w->flags & WHEELF_LOCKED))
+                    w->flags |= WHEELF_SKIDDING;
             }
             float brake_tmp = brake_value;
             bool released = false;
-            if (unknown_229) {
+            if (stability_control) {
                 if (local_angvel.y > 0.0f) {
                     if (i == 1) {
                         S_wheel *o = wheels[num_wheels - 2];
-                        if (o->unknown_bc + 0.017453279f < o->unknown_108) {
+                        if (o->slip_angle + 0.01745328f < o->slip_sin) {
                             dir.Zero();
                             brake_value = 1.0f;
                             released = true;
@@ -1311,7 +1325,7 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
                     }
                 } else if (i == 0) {
                     S_wheel *o = wheels[num_wheels - 1];
-                    if (o->unknown_bc + 0.017453279f < o->unknown_108) {
+                    if (o->slip_angle + 0.01745328f < o->slip_sin) {
                         dir.Zero();
                         brake_value = 1.0f;
                         released = true;
@@ -1319,82 +1333,82 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
                 }
             }
             if (released || brake_value > 0.0f) {
-                float scale = w->unknown_118 * brake_value;
-                if (unknown_228 || released) {
-                    float v = w->unknown_a0 - dir.Magnitude() * 0.7f;
+                float scale = w->brake_force * brake_value;
+                if (antilock || released) {
+                    float v = w->grip_long - dir.Magnitude() * 0.7f;
                     if (v < 0.0f)
                         v = 0.0f;
                     if (scale > v)
                         scale = v;
                 }
-                if (scale > w->unknown_a0 || ((unknown_5e8 & 0x30) && speed < 0.7f)) {
-                    w->flags |= WHEELF_UNKNOWN_20;
-                    if (w->unknown_4c.Square() > 1.0f)
-                        w->flags |= WHEELF_UNKNOWN_10;
-                    dir = w->unknown_4c * -w->unknown_a0;
+                if (scale > w->grip_long || ((gear_flags & (GEARF_IDLE | GEARF_CLUTCH_ON)) && speed < 0.7f)) {
+                    w->flags |= WHEELF_LOCKED;
+                    if (w->ground_velocity.Square() > 1.0f)
+                        w->flags |= WHEELF_SKIDDING;
+                    dir = w->ground_velocity * -w->grip_long;
                 } else {
-                    if (w->flags & WHEELF_UNKNOWN_10000)
-                        dir += w->unknown_58 * -scale;
+                    if (w->flags & WHEELF_ROLLING_FORWARD)
+                        dir += w->roll_dir * -scale;
                     else
-                        dir += w->unknown_58 * scale;
+                        dir += w->roll_dir * scale;
                 }
             }
             brake_value = brake_tmp;
-            if ((w->flags & (WHEELF_DRIVE | WHEELF_UNKNOWN_200)) && gear != 0) {
-                if (((vehicle_flags & VEHF_UNKNOWN_4) && power_forward == 0.0f && power_reverse == 0.0f) ||
+            if ((w->flags & (WHEELF_DRIVE | WHEELF_STRIP)) && gear != 0) {
+                if (((vehicle_flags & VEHF_GEAR_HOLD) && power_forward == 0.0f && power_reverse == 0.0f) ||
                     !engine_on) {
-                    dir = w->unknown_4c * -w->unknown_a0;
+                    dir = w->ground_velocity * -w->grip_long;
                 } else {
-                    float f;
-                    if (!unknown_99) {
+                    float drive;
+                    if (!has_strips) {
                         if (odd)
-                            f = e2 / w->radius;
+                            drive = drive_f / w->radius;
                         else
-                            f = f2 / w->radius;
+                            drive = drive_r / w->radius;
                     } else {
                         if (odd)
-                            f = e2 * w->unknown_a0 / (sum_b * w->radius);
+                            drive = drive_f * w->grip_long / (sum_b * w->radius);
                         else
-                            f = f2 * w->unknown_a0 / (sum_a * w->radius);
+                            drive = drive_r * w->grip_long / (sum_a * w->radius);
                     }
-                    if (gear >= unknown_224) {
-                        float a = w->unknown_a4 * w->unknown_a4;
-                        float b = w->unknown_a0 * w->unknown_a0;
-                        float g = (float)sqrt((b * a - b * len * len) / a);
-                        if (f > g)
-                            f = g;
+                    if (gear >= traction_control_gear) {
+                        float lat_sq = w->grip_lat * w->grip_lat;
+                        float long_sq = w->grip_long * w->grip_long;
+                        float g = (float)sqrt((long_sq * lat_sq - long_sq * len * len) / lat_sq);
+                        if (drive > g)
+                            drive = g;
                     }
                     if (fabs(drive_speed - speed) > 2.0) {
-                        if (fabs(f) > w->unknown_a0) {
-                            if (w->unknown_4c.Square() > 0.1f)
-                                w->flags |= WHEELF_UNKNOWN_10;
-                            w->flags |= WHEELF_UNKNOWN_80;
-                            unknown_550 = true;
+                        if (fabs(drive) > w->grip_long) {
+                            if (w->ground_velocity.Square() > 0.1f)
+                                w->flags |= WHEELF_SKIDDING;
+                            w->flags |= WHEELF_SPINNING;
+                            wheelspin = true;
                         }
                     }
-                    if (control_mode == 0 || control_mode == 2) {
+                    if (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING) {
                         if (gear > 0) {
-                            if (velocity_angle < PI / 2.0f)
-                                dir += w->unknown_58 * f;
+                            if (velocity_angle < PI / 2)
+                                dir += w->roll_dir * drive;
                             else
-                                dir += w->unknown_58 * (float)fabs(f);
+                                dir += w->roll_dir * (float)fabs(drive);
                         } else if (gear < 0) {
-                            if (velocity_angle > PI / 2.0f)
-                                dir += w->unknown_58 * -f;
+                            if (velocity_angle > PI / 2)
+                                dir += w->roll_dir * -drive;
                             else
-                                dir += w->unknown_58 * -(float)fabs(f);
+                                dir += w->roll_dir * -(float)fabs(drive);
                         }
                     } else {
-                        dir += w->unknown_58 * f;
+                        dir += w->roll_dir * drive;
                     }
-                    sum_up += (float)fabs(f);
+                    sum_up += (float)fabs(drive);
                 }
             }
             w->unknown_17c = 0.0f;
             w->unknown_180 = 0.0f;
-            float tn = (float)tan(dir.AngleTo(w->unknown_58) - PI / 2.0f);
-            float px = w->unknown_a0 * w->unknown_a4 / (float)sqrt(w->unknown_a0 * w->unknown_a0 + w->unknown_a4 *
-                                                                   w->unknown_a4 * tn * tn);
+            float tn = (float)tan(dir.AngleTo(w->roll_dir) - PI / 2);
+            float px = w->grip_long * w->grip_lat / (float)sqrt(w->grip_long * w->grip_long + w->grip_lat *
+                                                                   w->grip_lat * tn * tn);
             float py = px * tn;
             float limit = (float)sqrt(py * py + px * px);
             float mag = dir.Magnitude();
@@ -1404,45 +1418,45 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
             } else {
                 float r = mag / limit;
                 px *= r;
-                float ang = (float)acos(px / w->unknown_a4);
+                float ang = (float)acos(px / w->grip_lat);
                 w->unknown_17c = (float)sin(ang) * (r * py);
                 w->unknown_180 = (float)cos(ang) * px;
             }
-            unknown_148 += w->unknown_a0 < w->unknown_118 ? w->unknown_a0 : w->unknown_118;
-            unknown_144 += w->unknown_a4;
-            w->unknown_7c = dir;
-            if (w->flags & (WHEELF_DRIVE | WHEELF_UNKNOWN_200)) {
-                unknown_394 = true;
-                if (control_mode == 0 || control_mode == 2)
-                    unknown_554 += w->unknown_a0 * w->radius;
-                else if (control_mode == 1)
-                    unknown_554 += (float)fabs(odd ? unknown_540 : unknown_544) * (w->unknown_a0 * w->radius);
+            brake_force_max += w->grip_long < w->brake_force ? w->grip_long : w->brake_force;
+            side_force_max += w->grip_lat;
+            w->tyre_force = dir;
+            if (w->flags & (WHEELF_DRIVE | WHEELF_STRIP)) {
+                drive_wheel_grounded = true;
+                if (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING)
+                    wheel_grip_moment += w->grip_long * w->radius;
+                else if (control_mode == VEHCONTROL_TRACKS)
+                    wheel_grip_moment += (float)fabs(odd ? power_forward_applied : power_reverse_applied) * (w->grip_long * w->radius);
             }
-            force += w->unknown_34;
-            torque += w->unknown_34.Cross(w->unknown_28 - world_pos);
-            force += w->unknown_7c;
-            torque += w->unknown_7c.Cross(w->world_pos - world_pos);
-            zero_50 += w->unknown_40;
+            force += w->support_force;
+            torque += w->support_force.Cross(w->contact_pos - world_pos);
+            force += w->tyre_force;
+            torque += w->tyre_force.Cross(w->world_pos - world_pos);
+            normal_sum += w->ground_normal;
         }
         odd = !odd;
         } while (i != 0);
     }
-    unknown_228 = saved_228;
+    antilock = saved_limiter;
     brake_value = saved_brake;
     force += force_sum;
     torque += torque_sum;
     if (speed < 3.0f && moved) {
         len = 0.0f;
         S_matrix im = inv_model_matrix;
-        S_vector va(0.0f, 0.0f, 0.0f);
+        S_vector unused_2(0.0f, 0.0f, 0.0f); // unused; PS2 computes it too
         S_vector vb(0.0f, 0.0f, 0.0f);
         float sum_a0 = 0.0f;
         for (j = num_wheels; j != 0;) {
             S_wheel *w = wheels[--j];
             if ((w->flags & WHEELF_COLLISION) && !(w->flags & WHEELF_DROPPED_OUT)) {
-                vb += w->unknown_34;
-                sum_a0 += wheels[j]->unknown_a0;
-                len += wheels[j]->unknown_a4;
+                vb += w->support_force;
+                sum_a0 += wheels[j]->grip_long;
+                len += wheels[j]->grip_lat;
             }
         }
         sum_up = sum_a0 - sum_up;
@@ -1450,15 +1464,15 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
         step = weight_force * im;
         step.x += vb.x;
         step.z += vb.z;
-        v88.y = 0.0f;
-        v88.z = 0.0f;
+        hold_force.y = 0.0f;
+        hold_force.z = 0.0f;
         if (fabs(step.x) > len)
             step.x = step.x > 0.0f ? len : -len;
-        v88.x = -((1.0f - speed * 0.33333334f) * step.x);
+        hold_force.x = -((1.0f - speed / 3.0f) * step.x);
         if (gear != 0 && speed < 2.0f && power_forward < 0.3f && power_reverse < 0.3f) {
             for (j = num_wheels; j--;) {
                 uint f = wheels[j]->flags;
-                if ((f & (WHEELF_DRIVE | WHEELF_UNKNOWN_200)) && (f & WHEELF_COLLISION) && (f & WHEELF_UNKNOWN_10))
+                if ((f & (WHEELF_DRIVE | WHEELF_STRIP)) && (f & WHEELF_COLLISION) && (f & WHEELF_SKIDDING))
                     break;
             }
             if (j < 0) {
@@ -1468,52 +1482,50 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
                     else
                         step.z = -sum_up;
                 }
-                v88.z = -((1.0f - speed * 0.5f) * step.z);
+                hold_force.z = -((1.0f - speed * 0.5f) * step.z);
             }
         }
     }
     S_matrix rot = model_matrix;
-    rot(3).x = rot(3).y = rot(3).z = 0.0f;
-    v88 *= rot;
-    force += v88;
+    rot(3).x = rot(3).y = rot(3).z = 0.0f; // the members in a chain, not Zero()
+    hold_force *= rot;
+    force += hold_force;
     force += weight_force;
-    velocity += force * (a / mass);
+    velocity += force * (dt / mass);
     velocity_dir = velocity;
     velocity_dir.Normalize();
-    if ((vehicle_flags & 4) && unknown_394 && !wake_request) {
-        if (f2 + e2 < 0.0f) {
-            zero_50.Normalize();
-            if (zero_50.Dot(up) > 0.98f) {
+    if ((vehicle_flags & VEHF_GEAR_HOLD) && drive_wheel_grounded && !wake_request) {
+        if (drive_r + drive_f < 0.0f) {
+            normal_sum.Normalize();
+            if (normal_sum.Dot(model_up) > 0.98f) {
                 velocity.Zero();
                 velocity_dir.Zero();
             }
         }
     }
     S_vector tq = torque;
-    tq *= unknown_da8;
-    tq.x *= inv_inertia.x;
-    tq.y *= inv_inertia.y;
-    tq.z *= inv_inertia.z;
-    tq *= unknown_d68;
-    angular_velocity += tq * a;
-    step = S_vector(a * velocity.x, a * velocity.y, a * velocity.z);
-    unknown_5b4 += step.Magnitude();
+    tq *= inv_model_rot_matrix;
+    tq *= inv_inertia;
+    tq *= model_rot_matrix;
+    angular_velocity += tq * dt;
+    step = S_vector(dt * velocity.x, dt * velocity.y, dt * velocity.z);
+    step_distance += step.Magnitude();
     S_vector old_pos, old_dir, old_up, old_right;
     old_pos = model_pos;
-    old_dir = unknown_c3c;
-    old_up = up;
-    old_right = unknown_c48;
-    S_vector w(a * angular_velocity.x, a * angular_velocity.y, a * angular_velocity.z);
-    S_vector spin = w * inv;
+    old_dir = model_dir;
+    old_up = model_up;
+    old_right = model_right;
+    S_vector turn(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
+    S_vector spin = turn * inv;
     S_quat q, t;
-    q.Make(unknown_c48, spin.x);
-    t.Make(up, spin.y);
+    q.Make(model_right, spin.x);
+    t.Make(model_up, spin.y);
     q *= t;
-    t.Make(unknown_c3c, spin.z);
+    t.Make(model_dir, spin.z);
     q *= t;
     inv = q.RotationMatrix();
-    unknown_c3c *= inv;
-    up *= inv;
+    model_dir *= inv;
+    model_up *= inv;
     S_matrix t_to, t_from;
     t_to.Identity();
     t_from.Identity();
@@ -1521,55 +1533,55 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
     t_from(3) = -world_pos;
     inv = t_from * inv;
     inv = inv * t_to;
-    unknown_c48 = up.Cross(unknown_c3c);
-    up = unknown_c3c.Cross(unknown_c48);
-    unknown_c48.Normalize();
-    up.Normalize();
-    unknown_c3c.Normalize();
+    model_right = model_up.Cross(model_dir);
+    model_up = model_dir.Cross(model_right);
+    model_right.Normalize();
+    model_up.Normalize();
+    model_dir.Normalize();
     model_pos *= inv;
     model_pos += step;
     model_frame->SetPos(model_pos);
-    model_frame->SetDir1(unknown_c3c, up);
-    bool old_48 = unknown_48;
-    unknown_48 = false;
+    model_frame->SetDir1(model_dir, model_up);
+    bool old_body_hit = body_hit;
+    body_hit = false;
     if (detail_flags & VEHDETAIL_BODY_COLLS) {
         bool posed = true;
-        S_vector vd4;
-        if (detail_flags & VEHDETAIL_UNKNOWN_400) {
-            unknown_de8 = model_matrix;
-            unknown_e28 = inv_model_matrix;
-        } else if (unknown_66 == unknown_64) {
-            old_pos = unknown_68;
-            old_dir = unknown_74;
-            old_up = unknown_80;
-            old_right = unknown_8c;
+        S_vector actor_push;
+        if (detail_flags & VEHDETAIL_BODY_COLLS_EACH_STEP) {
+            start_matrix = model_matrix;
+            start_inv_matrix = inv_model_matrix;
+        } else if (step_index == num_steps) {
+            old_pos = start_pos;
+            old_dir = start_dir;
+            old_up = start_up;
+            old_right = start_right;
         } else
             posed = false;
-        if (posed && (velocity.Magnitude() > 0.1f || angular_velocity.Magnitude() > 0.05f || wake_request || old_48)) {
-            zero_50.Zero();
-            vd4.Zero();
-            unknown_48 = BodyCollision(&body_colls, zero_50, vd4, zero_2c, zero_104, old_up, (int)(a * 1000.0f));
+        if (posed && (velocity.Magnitude() > 0.1f || angular_velocity.Magnitude() > 0.05f || wake_request || old_body_hit)) {
+            normal_sum.Zero();
+            actor_push.Zero();
+            body_hit = BodyCollision(&body_colls, normal_sum, actor_push, max_force, max_dir, old_up, (int)(dt * 1000.0f));
         }
-        if (posed && unknown_48) {
+        if (posed && body_hit) {
             model_pos = old_pos;
-            unknown_c3c = old_dir;
-            up = old_up;
-            unknown_c48 = old_right;
+            model_dir = old_dir;
+            model_up = old_up;
+            model_right = old_right;
             model_frame->SetPos(model_pos);
-            model_frame->SetDir1(unknown_c3c, up);
-            S_vector disp2(a * velocity.x, a * velocity.y, a * velocity.z);
-            S_vector w2(a * angular_velocity.x, a * angular_velocity.y, a * angular_velocity.z);
-            S_matrix rm = unknown_e28;
-            S_vector spin2 = w2 * rm;
+            model_frame->SetDir1(model_dir, model_up);
+            S_vector disp2(dt * velocity.x, dt * velocity.y, dt * velocity.z);
+            S_vector turn2(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
+            S_matrix rm = start_inv_matrix;
+            S_vector spin2 = turn2 * rm;
             S_quat q2, t2;
-            q2.Make(unknown_c48, spin2.x);
-            t2.Make(up, spin2.y);
+            q2.Make(model_right, spin2.x);
+            t2.Make(model_up, spin2.y);
             q2 *= t2;
-            t2.Make(unknown_c3c, spin2.z);
+            t2.Make(model_dir, spin2.z);
             q2 *= t2;
             rm = q2.RotationMatrix();
-            unknown_c3c *= rm;
-            up *= rm;
+            model_dir *= rm;
+            model_up *= rm;
             S_matrix t_to2, t_from2;
             t_to2.Identity();
             t_from2.Identity();
@@ -1577,44 +1589,44 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
             t_from2(3) = -world_pos;
             rm = t_from2 * rm;
             rm = rm * t_to2;
-            unknown_c48 = up.Cross(unknown_c3c);
-            up = unknown_c3c.Cross(unknown_c48);
-            unknown_c48.Normalize();
-            up.Normalize();
-            unknown_c3c.Normalize();
+            model_right = model_up.Cross(model_dir);
+            model_up = model_dir.Cross(model_right);
+            model_right.Normalize();
+            model_up.Normalize();
+            model_dir.Normalize();
             model_pos *= rm;
             model_pos += disp2;
             bool moved = false;
-            if (old_48) {
-                if (zero_50.Square() > 0.0025f) {
-                    model_pos += zero_50;
+            if (old_body_hit) {
+                if (normal_sum.Square() > 0.0025f) {
+                    model_pos += normal_sum;
                     moved = true;
                 }
-                if (vd4.Square() > 0.0025f && !moved)
-                    model_pos += vd4;
+                if (actor_push.Square() > 0.0025f && !moved)
+                    model_pos += actor_push;
             }
             model_frame->SetPos(model_pos);
-            model_frame->SetDir1(unknown_c3c, up);
+            model_frame->SetDir1(model_dir, model_up);
             if (velocity.Magnitude() < 0.2f && angular_velocity.Magnitude() < 0.08f) {
                 velocity.Zero();
                 angular_velocity.Zero();
-                vehicle_flags |= 2;
+                vehicle_flags |= VEHF_AT_REST;
             }
         }
     }
     model_matrix = model_frame->GetMatrix();
     inv_model_matrix = model_matrix;
     inv_model_matrix.Inverse(S_matrix(inv_model_matrix));
-    unknown_d68 = model_matrix;
-    unknown_da8 = inv_model_matrix;
-    unknown_d68(3).Zero();
-    unknown_da8(3).Zero();
-    down = -up;
+    model_rot_matrix = model_matrix;
+    inv_model_rot_matrix = inv_model_matrix;
+    model_rot_matrix(3).Zero();
+    inv_model_rot_matrix(3).Zero();
+    down = -model_up;
     world_pos = center_of_mass * model_matrix;
-    if (unknown_3c) {
-        S_vector to(unknown_30.x - model_pos.x, unknown_30.y - model_pos.y, unknown_30.z - model_pos.z);
-        float steer = to.AngleTo(unknown_c3c) / steer_max;
-        if (to.Dot(unknown_c48) > 0.0f) {
+    if (steer_to_point) {
+        S_vector to = steer_point - model_pos;
+        float steer = to.AngleTo(model_dir) / steer_max;
+        if (to.Dot(model_right) > 0.0f) {
             if (steer > 1.0f)
                 steer = 1.0f;
         } else {
@@ -1623,46 +1635,46 @@ bool C_Vehicle::Move(float a, float b, float c, float d, float e, float f)
                 steer = -1.0f;
         }
         SetSteer(steer);
-        UpdateSteeringWheels(a * 1000.0f);
+        UpdateSteeringWheels(dt * 1000.0f);
     }
-    unknown_5a4 = 0;
-    if (!(velocity.Magnitude() > 0.01f) && !(angular_velocity.Magnitude() > 0.015f) && unknown_394 && !wake_request) {
+    roll_speed = 0;
+    if (!(velocity.Magnitude() > 0.01f) && !(angular_velocity.Magnitude() > 0.015f) && drive_wheel_grounded && !wake_request) {
         velocity_dir = velocity;
         velocity_dir.Normalize();
         speed = velocity.Magnitude();
-        S_vector roll_dir = DoWheelsCollision(a, down, true);
+        S_vector roll_dir = DoWheelsCollision(dt, down, true);
         if (roll_dir.Square() > 0.5f) {
             roll_dir.Normalize();
-            unknown_5a4 = fabs(roll_dir.Dot(velocity_dir)) * speed;
+            roll_speed = fabs(roll_dir.Dot(velocity_dir)) * speed;
         } else
-            unknown_5a4 = speed;
+            roll_speed = speed;
         if (power_forward < 0.3f) {
             velocity.Zero();
             velocity_dir.Zero();
             speed = 0.0f;
             angular_velocity.Zero();
         }
-        vehicle_flags |= 2;
+        vehicle_flags |= VEHF_AT_REST;
     } else {
         velocity_dir = velocity;
         velocity_dir.Normalize();
         speed = velocity.Magnitude();
-        S_vector roll_dir = DoWheelsCollision(a, down, true);
+        S_vector roll_dir = DoWheelsCollision(dt, down, true);
         if (roll_dir.Square() > 0.5f) {
             roll_dir.Normalize();
-            unknown_5a4 = fabs(roll_dir.Dot(velocity_dir)) * speed;
+            roll_speed = fabs(roll_dir.Dot(velocity_dir)) * speed;
         } else
-            unknown_5a4 = speed;
+            roll_speed = speed;
     }
-    if (control_mode == 0 || control_mode == 2)
-        MotorRot(a, e + f);
-    else if (control_mode == 1) {
-        float x = e;
-        if (unknown_540 <= 0.0f)
+    if (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING)
+        MotorRot(dt, force_f + force_r);
+    else if (control_mode == VEHCONTROL_TRACKS) {
+        float x = force_f;
+        if (power_forward_applied <= 0.0f)
             x = -x;
-        MotorRot(a, x + x);
+        MotorRot(dt, x + x);
     }
-    velocity_angle = unknown_c3c.AngleTo(velocity);
+    velocity_angle = model_dir.AngleTo(velocity);
     return true;
 }
 
@@ -1694,7 +1706,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
     S_vector dir, from, p, lp, impuls, nrm, front_normal, back_normal, dvel_sum, dang_sum, r;
     float front_d, back_d;
     int i, count;
-    if (num_wheels && !(vehicle_flags & VEHF_UNKNOWN_2000000))
+    if (num_wheels && !(vehicle_flags & VEHF_ON_BRIDGE))
     {
         bool moving = true;
         if (speed < 1.5626f)
@@ -1703,7 +1715,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             {
                 S_wheel *w = wheels[i];
                 if (!(w->flags & WHEELF_DROPPED_OUT) &&
-                    (w->unknown_4c.Square() > 1.5625f || w->unknown_70.Square() > 0.0025f))
+                    (w->ground_velocity.Square() > 1.5625f || w->rest_travel.Square() > 0.0025f))
                     break;
             }
             if (i < 0)
@@ -1719,39 +1731,39 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     continue;
                 if (!(w->flags & WHEELF_COLLISION))
                     continue;
-                S_vector n = w->unknown_40;
-                float d = -n.Dot(w->unknown_28);
+                S_vector n = w->ground_normal;
+                float d = -n.Dot(w->contact_pos);
                 from = (S_vector(1.0f, 0.0f, 0.0f) * w->cam_offset + w->pos) * model_matrix;
-                if ((int)w->flags < 0)
-                    dir = gravity * (w->radius_2 + w->unknown_8c + w->unknown_1b8.z);
+                if (w->flags & WHEELF_PUNCTURED)
+                    dir = gravity * (w->radius_2 + w->spring_length + w->bump.z);
                 else
-                    dir = gravity * (w->radius + w->unknown_8c + w->unknown_1b8.z);
+                    dir = gravity * (w->radius + w->spring_length + w->bump.z);
                 if (!RayPlane(from, dir, n, d, p))
                     continue;
                 S_vector diff = p - from;
                 if (diff.Square() > dir.Square())
                     continue;
-                w->flags |= WHEELF_UNKNOWN_20000000;
-                w->unknown_28 = p;
+                w->flags |= WHEELF_RESTING;
+                w->contact_pos = p;
                 r = p - from;
                 if (w->flags & WHEELF_PUNCTURED)
-                    r = up * (w->radius_2 + w->unknown_1b8.z) + r;
+                    r = model_up * (w->radius_2 + w->bump.z) + r;
                 else
-                    r = up * (w->radius + w->unknown_1b8.z) + r;
+                    r = model_up * (w->radius + w->bump.z) + r;
                 r = from + r;
-                w->unknown_64 += r - w->world_pos;
-                w->unknown_70 += r - w->world_pos;
+                w->roll_travel += r - w->world_pos;
+                w->rest_travel += r - w->world_pos;
                 w->world_pos = r;
             }
         }
-        else if (!(detail_flags & VEHDETAIL_UNKNOWN_800))
+        else if (!(detail_flags & VEHDETAIL_WHEEL_RAYS))
         {
             dir = gravity * 3.0f;
-            from = unknown_4c * model_matrix;
+            from = front_axle_pos * model_matrix;
             front_hit = gifCollision.TestLineV(from, dir, &p, &front_normal, wheel_coll_flags, wheel_coll_flags2);
             if (front_hit)
                 front_d = -(p.Dot(front_normal));
-            from = unknown_58 * model_matrix;
+            from = rear_axle_pos * model_matrix;
             back_hit = gifCollision.TestLineV(from, dir, &p, &back_normal, wheel_coll_flags, wheel_coll_flags2);
             if (back_hit)
                 back_d = -(p.Dot(back_normal));
@@ -1763,15 +1775,15 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         S_wheel *w = wheels[i];
         if (w->flags & WHEELF_DROPPED_OUT)
             continue;
-        if (w->flags & WHEELF_UNKNOWN_20000000 && !(vehicle_flags & VEHF_UNKNOWN_2000000))
+        if (w->flags & WHEELF_RESTING && !(vehicle_flags & VEHF_ON_BRIDGE))
             continue;
-        if ((int)w->flags < 0)
-            dir = gravity * (w->radius_2 + w->unknown_8c + w->unknown_1b8.z);
+        if (w->flags & WHEELF_PUNCTURED)
+            dir = gravity * (w->radius_2 + w->spring_length + w->bump.z);
         else
-            dir = gravity * (w->radius + w->unknown_8c + w->unknown_1b8.z);
+            dir = gravity * (w->radius + w->spring_length + w->bump.z);
         from = (S_vector(1.0f, 0.0f, 0.0f) * w->cam_offset + w->pos) * model_matrix;
         int hit;
-        if (!(detail_flags & VEHDETAIL_UNKNOWN_800) && !resting)
+        if (!(detail_flags & VEHDETAIL_WHEEL_RAYS) && !resting)
         {
             if (w->pos.z > empty_center_of_mass.z)
             {
@@ -1810,18 +1822,18 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         }
         else
             hit = gifCollision.TestLineV(from, dir, &p, &nrm, wheel_coll_flags, wheel_coll_flags2);
-        w->unknown_124 = (g_collision_header *)hit;
+        w->ground_coll = (g_collision_header *)hit;
         if (callback_CFW && hit)
             hit = (int)callback_CFW(callback_context, (const void *)hit, i);
-        if (hit && w->unknown_a8 >= 0)
+        if (hit && w->tyre_id >= 0)
         {
-            w->unknown_40 = nrm;
-            w->unknown_28 = p;
+            w->ground_normal = nrm;
+            w->contact_pos = p;
             r = p - from;
-            if ((int)w->flags < 0)
-                r = up * (w->radius_2 + w->unknown_1b8.z) + r;
+            if (w->flags & WHEELF_PUNCTURED)
+                r = model_up * (w->radius_2 + w->bump.z) + r;
             else
-                r = up * (w->radius + w->unknown_1b8.z) + r;
+                r = model_up * (w->radius + w->bump.z) + r;
             uint flags = w->flags | WHEELF_COLLISION;
             w->flags = flags;
             int material = ((g_collision_header *)hit)->material;
@@ -1837,15 +1849,15 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     }
                     w->surface = j;
                 }
-                w->unknown_1c8 = w->unknown_1b8.y + w->unknown_1b8.x + 1.0f;
+                w->bump_distance = w->bump.y + w->bump.x + 1.0f;
             }
             if (w->tyre > 0 && w->surface < 0)
             {
-                w->unknown_28 = from + dir + up * w->unknown_1b8.z;
-                if ((int)flags < 0)
-                    r = up * (w->radius_2 + w->unknown_1b8.z) + dir;
+                w->contact_pos = from + dir + model_up * w->bump.z;
+                if (flags & WHEELF_PUNCTURED)
+                    r = model_up * (w->radius_2 + w->bump.z) + dir;
                 else
-                    r = up * (w->radius + w->unknown_1b8.z) + dir;
+                    r = model_up * (w->radius + w->bump.z) + dir;
                 w->flags = flags & ~WHEELF_COLLISION;
             }
             w->material = material;
@@ -1853,17 +1865,17 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         else
         {
             uint flags = w->flags;
-            w->unknown_28 = from + dir + up * w->unknown_1b8.z;
-            if ((int)flags < 0)
-                r = up * (w->radius_2 + w->unknown_1b8.z) + dir;
+            w->contact_pos = from + dir + model_up * w->bump.z;
+            if (flags & WHEELF_PUNCTURED)
+                r = model_up * (w->radius_2 + w->bump.z) + dir;
             else
-                r = up * (w->radius + w->unknown_1b8.z) + dir;
+                r = model_up * (w->radius + w->bump.z) + dir;
             w->flags = flags & ~WHEELF_COLLISION;
         }
         r = from + r;
-        w->unknown_64 += S_vector(r.x - w->world_pos.x, r.y - w->world_pos.y, r.z - w->world_pos.z);
+        w->roll_travel += S_vector(r.x - w->world_pos.x, r.y - w->world_pos.y, r.z - w->world_pos.z);
         w->world_pos = r;
-        w->unknown_70.x = w->unknown_70.y = w->unknown_70.z = 0.0f;
+        w->rest_travel.x = w->rest_travel.y = w->rest_travel.z = 0.0f;
     }
 
     count = 0;
@@ -1881,40 +1893,40 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             lp.y = w->pos.y;
         w->parent->SetPos(lp);
         float comp = w->pos.y - lp.y;
-        float vel = (w->unknown_94 - comp) / time;
+        float vel = (w->compression - comp) / time;
         if (comp <= 0.0f && settle)
         {
             comp = 0.0f;
-            if (!(w->flags & WHEELF_UNKNOWN_40))
+            if (!(w->flags & WHEELF_BOTTOMED))
             {
-                w->flags |= WHEELF_UNKNOWN_40;
+                w->flags |= WHEELF_BOTTOMED;
                 S_vector vp = velocity;
-                S_vector rel = w->unknown_28 - world_pos;
+                S_vector rel = w->contact_pos - world_pos;
                 vp -= angular_velocity.Cross(rel);
-                if (vp.Dot(w->unknown_40) < 0.0f)
+                if (vp.Dot(w->ground_normal) < 0.0f)
                 {
-                    float closing = fabs(vp.Dot(w->unknown_40) * -1.0f);
-                    S_vector cr = rel.Cross(w->unknown_40);
-                    cr *= unknown_da8;
+                    float closing = fabs(vp.Dot(w->ground_normal) * -1.0f);
+                    S_vector cr = rel.Cross(w->ground_normal);
+                    cr *= inv_model_rot_matrix;
                     cr *= inv_inertia;
-                    cr *= unknown_d68;
+                    cr *= model_rot_matrix;
                     float inv_mass = 1.0f / mass;
-                    float den = cr.Cross(rel).Dot(w->unknown_40) + inv_mass;
+                    float den = cr.Cross(rel).Dot(w->ground_normal) + inv_mass;
                     if (fabs(den) < 1e-6f)
                         den = 1e-6f;
                     float j = closing / den;
-                    impuls = S_vector(j * w->unknown_40.x, j * w->unknown_40.y, j * w->unknown_40.z);
+                    impuls = S_vector(j * w->ground_normal.x, j * w->ground_normal.y, j * w->ground_normal.z);
                     dvel_sum += impuls * inv_mass;
                     S_vector d;
                     d = rel.Cross(impuls);
-                    d *= unknown_da8;
+                    d *= inv_model_rot_matrix;
                     d *= inv_inertia;
-                    d *= unknown_d68;
+                    d *= model_rot_matrix;
                     dang_sum -= d;
                     count++;
                     float force = impuls.Magnitude();
                     if (detail_flags & VEHDETAIL_DEFORM)
-                        Deform(w->world_pos, up, 0.2f, force, 0, NULL);
+                        Deform(w->world_pos, model_up,0.2f, force, 0, NULL);
                     if (detail_flags & VEHDETAIL_DAMAGE)
                     {
                         DamageVehicle(force);
@@ -1930,59 +1942,59 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             }
         }
         else
-            w->flags &= ~WHEELF_UNKNOWN_40;
+            w->flags &= ~WHEELF_BOTTOMED;
 
         if (vel >= 0.0f)
         {
-            w->unknown_90 = (w->unknown_8c - comp) * w->unknown_88;
-            if (!(w->flags & WHEELF_UNKNOWN_40))
-                w->unknown_90 = vel * w->unknown_98 + (w->unknown_8c - comp) * w->unknown_88;
+            w->spring_force = (w->spring_length - comp) * w->spring_stiffness;
+            if (!(w->flags & WHEELF_BOTTOMED))
+                w->spring_force = vel * w->damping_extend + (w->spring_length - comp) * w->spring_stiffness;
         }
         else
-            w->unknown_90 = (w->unknown_8c - comp) * w->unknown_88 + vel * w->unknown_9c;
-        if (w->unknown_90 < 0.0f)
+            w->spring_force = (w->spring_length - comp) * w->spring_stiffness + vel * w->damping_compress;
+        if (w->spring_force < 0.0f)
             w->flags &= ~WHEELF_COLLISION;
-        w->unknown_94 = comp;
+        w->compression = comp;
         if (w->flags & WHEELF_COLLISION)
         {
-            if (w->unknown_124 && w->unknown_124->flags & COLLHF_UNKNOWN_10000)
-                unknown_28 = true;
+            if (w->ground_coll && w->ground_coll->flags & COLLHF_MOVING)
+                on_bridge = true;
             S_vector rel = w->world_pos - world_pos;
             S_vector vw = velocity - angular_velocity.Cross(rel);
-            w->unknown_4c = vw.Cross(w->unknown_40).Cross(w->unknown_40);
-            if (w->flags & WHEELF_UNKNOWN_1)
+            w->ground_velocity = vw.Cross(w->ground_normal).Cross(w->ground_normal);
+            if (w->flags & WHEELF_STEERED)
             {
                 S_vector axis = w->parent->GetMatrix()(2);
                 axis.Normalize();
-                w->unknown_58 = up.Cross(axis).Cross(w->unknown_40);
+                w->roll_dir = model_up.Cross(axis).Cross(w->ground_normal);
             }
             else
-                w->unknown_58 = unknown_c48.Cross(w->unknown_40);
+                w->roll_dir = model_right.Cross(w->ground_normal);
         }
         else
         {
             S_vector rel = w->world_pos - world_pos;
-            w->unknown_4c = up.Cross((velocity - angular_velocity.Cross(rel)).Cross(up));
-            if (w->flags & WHEELF_UNKNOWN_1)
-                w->unknown_58 = w->parent->GetWorldDir();
+            w->ground_velocity = model_up.Cross((velocity - angular_velocity.Cross(rel)).Cross(model_up));
+            if (w->flags & WHEELF_STEERED)
+                w->roll_dir = w->parent->GetWorldDir();
             else
-                w->unknown_58 = unknown_c3c;
+                w->roll_dir = model_dir;
         }
-        if (w->unknown_188 > 0.0f)
+        if (w->bend_angle > 0.0f)
         {
             S_quat q;
-            q.Make(up, cosf(w->unknown_114) * w->unknown_188);
-            w->unknown_58 *= q.RotationMatrix();
+            q.Make(model_up, cosf(w->roll_angle) * w->bend_angle);
+            w->roll_dir *= q.RotationMatrix();
         }
-        w->unknown_58.Normalize();
-        if (w->unknown_58.Dot(w->unknown_4c) < 0.0f)
-            w->flags &= ~WHEELF_UNKNOWN_10000;
+        w->roll_dir.Normalize();
+        if (w->roll_dir.Dot(w->ground_velocity) < 0.0f)
+            w->flags &= ~WHEELF_ROLLING_FORWARD;
         else
-            w->flags |= WHEELF_UNKNOWN_10000;
+            w->flags |= WHEELF_ROLLING_FORWARD;
         if (w->flags & WHEELF_COLLISION)
-            result += w->unknown_58;
+            result += w->roll_dir;
         }
-        w->flags &= ~WHEELF_UNKNOWN_20000000;
+        w->flags &= ~WHEELF_RESTING;
     }
     if (count)
     {
@@ -2027,9 +2039,9 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
     for (uint i = heads->size(); i--;)
     {
         S_COLBODY_HEAD &h = (*heads)[i];
-        h.unknown_48 = h.pos * unknown_de8;
-        h.unknown_30 = h.pos * tm;
-        h.unknown_30 -= h.unknown_48;
+        h.start_pos = h.pos * start_matrix;
+        h.track = h.pos * tm;
+        h.track -= h.start_pos;
     }
     S_vector v = velocity;
     v.Normalize();
@@ -2050,7 +2062,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
         }
         k++;
         if (k >= n)
-            sorted_heads.insert(sorted_heads.end(), s);
+            sorted_heads.push_back(s);
         else
             sorted_heads.insert(sorted_heads.begin() + k, s);
     }
@@ -2059,16 +2071,16 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
         bool deform = false;
         S_COLBODY_HEAD *h = &(*heads)[sorted_heads[hi].index];
         int hit = 0;
-        S_vector pos = h->unknown_48;
+        S_vector pos = h->start_pos;
         if (special_dynamic_colls)
             gifCollision.DynSetNextCollOwnerMult(&special_coll_ptrs[0], special_coll_ptrs.size(), NULL);
         else
             gifCollision.DynSetNextCollOwner(&dyn_coll, NULL);
-        if (h->unknown_58)
-            deform = gifCollision.TestDBox(h->bbox, unknown_de8, tm, h->unknown_30, box_pos, up, body_coll_flags,
+        if (h->is_box)
+            deform = gifCollision.TestDBox(h->bbox, start_matrix, tm, h->track, box_pos, model_up,body_coll_flags,
                                            body_coll_flags2);
         else
-            hit = gifCollision.TestSphereB(h->unknown_48, h->unknown_30, h->radius, &pos, &col_resp.normal, body_coll_flags,
+            hit = gifCollision.TestSphereB(h->start_pos, h->track, h->radius, &pos, &col_resp.normal, body_coll_flags,
                                            body_coll_flags2);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         if (!hit && !deform)
@@ -2087,22 +2099,22 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
             }
             k++;
             if (k >= n)
-                sorted_emitors.insert(sorted_emitors.end(), s);
+                sorted_emitors.push_back(s);
             else
                 sorted_emitors.insert(sorted_emitors.begin() + k, s);
         }
         for (uint ei = h->emitors.size(); ei--;)
         {
             S_COLBODY_EMITOR *em = &h->emitors[sorted_emitors[ei].index];
-            em->unknown_28 = em->pos * unknown_de8;
-            em->unknown_10 = em->pos * tm;
-            em->unknown_10 -= em->unknown_28;
+            em->start_pos = em->pos * start_matrix;
+            em->track = em->pos * tm;
+            em->track -= em->start_pos;
             if (special_dynamic_colls)
                 gifCollision.DynSetNextCollOwnerMult(&special_coll_ptrs[0], special_coll_ptrs.size(), NULL);
             else
                 gifCollision.DynSetNextCollOwner(&dyn_coll, NULL);
             g_collision_header *obj = (g_collision_header *)gifCollision.TestSphereB(
-                em->unknown_28, em->unknown_10, em->radius, &pos, &col_resp.normal, body_coll_flags, body_coll_flags2);
+                em->start_pos, em->track, em->radius, &pos, &col_resp.normal, body_coll_flags, body_coll_flags2);
             gifCollision.DynSetNextCollOwner(NULL, NULL);
             if (callback_CFB)
             {
@@ -2112,15 +2124,15 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
             }
             if (!obj)
                 continue;
-            if (obj->flags & COLLHF_UNKNOWN_10000)
-                unknown_28 = true;
+            if (obj->flags & COLLHF_MOVING)
+                on_bridge = true;
             uint material = obj->material;
-            if (obj->flags & COLLHF_UNKNOWN_40)
+            if (obj->flags & COLLHF_DYNAMIC)
                 col_resp.owner = obj->owner;
             else
                 col_resp.owner = NULL;
             S_vector stop = pos;
-            pos = em->unknown_28 + col_resp.normal * -em->radius;
+            pos = em->start_pos + col_resp.normal * -em->radius;
             S_vector r = pos - world_pos;
             S_vector pvel = velocity - angular_velocity.Cross(r);
             if (pvel.Dot(col_resp.normal) < 0.0f)
@@ -2130,7 +2142,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                 S_vector w = stop - col_resp.normal * em->radius;
                 S_vector push(0.0f, 0.0f, 0.0f);
                 S_vector cc;
-                float depth = em->radius - PlaneDistance(col_resp.normal, em->unknown_28, w);
+                float depth = em->radius - PlaneDistance(col_resp.normal, em->start_pos, w);
                 if (depth > 0.05f)
                     push = col_resp.normal * depth;
                 if (col_resp.owner)
@@ -2146,9 +2158,9 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     S_vector rel = pvel - rv2;
                     float vn = rel.Dot(col_resp.normal);
                     cc = r.Cross(col_resp.normal);
-                    cc *= unknown_da8;
+                    cc *= inv_model_rot_matrix;
                     cc *= inv_inertia;
-                    cc *= unknown_d68;
+                    cc *= model_rot_matrix;
                     S_vector t1 = cc.Cross(r);
                     S_vector t2 = ov1.Cross(rv1);
                     float den = (1.0f / m1 + col_resp.normal.Dot(t2)) + (1.0f / mass + col_resp.normal.Dot(t1));
@@ -2162,9 +2174,9 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     imp.z *= f2;
                     velocity += imp * (1.0f / mass);
                     cc = r.Cross(imp);
-                    cc *= unknown_da8;
+                    cc *= inv_model_rot_matrix;
                     cc *= inv_inertia;
-                    cc *= unknown_d68;
+                    cc *= model_rot_matrix;
                     angular_velocity -= cc;
                     float mag = imp.Magnitude();
                     if (mag > max_force)
@@ -2182,7 +2194,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     if (callback_WC)
                         callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, col_resp.owner, NULL, false);
                     if (sounds_enabled)
-                        CrashSnd(mag, unknown_394);
+                        CrashSnd(mag, drive_wheel_grounded);
                     if (ok)
                     {
                         if (push.Dot(push) > actor_push.Dot(actor_push))
@@ -2192,11 +2204,11 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                 else
                 {
                     float vn = pvel.Dot(col_resp.normal);
-                    vn = vn * -(unknown_13c ? unknown_390 : v_materials[s_material_conv_tbl[material]].unknown_1c);
+                    vn = vn * -(own_body_material ? body_bounce : v_materials[s_material_conv_tbl[material]].bounce);
                     cc = r.Cross(col_resp.normal);
-                    cc *= unknown_da8;
+                    cc *= inv_model_rot_matrix;
                     cc *= inv_inertia;
-                    cc *= unknown_d68;
+                    cc *= model_rot_matrix;
                     S_vector t1 = cc.Cross(r);
                     float den = 1.0f / mass + col_resp.normal.Dot(t1);
                     if (fabs(den) < 1e-6f)
@@ -2205,9 +2217,9 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     imp = col_resp.normal * (vn / den);
                     velocity += imp * (1.0f / mass);
                     cc = r.Cross(imp);
-                    cc *= unknown_da8;
+                    cc *= inv_model_rot_matrix;
                     cc *= inv_inertia;
-                    cc *= unknown_d68;
+                    cc *= model_rot_matrix;
                     angular_velocity -= cc;
                     float mag = imp.Magnitude();
                     if (mag > max_force)
@@ -2225,12 +2237,12 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     if (callback_WC)
                         callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, NULL, obj, false);
                     if (sounds_enabled)
-                        CrashSnd(mag, unknown_394);
+                        CrashSnd(mag, drive_wheel_grounded);
                     if (mag / mass > 5.0f || speed > 2.0f)
                     {
-                        em->unknown_38 += time;
-                        if (UpdateBodyParticles(em->unknown_38, &pos, material))
-                            em->unknown_38 = 0;
+                        em->particle_timer += time;
+                        if (UpdateBodyParticles(em->particle_timer, &pos, material))
+                            em->particle_timer = 0;
                     }
                     if (push.Dot(push) > level_push.Dot(level_push))
                     {
@@ -2253,18 +2265,18 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     tang = tang.Cross(col_resp.normal).Cross(col_resp.normal);
                     tang.Normalize();
                     float fr;
-                    if (unknown_13c)
-                        fr = imp.Magnitude() * unknown_38c;
+                    if (own_body_material)
+                        fr = imp.Magnitude() * body_friction;
                     else
-                        fr = imp.Magnitude() * v_materials[s_material_conv_tbl[material]].unknown_18;
+                        fr = imp.Magnitude() * v_materials[s_material_conv_tbl[material]].friction;
                     tang *= fr;
                     float sn = (float)sin(pvel.AngleTo(col_resp.normal));
                     S_vector g = tang * sn;
                     velocity += g * (1.0f / mass);
                     cc = g.Cross(r);
-                    cc *= unknown_da8;
+                    cc *= inv_model_rot_matrix;
                     cc *= inv_inertia;
-                    cc *= unknown_d68;
+                    cc *= model_rot_matrix;
                     angular_velocity += cc;
                 }
                 result = true;

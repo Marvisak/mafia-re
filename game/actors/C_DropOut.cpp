@@ -59,7 +59,7 @@ bool C_DropOut::Init(I3D_frame *frm)
     frame->SetPos(frm->GetWorldPos());
     frame->SetRot(frm->GetWorldRot());
     frame->SetScale(frm->GetWorldScale());
-    act_mission->scene->SetFrameSector(frame);
+    act_mission->GetScene()->SetFrameSector(frame);
     frame->Update();
     if (!C_PhThing::Init(frame))
     {
@@ -74,7 +74,7 @@ bool C_DropOut::Init(I3D_frame *frm)
 void C_DropOut::GameInit()
 {
     C_PhThing::GameInit();
-    unknown_65 = true;
+    not_saved = true;
     fading = false;
 }
 
@@ -145,8 +145,8 @@ void C_DropOut::ChangeState()
                     arena_last = 0;
             }
         }
-        act_mission->game->InvalidateActor(this, false);
-        act_mission->game->RemoveTemporaryActor(this);
+        act_mission->GetGame()->InvalidateActor(this, false);
+        act_mission->GetGame()->RemoveTemporaryActor(this);
     }
     else if (act_state == ACTSTATE_ACTIVE)
     {
@@ -226,7 +226,7 @@ void C_DropOut::PlayStep(int time)
         frame->SetRot(next->rot);
     }
     frame->Update();
-    act_mission->scene->SetFrameSector(frame);
+    act_mission->GetScene()->SetFrameSector(frame);
 }
 
 // Adds the part to the cutscene, with the size of its records
@@ -271,7 +271,7 @@ int C_DropOut::RecordKey(int time)
 }
 
 // The linker's folded empty function of the out-of-line kind (0x4ab130)
-void C_DropOut::PlayRecord(int a)
+void C_DropOut::PlayRecord(int time)
 {
 }
 

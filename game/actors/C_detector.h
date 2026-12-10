@@ -81,11 +81,11 @@ public:
     {
         return signal;
     }
-    // The signal set, which clears the actor's unknown_65 first (PS2 inlines it the other way round)
+    // The signal set, which clears the actor's not_saved first (PS2 inlines it the other way round)
     // FUNCTION: GAME 0x47b760
     void SetSignal(bool on)
     {
-        unknown_65 = false;
+        not_saved = false;
         signal = on;
     }
 

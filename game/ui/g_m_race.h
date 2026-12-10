@@ -14,13 +14,14 @@ class C_champ_circuit;
 #define RACEMENU_RESULT_REPLAY 0x2d
 #define RACEMENU_RESULT_UNUSED 0x2e
 #define RACEMENU_RESULT_CONTINUE 0x2f           // the results' Continue
-#define RACEMENU_RESULT_30 0x30
-#define RACEMENU_RESULT_31 0x31
+#define RACEMENU_RESULT_30 0x30                 // GM_SingleRaceResults' item 0x1f6, which no menu file has
+#define RACEMENU_RESULT_31 0x31                 // its item 0x1f7, likewise
 #define RACEMENU_RESULT_RETRY 0x32
-#define RACEMENU_RESULT_33 0x33
-#define RACEMENU_RESULT_34 0x34                 // the bonus car's
-#define RACEMENU_RESULT_39 0x39
-#define RACEMENU_RESULT_3A 0x3a
+#define RACEMENU_RESULT_CHAMP_CONTINUE 0x33
+#define RACEMENU_RESULT_BONUS_CAR 0x34                 // the bonus car's
+#define RACEMENU_RESULT_39 0x39                 // the results' item 0x2c6, which no menu file has
+#define RACEMENU_RESULT_3A 0x3a                 // item 0x2c7, likewise
+#define RACEMENU_RESULT_NONE 0x100001           // while no menu has returned one (the name is a guess)
 
 // The first championship's item in the championship's menu, "ROUND 1": its text is its id, and the next ones follow
 // (the name is ours)
@@ -29,8 +30,8 @@ class C_champ_circuit;
 // The racing menus (PS2 g_m_race.cpp, the PC's file at 0x5e4920-0x5e84bc, docs/game-files.md), in PS2's order, and
 // the PC's own GM_SelectChampCarManufacturer. Each menu's OnBeforeCreate is inline, its copy after the first function
 // that constructs the menu (multiloop.cpp's, this file's, g_m_func.cpp's or racing.cpp's). The ones that clear
-// MENUF_DRAW_PARENT draw without the menu under them. The members are placeholders by offset until the code shows
-// them; the sizes are the original's (the constructors' `new`).
+// MENUF_DRAW_PARENT draw without the menu under them. The sizes are the original's (the constructors' `new`); the
+// members nothing reads are placeholders by offset.
 
 // The racing's main menu, "racing", 0x30 bytes: ExecuteRacingMenu runs it
 // VTABLE: GAME 0x625264
@@ -171,7 +172,7 @@ public:
 
     uint car;                           // 0x30, the car (its descriptor); the chosen variant goes into it
     uint *chosen;                       // 0x34, where the chosen car's descriptor goes (the car models' menu's car)
-    uint unknown_38;                    // 0x38, not set by the constructor
+    uint unknown_38;                    // 0x38, the last dword: not set by the constructor, nothing reads it
 };
 
 // The opponents' choice, "selectopponents", 0x80 bytes
@@ -190,7 +191,7 @@ public:
     virtual int OnClick(uint id);
 
     uint cars[10];                      // 0x30, each slot's car (a descriptor), 0 for an empty one
-    uchar unknown_58[0x28];             // 0x58
+    uchar unknown_58[0x28];             // 0x58, ten dwords after cars to the class's end, nothing reads them
 };
 
 // The single race's second page, "singleracesecond", 0x34 bytes
@@ -229,9 +230,9 @@ public:
     virtual int OnClick(uint id);
     virtual int OnTick(uint time);
 
-    int unknown_30;                     // 0x30
-    int unknown_34;                     // 0x34
-    uchar unknown_38[0x84];             // 0x38
+    int unknown_30;                     // 0x30, 0 from the constructor, nothing reads it
+    int unknown_34;                     // 0x34, 200 from the constructor, nothing reads it
+    uchar unknown_38[0x84];             // 0x38, PS2's text buffer, unused
     // 0xbc, the time OnTick counts up to a second: the menu then makes its components again (PS2's text buffer here
     // isn't used; the name is a guess)
     uint refresh_time;
@@ -355,9 +356,9 @@ public:
     virtual int OnClick(uint id);
     virtual int OnTick(uint time);
 
-    int unknown_30;                     // 0x30
-    int unknown_34;                     // 0x34
-    uchar unknown_38[0x84];             // 0x38
+    int unknown_30;                     // 0x30, 0 from the constructor, nothing reads it
+    int unknown_34;                     // 0x34, 200 from the constructor, nothing reads it
+    uchar unknown_38[0x84];             // 0x38, PS2's text buffer, unused
     // 0xbc, the time in milliseconds to the next MenuExchange, 500 from OnCreate (the name is ours): the tick
     // counts it down and makes the menu again, which shows the standings of the racers still driving
     uint exchange_timer;

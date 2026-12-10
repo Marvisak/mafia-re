@@ -9,9 +9,27 @@
 class C_chunk;
 struct S_car_node;
 
+// How many roads a crossing has, lanes a road has and neighbours a node has (the names are ours)
+#define ROAD_CROSSING_CONNS 4
+#define ROAD_LANES 4
+#define ROAD_NODE_CONNS 2
+
 // The cars' road network (PS2 C_roads, road_web.cpp), 0x24 bytes: the crossings, and the nodes along the roads between
 // them. PS2 keeps both in arrays of its own compact types (S_road_crossing, S_road_node) and converts them from and to
 // the file's, which are the PC's (its S_road_crossing_1, 0xec bytes, and S_road_node_1, 0x18 bytes).
+
+// S_road_lanes::S_lane::type (the names are ours, by road.bin: of 3 missions' roads the lanes of type 1 are 4 m wide
+// and only lane[0], those of type 2 are lane[0..2] of 4 m, those of type 3 lane[1..3] of mostly 2 m)
+// No lane: DestroyAllOffPaths drops a road whose four lanes have none, the lane lists skip it
+#define LANE_NONE 0
+// The traffic never drives it (its lane lists take 2 and 3); the chases use it where a road has no 2 or 3, the road
+// blocks fill 1 and 2
+#define LANE_INNER 1
+// The traffic's lane: cars start only on a road with some, and the lane choice is limited to them
+#define LANE_TRAFFIC 2
+// The narrow outer strip (the name is a guess): the traffic and the chases drive it, a car never starts on it but
+// changes into it
+#define LANE_SIDE 3
 
 // The road from a crossing through one of its connections (the name is ours), 0x34 bytes: the chases' path nodes point
 // at their road's (S_car_node::lanes)
@@ -22,21 +40,21 @@ struct S_road_lanes
     // 0x8, the angle round the crossing from the road before to this one (RecompileDistances orders the roads by it;
     // the name is ours)
     float angle;
-    bool unknown_c;                     // 0xc, which the chases' path nodes take (S_car_node::unknown_54)
-    uchar unknown_d;                    // 0xd
+    // 0xc, set on about half the roads (in a 3-road crossing mostly two, the through road): C_trf_c's yield test at a T
+    // crossing compares the roads' flags, the chases' path nodes copy it (S_car_node::priority; the name is a guess)
+    bool priority;
     // 0xe, how many traffic cars the road takes before PrepareNextDir counts it full, and 0x10 how many drive it (the
     // names are ours)
     ushort capacity;
     ushort count;
-    uchar unknown_12[2];                // 0x12
-    // 0x14, the lanes, from the road's middle out: a type (0 none: DestroyAllOffPaths drops a road without any; the
-    // chases drive on 2 and 3, else on 1) and a width
+    // 0x14, the lanes, from the road's middle out: a type (LANE_*: DestroyAllOffPaths drops a road without any) and a
+    // width
     struct S_lane
     {
         uchar count[2];                 // 0x0, how many of the traffic's locks hold the lane (the name is ours)
-        uchar type;                     // 0x2
+        uchar type;                     // 0x2, LANE_*
         float width;                    // 0x4
-    } lane[4];
+    } lane[ROAD_LANES];
 };
 
 // A crossing (PS2 S_road_crossing, the file's S_road_crossing_1), 0xec bytes, the size SaveData counts them by
@@ -52,8 +70,8 @@ struct S_road_crossing
     // 0x14, the crossing's connections, the first index of the road through each: a node with NEARNODE_FLAG, or the
     // crossing at its other end for a road without nodes, as C_roads::GetPos takes them, unused ones none of those
     // (the name is ours)
-    ushort conns[4];
-    S_road_lanes lanes[4];              // 0x1c, the road through each connection (the name is ours)
+    ushort conns[ROAD_CROSSING_CONNS];
+    S_road_lanes lanes[ROAD_CROSSING_CONNS];              // 0x1c, the road through each connection (the name is ours)
 };
 
 // A node along a road (PS2 S_road_node, the file's S_road_node_1), 0x18 bytes, kept sorted by x (SortNodesByX):
@@ -64,7 +82,7 @@ struct S_road_node
     float speed;                        // 0xc, as the crossing's (S_road_crossing::speed; the name is ours)
     // 0x10, its neighbours along the road as indices for C_roads::GetPos, a crossing's or with NEARNODE_FLAG a node's,
     // none at a dead end: an array, which MergeData, SortNodesByX and FindPath index (the name is ours)
-    ushort conns[2];
+    ushort conns[ROAD_NODE_CONNS];
     // 0x14, the crossings at the road's two ends, as RecompileDistances walks it (the crossing it starts from, the one
     // it reaches), of which C_sledovacka::Init takes the nearer one (the names are ours)
     ushort cross0;

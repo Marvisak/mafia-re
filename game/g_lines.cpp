@@ -17,7 +17,8 @@ static uint num_lines;
 // GLOBAL: GAME 0x637f90
 static LVERTEX *line_end = line_verts;
 
-// The ends' texture coordinates stay as they are. VC6 copies the line_end++ after the if/else into each branch.
+// The ends' texture coordinates stay as they are. The position is copied as an S_vector and the color is an if/else:
+// member stores and a ?: differ from the original's code.
 // FUNCTION: GAME 0x5d6e50
 void AddLine(const S_vector &from, const S_vector &to, uint color, uint color_to)
 {

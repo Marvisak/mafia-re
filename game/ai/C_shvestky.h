@@ -37,7 +37,7 @@ struct g_collision_header;
 #define SHVF2_CRASH 0x38
 // The records' states, S_shvestky::state, JakPicusNaTomJest's (the names are ours, after the police's calls for them)
 #define SHVSTATE_NONE 0
-#define SHVSTATE_1 1
+#define SHVSTATE_FINE 1
 #define SHVSTATE_ARREST 2               // the police told to arrest him (PanoveZmenaZatkneteHoZmrda)
 #define SHVSTATE_KILL 3                 // to kill him (PanoveZmenaZabijteHoZmrda)
 // Why a record's state went up, S_shvestky::reason (the names are ours, after the flags that give them)
@@ -80,13 +80,13 @@ public:
         // 0x24, SHVF_RED_LIGHT's and SHVF_SIGNAL_MARK's: 4000 more for each red light (at most 10000) and each destroyed
         // sign (DestroySignalMark's, at most 20000)
         int signal_time;
-        // 0x28, PocetPrestupku's (Czech, "the number of offenses"): 3 make SHVSTATE_1 an arrest
+        // 0x28, PocetPrestupku's (Czech, "the number of offenses"): 3 make SHVSTATE_FINE an arrest
         int offenses;
-        // 0x2c, SerSeMuDoCesty's (Czech, rudely, "get in his way"): the police action's at SHVSTATE_KILL once alerted;
+        // 0x2c, SerSeMuDoCesty's (Czech, rude): the police action's at SHVSTATE_KILL once alerted;
         // Tick's road blocks come up only for it
         bool block_way;
-        uchar unknown_2d[7];            // 0x2d
-        S_vector2 pos;                  // 0x34, the car's last position on the ground (x and z), TestOverRed's
+        uint unknown_30;                // 0x30, the 4 bytes before pos: nothing reads or sets them
+        S_vector2 pos;                 // 0x34, the car's last position on the ground (x and z), TestOverRed's
         ushort state;                   // 0x3c, SHVSTATE_*
         ushort new_state;               // 0x3e, what CreateShvestkyTest makes state, cleared after
         // 0x40 and 0x4c: the humans the car hit (CarCollision's, below SHVSTATE_KILL) within 5000 ms of the first, which
@@ -98,7 +98,7 @@ public:
         int wanted_time_start;          // 0x48, wanted_time's start
         int hits;                       // 0x4c
         // 0x50, NabonzovalJsemHo's (Czech, "I snitched on him") with its message "All Cops have been alerted!", and
-        // ForceArrest's: ChceHoOpichatKazdyPoldaNaOkresku returns it ("every cop in the district wants him")
+        // ForceArrest's: ChceHoOpichatKazdyPoldaNaOkresku (Czech, rude) returns it
         bool alerted;
         bool nevi;                      // 0x51, NeviDoKterePiceVlezl's
         // 0x54 and 0x58, ZalozSpisATahniDoRiti_Haleluja's (Czech, rudely, "open a file and get lost, hallelujah"), the
@@ -155,28 +155,31 @@ public:
     // The names are ours
     bool active;                        // 0x0, SetActive's; PM_SHOWSYMBOL and its group do nothing while it is set
     S_timer records_timer;              // 0x4, Tick's period of the records
-    // Two speeds, POLICEMANAGER_SETSPEED's (km/h made m/s): faster than the first is SHVF_SPEEDING (SHVSTATE_1),
+    // Two speeds, POLICEMANAGER_SETSPEED's (km/h made m/s): faster than the first is SHVF_SPEEDING (SHVSTATE_FINE),
     // faster than the second while speeding SHVSTATE_ARREST
     float speed_limit;                  // 0xc, 17 from GameInit (PS2's 27)
     float speed_limit_arrest;           // 0x10, 28 from GameInit (PS2's 1000)
     S_timer do_rici_timer;              // 0x14, Tick runs TickDoRiciActors at each of its periods
     S_timer red_light_timer;            // 0x1c, Tick runs TestOverRed at each of its periods
-    S_timer unknown_24;                 // 0x24
-    int unknown_2c;                     // 0x2c
-    int unknown_30;                     // 0x30
+    S_timer unknown_24;                 // 0x24, GameInit resets it to 4013 and nothing ticks it
+    int unknown_2c;                     // 0x2c, GameInit's 0 only
+    int unknown_30;                     // 0x30, GameInit's 0 only
     // 0x34, the text of the failure's menu Tick runs with the player in the cooler: SetActive's, POLICEMANAGER_ON's
     // (980000 by default, "You've been arrested")
     uint arrest_text;
-    bool unknown_38;                    // 0x38
+    // 0x38, the police action's ARREST_PLACE sets it (fine or arrest of the player, with VseckyUbozakyStopni and
+    // LockControls), the scene's end and SetActive clear it; while set the player's offense counts and his lost record
+    // (nevi) isn't skipped (the name is a guess)
+    bool arresting_player;
     // 0x39, SetActive's, POLICEMANAGER_ON's second value: the road blocks get the Fords, Tudors and a Cadillac, not
     // mostly the old police cars (the name is a guess)
     bool modern_cars;
 
-    // The AI's jobs set it (the name is ours)
+    // The AI's jobs set it (the name is ours and a guess)
     // FUNCTION: GAME 0x51ad80
-    void SetUnknown38(bool value)
+    void SetArrestingPlayer(bool value)
     {
-        unknown_38 = value;
+        arresting_player = value;
     }
     std::vector<S_shvestky *> records;  // 0x3c (PS2 0x40)
     std::vector<S_road_block_car> road_block_cars;  // 0x4c
@@ -200,13 +203,15 @@ public:
     // cars' drivers who run a red light.
     inline void CreateShvestkyTest();
     inline void TestOverRed();
-    // PS2 name (Czech, rudely, roughly "tick the actors gone to hell", "do riti"; the parameter's name is ours): those
+    // PS2 name (Czech, rude: "do riti"; the parameter's name is ours): those
     // of do_rici_actors that went far enough from the camera, or all of them, taken out of it and out of the game
     void TickDoRiciActors(bool all);
-    // PS2 names, which Tick calls (the parameters' names are ours): Czech, roughly "he smoked me well, he can go home"
-    // (the human let go) and "Vasek went boozing to the party"
+    // PS2 names, which Tick calls (the parameters' names are ours): Czech slang, the human let go
+    // (DobreMiPokuril_MuzeJitDom), and "Vasek went boozing to the party"
     void DobreMiPokuril_MuzeJitDom(C_human *human, bool count_offense);
-    void VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, float range, bool unknown, bool unknown2);
+    // skip_lost: a record whose nevi is set returns at once; joined: SHVTEXT_COP_JOINED instead of the reason's
+    // text, and MamProVasAkciHosi's known is its negation (the names are guesses)
+    void VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, float range, bool skip_lost, bool joined);
     // A road block of the game's set up for the human (PC only, the name is ours), which Tick calls once a police car
     // comes near it
     void CreateRoadBlock(int index, C_human *human);
@@ -250,7 +255,7 @@ public:
     void HumanBoxing(C_human *human);
     // What the police know of a human (PS2 names), the GET_PM_ commands': its status bits, its record's state, the
     // times of its crash and of its fire, the number of people angry at it ("pocet nasranych") and of those alive
-    // ("zivych"); JakPicusNaTomJest is Czech, rudely, for "how is the guy doing", 0 without a record
+    // ("zivych"); JakPicusNaTomJest is Czech, rude, for the state, 0 without a record
     uint GetHumanStatus(C_human *human);
     int JakPicusNaTomJest(C_human *human);
     // The human's offences (PS2 name; Czech, "the number of offences")
@@ -259,16 +264,18 @@ public:
     uint GetFireTime(C_human *human);
     int PocetNasranych(C_human *human);
     int PocetNasranychZivych(C_human *human);
-    // A flag of the human's record, while unknown_38 is clear (PS2 name, Czech, roughly "doesn't know which cop he ran
-    // into")
+    // A flag of the human's record, while arresting_player is clear (PS2 name, Czech, rude)
+    // (the record's nevi: the police don't know where he is)
     bool NeviDoKterePiceVlezl(C_human *human);
-    // PS2 names, the police's actions': whether every cop in the district wants the human (his record's alerted), and
+    // PS2 names, the police's actions' (Czech, rude): whether the human's record is alerted, and
     // the police action at SHVSTATE_KILL in his way (S_shvestky::block_way)
     bool ChceHoOpichatKazdyPoldaNaOkresku(C_human *human);
     void SerSeMuDoCesty(C_human *human);
     // The road blocks' actors, taken from their free ones and set up at the position (PS2's CreateCar; CreateIris and
     // CreateEnemy are PC only, the names are ours; the parameters' names are ours)
-    C_car *CreateCar(S_vector &pos, S_vector &dir, bool unknown);
+    // (big is unused on both builds, GetTempCar(false) either way: most likely meant for GetTempCar's big; the name is a
+    // guess)
+    C_car *CreateCar(S_vector &pos, S_vector &dir, bool big);
     C_irenka *CreateIris(S_vector &pos, S_vector &dir);
     C_entity *CreateEnemy(S_vector &pos, S_vector &dir);
     // The road blocks' free actors (PS2 names; GetTempIris is PC only, the name is ours): a free car taken, the number
@@ -281,7 +288,7 @@ public:
     bool FreeTempEnemy(C_entity *enemy);
     // The actor angry at the human (the name is ours, after S_shvestky's), which CreateRoadBlock calls
     void AddNasrany(C_human *human, C_actor *act);
-    // PS2 name (Czech, roughly "I'll let him smoke some more"): the police's notice board's; the human's state raised
+    // PS2 name (Czech slang): the police's notice board's; the human's state raised
     // to SHVSTATE_ARREST, or SHVSTATE_KILL, while anybody is angry at him (the parameter's name is ours)
     void DamMuPokuritJesteVice(C_human *human, bool kill);
     // PS2 names: the police actions' end (S_shvestky::known_car, known_on_foot; the parameters' names are ours), and
@@ -299,7 +306,7 @@ public:
     // policeman freed (PS2's FreeTempCar, FreeTempEnemy and FreeTempIris by its type): false for any other actor
     void GlobalDelNasrany(C_actor *act);
     bool FreeMyTempActor(C_actor *act);
-    // The road blocks' free car of the model name, taken (PS2 name, Czech, roughly "have you a free can"; the
+    // The road blocks' free car of the model name, taken (PS2 name, Czech slang; the
     // traffic's ChodDoRici calls it): NULL for none
     C_car *MasVolnouPlecku(const char *name);
     // A road block's car freed (PS2 name): false for a car not of the police's, the traffic's GameDone asks it

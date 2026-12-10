@@ -21,6 +21,14 @@
 // The sound of a steamship's horn, which it blows calling for a bridge (C_sound_table::ConstructSound's id; the name is
 // a guess)
 #define SOUND_PARNIK_HORN 0x146
+// The sounds a bridge's leaves and signal play, which the constructor gives the members of the same names (the names
+// are ours)
+#define SOUND_BRIDGE_RAISE 0x71
+#define SOUND_BRIDGE_UP 0x72
+#define SOUND_BRIDGE_LOWER 0x73
+#define SOUND_BRIDGE_DOWN 0x74
+#define SOUND_BRIDGE_START 0xb6
+#define SOUND_BRIDGE_SIGNAL 0xb5
 
 // The steamships' routes (PS2 name, Czech "nodes"), tables\parnik.def's, and the length of each stretch plus one
 // (PS2 name), which GameInit computes. PS2 defines the globals in this order: the original's .bss has them in the
@@ -58,12 +66,12 @@ C_bridge::C_bridge()
     raise_time = 30000;
     up_time = 10000;
     lower_time = 20000;
-    sound_raise = 0x71;
-    sound_up = 0x72;
-    sound_lower = 0x73;
-    sound_down = 0x74;
-    sound_start = 0xb6;
-    sound_signal = 0xb5;
+    sound_raise = SOUND_BRIDGE_RAISE;
+    sound_up = SOUND_BRIDGE_UP;
+    sound_lower = SOUND_BRIDGE_LOWER;
+    sound_down = SOUND_BRIDGE_DOWN;
+    sound_start = SOUND_BRIDGE_START;
+    sound_signal = SOUND_BRIDGE_SIGNAL;
     other_frame = NULL;
     sound = NULL;
     phase = 7;
@@ -98,7 +106,7 @@ bool C_bridge::Init(I3D_frame *frm)
     if (index)
     {
         for (int i = 0; i < PARNIKS; i++)
-            parnik[i].route = 0xffff;
+            parnik[i].route = PARNIK_NO_ROUTE;
         // the first two only
         memset(mostObsazen, 0, 2 * sizeof(int));
         memset(bridgeIsUp, 0, sizeof(bridgeIsUp));
@@ -355,7 +363,7 @@ void C_bridge::Update(uint time)
                 if (i)
                     parnik[i].route = rnd(2) + 2;
                 else
-                    parnik[0].route = rnd(2);
+                    parnik[i].route = rnd(2);
                 parnik[i].speed = 5.0f;
                 speed = 5.0f;
             }
@@ -491,8 +499,7 @@ void C_bridge::Update(uint time)
         parnik[i].speed = speed;
         // The cubic Hermite curve of the stretch from node to the next (the nodes' directions scaled by its length),
         // at pos and a hundredth on; the ship's direction is the difference, its middle is 30 behind the point
-        int a = route * PARNIK_NODES + node;
-        float len = uzlyDist[0][a];
+        float len = uzlyDist[route][node];
         float t = pos;
         float t2 = t * t;
         float t3 = t2 * t;
@@ -500,8 +507,8 @@ void C_bridge::Update(uint time)
         float h2 = -2.0f * t3 + 3.0f * t2;
         float h3 = t3 - 2.0f * t2 + t;
         float h4 = t3 - t2;
-        S_vector pt = uzly[0][a].pos * h1 + uzly[0][a + 1].pos * h2 +
-            uzly[0][a].dir * len * h3 + uzly[0][a + 1].dir * len * h4;
+        S_vector pt = uzly[route][node].pos * h1 + uzly[route][node + 1].pos * h2 +
+            uzly[route][node].dir * len * h3 + uzly[route][node + 1].dir * len * h4;
         t += .01f;
         t2 = t * t;
         t3 = t2 * t;
@@ -509,8 +516,8 @@ void C_bridge::Update(uint time)
         h2 = -2.0f * t3 + 3.0f * t2;
         h3 = t3 - 2.0f * t2 + t;
         h4 = t3 - t2;
-        S_vector pt2 = uzly[0][a].pos * h1 + uzly[0][a + 1].pos * h2 +
-            uzly[0][a].dir * len * h3 + uzly[0][a + 1].dir * len * h4;
+        S_vector pt2 = uzly[route][node].pos * h1 + uzly[route][node + 1].pos * h2 +
+            uzly[route][node].dir * len * h3 + uzly[route][node + 1].dir * len * h4;
         S_vector dir;
         dir = pt2 - pt;
         dir.Normalize();
@@ -577,7 +584,7 @@ void C_bridge::GameInit()
             col.matrix = ((g_volume_obb *)*it)->matrix * leaf_inv;
             break;
         }
-        col.vol->flags |= COLLHF_UNKNOWN_10000;
+        col.vol->flags |= COLLHF_MOVING;
         colls.push_back(col);
     }
     leaf_matrix = other_frame->GetMatrix();
@@ -598,7 +605,7 @@ void C_bridge::GameInit()
             col.matrix = ((g_volume_obb *)*it)->matrix * leaf_inv;
             break;
         }
-        col.vol->flags |= COLLHF_UNKNOWN_10000;
+        col.vol->flags |= COLLHF_MOVING;
         other_colls.push_back(col);
     }
     sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
@@ -658,12 +665,12 @@ void C_bridge::GameInit()
     if (over)
     {
         nadparnik_coll = new tDynamicCollObject;
-        nadparnik_coll->flags = DYNCOLLF_UNKNOWN_200000;
+        nadparnik_coll->flags = DYNCOLLF_TRACK;     // borrowed from the tracks: the AI's strafe lines skip the box
         nadparnik_coll->owner = this;
         nadparnik_coll->frame = over;
         nadparnik_coll->matrix = &nadparnik_matrix;
         nadparnik_coll->inv_matrix = &nadparnik_inv_matrix;
-        nadparnik_coll->type = DYNCOLL_UNKNOWN_40;
+        nadparnik_coll->type = DYNCOLL_OBB;
         (S_vector &)nadparnik_coll->bsphere = over->GetPos();
         nadparnik_coll->bbox = over->bbox;
         ((I3D_bsphere &)nadparnik_coll->bsphere).radius =
@@ -704,13 +711,13 @@ void C_bridge::GameInit()
         }
         for (j = 0; j < PARNIKS; j++)
         {
-            parnik[j].node = rnd(6);
+            parnik[j].node = rnd(PARNIK_NODES - 1);
             parnik[j].last_node = 0;
             parnik[j].pos = 0.0f;
             if (j)
                 parnik[j].route = 2;
             else
-                parnik[0].route = 0;
+                parnik[j].route = 0;
             parnik[j].speed = 5.0f;
             I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             parnik[j].model = model;
@@ -843,10 +850,10 @@ void C_bridge::ShutDown(bool shut)
 bool C_bridge::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
     I3D_frame *frm)
 {
-    if (act && act->type == ACTOR_PLAYER)
+    if (act && act->GetType() == ACTOR_PLAYER)
     {
         ((C_human *)act)->properties[HUMAN_PROPERTY_ENERGY] = 0.0f;
-        act->Hit(HIT_LANDING, v2, v1, -v2, 1.0f, NULL, 5, NULL);
+        act->Hit(HIT_LANDING, v2, v1, -v2, 1.0f, NULL, HIT_PART_BODY, NULL);
     }
     return false;
 }

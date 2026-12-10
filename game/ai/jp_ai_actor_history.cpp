@@ -39,7 +39,7 @@ void ai_character_log::NewContact(C_actor *act, uint relation)
     ohrozeni = 0.0f;
     anger = 0.0f;
     fear = 0.0f;
-    tick_time = act_mission->game->game_time;
+    tick_time = act_mission->GetGame()->GetGameTime();
 }
 
 // FUNCTION: GAME 0x4f6ac0
@@ -56,19 +56,19 @@ void ai_logs::Init(void *owner)
 // FUNCTION: GAME 0x4f6b10
 void ai_logs::Tick()
 {
-    uint time = act_mission->game->game_time;
+    uint time = act_mission->GetGame()->GetGameTime();
     for (int i = logs.size() - 1; i >= 0; i--)
     {
-        if (!logs[i].character->alive) {
+        if (!logs[i].character->GetAlive()) {
             if (logs[i].encounters == VISLOG_NONE) {
                 if (time - logs[i].contact_time > 20000)
-                    logs.erase(&logs[i]);
+                    logs.erase(logs.begin() + i);
             } else if (logs[i].contact_time > 0) {
                 logs[i].encounters = VISLOG_NONE;
                 logs[i].ohrozeni = 0.0f;
                 logs[i].contact_time = time;
             } else
-                logs.erase(&logs[i]);
+                logs.erase(logs.begin() + i);
             continue;
         }
         uint dt = time - logs[i].contact_time;
@@ -91,9 +91,9 @@ void ai_logs::Tick()
             ai_sensors *sensors = &owner->sensors;
             if (sensors->isVisible(logs[i].character)) {
                 logs[i].seen_time = time;
-                if (!act->car && act->inventory.HaveSomeWeapon(true, ITEMF_WEAPON))
+                if (!act->GetCar() && act->inventory.HaveSomeWeapon(true, ITEMF_WEAPON))
                     logs[i].armed_time = time;
-                if (act->car && act->inventory.HaveSomeWeapon(true, ITEMF_WEAPON) && act->aimed)
+                if (act->GetCar() && act->inventory.HaveSomeWeapon(true, ITEMF_WEAPON) && act->aimed)
                     logs[i].armed_time = time;
                 if (time - act->last_fire_time < 250 && time > 250)
                     logs[i].shot_time = time;
@@ -136,124 +136,124 @@ void ai_logs::Event(C_actor *act, uint id, void *data)
         // Only the player's kind and an entity's are set: for another actor the original reads whatever its register
         // holds, the actor's pointer (PS2 starts from 666 and leaves such an actor out)
         uint kind;
-        if (act->type == ACTOR_PLAYER)
-            kind = 0;
-        if (act->type == ACTOR_ENTITY)
-            kind = ((C_entity *)act)->unknown_f4c;
+        if (act->GetType() == ACTOR_PLAYER)
+            kind = ENTITY_FACTION_FRIEND;
+        if (act->GetType() == ACTOR_ENTITY)
+            kind = ((C_entity *)act)->GetFaction();
         uint relation;
-        switch (owner->unknown_f4c) {
-        case 3:
+        switch (owner->GetFaction()) {
+        case ENTITY_FACTION_3:
             switch (kind) {
-            case 2:
+            case ENTITY_FACTION_POLICE:
                 relation = LOGREL_FRIEND;
                 break;
-            case 3:
+            case ENTITY_FACTION_3:
                 relation = LOGREL_FRIEND;
                 break;
             default:
-                relation = LOGREL_UNKNOWN_3;
+                relation = LOGREL_NEUTRAL;
                 break;
             }
             break;
-        case 0:
+        case ENTITY_FACTION_FRIEND:
             switch (kind) {
-            case 0:
+            case ENTITY_FACTION_FRIEND:
                 relation = LOGREL_FRIEND;
                 break;
-            case 1:
+            case ENTITY_FACTION_DEFAULT:
                 relation = LOGREL_FRIEND;
                 break;
-            case 4:
+            case ENTITY_FACTION_MAFIOSO:
                 relation = LOGREL_ENEMY;
                 break;
-            case 5:
-                relation = LOGREL_UNKNOWN_2;
+            case ENTITY_FACTION_5:
+                relation = LOGREL_SUSPECT;
                 break;
-            case 6:
-                relation = LOGREL_UNKNOWN_2;
+            case ENTITY_FACTION_ARMED_DRIVER:
+                relation = LOGREL_SUSPECT;
                 break;
             default:
-                relation = LOGREL_UNKNOWN_3;
+                relation = LOGREL_NEUTRAL;
                 break;
             }
             break;
-        case 2:
-            relation = LOGREL_UNKNOWN_2;
+        case ENTITY_FACTION_POLICE:
+            relation = LOGREL_SUSPECT;
             break;
-        case 4:
+        case ENTITY_FACTION_MAFIOSO:
             switch (kind) {
-            case 0:
+            case ENTITY_FACTION_FRIEND:
                 relation = LOGREL_ENEMY;
                 break;
-            case 2:
-                relation = LOGREL_UNKNOWN_2;
+            case ENTITY_FACTION_POLICE:
+                relation = LOGREL_SUSPECT;
                 break;
-            case 4:
+            case ENTITY_FACTION_MAFIOSO:
                 relation = LOGREL_FRIEND;
                 break;
-            case 5:
+            case ENTITY_FACTION_5:
                 relation = LOGREL_ENEMY;
                 break;
-            case 6:
-                relation = LOGREL_UNKNOWN_2;
+            case ENTITY_FACTION_ARMED_DRIVER:
+                relation = LOGREL_SUSPECT;
                 break;
             default:
-                relation = LOGREL_UNKNOWN_3;
+                relation = LOGREL_NEUTRAL;
                 break;
             }
             break;
-        case 5:
+        case ENTITY_FACTION_5:
             switch (kind) {
-            case 0:
-                relation = LOGREL_UNKNOWN_3;
+            case ENTITY_FACTION_FRIEND:
+                relation = LOGREL_NEUTRAL;
                 break;
-            case 1:
-                relation = LOGREL_UNKNOWN_3;
+            case ENTITY_FACTION_DEFAULT:
+                relation = LOGREL_NEUTRAL;
                 break;
-            case 2:
-                relation = LOGREL_UNKNOWN_2;
+            case ENTITY_FACTION_POLICE:
+                relation = LOGREL_SUSPECT;
                 break;
-            case 3:
-                relation = LOGREL_UNKNOWN_3;
+            case ENTITY_FACTION_3:
+                relation = LOGREL_NEUTRAL;
                 break;
-            case 4:
+            case ENTITY_FACTION_MAFIOSO:
                 relation = LOGREL_ENEMY;
                 break;
-            case 5:
+            case ENTITY_FACTION_5:
                 relation = LOGREL_FRIEND;
                 break;
-            case 6:
-                relation = LOGREL_UNKNOWN_2;
+            case ENTITY_FACTION_ARMED_DRIVER:
+                relation = LOGREL_SUSPECT;
                 break;
             default:
-                relation = LOGREL_UNKNOWN_3;
+                relation = LOGREL_NEUTRAL;
                 break;
             }
             break;
-        case 6:
+        case ENTITY_FACTION_ARMED_DRIVER:
             switch (kind) {
-            case 0:
-                relation = LOGREL_UNKNOWN_2;
+            case ENTITY_FACTION_FRIEND:
+                relation = LOGREL_SUSPECT;
                 break;
-            case 2:
-                relation = LOGREL_UNKNOWN_2;
+            case ENTITY_FACTION_POLICE:
+                relation = LOGREL_SUSPECT;
                 break;
-            case 4:
-                relation = LOGREL_UNKNOWN_2;
+            case ENTITY_FACTION_MAFIOSO:
+                relation = LOGREL_SUSPECT;
                 break;
-            case 5:
-                relation = LOGREL_UNKNOWN_2;
+            case ENTITY_FACTION_5:
+                relation = LOGREL_SUSPECT;
                 break;
-            case 6:
+            case ENTITY_FACTION_ARMED_DRIVER:
                 relation = LOGREL_FRIEND;
                 break;
             default:
-                relation = LOGREL_UNKNOWN_3;
+                relation = LOGREL_NEUTRAL;
                 break;
             }
             break;
         default:
-            relation = LOGREL_UNKNOWN_3;
+            relation = LOGREL_NEUTRAL;
             break;
         }
         ai_character_log log;
@@ -262,7 +262,7 @@ void ai_logs::Event(C_actor *act, uint id, void *data)
         i = logs.size() - 1;
     }
 found:
-    logs[i].event_time = act_mission->game->game_time;
+    logs[i].event_time = act_mission->GetGame()->GetGameTime();
     switch (id) {
     case ENTITY_EVENT_ATTACKED:
         logs[i].EventHit((ai_event_hit *)data);
@@ -288,10 +288,10 @@ found:
         logs[i].EventSoundCon();
         break;
     case ENTITY_EVENT_AVOID:
-        if (act->type == ACTOR_DOG)
+        if (act->GetType() == ACTOR_DOG)
             logs[i].provocation += 500.0f;
         if (logs[i].relation) {
-            if (act->type == ACTOR_PLAYER && owner->unknown_f4c == 3)
+            if (act->GetType() == ACTOR_PLAYER && owner->GetFaction() == ENTITY_FACTION_3)
                 return;
             logs[i].provocation += 5.0f;
         }
@@ -332,7 +332,7 @@ float ai_logs::GetAimingWeight(ai_character_log *log)
 {
     if (!log->armed_time)
         return 0.0f;
-    float weight = 1.25f - (act_mission->game->game_time - log->armed_time) * (1.0f / 5000.0f);
+    float weight = 1.25f - (act_mission->GetGame()->GetGameTime() - log->armed_time) * (1.0f / 5000.0f);
     if (weight < 0.0f)
         weight = 0.0f;
     return weight;
@@ -343,7 +343,7 @@ float ai_logs::GetShootingWeight(ai_character_log *log)
 {
     if (!log->shot_time)
         return 0.0f;
-    float weight = 1.25f - (act_mission->game->game_time - log->shot_time) * (1.0f / 20000.0f);
+    float weight = 1.25f - (act_mission->GetGame()->GetGameTime() - log->shot_time) * (1.0f / 20000.0f);
     if (weight < 0.0f)
         weight = 0.0f;
     return weight;
@@ -395,13 +395,13 @@ void ai_logs::ComputeAttitude(ai_character_log *log)
 void ai_character_log::EventHit(ai_event_hit *hit)
 {
     if (!contact_time) {
-        contact_time = act_mission->game->game_time;
-        contact_end = act_mission->game->game_time + 30000;
+        contact_time = act_mission->GetGame()->GetGameTime();
+        contact_end = act_mission->GetGame()->GetGameTime() + 30000;
         encounters++;
         damage_taken = hit->damage;
         damage_dealt = 0.0f;
     } else {
-        contact_end = act_mission->game->game_time + 30000;
+        contact_end = act_mission->GetGame()->GetGameTime() + 30000;
         damage_taken += hit->damage;
     }
     switch (relation) {
@@ -409,10 +409,10 @@ void ai_character_log::EventHit(ai_event_hit *hit)
         if (hostility > 1.25f)
             relation = LOGREL_ENEMY;
         else if (hostility > 1.125f)
-            relation = LOGREL_UNKNOWN_2;
+            relation = LOGREL_SUSPECT;
         break;
-    case LOGREL_UNKNOWN_2:
-    case LOGREL_UNKNOWN_3:
+    case LOGREL_SUSPECT:
+    case LOGREL_NEUTRAL:
         relation = LOGREL_ENEMY;
         break;
     }
@@ -423,13 +423,13 @@ void ai_character_log::EventHit(ai_event_hit *hit)
 void ai_character_log::EventEnemyHit(ai_event_hit *hit)
 {
     if (!contact_time) {
-        contact_time = act_mission->game->game_time;
-        contact_end = act_mission->game->game_time + 30000;
+        contact_time = act_mission->GetGame()->GetGameTime();
+        contact_end = act_mission->GetGame()->GetGameTime() + 30000;
         encounters++;
         damage_taken = 0.0f;
         damage_dealt = hit->damage;
     } else {
-        contact_end = act_mission->game->game_time + 30000;
+        contact_end = act_mission->GetGame()->GetGameTime() + 30000;
         damage_dealt += hit->damage;
     }
 }
@@ -439,19 +439,19 @@ void ai_character_log::EventEnemyHit(ai_event_hit *hit)
 void ai_character_log::EventFriendHit(float *damage)
 {
     if (!contact_time) {
-        contact_time = act_mission->game->game_time;
-        contact_end = act_mission->game->game_time + 30000;
+        contact_time = act_mission->GetGame()->GetGameTime();
+        contact_end = act_mission->GetGame()->GetGameTime() + 30000;
         encounters++;
         damage_taken = 0.0f;
         damage_dealt = 0.0f;
         provocation = *damage;
     } else {
-        contact_end = act_mission->game->game_time + 30000;
+        contact_end = act_mission->GetGame()->GetGameTime() + 30000;
         provocation += *damage;
     }
     switch (relation) {
-    case LOGREL_UNKNOWN_2:
-    case LOGREL_UNKNOWN_3:
+    case LOGREL_SUSPECT:
+    case LOGREL_NEUTRAL:
         relation = LOGREL_ENEMY;
         break;
     }
@@ -462,7 +462,7 @@ void ai_character_log::EventFriendHit(float *damage)
 // FUNCTION: GAME 0x4f76b0
 void ai_character_log::EventVisualCon(bool see)
 {
-    uint time = act_mission->game->game_time;
+    uint time = act_mission->GetGame()->GetGameTime();
     switch (see) {
     case true:
         if (contact_time > 0)
@@ -489,7 +489,7 @@ void ai_character_log::EventVisualCon(bool see)
 // FUNCTION: GAME 0x4f7730
 void ai_character_log::EventSoundCon()
 {
-    uint time = act_mission->game->game_time;
+    uint time = act_mission->GetGame()->GetGameTime();
     if (contact_time > 0) {
         if (time + 10000 > contact_end)
             contact_end = time + 10000;
@@ -603,7 +603,7 @@ void ai_logs::Destroy(C_actor *act)
     for (int i = logs.size() - 1; i >= 0; i--)
     {
         if (logs[i].character == act) {
-            logs.erase(&logs[i]);
+            logs.erase(logs.begin() + i);
             return;
         }
     }
@@ -616,7 +616,7 @@ void ai_logs::Destroy(C_actor *act)
 void ai_logs::LooseDistant()
 {
     uint far_count = 0;
-    uint time = act_mission->game->game_time;
+    uint time = act_mission->GetGame()->GetGameTime();
     for (int i = logs.size() - 1; i >= 0; i--)
     {
         if (!logs[i].character)
@@ -633,8 +633,8 @@ void ai_logs::LooseDistant()
                 far_count++;
         } else
             far_count++;
-        const S_vector &pos = owner->frame->GetWorldPos();
-        S_vector diff = logs[i].character->frame->GetWorldPos() - pos;
+        const S_vector &pos = owner->GetFrame()->GetWorldPos();
+        S_vector diff = logs[i].character->GetFrame()->GetWorldPos() - pos;
         if (diff.x * diff.x + diff.y * diff.y + diff.z * diff.z > 40000.0f)
             far_count++;
         if (far_count > 2) {

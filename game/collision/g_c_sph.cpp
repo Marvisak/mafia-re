@@ -32,6 +32,42 @@
 #define OBB_CORNER_MAX_MAX 4
 #define OBB_CORNER_MIN_MAX 8
 
+// SphereInAABox's corners, which SphereInEdge reports when the nearest point of an edge lies past one of its ends (the
+// names are ours): the digits are the corner's x, y and z, 0 for the box's min and 1 for its max
+#define AABOX_CORNER_000 0x1
+#define AABOX_CORNER_001 0x2
+#define AABOX_CORNER_010 0x4
+#define AABOX_CORNER_100 0x8
+#define AABOX_CORNER_110 0x10
+#define AABOX_CORNER_101 0x20
+#define AABOX_CORNER_011 0x40
+#define AABOX_CORNER_111 0x80
+// Its mask has a nibble of edge marks for each face the move may enter through (the names are ours), the x faces' first
+// and the y faces' and z faces' only where an edge they share was marked (the next four); an edge lies in two faces
+// and has a mark in each (its two marks, named by its corners)
+#define AABOX_FACE_MIN_X 0xf
+#define AABOX_FACE_MAX_X 0xf0
+#define AABOX_FACE_MAX_Y 0xf00
+#define AABOX_FACE_MIN_Y 0xf000
+#define AABOX_FACE_MIN_Z 0xf0000
+#define AABOX_FACE_MAX_Z 0xf00000
+#define AABOX_SHARED_MIN_Y 0x81
+#define AABOX_SHARED_MAX_Y 0x24
+#define AABOX_SHARED_MIN_Z 0x1818
+#define AABOX_SHARED_MAX_Z 0x4242
+#define AABOX_EDGE_000_001 0x8001
+#define AABOX_EDGE_000_010 0x10008
+#define AABOX_EDGE_000_100 0x81000
+#define AABOX_EDGE_100_110 0x40010
+#define AABOX_EDGE_100_101 0x2080
+#define AABOX_EDGE_001_101 0x104000
+#define AABOX_EDGE_001_011 0x800002
+#define AABOX_EDGE_101_111 0x200040
+#define AABOX_EDGE_010_110 0x20800
+#define AABOX_EDGE_110_111 0x420
+#define AABOX_EDGE_111_011 0x400200
+#define AABOX_EDGE_011_010 0x104
+
 // Where a line meets the plane: VE_BreakageGlass.cpp's (Insanity3D's Intersection with its IntersectionPosition
 // written in), which _TestSphereSlide inlines for the plane each pass hit, the line from where the sphere would end up
 // along the plane's normal
@@ -95,28 +131,28 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     continue;
                 if ((*it)->flags & p.flags)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.DistanceToLine(p.from, p.dir) >
-                    p.radius + ((I3D_bsphere &)(*it)->bsphere).radius)
+                if (DYNCOLL_BSPHERE(*it).pos.DistanceToLine(p.from, p.dir) >
+                    p.radius + DYNCOLL_BSPHERE(*it).radius)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.x + ((I3D_bsphere &)(*it)->bsphere).radius < p.min_x)
+                if (DYNCOLL_BSPHERE(*it).pos.x + DYNCOLL_BSPHERE(*it).radius < p.min_x)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.x - ((I3D_bsphere &)(*it)->bsphere).radius > p.max_x)
+                if (DYNCOLL_BSPHERE(*it).pos.x - DYNCOLL_BSPHERE(*it).radius > p.max_x)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.z + ((I3D_bsphere &)(*it)->bsphere).radius < p.min_z)
+                if (DYNCOLL_BSPHERE(*it).pos.z + DYNCOLL_BSPHERE(*it).radius < p.min_z)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.z - ((I3D_bsphere &)(*it)->bsphere).radius > p.max_z)
+                if (DYNCOLL_BSPHERE(*it).pos.z - DYNCOLL_BSPHERE(*it).radius > p.max_z)
                     continue;
-                switch ((*it)->type & 0xff)
+                switch ((*it)->type & DYNCOLL_TYPE)
                 {
                 case DYNCOLL_SCATTER:
-                    if (push_scatter && (*it)->owner->type == ACTOR_SCATTER)
-                        ((C_scatter *)(*it)->owner)->LineHit(*it, (tCLineParam &)p);
+                    if (push_scatter && (*it)->owner->GetType() == ACTOR_SCATTER)
+                        ((C_scatter *)(*it)->owner)->LineHit(*it, (tCLineParam &)p); // reads only dir, at 0xc in both
                     break;
-                case DYNCOLL_UNKNOWN_42:
+                case DYNCOLL_SPHERE:
                 {
-                    S_vector d = ((I3D_bsphere &)(*it)->bsphere).pos - p.from;
+                    S_vector d = DYNCOLL_BSPHERE(*it).pos - p.from;
                     float sq = d.Square();
-                    float r = p.radius + ((I3D_bsphere &)(*it)->bsphere).radius;
+                    float r = p.radius + DYNCOLL_BSPHERE(*it).radius;
                     float b = d.Dot(p.dir_n);
                     if (b <= 0.0f)
                         break;
@@ -127,9 +163,9 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     {
                         d.y = 0.0f;
                         float m = d.Magnitude();
-                        if (!(m < MRG_ZERO))
+                        if (!(m < MRG_ZERO)) // the original's x87 flag test
                         {
-                            p.pos = ((I3D_bsphere &)(*it)->bsphere).pos - d * (r / m);
+                            p.pos = DYNCOLL_BSPHERE(*it).pos - d * (r / m);
                             p.pos.y = p.from.y;
                             p.normal = d;
                             if (p.normal.y < 0.01f)
@@ -150,7 +186,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     if (t2 >= p.dist_sq)
                         break;
                     p.pos = p.from + p.dir_n * t;
-                    p.normal = ((I3D_bsphere &)(*it)->bsphere).pos - p.pos;
+                    p.normal = DYNCOLL_BSPHERE(*it).pos - p.pos;
                     if (p.normal.y < 0.0f)
                         p.normal.y = 0.0f;
                     p.dist_sq = t2;
@@ -158,13 +194,13 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     p.hit = (g_collision_header *)*it;
                     break;
                 }
-                case DYNCOLL_UNKNOWN_44:
+                case DYNCOLL_SPHERE_OUTSIDE:
                 {
-                    S_vector d = ((I3D_bsphere &)(*it)->bsphere).pos - p.from;
+                    S_vector d = DYNCOLL_BSPHERE(*it).pos - p.from;
                     float b = d.Dot(p.dir_n);
                     if (b <= 0.0f)
                         break;
-                    float r = p.radius + ((I3D_bsphere &)(*it)->bsphere).radius;
+                    float r = p.radius + DYNCOLL_BSPHERE(*it).radius;
                     float disc = r * r - (d.Square() - b * b);
                     if (disc < 0.0f)
                         break;
@@ -175,20 +211,20 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     if (t2 >= p.dist_sq)
                         break;
                     p.pos = p.from + p.dir_n * t;
-                    p.normal = ((I3D_bsphere &)(*it)->bsphere).pos - p.pos;
+                    p.normal = DYNCOLL_BSPHERE(*it).pos - p.pos;
                     p.dist_sq = t2;
                     hit = true;
                     p.hit = (g_collision_header *)*it;
                     break;
                 }
-                case DYNCOLL_UNKNOWN_41:
+                case DYNCOLL_AABB:
                     if (SphereInAABox((*it)->bbox.min, (*it)->bbox.max, p))
                     {
                         hit = true;
                         p.hit = (g_collision_header *)*it;
                     }
                     break;
-                case DYNCOLL_UNKNOWN_40:
+                case DYNCOLL_OBB:
                 {
                     tCSphereParam sp = p;
                     sp.from *= *(*it)->inv_matrix;
@@ -207,7 +243,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     }
                     break;
                 }
-                case DYNCOLL_UNKNOWN_46:
+                case DYNCOLL_OBB_SCALED:
                 {
                     tCSphereParam sp = p;
                     sp.from *= *(*it)->inv_matrix;
@@ -227,12 +263,12 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     }
                     break;
                 }
-                case DYNCOLL_UNKNOWN_43:
+                case DYNCOLL_UPRIGHT_CYLINDER:
                 {
                     // In x and z only, along the move's horizontal direction n, t then scaled back to the whole move
                     // by f. Its failures return false from the whole test, the hits found before lost
                     // (SphereInVehicle's cylinder the same)
-                    S_vector c = ((I3D_bsphere &)(*it)->bsphere).pos;
+                    S_vector c = DYNCOLL_BSPHERE(*it).pos;
                     c -= p.from;
                     c.y = 0.0f;
                     S_vector n = p.dir_n;
@@ -258,7 +294,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     if (t2 >= p.dist_sq)
                         return false;
                     p.pos = p.from + p.dir_n * t;
-                    p.normal = ((I3D_bsphere &)(*it)->bsphere).pos - p.pos;
+                    p.normal = DYNCOLL_BSPHERE(*it).pos - p.pos;
                     p.normal.y = 0.0f;
                     p.dist_sq = t2;
                     hit = true;
@@ -355,13 +391,13 @@ bool g_collision::SphereInEdge(const S_vector &v0, const S_vector &v1, tCSphereP
 // line, a FACE_EDGE_* bit of side each, which starts with all of them for a reversed face) a hit ahead of from nearer
 // than p's; outside them the edges it lies beyond go to SphereInEdge, and an end one of them names (vertex, by the bit
 // of the edge opposite it) is tested as a point the sphere hits (where the line along dir_n passes within the radius).
-// A hit puts the distance's square, the center's place and the normal into p and the face into p.hit. unknown is never
-// read or written (PS2 neither; SphereInTreeLevel passes a local). fabsf (math.h's inline one) for t's test: it is the
-// inline call the original's budget has there (with fabs the touch hit's position and the second vertex case inline
-// more). Open: the frame (0x9c for the original's 0x84: the moving case's c and q keep areas of their own, s1, s2 and
-// this sit elsewhere) and the operand order of several products (the first plane distance, the crosses).
+// A hit puts the distance's square, the center's place and the normal into p and the face into p.hit. unused is never
+// read or written (PS2 neither; SphereInTreeLevel passes a local). fabsf (math.h's inline one) for t's test, which is
+// the inline call the original's budget has there (with fabs, two later cases inline more). Open: the frame (0x9c for
+// the original's 0x84: the moving case's c and q keep areas of their own, s1, s2 and this sit elsewhere) and the
+// operand order of several products (the first plane distance, the crosses).
 // FUNCTION: GAME 0x5cc470
-bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unknown)
+bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unused)
 {
     uint side = 0;
     if (vol->flags & VOLF_REVERSED)
@@ -570,7 +606,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
         float m3 = (S_vector(min.x, max.y, min.z) - min).Dot(nf);
         if (k3 + m3 > 0.0f)
             mask |= 0x8;
-        if (!(mask & 0xf)) {
+        if (!(mask & AABOX_FACE_MIN_X)) {
             if (p.dir.x >= MRG_ZERO) {
                 float t = (p.from.x + (p.radius - min.x)) * (-1.0f / p.dir.x);
                 if (t >= 0.0f) {
@@ -624,7 +660,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
         float m3 = (S_vector(max.x, min.y, max.z) - S_vector(max.x, min.y, min.z)).Dot(nf);
         if (k3 + m3 > 0.0f)
             mask |= 0x80;
-        if (!(mask & 0xf0)) {
+        if (!(mask & AABOX_FACE_MAX_X)) {
             float dn = normal.Dot(p.dir);
             if (fabs(dn) >= MRG_ZERO) {
                 float pd = -normal.Dot(max - normal * p.radius);
@@ -644,7 +680,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
         }
     }
     if (p.dir_n.y >= 0.0f) {
-        if (mask & 0x81) {
+        if (mask & AABOX_SHARED_MIN_Y) {
             normal = S_vector(0.0f, 1.0f, 0.0f);
             S_vector nf;
             float d = (p.from - min).Dot(normal);
@@ -682,7 +718,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
             float m3 = (S_vector(min.x, min.y, max.z) - S_vector(min.x, min.y, min.z)).Dot(nf);
             if (k3 + m3 > 0.0f)
                 mask |= 0x8000;
-            if (!(mask & 0xf000)) {
+            if (!(mask & AABOX_FACE_MIN_Y)) {
                 if (p.dir.y >= MRG_ZERO) {
                     float t = (p.from.y + (p.radius - min.y)) * (-1.0f / p.dir.y);
                     if (t >= 0.0f) {
@@ -700,7 +736,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
             }
         }
     } else {
-        if (mask & 0x24) {
+        if (mask & AABOX_SHARED_MAX_Y) {
             normal = S_vector(0.0f, -1.0f, 0.0f);
             S_vector nf;
             float d = (p.from - max).Dot(normal);
@@ -738,7 +774,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
             float m3 = (S_vector(max.x, max.y, min.z) - S_vector(min.x, max.y, min.z)).Dot(nf);
             if (k3 + m3 > 0.0f)
                 mask |= 0x800;
-            if (!(mask & 0xf00)) {
+            if (!(mask & AABOX_FACE_MAX_Y)) {
                 float dn = normal.Dot(p.dir);
                 if (fabs(dn) >= MRG_ZERO) {
                     float pd = -normal.Dot(max - normal * p.radius);
@@ -759,7 +795,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
         }
     }
     if (p.dir_n.z >= 0.0f) {
-        if (mask & 0x1818) {
+        if (mask & AABOX_SHARED_MIN_Z) {
             normal = S_vector(0.0f, 0.0f, 1.0f);
             S_vector nf;
             float d = (p.from - min).Dot(normal);
@@ -797,7 +833,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
             float m3 = (S_vector(max.x, min.y, min.z) - S_vector(min.x, min.y, min.z)).Dot(nf);
             if (k3 + m3 > 0.0f)
                 mask |= 0x80000;
-            if (!(mask & 0xf0000)) {
+            if (!(mask & AABOX_FACE_MIN_Z)) {
                 float dn = normal.Dot(p.dir);
                 if (fabs(dn) >= MRG_ZERO) {
                     float pd = -normal.Dot(min - normal * p.radius);
@@ -817,7 +853,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
             }
         }
     } else {
-        if (mask & 0x4242) {
+        if (mask & AABOX_SHARED_MAX_Z) {
             normal = S_vector(0.0f, 0.0f, -1.0f);
             S_vector nf;
             float d = (p.from - max).Dot(normal);
@@ -855,7 +891,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
             float m3 = (S_vector(min.x, max.y, max.z) - S_vector(min.x, min.y, max.z)).Dot(nf);
             if (k3 + m3 > 0.0f)
                 mask |= 0x800000;
-            if (!(mask & 0xf00000)) {
+            if (!(mask & AABOX_FACE_MAX_Z)) {
                 float dn = normal.Dot(p.dir);
                 if (fabs(dn) >= MRG_ZERO) {
                     float pd = -normal.Dot(max - normal * p.radius);
@@ -876,56 +912,68 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
         }
     }
     uint vertex = 0;
-    if ((mask & 0x8001) && SphereInEdge(min, S_vector(min.x, min.y, max.z), p, vertex, 0x1, 0x2))
+    if ((mask & AABOX_EDGE_000_001) &&
+        SphereInEdge(min, S_vector(min.x, min.y, max.z), p, vertex, AABOX_CORNER_000, AABOX_CORNER_001))
         return true;
-    if ((mask & 0x10008) && SphereInEdge(min, S_vector(min.x, max.y, min.z), p, vertex, 0x1, 0x4))
+    if ((mask & AABOX_EDGE_000_010) &&
+        SphereInEdge(min, S_vector(min.x, max.y, min.z), p, vertex, AABOX_CORNER_000, AABOX_CORNER_010))
         return true;
-    if ((mask & 0x81000) && SphereInEdge(min, S_vector(max.x, min.y, min.z), p, vertex, 0x1, 0x8))
+    if ((mask & AABOX_EDGE_000_100) &&
+        SphereInEdge(min, S_vector(max.x, min.y, min.z), p, vertex, AABOX_CORNER_000, AABOX_CORNER_100))
         return true;
-    if ((mask & 0x40010) && SphereInEdge(S_vector(max.x, min.y, min.z), S_vector(max.x, max.y, min.z), p, vertex, 0x8, 0x10))
+    if ((mask & AABOX_EDGE_100_110) && SphereInEdge(S_vector(max.x, min.y, min.z), S_vector(max.x, max.y, min.z), p,
+        vertex, AABOX_CORNER_100, AABOX_CORNER_110))
         return true;
-    if ((mask & 0x2080) && SphereInEdge(S_vector(max.x, min.y, min.z), S_vector(max.x, min.y, max.z), p, vertex, 0x8, 0x20))
+    if ((mask & AABOX_EDGE_100_101) && SphereInEdge(S_vector(max.x, min.y, min.z), S_vector(max.x, min.y, max.z), p,
+        vertex, AABOX_CORNER_100, AABOX_CORNER_101))
         return true;
-    if ((mask & 0x104000) && SphereInEdge(S_vector(min.x, min.y, max.z), S_vector(max.x, min.y, max.z), p, vertex, 0x2, 0x20))
+    if ((mask & AABOX_EDGE_001_101) && SphereInEdge(S_vector(min.x, min.y, max.z), S_vector(max.x, min.y, max.z), p,
+        vertex, AABOX_CORNER_001, AABOX_CORNER_101))
         return true;
-    if ((mask & 0x800002) && SphereInEdge(S_vector(min.x, min.y, max.z), S_vector(min.x, max.y, max.z), p, vertex, 0x2, 0x40))
+    if ((mask & AABOX_EDGE_001_011) && SphereInEdge(S_vector(min.x, min.y, max.z), S_vector(min.x, max.y, max.z), p,
+        vertex, AABOX_CORNER_001, AABOX_CORNER_011))
         return true;
-    if ((mask & 0x200040) && SphereInEdge(S_vector(max.x, min.y, max.z), S_vector(max.x, max.y, max.z), p, vertex, 0x20, 0x80))
+    if ((mask & AABOX_EDGE_101_111) && SphereInEdge(S_vector(max.x, min.y, max.z), S_vector(max.x, max.y, max.z), p,
+        vertex, AABOX_CORNER_101, AABOX_CORNER_111))
         return true;
-    if ((mask & 0x20800) && SphereInEdge(S_vector(min.x, max.y, min.z), S_vector(max.x, max.y, min.z), p, vertex, 0x4, 0x10))
+    if ((mask & AABOX_EDGE_010_110) && SphereInEdge(S_vector(min.x, max.y, min.z), S_vector(max.x, max.y, min.z), p,
+        vertex, AABOX_CORNER_010, AABOX_CORNER_110))
         return true;
-    if ((mask & 0x420) && SphereInEdge(S_vector(max.x, max.y, min.z), S_vector(max.x, max.y, max.z), p, vertex, 0x10, 0x80))
+    if ((mask & AABOX_EDGE_110_111) && SphereInEdge(S_vector(max.x, max.y, min.z), S_vector(max.x, max.y, max.z), p,
+        vertex, AABOX_CORNER_110, AABOX_CORNER_111))
         return true;
-    if ((mask & 0x400200) && SphereInEdge(S_vector(max.x, max.y, max.z), S_vector(min.x, max.y, max.z), p, vertex, 0x80, 0x40))
+    if ((mask & AABOX_EDGE_111_011) && SphereInEdge(S_vector(max.x, max.y, max.z), S_vector(min.x, max.y, max.z), p,
+        vertex, AABOX_CORNER_111, AABOX_CORNER_011))
         return true;
-    if ((mask & 0x104) && SphereInEdge(S_vector(min.x, max.y, max.z), S_vector(min.x, max.y, min.z), p, vertex, 0x40, 0x4))
+    if ((mask & AABOX_EDGE_011_010) && SphereInEdge(S_vector(min.x, max.y, max.z), S_vector(min.x, max.y, min.z), p,
+        vertex, AABOX_CORNER_011, AABOX_CORNER_010))
         return true;
     if (!vertex)
         return false;
     S_vector corner;
     switch (vertex) {
-    case 0x1:
+    case AABOX_CORNER_000:
         corner = min;
         break;
-    case 0x2:
+    case AABOX_CORNER_001:
         corner = S_vector(min.x, min.y, max.z);
         break;
-    case 0x4:
+    case AABOX_CORNER_010:
         corner = S_vector(min.x, max.y, min.z);
         break;
-    case 0x8:
+    case AABOX_CORNER_100:
         corner = S_vector(max.x, min.y, min.z);
         break;
-    case 0x10:
+    case AABOX_CORNER_110:
         corner = S_vector(max.x, max.y, min.z);
         break;
-    case 0x20:
+    case AABOX_CORNER_101:
         corner = S_vector(max.x, min.y, max.z);
         break;
-    case 0x40:
+    case AABOX_CORNER_011:
         corner = S_vector(min.x, max.y, max.z);
         break;
-    case 0x80:
+    case AABOX_CORNER_111:
         corner = max;
         break;
     }
@@ -965,17 +1013,16 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
 // - the box with an oriented box in it, that box by SphereInAABox in its own space.
 // The normals point into the volume (the cylinder's, the sphere's and a corner's not normalized). Where the sphere
 // starts inside a cylinder or a sphere, the hit lies behind from (t down to -radius), dist_sq still t's square.
-// Written as the original: the corners are fresh temporaries at each use (PS2 constructs them anew too), the face
-// tests' sums keep their two dot products apart (parenthesized), the downward move's contact point, its sides' product
-// and its hit are declared and then assigned, which leaves them the slots of the out-of-line constructors' temporaries
-// (the original's frame), and the corner test is a block of its own (its vector shares the spilled temporaries' slot).
-// Open: one inline decision (the corner switch's second constructor is inlined, the original calls it), the FPU
-// operand order of the upward hit's `sp.dir * t` and of the XTOBB's Normalize, and the frame (0x348 to the
-// original's 0x354; the single temporaries above sp in another order).
+// As the original: the corners are fresh temporaries at each use (PS2 constructs them anew too), the face tests' sums
+// keep their two dot products apart (parenthesized), the downward move's contact point, its sides' product and its hit
+// are declared and then assigned (the original's frame has their slots among the out-of-line constructors'
+// temporaries), and the corner test is a block of its own (its vector shares the spilled temporaries' slot). Open: one
+// inline decision (the corner switch's second constructor is inlined, the original calls it), the FPU operand order
+// of the upward hit's `sp.dir * t` and of the XTOBB's Normalize, and the frame (0x348 to the original's 0x354).
 // FUNCTION: GAME 0x5d15a0
 bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
 {
-    switch (vol->flags & 0xff)
+    switch (vol->flags & VOLF_TYPE)
     {
     case VOLTYPE_CYLINDER:
     {
@@ -1332,12 +1379,13 @@ bool g_collision::SphereInTreeLevel(tCollTreeLevel *cell, tCSphereParam &p)
             min_z = z;
         else if (z > max_z)
             max_z = z;
+        // The negated compares are the original's (x87 flag tests)
         if (!(min_z <= p.max_z))
             continue;
         if (!(max_z >= p.min_z))
             continue;
-        int unknown;
-        hit |= SphereInFace(f, p, unknown);
+        int unused;
+        hit |= SphereInFace(f, p, unused);
     }
     return hit;
 }
@@ -1373,8 +1421,8 @@ int g_collision::_TestSphereB(const S_vector &from, const S_vector &dir, float r
     {
         if (SphereInDynamics(p))
         {
-            // The move ends where it hit. Through a reference: read directly, the pos - from below squares its
-            // terms for the Normalize in another order (VC6 orders a sum's terms by its operands' numbering).
+            // The move ends where it hit; the bounds are computed twice (PS2 does too). Through a reference: read
+            // directly, the pos - from below squares its terms for the Normalize in another order.
             const S_vector &end = p.pos;
             p.min_x = Min(from.x, end.x) - radius;
             p.min_z = Min(from.z, end.z) - radius;
@@ -1444,10 +1492,7 @@ int g_collision::_TestSphereB(const S_vector &from, const S_vector &dir, float r
     if (!hit)
         return 0;
     lastSphereDistance = p.dist_sq;
-    // No code: it numbers the normal's x before the Normalize's reciprocal (tools/c2trace.py --x87 shows the ids),
-    // which makes its x *= f, with x kept on the FPU stack, the original's fld st(0); fmulp st(2), not fxch st(1);
-    // fmul st(1); fxch st(1). No spelling of the end gave it.
-    (void)p.normal.x;
+    // Open: the original keeps the normal's x on the FPU stack through Normalize's reciprocal (fld st(0); fmulp st(2))
     p.normal.Normalize();
     if (pos)
         *pos = p.pos;
@@ -1462,17 +1507,16 @@ int g_collision::_TestSphereB(const S_vector &from, const S_vector &dir, float r
 // where it touched and turns the rest of the move along the plane it hit (to the move's end taken along the normal onto
 // the plane, the end itself for a null normal), then shortens it to nineteen twentieths of the way to each earlier
 // contact's plane it would cross; the plane, the touch point and the collision (where its flags have
-// COLLHF_UNKNOWN_40, else NULL) go into contacts. The last collision hit, 0 for none; where the sphere ended up into
-// pos, the last normal (up at first) into normal. The starting vectors' sums with constant vectors (VC6 folds the
-// zeros away) and the plane's constructor spend the inline budget that leaves the later constructors and the final
-// sum out of line, as in the original; hp.Dot(cp.normal) gives the loop's dot products the original's term order, and
-// i and ret set before the vectors give the start's schedule and its one zero register.
+// COLLHF_DYNAMIC, else NULL) go into contacts. The last collision hit, 0 for none; where the sphere ended up into
+// pos, the last normal (up at first) into normal. The starting sums with constant vectors (VC6 folds the zeros away)
+// and the plane's constructor use up the inline budget as in the original: the later constructors and the final sum
+// stay out of line. hp.Dot(cp.normal) gives the loop's dot products the original's term order.
 // FUNCTION: GAME 0x5d4570
 int g_collision::_TestSphereSlide(const S_vector &from, const S_vector &dir, float radius, S_vector *pos,
     S_vector *normal, uint flags, uint flags2)
 {
     S_vector n, hp, dst, f, d;
-    int i = 10;
+    int i = 10;   // i and ret are set before the vectors: the start's schedule and its one zero register
     int ret = 0;
     n = S_vector(0.0f, 1.0f, 0.0f);
     f = from + S_vector(0.0f, .01f, 0.0f);
@@ -1502,7 +1546,7 @@ int g_collision::_TestSphereSlide(const S_vector &from, const S_vector &dir, flo
                 d = d * t * .95f;
         }
         S_slide_contact *c = &contacts[num_contacts++];
-        if (((g_collision_header *)hit)->flags & COLLHF_UNKNOWN_40)
+        if (((g_collision_header *)hit)->flags & COLLHF_DYNAMIC)
             c->coll = (g_collision_header *)hit;
         else
             c->coll = NULL;
@@ -1591,11 +1635,11 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
         }
         if (owner)
             continue;
-        switch (obj->type & 0xff)
+        switch (obj->type & DYNCOLL_TYPE)
         {
-        case DYNCOLL_UNKNOWN_42:
+        case DYNCOLL_SPHERE:
         {
-            const I3D_bsphere &bs = (I3D_bsphere &)obj->bsphere;
+            const I3D_bsphere &bs = DYNCOLL_BSPHERE(obj);
             S_vector d = bs.pos - p.from;
             float t = d.Dot(p.dir_n);
             float r = bs.radius + p.radius;
@@ -1616,9 +1660,9 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
             hit = true;
             break;
         }
-        case DYNCOLL_UNKNOWN_44:
+        case DYNCOLL_SPHERE_OUTSIDE:
         {
-            const I3D_bsphere &bs = (I3D_bsphere &)obj->bsphere;
+            const I3D_bsphere &bs = DYNCOLL_BSPHERE(obj);
             S_vector d = bs.pos - p.from;
             float t = d.Dot(p.dir_n);
             float r = bs.radius + p.radius;
@@ -1637,14 +1681,14 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
             p.dist_sq = t * t;
             break;
         }
-        case DYNCOLL_UNKNOWN_41:
+        case DYNCOLL_AABB:
             if (SphereInAABox(obj->bbox.min, obj->bbox.max, p))
             {
                 p.hit = (g_collision_header *)obj;
                 hit = true;
             }
             break;
-        case DYNCOLL_UNKNOWN_40:
+        case DYNCOLL_OBB:
         {
             tCSphereParam sp = p;
             sp.from *= *obj->inv_matrix;
@@ -1668,7 +1712,7 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
             // The cylinder's axis from the sphere's start and the move's direction in x and z. The difference through
             // operator-= (its y left dead): written member by member, VC6 sums the dot product and d's square z first
             // and takes n.z off the FPU stack in the dot, where the original sums them x first.
-            S_vector d = ((I3D_bsphere &)obj->bsphere).pos;
+            S_vector d = DYNCOLL_BSPHERE(obj).pos;
             d -= p.from;
             d.y = 0.0f;
             S_vector n = p.dir_n;
@@ -1691,7 +1735,7 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
             if (t * t >= p.dist_sq)
                 return false;
             p.pos = p.from + p.dir_n * t;
-            p.normal = ((I3D_bsphere &)obj->bsphere).pos - p.pos;
+            p.normal = DYNCOLL_BSPHERE(obj).pos - p.pos;
             p.hit = (g_collision_header *)obj;
             p.dist_sq = t * t;
             p.normal.y = 0.0f;

@@ -56,10 +56,10 @@ void C_Debris::Tick(uint time)
         d.frame->SetPos(pos);
         d.roll += d.roll_speed * t;
         d.frame->SetDir(d.frame->GetDir(), d.roll);
-        if (d.roll > 6.2831855f)
-            d.roll -= 6.2831855f;
+        if (d.roll > 2.0f * PI)
+            d.roll -= 2.0f * PI;
         if (d.roll < 0.0f)
-            d.roll += 6.2831855f;
+            d.roll += 2.0f * PI;
         d.frame->Update();
         if (d.velocity.y < -20.0f)
             d.alive = false;
@@ -115,30 +115,29 @@ void C_Debris::GenerateDebris(const S_vector &pos, int num, float size, float sp
         if (!d.frame)
             break;
         C_actor::DebustizeFrame(d.frame);
-        if (!PrepareObject((I3D_object *)d.frame, size * (rand() * (0.3f / RAND_MAX) + 0.7f), dir))
+        if (!PrepareObject((I3D_object *)d.frame, size * (rand() * (.3f / RAND_MAX) + .7f), dir))
             break;
         d.frame->SetPos(pos);
-        d.frame->SetDir(-act_mission->scene->GetActiveCamera()->GetDir(), 0.0f);
-        I3D_scene *scene = act_mission->scene;
-        scene->SetFrameSector(d.frame);
+        d.frame->SetDir(-act_mission->GetScene()->GetActiveCamera()->GetDir(), 0.0f);
+        act_mission->GetScene()->SetFrameSector(d.frame);
         d.frame->SetOn(true);
         d.frame->Update();
         d.roll = 0.0f;
         if (flip)
         {
-            d.roll_speed = (3.6f * PI);
-            d.roll_speed *= rand() * (1.0f / RAND_MAX) + 0.7f;
+            d.roll_speed = 3.6f * PI;
+            d.roll_speed *= rand() * (1.0f / RAND_MAX) + .7f;
         }
         else
         {
-            d.roll_speed = -(3.6f * PI);
-            d.roll_speed *= rand() * (1.0f / RAND_MAX) - 0.7f;
+            d.roll_speed = -3.6f * PI;
+            d.roll_speed *= rand() * (1.0f / RAND_MAX) - .7f;
         }
         flip = !flip;
         float z = (rand() * (2.0f / RAND_MAX) - 1.0f) * speed;
         d.velocity = S_vector((rand() * (2.0f / RAND_MAX) - 1.0f) * speed, 1.0f, z);
         d.velocity.Normalize();
-        d.velocity *= (0.3f * (rand() * (1.0f / RAND_MAX)) + 0.7f) * time;
+        d.velocity *= (.3f * (rand() * (1.0f / RAND_MAX)) + .7f) * time;
         d.alive = true;
         debris.push_back(d);
     }
@@ -153,19 +152,18 @@ void C_Debris::GenerateFlash(S_FLASH_INIT *init)
 {
     S_FLASH flash;
     memset(&flash, 0, sizeof(flash));
-    S_vector d;
-    d = *init->dir;
-    if (fabs(d.x) < 0.001f)
+    S_vector d = *init->dir;
+    if (fabs(d.x) < .001f)
         d.x = 0.0f;
-    if (fabs(d.y) < 0.001f)
+    if (fabs(d.y) < .001f)
         d.y = 0.0f;
-    if (fabs(d.z) < 0.001f)
+    if (fabs(d.z) < .001f)
         d.z = 0.0f;
     S_vector a = S_vector(-d.y, d.x, d.z);
-    if (a.x == d.x && a.y == d.y && a.z == d.z)
+    if (a == d)
         a = S_vector(-d.z, d.y, d.x);
     S_vector b = S_vector(d.x, -d.z, d.y);
-    if ((b.x == d.x && b.y == d.y && b.z == d.z) || (b.x == a.x && b.y == a.y && b.z == a.z))
+    if (b == d || b == a)
         b = S_vector(-d.z, d.y, d.x);
     float speed_range = init->speed_max - init->speed_min;
     float time_range = init->time_max - init->time_min;
@@ -173,18 +171,18 @@ void C_Debris::GenerateFlash(S_FLASH_INIT *init)
     {
         float f;
         flash.head = *init->pos;
-        f = (rand() % 200 - 100) * 0.01f;
+        f = (rand() % 200 - 100) * .01f;
         f *= init->pos_spread;
         flash.head += b * f;
-        f = (rand() % 200 - 100) * 0.01f;
+        f = (rand() % 200 - 100) * .01f;
         f *= init->pos_spread;
         flash.head += a * f;
         flash.tail = *init->pos;
         flash.head_speed = d;
-        f = (rand() % 200 - 100) * 0.01f;
+        f = (rand() % 200 - 100) * .01f;
         f *= init->dir_spread;
         flash.head_speed += b * f;
-        f = (rand() % 200 - 100) * 0.01f;
+        f = (rand() % 200 - 100) * .01f;
         f *= init->dir_spread;
         flash.head_speed += a * f;
         flash.head_speed.Normalize();
@@ -192,7 +190,7 @@ void C_Debris::GenerateFlash(S_FLASH_INIT *init)
         flash.tail_speed = flash.head_speed;
         flash.drift = init->drift ? *init->drift : S_vector(0.0f, 0.0f, 0.0f);
         flash.time = 0.0f;
-        flash.life_time = (rand() % 100) * time_range * 0.01f + init->time_min;
+        flash.life_time = (rand() % 100) * time_range * .01f + init->time_min;
         flashes.push_back(flash);
     }
 }
@@ -228,7 +226,7 @@ bool C_Debris::PrepareObject(I3D_object *obj, float size, const S_vector *dir)
     I3D_vertex *verts = new I3D_vertex[6];
     if (!verts)
         return false;
-    memset(verts, 0, 4);
+    memset(verts, 0, 4); // the original's slip: it clears the first four bytes only
     verts[0].pos = S_vector(0.0f, 1.0f, 0.0f) * size;
     verts[0].normal = S_vector(0.0f, 0.0f, -1.0f);
     verts[1].pos = S_vector(-0.707f, -0.707f, 0.0f) * size;

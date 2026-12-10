@@ -16,19 +16,17 @@
 // is ours)
 #define SHARD_COLL_FLAGS 0xffff
 
-// The game's S_vector and S_plane functions (I3d_math.h declares them for the game only): defined in
-// I3d_math.h, after the zero vector, they move the /YX deferred items of seven game files (Main.cpp,
-// C_effects.cpp, C_program.cpp, game.cpp, Mission.cpp, tools.cpp, g_menu.cpp).
+// The game's S_vector and S_plane functions (I3d_math.h declares them for the game only), defined here: in I3d_math.h
+// they would move the /YX deferred items of seven game files.
 
-// The distance from the plane through p with the normal n (Insanity3D's). Tick inlines the first Dot and calls
-// the second.
+// The distance from the plane through p with the normal n (Insanity3D's)
 inline float S_vector::DistanceToPlane(const S_vector &p, const S_vector &n) const
 {
     return Dot(n) - p.Dot(n);
 }
 
-// Insanity3D's Intersection with its IntersectionPosition written in, f taking the position along the line: Tick keeps
-// both in one slot. As Insanity3D's two functions, IntersectionPosition stays out of line there.
+// Insanity3D's Intersection with its IntersectionPosition written in, f taking the position along the line (Tick keeps
+// both in one slot)
 inline bool S_plane::Intersection(const S_vector &pos, const S_vector &dir, S_vector &ret) const
 {
     float f = normal.Dot(dir);
@@ -136,11 +134,11 @@ bool PrepareGlassSingleObject(S_DICE &dice)
         I3D_mesh_level *level = driver->CreateMeshLevel();
         if (!level)
         {
-            delete verts;
+            delete[] verts;
             return false;
         }
         level->SetVertexMesh(verts, count * 3);
-        delete verts;
+        delete[] verts;
         level->AddFGroup(fg, false);
         level->mesh_flags &= ~MESHF_ENVMAP;
         level->UpdateBBox();
@@ -184,8 +182,8 @@ bool C_Break_plain_glass::Init(int num)
 }
 
 // The pool's panes and the broken ones alike, from the last one, as PS2's: the frames unlinked and released, the pieces
-// released and freed. The broken ones are indexed through begin(), as the pool's pointer: the vector's operator[] adds
-// the index's offset to the array the other way round.
+// released and freed. The broken ones go through begin()[i]: dices[i] adds the index's offset to the array the other
+// way round.
 // FUNCTION: GAME 0x560f40
 bool C_Break_plain_glass::Done()
 {
@@ -256,10 +254,8 @@ bool C_Break_plain_glass::Done()
 // place of the oldest one there, which is released, the last pane taking its place in dices. The PS2 build also fades
 // the pieces out and has the distance to the ground as a constant 1.0f, so its pieces never bounce.
 // The distance is Insanity3D's S_vector::DistanceToPlane: written out, or through a free helper, the bounce's sums load
-// their terms in the other order. speed initialized before the test (PS2's too) is source the inline budget needs:
-// without it the frames' vector assignment of the last pane's calls one more size() out of line. The original still
-// had about two statements more than this: the last pane's assignment inlines one size() more there, and the erase of
-// the last pane inlines S_DICE's destructor (the same instructions, calling the vector's destructor directly).
+// their terms in the other order. speed is initialized before the test, as in PS2. Open: the original inlines one
+// size() more in the last pane's assignment, and the erase of the last pane inlines S_DICE's destructor.
 // FUNCTION: GAME 0x5611b0
 void C_Break_plain_glass::Tick(uint time)
 {
@@ -433,9 +429,8 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
             dice.objs[i].velocity.Zero();
             if (dir)
             {
-                S_vector d = *dir;
                 float f = (rand() % 100 - 20) * .01f;
-                dice.objs[i].velocity = S_vector(d.x * f, d.y * f, d.z * f);
+                dice.objs[i].velocity = *dir * f;
             }
             dice.objs[i].roll = 0.0f;
             dice.objs[i].roll_speed = (rand() % 120 + 20) * .1f;
@@ -458,10 +453,9 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
 
 // The frame's mesh cut into pieces: the faces turned towards the first one, copied into faces and verts (three vertices
 // each) and moved by m, then every face whose three sides add up to more than 0.7 split at a random point of its longest
-// side, until nothing is cut or there are 200 faces. The faces are put in with the pair of insert(P, x), whose own
-// insert(P, 1, x) VC6 leaves out of line, the way the original calls it (push_back's insert(P, x) stays out of line
-// too). The pair of new faces is declared with the function's locals: in the loop, the frame is 8 bytes larger and VC6
-// calls insert(P, 1, x) from one site more. The normals' rotation is lost here: RotateByMatrix's result isn't assigned
+// side, until nothing is cut or there are 200 faces. The cut's faces and vertices go in with insert(end(), x), not
+// push_back: the original's template copies come out that way. The pair of new faces is declared with the function's locals (in
+// the loop the frame is 8 bytes larger). The normals' rotation is lost here: RotateByMatrix's result isn't assigned
 // (PS2's is).
 // FUNCTION: GAME 0x562780
 bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *faces, std::vector<I3D_vertex> *verts,
@@ -511,7 +505,7 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
             float l1 = (a - b).Magnitude();
             float l2 = (b - c).Magnitude();
             float l3 = (c - a).Magnitude();
-            if (l2 + l3 + l1 > 0.7f)
+            if (l2 + l3 + l1 > .7f)
             {
                 int longest = 2;
                 if (l1 > l2)
@@ -521,8 +515,8 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
                 }
                 else if (l2 > l3)
                     longest = 1;
-                float t = (rand() % 100) * 0.01f;
-                t = t * 0.5f + 0.25f;
+                float t = (rand() % 100) * .01f;
+                t = t * .5f + .25f;
                 I3D_vertex nv;
                 switch (longest)
                 {
@@ -621,11 +615,11 @@ bool C_Break_plain_glass::PrepareObject(int num, std::vector<I3D_triface> *faces
     I3D_mesh_level *level = driver->CreateMeshLevel();
     if (!level)
     {
-        delete v;
+        delete[] v;
         return false;
     }
     level->SetVertexMesh(v, 6);
-    delete v;
+    delete[] v;
     level->AddFGroup(fg, false);
     level->mesh_flags &= ~MESHF_ENVMAP;
     level->UpdateBBox();

@@ -71,8 +71,8 @@ G_Factory<GM_ButtonSelectBool> GM_ButtonSelectBoolFactory;
 // GLOBAL: GAME 0x6bd54c
 G_Factory<GM_EditNum> GM_EditNumFactory;
 
-// The file's initializers by their compiler names, which reccmp pairs only by name: the original's
-// .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// The file's initializers by their compiler names: the original's .CRT$XCU entries and what they call, in the
+// table's order
 // SYNTHETIC: GAME 0x5dd630
 // $E136
 

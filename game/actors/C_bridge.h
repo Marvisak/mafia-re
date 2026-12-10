@@ -21,6 +21,8 @@ struct tDynamicCollObject;
 #define PARNIK_NODES 7
 // The steamships, two (parnik; the name is ours)
 #define PARNIKS 2
+// S_parnik::route before GameInit gives the ship one (the name is ours)
+#define PARNIK_NO_ROUTE 0xffff
 
 // A node of a steamship's route (PS2 name, Czech; the members' names are ours), 0x18 bytes (PS2's 0x20), parnik.def's
 struct G_ParnikUzel

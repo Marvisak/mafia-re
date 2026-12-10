@@ -31,12 +31,12 @@ public:
     int car;                            // 0x30, the index in cars of the car shown, the list's selection
     uint color;                         // 0x34, its variant
     I3D_model *model;                   // 0x38, the car shown, "CarcCar"
-    uint unknown_3c;                    // 0x3c
+    uint unknown_3c;                    // 0x3c, never touched (PS2 0x38)
     I3D_frame *turntable;               // 0x40, "NGon02", which the car is linked to
     I3D_frame *autosalon;               // 0x44, the camera's frame at zoom 1
     I3D_frame *autosalon2;              // 0x48, at zoom 0
     float angle;                        // 0x4c, the turntable's, in degrees
-    float unknown_50;                   // 0x50, 60 from OnCreate (PS2's 0x4c the same)
+    float unknown_50;                   // 0x50, 60 from OnCreate (PS2's 0x4c the same); nothing reads it
     float zoom;                         // 0x54, the camera from autosalon2 (0) to autosalon (1)
     float speed;                        // 0x58, the turntable's, in degrees a second
     bool show_mode;                     // 0x5c, the cursor keys move the view instead of choosing the car

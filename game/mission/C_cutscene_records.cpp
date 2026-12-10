@@ -24,34 +24,34 @@ int C_cutscene_records::GetRecordsSize()
     if (!first_block)
         return 0;
     uchar *block = first_block;
-    S_cutscene_record *rec = (S_cutscene_record *)(block + 8);
+    S_cutscene_record *rec = (S_cutscene_record *)(block + RECORDS_BLOCK_HEADER);
     while (rec->time < last_key_time)
     {
         rec = (S_cutscene_record *)((uchar *)rec + record_sizes[rec->type]);
         if (rec->time == RECORDS_BLOCK_END)
         {
-            size += (uchar *)rec - block - 8;
+            size += (uchar *)rec - block - RECORDS_BLOCK_HEADER;
             block = *(uchar **)block;
-            rec = (S_cutscene_record *)(block + 8);
+            rec = (S_cutscene_record *)(block + RECORDS_BLOCK_HEADER);
         }
     }
     if (rec->time == last_key_time)
         rec = (S_cutscene_record *)((uchar *)rec + record_sizes[rec->type]);
-    return (uchar *)rec - block - 8 + size;
+    return (uchar *)rec - block - RECORDS_BLOCK_HEADER + size;
 }
 
 // The size of a block's records, up to the last key or the block's end, the last one included
 // FUNCTION: GAME 0x5c2650
 int C_actor::GetBlockRecordsSize(uchar *block)
 {
-    S_cutscene_record *rec = (S_cutscene_record *)(block + 8);
+    S_cutscene_record *rec = (S_cutscene_record *)(block + RECORDS_BLOCK_HEADER);
     while (rec->time < records->last_key_time)
     {
         rec = (S_cutscene_record *)((uchar *)rec + records->record_sizes[rec->type]);
         if (rec->time == RECORDS_BLOCK_END)
             break;
     }
-    return (uchar *)rec + records->record_sizes[rec->type] - block - 8;
+    return (uchar *)rec + records->record_sizes[rec->type] - block - RECORDS_BLOCK_HEADER;
 }
 
 // The size of the records up to the last key, its record included, over all the blocks
@@ -63,28 +63,28 @@ int C_actor::GetRecordsSize()
     uchar *block = r->first_block;
     if (!block)
         return 0;
-    S_cutscene_record *rec = (S_cutscene_record *)(block + 8);
+    S_cutscene_record *rec = (S_cutscene_record *)(block + RECORDS_BLOCK_HEADER);
     while (rec->time < r->last_key_time)
     {
         rec = (S_cutscene_record *)((uchar *)rec + r->record_sizes[rec->type]);
         if (rec->time == RECORDS_BLOCK_END)
         {
-            size += (uchar *)rec - block - 8;
+            size += (uchar *)rec - block - RECORDS_BLOCK_HEADER;
             block = *(uchar **)block;
-            rec = (S_cutscene_record *)(block + 8);
+            rec = (S_cutscene_record *)(block + RECORDS_BLOCK_HEADER);
         }
     }
     if (rec->time == r->last_key_time)
         rec = (S_cutscene_record *)((uchar *)rec + r->record_sizes[rec->type]);
-    return (uchar *)rec - block - 8 + size;
+    return (uchar *)rec - block - RECORDS_BLOCK_HEADER + size;
 }
 
 // A new block of 0x1800 bytes: the next block's pointer (none yet), the end its records stay below (AddRecord's)
 // FUNCTION: GAME 0x5c2700
 uchar *C_actor::NewRecordBlock(uchar *prev)
 {
-    uchar *block = new uchar[0x1800];
-    *(uchar **)(block + 4) = block + 0xff0;
+    uchar *block = new uchar[RECORDS_BLOCK_SIZE];
+    *(uchar **)(block + 4) = block + RECORDS_BLOCK_LIMIT;
     *(uchar **)block = NULL;
     if (prev)
         *(uchar **)prev = block;
@@ -100,7 +100,7 @@ void *C_actor::AddRecord(C_cutscene_records *rec, int type)
     {
         rec->first_block = NewRecordBlock(NULL);
         rec->last_block = rec->first_block;
-        rec->cur = rec->first_block + 8;
+        rec->cur = rec->first_block + RECORDS_BLOCK_HEADER;
         ((S_cutscene_record *)rec->cur)->type = 1;
         rec->next = rec->cur;
         return rec->cur;
@@ -113,8 +113,8 @@ void *C_actor::AddRecord(C_cutscene_records *rec, int type)
         uchar *block = NewRecordBlock(rec->last_block);
         rec->last_block = block;
         *(uint *)p = RECORDS_BLOCK_END;
-        rec->next = block + 8;
-        rec->cur = block + 8;
+        rec->next = block + RECORDS_BLOCK_HEADER;
+        rec->cur = block + RECORDS_BLOCK_HEADER;
     }
     return rec->cur;
 }

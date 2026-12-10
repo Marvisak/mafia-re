@@ -12,9 +12,8 @@
 // GLOBAL: GAME 0x647f48
 g_collision gifCollision;
 
-// Set once LoadCollision has loaded a level, never cleared, read nowhere (PS2 name). Its bucket would put it before
-// gifCollision, where the original has it right after (zero-initialized); ours has the engine header's zero vector
-// between (g_c_glob.h)
+// Set once LoadCollision has loaded a level, never cleared, read nowhere (PS2 name). The original has it right after
+// gifCollision; ours has the engine header's zero vector between (g_c_glob.h)
 // GLOBAL: GAME 0x648238
 bool LoadedLevel = false;
 
@@ -50,13 +49,15 @@ void GrantCoherence(tCollisionLevel *level)
     {
         for (int x = 0; x < level->width; x++)
         {
-            tCollTreeLevel *cell = level->cells[x + y * level->width];
+            tCollTreeLevel *cell = level->GetCell(x, y);
             for (uint i = 0; i < cell->num_volumes; i++)
             {
                 g_volume_triface *f = cell->volumes[i];
-                if (f->flags & VOLF_NONFACE || f->flags & VOLF_DISABLED)
+                if (f->flags & (VOLF_NONFACE | VOLF_DISABLED))
                     continue;
                 uint flags = f->flags;
+                // The tests below are the original's: the second one's lower bound can't fail (fabs is never below
+                // -1e-4), PS2's has it too
                 float nx = (float)fabs(f->normal.x);
                 float ny = (float)fabs(f->normal.y);
                 float nz = (float)fabs(f->normal.z);
@@ -92,6 +93,7 @@ void GrantCoherence(tCollisionLevel *level)
                 }
                 f->flags &= ~VOLF_COHERENCE;
                 f->flags |= c;
+                // The compare is the original's: without it the stores change
                 if ((flags & VOLF_COHERENCE) != (cell->volumes[i]->flags & VOLF_COHERENCE))
                     flags = (flags & ~VOLF_COHERENCE) | (cell->volumes[i]->flags & VOLF_COHERENCE);
                 cell->volumes[i]->flags = flags;
@@ -103,7 +105,7 @@ void GrantCoherence(tCollisionLevel *level)
 // A face's vertex from the file's reference: the vertex of the array the face's frame names (the name is ours)
 static inline void SetVertex(S_vector *&v, I3D_vertex *verts)
 {
-    v = &verts[(uint)v & 0xffff].pos;
+    v = &verts[(uint)v & KLZ_VERTEX_INDEX].pos;
 }
 
 // Bounds widened to hold a value (the name is ours; LoadCollision's box of a face)
@@ -152,7 +154,7 @@ void g_collision::LoadCollision(const char *name, bool dyn)
     while (i--)
     {
         uint flags = frames[i]->flags;
-        I3D_scene *scene = act_mission->scene;
+        I3D_scene *scene = act_mission->GetScene();
         frames[i]->frame = driver->FindFrameFast(scene, frames[i]->name);
         if (flags & KLZF_VISUAL && frames[i]->frame && frames[i]->frame->GetType() != FRAME_VISUAL)
             frames[i]->frame = NULL;
@@ -205,9 +207,9 @@ void g_collision::LoadCollision(const char *name, bool dyn)
         ushort frm = (ushort)((uint)f.vertices[0] >> 16);
         if (frm == KLZ_LEVEL_VERTICES)
         {
-            f.vertices[0] = &level->vertices[(uint)f.vertices[0] & 0xffff];
-            f.vertices[1] = &level->vertices[(uint)f.vertices[1] & 0xffff];
-            f.vertices[2] = &level->vertices[(uint)f.vertices[2] & 0xffff];
+            f.vertices[0] = &level->vertices[(uint)f.vertices[0] & KLZ_VERTEX_INDEX];
+            f.vertices[1] = &level->vertices[(uint)f.vertices[1] & KLZ_VERTEX_INDEX];
+            f.vertices[2] = &level->vertices[(uint)f.vertices[2] & KLZ_VERTEX_INDEX];
         }
         else
         {
@@ -265,25 +267,25 @@ void g_collision::LoadCollision(const char *name, bool dyn)
             for (uint j = 0; j < cell->num_volumes; j++)
             {
                 uint &e = (uint &)cell->volumes[j];
-                switch (e >> 24)
+                switch (e >> VOLENTRY_TYPE_SHIFT)
                 {
                 case VOLTYPE_TRIFACE:
                     e += (uint)faces;
                     break;
                 case VOLTYPE_AABB:
-                    e = (e & 0xffffff) + (uint)level->aabbs;
+                    e = (e & VOLENTRY_OFFSET) + (uint)level->aabbs;
                     break;
                 case VOLTYPE_XTOBB:
-                    e = (e & 0xffffff) + (uint)level->xtobbs;
+                    e = (e & VOLENTRY_OFFSET) + (uint)level->xtobbs;
                     break;
                 case VOLTYPE_CYLINDER:
-                    e = (e & 0xffffff) + (uint)level->cylinders;
+                    e = (e & VOLENTRY_OFFSET) + (uint)level->cylinders;
                     break;
                 case VOLTYPE_OBB:
-                    e = (e & 0xffffff) + (uint)level->obbs;
+                    e = (e & VOLENTRY_OFFSET) + (uint)level->obbs;
                     break;
                 case VOLTYPE_SPHERE:
-                    e = (e & 0xffffff) + (uint)level->spheres;
+                    e = (e & VOLENTRY_OFFSET) + (uint)level->spheres;
                     break;
                 }
             }
@@ -342,8 +344,8 @@ void g_collision::DynInsert(tDynamicCollObject *obj)
         return;
     if (obj->cell)
         return;
-    int x = (int)((((I3D_bsphere &)obj->bsphere).pos.x - dyn_grid->min_x) / dyn_grid->cell_size_x);
-    int y = (int)((((I3D_bsphere &)obj->bsphere).pos.z - dyn_grid->min_z) / dyn_grid->cell_size_z);
+    int x = (int)((DYNCOLL_BSPHERE(obj).pos.x - dyn_grid->min_x) / dyn_grid->cell_size_x);
+    int y = (int)((DYNCOLL_BSPHERE(obj).pos.z - dyn_grid->min_z) / dyn_grid->cell_size_z);
     if (x >= dyn_grid->width)
         x = dyn_grid->width - 1;
     if (y >= dyn_grid->height)
@@ -394,8 +396,8 @@ void g_collision::DynUpdate(tDynamicCollObject *obj)
 {
     if (!dyn_grid)
         return;
-    int x = (int)((((I3D_bsphere &)obj->bsphere).pos.x - dyn_grid->min_x) / dyn_grid->cell_size_x);
-    int y = (int)((((I3D_bsphere &)obj->bsphere).pos.z - dyn_grid->min_z) / dyn_grid->cell_size_z);
+    int x = (int)((DYNCOLL_BSPHERE(obj).pos.x - dyn_grid->min_x) / dyn_grid->cell_size_x);
+    int y = (int)((DYNCOLL_BSPHERE(obj).pos.z - dyn_grid->min_z) / dyn_grid->cell_size_z);
     if (x >= dyn_grid->width)
         x = dyn_grid->width - 1;
     if (y >= dyn_grid->height)
@@ -582,9 +584,9 @@ bool g_collision::BoxInDynamic(tCBoxParam &p)
                 }
                 if (owner)
                     continue;
-                switch (obj->type & 0xff)
+                switch (obj->type & DYNCOLL_TYPE)
                 {
-                case DYNCOLL_UNKNOWN_41:
+                case DYNCOLL_AABB:
                 {
                     const I3D_bbox &bb = obj->bbox;
                     if (bb.min.x > p.bbox.max.x)
@@ -601,11 +603,11 @@ bool g_collision::BoxInDynamic(tCBoxParam &p)
                         break;
                     return true;
                 }
-                case DYNCOLL_UNKNOWN_40:
-                case DYNCOLL_UNKNOWN_42:
-                case DYNCOLL_UNKNOWN_44:
+                case DYNCOLL_OBB:
+                case DYNCOLL_SPHERE:
+                case DYNCOLL_SPHERE_OUTSIDE:
                 {
-                    const I3D_bsphere &bs = (I3D_bsphere &)obj->bsphere;
+                    const I3D_bsphere &bs = DYNCOLL_BSPHERE(obj);
                     S_vector d = p.center - bs.pos;
                     float r = bs.radius + p.radius;
                     if (d.x * d.x + d.y * d.y + d.z * d.z > r * r)
@@ -624,7 +626,7 @@ bool g_collision::BoxInDynamic(tCBoxParam &p)
 // FUNCTION: GAME 0x5c44b0
 bool g_collision::BoxInNonFace(g_volume_triface *vol, tCBoxParam &p)
 {
-    switch (vol->flags & 0xff)
+    switch (vol->flags & VOLF_TYPE)
     {
     case VOLTYPE_XTOBB:
     case VOLTYPE_AABB:
@@ -755,8 +757,7 @@ bool g_collision::_TestDBox(const I3D_bbox &bbox, const S_matrix &m0, const S_ma
     tCBoxParam p;
     p.flags = flags;
     p.flags2 = flags2;
-    // Axes along the movement, normalized, which nothing reads (PS2's the same; the original keeps only the
-    // normalizations' first fabs)
+    // Axes along the movement, normalized: nothing reads them, but PS2 computes them too
     S_vector e0 = dir;
     S_vector h = (v1 + v2) * 0.5f;
     S_vector e1 = dir.Cross(h);

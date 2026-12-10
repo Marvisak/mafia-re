@@ -95,7 +95,7 @@ public:
     // The distance to the next stop ahead, -1 for none
     float MustStop();
     S_vector FindBackPos(S_vector pos, float dist, int *index);
-    void SpringProcess(uint time, int index, S_vector *out, S_vector *dir, S_vector p1, S_vector p2);
+    void SpringProcess(uint time, int index, S_vector *out, S_vector *dir, S_vector front, S_vector back);
     // The path ahead of every wagon made again, after a turnout switched (C_turnout::AI's)
     static void RecompileNewPath();
     // AI's sweep along the move d (C_railway::Collide's twin; an inline helper of ours, which PS2 doesn't have)

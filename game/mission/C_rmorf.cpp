@@ -112,17 +112,17 @@ struct RMRF_S_SETREF
 // GLOBAL: GAME 0x63d7f0
 C_rmorf randomMorfTickableModule;
 
-// A set's header in the file, then its visuals' names, each ending in a 0; the visuals are the scene's frames of those
-// names, and the set takes the first one's levels and the most regions of any (PS2's the same, the header read through
-// memmove, most likely as a set after another's names needn't start on a word). The header's dwords through a pointer of their own
-// give the original's registers (with the data pointer stepped in place, the list and the data swap theirs). Open: the
-// original steps that pointer by 4 twice, then once by 0x10 to the names and reads the last three values below it
-// (add ebx, 0x10; mov edx, [ebx - 0xc]), where ours steps by 4 six times; memcpy, casts of the data pointer, a char or
-// uint pointer, post- or pre-increments, += 1, an index and a header struct don't give it
+// A set's header in the file (six dwords: the count of visuals, then the set's mode, periods and counts), then its
+// visuals' names, each ending in a 0: the scene's frames of those names. The set takes the first visual's levels and the
+// most regions of any. PS2 reads the header through memmove, most likely because a set after another's names needn't
+// start on a word. The dwords are read through a pointer of their own: stepping data itself swaps the list's and the
+// data's registers.
+// Open: the original steps that pointer by 4 twice, then once by 0x10 to the names and reads the last three values
+// below it (add ebx, 0x10; mov edx, [ebx - 0xc]); ours steps by 4 six times.
 // FUNCTION: GAME 0x4990d0
 char *RMRF_S_SETREF::LoadRAWSet(RMRF_S_SETREF **list, char *data)
 {
-    I3D_scene *scene = act_mission->scene;
+    I3D_scene *scene = act_mission->GetScene();
     RMRF_S_SETREF *s = *list = new RMRF_S_SETREF(*list);
     uint *h = (uint *)data;
     s->count = *h++;
@@ -187,7 +187,7 @@ void C_rmorf::Mission_Start()
         dtaClose(h);
         return;
     }
-    if (!(header.size - sizeof(header)))
+    if (!(header.size - sizeof(header)))        // the original tests the difference, not a compare
     {
         dtaClose(h);
         return;
@@ -228,9 +228,7 @@ void C_rmorf::Mission_Done()
 // FUNCTION: GAME 0x4995b0
 void C_rmorf::Tick(int time)
 {
-    if (time <= 0)
-        return;
-    if (!sets)
+    if (time <= 0 || !sets)
         return;
     for (RMRF_S_SETREF *s = sets; s; s = s->next)
     {

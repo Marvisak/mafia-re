@@ -38,7 +38,7 @@ void C_drop_in_weapon::Update(uint time)
 }
 
 // The base's: the original's jumps there, a copy the linker folded. The original keeps DuplicateFrom's (0x443860,
-// after Init), our link this one, with today's qsort and VC6's alike: LINK's choice of survivor, open
+// after Init), ours this one: LINK's choice of survivor, open
 // FUNCTION: GAME 0x443860 FOLDED
 void C_drop_in_weapon::NetDirect(uint time)
 {
@@ -54,14 +54,14 @@ void C_drop_in_weapon::ChangeState()
     switch (act_state)
     {
     case ACTSTATE_INACTIVE:
-        act_mission->game->InvalidateActor(this, false);
-        act_mission->game->RemoveTemporaryActor(this);
-        act_mission->game->using_object.DelObject(&using_object);
+        act_mission->GetGame()->InvalidateActor(this, false);
+        act_mission->GetGame()->RemoveTemporaryActor(this);
+        act_mission->GetGame()->GetUsingObject().DelObject(&using_object);
         if (item.id > GAMEITEM_NONE)
         {
             C_using_object::S_using_object *obj = new C_using_object::S_using_object;
             obj->pos = frame->GetWorldPos();
-            obj->radius_2 = .5f;
+            obj->radius_sq = .5f;
             obj->matrix = NULL;
             obj->pos.y += .4f;
             obj->flags = USINGF_DELETE | USINGF_FRAME;
@@ -69,16 +69,16 @@ void C_drop_in_weapon::ChangeState()
             obj->actor = NULL;
             obj->item = item;
             obj->item.using_object = obj;
-            act_mission->game->using_object.AddObject(obj);
+            act_mission->GetGame()->GetUsingObject().AddObject(obj);
         }
         else
         {
-            act_mission->game->BoxPlacementAdd(frame, item.ammo_loaded);
-            act_mission->game->BoxPlacementRecompile();
+            act_mission->GetGame()->BoxPlacementAdd(frame, item.ammo_loaded);
+            act_mission->GetGame()->BoxPlacementRecompile();
         }
         break;
     case ACTSTATE_NONE:
-        act_mission->game->using_object.DelObject(&using_object);
+        act_mission->GetGame()->GetUsingObject().DelObject(&using_object);
         if (item.id > GAMEITEM_NONE && frame)
         {
             frame->LinkTo(NULL, 0);
@@ -109,11 +109,11 @@ void C_drop_in_weapon::DuplicateFrom(C_actor *act)
 void C_drop_in_weapon::GameInit()
 {
     C_PhThing::GameInit();
-    coll.flags = DYNCOLLF_UNKNOWN_80000;
+    coll.flags = DYNCOLLF_DROPPED;
     if (item.id > GAMEITEM_NONE)
     {
         using_object.pos = frame->GetWorldPos();
-        using_object.radius_2 = .5f;
+        using_object.radius_sq = .5f;
         using_object.pos.y += .4f;
         using_object.frame = frame;
         using_object.matrix = NULL;
@@ -121,7 +121,7 @@ void C_drop_in_weapon::GameInit()
         using_object.actor = this;
         using_object.item = item;
         using_object.item.using_object = &using_object;
-        act_mission->game->using_object.AddObject(&using_object);
+        act_mission->GetGame()->GetUsingObject().AddObject(&using_object);
     }
 }
 

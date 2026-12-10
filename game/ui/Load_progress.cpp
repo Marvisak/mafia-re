@@ -1,6 +1,6 @@
 // The loading screen's callback (PS2 cbLoadScene, in PS2's Main.cpp). The PC's file is the one at 0x5bcc10-0x5bcdfc,
 // between game.cpp's and Main.cpp's (docs/game-files.md), which has nothing else; its name is a guess, PS2's file of
-// the loading screen's other helper (_show_progress_, which the PC's C_game::Init has inlined). Written: all of it.
+// the loading screen's other helper (_show_progress_, which the PC's C_game::Init has inlined).
 
 #include "ui/Load_progress.h"
 #include "ui/g_m_func.h"
@@ -34,7 +34,7 @@ void __stdcall cbLoadScene(LS3D_CALLBACK_MESSAGE msg, uint prm1, uint prm2, void
     case LOAD_PROGRESS_BEGIN:
         // PS2's InitProgressScreen, which PS2's C_mission::Open calls: mafiaLoadSave's loading screen, or one of its own.
         // Written here, not a helper: VC6 inlines no function whose new needs an unwind state for its constructor, not
-        // even __forceinline (probed; with a bare operator new the helper inlines), and the original has that state.
+        // even __forceinline, and the original has that state.
         if (!mafiaLoadSave.progress)
         {
             menuProgress = new GM_LoadProgress(0, 1.0f, NULL);

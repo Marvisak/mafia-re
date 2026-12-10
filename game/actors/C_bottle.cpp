@@ -43,15 +43,9 @@ void C_bottle::DuplicateFrom(C_actor *act)
 // A step of the time's length (in ms) along the motion, tested against the collisions, but where the bottle rests or
 // falls too fast: at a hit it is put back off the surface, slows to the bounce's share and leaves along the surface's
 // reflection, or comes to rest on a floor at a low speed; without a hit it moves on and falls faster. Then it turns
-// about its axis. The fall's (float)time is the conversion the step's division made (time * .01 converts again).
-// Open: the frame, the original's code with two slots in another order. The first Magnitude's IsMrgZeroLess parameter
-// shares len's slot in the original, the normalizations' sq in ours, and the sort then puts their slot below step.
-// The frame model gives the original's only with that parameter weighing 4 or more (ours 1 or 2: its __asm operands
-// don't count, nine of them moved nothing) or a normalization's sq 7 or more, so the original had references to one
-// of them that its code lacks. Not scope: dist, spilled in a probe, took the parameter's slot. Tried without effect:
-// len and dist at the top or split, len as a const float & or in a nested block, hit_pos and normal swapped, col =
-// NULL, ext(step), the early returns as an else chain, if (speed), step through a temporary; Magnitude written in both
-// branches of the speed test isn't merged back.
+// about its axis.
+// Open: two stack slots are in another order. The first Magnitude's IsMrgZeroLess parameter shares len's slot in the
+// original, the normalizations' sq in ours.
 // FUNCTION: GAME 0x4123f0
 void C_bottle::AI(uint time)
 {
@@ -94,7 +88,7 @@ void C_bottle::AI(uint time)
     hit = col != NULL;
     if (col)
     {
-        if (col->flags & COLLHF_UNKNOWN_40)
+        if (col->flags & COLLHF_DYNAMIC)
             hit_actor = col->owner;
         else
             hit_actor = NULL;
@@ -132,6 +126,7 @@ void C_bottle::AI(uint time)
     else
     {
         pos += step;
+        // (float)time is the conversion the step's division made; time * .01 would convert again
         fall_speed += (float)time * .01;
     }
     S_quat q;
@@ -148,7 +143,7 @@ void C_bottle::Update(uint time)
     frame->SetPos(pos);
     frame->SetDir1(dir, axis);
     frame->Update();
-    act_mission->scene->SetFrameSector(frame);
+    act_mission->GetScene()->SetFrameSector(frame);
     if (use_coll)
     {
         ((I3D_bsphere &)coll.bsphere).pos = pos;
@@ -188,12 +183,12 @@ void C_bottle::GameInit()
     if (use_coll)
     {
         memset(&coll, 0, sizeof(coll));
-        coll.type = DYNCOLL_UNKNOWN_42;
+        coll.type = DYNCOLL_SPHERE;
         ((I3D_bsphere &)coll.bsphere).pos = pos;
         ((I3D_bsphere &)coll.bsphere).radius = radius;
         coll.frame = frame;
         coll.owner = this;
-        coll.flags = DYNCOLLF_UNKNOWN_400;
+        coll.flags = DYNCOLLF_BOTTLE;
         gifCollision.DynInsert(&coll);
     }
     start_pos = pos;

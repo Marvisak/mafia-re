@@ -57,7 +57,7 @@ public:
     // The vtable's overrides (the slots' names are C_actor's)
     virtual int RecordKey(int time);
     // The linker's folded empty function of the out-of-line kind (0x4ab130)
-    virtual void PlayRecord(int a);
+    virtual void PlayRecord(int time);
     virtual void PlayStep(int time);
     virtual bool AddToCutscene();
     virtual void AI(uint time);

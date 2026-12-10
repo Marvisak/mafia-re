@@ -115,19 +115,19 @@ void C_effects::Load()
 }
 
 // FUNCTION: GAME 0x449690
-int C_effects::CreateParticle(int effect, const S_vector &pos, const S_vector &dir, int unknown, I3D_frame *frm)
+int C_effects::CreateParticle(int effect, const S_vector &pos, const S_vector &dir, int variant, I3D_frame *frm)
 {
     if (effects.size() <= (uint)effect)
         return -1;
-    return CreateParticle(effects[effect], pos, dir, unknown, frm);
+    return CreateParticle(effects[effect], pos, dir, variant, frm);
 }
 
 // CreateSParticle's at a position and a direction: the emitter goes among those in use, under the next number. A part
-// whose unknown_94 is above 0 is left out where unknown is above 0 and another value. The early failures share one
-// return (an || in the original). Open: as CreateSParticle's (below), the S_vector copy, the inlined Open and the
-// registers.
+// whose variant is above 0 is left out where the argument is above 0 and differs (the names are guesses). The early
+// failures share one return (an || in the original). Open: as CreateSParticle's (below), the S_vector copy, the inlined
+// Open and the registers.
 // FUNCTION: GAME 0x4496e0
-int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &dir, int unknown, I3D_frame *frm)
+int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &dir, int variant, I3D_frame *frm)
 {
     if (!e || !e->parts.size() || !e->model.Size())
         return -1;
@@ -145,13 +145,13 @@ int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &
     }
     else
         emitter = new C_ParticleEmitter;
-    emitter->Init(frm, pos, dir, e->local_pos, e->local_dir, e->offset, e->unknown_28);
+    emitter->Init(frm, pos, dir, e->local_pos, e->local_dir, e->offset, e->offset_spread);
     for (uint i = 0; i < e->parts.size(); i++)
     {
         C_effect_part *part = e->parts[i];
         if (part->frame.Size() > 0)
         {
-            if (unknown > 0 && part->unknown_94 > 0.0f && unknown != part->unknown_94)
+            if (variant > 0 && part->variant > 0.0f && variant != part->variant)
                 continue;
             I3D_frame *f = mod->FindChildFrame(&part->frame[0], ENUMF_VISUAL);
             if (part->subparts.size() && f)
@@ -330,13 +330,12 @@ void C_effects::Clear()
 // part of the emitter for each of the effect's parts that has subparts and a frame in the model, which goes into the
 // scene. The emitter, its parts and their subparts are the free ones where there are any; an emitter without parts goes
 // back to them. The model is released either way: the cache keeps its own copy.
-// Open: the original compiled S_vector(float, float, float)'s copy before this function, after CreateParticle's helper
+// Open: the original compiled S_vector(float, float, float)'s copy before this function, after CreateParticle's copy
 // (0x4496e0), which calls it out of line as this one does. Ours compiles it after both, so VC6 doesn't know that the
 // part's constructor's calls of it can't throw: ours sets an EH state after the part's second vector, and its stores
-// and the registers around them differ (the helper the same). The inlined Open differs as its other copies do
+// and the registers around them differ (CreateParticle's the same). The inlined Open differs as its other copies do
 // (I3D_cache.h): its match loop's body comes after the folders' loop, and the folder's name is converted inline, which
-// the original calls. The registers differ throughout: the effect is in ebp (the original's edi), the effect's part and
-// the emitter's part on the stack (the original's ebp and ebx).
+// the original calls. The registers differ throughout.
 // FUNCTION: GAME 0x44a3a0
 void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
 {
@@ -363,7 +362,7 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
     }
     else
         emitter = new C_ParticleEmitter;
-    emitter->Init(frm, m(3), m(1), e->local_pos, e->local_dir, e->offset, e->unknown_28);
+    emitter->Init(frm, m(3), m(1), e->local_pos, e->local_dir, e->offset, e->offset_spread);
     for (uint i = 0; i < e->parts.size(); i++)
     {
         C_effect_part *part = e->parts[i];
@@ -431,7 +430,7 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
 // versions of its own file). An effect's frame name is read with one Descend more than its chunks need. The counter is
 // read as in Mission_Start, in a block of its own: its slots go to later locals. The error in the effects' chunks skips
 // the end's Descend and Close, and shares the end's destructors, the chunk's out of line.
-// Open: the inner Size() is inlined, which the original calls; no padding or helper moved it (2026-10-27)
+// Open: the inner Size() is inlined, which the original calls.
 // FUNCTION: GAME 0x44ad30
 void C_effects::LoadStaticParticles()
 {

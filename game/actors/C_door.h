@@ -121,10 +121,10 @@ public:
     S_vector leaf_end;
     C_using_object::S_using_object using_object;    // 0x180
 
-    // The frame turned to the door's angle about its axis, and the collision moved with it (the name is ours: the
-    // code AI, SetOpenAngle, SaveGameLoad and GameInit share, whose calls the inline calls after it in each caller
-    // leave out of line in part, as the original's). Open: the original copies the frame's matrix into a temporary of
-    // its own for the inverse (the matrix to it, it to inv_matrix, inv_matrix back to it), where ours reuses m.
+    // The frame turned to the door's angle about its axis, and the collision moved with it (the name is ours: AI,
+    // SetOpenAngle, SaveGameLoad and GameInit share the code, and the inline calls after it in each caller leave
+    // its calls out of line in part, as the original's). Open: the original copies the frame's matrix into a
+    // temporary of its own for the inverse (the matrix to it, it to inv_matrix, inv_matrix back to it), ours uses m.
     void TurnFrame()
     {
         S_vector axis(0.0f, 1.0f, 0.0f);

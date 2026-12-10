@@ -1,10 +1,8 @@
 // The vehicles (PS2 C_Vehicle.cpp, the PC's file at 0x4bd650-0x4d34ac, docs/game-files.md), in PS2's order: the
-// tables' statics, the constructor, Init and its parts (the rest of Init, PC only, then the axles and the lights), the
-// destructor (PS2's CloseVehicle inlined), the light projectors, the resets, GameInit and GameDone, the tables C_car's
-// loaders fill and CloseSystem frees (each table's Set before its Close), InitCar, the controls' setters, the external
-// forces and collisions, the seats' masses, the recordings' packed positions, the doors, the dynamic collisions, the
-// projector lights' and sounds' sectors, CalmVehicle, the saved state, the frame enumerations' callbacks and the
-// SetCallback* setters.
+// constructor, Init and its parts, the destructor (PS2's CloseVehicle inlined), the light projectors, the resets,
+// GameInit and GameDone, the tables C_car's loaders fill and CloseSystem frees, InitCar, the controls' setters, the
+// forces and collisions, the seats' masses, the doors, the dynamic collisions, the saved state, the frame enumerations'
+// callbacks and the SetCallback* setters.
 
 #include "vehicles/C_Vehicle.h"
 
@@ -58,34 +56,34 @@ C_Vehicle::C_Vehicle()
     callback_PD = NULL;
     callback_PDW = NULL;
     callback_BG = NULL;
-    unknown_304 = 0;
+    callback_seat = NULL;
     wake_up = NULL;
     callback_CFB = NULL;
     callback_CFW = NULL;
     callback_DVP = NULL;
     callback_VR = NULL;
-    unknown_31c = 0;
-    unknown_98 = true;
-    wheel_coll_flags = DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_100 | DYNCOLLF_UNKNOWN_200 | DYNCOLLF_UNKNOWN_400 |
-        DYNCOLLF_UNKNOWN_800;
+    callback_special_coll = NULL;
+    has_roof = true;
+    wheel_coll_flags = DYNCOLLF_UPPER | DYNCOLLF_HUMAN | DYNCOLLF_VEHICLE | DYNCOLLF_BOTTLE |
+        DYNCOLLF_PHTHING;
     body_coll_flags = DYNCOLLF_UPPER;
     wheel_coll_flags2 = 0;
     body_coll_flags2 = 0;
-    unknown_2e0 = true;
-    control_mode = 0;
-    unknown_b0 = 1.0f;
-    unknown_b4 = 0;
-    unknown_13c = false;
-    unknown_13d = false;
+    model_rendered = true;
+    control_mode = VEHCONTROL_NORMAL;
+    lightness = 1.0f;
+    lightness_timer = 0;
+    own_body_material = false;
+    own_bumps = false;
     blink_on_time = 0.4f;
     blink_off_time = 0.3f;
     blink_timer = 0.0f;
     indicator_steer_min = 0.2f;
     flash_timer = 0.0f;
     flash_period = 0.3f;
-    unknown_194 = 0.0f;
-    unknown_200 = 0;
-    unknown_350 = 0.0f;
+    skid_volume = 0.0f;
+    gear_snd_index = 0;
+    turn_radius = 0.0f;
     inside_view = false;
     inside_sounds = false;
     wheel_list = NULL;
@@ -93,13 +91,13 @@ C_Vehicle::C_Vehicle()
     frame_name = NULL;
     sounds_enabled = true;
     callback_context = NULL;
-    num_slaifs = 0x32;
+    num_slaifs = 50;
     cut_time = 0.028f;
-    detail_flags = 0xdfff;
-    old_detail_flags = 0xdfff;
-    unknown_c70 = 0;
+    detail_flags = VEHDETAIL_ALL;
+    old_detail_flags = VEHDETAIL_ALL;
+    init_flags = 0;
     steering_linearity = 0.5f;
-    unknown_19c = 0.5f;
+    clutch_linearity = 0.5f;
     for (i = 0; i < 2; i++)
         engine_switch_snd_a[i] = NULL;
     engine_nfs_snd_a = NULL;
@@ -132,7 +130,7 @@ C_Vehicle::C_Vehicle()
     for (i = 0; i < 2; i++)
         engine_switch_snd_b[i] = NULL;
     engine_nfs_snd_b = NULL;
-    unknown_938 = NULL;
+    engine_ai_snd_b = NULL;
     for (i = 0; i < 5; i++)
         engine_snd_1_b[i] = NULL;
     for (i = 0; i < 5; i++)
@@ -173,7 +171,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     char buf[0x74];
     I3D_frame *centre;
     int w;
-    model_frame = frm;
+    model_frame = (I3D_model *)frm;
     if (!model_frame)
         return false;
     model_frame->m_RefCount++;
@@ -198,9 +196,8 @@ bool C_Vehicle::Init(I3D_frame *frm)
     // STRING: GAME 0x634b50
     model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "EXHAUST*");
     i = frames.size();
-    while (i)
+    while (i--)
     {
-        i--;
         S_matrix mat = body_frame->GetLocalMatrix();
         S_EXHAUST exhaust;
         exhaust.pos = frames[i]->GetPos() * mat;
@@ -208,7 +205,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
         exhaust.dir = frames[i]->GetDir() * mat;
         exhausts.push_back(exhaust);
         frames[i]->LinkTo(NULL, 0);
-        ((I3D_model *)model_frame)->DeleteFrame(frames[i]);
+        model_frame->DeleteFrame(frames[i]);
     }
     frames.clear();
 
@@ -221,13 +218,13 @@ bool C_Vehicle::Init(I3D_frame *frm)
         special_coll_boxes.push_back(bbox.min * frames[i]->GetLocalMatrix());
         special_coll_boxes.push_back(bbox.max * frames[i]->GetLocalMatrix());
         S_DYN_COLL_SETTINGS settings;
-        settings.type = DYNCOLL_UNKNOWN_40;
+        settings.type = DYNCOLL_OBB;
         settings.on = true;
         special_coll_settings.push_back(settings);
-        if (unknown_31c)
-            unknown_31c(callback_context, frames[i], &special_coll_settings.back(), i);
+        if (callback_special_coll)
+            callback_special_coll(callback_context, frames[i], &special_coll_settings.back(), i);
         frames[i]->LinkTo(NULL, 0);
-        ((I3D_model *)model_frame)->DeleteFrame(frames[i]);
+        model_frame->DeleteFrame(frames[i]);
     }
 
     // The driver's head
@@ -238,7 +235,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     {
         head_pos = head->GetPos() * body_frame->GetLocalMatrix();
         head->LinkTo(NULL, 0);
-        ((I3D_model *)model_frame)->DeleteFrame(head);
+        model_frame->DeleteFrame(head);
         head = NULL;
     }
     else
@@ -258,7 +255,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     EnumColSphere(&pom);
     inv_model_matrix = model_frame->GetMatrix();
     inv_model_matrix.Invert();
-    PrepareBodyColls(&body_colls, &inv_model_matrix, (I3D_model *)model_frame, strlen(frame_name) + 1, false);
+    PrepareBodyColls(&body_colls, &inv_model_matrix, model_frame, strlen(frame_name) + 1, false);
 
     // The doors, in the order of the numbers in their names
     std::vector<I3D_frame *> doors;
@@ -292,28 +289,25 @@ bool C_Vehicle::Init(I3D_frame *frm)
         door.rot = doors[i]->GetRot();
         S_vector dir = door.frame->GetDir();
         if (dir.z < 0.0f)
-            door.flags |= 0xc;
+            door.flags |= DOORF_BACK | DOORF_I;
         // The "I" flag among the frame's properties
         const char *prop = door.frame->GetProperty();
         int k;
         if (strlen(prop))
         {
             k = 0;
-            char c = prop[0];
-            while (c != '[' && c)
-                c = prop[++k];
+            while (prop[k] != '[' && prop[k])
+                k++;
             for (;;)
             {
                 do
-                    c = prop[++k];
-                while (c != 'I' && c);
-                if (prop[k] != 'I')
-                    break;
-                if (prop[k - 1] == ',' || prop[k - 1] == '[')
+                    k++;
+                while (prop[k] != 'I' && prop[k]);
+                if (prop[k] != 'I' || prop[k - 1] == ',' || prop[k - 1] == '[')
                     break;
             }
             if (prop[k] == 'I')
-                door.flags |= 4;
+                door.flags |= DOORF_I;
         }
         // STRING: GAME 0x634b20
         door.window = door.frame->FindChildFrame("WINDOW*", ENUMF_VISUAL | ENUMF_WILDMASK);
@@ -323,7 +317,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
             door.window_pos_2.x = door.window_pos.x;
             door.window_pos_2.y = door.window_pos.y;
             door.window_pos_2.z = door.window_pos.y - 0.5f;
-            door.unknown_50 = 0.3f;
+            door.window_speed = 0.3f;
         }
         door_list.push_back(door);
     }
@@ -359,7 +353,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
             b.dir = ballast[i]->GetDir() * mat;
             ballasts.push_back(b);
             ballast[i]->LinkTo(NULL, 0);
-            ((I3D_model *)model_frame)->DeleteFrame(ballast[i]);
+            model_frame->DeleteFrame(ballast[i]);
         }
     }
 
@@ -367,7 +361,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     std::vector<I3D_frame *> seat_frames;
     // STRING: GAME 0x634b0c
     model_frame->EnumFrames(CbEnumObj6, (uint)&seat_frames, ENUMF_DUMMY | ENUMF_WILDMASK, "SEAT*");
-    if (!(unknown_c70 & 2) && seat_frames.size() < 1)
+    if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && seat_frames.empty())
         return false;
     offset = strlen(frame_name) + 5;
     for (i = 0; i < seat_frames.size(); i++)
@@ -395,10 +389,10 @@ bool C_Vehicle::Init(I3D_frame *frm)
         mat._41 = mat._42 = mat._43 = 0.0f;
         seat.dir = seat_frames[i]->GetDir() * mat;
         seats.push_back(seat);
-        if (unknown_304)
-            unknown_304(callback_context, seat_frames[i]);
+        if (callback_seat)
+            callback_seat(callback_context, seat_frames[i]);
         seat_frames[i]->LinkTo(NULL, 0);
-        ((I3D_model *)model_frame)->DeleteFrame(seat_frames[i]);
+        model_frame->DeleteFrame(seat_frames[i]);
     }
     // Each seat's door, where there is one
     for (i = 0; i < seats.size(); i++)
@@ -409,7 +403,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
 
     // The wheels: a list of them, then the array of them in pairs, left and right
     model_frame->EnumFrames(CbEnumObj, (uint)&wheel_list, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "WH*");
-    if (!(unknown_c70 & 2) && !wheel_list)
+    if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && !wheel_list)
         return false;
     i = 0;
     S_wheel *wheel;
@@ -437,12 +431,12 @@ bool C_Vehicle::Init(I3D_frame *frm)
         wheel->cam_offset = wheel->frame->GetPos().x;
         i++;
     }
-    if (!(unknown_c70 & 2) && (i < 4 || (i % 2)))
+    if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && (i < 4 || i % 2))
         goto centre_failed;
     num_wheels = i;
     num_axles = i / 2;
     wheels = new S_wheel *[i];
-    if (!(unknown_c70 & 2) && !wheels)
+    if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && !wheels)
         return false;
     offset = strlen(frame_name) + 3;
     w = 0;
@@ -472,20 +466,22 @@ bool C_Vehicle::Init(I3D_frame *frm)
     model_frame->EnumFrames(CbEnumObj1, (uint)&centre, ENUMF_DUMMY, "CENTRE");
     if (!centre)
     {
+    // the wheels' check jumps here: the original has one exit (a plain return in the two places is worse)
     centre_failed:
         return false;
     }
-    centre_coll_settings.type = DYNCOLL_UNKNOWN_40;
+    centre_coll_settings.type = DYNCOLL_OBB;
     centre_coll_settings.on = true;
-    if (unknown_31c)
-        unknown_31c(callback_context, *(I3D_frame **)((char *)frames.begin() + i), &centre_coll_settings, -1);
+    // the original's slip: i, the wheels' count, is a byte offset into frames, the special collisions' list
+    if (callback_special_coll)
+        callback_special_coll(callback_context, *(I3D_frame **)((char *)frames.begin() + i), &centre_coll_settings, -1);
     I3D_bbox bbox = ((I3D_dummy *)centre)->bbox;
-    unknown_364 = bbox.min * centre->GetLocalMatrix();
-    unknown_370 = bbox.max * centre->GetLocalMatrix();
-    unknown_364 = unknown_364 * body_frame->GetLocalMatrix();
-    unknown_370 = unknown_370 * body_frame->GetLocalMatrix();
+    box_min = bbox.min * centre->GetLocalMatrix();
+    box_max = bbox.max * centre->GetLocalMatrix();
+    box_min = box_min * body_frame->GetLocalMatrix();
+    box_max = box_max * body_frame->GetLocalMatrix();
     centre->LinkTo(NULL, 0);
-    ((I3D_model *)model_frame)->DeleteFrame(centre);
+    model_frame->DeleteFrame(centre);
     model_frame->Update();
     bbox = model_frame->GetHRBoundVolume().bbox;
     vehicle_size_2.x = bbox.max.x - bbox.min.x;
@@ -494,9 +490,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     vehicle_size = model_frame->GetWorldScale() * vehicle_size_2;
     pivot_pos_2 = -bbox.min;
     pivot_pos = model_frame->GetWorldScale() * pivot_pos_2;
-    if (InitRest())
-        return true;
-    return false;
+    return InitRest();
 }
 
 // The rest of PS2's Init (PC only, the name is ours): the model's directions, the steering wheel, the motor's smoke,
@@ -509,12 +503,12 @@ bool C_Vehicle::InitRest()
     S_quat rot = model_frame->GetRot();
     S_matrix rot_matrix;
     rot_matrix = rot.RotationMatrix();
-    unknown_c3c = S_vector(0.0f, 0.0f, 1.0f);
-    unknown_c48 = S_vector(1.0f, 0.0f, 0.0f);
-    up = S_vector(0.0f, 1.0f, 0.0f);
-    unknown_c3c = unknown_c3c * rot_matrix;
-    unknown_c48 = unknown_c48 * rot_matrix;
-    up = up * rot_matrix;
+    model_dir = S_vector(0.0f, 0.0f, 1.0f);
+    model_right = S_vector(1.0f, 0.0f, 0.0f);
+    model_up = S_vector(0.0f, 1.0f, 0.0f);
+    model_dir = model_dir * rot_matrix;
+    model_right = model_right * rot_matrix;
+    model_up = model_up * rot_matrix;
     steering_wheel = NULL;
     // STRING: GAME 0x634bc8
     model_frame->EnumFrames(CbEnumObj1, (uint)&steering_wheel, ENUMF_VISUAL, "SWHEEL");
@@ -527,7 +521,7 @@ bool C_Vehicle::InitRest()
     {
         smoke_pos = smoke->GetPos() * body_frame->GetLocalMatrix();
         smoke->LinkTo(NULL, 0);
-        ((I3D_model *)model_frame)->DeleteFrame(smoke);
+        model_frame->DeleteFrame(smoke);
     }
     else
         smoke_pos = S_vector(0.0f, 0.0f, 0.0f);
@@ -634,10 +628,10 @@ bool C_Vehicle::InitRest()
     for (int w = 0; w < num_wheels; w++)
     {
         wheels[w]->pos = wheels[w]->parent->GetPos();
-        wheels[w]->unknown_94 = 0;
-        wheels[w]->unknown_4c.Zero();
-        wheels[w]->unknown_58.Zero();
-        wheels[w]->unknown_114 = 0;
+        wheels[w]->compression = 0;
+        wheels[w]->ground_velocity.Zero();
+        wheels[w]->roll_dir.Zero();
+        wheels[w]->roll_angle = 0;
     }
     auto_gearing = true;
     model_frame->EnumFrames(CbEnumDeform, (uint)&deform_zones, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
@@ -660,222 +654,222 @@ bool C_Vehicle::InitRest()
     InitLights();
     S_CARINIT init;
     memset(&init, 0, sizeof(init));
-    init.unknown_0[0] = 1400.0f;
-    init.unknown_0[1] = 130.0f;
-    init.unknown_0[2] = 80.0f;
-    init.unknown_c = 4200.0f;
-    init.unknown_10 = 4600.0f;
-    init.unknown_14 = 550.0f;
-    init.unknown_18 = 240.0f;
-    init.unknown_1c = 80.0f;
-    init.unknown_20 = 160.0f;
-    init.unknown_24 = 2800.0f;
-    init.unknown_28 = 3200.0f;
-    init.unknown_2c = 100.0f;
-    init.unknown_30 = 0.24f;
-    init.unknown_34 = 340.0f;
-    init.unknown_38 = 0.25f;
-    init.unknown_3c = 0.6f;
-    init.unknown_40 = 550.0f;
-    init.unknown_44 = 550.0f;
-    init.unknown_48 = 2800.0f;
-    init.unknown_4c = 4.0f;
-    init.unknown_50 = 14.0f;
-    init.unknown_54[0] = 14.0f;
-    init.unknown_54[1] = 9.8f;
-    init.unknown_54[2] = 6.5f;
-    init.unknown_54[3] = 4.5f;
-    init.unknown_80[0] = 75.0f;
-    init.unknown_80[1] = 75.8f;
-    init.unknown_80[2] = 80.2f;
-    init.unknown_ac[1] = 20.5f;
-    init.unknown_ac[2] = 20.9f;
-    init.unknown_ac[3] = 20.5f;
-    init.unknown_d4 = 0.6f;
-    init.unknown_d8 = 1.63f;
-    init.unknown_dc = 1.2f;
-    init.unknown_e0 = 1.4f;
-    init.unknown_e4 = 1.2f;
-    init.unknown_e8 = 1.4f;
-    init.unknown_ec = 40.0f;
-    init.unknown_f0 = 30.0f;
-    init.unknown_f4 = 10.0f;
-    init.unknown_f8 = 60.0f;
-    init.unknown_fc = 100.0f;
-    init.unknown_100 = 60.0f;
-    init.unknown_104 = 100.0f;
-    init.unknown_108 = 0.5f;
-    init.unknown_10c = 0.2f;
-    init.unknown_110 = 0.5f;
-    init.unknown_118 = 50.0f;
-    init.unknown_11c = 17.5f;
-    init.unknown_5f0 = 20;
-    init.unknown_5f4 = false;
-    init.unknown_5f5 = false;
-    init.unknown_5f6 = false;
-    init.unknown_5f8 = 1.0f;
-    init.unknown_5fc = true;
-    init.unknown_600 = 0;
-    init.unknown_604 = 35.0f;
-    init.unknown_608 = 0.2f;
-    init.unknown_60c = 1.4f;
+    init.mass = 1400.0f;
+    init.engine_power = 130.0f;
+    init.power_pct = 80.0f;
+    init.power_rotations = 4200.0f;
+    init.max_rotations = 4600.0f;
+    init.min_rotations = 550.0f;
+    init.moment_peak = 240.0f;
+    init.moment_at_idle = 80.0f;
+    init.moment_at_max = 160.0f;
+    init.peak_start_rotations = 2800.0f;
+    init.peak_end_rotations = 3200.0f;
+    init.engine_braking = 100.0f;
+    init.engine_inertia = 0.24f;
+    init.clutch_moment = 340.0f;
+    init.clutch_disengage_time = 0.25f;
+    init.clutch_engage_time = 0.6f;
+    init.clutch_slip_rotations = 550.0f;
+    init.clutch_bite_rotations = 550.0f;
+    init.clutch_full_rotations = 2800.0f;
+    init.num_gears = 4.0f;
+    init.gear_ratios[0] = 14.0f;
+    init.gear_ratios[1] = 14.0f;
+    init.gear_ratios[2] = 9.8f;
+    init.gear_ratios[3] = 6.5f;
+    init.gear_ratios[4] = 4.5f;
+    init.upshift_rotations_pct[1] = 75.0f;
+    init.upshift_rotations_pct[2] = 75.8f;
+    init.upshift_rotations_pct[3] = 80.2f;
+    init.downshift_rotations_pct[2] = 20.5f;
+    init.downshift_rotations_pct[3] = 20.9f;
+    init.downshift_rotations_pct[4] = 20.5f;
+    init.drag_coef = 0.6f;
+    init.drag_area = 1.63f;
+    init.downforce_front_coef = 1.2f;
+    init.downforce_front_area = 1.4f;
+    init.downforce_rear_coef = 1.2f;
+    init.downforce_rear_area = 1.4f;
+    init.steer_max_slow = 40.0f;
+    init.steer_max_fast = 30.0f;
+    init.steer_diff_max = 10.0f;
+    init.steer_speed_slow = 60.0f;
+    init.steer_back_speed_slow = 100.0f;
+    init.steer_speed_fast = 60.0f;
+    init.steer_back_speed_fast = 100.0f;
+    init.center_of_mass_frac_x = 0.5f;
+    init.center_of_mass_frac_y = 0.2f;
+    init.center_of_mass_frac_z = 0.5f;
+    init.tank_size = 50.0f;
+    init.fuel_consumption = 17.5f;
+    init.traction_control_gear = 20;
+    init.antilock = false;
+    init.stability_control = false;
+    init.fixed_steering = false;
+    init.strip_speed = 1.0f;
+    init.has_roof = true;
+    init.exhaust_particle = 0;
+    init.max_speed = 35.0f;
+    init.exhaust_speed_min = 0.2f;
+    init.exhaust_speed_max = 1.4f;
     init.unknown_610 = 0.0f;
     init.unknown_614 = 3.0f;
     init.unknown_618 = -4.0f;
     init.unknown_61c = 2.0f;
     for (int axle = 0; axle < num_axles; axle++)
     {
-        init.unknown_120[axle] = 50.0f;
-        init.unknown_148[axle] = 0.2f;
-        init.unknown_170[axle] = 800.0f;
-        init.unknown_198[axle] = 2000.0f;
-        init.unknown_1c0[axle] = 0;
-        init.unknown_1e8[axle] = 12.0f;
-        init.unknown_210[axle] = 9.0f;
-        init.unknown_238[axle] = 0.9f;
-        init.unknown_260[axle] = 40.0f;
-        init.unknown_288[axle] = 0.8f;
-        init.unknown_2b0[axle] = 1.5f;
-        init.unknown_2d8[axle] = 0.8f;
-        init.unknown_300[axle] = 1.5f;
-        init.unknown_328[axle] = 0.02f;
-        init.unknown_350[axle] = 12.0f;
-        init.unknown_378[axle] = 9.0f;
-        init.unknown_3a0[axle] = 0.9f;
-        init.unknown_3c8[axle] = 30.0f;
-        init.unknown_3f0[axle] = 0.45f;
-        init.unknown_418[axle] = 1.1f;
-        init.unknown_440[axle] = 0.45f;
-        init.unknown_468[axle] = 1.1f;
-        init.unknown_490[axle] = 0.1f;
-        init.unknown_4b8[axle] = 100.0f;
+        init.spring_stiffness[axle] = 50.0f;
+        init.spring_length[axle] = 0.2f;
+        init.damping_extend[axle] = 800.0f;
+        init.damping_compress[axle] = 2000.0f;
+        init.tyre_id[axle] = 0;
+        init.grip_max[axle] = 12.0f;
+        init.slip_angle[axle] = 9.0f;
+        init.skid_factor[axle] = 0.9f;
+        init.spin_speed[axle] = 40.0f;
+        init.grip_long_min[axle] = 0.8f;
+        init.grip_long_max[axle] = 1.5f;
+        init.grip_lat_min[axle] = 0.8f;
+        init.grip_lat_max[axle] = 1.5f;
+        init.rolling_friction[axle] = 0.02f;
+        init.flat_grip_max[axle] = 12.0f;
+        init.flat_slip_angle[axle] = 9.0f;
+        init.flat_skid_factor[axle] = 0.9f;
+        init.flat_spin_speed[axle] = 30.0f;
+        init.flat_grip_long_min[axle] = 0.45f;
+        init.flat_grip_long_max[axle] = 1.1f;
+        init.flat_grip_lat_min[axle] = 0.45f;
+        init.flat_grip_lat_max[axle] = 1.1f;
+        init.flat_rolling_friction[axle] = 0.1f;
+        init.steer_pct[axle] = 100.0f;
         if (axle == 1)
-            init.unknown_4e0[1] = true;
+            init.axle_drive[1] = true;
         else if (axle == 0)
-            init.unknown_4ea[0] = true;
+            init.axle_steered[0] = true;
         if (axle == num_axles - 1)
-            init.unknown_4f4[axle] = true;
+            init.axle_handbrake[axle] = true;
         if (axle < 1)
         {
-            init.unknown_500[axle] = 100.0f;
-            init.unknown_528[axle] = 100.0f;
+            init.brake_pct_left[axle] = 100.0f;
+            init.brake_pct_right[axle] = 100.0f;
         }
         else
         {
-            init.unknown_500[axle] = 80.0f;
-            init.unknown_528[axle] = 80.0f;
+            init.brake_pct_left[axle] = 80.0f;
+            init.brake_pct_right[axle] = 80.0f;
         }
-        init.unknown_550[axle] = 20.0f;
-        init.unknown_578[axle] = 6.0f;
-        init.unknown_5a0[axle] = 17.0f;
+        init.skid_angle[axle] = 20.0f;
+        init.skid_snd_angle_min[axle] = 6.0f;
+        init.skid_snd_angle_max[axle] = 17.0f;
     }
-    init.unknown_620 = true;
-    init.unknown_624 = 20.0f;
-    init.unknown_628 = 10.0f;
-    init.unknown_62c = 2.0f;
-    init.unknown_630 = 1.0f;
-    init.unknown_634 = 0.02f;
-    init.unknown_114 = 10.0f;
-    init.unknown_5c8 = 2200.0f;
-    init.unknown_5cc = 1300.0f;
-    init.unknown_5d0 = 2200.0f;
-    init.unknown_5d8 = 1.0f;
-    init.unknown_5d4 = 6.0f;
-    init.unknown_5dc = 30.0f;
-    init.unknown_5e0 = 0.7f;
-    init.unknown_5e4 = true;
-    init.unknown_5e8 = 0.32f;
-    init.unknown_5ec = 1.0f;
-    init.unknown_638 = 140.0f;
-    init.unknown_63c = 20.0f;
-    init.unknown_640 = 100.0f;
-    init.unknown_644 = 85.0f;
-    init.unknown_648 = 0.5f;
-    init.unknown_64c = 60.0f;
-    init.unknown_650 = 30.0f;
-    init.unknown_654 = 35.0f;
-    init.unknown_658 = 0.0f;
-    init.unknown_660 = 100.0f;
-    init.unknown_664 = 20.0f;
-    init.unknown_668 = 100.0f;
-    init.unknown_66c = 75.0f;
-    init.unknown_670 = 100.0f;
-    init.unknown_674 = 30.0f;
-    init.unknown_678 = 100.0f;
-    init.unknown_67c = 50.0f;
-    init.unknown_680 = 15.0f;
-    init.unknown_684 = 60.0f;
-    init.unknown_688 = 70.0f;
-    init.unknown_68c = 10.0f;
-    init.unknown_690 = 30.0f;
-    init.unknown_694 = 30.0f;
-    init.unknown_698 = 30.0f;
-    init.unknown_69c = 30.0f;
-    init.unknown_6a0 = 100.0f;
-    init.unknown_6a4 = 10.0f;
-    init.unknown_6a8 = 100.0f;
-    init.unknown_6ac = 30.0f;
-    init.unknown_6b0 = 10.0f;
-    init.unknown_6b4 = 10.0f;
-    init.unknown_6b8 = 30.0f;
-    init.unknown_6bc = 30.0f;
-    init.unknown_6c0 = 10.0f;
-    init.unknown_6c4 = 100.0f;
-    init.unknown_6c8 = 0.0f;
-    init.unknown_6cc = 5.0f;
-    init.unknown_6d0 = 5.0f;
-    init.unknown_6d4 = 5.0f;
-    init.unknown_6d8 = 80.0f;
-    strcpy(init.unknown_6dc, "2ft19r.bmp");
-    strcpy(init.unknown_6ec, "2ft19r+.bmp");
-    init.unknown_6fc = 50.0f;
-    init.unknown_700 = 10.0f;
-    init.unknown_704 = 100.0f;
-    init.unknown_708 = 80.0f;
-    init.unknown_70c = 20.0f;
-    init.unknown_710 = 5.0f;
-    init.unknown_714 = 5.0f;
-    init.unknown_718 = 5.0f;
-    init.unknown_71c = 50.0f;
-    init.unknown_720 = 10.0f;
-    init.unknown_724 = 100.0f;
-    init.unknown_728 = 20.0f;
-    init.unknown_72c = 5.0f;
-    init.unknown_730 = 5.0f;
-    init.unknown_734 = 5.0f;
-    init.unknown_738 = 50.0f;
-    init.unknown_73c = 10.0f;
-    init.unknown_740 = 100.0f;
-    init.unknown_744 = 20.0f;
-    init.unknown_748 = 5.0f;
-    init.unknown_74c = 5.0f;
-    init.unknown_750 = 5.0f;
-    init.unknown_754 = 50.0f;
-    init.unknown_758 = 10.0f;
-    init.unknown_75c = 100.0f;
-    init.unknown_760 = 20.0f;
-    init.unknown_764 = 10.0f;
-    init.unknown_768 = 5.0f;
-    init.unknown_76c = 10.0f;
-    init.unknown_770 = 50.0f;
-    init.unknown_774 = 10.0f;
-    init.unknown_778 = 100.0f;
-    init.unknown_77c = 20.0f;
-    init.unknown_780 = 10.0f;
-    init.unknown_784 = 5.0f;
-    init.unknown_788 = 5.0f;
-    init.unknown_78c = 50.0f;
-    init.unknown_790 = 10.0f;
-    init.unknown_794 = 100.0f;
-    init.unknown_798 = 20.0f;
-    init.unknown_79c = 10.0f;
-    init.unknown_7a0 = 5.0f;
-    init.unknown_7a4 = 5.0f;
-    init.unknown_7a8 = 5.0f;
-    init.unknown_7ac = 10.0f;
-    init.unknown_7b0 = 2.5f;
-    init.unknown_7b4 = 0.0f;
-    init.unknown_7b8 = 20.0f;
+    init.own_bumps = true;
+    init.bump_flat_max = 20.0f;
+    init.bump_flat_min = 10.0f;
+    init.bump_len_max = 2.0f;
+    init.bump_len_min = 1.0f;
+    init.bump_height_max = 0.02f;
+    init.gravity = 10.0f;
+    init.inertia_y = 2200.0f;
+    init.inertia_z = 1300.0f;
+    init.inertia_x = 2200.0f;
+    init.brake_ramp_time = 1.0f;
+    init.brake_force = 6.0f;
+    init.handbrake_force = 30.0f;
+    init.handbrake_ramp_time = 0.7f;
+    init.own_body_material = true;
+    init.body_friction = 0.32f;
+    init.body_bounce = 1.0f;
+    init.motor_full_speed = 140.0f;
+    init.motor_min_speed = 20.0f;
+    init.motor_max_energy = 100.0f;
+    init.motor_absorb_pct = 85.0f;
+    init.motor_min_power_factor = 0.5f;
+    init.smoke_energy = 60.0f;
+    init.heavy_smoke_energy = 30.0f;
+    init.smoke_max_speed = 35.0f;
+    init.smoke_particle = 0.0f;
+    init.gearbox_full_speed = 100.0f;
+    init.gearbox_min_speed = 20.0f;
+    init.gearbox_max_energy = 100.0f;
+    init.gearbox_absorb_pct = 75.0f;
+    init.wheel_full_speed = 100.0f;
+    init.wheel_min_speed = 30.0f;
+    init.wheel_max_energy = 100.0f;
+    init.wheel_absorb_pct = 50.0f;
+    init.wheel_bend_angle_max = 15.0f;
+    init.wheel_bend_energy = 60.0f;
+    init.body_full_speed = 70.0f;
+    init.body_min_speed = 10.0f;
+    init.body_absorb_pct = 30.0f;
+    init.body_max_deform_x = 30.0f;
+    init.body_max_deform_y = 30.0f;
+    init.body_max_deform_z = 30.0f;
+    init.bumper_full_speed = 100.0f;
+    init.bumper_min_speed = 10.0f;
+    init.bumper_max_energy = 100.0f;
+    init.bumper_absorb_pct = 30.0f;
+    init.bumper_max_deform_x = 10.0f;
+    init.bumper_max_deform_y = 10.0f;
+    init.bumper_max_deform_z = 30.0f;
+    init.glass_full_speed = 30.0f;
+    init.glass_min_speed = 10.0f;
+    init.glass_max_energy = 100.0f;
+    init.glass_absorb_pct = 0.0f;
+    init.glass_max_deform_x = 5.0f;
+    init.glass_max_deform_y = 5.0f;
+    init.glass_max_deform_z = 5.0f;
+    init.glass_break_energy = 80.0f;
+    strcpy(init.glass_texture, "2ft19r.bmp");
+    strcpy(init.glass_alpha_texture, "2ft19r+.bmp");
+    init.light_full_speed = 50.0f;
+    init.light_min_speed = 10.0f;
+    init.light_max_energy = 100.0f;
+    init.light_break_energy = 80.0f;
+    init.light_absorb_pct = 20.0f;
+    init.light_max_deform_x = 5.0f;
+    init.light_max_deform_y = 5.0f;
+    init.light_max_deform_z = 5.0f;
+    init.spz_full_speed = 50.0f;
+    init.spz_min_speed = 10.0f;
+    init.spz_max_energy = 100.0f;
+    init.spz_absorb_pct = 20.0f;
+    init.spz_max_deform_x = 5.0f;
+    init.spz_max_deform_y = 5.0f;
+    init.spz_max_deform_z = 5.0f;
+    init.mirror_full_speed = 50.0f;
+    init.mirror_min_speed = 10.0f;
+    init.mirror_max_energy = 100.0f;
+    init.mirror_absorb_pct = 20.0f;
+    init.mirror_max_deform_x = 5.0f;
+    init.mirror_max_deform_y = 5.0f;
+    init.mirror_max_deform_z = 5.0f;
+    init.wing_full_speed = 50.0f;
+    init.wing_min_speed = 10.0f;
+    init.wing_max_energy = 100.0f;
+    init.wing_absorb_pct = 20.0f;
+    init.wing_max_deform_x = 10.0f;
+    init.wing_max_deform_y = 5.0f;
+    init.wing_max_deform_z = 10.0f;
+    init.door_full_speed = 50.0f;
+    init.door_min_speed = 10.0f;
+    init.door_max_energy = 100.0f;
+    init.door_absorb_pct = 20.0f;
+    init.door_max_deform_x = 10.0f;
+    init.door_max_deform_y = 5.0f;
+    init.door_max_deform_z = 5.0f;
+    init.roof_full_speed = 50.0f;
+    init.roof_min_speed = 10.0f;
+    init.roof_max_energy = 100.0f;
+    init.roof_absorb_pct = 20.0f;
+    init.roof_max_deform_x = 10.0f;
+    init.roof_max_deform_y = 5.0f;
+    init.roof_max_deform_z = 5.0f;
+    init.skid_spin_speed = 5.0f;
+    init.skid_spin_range = 10.0f;
+    init.skid_volume_rate = 2.5f;
+    init.load_moment_min_pct = 0.0f;
+    init.load_moment_max_pct = 20.0f;
     return InitCar(&init, 0);
 }
 
@@ -888,9 +882,8 @@ void C_Vehicle::InitAxis()
     model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "AXIS*");
     int base = strlen(frame_name) + 6;
     int i = frames.size();
-    while (i)
+    while (i--)
     {
-        i--;
         const char *name = frames[i]->GetName();
         if (atoi(name + base) < num_axles && name[base - 1] == '0')
         {
@@ -923,9 +916,8 @@ void C_Vehicle::InitAxis()
     memset(right_count, 0, sizeof(right_count));
     base = strlen(frame_name) + 6;
     i = frames.size();
-    while (i)
+    while (i--)
     {
-        i--;
         const char *name = frames[i]->GetName();
         S_AXLE axle;
         axle.single = false;
@@ -1000,7 +992,7 @@ void C_Vehicle::InitLights()
         l.projector = CreateLightProjector(l.frame, &l.projector_light);
         if (l.projector)
             l.projector->SetOn(false);
-        l.type = LIGHTTYPE_REVERSE;
+        l.type = LIGHTTYPE_REAR;
         lamps.push_back(l);
     }
     frames.clear();
@@ -1019,7 +1011,7 @@ void C_Vehicle::InitLights()
             l.projector->SetOn(false);
         const S_matrix &mat = model_frame->GetMatrix();
         S_matrix inv = mat;
-        inv.Inverse(S_matrix(mat));
+        inv.Invert();
         if ((l.frame->GetWorldPos() * inv).x > 0.0f)
             l.type = LIGHTTYPE_INDICATOR_R;
         else
@@ -1042,7 +1034,7 @@ void C_Vehicle::InitLights()
             l.projector->SetOn(false);
         const S_matrix &mat = model_frame->GetMatrix();
         S_matrix inv = mat;
-        inv.Inverse(S_matrix(mat));
+        inv.Invert();
         if ((l.frame->GetWorldPos() * inv).x > 0.0f)
             l.type = LIGHTTYPE_BACK_INDICATOR_R;
         else
@@ -1065,7 +1057,7 @@ void C_Vehicle::InitLights()
             l.projector->SetOn(false);
         const S_matrix &mat = model_frame->GetMatrix();
         S_matrix inv = mat;
-        inv.Inverse(S_matrix(mat));
+        inv.Invert();
         if ((l.frame->GetWorldPos() * inv).x > 0.0f)
             l.type = LIGHTTYPE_LIGHT_R;
         else
@@ -1103,7 +1095,7 @@ void C_Vehicle::InitLights()
         l.projector = CreateLightProjector(l.frame, &l.projector_light);
         if (l.projector)
             l.projector->SetOn(false);
-        l.type = LIGHTTYPE_BACK;
+        l.type = LIGHTTYPE_REVERSE;
         lamps.push_back(l);
     }
     frames.clear();
@@ -1230,19 +1222,19 @@ C_Vehicle::~C_Vehicle()
     {
         if (deform_zones_orig[i].mesh)
             deform_zones_orig[i].mesh->Release();
-        if (deform_zones_orig[i].unknown_8)
-            deform_zones_orig[i].unknown_8->Release();
+        if (deform_zones_orig[i].material)
+            deform_zones_orig[i].material->Release();
     }
     i = deform_zones.size();
     while (i--)
     {
-        if (deform_zones[i].unknown_8)
-            deform_zones[i].unknown_8->Release();
+        if (deform_zones[i].material)
+            deform_zones[i].material->Release();
     }
     I3D_frame *frm = model_frame;
     if (frm)
     {
-        delete (C_actor **)frm->GetData();
+        delete (void *)frm->GetData();
         frm->m_UserData = 0;
         model_frame->Release();
     }
@@ -1274,37 +1266,37 @@ I3D_projector *C_Vehicle::CreateLightProjector(I3D_frame *frm, I3D_light **light
                 I3D_projector *proj = (I3D_projector *)driver->CreateVisual(I3D_VISUAL_PROJECTOR);
                 if (proj)
                 {
-            proj->SetPos(frm->GetWorldPos());
-            proj->SetDir(frm->GetWorldDir(), 0.0f);
-            proj->SetScale(S_vector(8.0f, 5.0f, 20.0f));
-            proj->SetColor(S_vector(0.5f, 0.5f, 0.5f));
-            proj->SetMode(PROJECTOR_MODE_ADD_FADE);
-            proj->LinkTo(NULL, 0);
-            ITexture *texture;
-            if (!igraph->CreateITexture(name, "", 0, &texture))
-            {
-                proj->SetTexture(texture);
-                texture->Release();
-            }
-            proj->SetOrthogonal(false);
-            proj->SetOn(false);
-            proj->Update();
-            I3D_light *l = (I3D_light *)driver->CreateFrame(FRAME_LIGHT);
-            *light = l;
-            if (l)
-            {
-                l->SetPos(frm->GetWorldPos());
-                l->SetDir(frm->GetWorldDir(), 0.0f);
-                l->SetLightType(I3DLIGHT_SPOT);
-                l->SetMode(I3DLIGHTMODE_VERTEX | I3DLIGHTMODE_DYNAMIC_LM);
-                l->SetDiffusePower(2.0f);
-                l->SetRange(25.0f, 60.0f);
-                l->SetCone(0.52f, 1.22f);
-                l->SetDiffuse(S_vector(0.769f, 0.675f, 0.541f));
-                l->LinkTo(NULL, 0);
-                l->SetOn(false);
-                l->Update();
-            }
+                    proj->SetPos(frm->GetWorldPos());
+                    proj->SetDir(frm->GetWorldDir(), 0.0f);
+                    proj->SetScale(S_vector(8.0f, 5.0f, 20.0f));
+                    proj->SetColor(S_vector(0.5f, 0.5f, 0.5f));
+                    proj->SetMode(PROJECTOR_MODE_ADD_FADE);
+                    proj->LinkTo(NULL, 0);
+                    ITexture *texture;
+                    if (!igraph->CreateITexture(name, "", 0, &texture))
+                    {
+                        proj->SetTexture(texture);
+                        texture->Release();
+                    }
+                    proj->SetOrthogonal(false);
+                    proj->SetOn(false);
+                    proj->Update();
+                    I3D_light *l = (I3D_light *)driver->CreateFrame(FRAME_LIGHT);
+                    *light = l;
+                    if (l)
+                    {
+                        l->SetPos(frm->GetWorldPos());
+                        l->SetDir(frm->GetWorldDir(), 0.0f);
+                        l->SetLightType(I3DLIGHT_SPOT);
+                        l->SetMode(I3DLIGHTMODE_VERTEX | I3DLIGHTMODE_DYNAMIC_LM);
+                        l->SetDiffusePower(2.0f);
+                        l->SetRange(25.0f, 60.0f);
+                        l->SetCone(0.52f, 1.22f);
+                        l->SetDiffuse(S_vector(0.769f, 0.675f, 0.541f));
+                        l->LinkTo(NULL, 0);
+                        l->SetOn(false);
+                        l->Update();
+                    }
                     return proj;
                 }
             }
@@ -1314,7 +1306,7 @@ I3D_projector *C_Vehicle::CreateLightProjector(I3D_frame *frm, I3D_light **light
 }
 
 // PC only (PS2's is empty). The same for a headlight with three textures, the names between the [] of the frame's
-// property, separated by commas: the projector, a light along unknown_c3c, the three textures and the frame go to
+// property, separated by commas: the projector, a light along the vehicle's z axis, the three textures and the frame go to
 // the vector of the projectors' parts (PS2 S_LPROJECTOR) and the projector is returned; NULL where the property
 // doesn't have them or a texture doesn't load.
 // FUNCTION: GAME 0x4c29f0
@@ -1399,7 +1391,7 @@ I3D_projector *C_Vehicle::CreateSpecialLightProjector(I3D_frame *frm, I3D_light 
                             if (l)
                             {
                                 l->SetPos(frm->GetWorldPos());
-                                l->SetDir(unknown_c3c, 0.0f);
+                                l->SetDir(model_dir, 0.0f);
                                 l->SetLightType(I3DLIGHT_SPOT);
                                 l->SetMode(I3DLIGHTMODE_VERTEX | I3DLIGHTMODE_DYNAMIC_LM);
                                 l->SetDiffusePower(2.0f);
@@ -1430,23 +1422,23 @@ I3D_projector *C_Vehicle::CreateSpecialLightProjector(I3D_frame *frm, I3D_light 
 }
 
 // Takes the vehicle's effects away: the wheels' tracks off, their frames unlinked, the lights unlinked from the sector
-// (flags 2: the tracks off, 1: the frames unlinked and the lights too), and the sounds silenced
+// (VEHDEACT_*), and the sounds silenced
 // FUNCTION: GAME 0x4c31e0
 void C_Vehicle::Deactivate(uint flags)
 {
     int i, j;
-    if (flags & 2)
+    if (flags & VEHDEACT_SLAIFS_OFF)
     {
         for (i = 0; i < num_wheels; i++)
         {
             for (j = wheels[i]->slaifs.size(); j--;)
             {
-                wheels[i]->slaifs[j].unknown_10 = false;
+                wheels[i]->slaifs[j].laying = false;
                 wheels[i]->slaifs[j].model_1->SetOn(false);
             }
         }
     }
-    if (flags & 1)
+    if (flags & VEHDEACT_UNLINK)
     {
         for (i = 0; i < num_wheels; i++)
         {
@@ -1458,11 +1450,11 @@ void C_Vehicle::Deactivate(uint flags)
             }
         }
     }
-    angular_velocity *= unknown_da8;
-    velocity *= unknown_da8;
+    angular_velocity *= inv_model_rot_matrix;
+    velocity *= inv_model_rot_matrix;
     for (j = lamps.size(); j--;)
     {
-        if (lamps[j].projector && !(lamps[j].flags & 0x80000000))
+        if (lamps[j].projector && !(lamps[j].flags & LIGHTF_SPECIAL_PROJECTOR))
         {
             lamps[j].projector->LinkTo(NULL, 0);
             if (lamps[j].projector_light)
@@ -1487,59 +1479,61 @@ void C_Vehicle::Reset1()
     int i, j;
     model_frame->Update();
     model_matrix = inv_model_matrix = model_frame->GetMatrix();
+    // not Invert(): that compiles differently here
     inv_model_matrix.Inverse(S_matrix(inv_model_matrix));
-    unknown_d68 = model_matrix;
-    unknown_da8 = inv_model_matrix;
-    unknown_d68(3).Zero();
-    unknown_da8(3).Zero();
-    unknown_c48 = model_matrix(0);
-    up = model_matrix(1);
-    unknown_c3c = model_matrix(2);
+    model_rot_matrix = model_matrix;
+    inv_model_rot_matrix = inv_model_matrix;
+    model_rot_matrix(3).Zero();
+    inv_model_rot_matrix(3).Zero();
+    model_right = model_matrix(0);
+    model_up = model_matrix(1);
+    model_dir = model_matrix(2);
     model_pos = model_frame->GetWorldPos();
     world_pos = center_of_mass * model_matrix;
-    unknown_ac = model_frame->GetParent();
+    model_sector = model_frame->GetParent();
     scene->SetFrameSectorPos(model_frame, world_pos);
-    angular_velocity *= unknown_d68;
-    velocity *= unknown_d68;
+    angular_velocity *= model_rot_matrix;
+    velocity *= model_rot_matrix;
     for (i = 0; i < num_wheels; i++)
     {
         S_wheel *w = wheels[i];
         const S_vector &p = w->frame->GetWorldPos();
         float f = -w->radius;
         w->world_pos = p;
-        w->unknown_28 = w->world_pos + up * f;
+        w->contact_pos = w->world_pos + model_up * f;
         for (j = w->slaifs.size(); j--;)
         {
             w->slaifs[j].model_1->LinkTo(scene->GetPrimarySector(), 0);
             w->slaifs[j].model_2->LinkTo(scene->GetPrimarySector(), 0);
         }
-        w->flags &= 0xeeffff67;
-        w->unknown_124 = 0;
+        w->flags &= ~(WHEELF_DAMAGED | WHEELF_RECORDED_SKID | WHEELF_SPINNING | WHEELF_SKIDDING |
+            WHEELF_COLLISION);
+        w->ground_coll = 0;
     }
-    unknown_154 = false;
+    handbrake_snd_played = false;
     clutch_value = 1.0f;
-    unknown_5e4 = 1.0f;
-    unknown_1dc = 0;
-    unknown_394 = false;
+    clutch_smoothed = 1.0f;
+    smoke_timer = 0;
+    drive_wheel_grounded = false;
     power_forward = 0.0f;
     power_reverse = 0.0f;
     horn = false;
     siren = false;
-    unknown_464 = 0;
+    exhaust_timer = 0;
     for (j = lamps.size(); j--;)
     {
-        if (lamps[j].projector && !(lamps[j].flags & 0x80000000))
+        if (lamps[j].projector && !(lamps[j].flags & LIGHTF_SPECIAL_PROJECTOR))
         {
-            lamps[j].projector->LinkTo(unknown_ac, 0);
+            lamps[j].projector->LinkTo(model_sector, 0);
             if (lamps[j].projector_light)
-                lamps[j].projector_light->LinkTo(unknown_ac, 0);
+                lamps[j].projector_light->LinkTo(model_sector, 0);
         }
     }
     for (j = light_projectors.size(); j--;)
     {
-        light_projectors[j].projector->LinkTo(unknown_ac, 0);
+        light_projectors[j].projector->LinkTo(model_sector, 0);
         if (light_projectors[j].light)
-            light_projectors[j].light->LinkTo(unknown_ac, 0);
+            light_projectors[j].light->LinkTo(model_sector, 0);
     }
     UpdateRotationWheels(1.0f);
     SetDynamicCollsOn(true, true);
@@ -1549,18 +1543,18 @@ void C_Vehicle::Reset1()
     power_forward = 0.0f;
 }
 
-// Puts the vehicle back at its model's place, moving forward at speed (the engine on for a speed above 0): the
+// Puts the vehicle back at its model's place, moving forward at start_speed (the engine on for a speed above 0): the
 // wheels' frames at their rest, the matrices and axes, the controls and the wheels' state cleared, and with repair
 // the damage and the deformations taken away
 // FUNCTION: GAME 0x4c3860
-void C_Vehicle::Reset(float speed, bool repair)
+void C_Vehicle::Reset(float start_speed, bool repair)
 {
     int i, j;
     model_frame->Update();
     for (i = 0; i < num_wheels; i++)
     {
         S_wheel *w = wheels[i];
-        if (w->flags & WHEELF_UNKNOWN_1)
+        if (w->flags & WHEELF_STEERED)
         {
             S_quat q;
             q.Make(S_vector(0.0f, 1.0f, 0.0f), 0.0f);
@@ -1570,109 +1564,109 @@ void C_Vehicle::Reset(float speed, bool repair)
         w->parent->Update();
     }
     model_matrix = inv_model_matrix = model_frame->GetMatrix();
-    inv_model_matrix.Inverse(S_matrix(inv_model_matrix));
-    unknown_d68 = model_matrix;
-    unknown_da8 = inv_model_matrix;
-    unknown_d68(3).Zero();
-    unknown_da8(3).Zero();
-    unknown_c48 = model_matrix(0);
-    up = model_matrix(1);
-    unknown_c3c = model_matrix(2);
+    inv_model_matrix.Invert();
+    model_rot_matrix = model_matrix;
+    inv_model_rot_matrix = inv_model_matrix;
+    model_rot_matrix(3).Zero();
+    inv_model_rot_matrix(3).Zero();
+    model_right = model_matrix(0);
+    model_up = model_matrix(1);
+    model_dir = model_matrix(2);
     model_pos = model_frame->GetWorldPos();
     world_pos = center_of_mass * model_matrix;
-    unknown_ac = model_frame->GetParent();
+    model_sector = model_frame->GetParent();
     scene->SetFrameSectorPos(model_frame, world_pos);
-    unknown_394 = false;
+    drive_wheel_grounded = false;
     angular_velocity.Zero();
     velocity.Zero();
     velocity_dir = velocity;
-    unknown_194 = 0.0f;
-    vehicle_flags = VEHF_UNKNOWN_1;
-    unknown_3b8 = 0.0f;
+    skid_volume = 0.0f;
+    vehicle_flags = VEHF_AWAKE;
+    handbrake_timer = 0.0f;
     wake_request = false;
-    this->speed = 0.0f;
+    speed = 0.0f;
     rotations = 0.0f;
-    unknown_54c = 0;
-    if (speed != 0.0f)
+    prev_rotations = 0;
+    if (start_speed != 0.0f)
     {
-        velocity = unknown_c3c * speed;
+        velocity = model_dir * start_speed;
         velocity_dir = velocity;
         velocity_dir.Normalize();
-        this->speed = speed;
+        speed = start_speed;
         SetEngineOn(true, true);
     }
     else
         SetEngineOn(false, true);
-    unknown_4a0 = 0.0f;
+    engine_load = 0.0f;
     gear = 1;
     wanted_gear = 1;
-    unknown_434 = 0.0f;
-    unknown_3cc = 0.0f;
-    unknown_5dc = 1.0f;
+    handbrake_value = 0.0f;
+    brake_timer = 0.0f;
+    clutch_engagement = 1.0f;
     steer = 0.0f;
     brake_value = 0.0f;
-    unknown_5f0 = false;
-    unknown_540 = 0.0f;
-    unknown_544 = 0.0f;
+    engine_stalled = false;
+    power_forward_applied = 0.0f;
+    power_reverse_applied = 0.0f;
     steer_target = 0.0f;
     horn = false;
     siren = false;
-    unknown_494 = 0.0f;
-    unknown_634 = 0.0f;
+    reverse_timer = 0.0f;
+    steer_diff = 0.0f;
     for (i = num_wheels; i--;)
     {
         S_wheel *w = wheels[i];
         w->world_pos = w->frame->GetWorldPos();
-        w->flags &= ~0xf8;
+        w->flags &= ~(WHEELF_SPINNING | WHEELF_BOTTOMED | WHEELF_LOCKED | WHEELF_SKIDDING | WHEELF_COLLISION);
         if (repair)
         {
-            unknown_14 = 30000;
+            puncture_timer = 30000;
             w->flags &= ~(WHEELF_DROPPED_OUT | WHEELF_PUNCTURED);
             w->frame->SetOn(true);
         }
-        w->unknown_16c = 0;
-        w->unknown_94 = 0;
-        w->flags &= ~WHEELF_UNKNOWN_10000000;
-        w->unknown_4c.Zero();
-        w->unknown_58.Zero();
-        w->unknown_114 = 0;
+        w->next_slaif = 0;
+        w->compression = 0;
+        w->flags &= ~WHEELF_DAMAGED;
+        w->ground_velocity.Zero();
+        w->roll_dir.Zero();
+        w->roll_angle = 0;
         w->material = 0;
-        w->unknown_1b8.Zero();
-        w->unknown_1c8 = 1000.0f;
-        w->unknown_124 = 0;
-        w->unknown_1cc = 0;
-        w->unknown_90 = 0;
+        w->bump.Zero();
+        w->bump_distance = 1000.0f;
+        w->ground_coll = 0;
+        w->particle_timer = 0;
+        w->spring_force = 0;
     }
-    unknown_5e8 &= ~0x1f;
+    gear_flags &= ~(GEARF_ENGAGING | GEARF_DISENGAGING | GEARF_SLIPPING | GEARF_SLIP_HOLD | GEARF_IDLE);
     clutch_value = 1.0f;
-    unknown_5e4 = 1.0f;
-    unknown_464 = 0;
-    unknown_1dc = 0;
+    clutch_smoothed = 1.0f;
+    exhaust_timer = 0;
+    smoke_timer = 0;
     velocity_angle = 0.0f;
     if (repair)
     {
         InitDamage();
         InitDeform(false);
     }
-    unknown_154 = false;
+    handbrake_snd_played = false;
     for (j = lamps.size(); j--;)
     {
-        if (lamps[j].projector && !(lamps[j].flags & 0x80000000))
+        if (lamps[j].projector && !(lamps[j].flags & LIGHTF_SPECIAL_PROJECTOR))
         {
-            lamps[j].projector->LinkTo(unknown_ac, 0);
+            lamps[j].projector->LinkTo(model_sector, 0);
             if (lamps[j].projector_light)
-                lamps[j].projector_light->LinkTo(unknown_ac, 0);
+                lamps[j].projector_light->LinkTo(model_sector, 0);
         }
     }
     for (j = light_projectors.size(); j--;)
     {
-        light_projectors[j].projector->LinkTo(unknown_ac, 0);
+        light_projectors[j].projector->LinkTo(model_sector, 0);
         if (light_projectors[j].light)
-            light_projectors[j].light->LinkTo(unknown_ac, 0);
+            light_projectors[j].light->LinkTo(model_sector, 0);
     }
     UpdateRotationWheels(1.0f);
     SetDynamicCollsOn(true, true);
-    unknown_1fa8 = false;
+    motor_cut = false;
     wake_request = true;
     brake_value = 0.0f;
     power_reverse = 0.0f;
@@ -1687,56 +1681,56 @@ void C_Vehicle::GameInit()
 {
     int i, j;
     if (strips_l.size() || strips_r.size())
-        unknown_99 = true;
+        has_strips = true;
     else
-        unknown_99 = false;
+        has_strips = false;
     clutch_value = 1.0f;
-    unknown_5e4 = 1.0f;
+    clutch_smoothed = 1.0f;
     lock_count = 0;
-    unknown_bc = false;
+    handbrake_lock = false;
     lights = 0;
     old_lights = lights;
-    unknown_5e8 = 0x20;
+    gear_flags = GEARF_CLUTCH_ON;
     model_frame->Update();
     model_matrix = model_frame->GetMatrix();
     inv_model_matrix = model_matrix;
-    inv_model_matrix.Inverse(S_matrix(inv_model_matrix));
-    unknown_d68 = model_matrix;
-    unknown_da8 = inv_model_matrix;
-    unknown_d68(3).Zero();
-    unknown_da8(3).Zero();
-    unknown_c48 = model_matrix(0);
-    up = model_matrix(1);
-    unknown_c3c = model_matrix(2);
+    inv_model_matrix.Invert();
+    model_rot_matrix = model_matrix;
+    inv_model_rot_matrix = inv_model_matrix;
+    model_rot_matrix(3).Zero();
+    inv_model_rot_matrix(3).Zero();
+    model_right = model_matrix(0);
+    model_up = model_matrix(1);
+    model_dir = model_matrix(2);
     model_pos = model_frame->GetWorldPos();
     world_pos = center_of_mass * model_matrix;
     scene->SetFrameSectorPos(model_frame, world_pos);
     float radius = 0.0f;
-    unknown_350 = 0.0f;
-    unknown_ac = (I3D_sector *)model_frame->GetParent();
+    turn_radius = 0.0f;
+    model_sector = model_frame->GetParent();
 
     // The body's collision, a box with the sphere around it
     S_vector box[8];
-    box[0] = unknown_364;
-    box[1] = unknown_370;
-    box[2].x = unknown_364.x;
-    box[2].y = unknown_364.y;
-    box[2].z = unknown_370.z;
-    box[3].x = unknown_364.x;
-    box[3].y = unknown_370.y;
-    box[3].z = unknown_364.z;
-    box[4].x = unknown_364.x;
-    box[4].y = unknown_370.y;
-    box[4].z = unknown_370.z;
-    box[5].x = unknown_370.x;
-    box[5].y = unknown_364.y;
-    box[5].z = unknown_364.z;
-    box[6].x = unknown_370.x;
-    box[6].y = unknown_364.y;
-    box[6].z = unknown_370.z;
-    box[7].x = unknown_370.x;
-    box[7].y = unknown_370.y;
-    box[7].z = unknown_364.z;
+    box[0] = box_min;
+    box[1] = box_max;
+    box[2].x = box_min.x;
+    box[2].y = box_min.y;
+    box[2].z = box_max.z;
+    box[3].x = box_min.x;
+    box[3].y = box_max.y;
+    box[3].z = box_min.z;
+    box[4].x = box_min.x;
+    box[4].y = box_max.y;
+    box[4].z = box_max.z;
+    box[5].x = box_max.x;
+    box[5].y = box_min.y;
+    box[5].z = box_min.z;
+    box[6].x = box_max.x;
+    box[6].y = box_min.y;
+    box[6].z = box_max.z;
+    box[7].x = box_max.x;
+    box[7].y = box_max.y;
+    box[7].z = box_min.z;
     for (i = 8; i--;)
     {
         const S_vector &v = box[i];
@@ -1748,39 +1742,39 @@ void C_Vehicle::GameInit()
     dyn_coll.type = centre_coll_settings.type;
     ((I3D_bsphere &)dyn_coll.bsphere).pos = model_frame->GetWorldPos();
     ((I3D_bsphere &)dyn_coll.bsphere).radius = radius;
-    dyn_coll.bbox.min = S_vector(unknown_364.x + 0.1f, unknown_364.y + 0.1f, unknown_364.z + 0.1f);
-    dyn_coll.bbox.max = S_vector(unknown_370.x - 0.1f, unknown_370.y - 0.1f, unknown_370.z - 0.1f);
+    dyn_coll.bbox.min = S_vector(box_min.x + 0.1f, box_min.y + 0.1f, box_min.z + 0.1f);
+    dyn_coll.bbox.max = S_vector(box_max.x - 0.1f, box_max.y - 0.1f, box_max.z - 0.1f);
     model_matrix = model_frame->GetMatrix();
     dyn_coll.matrix = &model_matrix;
     inv_model_matrix = model_matrix;
-    inv_model_matrix.Inverse(S_matrix(inv_model_matrix));
+    inv_model_matrix.Invert();
     dyn_coll.inv_matrix = &inv_model_matrix;
     dyn_coll.owner = (C_actor *)callback_context;
     dyn_coll.frame = model_frame;
-    dyn_coll.flags = DYNCOLLF_UNKNOWN_200 | DYNCOLLF_LOWER;
+    dyn_coll.flags = DYNCOLLF_VEHICLE | DYNCOLLF_LOWER;
 
     // The same with the box's bottom lowered, the vehicle's second one
-    unknown_364.y -= 0.5f;
-    box[0] = unknown_364;
-    box[1] = unknown_370;
-    box[2].x = unknown_364.x;
-    box[2].y = unknown_364.y;
-    box[2].z = unknown_370.z;
-    box[3].x = unknown_364.x;
-    box[3].y = unknown_370.y;
-    box[3].z = unknown_364.z;
-    box[4].x = unknown_364.x;
-    box[4].y = unknown_370.y;
-    box[4].z = unknown_370.z;
-    box[5].x = unknown_370.x;
-    box[5].y = unknown_364.y;
-    box[5].z = unknown_364.z;
-    box[6].x = unknown_370.x;
-    box[6].y = unknown_364.y;
-    box[6].z = unknown_370.z;
-    box[7].x = unknown_370.x;
-    box[7].y = unknown_370.y;
-    box[7].z = unknown_364.z;
+    box_min.y -= 0.5f;
+    box[0] = box_min;
+    box[1] = box_max;
+    box[2].x = box_min.x;
+    box[2].y = box_min.y;
+    box[2].z = box_max.z;
+    box[3].x = box_min.x;
+    box[3].y = box_max.y;
+    box[3].z = box_min.z;
+    box[4].x = box_min.x;
+    box[4].y = box_max.y;
+    box[4].z = box_max.z;
+    box[5].x = box_max.x;
+    box[5].y = box_min.y;
+    box[5].z = box_min.z;
+    box[6].x = box_max.x;
+    box[6].y = box_min.y;
+    box[6].z = box_max.z;
+    box[7].x = box_max.x;
+    box[7].y = box_max.y;
+    box[7].z = box_min.z;
     radius = 0.0f;
     for (i = 8; i--;)
     {
@@ -1789,18 +1783,18 @@ void C_Vehicle::GameInit()
             radius = v.Magnitude();
     }
     radius += 0.1f;
-    memset(&unknown_274, 0, sizeof(unknown_274));
-    unknown_274.type = centre_coll_settings.type;
-    ((I3D_bsphere &)unknown_274.bsphere).pos = model_frame->GetWorldPos();
-    ((I3D_bsphere &)unknown_274.bsphere).radius = radius;
-    unknown_274.bbox.min = unknown_364;
-    unknown_274.bbox.max = unknown_370;
-    unknown_274.matrix = &model_matrix;
-    unknown_274.inv_matrix = &inv_model_matrix;
-    unknown_274.owner = (C_actor *)callback_context;
-    unknown_274.frame = model_frame;
-    unknown_274.flags = DYNCOLLF_UNKNOWN_200 | DYNCOLLF_UPPER;
-    unknown_364.y += 0.5f;
+    memset(&upper_coll, 0, sizeof(upper_coll));
+    upper_coll.type = centre_coll_settings.type;
+    ((I3D_bsphere &)upper_coll.bsphere).pos = model_frame->GetWorldPos();
+    ((I3D_bsphere &)upper_coll.bsphere).radius = radius;
+    upper_coll.bbox.min = box_min;
+    upper_coll.bbox.max = box_max;
+    upper_coll.matrix = &model_matrix;
+    upper_coll.inv_matrix = &inv_model_matrix;
+    upper_coll.owner = (C_actor *)callback_context;
+    upper_coll.frame = model_frame;
+    upper_coll.flags = DYNCOLLF_VEHICLE | DYNCOLLF_UPPER;
+    box_min.y += 0.5f;
 
     // One more collision for each box the vehicle carries, and a pointer to each
     for (i = 0; i < special_coll_boxes.size() / 2; i++)
@@ -1844,7 +1838,7 @@ void C_Vehicle::GameInit()
         coll.inv_matrix = &inv_model_matrix;
         coll.owner = (C_actor *)callback_context;
         coll.frame = model_frame;
-        coll.flags = DYNCOLLF_UNKNOWN_200 | DYNCOLLF_LOWER;
+        coll.flags = DYNCOLLF_VEHICLE | DYNCOLLF_LOWER;
         special_colls.push_back(coll);
     }
     for (i = 0; i < special_colls.size(); i++)
@@ -1852,53 +1846,53 @@ void C_Vehicle::GameInit()
 
     // The state it starts in
     has_driver = false;
-    unknown_f8 = 0;
+    damage_flags = 0;
     force_sum.Zero();
     torque_sum.Zero();
     special_dynamic_colls = false;
     dynamic_colls_on = false;
-    unknown_1fac = false;
+    upper_coll_on = false;
     SetDynamicCollsOn(true, true);
-    unknown_394 = false;
+    drive_wheel_grounded = false;
     for (i = 0; i < 10; i++)
         unknown_c78[i] = 0;
     angular_velocity.Zero();
     velocity.Zero();
     velocity_dir = velocity;
-    unknown_194 = 0.0f;
-    vehicle_flags = 1;
-    unknown_3b8 = 0.0f;
-    unknown_b4 = 0;
-    unknown_464 = 0;
-    unknown_1dc = 0;
-    unknown_b0 = 1.0f;
+    skid_volume = 0.0f;
+    vehicle_flags = VEHF_AWAKE;
+    handbrake_timer = 0.0f;
+    lightness_timer = 0;
+    exhaust_timer = 0;
+    smoke_timer = 0;
+    lightness = 1.0f;
     wake_request = false;
     odometer = 0.0f;
     speed = 0.0f;
-    unknown_5a0 = 0.0f;
-    unknown_5a4 = 0;
-    unknown_5a8 = 0;
+    prev_speed = 0.0f;
+    roll_speed = 0;
+    prev_roll_speed = 0;
     rotations = 0.0f;
-    unknown_54c = 0;
+    prev_rotations = 0;
     velocity.Zero();
     angular_velocity.Zero();
     engine_on = false;
-    unknown_638 = false;
-    unknown_4a0 = 0.0f;
-    unknown_434 = 0.0f;
-    unknown_3cc = 0.0f;
-    unknown_5dc = 1.0f;
+    engine_starting = false;
+    engine_load = 0.0f;
+    handbrake_value = 0.0f;
+    brake_timer = 0.0f;
+    clutch_engagement = 1.0f;
     gear = 1;
     wanted_gear = 1;
     speed_limit = 1000.0f;
     brake_value = 0.0f;
-    unknown_5f0 = false;
-    unknown_540 = 0.0f;
-    unknown_544 = 0.0f;
+    engine_stalled = false;
+    power_forward_applied = 0.0f;
+    power_reverse_applied = 0.0f;
     steer_target = 0.0f;
     horn = false;
     siren = false;
-    unknown_494 = 0.0f;
+    reverse_timer = 0.0f;
     power_forward = 0.0f;
     power_reverse = 0.0f;
     analog_steer = false;
@@ -1906,21 +1900,21 @@ void C_Vehicle::GameInit()
     analog_brake = false;
     analog_clutch = false;
     tank_fuel = 0.0f;
-    unknown_634 = 0.0f;
+    steer_diff = 0.0f;
     steer = 0.0f;
-    unknown_14 = 30000;
-    unknown_1a8 = 0;
-    unknown_3bc = 0.0f;
-    unknown_3c0 = 0;
+    puncture_timer = 30000;
+    rest_timer = 0;
+    prev_power_forward = 0.0f;
+    prev_power_reverse = 0;
     time_step = 0.0f;
-    unknown_5b4 = 0.0f;
-    unknown_4c.Zero();
-    unknown_58.Zero();
+    step_distance = 0.0f;
+    front_axle_pos.Zero();
+    rear_axle_pos.Zero();
     // The axles' centers, the middle of the front pair of wheels and of the rear one
     if (num_wheels > 1)
     {
-        unknown_4c = wheels[0]->pos + (wheels[1]->pos - wheels[0]->pos) * 0.5f;
-        unknown_58 = wheels[num_wheels - 2]->pos + (wheels[num_wheels - 1]->pos - wheels[num_wheels - 2]->pos) * 0.5f;
+        front_axle_pos = wheels[0]->pos + (wheels[1]->pos - wheels[0]->pos) * 0.5f;
+        rear_axle_pos = wheels[num_wheels - 2]->pos + (wheels[num_wheels - 1]->pos - wheels[num_wheels - 2]->pos) * 0.5f;
     }
 
     // The wheels' state at the start
@@ -1928,32 +1922,25 @@ void C_Vehicle::GameInit()
     {
         S_wheel *w = wheels[i];
         w->world_pos = w->frame->GetWorldPos();
-        w->unknown_16c = 0;
-        w->flags &= ~WHEELF_UNKNOWN_10;
-        w->flags &= ~WHEELF_UNKNOWN_80;
-        w->flags &= ~WHEELF_COLLISION;
-        w->flags &= ~WHEELF_UNKNOWN_40;
-        w->flags &= ~WHEELF_UNKNOWN_20;
-        w->flags &= ~WHEELF_PUNCTURED;
-        w->flags &= ~WHEELF_DROPPED_OUT;
-        w->flags &= ~WHEELF_UNKNOWN_10000000;
-        w->flags &= ~WHEELF_UNKNOWN_1000000;
-        w->unknown_94 = 0.0f;
-        w->unknown_4c.Zero();
-        w->unknown_58.Zero();
-        w->unknown_114 = 0.0f;
+        w->next_slaif = 0;
+        w->flags &= ~(WHEELF_SKIDDING | WHEELF_SPINNING | WHEELF_COLLISION | WHEELF_BOTTOMED | WHEELF_LOCKED |
+            WHEELF_PUNCTURED | WHEELF_DROPPED_OUT | WHEELF_DAMAGED | WHEELF_RECORDED_SKID);
+        w->compression = 0.0f;
+        w->ground_velocity.Zero();
+        w->roll_dir.Zero();
+        w->roll_angle = 0.0f;
         w->material = 0;
-        w->unknown_1b8.Zero();
-        w->unknown_1c8 = 1000.0f;
-        w->unknown_124 = 0;
+        w->bump.Zero();
+        w->bump_distance = 1000.0f;
+        w->ground_coll = 0;
         w->frame->SetOn(true);
-        w->unknown_1cc = 0.0f;
+        w->particle_timer = 0.0f;
         w->surface = 0;
-        w->unknown_90 = 0.0f;
-        w->unknown_c8 = 0.0f;
-        w->unknown_64.Zero();
-        w->unknown_70.Zero();
-        w->unknown_cc = 0.7f;
+        w->spring_force = 0.0f;
+        w->spin = 0.0f;
+        w->roll_travel.Zero();
+        w->rest_travel.Zero();
+        w->spin_rate = 0.7f;
         if (w->tyre > 0)
         {
             int n;
@@ -1967,7 +1954,7 @@ void C_Vehicle::GameInit()
     }
 
     // The skid mark models of the wheels, a pair of them for each of num_slaifs, and the sizes the wheels' frames name
-    if (!(unknown_c70 & 1))
+    if (!(init_flags & VEHINITF_NO_SLAIFS))
     {
         for (i = num_wheels; i--;)
         {
@@ -1975,9 +1962,9 @@ void C_Vehicle::GameInit()
             uint len = strlen(prop);
             if (len > 2)
             {
-                uint n;
-                for (n = 0; prop[n] != '[' && n < len; n++)
-                    ;
+                uint n = 0;
+                while (prop[n] != '[' && n < len)
+                    n++;
                 if (n < len)
                 {
                     // STRING: GAME 0x634c50
@@ -2008,8 +1995,8 @@ void C_Vehicle::GameInit()
                         slaif.visual_2 = slaif.model_2->GetChild(0);
                         slaif.model_2->SetOn(false);
                         slaif.model_2->Update();
-                        slaif.unknown_12 = false;
-                        slaif.unknown_10 = false;
+                        slaif.join_on = false;
+                        slaif.laying = false;
                         wheels[i]->slaifs.push_back(slaif);
                     }
                     else
@@ -2034,40 +2021,40 @@ void C_Vehicle::GameInit()
     for (i = seats.size(); i--;)
         seats[i].mass = 0.0f;
     SetSeatMass(0, 0.0f);
-    unknown_154 = false;
+    handbrake_snd_played = false;
     velocity_angle = 0.0f;
     InitSounds(&init);
     AddSoundsToSectors();
-    InitDeformGlassTexture(init.unknown_6dc, init.unknown_6ec);
+    InitDeformGlassTexture(init.glass_texture, init.glass_alpha_texture);
     InitDamage();
     InitDeform(true);
     ClearBodyCollAddTrack(&body_colls);
-    unknown_48 = true;
-    unknown_1fa8 = false;
+    body_hit = true;
+    motor_cut = false;
     special_dynamic_colls = false;
     AddProjectorLightsToSectors();
-    unknown_40 = 0.0f;
-    unknown_44 = 1.0f;
-    unknown_3c = false;
-    unknown_30.Zero();
-    unknown_5cc = -1.0f;
-    unknown_2c = 1.0f;
-    unknown_28 = false;
+    grip_bonus = 0.0f;
+    power_boost = 1.0f;
+    steer_to_point = false;
+    steer_point.Zero();
+    slip_engagement = -1.0f;
+    bump_factor = 1.0f;
+    on_bridge = false;
     unknown_140 = 0;
-    unknown_148 = 0.0f;
-    unknown_144 = 0.0f;
+    brake_force_max = 0.0f;
+    side_force_max = 0.0f;
     unknown_150 = 0;
-    unknown_200 = 0;
+    gear_snd_index = 0;
     auto_gearing = true;
-    unknown_554 = 0.0f;
+    wheel_grip_moment = 0.0f;
     steer_max = 0.0f;
-    unknown_1fa9 = false;
+    motor_cut_engine_on = false;
     strip_u_l = 0.0f;
     strip_u_r = 0.0f;
     start_timer = 0.0f;
     UpdateAxis();
-    unknown_4 = 0;
-    unknown_8 = model_pos;
+    still_timer = 0;
+    still_pos = model_pos;
 }
 
 // Ends the vehicle's life in a mission: the dynamic collisions off, the sounds released, the wheels' frames back at
@@ -2083,7 +2070,7 @@ void C_Vehicle::GameDone()
     ReleaseSounds();
     for (S_wheel *w = wheel_list; w; w = w->next)
     {
-        if (w->flags & WHEELF_UNKNOWN_1)
+        if (w->flags & WHEELF_STEERED)
         {
             S_quat q;
             q.Make(S_vector(0.0f, 1.0f, 0.0f), 0.0f);
@@ -2132,8 +2119,7 @@ bool C_Vehicle::SetTyres(const std::vector<S_TYRE> *tyres)
     return true;
 }
 
-// The surfaces from the last tyre, through a local: the global's element read again for the delete is read from memory
-// twice. PS2 has the test too (C_car::LoadTyres reads its local vector's element twice).
+// The surfaces of each tyre, from the last one, through a local (the original reads the element once)
 // FUNCTION: GAME 0x4c5b80
 void C_Vehicle::CloseTyres()
 {
@@ -2206,1045 +2192,1055 @@ S_vector C_Vehicle::GetWheelCamPos(int wheel, const S_vector &offset)
     return pos;
 }
 
+// Takes the car's parameters over, converted (km/h, degrees, percent and revolutions per minute to metres per second,
+// radians, fractions and revolutions per second). A value out of range fails the call, or with INITCARF_FORCE is
+// replaced in the init by the vehicle's own (PS2 name)
 // FUNCTION: GAME 0x4c60a0
 bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
 {
-    uchar force = flags & 1;
+    bool force = flags & INITCARF_FORCE;
     int i, j, k;
 
     unknown_2c4 = S_vector(init->unknown_610, init->unknown_614, init->unknown_618);
     unknown_2d0 = init->unknown_61c;
-    unknown_98 = init->unknown_5fc;
-    unknown_13c = init->unknown_5e4;
-    if (init->unknown_5e8 < 0)
+    has_roof = init->has_roof;
+    own_body_material = init->own_body_material;
+    if (init->body_friction < 0)
     {
         if (!force)
             return false;
-        init->unknown_5e8 = unknown_38c;
+        init->body_friction = body_friction;
     }
     else
-        unknown_38c = init->unknown_5e8;
-    if (init->unknown_5ec < 1.0f)
+        body_friction = init->body_friction;
+    if (init->body_bounce < 1.0f)
     {
         if (!force)
             return false;
-        init->unknown_5ec = unknown_390;
+        init->body_bounce = body_bounce;
     }
     else
-        unknown_390 = init->unknown_5ec;
-    unknown_224 = init->unknown_5f0;
-    unknown_228 = init->unknown_5f4;
-    unknown_229 = init->unknown_5f5;
-    if (init->unknown_5f6)
-        control_mode = 2;
+        body_bounce = init->body_bounce;
+    traction_control_gear = init->traction_control_gear;
+    antilock = init->antilock;
+    stability_control = init->stability_control;
+    if (init->fixed_steering)
+        control_mode = VEHCONTROL_FIXED_STEERING;
     else
-        control_mode = 0;
-    unknown_18 = init->unknown_5f8;
-    if (init->unknown_600 < 0)
+        control_mode = VEHCONTROL_NORMAL;
+    strip_speed = init->strip_speed;
+    if (init->exhaust_particle < 0)
     {
         if (!force)
             return false;
-        init->unknown_600 = unknown_460;
+        init->exhaust_particle = exhaust_particle;
     }
     else
-        unknown_460 = init->unknown_600;
-    if (init->unknown_604 < 0)
+        exhaust_particle = init->exhaust_particle;
+    if (init->max_speed < 0)
     {
         if (!force)
             return false;
-        init->unknown_604 = max_speed * 3.6f;
+        init->max_speed = max_speed * 3.6f;
     }
     else
-        max_speed = init->unknown_604 * 0.2777778f;
-    if (init->unknown_608 < 0)
+        max_speed = init->max_speed / 3.6f;
+    if (init->exhaust_speed_min < 0)
     {
         if (!force)
             return false;
-        init->unknown_608 = unknown_46c;
+        init->exhaust_speed_min = exhaust_speed_min;
     }
     else
-        unknown_46c = init->unknown_608;
-    if (init->unknown_60c < init->unknown_608)
+        exhaust_speed_min = init->exhaust_speed_min;
+    if (init->exhaust_speed_max < init->exhaust_speed_min)
     {
         if (!force)
             return false;
-        init->unknown_60c = unknown_470;
+        init->exhaust_speed_max = exhaust_speed_max;
     }
     else
-        unknown_470 = init->unknown_60c;
-    if (init->unknown_5c8 <= 0)
+        exhaust_speed_max = init->exhaust_speed_max;
+    if (init->inertia_y <= 0)
     {
         if (!force)
             return false;
-        init->unknown_5c8 = 1.0f / empty_inv_inertia.y;
+        init->inertia_y = 1.0f / empty_inv_inertia.y;
     }
     else
-        empty_inv_inertia.y = 1.0f / init->unknown_5c8;
-    if (init->unknown_5cc <= 0)
+        empty_inv_inertia.y = 1.0f / init->inertia_y;
+    if (init->inertia_z <= 0)
     {
         if (!force)
             return false;
-        init->unknown_5cc = 1.0f / empty_inv_inertia.z;
+        init->inertia_z = 1.0f / empty_inv_inertia.z;
     }
     else
-        empty_inv_inertia.z = 1.0f / init->unknown_5cc;
-    if (init->unknown_5d0 <= 0)
+        empty_inv_inertia.z = 1.0f / init->inertia_z;
+    if (init->inertia_x <= 0)
     {
         if (!force)
             return false;
-        init->unknown_5d0 = 1.0f / empty_inv_inertia.x;
+        init->inertia_x = 1.0f / empty_inv_inertia.x;
     }
     else
-        empty_inv_inertia.x = 1.0f / init->unknown_5d0;
+        empty_inv_inertia.x = 1.0f / init->inertia_x;
     inv_inertia = empty_inv_inertia;
-    if (!(init->unknown_110 < 0 || init->unknown_110 > 1.001f))
-        unknown_604 = init->unknown_110;
+    if (!(init->center_of_mass_frac_z < 0 || init->center_of_mass_frac_z > 1.001f))
+        center_of_mass_frac_z = init->center_of_mass_frac_z;
     else
     {
         if (!force)
             return false;
-        init->unknown_110 = unknown_604;
+        init->center_of_mass_frac_z = center_of_mass_frac_z;
     }
-    if (unknown_604 > 1.0f)
-        unknown_604 = 1.0f;
-    if (!(init->unknown_10c < 0 || init->unknown_10c > 1.001f))
-        unknown_600 = init->unknown_10c;
+    if (center_of_mass_frac_z > 1.0f)
+        center_of_mass_frac_z = 1.0f;
+    if (!(init->center_of_mass_frac_y < 0 || init->center_of_mass_frac_y > 1.001f))
+        center_of_mass_frac_y = init->center_of_mass_frac_y;
     else
     {
         if (!force)
             return false;
-        init->unknown_10c = unknown_600;
+        init->center_of_mass_frac_y = center_of_mass_frac_y;
     }
-    if (unknown_600 > 1.0f)
-        unknown_600 = 1.0f;
-    if (!(init->unknown_108 < 0 || init->unknown_108 > 1.001f))
-        unknown_5fc = init->unknown_108;
+    if (center_of_mass_frac_y > 1.0f)
+        center_of_mass_frac_y = 1.0f;
+    if (!(init->center_of_mass_frac_x < 0 || init->center_of_mass_frac_x > 1.001f))
+        center_of_mass_frac_x = init->center_of_mass_frac_x;
     else
     {
         if (!force)
             return false;
-        init->unknown_108 = unknown_5fc;
+        init->center_of_mass_frac_x = center_of_mass_frac_x;
     }
-    if (unknown_5fc > 1.0f)
-        unknown_5fc = 1.0f;
-    empty_center_of_mass.x = (unknown_370.x - unknown_364.x) * unknown_5fc + unknown_364.x;
-    empty_center_of_mass.y = (unknown_370.y - unknown_364.y) * unknown_600 + unknown_364.y;
-    empty_center_of_mass.z = (unknown_370.z - unknown_364.z) * unknown_604 + unknown_364.z;
+    if (center_of_mass_frac_x > 1.0f)
+        center_of_mass_frac_x = 1.0f;
+    empty_center_of_mass.x = (box_max.x - box_min.x) * center_of_mass_frac_x + box_min.x;
+    empty_center_of_mass.y = (box_max.y - box_min.y) * center_of_mass_frac_y + box_min.y;
+    empty_center_of_mass.z = (box_max.z - box_min.z) * center_of_mass_frac_z + box_min.z;
     center_of_mass = empty_center_of_mass;
-    if (init->unknown_114 <= 0)
+    if (init->gravity <= 0)
     {
         if (!force)
             return false;
-        init->unknown_114 = gravity;
+        init->gravity = gravity;
     }
     else
-        gravity = init->unknown_114;
-    if (init->unknown_0[0] <= 0)
+        gravity = init->gravity;
+    if (init->mass <= 0)
     {
         if (!force)
             return false;
-        init->unknown_0[0] = empty_mass;
+        init->mass = empty_mass;
     }
     else
-        empty_mass = init->unknown_0[0];
+        empty_mass = init->mass;
     mass = empty_mass;
     weight_force = S_vector(0.0f, -mass * gravity, 0.0f);
-    if (init->unknown_5d8 <= 0)
+    if (init->brake_ramp_time <= 0)
     {
         if (!force)
             return false;
-        init->unknown_5d8 = unknown_3c8;
+        init->brake_ramp_time = brake_ramp_time;
     }
     else
-        unknown_3c8 = init->unknown_5d8;
-    if (init->unknown_5d4 < 0)
+        brake_ramp_time = init->brake_ramp_time;
+    if (init->brake_force < 0)
     {
         if (!force)
             return false;
-        init->unknown_5d4 = unknown_3c4 * 0.001f;
+        init->brake_force = brake_force * .001f;
     }
     else
-        unknown_3c4 = init->unknown_5d4 * 1000.0f;
-    if (init->unknown_5e0 <= 0)
+        brake_force = init->brake_force * 1000.0f;
+    if (init->handbrake_ramp_time <= 0)
     {
         if (!force)
             return false;
-        init->unknown_5e0 = unknown_3b4;
+        init->handbrake_ramp_time = handbrake_ramp_time;
     }
     else
-        unknown_3b4 = init->unknown_5e0;
-    if (init->unknown_5dc < 0)
+        handbrake_ramp_time = init->handbrake_ramp_time;
+    if (init->handbrake_force < 0)
     {
         if (!force)
             return false;
-        init->unknown_5dc = unknown_3b0 * 0.001f;
+        init->handbrake_force = handbrake_force * .001f;
     }
     else
-        unknown_3b0 = init->unknown_5dc * 1000.0f;
-    unknown_5b0 = 0.0001f;
-    unknown_5ac = 0.01f;
+        handbrake_force = init->handbrake_force * 1000.0f;
+    drive_wheel_radius = 0.0001f;
+    drive_wheel_circumference = 0.01f;
     for (i = 0; i < num_axles; i++)
     {
         for (j = 2 * i; j < 2 * i + 2; j++)
         {
-            if (init->unknown_120[i] <= 0)
+            if (init->spring_stiffness[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_120[i] = wheels[j]->unknown_88 * 0.001f;
+                init->spring_stiffness[i] = wheels[j]->spring_stiffness * .001f;
             }
             else
-                wheels[j]->unknown_88 = init->unknown_120[i] * 1000.0f;
-            if (init->unknown_148[i] <= 0.009f)
+                wheels[j]->spring_stiffness = init->spring_stiffness[i] * 1000.0f;
+            if (init->spring_length[i] <= 0.009f)
             {
                 if (!force)
                     return false;
-                init->unknown_148[i] = wheels[j]->unknown_8c;
+                init->spring_length[i] = wheels[j]->spring_length;
             }
             else
-                wheels[j]->unknown_8c = init->unknown_148[i];
-            if (init->unknown_170[i] <= 0)
+                wheels[j]->spring_length = init->spring_length[i];
+            if (init->damping_extend[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_170[i] = wheels[j]->unknown_98;
+                init->damping_extend[i] = wheels[j]->damping_extend;
             }
             else
-                wheels[j]->unknown_98 = init->unknown_170[i];
-            if (init->unknown_198[i] <= 0)
+                wheels[j]->damping_extend = init->damping_extend[i];
+            if (init->damping_compress[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_198[i] = wheels[j]->unknown_9c;
+                init->damping_compress[i] = wheels[j]->damping_compress;
             }
             else
-                wheels[j]->unknown_9c = init->unknown_198[i];
+                wheels[j]->damping_compress = init->damping_compress[i];
 
-            if (init->unknown_1c0[i] < 0)
+            if (init->tyre_id[i] < 0)
             {
                 if (!force)
                     return false;
-                init->unknown_1c0[i] = 0;
+                init->tyre_id[i] = 0;
             }
             else
-                wheels[j]->unknown_a8 = init->unknown_1c0[i];
+                wheels[j]->tyre_id = init->tyre_id[i];
             for (k = C_Vehicle::v_tyre.size(); k--;)
-                if (wheels[j]->unknown_a8 == C_Vehicle::v_tyre[k].id)
+                if (wheels[j]->tyre_id == C_Vehicle::v_tyre[k].id)
                     break;
             wheels[j]->tyre = k;
             if (k < 0)
-                wheels[j]->unknown_a8 = -1;
+                wheels[j]->tyre_id = -1;
             wheels[j]->material = 0;
 
-            if (init->unknown_1e8[i] <= 0)
+            if (init->grip_max[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_1e8[i] = wheels[j]->unknown_b8 * 0.001f;
+                init->grip_max[i] = wheels[j]->grip_max * .001f;
             }
             else
-                wheels[j]->unknown_b8 = init->unknown_1e8[i] * 1000.0f;
-            if (init->unknown_210[i] < 1.0f)
+                wheels[j]->grip_max = init->grip_max[i] * 1000.0f;
+            if (init->slip_angle[i] < 1.0f)
             {
                 if (!force)
                     return false;
-                init->unknown_210[i] = wheels[j]->unknown_bc * 57.295776f;
+                init->slip_angle[i] = wheels[j]->slip_angle * (180.0f / PI);
             }
             else
-                wheels[j]->unknown_bc = init->unknown_210[i] * 0.017453292f;
-            if (init->unknown_238[i] < 0)
+                wheels[j]->slip_angle = init->slip_angle[i] * (PI / 180.0f);
+            if (init->skid_factor[i] < 0)
             {
                 if (!force)
                     return false;
-                init->unknown_238[i] = wheels[j]->unknown_c0;
+                init->skid_factor[i] = wheels[j]->skid_factor;
             }
             else
-                wheels[j]->unknown_c0 = init->unknown_238[i];
-            if (init->unknown_260[i] < 0)
+                wheels[j]->skid_factor = init->skid_factor[i];
+            if (init->spin_speed[i] < 0)
             {
                 if (!force)
                     return false;
-                init->unknown_260[i] = wheels[j]->unknown_c4 * 3.6f;
+                init->spin_speed[i] = wheels[j]->spin_speed * 3.6f;
             }
             else
-                wheels[j]->unknown_c4 = init->unknown_260[i] * 0.2777778f;
-            if (init->unknown_2b0[i] <= 0)
+                wheels[j]->spin_speed = init->spin_speed[i] / 3.6f;
+            if (init->grip_long_max[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_2b0[i] = wheels[j]->unknown_d4;
+                init->grip_long_max[i] = wheels[j]->grip_long_max;
             }
             else
-                wheels[j]->unknown_d4 = init->unknown_2b0[i];
-            if (init->unknown_288[i] <= 0)
+                wheels[j]->grip_long_max = init->grip_long_max[i];
+            if (init->grip_long_min[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_288[i] = wheels[j]->unknown_d4 - wheels[j]->unknown_d0;
+                init->grip_long_min[i] = wheels[j]->grip_long_max - wheels[j]->grip_long_range;
             }
             else
-                wheels[j]->unknown_d0 = wheels[j]->unknown_d4 - init->unknown_288[i];
-            if (init->unknown_300[i] <= 0)
+                wheels[j]->grip_long_range = wheels[j]->grip_long_max - init->grip_long_min[i];
+            if (init->grip_lat_max[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_300[i] = wheels[j]->unknown_dc;
+                init->grip_lat_max[i] = wheels[j]->grip_lat_max;
             }
             else
-                wheels[j]->unknown_dc = init->unknown_300[i];
-            if (init->unknown_2d8[i] <= 0)
+                wheels[j]->grip_lat_max = init->grip_lat_max[i];
+            if (init->grip_lat_min[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_2d8[i] = wheels[j]->unknown_dc - wheels[j]->unknown_d8;
+                init->grip_lat_min[i] = wheels[j]->grip_lat_max - wheels[j]->grip_lat_range;
             }
             else
-                wheels[j]->unknown_d8 = wheels[j]->unknown_dc - init->unknown_2d8[i];
-            if (init->unknown_328[i] < 0)
+                wheels[j]->grip_lat_range = wheels[j]->grip_lat_max - init->grip_lat_min[i];
+            if (init->rolling_friction[i] < 0)
             {
                 if (!force)
                     return false;
-                init->unknown_328[i] = wheels[j]->unknown_e0;
+                init->rolling_friction[i] = wheels[j]->rolling_friction;
             }
             else
-                wheels[j]->unknown_e0 = init->unknown_328[i];
-            if (init->unknown_350[i] <= 0)
+                wheels[j]->rolling_friction = init->rolling_friction[i];
+            if (init->flat_grip_max[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_350[i] = wheels[j]->unknown_e4 * 0.001f;
+                init->flat_grip_max[i] = wheels[j]->flat_grip_max * .001f;
             }
             else
-                wheels[j]->unknown_e4 = init->unknown_350[i] * 1000.0f;
-            if (init->unknown_378[i] < 1.0f)
+                wheels[j]->flat_grip_max = init->flat_grip_max[i] * 1000.0f;
+            if (init->flat_slip_angle[i] < 1.0f)
             {
                 if (!force)
                     return false;
-                init->unknown_378[i] = wheels[j]->unknown_e8 * 57.295776f;
+                init->flat_slip_angle[i] = wheels[j]->flat_slip_angle * (180.0f / PI);
             }
             else
-                wheels[j]->unknown_e8 = init->unknown_378[i] * 0.017453292f;
-            if (init->unknown_3a0[i] < 0)
+                wheels[j]->flat_slip_angle = init->flat_slip_angle[i] * (PI / 180.0f);
+            if (init->flat_skid_factor[i] < 0)
             {
                 if (!force)
                     return false;
-                init->unknown_3a0[i] = wheels[j]->unknown_ec;
+                init->flat_skid_factor[i] = wheels[j]->flat_skid_factor;
             }
             else
-                wheels[j]->unknown_ec = init->unknown_3a0[i];
-            if (init->unknown_3c8[i] < 0)
+                wheels[j]->flat_skid_factor = init->flat_skid_factor[i];
+            if (init->flat_spin_speed[i] < 0)
             {
                 if (!force)
                     return false;
-                init->unknown_3c8[i] = wheels[j]->unknown_f0 * 3.6f;
+                init->flat_spin_speed[i] = wheels[j]->flat_spin_speed * 3.6f;
             }
             else
-                wheels[j]->unknown_f0 = init->unknown_3c8[i] * 0.2777778f;
-            if (init->unknown_418[i] <= 0)
+                wheels[j]->flat_spin_speed = init->flat_spin_speed[i] / 3.6f;
+            if (init->flat_grip_long_max[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_418[i] = wheels[j]->unknown_f8;
+                init->flat_grip_long_max[i] = wheels[j]->flat_grip_long_max;
             }
             else
-                wheels[j]->unknown_f8 = init->unknown_418[i];
-            if (init->unknown_3f0[i] <= 0)
+                wheels[j]->flat_grip_long_max = init->flat_grip_long_max[i];
+            if (init->flat_grip_long_min[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_3f0[i] = wheels[j]->unknown_f8 - wheels[j]->unknown_f4;
+                init->flat_grip_long_min[i] = wheels[j]->flat_grip_long_max - wheels[j]->flat_grip_long_range;
             }
             else
-                wheels[j]->unknown_f4 = wheels[j]->unknown_f8 - init->unknown_3f0[i];
-            if (init->unknown_468[i] <= 0)
+                wheels[j]->flat_grip_long_range = wheels[j]->flat_grip_long_max - init->flat_grip_long_min[i];
+            if (init->flat_grip_lat_max[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_468[i] = wheels[j]->unknown_100;
+                init->flat_grip_lat_max[i] = wheels[j]->flat_grip_lat_max;
             }
             else
-                wheels[j]->unknown_100 = init->unknown_468[i];
-            if (init->unknown_440[i] <= 0)
+                wheels[j]->flat_grip_lat_max = init->flat_grip_lat_max[i];
+            if (init->flat_grip_lat_min[i] <= 0)
             {
                 if (!force)
                     return false;
-                init->unknown_440[i] = wheels[j]->unknown_100 - wheels[j]->unknown_fc;
+                init->flat_grip_lat_min[i] = wheels[j]->flat_grip_lat_max - wheels[j]->flat_grip_lat_range;
             }
             else
-                wheels[j]->unknown_fc = wheels[j]->unknown_100 - init->unknown_440[i];
-            if (init->unknown_490[i] < 0)
+                wheels[j]->flat_grip_lat_range = wheels[j]->flat_grip_lat_max - init->flat_grip_lat_min[i];
+            if (init->flat_rolling_friction[i] < 0)
             {
                 if (!force)
                     return false;
-                init->unknown_490[i] = wheels[j]->unknown_104;
+                init->flat_rolling_friction[i] = wheels[j]->flat_rolling_friction;
             }
             else
-                wheels[j]->unknown_104 = init->unknown_490[i];
-            if (!(init->unknown_4b8[i] < 0 || init->unknown_4b8[i] > 100.0f))
-                wheels[j]->unknown_11c = init->unknown_4b8[i] * 0.01f;
+                wheels[j]->flat_rolling_friction = init->flat_rolling_friction[i];
+            if (!(init->steer_pct[i] < 0 || init->steer_pct[i] > 100.0f))
+                wheels[j]->steer_ratio = init->steer_pct[i] / 100.0f;
             else
             {
                 if (!force)
                     return false;
-                init->unknown_4b8[i] = wheels[j]->unknown_11c * 100.0f;
+                init->steer_pct[i] = wheels[j]->steer_ratio * 100.0f;
             }
-            if (init->unknown_4e0[i])
+            if (init->axle_drive[i])
                 wheels[j]->flags |= WHEELF_DRIVE;
             else
                 wheels[j]->flags &= ~WHEELF_DRIVE;
-            if (init->unknown_4ea[i])
-                wheels[j]->flags |= WHEELF_UNKNOWN_1;
+            if (init->axle_steered[i])
+                wheels[j]->flags |= WHEELF_STEERED;
             else
-                wheels[j]->flags &= ~WHEELF_UNKNOWN_1;
-            if (init->unknown_4f4[i])
-                wheels[j]->flags |= WHEELF_UNKNOWN_4;
+                wheels[j]->flags &= ~WHEELF_STEERED;
+            if (init->axle_handbrake[i])
+                wheels[j]->flags |= WHEELF_HANDBRAKE;
             else
-                wheels[j]->flags &= ~WHEELF_UNKNOWN_4;
-            wheels[j]->flags &= ~WHEELF_UNKNOWN_200;
+                wheels[j]->flags &= ~WHEELF_HANDBRAKE;
+            wheels[j]->flags &= ~WHEELF_STRIP;
             for (k = strips_l.size(); k--;)
-                if ((strips_l[k].kind & 1) && strips_l[k].number == j)
+                if ((strips_l[k].kind & STRIPF_DYNAMIC) && strips_l[k].number == j)
                 {
-                    wheels[j]->flags |= WHEELF_UNKNOWN_200;
+                    wheels[j]->flags |= WHEELF_STRIP;
                     break;
                 }
             if (k < 0)
                 for (k = strips_r.size(); k--;)
-                    if ((strips_r[k].kind & 1) && strips_r[k].number == j)
+                    if ((strips_r[k].kind & STRIPF_DYNAMIC) && strips_r[k].number == j)
                     {
-                        wheels[j]->flags |= WHEELF_UNKNOWN_200;
+                        wheels[j]->flags |= WHEELF_STRIP;
                         break;
                     }
             if (j % 2)
-                if (init->unknown_528[i] < 0)
+            {
+                if (init->brake_pct_right[i] < 0)
                 {
                     if (!force)
                         return false;
-                    init->unknown_528[i] = this->init.unknown_528[i];
+                    init->brake_pct_right[i] = this->init.brake_pct_right[i];
                 }
                 else
-                    wheels[j]->unknown_118 = init->unknown_528[i] * unknown_3c4 * 0.01f;
+                    wheels[j]->brake_force = init->brake_pct_right[i] * brake_force / 100.0f;
+            }
             else
-                if (init->unknown_500[i] < 0)
+            {
+                if (init->brake_pct_left[i] < 0)
                 {
                     if (!force)
                         return false;
-                    init->unknown_500[i] = this->init.unknown_500[i];
+                    init->brake_pct_left[i] = this->init.brake_pct_left[i];
                 }
                 else
-                    wheels[j]->unknown_118 = init->unknown_500[i] * unknown_3c4 * 0.01f;
-            if (!(init->unknown_550[i] < 1.0f || init->unknown_550[i] > 90.0f))
-                wheels[j]->unknown_170 = init->unknown_550[i] * 0.017453292f;
+                    wheels[j]->brake_force = init->brake_pct_left[i] * brake_force / 100.0f;
+            }
+            if (!(init->skid_angle[i] < 1.0f || init->skid_angle[i] > 90.0f))
+                wheels[j]->skid_angle = init->skid_angle[i] * (PI / 180.0f);
             else
             {
                 if (!force)
                     return false;
-                init->unknown_550[i] = wheels[j]->unknown_170 * 57.295776f;
+                init->skid_angle[i] = wheels[j]->skid_angle * (180.0f / PI);
             }
-            if (init->unknown_578[i] > init->unknown_5a0[i])
+            if (init->skid_snd_angle_min[i] > init->skid_snd_angle_max[i])
                 return false;
-            if (!(init->unknown_578[i] < 1.0f || init->unknown_578[i] > 90.0f))
-                wheels[j]->unknown_174 = init->unknown_578[i] * 0.017453292f;
+            if (!(init->skid_snd_angle_min[i] < 1.0f || init->skid_snd_angle_min[i] > 90.0f))
+                wheels[j]->skid_snd_angle_min = init->skid_snd_angle_min[i] * (PI / 180.0f);
             else
             {
                 if (!force)
                     return false;
-                init->unknown_578[i] = wheels[j]->unknown_174 * 57.295776f;
+                init->skid_snd_angle_min[i] = wheels[j]->skid_snd_angle_min * (180.0f / PI);
             }
-            if (!(init->unknown_5a0[i] < 1.0f || init->unknown_5a0[i] > 90.0f))
-                wheels[j]->unknown_178 = init->unknown_5a0[i] * 0.017453292f;
+            if (!(init->skid_snd_angle_max[i] < 1.0f || init->skid_snd_angle_max[i] > 90.0f))
+                wheels[j]->skid_snd_angle_max = init->skid_snd_angle_max[i] * (PI / 180.0f);
             else
             {
                 if (!force)
                     return false;
-                init->unknown_5a0[i] = wheels[j]->unknown_178 * 57.295776f;
+                init->skid_snd_angle_max[i] = wheels[j]->skid_snd_angle_max * (180.0f / PI);
             }
             if (wheels[j]->flags & WHEELF_DRIVE)
             {
-                float circumference = wheels[j]->radius * 6.283185f;
-                if (circumference > unknown_5ac)
+                float circumference = wheels[j]->radius * 6.283185f; // not 2.0f * PI: that is one bit more
+                if (circumference > drive_wheel_circumference)
                 {
-                    unknown_5ac = circumference;
-                    unknown_5b0 = wheels[j]->radius;
+                    drive_wheel_circumference = circumference;
+                    drive_wheel_radius = wheels[j]->radius;
                 }
             }
-            wheels[j]->unknown_1a8 = init->unknown_624;
-            wheels[j]->unknown_1a4 = init->unknown_628;
-            wheels[j]->unknown_1b0 = init->unknown_62c;
-            wheels[j]->unknown_1ac = init->unknown_630;
-            wheels[j]->unknown_1b4 = init->unknown_634;
+            wheels[j]->bump_flat_max = init->bump_flat_max;
+            wheels[j]->bump_flat_min = init->bump_flat_min;
+            wheels[j]->bump_len_max = init->bump_len_max;
+            wheels[j]->bump_len_min = init->bump_len_min;
+            wheels[j]->bump_height_max = init->bump_height_max;
         }
     }
-    unknown_13d = init->unknown_620;
+    own_bumps = init->own_bumps;
     forward_force_max = 0;
     for (i = 0; i < num_wheels; i++)
-        forward_force_max += wheels[i]->unknown_118;
-    unknown_42c = 0;
+        forward_force_max += wheels[i]->brake_force;
+    num_drive_wheels = 0;
     for (i = 0; i < num_wheels; i++)
         if (wheels[i]->flags & WHEELF_DRIVE)
-            unknown_42c += 1.0f;
-    if (!(unknown_c70 & 2) && unknown_42c == 0)
+            num_drive_wheels += 1.0f;
+    if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && num_drive_wheels == 0)
         return false;
     // the angles: the init's are in degrees, the members' in radians
-    if (init->unknown_ec <= 0.0f || init->unknown_ec > 50.0f)
+    if (init->steer_max_slow <= 0.0f || init->steer_max_slow > 50.0f)
     {
         if (!force)
             return false;
-        init->unknown_ec = unknown_608 * 57.295776f;
+        init->steer_max_slow = steer_max_slow * (180.0f / PI);
     }
     else
-        unknown_608 = init->unknown_ec * 0.017453292f;
-    if (init->unknown_f0 <= 0.0f || init->unknown_f0 > 50.0f)
+        steer_max_slow = init->steer_max_slow * (PI / 180.0f);
+    if (init->steer_max_fast <= 0.0f || init->steer_max_fast > 50.0f)
     {
         if (!force)
             return false;
-        init->unknown_f0 = unknown_60c * 57.295776f;
+        init->steer_max_fast = steer_max_fast * (180.0f / PI);
     }
     else
-        unknown_60c = init->unknown_f0 * 0.017453292f;
-    if (init->unknown_f4 < 0.0f || init->unknown_f4 > 50.0f || init->unknown_f4 > init->unknown_ec)
+        steer_max_fast = init->steer_max_fast * (PI / 180.0f);
+    if (init->steer_diff_max < 0.0f || init->steer_diff_max > 50.0f || init->steer_diff_max > init->steer_max_slow)
     {
         if (!force)
             return false;
-        init->unknown_f4 = unknown_62c * 57.295776f;
+        init->steer_diff_max = steer_diff_max * (180.0f / PI);
     }
     else
-        unknown_62c = init->unknown_f4 * 0.017453292f;
-    if (init->unknown_f8 <= 0.0f)
+        steer_diff_max = init->steer_diff_max * (PI / 180.0f);
+    if (init->steer_speed_slow <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_f8 = unknown_614 * 57.295776f;
+        init->steer_speed_slow = steer_speed_slow * (180.0f / PI);
     }
     else
-        unknown_614 = init->unknown_f8 * 0.017453292f;
-    if (init->unknown_fc <= 0.0f)
+        steer_speed_slow = init->steer_speed_slow * (PI / 180.0f);
+    if (init->steer_back_speed_slow <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_fc = unknown_618 * 57.295776f;
+        init->steer_back_speed_slow = steer_back_speed_slow * (180.0f / PI);
     }
     else
-        unknown_618 = init->unknown_fc * 0.017453292f;
-    if (init->unknown_100 <= 0.0f)
+        steer_back_speed_slow = init->steer_back_speed_slow * (PI / 180.0f);
+    if (init->steer_speed_fast <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_100 = unknown_61c * 57.295776f;
+        init->steer_speed_fast = steer_speed_fast * (180.0f / PI);
     }
     else
-        unknown_61c = init->unknown_100 * 0.017453292f;
-    if (init->unknown_104 <= 0.0f)
+        steer_speed_fast = init->steer_speed_fast * (PI / 180.0f);
+    if (init->steer_back_speed_fast <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_104 = unknown_620 * 57.295776f;
+        init->steer_back_speed_fast = steer_back_speed_fast * (180.0f / PI);
     }
     else
-        unknown_620 = init->unknown_104 * 0.017453292f;
-    if (init->unknown_d4 < 0.029f || init->unknown_d4 > 1.331f)
+        steer_back_speed_fast = init->steer_back_speed_fast * (PI / 180.0f);
+    if (init->drag_coef < 0.029f || init->drag_coef > 1.331f)
     {
         if (!force)
             return false;
-        init->unknown_d4 = unknown_538;
+        init->drag_coef = drag_coef;
     }
     else
-        unknown_538 = init->unknown_d4;
-    if (init->unknown_d8 < 0.0f)
+        drag_coef = init->drag_coef;
+    if (init->drag_area < 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_d8 = unknown_53c;
+        init->drag_area = drag_area;
     }
     else
-        unknown_53c = init->unknown_d8;
-    if (init->unknown_dc < 0.029f || init->unknown_dc > 1.331f)
+        drag_area = init->drag_area;
+    if (init->downforce_front_coef < 0.029f || init->downforce_front_coef > 1.331f)
     {
         if (!force)
             return false;
-        init->unknown_dc = unknown_3d0;
+        init->downforce_front_coef = downforce_front_coef;
     }
     else
-        unknown_3d0 = init->unknown_dc;
-    if (init->unknown_e0 < 0.0f)
+        downforce_front_coef = init->downforce_front_coef;
+    if (init->downforce_front_area < 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_e0 = unknown_3d4;
+        init->downforce_front_area = downforce_front_area;
     }
     else
-        unknown_3d4 = init->unknown_e0;
-    if (init->unknown_e4 < 0.029f || init->unknown_e4 > 1.331f)
+        downforce_front_area = init->downforce_front_area;
+    if (init->downforce_rear_coef < 0.029f || init->downforce_rear_coef > 1.331f)
     {
         if (!force)
             return false;
-        init->unknown_e4 = unknown_3d8;
+        init->downforce_rear_coef = downforce_rear_coef;
     }
     else
-        unknown_3d8 = init->unknown_e4;
-    if (init->unknown_e8 < 0.0f)
+        downforce_rear_coef = init->downforce_rear_coef;
+    if (init->downforce_rear_area < 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_e8 = unknown_3dc;
+        init->downforce_rear_area = downforce_rear_area;
     }
     else
-        unknown_3dc = init->unknown_e8;
-    unknown_3e0.x = empty_center_of_mass.x;
-    unknown_3e0.y = empty_center_of_mass.y;
-    unknown_3e0.z = unknown_370.z;
-    unknown_3ec.x = empty_center_of_mass.x;
-    unknown_3ec.y = empty_center_of_mass.y;
-    unknown_3ec.z = unknown_364.z;
+        downforce_rear_area = init->downforce_rear_area;
+    downforce_front_pos.x = empty_center_of_mass.x;
+    downforce_front_pos.y = empty_center_of_mass.y;
+    downforce_front_pos.z = box_max.z;
+    downforce_rear_pos.x = empty_center_of_mass.x;
+    downforce_rear_pos.y = empty_center_of_mass.y;
+    downforce_rear_pos.z = box_min.z;
     // the engine's revolutions: the init's are a minute's, the members' a second's
-    if (init->unknown_c < 0.0f)
+    if (init->power_rotations < 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_c = unknown_564 * 60.0f;
+        init->power_rotations = power_rotations_init * 60.0f;
     }
     else
-        unknown_564 = init->unknown_c * (1.0f / 60.0f);
-    if (init->unknown_10 <= init->unknown_c)
+        power_rotations_init = init->power_rotations / 60.0f;
+    if (init->max_rotations <= init->power_rotations)
     {
         if (!force)
             return false;
-        init->unknown_10 = max_rotations * 60.0f;
+        init->max_rotations = max_rotations * 60.0f;
     }
     else
-        max_rotations = init->unknown_10 * (1.0f / 60.0f);
-    if (init->unknown_14 <= 0.0f || init->unknown_14 > init->unknown_c)
+        max_rotations = init->max_rotations / 60.0f;
+    if (init->min_rotations <= 0.0f || init->min_rotations > init->power_rotations)
     {
         if (!force)
             return false;
-        init->unknown_14 = min_rotations * 60.0f;
+        init->min_rotations = min_rotations * 60.0f;
     }
     else
-        min_rotations = init->unknown_14 * (1.0f / 60.0f);
+        min_rotations = init->min_rotations / 60.0f;
     unknown_558 = min_rotations * 0.5f;
-    if (init->unknown_34 < 0.0f)
+    if (init->clutch_moment < 0.0f)
     {
         if (!force)
             return false;
     }
     else
-        unknown_5d0 = init->unknown_34;
-    if (init->unknown_38 < 0.0f)
+        clutch_moment = init->clutch_moment;
+    if (init->clutch_disengage_time < 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_38 = 1.0f / unknown_5d8;
+        init->clutch_disengage_time = 1.0f / clutch_disengage_rate;
     }
     else
-        unknown_5d8 = 1.0f / init->unknown_38;
-    if (init->unknown_3c < 0.0f)
+        clutch_disengage_rate = 1.0f / init->clutch_disengage_time;
+    if (init->clutch_engage_time < 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_3c = 1.0f / unknown_5d4;
+        init->clutch_engage_time = 1.0f / clutch_engage_rate;
     }
     else
-        unknown_5d4 = 1.0f / init->unknown_3c;
-    if (init->unknown_40 < 0.0f || init->unknown_40 > init->unknown_48)
+        clutch_engage_rate = 1.0f / init->clutch_engage_time;
+    if (init->clutch_slip_rotations < 0.0f || init->clutch_slip_rotations > init->clutch_full_rotations)
     {
         if (!force)
             return false;
-        init->unknown_40 = unknown_5c0 * 60.0f;
+        init->clutch_slip_rotations = clutch_slip_rotations * 60.0f;
     }
     else
-        unknown_5c0 = init->unknown_40 * (1.0f / 60.0f);
-    if (init->unknown_44 > init->unknown_48)
+        clutch_slip_rotations = init->clutch_slip_rotations / 60.0f;
+    if (init->clutch_bite_rotations > init->clutch_full_rotations)
     {
         if (!force)
             return false;
-        init->unknown_44 = unknown_5c4 * 60.0f;
+        init->clutch_bite_rotations = clutch_bite_rotations * 60.0f;
     }
     else
-        unknown_5c4 = init->unknown_44 * (1.0f / 60.0f);
-    if (init->unknown_48 > init->unknown_c)
+        clutch_bite_rotations = init->clutch_bite_rotations / 60.0f;
+    if (init->clutch_full_rotations > init->power_rotations)
     {
         if (!force)
             return false;
-        init->unknown_48 = unknown_5c8 * 60.0f;
+        init->clutch_full_rotations = clutch_full_rotations * 60.0f;
     }
     else
-        unknown_5c8 = init->unknown_48 * (1.0f / 60.0f);
+        clutch_full_rotations = init->clutch_full_rotations / 60.0f;
     // the gears: their number, the reverse's ratio, then the others'
-    if (init->unknown_4c < 1.0f || init->unknown_4c > 10.0f)
+    if (init->num_gears < 1.0f || init->num_gears > 10.0f)
     {
         if (!force)
             return false;
-        init->unknown_4c = (float)num_gears;
+        init->num_gears = (float)num_gears;
     }
     else
-        num_gears = (int)init->unknown_4c;
+        num_gears = (int)init->num_gears;
+    // the gears 1 to 10, the loops counting from 2 for gear i - 1 (counting from 1 changes the code)
     for (i = 2; i < 12; i++)
     {
-        if (init->unknown_54[i - 2] < 0.0f)
+        if (init->gear_ratios[i - 1] < 0.0f)
         {
             if (!force)
                 return false;
-            init->unknown_54[i - 2] = gear_ratios[i - 1];
+            init->gear_ratios[i - 1] = gear_ratios[i - 1];
         }
         else
-            gear_ratios[i - 1] = init->unknown_54[i - 2];
+            gear_ratios[i - 1] = init->gear_ratios[i - 1];
     }
-    if (init->unknown_50 < 0.0f)
+    if (init->gear_ratios[0] < 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_50 = reverse_gear_ratio;
+        init->gear_ratios[0] = reverse_gear_ratio;
     }
     else
-        reverse_gear_ratio = init->unknown_50;
+        reverse_gear_ratio = init->gear_ratios[0];
     gear_ratios[0] = gear_ratios[1];
-    unknown_388 = unknown_5ac / gear_ratios[num_gears] * max_rotations;
-    // the torque curve's points, in percents between the idle's and the highest revolutions
+    top_gear_speed = drive_wheel_circumference / gear_ratios[num_gears] * max_rotations;
+    // the gears' shift points, in percents between the idle's and the highest revolutions
     for (i = 2; i < 12; i++)
     {
-        if (init->unknown_80[i - 2] < 0.0f || init->unknown_80[i - 2] > 100.0001f)
+        if (init->upshift_rotations_pct[i - 1] < 0.0f || init->upshift_rotations_pct[i - 1] > 100.0001f)
         {
             if (!force)
                 return false;
-            init->unknown_80[i - 2] = this->init.unknown_80[i - 2];
+            init->upshift_rotations_pct[i - 1] = this->init.upshift_rotations_pct[i - 1];
         }
         else
-            unknown_4d8[i - 2] = (max_rotations - min_rotations) * (init->unknown_80[i - 2] * 0.01f) + min_rotations;
-        if (unknown_4d8[i - 2] > max_rotations)
-            unknown_4d8[i - 2] = max_rotations;
-        if (init->unknown_ac[i - 2] < 0.0f || init->unknown_ac[i - 2] > 100.0001f)
+            upshift_rotations[i - 1] = (max_rotations - min_rotations) * (init->upshift_rotations_pct[i - 1] / 100.0f) +
+                                       min_rotations;
+        if (upshift_rotations[i - 1] > max_rotations)
+            upshift_rotations[i - 1] = max_rotations;
+        if (init->downshift_rotations_pct[i - 1] < 0.0f || init->downshift_rotations_pct[i - 1] > 100.0001f)
         {
             if (!force)
                 return false;
-            init->unknown_ac[i - 2] = this->init.unknown_ac[i - 2];
+            init->downshift_rotations_pct[i - 1] = this->init.downshift_rotations_pct[i - 1];
         }
         else
-            unknown_508[i - 2] = (max_rotations - min_rotations) * (init->unknown_ac[i - 2] * 0.01f) + min_rotations;
-        if (unknown_508[i - 2] < min_rotations)
-            unknown_508[i - 2] = min_rotations;
+            downshift_rotations[i - 1] =
+                (max_rotations - min_rotations) * (init->downshift_rotations_pct[i - 1] / 100.0f) + min_rotations;
+        if (downshift_rotations[i - 1] < min_rotations)
+            downshift_rotations[i - 1] = min_rotations;
     }
-    unknown_508[0] = 0.0f;
-    if (init->unknown_0[1] <= 0.0f)
+    downshift_rotations[1] = 0.0f;
+    if (init->engine_power <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_0[1] = unknown_530 * 0.001f;
+        init->engine_power = engine_power * .001f;
     }
     else
-        unknown_530 = init->unknown_0[1] * 1000.0f;
-    if (init->unknown_0[2] <= 0.0f)
+        engine_power = init->engine_power * 1000.0f;
+    if (init->power_pct <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_0[2] = unknown_3ac * 100.0f;
+        init->power_pct = power_efficiency * 100.0f;
     }
     else
-        unknown_3ac = init->unknown_0[2] * 0.01f;
-    unknown_530 = unknown_3ac * unknown_530;
-    unknown_48c = init->unknown_c * (1.0f / 60.0f);
-    unknown_47c = unknown_530 / (unknown_48c * 6.283185f);
-    if (init->unknown_24 <= init->unknown_14 || init->unknown_24 > init->unknown_28)
+        power_efficiency = init->power_pct / 100.0f;
+    engine_power = power_efficiency * engine_power;
+    power_rotations = init->power_rotations / 60.0f;
+    moment_at_power = engine_power / (power_rotations * 6.283185f);
+    if (init->peak_start_rotations <= init->min_rotations || init->peak_start_rotations > init->peak_end_rotations)
     {
         if (!force)
             return false;
-        init->unknown_24 = unknown_484 * 60.0;
+        init->peak_start_rotations = peak_start_rotations * 60.0; // a double, here and below: the original's
     }
     else
-        unknown_484 = init->unknown_24 * (1.0f / 60.0f);
-    if (init->unknown_28 < init->unknown_24 || init->unknown_28 >= init->unknown_c)
+        peak_start_rotations = init->peak_start_rotations / 60.0f;
+    if (init->peak_end_rotations < init->peak_start_rotations || init->peak_end_rotations >= init->power_rotations)
     {
         if (!force)
             return false;
-        init->unknown_28 = unknown_488 * 60.0;
+        init->peak_end_rotations = peak_end_rotations * 60.0;
     }
     else
-        unknown_488 = init->unknown_28 * (1.0f / 60.0f);
-    if (init->unknown_18 <= 0.0f)
+        peak_end_rotations = init->peak_end_rotations / 60.0f;
+    if (init->moment_peak <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_18 = unknown_478;
+        init->moment_peak = moment_peak;
     }
     else
-        unknown_478 = init->unknown_18;
-    if (init->unknown_1c <= 0.0f)
+        moment_peak = init->moment_peak;
+    if (init->moment_at_idle <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_1c = unknown_474;
+        init->moment_at_idle = moment_at_idle;
     }
     else
-        unknown_474 = init->unknown_1c;
-    if (init->unknown_20 <= 0.0f)
+        moment_at_idle = init->moment_at_idle;
+    if (init->moment_at_max <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_20 = unknown_480;
+        init->moment_at_max = moment_at_max;
     }
     else
-        unknown_480 = init->unknown_20;
-    if (init->unknown_2c <= 0.0f)
+        moment_at_max = init->moment_at_max;
+    if (init->engine_braking <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_2c = unknown_5bc;
+        init->engine_braking = engine_braking;
     }
     else
-        unknown_5bc = init->unknown_2c;
-    unknown_24 = min_rotations / max_rotations * unknown_5bc / (min_rotations / max_rotations * unknown_5bc + unknown_474);
-    if (init->unknown_30 <= 0.0f)
+        engine_braking = init->engine_braking;
+    idle_throttle = min_rotations / max_rotations * engine_braking / (min_rotations / max_rotations * engine_braking + moment_at_idle);
+    if (init->engine_inertia <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_30 = unknown_41c;
+        init->engine_inertia = engine_inertia;
     }
     else
-        unknown_41c = init->unknown_30;
+        engine_inertia = init->engine_inertia;
     // the tank's size
-    if (init->unknown_118 < 1.0f)
+    if (init->tank_size < 1.0f)
     {
         if (!force)
             return false;
-        init->unknown_118 = tank_size;
+        init->tank_size = tank_size;
     }
     else
-        tank_size = init->unknown_118;
-    if (init->unknown_11c <= 0.0f)
+        tank_size = init->tank_size;
+    if (init->fuel_consumption <= 0.0f)
     {
         if (!force)
             return false;
-        init->unknown_11c = this->init.unknown_11c;
+        init->fuel_consumption = this->init.fuel_consumption;
     }
     else
     {
-        unknown_498 = (init->unknown_10 * (1.0f / 60.0f)) * 0.41666667f;
-        unknown_498 /= gear_ratios[num_gears];
-        unknown_498 = 100000.0f / (unknown_498 * unknown_5ac);
-        unknown_498 = init->unknown_11c / unknown_498 * 1.7f;
+        fuel_use_rate = (init->max_rotations / 60.0f) * 0.41666667f;
+        fuel_use_rate /= gear_ratios[num_gears];
+        fuel_use_rate = 100000.0f / (fuel_use_rate * drive_wheel_circumference);
+        fuel_use_rate = init->fuel_consumption / fuel_use_rate * 1.7f;
     }
     // the speed limits, in km/h in the init and m/s in the members
-    if (init->unknown_7a8 > init->unknown_7ac)
+    if (init->skid_spin_speed > init->skid_spin_range)
     {
         if (!force)
             return false;
-        init->unknown_7a8 = this->init.unknown_7a8 * 3.6f;
-        init->unknown_7ac = this->init.unknown_7ac * 3.6f;
+        init->skid_spin_speed = this->init.skid_spin_speed * 3.6f;
+        init->skid_spin_range = this->init.skid_spin_range * 3.6f;
     }
-    unknown_188 = init->unknown_7a8 * (1.0f / 3.6f);
-    unknown_18c = init->unknown_7ac * (1.0f / 3.6f);
-    unknown_190 = init->unknown_7b0;
-    unknown_63c = init->unknown_7b4 * unknown_5bc * -0.01f;
-    unknown_640 = init->unknown_7b8 * unknown_478 * 0.01f;
-    unknown_644 = init->unknown_7bc;
-    unknown_648 = init->unknown_7c0;
+    skid_spin_speed = init->skid_spin_speed / 3.6f;
+    skid_spin_range = init->skid_spin_range / 3.6f;
+    skid_volume_rate = init->skid_volume_rate;
+    load_moment_min = init->load_moment_min_pct * engine_braking * -0.01f;
+    load_moment_max = init->load_moment_max_pct * moment_peak / 100.0f;
+    load_rise_rate = init->load_rise_rate;
+    load_fall_rate = init->load_fall_rate;
     i = 4;
     while (i--)
     {
-        unknown_918[i] = mass * (init->unknown_c50[i] * (1.0f / 3.6f));
-        unknown_928[i] = init->unknown_c60[i];
-        unknown_c0c[i] = mass * (init->unknown_1110[i] * (1.0f / 3.6f));
-        unknown_c1c[i] = init->unknown_1120[i];
+        crash_forces_a[i] = mass * (init->crash_speeds_a[i] / 3.6f);
+        crash_airborne_a[i] = init->crash_airborne_a[i];
+        crash_forces_b[i] = mass * (init->crash_speeds_b[i] / 3.6f);
+        crash_airborne_b[i] = init->crash_airborne_b[i];
     }
-    if (strlen(init->unknown_8e4))
+    if (strlen(init->idle_name_a))
     {
-        if (init->unknown_c34 < 0.0f || init->unknown_c34 > 100.001f)
+        if (init->idle_rotations_max_pct_a < 0.0f || init->idle_rotations_max_pct_a > 100.001f)
         {
             if (!force)
                 return false;
-            init->unknown_c34 = this->init.unknown_c34;
+            init->idle_rotations_max_pct_a = this->init.idle_rotations_max_pct_a;
         }
         else
-            unknown_8dc = (max_rotations - min_rotations) * (init->unknown_c34 * 0.01f) + min_rotations;
-        if (unknown_8dc > max_rotations)
-            unknown_8dc = max_rotations;
-        unknown_8e0 = init->unknown_14 * (1.0f / 60.0f);
-        if (init->unknown_c38 < 0.0f || init->unknown_c38 > 1.001f)
+            idle_rotations_max_a = (max_rotations - min_rotations) * (init->idle_rotations_max_pct_a / 100.0f) + min_rotations;
+        if (idle_rotations_max_a > max_rotations)
+            idle_rotations_max_a = max_rotations;
+        idle_rotations_min_a = init->min_rotations / 60.0f;
+        if (init->idle_volume_a < 0.0f || init->idle_volume_a > 1.001f)
         {
             if (!force)
                 return false;
-            init->unknown_c38 = unknown_8e4;
+            init->idle_volume_a = idle_volume_a;
         }
         else
-            unknown_8e4 = init->unknown_c38;
-        if (unknown_8e4 > 1.0f)
-            unknown_8e4 = 1.0f;
+            idle_volume_a = init->idle_volume_a;
+        if (idle_volume_a > 1.0f)
+            idle_volume_a = 1.0f;
     }
-    if (strlen(init->unknown_d94))
+    if (strlen(init->idle_name_b))
     {
-        if (init->unknown_10f4 < 0.0f || init->unknown_10f4 > 100.001f)
+        if (init->idle_rotations_max_pct_b < 0.0f || init->idle_rotations_max_pct_b > 100.001f)
         {
             if (!force)
                 return false;
-            init->unknown_10f4 = this->init.unknown_10f4;
+            init->idle_rotations_max_pct_b = this->init.idle_rotations_max_pct_b;
         }
         else
-            unknown_bd0 = (max_rotations - min_rotations) * (init->unknown_10f4 * 0.01f) + min_rotations;
-        if (unknown_bd0 > max_rotations)
-            unknown_bd0 = max_rotations;
-        unknown_bd4 = init->unknown_14 * (1.0f / 60.0f);
-        if (init->unknown_10f8 < 0.0f || init->unknown_10f8 > 1.001f)
+            idle_rotations_max_b = (max_rotations - min_rotations) * (init->idle_rotations_max_pct_b / 100.0f) + min_rotations;
+        if (idle_rotations_max_b > max_rotations)
+            idle_rotations_max_b = max_rotations;
+        idle_rotations_min_b = init->min_rotations / 60.0f;
+        if (init->idle_volume_b < 0.0f || init->idle_volume_b > 1.001f)
         {
             if (!force)
                 return false;
-            init->unknown_10f8 = unknown_bd8;
+            init->idle_volume_b = idle_volume_b;
         }
         else
-            unknown_bd8 = init->unknown_10f8;
-        if (unknown_bd8 > 1.0f)
-            unknown_bd8 = 1.0f;
+            idle_volume_b = init->idle_volume_b;
+        if (idle_volume_b > 1.0f)
+            idle_volume_b = 1.0f;
     }
-    if (strlen(init->unknown_8f4))
+    if (strlen(init->environment_name_a))
     {
-        if (init->unknown_c3c < 0.5f || init->unknown_c3c >= init->unknown_c40)
+        if (init->environment_pitch_min_a < 0.5f || init->environment_pitch_min_a >= init->environment_pitch_max_a)
         {
             if (!force)
                 return false;
-            init->unknown_c3c = unknown_8e8;
+            init->environment_pitch_min_a = environment_pitch_min_a;
         }
-        unknown_8e8 = init->unknown_c3c;
-        if (init->unknown_c40 > 2.01f || unknown_8e8 > init->unknown_c40)
+        environment_pitch_min_a = init->environment_pitch_min_a;
+        if (init->environment_pitch_max_a > 2.01f || environment_pitch_min_a > init->environment_pitch_max_a)
         {
             if (!force)
                 return false;
-            init->unknown_c40 = unknown_8ec;
-        }
-        else
-            unknown_8ec = init->unknown_c40;
-        if (unknown_8ec > 2.0f)
-            unknown_8ec = 2.0f;
-        if (init->unknown_c44 < 0.0f || init->unknown_c44 > 100.001f)
-        {
-            if (!force)
-                return false;
-            init->unknown_c44 = this->init.unknown_c44;
+            init->environment_pitch_max_a = environment_pitch_max_a;
         }
         else
-            unknown_8f0 = unknown_388 * (init->unknown_c44 * 0.01f);
-        if (unknown_8f0 > unknown_388)
-            unknown_8f0 = unknown_388;
-        unknown_8f4 = unknown_388;
-        if (init->unknown_c48 < 0.0f || init->unknown_c48 > 100.001f)
+            environment_pitch_max_a = init->environment_pitch_max_a;
+        if (environment_pitch_max_a > 2.0f)
+            environment_pitch_max_a = 2.0f;
+        if (init->environment_speed_min_pct_a < 0.0f || init->environment_speed_min_pct_a > 100.001f)
         {
             if (!force)
                 return false;
-            init->unknown_c48 = this->init.unknown_c48;
+            init->environment_speed_min_pct_a = this->init.environment_speed_min_pct_a;
         }
         else
-            unknown_8f8 = unknown_388 * (init->unknown_c48 * 0.01f);
-        if (unknown_8f8 > unknown_388)
-            unknown_8f8 = unknown_388;
-        if (init->unknown_c4c < 0.0f || init->unknown_c4c > 1.001f)
+            environment_speed_min_a = top_gear_speed * (init->environment_speed_min_pct_a / 100.0f);
+        if (environment_speed_min_a > top_gear_speed)
+            environment_speed_min_a = top_gear_speed;
+        environment_speed_max_a = top_gear_speed;
+        if (init->environment_speed_full_pct_a < 0.0f || init->environment_speed_full_pct_a > 100.001f)
         {
             if (!force)
                 return false;
-            init->unknown_c4c = unknown_8fc;
+            init->environment_speed_full_pct_a = this->init.environment_speed_full_pct_a;
         }
         else
-            unknown_8fc = init->unknown_c4c;
-        if (unknown_8fc > 1.0f)
-            unknown_8fc = 1.0f;
+            environment_speed_full_a = top_gear_speed * (init->environment_speed_full_pct_a / 100.0f);
+        if (environment_speed_full_a > top_gear_speed)
+            environment_speed_full_a = top_gear_speed;
+        if (init->environment_volume_a < 0.0f || init->environment_volume_a > 1.001f)
+        {
+            if (!force)
+                return false;
+            init->environment_volume_a = environment_volume_a;
+        }
+        else
+            environment_volume_a = init->environment_volume_a;
+        if (environment_volume_a > 1.0f)
+            environment_volume_a = 1.0f;
     }
-    if (strlen(init->unknown_da4))
+    if (strlen(init->environment_name_b))
     {
-        if (init->unknown_10fc < 0.5f || init->unknown_10fc >= init->unknown_1100)
+        if (init->environment_pitch_min_b < 0.5f || init->environment_pitch_min_b >= init->environment_pitch_max_b)
         {
             if (!force)
                 return false;
-            init->unknown_10fc = unknown_bdc;
+            init->environment_pitch_min_b = environment_pitch_min_b;
         }
-        unknown_bdc = init->unknown_10fc;
-        if (init->unknown_1100 > 2.01f || unknown_bdc > init->unknown_1100)
+        environment_pitch_min_b = init->environment_pitch_min_b;
+        if (init->environment_pitch_max_b > 2.01f || environment_pitch_min_b > init->environment_pitch_max_b)
         {
             if (!force)
                 return false;
-            init->unknown_1100 = unknown_be0;
-        }
-        else
-            unknown_be0 = init->unknown_1100;
-        if (unknown_be0 > 2.0f)
-            unknown_be0 = 2.0f;
-        if (init->unknown_1104 < 0.0f || init->unknown_1104 > 100.001f)
-        {
-            if (!force)
-                return false;
-            init->unknown_1104 = this->init.unknown_1104;
+            init->environment_pitch_max_b = environment_pitch_max_b;
         }
         else
-            unknown_be4 = unknown_388 * (init->unknown_1104 * 0.01f);
-        if (unknown_be4 > unknown_388)
-            unknown_be4 = unknown_388;
-        unknown_be8 = unknown_388;
-        if (init->unknown_1108 < 0.0f || init->unknown_1108 > 100.001f)
+            environment_pitch_max_b = init->environment_pitch_max_b;
+        if (environment_pitch_max_b > 2.0f)
+            environment_pitch_max_b = 2.0f;
+        if (init->environment_speed_min_pct_b < 0.0f || init->environment_speed_min_pct_b > 100.001f)
         {
             if (!force)
                 return false;
-            init->unknown_1108 = this->init.unknown_1108;
+            init->environment_speed_min_pct_b = this->init.environment_speed_min_pct_b;
         }
         else
-            unknown_bec = unknown_388 * (init->unknown_1108 * 0.01f);
-        if (unknown_bec > unknown_388)
-            unknown_bec = unknown_388;
-        if (init->unknown_110c < 0.0f || init->unknown_110c > 1.001f)
+            environment_speed_min_b = top_gear_speed * (init->environment_speed_min_pct_b / 100.0f);
+        if (environment_speed_min_b > top_gear_speed)
+            environment_speed_min_b = top_gear_speed;
+        environment_speed_max_b = top_gear_speed;
+        if (init->environment_speed_full_pct_b < 0.0f || init->environment_speed_full_pct_b > 100.001f)
         {
             if (!force)
                 return false;
-            init->unknown_110c = unknown_bf0;
+            init->environment_speed_full_pct_b = this->init.environment_speed_full_pct_b;
         }
         else
-            unknown_bf0 = init->unknown_110c;
-        if (unknown_bf0 > 1.0f)
-            unknown_bf0 = 1.0f;
+            environment_speed_full_b = top_gear_speed * (init->environment_speed_full_pct_b / 100.0f);
+        if (environment_speed_full_b > top_gear_speed)
+            environment_speed_full_b = top_gear_speed;
+        if (init->environment_volume_b < 0.0f || init->environment_volume_b > 1.001f)
+        {
+            if (!force)
+                return false;
+            init->environment_volume_b = environment_volume_b;
+        }
+        else
+            environment_volume_b = init->environment_volume_b;
+        if (environment_volume_b > 1.0f)
+            environment_volume_b = 1.0f;
     }
-    unknown_900 = 0.55f;
-    unknown_904 = 1.3f;
-    unknown_908 = unknown_388 * 0.01f;
-    unknown_90c = unknown_388 * 0.6f;
-    unknown_910 = unknown_388 * 0.3f;
-    unknown_914 = 1.0f;
-    unknown_bf4 = 0.55f;
-    unknown_bf8 = 1.4f;
-    unknown_bfc = unknown_388 * 0.01f;
-    unknown_c00 = unknown_388 * 0.6f;
-    unknown_c04 = unknown_388 * 0.3f;
-    unknown_c08 = 1.0f;
-    if (strlen(init->unknown_c94))
+    puncture_pitch_min_a = 0.55f;
+    puncture_pitch_max_a = 1.3f;
+    puncture_speed_min_a = top_gear_speed / 100.0f;
+    puncture_speed_max_a = top_gear_speed * 0.6f;
+    puncture_speed_full_a = top_gear_speed * 0.3f;
+    puncture_volume_a = 1.0f;
+    puncture_pitch_min_b = 0.55f;
+    puncture_pitch_max_b = 1.4f;
+    puncture_speed_min_b = top_gear_speed / 100.0f;
+    puncture_speed_max_b = top_gear_speed * 0.6f;
+    puncture_speed_full_b = top_gear_speed * 0.3f;
+    puncture_volume_b = 1.0f;
+    if (strlen(init->engine_ai_name_b))
     {
-        if (init->unknown_ef4 < 0.5f || init->unknown_ef4 >= init->unknown_ef8)
+        if (init->engine_ai_pitch_min_b < 0.5f || init->engine_ai_pitch_min_b >= init->engine_ai_pitch_max_b)
         {
             if (!force)
                 return false;
-            init->unknown_ef4 = unknown_9d0;
+            init->engine_ai_pitch_min_b = engine_ai_pitch_min_b;
         }
-        unknown_9d0 = init->unknown_ef4;
-        if (init->unknown_ef8 > 2.01f || unknown_9d0 > init->unknown_ef8)
+        engine_ai_pitch_min_b = init->engine_ai_pitch_min_b;
+        if (init->engine_ai_pitch_max_b > 2.01f || engine_ai_pitch_min_b > init->engine_ai_pitch_max_b)
         {
             if (!force)
                 return false;
-            init->unknown_ef8 = unknown_9d4;
-        }
-        else
-            unknown_9d4 = init->unknown_ef8;
-        if (unknown_9d4 > 2.0f)
-            unknown_9d4 = 2.0f;
-        if (init->unknown_efc < 0.0f || init->unknown_efc > 100.001f)
-        {
-            if (!force)
-                return false;
-            init->unknown_efc = this->init.unknown_efc;
+            init->engine_ai_pitch_max_b = engine_ai_pitch_max_b;
         }
         else
-            unknown_9d8 = (max_rotations - min_rotations) * (init->unknown_efc * 0.01f) + min_rotations;
-        if (unknown_9d8 > max_rotations)
-            unknown_9d8 = max_rotations;
-        if (init->unknown_f00 < 0.0f || init->unknown_f00 > 1.001f)
+            engine_ai_pitch_max_b = init->engine_ai_pitch_max_b;
+        if (engine_ai_pitch_max_b > 2.0f)
+            engine_ai_pitch_max_b = 2.0f;
+        if (init->engine_ai_rotations_full_pct_b < 0.0f || init->engine_ai_rotations_full_pct_b > 100.001f)
         {
             if (!force)
                 return false;
-            init->unknown_f00 = unknown_9dc;
+            init->engine_ai_rotations_full_pct_b = this->init.engine_ai_rotations_full_pct_b;
         }
         else
-            unknown_9dc = init->unknown_f00;
-        if (unknown_9dc > 1.0f)
-            unknown_9dc = 1.0f;
+            engine_ai_rotations_full_b = (max_rotations - min_rotations) * (init->engine_ai_rotations_full_pct_b / 100.0f) + min_rotations;
+        if (engine_ai_rotations_full_b > max_rotations)
+            engine_ai_rotations_full_b = max_rotations;
+        if (init->engine_ai_volume_b < 0.0f || init->engine_ai_volume_b > 1.001f)
+        {
+            if (!force)
+                return false;
+            init->engine_ai_volume_b = engine_ai_volume_b;
+        }
+        else
+            engine_ai_volume_b = init->engine_ai_volume_b;
+        if (engine_ai_volume_b > 1.0f)
+            engine_ai_volume_b = 1.0f;
     }
     for (i = 0; i < 5; i++)
     {
@@ -3275,7 +3271,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[0].rev_a_min[i] = this->init.curves_a[0].rev_a_min[i];
             }
             else
-                curves_a[0].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_a_min[i] * 0.01f) +
+                curves_a[0].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_a_min[i] / 100.0f) +
                     min_rotations;
             if (curves_a[0].rev_a_min[i] > max_rotations)
                 curves_a[0].rev_a_min[i] = max_rotations;
@@ -3287,7 +3283,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[0].rev_a_max[i] = this->init.curves_a[0].rev_a_max[i];
             }
             else
-                curves_a[0].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_a_max[i] * 0.01f) +
+                curves_a[0].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_a_max[i] / 100.0f) +
                     min_rotations;
             if (curves_a[0].rev_a_max[i] > max_rotations)
                 curves_a[0].rev_a_max[i] = max_rotations;
@@ -3298,7 +3294,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[0].rev_b_min[i] = this->init.curves_a[0].rev_b_min[i];
             }
             else
-                curves_a[0].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_b_min[i] * 0.01f) +
+                curves_a[0].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_b_min[i] / 100.0f) +
                     min_rotations;
             if (curves_a[0].rev_b_min[i] > max_rotations)
                 curves_a[0].rev_b_min[i] = max_rotations;
@@ -3310,7 +3306,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[0].rev_b_max[i] = this->init.curves_a[0].rev_b_max[i];
             }
             else
-                curves_a[0].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_b_max[i] * 0.01f) +
+                curves_a[0].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_a[0].rev_b_max[i] / 100.0f) +
                     min_rotations;
             if (curves_a[0].rev_b_max[i] > max_rotations)
                 curves_a[0].rev_b_max[i] = max_rotations;
@@ -3364,7 +3360,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[0].rev_a_min[i] = this->init.curves_b[0].rev_a_min[i];
             }
             else
-                curves_b[0].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_a_min[i] * 0.01f) +
+                curves_b[0].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_a_min[i] / 100.0f) +
                     min_rotations;
             if (curves_b[0].rev_a_min[i] > max_rotations)
                 curves_b[0].rev_a_min[i] = max_rotations;
@@ -3376,7 +3372,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[0].rev_a_max[i] = this->init.curves_b[0].rev_a_max[i];
             }
             else
-                curves_b[0].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_a_max[i] * 0.01f) +
+                curves_b[0].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_a_max[i] / 100.0f) +
                     min_rotations;
             if (curves_b[0].rev_a_max[i] > max_rotations)
                 curves_b[0].rev_a_max[i] = max_rotations;
@@ -3387,7 +3383,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[0].rev_b_min[i] = this->init.curves_b[0].rev_b_min[i];
             }
             else
-                curves_b[0].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_b_min[i] * 0.01f) +
+                curves_b[0].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_b_min[i] / 100.0f) +
                     min_rotations;
             if (curves_b[0].rev_b_min[i] > max_rotations)
                 curves_b[0].rev_b_min[i] = max_rotations;
@@ -3399,7 +3395,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[0].rev_b_max[i] = this->init.curves_b[0].rev_b_max[i];
             }
             else
-                curves_b[0].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_b_max[i] * 0.01f) +
+                curves_b[0].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_b[0].rev_b_max[i] / 100.0f) +
                     min_rotations;
             if (curves_b[0].rev_b_max[i] > max_rotations)
                 curves_b[0].rev_b_max[i] = max_rotations;
@@ -3455,7 +3451,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[1].rev_a_min[i] = this->init.curves_a[1].rev_a_min[i];
             }
             else
-                curves_a[1].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_a_min[i] * 0.01f) +
+                curves_a[1].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_a_min[i] / 100.0f) +
                     min_rotations;
             if (curves_a[1].rev_a_min[i] > max_rotations)
                 curves_a[1].rev_a_min[i] = max_rotations;
@@ -3467,7 +3463,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[1].rev_a_max[i] = this->init.curves_a[1].rev_a_max[i];
             }
             else
-                curves_a[1].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_a_max[i] * 0.01f) +
+                curves_a[1].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_a_max[i] / 100.0f) +
                     min_rotations;
             if (curves_a[1].rev_a_max[i] > max_rotations)
                 curves_a[1].rev_a_max[i] = max_rotations;
@@ -3478,7 +3474,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[1].rev_b_min[i] = this->init.curves_a[1].rev_b_min[i];
             }
             else
-                curves_a[1].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_b_min[i] * 0.01f) +
+                curves_a[1].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_b_min[i] / 100.0f) +
                     min_rotations;
             if (curves_a[1].rev_b_min[i] > max_rotations)
                 curves_a[1].rev_b_min[i] = max_rotations;
@@ -3490,7 +3486,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a[1].rev_b_max[i] = this->init.curves_a[1].rev_b_max[i];
             }
             else
-                curves_a[1].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_b_max[i] * 0.01f) +
+                curves_a[1].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_a[1].rev_b_max[i] / 100.0f) +
                     min_rotations;
             if (curves_a[1].rev_b_max[i] > max_rotations)
                 curves_a[1].rev_b_max[i] = max_rotations;
@@ -3544,7 +3540,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[1].rev_a_min[i] = this->init.curves_b[1].rev_a_min[i];
             }
             else
-                curves_b[1].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_a_min[i] * 0.01f) +
+                curves_b[1].rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_a_min[i] / 100.0f) +
                     min_rotations;
             if (curves_b[1].rev_a_min[i] > max_rotations)
                 curves_b[1].rev_a_min[i] = max_rotations;
@@ -3556,7 +3552,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[1].rev_a_max[i] = this->init.curves_b[1].rev_a_max[i];
             }
             else
-                curves_b[1].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_a_max[i] * 0.01f) +
+                curves_b[1].rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_a_max[i] / 100.0f) +
                     min_rotations;
             if (curves_b[1].rev_a_max[i] > max_rotations)
                 curves_b[1].rev_a_max[i] = max_rotations;
@@ -3567,7 +3563,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[1].rev_b_min[i] = this->init.curves_b[1].rev_b_min[i];
             }
             else
-                curves_b[1].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_b_min[i] * 0.01f) +
+                curves_b[1].rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_b_min[i] / 100.0f) +
                     min_rotations;
             if (curves_b[1].rev_b_min[i] > max_rotations)
                 curves_b[1].rev_b_min[i] = max_rotations;
@@ -3579,7 +3575,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b[1].rev_b_max[i] = this->init.curves_b[1].rev_b_max[i];
             }
             else
-                curves_b[1].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_b_max[i] * 0.01f) +
+                curves_b[1].rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_b[1].rev_b_max[i] / 100.0f) +
                     min_rotations;
             if (curves_b[1].rev_b_max[i] > max_rotations)
                 curves_b[1].rev_b_max[i] = max_rotations;
@@ -3634,7 +3630,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a2.rev_a_min[i] = this->init.curves_a2.rev_a_min[i];
             }
             else
-                curves_a2.rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_a_min[i] * 0.01f) +
+                curves_a2.rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_a_min[i] / 100.0f) +
                     min_rotations;
             if (curves_a2.rev_a_min[i] > max_rotations)
                 curves_a2.rev_a_min[i] = max_rotations;
@@ -3645,7 +3641,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a2.rev_a_max[i] = this->init.curves_a2.rev_a_max[i];
             }
             else
-                curves_a2.rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_a_max[i] * 0.01f) +
+                curves_a2.rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_a_max[i] / 100.0f) +
                     min_rotations;
             if (curves_a2.rev_a_max[i] > max_rotations)
                 curves_a2.rev_a_max[i] = max_rotations;
@@ -3656,7 +3652,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a2.rev_b_min[i] = this->init.curves_a2.rev_b_min[i];
             }
             else
-                curves_a2.rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_b_min[i] * 0.01f) +
+                curves_a2.rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_b_min[i] / 100.0f) +
                     min_rotations;
             if (curves_a2.rev_b_min[i] > max_rotations)
                 curves_a2.rev_b_min[i] = max_rotations;
@@ -3667,7 +3663,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_a2.rev_b_max[i] = this->init.curves_a2.rev_b_max[i];
             }
             else
-                curves_a2.rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_b_max[i] * 0.01f) +
+                curves_a2.rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_a2.rev_b_max[i] / 100.0f) +
                     min_rotations;
             if (curves_a2.rev_b_max[i] > max_rotations)
                 curves_a2.rev_b_max[i] = max_rotations;
@@ -3719,7 +3715,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b2.rev_a_min[i] = this->init.curves_b2.rev_a_min[i];
             }
             else
-                curves_b2.rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_a_min[i] * 0.01f) +
+                curves_b2.rev_a_min[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_a_min[i] / 100.0f) +
                     min_rotations;
             if (curves_b2.rev_a_min[i] > max_rotations)
                 curves_b2.rev_a_min[i] = max_rotations;
@@ -3730,7 +3726,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b2.rev_a_max[i] = this->init.curves_b2.rev_a_max[i];
             }
             else
-                curves_b2.rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_a_max[i] * 0.01f) +
+                curves_b2.rev_a_max[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_a_max[i] / 100.0f) +
                     min_rotations;
             if (curves_b2.rev_a_max[i] > max_rotations)
                 curves_b2.rev_a_max[i] = max_rotations;
@@ -3741,7 +3737,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b2.rev_b_min[i] = this->init.curves_b2.rev_b_min[i];
             }
             else
-                curves_b2.rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_b_min[i] * 0.01f) +
+                curves_b2.rev_b_min[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_b_min[i] / 100.0f) +
                     min_rotations;
             if (curves_b2.rev_b_min[i] > max_rotations)
                 curves_b2.rev_b_min[i] = max_rotations;
@@ -3752,7 +3748,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 init->curves_b2.rev_b_max[i] = this->init.curves_b2.rev_b_max[i];
             }
             else
-                curves_b2.rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_b_max[i] * 0.01f) +
+                curves_b2.rev_b_max[i] = (max_rotations - min_rotations) * (init->curves_b2.rev_b_max[i] / 100.0f) +
                     min_rotations;
             if (curves_b2.rev_b_max[i] > max_rotations)
                 curves_b2.rev_b_max[i] = max_rotations;
@@ -3778,145 +3774,146 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
                 curves_b2.vol_max[i] = 1.0f;
         }
     }
-    unknown_1c0 = (init->unknown_638 * (1.0f / 3.6f)) * mass;
-    unknown_1c4 = (init->unknown_63c * (1.0f / 3.6f)) * mass;
-    unknown_1b8 = init->unknown_640;
-    unknown_1bc = init->unknown_644;
-    unknown_1ac = init->unknown_648;
-    unknown_1c8 = init->unknown_64c;
-    unknown_1cc = init->unknown_650;
-    unknown_1d0 = init->unknown_654 * (1.0f / 3.6f);
-    unknown_1d4 = init->unknown_658;
-    unknown_1d8 = init->unknown_65c;
-    unknown_1f8 = (init->unknown_660 * (1.0f / 3.6f)) * mass;
-    unknown_1fc = (init->unknown_664 * (1.0f / 3.6f)) * mass;
-    unknown_1f0 = init->unknown_668;
-    unknown_1f4 = init->unknown_66c;
+    motor_full_force = (init->motor_full_speed / 3.6f) * mass;
+    motor_min_force = (init->motor_min_speed / 3.6f) * mass;
+    motor_max_energy = init->motor_max_energy;
+    motor_absorb_pct = init->motor_absorb_pct;
+    motor_min_power_factor = init->motor_min_power_factor;
+    smoke_energy = init->smoke_energy;
+    heavy_smoke_energy = init->heavy_smoke_energy;
+    smoke_max_speed = init->smoke_max_speed / 3.6f;
+    smoke_particle = init->smoke_particle;
+    heavy_smoke_particle = init->heavy_smoke_particle;
+    gearbox_full_force = (init->gearbox_full_speed / 3.6f) * mass;
+    gearbox_min_force = (init->gearbox_min_speed / 3.6f) * mass;
+    gearbox_max_energy = init->gearbox_max_energy;
+    gearbox_absorb_pct = init->gearbox_absorb_pct;
     for (i = 0; i < num_wheels; i++)
     {
-        wheels[i]->unknown_184 = init->unknown_680 * (PI / 180.0f);
-        wheels[i]->unknown_190 = init->unknown_678;
-        wheels[i]->unknown_1a0 = init->unknown_684;
-        wheels[i]->unknown_198 = (init->unknown_670 * (1.0f / 3.6f)) * mass;
-        wheels[i]->unknown_19c = (init->unknown_674 * (1.0f / 3.6f)) * mass;
-        wheels[i]->unknown_194 = init->unknown_67c;
+        wheels[i]->bend_angle_max = init->wheel_bend_angle_max * (PI / 180.0f);
+        wheels[i]->max_energy = init->wheel_max_energy;
+        wheels[i]->bend_energy = init->wheel_bend_energy;
+        wheels[i]->full_force = (init->wheel_full_speed / 3.6f) * mass;
+        wheels[i]->min_force = (init->wheel_min_speed / 3.6f) * mass;
+        wheels[i]->absorb_pct = init->wheel_absorb_pct;
     }
-    unknown_c4 = (init->unknown_6fc * (1.0f / 3.6f)) * mass;
-    unknown_c8 = (init->unknown_700 * (1.0f / 3.6f)) * mass;
-    unknown_cc = init->unknown_704;
-    unknown_d0 = init->unknown_708;
-    unknown_d4 = init->unknown_70c;
+    lamp_full_force = (init->light_full_speed / 3.6f) * mass;
+    lamp_min_force = (init->light_min_speed / 3.6f) * mass;
+    lamp_max_energy = init->light_max_energy;
+    lamp_break_energy = init->light_break_energy;
+    lamp_absorb_pct = init->light_absorb_pct;
     for (i = 0; i < deform_zones.size(); i++)
     {
+        // the original's copy is reached through begin()[i]: operator[] and references change the code
         if (deform_zones_orig.size() > i)
         {
             switch (deform_zones[i].type)
             {
-            case 1:
-                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
-                    (init->unknown_688 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
-                    (init->unknown_68c * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = 100.0f;
-                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_690;
-                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_694 * 0.01f;
-                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_698 * 0.01f;
-                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_69c * 0.01f;
+            case DEFZONE_BODY:
+                deform_zones[i].full_force = deform_zones_orig.begin()[i].full_force =
+                    (init->body_full_speed / 3.6f) * mass;
+                deform_zones[i].min_force = deform_zones_orig.begin()[i].min_force =
+                    (init->body_min_speed / 3.6f) * mass;
+                deform_zones[i].max_energy = deform_zones_orig.begin()[i].max_energy = 100.0f;
+                deform_zones[i].absorb_pct = deform_zones_orig.begin()[i].absorb_pct = init->body_absorb_pct;
+                deform_zones[i].max_deform_x = deform_zones_orig.begin()[i].max_deform_x = init->body_max_deform_x / 100.0f;
+                deform_zones[i].max_deform_y = deform_zones_orig.begin()[i].max_deform_y = init->body_max_deform_y / 100.0f;
+                deform_zones[i].max_deform_z = deform_zones_orig.begin()[i].max_deform_z = init->body_max_deform_z / 100.0f;
                 break;
-            case 2:
-                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
-                    (init->unknown_6a0 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
-                    (init->unknown_6a4 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_6a8;
-                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_6ac;
-                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_6b0 * 0.01f;
-                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_6b4 * 0.01f;
-                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_6b8 * 0.01f;
+            case DEFZONE_BUMPER:
+                deform_zones[i].full_force = deform_zones_orig.begin()[i].full_force =
+                    (init->bumper_full_speed / 3.6f) * mass;
+                deform_zones[i].min_force = deform_zones_orig.begin()[i].min_force =
+                    (init->bumper_min_speed / 3.6f) * mass;
+                deform_zones[i].max_energy = deform_zones_orig.begin()[i].max_energy = init->bumper_max_energy;
+                deform_zones[i].absorb_pct = deform_zones_orig.begin()[i].absorb_pct = init->bumper_absorb_pct;
+                deform_zones[i].max_deform_x = deform_zones_orig.begin()[i].max_deform_x = init->bumper_max_deform_x / 100.0f;
+                deform_zones[i].max_deform_y = deform_zones_orig.begin()[i].max_deform_y = init->bumper_max_deform_y / 100.0f;
+                deform_zones[i].max_deform_z = deform_zones_orig.begin()[i].max_deform_z = init->bumper_max_deform_z / 100.0f;
                 break;
-            case 3:
-                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
-                    (init->unknown_6bc * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
-                    (init->unknown_6c0 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_6c4;
-                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_6c8;
-                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_6cc * 0.01f;
-                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_6d0 * 0.01f;
-                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_6d4 * 0.01f;
-                deform_zones[i].unknown_1c = deform_zones_orig.begin()[i].unknown_1c = init->unknown_6d8;
+            case DEFZONE_GLASS:
+                deform_zones[i].full_force = deform_zones_orig.begin()[i].full_force =
+                    (init->glass_full_speed / 3.6f) * mass;
+                deform_zones[i].min_force = deform_zones_orig.begin()[i].min_force =
+                    (init->glass_min_speed / 3.6f) * mass;
+                deform_zones[i].max_energy = deform_zones_orig.begin()[i].max_energy = init->glass_max_energy;
+                deform_zones[i].absorb_pct = deform_zones_orig.begin()[i].absorb_pct = init->glass_absorb_pct;
+                deform_zones[i].max_deform_x = deform_zones_orig.begin()[i].max_deform_x = init->glass_max_deform_x / 100.0f;
+                deform_zones[i].max_deform_y = deform_zones_orig.begin()[i].max_deform_y = init->glass_max_deform_y / 100.0f;
+                deform_zones[i].max_deform_z = deform_zones_orig.begin()[i].max_deform_z = init->glass_max_deform_z / 100.0f;
+                deform_zones[i].break_energy = deform_zones_orig.begin()[i].break_energy = init->glass_break_energy;
                 break;
-            case 5:
-                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
-                    (init->unknown_6fc * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
-                    (init->unknown_700 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_704;
-                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_70c;
-                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_710 * 0.01f;
-                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_714 * 0.01f;
-                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_718 * 0.01f;
-                deform_zones[i].unknown_1c = deform_zones_orig.begin()[i].unknown_1c = init->unknown_708;
+            case DEFZONE_LIGHT:
+                deform_zones[i].full_force = deform_zones_orig.begin()[i].full_force =
+                    (init->light_full_speed / 3.6f) * mass;
+                deform_zones[i].min_force = deform_zones_orig.begin()[i].min_force =
+                    (init->light_min_speed / 3.6f) * mass;
+                deform_zones[i].max_energy = deform_zones_orig.begin()[i].max_energy = init->light_max_energy;
+                deform_zones[i].absorb_pct = deform_zones_orig.begin()[i].absorb_pct = init->light_absorb_pct;
+                deform_zones[i].max_deform_x = deform_zones_orig.begin()[i].max_deform_x = init->light_max_deform_x / 100.0f;
+                deform_zones[i].max_deform_y = deform_zones_orig.begin()[i].max_deform_y = init->light_max_deform_y / 100.0f;
+                deform_zones[i].max_deform_z = deform_zones_orig.begin()[i].max_deform_z = init->light_max_deform_z / 100.0f;
+                deform_zones[i].break_energy = deform_zones_orig.begin()[i].break_energy = init->light_break_energy;
                 break;
-            case 7:
-                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
-                    (init->unknown_71c * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
-                    (init->unknown_720 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_724;
-                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_728;
-                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_72c * 0.01f;
-                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_730 * 0.01f;
-                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_734 * 0.01f;
+            case DEFZONE_SPZ:
+                deform_zones[i].full_force = deform_zones_orig.begin()[i].full_force =
+                    (init->spz_full_speed / 3.6f) * mass;
+                deform_zones[i].min_force = deform_zones_orig.begin()[i].min_force =
+                    (init->spz_min_speed / 3.6f) * mass;
+                deform_zones[i].max_energy = deform_zones_orig.begin()[i].max_energy = init->spz_max_energy;
+                deform_zones[i].absorb_pct = deform_zones_orig.begin()[i].absorb_pct = init->spz_absorb_pct;
+                deform_zones[i].max_deform_x = deform_zones_orig.begin()[i].max_deform_x = init->spz_max_deform_x / 100.0f;
+                deform_zones[i].max_deform_y = deform_zones_orig.begin()[i].max_deform_y = init->spz_max_deform_y / 100.0f;
+                deform_zones[i].max_deform_z = deform_zones_orig.begin()[i].max_deform_z = init->spz_max_deform_z / 100.0f;
                 break;
-            case 4:
-                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
-                    (init->unknown_738 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
-                    (init->unknown_73c * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_740;
-                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_744;
-                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_748 * 0.01f;
-                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_74c * 0.01f;
-                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_750 * 0.01f;
+            case DEFZONE_MIRROR:
+                deform_zones[i].full_force = deform_zones_orig.begin()[i].full_force =
+                    (init->mirror_full_speed / 3.6f) * mass;
+                deform_zones[i].min_force = deform_zones_orig.begin()[i].min_force =
+                    (init->mirror_min_speed / 3.6f) * mass;
+                deform_zones[i].max_energy = deform_zones_orig.begin()[i].max_energy = init->mirror_max_energy;
+                deform_zones[i].absorb_pct = deform_zones_orig.begin()[i].absorb_pct = init->mirror_absorb_pct;
+                deform_zones[i].max_deform_x = deform_zones_orig.begin()[i].max_deform_x = init->mirror_max_deform_x / 100.0f;
+                deform_zones[i].max_deform_y = deform_zones_orig.begin()[i].max_deform_y = init->mirror_max_deform_y / 100.0f;
+                deform_zones[i].max_deform_z = deform_zones_orig.begin()[i].max_deform_z = init->mirror_max_deform_z / 100.0f;
                 break;
-            case 6:
-                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
-                    (init->unknown_754 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
-                    (init->unknown_758 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_75c;
-                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_760;
-                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_764 * 0.01f;
-                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_768 * 0.01f;
-                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_76c * 0.01f;
+            case DEFZONE_WING:
+                deform_zones[i].full_force = deform_zones_orig.begin()[i].full_force =
+                    (init->wing_full_speed / 3.6f) * mass;
+                deform_zones[i].min_force = deform_zones_orig.begin()[i].min_force =
+                    (init->wing_min_speed / 3.6f) * mass;
+                deform_zones[i].max_energy = deform_zones_orig.begin()[i].max_energy = init->wing_max_energy;
+                deform_zones[i].absorb_pct = deform_zones_orig.begin()[i].absorb_pct = init->wing_absorb_pct;
+                deform_zones[i].max_deform_x = deform_zones_orig.begin()[i].max_deform_x = init->wing_max_deform_x / 100.0f;
+                deform_zones[i].max_deform_y = deform_zones_orig.begin()[i].max_deform_y = init->wing_max_deform_y / 100.0f;
+                deform_zones[i].max_deform_z = deform_zones_orig.begin()[i].max_deform_z = init->wing_max_deform_z / 100.0f;
                 break;
-            case 8:
-                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
-                    (init->unknown_770 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
-                    (init->unknown_774 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_778;
-                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_77c;
-                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_780 * 0.01f;
-                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_784 * 0.01f;
-                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_788 * 0.01f;
+            case DEFZONE_DOOR:
+                deform_zones[i].full_force = deform_zones_orig.begin()[i].full_force =
+                    (init->door_full_speed / 3.6f) * mass;
+                deform_zones[i].min_force = deform_zones_orig.begin()[i].min_force =
+                    (init->door_min_speed / 3.6f) * mass;
+                deform_zones[i].max_energy = deform_zones_orig.begin()[i].max_energy = init->door_max_energy;
+                deform_zones[i].absorb_pct = deform_zones_orig.begin()[i].absorb_pct = init->door_absorb_pct;
+                deform_zones[i].max_deform_x = deform_zones_orig.begin()[i].max_deform_x = init->door_max_deform_x / 100.0f;
+                deform_zones[i].max_deform_y = deform_zones_orig.begin()[i].max_deform_y = init->door_max_deform_y / 100.0f;
+                deform_zones[i].max_deform_z = deform_zones_orig.begin()[i].max_deform_z = init->door_max_deform_z / 100.0f;
                 break;
-            case 9:
-                deform_zones[i].unknown_10 = deform_zones_orig.begin()[i].unknown_10 =
-                    (init->unknown_78c * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_14 = deform_zones_orig.begin()[i].unknown_14 =
-                    (init->unknown_790 * (1.0f / 3.6f)) * mass;
-                deform_zones[i].unknown_18 = deform_zones_orig.begin()[i].unknown_18 = init->unknown_794;
-                deform_zones[i].unknown_24 = deform_zones_orig.begin()[i].unknown_24 = init->unknown_798;
-                deform_zones[i].unknown_28 = deform_zones_orig.begin()[i].unknown_28 = init->unknown_79c * 0.01f;
-                deform_zones[i].unknown_2c = deform_zones_orig.begin()[i].unknown_2c = init->unknown_7a0 * 0.01f;
-                deform_zones[i].unknown_30 = deform_zones_orig.begin()[i].unknown_30 = init->unknown_7a4 * 0.01f;
+            case DEFZONE_ROOF:
+                deform_zones[i].full_force = deform_zones_orig.begin()[i].full_force =
+                    (init->roof_full_speed / 3.6f) * mass;
+                deform_zones[i].min_force = deform_zones_orig.begin()[i].min_force =
+                    (init->roof_min_speed / 3.6f) * mass;
+                deform_zones[i].max_energy = deform_zones_orig.begin()[i].max_energy = init->roof_max_energy;
+                deform_zones[i].absorb_pct = deform_zones_orig.begin()[i].absorb_pct = init->roof_absorb_pct;
+                deform_zones[i].max_deform_x = deform_zones_orig.begin()[i].max_deform_x = init->roof_max_deform_x / 100.0f;
+                deform_zones[i].max_deform_y = deform_zones_orig.begin()[i].max_deform_y = init->roof_max_deform_y / 100.0f;
+                deform_zones[i].max_deform_z = deform_zones_orig.begin()[i].max_deform_z = init->roof_max_deform_z / 100.0f;
                 break;
             }
         }
     }
-    unknown_354 = 1.0f;
+    min_turn_radius = 1.0f;
     if (num_wheels > 2)
     {
         I3D_frame *front = wheels[0]->parent;
@@ -3924,26 +3921,26 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
         S_vector delta = front->GetPos() - rear->GetPos();
         S_vector scale = front->GetParent()->GetWorldScale();
         float v = delta.z * scale.z;
-        if (wheels[0]->flags & 1)
+        if (wheels[0]->flags & WHEELF_STEERED)
         {
-            unknown_354 = (float)sqrt((v / cos(PI - (unknown_608 + PI / 2.0f))) * (v / cos(PI - (unknown_608 + PI /
-                                                                                                 2.0f))) - v * v);
-            if (wheels[num_wheels - 1]->flags & 1)
-                unknown_354 *= 0.5f;
+            float radius = v / cos(PI - (steer_max_slow + PI / 2.0f));
+            min_turn_radius = (float)sqrt(radius * radius - v * v);
+            if (wheels[num_wheels - 1]->flags & WHEELF_STEERED)
+                min_turn_radius *= 0.5f;
         }
-        else if (wheels[num_wheels - 1]->flags & 1)
+        else if (wheels[num_wheels - 1]->flags & WHEELF_STEERED)
         {
-            unknown_354 = (float)sqrt((v / cos(PI - (unknown_608 + PI / 2.0f))) * (v / cos(PI - (unknown_608 + PI /
-                                                                                                 2.0f))) - v * v);
-            if (wheels[0]->flags & 1)
-                unknown_354 *= 0.5f;
+            float radius = v / cos(PI - (steer_max_slow + PI / 2.0f));
+            min_turn_radius = (float)sqrt(radius * radius - v * v);
+            if (wheels[0]->flags & WHEELF_STEERED) // never true here: the original's slip
+                min_turn_radius *= 0.5f;
         }
         else
-            unknown_350 = 100000000.0f;
-        unknown_354 *= 1.1f;
+            turn_radius = 100000000.0f;
+        min_turn_radius *= 1.1f;
     }
     this->init = *init;
-    if (flags & 2)
+    if (flags & INITCARF_SOUNDS)
         InitSounds(&this->init);
     return true;
 }
@@ -3966,18 +3963,18 @@ bool C_Vehicle::SetGear(int new_gear)
         return false;
     if (wanted_gear != new_gear)
     {
-        if (control_mode == 1 && new_gear < 0)
+        if (control_mode == VEHCONTROL_TRACKS && new_gear < 0)
             return false;
-        if (detail_flags & VEHDETAIL_DAMAGE && unknown_1ec > 0.0f || !(detail_flags & VEHDETAIL_DAMAGE))
+        if (detail_flags & VEHDETAIL_DAMAGE && gearbox_energy > 0.0f || !(detail_flags & VEHDETAIL_DAMAGE))
         {
             if (new_gear != -1)
             {
                 if (gear_ratios[new_gear] / gear_ratios[gear] * rotations > max_rotations)
                     return false;
             }
-            unknown_494 = 0.0f;
-            if (unknown_5e8 & 0x20)
-                unknown_5e8 = (unknown_5e8 & ~1) | 2;
+            reverse_timer = 0.0f;
+            if (gear_flags & GEARF_CLUTCH_ON)
+                gear_flags = (gear_flags & ~GEARF_ENGAGING) | GEARF_DISENGAGING;
             wanted_gear = new_gear;
         }
     }
@@ -3988,7 +3985,7 @@ bool C_Vehicle::SetGear(int new_gear)
 // FUNCTION: GAME 0x4cb130
 bool C_Vehicle::SetPower(float power, bool forward)
 {
-    if (control_mode == 0 || control_mode == 2)
+    if (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING)
     {
         if (power < 0.0f || power > 1.0f)
             return false;
@@ -4011,15 +4008,15 @@ bool C_Vehicle::SetPower(float power, bool forward)
                 brake_value = power;
             else
             {
-                unknown_3cc += time_step;
-                if (unknown_3cc > unknown_3c8)
-                    unknown_3cc = unknown_3c8;
-                brake_value = unknown_3cc / unknown_3c8 * power;
+                brake_timer += time_step;
+                if (brake_timer > brake_ramp_time)
+                    brake_timer = brake_ramp_time;
+                brake_value = brake_timer / brake_ramp_time * power;
             }
-            vehicle_flags &= ~VEHF_UNKNOWN_1000000;
+            vehicle_flags &= ~VEHF_AUTO_BRAKE;
         }
     }
-    else if (control_mode == 1)
+    else if (control_mode == VEHCONTROL_TRACKS)
     {
         if (power < -1.0f || power > 1.0f)
             return false;
@@ -4048,7 +4045,7 @@ bool C_Vehicle::SetBrake(float brake)
 {
     if (brake > 1.0f || brake < 0.0f)
         return false;
-    if (control_mode == 1)
+    if (control_mode == VEHCONTROL_TRACKS)
         return false;
     if (!auto_gearing)
     {
@@ -4056,10 +4053,10 @@ bool C_Vehicle::SetBrake(float brake)
             brake_value = brake;
         else
         {
-            unknown_3cc += time_step;
-            if (unknown_3cc > unknown_3c8)
-                unknown_3cc = unknown_3c8;
-            brake_value = unknown_3cc / unknown_3c8 * brake;
+            brake_timer += time_step;
+            if (brake_timer > brake_ramp_time)
+                brake_timer = brake_ramp_time;
+            brake_value = brake_timer / brake_ramp_time * brake;
         }
         if (brake > 0.0f)
         {
@@ -4073,17 +4070,17 @@ bool C_Vehicle::SetBrake(float brake)
             brake_value = brake;
         else
         {
-            unknown_3cc += time_step;
-            if (unknown_3cc > unknown_3c8)
-                unknown_3cc = unknown_3c8;
-            brake_value = unknown_3cc / unknown_3c8 * brake;
+            brake_timer += time_step;
+            if (brake_timer > brake_ramp_time)
+                brake_timer = brake_ramp_time;
+            brake_value = brake_timer / brake_ramp_time * brake;
         }
         if (brake > 0.0f)
         {
             power_reverse = 0.0f;
             power_forward = 0.0f;
         }
-        vehicle_flags &= ~VEHF_UNKNOWN_1000000;
+        vehicle_flags &= ~VEHF_AUTO_BRAKE;
     }
     else
     {
@@ -4102,7 +4099,7 @@ bool C_Vehicle::SetClutch(float clutch)
     if (clutch > 1.0f || clutch < 0.0f)
         return false;
     if (analog_clutch)
-        clutch_value = ((1.0f - clutch) * unknown_19c + clutch) * clutch;
+        clutch_value = ((1.0f - clutch) * clutch_linearity + clutch) * clutch;
     else
         clutch_value = clutch;
     return true;
@@ -4145,31 +4142,31 @@ bool C_Vehicle::SetEngineOn(bool on, bool immediate)
     if (immediate)
     {
         start_timer = 5000.0f;
-        unknown_5f0 = false;
+        engine_stalled = false;
         if (on)
         {
             engine_on = true;
-            unknown_638 = true;
+            engine_starting = true;
             start_timer = 0.0f;
         }
         else
         {
             engine_on = false;
-            unknown_638 = false;
+            engine_starting = false;
         }
     }
     else if (on != engine_on)
     {
         if (detail_flags & VEHDETAIL_DAMAGE)
         {
-            if (!on || tank_fuel > 0.02f && unknown_1b4 > 0.0f)
+            if (!on || tank_fuel > 0.02f && motor_energy > 0.0f)
             {
                 EngineSnd(on);
                 if (!engine_on)
                 {
                     power_forward = 0.0f;
                     power_reverse = 0.0f;
-                    unknown_5f0 = false;
+                    engine_stalled = false;
                 }
                 return true;
             }
@@ -4183,7 +4180,7 @@ bool C_Vehicle::SetEngineOn(bool on, bool immediate)
                 {
                     power_forward = 0.0f;
                     power_reverse = 0.0f;
-                    unknown_5f0 = false;
+                    engine_stalled = false;
                 }
                 return true;
             }
@@ -4220,14 +4217,14 @@ bool C_Vehicle::SetHandbrake(bool on)
 {
     if (on)
     {
-        unknown_3b8 += time_step;
-        if (unknown_3b8 > unknown_3b4)
-            unknown_3b8 = unknown_3b4;
-        unknown_434 = unknown_3b8 / unknown_3b4 * unknown_3b0;
+        handbrake_timer += time_step;
+        if (handbrake_timer > handbrake_ramp_time)
+            handbrake_timer = handbrake_ramp_time;
+        handbrake_value = handbrake_timer / handbrake_ramp_time * handbrake_force;
         return true;
     }
-    unknown_434 = 0.0f;
-    unknown_3b8 = 0.0f;
+    handbrake_value = 0.0f;
+    handbrake_timer = 0.0f;
     return true;
 }
 
@@ -4252,7 +4249,7 @@ bool C_Vehicle::SetCutTime(int time)
 
 // Pushes the car at a point with an impulse: its velocity and, unless flags says otherwise, its angular velocity change
 // FUNCTION: GAME 0x4cb7e0
-void C_Vehicle::ExternalImpuls(const S_vector &impuls, const S_vector &pos, uint flags, const S_vector &unknown)
+void C_Vehicle::ExternalImpuls(const S_vector &impuls, const S_vector &pos, uint flags, const S_vector &axis_scale)
 {
     S_vector r = pos - world_pos;
     if (!(flags & 1))
@@ -4280,7 +4277,7 @@ void C_Vehicle::ExternalImpuls(const S_vector &impuls, const S_vector &pos, uint
         b(3).x = b(3).y = b(3).z = 0.0f;
         a(3).x = a(3).y = a(3).z = 0.0f;
         S_vector t = (c * m) * a;
-        t *= unknown;
+        t *= axis_scale;
         t *= b;
         angular_velocity -= t;
     }
@@ -4291,7 +4288,7 @@ void C_Vehicle::ExternalImpuls(const S_vector &impuls, const S_vector &pos, uint
 
 // Pushes the car at a point with a force: it adds to the forces' sums
 // FUNCTION: GAME 0x4cbbd0
-void C_Vehicle::ExternalForce(const S_vector &force, const S_vector &pos, uint flags, const S_vector &unknown)
+void C_Vehicle::ExternalForce(const S_vector &force, const S_vector &pos, uint flags, const S_vector &axis_scale)
 {
     if (!(flags & 1))
         force_sum += force;
@@ -4302,7 +4299,7 @@ void C_Vehicle::ExternalForce(const S_vector &force, const S_vector &pos, uint f
         b(3).x = b(3).y = b(3).z = 0.0f;
         a(3).x = a(3).y = a(3).z = 0.0f;
         S_vector t = force.Cross(pos - world_pos) * a;
-        t *= unknown;
+        t *= axis_scale;
         t *= b;
         torque_sum += t;
     }
@@ -4314,17 +4311,17 @@ void C_Vehicle::ExternalForce(const S_vector &force, const S_vector &pos, uint f
 // Collision with another body: the impulse along the normal changes the velocity and the angular velocity, deforms and
 // damages
 // FUNCTION: GAME 0x4cbd70
-void C_Vehicle::DoCollision(const void *other, float unknown, const S_vector &pos, const S_vector &normal,
-                            const S_vector &move, float unknown2)
+void C_Vehicle::DoCollision(const void *other, float bounce, const S_vector &pos, const S_vector &normal,
+                            const S_vector &move, float unused)
 {
     S_vector r = pos - world_pos;
-    S_vector impuls = normal * unknown;
+    S_vector impuls = normal * bounce;
     velocity += impuls * (1.0f / mass);
     S_vector d;
     d = r.Cross(impuls);
-    d *= unknown_da8;
+    d *= inv_model_rot_matrix;
     d *= inv_inertia;
-    d *= unknown_d68;
+    d *= model_rot_matrix;
     angular_velocity -= d;
     S_vector back = -move;
     float force = impuls.Magnitude();
@@ -4355,20 +4352,20 @@ void C_Vehicle::DoCollisionStatic(const S_vector &pos, const S_vector &normal, c
     {
         float bounce = approach * -1.1f;
         d = r.Cross(n);
-        d *= unknown_da8;
+        d *= inv_model_rot_matrix;
         d *= inv_inertia;
-        d *= unknown_d68;
+        d *= model_rot_matrix;
         float denom = d.Cross(r).Dot(n);
         float inv_mass = 1.0f / mass;
         denom += inv_mass;
         if (fabs(denom) < 1e-6f)
             denom = 1e-6f;
-        S_vector f = S_vector(n * (bounce / denom));
+        S_vector f = S_vector(n * (bounce / denom)); // the copy through the temporary is the original's
         velocity += f * inv_mass;
         d = r.Cross(f);
-        d *= unknown_da8;
+        d *= inv_model_rot_matrix;
         d *= inv_inertia;
-        d *= unknown_d68;
+        d *= model_rot_matrix;
         angular_velocity -= d;
     }
     wake_request = true;
@@ -4376,17 +4373,17 @@ void C_Vehicle::DoCollisionStatic(const S_vector &pos, const S_vector &normal, c
 
 // The point's velocity and the response of a push along dir (PS2 name)
 // FUNCTION: GAME 0x4cc4b0
-void C_Vehicle::GetRVelMassJ(const S_vector &pos, const S_vector &dir, S_vector *rvel, S_vector *unknown, float *mass,
-                             S_vector *unknown2)
+void C_Vehicle::GetRVelMassJ(const S_vector &pos, const S_vector &dir, S_vector *rvel, S_vector *point_vel,
+                             float *mass, S_vector *rot_response)
 {
     *rvel = pos - world_pos;
-    *unknown = velocity;
-    *unknown -= angular_velocity.Cross(*rvel);
+    *point_vel = velocity;
+    *point_vel -= angular_velocity.Cross(*rvel);
     *mass = this->mass;
-    *unknown2 = rvel->Cross(dir);
-    *unknown2 *= unknown_da8;
-    *unknown2 *= inv_inertia;
-    *unknown2 *= unknown_d68;
+    *rot_response = rvel->Cross(dir);
+    *rot_response *= inv_model_rot_matrix;
+    *rot_response *= inv_inertia;
+    *rot_response *= model_rot_matrix;
 }
 
 // FUNCTION: GAME 0x4cc620
@@ -4397,13 +4394,13 @@ const S_vector &C_Vehicle::GetHeadPos()
 
 // Engine moment at a rotation speed and gear
 // FUNCTION: GAME 0x4cc630
-bool C_Vehicle::_GetMaxMomentByRot(float rot, float *moment, int gear, bool unknown)
+bool C_Vehicle::_GetMaxMomentByRot(float rot, float *moment, int gear, bool with_drag)
 {
-    if (gear < -1 || gear > num_gears || rot + 0.001f < init.unknown_14 || rot - 0.001f > init.unknown_10)
+    if (gear < -1 || gear > num_gears || rot + 0.001f < init.min_rotations || rot - 0.001f > init.max_rotations)
         return false;
     rot *= 1.0f / 60.0f;
     float m = ComputeMoment(rot, 1.0f);
-    if (unknown)
+    if (with_drag)
         m += ComputeMoment(rot, 0.0f);
     if (gear)
         m *= gear_ratios[gear];
@@ -4467,6 +4464,7 @@ void C_Vehicle::SetSeatMass(int seat, float mass)
 uint C_Vehicle::CodePos(int bits, const S_vector &pos)
 {
     S_vector p = pos + pivot_pos_2;
+    // nz first and n a copy of it: the original's registers need that order (here and in DecodePos)
     int nz = bits / 3;
     int n = nz;
     nz += bits % 3;
@@ -4538,19 +4536,17 @@ int C_Vehicle::DecodeIndexDan(uint code)
 {
     if (code == -1)
         return -1;
-    int i = deform_zones.size();
-    while (i)
+    for (int i = deform_zones.size(); i--;)
     {
-        i--;
         if (CodeIndexDan(i) == code)
             return i;
     }
     return -1;
 }
 
-// The position of a part, in the model's space, coded to bits' bits (the name is a placeholder)
+// The position of a part, in the model's space, coded to bits' bits (the name is a guess)
 // FUNCTION: GAME 0x4ccd20
-uint C_Vehicle::unknown_4ccd20(int bits, int index)
+uint C_Vehicle::CodeZonePos(int bits, int index)
 {
     S_vector pos;
     I3D_frame *parent = deform_zones[index].frame->GetParent();
@@ -4563,27 +4559,27 @@ uint C_Vehicle::unknown_4ccd20(int bits, int index)
         while (parent != model_frame)
         {
             pos *= parent->GetLocalMatrix();
-            parent = parent->m_pParent;
+            parent = parent->m_pParent; // the member, not GetParent(): the original's code
         }
     }
     return CodePos(bits, pos);
 }
 
-// Finds the part nearest to a position coded to bits' bits, among those with the id if there is one, and without the
-// flag's bit if flag is set; -1 for none (the name is a placeholder)
+// Finds the part nearest to a position coded to bits' bits, among those of the DEFZONE_* type if there is one, and
+// without the hidden ones if visible_only is set; -1 for none (the name is a guess)
 // FUNCTION: GAME 0x4ccf20
-int C_Vehicle::unknown_4ccf20(int bits, uint code, ushort id, bool flag)
+int C_Vehicle::FindZoneByPos(int bits, uint code, ushort type, bool visible_only)
 {
     S_vector target = DecodePos(bits, code);
     float best = 1000.0f;
     int result = -1;
-    if (id > 0)
+    if (type > 0)
     {
-        if (!flag)
+        if (!visible_only)
         {
             for (int i = deform_zones.size(); i--;)
             {
-                if (deform_zones[i].type == id)
+                if (deform_zones[i].type == type)
                 {
                     S_vector pos;
                     I3D_frame *parent = deform_zones[i].frame->GetParent();
@@ -4612,7 +4608,7 @@ int C_Vehicle::unknown_4ccf20(int bits, uint code, ushort id, bool flag)
         {
             for (int i = deform_zones.size(); i--;)
             {
-                if (deform_zones[i].type == id && !(deform_zones[i].flags & 1))
+                if (deform_zones[i].type == type && !(deform_zones[i].flags & DEFZONEF_HIDDEN))
                 {
                     S_vector pos;
                     I3D_frame *parent = deform_zones[i].frame->GetParent();
@@ -4640,7 +4636,7 @@ int C_Vehicle::unknown_4ccf20(int bits, uint code, ushort id, bool flag)
     }
     else
     {
-        if (!flag)
+        if (!visible_only)
         {
             for (int i = deform_zones.size(); i--;)
             {
@@ -4670,7 +4666,7 @@ int C_Vehicle::unknown_4ccf20(int bits, uint code, ushort id, bool flag)
         {
             for (int i = deform_zones.size(); i--;)
             {
-                if (!(deform_zones[i].flags & 1))
+                if (!(deform_zones[i].flags & DEFZONEF_HIDDEN))
                 {
                     S_vector pos;
                     I3D_frame *parent = deform_zones[i].frame->GetParent();
@@ -4683,7 +4679,7 @@ int C_Vehicle::unknown_4ccf20(int bits, uint code, ushort id, bool flag)
                         while (parent != model_frame)
                         {
                             pos *= parent->GetLocalMatrix();
-                            parent = parent->m_pParent;
+                            parent = parent->m_pParent; // the member here too
                         }
                     }
                     float dist = (pos - target).Square();
@@ -4754,7 +4750,8 @@ void C_Vehicle::SetProjectorSize(uint projector, const S_vector &size)
         int i = lamps.size();
         while (i--)
         {
-            if ((lamps[i].type == 1 || lamps[i].type == 2) && lamps[i].projector)
+            if ((lamps[i].type == LIGHTTYPE_INDICATOR_L || lamps[i].type == LIGHTTYPE_INDICATOR_R) &&
+                lamps[i].projector)
                 lamps[i].projector->SetScale(size);
         }
     }
@@ -4763,16 +4760,17 @@ void C_Vehicle::SetProjectorSize(uint projector, const S_vector &size)
         int i = lamps.size();
         while (i--)
         {
-            if ((lamps[i].type == 5 || lamps[i].type == 6) && lamps[i].projector)
+            if ((lamps[i].type == LIGHTTYPE_LIGHT_L || lamps[i].type == LIGHTTYPE_LIGHT_R) && lamps[i].projector)
                 lamps[i].projector->SetScale(size);
         }
     }
-    if (projector & VLIGHT_PROJECTOR_UNKNOWN_400000)
+    if (projector & VLIGHT_PROJECTOR_BACK_INDICATOR)
     {
         int i = lamps.size();
         while (i--)
         {
-            if ((lamps[i].type == 3 || lamps[i].type == 4) && lamps[i].projector)
+            if ((lamps[i].type == LIGHTTYPE_BACK_INDICATOR_L || lamps[i].type == LIGHTTYPE_BACK_INDICATOR_R) &&
+                lamps[i].projector)
                 lamps[i].projector->SetScale(size);
         }
     }
@@ -4781,39 +4779,39 @@ void C_Vehicle::SetProjectorSize(uint projector, const S_vector &size)
         int i = lamps.size();
         while (i--)
         {
-            if ((lamps[i].type == 7) && lamps[i].projector)
+            if (lamps[i].type == LIGHTTYPE_REAR && lamps[i].projector)
                 lamps[i].projector->SetScale(size);
         }
     }
-    if (projector & VLIGHT_PROJECTOR_UNKNOWN_1000000)
+    if (projector & VLIGHT_PROJECTOR_BRAKE)
     {
         int i = lamps.size();
         while (i--)
         {
-            if ((lamps[i].type == 8) && lamps[i].projector)
+            if (lamps[i].type == LIGHTTYPE_BRAKE && lamps[i].projector)
                 lamps[i].projector->SetScale(size);
         }
     }
-    if (projector & VLIGHT_PROJECTOR_UNKNOWN_2000000)
+    if (projector & VLIGHT_PROJECTOR_REVERSE)
     {
         int i = lamps.size();
         while (i--)
         {
-            if ((lamps[i].type == 9) && lamps[i].projector)
+            if (lamps[i].type == LIGHTTYPE_REVERSE && lamps[i].projector)
                 lamps[i].projector->SetScale(size);
         }
     }
 }
 
-// Opens a door so far; at once where unknown is set, else it is left to the doors' tick
+// Opens a door so far; at once where at_once is set, else it is left to the doors' tick
 // FUNCTION: GAME 0x4cda20
-void C_Vehicle::OpenDoor(int door, float open, bool unknown)
+void C_Vehicle::OpenDoor(int door, float open, bool at_once)
 {
     if (!seats[door].door)
         return;
     seats[door].door->target_angle = open * seats[door].door->max_angle;
-    seats[door].door->flags |= 2;
-    if (unknown)
+    seats[door].door->flags |= DOORF_MOVING;
+    if (at_once)
     {
         seats[door].door->angle = seats[door].door->target_angle;
         bool sounds = sounds_enabled;
@@ -4892,7 +4890,7 @@ bool C_Vehicle::SetSpecialDynamicColls(bool on)
 // Puts the vehicle's collisions into the grid or takes them out, those of its own or the special ones;
 // the second flag does the same for the other one
 // FUNCTION: GAME 0x4cdcc0
-void C_Vehicle::SetDynamicCollsOn(bool on, bool unknown)
+void C_Vehicle::SetDynamicCollsOn(bool on, bool upper_on)
 {
     if (on != dynamic_colls_on)
     {
@@ -4931,17 +4929,17 @@ void C_Vehicle::SetDynamicCollsOn(bool on, bool unknown)
                 gifCollision.DynErase(&dyn_coll);
         }
     }
-    if (unknown != unknown_1fac)
+    if (upper_on != upper_coll_on)
     {
-        unknown_1fac = unknown;
-        if (unknown)
+        upper_coll_on = upper_on;
+        if (upper_on)
         {
-            ((I3D_bsphere &)unknown_274.bsphere).pos = model_pos;
-            gifCollision.DynInsert(&unknown_274);
-            gifCollision.DynUpdate(&unknown_274);
+            ((I3D_bsphere &)upper_coll.bsphere).pos = model_pos;
+            gifCollision.DynInsert(&upper_coll);
+            gifCollision.DynUpdate(&upper_coll);
         }
         else
-            gifCollision.DynErase(&unknown_274);
+            gifCollision.DynErase(&upper_coll);
     }
 }
 
@@ -4952,17 +4950,16 @@ void C_Vehicle::UpdateImportantVariables()
     const S_matrix &m = model_frame->GetMatrix();
     model_matrix = m;
     inv_model_matrix = m;
-    S_matrix *inv = &inv_model_matrix;
-    inv->Inverse(S_matrix(*inv));
-    unknown_d68 = model_matrix;
-    unknown_d68(3).Zero();
-    unknown_da8 = inv_model_matrix;
-    unknown_da8(3).Zero();
+    inv_model_matrix.Invert();
+    model_rot_matrix = model_matrix;
+    model_rot_matrix(3).Zero();
+    inv_model_rot_matrix = inv_model_matrix;
+    inv_model_rot_matrix(3).Zero();
     model_pos = model_frame->GetWorldPos();
     world_pos = center_of_mass * model_matrix;
-    unknown_c48 = model_matrix(0);
-    up = model_matrix(1);
-    unknown_c3c = model_matrix(2);
+    model_right = model_matrix(0);
+    model_up = model_matrix(1);
+    model_dir = model_matrix(2);
     velocity_dir = velocity;
     velocity_dir.Normalize();
     speed = velocity.Magnitude();
@@ -4975,10 +4972,10 @@ void C_Vehicle::ClearBodyCollAddTrack(std::vector<S_COLBODY_HEAD> *heads)
     int i = heads->size();
     while (i--)
     {
-        (*heads)[i].unknown_3c.Zero();
+        (*heads)[i].add_track.Zero();
         int j = (*heads)[i].emitors.size();
         while (j--)
-            (*heads)[i].emitors[j].unknown_1c.Zero();
+            (*heads)[i].emitors[j].add_track.Zero();
         if ((*heads)[i].children.size())
             ClearBodyCollAddTrack(&(*heads)[i].children);
     }
@@ -5081,23 +5078,23 @@ void C_Vehicle::AddSectorForSounds(I3D_sector *sector)
         v_sound_sector.push_back(sector);
 }
 
-// Runs the vehicle's physics for up to time milliseconds on its own, with only VEHF_UNKNOWN_1 in its flags and
-// VEHDETAIL_AXLES and VEHDETAIL_UNKNOWN_800 in its details, until it comes to rest (VEHF_UNKNOWN_2): the vehicle
+// Runs the vehicle's physics for up to time milliseconds on its own, with only VEHF_AWAKE in its flags and
+// VEHDETAIL_AXLES and VEHDETAIL_WHEEL_RAYS in its details, until it comes to rest (VEHF_AT_REST): the vehicle
 // settles. True if it did
 // FUNCTION: GAME 0x4ce960
 bool C_Vehicle::CalmVehicle(uint time)
 {
     bool calm = false;
     int old_details = detail_flags;
-    detail_flags = VEHDETAIL_UNKNOWN_800 | VEHDETAIL_AXLES;
+    detail_flags = VEHDETAIL_WHEEL_RAYS | VEHDETAIL_AXLES;
     uint old_flags = vehicle_flags;
     wake_request = true;
-    vehicle_flags = VEHF_UNKNOWN_1;
+    vehicle_flags = VEHF_AWAKE;
     uint start = timeGetTime();
     while (timeGetTime() - start < time)
     {
-        Tick(0x53);
-        if (vehicle_flags & VEHF_UNKNOWN_2)
+        Tick(83);
+        if (vehicle_flags & VEHF_AT_REST)
         {
             calm = true;
             break;
@@ -5106,7 +5103,7 @@ bool C_Vehicle::CalmVehicle(uint time)
             velocity.Zero();
     }
     vehicle_flags = old_flags;
-    Update(0x53);
+    Update(83);
     SetAngularVelocity(S_vector(0.0f, 0.0f, 0.0f));
     SetVelocity(S_vector(0.0f, 0.0f, 0.0f));
     speed = 0.0f;
@@ -5119,15 +5116,14 @@ bool C_Vehicle::CalmVehicle(uint time)
 // FUNCTION: GAME 0x4ceb30
 uint C_Vehicle::GetVehicleStateSize()
 {
-    uint doors_size = 12 * lamps.size();
-    uint zones_size = 18 * deform_zones.size();
+    uint lamps_size = sizeof(S_VEHICLE_STATE_LAMP) * lamps.size();
+    uint zones_size = sizeof(S_VEHICLE_STATE_ZONE) * deform_zones.size();
     uint z, v;
     I3D_mesh_level *a, *b;
     I3D_vertex *va, *vb;
     for (z = deform_zones.size(); z--;)
     {
-        uint count;
-        count = 0;
+        uint count = 0;
         a = deform_zones_orig[z].mesh->GetLOD(0);
         b = deform_zones[z].mesh->GetLOD(0);
         va = a->LockVertices(0);
@@ -5145,25 +5141,26 @@ uint C_Vehicle::GetVehicleStateSize()
         b->UnlockVertices();
         if (deform_zones_orig[z].mesh->NumLODs() > 1)
         {
-        count = 0;
-        a = deform_zones_orig[z].mesh->GetLOD(1);
-        b = deform_zones[z].mesh->GetLOD(1);
-        va = a->LockVertices(0);
-        vb = b->LockVertices(0);
-        for (v = b->num_vertices; v--;)
-        {
-            float dx = vb[v].pos.x - va[v].pos.x;
-            float dy = vb[v].pos.y - va[v].pos.y;
-            float dz = vb[v].pos.z - va[v].pos.z;
-            if (dx * dx + dy * dy + dz * dz > 0.0001f)
-                count++;
-        }
-        zones_size += count * 4;
-        a->UnlockVertices();
-        b->UnlockVertices();
+            count = 0;
+            a = deform_zones_orig[z].mesh->GetLOD(1);
+            b = deform_zones[z].mesh->GetLOD(1);
+            va = a->LockVertices(0);
+            vb = b->LockVertices(0);
+            for (v = b->num_vertices; v--;)
+            {
+                float dx = vb[v].pos.x - va[v].pos.x;
+                float dy = vb[v].pos.y - va[v].pos.y;
+                float dz = vb[v].pos.z - va[v].pos.z;
+                if (dx * dx + dy * dy + dz * dz > 0.0001f)
+                    count++;
+            }
+            zones_size += count * 4;
+            a->UnlockVertices();
+            b->UnlockVertices();
         }
     }
-    return sizeof(S_VEHICLE_STATE) + doors_size + zones_size + 18 * seats.size() + 100 * num_wheels;
+    return sizeof(S_VEHICLE_STATE) + lamps_size + zones_size + sizeof(S_VEHICLE_STATE_SEAT) * seats.size() +
+           sizeof(S_VEHICLE_STATE_WHEEL) * num_wheels;
 }
 
 // Writes the vehicle's saved state into buf, GetVehicleStateSize's bytes
@@ -5176,15 +5173,15 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     uint *code;
     I3D_mesh_level *a, *b;
     I3D_vertex *va, *vb;
-    state->version = 9;
+    state->version = VEHICLE_STATE_VERSION;
     state->size = GetVehicleStateSize();
     state->pos = model_pos;
     state->rot = model_frame->GetRot();
     state->velocity = velocity;
     state->angular_velocity = angular_velocity;
-    state->unknown_bc = unknown_bc;
+    state->handbrake_lock = handbrake_lock;
     state->lock_count = lock_count;
-    state->unknown_f8 = unknown_f8;
+    state->damage_flags = damage_flags;
     state->lights = lights;
     state->old_lights = old_lights;
     state->blink_on_time = blink_on_time;
@@ -5194,34 +5191,34 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     state->flash_period = flash_period;
     state->flash_timer = flash_timer;
     state->unknown_140 = unknown_140;
-    state->unknown_144 = unknown_144;
-    state->unknown_148 = unknown_148;
+    state->side_force_max = side_force_max;
+    state->brake_force_max = brake_force_max;
     state->unknown_150 = unknown_150;
     state->steering_linearity = steering_linearity;
-    state->unknown_19c = unknown_19c;
+    state->clutch_linearity = clutch_linearity;
     state->unknown_1a0 = unknown_1a0;
     state->vehicle_flags = vehicle_flags;
-    state->unknown_1a8 = unknown_1a8;
-    state->unknown_1b0 = unknown_1b0;
-    state->unknown_1b4 = unknown_1b4;
-    state->unknown_1ec = unknown_1ec;
-    state->unknown_224 = unknown_224;
-    state->unknown_228 = unknown_228;
+    state->rest_timer = rest_timer;
+    state->motor_power_factor = motor_power_factor;
+    state->motor_energy = motor_energy;
+    state->gearbox_energy = gearbox_energy;
+    state->traction_control_gear = traction_control_gear;
+    state->antilock = antilock;
     state->has_driver = has_driver;
-    state->unknown_2e0 = unknown_2e0;
-    state->unknown_350 = unknown_350;
-    state->unknown_354 = unknown_354;
-    state->unknown_3bc = unknown_3bc;
-    state->unknown_3c0 = unknown_3c0;
-    state->unknown_3cc = unknown_3cc;
+    state->model_rendered = model_rendered;
+    state->turn_radius = turn_radius;
+    state->min_turn_radius = min_turn_radius;
+    state->prev_power_forward = prev_power_forward;
+    state->prev_power_reverse = prev_power_reverse;
+    state->brake_timer = brake_timer;
     state->center_of_mass = center_of_mass;
     state->sounds_enabled = sounds_enabled;
-    state->unknown_434 = unknown_434;
+    state->handbrake_value = handbrake_value;
     state->inv_inertia = inv_inertia;
     state->inside_view = inside_view;
     state->inside_sounds = inside_sounds;
-    state->unknown_494 = unknown_494;
-    state->unknown_4a0 = unknown_4a0;
+    state->reverse_timer = reverse_timer;
+    state->engine_load = engine_load;
     state->speed_limit = speed_limit;
     state->analog_steer = analog_steer;
     state->analog_power = analog_power;
@@ -5229,26 +5226,26 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     state->analog_clutch = analog_clutch;
     state->time_step = time_step;
     state->auto_gearing = auto_gearing;
-    state->unknown_540 = unknown_540;
-    state->unknown_544 = unknown_544;
+    state->power_forward_applied = power_forward_applied;
+    state->power_reverse_applied = power_reverse_applied;
     state->rotations = rotations;
-    state->unknown_550 = unknown_550;
-    state->unknown_554 = unknown_554;
+    state->wheelspin = wheelspin;
+    state->wheel_grip_moment = wheel_grip_moment;
     state->gear = gear;
     state->wanted_gear = wanted_gear;
-    state->unknown_5b4 = unknown_5b4;
+    state->step_distance = step_distance;
     state->brake_value = brake_value;
-    state->unknown_5dc = unknown_5dc;
-    state->unknown_5e4 = unknown_5e4;
+    state->clutch_engagement = clutch_engagement;
+    state->clutch_smoothed = clutch_smoothed;
     state->clutch_value = clutch_value;
-    state->unknown_5e8 = unknown_5e8;
-    state->unknown_5f0 = unknown_5f0;
+    state->gear_flags = gear_flags;
+    state->engine_stalled = engine_stalled;
     state->mass = mass;
     state->steer_max = steer_max;
     state->steer_target = steer_target;
     state->steer = steer;
-    state->unknown_634 = unknown_634;
-    state->unknown_638 = unknown_638;
+    state->steer_diff = steer_diff;
+    state->engine_starting = engine_starting;
     state->cut_time = cut_time;
     state->engine_on = engine_on;
     state->tank_fuel = tank_fuel;
@@ -5259,28 +5256,28 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     state->force_sum = force_sum;
     state->torque_sum = torque_sum;
     state->odometer = odometer;
-    state->unknown_1fa8 = unknown_1fa8;
-    state->unknown_1fa9 = unknown_1fa9;
+    state->motor_cut = motor_cut;
+    state->motor_cut_engine_on = motor_cut_engine_on;
     state->special_dynamic_colls = special_dynamic_colls;
     state->dynamic_colls_off = !dynamic_colls_on;
-    state->num_doors = lamps.size();
-    uint doors_size = 12 * state->num_doors;
-    S_VEHICLE_STATE_DOOR *doors = (S_VEHICLE_STATE_DOOR *)(state + 1);
-    for (i = state->num_doors; i--;)
+    state->num_lamps = lamps.size();
+    uint lamps_size = sizeof(S_VEHICLE_STATE_LAMP) * state->num_lamps;
+    S_VEHICLE_STATE_LAMP *lamp_out = (S_VEHICLE_STATE_LAMP *)(state + 1);
+    for (i = state->num_lamps; i--;)
     {
         I3D_frame *frame = lamps[i].frame;
-        doors[i].code = CodePos(0x20, frame->GetWorldPos() * inv_model_matrix);
-        doors[i].flags = lamps[i].flags;
-        doors[i].health = lamps[i].health;
+        lamp_out[i].code = CodePos(32, frame->GetWorldPos() * inv_model_matrix);
+        lamp_out[i].flags = lamps[i].flags;
+        lamp_out[i].energy = lamps[i].energy;
     }
     state->num_zones = deform_zones.size();
-    uint zones_size = 18 * state->num_zones;
-    S_VEHICLE_STATE_ZONE *zone = (S_VEHICLE_STATE_ZONE *)((uchar *)(state + 1) + doors_size);
+    uint zones_size = sizeof(S_VEHICLE_STATE_ZONE) * state->num_zones;
+    S_VEHICLE_STATE_ZONE *zone = (S_VEHICLE_STATE_ZONE *)((uchar *)(state + 1) + lamps_size);
     for (z = 0; z < (int)state->num_zones; z++)
     {
         zone->code = CodeIndexDan(z);
         zone->flags = deform_zones[z].flags;
-        zone->unknown_20 = deform_zones[z].unknown_20;
+        zone->energy = deform_zones[z].energy;
         zone->num_lod0 = 0;
         zone->num_lod1 = 0;
         a = deform_zones_orig[z].mesh->GetLOD(0);
@@ -5302,51 +5299,51 @@ bool C_Vehicle::SaveVehicleState(void *buf)
             {
                 uint c = v << 6;
                 *--code = c;
-                c = (c | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
+                c = (c | ((int)((vb[v].pos.x - va[v].pos.x) / 0.02f) & 0x3f)) << 6;
                 *code = c;
-                c = (c | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
+                c = (c | ((int)((vb[v].pos.y - va[v].pos.y) / 0.02f) & 0x3f)) << 6;
                 *code = c;
-                *code = c | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
+                *code = c | ((int)((vb[v].pos.z - va[v].pos.z) / 0.02f) & 0x3f);
             }
         }
         a->UnlockVertices();
         b->UnlockVertices();
         if (deform_zones_orig[z].mesh->NumLODs() > 1)
         {
-        a = deform_zones_orig[z].mesh->GetLOD(1);
-        b = deform_zones[z].mesh->GetLOD(1);
-        va = a->LockVertices(0);
-        vb = b->LockVertices(0);
-        for (v = b->num_vertices; v--;)
-        {
-            S_vector d = vb[v].pos - va[v].pos;
-            if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
-                zone->num_lod1++;
-        }
-        zones_size += zone->num_lod1 * 4;
-        code = (uint *)(zone + 1) + zone->num_lod0 + zone->num_lod1;
-        for (v = b->num_vertices; v--;)
-        {
-            S_vector d = vb[v].pos - va[v].pos;
-            if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+            a = deform_zones_orig[z].mesh->GetLOD(1);
+            b = deform_zones[z].mesh->GetLOD(1);
+            va = a->LockVertices(0);
+            vb = b->LockVertices(0);
+            for (v = b->num_vertices; v--;)
             {
-                uint c = v << 6;
-                *--code = c;
-                c = (c | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
-                *code = c;
-                c = (c | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
-                *code = c;
-                *code = c | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
+                S_vector d = vb[v].pos - va[v].pos;
+                if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+                    zone->num_lod1++;
             }
-        }
-        a->UnlockVertices();
-        b->UnlockVertices();
+            zones_size += zone->num_lod1 * 4;
+            code = (uint *)(zone + 1) + zone->num_lod0 + zone->num_lod1;
+            for (v = b->num_vertices; v--;)
+            {
+                S_vector d = vb[v].pos - va[v].pos;
+                if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+                {
+                    uint c = v << 6;
+                    *--code = c;
+                    c = (c | ((int)((vb[v].pos.x - va[v].pos.x) / 0.02f) & 0x3f)) << 6;
+                    *code = c;
+                    c = (c | ((int)((vb[v].pos.y - va[v].pos.y) / 0.02f) & 0x3f)) << 6;
+                    *code = c;
+                    *code = c | ((int)((vb[v].pos.z - va[v].pos.z) / 0.02f) & 0x3f);
+                }
+            }
+            a->UnlockVertices();
+            b->UnlockVertices();
         }
         zone = (S_VEHICLE_STATE_ZONE *)((uint *)(zone + 1) + zone->num_lod1 + zone->num_lod0);
     }
     int num_seats = seats.size();
-    S_VEHICLE_STATE_SEAT *seat_out = (S_VEHICLE_STATE_SEAT *)((uchar *)(state + 1) + doors_size + zones_size);
-    uint seats_size = 18 * num_seats;
+    S_VEHICLE_STATE_SEAT *seat_out = (S_VEHICLE_STATE_SEAT *)((uchar *)(state + 1) + lamps_size + zones_size);
+    uint seats_size = sizeof(S_VEHICLE_STATE_SEAT) * num_seats;
     state->num_seats = num_seats;
     for (i = num_seats; i--;)
     {
@@ -5360,25 +5357,25 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         }
     }
     state->num_wheels = num_wheels;
-    S_VEHICLE_STATE_WHEEL *wheel_out = (S_VEHICLE_STATE_WHEEL *)((uchar *)(state + 1) + doors_size + zones_size +
+    S_VEHICLE_STATE_WHEEL *wheel_out = (S_VEHICLE_STATE_WHEEL *)((uchar *)(state + 1) + lamps_size + zones_size +
                                                                  seats_size);
     for (i = state->num_wheels; i--;)
     {
-        wheel_out[i].unknown_34 = wheels[i]->unknown_34;
-        wheel_out[i].unknown_40 = wheels[i]->unknown_40;
-        wheel_out[i].unknown_4c = wheels[i]->unknown_4c;
-        wheel_out[i].unknown_58 = wheels[i]->unknown_58;
-        wheel_out[i].unknown_7c = wheels[i]->unknown_7c;
-        wheel_out[i].unknown_94 = wheels[i]->unknown_94;
-        wheel_out[i].unknown_a0 = wheels[i]->unknown_a0;
-        wheel_out[i].unknown_a4 = wheels[i]->unknown_a4;
+        wheel_out[i].support_force = wheels[i]->support_force;
+        wheel_out[i].ground_normal = wheels[i]->ground_normal;
+        wheel_out[i].ground_velocity = wheels[i]->ground_velocity;
+        wheel_out[i].roll_dir = wheels[i]->roll_dir;
+        wheel_out[i].tyre_force = wheels[i]->tyre_force;
+        wheel_out[i].compression = wheels[i]->compression;
+        wheel_out[i].grip_long = wheels[i]->grip_long;
+        wheel_out[i].grip_lat = wheels[i]->grip_lat;
         wheel_out[i].surface = wheels[i]->surface;
         wheel_out[i].material = wheels[i]->material;
-        wheel_out[i].unknown_108 = wheels[i]->unknown_108;
-        wheel_out[i].unknown_114 = wheels[i]->unknown_114;
-        wheel_out[i].unknown_188 = wheels[i]->unknown_188;
-        wheel_out[i].unknown_18c = wheels[i]->unknown_18c;
-        wheel_out[i].flags = wheels[i]->flags & ~0x10;
+        wheel_out[i].slip_sin = wheels[i]->slip_sin;
+        wheel_out[i].roll_angle = wheels[i]->roll_angle;
+        wheel_out[i].bend_angle = wheels[i]->bend_angle;
+        wheel_out[i].energy = wheels[i]->energy;
+        wheel_out[i].flags = wheels[i]->flags & ~WHEELF_SKIDDING;
     }
     return true;
 }
@@ -5391,7 +5388,7 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     S_VEHICLE_STATE *s = (S_VEHICLE_STATE *)buf;
     if (s->version != VEHICLE_STATE_VERSION)
         return false;
-    Deactivate(1);
+    Deactivate(VEHDEACT_UNLINK);
     model_frame->SetPos(s->pos);
     model_frame->SetRot(s->rot);
     model_frame->Update();
@@ -5399,13 +5396,13 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     // Upside down: the axes are made again from the direction and the up vector
     if (m(1).AngleTo(S_vector(0.0f, -1.0f, 0.0f)) < 0.52f)
     {
-        unknown_c3c = m(2);
-        up = -m(1);
-        unknown_c48 = up.Cross(unknown_c3c);
-        unknown_c3c = unknown_c48.Cross(up);
-        up.Normalize();
-        unknown_c3c.Normalize();
-        model_frame->SetDir1(unknown_c3c, up);
+        model_dir = m(2);
+        model_up = -m(1);
+        model_right = model_up.Cross(model_dir);
+        model_dir = model_right.Cross(model_up);
+        model_up.Normalize();
+        model_dir.Normalize();
+        model_frame->SetDir1(model_dir, model_up);
         model_frame->Update();
     }
     Reset1();
@@ -5414,9 +5411,9 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     velocity_dir = velocity;
     velocity_dir.Normalize();
     angular_velocity = s->angular_velocity;
-    unknown_bc = s->unknown_bc;
+    handbrake_lock = s->handbrake_lock;
     lock_count = s->lock_count;
-    unknown_f8 = s->unknown_f8;
+    damage_flags = s->damage_flags;
     lights = s->lights;
     old_lights = s->old_lights;
     blink_on_time = s->blink_on_time;
@@ -5426,34 +5423,34 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     flash_period = s->flash_period;
     flash_timer = s->flash_timer;
     unknown_140 = s->unknown_140;
-    unknown_144 = s->unknown_144;
-    unknown_148 = s->unknown_148;
+    side_force_max = s->side_force_max;
+    brake_force_max = s->brake_force_max;
     unknown_150 = s->unknown_150;
     steering_linearity = s->steering_linearity;
-    unknown_19c = s->unknown_19c;
+    clutch_linearity = s->clutch_linearity;
     unknown_1a0 = s->unknown_1a0;
     vehicle_flags = s->vehicle_flags;
-    unknown_1a8 = s->unknown_1a8;
-    unknown_1b0 = s->unknown_1b0;
-    unknown_1b4 = s->unknown_1b4;
-    unknown_1ec = s->unknown_1ec;
-    unknown_224 = s->unknown_224;
-    unknown_228 = s->unknown_228;
+    rest_timer = s->rest_timer;
+    motor_power_factor = s->motor_power_factor;
+    motor_energy = s->motor_energy;
+    gearbox_energy = s->gearbox_energy;
+    traction_control_gear = s->traction_control_gear;
+    antilock = s->antilock;
     has_driver = s->has_driver;
-    unknown_2e0 = s->unknown_2e0;
-    unknown_350 = s->unknown_350;
-    unknown_354 = s->unknown_354;
-    unknown_3bc = s->unknown_3bc;
-    unknown_3c0 = s->unknown_3c0;
-    unknown_3cc = s->unknown_3cc;
+    model_rendered = s->model_rendered;
+    turn_radius = s->turn_radius;
+    min_turn_radius = s->min_turn_radius;
+    prev_power_forward = s->prev_power_forward;
+    prev_power_reverse = s->prev_power_reverse;
+    brake_timer = s->brake_timer;
     center_of_mass = s->center_of_mass;
     sounds_enabled = s->sounds_enabled;
-    unknown_434 = s->unknown_434;
+    handbrake_value = s->handbrake_value;
     inv_inertia = s->inv_inertia;
     inside_view = s->inside_view;
     inside_sounds = s->inside_sounds;
-    unknown_494 = s->unknown_494;
-    unknown_4a0 = s->unknown_4a0;
+    reverse_timer = s->reverse_timer;
+    engine_load = s->engine_load;
     speed_limit = s->speed_limit;
     analog_steer = s->analog_steer;
     analog_power = s->analog_power;
@@ -5461,26 +5458,26 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     analog_clutch = s->analog_clutch;
     time_step = s->time_step;
     auto_gearing = s->auto_gearing;
-    unknown_540 = s->unknown_540;
-    unknown_544 = s->unknown_544;
+    power_forward_applied = s->power_forward_applied;
+    power_reverse_applied = s->power_reverse_applied;
     rotations = s->rotations;
-    unknown_550 = s->unknown_550;
-    unknown_554 = s->unknown_554;
+    wheelspin = s->wheelspin;
+    wheel_grip_moment = s->wheel_grip_moment;
     gear = s->gear;
     wanted_gear = s->wanted_gear;
-    unknown_5b4 = s->unknown_5b4;
+    step_distance = s->step_distance;
     brake_value = s->brake_value;
-    unknown_5dc = s->unknown_5dc;
+    clutch_engagement = s->clutch_engagement;
     clutch_value = s->clutch_value;
-    unknown_5e4 = s->unknown_5e4;
-    unknown_5e8 = s->unknown_5e8;
-    unknown_5f0 = s->unknown_5f0;
+    clutch_smoothed = s->clutch_smoothed;
+    gear_flags = s->gear_flags;
+    engine_stalled = s->engine_stalled;
     mass = s->mass;
     steer_max = s->steer_max;
     steer_target = s->steer_target;
     steer = s->steer;
-    unknown_634 = s->unknown_634;
-    unknown_638 = s->unknown_638;
+    steer_diff = s->steer_diff;
+    engine_starting = s->engine_starting;
     cut_time = s->cut_time;
     engine_on = s->engine_on;
     tank_fuel = s->tank_fuel;
@@ -5491,19 +5488,19 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     force_sum = s->force_sum;
     torque_sum = s->torque_sum;
     odometer = s->odometer;
-    unknown_1fa8 = s->unknown_1fa8;
-    unknown_1fa9 = s->unknown_1fa9;
+    motor_cut = s->motor_cut;
+    motor_cut_engine_on = s->motor_cut_engine_on;
     special_dynamic_colls = s->special_dynamic_colls;
-    SetDynamicCollsOn(!s->dynamic_colls_off, unknown_1fac);
+    SetDynamicCollsOn(!s->dynamic_colls_off, upper_coll_on);
 
     int i;
     I3D_mesh_level *orig_level, *level;
     I3D_vertex *orig_verts, *verts;
-    int doors_size = s->num_doors * sizeof(S_VEHICLE_STATE_DOOR);
-    S_VEHICLE_STATE_DOOR *door = (S_VEHICLE_STATE_DOOR *)(s + 1);
-    for (i = 0; i < s->num_doors; i++)
+    int lamps_size = s->num_lamps * sizeof(S_VEHICLE_STATE_LAMP);
+    S_VEHICLE_STATE_LAMP *lamp_rec = (S_VEHICLE_STATE_LAMP *)(s + 1);
+    for (i = 0; i < s->num_lamps; i++)
     {
-        S_vector pos = DecodePos(0x20, door[i].code);
+        S_vector pos = DecodePos(32, lamp_rec[i].code);
         uint best = lamps.size();
         float best_dist = 1e11f;
         for (int j = lamps.size(); j--;)
@@ -5512,19 +5509,19 @@ bool C_Vehicle::LoadVehicleState(void *buf)
             if (dist < best_dist)
             {
                 best_dist = dist;
-                best = i;
+                best = i; // the original's slip: the record's index, not the lamp's j
             }
         }
         if (best < lamps.size())
         {
-            lamps[best].flags = door[i].flags;
-            lamps[best].health = door[i].health;
+            lamps[best].flags = lamp_rec[i].flags;
+            lamps[best].energy = lamp_rec[i].energy;
         }
     }
 
     int num_zones = s->num_zones;
-    uchar *zp = (uchar *)(s + 1) + doors_size;
-    int zones_size = num_zones * 0x12;
+    uchar *zp = (uchar *)(s + 1) + lamps_size;
+    int zones_size = num_zones * sizeof(S_VEHICLE_STATE_ZONE);
     if (num_zones > deform_zones.size())
         num_zones = deform_zones.size();
     for (i = 0; i < num_zones; i++)
@@ -5535,12 +5532,13 @@ bool C_Vehicle::LoadVehicleState(void *buf)
         if (zone >= 0)
         {
             deform_zones[zone].flags = z->flags;
-            if (deform_zones[i].type == 3)
+            // The original's slip: some of the block below index the zone by the record's number i, not by zone
+            if (deform_zones[i].type == DEFZONE_GLASS)
                 DeformGlass(i, S_vector(0.0f, 1.0f, 0.0f));
-            if ((deform_zones[zone].flags & 1) && deform_zones[i].type != 1)
+            if ((deform_zones[zone].flags & DEFZONEF_HIDDEN) && deform_zones[i].type != DEFZONE_BODY)
                 deform_zones[zone].frame->SetOn(false);
-            deform_zones[zone].unknown_20 = z->unknown_20;
-            uint *delta = (uint *)(zp + 0x12);
+            deform_zones[zone].energy = z->energy;
+            uint *delta = (uint *)(zp + sizeof(S_VEHICLE_STATE_ZONE));
             {
                 int n = z->num_lod0;
                 orig_level = deform_zones_orig[i].mesh->GetLOD(0);
@@ -5583,11 +5581,11 @@ bool C_Vehicle::LoadVehicleState(void *buf)
             }
             deform_zones[i].frame->Update();
         }
-        zp += 0x12 + (z->num_lod0 + z->num_lod1) * 4;
+        zp += sizeof(S_VEHICLE_STATE_ZONE) + (z->num_lod0 + z->num_lod1) * 4;
     }
 
     int seats_size = s->num_seats * sizeof(S_VEHICLE_STATE_SEAT);
-    S_VEHICLE_STATE_SEAT *seat_rec = (S_VEHICLE_STATE_SEAT *)((uchar *)(s + 1) + zones_size + doors_size);
+    S_VEHICLE_STATE_SEAT *seat_rec = (S_VEHICLE_STATE_SEAT *)((uchar *)(s + 1) + zones_size + lamps_size);
     for (i = s->num_seats; i--;)
     {
         if (i < seats.size())
@@ -5604,32 +5602,32 @@ bool C_Vehicle::LoadVehicleState(void *buf)
     }
 
     S_VEHICLE_STATE_WHEEL *wheel_rec = (S_VEHICLE_STATE_WHEEL *)((uchar *)(s + 1) + seats_size + zones_size +
-                                                                 doors_size);
+                                                                 lamps_size);
     for (i = s->num_wheels; i--;)
     {
         if (i < num_wheels)
         {
-            wheels[i]->unknown_34 = wheel_rec[i].unknown_34;
-            wheels[i]->unknown_40 = wheel_rec[i].unknown_40;
-            wheels[i]->unknown_4c = wheel_rec[i].unknown_4c;
-            wheels[i]->unknown_58 = wheel_rec[i].unknown_58;
-            wheels[i]->unknown_7c = wheel_rec[i].unknown_7c;
-            wheels[i]->unknown_94 = wheel_rec[i].unknown_94;
-            wheels[i]->unknown_a0 = wheel_rec[i].unknown_a0;
-            wheels[i]->unknown_a4 = wheel_rec[i].unknown_a4;
+            wheels[i]->support_force = wheel_rec[i].support_force;
+            wheels[i]->ground_normal = wheel_rec[i].ground_normal;
+            wheels[i]->ground_velocity = wheel_rec[i].ground_velocity;
+            wheels[i]->roll_dir = wheel_rec[i].roll_dir;
+            wheels[i]->tyre_force = wheel_rec[i].tyre_force;
+            wheels[i]->compression = wheel_rec[i].compression;
+            wheels[i]->grip_long = wheel_rec[i].grip_long;
+            wheels[i]->grip_lat = wheel_rec[i].grip_lat;
             wheels[i]->surface = wheel_rec[i].surface;
             wheels[i]->material = wheel_rec[i].material;
-            wheels[i]->unknown_108 = wheel_rec[i].unknown_108;
-            wheels[i]->unknown_114 = wheel_rec[i].unknown_114;
-            wheels[i]->unknown_188 = wheel_rec[i].unknown_188;
-            wheels[i]->unknown_18c = wheel_rec[i].unknown_18c;
+            wheels[i]->slip_sin = wheel_rec[i].slip_sin;
+            wheels[i]->roll_angle = wheel_rec[i].roll_angle;
+            wheels[i]->bend_angle = wheel_rec[i].bend_angle;
+            wheels[i]->energy = wheel_rec[i].energy;
             wheels[i]->flags = wheel_rec[i].flags;
-            wheels[i]->unknown_90 = wheels[i]->unknown_94 * wheels[i]->unknown_88;
-            wheels[i]->parent->SetPos(wheels[i]->pos.x, wheels[i]->pos.y - wheels[i]->unknown_94, wheels[i]->pos.z);
+            wheels[i]->spring_force = wheels[i]->compression * wheels[i]->spring_stiffness;
+            wheels[i]->parent->SetPos(wheels[i]->pos.x, wheels[i]->pos.y - wheels[i]->compression, wheels[i]->pos.z);
             wheels[i]->parent->Update();
             wheels[i]->world_pos = wheels[i]->frame->GetWorldPos();
-            wheels[i]->unknown_28 = wheels[i]->world_pos - up * wheels[i]->radius;
-            if (wheels[i]->flags & 0x40000000)
+            wheels[i]->contact_pos = wheels[i]->world_pos - model_up * wheels[i]->radius;
+            if (wheels[i]->flags & WHEELF_DROPPED_OUT)
                 wheels[i]->frame->SetOn(false);
         }
     }
@@ -5643,7 +5641,7 @@ static I3DENUMRET __stdcall CbEnumObj(I3D_frame *frm, uint user)
     S_wheel *node = new S_wheel;
     if (!node)
         return I3DENUMRET_OK;
-    memset(node, 0, 4);
+    node->name = NULL;
     node->frame = frm;
     node->name = new char[strlen(frm->GetName()) + 1];
     if (node->name)
@@ -5688,7 +5686,7 @@ static I3DENUMRET __stdcall CbEnumBodyColl(I3D_frame *frm, uint user)
     S_COLBODY_HEAD head;
     memset(&head, 0, sizeof(S_COLBODY_HEAD));
     head.frame = frm;
-    head.unknown_58 = frm->GetName()[pom->name_len + 7] == 'B';
+    head.is_box = frm->GetName()[pom->name_len + 7] == 'B';
     I3D_bbox bb = ((I3D_dummy *)frm)->bbox;
     head.radius = fabs(bb.max.y - bb.min.y) * 0.5;
     head.radius *= frm->GetWorldScale().y;

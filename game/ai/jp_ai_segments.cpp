@@ -15,19 +15,19 @@
 // FUNCTION: GAME 0x53e4b0
 bool check_seg::existIndex(uint value, uint lo, uint hi)
 {
-    if (unknown_c[lo] == value)
+    if (indexes[lo] == value)
         return true;
-    if (unknown_c[hi] == value)
+    if (indexes[hi] == value)
         return true;
     if (lo == hi)
         return false;
     uint mid = (lo + hi) / 2;
-    if (value < unknown_c[mid]) {
+    if (value < indexes[mid]) {
         if (!mid)
             return false;
         return existIndex(value, lo, mid - 1);
     }
-    if (unknown_c[mid] < value) {
+    if (indexes[mid] < value) {
         if (mid == hi)
             return false;
         return existIndex(value, mid + 1, hi);
@@ -62,13 +62,14 @@ bool check_seg::isInSpecial(S_vector &pos)
         uint type;
         void *data;
         GetSpecial(i, &type, &data);
+        // The casts at each use: a local pointer to the special changes the code
         switch (type) {
-        case CHECK_SEG_UNKNOWN_1:
+        case CHECK_SPECIAL_ACTOR:
             if ((((check_seg_special_1 *)data)->pos - pos).Square()
                 <= ((check_seg_special_1 *)data)->radius * ((check_seg_special_1 *)data)->radius)
                 return true;
             break;
-        case CHECK_SEG_UNKNOWN_2:
+        case CHECK_SPECIAL_CORNER:
             if ((((ai_seg_corner *)data)->pos - pos).Square()
                 <= ((ai_seg_corner *)data)->radius * ((ai_seg_corner *)data)->radius)
                 return true;
@@ -115,9 +116,7 @@ uint check_seg_clusters::NumSegments()
 }
 
 // Copies the segment into the last cluster's first free slot, or into a new cluster, and takes its data: the segment
-// is left empty. Open: the grown copy's vector clear calls _Destroy out of line and its push_back loads its operands in
-// the other order (the final clear written as erase is what keeps the last push_back's insert out of line, as the
-// original has it; clear() there inlines it).
+// is left empty (PS2 clears its index list with clear() too).
 // FUNCTION: GAME 0x53e6e0
 void check_seg_clusters::AddSegment(check_seg *seg)
 {
@@ -136,12 +135,12 @@ void check_seg_clusters::AddSegment(check_seg *seg)
             for (uint j = 0; j < 4; j++) {
                 grown[i].segs[j].flags = clusters[i].segs[j].flags;
                 grown[i].segs[j].pos = clusters[i].segs[j].pos;
-                grown[i].segs[j].unknown_20 = clusters[i].segs[j].unknown_20;
+                grown[i].segs[j].radius = clusters[i].segs[j].radius;
                 grown[i].segs[j].data = clusters[i].segs[j].data;
                 grown[i].segs[j].specials = clusters[i].segs[j].specials;
-                grown[i].segs[j].unknown_c.clear();
-                for (uint k = 0; k < clusters[i].segs[j].unknown_c.size(); k++)
-                    grown[i].segs[j].unknown_c.push_back(clusters[i].segs[j].unknown_c[k]);
+                grown[i].segs[j].indexes.clear();
+                for (uint k = 0; k < clusters[i].segs[j].NumIndexes(); k++)
+                    grown[i].segs[j].AddIndex(clusters[i].segs[j].GetIndex(k));
             }
         }
         delete[] clusters;
@@ -153,21 +152,21 @@ void check_seg_clusters::AddSegment(check_seg *seg)
             clusters[num_clusters - 1].segs[i].flags = 0;
             clusters[num_clusters - 1].segs[i].data = NULL;
             clusters[num_clusters - 1].segs[i].specials = NULL;
-            clusters[num_clusters - 1].segs[i].unknown_c.clear();
+            clusters[num_clusters - 1].segs[i].indexes.clear();
         }
     }
 copy:
     dst->pos = seg->pos;
-    dst->unknown_20 = seg->unknown_20;
+    dst->radius = seg->radius;
     dst->flags = seg->flags;
     dst->data = seg->data;
     dst->specials = seg->specials;
-    for (i = 0; i < seg->unknown_c.size(); i++)
-        dst->unknown_c.push_back(seg->unknown_c[i]);
+    for (i = 0; i < seg->NumIndexes(); i++)
+        dst->AddIndex(seg->GetIndex(i));
     seg->flags = 0;
     seg->data = NULL;
     seg->specials = NULL;
-    seg->unknown_c.erase(seg->unknown_c.begin(), seg->unknown_c.end());
+    seg->indexes.clear();
 }
 
 // FUNCTION: GAME 0x53ea40
@@ -179,7 +178,7 @@ void check_seg_clusters::Init()
         clusters->segs[i].flags = 0;
         clusters->segs[i].data = NULL;
         clusters->segs[i].specials = NULL;
-        clusters->segs[i].unknown_c.clear();
+        clusters->segs[i].indexes.clear();
     }
 }
 
@@ -211,7 +210,7 @@ void check_seg_clusters::Clear()
             delete clusters[i].segs[j].specials;
             clusters[i].segs[j].specials = NULL;
             clusters[i].segs[j].flags = 0;
-            clusters[i].segs[j].unknown_c.clear();
+            clusters[i].segs[j].indexes.clear();
         }
     }
     delete[] clusters;
@@ -225,7 +224,7 @@ bool check_seg_clusters::Load()
     check_seg seg;
     char name[64];
     // STRING: GAME 0x636184
-    sprintf(name, "Missions\\%s\\clusters.seg", act_mission->mission_name);
+    sprintf(name, "Missions\\%s\\clusters.seg", act_mission->GetMissionName());
     Clear();
     Init();
     int file = dtaOpen(name, true);
@@ -240,16 +239,16 @@ bool check_seg_clusters::Load()
     dtaRead(file, &num, sizeof(num));
     for (uint i = 0; i < num; i++) {
         dtaRead(file, &seg.flags, sizeof(seg.flags));
-        dtaRead(file, &seg.unknown_20, sizeof(seg.unknown_20));
+        dtaRead(file, &seg.radius, sizeof(seg.radius));
         dtaRead(file, &seg.pos, sizeof(seg.pos));
         uint count;
         dtaRead(file, &count, sizeof(count));
-        seg.unknown_c.clear();
+        seg.indexes.clear();
         uint value;
         uint j;
         for (j = 0; j < count; j++) {
             dtaRead(file, &value, sizeof(value));
-            seg.unknown_c.push_back(value);
+            seg.AddIndex(value);
         }
         void *data;
         seg.GetType(&value, &data);
@@ -272,15 +271,15 @@ bool check_seg_clusters::Load()
         for (j = 0; j < count; j++) {
             seg.GetSpecial(j, &value, &data);
             switch (value) {
-            case CHECK_SEG_UNKNOWN_1:
+            case CHECK_SPECIAL_ACTOR:
                 seg.specials[j] = new uchar[sizeof(check_seg_special_1)];
                 dtaRead(file, seg.specials[j], sizeof(check_seg_special_1));
                 break;
-            case CHECK_SEG_UNKNOWN_2:
+            case CHECK_SPECIAL_CORNER:
                 seg.specials[j] = new uchar[sizeof(ai_seg_corner)];
                 dtaRead(file, seg.specials[j], sizeof(ai_seg_corner));
                 ((ai_seg_corner *)seg.specials[j])->use_time = 0;
-                ((ai_seg_corner *)seg.specials[j])->user = 0;
+                ((ai_seg_corner *)seg.specials[j])->user = NULL;
                 break;
             case CHECK_SEG_UNKNOWN_4:
                 seg.specials[j] = new uchar[sizeof(check_seg_special_4)];

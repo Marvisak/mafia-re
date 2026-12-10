@@ -1,19 +1,17 @@
 // The vehicles' effects (PS2 C_Vehicle_effects.cpp; the PC's file is most likely the one at 0x4d34b0-0x4df99c,
 // docs/game-files.md, whose functions are at PS2's places from Slaif to UpdateBodyParticles): the skid marks, the
 // deformation and the damage, the axles, the doors, the windows, the lights, the strips, the wheels' turning and the
-// particles. Nothing written yet.
+// particles.
 
 #include "vehicles/C_Vehicle.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "IGraph/IGraph.h"
 
-#include <stdlib.h>
-
-// A float's bits for the emitters' parameters, which take them in a dword (the name is ours). Through a union's member:
-// I3DFloatAsInt's address-taken local gets a slot for each call in these big frames, where the original's calls share
-// one
+// A float's bits for the emitters' parameters, which take them in a dword (the name is ours). Not I3DFloatAsInt, whose
+// address-taken local gets a slot for each call in these frames, where the original's calls share one
 union FLOAT_BITS
 {
     float f;
@@ -28,34 +26,36 @@ static inline uint FloatBits(float value)
 }
 
 // A wheel's skid marks (PS2 name): extends the mark being laid, and starts the next of the wheel's slaifs once it is
-// 0.3 long
+// 0.3 long. Each branch places the join piece itself, as PS2 has it (VC6 merges the two ends). Open: the original
+// calls both constructors of the start branch's slaif_pos out of line, which a dead body of about 8 units before it
+// (or 4 empty inline calls after it) gives
 // FUNCTION: GAME 0x4d34b0
 void C_Vehicle::Slaif(int wheel)
 {
     S_wheel *w = wheels[wheel];
-    if (!(w->flags & WHEELF_COLLISION) || !v_materials[s_material_conv_tbl[w->material]].unknown_2d ||
-        !w->unknown_124 || (w->unknown_124->flags & COLLHF_UNKNOWN_10000))
+    if (!(w->flags & WHEELF_COLLISION) || !v_materials[s_material_conv_tbl[w->material]].has_slaifs ||
+        !w->ground_coll || (w->ground_coll->flags & COLLHF_MOVING))
     {
         SlaifEnd(wheel);
         return;
     }
-    if (w->slaifs.size() <= w->unknown_16c)
+    if (w->slaifs.size() <= w->next_slaif)
         return;
-    uint cur = w->unknown_16c;
+    uint cur = w->next_slaif;
     S_vector side;
     S_vector wv;
     int prev_i = cur - 1;
     if (prev_i < 0)
         prev_i = w->slaifs.size() - 1;
-    if (!w->slaifs[cur].unknown_10)
+    if (!w->slaifs[cur].laying)
         w->slaifs[cur].model_1->SetOn(true);
-    if (w->slaifs[cur].unknown_10)
+    if (w->slaifs[cur].laying)
     {
-        S_vector prev = w->unknown_160;
+        S_vector prev = w->slaif_pos;
         S_vector dir;
-        dir = w->unknown_40 * 0.05f + w->unknown_28 - prev;
+        dir = w->ground_normal * .05f + w->contact_pos - prev;
         float dist = dir.Magnitude();
-        if (dist < 0.05f)
+        if (dist < .05f)
             return;
         if (dist > 5.0f)
         {
@@ -63,108 +63,109 @@ void C_Vehicle::Slaif(int wheel)
             return;
         }
         dir.Normalize();
-        S_vector heading = w->unknown_4c;
-        if (heading.Dot(w->unknown_154) < 0.0f)
+        S_vector heading = w->ground_velocity;
+        if (heading.Dot(w->slaif_heading) < 0.0f)
         {
             SlaifEnd(wheel);
             Slaif(wheel);
             return;
         }
-        if (!w->slaifs[cur].unknown_11)
+        if (!w->slaifs[cur].starting)
         {
-            side = dir.Cross(w->unknown_40);
+            side = dir.Cross(w->ground_normal);
             S_vector a;
-            a = w->unknown_13c - w->unknown_148;
+            a = w->slaif_corner_left - w->slaif_corner_right;
             float len = a.Magnitude();
             a.Normalize();
             float half;
             float h;
             if (a.Dot(dir) < 0.0f)
             {
-                prev = side * (w->width * 0.5f) + w->unknown_148;
+                prev = side * (w->width * .5f) + w->slaif_corner_right;
                 a += side;
-                wv = w->unknown_13c - (side * w->width + w->unknown_148);
-                half = wv.Magnitude() * 0.5f;
+                wv = w->slaif_corner_left - (side * w->width + w->slaif_corner_right);
+                half = wv.Magnitude() * .5f;
                 h = (float)sqrt(len * len - half * half);
-                S_SLAIF *s = &w->slaifs[prev_i];
-                if (!s->unknown_12)
+                if (!w->slaifs[prev_i].join_on)
                 {
-                    s->model_2->SetOn(true);
-                    w->slaifs[prev_i].unknown_12 = true;
+                    w->slaifs[prev_i].model_2->SetOn(true);
+                    w->slaifs[prev_i].join_on = true;
                 }
-                w->slaifs[prev_i].model_2->SetPos(w->unknown_148);
+                w->slaifs[prev_i].model_2->SetPos(w->slaif_corner_right);
+                w->slaifs[prev_i].model_2->SetDir1(a, w->ground_normal);
+                w->slaifs[prev_i].visual_2->SetScale(S_vector(half * 2.0f, 1.0f, h));
+                w->slaifs[prev_i].model_2->Update();
             }
             else
             {
-                prev = w->unknown_13c - side * (w->width * 0.5f);
+                prev = w->slaif_corner_left - side * (w->width * .5f);
                 a += side;
                 a = -a;
-                wv = w->unknown_148 - (w->unknown_13c - side * w->width);
-                half = wv.Magnitude() * 0.5f;
+                wv = w->slaif_corner_right - (w->slaif_corner_left - side * w->width);
+                half = wv.Magnitude() * .5f;
                 h = (float)sqrt(len * len - half * half);
-                S_SLAIF *s = &w->slaifs[prev_i];
-                if (!s->unknown_12)
+                if (!w->slaifs[prev_i].join_on)
                 {
-                    s->model_2->SetOn(true);
-                    w->slaifs[prev_i].unknown_12 = true;
+                    w->slaifs[prev_i].model_2->SetOn(true);
+                    w->slaifs[prev_i].join_on = true;
                 }
-                w->slaifs[prev_i].model_2->SetPos(w->unknown_13c);
+                w->slaifs[prev_i].model_2->SetPos(w->slaif_corner_left);
+                w->slaifs[prev_i].model_2->SetDir1(a, w->ground_normal);
+                w->slaifs[prev_i].visual_2->SetScale(S_vector(half * 2.0f, 1.0f, h));
+                w->slaifs[prev_i].model_2->Update();
             }
-            w->slaifs[prev_i].model_2->SetDir1(a, w->unknown_40);
-            w->slaifs[prev_i].visual_2->SetScale(S_vector(half * 2.0f, 1.0f, h));
-            w->slaifs[prev_i].model_2->Update();
-            dir = w->unknown_40 * 0.05f + w->unknown_28 - prev;
+            dir = w->ground_normal * .05f + w->contact_pos - prev;
             dist = dir.Magnitude();
             dir.Normalize();
         }
-        if (dist <= 0.3f)
+        if (dist <= .3f)
         {
             w->slaifs[cur].model_1->SetPos(prev);
-            w->slaifs[cur].model_1->SetDir1(dir, w->unknown_40);
+            w->slaifs[cur].model_1->SetDir1(dir, w->ground_normal);
             w->slaifs[cur].visual_1->SetScale(S_vector(w->width, 1.0f, dist));
             w->slaifs[cur].model_1->Update();
             return;
         }
-        w->unknown_13c = dir.Cross(w->unknown_40);
-        w->unknown_13c.Normalize();
-        w->unknown_13c *= w->width * 0.5f;
-        w->unknown_148 = -w->unknown_13c;
+        w->slaif_corner_left = dir.Cross(w->ground_normal);
+        w->slaif_corner_left.Normalize();
+        w->slaif_corner_left *= w->width * .5f;
+        w->slaif_corner_right = -w->slaif_corner_left;
         w->slaifs[cur].model_1->SetPos(prev);
-        w->slaifs[cur].model_1->SetDir1(dir, w->unknown_40);
-        w->slaifs[cur].visual_1->SetScale(S_vector(w->width, 1.0f, 0.3f));
+        w->slaifs[cur].model_1->SetDir1(dir, w->ground_normal);
+        w->slaifs[cur].visual_1->SetScale(S_vector(w->width, 1.0f, .3f));
         w->slaifs[cur].model_1->Update();
-        w->slaifs[cur].unknown_10 = false;
-        w->slaifs[cur].unknown_11 = false;
+        w->slaifs[cur].laying = false;
+        w->slaifs[cur].starting = false;
         uint next = cur + 1;
-        if (!(next < w->slaifs.size()))
+        if (next >= w->slaifs.size())
             next = 0;
-        w->unknown_16c = next;
-        dir *= 0.3f;
+        w->next_slaif = next;
+        dir *= .3f;
         prev += dir;
-        w->unknown_13c += prev;
-        w->unknown_148 += prev;
-        w->unknown_160 = prev;
+        w->slaif_corner_left += prev;
+        w->slaif_corner_right += prev;
+        w->slaif_pos = prev;
         w->slaifs[next].model_1->SetPos(prev);
-        w->slaifs[next].visual_1->SetScale(S_vector(w->width, 1.0f, 0.01f));
+        w->slaifs[next].visual_1->SetScale(S_vector(w->width, 1.0f, .01f));
         w->slaifs[next].model_1->Update();
-        if (!w->slaifs[next].unknown_10)
+        if (!w->slaifs[next].laying)
             w->slaifs[next].model_1->SetOn(true);
-        w->slaifs[next].unknown_10 = true;
-        w->slaifs[next].unknown_11 = false;
-        w->unknown_154 = w->unknown_4c;
-        w->unknown_154.Normalize();
+        w->slaifs[next].laying = true;
+        w->slaifs[next].starting = false;
+        w->slaif_heading = w->ground_velocity;
+        w->slaif_heading.Normalize();
         Slaif(wheel);
     }
     else
     {
-        w->slaifs[cur].unknown_10 = true;
-        w->unknown_160 = w->unknown_40 * 0.05f + w->unknown_28;
-        w->slaifs[cur].model_1->SetPos(w->unknown_160);
-        w->slaifs[cur].visual_1->SetScale(S_vector(w->width, 1.0f, 0.01f));
+        w->slaifs[cur].laying = true;
+        w->slaif_pos = w->ground_normal * .05f + w->contact_pos;
+        w->slaifs[cur].model_1->SetPos(w->slaif_pos);
+        w->slaifs[cur].visual_1->SetScale(S_vector(w->width, 1.0f, .01f));
         w->slaifs[cur].model_1->Update();
-        w->slaifs[cur].unknown_11 = true;
-        w->unknown_154 = w->unknown_4c;
-        w->unknown_154.Normalize();
+        w->slaifs[cur].starting = true;
+        w->slaif_heading = w->ground_velocity;
+        w->slaif_heading.Normalize();
     }
 }
 
@@ -173,14 +174,14 @@ void C_Vehicle::Slaif(int wheel)
 void C_Vehicle::SlaifEnd(int wheel)
 {
     S_wheel *w = wheels[wheel];
-    if (w->slaifs.size() > w->unknown_16c)
+    if (w->slaifs.size() > w->next_slaif)
     {
-        if (w->slaifs[w->unknown_16c].unknown_10)
+        if (w->slaifs[w->next_slaif].laying)
         {
-            w->slaifs[w->unknown_16c].unknown_10 = false;
-            w->unknown_16c++;
-            if (w->unknown_16c >= w->slaifs.size())
-                w->unknown_16c = 0;
+            w->slaifs[w->next_slaif].laying = false;
+            w->next_slaif++;
+            if (w->next_slaif >= w->slaifs.size())
+                w->next_slaif = 0;
         }
     }
 }
@@ -220,10 +221,10 @@ bool C_Vehicle::PrepareDeformZone()
         if (deform_zones[i].type == DEFZONE_GLASS)
         {
             I3D_face_group *fgroup = zone.mesh->GetLOD(0)->GetFGroup(0);
-            zone.unknown_8 = fgroup->material;
-            zone.unknown_8->AddRef();
-            deform_zones[i].unknown_8 = driver->CreateMaterial();
-            deform_zones[i].unknown_8->Duplicate(fgroup->material);
+            zone.material = fgroup->GetMaterial();
+            zone.material->AddRef();
+            deform_zones[i].material = driver->CreateMaterial();
+            deform_zones[i].material->Duplicate(fgroup->GetMaterial());
         }
         deform_zones_orig.push_back(zone);
     }
@@ -232,9 +233,9 @@ bool C_Vehicle::PrepareDeformZone()
 
 // The windows' cracked texture (PS2 name)
 // FUNCTION: GAME 0x4d5150
-bool C_Vehicle::InitDeformGlassTexture(const char *a, const char *b)
+bool C_Vehicle::InitDeformGlassTexture(const char *glass_texture, const char *glass_alpha_texture)
 {
-    if (a && b)
+    if (glass_texture && glass_alpha_texture)
     {
         for (uint i = 0; i < deform_zones.size(); i++)
         {
@@ -243,7 +244,7 @@ bool C_Vehicle::InitDeformGlassTexture(const char *a, const char *b)
                 ITexture *texture;
                 if (!igraph->CreateITexture("2ft19r.bmp", "2ft19r+.bmp", 4, &texture))
                 {
-                    deform_zones[i].unknown_8->SetTexture(texture);
+                    deform_zones[i].material->SetTexture(texture);
                     texture->Release();
                 }
             }
@@ -271,7 +272,7 @@ void C_Vehicle::InitDeform(bool init)
                     verts[v].pos = orig_verts[v].pos;
                 orig_level->UnlockVertices();
                 level->UnlockVertices();
-                if (deform_zones_orig[i].mesh->num_lods > 1)
+                if (deform_zones_orig[i].mesh->NumLODs() > 1)
                 {
                     orig_level = deform_zones_orig[i].mesh->GetLOD(1);
                     level = deform_zones[i].mesh->GetLOD(1);
@@ -288,21 +289,21 @@ void C_Vehicle::InitDeform(bool init)
                 if (deform_zones[i].type == DEFZONE_GLASS)
                 {
                     I3D_face_group *fgroup = deform_zones[i].mesh->GetLOD(0)->GetFGroup(0);
-                    fgroup->SetMaterial(deform_zones_orig[i].unknown_8);
+                    fgroup->SetMaterial(deform_zones_orig[i].material);
                     deform_zones[i].frame->SetOn(true);
                 }
                 deform_zones[i].mesh->GetLOD(0)->UpdateBBox();
-                if (deform_zones_orig[i].mesh->num_lods > 1)
+                if (deform_zones_orig[i].mesh->NumLODs() > 1)
                     deform_zones[i].mesh->GetLOD(1)->UpdateBBox();
                 deform_zones[i].mesh->UpdateBoundVolume();
                 ((I3D_object *)deform_zones[i].frame)->UpdateVertices(0);
-                if (deform_zones_orig[i].mesh->num_lods > 1)
+                if (deform_zones_orig[i].mesh->NumLODs() > 1)
                     ((I3D_object *)deform_zones[i].frame)->UpdateVertices(0);
                 deform_zones[i].frame->SetOn(true);
                 deform_zones[i].frame->Update();
                 deform_zones[i].flags = 0;
             }
-            deform_zones[i].unknown_20 = deform_zones[i].unknown_18;
+            deform_zones[i].energy = deform_zones[i].max_energy;
         }
     }
     if (callback_VR)
@@ -313,31 +314,32 @@ void C_Vehicle::InitDeform(bool init)
 // FUNCTION: GAME 0x4d54e0
 void C_Vehicle::InitDamage()
 {
-    unknown_1b4 = unknown_1b8;
-    unknown_1ec = unknown_1f0;
-    unknown_1b0 = 1.0f;
+    motor_energy = motor_max_energy;
+    gearbox_energy = gearbox_max_energy;
+    motor_power_factor = 1.0f;
     for (int i = 0; i < num_wheels; i++)
     {
-        wheels[i]->unknown_188 = 0;
-        wheels[i]->unknown_18c = wheels[i]->unknown_190;
+        wheels[i]->bend_angle = 0.0f;
+        wheels[i]->energy = wheels[i]->max_energy;
     }
     for (int j = lamps.size(); j--;)
     {
-        lamps[j].health = unknown_cc;
-        lamps[j].flags &= ~1;
+        lamps[j].energy = lamp_max_energy;
+        lamps[j].flags &= ~LIGHTF_BROKEN;
     }
     for (int k = light_projectors.size(); k--;)
     {
-        light_projectors[k].flags = 3;
+        light_projectors[k].flags = LPROJF_TEXTURE_3 | LPROJF_TEXTURE_2;
         light_projectors[k].projector->SetTexture(light_projectors[k].texture_1);
         light_projectors[k].light->SetDiffusePower(2.0f);
     }
 }
 
-// A hit on the vehicle at pos, from dir: the lights, the deform zones and the wheels within f1 metres of it take the
-// force f2 (PS2 name)
+// A hit on the vehicle at pos, from dir: the lights, the deform zones and the wheels within radius of it take the
+// the given force (PS2 name; the parameters' names are guesses)
 // FUNCTION: GAME 0x4d5610
-void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float f2, uint flags, const S_vector *p)
+void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float radius, float force, uint flags,
+                       const S_vector *p)
 {
     int i;
     uint j;
@@ -346,9 +348,9 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
     float amount;
     if (!no_damage)
     {
-        if ((flags & DEFORMF_FORCE) || unknown_c8 < f2)
+        if ((flags & DEFORMF_FORCE) || lamp_min_force < force)
         {
-            float light_damage = (f2 - (unknown_d4 * 0.01f) * f2) / unknown_c4 * unknown_cc;
+            float light_damage = (force - lamp_absorb_pct * .01f * force) / lamp_full_force * lamp_max_energy;
             for (i = lamps.size(); i--;)
             {
                 if (lamps[i].flags & LIGHTF_BROKEN)
@@ -357,33 +359,33 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
                     deform_zones[lamps[i].deform_zone].type == DEFZONE_LIGHT)
                     continue;
                 I3D_frame *frm = lamps[i].frame;
-                if ((frm->GetWorldPos() - pos).Square() < f1 * f1)
+                if ((frm->GetWorldPos() - pos).Square() < radius * radius)
                 {
-                    lamps[i].health -= light_damage;
-                    if (lamps[i].health < unknown_d0)
+                    lamps[i].energy -= light_damage;
+                    if (lamps[i].energy < lamp_break_energy)
                         lamps[i].flags |= LIGHTF_BROKEN;
-                    if (lamps[i].health < 0.0f)
-                        lamps[i].health = 0.0f;
+                    if (lamps[i].energy < 0.0f)
+                        lamps[i].energy = 0.0f;
                     if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                     {
                         if (lamps[i].frame->GetPos().x < 0.0f)
-                            SwitchSpecialProjectorTexture(lamps[i].projector, 1);
+                            SwitchSpecialProjectorTexture(lamps[i].projector, LPROJF_TEXTURE_3);
                         else
-                            SwitchSpecialProjectorTexture(lamps[i].projector, 2);
+                            SwitchSpecialProjectorTexture(lamps[i].projector, LPROJF_TEXTURE_2);
                     }
                 }
             }
         }
     }
-    float radius_2 = f1 * f1;
+    float radius_2 = radius * radius;
     for (i = deform_zones.size(); i--;)
     {
         if (deform_zones[i].flags & DEFZONEF_HIDDEN)
             continue;
-        if (!(flags & DEFORMF_FORCE) && !(deform_zones[i].unknown_14 < f2))
+        if (!(flags & DEFORMF_FORCE) && !(deform_zones[i].min_force < force))
             continue;
-        amount = f2 - (deform_zones[i].unknown_24 * 0.01f) * f2;
-        float ratio = amount / deform_zones[i].unknown_10;
+        amount = force - (deform_zones[i].absorb_pct * .01f) * force;
+        float ratio = amount / deform_zones[i].full_force;
         if (ratio > 1.0f)
             ratio = 1.0f;
         I3D_mesh_level *orig_level = deform_zones_orig[i].mesh->GetLOD(0);
@@ -395,26 +397,26 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
         lpos = pos * mat;
         mat._41 = mat._42 = mat._43 = 0.0f;
         S_vector ldir = dir * mat;
-        if (fabs(ldir.x) > deform_zones[i].unknown_28)
+        if (fabs(ldir.x) > deform_zones[i].max_deform_x)
         {
             if (ldir.x > 0.0f)
-                ldir.x = deform_zones[i].unknown_28;
+                ldir.x = deform_zones[i].max_deform_x;
             else
-                ldir.x = -deform_zones[i].unknown_28;
+                ldir.x = -deform_zones[i].max_deform_x;
         }
-        if (fabs(ldir.y) > deform_zones[i].unknown_2c)
+        if (fabs(ldir.y) > deform_zones[i].max_deform_y)
         {
             if (ldir.y > 0.0f)
-                ldir.y = deform_zones[i].unknown_2c;
+                ldir.y = deform_zones[i].max_deform_y;
             else
-                ldir.y = -deform_zones[i].unknown_2c;
+                ldir.y = -deform_zones[i].max_deform_y;
         }
-        if (fabs(ldir.z) > deform_zones[i].unknown_30)
+        if (fabs(ldir.z) > deform_zones[i].max_deform_z)
         {
             if (ldir.z > 0.0f)
-                ldir.z = deform_zones[i].unknown_30;
+                ldir.z = deform_zones[i].max_deform_z;
             else
-                ldir.z = -deform_zones[i].unknown_30;
+                ldir.z = -deform_zones[i].max_deform_z;
         }
         bool deformed0 = false;
         for (j = level->num_vertices; j--;)
@@ -422,28 +424,28 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
             if ((verts[j].pos - lpos).Square() < radius_2)
             {
                 deformed0 = true;
-                verts[j].pos += (ldir * (((rand() % 10) * 0.1f) * 0.3f + 0.7f)) * ratio;
+                verts[j].pos += (ldir * (((rand() % 10) * .1f) * .3f + .7f)) * ratio;
                 S_vector delta = verts[j].pos - orig_verts[j].pos;
-                if (fabs(delta.x) > deform_zones[i].unknown_28)
+                if (fabs(delta.x) > deform_zones[i].max_deform_x)
                 {
                     if (delta.x > 0.0f)
-                        delta.x = deform_zones[i].unknown_28;
+                        delta.x = deform_zones[i].max_deform_x;
                     else
-                        delta.x = -deform_zones[i].unknown_28;
+                        delta.x = -deform_zones[i].max_deform_x;
                 }
-                if (fabs(delta.y) > deform_zones[i].unknown_2c)
+                if (fabs(delta.y) > deform_zones[i].max_deform_y)
                 {
                     if (delta.y > 0.0f)
-                        delta.y = deform_zones[i].unknown_2c;
+                        delta.y = deform_zones[i].max_deform_y;
                     else
-                        delta.y = -deform_zones[i].unknown_2c;
+                        delta.y = -deform_zones[i].max_deform_y;
                 }
-                if (fabs(delta.z) > deform_zones[i].unknown_30)
+                if (fabs(delta.z) > deform_zones[i].max_deform_z)
                 {
                     if (delta.z > 0.0f)
-                        delta.z = deform_zones[i].unknown_30;
+                        delta.z = deform_zones[i].max_deform_z;
                     else
-                        delta.z = -deform_zones[i].unknown_30;
+                        delta.z = -deform_zones[i].max_deform_z;
                 }
                 verts[j].pos = orig_verts[j].pos + delta;
             }
@@ -451,7 +453,7 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
         orig_level->UnlockVertices();
         level->UnlockVertices();
         bool deformed1 = false;
-        if (deform_zones_orig[i].mesh->num_lods > 1)
+        if (deform_zones_orig[i].mesh->NumLODs() > 1)
         {
             orig_level = deform_zones_orig[i].mesh->GetLOD(1);
             level = deform_zones[i].mesh->GetLOD(1);
@@ -464,28 +466,28 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
                     if ((verts[j].pos - lpos).Square() < radius_2)
                     {
                         deformed1 = true;
-                        verts[j].pos += (ldir * (((rand() % 10) * 0.1f) * 0.3f + 0.7f)) * ratio;
+                        verts[j].pos += (ldir * (((rand() % 10) * .1f) * .3f + .7f)) * ratio;
                         S_vector delta = verts[j].pos - orig_verts[j].pos;
-                        if (fabs(delta.x) > deform_zones[i].unknown_28)
+                        if (fabs(delta.x) > deform_zones[i].max_deform_x)
                         {
                             if (delta.x > 0.0f)
-                                delta.x = deform_zones[i].unknown_28;
+                                delta.x = deform_zones[i].max_deform_x;
                             else
-                                delta.x = -deform_zones[i].unknown_28;
+                                delta.x = -deform_zones[i].max_deform_x;
                         }
-                        if (fabs(delta.y) > deform_zones[i].unknown_2c)
+                        if (fabs(delta.y) > deform_zones[i].max_deform_y)
                         {
                             if (delta.y > 0.0f)
-                                delta.y = deform_zones[i].unknown_2c;
+                                delta.y = deform_zones[i].max_deform_y;
                             else
-                                delta.y = -deform_zones[i].unknown_2c;
+                                delta.y = -deform_zones[i].max_deform_y;
                         }
-                        if (fabs(delta.z) > deform_zones[i].unknown_30)
+                        if (fabs(delta.z) > deform_zones[i].max_deform_z)
                         {
                             if (delta.z > 0.0f)
-                                delta.z = deform_zones[i].unknown_30;
+                                delta.z = deform_zones[i].max_deform_z;
                             else
-                                delta.z = -deform_zones[i].unknown_30;
+                                delta.z = -deform_zones[i].max_deform_z;
                         }
                         verts[j].pos = orig_verts[j].pos + delta;
                     }
@@ -498,19 +500,17 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
         {
             if (!deformed0 && !deformed1)
             {
-                callback_DVP(callback_context, deform_zones[i].frame, deform_zones[i].type, pos,
-                             S_vector(f2 * dir.x, f2 * dir.y, f2 * dir.z), false);
+                callback_DVP(callback_context, deform_zones[i].frame, deform_zones[i].type, pos, dir * force, false);
                 continue;
             }
         }
         else if (!deformed0 && !deformed1)
             continue;
         if (callback_DVP)
-            callback_DVP(callback_context, deform_zones[i].frame, deform_zones[i].type, pos,
-                         S_vector(f2 * dir.x, f2 * dir.y, f2 * dir.z), true);
+            callback_DVP(callback_context, deform_zones[i].frame, deform_zones[i].type, pos, dir * force, true);
         if (deform_zones[i].type == DEFZONE_BUMPER)
-            f2 = amount;
-        unknown_f8 |= VEHDAMAGEF_UNKNOWN_1;
+            force = amount;
+        damage_flags |= VEHDAMAGEF_DEFORMED;
         if (deformed0)
             deform_zones[i].mesh->GetLOD(0)->UpdateBBox();
         if (deformed1)
@@ -522,15 +522,15 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
             continue;
         if (!(deform_zones[i].flags & DEFZONEF_DAMAGED))
         {
-            deform_zones[i].unknown_20 -= (amount / deform_zones[i].unknown_10) * deform_zones[i].unknown_18;
-            if (deform_zones[i].unknown_20 < 0.0f)
-                deform_zones[i].unknown_20 = 0.0f;
+            deform_zones[i].energy -= (amount / deform_zones[i].full_force) * deform_zones[i].max_energy;
+            if (deform_zones[i].energy < 0.0f)
+                deform_zones[i].energy = 0.0f;
         }
         deform_zones[i].flags |= DEFZONEF_DAMAGED;
-        unknown_f8 |= VEHDAMAGEF_UNKNOWN_2;
+        damage_flags |= VEHDAMAGEF_PARTS;
         if (deform_zones[i].type == DEFZONE_GLASS)
             DeformGlass(i, dir);
-        if (deform_zones[i].unknown_20 <= 0.0f)
+        if (deform_zones[i].energy <= 0.0f)
         {
             I3D_frame *frm = deform_zones[i].frame;
             S_vector rel = frm->GetWorldPos() - world_pos;
@@ -540,14 +540,14 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
             {
                 if (lamps[j].frame == deform_zones[i].frame)
                 {
-                    lamps[j].health = 0;
+                    lamps[j].energy = 0.0f;
                     lamps[j].flags |= LIGHTF_BROKEN;
                     if (lamps[j].flags & LIGHTF_SPECIAL_PROJECTOR)
                     {
                         if (lamps[j].frame->GetPos().x < 0.0f)
-                            SwitchSpecialProjectorTexture(lamps[j].projector, 1);
+                            SwitchSpecialProjectorTexture(lamps[j].projector, LPROJF_TEXTURE_3);
                         else
-                            SwitchSpecialProjectorTexture(lamps[j].projector, 2);
+                            SwitchSpecialProjectorTexture(lamps[j].projector, LPROJF_TEXTURE_2);
                     }
                 }
             }
@@ -558,16 +558,16 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
             {
                 if (lamps[j].deform_zone == i)
                 {
-                    lamps[j].health = deform_zones[i].unknown_20;
-                    if (lamps[j].health < unknown_d0)
+                    lamps[j].energy = deform_zones[i].energy;
+                    if (lamps[j].energy < lamp_break_energy)
                     {
                         lamps[j].flags |= LIGHTF_BROKEN;
                         if (lamps[j].flags & LIGHTF_SPECIAL_PROJECTOR)
                         {
                             if (lamps[j].frame->GetPos().x < 0.0f)
-                                SwitchSpecialProjectorTexture(lamps[j].projector, 1);
+                                SwitchSpecialProjectorTexture(lamps[j].projector, LPROJF_TEXTURE_3);
                             else
-                                SwitchSpecialProjectorTexture(lamps[j].projector, 2);
+                                SwitchSpecialProjectorTexture(lamps[j].projector, LPROJF_TEXTURE_2);
                         }
                     }
                 }
@@ -582,19 +582,19 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float f1, float
             S_wheel *wheel = wheels[i];
             if (wheel->flags & WHEELF_DROPPED_OUT)
                 continue;
-            if (!(f2 > wheel->unknown_19c))
+            if (!(force > wheel->min_force))
                 continue;
             if ((wheel->pos - lpos).Magnitude() < 1.0f)
             {
-                unknown_f8 |= VEHDAMAGEF_UNKNOWN_2;
-                if (!(wheel->flags & WHEELF_UNKNOWN_10000000))
+                damage_flags |= VEHDAMAGEF_PARTS;
+                if (!(wheel->flags & WHEELF_DAMAGED))
                 {
-                    wheel->flags |= WHEELF_UNKNOWN_10000000;
-                    wheel->unknown_18c -= (f2 - (wheel->unknown_194 * 0.01f) * f2) / wheel->unknown_198 *
-                        wheel->unknown_190;
-                    if (wheel->unknown_18c < 0.0f)
+                    wheel->flags |= WHEELF_DAMAGED;
+                    wheel->energy -= (force - (wheel->absorb_pct * .01f) * force) / wheel->full_force *
+                        wheel->max_energy;
+                    if (wheel->energy < 0.0f)
                     {
-                        wheel->unknown_18c = 0;
+                        wheel->energy = 0.0f;
                         S_vector rel = wheel->world_pos - world_pos;
                         S_vector vel = velocity - angular_velocity.Cross(rel);
                         callback_PDW(callback_context, i, vel, NULL);
@@ -618,9 +618,9 @@ bool C_Vehicle::SwitchSpecialProjectorTexture(I3D_frame *frm, ushort texture)
     if (i >= 0)
     {
         light_projectors[i].flags &= texture;
-        if (light_projectors[i].flags & 1)
+        if (light_projectors[i].flags & LPROJF_TEXTURE_3)
             light_projectors[i].projector->SetTexture(light_projectors[i].texture_3);
-        else if (light_projectors[i].flags & 2)
+        else if (light_projectors[i].flags & LPROJF_TEXTURE_2)
             light_projectors[i].projector->SetTexture(light_projectors[i].texture_2);
         light_projectors[i].projector->Update();
         light_projectors[i].light->SetDiffusePower(1.0f);
@@ -633,16 +633,16 @@ bool C_Vehicle::SwitchSpecialProjectorTexture(I3D_frame *frm, ushort texture)
 // FUNCTION: GAME 0x4d6670
 void C_Vehicle::DeformGlass(int zone, const S_vector &dir)
 {
-    if (deform_zones[zone].unknown_20 < deform_zones[zone].unknown_1c)
+    if (deform_zones[zone].energy < deform_zones[zone].break_energy)
     {
         I3D_face_group *fgroup = deform_zones[zone].mesh->GetLOD(0)->GetFGroup(0);
-        fgroup->SetMaterial(deform_zones[zone].unknown_8);
+        fgroup->SetMaterial(deform_zones[zone].material);
     }
-    if (deform_zones[zone].unknown_20 <= 0.0f)
+    if (deform_zones[zone].energy <= 0.0f)
     {
         deform_zones[zone].flags |= DEFZONEF_HIDDEN;
         const char *name = NULL;
-        const char *s = inside_sounds ? init.unknown_904[9] : init.unknown_db4[9];
+        const char *s = inside_sounds ? init.sound_names_a[9] : init.sound_names_b[9];
         if (strlen(s))
             name = s;
         callback_BG(callback_context, zone, dir, name);
@@ -653,22 +653,22 @@ void C_Vehicle::DeformGlass(int zone, const S_vector &dir)
 // FUNCTION: GAME 0x4d6720
 void C_Vehicle::DamageVehicle(float damage)
 {
-    if (damage > unknown_1c4 && !(unknown_f8 & VEHDAMAGEF_UNKNOWN_4))
+    if (damage > motor_min_force && !(damage_flags & VEHDAMAGEF_MOTOR))
     {
-        unknown_1b4 -= (damage - (unknown_1bc * 0.01f) * damage) / unknown_1c0 * unknown_1b8;
-        if (unknown_1b4 < 0.0f)
-            unknown_1b4 = 0.0f;
-        unknown_f8 |= VEHDAMAGEF_UNKNOWN_4;
-        unknown_1b0 = (unknown_1b4 / unknown_1b8) * (1.0f - unknown_1ac) + unknown_1ac;
+        motor_energy -= (damage - (motor_absorb_pct * .01f) * damage) / motor_full_force * motor_max_energy;
+        if (motor_energy < 0.0f)
+            motor_energy = 0.0f;
+        damage_flags |= VEHDAMAGEF_MOTOR;
+        motor_power_factor = (motor_energy / motor_max_energy) * (1.0f - motor_min_power_factor) + motor_min_power_factor;
     }
-    if (unknown_1b4 <= 0.0f)
-        unknown_5f0 = true;
-    if (damage > unknown_1fc && !(unknown_f8 & VEHDAMAGEF_UNKNOWN_8))
+    if (motor_energy <= 0.0f)
+        engine_stalled = true;
+    if (damage > gearbox_min_force && !(damage_flags & VEHDAMAGEF_GEARBOX))
     {
-        unknown_1ec -= (damage - (unknown_1f4 * 0.01f) * damage) / unknown_1f8 * unknown_1f0;
-        if (unknown_1ec < 0.0f)
-            unknown_1ec = 0.0f;
-        unknown_f8 |= VEHDAMAGEF_UNKNOWN_8;
+        gearbox_energy -= (damage - (gearbox_absorb_pct * .01f) * damage) / gearbox_full_force * gearbox_max_energy;
+        if (gearbox_energy < 0.0f)
+            gearbox_energy = 0.0f;
+        damage_flags |= VEHDAMAGEF_GEARBOX;
     }
 }
 
@@ -757,7 +757,7 @@ void C_Vehicle::DoDoors(float time)
         {
             if (door->angle < door->target_angle)
             {
-                if (door->angle < 0.0001f)
+                if (door->angle < .0001f)
                     DoorSnd(s, true);
                 door->angle += time * door->open_speed;
                 if (door->angle > door->target_angle)
@@ -817,7 +817,7 @@ void C_Vehicle::DoWindows(float time)
         S_DOOR *door = seats[s].door;
         if (door && door->window_moving && !(deform_zones[door->window_zone].flags & DEFZONEF_HIDDEN))
         {
-            float step = time * door->unknown_50;
+            float step = time * door->window_speed;
             if (door->window_open)
             {
                 door->window_pos_2.y -= step;
@@ -831,9 +831,9 @@ void C_Vehicle::DoWindows(float time)
                 {
                     float f = (door->window_pos_2.y - door->window_pos_2.z) * 2.0f;
                     if (door->window_pos.x <= 0.0f)
-                        door->window_pos_2.x = door->window_pos.x - (1.0f - f) * 0.1f;
+                        door->window_pos_2.x = door->window_pos.x - (1.0f - f) * .1f;
                     else
-                        door->window_pos_2.x = door->window_pos.x + (1.0f - f) * 0.1f;
+                        door->window_pos_2.x = door->window_pos.x + (1.0f - f) * .1f;
                 }
             }
             else
@@ -842,9 +842,9 @@ void C_Vehicle::DoWindows(float time)
                 door->window->SetOn(true);
                 float f = (door->window_pos_2.y - door->window_pos_2.z) * 2.0f;
                 if (door->window_pos.x <= 0.0f)
-                    door->window_pos_2.x = door->window_pos.x - (1.0f - f) * 0.1f;
+                    door->window_pos_2.x = door->window_pos.x - (1.0f - f) * .1f;
                 else
-                    door->window_pos_2.x = door->window_pos.x + (1.0f - f) * 0.1f;
+                    door->window_pos_2.x = door->window_pos.x + (1.0f - f) * .1f;
                 if (door->window_pos_2.y > door->window_pos.y)
                 {
                     door->window_pos_2.x = door->window_pos.x;
@@ -878,7 +878,7 @@ void C_Vehicle::DoLights(float time)
         {
             if (flash_timer > flash_period)
             {
-                flash_timer = 0;
+                flash_timer = 0.0f;
                 if (lights & VLIGHT_FLASH)
                     lights &= ~VLIGHT_FLASH;
                 else
@@ -886,44 +886,44 @@ void C_Vehicle::DoLights(float time)
             }
             if (lights & VLIGHT_FLASH)
             {
-                lights &= ~VLIGHT_UNKNOWN_20;
-                lights |= VLIGHT_UNKNOWN_10;
+                lights &= ~VLIGHT_LIGHT_R;
+                lights |= VLIGHT_LIGHT_L;
             }
             else
             {
-                lights &= ~VLIGHT_UNKNOWN_10;
-                lights |= VLIGHT_UNKNOWN_20;
+                lights &= ~VLIGHT_LIGHT_L;
+                lights |= VLIGHT_LIGHT_R;
             }
         }
         else if (old_lights & VLIGHT_LIGHT)
-            lights &= ~(VLIGHT_UNKNOWN_10 | VLIGHT_UNKNOWN_20);
+            lights &= ~(VLIGHT_LIGHT_L | VLIGHT_LIGHT_R);
         blink_timer += time;
         if (lights & VLIGHT_BLINK)
         {
             if (blink_timer >= blink_on_time)
             {
-                blink_timer = 0;
+                blink_timer = 0.0f;
                 lights &= ~VLIGHT_BLINK;
             }
         }
         else if (blink_timer >= blink_off_time)
         {
-            blink_timer = 0;
+            blink_timer = 0.0f;
             lights |= VLIGHT_BLINK;
         }
-        if (lights & VLIGHT_UNKNOWN_8000)
+        if (lights & VLIGHT_REVERSE_AUTO)
         {
             if (gear < 0)
-                lights |= VLIGHT_UNKNOWN_1000;
+                lights |= VLIGHT_REVERSE;
             else
-                lights &= ~VLIGHT_UNKNOWN_1000;
+                lights &= ~VLIGHT_REVERSE;
         }
-        if (lights & VLIGHT_UNKNOWN_800)
+        if (lights & VLIGHT_BRAKE_AUTO)
         {
             if (brake_value > 0.0f)
-                lights |= VLIGHT_UNKNOWN_100;
+                lights |= VLIGHT_BRAKE;
             else
-                lights &= ~VLIGHT_UNKNOWN_100;
+                lights &= ~VLIGHT_BRAKE;
         }
         if (lights & VLIGHT_INDICATOR_AUTO)
         {
@@ -955,8 +955,8 @@ void C_Vehicle::DoLights(float time)
                         {
                             if (detail_flags & VEHDETAIL_PROJECTORS)
                             {
-                                if (lamps[i].projector->GetParent() != unknown_ac)
-                                    lamps[i].projector->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector->GetParent() != model_sector)
+                                    lamps[i].projector->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -982,8 +982,8 @@ void C_Vehicle::DoLights(float time)
                                 lamps[i].projector->SetOn(false);
                             if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
                             {
-                                if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                    lamps[i].projector_light->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector_light->GetParent() != model_sector)
+                                    lamps[i].projector_light->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1047,8 +1047,8 @@ void C_Vehicle::DoLights(float time)
                         {
                             if (detail_flags & VEHDETAIL_PROJECTORS)
                             {
-                                if (lamps[i].projector->GetParent() != unknown_ac)
-                                    lamps[i].projector->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector->GetParent() != model_sector)
+                                    lamps[i].projector->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1074,8 +1074,8 @@ void C_Vehicle::DoLights(float time)
                                 lamps[i].projector->SetOn(false);
                             if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
                             {
-                                if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                    lamps[i].projector_light->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector_light->GetParent() != model_sector)
+                                    lamps[i].projector_light->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1135,14 +1135,14 @@ void C_Vehicle::DoLights(float time)
                     {
                         if (lamps[i].billboard)
                             lamps[i].billboard->SetOn(true);
-                        if (lights & VLIGHT_PROJECTOR_UNKNOWN_400000)
+                        if (lights & VLIGHT_PROJECTOR_BACK_INDICATOR)
                         {
                             if (lamps[i].projector)
                             {
                                 if (detail_flags & VEHDETAIL_PROJECTORS)
                                 {
-                                    if (lamps[i].projector->GetParent() != unknown_ac)
-                                        lamps[i].projector->LinkTo(unknown_ac, 0);
+                                    if (lamps[i].projector->GetParent() != model_sector)
+                                        lamps[i].projector->LinkTo(model_sector, 0);
                                     if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                     {
                                         light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1171,8 +1171,8 @@ void C_Vehicle::DoLights(float time)
                                 }
                                 if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
                                 {
-                                    if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                        lamps[i].projector_light->LinkTo(unknown_ac, 0);
+                                    if (lamps[i].projector_light->GetParent() != model_sector)
+                                        lamps[i].projector_light->LinkTo(model_sector, 0);
                                     if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                     {
                                         light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1224,19 +1224,19 @@ void C_Vehicle::DoLights(float time)
                         }
                     }
                 }
-                else if ((lights & VLIGHT_UNKNOWN_100) && !(lamps[i].flags & LIGHTF_BROKEN) &&
+                else if ((lights & VLIGHT_BRAKE) && !(lamps[i].flags & LIGHTF_BROKEN) &&
                          (detail_flags & VEHDETAIL_LIGHTS))
                 {
                     if (lamps[i].billboard)
                         lamps[i].billboard->SetOn(true);
-                    if (lights & VLIGHT_PROJECTOR_UNKNOWN_400000)
+                    if (lights & VLIGHT_PROJECTOR_BACK_INDICATOR)
                     {
                         if (lamps[i].projector)
                         {
                             if (detail_flags & VEHDETAIL_PROJECTORS)
                             {
-                                if (lamps[i].projector->GetParent() != unknown_ac)
-                                    lamps[i].projector->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector->GetParent() != model_sector)
+                                    lamps[i].projector->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1265,8 +1265,8 @@ void C_Vehicle::DoLights(float time)
                             }
                             if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
                             {
-                                if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                    lamps[i].projector_light->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector_light->GetParent() != model_sector)
+                                    lamps[i].projector_light->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1326,14 +1326,14 @@ void C_Vehicle::DoLights(float time)
                     {
                         if (lamps[i].billboard)
                             lamps[i].billboard->SetOn(true);
-                        if (lights & VLIGHT_PROJECTOR_UNKNOWN_400000)
+                        if (lights & VLIGHT_PROJECTOR_BACK_INDICATOR)
                         {
                             if (lamps[i].projector)
                             {
                                 if (detail_flags & VEHDETAIL_PROJECTORS)
                                 {
-                                    if (lamps[i].projector->GetParent() != unknown_ac)
-                                        lamps[i].projector->LinkTo(unknown_ac, 0);
+                                    if (lamps[i].projector->GetParent() != model_sector)
+                                        lamps[i].projector->LinkTo(model_sector, 0);
                                     if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                     {
                                         light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1362,8 +1362,8 @@ void C_Vehicle::DoLights(float time)
                                 }
                                 if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
                                 {
-                                    if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                        lamps[i].projector_light->LinkTo(unknown_ac, 0);
+                                    if (lamps[i].projector_light->GetParent() != model_sector)
+                                        lamps[i].projector_light->LinkTo(model_sector, 0);
                                     if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                     {
                                         light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1415,19 +1415,19 @@ void C_Vehicle::DoLights(float time)
                         }
                     }
                 }
-                else if ((lights & VLIGHT_UNKNOWN_100) && !(lamps[i].flags & LIGHTF_BROKEN) &&
+                else if ((lights & VLIGHT_BRAKE) && !(lamps[i].flags & LIGHTF_BROKEN) &&
                          (detail_flags & VEHDETAIL_LIGHTS))
                 {
                     if (lamps[i].billboard)
                         lamps[i].billboard->SetOn(true);
-                    if (lights & VLIGHT_PROJECTOR_UNKNOWN_400000)
+                    if (lights & VLIGHT_PROJECTOR_BACK_INDICATOR)
                     {
                         if (lamps[i].projector)
                         {
                             if (detail_flags & VEHDETAIL_PROJECTORS)
                             {
-                                if (lamps[i].projector->GetParent() != unknown_ac)
-                                    lamps[i].projector->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector->GetParent() != model_sector)
+                                    lamps[i].projector->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1456,8 +1456,8 @@ void C_Vehicle::DoLights(float time)
                             }
                             if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
                             {
-                                if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                    lamps[i].projector_light->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector_light->GetParent() != model_sector)
+                                    lamps[i].projector_light->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1510,7 +1510,7 @@ void C_Vehicle::DoLights(float time)
                 }
                 break;
             case LIGHTTYPE_LIGHT_L:
-                if ((lights & VLIGHT_UNKNOWN_10) && !(lamps[i].flags & LIGHTF_BROKEN) &&
+                if ((lights & VLIGHT_LIGHT_L) && !(lamps[i].flags & LIGHTF_BROKEN) &&
                     (detail_flags & VEHDETAIL_LIGHTS))
                 {
                     if (lamps[i].billboard)
@@ -1521,8 +1521,8 @@ void C_Vehicle::DoLights(float time)
                         {
                             if (detail_flags & VEHDETAIL_PROJECTORS)
                             {
-                                if (lamps[i].projector->GetParent() != unknown_ac)
-                                    lamps[i].projector->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector->GetParent() != model_sector)
+                                    lamps[i].projector->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1551,8 +1551,8 @@ void C_Vehicle::DoLights(float time)
                             }
                             if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
                             {
-                                if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                    lamps[i].projector_light->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector_light->GetParent() != model_sector)
+                                    lamps[i].projector_light->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1605,7 +1605,7 @@ void C_Vehicle::DoLights(float time)
                 }
                 break;
             case LIGHTTYPE_LIGHT_R:
-                if ((lights & VLIGHT_UNKNOWN_20) && !(lamps[i].flags & LIGHTF_BROKEN) &&
+                if ((lights & VLIGHT_LIGHT_R) && !(lamps[i].flags & LIGHTF_BROKEN) &&
                     (detail_flags & VEHDETAIL_LIGHTS))
                 {
                     if (lamps[i].billboard)
@@ -1616,8 +1616,8 @@ void C_Vehicle::DoLights(float time)
                         {
                             if (detail_flags & VEHDETAIL_PROJECTORS)
                             {
-                                if (lamps[i].projector->GetParent() != unknown_ac)
-                                    lamps[i].projector->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector->GetParent() != model_sector)
+                                    lamps[i].projector->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1646,8 +1646,196 @@ void C_Vehicle::DoLights(float time)
                             }
                             if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
                             {
-                                if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                    lamps[i].projector_light->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector_light->GetParent() != model_sector)
+                                    lamps[i].projector_light->LinkTo(model_sector, 0);
+                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
+                                {
+                                    light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
+                                    lamps[i].projector_light->SetPos(
+                                        light_projectors[lamps[i].projector_index].frame->GetWorldPos());
+                                    lamps[i].projector_light->SetDir(
+                                        light_projectors[lamps[i].projector_index].frame->GetWorldDir(), 0.0f);
+                                }
+                                else
+                                {
+                                    lamps[i].projector_light->SetPos(lamps[i].frame->GetWorldPos());
+                                    lamps[i].projector_light->SetDir(lamps[i].frame->GetWorldDir(), 0.0f);
+                                }
+                                lamps[i].projector_light->SetOn(true);
+                                lamps[i].projector_light->Update();
+                            }
+                            else if (lamps[i].projector)
+                            {
+                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
+                                {
+                                    if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
+                                        lamps[i].projector->SetOn(false);
+                                }
+                                else
+                                    lamps[i].projector->SetOn(false);
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    if (lamps[i].billboard)
+                        lamps[i].billboard->SetOn(false);
+                    if (lamps[i].projector)
+                    {
+                        if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
+                        {
+                            if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
+                            {
+                                lamps[i].projector->SetOn(false);
+                                lamps[i].projector_light->SetOn(false);
+                            }
+                        }
+                        else
+                        {
+                            lamps[i].projector->SetOn(false);
+                            lamps[i].projector_light->SetOn(false);
+                        }
+                    }
+                }
+                break;
+            case LIGHTTYPE_REAR:
+                if ((lights & VLIGHT_MAIN) && !(lamps[i].flags & LIGHTF_BROKEN) && (detail_flags & VEHDETAIL_LIGHTS))
+                {
+                    if (lamps[i].billboard)
+                        lamps[i].billboard->SetOn(true);
+                    if (lights & VLIGHT_PROJECTOR_MAIN)
+                    {
+                        if (lamps[i].projector)
+                        {
+                            if (detail_flags & VEHDETAIL_PROJECTORS)
+                            {
+                                if (lamps[i].projector->GetParent() != model_sector)
+                                    lamps[i].projector->LinkTo(model_sector, 0);
+                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
+                                {
+                                    light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
+                                    lamps[i].projector->SetPos(
+                                        light_projectors[lamps[i].projector_index].frame->GetWorldPos());
+                                    lamps[i].projector->SetDir(
+                                        light_projectors[lamps[i].projector_index].frame->GetWorldDir(), 0.0f);
+                                }
+                                else
+                                {
+                                    lamps[i].projector->SetPos(lamps[i].frame->GetWorldPos());
+                                    lamps[i].projector->SetDir(lamps[i].frame->GetWorldDir(), 0.0f);
+                                }
+                                lamps[i].projector->SetOn(true);
+                                lamps[i].projector->Update();
+                            }
+                            else if (lamps[i].projector)
+                            {
+                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
+                                {
+                                    if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
+                                        lamps[i].projector->SetOn(false);
+                                }
+                                else
+                                    lamps[i].projector->SetOn(false);
+                            }
+                            if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
+                            {
+                                if (lamps[i].projector_light->GetParent() != model_sector)
+                                    lamps[i].projector_light->LinkTo(model_sector, 0);
+                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
+                                {
+                                    light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
+                                    lamps[i].projector_light->SetPos(
+                                        light_projectors[lamps[i].projector_index].frame->GetWorldPos());
+                                    lamps[i].projector_light->SetDir(model_dir, 0.0f);
+                                }
+                                else
+                                {
+                                    lamps[i].projector_light->SetPos(lamps[i].frame->GetWorldPos());
+                                    lamps[i].projector_light->SetDir(lamps[i].frame->GetWorldDir(), 0.0f);
+                                }
+                                lamps[i].projector_light->SetOn(true);
+                                lamps[i].projector_light->Update();
+                            }
+                            else if (lamps[i].projector)
+                            {
+                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
+                                {
+                                    if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
+                                        lamps[i].projector_light->SetOn(false);
+                                }
+                                else
+                                    lamps[i].projector_light->SetOn(false);
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    if (lamps[i].billboard)
+                        lamps[i].billboard->SetOn(false);
+                    if (lamps[i].projector)
+                    {
+                        if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
+                        {
+                            if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
+                            {
+                                lamps[i].projector->SetOn(false);
+                                lamps[i].projector_light->SetOn(false);
+                            }
+                        }
+                        else
+                        {
+                            lamps[i].projector->SetOn(false);
+                            lamps[i].projector_light->SetOn(false);
+                        }
+                    }
+                }
+                break;
+            case LIGHTTYPE_BRAKE:
+                if ((lights & VLIGHT_BRAKE) && !(lamps[i].flags & LIGHTF_BROKEN) &&
+                    (detail_flags & VEHDETAIL_LIGHTS))
+                {
+                    if (lamps[i].billboard)
+                        lamps[i].billboard->SetOn(true);
+                    if (lights & VLIGHT_PROJECTOR_BRAKE)
+                    {
+                        if (lamps[i].projector)
+                        {
+                            if (detail_flags & VEHDETAIL_PROJECTORS)
+                            {
+                                if (lamps[i].projector->GetParent() != model_sector)
+                                    lamps[i].projector->LinkTo(model_sector, 0);
+                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
+                                {
+                                    light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
+                                    lamps[i].projector->SetPos(
+                                        light_projectors[lamps[i].projector_index].frame->GetWorldPos());
+                                    lamps[i].projector->SetDir(
+                                        light_projectors[lamps[i].projector_index].frame->GetWorldDir(), 0.0f);
+                                }
+                                else
+                                {
+                                    lamps[i].projector->SetPos(lamps[i].frame->GetWorldPos());
+                                    lamps[i].projector->SetDir(lamps[i].frame->GetWorldDir(), 0.0f);
+                                }
+                                lamps[i].projector->SetOn(true);
+                                lamps[i].projector->Update();
+                            }
+                            else if (lamps[i].projector)
+                            {
+                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
+                                {
+                                    if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
+                                        lamps[i].projector->SetOn(false);
+                                }
+                                else
+                                    lamps[i].projector->SetOn(false);
+                            }
+                            if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
+                            {
+                                if (lamps[i].projector_light->GetParent() != model_sector)
+                                    lamps[i].projector_light->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1700,112 +1888,19 @@ void C_Vehicle::DoLights(float time)
                 }
                 break;
             case LIGHTTYPE_REVERSE:
-                if ((lights & VLIGHT_MAIN) && !(lamps[i].flags & LIGHTF_BROKEN) && (detail_flags & VEHDETAIL_LIGHTS))
-                {
-                    if (lamps[i].billboard)
-                        lamps[i].billboard->SetOn(true);
-                    if (lights & VLIGHT_PROJECTOR_MAIN)
-                    {
-                        if (lamps[i].projector)
-                        {
-                            if (detail_flags & VEHDETAIL_PROJECTORS)
-                            {
-                                if (lamps[i].projector->GetParent() != unknown_ac)
-                                    lamps[i].projector->LinkTo(unknown_ac, 0);
-                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
-                                {
-                                    light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
-                                    lamps[i].projector->SetPos(
-                                        light_projectors[lamps[i].projector_index].frame->GetWorldPos());
-                                    lamps[i].projector->SetDir(
-                                        light_projectors[lamps[i].projector_index].frame->GetWorldDir(), 0.0f);
-                                }
-                                else
-                                {
-                                    lamps[i].projector->SetPos(lamps[i].frame->GetWorldPos());
-                                    lamps[i].projector->SetDir(lamps[i].frame->GetWorldDir(), 0.0f);
-                                }
-                                lamps[i].projector->SetOn(true);
-                                lamps[i].projector->Update();
-                            }
-                            else if (lamps[i].projector)
-                            {
-                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
-                                {
-                                    if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
-                                        lamps[i].projector->SetOn(false);
-                                }
-                                else
-                                    lamps[i].projector->SetOn(false);
-                            }
-                            if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
-                            {
-                                if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                    lamps[i].projector_light->LinkTo(unknown_ac, 0);
-                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
-                                {
-                                    light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
-                                    lamps[i].projector_light->SetPos(
-                                        light_projectors[lamps[i].projector_index].frame->GetWorldPos());
-                                    lamps[i].projector_light->SetDir(unknown_c3c, 0.0f);
-                                }
-                                else
-                                {
-                                    lamps[i].projector_light->SetPos(lamps[i].frame->GetWorldPos());
-                                    lamps[i].projector_light->SetDir(lamps[i].frame->GetWorldDir(), 0.0f);
-                                }
-                                lamps[i].projector_light->SetOn(true);
-                                lamps[i].projector_light->Update();
-                            }
-                            else if (lamps[i].projector)
-                            {
-                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
-                                {
-                                    if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
-                                        lamps[i].projector_light->SetOn(false);
-                                }
-                                else
-                                    lamps[i].projector_light->SetOn(false);
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    if (lamps[i].billboard)
-                        lamps[i].billboard->SetOn(false);
-                    if (lamps[i].projector)
-                    {
-                        if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
-                        {
-                            if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
-                            {
-                                lamps[i].projector->SetOn(false);
-                                lamps[i].projector_light->SetOn(false);
-                            }
-                        }
-                        else
-                        {
-                            lamps[i].projector->SetOn(false);
-                            lamps[i].projector_light->SetOn(false);
-                        }
-                    }
-                }
-                break;
-            case LIGHTTYPE_BRAKE:
-                if ((lights & VLIGHT_UNKNOWN_100) && !(lamps[i].flags & LIGHTF_BROKEN) &&
+                if ((lights & VLIGHT_REVERSE) && !(lamps[i].flags & LIGHTF_BROKEN) &&
                     (detail_flags & VEHDETAIL_LIGHTS))
                 {
                     if (lamps[i].billboard)
                         lamps[i].billboard->SetOn(true);
-                    if (lights & VLIGHT_PROJECTOR_UNKNOWN_1000000)
+                    if (lights & VLIGHT_PROJECTOR_REVERSE)
                     {
                         if (lamps[i].projector)
                         {
                             if (detail_flags & VEHDETAIL_PROJECTORS)
                             {
-                                if (lamps[i].projector->GetParent() != unknown_ac)
-                                    lamps[i].projector->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector->GetParent() != model_sector)
+                                    lamps[i].projector->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -1834,103 +1929,8 @@ void C_Vehicle::DoLights(float time)
                             }
                             if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
                             {
-                                if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                    lamps[i].projector_light->LinkTo(unknown_ac, 0);
-                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
-                                {
-                                    light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
-                                    lamps[i].projector_light->SetPos(
-                                        light_projectors[lamps[i].projector_index].frame->GetWorldPos());
-                                    lamps[i].projector_light->SetDir(
-                                        light_projectors[lamps[i].projector_index].frame->GetWorldDir(), 0.0f);
-                                }
-                                else
-                                {
-                                    lamps[i].projector_light->SetPos(lamps[i].frame->GetWorldPos());
-                                    lamps[i].projector_light->SetDir(lamps[i].frame->GetWorldDir(), 0.0f);
-                                }
-                                lamps[i].projector_light->SetOn(true);
-                                lamps[i].projector_light->Update();
-                            }
-                            else if (lamps[i].projector)
-                            {
-                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
-                                {
-                                    if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
-                                        lamps[i].projector->SetOn(false);
-                                }
-                                else
-                                    lamps[i].projector->SetOn(false);
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    if (lamps[i].billboard)
-                        lamps[i].billboard->SetOn(false);
-                    if (lamps[i].projector)
-                    {
-                        if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
-                        {
-                            if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
-                            {
-                                lamps[i].projector->SetOn(false);
-                                lamps[i].projector_light->SetOn(false);
-                            }
-                        }
-                        else
-                        {
-                            lamps[i].projector->SetOn(false);
-                            lamps[i].projector_light->SetOn(false);
-                        }
-                    }
-                }
-                break;
-            case LIGHTTYPE_BACK:
-                if ((lights & VLIGHT_UNKNOWN_1000) && !(lamps[i].flags & LIGHTF_BROKEN) &&
-                    (detail_flags & VEHDETAIL_LIGHTS))
-                {
-                    if (lamps[i].billboard)
-                        lamps[i].billboard->SetOn(true);
-                    if (lights & VLIGHT_PROJECTOR_UNKNOWN_2000000)
-                    {
-                        if (lamps[i].projector)
-                        {
-                            if (detail_flags & VEHDETAIL_PROJECTORS)
-                            {
-                                if (lamps[i].projector->GetParent() != unknown_ac)
-                                    lamps[i].projector->LinkTo(unknown_ac, 0);
-                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
-                                {
-                                    light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
-                                    lamps[i].projector->SetPos(
-                                        light_projectors[lamps[i].projector_index].frame->GetWorldPos());
-                                    lamps[i].projector->SetDir(
-                                        light_projectors[lamps[i].projector_index].frame->GetWorldDir(), 0.0f);
-                                }
-                                else
-                                {
-                                    lamps[i].projector->SetPos(lamps[i].frame->GetWorldPos());
-                                    lamps[i].projector->SetDir(lamps[i].frame->GetWorldDir(), 0.0f);
-                                }
-                                lamps[i].projector->SetOn(true);
-                                lamps[i].projector->Update();
-                            }
-                            else if (lamps[i].projector)
-                            {
-                                if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
-                                {
-                                    if (!(light_projectors[lamps[i].projector_index].flags & LPROJF_PLACED))
-                                        lamps[i].projector->SetOn(false);
-                                }
-                                else
-                                    lamps[i].projector->SetOn(false);
-                            }
-                            if (detail_flags & VEHDETAIL_PROJECTOR_LIGHTS)
-                            {
-                                if (lamps[i].projector_light->GetParent() != unknown_ac)
-                                    lamps[i].projector_light->LinkTo(unknown_ac, 0);
+                                if (lamps[i].projector_light->GetParent() != model_sector)
+                                    lamps[i].projector_light->LinkTo(model_sector, 0);
                                 if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                 {
                                     light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
@@ -2000,7 +2000,10 @@ static inline void SetStripOffsets(float &dst_u, float &dst_v, float u, float v)
 
 // The strips between the wheels (PS2 UpdateStrips; its strips are meshes whose vertices it moves, the PC's frames
 // it stretches and turns): each strip with STRIPF_DYNAMIC stretches from the vehicle's wheel (or from the strip's own
-// frame) to the next wheel; then the texture's scroll
+// frame) to the next wheel; then the texture's scroll. Each branch turns a into a new difference (the original copies it
+// from a temporary and normalizes that, so its three normalizations stay apart). Open: the original calls more of the
+// vector helpers out of line: the front strip's wheel point is a nested constructor (w->pos + S_vector(0.0f, -(radius +
+// compression), 0.0f) gives the front branch's calls, with too little budget for the rest)
 // FUNCTION: GAME 0x4dc170
 void C_Vehicle::UpdateStrips(float time)
 {
@@ -2015,7 +2018,7 @@ void C_Vehicle::UpdateStrips(float time)
                 a = strips_l[i].frame->GetPos();
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_l[i].number];
-                float d0 = -(w->radius + w->unknown_94);
+                float d0 = -(w->radius + w->compression);
                 S_vector b = S_vector(w->pos.x, d0 + w->pos.y, w->pos.z);
                 b.x = 0.0f;
                 strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
@@ -2027,7 +2030,7 @@ void C_Vehicle::UpdateStrips(float time)
                 a = strips_l[i].frame->GetPos();
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_l[i].number];
-                float d1 = -(w->radius + w->unknown_94);
+                float d1 = -(w->radius + w->compression);
                 S_vector b = S_vector(w->pos.x, d1 + w->pos.y, w->pos.z);
                 b.x = 0.0f;
                 strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
@@ -2037,11 +2040,11 @@ void C_Vehicle::UpdateStrips(float time)
             else
             {
                 S_wheel *w = wheels[strips_l[i].number];
-                float d2 = -(w->radius + w->unknown_94);
+                float d2 = -(w->radius + w->compression);
                 a = S_vector(w->pos.x, d2 + w->pos.y, w->pos.z);
                 a.x = 0.0f;
                 w = wheels[strips_l[i].number + 2];
-                float d3 = -(w->radius + w->unknown_94);
+                float d3 = -(w->radius + w->compression);
                 S_vector b = S_vector(w->pos.x, d3 + w->pos.y, w->pos.z);
                 b.x = 0.0f;
                 strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
@@ -2063,7 +2066,7 @@ void C_Vehicle::UpdateStrips(float time)
                 a = strips_r[i].frame->GetPos();
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_r[i].number];
-                float d4 = -(w->radius + w->unknown_94);
+                float d4 = -(w->radius + w->compression);
                 S_vector b = S_vector(w->pos.x, d4 + w->pos.y, w->pos.z);
                 b.x = 0.0f;
                 strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
@@ -2075,7 +2078,7 @@ void C_Vehicle::UpdateStrips(float time)
                 a = strips_r[i].frame->GetPos();
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_r[i].number];
-                float d5 = -(w->radius + w->unknown_94);
+                float d5 = -(w->radius + w->compression);
                 S_vector b = S_vector(w->pos.x, d5 + w->pos.y, w->pos.z);
                 b.x = 0.0f;
                 strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
@@ -2085,11 +2088,11 @@ void C_Vehicle::UpdateStrips(float time)
             else
             {
                 S_wheel *w = wheels[strips_r[i].number];
-                float d6 = -(w->radius + w->unknown_94);
+                float d6 = -(w->radius + w->compression);
                 a = S_vector(w->pos.x, d6 + w->pos.y, w->pos.z);
                 a.x = 0.0f;
                 w = wheels[strips_r[i].number + 2];
-                float d7 = -(w->radius + w->unknown_94);
+                float d7 = -(w->radius + w->compression);
                 S_vector b = S_vector(w->pos.x, d7 + w->pos.y, w->pos.z);
                 b.x = 0.0f;
                 strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
@@ -2103,7 +2106,7 @@ void C_Vehicle::UpdateStrips(float time)
     }
     if (strips_l.size())
     {
-        strip_u_l = (rotations - min_rotations) / (max_rotations - min_rotations) * unknown_18 * time + strip_u_l;
+        strip_u_l += (rotations - min_rotations) / (max_rotations - min_rotations) * strip_speed * time;
         if (strip_u_l > 1.0f)
         {
             float f = floor(strip_u_l);
@@ -2127,7 +2130,7 @@ void C_Vehicle::UpdateStrips(float time)
     }
     if (strips_r.size())
     {
-        strip_u_r = (rotations - min_rotations) / (max_rotations - min_rotations) * unknown_18 * time + strip_u_r;
+        strip_u_r += (rotations - min_rotations) / (max_rotations - min_rotations) * strip_speed * time;
         if (strip_u_r > 1.0f)
         {
             float f = floor(strip_u_r);
@@ -2151,9 +2154,10 @@ void C_Vehicle::UpdateStrips(float time)
     }
 }
 
-// The engine's smoke: the emitter of the particle table's entry unknown_1d4 (or unknown_1d8, where the table is longer)
+// The engine's smoke: the emitter of the particle table's entry smoke_particle (or heavy_smoke_particle, where the
+// table is longer)
 // is lifted to the SMOKE_MOTOR dummy and given the velocity of that point; it runs once its emit time has passed. False
-// where the table has the entry, whether or not it ran.
+// where the table has the entry, whether or not it ran. The tests jump to one return: early returns change the code.
 // FUNCTION: GAME 0x4dd7a0
 bool C_Vehicle::UpdateMotorParticles(uint time)
 {
@@ -2161,36 +2165,33 @@ bool C_Vehicle::UpdateMotorParticles(uint time)
     int index;
     if (!(detail_flags & VEHDETAIL_PARTICLES))
         return true;
-    if (!(unknown_1c8 > unknown_1b4 && unknown_1d0 > speed))
+    if (!(smoke_energy > motor_energy && smoke_max_speed > speed))
         goto done;
-    index = unknown_1d4;
-    if (unknown_1cc > unknown_1b4 && unknown_1d8)
-    {
-        if (v_particle.size() > unknown_1d8)
-            index = unknown_1d8;
-    }
+    index = smoke_particle;
+    if (heavy_smoke_energy > motor_energy && heavy_smoke_particle && v_particle.size() > heavy_smoke_particle)
+        index = heavy_smoke_particle;
     if (!(index > 0 && v_particle.size() > index))
         goto done;
-    if (v_particle[index].emitor && unknown_2e0)
+    if (v_particle[index].emitor && model_rendered)
     {
-        unknown_1dc += time;
-        if (unknown_1dc >= v_particle[index].emitor->GetParam(PP_EMIT_TIME))
+        smoke_timer += time;
+        if (smoke_timer >= v_particle[index].emitor->GetParam(PP_EMIT_TIME))
         {
             S_vector *color = (S_vector *)v_particle[index].emitor->GetParam(PP_COLOR);
             S_vector *color_end = (S_vector *)v_particle[index].emitor->GetParam(PP_COLOR_END);
-            S_vector c = *color * unknown_b0;
+            S_vector c = *color * lightness;
             v_particle[index].emitor->SetParam(PP_COLOR, (uint)&c);
-            c = S_vector(color_end->x * unknown_b0, color_end->y * unknown_b0, color_end->z * unknown_b0);
+            c = S_vector(color_end->x * lightness, color_end->y * lightness, color_end->z * lightness);
             v_particle[index].emitor->SetParam(PP_COLOR_END, (uint)&c);
             v_particle[index].emitor->SetParam(PP_MAX_PARTICLES,
-                unknown_1dc / v_particle[index].emitor->GetParam(PP_EMIT_TIME));
+                smoke_timer / v_particle[index].emitor->GetParam(PP_EMIT_TIME));
             S_vector pos = smoke_pos * model_matrix;
             S_vector d = pos - world_pos;
             S_vector v = velocity - angular_velocity.Cross(d);
             S_vector v2 = v;
             S_vector v1 = v;
             v1 += v_particle[index].velocity;
-            v2 *= 0.1f;
+            v2 *= .1f;
             v2 += v_particle[index].velocity_end;
             v_particle[index].emitor->SetParam(PP_VELOCITY_X, FloatBits(v1.x));
             v_particle[index].emitor->SetParam(PP_VELOCITY_Y, FloatBits(v1.y));
@@ -2201,8 +2202,8 @@ bool C_Vehicle::UpdateMotorParticles(uint time)
             v_particle[index].emitor->SetPos(pos);
             scene->SetFrameSector(v_particle[index].emitor);
             v_particle[index].emitor->Update();
-            v_particle[index].emitor->Tick(unknown_1dc);
-            unknown_1dc = 0;
+            v_particle[index].emitor->Tick(smoke_timer);
+            smoke_timer = 0;
             v_particle[index].emitor->SetParam(PP_COLOR, (uint)color);
             v_particle[index].emitor->SetParam(PP_COLOR_END, (uint)color_end);
         }
@@ -2215,17 +2216,17 @@ done:
 // FUNCTION: GAME 0x4ddc60
 void C_Vehicle::UpdateSteeringWheels(float time)
 {
-    float k = 1.0f - speed / unknown_388;
+    float k = 1.0f - speed / top_gear_speed;
     if (k < 0.0f)
         k = 0.0f;
-    steer_max = (unknown_608 - unknown_60c) * k + unknown_60c;
+    steer_max = (steer_max_slow - steer_max_fast) * k + steer_max_fast;
     if (!analog_steer)
     {
         float step;
         if (steer_target * steer < 0.0f || fabs(steer_target) < fabs(steer))
-            step = (unknown_618 - unknown_620) * k + unknown_620;
+            step = (steer_back_speed_slow - steer_back_speed_fast) * k + steer_back_speed_fast;
         else
-            step = (unknown_614 - unknown_61c) * k + unknown_61c;
+            step = (steer_speed_slow - steer_speed_fast) * k + steer_speed_fast;
         step *= time;
         if (fabs(steer_target - steer) > step)
         {
@@ -2239,11 +2240,11 @@ void C_Vehicle::UpdateSteeringWheels(float time)
     }
     else
         steer = steer_target;
-    unknown_634 = fabs(steer) / unknown_608 * unknown_62c;
+    steer_diff = fabs(steer) / steer_max_slow * steer_diff_max;
     for (int i = num_wheels; i--;)
     {
         S_wheel *wheel = wheels[i];
-        if (wheel->flags & WHEELF_UNKNOWN_1)
+        if (wheel->flags & WHEELF_STEERED)
         {
             S_quat q;
             if (wheel->pos.z < empty_center_of_mass.z)
@@ -2251,16 +2252,16 @@ void C_Vehicle::UpdateSteeringWheels(float time)
                 if (steer > 0.0f)
                 {
                     if (i % 2 == 0)
-                        q.Make(S_vector(0.0f, 1.0f, 0.0f), (steer - unknown_634) * wheel->unknown_11c);
+                        q.Make(S_vector(0.0f, 1.0f, 0.0f), (steer - steer_diff) * wheel->steer_ratio);
                     else
-                        q.Make(S_vector(0.0f, 1.0f, 0.0f), wheel->unknown_11c * steer);
+                        q.Make(S_vector(0.0f, 1.0f, 0.0f), wheel->steer_ratio * steer);
                 }
                 else
                 {
                     if (i % 2 == 0)
-                        q.Make(S_vector(0.0f, 1.0f, 0.0f), wheel->unknown_11c * steer);
+                        q.Make(S_vector(0.0f, 1.0f, 0.0f), wheel->steer_ratio * steer);
                     else
-                        q.Make(S_vector(0.0f, 1.0f, 0.0f), (steer + unknown_634) * wheel->unknown_11c);
+                        q.Make(S_vector(0.0f, 1.0f, 0.0f), (steer + steer_diff) * wheel->steer_ratio);
                 }
             }
             else
@@ -2268,16 +2269,16 @@ void C_Vehicle::UpdateSteeringWheels(float time)
                 if (steer > 0.0f)
                 {
                     if (i % 2 == 0)
-                        q.Make(S_vector(0.0f, 1.0f, 0.0f), -((steer - unknown_634) * wheel->unknown_11c));
+                        q.Make(S_vector(0.0f, 1.0f, 0.0f), -((steer - steer_diff) * wheel->steer_ratio));
                     else
-                        q.Make(S_vector(0.0f, 1.0f, 0.0f), -(wheel->unknown_11c * steer));
+                        q.Make(S_vector(0.0f, 1.0f, 0.0f), -(wheel->steer_ratio * steer));
                 }
                 else
                 {
                     if (i % 2 == 0)
-                        q.Make(S_vector(0.0f, 1.0f, 0.0f), -(wheel->unknown_11c * steer));
+                        q.Make(S_vector(0.0f, 1.0f, 0.0f), -(wheel->steer_ratio * steer));
                     else
-                        q.Make(S_vector(0.0f, 1.0f, 0.0f), -((steer + unknown_634) * wheel->unknown_11c));
+                        q.Make(S_vector(0.0f, 1.0f, 0.0f), -((steer + steer_diff) * wheel->steer_ratio));
                 }
             }
             wheel->parent->SetRot(q);
@@ -2288,52 +2289,52 @@ void C_Vehicle::UpdateSteeringWheels(float time)
 // FUNCTION: GAME 0x4de020
 void C_Vehicle::UpdateRotationWheels(float time)
 {
-    float k = 6.2831855f / gear_ratios[gear] * rotations * time;
+    float k = 2.0f * PI / gear_ratios[gear] * rotations * time;
     for (int i = num_wheels; i--;)
     {
         S_wheel *wheel = wheels[i];
-        if (!(wheel->flags & WHEELF_UNKNOWN_20) && !(wheel->flags & WHEELF_DROPPED_OUT))
+        if (!(wheel->flags & WHEELF_LOCKED) && !(wheel->flags & WHEELF_DROPPED_OUT))
         {
             S_quat q;
-            if (!(wheel->flags & (WHEELF_DRIVE | WHEELF_UNKNOWN_200)))
+            if (!(wheel->flags & (WHEELF_DRIVE | WHEELF_STRIP)))
             {
-                wheel->unknown_114 = wheel->unknown_114 - wheel->unknown_64.Dot(wheel->unknown_58) / wheel->radius;
-                if (wheel->unknown_114 > 6.2831855f)
-                    wheel->unknown_114 -= 6.2831855f;
-                else if (wheel->unknown_114 < 0.0f)
-                    wheel->unknown_114 += 6.2831855f;
-                q.Make(S_vector(1.0f, 0.0f, 0.0f), wheel->unknown_114);
+                wheel->roll_angle = wheel->roll_angle - wheel->roll_travel.Dot(wheel->roll_dir) / wheel->radius;
+                if (wheel->roll_angle > 2.0f * PI)
+                    wheel->roll_angle -= 2.0f * PI;
+                else if (wheel->roll_angle < 0.0f)
+                    wheel->roll_angle += 2.0f * PI;
+                q.Make(S_vector(1.0f, 0.0f, 0.0f), wheel->roll_angle);
             }
             else
             {
-                if (wheel->flags & WHEELF_UNKNOWN_80)
+                if (wheel->flags & WHEELF_SPINNING)
                 {
                     if (gear > 0)
-                        wheel->unknown_114 -= unknown_5b0 / wheel->radius * k;
+                        wheel->roll_angle -= drive_wheel_radius / wheel->radius * k;
                     else if (gear == -1)
-                        wheel->unknown_114 += unknown_5b0 / wheel->radius * k;
+                        wheel->roll_angle += drive_wheel_radius / wheel->radius * k;
                 }
                 else
                 {
                     float dist;
                     if (wheel->flags & WHEELF_COLLISION)
-                        dist = wheel->unknown_64.Dot(wheel->unknown_58);
+                        dist = wheel->roll_travel.Dot(wheel->roll_dir);
                     else
-                        dist = wheel->unknown_64.Dot(unknown_c3c);
-                    wheel->unknown_114 -= dist / wheel->radius;
+                        dist = wheel->roll_travel.Dot(model_dir);
+                    wheel->roll_angle -= dist / wheel->radius;
                 }
-                if (wheel->unknown_114 > 6.2831855f)
-                    wheel->unknown_114 -= 6.2831855f;
-                else if (wheel->unknown_114 < 0.0f)
-                    wheel->unknown_114 += 6.2831855f;
-                q.Make(S_vector(1.0f, 0.0f, 0.0f), wheel->unknown_114);
+                if (wheel->roll_angle > 2.0f * PI)
+                    wheel->roll_angle -= 2.0f * PI;
+                else if (wheel->roll_angle < 0.0f)
+                    wheel->roll_angle += 2.0f * PI;
+                q.Make(S_vector(1.0f, 0.0f, 0.0f), wheel->roll_angle);
             }
             S_quat q2;
-            q2.Make(wheel->frame->GetDir(), wheel->unknown_188);
+            q2.Make(wheel->frame->GetDir(), wheel->bend_angle);
             q *= q2;
             wheel->frame->SetRot(q);
         }
-        wheel->unknown_64.Zero();
+        wheel->roll_travel.Zero();
     }
 }
 
@@ -2352,27 +2353,27 @@ void C_Vehicle::UpdateWheelParticles(uint time)
         if (!(wheels[i]->flags & WHEELF_COLLISION))
             continue;
         bool emitted = false;
-        int part = v_materials[s_material_conv_tbl[wheels[i]->material]].unknown_24;
-        if (part && (wheels[i]->flags & (WHEELF_UNKNOWN_1000000 | WHEELF_UNKNOWN_80 | WHEELF_UNKNOWN_20)) &&
+        int part = v_materials[s_material_conv_tbl[wheels[i]->material]].wheel_particle;
+        if (part && (wheels[i]->flags & (WHEELF_RECORDED_SKID | WHEELF_SPINNING | WHEELF_LOCKED)) &&
             v_particle.size() > part && v_particle[part].emitor &&
-            (wheels[i]->unknown_4c.Square() > 1.0f || (wheels[i]->flags & WHEELF_UNKNOWN_80)))
+            (wheels[i]->ground_velocity.Square() > 1.0f || (wheels[i]->flags & WHEELF_SPINNING)))
         {
             emitted = true;
-            wheels[i]->unknown_1cc += time;
-            if (wheels[i]->unknown_1cc >= (float)v_particle[part].emitor->GetParam(PP_EMIT_TIME))
+            wheels[i]->particle_timer += time;
+            if (wheels[i]->particle_timer >= (float)v_particle[part].emitor->GetParam(PP_EMIT_TIME))
             {
                 S_vector *color = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR);
                 S_vector *color_end = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR_END);
-                S_vector c = S_vector(color->x * unknown_b0, color->y * unknown_b0, color->z * unknown_b0);
+                S_vector c = S_vector(color->x * lightness, color->y * lightness, color->z * lightness);
                 v_particle[part].emitor->SetParam(PP_COLOR, (uint)&c);
-                c = *color_end * unknown_b0;
+                c = *color_end * lightness;
                 v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)&c);
                 v_particle[part].emitor->SetParam(PP_MAX_PARTICLES,
-                    (int)(wheels[i]->unknown_1cc / v_particle[part].emitor->GetParam(PP_EMIT_TIME)));
-                S_vector v2 = wheels[i]->unknown_4c;
-                S_vector v1 = wheels[i]->unknown_4c;
+                    (int)(wheels[i]->particle_timer / v_particle[part].emitor->GetParam(PP_EMIT_TIME)));
+                S_vector v2 = wheels[i]->ground_velocity;
+                S_vector v1 = wheels[i]->ground_velocity;
                 v1 += v_particle[part].velocity;
-                v2 *= 0.01f;
+                v2 *= .01f;
                 v2 += v_particle[part].velocity_end;
                 v_particle[part].emitor->SetParam(PP_VELOCITY_X, FloatBits(v1.x));
                 v_particle[part].emitor->SetParam(PP_VELOCITY_Y, FloatBits(v1.y));
@@ -2380,34 +2381,34 @@ void C_Vehicle::UpdateWheelParticles(uint time)
                 v_particle[part].emitor->SetParam(PP_VELOCITY_END_X, FloatBits(v2.x));
                 v_particle[part].emitor->SetParam(PP_VELOCITY_END_Y, FloatBits(v2.y));
                 v_particle[part].emitor->SetParam(PP_VELOCITY_END_Z, FloatBits(v2.z));
-                v_particle[part].emitor->SetPos(wheels[i]->unknown_28);
+                v_particle[part].emitor->SetPos(wheels[i]->contact_pos);
                 scene->SetFrameSector(v_particle[part].emitor);
                 v_particle[part].emitor->Update();
-                v_particle[part].emitor->Tick((int)wheels[i]->unknown_1cc);
-                wheels[i]->unknown_1cc = 0.0f;
+                v_particle[part].emitor->Tick((int)wheels[i]->particle_timer);
+                wheels[i]->particle_timer = 0.0f;
                 v_particle[part].emitor->SetParam(PP_COLOR, (uint)color);
                 v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)color_end);
             }
         }
-        part = v_materials[s_material_conv_tbl[wheels[i]->material]].unknown_20;
+        part = v_materials[s_material_conv_tbl[wheels[i]->material]].wheel_fast_particle;
         if (part && !emitted && speed > 3.0f && v_particle.size() > part && v_particle[part].emitor)
         {
-            wheels[i]->unknown_1cc += time;
-            if (wheels[i]->unknown_1cc >= (float)v_particle[part].emitor->GetParam(PP_EMIT_TIME))
+            wheels[i]->particle_timer += time;
+            if (wheels[i]->particle_timer >= (float)v_particle[part].emitor->GetParam(PP_EMIT_TIME))
             {
                 S_vector *color = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR);
                 S_vector *color_end = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR_END);
-                S_vector c = S_vector(color->x * unknown_b0, color->y * unknown_b0, color->z * unknown_b0);
+                S_vector c = S_vector(color->x * lightness, color->y * lightness, color->z * lightness);
                 v_particle[part].emitor->SetParam(PP_COLOR, (uint)&c);
-                c = *color_end * unknown_b0;
+                c = *color_end * lightness;
                 v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)&c);
                 v_particle[part].emitor->SetParam(PP_MAX_PARTICLES,
-                    (int)(wheels[i]->unknown_1cc / v_particle[part].emitor->GetParam(PP_EMIT_TIME)));
-                S_vector t = wheels[i]->unknown_4c * 0.65f;
+                    (int)(wheels[i]->particle_timer / v_particle[part].emitor->GetParam(PP_EMIT_TIME)));
+                S_vector t = wheels[i]->ground_velocity * .65f;
                 S_vector v2 = t;
                 S_vector v1 = t;
                 v1 += v_particle[part].velocity;
-                v2 *= 0.001f;
+                v2 *= .001f;
                 v2 += v_particle[part].velocity_end;
                 v_particle[part].emitor->SetParam(PP_VELOCITY_X, FloatBits(v1.x));
                 v_particle[part].emitor->SetParam(PP_VELOCITY_Y, FloatBits(v1.y));
@@ -2415,11 +2416,11 @@ void C_Vehicle::UpdateWheelParticles(uint time)
                 v_particle[part].emitor->SetParam(PP_VELOCITY_END_X, FloatBits(v2.x));
                 v_particle[part].emitor->SetParam(PP_VELOCITY_END_Y, FloatBits(v2.y));
                 v_particle[part].emitor->SetParam(PP_VELOCITY_END_Z, FloatBits(v2.z));
-                v_particle[part].emitor->SetPos(wheels[i]->unknown_28);
+                v_particle[part].emitor->SetPos(wheels[i]->contact_pos);
                 scene->SetFrameSector(v_particle[part].emitor);
                 v_particle[part].emitor->Update();
-                v_particle[part].emitor->Tick((int)wheels[i]->unknown_1cc);
-                wheels[i]->unknown_1cc = 0.0f;
+                v_particle[part].emitor->Tick((int)wheels[i]->particle_timer);
+                wheels[i]->particle_timer = 0.0f;
                 v_particle[part].emitor->SetParam(PP_COLOR, (uint)color);
                 v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)color_end);
             }
@@ -2427,32 +2428,32 @@ void C_Vehicle::UpdateWheelParticles(uint time)
     }
 }
 
-// The exhaust's smoke: the emitter of the particle table's entry unknown_460 is put at each exhaust pipe in turn, with
-// the velocity of the pipe's point and the direction it points in, once its emit time has passed.
+// The exhaust's smoke: the emitter of the particle table's entry exhaust_particle is put at each exhaust pipe in
+// turn, with the velocity of the pipe's point and the direction it points in, once its emit time has passed.
 // FUNCTION: GAME 0x4dee90
 void C_Vehicle::UpdateExhaustParticles(uint time)
 {
-    if ((detail_flags & VEHDETAIL_PARTICLES) && engine_on && speed < max_speed && unknown_460 > 0 &&
-        unknown_460 < v_particle.size() && v_particle[unknown_460].emitor)
+    if ((detail_flags & VEHDETAIL_PARTICLES) && engine_on && speed < max_speed && exhaust_particle > 0 &&
+        exhaust_particle < v_particle.size() && v_particle[exhaust_particle].emitor)
     {
-        unknown_464 += time;
-        if (unknown_464 >= v_particle[unknown_460].emitor->GetParam(PP_EMIT_TIME))
+        exhaust_timer += time;
+        if (exhaust_timer >= v_particle[exhaust_particle].emitor->GetParam(PP_EMIT_TIME))
         {
-            scene->SetFrameSector(v_particle[unknown_460].emitor);
+            scene->SetFrameSector(v_particle[exhaust_particle].emitor);
             S_matrix m = model_matrix;
             m(3).x = m(3).y = m(3).z = 0.0f;
             for (int j = exhausts.size(); j--;)
             {
-                S_vector *color = (S_vector *)v_particle[unknown_460].emitor->GetParam(PP_COLOR);
-                S_vector *color_end = (S_vector *)v_particle[unknown_460].emitor->GetParam(PP_COLOR_END);
-                S_vector c = *color * unknown_b0;
-                v_particle[unknown_460].emitor->SetParam(PP_COLOR, (uint)&c);
-                c = *color_end * unknown_b0;
-                v_particle[unknown_460].emitor->SetParam(PP_COLOR_END, (uint)&c);
-                v_particle[unknown_460].emitor->SetParam(PP_MAX_PARTICLES,
-                    unknown_464 / v_particle[unknown_460].emitor->GetParam(PP_EMIT_TIME));
+                S_vector *color = (S_vector *)v_particle[exhaust_particle].emitor->GetParam(PP_COLOR);
+                S_vector *color_end = (S_vector *)v_particle[exhaust_particle].emitor->GetParam(PP_COLOR_END);
+                S_vector c = *color * lightness;
+                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR, (uint)&c);
+                c = *color_end * lightness;
+                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR_END, (uint)&c);
+                v_particle[exhaust_particle].emitor->SetParam(PP_MAX_PARTICLES,
+                    exhaust_timer / v_particle[exhaust_particle].emitor->GetParam(PP_EMIT_TIME));
                 S_vector r1 = exhausts[j].dir * m;
-                r1 *= unknown_46c + (unknown_470 - unknown_46c) * (rotations / max_rotations);
+                r1 *= exhaust_speed_min + (exhaust_speed_max - exhaust_speed_min) * (rotations / max_rotations);
                 r1 *= -1.0f;
                 S_vector pos = exhausts[j].pos * model_matrix;
                 S_vector d = pos - world_pos;
@@ -2460,22 +2461,22 @@ void C_Vehicle::UpdateExhaustParticles(uint time)
                 S_vector t = v + r1;
                 S_vector v2 = t;
                 S_vector v1 = t;
-                v1 += v_particle[unknown_460].velocity;
-                v2 *= 0.1f;
-                v2 += v_particle[unknown_460].velocity_end;
-                v_particle[unknown_460].emitor->SetParam(PP_VELOCITY_X, FloatBits(v1.x));
-                v_particle[unknown_460].emitor->SetParam(PP_VELOCITY_Y, FloatBits(v1.y));
-                v_particle[unknown_460].emitor->SetParam(PP_VELOCITY_Z, FloatBits(v1.z));
-                v_particle[unknown_460].emitor->SetParam(PP_VELOCITY_END_X, FloatBits(v2.x));
-                v_particle[unknown_460].emitor->SetParam(PP_VELOCITY_END_Y, FloatBits(v2.y));
-                v_particle[unknown_460].emitor->SetParam(PP_VELOCITY_END_Z, FloatBits(v2.z));
-                v_particle[unknown_460].emitor->SetPos(pos);
-                v_particle[unknown_460].emitor->Update();
-                v_particle[unknown_460].emitor->Tick(unknown_464);
-                v_particle[unknown_460].emitor->SetParam(PP_COLOR, (uint)color);
-                v_particle[unknown_460].emitor->SetParam(PP_COLOR_END, (uint)color_end);
+                v1 += v_particle[exhaust_particle].velocity;
+                v2 *= .1f;
+                v2 += v_particle[exhaust_particle].velocity_end;
+                v_particle[exhaust_particle].emitor->SetParam(PP_VELOCITY_X, FloatBits(v1.x));
+                v_particle[exhaust_particle].emitor->SetParam(PP_VELOCITY_Y, FloatBits(v1.y));
+                v_particle[exhaust_particle].emitor->SetParam(PP_VELOCITY_Z, FloatBits(v1.z));
+                v_particle[exhaust_particle].emitor->SetParam(PP_VELOCITY_END_X, FloatBits(v2.x));
+                v_particle[exhaust_particle].emitor->SetParam(PP_VELOCITY_END_Y, FloatBits(v2.y));
+                v_particle[exhaust_particle].emitor->SetParam(PP_VELOCITY_END_Z, FloatBits(v2.z));
+                v_particle[exhaust_particle].emitor->SetPos(pos);
+                v_particle[exhaust_particle].emitor->Update();
+                v_particle[exhaust_particle].emitor->Tick(exhaust_timer);
+                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR, (uint)color);
+                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR_END, (uint)color_end);
             }
-            unknown_464 = 0;
+            exhaust_timer = 0;
         }
     }
 }
@@ -2488,7 +2489,7 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
 {
     if (!(detail_flags & VEHDETAIL_PARTICLES))
         return false;
-    int part = abs(v_materials[s_material_conv_tbl[material]].unknown_28);
+    int part = abs(v_materials[s_material_conv_tbl[material]].body_particle);
     if (!part)
         return false;
     if (!(v_particle.size() > part && v_particle[part].emitor))
@@ -2497,9 +2498,9 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
         return false;
     S_vector *color = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR);
     S_vector *color_end = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR_END);
-    S_vector c = *color * unknown_b0;
+    S_vector c = *color * lightness;
     v_particle[part].emitor->SetParam(PP_COLOR, (uint)&c);
-    c = *color_end * unknown_b0;
+    c = *color_end * lightness;
     v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)&c);
     v_particle[part].emitor->SetParam(PP_MAX_PARTICLES, time / v_particle[part].emitor->GetParam(PP_EMIT_TIME));
     S_vector v;
@@ -2508,7 +2509,7 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
     S_vector v2 = v;
     S_vector v1 = v;
     v1 += v_particle[part].velocity;
-    v2 *= 0.01f;
+    v2 *= .01f;
     v2 += v_particle[part].velocity_end;
     v_particle[part].emitor->SetParam(PP_VELOCITY_X, FloatBits(v1.x));
     v_particle[part].emitor->SetParam(PP_VELOCITY_Y, FloatBits(v1.y));

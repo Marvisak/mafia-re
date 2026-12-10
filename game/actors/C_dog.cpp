@@ -40,7 +40,7 @@ C_dog::C_dog()
     speed = 0.0f;
     node = NULL;
     attack_range = 20.0f;
-    unknown_88 = true;
+    aggressive = true;
     anim = next_anim = 0;
     anim_once = false;
     anim_use_track = false;
@@ -48,7 +48,7 @@ C_dog::C_dog()
     anim_timer.Reset(0);
     max_energy = 100.0f;
     unknown_d8 = 0;
-    state = DOG_STATE_12;
+    state = DOG_STATE_IDLE;
     for (int i = 0; i < DOG_NUM_SOUNDS; i++)
     {
         sound_ids[i] = 0;
@@ -70,10 +70,10 @@ C_dog::C_dog()
     blood_drops = 10;
     colls[0] = NULL;
     colls[1] = NULL;
-    unknown_89 = false;
+    bloody_paws = false;
     track_steps_max = 10;
     track_steps = 10;
-    timer_2ec.Reset(0);
+    idle_timer.Reset(0);
 }
 
 // FUNCTION: GAME 0x434250
@@ -93,7 +93,7 @@ bool C_dog::SaveData(C_chunk *chunk)
     chunk->Write(sound_ids, sizeof(sound_ids));
     chunk->Write(&damage, sizeof(damage));
     chunk->Write(&attack_range, sizeof(attack_range));
-    chunk->Write(&unknown_88, sizeof(unknown_88));
+    chunk->Write(&aggressive, sizeof(aggressive));
     return true;
 }
 
@@ -109,7 +109,7 @@ bool C_dog::LoadData(C_chunk *chunk)
     chunk->Read(sound_ids, sizeof(sound_ids));
     chunk->Read(&damage, sizeof(damage));
     chunk->Read(&attack_range, sizeof(attack_range));
-    chunk->Read(&unknown_88, sizeof(unknown_88));
+    chunk->Read(&aggressive, sizeof(aggressive));
     return true;
 }
 
@@ -124,25 +124,25 @@ void C_dog::DuplicateFrom(C_actor *act)
     memcpy(sound_ids, dog->sound_ids, sizeof(sound_ids));
     damage = dog->damage;
     attack_range = dog->attack_range;
-    unknown_88 = dog->unknown_88;
+    aggressive = dog->aggressive;
 }
 
 // FUNCTION: GAME 0x434690
 void C_dog::GameInit()
 {
     C_actor::GameInit();
-    state = DOG_STATE_12;
+    state = DOG_STATE_IDLE;
     anim_machine.Init(this);
-    unknown_e6 = true;
-    C_web_path *web = act_mission->web_path;
-    int n = web->GetNearNode(pos, -1.0f, 0xffff);
-    node = &act_mission->web_path->nodes[n];
+    ticks_anim = true;
+    C_web_path *web = act_mission->GetWebPath();
+    int n = web->GetNearNode(pos, -1.0f, WEB_NODES_ANY);
+    node = &act_mission->GetWebPath()->nodes[n];
     goal = node->GetPos();
     next_anim = DOGANIM_STAND;
     anim = DOGANIM_BREATH;
     anim_once = false;
     anim_use_track = false;
-    unknown_e7 = false;
+    ext_anim_started = false;
     last_node = NULL;
     energy = max_energy;
     inv_matrix = frame->GetMatrix();
@@ -159,19 +159,19 @@ void C_dog::GameInit()
     I3D_bvolume bv;
     frame->GetHRBoundVolume(bv);
     colls[0] = new tDynamicCollObject;
-    colls[0]->type = DYNCOLL_UNKNOWN_42;
+    colls[0]->type = DYNCOLL_SPHERE;
     colls[0]->frame = frame;
     colls[0]->owner = this;
     ((I3D_bsphere &)colls[0]->bsphere).radius = bv.bsphere.radius;
-    colls[0]->flags = DYNCOLLF_UNKNOWN_100000 | DYNCOLLF_UPPER;
+    colls[0]->flags = DYNCOLLF_DOG_PUMPER | DYNCOLLF_UPPER;
     colls[0]->matrix = (S_matrix *)&frame->GetMatrix();
     colls[0]->inv_matrix = &inv_matrix;
     colls[1] = new tDynamicCollObject;
-    colls[1]->type = DYNCOLL_UNKNOWN_40;
+    colls[1]->type = DYNCOLL_OBB;
     colls[1]->frame = frame;
     colls[1]->owner = this;
     ((I3D_bsphere &)colls[1]->bsphere).radius = bv.bsphere.radius;
-    colls[1]->flags = DYNCOLLF_UNKNOWN_100000 | DYNCOLLF_LOWER;
+    colls[1]->flags = DYNCOLLF_DOG_PUMPER | DYNCOLLF_LOWER;
     colls[1]->bbox = bv.bbox;
     inv_matrix = frame->GetMatrix();
     inv_matrix.Invert();
@@ -200,16 +200,16 @@ void C_dog::GameInit()
     DebustizeFrame(frame);
     {
         S_vector lightness_pos(0.0f, .5f, .5f);
-        C_game *game = act_mission->game;
+        C_game *game = act_mission->GetGame();
         // STRING: GAME 0x632444
         game->LightnessAdd(this, frame->FindChildFrame("base", ENUMF_ALL), 0, lightness_pos);
     }
     blood_drops = 0;
-    unknown_89 = false;
+    bloody_paws = false;
     track_steps_max = 10;
     track_steps = 10;
-    unknown_30f = unknown_88;
-    timer_2ec.Reset(0);
+    looks_for_enemy = aggressive;
+    idle_timer.Reset(0);
 }
 
 // FUNCTION: GAME 0x434b50
@@ -268,7 +268,7 @@ void C_dog::LoseHead(const S_vector &hit_dir)
     head->SetDir(f->GetDir(), 0.0f);
     head->LinkTo(NULL, 0);
     head->Update();
-    act_mission->scene->SetFrameSector(head);
+    act_mission->GetScene()->SetFrameSector(head);
     C_drop_in_weapon *weapon = new C_drop_in_weapon;
     if (weapon->Init(head))
     {
@@ -298,41 +298,42 @@ bool C_dog::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
     if (anim_machine.ext_on)
         anim_machine.DelExtendedAnim(4.0f);
     energy -= f;
-    unknown_30f = true;
-    if (act && act->type == ACTOR_ENTITY)
+    looks_for_enemy = true;
+    if (act && act->GetType() == ACTOR_ENTITY)
         ((C_entity *)act)->cbHitInfo(type, f, this);
-    if (act_mission->game->player == act)
+    if (act_mission->GetGame()->GetPlayer() == act)
         enemy = act;
     if (energy > 0.0f)
-        ChooseAction(DOG_STATE_14, 0);
+        ChooseAction(DOG_STATE_HIT, 0);
     else
-        ChooseAction(DOG_STATE_15, 0);
+        ChooseAction(DOG_STATE_DEATH, 0);
     if (type == HIT_SHOT)
     {
-        if (act_mission->options.game_effects > 0)
+        if (act_mission->GetOptions().game_effects > OPTION_LOW)
         {
             float rx = rnd();
             float ry = rnd();
             float rz = rnd();
-            S_vector r = S_vector(rx, ry, rz) * 0.3f;
+            S_vector r = S_vector(rx, ry, rz) * .3f;
             S_vector n = v1 + r;
             n.Normalize();
-            S_vector blood_pos = v2 + n * 0.3f;
+            S_vector blood_pos = v2 + n * .3f;
             S_vector blood_dir = n * 3.0f;
             blood_drops++;
             if (blood_drops < 10)
-                act_mission->game->blood_manager.AddBlood(blood_pos, blood_dir, 0.7f, 0, false);
+                act_mission->GetGame()->blood_manager.AddBlood(blood_pos, blood_dir, .7f, 0, false);
         }
     }
     else if (type == HIT_EXPLOSION)
         LoseHead(v1);
-    if (act_mission->options.game_effects > 0 && energy <= 0.0f && act_mission->options.game_effects > 1)
+    if (act_mission->GetOptions().game_effects > OPTION_LOW && energy <= 0.0f &&
+        act_mission->GetOptions().game_effects > OPTION_MEDIUM)
     {
-        S_vector blood_pos = frame->GetWorldPos() + S_vector(0.0f, 0.5f, 0.0f);
-        S_vector blood_dir(0.0f, -1.0f, 0.01f);
+        S_vector blood_pos = frame->GetWorldPos() + S_vector(0.0f, .5f, 0.0f);
+        S_vector blood_dir(0.0f, -1.0f, .01f);
         blood_drops++;
         if (blood_drops < 10)
-            act_mission->game->blood_manager.AddBlood(blood_pos, blood_dir, 1.5f, 0, false);
+            act_mission->GetGame()->blood_manager.AddBlood(blood_pos, blood_dir, 1.5f, 0, false);
     }
     SetAnim(0.0f);
     if (sounds[3] && !sounds[3]->IsPlaying(false))
@@ -364,28 +365,28 @@ void C_dog::AI(uint time)
 {
     switch (state)
     {
-    case DOG_STATE_6:
+    case DOG_STATE_CHASE:
     {
         S_vector to_goal = enemy->GetPos() - goal;
-        if (to_goal.Magnitude() > 0.3f)
+        if (to_goal.Magnitude() > .3f)
         {
             if (!UpdatePath(enemy->GetPos()))
             {
                 enemy = NULL;
                 enemy_timer.Reset(4000);
-                ChooseAction(DOG_STATE_5, 0);
+                ChooseAction(DOG_STATE_NEAREST_NODE, 0);
                 break;
             }
         }
         S_vector to_enemy = pos - enemy->GetPos();
         if (to_enemy.Magnitude() < 1.3f)
         {
-            S_vector from = pos + move_dir * 0.5f + S_vector(0.0f, 0.55f, 0.0f);
+            S_vector from = pos + move_dir * .5f + S_vector(0.0f, .55f, 0.0f);
             gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
-            int blocked = gifCollision.TestLineH(from, move_dir * 0.7f, NULL, NULL, COLF_ALL, 0);
+            int blocked = gifCollision.TestLineH(from, move_dir * .7f, NULL, NULL, COLF_ALL, 0);
             gifCollision.DynSetNextCollOwner(NULL, NULL);
             if (!blocked)
-                state = DOG_STATE_8;
+                state = DOG_STATE_FACE_ENEMY;
             else
                 ReturnFromAttackAI();
         }
@@ -410,10 +411,10 @@ void C_dog::AI(uint time)
         }
         break;
     }
-    case DOG_STATE_8:
+    case DOG_STATE_FACE_ENEMY:
         if (AI_turn(time, goal))
         {
-            state = DOG_STATE_7;
+            state = DOG_STATE_BITE;
             next_anim = DOGANIM_ATTACK;
             anim_once = true;
             anim_use_track = false;
@@ -430,7 +431,7 @@ void C_dog::AI(uint time)
             }
         }
         break;
-    case DOG_STATE_7:
+    case DOG_STATE_BITE:
     {
         uint anim_time, anim_length;
         anim_machine.GetActiveAnimTime(anim_time, anim_length);
@@ -439,89 +440,89 @@ void C_dog::AI(uint time)
             I3D_sound *sound = GetSound(4);
             if (sound && !sound->IsPlaying(false))
                 sound->SetOn(false, true);
-            if (enemy->dead)
-                ChooseAction(DOG_STATE_3, 0);
+            if (enemy->GetDead())
+                ChooseAction(DOG_STATE_SIT, 0);
             else
-                ChooseAction(DOG_STATE_6, 0);
+                ChooseAction(DOG_STATE_CHASE, 0);
         }
         break;
     }
-    case DOG_STATE_9:
-        if (timer_22c.Tick(time))
-            ChooseAction(DOG_STATE_6, 0);
+    case DOG_STATE_WAIT:
+        if (wait_timer.Tick(time))
+            ChooseAction(DOG_STATE_CHASE, 0);
         break;
-    case DOG_STATE_10:
+    case DOG_STATE_SEARCH:
         switch (SolvePath(time))
         {
         case 1:
             TestEnemy();
             break;
         case 2:
-            ChooseAction(DOG_STATE_5, 0);
+            ChooseAction(DOG_STATE_NEAREST_NODE, 0);
             break;
         }
         break;
-    case DOG_STATE_0:
-    case DOG_STATE_1:
+    case DOG_STATE_RUN:
+    case DOG_STATE_WALK:
         switch (SolvePath(time))
         {
         case 1:
-            ChooseAction(DOG_STATE_4, 4);
+            ChooseAction(DOG_STATE_RANDOM, 4);
             break;
         case 2:
-            ChooseAction(DOG_STATE_5, 0);
+            ChooseAction(DOG_STATE_NEAREST_NODE, 0);
             break;
         }
         break;
-    case DOG_STATE_2:
+    case DOG_STATE_BARK:
     {
         uint anim_time, anim_length;
         anim_machine.GetActiveAnimTime(anim_time, anim_length);
         if (anim_time + 250 > anim_length)
-            ChooseAction(DOG_STATE_4, 2);
+            ChooseAction(DOG_STATE_RANDOM, 2);
         break;
     }
-    case DOG_STATE_3:
+    case DOG_STATE_SIT:
     {
         uint anim_time, anim_length;
         anim_machine.GetActiveAnimTime(anim_time, anim_length);
         if (anim_time + 250 > anim_length)
-            ChooseAction(DOG_STATE_16, 0);
+            ChooseAction(DOG_STATE_SIT_BARK, 0);
         break;
     }
-    case DOG_STATE_16:
-        if (!unknown_e7)
+    case DOG_STATE_SIT_BARK:
+        if (!ext_anim_started)
         {
             if (ext_anim)
-                anim_machine.SetExtendedAnim(ext_anim, 0.9f, 4.0f, false);
-            unknown_e7 = true;
+                anim_machine.SetExtendedAnim(ext_anim, .9f, 4.0f, false);
+            ext_anim_started = true;
         }
         else if (anim_timer.Tick(time))
         {
             anim_machine.DelExtendedAnim(4.0f);
-            unknown_e7 = false;
+            ext_anim_started = false;
             if (ext_anim)
                 ext_anim->Release();
-            ChooseAction(DOG_STATE_13, 0);
+            ChooseAction(DOG_STATE_STAND, 0);
         }
         break;
-    case DOG_STATE_17:
+    case DOG_STATE_DRB:
     {
         uint anim_time, anim_length;
         anim_machine.GetActiveAnimTime(anim_time, anim_length);
         if (anim_time + 250 > anim_length)
-            ChooseAction(DOG_STATE_13, 0);
+            ChooseAction(DOG_STATE_STAND, 0);
         break;
     }
-    case DOG_STATE_13:
+    case DOG_STATE_STAND:
     {
         uint anim_time, anim_length;
         anim_machine.GetActiveAnimTime(anim_time, anim_length);
         if (anim_time + 250 > anim_length)
-            ChooseAction(DOG_STATE_4, 2);
+            ChooseAction(DOG_STATE_RANDOM, 2);
         break;
     }
-    case DOG_STATE_14:
+    case DOG_STATE_HIT:
     {
         uint anim_time, anim_length;
         anim_machine.GetActiveAnimTime(anim_time, anim_length);
@@ -529,7 +530,7 @@ void C_dog::AI(uint time)
             TestEnemy();
         break;
     }
-    case DOG_STATE_15:
+    case DOG_STATE_DEATH:
     {
         uint anim_time, anim_length;
         anim_machine.GetActiveAnimTime(anim_time, anim_length);
@@ -550,20 +551,20 @@ void C_dog::AI(uint time)
             ReturnFromAttackAI();
     }
     SetAnim(0.0f);
-    if (unknown_e6)
+    if (ticks_anim)
     {
         if (anim_machine.IsActive())
             anim_machine.Tick(time);
         frame->Tick(time);
     }
     else
-        unknown_e6 = true;
+        ticks_anim = true;
 }
 
-// Follows the path (PS2 name), a step of the dog's AI: returns 1 where the path has ended or a new way round a blocked one
-// is found, 2 where there is none, else 0. A closed door at the special point blocks the connection
-// before it for three seconds; the walk to each way point goes by AI_walk_run, and a blocked path is rebuilt by
-// UnblockPath after its blocked way is put among the dog's.
+// Follows the path (PS2 name), a step of the dog's AI: 1 where the path has ended or a new way round a blocked one is
+// found, 2 where there is none, else 0. A closed door at the special point blocks the connection before it for three
+// seconds; AI_walk_run walks to each way point, and a blocked path is rebuilt by UnblockPath once its blocked way is
+// among the dog's.
 // FUNCTION: GAME 0x435e60
 int C_dog::SolvePath(uint time)
 {
@@ -576,7 +577,7 @@ int C_dog::SolvePath(uint time)
         {
             if (!path->special->actor)
                 path->special->actor = act_mission->FindActorByName(path->special->name);
-            if (((C_door *)path->special->actor)->state != C_door::STATE_OPEN && path->node_index > 0)
+            if (((C_door *)path->special->actor)->GetState() != C_door::STATE_OPEN && path->node_index > 0)
             {
                 int from = path->nodes[path->node_index - 1].web_node;
                 int to = path->nodes[path->node_index].web_node;
@@ -591,7 +592,7 @@ int C_dog::SolvePath(uint time)
                             con.node = from;
                             con.blocked_node = to;
                             con.conn = i;
-                            con.time = act_mission->game->GetGameTime() + 3000;
+                            con.time = act_mission->GetGame()->GetGameTime() + 3000;
                             blocked_cons.push_back(con);
                         }
                     }
@@ -599,7 +600,7 @@ int C_dog::SolvePath(uint time)
                 }
             }
         }
-        if (path->isLastNormalWaypoint() || !((pos - path->target).Square() < path->GetReach2()))
+        if (path->isLastNormalWaypoint() || !((pos - path->target).Square() < path->GetReachSq()))
         {
             if (!AI_walk_run(time, path->target))
                 return 0;
@@ -629,7 +630,7 @@ int C_dog::SolvePath(uint time)
         path->GetNextSpecWaypoint(pos);
         if (path->state != AIPATH_END)
             return 0;
-        switch (path->UpdateSpec(move_dir * 0.5f + pos, true, this))
+        switch (path->UpdateSpec(move_dir * .5f + pos, true, this))
         {
         case AIPATH_NORMAL:
             path->GetNormalWaypoint(pos);
@@ -659,7 +660,7 @@ bool C_dog::AI_walk_run(uint time, S_vector target)
 {
     if (!AI_turn(time, target))
         return false;
-    if (state == DOG_STATE_1)
+    if (state == DOG_STATE_WALK)
         next_anim = DOGANIM_WALK;
     else
         next_anim = DOGANIM_RUN;
@@ -668,8 +669,8 @@ bool C_dog::AI_walk_run(uint time, S_vector target)
     S_vector to_target = target - pos;
     S_vector flat = to_target;
     flat.y = 0.0f;
-    float step = (time * 0.001f) * speed;
-    if (step + 0.3f >= flat.Magnitude())
+    float step = (time * .001f) * speed;
+    if (step + .3f >= flat.Magnitude())
     {
         pos += flat;
         return true;
@@ -686,17 +687,17 @@ bool C_dog::AI_walk_run(uint time, S_vector target)
             return true;
     }
     pos += to_target;
-    if (state == DOG_STATE_1)
+    if (state == DOG_STATE_WALK)
     {
         if (speed < walk_speed)
-            speed += (float)time * acceleration * 0.001f;
+            speed += (float)time * acceleration * .001f;
         if (speed > walk_speed)
             speed = walk_speed;
     }
     else
     {
         if (speed < run_speed)
-            speed += (float)time * acceleration * 0.001f;
+            speed += (float)time * acceleration * .001f;
         if (speed > run_speed)
             speed = run_speed;
     }
@@ -714,9 +715,9 @@ bool C_dog::AI_turn(uint time, S_vector target)
     S_vector cur = move_dir;
     cur.y = 0.0f;
     float angle = AngleTo2(S_vector2(to_target.x, to_target.z), S_vector2(cur.x, cur.z));
-    if (angle > 0.34906587f || angle < -0.34906587f)
+    if (angle > 20.0f * PI / 180.0f || angle < -20.0f * PI / 180.0f)
         facing = false;
-    float step = (angle > 0.0f ? -4.0f : 4.0f) * (time * 0.001f);
+    float step = (angle > 0.0f ? -4.0f : 4.0f) * (time * .001f);
     if (fabs(step) > fabs(angle))
     {
         move_dir = to_target;
@@ -737,50 +738,50 @@ void C_dog::ChooseAction(E_state new_state, uchar random)
     state = new_state;
     switch (new_state)
     {
-    case DOG_STATE_5:
+    case DOG_STATE_NEAREST_NODE:
     {
         last_node = NULL;
-        int near_node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, 0xffff);
+        int near_node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEB_NODES_ANY);
         if (near_node != -1)
             node = &act_mission->GetWebPath()->nodes[near_node];
-        ChooseAction(DOG_STATE_4, 2);
+        ChooseAction(DOG_STATE_RANDOM, 2);
         break;
     }
-    case DOG_STATE_12:
+    case DOG_STATE_IDLE:
         next_anim = DOGANIM_BREATH;
         anim_once = false;
         anim_use_track = false;
-        timer_2ec.Reset(300);
+        idle_timer.Reset(300);
         break;
-    case DOG_STATE_0:
+    case DOG_STATE_RUN:
         ChooseNextCheckPoint(false);
         next_anim = DOGANIM_RUN;
         anim_once = false;
         anim_use_track = false;
         break;
-    case DOG_STATE_1:
+    case DOG_STATE_WALK:
         ChooseNextCheckPoint(false);
         next_anim = DOGANIM_WALK;
         anim_once = false;
         anim_use_track = false;
         break;
-    case DOG_STATE_3:
+    case DOG_STATE_SIT:
         next_anim = DOGANIM_SIT;
         anim_once = true;
         anim_use_track = false;
         break;
-    case DOG_STATE_2:
+    case DOG_STATE_BARK:
         next_anim = DOGANIM_BARK1;
         anim_once = true;
         anim_use_track = false;
         break;
-    case DOG_STATE_9:
+    case DOG_STATE_WAIT:
         next_anim = DOGANIM_BREATH;
         anim_once = false;
         anim_use_track = true;
-        timer_22c.Reset(rnd(1000) + 1000);
+        wait_timer.Reset(rnd(1000) + 1000);
         break;
-    case DOG_STATE_14:
+    case DOG_STATE_HIT:
         StopSound(1);
         StopSound(2);
         StopSound(4);
@@ -789,7 +790,7 @@ void C_dog::ChooseAction(E_state new_state, uchar random)
         anim_once = false;
         anim_use_track = false;
         break;
-    case DOG_STATE_15:
+    case DOG_STATE_DEATH:
         next_anim = DOGANIM_DEATH;
         anim_once = true;
         anim_use_track = true;
@@ -797,19 +798,19 @@ void C_dog::ChooseAction(E_state new_state, uchar random)
         StopSound(2);
         StopSound(4);
         StopSound(0);
-        if (act_mission->options.game_effects > 1)
+        if (act_mission->GetOptions().game_effects > OPTION_MEDIUM)
         {
-            S_vector blood_pos = frame->GetWorldPos() + S_vector(0.0f, 0.5f, 0.0f);
-            S_vector blood_dir(0.0f, -1.0f, 0.01f);
-            act_mission->game->blood_manager.AddBlood(blood_pos, blood_dir, 0.45f, 7, true);
+            S_vector blood_pos = frame->GetWorldPos() + S_vector(0.0f, .5f, 0.0f);
+            S_vector blood_dir(0.0f, -1.0f, .01f);
+            act_mission->GetGame()->blood_manager.AddBlood(blood_pos, blood_dir, .45f, 7, true);
         }
         break;
-    case DOG_STATE_6:
+    case DOG_STATE_CHASE:
         anim_once = false;
         next_anim = DOGANIM_BREATH;
         anim_use_track = false;
         break;
-    case DOG_STATE_10:
+    case DOG_STATE_SEARCH:
         goal = enemy->GetPos();
         enemy = NULL;
         anim_once = false;
@@ -817,27 +818,27 @@ void C_dog::ChooseAction(E_state new_state, uchar random)
         next_anim = DOGANIM_BREATH;
         UpdatePath(goal);
         break;
-    case DOG_STATE_13:
-        state = DOG_STATE_13;
+    case DOG_STATE_STAND:
+        state = DOG_STATE_STAND;       // PS2 sets it again too
         next_anim = DOGANIM_STAND;
         anim_once = true;
         anim_use_track = false;
         break;
-    case DOG_STATE_16:
+    case DOG_STATE_SIT_BARK:
         if (rnd(2))
         {
             // STRING: GAME 0x632494
             anim_cache.Create("Dbark3.I3D", &ext_anim, NULL, NULL);
             if (ext_anim)
                 anim_timer.Reset(ext_anim->GetEndTime());
-            state = DOG_STATE_16;
+            state = DOG_STATE_SIT_BARK;   // PS2 sets it again too
             next_anim = DOGANIM_SITTING;
             anim_once = false;
             anim_use_track = false;
         }
         else
         {
-            state = DOG_STATE_17;
+            state = DOG_STATE_DRB;
             next_anim = DOGANIM_DRB;
             anim_once = true;
             anim_use_track = false;
@@ -853,9 +854,9 @@ void C_dog::ChooseAction(E_state new_state, uchar random)
 // FUNCTION: GAME 0x437070
 void C_dog::Update(uint time)
 {
-    if (unknown_30f)
+    if (looks_for_enemy)
     {
-        if (enemy_timer.Tick(time) && state != DOG_STATE_15)
+        if (enemy_timer.Tick(time) && state != DOG_STATE_DEATH)
             TestEnemy();
     }
     ground(time);
@@ -865,7 +866,7 @@ void C_dog::Update(uint time)
     frame->SetDir(dir, 0.0f);
     move_dir = frame->GetDir();
     frame->Update();
-    act_mission->scene->SetFrameSector(frame);
+    act_mission->GetScene()->SetFrameSector(frame);
     if (colls[0] && colls[1])
     {
         ((I3D_bsphere &)colls[0]->bsphere).pos = pos;
@@ -883,17 +884,17 @@ void C_dog::Update(uint time)
             gifCollision.DynUpdate(colls[1]);
         }
     }
-    if ((state == DOG_STATE_1 || state == DOG_STATE_0) && path)
+    if ((state == DOG_STATE_WALK || state == DOG_STATE_RUN) && path)
         path->Update(this);
     if (max_energy * (1.0f / 3.0f) > energy && blood_timer.Tick(time) &&
-        act_mission->options.game_effects > OPTION_MEDIUM)
+        act_mission->GetOptions().game_effects > OPTION_MEDIUM)
     {
         blood_timer.Reset(2000);
-        S_vector p = frame->GetWorldPos() + S_vector(0.0f, 0.5f, 0.0f);
-        S_vector d(0.0f, -1.0f, 0.01f);
+        S_vector p = frame->GetWorldPos() + S_vector(0.0f, .5f, 0.0f);
+        S_vector d(0.0f, -1.0f, .01f);
         blood_drops++;
         if (blood_drops < 10)
-            act_mission->game->blood_manager.AddBlood(p, d, 1.0f, 0, false);
+            act_mission->GetGame()->blood_manager.AddBlood(p, d, 1.0f, 0, false);
     }
 }
 
@@ -963,26 +964,26 @@ void C_dog::SetAnim(float start)
     anim = next_anim;
 }
 
-// Moves the dog by the vector where the way is free (PS2 name): a sphere test from a step ahead of its middle (0.3 along
-// the move's direction on the ground, 0.55 up) along the move and a step more. Where the sphere hits, the move becomes
-// the way to the hit, or a small push off the surface where that is nothing. False for no hit.
+// Moves the dog by the vector where the way is free (PS2 name): a sphere test from a step ahead of its middle (.3
+// along the move's direction on the ground, .55 up) along the move and a step more. Where the sphere hits, the move
+// becomes the way to the hit, or a small push off the surface where that is nothing. False for no hit.
 // FUNCTION: GAME 0x4376b0
 bool C_dog::TestCollision(S_vector &move)
 {
     S_vector dir = move;
     dir.y = 0.0f;
     dir.Normalize();
-    S_vector from = pos + dir * 0.3f + S_vector(0.0f, 0.55f, 0.0f);
-    S_vector to = move + dir * 0.3f;
+    S_vector from = pos + dir * .3f + S_vector(0.0f, .55f, 0.0f);
+    S_vector to = move + dir * .3f;
     gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
     S_vector hit, normal;
-    int coll = gifCollision.TestSphereB(from, to, 0.27f, &hit, &normal, DYNCOLLF_UPPER, 0);
+    int coll = gifCollision.TestSphereB(from, to, .27f, &hit, &normal, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (coll)
     {
         move = hit - from;
         if (move.Square() < 0.0001)
-            move = normal * 0.02f;
+            move = normal * .02f;
         return true;
     }
     return false;
@@ -991,17 +992,17 @@ bool C_dog::TestCollision(S_vector &move)
 // FUNCTION: GAME 0x437950
 void C_dog::ChooseNextCheckPoint(bool second)
 {
-    ushort best = 0xffff;
-    ushort next = 0xffff;
+    ushort best = WEB_NONE;
+    ushort next = WEB_NONE;
     float best_angle;
     float next_angle;
     for (int i = 0; i < node->num_conns; i++)
     {
         C_web_connection *conn = node->GetConn(i);
         C_web_node *to = &act_mission->GetWebPath()->nodes[conn->node];
-        if (!(conn->flags & WEBF_ONEWAY) && to != last_node && (to->flags & WEBF_UNKNOWN_2) && !IsBlocked(conn->node))
+        if (!(conn->flags & WEBF_ONEWAY) && to != last_node && (to->flags & WEBF_WALK_AREA) && !IsBlocked(conn->node))
         {
-            if (best == 0xffff)
+            if (best == WEB_NONE)
             {
                 best = conn->node;
                 best_angle = dir.AngleTo(to->GetPos() - pos);
@@ -1016,7 +1017,7 @@ void C_dog::ChooseNextCheckPoint(bool second)
                     next_angle = best_angle;
                     best_angle = angle;
                 }
-                else if (next == 0xffff || angle < next_angle)
+                else if (next == WEB_NONE || angle < next_angle)
                 {
                     next = conn->node;
                     next_angle = angle;
@@ -1024,7 +1025,7 @@ void C_dog::ChooseNextCheckPoint(bool second)
             }
         }
     }
-    if (best == 0xffff)
+    if (best == WEB_NONE)
     {
         if (last_node)
         {
@@ -1036,8 +1037,8 @@ void C_dog::ChooseNextCheckPoint(bool second)
     else
     {
         last_node = node;
-        if (next == 0xffff)
-            node = &act_mission->GetWebPath()->nodes[best];
+        if (next == WEB_NONE)
+            node =&act_mission->GetWebPath()->nodes[best];
         else if (rnd(2))
             node = &act_mission->GetWebPath()->nodes[best];
         else
@@ -1045,7 +1046,7 @@ void C_dog::ChooseNextCheckPoint(bool second)
     }
     S_vector d = pos - node->GetPos();
     d.y = 0.0f;
-    if (d.Magnitude() < 0.01f)
+    if (d.Magnitude() < .01f)
     {
         if (!second)
             ChooseNextCheckPoint(true);
@@ -1059,11 +1060,11 @@ bool C_dog::IsBlocked(uint to)
 {
     if (!node)
         return false;
-    uint from = node - act_mission->web_path->nodes;
+    uint from = node - act_mission->GetWebPath()->nodes;
     for (uint i = 0; i < blocked_cons.size(); i++)
     {
         blocked_con &bc = blocked_cons[i];
-        if (bc.time > act_mission->game->game_time)
+        if (bc.time > act_mission->GetGame()->GetGameTime())
         {
             if (bc.node == to && bc.blocked_node == from || bc.node == from && bc.blocked_node == to)
                 return true;
@@ -1072,12 +1073,12 @@ bool C_dog::IsBlocked(uint to)
     return false;
 }
 
-// Puts the dog on the ground under it every 200 ms (PS2 name): from a metre above, a line 2.5 metres down, the dogs' own
+// Puts the dog on the ground under it every 200 ms (PS2 name): a line from a metre above 2.5 metres down, the dog's own
 // collisions left out. A dead dog stays where it lies.
 // FUNCTION: GAME 0x437cc0
 void C_dog::ground(uint time)
 {
-    if (state == DOG_STATE_15)
+    if (state == DOG_STATE_DEATH)
         return;
     if (!ground_timer.Tick(time))
         return;
@@ -1085,7 +1086,7 @@ void C_dog::ground(uint time)
     gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
     S_vector hit;
     int coll = gifCollision.TestLineV(pos + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.5f, 0.0f), &hit,
-        &ground_normal, COLF_ALL & ~(DYNCOLLF_UNKNOWN_200000 | DYNCOLLF_LOWER), 0);
+        &ground_normal, COLF_ALL & ~(DYNCOLLF_TRACK | DYNCOLLF_LOWER), 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     gifCollision.step_actor = NULL;
     if (coll)
@@ -1102,9 +1103,9 @@ uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message
     if (p && *p)
     {
         C_dog *dog = (C_dog *)*p;
-        if (dog->type == ACTOR_DOG)
+        if (dog->GetType() == ACTOR_DOG)
         {
-            S_vector d = act_mission->scene->GetActiveCamera()->GetWorldPos() - dog->frame->GetWorldPos();
+            S_vector d = act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - dog->frame->GetWorldPos();
             if (d.x * d.x + d.y * d.y + d.z * d.z < 350.0f)
             {
                 switch (param1)
@@ -1115,11 +1116,12 @@ uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message
                 case DOG_NOTE_STEP_5:
                 {
                     I3D_sound *sound;
-                    if ((dog->act_flags == 0 || dog->act_flags == 1) && act_mission->options.game_effects > 0)
+                    if ((dog->act_flags == 0 || dog->act_flags == ACTF_CUTSCENE_PLAYED) &&
+                        act_mission->GetOptions().game_effects > OPTION_LOW)
                         sound = dog->GetSound(0);
                     else
                         sound = NULL;
-                    if (act_mission->options.game_effects > 1 && dog->unknown_89)
+                    if (act_mission->GetOptions().game_effects > OPTION_MEDIUM && dog->bloody_paws)
                         dog->BloodStep(param1);
                     if (sound && !sound->IsPlaying(false))
                         sound->SetOn(true, true);
@@ -1172,7 +1174,7 @@ void C_dog::BloodStep(uint note)
     }
     track_steps--;
     if (!track_steps)
-        unknown_89 = false;
+        bloody_paws = false;
     I3D_frame *foot = frame->FindChildFrame(foot_name, ENUMF_ALL);
     if (!foot)
         return;
@@ -1272,10 +1274,10 @@ void C_dog::ReturnFromAttackAI()
     if (anim_machine.ext_on)
         anim_machine.DelExtendedAnim(4.0f);
     enemy = NULL;
-    int near_node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, 0xffff);
+    int near_node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEB_NODES_ANY);
     if (near_node != -1)
         node = &act_mission->GetWebPath()->nodes[near_node];
-    ChooseAction(DOG_STATE_4, 4);
+    ChooseAction(DOG_STATE_RANDOM, 4);
 }
 
 // Open: the copy of the player's position for the second UpdatePath is scheduled otherwise (loads together)
@@ -1283,10 +1285,10 @@ void C_dog::ReturnFromAttackAI()
 bool C_dog::TestEnemy()
 {
     enemy_timer.Reset(2000);
-    C_human *player = act_mission->game->player;
+    C_human *player = act_mission->GetGame()->GetPlayer();
     if (player && !player->car && !player->dead)
     {
-        S_vector from = pos + dir * 0.5f + S_vector(0.0f, 1.0f, 0.0f) * 0.55f;
+        S_vector from = pos + dir * .5f + S_vector(0.0f, 1.0f, 0.0f) * .55f;
         S_vector to = player->GetPos();
         S_vector d = from - to + S_vector(0.0f, 1.5f, 0.0f);
         if (d.Magnitude() < 5.0f)
@@ -1296,7 +1298,7 @@ bool C_dog::TestEnemy()
             {
                 if (anim_machine.ext_on)
                     anim_machine.DelExtendedAnim(4.0f);
-                ChooseAction(DOG_STATE_6, 0);
+                ChooseAction(DOG_STATE_CHASE, 0);
                 return true;
             }
         }
@@ -1310,7 +1312,7 @@ bool C_dog::TestEnemy()
             {
                 if (enemy)
                 {
-                    ChooseAction(DOG_STATE_10, 0);
+                    ChooseAction(DOG_STATE_SEARCH, 0);
                     return true;
                 }
             }
@@ -1319,7 +1321,7 @@ bool C_dog::TestEnemy()
                 enemy = player;
                 if (UpdatePath(player->GetPos()))
                 {
-                    ChooseAction(DOG_STATE_6, 0);
+                    ChooseAction(DOG_STATE_CHASE, 0);
                     return true;
                 }
             }
@@ -1338,7 +1340,7 @@ bool C_dog::UnblockPath()
     delete path;
     path = NULL;
     AIManager.wayfind.SetBlockedCons(&blocked_cons);
-    AIManager.wayfind.FindWaySHORTEST(pos, goal, 3, true);
+    AIManager.wayfind.FindWaySHORTEST(pos, goal, WEBF_PEDESTRIAN | WEBF_WALK_AREA, true);
     path = AIManager.wayfind.GetOptimalPath();
     if (path)
     {
@@ -1365,7 +1367,7 @@ bool C_dog::UpdatePath(const S_vector &new_goal)
 {
     goal = new_goal;
     AIManager.wayfind.SetBlockedCons(&blocked_cons);
-    AIManager.wayfind.FindWaySHORTEST(pos, goal, 3, true);
+    AIManager.wayfind.FindWaySHORTEST(pos, goal, WEBF_PEDESTRIAN | WEBF_WALK_AREA, true);
     if (path)
     {
         path->Destroy();
@@ -1410,12 +1412,12 @@ bool C_dog::SaveGameSave(void **buf)
     s->state = state;
     s->anim_once = anim_once;
     s->anim_use_track = anim_use_track;
-    s->unknown_e7 = unknown_e7;
+    s->ext_anim_started = ext_anim_started;
     uint time, length;
     anim_machine.GetActiveAnimTime(time, length);
     s->anim_time = (float)time / length;
     if (s->anim_time > 1.0f)
-        s->anim_time = 0.999f;
+        s->anim_time = .999f;
     s->enemy_period = enemy_timer.period;
     s->enemy_time = enemy_timer.time;
     s->ground_time = ground_timer.time;
@@ -1423,14 +1425,14 @@ bool C_dog::SaveGameSave(void **buf)
     s->blood_time = blood_timer.time;
     s->blood_drops = blood_drops;
     if (node)
-        s->node = node - act_mission->web_path->nodes;
+        s->node = node - act_mission->GetWebPath()->nodes;
     else
         s->node = -1;
     if (last_node)
-        s->last_node = last_node - act_mission->web_path->nodes;
+        s->last_node = last_node - act_mission->GetWebPath()->nodes;
     else
         s->last_node = -1;
-    s->unknown_30f = unknown_30f;
+    s->looks_for_enemy = looks_for_enemy;
     return true;
 }
 
@@ -1451,10 +1453,10 @@ bool C_dog::SaveGameLoad(void **buf)
     state = (E_state)s->state;
     anim_once = s->anim_once;
     anim_use_track = s->anim_use_track;
-    unknown_e7 = s->unknown_e7;
+    ext_anim_started = s->ext_anim_started;
     anim = 0;
-    if (s->node < act_mission->web_path->num_nodes)
-        node = &act_mission->web_path->nodes[s->node];
+    if (s->node < act_mission->GetWebPath()->num_nodes)
+        node = &act_mission->GetWebPath()->nodes[s->node];
     else
         node = NULL;
     if (s->last_node < act_mission->web_path->num_nodes)
@@ -1469,8 +1471,8 @@ bool C_dog::SaveGameLoad(void **buf)
     blood_timer.Reset(2000);
     blood_timer.Tick(s->blood_time);
     blood_drops = s->blood_drops;
-    unknown_30f = s->unknown_30f;
-    if (state == DOG_STATE_15)
+    looks_for_enemy = s->looks_for_enemy;
+    if (state == DOG_STATE_DEATH)
     {
         I3D_animation_set *set = NULL;
         anim_cache.Create("Ddeath.I3D", &set, NULL, NULL);
@@ -1495,8 +1497,8 @@ bool C_dog::SaveGameLoad(void **buf)
     }
     else
         SetAnim(s->anim_time);
-    if (state == DOG_STATE_6 || state == DOG_STATE_7)
-        enemy = act_mission->game->player;
+    if (state == DOG_STATE_CHASE || state == DOG_STATE_BITE)
+        enemy = act_mission->game->GetPlayer();
     UpdatePath(goal);
     Update(2);
     return true;
@@ -1511,17 +1513,14 @@ bool C_dog::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, cons
         return false;
     energy -= 100.0f;
     if (energy > 0.0f)
-        ChooseAction(DOG_STATE_14, 0);
+        ChooseAction(DOG_STATE_HIT, 0);
     else
-        ChooseAction(DOG_STATE_15, 0);
+        ChooseAction(DOG_STATE_DEATH, 0);
     SetAnim(0.0f);
-    if (sounds[3])
+    if (sounds[3] && !sounds[3]->IsPlaying(false))
     {
-        if (!sounds[3]->IsPlaying(false))
-        {
-            if (sounds[3])
-                sounds[3]->SetOn(true, true);
-        }
+        if (sounds[3])      // tested again: the original's bytes have the second test
+            sounds[3]->SetOn(true, true);
     }
     return true;
 }
@@ -1536,7 +1535,7 @@ void C_dog::cbCollTester(tDynamicCollObject *obj)
     }
     else
     {
-        unknown_89 = true;
+        bloody_paws = true;
         track_steps_max = track_steps;
     }
 }

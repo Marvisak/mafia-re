@@ -6,11 +6,12 @@
 // 1, 3, 5, 7), which is the source's under a jump table.
 //
 // Open:
-// - Tick: registers the head leaves live across the switch (the suspect in ecx, his car in eax) that the cases reuse
-//   and ours reload; the head's dead store to member_walks, which the original keeps; std::copy in the members'
-//   erase, which the original calls out of line; the sums of squares the original adds x, z, y in cases 0 and 2;
-//   the frame.
+// - Tick: the registers the head leaves live across the switch (the suspect in ecx, his car in eax), which the cases
+//   reuse and ours reload; the head's store to member_walks, which the original has too; std::copy in the members'
+//   erase, which the original calls out of line; the order of the sums of squares in the kill and fine cases; the
+//   frame.
 // - PanoveKokotPremistujePrdel: a frame 4 bytes smaller than the original's, and its zero register.
+// The sums of squares are written out where Square() compiles other code.
 
 #include "ai/jp_ai_prislusnici.h"
 
@@ -29,27 +30,30 @@
 #include "vehicles/C_railway.h"
 #include "vehicles/C_trf_c.h"
 
+// KolikatejSemSefe's place of an actor that is no officer of the action (the name is ours)
+#define POLICE_NOT_MEMBER 666
+
 // FUNCTION: GAME 0x538c80
-void ai_police_action::HosiKoncime(C_actor *actor, bool b)
+void ai_police_action::HosiKoncime(C_actor *actor, bool except_actor)
 {
     uint i;
     if (car) {
         car->siren = false;
-        C_actor::DelFrameForPossibleColl(car->frame);
+        C_actor::DelFrameForPossibleColl(car->GetFrame());
         C_sledovacka::EnableChangeTables(true);
         act_mission->GetGame()->GetSledovacka()->RemoveCar(car);
         substate = state;
-        state = 7;
+        state = POLICEACT_ENDED;
         for (i = 0; i < members.size(); i++) {
             C_entity *entity = (C_entity *)members[i];
-            if (!b || actor != entity)
+            if (!except_actor || actor != entity)
                 entity->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
         }
         act_mission->GetGame()->GetShvestky()->ZalozSpisATahniDoRiti_Haleluja(suspect, suspect_car, on_foot);
     } else {
         for (i = 0; i < members.size(); i++) {
             C_entity *entity = (C_entity *)members[i];
-            if (!b || actor != entity)
+            if (!except_actor || actor != entity)
                 entity->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
         }
         members.clear();
@@ -76,29 +80,31 @@ void ai_police_action::Tick(uint time)
     int i;
     uint hunt_flags;
     uint hunt_time;
-    uint game_time = act_mission->game->game_time;
-    if (!human->alive)
-        goto finish;
-    if (flags & POLICEACT_F_2) {
-        flags &= ~POLICEACT_F_2;
+    uint game_time = act_mission->GetGame()->GetGameTime();
+    if (!human->GetAlive()) {
+        HosiKoncime(NULL, false);
+        return;
+    }
+    if (flags & POLICEACT_F_RESTART) {
+        flags &= ~POLICEACT_F_RESTART;
         TakZnovuDoToho();
     }
-    if (game_time > unknown_54) {
-        flags = (flags & ~(POLICEACT_F_8 | POLICEACT_F_10)) | POLICEACT_F_20 | POLICEACT_F_40;
-        unknown_54 = game_time + 3000;
+    if (game_time > seat_reset_time) {
+        flags = (flags & ~(POLICEACT_F_ODD_SEAT_DOWN | POLICEACT_F_EVEN_SEAT_UP)) | POLICEACT_F_CHECK_ODD_SEAT | POLICEACT_F_CHECK_EVEN_SEAT;
+        seat_reset_time = game_time + 3000;
     }
     flags &= ~POLICEACT_F_KICKING;
     for (i = members.size() - 1; i >= 0; i--) {
         C_entity *member = (C_entity *)members[i];
         if (member->action_manager.hasAction(AIACTION_KICKDRIVER, NULL, false))
             flags |= POLICEACT_F_KICKING;
-        if (!member->alive) {
+        if (!member->GetAlive()) {
             members.erase(&members[i]);
-            if (member->killer == suspect && !member->car)
+            if (member->killer == suspect && !member->GetCar())
                 AIManager.police.PlukovnikuRadsiHoSejmemNebudemSeSrat(suspect);
             if (members.empty()) {
                 if (car) {
-                    C_actor::DelFrameForPossibleColl(car->frame);
+                    C_actor::DelFrameForPossibleColl(car->GetFrame());
                     C_sledovacka::EnableChangeTables(true);
                     act_mission->GetGame()->GetSledovacka()->RemoveCar(car);
                     car->siren = false;
@@ -111,15 +117,15 @@ void ai_police_action::Tick(uint time)
     if (car) {
         int outside = members.size();
         int owner_in = 0;
-        int member_walks = 0;
+        int member_walks = 0;           // never read, as the original's
         for (i = members.size() - 1; i >= 0; i--) {
             C_entity *member = (C_entity *)members[i];
-            if (member->ai_substate == 8 && member->car == car) {
+            if (member->ai_substate == ENTITY_SUB_POLICE_RIDE && member->GetCar() == car) {
                 outside--;
                 if (member == car->GetOwner(0))
                     owner_in = 1;
             }
-            if (member->ai_substate == 0) {
+            if (member->ai_substate == ENTITY_SUB_POLICE_IDLE) {
                 outside--;
                 if (member == car->GetOwner(0))
                     owner_in = 1;
@@ -130,7 +136,7 @@ void ai_police_action::Tick(uint time)
         if (outside == 0 && owner_in) {
             C_sledovacka::EnableChangeTables(true);
             act_mission->GetGame()->GetSledovacka()->RemoveCar(car);
-            C_actor::DelFrameForPossibleColl(car->frame);
+            C_actor::DelFrameForPossibleColl(car->GetFrame());
             if (C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu(car))
                 return;
             if (car->speed < 1.0f) {
@@ -139,47 +145,48 @@ void ai_police_action::Tick(uint time)
             }
             return;
         }
-        if (car->IsCarUsable(2))
+        if (car->IsCarUsable(CARUSABLE_WHEELS))
             unusable_time = 0;
         else
             unusable_time += time;
-        if (!car->IsCarUsable(1))
+        if (!car->IsCarUsable(CARUSABLE_ORDER))
             unusable_time = 20000;
         if (unusable_time > 10000) {
             act_mission->GetGame()->GetSledovacka()->RemoveCar(car);
             car->siren = false;
             if (car->speed < 0.5f)
-                EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
+                EventVsem(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
             bool empty_car = true;
             for (i = members.size() - 1; i >= 0; i--) {
-                if (((C_entity *)members[i])->car == car)
+                if (((C_entity *)members[i])->GetCar() == car)
                     empty_car = false;
             }
             if (empty_car) {
                 car = NULL;
                 switch (state) {
-                case 0:
-                    state = 1;
-                    substate = 1;
+                case POLICEACT_KILL_CAR:
+                    state = POLICEACT_KILL_FOOT;
+                    substate = POLICEACT_SUB_FOOT;
                     break;
-                case 2:
-                    state = 3;
-                    substate = 1;
+                case POLICEACT_FINE_CAR:
+                    state = POLICEACT_FINE_FOOT;
+                    substate = POLICEACT_SUB_FOOT;
                     break;
-                case 4:
-                    state = 5;
-                    substate = 1;
+                case POLICEACT_ARREST_CAR:
+                    state = POLICEACT_ARREST_FOOT;
+                    substate = POLICEACT_SUB_FOOT;
                     break;
-                case 7:
-                    goto finish;
+                case POLICEACT_ENDED:
+                    HosiKoncime(NULL, false);
+                    return;
                 }
             }
         }
     }
-    if (car && state != 7) {
+    if (car && state != POLICEACT_ENDED) {
         vole = act_mission->GetGame()->GetSledovacka()->GetVoleMode(car);
-        if (suspect_car != human->car) {
-            if (substate == 0) {
+        if (suspect_car != human->GetCar()) {
+            if (substate == POLICEACT_SUB_CAR) {
                 if (last_pos_time > 0) {
                     switch (vole) {
                     case 1:
@@ -194,7 +201,6 @@ void ai_police_action::Tick(uint time)
                     C_sledovacka::EnableChangeTables(true);
                     act_mission->GetGame()->GetSledovacka()->RemoveCar(car);
                     car->siren = false;
-finish:
                     HosiKoncime(NULL, false);
                     return;
                 }
@@ -203,16 +209,16 @@ finish:
             if (vole > 1 && vole <= 4) {
                 hunt_time = 15;
                 switch (state) {
-                case 0:
-                    hunt_flags = SLEDF_UNKNOWN_400;
+                case POLICEACT_KILL_CAR:
+                    hunt_flags = SLEDF_BOKOVKA;
                     hunt_time = 60;
                     break;
-                case 2:
-                    hunt_flags = SLEDF_UNKNOWN_800;
+                case POLICEACT_FINE_CAR:
+                    hunt_flags = SLEDF_ZPET_NI_KROK;
                     hunt_time = 15;
                     break;
-                case 4:
-                    hunt_flags = SLEDF_UNKNOWN_200;
+                case POLICEACT_ARREST_CAR:
+                    hunt_flags = SLEDF_ROBERTEK;
                     hunt_time = 30;
                     break;
                 }
@@ -223,21 +229,21 @@ finish:
                 act_mission->GetGame()->GetSledovacka()->AddCarHunt(car, suspect, hunt_flags, hunt_time, no_pos,
                     AIManager.police.speed_factor);
             }
-        } else if (substate != 1) {
+        } else if (substate != POLICEACT_SUB_FOOT) {
             int j = 0;
-            while (j < members.size() && ((C_entity *)members[j])->car == car)
+            while (j < members.size() && ((C_entity *)members[j])->GetCar() == car)
                 j++;
             hunt_time = 15;
             switch (state) {
-            case 0:
-                hunt_flags = SLEDF_UNKNOWN_400;
+            case POLICEACT_KILL_CAR:
+                hunt_flags = SLEDF_BOKOVKA;
                 hunt_time = 40;
                 break;
-            case 2:
-                hunt_flags = SLEDF_UNKNOWN_800;
+            case POLICEACT_FINE_CAR:
+                hunt_flags = SLEDF_ZPET_NI_KROK;
                 break;
-            case 4:
-                hunt_flags = SLEDF_UNKNOWN_200;
+            case POLICEACT_ARREST_CAR:
+                hunt_flags = SLEDF_ROBERTEK;
                 hunt_time = 23;
                 break;
             }
@@ -247,21 +253,21 @@ finish:
             S_vector no_pos(0.0f, 0.0f, 0.0f);
             act_mission->GetGame()->GetSledovacka()->AddCarHunt(car, suspect, hunt_flags, hunt_time, no_pos,
                 AIManager.police.speed_factor);
-            C_actor::DelFrameForPossibleColl(car->frame);
+            C_actor::DelFrameForPossibleColl(car->GetFrame());
         }
     }
     PanoveCekamVasNaWCSesynchronizujemSiCas(time);
     bool must_enter = true;
-    if (suspect->car == suspect_car)
+    if (suspect->GetCar() == suspect_car)
         must_enter = false;
-    if (!suspect->car && on_foot)
+    if (!suspect->GetCar() && on_foot)
         must_enter = false;
     switch (state) {
-    case 0:
-        // The action still has its car (substate 0): it ends if the car is too far from the human (by seen_time and
-        // last_seen, in ms); with the car given up the officers are told to leave it (NOCAR) when they are far, and the
-        // human is reported while they are near
-        if (substate == 0) {
+    case POLICEACT_KILL_CAR:
+        // The action still has its car: it ends if the car is too far from the human (by seen_time and last_seen, in
+        // ms); with the car given up the officers are told to leave it (NOCAR) when they are far, and the human is
+        // reported while they are near
+        if (substate == POLICEACT_SUB_CAR) {
             if (seen_time > 40000) {
                 if (!act_mission->GetGame()->GetShvestky()->ChceHoOpichatKazdyPoldaNaOkresku(suspect))
                     act_mission->GetGame()->GetShvestky()->NabonzovalJsemHo(suspect);
@@ -271,11 +277,11 @@ finish:
                 S_vector car_pos = car->GetFrame()->GetWorldPos();
                 S_vector d = car_pos - human_pos;
                 float dist2 = d.x * d.x + d.y * d.y + d.z * d.z;
-                if (dist2 > 22500.0f) {
+                if (dist2 > 150.0f * 150.0f) {
                     HosiKoncime(NULL, false);
                     return;
                 }
-                if (dist2 > 400.0f || must_enter) {
+                if (dist2 > 20.0f * 20.0f || must_enter) {
                     if (!act_mission->GetGame()->GetShvestky()->ChceHoOpichatKazdyPoldaNaOkresku(suspect))
                         act_mission->GetGame()->GetShvestky()->NabonzovalJsemHo(suspect);
                     HosiKoncime(NULL, false);
@@ -290,11 +296,11 @@ finish:
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
-                    if (officer->ai_substate == 7) {
+                    if (officer->ai_substate == ENTITY_SUB_POLICE_ACTION) {
                         S_vector officer_pos = officer->GetFrame()->GetWorldPos();
                         S_vector d = officer_pos - human_pos;
                         float dist2 = d.x * d.x + d.y * d.y + d.z * d.z;
-                        if (dist2 > 400.0f || must_enter) {
+                        if (dist2 > 20.0f * 20.0f || must_enter) {
                             std::vector<C_game::S_Telephone> &phones = act_mission->GetGame()->GetTelephones();
                             for (uint j = 0; j < phones.size(); j++) {
                                 S_vector delta;
@@ -302,7 +308,7 @@ finish:
                                     delta = phones[j].frame->GetWorldPos() - officer_pos;
                                 else
                                     delta = phones[j].cache_model->pos - officer_pos;
-                                if (delta.Square() < 1600.0f) {
+                                if (delta.Square() < 40.0f * 40.0f) {
                                     next_call_time += 10000;
                                     officer->Event(NULL, ENTITY_EVENT_POLICE_CALL, &j);
                                     break;
@@ -318,7 +324,7 @@ finish:
                     C_entity *officer = (C_entity *)members[i];
                     S_vector officer_pos = officer->GetFrame()->GetWorldPos();
                     float dist2 = (officer_pos - human_pos).Square();
-                    if (dist2 > 400.0f || must_enter)
+                    if (dist2 > 20.0f * 20.0f || must_enter)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
                 }
             }
@@ -328,19 +334,19 @@ finish:
                     C_entity *officer = (C_entity *)members[i];
                     S_vector officer_pos = officer->GetFrame()->GetWorldPos();
                     float dist2 = (officer_pos - human_pos).Square();
-                    if (dist2 > 40000.0f)
+                    if (dist2 > 200.0f * 200.0f)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
                 }
             }
         }
         break;
-    case 2:
-        // State 2, as 0 but the human in a car that drives fast is reported to the colonel
+    case POLICEACT_FINE_CAR:
+        // As the kill, but the human in a car that drives fast is reported to the colonel
         // (PlukovnikuRadsiHoZatknemNebudemSeSrat), and the action ends when the car is far
-        if (substate == 0) {
+        if (substate == POLICEACT_SUB_CAR) {
             if (seen_time > 15000 && suspect->GetCar()) {
                 C_car *human_car = suspect->GetCar();
-                switch (human_car->type) {
+                switch (human_car->GetType()) {
                 case ACTOR_CAR:
                     if (human_car->speed > 5.0f)
                         AIManager.police.PlukovnikuRadsiHoZatknemNebudemSeSrat(suspect);
@@ -355,7 +361,7 @@ finish:
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 S_vector car_pos = car->GetFrame()->GetWorldPos();
                 float dist2 = (car_pos - human_pos).Square();
-                if (dist2 > 22500.0f) {
+                if (dist2 > 150.0f * 150.0f) {
                     HosiKoncime(NULL, false);
                     return;
                 }
@@ -368,7 +374,7 @@ finish:
                     C_entity *officer = (C_entity *)members[i];
                     S_vector officer_pos = officer->GetFrame()->GetWorldPos();
                     float dist2 = (officer_pos - human_pos).Square();
-                    if (dist2 > 400.0f || must_enter)
+                    if (dist2 > 20.0f * 20.0f || must_enter)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
                 }
             }
@@ -378,27 +384,27 @@ finish:
                     C_entity *officer = (C_entity *)members[i];
                     S_vector officer_pos = officer->GetFrame()->GetWorldPos();
                     float dist2 = (officer_pos - human_pos).Square();
-                    if (dist2 > 40000.0f)
+                    if (dist2 > 200.0f * 200.0f)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
                 }
             }
         }
         break;
-    case 4:
-        if (substate == 0) {
+    case POLICEACT_ARREST_CAR:
+        if (substate == POLICEACT_SUB_CAR) {
             if (seen_time > 40000 &&
                 !act_mission->GetGame()->GetShvestky()->ChceHoOpichatKazdyPoldaNaOkresku(suspect))
                 act_mission->GetGame()->GetShvestky()->NabonzovalJsemHo(suspect);
             if (game_time - last_seen > 30000) {
-                S_vector human_pos = suspect->frame->GetWorldPos();
-                S_vector car_pos = car->frame->GetWorldPos();
+                S_vector human_pos = suspect->GetFrame()->GetWorldPos();
+                S_vector car_pos = car->GetFrame()->GetWorldPos();
                 S_vector d = car_pos - human_pos;
                 float dist = d.y * d.y + d.z * d.z + d.x * d.x;
-                if (dist > 22500.0f) {
+                if (dist > 150.0f * 150.0f) {
                     HosiKoncime(NULL, false);
                     return;
                 }
-                if (dist > 400.0f || must_enter) {
+                if (dist > 20.0f * 20.0f || must_enter) {
                     if (!act_mission->GetGame()->GetShvestky()->ChceHoOpichatKazdyPoldaNaOkresku(suspect))
                         act_mission->GetGame()->GetShvestky()->NabonzovalJsemHo(suspect);
                     HosiKoncime(NULL, false);
@@ -410,21 +416,21 @@ finish:
             if (!act_mission->GetGame()->GetShvestky()->ChceHoOpichatKazdyPoldaNaOkresku(suspect) &&
                 elapsed > 10000 && next_call_time < game_time) {
                 next_call_time = game_time + 3000;
-                S_vector human_pos = suspect->frame->GetWorldPos();
+                S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
-                    if (member->ai_substate == 7) {
-                        S_vector member_pos = member->frame->GetWorldPos();
+                    if (member->ai_substate == ENTITY_SUB_POLICE_ACTION) {
+                        S_vector member_pos = member->GetFrame()->GetWorldPos();
                         S_vector d = member_pos - human_pos;
-                        if (d.y * d.y + d.z * d.z + d.x * d.x > 400.0f || must_enter) {
-                            std::vector<C_game::S_Telephone> &phones = act_mission->game->GetTelephones();
+                        if (d.y * d.y + d.z * d.z + d.x * d.x > 20.0f * 20.0f || must_enter) {
+                            std::vector<C_game::S_Telephone> &phones = act_mission->GetGame()->GetTelephones();
                             for (uint phone = 0; phone < phones.size(); phone++) {
                                 S_vector diff;
                                 if (phones[phone].frame)
                                     diff = phones[phone].frame->GetWorldPos() - member_pos;
                                 else
                                     diff = phones[phone].cache_model->pos - member_pos;
-                                if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x < 1600.0f) {
+                                if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x < 40.0f * 40.0f) {
                                     next_call_time += 10000;
                                     member->Event(NULL, ENTITY_EVENT_POLICE_CALL, &phone);
                                     break;
@@ -435,28 +441,28 @@ finish:
                 }
             }
             if (elapsed > 5000) {
-                S_vector human_pos = suspect->frame->GetWorldPos();
+                S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
-                    S_vector member_pos = member->frame->GetWorldPos();
+                    S_vector member_pos = member->GetFrame()->GetWorldPos();
                     S_vector d = member_pos - human_pos;
-                    if (d.y * d.y + d.z * d.z + d.x * d.x > 40000.0f)
+                    if (d.y * d.y + d.z * d.z + d.x * d.x > 200.0f * 200.0f)
                         member->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
                 }
             }
             if (elapsed > 30000) {
-                S_vector human_pos = suspect->frame->GetWorldPos();
+                S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
-                    S_vector member_pos = member->frame->GetWorldPos();
+                    S_vector member_pos = member->GetFrame()->GetWorldPos();
                     S_vector d = member_pos - human_pos;
-                    if (d.y * d.y + d.z * d.z + d.x * d.x > 400.0f || must_enter)
+                    if (d.y * d.y + d.z * d.z + d.x * d.x > 20.0f * 20.0f || must_enter)
                         member->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
                 }
             }
         }
         break;
-    case 1:
+    case POLICEACT_KILL_FOOT:
         // After 30 s the district hears of the human, after 40 s the officers more than 20 m from him (or
         // all of them with must_enter) leave, after 5 s those 200 m away, and after 10 s an officer 20 m away calls the
         // police from a telephone within 40 m of him
@@ -472,7 +478,7 @@ finish:
                     C_actor *member = members[i];
                     S_vector member_pos = member->GetFrame()->GetWorldPos();
                     S_vector diff = member_pos - human_pos;
-                    if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x > 400.0f || must_enter)
+                    if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x > 20.0f * 20.0f || must_enter)
                         ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_LEAVE, NULL);
                 }
             }
@@ -482,7 +488,7 @@ finish:
                     C_actor *member = members[i];
                     S_vector member_pos = member->GetFrame()->GetWorldPos();
                     S_vector diff = member_pos - human_pos;
-                    if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x > 40000.0f)
+                    if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x > 200.0f * 200.0f)
                         ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_LEAVE, NULL);
                 }
             }
@@ -494,7 +500,7 @@ finish:
                     C_actor *member = members[i];
                     S_vector member_pos = member->GetFrame()->GetWorldPos();
                     S_vector to_human = member_pos - human_pos;
-                    if (to_human.y * to_human.y + to_human.z * to_human.z + to_human.x * to_human.x > 400.0f) {
+                    if (to_human.y * to_human.y + to_human.z * to_human.z + to_human.x * to_human.x > 20.0f * 20.0f) {
                         std::vector<C_game::S_Telephone> &phones = act_mission->GetGame()->GetTelephones();
                         for (uint phone = 0; phone < phones.size(); phone++) {
                             S_vector diff;
@@ -502,7 +508,7 @@ finish:
                                 diff = phones[phone].frame->GetWorldPos() - member_pos;
                             else
                                 diff = phones[phone].cache_model->pos - member_pos;
-                            if (diff.Square() < 1600.0f) {
+                            if (diff.Square() < 40.0f * 40.0f) {
                                 next_call_time += 10000;
                                 ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_CALL, &phone);
                                 break;
@@ -513,33 +519,33 @@ finish:
             }
         }
         break;
-    case 3:
+    case POLICEACT_FINE_FOOT:
         {
             uint elapsed = game_time - last_seen;
             if (elapsed > 15000) {
-                S_vector human_pos = suspect->frame->GetWorldPos();
+                S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
-                    S_vector member_pos = member->frame->GetWorldPos();
+                    S_vector member_pos = member->GetFrame()->GetWorldPos();
                     S_vector d = member_pos - human_pos;
-                    if (d.y * d.y + d.z * d.z + d.x * d.x > 400.0f || must_enter)
+                    if (d.y * d.y + d.z * d.z + d.x * d.x > 20.0f * 20.0f || must_enter)
                         member->Event(NULL, ENTITY_EVENT_POLICE_LEAVE, NULL);
                 }
             }
             if (elapsed > 5000) {
-                S_vector human_pos = suspect->frame->GetWorldPos();
+                S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
-                    S_vector member_pos = member->frame->GetWorldPos();
+                    S_vector member_pos = member->GetFrame()->GetWorldPos();
                     S_vector d = member_pos - human_pos;
-                    if (d.y * d.y + d.z * d.z + d.x * d.x > 40000.0f)
+                    if (d.y * d.y + d.z * d.z + d.x * d.x > 200.0f * 200.0f)
                         member->Event(NULL, ENTITY_EVENT_POLICE_LEAVE, NULL);
                 }
             }
         }
         break;
-    case 5:
-        // The same, with the call made only by an officer in the sub-state 7 (looking around)
+    case POLICEACT_ARREST_FOOT:
+        // The same, with the call made only by an officer in ENTITY_SUB_POLICE_ACTION (looking around)
         {
             uint elapsed = game_time - last_seen;
             if (!act_mission->GetGame()->GetShvestky()->ChceHoOpichatKazdyPoldaNaOkresku(human) && elapsed > 10000 &&
@@ -548,10 +554,10 @@ finish:
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_actor *member = members[i];
-                    if (((C_entity *)member)->ai_substate == 7) {
+                    if (((C_entity *)member)->ai_substate == ENTITY_SUB_POLICE_ACTION) {
                         S_vector member_pos = member->GetFrame()->GetWorldPos();
                         S_vector to_human = member_pos - human_pos;
-                        if (to_human.y * to_human.y + to_human.z * to_human.z + to_human.x * to_human.x > 400.0f) {
+                        if (to_human.y * to_human.y + to_human.z * to_human.z + to_human.x * to_human.x > 20.0f * 20.0f) {
                             std::vector<C_game::S_Telephone> &phones = act_mission->GetGame()->GetTelephones();
                             for (uint phone = 0; phone < phones.size(); phone++) {
                                 S_vector diff;
@@ -559,7 +565,7 @@ finish:
                                     diff = phones[phone].frame->GetWorldPos() - member_pos;
                                 else
                                     diff = phones[phone].cache_model->pos - member_pos;
-                                if (diff.Square() < 1600.0f) {
+                                if (diff.Square() < 40.0f * 40.0f) {
                                     next_call_time += 10000;
                                     ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_CALL, &phone);
                                     break;
@@ -575,7 +581,7 @@ finish:
                     C_actor *member = members[i];
                     S_vector member_pos = member->GetFrame()->GetWorldPos();
                     S_vector diff = member_pos - human_pos;
-                    if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x > 400.0f || must_enter)
+                    if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x > 20.0f * 20.0f || must_enter)
                         ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_LEAVE, NULL);
                 }
             }
@@ -585,88 +591,87 @@ finish:
                     C_actor *member = members[i];
                     S_vector member_pos = member->GetFrame()->GetWorldPos();
                     S_vector diff = member_pos - human_pos;
-                    if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x > 40000.0f)
+                    if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x > 200.0f * 200.0f)
                         ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_LEAVE, NULL);
                 }
             }
         }
         break;
-    case 7:
+    case POLICEACT_ENDED:
         {
-            S_vector cam_pos = act_mission->scene->GetActiveCamera()->GetWorldPos();
+            S_vector cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
             for (uint i = 0; i < members.size(); i++) {
                 C_actor *member = members[i];
-                S_vector d = member->frame->GetWorldPos() - cam_pos;
-                if (d.y * d.y + d.z * d.z + d.x * d.x > 40000.0f)
+                S_vector d = member->GetFrame()->GetWorldPos() - cam_pos;
+                if (d.y * d.y + d.z * d.z + d.x * d.x > 200.0f * 200.0f)
                     ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_LEAVE, NULL);
             }
         }
         break;
-        break;
     }
     switch (state) {
-    case 0:
-        if (unknown_38 < act_mission->GetGame()->GetGameTime())
+    case POLICEACT_KILL_CAR:
+        if (block_way_time < act_mission->GetGame()->GetGameTime())
             act_mission->GetGame()->GetShvestky()->SerSeMuDoCesty(human);
         // fall through
-    case 2:
-    case 4:
+    case POLICEACT_FINE_CAR:
+    case POLICEACT_ARREST_CAR:
         switch (substate) {
-        case 1:
+        case POLICEACT_SUB_FOOT:
         {
-            S_vector car_pos = car->frame->GetWorldPos();
-            S_vector human_pos = human->frame->GetWorldPos();
+            S_vector car_pos = car->GetFrame()->GetWorldPos();
+            S_vector human_pos = human->GetFrame()->GetWorldPos();
             S_vector car_d = human_pos - car_pos;
-            float dist = car_d.y * car_d.y + car_d.z * car_d.z + car_d.x * car_d.x;
+            float dist = car_d.Square();
             float speed;
-            if (human->car) {
-                switch (human->car->type) {
+            if (human->GetCar()) {
+                switch (human->GetCar()->GetType()) {
                 case ACTOR_CAR:
-                    speed = human->car->speed;
+                    speed = human->GetCar()->speed;
                     break;
                 case ACTOR_RAILWAY:
-                    speed = ((C_railway *)human->car)->drive_speed;
+                    speed = ((C_railway *)human->GetCar())->drive_speed;
                     break;
                 default:
                 {
                     S_vector velocity;
-                    human->car->GetActorSpeed(velocity);
+                    human->GetCar()->GetActorSpeed(velocity);
                     speed = velocity.Magnitude();
                 }
                 }
             }
-            if ((human->car && speed > 1.4f) || dist > 6400.0f) {
+            if ((human->GetCar() && speed > 1.4f) || dist > 80.0f * 80.0f) {
                 int outside = 0;
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
                     if (member->type == ACTOR_ENTITY) {
-                        if (member->ai_substate == 8)
+                        if (member->ai_substate == ENTITY_SUB_POLICE_RIDE)
                             goto done;
                         if (member->car != car)
                             outside++;
-                        S_vector member_pos = member->frame->GetWorldPos();
-                        S_vector human_pos = human->frame->GetWorldPos();
+                        S_vector member_pos = member->GetFrame()->GetWorldPos();
+                        S_vector human_pos = human->GetFrame()->GetWorldPos();
                         S_vector human_d = human_pos - member_pos;
-                        float human_dist = human_d.y * human_d.y + human_d.z * human_d.z + human_d.x * human_d.x;
+                        float human_dist = human_d.Square();
                         S_vector member_d = car_pos - member_pos;
-                        float car_dist = member_d.y * member_d.y + member_d.z * member_d.z + member_d.x * member_d.x;
-                        if (human_dist > car_dist || human_dist > 2500.0f)
-                            member->Event(NULL, ENTITY_EVENT_POLICE_STATE_4, NULL);
+                        float car_dist = member_d.Square();
+                        if (human_dist > car_dist || human_dist > 50.0f * 50.0f)
+                            member->Event(NULL, ENTITY_EVENT_POLICE_TO_CAR, NULL);
                     }
                 }
                 if (outside == 0) {
                     hunt_time = 15;
                     switch (state) {
-                    case 0:
-                        hunt_flags = SLEDF_UNKNOWN_400;
+                    case POLICEACT_KILL_CAR:
+                        hunt_flags = SLEDF_BOKOVKA;
                         hunt_time = 60;
                         break;
-                    case 2:
-                        hunt_flags = SLEDF_UNKNOWN_800;
+                    case POLICEACT_FINE_CAR:
+                        hunt_flags = SLEDF_ZPET_NI_KROK;
                         hunt_time = 15;
                         break;
-                    case 4:
-                        hunt_flags = SLEDF_UNKNOWN_200;
+                    case POLICEACT_ARREST_CAR:
+                        hunt_flags = SLEDF_ROBERTEK;
                         hunt_time = 30;
                         break;
                     }
@@ -676,37 +681,37 @@ finish:
                     S_vector no_pos(0.0f, 0.0f, 0.0f);
                     act_mission->GetGame()->GetSledovacka()->AddCarHunt(car, suspect, hunt_flags, hunt_time, no_pos,
                         AIManager.police.speed_factor);
-                    C_actor::DelFrameForPossibleColl(car->frame);
-                    substate = 0;
+                    C_actor::DelFrameForPossibleColl(car->GetFrame());
+                    substate = POLICEACT_SUB_CAR;
                 }
             } else {
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
                     if (member->type == ACTOR_ENTITY) {
-                        if (member->ai_substate == 8)
+                        if (member->ai_substate == ENTITY_SUB_POLICE_RIDE)
                             goto done;
                         if (member->car && member->car->type == ACTOR_CAR) {
                             if (member->car->speed < 0.5f)
-                                member->Event(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
-                        } else if (member->ai_substate == 4) {
+                                member->Event(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
+                        } else if (member->ai_substate == ENTITY_SUB_POLICE_TO_CAR) {
                             if (car->speed < 0.5f)
-                                EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
+                                EventVsem(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
                         }
                     }
                 }
             }
             break;
         }
-        case 0:
+        case POLICEACT_SUB_CAR:
             switch (act_mission->GetGame()->GetSledovacka()->ActionStatus(car)) {
             case C_sledovacka::STATUS_DONE:
                 if (car->speed < 0.5f) {
-                    C_actor::AddFrameForPossibleColl(car->frame, 10.0f);
+                    C_actor::AddFrameForPossibleColl(car->GetFrame(), 10.0f);
                     C_sledovacka::EnableChangeTables(true);
                     act_mission->GetGame()->GetSledovacka()->RemoveCar(car);
                     car->siren = false;
-                    EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
-                    substate = 1;
+                    EventVsem(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
+                    substate = POLICEACT_SUB_FOOT;
                     car->must_steal = true;
                 }
                 break;
@@ -719,12 +724,12 @@ finish:
             case C_sledovacka::STATUS_DRIVER_DEAD:
             case C_sledovacka::STATUS_NO_ENERGY:
                 if (car->speed < 0.5f) {
-                    C_actor::AddFrameForPossibleColl(car->frame, 10.0f);
+                    C_actor::AddFrameForPossibleColl(car->GetFrame(), 10.0f);
                     C_sledovacka::EnableChangeTables(true);
                     act_mission->GetGame()->GetSledovacka()->RemoveCar(car);
                     car->siren = false;
-                    EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
-                    substate = 1;
+                    EventVsem(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
+                    substate = POLICEACT_SUB_FOOT;
                     act_mission->GetGame()->GetShvestky()->SerSeMuDoCesty(human);
                     car->must_steal = true;
                 }
@@ -733,15 +738,15 @@ finish:
             break;
         }
     done:
-        if (unknown_38 < act_mission->GetGame()->GetGameTime()) {
+        if (block_way_time < act_mission->GetGame()->GetGameTime()) {
             for (uint i = 0; i < members.size(); i++)
                 ((C_entity *)members[i])->logs.GetLog(suspect);
         }
         break;
-    case 1:
-    case 3:
-    case 5:
-        if (unknown_38 < act_mission->GetGame()->GetGameTime()) {
+    case POLICEACT_KILL_FOOT:
+    case POLICEACT_FINE_FOOT:
+    case POLICEACT_ARREST_FOOT:
+        if (block_way_time < act_mission->GetGame()->GetGameTime()) {
             for (uint i = 0; i < members.size(); i++)
                 ((C_entity *)members[i])->logs.GetLog(suspect);
         }
@@ -757,25 +762,25 @@ uint ai_police_action::KolikatejSemSefe(C_actor *actor)
         if (members[i] == actor)
             return i;
     }
-    return 666;
+    return POLICE_NOT_MEMBER;
 }
 
 // "Gentlemen, I'm waiting for you in the loo, let's synchronize our watches" (PS2 name): the action's last_seen and
-// seen_time, kept while an officer sees or hears the human; the
-// states 0, 2 and 4 and 1, 3 and 5 differ in the job each officer is doing (state 6 does nothing)
+// seen_time, kept while an officer sees or hears the human; the states by car and on foot differ in the job each
+// officer is doing (the barricade fight does nothing)
 // FUNCTION: GAME 0x53b270
 void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
 {
     int i, j;
-    uint game_time = act_mission->GetGame()->game_time;
+    uint game_time = act_mission->GetGame()->GetGameTime();
     switch (state) {
-    case 0:
-    case 2:
-    case 4:
-        if (substate == 0) {
+    case POLICEACT_KILL_CAR:
+    case POLICEACT_FINE_CAR:
+    case POLICEACT_ARREST_CAR:
+        if (substate == POLICEACT_SUB_CAR) {
             bool b = false;
-            if (suspect->type == ACTOR_PLAYER || suspect->type == ACTOR_ENTITY) {
-                C_car *human_car = suspect->car;
+            if (suspect->GetType() == ACTOR_PLAYER || suspect->GetType() == ACTOR_ENTITY) {
+                C_car *human_car = suspect->GetCar();
                 if (!human_car && on_foot)
                     b = true;
                 if (human_car == suspect_car)
@@ -783,15 +788,15 @@ void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
             }
             uint r = act_mission->GetGame()->GetSledovacka()->DevaaateeeZasNeznaCas(car);
             if (b && !r) {
-                last_seen = act_mission->GetGame()->game_time;
+                last_seen = act_mission->GetGame()->GetGameTime();
                 seen_time += time;
             }
         } else {
             for (i = 0; i < members.size(); i++) {
                 C_entity *e = (C_entity *)members[i];
                 bool b = false;
-                if (suspect->type == ACTOR_PLAYER || suspect->type == ACTOR_ENTITY) {
-                    C_car *human_car = suspect->car;
+                if (suspect->GetType() == ACTOR_PLAYER || suspect->GetType() == ACTOR_ENTITY) {
+                    C_car *human_car = suspect->GetCar();
                     if (!human_car && on_foot)
                         b = true;
                     if (human_car == suspect_car)
@@ -799,12 +804,12 @@ void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
                 }
                 if (b) {
                     if (e->sensors.isVisible(suspect)) {
-                        last_seen = act_mission->GetGame()->game_time;
+                        last_seen = act_mission->GetGame()->GetGameTime();
                         seen_time += time;
                         continue;
                     }
                     if (e->sensors.isHearable(suspect, 0, true)) {
-                        last_seen = act_mission->GetGame()->game_time;
+                        last_seen = act_mission->GetGame()->GetGameTime();
                         seen_time += time;
                         continue;
                     }
@@ -822,8 +827,8 @@ void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
                         case POLICEACTION_STATE_SEARCH:
                             break;
                         default:
-                            if (p->path && game_time - job->unknown_10 > 400)
-                                last_seen = act_mission->GetGame()->game_time;
+                            if (p->path && game_time - job->time > 400)
+                                last_seen = act_mission->GetGame()->GetGameTime();
                         }
                     }
                     if (job->type == AIACTION_NORMALFIGHT) {
@@ -835,25 +840,25 @@ void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
                         case 6:
                         case 7:
                         case 8:
-                        case NORMALFIGHT_STATE_A:
+                        case NORMALFIGHT_STATE_WATCH:
                             break;
                         default:
-                            if (p->path && game_time - job->unknown_10 > 400)
-                                last_seen = act_mission->GetGame()->game_time;
+                            if (p->path && game_time - job->time > 400)
+                                last_seen = act_mission->GetGame()->GetGameTime();
                         }
                     }
                 }
             }
         }
         break;
-    case 1:
-    case 3:
-    case 5:
+    case POLICEACT_KILL_FOOT:
+    case POLICEACT_FINE_FOOT:
+    case POLICEACT_ARREST_FOOT:
         for (i = 0; i < members.size(); i++) {
             C_entity *e = (C_entity *)members[i];
             bool b = false;
-            if (suspect->type == ACTOR_PLAYER || suspect->type == ACTOR_ENTITY) {
-                C_car *human_car = suspect->car;
+            if (suspect->GetType() == ACTOR_PLAYER || suspect->GetType() == ACTOR_ENTITY) {
+                C_car *human_car = suspect->GetCar();
                 if (!human_car && on_foot)
                     b = true;
                 if (human_car == suspect_car)
@@ -861,12 +866,12 @@ void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
             }
             if (b) {
                 if (e->sensors.isVisible(suspect)) {
-                    last_seen = act_mission->GetGame()->game_time;
+                    last_seen = act_mission->GetGame()->GetGameTime();
                     seen_time += time;
                     continue;
                 }
                 if (e->sensors.isHearable(suspect, 0, true)) {
-                    last_seen = act_mission->GetGame()->game_time;
+                    last_seen = act_mission->GetGame()->GetGameTime();
                     seen_time += time;
                     continue;
                 }
@@ -884,8 +889,8 @@ void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
                     case POLICEACTION_STATE_SEARCH:
                         break;
                     default:
-                        if (p->path && game_time - job->unknown_10 > 400)
-                            last_seen = act_mission->GetGame()->game_time;
+                        if (p->path && game_time - job->time > 400)
+                            last_seen = act_mission->GetGame()->GetGameTime();
                     }
                 }
                 if (job->type == AIACTION_NORMALFIGHT) {
@@ -897,22 +902,22 @@ void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
                     case 6:
                     case 7:
                     case 8:
-                    case NORMALFIGHT_STATE_A:
+                    case NORMALFIGHT_STATE_WATCH:
                         break;
                     default:
-                        if (p->path && game_time - job->unknown_10 > 400)
-                            last_seen = act_mission->GetGame()->game_time;
+                        if (p->path && game_time - job->time > 400)
+                            last_seen = act_mission->GetGame()->GetGameTime();
                     }
                 }
             }
         }
         break;
-    case 7:
+    case POLICEACT_ENDED:
         for (j = 0; j < members.size(); j++) {
             C_entity *e = (C_entity *)members[j];
             bool b = false;
-            if (suspect->type == ACTOR_PLAYER || suspect->type == ACTOR_ENTITY) {
-                C_car *human_car = suspect->car;
+            if (suspect->GetType() == ACTOR_PLAYER || suspect->GetType() == ACTOR_ENTITY) {
+                C_car *human_car = suspect->GetCar();
                 if (!human_car && on_foot)
                     b = true;
                 if (human_car == suspect_car)
@@ -920,12 +925,12 @@ void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
             }
             if (b) {
                 if (e->sensors.isVisible(suspect)) {
-                    last_seen = act_mission->GetGame()->game_time;
+                    last_seen = act_mission->GetGame()->GetGameTime();
                     seen_time += time;
                     continue;
                 }
                 if (e->sensors.isHearable(suspect, 0, true)) {
-                    last_seen = act_mission->GetGame()->game_time;
+                    last_seen = act_mission->GetGame()->GetGameTime();
                     seen_time += time;
                 }
             }
@@ -940,86 +945,86 @@ void ai_police_action::TakZnovuDoToho()
     uint i;
     bool done = false;
     switch (state) {
-    case 0:
-    case 2:
-    case 4:
-        if (substate == 0) {
+    case POLICEACT_KILL_CAR:
+    case POLICEACT_FINE_CAR:
+    case POLICEACT_ARREST_CAR:
+        if (substate == POLICEACT_SUB_CAR) {
             for (i = 0; i < members.size(); i++) {
                 C_entity *entity = (C_entity *)members[i];
                 entity->ai_state_flags &= ~AISTATEF_DISMISSED;
-                if (entity->car) {
-                    entity->Event(NULL, ENTITY_EVENT_POLICE_STATE_4, NULL);
-                } else if (!done && car->speed < 0.5f) {
+                if (entity->GetCar()) {
+                    entity->Event(NULL, ENTITY_EVENT_POLICE_TO_CAR, NULL);
+                } else if (!done && car->GetSpeed() < 0.5f) {
                     C_sledovacka::EnableChangeTables(true);
                     act_mission->GetGame()->GetSledovacka()->RemoveCar(car);
-                    car->siren = done;
-                    EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
-                    substate = 1;
-                    car->must_steal = true;
+                    car->siren = false;
+                    EventVsem(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
+                    substate = POLICEACT_SUB_FOOT;
+                    car->SetMustSteal(true);
                     done = true;
                 }
             }
-        } else if (car->speed < 0.5f) {
+        } else if (car->GetSpeed() < 0.5f) {
             for (i = 0; i < members.size(); i++) {
                 C_entity *entity = (C_entity *)members[i];
                 entity->ai_state_flags &= ~AISTATEF_DISMISSED;
-                if (entity->car && entity->car->type == ACTOR_CAR)
-                    entity->Event(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
-                if (entity->ai_substate == 8)
-                    entity->Event(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
+                if (entity->GetCar() && entity->GetCar()->GetType() == ACTOR_CAR)
+                    entity->Event(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
+                if (entity->ai_substate == ENTITY_SUB_POLICE_RIDE)
+                    entity->Event(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
             }
         }
         break;
-    case 1:
-    case 3:
-    case 5:
-        substate = 1;
+    case POLICEACT_KILL_FOOT:
+    case POLICEACT_FINE_FOOT:
+    case POLICEACT_ARREST_FOOT:
+        substate = POLICEACT_SUB_FOOT;
         for (i = 0; i < members.size(); i++) {
             C_entity *entity = (C_entity *)members[i];
             entity->ai_state_flags &= ~AISTATEF_DISMISSED;
             C_car *entity_car = NULL;
-            if (entity->car && entity->car->type == ACTOR_CAR)
-                entity_car = entity->car;
+            if (entity->GetCar() && entity->GetCar()->GetType() == ACTOR_CAR)
+                entity_car = entity->GetCar();
             if (entity_car) {
-                if (entity_car->speed < 0.5f)
-                    entity->Event(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
-            } else if (entity->ai_substate == 4)
-                entity->Event(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
+                if (entity_car->GetSpeed() < 0.5f)
+                    entity->Event(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
+            } else if (entity->ai_substate == ENTITY_SUB_POLICE_TO_CAR)
+                entity->Event(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
         }
         break;
-    case 7:
+    case POLICEACT_ENDED:
         state = substate;
-        substate = 1;
+        substate = POLICEACT_SUB_FOOT;
         for (i = 0; i < members.size(); i++)
             ((C_entity *)members[i])->ai_state_flags &= ~AISTATEF_DISMISSED;
-        EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
+        EventVsem(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
         break;
     }
 }
 
 // FUNCTION: GAME 0x53b9a0
-void ai_police_action::ZbavSeAutaSmrdi(bool b)
+void ai_police_action::ZbavSeAutaSmrdi(bool quiet)
 {
     car = NULL;
-    flags |= 4;
+    flags |= POLICEACT_F_NO_CAR;
     switch (state) {
-    case 0:
-        substate = state = 1;
-        EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
+    case POLICEACT_KILL_CAR:
+        substate = state = POLICEACT_KILL_FOOT;
+        EventVsem(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
         break;
-    case 2:
-        state = 3;
-        substate = 1;
-        EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
+    case POLICEACT_FINE_CAR:
+        state = POLICEACT_FINE_FOOT;
+        substate = POLICEACT_SUB_FOOT;
+        EventVsem(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
         break;
-    case 4:
-        state = 5;
-        substate = 1;
-        EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
+    case POLICEACT_ARREST_CAR:
+        state = POLICEACT_ARREST_FOOT;
+        substate = POLICEACT_SUB_FOOT;
+        EventVsem(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
         break;
-    case 7:
-        if (!b)
-            EventVsem(NULL, ENTITY_EVENT_POLICE_STATE_5, NULL);
+    case POLICEACT_ENDED:
+        if (!quiet)
+            EventVsem(NULL, ENTITY_EVENT_POLICE_GET_OUT, NULL);
         break;
     }
 }
@@ -1066,7 +1071,8 @@ ai_police_action *ai_police_nastenka::MamCisloDejAkci(uint id)
 }
 
 // FUNCTION: GAME 0x53bc50
-bool ai_police_nastenka::MamProVasAkciHosi(C_actor *actor, uint u, std::vector<C_actor *> &actors, bool b, void *p)
+bool ai_police_nastenka::MamProVasAkciHosi(C_actor *actor, uint mode, std::vector<C_actor *> &actors, bool known,
+                                           void *data)
 {
     if (actors.empty() || actors[0]->GetType() != ACTOR_ENTITY)
         return false;
@@ -1080,8 +1086,8 @@ bool ai_police_nastenka::MamProVasAkciHosi(C_actor *actor, uint u, std::vector<C
     action->next_call_time = 0;
     action->unusable_time = 0;
     action->flags = 0;
-    action->unknown_54 = 0;
-    if (b) {
+    action->seat_reset_time = 0;
+    if (known) {
         PanoveVytahneteBlokyAZapisteSiZmrda(actor);
         action->suspect_car = ((C_human *)actor)->GetCar();
         if (action->suspect_car)
@@ -1103,7 +1109,7 @@ bool ai_police_nastenka::MamProVasAkciHosi(C_actor *actor, uint u, std::vector<C
     action->last_pos_time = 0;
     action->last_dir = S_vector(1.0f, 0.0f, 0.0f);
     action->unknown_58 = 0;
-    action->unknown_38 = rnd(15000) + (uint)act_mission->GetGame()->GetGameTime() + 60000;
+    action->block_way_time = rnd(15000) + (uint)act_mission->GetGame()->GetGameTime() + 60000;
     action->id = JaChcuCislo();
     uint i;
     for (i = 0; i < actors.size(); i++)
@@ -1124,78 +1130,84 @@ bool ai_police_nastenka::MamProVasAkciHosi(C_actor *actor, uint u, std::vector<C
     for (i = 0; i < actors.size(); i++)
         group->Add((C_entity *)actors[i], 0);
 added:
-    switch (u) {
-    case 0:
+    switch (mode) {
+    case POLICEACT_KILL_CAR:
         if (first->GetCar() && first->GetCar()->GetType() == ACTOR_CAR) {
             action->car = first->GetCar();
-            action->state = 0;
+            action->state = POLICEACT_KILL_CAR;
             for (i = 0; i < action->members.size(); i++)
-                if (action->members[i]->type == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, 3, 0, 0.0f, action->id);
-            action->substate = 0;
+                if (action->members[i]->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_FIRE, 0, 0.0f,
+                                                                  action->id);
+            action->substate = POLICEACT_SUB_CAR;
             C_sledovacka::EnableChangeTables(true);
-            act_mission->GetGame()->GetSledovacka()->AddCarHunt(action->car, actor, SLEDF_UNKNOWN_400, 60,
+            act_mission->GetGame()->GetSledovacka()->AddCarHunt(action->car, actor, SLEDF_BOKOVKA, 60,
                 S_vector(0.0f, 0.0f, 0.0f), AIManager.police.speed_factor);
             action->car->siren = true;
         } else {
             action->car = NULL;
-            action->state = 1;
+            action->state = POLICEACT_KILL_FOOT;
             for (i = 0; i < action->members.size(); i++)
-                if (action->members[i]->type == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, 2, 0, 0.0f, action->id);
-            action->substate = 1;
+                if (action->members[i]->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_FIGHT, 0, 0.0f,
+                                                                  action->id);
+            action->substate = POLICEACT_SUB_FOOT;
         }
         actions.push_back(*action);
         delete action;
         return true;
-    case 2:
+    case POLICEACT_FINE_CAR:
         if (first->GetCar() && first->GetCar()->GetType() == ACTOR_CAR) {
             action->car = first->GetCar();
-            action->state = 2;
+            action->state = POLICEACT_FINE_CAR;
             for (i = 0; i < action->members.size(); i++)
-                if (action->members[i]->type == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, 6, 0, 0.0f, action->id);
-            action->substate = 0;
+                if (action->members[i]->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_IN_CAR, 0, 0.0f,
+                                                                  action->id);
+            action->substate = POLICEACT_SUB_CAR;
             C_sledovacka::EnableChangeTables(true);
-            act_mission->GetGame()->GetSledovacka()->AddCarHunt(action->car, actor, SLEDF_UNKNOWN_800, 15,
+            act_mission->GetGame()->GetSledovacka()->AddCarHunt(action->car, actor, SLEDF_ZPET_NI_KROK, 15,
                 S_vector(0.0f, 0.0f, 0.0f), AIManager.police.speed_factor);
             action->car->siren = true;
         } else {
             action->car = NULL;
-            action->state = 3;
+            action->state = POLICEACT_FINE_FOOT;
             for (i = 0; i < action->members.size(); i++)
                 if (action->members[i]->type == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, 7, 1, 0.0f, action->id);
-            action->substate = 1;
+                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_ACTION,
+                                                                  POLICEACTION_MODE_FINE, 0.0f, action->id);
+            action->substate = POLICEACT_SUB_FOOT;
         }
         actions.push_back(*action);
         delete action;
         return true;
-    case 4:
+    case POLICEACT_ARREST_CAR:
         if (first->GetCar() && first->GetCar()->GetType() == ACTOR_CAR) {
             action->car = first->GetCar();
-            action->state = 4;
+            action->state = POLICEACT_ARREST_CAR;
             for (i = 0; i < action->members.size(); i++)
                 if (action->members[i]->type == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, 6, 0, 0.0f, action->id);
-            action->substate = 0;
+                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_IN_CAR, 0, 0.0f,
+                                                                  action->id);
+            action->substate = POLICEACT_SUB_CAR;
             C_sledovacka::EnableChangeTables(true);
-            act_mission->GetGame()->GetSledovacka()->AddCarHunt(action->car, actor, SLEDF_UNKNOWN_200, 30,
+            act_mission->GetGame()->GetSledovacka()->AddCarHunt(action->car, actor, SLEDF_ROBERTEK, 30,
                 S_vector(0.0f, 0.0f, 0.0f), AIManager.police.speed_factor);
             action->car->siren = true;
         } else {
             action->car = NULL;
-            action->state = 5;
+            action->state = POLICEACT_ARREST_FOOT;
             for (i = 0; i < action->members.size(); i++)
                 if (action->members[i]->type == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, 7, 0, 0.0f, action->id);
-            action->substate = 1;
+                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_ACTION,
+                                                                  POLICEACTION_MODE_ARREST, 0.0f, action->id);
+            action->substate = POLICEACT_SUB_FOOT;
         }
         actions.push_back(*action);
         delete action;
         return true;
-    case 6: {
-        float factor = *(float *)p;
+    case POLICEACT_BARRICADE: {
+        float factor = *(float *)data;
         if (first->GetCar()) {
             action->members.clear();
             delete action;
@@ -1208,8 +1220,9 @@ added:
         }
         for (i = 0; i < action->members.size(); i++)
             if (action->members[i]->type == ACTOR_ENTITY)
-                ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, 1, 0, factor, action->id);
-        action->state = 6;
+                ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_BARRICADE, 0, factor,
+                                                              action->id);
+        action->state = POLICEACT_BARRICADE;
         actions.push_back(*action);
         delete action;
         return true;
@@ -1246,19 +1259,19 @@ void ai_police_nastenka::ZinvalidujAktora(C_actor *actor)
         } else if (actor == actions[i].car) {
             actions[i].car = NULL;
             switch (actions[i].state) {
-            case 0:
-                actions[i].state = 1;
-                actions[i].substate = 1;
+            case POLICEACT_KILL_CAR:
+                actions[i].state = POLICEACT_KILL_FOOT;
+                actions[i].substate = POLICEACT_SUB_FOOT;
                 break;
-            case 2:
-                actions[i].state = 3;
-                actions[i].substate = 1;
+            case POLICEACT_FINE_CAR:
+                actions[i].state = POLICEACT_FINE_FOOT;
+                actions[i].substate = POLICEACT_SUB_FOOT;
                 break;
-            case 4:
-                actions[i].state = 5;
-                actions[i].substate = 1;
+            case POLICEACT_ARREST_CAR:
+                actions[i].state = POLICEACT_ARREST_FOOT;
+                actions[i].substate = POLICEACT_SUB_FOOT;
                 break;
-            case 7:
+            case POLICEACT_ENDED:
                 actions[i].HosiKoncime(NULL, false);
                 return;
             }
@@ -1298,18 +1311,18 @@ bool ai_police_nastenka::PlukovnikuMasVChladkuPlajeraFrafera()
 void ai_police_nastenka::PlukovnikuRadsiHoSejmemNebudemSeSrat(C_actor *actor)
 {
     for (uint i = 0; i < actions.size(); i++) {
-        if (actor == actions[i].suspect && actions[i].state != 6) {
+        if (actor == actions[i].suspect && actions[i].state != POLICEACT_BARRICADE) {
             actions[i].EventVsem(NULL, ENTITY_EVENT_POLICE_KILL, NULL);
             if (actions[i].car)
-                actions[i].state = 0;
+                actions[i].state = POLICEACT_KILL_CAR;
             else
-                actions[i].state = 1;
+                actions[i].state = POLICEACT_KILL_FOOT;
             if (!actions[i].substate) {
                 C_sledovacka::EnableChangeTables(false);
                 act_mission->GetGame()->GetSledovacka()->RemoveCar(actions[i].car);
                 S_vector pos(0.0f, 0.0f, 0.0f);
                 act_mission->GetGame()->GetSledovacka()->AddCarHunt(actions[i].car, actions[i].suspect,
-                    SLEDF_UNKNOWN_400, 60, pos, AIManager.police.speed_factor);
+                    SLEDF_BOKOVKA, 60, pos, AIManager.police.speed_factor);
             }
         }
     }
@@ -1320,19 +1333,19 @@ void ai_police_nastenka::PlukovnikuRadsiHoSejmemNebudemSeSrat(C_actor *actor)
 void ai_police_nastenka::PlukovnikuRadsiHoZatknemNebudemSeSrat(C_actor *actor)
 {
     for (uint i = 0; i < actions.size(); i++) {
-        if (actor == actions[i].suspect && actions[i].state != 0 && actions[i].state != 1 &&
-            actions[i].state != 6) {
+        if (actor == actions[i].suspect && actions[i].state != POLICEACT_KILL_CAR &&
+            actions[i].state != POLICEACT_KILL_FOOT && actions[i].state != POLICEACT_BARRICADE) {
             actions[i].EventVsem(NULL, ENTITY_EVENT_POLICE_ARREST, NULL);
             if (actions[i].car)
-                actions[i].state = 4;
+                actions[i].state = POLICEACT_ARREST_CAR;
             else
-                actions[i].state = 5;
+                actions[i].state = POLICEACT_ARREST_FOOT;
             if (!actions[i].substate) {
                 C_sledovacka::EnableChangeTables(false);
                 act_mission->GetGame()->GetSledovacka()->RemoveCar(actions[i].car);
                 S_vector pos(0.0f, 0.0f, 0.0f);
                 act_mission->GetGame()->GetSledovacka()->AddCarHunt(actions[i].car, actions[i].suspect,
-                    SLEDF_UNKNOWN_200, 30, pos, AIManager.police.speed_factor);
+                    SLEDF_ROBERTEK, 30, pos, AIManager.police.speed_factor);
             }
         }
     }
@@ -1340,11 +1353,11 @@ void ai_police_nastenka::PlukovnikuRadsiHoZatknemNebudemSeSrat(C_actor *actor)
 }
 
 // FUNCTION: GAME 0x53cb70
-void ai_police_nastenka::MamHoZmrdaUzHoNechte(C_actor *a, C_actor *b)
+void ai_police_nastenka::MamHoZmrdaUzHoNechte(C_actor *suspect, C_actor *officer)
 {
     for (int i = actions.size() - 1; i >= 0; i--) {
-        if (actions[i].suspect == a)
-            actions[i].HosiKoncime(b, true);
+        if (actions[i].suspect == suspect)
+            actions[i].HosiKoncime(officer, true);
     }
 }
 
@@ -1359,69 +1372,70 @@ void ai_police_nastenka::PlukovnikuMamZmrdaPlayera()
 }
 
 // "Gentlemen, a change: arrest the bastard" (PS2's the same shape): every action after him that is under way tells
-// its officers to arrest him (ENTITY_EVENT_POLICE_ARREST) and goes to the state 4 with a car, 5 without
+// its officers to arrest him (ENTITY_EVENT_POLICE_ARREST) and goes to the arrest state
 // FUNCTION: GAME 0x53cbf0
 void ai_police_nastenka::PanoveZmenaZatkneteHoZmrda(C_actor *actor)
 {
     for (uint i = 0; i < actions.size(); i++) {
-        if (actor == actions[i].suspect && actions[i].state != 0 && actions[i].state != 1) {
+        if (actor == actions[i].suspect && actions[i].state != POLICEACT_KILL_CAR &&
+            actions[i].state != POLICEACT_KILL_FOOT) {
             actions[i].EventVsem(NULL, ENTITY_EVENT_POLICE_ARREST, NULL);
             if (actions[i].car)
-                actions[i].state = 4;
+                actions[i].state = POLICEACT_ARREST_CAR;
             else
-                actions[i].state = 5;
-            actions[i].last_seen = act_mission->game->GetGameTime();
+                actions[i].state = POLICEACT_ARREST_FOOT;
+            actions[i].last_seen = act_mission->GetGame()->GetGameTime();
             actions[i].seen_time = 0;
         }
     }
 }
 
 // "Gentlemen, a change: kill the bastard": the actions after him tell their officers to shoot him
-// (ENTITY_EVENT_POLICE_KILL) and go to the state 0 with a car, 1 without
+// (ENTITY_EVENT_POLICE_KILL) and go to the kill state
 // FUNCTION: GAME 0x53cc90
 void ai_police_nastenka::PanoveZmenaZabijteHoZmrda(C_actor *actor)
 {
     for (uint i = 0; i < actions.size(); i++) {
-        if (actor == actions[i].suspect && actions[i].state != 6) {
+        if (actor == actions[i].suspect && actions[i].state != POLICEACT_BARRICADE) {
             actions[i].EventVsem(NULL, ENTITY_EVENT_POLICE_KILL, NULL);
             if (actions[i].car)
-                actions[i].state = 0;
+                actions[i].state = POLICEACT_KILL_CAR;
             else
-                actions[i].state = 1;
-            actions[i].last_seen = act_mission->game->GetGameTime();
+                actions[i].state = POLICEACT_KILL_FOOT;
+            actions[i].last_seen = act_mission->GetGame()->GetGameTime();
             actions[i].seen_time = 0;
         }
     }
 }
 
 // FUNCTION: GAME 0x53cd20
-void ai_police_nastenka::PanoveKokotPremistujePrdel(C_actor *actor, C_actor *car, bool b)
+void ai_police_nastenka::PanoveKokotPremistujePrdel(C_actor *actor, C_actor *car, bool force)
 {
     uint i;
     for (i = 0; i < actions.size(); i++) {
         if (actor == actions[i].suspect) {
-            if (b)
+            if (force)
                 goto write;
             for (uint j = 0; j < actions[i].members.size(); j++) {
                 C_entity *entity = (C_entity *)actions[i].members[j];
-                if (entity->type == ACTOR_ENTITY) {
+                if (entity->GetType() == ACTOR_ENTITY) {
                     ai_character_log *log = entity->logs.GetLog(actor);
                     bool seen = false;
                     bool close = false;
                     if (log) {
-                        if (log->seen_time + 2000 > act_mission->game->GetGameTime())
+                        if (log->seen_time + 2000 > act_mission->GetGame()->GetGameTime())
                             seen = true;
                         S_vector pos, dir;
-                        pos = entity->frame->GetWorldPos();
-                        dir = actor->frame->GetWorldPos() - pos;
+                        pos = entity->GetFrame()->GetWorldPos();
+                        dir = actor->GetFrame()->GetWorldPos() - pos;
                         if (!gifCollision.TestLineHStatic(pos, dir, NULL, NULL, 0)) {
-                            if (dir.x * dir.x + dir.y * dir.y + dir.z * dir.z < 100.0f)
+                            if (dir.x * dir.x + dir.y * dir.y + dir.z * dir.z < 10.0f * 10.0f)
                                 close = true;
                         }
                         if (seen || close) {
                             if (car == actions[i].suspect_car)
                                 goto write;
-                            if (!((C_human *)actor)->car && actions[i].on_foot)
+                            if (!((C_human *)actor)->GetCar() && actions[i].on_foot)
                                 goto write;
                         }
                     }
@@ -1433,19 +1447,19 @@ void ai_police_nastenka::PanoveKokotPremistujePrdel(C_actor *actor, C_actor *car
         if (actor == actions[i].suspect) {
             actions[i].last_pos_time = 0;
             switch (actions[i].state) {
-            case 0:
-            case 2:
-            case 4:
-                if (actions[i].substate == 0) {
-                    actions[i].last_pos = actor->frame->GetWorldPos();
-                    actions[i].last_dir = actor->frame->GetWorldDir();
-                    actions[i].last_pos_time = act_mission->game->GetGameTime();
+            case POLICEACT_KILL_CAR:
+            case POLICEACT_FINE_CAR:
+            case POLICEACT_ARREST_CAR:
+                if (actions[i].substate == POLICEACT_SUB_CAR) {
+                    actions[i].last_pos = actor->GetFrame()->GetWorldPos();
+                    actions[i].last_dir = actor->GetFrame()->GetWorldDir();
+                    actions[i].last_pos_time = act_mission->GetGame()->GetGameTime();
                     break;
                 }
             default:
                 for (uint j = 0; j < actions[i].members.size(); j++) {
                     C_entity *entity = (C_entity *)actions[i].members[j];
-                    if (entity->type == ACTOR_ENTITY) {
+                    if (entity->GetType() == ACTOR_ENTITY) {
                         S_vector pos, dir;
                         uint time;
                         if (entity->sensors.Sniff(actions[i].suspect, &pos, &dir, &time, NULL) &&
@@ -1463,7 +1477,7 @@ void ai_police_nastenka::PanoveKokotPremistujePrdel(C_actor *actor, C_actor *car
 write:
     for (i = 0; i < actions.size(); i++) {
         if (actor == actions[i].suspect) {
-            actions[i].suspect_car = ((C_human *)actor)->car;
+            actions[i].suspect_car = ((C_human *)actor)->GetCar();
             actions[i].on_foot = true;
         }
     }
@@ -1474,7 +1488,7 @@ bool ai_police_nastenka::PanoveViditeZmrdaNeboSteTupci(C_actor *actor)
 {
     for (uint i = 0; i < actions.size(); i++) {
         if (actor == actions[i].suspect) {
-            C_car *car = ((C_human *)actor)->car;
+            C_car *car = ((C_human *)actor)->GetCar();
             if (car == actions[i].suspect_car)
                 return true;
             if (!car && actions[i].on_foot)
@@ -1489,8 +1503,8 @@ void ai_police_nastenka::PanoveVytahneteBlokyAZapisteSiZmrda(C_actor *actor)
 {
     for (uint i = 0; i < actions.size(); i++) {
         if (actions[i].suspect == actor) {
-            actions[i].suspect_car = ((C_human *)actor)->car;
-            if (!((C_human *)actor)->car)
+            actions[i].suspect_car = ((C_human *)actor)->GetCar();
+            if (!((C_human *)actor)->GetCar())
                 actions[i].on_foot = true;
         }
     }
@@ -1499,7 +1513,7 @@ void ai_police_nastenka::PanoveVytahneteBlokyAZapisteSiZmrda(C_actor *actor)
 // FUNCTION: GAME 0x53d300
 bool ai_police_nastenka::PanoveMateOciNaZmrdoviNeboCumitePoBabach(C_actor *actor)
 {
-    uint now = act_mission->game->GetGameTime();
+    uint now = act_mission->GetGame()->GetGameTime();
     for (uint i = 0; i < actions.size(); i++) {
         if (actor == actions[i].suspect) {
             for (uint j = 0; j < actions[i].members.size(); j++) {
@@ -1524,11 +1538,11 @@ bool ai_police_nastenka::PanoveJdeteNekdoPoZmrdovi(C_actor *actor)
 }
 
 // FUNCTION: GAME 0x53d420
-void ai_police_nastenka::PanoveJaUzHoVarovalZmetka(C_actor *a, C_actor *b)
+void ai_police_nastenka::PanoveJaUzHoVarovalZmetka(C_actor *suspect, C_actor *officer)
 {
     for (uint i = 0; i < actions.size(); i++) {
-        if (a == actions[i].suspect)
-            actions[i].EventVsem(b, ENTITY_EVENT_POLICE_PATROL, a);
+        if (suspect == actions[i].suspect)
+            actions[i].EventVsem(officer, ENTITY_EVENT_POLICE_PATROL, suspect);
     }
 }
 
@@ -1547,7 +1561,7 @@ void ai_police_nastenka::MakamSefe(bool on)
 // FUNCTION: GAME 0x53d4a0
 bool ai_police_nastenka::SemTrefenaLocklaKurva(C_actor *actor)
 {
-    if (actor->type == ACTOR_ENTITY || actor->type == ACTOR_PLAYER)
+    if (actor->GetType() == ACTOR_ENTITY || actor->GetType() == ACTOR_PLAYER)
     {
         for (uint i = 0; i < actions.size(); i++)
         {
@@ -1564,49 +1578,51 @@ bool ai_police_nastenka::SemTrefenaLocklaKurva(C_actor *actor)
 }
 
 // FUNCTION: GAME 0x53d530
-void ai_police_nastenka::VseckyUbozakyStopni(C_actor *a, C_actor *b)
+void ai_police_nastenka::VseckyUbozakyStopni(C_actor *officer, C_actor *suspect)
 {
-    std::vector<C_actor *> &all = act_mission->actors;
+    std::vector<C_actor *> &all = act_mission->GetActors();
     for (uint i = 0; i < all.size(); i++)
     {
         C_entity *entity = (C_entity *)all[i];
-        if (entity->type == ACTOR_ENTITY && entity != a && entity != b && entity->unknown_f4c != 2)
-            entity->ai_state += ENTITY_STATE_10000;
+        if (entity->GetType() == ACTOR_ENTITY && entity != officer && entity != suspect &&
+            entity->GetFaction() != ENTITY_FACTION_POLICE)
+            entity->ai_state += ENTITY_STATE_STOPPED;
     }
-    std::vector<C_actor *> &active = act_mission->game->active_actors;
+    std::vector<C_actor *> &active = act_mission->GetGame()->GetActiveActors();
     for (uint j = 0; j < active.size(); j++)
     {
         C_entity *entity = (C_entity *)active[j];
-        if (entity != a && entity != b && entity->type == ACTOR_ENTITY && entity->unknown_f4c != 2)
-            entity->ai_state += ENTITY_STATE_10000;
+        if (entity != officer && entity != suspect && entity->GetType() == ACTOR_ENTITY &&
+            entity->GetFaction() != ENTITY_FACTION_POLICE)
+            entity->ai_state += ENTITY_STATE_STOPPED;
     }
-    act_mission->game->SetTrafficVisible(false);
+    act_mission->GetGame()->SetTrafficVisible(false);
     C_railway::salina_v_kine = true;
     if (customer)
-        customer->ai_state += ENTITY_STATE_10000;
+        customer->ai_state += ENTITY_STATE_STOPPED;
 }
 
 // FUNCTION: GAME 0x53d610
-void ai_police_nastenka::VseckyUbozakyRozejdi(C_actor *a, C_actor *b)
+void ai_police_nastenka::VseckyUbozakyRozejdi(C_actor *officer, C_actor *suspect)
 {
-    std::vector<C_actor *> &all = act_mission->actors;
+    std::vector<C_actor *> &all = act_mission->GetActors();
     for (uint i = 0; i < all.size(); i++)
     {
         C_entity *entity = (C_entity *)all[i];
-        if (entity->type == ACTOR_ENTITY && entity != a && entity != b)
-            entity->ai_state -= ENTITY_STATE_10000;
+        if (entity->GetType() == ACTOR_ENTITY && entity != officer && entity != suspect)
+            entity->ai_state -= ENTITY_STATE_STOPPED;
     }
-    std::vector<C_actor *> &active = act_mission->game->active_actors;
+    std::vector<C_actor *> &active = act_mission->GetGame()->GetActiveActors();
     for (uint j = 0; j < active.size(); j++)
     {
         C_entity *entity = (C_entity *)active[j];
-        if (entity->type == ACTOR_ENTITY && entity->unknown_f4c != 2)
-            entity->ai_state -= ENTITY_STATE_10000;
+        if (entity->GetType() == ACTOR_ENTITY && entity->GetFaction() != ENTITY_FACTION_POLICE)
+            entity->ai_state -= ENTITY_STATE_STOPPED;
     }
-    act_mission->game->SetTrafficVisible(true);
+    act_mission->GetGame()->SetTrafficVisible(true);
     C_railway::salina_v_kine = false;
     if (customer)
-        customer->ai_state -= ENTITY_STATE_10000;
+        customer->ai_state -= ENTITY_STATE_STOPPED;
 }
 
 // FUNCTION: GAME 0x53d6e0
@@ -1614,7 +1630,7 @@ bool ai_police_nastenka::HosiPrkynkujete(C_actor *actor)
 {
     for (uint i = 0; i < actions.size(); i++)
     {
-        if (actor == actions[i].suspect && (actions[i].flags & 1))
+        if (actor == actions[i].suspect && (actions[i].flags & POLICEACT_F_KICKING))
             return true;
     }
     return false;
@@ -1643,12 +1659,12 @@ void ai_police_nastenka::ZastavMotorizovaneJednotky()
         {
             for (int j = actions[i].members.size() - 1; j >= 0; j--)
             {
-                if (((C_human *)actions[i].members[j])->car == actions[i].car)
+                if (((C_human *)actions[i].members[j])->GetCar() == actions[i].car)
                     actions[i].members[j]->SetActState(ACTSTATE_NONE);
             }
-            act_mission->game->GetSledovacka()->RemoveCar(actions[i].car);
-            actions[i].car->frame->SetOn(false);
-            actions[i].car->SetDynamicCollsOn(false, actions[i].car->unknown_1fac);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(actions[i].car);
+            actions[i].car->GetFrame()->SetOn(false);
+            actions[i].car->SetDynamicCollsOn(false, actions[i].car->GetUpperCollOn());
             actions[i].car->Update(1);
             actions[i].car->SetActState(ACTSTATE_NONE);
         }

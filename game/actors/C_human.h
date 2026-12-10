@@ -33,19 +33,20 @@ class C_traffic_element;
 #define HIT_PART_BODY 5
 #define HIT_PART_HEAD 6
 
-// C_human::human_type's values (the names are ours; the player's is 1, C_player::Init's): the player's friends most
+// C_human::human_type's values (the names are ours; the player's is C_player::Init's): the player's friends most
 // likely (a guess: Hit spares them with the player under GAMEF_INVULNERABLE; they shoot the player only as their
 // angriest enemy); the police (C_shvestky::TickDoRiciActors dismisses type 4) give a kill's score without a bonus
+#define HUMAN_TYPE_PLAYER 1
 #define HUMAN_TYPE_FRIEND 2
 #define HUMAN_TYPE_POLICE 4
-#define HUMAN_TYPE_UNKNOWN_8 8
-#define HUMAN_TYPE_UNKNOWN_20 0x20
+#define HUMAN_TYPE_UNKNOWN_8 8          // only the missions' data sets it; GameInit maps it to ENTITY_FACTION_3
+#define HUMAN_TYPE_UNKNOWN_20 0x20      // only the missions' data sets it; GameInit maps it to ENTITY_FACTION_5
 // The types _intern_ThrowMeFromCar gives a traffic's driver it makes an entity of, armed and unarmed (the names
-// are ours, by value)
-#define HUMAN_TYPE_UNKNOWN_40 0x40
-#define HUMAN_TYPE_UNKNOWN_80 0x80
-// The type CreateMafianos gives the pedestrian it makes a mafioso (the name is ours, by value)
-#define HUMAN_TYPE_UNKNOWN_10 0x10
+// are guesses; the taxi passenger has the unarmed one too)
+#define HUMAN_TYPE_CIVILIAN_ARMED 0x40
+#define HUMAN_TYPE_CIVILIAN 0x80
+// The type CreateMafianos gives the pedestrian it makes a mafioso, and C_trf_c's "mafian0" men (the name is a guess)
+#define HUMAN_TYPE_MAFIA 0x10
 
 // C_human::human_flags's bits (the names are ours): PersonAnim starts every other walk animation with its f .5, the
 // bit marking the walk between (the name is a guess); an entity gets EVENT_HIT_FROM_PLAYER when the player hits it
@@ -85,12 +86,13 @@ class C_traffic_element;
 #define HUMAN_PROPERTY_HEARING 12       // "Hearing"
 #define HUMAN_PROPERTY_DRIVING 13       // "Driving"
 #define HUMAN_PROPERTY_MASS 14          // "Mass"
-// The 16th float, which no name reaches: the constructor and the old versions' readers make it 0.5 (the name is
-// ours, by index)
-#define HUMAN_PROPERTY_15 15
+// The 16th float, which no property file names: the constructor makes it .5, the traffic police, mafiosi and
+// road-block police 1.0 (PS2's ai_character::GetMoralka reads it; the name is PS2's "moralka")
+#define HUMAN_PROPERTY_MORALE 15
 
-// C_human::voice_type's, S_voice_def::sounds' index (the names are ours): the constructor's, and the first of the
+// C_human::voice_type's, S_voice_def::sounds' index (the names are ours): the player's, the constructor's, and the first of the
 // three male and of the three female voices _intern_ThrowMeFromCar gives a traffic's driver it makes an entity of
+#define HUMAN_VOICE_PLAYER 3
 #define HUMAN_VOICE_DEFAULT 0xc
 #define HUMAN_VOICE_POLICE 10           // the police's, 10 or 11 (FizlosNamakatDoAkce's; the name is ours)
 #define HUMAN_VOICE_TRAFFIC_MALE 0x1a
@@ -110,16 +112,26 @@ class C_traffic_element;
 #define VOICE_CANT_STEAL 0x84
 // The police's calls by the player's offences (human_notify_callback's NOTE_POLICE_SCREAM_1 to 3: 0x98 to 0x9a
 // for one, 0x9b to 0x9d for two, 0xa2, 0x9c and 0xa3 for three; the police's voices have the same file in 0xa2
-// as in 0x98) and NOTE_SCREAM_88's (the names are ours, by value)
+// as in 0x98) and NOTE_SCREAM_88's (the names are ours; 0x88 stays by value, nothing names its voice)
 #define VOICE_UNKNOWN_88 0x88
-#define VOICE_UNKNOWN_98 0x98
-#define VOICE_UNKNOWN_99 0x99
-#define VOICE_UNKNOWN_9A 0x9a
-#define VOICE_UNKNOWN_9B 0x9b
-#define VOICE_UNKNOWN_9C 0x9c
-#define VOICE_UNKNOWN_9D 0x9d
-#define VOICE_UNKNOWN_A2 0xa2
-#define VOICE_UNKNOWN_A3 0xa3
+#define VOICE_POLICE_SCREAM1_OFFENCES1 0x98
+#define VOICE_POLICE_SCREAM2_OFFENCES1 0x99
+#define VOICE_POLICE_SCREAM3_OFFENCES1 0x9a
+#define VOICE_POLICE_SCREAM1_OFFENCES2 0x9b
+#define VOICE_POLICE_SCREAM2_OFFENCES2 0x9c
+#define VOICE_POLICE_SCREAM3_OFFENCES2 0x9d
+#define VOICE_POLICE_SCREAM1_OFFENCES3 0xa2
+#define VOICE_POLICE_SCREAM3_OFFENCES3 0xa3
+// The voices ElementNewScream is given by the situation they are used in, the first of a run of 2 to 7 (the names are
+// guesses, the numbers their values)
+#define VOICE_CALL_POLICE 0xb0
+#define VOICE_PANIC_42 0x42
+#define VOICE_PANIC_B3 0xb3
+#define VOICE_BLOCKED_C1 0xc1
+#define VOICE_BLOCKED_A8 0xa8
+#define VOICE_HELLO_AA 0xaa
+#define VOICE_GREET_BA 0xba
+#define VOICE_JUMP_ASIDE 200
 
 // The version of the mission's character data SaveData writes and LoadData reads (scene2.bin; the name is ours)
 #define HUMAN_DATA_VERSION 6
@@ -151,7 +163,7 @@ class C_traffic_element;
 #define HUMAN_VEHICLE_SEAT_CHANGE 6
 
 // C_human::next_car_action's values, what the human does once seated in the car (the names are ours): over to the
-// other seat of the pair (Do_ClimbInCarLR, after Use_Actor's getting in with c), out of the car (Use_Actor, after
+// other seat of the pair (Do_ClimbInCarLR, after Use_Actor's getting in with climb_over), out of the car (Use_Actor, after
 // the climb over to a seat he can get out at); at the seat it gets HUMAN_CAR_ACTION_DUE added, which AI waits for
 #define HUMAN_CAR_ACTION_CLIMB_OVER 1
 #define HUMAN_CAR_ACTION_GET_OUT 2
@@ -234,7 +246,7 @@ class ai_loc
 public:
     S_vector pos;                       // 0x0, the position of the last update
     uint node;                          // 0xc, the web's node there (ai_wayfind::GetPosition's)
-    uint node2;                         // 0x10, the other node of the connection the position is in
+    uint other_node;                    // 0x10, the other node of the connection the position is in (the name is ours)
     uint conn;                          // 0x14, that connection's index among node's
     uint flags;                         // 0x18, AILOC_*
     uint time;                          // 0x1c, the game time of the last update
@@ -246,6 +258,13 @@ public:
     void Update();
     void AddSegment(uint type, void *special);
     void SegListUpdate();
+
+    // The node of the connection the human is in, else the node (the name is ours): FindWayFORWARD_V3's target,
+    // whose out-of-line calls fit this inline call (PS2 reads both members through the ai_loc there)
+    uint GetConnNode() const
+    {
+        return flags & AILOC_CONN ? other_node : node;
+    }
 };
 
 // A human's position and direction at a time (PS2 ai_blob, 0x30 bytes, its vectors 0x10; PS2's has an operator new of
@@ -266,6 +285,8 @@ struct ai_blob
 #define AIBLOB_CROUCHING 0x2            // C_human::crouching
 #define AIBLOB_FIRING 0x4               // C_human::fire_held
 #define AIBLOB_JUMPING 0x8              // the jumps: jump1.i3d (0x5f), 0x5e, and with AIBLOB_RUNNING jumpR?1.i3d
+// The log's size, a power of two: its index is masked (the name is ours)
+#define AI_BLOB_LOG_SIZE 16
 
 // The last 16 positions of a human, logged at most every 500 ms (PS2 ai_blob_log, whose methods are at the start of
 // PS2's C_human.cpp, as the PC's), 0x244 bytes, C_human's at 0x758; Main.cpp and jp_ai_entity.cpp use them too (the
@@ -273,7 +294,7 @@ struct ai_blob
 class ai_blob_log
 {
 public:
-    ai_blob blobs[16];                  // 0x0
+    ai_blob blobs[AI_BLOB_LOG_SIZE];    // 0x0
     int last;                           // 0x240, the last one's (mod 16), -1 for none (Clear's)
 
     // PS2 names
@@ -316,7 +337,7 @@ float _get_delta_y_(S_vector &pos);
 float _get_delta_nodyn_y_(S_vector &pos);
 
 // SYNTHETIC: GAME 0x56f330
-// ??1ai_loc@@QAE@XZ
+// ??1ai_logs@@QAE@XZ
 
 // The saved game's data of a human, after C_actor's (C_human::SaveGameSave's and SaveGameLoad's), 0x17e bytes, packed:
 // the members the fields copy, in their order but for the properties, each field with its member's name (PS2's has the
@@ -380,7 +401,7 @@ struct S_human_savegame
 #pragma pack(pop)
 
 // A human's record of a cutscene (the names are ours): types 1 to 3 are 0x28, 0x2c and 0x38 bytes (AddToCutscene),
-// type 2 and 3 with unknown_28, type 3 with pose_pos too
+// type 2 and 3 with anim_pos, type 3 with pose_pos too
 struct S_human_record
 {
     int time;                           // 0x0, S_cutscene_record's
@@ -390,8 +411,8 @@ struct S_human_record
     // 0x24: the animation (HUMAN_REC_ANIM) and its flags (HUMAN_REC_ANIM_FLAGS), the link's actor and kind
     // (HUMAN_REC_LINK_*), the pose (HUMAN_REC_POSE_SHIFT)
     uint anim;
-    uint unknown_28;                    // 0x28, types 2 and 3: an animation's time, in 40 ms (0xfff)
-    S_vector pose_pos;                  // 0x2c, type 3: unknown_a7c, the pose's
+    uint anim_pos;                      // 0x28, types 2 and 3: an animation's time in 40 ms (0xfff; a guess)
+    S_vector pose_pos;                  // 0x2c, type 3: C_human::pose_pos, the pose's
 };
 
 // C_human::pose_flags (the names are ours): a pose set since the last record (all three pose functions), the aimed pose
@@ -400,7 +421,7 @@ struct S_human_record
 #define HUMAN_POSEF_NEW 0x1
 #define HUMAN_POSEF_AIMED 0x2
 #define HUMAN_POSEF_NULL_ROTATE 0x4
-#define HUMAN_POSEF_UNKNOWN_8 0x8
+#define HUMAN_POSEF_FORCE_RECORD 0x8    // RecordKey records at once while it is set; nothing sets it (a guess)
 
 // S_human_record::anim (the names are ours)
 #define HUMAN_REC_ANIM 0x7ff
@@ -420,13 +441,22 @@ struct S_human_record
 #define HUMAN_REC_LINK_ID_SHIFT 16
 #define HUMAN_REC_LINK_NONE 0xff
 #define HUMAN_REC_LINK_KIND_SHIFT 24
-// The pose flags (HUMAN_POSEF_*) the record was made with, but HUMAN_POSEF_UNKNOWN_8
+#define HUMAN_REC_LINK_ID_MASK 0xff
+#define HUMAN_REC_LINK_KIND_MASK 0xf
+// The pose flags (HUMAN_POSEF_*) the record was made with, but HUMAN_POSEF_FORCE_RECORD
 #define HUMAN_REC_POSE_SHIFT 28
-// S_human_record::type (the names are ours, after vfunc_1's and vfunc_3's records timed and posed): the frame and
-// the animation, with the animation's time too (unknown_28), and with the pose's position too
+// S_human_record::type (the names are ours, after PlayRecord's timed and PlaceAtTime's posed records): the frame and
+// the animation, with the animation's time too (anim_pos), and with the pose's position too
 #define HUMAN_REC_TYPE_PLAIN 1
 #define HUMAN_REC_TYPE_TIMED 2
 #define HUMAN_REC_TYPE_POSED 3
+// The animation's time in a timed or posed record: the low 12 bits of its word at 0x28, in 40 ms (the names are ours)
+#define HUMAN_REC_ANIM_POS_MASK 0xfff
+#define HUMAN_REC_ANIM_POS_UNIT 40
+// The records' sizes in bytes, by type (AddToCutscene's)
+#define HUMAN_REC_SIZE_PLAIN 0x28
+#define HUMAN_REC_SIZE_TIMED 0x2c
+#define HUMAN_REC_SIZE_POSED 0x38
 
 // The spheres of a human moved together (PS2 tgcPanak2, Czech "panak", a little man; PS2's has its members in another
 // order), 0x8c bytes, g_collision::TestPanak2's and TestPanak2InVehicle's, which C_human's TestMoveColl and
@@ -444,7 +474,7 @@ struct tgcPanak2
     uint flags;                         // 0x40, TestSphereB's flags (the moving objects left out, DYNCOLLF_*)
     S_vector pos_out;                   // 0x44, where the legs' sphere stops, for a hit
     S_vector normal;                    // 0x50, the surface's normal there
-    uchar unknown_5c[4];                // 0x5c
+    uchar unknown_5c[4];                // 0x5c, the tests' callers never write or read it
     int hits[10];                       // 0x60, TestPanak2's: the collision hit after each pass, 0 for none yet
     int last_pass;                      // 0x88, TestPanak2's: the index of its last pass
 };
@@ -460,9 +490,9 @@ public:
     // The corners a human looks, fires and breathes around (PS2 C_human::E_corner_view; the values aren't known yet)
     enum E_corner_view
     {
-        CORNER_0,
-        CORNER_1,
-        CORNER_2,               // crouched only
+        CORNER_LEFT,
+        CORNER_RIGHT,
+        CORNER_CROUCH,               // crouched only
     };
 
     // The cutscenes' functions (PC only, C_actor's slots), on the human's records (S_human_record): AddToCutscene
@@ -491,15 +521,15 @@ public:
     virtual void SoundsChange(int i);
     virtual void AI(uint time);
     // Gets into the car, the railway's wagon (PS2 names)
-    void Intern_UseCar(bool b);
-    void Intern_UseRailway(bool b);
+    void Intern_UseCar(bool in);
+    void Intern_UseRailway(bool in);
     // Gets into the truck, HUMAN_ENTERTOTRUCK's
-    void _intern_UseCarTruck(C_car_ex *car, bool unknown);
+    void _intern_UseCarTruck(C_car_ex *truck, bool in);
     // PS2's takes the vector by reference, the PC's four dwords
-    void ThrowFromCarTruck(S_vector dir, float f);
+    void ThrowFromCarTruck(S_vector dir, float damage);
     virtual void Update(uint time);
     void ChangeDeadAnim();
-    void PersonAnim(float f, bool b1, bool b2);
+    void PersonAnim(float start, bool stance, bool once);
     // Use_Actor's (PS2 name)
     void ShiftAnimation(int note);
     // The linker's folded empty function of the out-of-line kind (0x4ab130)
@@ -513,12 +543,12 @@ public:
     void DeactivateColls(bool b);
     void ActivateColls(int i);
     void UpdateDynColl();
-    virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
-        uint u, I3D_frame *frm);
+    virtual bool Hit(int type, const S_vector &dir, const S_vector &pos, const S_vector &v3, float damage,
+        C_actor *act, uint part, I3D_frame *frm);
     // The hit's animations (PS2 names), inline on the PC: Hit has them expanded, HitGun three times
     inline void HitLanding();
-    bool HitInCar(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act, uint u,
-        I3D_frame *frm);
+    bool HitInCar(int type, const S_vector &dir, const S_vector &pos, const S_vector &v3, float damage,
+        C_actor *act, uint part, I3D_frame *frm);
     inline void HitAgony(const S_vector &dir);
     inline void HitStroke(const S_vector &dir, uint part);
     inline void HitGun(const S_vector &dir, uint part, bool heavy);
@@ -537,7 +567,7 @@ public:
     void PoseNullRotate();
     void PoseValidate(bool valid);
     // PS2 name; static, as the PC's two arguments in registers show
-    static int GetAnimIDForDeath(int i, bool b, const S_vector &v1, const S_vector &v2);
+    static int GetAnimIDForDeath(int part, bool crouched, const S_vector &own_dir, const S_vector &hit_dir);
     void Movement(uint time);
     void MovementIntern(uint time);
     // The collision the move runs into, a g_collision_header as TestLineV's int (MovementIntern reads its material), 0
@@ -549,18 +579,18 @@ public:
     void Do_StopAnim();
     void Do_Breath();
     // The walks (PS2 names)
-    void Go_Front(bool b);
+    void Go_Front(bool run);
     void Go_Back();
-    void Go_Left(bool b);
-    void Go_Right(bool b);
-    void Go_FrontLeft(bool b);
-    void Go_FrontRight(bool b);
+    void Go_Left(bool run);
+    void Go_Right(bool run);
+    void Go_FrontLeft(bool run);
+    void Go_FrontRight(bool run);
     void Go_BackLeft();
     void Go_BackRight();
     // The animations replaced, the second NULL where the script gives none
-    void ChangeAnim(char *anim1, char *anim2);
+    void ChangeAnim(char *name, char *file);
     // PS2 name (PS2's takes six bools, the PC's four dwords on the stack besides the two in registers)
-    static int GetAnimIDForUseCar(bool b1, bool b2, bool b3, bool b4, bool b5, bool b6);
+    static int GetAnimIDForUseCar(bool right, bool front, bool big, bool door_open, bool leaving, bool formula);
     // Gets into the car's seat
     void Intern_UseCar(C_car *car, int seat);
     // Gets out of the car the human is in (PS2 name), which G_LoadSaveClass::GarageGameDone asks of the garage cars'
@@ -574,9 +604,8 @@ public:
     void InventoryTruncate();
     // Drops the items out of the inventory
     bool DropOutItems(std::vector<S_GameItem> &items);
-    // PS2 names, Czech: "so I've found that highest bridge", the car functions, "the crappy climbing out of the car in
-    // the morning" and its "throwing up" one
-    // The bridge the human's car is on, within 100 m, NULL for none (Czech: "so I've found that highest bridge")
+    // PS2 names, Czech slang (the car functions' names are jokes)
+    // The bridge the human's car is on, within 100 m, NULL for none
     C_bridge *TozNaselJsemTenNejvyssiMost();
     bool Can_DropOutFromCar_Free(C_car *car, int i);
     bool Can_DropOutFromCar(int i);
@@ -586,11 +615,11 @@ public:
     // Over to the free seat beside his own in the car: false where he can't
     bool Do_ClimbInCarLR();
     // The actor used (how 1: into a car's seat b or a rail vehicle; another how: out of it)
-    void Use_Actor(C_actor *act, int how, int b, int c);
+    void Use_Actor(C_actor *act, int how, int new_seat, int climb_over);
     // Empty on the PC (PS2 name): Use_Actor's calls go to the empty function the linker folded it into
     void UniversalUse();
     // The weapons (PS2 names)
-    bool Do_Shoot(bool b, S_vector *dir);
+    bool Do_Shoot(bool pressed, S_vector *dir);
     bool Do_ThrowGrenade(S_vector &dir);
     // PS2's takes a bool, the PC's nothing
     C_human *Can_SpecialStroke();
@@ -605,7 +634,7 @@ public:
     void Do_Reload();
     void Do_Holster();
     void Do_WeaponDrop();
-    int Do_PlayAnim(const char *anim, bool simple, bool unknown);
+    int Do_PlayAnim(const char *anim, bool simple, bool load_track);
     virtual bool GetBoundPoints2D(std::vector<S_vector2> &points, I3D_frame *frm);
     // PS2 names; the PC's Do_Jump takes nothing, PS2's two bools
     void Do_Jump();
@@ -663,11 +692,11 @@ public:
     static bool IsThisCarStealing(C_car *car);
     void FreeHand();
     // The weapons' effects (PS2 names; Czech: "without the magazine")
-    void BezZasobnikuWeaponEffect(int i, I3D_model *model);
+    void BezZasobnikuWeaponEffect(int item_id, I3D_model *model);
     void StartWeaponEffect(int i);
     void TickWeaponEffect(uint time);
     void ResetWeaponEffects();
-    void FakeWeaponEffect(I3D_frame *frm, int i, bool b);
+    void FakeWeaponEffect(I3D_frame *frm, int item_id, bool b);
     // Hides or shows a driver's legs (PS2 name): empty on the PC
     static void HideLegs(I3D_model *model, bool hide);
     // Whether the shooter's shot can hit the human (PS2 name; the parameters' names are ours)
@@ -719,8 +748,8 @@ public:
     // 0xb0, the car whose empty tank the player last complained about (C_player::AI_drive), cleared on the
     // way into or out of a car (the name is ours)
     C_car *no_fuel_car;
-    // 0xb4, HUMAN_CAR_ACTION_*, what the human does once seated in the car, 0 for nothing (Use_Actor's c gives the
-    // climb over): Update and Intern_UseCar add HUMAN_CAR_ACTION_DUE at the seat, AI does it on its next tick (it
+    // 0xb4, HUMAN_CAR_ACTION_*, what the human does once seated in the car, 0 for nothing (Use_Actor's climb_over gives
+    // the climb over): Update and Intern_UseCar add HUMAN_CAR_ACTION_DUE at the seat, AI does it on its next tick (it
     // tests car_action_time -= time, not its sign; the name is ours)
     int next_car_action;
     int car_action_time;                // 0xb8, 250 ms for next_car_action, -1 from GameInit (the name is ours)
@@ -736,7 +765,7 @@ public:
     int weapon_kind;
     // 0x1ec, the shot or strike held: Do_Shoot sets it on the press and clears it on the release (the name is ours)
     bool fire_held;
-    // 0x1ed, the fire the animation's notes hold: NOTE_UNKNOWN_1A sets it with fire_held, NOTE_UNKNOWN_1B clears
+    // 0x1ed, the fire the animation's notes hold: NOTE_FIRE_HOLD sets it with fire_held, NOTE_FIRE_RELEASE clears
     // both; Shooting shoots behind the human only while it is set (the name is ours)
     bool note_fire;
     // What the weapon's fire does (PS2 0x39c, 0x3a0 and 0x3a4; the names are ours): GameInit, Activate and
@@ -772,7 +801,7 @@ public:
         anim_set = HUMAN_ANIMSET_PANIC;
     }
     I3D_frame *cartridge_frame;         // 0x20c, where the weapon throws its cartridges out (NewCartidge's; the name is ours)
-    // 0x210, ChangeWeaponModel's: Movement turns the car shots' animation by the angle from it to unknown_200 (the
+    // 0x210, ChangeWeaponModel's: Movement turns the car shots' animation by the angle from it to throw_dir (the
     // name is a guess)
     I3D_frame *shot_frame;
     // 0x214, the number in the property of the weapon's frame "muzzle", one more in a night mission, -1 without one

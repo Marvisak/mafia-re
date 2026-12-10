@@ -7,8 +7,6 @@
 
 struct S_item_def;
 
-struct S_item_def;
-
 // An item an actor carries (PS2 S_GameItem), 0x10 bytes (std::vector<S_GameItem>'s size divides by 16): the script's
 // HUMAN_ADDWEAPON fills the first three, its CREATEWEAPONFROMFRAME all four (the names are ours but for id)
 struct S_GameItem
@@ -206,7 +204,7 @@ public:
 // The items' insert, which C_human's Do_WeaponDrop and the others' inlined push_backs call: the original kept the copy at
 // 0x438f00 of its folded group
 // TEMPLATE: GAME 0x438f00
-// ?insert@?$vector@Uai_actor_evading@@V?$allocator@Uai_actor_evading@@@std@@@std@@QAEXPAUai_actor_evading@@IABU3@@Z
+// ?insert@?$vector@UG_MISubtitleStruct@@V?$allocator@UG_MISubtitleStruct@@@std@@@std@@QAEXPAUG_MISubtitleStruct@@IABU3@@Z
 
 // The items' erase, which C_using_object::FindNearObjects' clear calls: the original's copy is in jp_ai_entity.cpp's
 // range

@@ -39,6 +39,7 @@ struct rail_seat_row
 #define RSEAT_FREE 0
 #define RSEAT_RESERVED 1
 #define RSEAT_TAKEN 2
+#define RSEAT_NONE 0xffff               // FindFreeSeat's result for no free seat (the name is ours)
 
 // The seats of a rail vehicle (PS2 S_RailSeats, C_railway's seats), 8 bytes: its rows, those of the vehicle's own
 // duplicated for each wagon; the passengers reserve a seat, sit on it and leave it empty
@@ -115,10 +116,18 @@ struct S_rail_anim
 {
     int index;                          // 0x0, RANIM_*
     const char *file;                   // 0x4
-    bool flag1;                         // 0x8, SetAnim's use_track and load_track
-    bool flag2;                         // 0x9, SetAnim's once
+    bool use_track;                     // 0x8, SetAnim's use_track and load_track: boarding, alighting
+    bool once;                          // 0x9, SetAnim's once: the deaths and the standing panics
 };
 extern S_rail_anim ranims[27];
+
+// The flags of a new passenger (S_rail_human::flags), which nothing reads (the names are ours, after PS2's pool of
+// passengers: GetFreeRailHuman picks the one with bit 2 and clears it, RemovePerson and FreePersonTrafic test bit 1 and
+// set bit 2; the PC dropped the pool and keeps the stores)
+// Made by the generator, which keeps it hidden in its pool rather than delete it
+#define RAILHF_POOLED 0x1
+// In the pool, on no vehicle
+#define RAILHF_FREE 0x2
 
 // A rail vehicle's passenger (PS2 name; C_railway keeps them in persons, the driver in driver), 0x94 bytes; the
 // members' names are ours, after the update's states, Kill's and DoPanic's, the fear timer the latter sets and SetAnim.
@@ -144,7 +153,7 @@ struct S_rail_human
     int old_state;                      // 0x44, DoPanic's, which RH_PANIC goes back to
     int old_animation_number;           // 0x48
     S_matrix inverse_global_matrix;     // 0x4c, the collision's inv_matrix points at it
-    int unknown_8c;                     // 0x8c
+    int flags;                          // 0x8c, RAILHF_*: GameInit sets both, the constructor none
     tDynamicCollObject *collision_data; // 0x90
 
     // PS2 name
@@ -197,14 +206,14 @@ struct rail_entries
 // one each way (the names are ours)
 struct rail_doors
 {
-    I3D_frame **leaves1;                // 0x0, AddFrame's with true
-    I3D_frame **leaves2;                // 0x4, AddFrame's with false
+    I3D_frame **leaves_right;           // 0x0, the dummies RAIL_DOOR_<n>_R (AddFrame's with true)
+    I3D_frame **leaves_left;            // 0x4, RAIL_DOOR_<n>_L (AddFrame's with false)
     int state;                          // 0x8, RDOORS_*
-    uint num_leaves1;                   // 0xc
-    uint num_leaves2;                   // 0x10
+    uint num_leaves_right;              // 0xc
+    uint num_leaves_left;               // 0x10
     S_vector axis;                      // 0x14
-    S_quat rot1;                        // 0x20, leaves1's, about axis by -angle
-    S_quat rot2;                        // 0x30, leaves2's, by angle
+    S_quat rot_right;                   // 0x20, leaves_right's, about axis by -angle
+    S_quat rot_left;                    // 0x30, leaves_left's, by angle
     float angle;                        // 0x40
     float speed;                        // 0x44
     float max_angle;                    // 0x48
@@ -242,7 +251,7 @@ struct rail_window
 // The windows of a rail vehicle (PS2 rail_glass, C_railway's glass), 0x14 bytes (the names are ours)
 struct rail_glass
 {
-    int unknown_0;                      // 0x0
+    int unknown_0;                      // 0x0, no access (memset only; PS2's rail_glass functions neither)
     uint num_windows;                   // 0x4
     rail_window *windows;               // 0x8
     // 0xc, the windows' material (the first window's mesh's LOD 0, face group 0), which rail_window::Restore puts back
@@ -329,8 +338,20 @@ struct S_shedule_item
 #define RLW_NO_DRIVER 11
 #define RLW_FOLLOW 12
 
-// C_railway::unknown_e4 (the names are ours, by AI's use; RLWF_NODE, which Place sets when the vehicle has
-// reached its node, is a guess)
+// C_railway::visibility (the names are ours, after CheckDistance and Update): shown; to be hidden, which Update does
+// next; to be shown, likewise; hidden
+#define RAILVIS_SHOWN 0
+#define RAILVIS_TO_HIDE 1
+#define RAILVIS_TO_SHOW 2
+#define RAILVIS_HIDDEN 3
+
+// C_railway::sounds' indices (the names are ours: the engine's, AI's horn_timer's, DoBrousicka's)
+#define RAILSND_ENGINE 0
+#define RAILSND_HORN 1
+#define RAILSND_BROUSICKA 2
+
+// C_railway::rlw_flags, which Place computes each tick, AI's states test and the saved game keeps (the names are ours,
+// by AI's use; RLWF_NODE, which Place sets when the vehicle has reached its node, is a guess)
 #define RLWF_NODE 1
 #define RLWF_STOP_POINT 2               // Place sets it where the node reached is a stop (IsStopPoint)
 #define RLWF_SEMA_POINT 4               // Place sets it where the node reached is a semaphore's (IsSemaPoint)
@@ -401,7 +422,9 @@ public:
     // The distance to the next stop or semaphore ahead, -1 for none; flags gets what it is (8 or 0x800)
     float MustStop(uint *flags);
     S_vector FindBackPos(S_vector pos, float dist, int *index);
-    void SpringProcess(uint time, int index, S_vector *out, S_vector *dir, S_vector p1, S_vector p2);
+    // Springs a wagon (index) between the front end and the back end the previous one left (the parameters' names are
+    // ours): the direction front - back and the middle of them
+    void SpringProcess(uint time, int index, S_vector *out, S_vector *dir, S_vector front, S_vector back);
     // Sets visibility from the player's distance (PS2 name; inline on the PC, AI's)
     void CheckDistance(S_vector &pos);
     // The curve of spheres of the stretch ahead (PS2 name and parameter; the gif::vector is a std::vector here)
@@ -413,7 +436,7 @@ public:
     // The speed the stretch ahead allows (PS2 name)
     float GetSafeSpeed(float &cos);
     void RemovePerson(S_rail_human *person);
-    uint GetNearestVagon(S_vector *p);
+    uint GetNearestVagon(S_vector *point);
     void Enumerate();
     void DestroyEntries();
     void GenEntries();
@@ -457,7 +480,9 @@ public:
     // The dummy the rain stops at while the player is inside (SetRainDummy's; PS2 name)
     static I3D_dummy *rain_dummy;
 
-    S_vector unknown_70;                // 0x70, zero from SaveGameLoad
+    // 0x70, the direction to back_nodes[0] when the vehicle took the node (Place passes the node once the direction to
+    // it has turned PI / 2 from this); zeroed by GameInit and SaveGameLoad. C_wagon's twin
+    S_vector node_dir;
     // The path's nodes behind the vehicle, the one it is at [0] (CreateBackVector's; the name is ours)
     std::vector<uint> back_nodes;       // 0x7c
     // How far back they reach: the vehicle's and its wagons' length and 30 more (GameInit's; the name is ours)
@@ -473,15 +498,15 @@ public:
     S_vector *wagon_dirs;               // 0xc0
     // The wagons' frames, the first wagon's [0]: C_human::wagon 1 and up indexes it from 1 (the name is ours)
     I3D_frame **wagon_frames;           // 0xc4
-    S_vector *unknown_c8;               // 0xc8, num_wagons + 1, zero while the vehicle stands
-    S_vector *unknown_cc;               // 0xcc, likewise
+    S_vector *pos_deltas;               // 0xc8, num_wagons + 1: how far Place's SpringProcess moved each; never read
+    S_vector *dir_deltas;               // 0xcc, likewise their direction; zeroed by AI's RLW_DEPART and GameInit
     float safe_speed;                   // 0xd0, GetSafeSpeed's, the speed AI drives to (the name is ours)
     float drive_speed;                  // 0xd4, the speed (the name is ours)
     uint state_time;                    // 0xd8, ms in rlw_state, 10000 from the constructor (the name is ours)
     uint rlw_state;                     // 0xdc, RLW_* (SetRLWState's; the name is ours)
     // The state to go back to after RLW_FOLLOW or RLW_NO_DRIVER (the name is ours)
     uint saved_rlw_state;               // 0xe0
-    uint unknown_e4;                    // 0xe4, RLWF_*
+    uint rlw_flags;                     // 0xe4, RLWF_*
     // The vehicle's collision, then one for each wagon (the name is ours)
     tDynamicCollObject *colls;          // 0xe8
     // The collisions of the model's RAIL_COLL dummies (Enumerate's; the name is ours)
@@ -493,7 +518,7 @@ public:
     std::vector<tDynamicCollObject *> person_colls;  // 0x100
     // The inverse of each frame's world matrix, the vehicle's first (the name is ours)
     S_matrix *inv_matrices;             // 0x110
-    uchar unknown_114[0x44];            // 0x114
+    uchar unknown_114[0x44];            // 0x114, no access in the class's code (0x114-0x157)
     S_timer horn_timer;                 // 0x158, the horn's, 7000 ms in AI (the name is ours)
     // The vehicle ahead on the same rails, this one for none (FindVehicleAhead's; the name is ours)
     C_railway *ahead;                   // 0x160
@@ -527,7 +552,7 @@ public:
     rail_glass glass;                   // 0x234 (the name is ours)
     S_RailSeats seats;                  // 0x248 (the name is ours)
     std::vector<S_rail_human *> persons;  // 0x250, the passengers (the name is ours)
-    std::vector<uint> unknown_260;      // 0x260
+    std::vector<uint> unknown_260;      // 0x260, only constructed and destroyed (PS2's vector at 0x2f0 the same)
     // The using objects of the entries, inside (the exits, at inner_pos) and outside (the boardings, at outer_pos),
     // (num_wagons + 1) * entries.num_entries of each (the names are ours): Add/Remove(Inner|Outer)Entries put them into
     // the game's C_using_object
@@ -537,9 +562,11 @@ public:
     // The passengers boarding or leaving, which Lock counts up and Unlock down (the name is ours; unsigned: Unlock's
     // test is jbe)
     uint lock_count;                    // 0x288
-    // The engine's, the horn's and the pantograph shoe's sounds, and their sound table ids (the names are ours)
+    // The engine's, the horn's and DoBrousicka's sounds, and their sound table ids (the names are ours)
     I3D_sound *sounds[3];               // 0x28c
-    I3D_frame *unknown_298;             // 0x298
+    // 0x298, a fourth sound-like slot: NULL from GameInit, never assigned; Update, GameDone and ChangeState link,
+    // switch and release it like sounds[i] (the name is a guess)
+    I3D_frame *extra_sound;
     int sound_ids[3];                   // 0x29c
     // 0 shown, 2 to be shown, 1 to be hidden, others (3) hidden: CheckDistance's by the player's distance (the name is
     // ours)
@@ -580,6 +607,6 @@ public:
 // counter
 
 // The guard the destructors of C_railway's static vectors (shedule_table, semaphores, rlws) test and set, a bit each
-// (the file's own unknown_63d7d8 has none), as our PDB names it: the name holds while no other file has a $S77
+// (the file's own trf_elem_array has none), as our PDB names it: the name holds while no other file has a $S77
 // GLOBAL: GAME 0x63d7c4
 // $S77

@@ -10,11 +10,11 @@ class C_Particle;
 class I3D_frame;
 
 // C_ParticleType::flags, a part's flags (the names are ours)
-#define PARTF_BILLBOARD 0x1             // the particles turn to the camera (I3D_part_base::billboard)
-#define PARTF_TURN 0x2                  // a particle is turned to its direction (C_Particle::Init)
-#define PARTF_DIR 0x4                   // the particles start in the effect's direction, else in none
-#define PARTF_LOCAL_DIR 0x8             // dir and dir_spread are turned by the parent's matrix
-#define PARTF_LOCAL_POS 0x10            // offset and offset_spread are turned by it
+#define PTYPEF_BILLBOARD 0x1             // the particles turn to the camera (I3D_part_base::billboard)
+#define PTYPEF_TURN 0x2                  // a particle is turned to its direction (C_Particle::Init)
+#define PTYPEF_DIR 0x4                   // the particles start in the effect's direction, else in none
+#define PTYPEF_LOCAL_DIR 0x8             // dir and dir_spread are turned by the parent's matrix
+#define PTYPEF_LOCAL_POS 0x10            // offset and offset_spread are turned by it
 
 // S_particle_subpart::flags, a subpart's flags (the names are ours)
 #define SUBPARTF_GRAVITY 0x2            // the particles fall by gravity
@@ -36,8 +36,8 @@ struct S_particle_subpart
     S_vector dir;                       // 0xc, the particles' direction in it (null: they keep theirs)
     S_vector dir_spread;                // 0x18
     S_vector rot_speed;                 // 0x24, the visuals' turn about x, y and z, per second (SUBPARTF_ROTATE)
-    uchar unknown_30[8];                // 0x30
-    S_vector scale;                     // 0x38, the visuals' scale at its end
+    uchar unknown_30[8];                // 0x30, the setters and Reset don't touch it
+    S_vector scale;                    // 0x38, the visuals' scale at its end
     S_vector scale_range;               // 0x44
     float transparency;                 // 0x50, their transparency at its end
     float transparency_range;           // 0x54
@@ -85,27 +85,27 @@ struct S_particle_subpart
         return !(flags & SUBPARTF_OFF);
     }
 
-    void SetValues(int v0, int v4, int v8, S_vector vc, S_vector v18, S_vector v24)
+    void SetValues(int time, int time_range, int fl, S_vector d, S_vector d_spread, S_vector rot)
     {
-        duration = v0;
-        duration_range = v4;
-        flags = v8;
-        dir = vc;
-        dir_spread = v18;
-        rot_speed = v24;
+        duration = time;
+        duration_range = time_range;
+        flags = fl;
+        dir = d;
+        dir_spread = d_spread;
+        rot_speed = rot;
     }
 
-    void SetTransparency(float f50, float f54)
+    void SetTransparency(float a, float a_range)
     {
-        transparency = f50;
-        transparency_range = f54;
+        transparency = a;
+        transparency_range = a_range;
     }
 
-    void SetMotion(float f58, float f5c, float f60)
+    void SetMotion(float change, float change_range, float fall)
     {
-        speed_change = f58;
-        speed_change_range = f5c;
-        gravity = f60;
+        speed_change = change;
+        speed_change_range = change_range;
+        gravity = fall;
     }
 };
 
@@ -116,7 +116,7 @@ struct S_particle_subpart
 class C_ParticleType
 {
 public:
-    uchar unknown_0[4];                 // 0x0
+    uchar unknown_0[4];                 // 0x0, read and written nowhere (no virtuals: not a vtable)
     std::vector<S_particle_subpart *> subparts;  // 0x4
     I3D_frame *frame;                   // 0x14, the part's frame of the effect's model, a reference of its own
     I3D_frame *parent;                  // 0x18, the frame the effect is at (LoadStaticParticles')
@@ -146,7 +146,7 @@ public:
     int repeats;                        // 0xb0, how many times the part runs, -1 for ever (an integer)
     int emit_time;                      // 0xb4, the time since the last particle, in ms
     bool forever;                       // 0xb8, repeats is -1
-    int flags;                          // 0xbc, PARTF_*
+    int flags;                          // 0xbc, PTYPEF_*
 
     C_ParticleType() : frame(NULL)
     {
@@ -170,21 +170,21 @@ public:
 
     ~C_ParticleType();
     // The part's values, its frame (with a reference) and the effect's frame
-    void Init(I3D_frame *at, I3D_frame *frm, const S_vector &v30, const S_vector &v3c, int v88, float v8c,
-        float v94, int va0, int vb0, int va8);
+    void Init(I3D_frame *at, I3D_frame *frm, const S_vector &off, const S_vector &off_spread, int num_burst,
+        float per_sec, float fall_per_sec, int delay, int num_runs, int restart);
     // Gives the subparts and the particles back and clears the values, for particle_parts (the name is ours)
     void Reset();
 
-    void SetSpeed(float f60, float f64)
+    void SetSpeed(float s, float s_spread)
     {
-        speed = f60;
-        speed_spread = f64;
+        speed = s;
+        speed_spread = s_spread;
     }
 
-    void SetTransparency(float f80, float f84)
+    void SetTransparency(float a, float a_spread)
     {
-        transparency = f80;
-        transparency_spread = f84;
+        transparency = a;
+        transparency_spread = a_spread;
     }
 };
 

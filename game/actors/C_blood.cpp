@@ -39,9 +39,8 @@ C_blood::C_blood()
 }
 
 // The drop falls (10 m/s^2) and is gone once it rises faster than 20 m/s, or where its move hits the level: a track
-// there, half a metre off the surface, turned and sized at random (PS2's the same). The original's bytes; reccmp's
-// 99.10% takes the flags' 0x600000 for an address in the original's code. The game through GetGame(), which VC6 loads
-// before the angle's rnd() (the member read directly, after it).
+// there, half a metre off the surface, turned and sized at random (PS2's the same). The game through GetGame(), which
+// VC6 loads before the angle's rnd() (the member read directly, after it).
 // FUNCTION: GAME 0x411e30
 bool C_blood::Tick(float time)
 {
@@ -50,13 +49,13 @@ bool C_blood::Tick(float time)
         return false;
     S_vector move = dir * time;
     S_vector normal, hit;
-    if (gifCollision.TestLineHStatic(pos, move, &hit, &normal, COLF2_UNKNOWN_200000 | COLF2_UNKNOWN_400000))
+    if (gifCollision.TestLineHStatic(pos, move, &hit, &normal, COLF2_SHOT_PASS_HALF | COLF2_SHOT_PASS))
     {
         S_vector track_pos = hit + normal * .5f;
         S_vector track_normal = -normal;
         float s = rnd() * .3f * size + .5f;
         S_vector track_size(s, s, 1.0f);
-        act_mission->GetGame()->CreateTrackEffect(track_pos, track_normal, rnd() * 2.0f * 3.1415927f, track_size, .3f,
+        act_mission->GetGame()->CreateTrackEffect(track_pos, track_normal, rnd() * 2.0f * PI, track_size, .3f,
             texture, true, 1.0f, true, grow, NULL);
         return false;
     }

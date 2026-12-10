@@ -9,6 +9,10 @@
 // copies after UnlinkAllFrameChild. GetRecordRot, whose copy lies in C_car.cpp's range, is at the end; C_actor's
 // records functions are in C_cutscene_records.cpp.
 
+// The engine's math first (behind windows.h whole: lean, the caches' Open takes other registers): under /YX the
+// vector operators' copies then come due behind IsPossibleCollAll, as the original's do.
+#include <windows.h>
+#include "I3D/I3d_math.h"
 #include "actors/C_actor.h"
 
 #include <float.h>
@@ -646,14 +650,14 @@ void C_actor_shot::PlayRecord(int time)
         if (rec->flags & SHOT_REC_PARTICLE_START)
         {
             if (particle >= 0)
-                act_mission->effects->DestroyParticle(particle);
+                act_mission->GetEffects()->DestroyParticle(particle);
             particle = act_mission->GetEffects()->CreateParticle(rec->id, S_vector(0.0f, 0.0f, 0.0f),
                 S_vector(0.0f, 0.0f, 1.0f), 0, frame);
         }
         else
         {
             if (particle >= 0)
-                act_mission->effects->DestroyParticle(particle);
+                act_mission->GetEffects()->DestroyParticle(particle);
             particle = -1;
         }
         return;
@@ -748,7 +752,7 @@ void C_actor::PlayStep(int time)
         frame->Tick(time);
     frame->Update();
     if (!frame->GetParent() || frame->GetParent()->GetType() == FRAME_SECTOR)
-        act_mission->scene->SetFrameSector(frame);
+        act_mission->GetScene()->SetFrameSector(frame);
     if (rec->anim & ACTOR_REC_CAMERA)
     {
         I3D_camera *camera = act_mission->scene->GetActiveCamera();
@@ -766,7 +770,7 @@ bool C_actor::PlaceAtTime(int time)
 {
     if (!records || type != ACTOR_ACTOR || !records->first_block)
         return true;
-    S_actor_record *rec = (S_actor_record *)(records->first_block + 8);
+    S_actor_record *rec = (S_actor_record *)(records->first_block + RECORDS_BLOCK_HEADER);
     S_actor_record *prev = rec;
     while (rec && rec->time <= records->last_key_time)
     {
@@ -835,7 +839,7 @@ bool C_actor::PlaceAtTime(int time)
     }
     frame->Update();
     if (!frame->GetParent() || frame->GetParent()->GetType() == FRAME_SECTOR)
-        act_mission->scene->SetFrameSector(frame);
+        act_mission->GetScene()->SetFrameSector(frame);
     if (prev->anim & ACTOR_REC_CAMERA)
     {
         cutscene.camera_placed = true;
@@ -851,7 +855,7 @@ S_vector C_actor::GetRecordPos(int time)
 {
     if (!records->first_block)
         return S_vector(0.0f, 0.0f, 0.0f);
-    S_actor_record *rec = (S_actor_record *)(records->first_block + 8);
+    S_actor_record *rec = (S_actor_record *)(records->first_block + RECORDS_BLOCK_HEADER);
     S_actor_record *prev = rec;
     while (rec && rec->time <= records->last_key_time)
     {
@@ -885,8 +889,8 @@ S_vector C_actor::GetRecordPos(int time)
 
 // Their initializers come before the constructor, global_actors' (0x405c20) first, then posscoll_frame's (0x405ca0).
 // Their destructors (0x405c60, 0x405ce0) test and set a guard byte they share (0x63d2b4), a bit each: VC6's code for
-// these definitions, ours the same. Open: reccmp scores the initializers' first halves 50%, as nothing names the
-// atexit registrations they jump to (0x405c50, 0x405cd0; ours $E numbers).
+// these definitions, ours the same. Open: nothing names the atexit registrations the initializers jump to (0x405c50,
+// 0x405cd0; ours $E numbers).
 // GLOBAL: GAME 0x63d2b8
 std::vector<C_actor *> C_actor::global_actors;
 
@@ -975,12 +979,7 @@ void C_actor::ResetPlacement()
         return;
     frame->LinkTo(saved_parent, 0);
     frame->SetPos(saved_pos);
-    // SetRot with a normalization, written out as GameDone's
-    I3D_frame *frm = frame;
-    frm->m_Rot = saved_rot;
-    frm->m_Rot.Normalize();
-    frm->m_FrmFlags = (frm->m_FrmFlags & ~(FRMFLAGS_HR_BOUND_W_VALID | FRMFLAGS_WMAT_VALID | FRMFLAGS_MAT_VALID |
-        FRMFLAGS_ROT_VALID)) | FRMFLAGS_UPDATE | FRMFLAGS_QUAT_VALID;
+    frame->SetRot(saved_rot);
     frame->Update();
     frame->SetOn(saved_on);
 }
@@ -995,14 +994,14 @@ void C_actor::ResetPlacement()
 void C_actor::GameInit()
 {
     act_state = ACTSTATE_ACTIVE;
-    unknown_65 = type == ACTOR_ACTOR;
+    not_saved = type == ACTOR_ACTOR;
     if (frame)
     {
         // A car anywhere but in a sector goes into the primary sector, a metre higher
         if (type == ACTOR_CAR && frame->GetParent() && frame->GetParent()->GetType() != FRAME_SECTOR)
         {
-            frame->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
-            act_mission->scene->SetFrameSectorPos(frame, frame->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
+            frame->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
+            act_mission->GetScene()->SetFrameSectorPos(frame, frame->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
         }
         I3D_frame *frm = frame;
         if (GetFrameActor(frm) && *GetFrameActor(frm))
@@ -1029,7 +1028,7 @@ void C_actor::GameInit()
         if (type != ACTOR_ACTOR && type != ACTOR_ACTOR_SHOT && frm->GetParent() &&
             frm->GetParent()->GetType() == FRAME_SECTOR)
         {
-            I3D_scene *scene = act_mission->scene;
+            I3D_scene *scene = act_mission->GetScene();
             scene->SetFrameSectorPos(frm, frm->GetWorldPos());
         }
         if (type != ACTOR_ACTOR && type != ACTOR_ACTOR_SHOT && frame->GetType() == FRAME_MODEL)
@@ -1071,12 +1070,7 @@ void C_actor::GameDone()
     frame->SetOn(true);
     frame->LinkTo(saved_parent, 0);
     frame->SetPos(saved_pos);
-    // SetRot with a normalization, written out as C_game::DoneIntern's
-    I3D_frame *frm = frame;
-    frm->m_Rot = saved_rot;
-    frm->m_Rot.Normalize();
-    frm->m_FrmFlags = (frm->m_FrmFlags & ~(FRMFLAGS_HR_BOUND_W_VALID | FRMFLAGS_WMAT_VALID | FRMFLAGS_MAT_VALID |
-        FRMFLAGS_ROT_VALID)) | FRMFLAGS_UPDATE | FRMFLAGS_QUAT_VALID;
+    frame->SetRot(saved_rot);
     frame->Update();
     frame->SetOn(saved_on);
     if (frame_actor_set)
@@ -1373,7 +1367,7 @@ void C_actor::SetActState(int state)
 {
     if (act_state == ACTSTATE_NONE || act_state == state)
         return;
-    act_mission->game->act_state_changed = true;
+    act_mission->GetGame()->act_state_changed = true;
     act_state = state;
 }
 
@@ -1384,7 +1378,7 @@ void C_actor::Rebirth()
     if (act_state == ACTSTATE_NONE)
     {
         act_state = ACTSTATE_ACTIVE;
-        act_mission->game->act_state_changed = true;
+        act_mission->GetGame()->act_state_changed = true;
     }
 }
 
@@ -1447,7 +1441,7 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
     bool ret = false;
     if (coll)
         *coll = NULL;
-    std::vector<C_actor *> &active = act_mission->game->active_actors;
+    std::vector<C_actor *> &active = act_mission->GetGame()->GetActiveActors();
     C_actor *act;
     int i;
     for (i = active.size(); i--;)
@@ -1467,7 +1461,7 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
                 *coll = act;
         }
     }
-    std::vector<C_actor *> &inactive = act_mission->game->inactive_actors;
+    std::vector<C_actor *> &inactive = act_mission->GetGame()->inactive_actors;
     for (i = inactive.size(); i--;)
     {
         if (inactive[i]->type == ACTOR_CAR && inactive[i] != this)
@@ -1489,7 +1483,7 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
     {
         act = NULL;
         float dist;
-        bool hit = act_mission->game->don_ocas->IsPossibleColl(this, pos, dir, radius, dist, &act);
+        bool hit = act_mission->GetGame()->don_ocas->IsPossibleColl(this, pos, dir, radius, dist, &act);
         if (hit && dist > 1.0f)
             hit = false;
         ret |= hit;
@@ -1497,10 +1491,10 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
         {
             best = dist;
             if (coll)
-                *coll = act_mission->game->don_ocas;
+                *coll = act_mission->GetGame()->don_ocas;
         }
     }
-    C_game *game = act_mission->game;
+    C_game *game = act_mission->GetGame();
     if (game->shvestky.active)
     {
         for (i = game->road_blocks.size(); i--;)
@@ -1508,13 +1502,13 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
             C_game::S_RoadBlock &rb = game->road_blocks[i];
             if (!rb.active)
                 continue;
-            float t = PossibleCollSphere(40.0f, act_mission->roads->nodes[rb.node].pos, pos, dir, radius);
+            float t = PossibleCollSphere(40.0f, act_mission->GetRoads()->nodes[rb.node].pos, pos, dir, radius);
             if (t < best && t >= 0.0f)
             {
                 best = t;
                 ret = true;
                 if (coll)
-                    *coll = act_mission->game->don_ocas;
+                    *coll = act_mission->GetGame()->don_ocas;
             }
         }
     }
@@ -1783,7 +1777,8 @@ void RotateDir(S_vector &v, float angle)
     float s = (float)sin(angle);
     float c = (float)cos(angle);
     m(0, 0) = m(2, 2) = c;
-    m(2, 0) = -(m(0, 2) = s);
+    m(0, 2) = s;
+    m(2, 0) = -s;
     v = v.RotateByMatrix(m);
     v.y = 0.0f;
     v.Normalize();
@@ -1797,7 +1792,8 @@ void RotateDirNoNorm(S_vector &v, float angle)
     float s = (float)sin(angle);
     float c = (float)cos(angle);
     m(0, 0) = m(2, 2) = c;
-    m(2, 0) = -(m(0, 2) = s);
+    m(0, 2) = s;
+    m(2, 0) = -s;
     v = v.RotateByMatrix(m);
 }
 
@@ -1880,7 +1876,7 @@ S_quat C_actor::GetRecordRot(int time)
 {
     if (!records->first_block)
         return S_quat(0.0f, 0.0f, 0.0f, 0.0f);
-    S_actor_record *rec = (S_actor_record *)(records->first_block + 8);
+    S_actor_record *rec = (S_actor_record *)(records->first_block + RECORDS_BLOCK_HEADER);
     S_actor_record *prev = rec;
     while (rec && rec->time <= records->last_key_time)
     {

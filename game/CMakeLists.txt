@@ -4,8 +4,7 @@ project(game)
 
 # The game. The original has 118 C++ objects of its own (the Rich header's Utc12_2_CPP 9044); 116 of them end with the
 # initializer of std::ctype<unsigned short>::id, which every file that includes <string> gets, and those mark the files
-# in the code (docs/game-files.md). The sources in the original's order, across the folders; most of them aren't written
-# yet, as the game is written in the order it runs, and some only hold stubs of what the written code calls.
+# in the code (docs/game-files.md). The sources in the original's order, across the folders; every file is written.
 # The folders are ours, as no binary records the original's paths: actors/ (C_actor, the actors' animations and blood,
 # the humans, the animals and the objects), vehicles/ (the cars, their physics and effects, the plane, the rail
 # vehicles and their turnouts), ai/ (the walking paths' and the roads' webs, the police, the chases, the AI's humans,
@@ -163,6 +162,13 @@ if (MSVC_VERSION EQUAL 1200)
     #       copies of its headers' inline functions come after the end marker of its range, as /YX defers the inline
     #       functions of the precompiled headers that never come due in a file (game/mission/C_effects.h)
     set_target_properties(game PROPERTIES CXX_COMPILER_LAUNCHER "${MAFIA_PYTHON};${CMAKE_SOURCE_DIR}/tools/autopch.py")
+    # C_program.cpp used the precompiled header of the file compiled before it: the copies of its further headers' inline
+    # functions (the HUD's, the racing's, the caches', the menus') lie among the math header's behind Process, which
+    # only a compile that uses an existing header gives (tools/autopch.py). The creator is the codeless file linked
+    # right before it, whose include lines are C_program.cpp's first ones.
+    set_source_files_properties(mission/C_program.cpp PROPERTIES
+        COMPILE_OPTIONS "-autopch-header-of=${CMAKE_CURRENT_SOURCE_DIR}/actors/unnamed_29.cpp"
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/actors/unnamed_29.cpp")
     # The original's import directory lists KERNEL32, USER32, ADVAPI32, WINMM, LS3DF, IJoy and rw_data, in the order LINK
     # searched them. Its code has LS3DF's thunks right after the game code (0x60fc30), then libcp's objects, then IJoy's and
     # rw_data's thunks (0x6101f2), then LIBC's: so IJoy and rw_data were default libraries, asked for after libcp (which

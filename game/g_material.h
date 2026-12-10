@@ -10,22 +10,34 @@
 // The materials the code names (materialList's indices, g_collision_header::material; the names are ours, after
 // materials.def's "Kovove konstrukce" (metal structures), "Sklo" and "CRASH COLLISION"): the airplanes'
 // (C_airplane::GetMaterialID's) and those the shots treat apart
-#define MAT_METAL_STRUCTURE 0x13
-#define MAT_UNKNOWN_14 0x14             // Drop_Out's parts (a bumper, a light...) are made of it
-#define MAT_PASSENGER 0x23              // a rail vehicle's passenger or driver hit (the name is ours)
-#define MAT_GLASS 0x18
-#define MAT_WATER_DEATH 0x1f            // "Voda Death": MovementIntern drowns the human
-#define MAT_DEATH 0x28                  // "DEATH COLLISION": the player's fall fails the game
-#define MAT_CRASH 0x29
-#define MAT_MASLOVKA 0x2b              // "Maslovka": a strike on it makes no debris (C_human::AI)
+#define MAT_METAL_STRUCTURE 19
+#define MAT_SHEET_METAL 20               // Drop_Out's parts (a bumper, a light...) are made of it
+#define MAT_PASSENGER 35                // a rail vehicle's passenger or driver hit (the name is ours)
+#define MAT_GLASS 24
+#define MAT_WATER_DEATH 31              // "Voda Death": MovementIntern drowns the human
+#define MAT_DEATH 40                    // "DEATH COLLISION": the player's fall fails the game
+#define MAT_CRASH 41
+#define MAT_MASLOVKA 43                 // "Maslovka": a strike on it makes no debris (C_human::AI)
 // "Chodnik" (the sidewalk): the pedestrians wave at the player's taxi only on it (C_traffic_element::Tick)
 #define MAT_SIDEWALK 3
 // The only two C_car::ChcesMeSejmout takes under a wheel (the names are guesses, after C_car::LoadMaterials' list)
 #define MAT_ASPHALT 1
 #define MAT_RAILS 10
+// The surfaces C_car::Update's force feedback and GetMaterialID name (by materials.def's Czech names; the names are
+// ours): paving, grass, sand, soil, gravel, wood (by its percentage), a dirty alley and carpet
+#define MAT_PAVING 2
+#define MAT_GRASS 5
+#define MAT_SAND 6
+#define MAT_SOIL 7
+#define MAT_GRAVEL 8
+#define MAT_WOOD_0 13
+#define MAT_WOOD_30 14
+#define MAT_WOOD_70 15
+#define MAT_DIRTY_ALLEY 37
+#define MAT_CARPET 0x12
 
-// A material of the scene's surfaces (materials.def), 0x170 bytes. The cars take their part (C_car::LoadMaterials);
-// their meanings aren't known, C_car::LoadMaterials clamps them.
+// A material of the scene's surfaces (materials.def), 0x170 bytes. The cars take their part (0x108 to 0x12c, which
+// C_car::LoadMaterials copies and clamps into S_VEH_MATERIAL).
 struct S_material_def
 {
     char name[0x20];                    // 0x0, the editor's, in Czech ("Asfalt", "Trava", ...)
@@ -42,20 +54,20 @@ struct S_material_def
     // (C_game::hole_models'), -1 for none
     int hole;
     int particle;                       // 0x40, the effects' particle of a shot's hit, -1 for none
-    uchar unknown_44[0xc4];             // 0x44
-    float unknown_108;                  // 0x108, the cars' unknown_18
-    float unknown_10c;                  // 0x10c, unknown_1c
-    float unknown_110;                  // 0x110, unknown_08
-    float unknown_114;                  // 0x114, unknown_04
-    float unknown_118;                  // 0x118, unknown_10
-    float unknown_11c;                  // 0x11c, unknown_0c
-    float unknown_120;                  // 0x120, unknown_14
-    int unknown_124;                    // 0x124, unknown_20
-    int unknown_128;                    // 0x128, unknown_24
-    int unknown_12c;                    // 0x12c, unknown_28
+    uchar unknown_44[0xc4];             // 0x44, zero in every entry of materials.def; nothing reads it
+    float friction;                    // 0x108
+    float bounce;                       // 0x10c
+    float bump_flat_max;                // 0x110
+    float bump_flat_min;                // 0x114
+    float bump_len_max;                 // 0x118
+    float bump_len_min;                 // 0x11c
+    float bump_height_max;              // 0x120
+    int wheel_fast_particle;            // 0x124
+    int wheel_particle;                 // 0x128
+    int body_particle;                  // 0x12c
     // 0x130, the sound of a grenade (a bottle) hitting it (C_sound_table's id, C_grenade::AI; the name is ours)
     int grenade_sound;
-    uchar unknown_134[0x3c];
+    uchar unknown_134[0x3c];            // 0x134, 15 ids 241 to 315 or -1 in the table; nothing reads them
 };
 
 // A particle emitter of the cars (particles.def), 0xa4 bytes: the model whose first frame is its particles' visual, and
@@ -80,13 +92,13 @@ struct S_particle_def
     float velocity_end[3];              // 0x60
     uint flags;                         // 0x6c, PP_FLAGS
     int max_particles;                  // 0x70
-    uint unknown_74;
-    uint unknown_78;
+    bool velocity_world, velocity_end_world;    // 0x74, both true in the table (the names are a guess)
+    uint unknown_78;                    // 0x78, 0 or 1 in the table; nothing reads it
     float rot_speed_1;                  // 0x7c
     float rot_speed_2;                  // 0x80
     float scale;                        // 0x84
-    uint unknown_88;
-    float color[3];                     // 0x8c
+    uint unknown_88;                    // 0x88, 0 or 1 in the table; nothing reads it
+    float color[3];                    // 0x8c
     float color_end[3];                 // 0x98
 };
 
@@ -157,7 +169,8 @@ struct S_voice_def
 #define GAMEITEM_NONE 0
 
 // gameItemTable's first item, "Special Action (nesahat!!!)" ("don't touch"), which C_human::ChangeState puts on a dead
-// body's using objects, with the values 0x7dc and 0x7dd where a weapon has its ammunition (the name is ours)
+// body's using objects, with USING_ACTION_SEARCH_DEAD_BODY and _MOVE_DEAD_BODY where a weapon has its ammunition
+// (the name is ours)
 #define GAMEITEM_SPECIAL_ACTION 1
 
 // gameItemTable's first item that is one, after those two (the name is ours): the gun shop's list starts there
@@ -203,8 +216,8 @@ struct S_fire_action
 // An item (predmety.def, "items"), 0xbc bytes, not read yet but its flags
 struct S_item_def
 {
-    uchar unknown_0[0x20];              // 0x0
-    uint flags;                         // 0x20, ITEMF_*
+    char name[0x20];                    // 0x0, the item's name in the table ("Knuckleduster", "Colt 1911")
+    uint flags;                        // 0x20, ITEMF_*
     char model[0x28];                   // 0x24, the weapon's model, the file ChangeWeaponModel opens (the name is ours)
     int gun_anim;                       // 0x4c, the number of the reload's animations, gun0%i (the name is ours)
     // 0x50, the number of the fire's animations, gun0%i ... Fire.i3d (C_human::Shooting), GUN_ANIM_*: the corner fire
@@ -220,14 +233,14 @@ struct S_item_def
     // are ours)
     uint ammo_max;                      // 0x60
     uint spare_max;                     // 0x64
-    uchar unknown_68[4];                // 0x68
-    int unknown_6c;                     // 0x6c
-    float unknown_70;                   // 0x70
+    uchar unknown_68[4];                // 0x68, a float 253 in the firearms' entries; nothing reads it
+    float min_range;                    // 0x6c, below best_range and range (the name is a guess)
+    float best_range;                   // 0x70, PS2's WeaponGetBestRange
     // The shot's (C_human::Shooting; the names are ours): its range, the length of the line C_game::NewShoot follows,
     // and its power, NewShoot's and a railway vehicle's hit's damage
     float range;                        // 0x74
     float power;                        // 0x78
-    uchar unknown_7c[8];                // 0x7c
+    uchar unknown_7c[8];                // 0x7c, two floats 200 in item 31 only; nothing reads them
     // What a shot adds to the player's recoil (C_player::ShootDeAimed), and the weapon's accuracy: a shot strays
     // from its line by up to 1 - accuracy times the human's shooting (HUMAN_PROPERTY_SHOOTING; the names are ours)
     float recoil;                       // 0x84

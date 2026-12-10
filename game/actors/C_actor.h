@@ -21,13 +21,13 @@ struct tDynamicCollObject;
 #define ACTOR_CAR 4
 #define ACTOR_DETECTOR 5
 #define ACTOR_DOOR 6
-// A human (DabingCutscene takes it as one; the name is ours, by value: no class of C_mission::CreateActor's has it)
+// A human (DabingCutscene takes it as one; by value: no class of C_mission::CreateActor's, PS2's too, has it)
 #define ACTOR_UNKNOWN_7 7
 #define ACTOR_RAILWAY 8
 #define ACTOR_DYN_OBJECT 9
 #define ACTOR_BOTTLE 0xa
-// C_game::NewExplosion hits it as a traffic car, whatever the distance (the name is ours, by value: no class of
-// C_mission::CreateActor's has it)
+// C_game::NewExplosion hits it as a traffic car, whatever the distance (by value: no class of
+// C_mission::CreateActor's, PS2's too, has it)
 #define ACTOR_UNKNOWN_B 0xb
 #define ACTOR_TRAFFIC_CAR 0xc
 #define ACTOR_GRENADE 0xe               // PS2 C_grenade's constructor; C_human::MovementIntern pushes it as a bottle
@@ -82,7 +82,7 @@ struct tDynamicCollObject;
 #define HIT_LANDING 6                   // C_human::Hit's landing (HitLanding)
 #define HIT_AIRPLANE 7                  // C_airplane::AI's: no energy left, a fall and HITPARTICLE_AIRPLANE
 #define HIT_CAR 8                       // a car run into a human (C_human::Collision): a fall aside above 3
-#define HIT_UNKNOWN_9 9
+#define HIT_UNKNOWN_9 9                 // C_human::Hit only takes the energy; nothing passes 9
 
 // C_actor::act_flags (the names are ours): the cutscene's marks, the actor played and recorded (the names are guesses),
 // which SetCutscenePlay and SetCutsceneRecord ask for (4, 8) and UpdateCutsceneFlags makes the marks (1, 2): Tick
@@ -120,7 +120,7 @@ struct S_actor_record
     S_quat rot;                         // 0x14, the frame's rotation
     S_vector tangent_out;               // 0x24, the spline's tangent towards the next key
     S_vector tangent_in;                // 0x30, its tangent from the previous key
-    uchar unknown_3c[0xc];              // 0x3c
+    uchar unknown_3c[0xc];              // 0x3c, nothing reads or writes it; the record's size 0x5c is AddActor's
     float ease_to;                      // 0x48, the position's ease into the key
     float ease_from;                    // 0x4c, and out of it
     float rot_ease_to;                  // 0x50, the same for the rotation
@@ -256,14 +256,14 @@ public:
     // PS2's
     virtual bool Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
         I3D_frame *frm);
-    virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
-        uint u, I3D_frame *frm);
+    virtual bool Hit(int type, const S_vector &dir, const S_vector &pos, const S_vector &v3, float damage, C_actor *act,
+        uint part, I3D_frame *frm);
     virtual int GetMaterialID(I3D_frame *frm)
     {
         return 0;
     }
     // The PC's takes ten dwords, PS2's six parameters, the two vectors references: taken here by value (a guess)
-    virtual bool IsPossibleColl(C_actor *act, S_vector v1, S_vector v2, float f, float &dist, C_actor **coll)
+    virtual bool IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float radius, float &dist, C_actor **coll)
     {
         return false;
     }
@@ -320,7 +320,7 @@ public:
     static bool IsGlobalActor(C_actor *act);
     // The frames the actors' possible collisions test against, in posscoll_frame, with a radius each (PS2 names; the
     // parameters' types are guesses)
-    bool IsPossibleCollAll(S_vector v1, S_vector v2, float f, S_vector &out, C_actor **coll);
+    bool IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vector &out, C_actor **coll);
     static void AddFrameForPossibleColl(I3D_frame *frm, float radius);
     static void DelFrameForPossibleColl(I3D_frame *frm);
     // The actor's frame (PS2 name), which C_game::Tick runs for the mission's actors and the script for a car it puts on
@@ -373,16 +373,16 @@ public:
     S_cutscene_link *cutscene_link;
     // 0x64, GameInit gave the frame its pointer to the actor, which GameDone takes back (the name is ours)
     bool frame_actor_set;
-    // 0x65, set by GameInit for a plain actor (ACTOR_ACTOR), by C_clock's and by C_detector's for a script without
-    // instructions
-    bool unknown_65;
+    // 0x65, the saved game skips the actor (every reader is a save path); set by GameInit for a plain actor
+    // (ACTOR_ACTOR), by C_clock's and by C_detector's for a script without instructions, by the temporary actors
+    bool not_saved;
     // 0x66, false from the constructor, set for the actors of the mission's file (SetFromMission), whose cars
     // C_game::Done keeps (the name is ours)
     bool from_mission;
     I3D_frame *frame;                   // 0x68, Init's (the name is ours)
     // 0x6c, false from Init; the destructor releases the frame where it is set (the name is ours)
     bool own_frame;
-    bool unknown_6d;                    // 0x6d
+    bool unknown_6d;                    // 0x6d, write-only: C_bottle, C_grenade store true, others false
 
     // The actors that exist: the constructor counts up, the destructor down, and C_mission::Open clears it (PS2 name)
     static int global_refs;
@@ -443,9 +443,9 @@ public:
         own_frame = own;
     }
     // FUNCTION: GAME 0x47aff0
-    void SetUnknown65(bool b)
+    void SetNotSaved(bool b)
     {
-        unknown_65 = b;
+        not_saved = b;
     }
     // FUNCTION: GAME 0x47b000
     static std::vector<C_actor *> &GetGlobalActors()
@@ -502,7 +502,7 @@ public:
 // GetActFlags's and GetFrameActor's copies, folded with g_indicators.cpp's vectors' begin and end: by name, after the
 // copy our linker keeps (foldfix)
 // FUNCTION: GAME 0x604d80
-// ?begin@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEPAUS_LIGHT@@XZ
+// ?Size@C_rep@C_str@@QBEHXZ
 
 // FUNCTION: GAME 0x604d90
 // ?end@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@QAEPAUG_MIIntroSubtitles@@XZ
@@ -628,7 +628,7 @@ extern S_anim_info _anim_info_[];
 #define ANIM_ENM_ROH_FIRE02_R 0x5a      // "enm roh pis stoj fire02 R.i3d" (set 0x200; 0x800, 0x1000, 0x4000, 0x8000)
 #define ANIM_ENM_ROH_SAP_STOJ_FIRE02_R 0x5b // "enm roh sap stoj fire02 R.i3d" (set 0x800; 0x1000)
 #define ANIM_ENM_ROH_DREP_FIRE02_T 0x5c // "enm roh pis drep fire02 T.i3d" (set 0x4000; 0x8000)
-// Not in _anim_info_ (the name is ours, by value): the AI's log and PersonAnim take it for a jump with 0x5f and 0x60
+// Not in _anim_info_, no file name to name it by: the AI's log and PersonAnim take it for a jump with 0x5f and 0x60
 #define ANIM_UNKNOWN_5E 0x5e
 #define ANIM_JUMP1 0x5f                 // "jump1.i3d"
 #define ANIM_JUMPRX1 0x60               // "jumpR?1.i3d"

@@ -71,7 +71,7 @@ void C_scatter::GameInit()
 {
     S_scatter_object obj;
     C_actor::GameInit();
-    unknown_65 = true;
+    not_saved = true;
     frame->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
     frame->Update();
     memset(&obj, 0, sizeof(obj));

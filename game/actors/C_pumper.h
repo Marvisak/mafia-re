@@ -95,7 +95,7 @@ struct tDynamicCollObject;
 #define PUMPER_FUEL_RANGE 6.0f
 #define PUMPER_CAR_RANGE 4.0f
 #define PUMPER_CAR_SPEED 0.1001f
-#define PUMPER_CAR_ANGLE 0.7853982f
+#define PUMPER_CAR_ANGLE (PI / 4)
 #define PUMPER_TEXT_POLICE 0x325
 #define PUMPER_TEXT_PARK 0x324
 
@@ -122,12 +122,12 @@ struct S_pumper_savegame
     int last_node;                      // 0x38
     int unknown_214;                    // 0x3c, a node's index too
     int car;                            // 0x40, the car's C_actor::number, -1 for none
-    int pump_time;                    // 0x44, saved, not loaded
-    float fuel_rate;                  // 0x48
+    int pump_time;                      // 0x44, saved, not loaded
+    float fuel_rate;                    // 0x48
     bool pumping;                       // 0x4c
     uint timer_period;                  // 0x50, wait_timer's
     uint timer_time;                    // 0x54
-    uchar repeats;                  // 0x58
+    uchar repeats;                      // 0x58
     bool cigaro_on;                     // 0x59, the cigarettes' models' FRMFLAGS_ON
     bool cigaro_box_on;                 // 0x5a
     bool xcigaro_on;                    // 0x5b
@@ -169,7 +169,7 @@ public:
     // Starts next_anim where it isn't anim yet, from the start of its time
     void SetAnim(float start);
     void ChooseNextAction();
-    // The next node of the web from node, other than last_node, of those with WEBF_UNKNOWN_2: NULL for none
+    // The next node of the web from node, other than last_node, of those with WEBF_WALK_AREA: NULL for none
     void NextNode();
     // The attendant refuels the car
     bool Start(C_car *car);
@@ -199,7 +199,7 @@ public:
     static int ScriptCanPump(uint id);
 
     float walk_speed;                   // 0x70, metres a second (AI_walk), 2.0 from the constructor
-    float unknown_74;                   // 0x74, 0.5 from the constructor
+    float unknown_74;                   // 0x74, 0.5 from the constructor, nothing reads it
     // 0x78 and 0x7c, the ids (C_web_node::id) of two of the web's nodes, SaveData's: home_node_id (666 from the
     // constructor) where the attendant waits, gives the car back and goes back to after a panic (AI), pump_node_id
     // (667) the pump's, where he walks to refuel (ChooseNextAction)

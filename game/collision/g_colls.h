@@ -34,76 +34,76 @@ struct tgcPanak2;
 // is of the moving objects' flags (DYNCOLLF_*, tDynamicCollObject::flags): LineInDynamics and the other tests of the
 // moving objects (TestLineHDynamic's, TestLineInVehicle's and FindDynamicCollsInLine's too) leave out each object whose
 // flags have a bit of it, COLF_ALL all of them (the tests then skip the moving objects' grid). The second is of the
-// level's volumes' flags (VOLF_*, g_c_glob.h; the tests add VOLF_DISABLED), its bits below by value; COLF_ALL there
-// skips the level in TestSphereB and TestDBox (the names are ours).
+// level's volumes' flags (VOLF_*, g_c_glob.h; the tests add VOLF_DISABLED), its bits below named by the traffic they
+// pass or block; COLF_ALL there skips the level in TestSphereB and TestDBox (the names are ours).
 #define COLF_ALL 0xffffffff
-#define COLF2_UNKNOWN_100000 0x100000
-#define COLF2_UNKNOWN_80000 0x80000
-#define COLF2_UNKNOWN_800000 0x800000
+#define COLF2_SEE_THROUGH 0x100000          // the sight and camera lines pass (the name is a guess)
+#define COLF2_PLAYER_ONLY 0x80000           // only the player's car and body collide with it
+#define COLF2_VEHICLE_ONLY 0x800000         // only vehicles collide with it, humans pass
 // The second flags of the player's lines from the camera, the shot's and the aim's (C_player's AI_walk, AI_drive and
-// AI_car_fire; by value). TestLineHStatic leaves the volumes with 0x200000 out only half the time, at random.
-#define COLF2_UNKNOWN_200000 0x200000
-#define COLF2_UNKNOWN_400000 0x400000
+// AI_car_fire). TestLineHStatic leaves the volumes with COLF2_SHOT_PASS_HALF out only half the time, at random.
+#define COLF2_SHOT_PASS_HALF 0x200000       // the shots pass it at random
+#define COLF2_SHOT_PASS 0x400000            // the shots pass it (the name is a guess)
 
-// tDynamicCollObject::type (the name is ours, by value): a human's two spheres
-#define DYNCOLL_UNKNOWN_42 0x42
-// The other types BoxInDynamic tests (the names are ours, by value): 0x40 and 0x44 by the sphere, as 0x42, and 0x41
-// by the box
-#define DYNCOLL_UNKNOWN_40 0x40
-#define DYNCOLL_UNKNOWN_41 0x41
-#define DYNCOLL_UNKNOWN_44 0x44
-// An oriented box LineInVehicle tests from inside, in its own space (LineInAABoxInverted; the name is ours, by
-// value)
-#define DYNCOLL_UNKNOWN_45 0x45
+// tDynamicCollObject::type, by shape after the level's VOLTYPE_* (the names are ours): a sphere, a human's two
+#define DYNCOLL_SPHERE 0x42
+// The other types BoxInDynamic tests (the names are ours; nothing sets 0x41 or 0x44): 0x40 and 0x44 by the sphere, as
+// 0x42, and 0x41 by the box
+#define DYNCOLL_OBB 0x40
+#define DYNCOLL_AABB 0x41
+#define DYNCOLL_SPHERE_OUTSIDE 0x44
+// An oriented box LineInVehicle tests from inside, in its own space (LineInAABoxInverted; the name is ours; nothing
+// sets it)
+#define DYNCOLL_OBB_INSIDE 0x45
 // An upright cylinder, which SphereInVehicle tests by its circle in x and z: its sphere's position the axis's place,
 // its radius cylinder_radius (the name is ours, after the level's VOLTYPE_CYLINDER, of the same value; the moving
 // objects' grid has its cylinders as type 0x43)
 #define DYNCOLL_CYLINDER 0x84
-// The types only SphereInDynamics tests (the names are ours, by value): an upright cylinder of cylinder_radius around the
-// sphere's position, which it tests by the move's horizontal part, and an oriented box as 0x40 whose inverse matrix
-// also scales the sphere's radius (GetUScale), the normal turned back by RotateByNormMatrix
-#define DYNCOLL_UNKNOWN_43 0x43
-#define DYNCOLL_UNKNOWN_46 0x46
-// The tracks' (C_game::CreateTrackEffect's, by value): the blood's, which the humans' steps through take blood from
-#define DYNCOLL_UNKNOWN_48 0x48
+// The types only SphereInDynamics tests (the names are ours; nothing sets them): an upright cylinder of cylinder_radius
+// around the sphere's position, tested by the move's horizontal part, and an oriented box as 0x40 whose inverse
+// matrix also scales the sphere's radius (GetUScale), the normal turned back by RotateByNormMatrix
+#define DYNCOLL_UPRIGHT_CYLINDER 0x43
+#define DYNCOLL_OBB_SCALED 0x46
+// The tracks' (C_game::CreateTrackEffect's): the blood's, which the humans' steps through take blood from
+#define DYNCOLL_TRACK 0x48
 // The scattered objects' (C_scatter's, the scatter their owner): LineInDynamicsInnerDyn passes a line's hit to
 // the owner's LineHit (the name is ours)
 #define DYNCOLL_SCATTER 0x47
 // The bit every moving object's type has (0x40 to 0x48; not the vehicles' cylinder, 0x84), tested as a bit where
-// DYNCOLL_UNKNOWN_40 is the oriented box's whole type of the same value: TestSphereInVehicle asks the next test's
+// DYNCOLL_OBB is the oriented box's whole type of the same value: TestSphereInVehicle asks the next test's
 // callback about a hit object with it (the name is ours)
 #define DYNCOLL_DYNAMIC 0x40
-// tDynamicCollObject::flags (the names are ours, by value where the meaning isn't known): a human's spheres, the lower
-// one (the legs) and the upper one; ActivateColls puts in a dead human's upper one, UpdateDynColl moves the upper one
-// of a dead human only and leaves out the lower one while the human's lower_coll_off is set
+// tDynamicCollObject::flags (the names are ours: the categories the tests' exclusion masks name, by what sets them): a
+// human's spheres, the lower one (the legs) and the upper one; ActivateColls puts in a dead human's upper one,
+// UpdateDynColl moves the upper one of a dead human only and leaves out the lower one while lower_coll_off is set
 #define DYNCOLLF_LOWER 0x1
 #define DYNCOLLF_UPPER 0x2
-// The seagulls' box's, with DYNCOLLF_UPPER (C_seagull::GameInit; by value)
+// Set only with DYNCOLLF_SEAGULL (and UPPER) on the seagulls' box (C_seagull::GameInit); nothing reads it
 #define DYNCOLLF_UNKNOWN_4 0x4
-#define DYNCOLLF_UNKNOWN_40000 0x40000
-#define DYNCOLLF_UNKNOWN_100 0x100
-// The attendants' (C_pumper::GameInit; by value)
-#define DYNCOLLF_UNKNOWN_100000 0x100000
-// The rail vehicles' and their passengers' (C_railway; the name is ours, by value)
-#define DYNCOLLF_UNKNOWN_2000 0x2000
-// The vehicles' second body collision (C_Vehicle::GameInit; by value)
-#define DYNCOLLF_UNKNOWN_200 0x200
+#define DYNCOLLF_SEAGULL 0x40000
+#define DYNCOLLF_HUMAN 0x100
+// The dogs' (C_dog::GameInit) and the attendants' (C_pumper::GameInit) two collisions (the name is a guess)
+#define DYNCOLLF_DOG_PUMPER 0x100000
+// The rail vehicles' and their passengers' (C_railway; the name is ours)
+#define DYNCOLLF_RAIL 0x2000
+// The vehicles' body collisions (C_Vehicle::GameInit); the wheels' lines leave it out
+#define DYNCOLLF_VEHICLE 0x200
 // A bottle's (C_bottle::GameInit)
-#define DYNCOLLF_UNKNOWN_400 0x400
+#define DYNCOLLF_BOTTLE 0x400
 // A physical thing's (C_PhThing::GameInit)
-#define DYNCOLLF_UNKNOWN_800 0x800
+#define DYNCOLLF_PHTHING 0x800
 // A box's (C_game::BoxPlacementAdd)
-#define DYNCOLLF_UNKNOWN_1000 0x1000
-// The inter-city boxes' (C_game::InterCity_GameInit's)
-#define DYNCOLLF_UNKNOWN_4000 0x4000
-// Left out of the police's lines from the human they fine or arrest, with DYNCOLLF_UPPER, DYNCOLLF_UNKNOWN_4000 and
-// DYNCOLLF_UNKNOWN_40000 (C_entity::actionTick's POLICEACTION; by value, nothing written sets it)
+#define DYNCOLLF_BOX 0x1000
+// The detectors' (C_detector) and the inter-city boxes' (C_game::InterCity_GameInit's) invisible volumes (a guess)
+#define DYNCOLLF_TRIGGER 0x4000
+// Left out of the police's lines from the human they fine or arrest, with DYNCOLLF_UPPER, DYNCOLLF_TRIGGER and
+// DYNCOLLF_SEAGULL (C_entity::actionTick's POLICEACTION); nothing sets it
 #define DYNCOLLF_UNKNOWN_10000 0x10000
-// The physical things C_human drops and C_drop_in_weapon's, set after their GameInit (by value)
-#define DYNCOLLF_UNKNOWN_80000 0x80000
-// The tracks' (C_game::CreateTrackEffect's, with DYNCOLLF_LOWER; by value): the lines down of C_dog and C_pumper leave
-// out every moving object but those with only it or DYNCOLLF_LOWER
-#define DYNCOLLF_UNKNOWN_200000 0x200000
+// The physical things C_human drops and C_drop_in_weapon's, set after their GameInit
+#define DYNCOLLF_DROPPED 0x80000
+// The tracks' (C_game::CreateTrackEffect's, with DYNCOLLF_LOWER): the lines down of C_dog and C_pumper leave out every
+// moving object but those with only it or DYNCOLLF_LOWER; C_bridge's box borrows it (the name is a guess)
+#define DYNCOLLF_TRACK 0x200000
 
 // A moving object's collision (PS2 tDynamicCollObject, 0x60 bytes), 0x48 bytes by the game's arrays of them; what it
 // holds is known only in part
@@ -115,10 +115,10 @@ struct tDynamicCollObject
     // 0xc, the cell of the moving objects' grid it is in, NULL while it is in none (the name is ours): DynInsert puts it
     // into the cell of its sphere's position, DynErase takes it out
     tDynamicPolicko *cell;
-    // 0x10, the sphere around it, an I3D_bsphere (bytes, as the box): the detector's Update sets it, DynUpdate finds
-    // the object's cell by its position (the name is ours); its radius is the float at 0xc
+    // 0x10, its sphere, an I3D_bsphere as bytes (I3d_common.h's, which this header can't include; the name is ours):
+    // the detector's Update sets it, DynUpdate finds the object's cell by its position; its radius is the float at 0xc
     uchar bsphere[0x10];
-    // 0x20, the radius of a DYNCOLL_UNKNOWN_43's upright cylinder, whose axis goes through the sphere's position
+    // 0x20, the radius of a DYNCOLL_UPRIGHT_CYLINDER's upright cylinder, whose axis goes through the sphere's position
     // (SphereInDynamics adds the moving sphere's radius to it; the name is ours)
     float cylinder_radius;
     // 0x24, the box the radar draws: an I3D_bbox, whose empty constructor the original calls out of line where the
@@ -135,13 +135,13 @@ struct tDynamicCollObject
 
 // g_collision_header::flags (the name is ours, after the command): DISABLECOLLS sets it
 #define COLLHF_DISABLED 0x20
-// The flags TickShoot tests (the names are ours, by value where the use isn't known): NewShoot keeps the frame of a
-// glass or crash collision with 0x40 or 0x80
-#define COLLHF_UNKNOWN_40 0x40
-#define COLLHF_UNKNOWN_80 0x80
-// A moving object's collision most likely: C_human::MovementIntern tests the ground again on the next move where
-// it stands on one with it or 0x40 (the name is ours, by value)
-#define COLLHF_UNKNOWN_10000 0x10000
+// The flags TickShoot tests (the names are ours; the flags overlay tDynamicCollObject::type): NewShoot keeps the frame
+// of a glass or crash collision with COLLHF_DYNAMIC or COLLHF_NONFACE
+#define COLLHF_DYNAMIC 0x40                 // DYNCOLL_DYNAMIC's bit: a moving object's, tracks too (their owner is NULL)
+#define COLLHF_NONFACE 0x80                 // VOLF_NONFACE's bit: a level volume of VOLTYPE_* 0x80 to 0x84, frame at 0x4
+// A surface that moves: C_bridge sets it on the collisions of its leaves (FindCollsByFrame); C_human::MovementIntern
+// tests the ground again on the next move where it stands on one with it or COLLHF_DYNAMIC (the name is ours)
+#define COLLHF_MOVING 0x10000
 // A control signal's collision: a shot at it runs C_game::DestroyControlSignal, which PS2's tests the flag in again
 #define COLLHF_CONTROL_SIGNAL 0x20000
 
@@ -155,20 +155,20 @@ struct g_collision_header
         uint flags;                     // 0x0, COLLHF_* (the name is ours)
         struct
         {
-            uchar unknown_0[3];
+            uchar unknown_0[3];         // the flags' other bytes; the bits are read through flags
             uchar material;             // 0x3, the surface's, an index of materialList (MAT_*, g_material.h)
         };
     };
     I3D_frame *frame;                   // 0x4 (the name is ours)
-    uchar unknown_8[0x3c];              // 0x8
+    uchar unknown_8[0x3c];              // 0x8, the level volumes' headers have other layouts here; PC reads none of it
     C_actor *owner;                     // 0x44 (the name is ours)
 };
 
 // A contact of the sliding sphere test (_TestSphereSlide, 0x20 bytes; PC only, the names are ours): the plane the
-// sphere slid along, where it touched it, and the collision touched where its flags have COLLHF_UNKNOWN_40, else NULL
+// sphere slid along, where it touched it, and the collision touched where its flags have COLLHF_DYNAMIC, else NULL
 struct S_slide_contact
 {
-    uchar plane[0x10];                  // 0x0, an S_plane (bytes, as tDynamicCollObject's sphere)
+    uchar plane[0x10];                  // 0x0, an S_plane (bytes: g_collision's constructor would build the array)
     uchar pos[0xc];                     // 0x10, an S_vector
     g_collision_header *coll;           // 0x1c
 };
@@ -304,7 +304,7 @@ public:
     bool SphereInDynamics(tCSphereParam &p);
     bool SphereInEdge(const S_vector &v0, const S_vector &v1, tCSphereParam &p, uint &vertex, uint vertex0,
         uint vertex1);
-    bool SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unknown);
+    bool SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unused);
     bool SphereInAABox(const S_vector &min, const S_vector &max, tCSphereParam &p);
     bool SphereInNonface(g_volume_triface *vol, tCSphereParam &p);
     bool SphereInTreeLevel(tCollTreeLevel *cell, tCSphereParam &p);
@@ -320,9 +320,35 @@ public:
     // ours; C_railway::PreduceMovement's, its copy among C_railway.cpp's functions)
     float TestSphereCurve(const S_vector &pos, const S_vector &dir, float r0,
         const std::vector<gcol_CurveSphereStruct> *curve, float r1);
-    // Two spheres moved (PS2 name; C_car.cpp's), which TestCurveCurve calls
+    // When two spheres of radius r0 and r1, at p0 and p1 and moving by d0 and d1, first touch (PS2 name; the
+    // parameters' names are ours): 0 where they already do, -1 where they never come closer, the discriminant (below
+    // 0) where they miss, else the earlier root of the quadratic. Inline: the cars' and the rail vehicles'
+    // IsPossibleColl inline their first calls (PS2 all of them); the copy the linker kept is C_car.obj's
+    // FUNCTION: GAME 0x429c60
     float TestSphereSphere(const S_vector &p0, const S_vector &d0, float r0, const S_vector &p1, const S_vector &d1,
-        float r1);
+        float r1)
+    {
+        S_vector dp = p1 - p0;
+        S_vector dv = d1 - d0;
+        float R = r0 + r1;
+        if (dp.Dot(dp) <= R * R)
+            return 0.0f;
+        float a = dv.Dot(dv);
+        if (a <= 0.0f)
+            return -1.0f;
+        float b = 2.0f * dv.Dot(dp);
+        float c = dp.Dot(dp) - R * R;
+        float disc = b * b - 4.0f * a * c;
+        if (disc < 0.0f)
+            return disc;
+        float s = (float)sqrt(disc);
+        float inv = 1.0f / (2.0f * a);
+        float t1 = (-b + s) * inv;
+        float t2 = (-b - s) * inv;
+        if (t1 < t2)
+            return t1;
+        return t2;
+    }
     // A sphere slid along what it hits, up to ten passes of _TestSphereB, each plane it slid along kept in contacts
     // (PC only, the names are ours): TestSphereSlide is the wrapper of _TestSphereSlide, without flags, and returns
     // the contacts
@@ -372,15 +398,15 @@ public:
     // 0x2c4 (PS2 0x41c), the human whose step C_human::MovementIntern tests ahead of him with TestLineV, NULL
     // otherwise (the name is ours)
     C_actor *step_actor;
-    uchar unknown_2c8[8];               // 0x2c8
-    // 0x2d0, the place of TestSphereInVehicle's last hit, an S_vector (bytes, as tDynamicCollObject's sphere), which
+    uchar unknown_2c8[8];               // 0x2c8, no code references it
+    // 0x2d0, the place of TestSphereInVehicle's last hit, an S_vector (bytes, as S_slide_contact's), which
     // nothing reads (the name is ours)
     uchar vehicle_hit_pos[0xc];
     // 0x2dc, the cell the last test tested, its column (0x2e0) and row (0x2e4), which _TestLineV, _TestLineVInnerDyn and
     // a sphere test set as they go and nothing reads (the names are ours)
     tCollTreeLevel *last_cell;
     int last_x, last_z;
-    uchar unknown_2e8[8];               // 0x2e8
+    uchar unknown_2e8[8];               // 0x2e8, no code references it; the class's end
 };
 
 // The implicit destructor (the two vectors'), which the initializer's atexit helper jumps to, after the initializer

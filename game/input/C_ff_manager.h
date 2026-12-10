@@ -52,11 +52,12 @@ public:
         // Sets the joystick effect's type with the effect's parameters
         void SetType();
 
-        // The name is ours: CreateEffect's return reads the id through an inline call, which leaves the push_back
-        // before it insert out of line as the original
-        int GetId()
+        // The joystick's effect, which the manager's functions read through it (the name is ours). The inline call
+        // is what the original's code shows of it: still to come after CreateEffect's push_back and GameDone's first
+        // clear(), it leaves the one's insert and the other's std::copy out of line; read directly, VC6 inlines both.
+        C_FF_effect *GetFFEffect()
         {
-            return id;
+            return effect;
         }
     };
 
@@ -196,4 +197,4 @@ extern C_ff_manager ff_manager;
 
 // The destructor, folded with C_sledovacka's, named after the copy our linker keeps (foldfix)
 // FUNCTION: GAME 0x444670
-// ??1C_ff_manager@@QAE@XZ
+// ??1C_sledovacka@@QAE@XZ

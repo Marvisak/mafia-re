@@ -51,6 +51,20 @@ class I3D_frame;
 #define VOLTYPE_SPHERE 0x82
 #define VOLTYPE_OBB 0x83
 #define VOLTYPE_CYLINDER 0x84
+// A cell's entry in the file (tCollTreeLevel::volumes): the type byte above, the volume's offset in its array below
+#define VOLENTRY_TYPE_SHIFT 24
+#define VOLENTRY_OFFSET 0xffffff
+// A volume that isn't a face has its VOLTYPE_* in the low byte of its flags, a moving object's collision its
+// DYNCOLL_* in the low byte of its type
+#define VOLF_TYPE 0xff
+#define DYNCOLL_TYPE 0xff
+// The material (g_collision_header::material) is the high byte of a volume's flags
+#define VOLF_MATERIAL_SHIFT 24
+#define VOLF_BELOW_MATERIAL 0xffffff
+// A face's vertex as the file has it: its index in the low word, the frame's in the high one
+#define KLZ_VERTEX_INDEX 0xffff
+// The sphere around a moving object's collision (tDynamicCollObject::bsphere, whose bytes are an I3D_bsphere)
+#define DYNCOLL_BSPHERE(obj) ((I3D_bsphere &)(obj)->bsphere)
 
 // A face of the level's collisions (PS2 g_volume_triface, 0x20 bytes, the level's 0x34): its flags, the three vertices
 // and the face's plane. PS2's tests take the other volumes ("nonfaces") as this type too: they begin with the same flags.
@@ -121,7 +135,7 @@ struct tCollTreeLevel
     uint num_volumes;                   // 0x0
     // 0x4, the cell's volumes, right after the cell (in the file the type byte and offset of each, VOLTYPE_*)
     g_volume_triface **volumes;
-    uchar *unknown_8;                   // 0x8, a byte for each volume, after them
+    uchar *unknown_8;                   // 0x8, a byte for each volume, after them; no test reads it
     float max_y;                        // 0xc, the highest point of its volumes (the name is ours)
 };
 
@@ -141,6 +155,9 @@ struct tCollisionLevel
     float *grid_x;
     float *grid_z;                      // 0x28, height + 1 floats, the rows' edges in z the same way, and a dword
     tCollTreeLevel **cells;             // 0x2c, row by row (LoadCollision allocates it)
+    // The cell in column x, row z (the name is ours: FindStaticCollsInLocality's out-of-line _Destroy shows an
+    // inline call after its clear())
+    tCollTreeLevel *GetCell(int x, int z) const { return cells[x + z * width]; }
     uint num_trifaces;                  // 0x30
     g_volume_triface *trifaces;         // 0x34
     uint num_xtobbs;                    // 0x38
@@ -166,7 +183,7 @@ struct S_klz_header
     uint version;                       // 0x4
     uint data_offset;                   // 0x8
     uint num_frames;                    // 0xc
-    uchar unknown_10[8];
+    uchar unknown_10[8];                // 0x10, the header ends at 0x18; LoadCollision reads none of it
 };
 
 // A frame the level's volumes name (the names are ours): the file has a table of offsets (from the header's start) to
@@ -192,14 +209,14 @@ struct S_klz_frame
 struct tCBoxParam
 {
     I3D_bbox bbox;                      // 0x0, the box's bounds at both matrices
-    uchar unknown_18[0x24];             // 0x18
+    uchar unknown_18[0x24];             // 0x18, never written or read by the PC code
     S_vector center;                    // 0x3c, the box's center at the second matrix
     // 0x48, that center moved along v2 twenty times (the name is ours, as the members' below)
     S_vector center2;
     // 0x54, the square of center's distance to a corner, though BoxInNonFace takes it for the radius
     float radius;
     float radius2;                      // 0x58, the same of center2, which BoxInTreeLevel compares squares with
-    uchar unknown_5c[0x18];             // 0x5c
+    uchar unknown_5c[0x18];             // 0x5c, the same
     uint flags;                         // 0x74, _TestDBox's flags: the moving objects' flags that BoxInDynamic leaves out
     uint flags2;                        // 0x78
 };
@@ -217,7 +234,7 @@ struct tCLineParam
 {
     S_vector from;                      // 0x0
     S_vector dir;                       // 0xc
-    uchar unknown_18[4];                // 0x18
+    uchar unknown_18[4];                // 0x18, the tests never write or read it
     // 0x1c, the line's bounds in x and z, the lower ends, then the higher ones
     float min_x, min_z;
     float max_x, max_z;                 // 0x24
@@ -249,7 +266,7 @@ struct tCSphereParam
     S_vector dir_n;                     // 0x38, dir normalized
     uint flags2;                        // 0x44, the volumes' flags the test leaves out, the second flags and VOLF_DISABLED
     uint flags;                         // 0x48, the moving objects' flags the test leaves out
-    uchar unknown_4c[4];                // 0x4c
+    uchar unknown_4c[4];                // 0x4c, never written or read
     // 0x50, the square of the nearest hit's distance along the move, dir's square for none (lastSphereDistance)
     float dist_sq;
     // 0x54, the horizontal perpendicular of dir_n ((0, 1, 0) crossed with it, normalized; (1, 0, 0) for an upright
@@ -259,7 +276,7 @@ struct tCSphereParam
     S_vector pos;                       // 0x68, the nearest hit's place
     S_vector normal;                    // 0x74, its normal, reversed into the caller's
     g_collision_header *hit;            // 0x80, the volume or the moving object hit, NULL for none
-    bool unknown_84;                    // 0x84
+    bool unknown_84;                    // 0x84, only _TestSphereB stores false into it; no test reads it
 };
 
 // A point of a curve the racing's cars drive along (PS2 g_collision::gcol_CurveSphereStruct, 0x10 bytes, the names

@@ -97,7 +97,7 @@ void C_turnout::DuplicateFrom(C_actor *act)
     node_id = other->node_id;
     rail1_node_id = other->rail1_node_id;
     rail2_node_id = other->rail2_node_id;
-    switched = other->switched;
+    switched = other->switched;         // PS2 stores it twice too
     strcpy(rail1_name, other->rail1_name);
     strcpy(rail2_name, other->rail2_name);
 }
@@ -123,8 +123,8 @@ void C_turnout::GameInit()
         uint node, rail1_node, rail2_node;
         if (NodesOK(node, rail1_node, rail2_node))
         {
-            act_mission->web_path->CreateConnect(node, rail1_node);
-            act_mission->web_path->FlipOneWay(rail1_node, node, false);
+            act_mission->GetWebPath()->CreateConnect(node, rail1_node);
+            act_mission->GetWebPath()->FlipOneWay(rail1_node, node, false);
         }
     }
     else
@@ -139,16 +139,16 @@ void C_turnout::GameInit()
         uint node, rail1_node, rail2_node;
         if (NodesOK(node, rail1_node, rail2_node))
         {
-            act_mission->web_path->CreateConnect(node, rail2_node);
-            act_mission->web_path->FlipOneWay(rail2_node, node, false);
+            act_mission->GetWebPath()->CreateConnect(node, rail2_node);
+            act_mission->GetWebPath()->FlipOneWay(rail2_node, node, false);
         }
     }
     frame->Update();
     memset(&coll, 0, sizeof(coll));
-    coll.type = DYNCOLL_UNKNOWN_42;
+    coll.type = DYNCOLL_SPHERE;
     coll.frame = frame;
     coll.owner = this;
-    ((I3D_bsphere &)coll.bsphere).radius = 0.2f;
+    ((I3D_bsphere &)coll.bsphere).radius = .2f;
     coll.flags = 0;
     rot_matrix = frame->GetRot().RotationMatrix();
     SetCollPos();
@@ -169,7 +169,7 @@ void C_turnout::GameInit()
         }
     }
     using_obj.pos = frame->GetWorldPos();
-    using_obj.radius_2 = 1.5f;
+    using_obj.radius_sq = 1.5f;
     using_obj.matrix = NULL;
     using_obj.flags = 0;
     using_obj.frame = NULL;
@@ -177,7 +177,7 @@ void C_turnout::GameInit()
     using_obj.item.id = GAMEITEM_SPECIAL_ACTION;
     using_obj.item.ammo_loaded = USING_ACTION_USE_SWITCH;
     using_obj.item.using_object = &using_obj;
-    act_mission->game->using_object.AddObject(&using_obj);
+    act_mission->GetGame()->GetUsingObject().AddObject(&using_obj);
 }
 
 // Takes the collision, the sound and the using object out, and connects the nodes as they were before GameInit
@@ -188,18 +188,18 @@ void C_turnout::GameDone()
     gifCollision.DynErase(&coll);
     if (sound)
         sound->Release();
-    act_mission->game->using_object.DelObject(&using_obj);
+    act_mission->GetGame()->GetUsingObject().DelObject(&using_obj);
     if (state != TURNOUT_RAIL1 && state != TURNOUT_TO_RAIL2)
     {
         uint node, rail1_node, rail2_node;
         if (NodesOK(node, rail1_node, rail2_node))
-            act_mission->web_path->CreateConnect(node, rail2_node);
+            act_mission->GetWebPath()->CreateConnect(node, rail2_node);
     }
     else
     {
         uint node, rail1_node, rail2_node;
         if (NodesOK(node, rail1_node, rail2_node))
-            act_mission->web_path->CreateConnect(node, rail1_node);
+            act_mission->GetWebPath()->CreateConnect(node, rail1_node);
     }
 }
 
@@ -224,9 +224,9 @@ void C_turnout::AI(uint time)
             uint node, rail1_node, rail2_node;
             if (NodesOK(node, rail1_node, rail2_node))
             {
-                act_mission->web_path->CreateConnect(node, rail1_node);
-                act_mission->web_path->CreateConnect(node, rail2_node);
-                act_mission->web_path->FlipOneWay(rail2_node, node, false);
+                act_mission->GetWebPath()->CreateConnect(node, rail1_node);
+                act_mission->GetWebPath()->CreateConnect(node, rail2_node);
+                act_mission->GetWebPath()->FlipOneWay(rail2_node, node, false);
                 C_wagon::RecompileNewPath();
             }
         }
@@ -247,9 +247,9 @@ void C_turnout::AI(uint time)
             uint node, rail1_node, rail2_node;
             if (NodesOK(node, rail1_node, rail2_node))
             {
-                act_mission->web_path->CreateConnect(node, rail1_node);
-                act_mission->web_path->CreateConnect(node, rail2_node);
-                act_mission->web_path->FlipOneWay(rail1_node, node, false);
+                act_mission->GetWebPath()->CreateConnect(node, rail1_node);
+                act_mission->GetWebPath()->CreateConnect(node, rail2_node);
+                act_mission->GetWebPath()->FlipOneWay(rail1_node, node, false);
                 C_wagon::RecompileNewPath();
             }
         }
@@ -301,7 +301,7 @@ bool C_turnout::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
     return false;
 }
 
-// The sphere 0.8 above the turnout, along the frame's y axis: the x and z axes are rotated too, unused
+// The sphere 0.8 above the turnout, along the frame's y axis (PS2 rotates the x and z axes too, unused)
 // FUNCTION: GAME 0x4bd270
 void C_turnout::SetCollPos()
 {
@@ -311,18 +311,15 @@ void C_turnout::SetCollPos()
     x = x * rot_matrix;
     y = y * rot_matrix;
     z = z * rot_matrix;
-    ((I3D_bsphere &)coll.bsphere).pos = pos + y * 0.8f;
+    ((I3D_bsphere &)coll.bsphere).pos = pos + y * .8f;
 }
 
 // FUNCTION: GAME 0x4bd390
 bool C_turnout::NodesOK(uint &node, uint &rail1_node, uint &rail2_node)
 {
-    C_web_path *path = act_mission->web_path;
-    node = path->FindNodeID(node_id);
-    path = act_mission->web_path;
-    rail1_node = path->FindNodeID(rail1_node_id);
-    path = act_mission->web_path;
-    rail2_node = path->FindNodeID(rail2_node_id);
+    node = act_mission->GetWebPath()->FindNodeID(node_id);
+    rail1_node = act_mission->GetWebPath()->FindNodeID(rail1_node_id);
+    rail2_node = act_mission->GetWebPath()->FindNodeID(rail2_node_id);
     bool ok = true;
     if (node == -1 || rail1_node == -1 || rail2_node == -1)
         ok = false;
@@ -334,7 +331,7 @@ bool C_turnout::NodesOK(uint &node, uint &rail1_node, uint &rail2_node)
 // FUNCTION: GAME 0x4bd420
 int C_turnout::SaveGameGetSize()
 {
-    return C_actor::SaveGameGetSize() + 16;
+    return C_actor::SaveGameGetSize() + sizeof(S_turnout_savegame);
 }
 
 // A version byte (2), the state and the angle, in the 16 bytes after the actor's
@@ -343,10 +340,10 @@ bool C_turnout::SaveGameSave(void **buf)
 {
     if (!C_actor::SaveGameSave(buf))
         return false;
-    uchar *p = (uchar *)*buf;
-    *p = 2;
-    *(int *)(p + 4) = state;
-    *(float *)(p + 12) = angle;
+    S_turnout_savegame *s = (S_turnout_savegame *)*buf;
+    s->version = TURNOUT_SAVEGAME_VERSION;
+    s->state = state;
+    s->angle = angle;
     return true;
 }
 
@@ -357,35 +354,35 @@ bool C_turnout::SaveGameLoad(void **buf)
 {
     if (!C_actor::SaveGameLoad(buf))
         return false;
-    uchar *p = (uchar *)*buf;
-    if (*p != 2)
+    S_turnout_savegame *s = (S_turnout_savegame *)*buf;
+    if (s->version != TURNOUT_SAVEGAME_VERSION)
         return false;
     if (state == TURNOUT_RAIL1 || state == TURNOUT_TO_RAIL2)
     {
-        uint node, rail2_node, rail1_node;
+        uint node, rail1_node, rail2_node;
         if (NodesOK(node, rail1_node, rail2_node))
-            act_mission->web_path->CreateConnect(node, rail1_node);
+            act_mission->GetWebPath()->CreateConnect(node, rail1_node);
     }
     else
     {
         uint node, rail1_node, rail2_node;
         if (NodesOK(node, rail1_node, rail2_node))
-            act_mission->web_path->CreateConnect(node, rail2_node);
+            act_mission->GetWebPath()->CreateConnect(node, rail2_node);
     }
-    state = *(int *)(p + 4);
-    angle = *(float *)(p + 12);
+    state = s->state;
+    angle = s->angle;
     frame->SetDir(dir, angle);
     if (state == TURNOUT_TO_RAIL2 || state == TURNOUT_RAIL1)
     {
-        uint node, rail2_node, rail1_node;
+        uint node, rail1_node, rail2_node;
         if (rail2_frame)
             rail2_frame->SetOn(false);
         if (rail1_frame)
             rail1_frame->SetOn(true);
         if (NodesOK(node, rail1_node, rail2_node))
         {
-            act_mission->web_path->CreateConnect(node, rail1_node);
-            act_mission->web_path->FlipOneWay(rail1_node, node, false);
+            act_mission->GetWebPath()->CreateConnect(node, rail1_node);
+            act_mission->GetWebPath()->FlipOneWay(rail1_node, node, false);
         }
     }
     else
@@ -397,8 +394,8 @@ bool C_turnout::SaveGameLoad(void **buf)
             rail1_frame->SetOn(false);
         if (NodesOK(node, rail1_node, rail2_node))
         {
-            act_mission->web_path->CreateConnect(node, rail2_node);
-            act_mission->web_path->FlipOneWay(rail2_node, node, false);
+            act_mission->GetWebPath()->CreateConnect(node, rail2_node);
+            act_mission->GetWebPath()->FlipOneWay(rail2_node, node, false);
         }
     }
     Update(0);

@@ -19,7 +19,7 @@ C_racing_osegment::C_racing_osegment()
 }
 
 // Adds the time to the segment now and takes the car's way (from where it was to where it is, the move from
-// unknown_644) across the next cross line of the circuit: where it passes it, the place goes into the segment as a
+// the car's last position) across the next cross line of the circuit: where it passes it, the place goes into the segment as a
 // point, with the speed as its width, and the next line is the one to watch. The segment's last point ends it
 // FUNCTION: GAME 0x481950
 bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move, float speed)
@@ -28,12 +28,12 @@ bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move
     for (;;)
     {
         uint index = segment_index * 9 + point_index;
-        if (index >= current_circuit->paths_a.size())
+        if (index >= current_circuit->left_path.size())
             index = 0;
         S_vector p = pos;
         S_vector m = move;
-        C_web_node *na = current_circuit->paths_a[index];
-        C_web_node *nb = current_circuit->paths_b[index];
+        C_web_node *na = current_circuit->left_path[index];
+        C_web_node *nb = current_circuit->right_path[index];
         S_vector a;
         a.x = na->pos.x;
         a.z = na->pos.z;
@@ -48,7 +48,7 @@ bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move
         {
             S_vector e;
             e.x = p.x + m.x * t;
-            e.z = m.z * t + p.z;
+            e.z = p.z + m.z * t;
             float g;
             if (d.x != 0.0f)
                 g = (e.x - a.x) / d.x;
@@ -79,7 +79,7 @@ bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move
 // FUNCTION: GAME 0x481b80
 void C_racing::CreateSegments()
 {
-    for (int k = 0; k < 0x2c; k++)
+    for (int k = 0; k < RACING_SEGMENT_IDS; k++)
     {
         C_racing_osegment *seg = new C_racing_osegment;
         uint n = 0;
@@ -105,7 +105,7 @@ void C_racing::CreateSegments()
         seg->width[n++] = 1000.0f;
         seg->count = n;
         if (seg->count)
-            osegments[k].insert(osegments[k].end(), 1, seg);
+            osegments[k].push_back(seg);
     }
 }
 
@@ -122,21 +122,23 @@ bool C_racing::SaveSegments()
             // STRING: GAME 0x634590
             sprintf(name, "system\\ddsegment%i.sav", GetCurrentCircuitID());
         int file = dtaOpenWrite(name, DTA_CREATE_FILE);
-        if (file != -1)
+        if (file != DTA_INVALID_HANDLE)
         {
             uint version = 1;
             bool ok = true;
-            ok &= dtaWrite(file, &version, 4) == 4;
-            for (int k = 0; k < 0x2c; k++)
+            ok &= dtaWrite(file, &version, sizeof(version)) == sizeof(version);
+            for (int k = 0; k < RACING_SEGMENT_IDS; k++)
             {
                 uint count = osegments[k].size();
-                ok &= dtaWrite(file, &count, 4) == 4;
+                ok &= dtaWrite(file, &count, sizeof(count)) == sizeof(count);
                 for (uint j = 0; j < osegments[k].size(); j++)
                 {
-                    ok &= dtaWrite(file, &osegments[k][j]->count, 4) == 4;
-                    ok &= dtaWrite(file, &osegments[k][j]->time, 4) == 4;
-                    ok &= dtaWrite(file, osegments[k][j], osegments[k][j]->count * 12) == osegments[k][j]->count * 12;
-                    ok &= dtaWrite(file, osegments[k][j]->width, osegments[k][j]->count * 4) == osegments[k][j]->count * 4;
+                    ok &= dtaWrite(file, &osegments[k][j]->count, sizeof(uint)) == sizeof(uint);
+                    ok &= dtaWrite(file, &osegments[k][j]->time, sizeof(uint)) == sizeof(uint);
+                    ok &= dtaWrite(file, osegments[k][j], osegments[k][j]->count * sizeof(S_vector)) ==
+                        osegments[k][j]->count * sizeof(S_vector);
+                    ok &= dtaWrite(file, osegments[k][j]->width, osegments[k][j]->count * sizeof(float)) ==
+                        osegments[k][j]->count * sizeof(float);
                 }
             }
             dtaClose(file);
@@ -157,30 +159,30 @@ bool C_racing::LoadSegments(bool unused)
         else
             sprintf(name, "system\\ddsegment%i.sav", GetCurrentCircuitID());
         int file = dtaOpen(name, false);
-        if (file != -1)
+        if (file != DTA_INVALID_HANDLE)
         {
             uint version = 1;
             bool ok = true;
-            ok &= dtaRead(file, &version, 4) == 4;
+            ok &= dtaRead(file, &version, sizeof(version)) == sizeof(version);
             uint total = 0;
-            for (int k = 0; k < 0x2c; k++)
+            for (int k = 0; k < RACING_SEGMENT_IDS; k++)
             {
                 uint count;
-                ok &= dtaRead(file, &count, 4) == 4;
+                ok &= dtaRead(file, &count, sizeof(count)) == sizeof(count);
                 for (uint j = 0; j < count; j++)
                 {
                     C_racing_osegment *seg = new C_racing_osegment;
-                    ok &= dtaRead(file, &seg->count, 4) == 4;
-                    ok &= dtaRead(file, &seg->time, 4) == 4;
-                    ok &= dtaRead(file, seg, seg->count * 12) == seg->count * 12;
-                    ok &= dtaRead(file, seg->width, seg->count * 4) == seg->count * 4;
+                    ok &= dtaRead(file, &seg->count, sizeof(uint)) == sizeof(uint);
+                    ok &= dtaRead(file, &seg->time, sizeof(uint)) == sizeof(uint);
+                    ok &= dtaRead(file, seg, seg->count * sizeof(S_vector)) == seg->count * sizeof(S_vector);
+                    ok &= dtaRead(file, seg->width, seg->count * sizeof(float)) == seg->count * sizeof(float);
                     total += seg->count;
-                    osegments[k].insert(osegments[k].end(), 1, seg);
+                    osegments[k].push_back(seg);
                 }
                 total -= count;
             }
             dtaClose(file);
-            if (total * (1.0f / 44) != current_circuit->paths_a.size())
+            if (total / (float)RACING_SEGMENT_IDS != current_circuit->left_path.size())
                 ok = false;
             return ok;
         }
@@ -191,7 +193,7 @@ bool C_racing::LoadSegments(bool unused)
 // FUNCTION: GAME 0x482250
 void C_racing::ClearSegments()
 {
-    for (int k = 0; k < 0x2c; k++)
+    for (int k = 0; k < RACING_SEGMENT_IDS; k++)
     {
         for (uint j = 0; j < osegments[k].size(); j++)
             delete osegments[k][j];
@@ -211,7 +213,7 @@ uint C_racing::GetSegmentIdFromCarId()
 void C_racing::NextSegment(uint id)
 {
     C_racing_osegment *seg = osegments[GetSegmentIdFromCarId()][id];
-    if (current_segment.time < seg->time && unknown_2c6)
+    if (current_segment.time < seg->time && keep_best_segments)
     {
         *osegments[GetSegmentIdFromCarId()][id] = current_segment;
         seg = osegments[GetSegmentIdFromCarId()][id];
@@ -237,7 +239,7 @@ void C_racing::NextSegment(uint id)
 // FUNCTION: GAME 0x482460
 uint C_racing::GetSegmentTotalTime(uint segment)
 {
-    if (segment > 0x2c)
+    if (segment > RACING_SEGMENT_IDS)   // the original's slip: a segment equal to the count is let through
         return -1;
     uint total = 0;
     for (uint i = 0; i < osegments[segment].size(); i++)

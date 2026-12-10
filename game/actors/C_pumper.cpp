@@ -22,6 +22,9 @@
 
 #include <stdio.h>
 
+// What EndPumpFuel takes from the score for the tank (the name is ours)
+#define PUMPER_FUEL_PRICE 500
+
 // PS2's order
 // FUNCTION: GAME 0x47c540
 C_pumper::C_pumper()
@@ -306,9 +309,9 @@ void C_pumper::GameInit()
         pump_time = 1000;
 
     // The web's nodes the attendant stands at and looks to
-    last_node = &act_mission->web_path->nodes[act_mission->web_path->FindNodeID(home_node_id)];
+    last_node = &act_mission->GetWebPath()->nodes[act_mission->GetWebPath()->FindNodeID(home_node_id)];
     if (last_node->num_conns > 0)
-        node = &act_mission->web_path->nodes[last_node->GetConn(0)->node];
+        node = &act_mission->GetWebPath()->nodes[last_node->GetConn(0)->node];
     if (node && last_node)
     {
         pos = last_node->GetPos();
@@ -321,21 +324,21 @@ void C_pumper::GameInit()
     I3D_bvolume bv;
     frame->GetHRBoundVolume(bv);
     colls[0] = new tDynamicCollObject;
-    colls[0]->type = DYNCOLL_UNKNOWN_42;
+    colls[0]->type = DYNCOLL_SPHERE;
     colls[0]->frame = frame;
     colls[0]->owner = this;
     ((I3D_bsphere &)colls[0]->bsphere).radius = bv.bsphere.radius;
-    colls[0]->flags = DYNCOLLF_UNKNOWN_100000 | DYNCOLLF_UPPER;
+    colls[0]->flags = DYNCOLLF_DOG_PUMPER | DYNCOLLF_UPPER;
     colls[0]->matrix = (S_matrix *)&frame->GetMatrix();
     inv_matrix = frame->GetMatrix();
     inv_matrix.Invert();
     colls[0]->inv_matrix = &inv_matrix;
     colls[1] = new tDynamicCollObject;
-    colls[1]->type = DYNCOLL_UNKNOWN_40;
+    colls[1]->type = DYNCOLL_OBB;
     colls[1]->frame = frame;
     colls[1]->owner = this;
     ((I3D_bsphere &)colls[1]->bsphere).radius = bv.bsphere.radius;
-    colls[1]->flags = DYNCOLLF_UNKNOWN_100000 | DYNCOLLF_LOWER;
+    colls[1]->flags = DYNCOLLF_DOG_PUMPER | DYNCOLLF_LOWER;
     colls[1]->bbox = bv.bbox;
     colls[1]->matrix = (S_matrix *)&frame->GetMatrix();
     colls[1]->inv_matrix = &inv_matrix;
@@ -382,11 +385,11 @@ void C_pumper::GameDone()
     if (notify)
         notify->SetCallback(NULL, LS3D_CALLBACK_NOTE);
     if (cigaro_particle != -1)
-        act_mission->effects->DestroyParticle(cigaro_particle);
+        act_mission->GetEffects()->DestroyParticle(cigaro_particle);
     if (breath_particle != -1)
-        act_mission->effects->DestroyParticle(breath_particle);
+        act_mission->GetEffects()->DestroyParticle(breath_particle);
     if (xcigaro_particle != -1)
-        act_mission->effects->DestroyParticle(xcigaro_particle);
+        act_mission->GetEffects()->DestroyParticle(xcigaro_particle);
     if (cigaro)
         cigaro->Release();
     if (xcigaro)
@@ -418,7 +421,8 @@ void C_pumper::GameDone()
         xcigaro_box->SetOn(true);
     if (hadice && hadice_parent)
     {
-        hadice->LinkTo(hadice_parent, 1);
+        hadice->LinkTo(hadice_parent, I3DLINK_UPDMATRIX);
+        // The frame and the scene in locals, as the original (the call's inlining)
         I3D_frame *frm = hadice;
         I3D_scene *scene = act_mission->scene;
         scene->SetFrameSectorPos(frm, frm->GetWorldPos());
@@ -435,7 +439,7 @@ bool C_pumper::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, c
     state = PUMPER_STATE_PANIC;
     I3D_frame *panic = PumperPanic();
     if (panic)
-        act_mission->game->don_ocas->Collision(act, v1, v2, v3, f, panic);
+        act_mission->GetGame()->don_ocas->Collision(act, v1, v2, v3, f, panic);
     return true;
 }
 
@@ -448,7 +452,7 @@ bool C_pumper::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
     state = PUMPER_STATE_PANIC;
     I3D_frame *panic = PumperPanic();
     if (panic)
-        act_mission->game->don_ocas->Hit(type, v1, v2, v3, f, act, u, panic);
+        act_mission->GetGame()->don_ocas->Hit(type, v1, v2, v3, f, act, u, panic);
     return true;
 }
 
@@ -509,13 +513,14 @@ void C_pumper::AI(uint time)
         if (!pumpa_pumpa || !pumpa_pumpa->IsOn())
             return;
         S_vector delta = act_mission->scene->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos();
+        // The original tests for "not farther" with the compare of `>`
         if (!(delta.Magnitude() > 200.0f))
             return;
         I3D_bvolume bvol;
         frame->GetHRBoundVolume(bvol);
         state = PUMPER_STATE_IDLE;
         next_anim = GetAnimIndex(ANIM_BREATH01A);
-        int fid = act_mission->web_path->FindNodeID(home_node_id);
+        int fid = act_mission->GetWebPath()->FindNodeID(home_node_id);
         last_node = &act_mission->web_path->nodes[fid];
         if (last_node->num_conns > 0)
             node = &act_mission->web_path->nodes[last_node->GetConn(0)->node];
@@ -531,21 +536,21 @@ void C_pumper::AI(uint time)
         frame->SetDir(dir, 0.0f);
         frame->Update();
         colls[0] = new tDynamicCollObject;
-        colls[0]->type = DYNCOLL_UNKNOWN_42;
+        colls[0]->type = DYNCOLL_SPHERE;
         colls[0]->frame = frame;
         colls[0]->owner = this;
         ((I3D_bsphere &)colls[0]->bsphere).radius = bvol.bsphere.radius;
-        colls[0]->flags = DYNCOLLF_UNKNOWN_100000 | DYNCOLLF_UPPER;
+        colls[0]->flags = DYNCOLLF_DOG_PUMPER | DYNCOLLF_UPPER;
         colls[0]->matrix = (S_matrix *)&frame->GetMatrix();
         inv_matrix = frame->GetMatrix();
         inv_matrix.Invert();
         colls[0]->inv_matrix = &inv_matrix;
         colls[1] = new tDynamicCollObject;
-        colls[1]->type = DYNCOLL_UNKNOWN_40;
+        colls[1]->type = DYNCOLL_OBB;
         colls[1]->frame = frame;
         colls[1]->owner = this;
         ((I3D_bsphere &)colls[1]->bsphere).radius = bvol.bsphere.radius;
-        colls[1]->flags = DYNCOLLF_UNKNOWN_100000 | DYNCOLLF_LOWER;
+        colls[1]->flags = DYNCOLLF_DOG_PUMPER | DYNCOLLF_LOWER;
         colls[1]->bbox = bvol.bbox;
         colls[1]->matrix = (S_matrix *)&frame->GetMatrix();
         colls[1]->inv_matrix = &inv_matrix;
@@ -607,14 +612,14 @@ bool C_pumper::AI_turn(uint time, S_vector target)
     S_vector cur = dir;
     cur.y = 0.0f;
     float angle = AngleTo2(S_vector2(to_target.x, to_target.z), S_vector2(cur.x, cur.z));
-    if (angle > 0.7853982f)
+    if (angle > PI / 4)
     {
         next_anim = GetAnimIndex(ANIM_LEFT1);
         anim_once = false;
         anim_use_track = false;
         facing = false;
     }
-    if (angle < -0.7853982f)
+    if (angle < -PI / 4)
     {
         next_anim = GetAnimIndex(ANIM_RIGHT1);
         anim_once = false;
@@ -687,7 +692,7 @@ void C_pumper::ground()
     gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
     S_vector hit, normal;
     int coll = gifCollision.TestLineV(pos + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.5f, 0.0f), &hit,
-        &normal, COLF_ALL & ~(DYNCOLLF_UNKNOWN_200000 | DYNCOLLF_LOWER), 0);
+        &normal, COLF_ALL & ~(DYNCOLLF_TRACK | DYNCOLLF_LOWER), 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (coll)
         pos = hit;
@@ -811,21 +816,21 @@ void C_pumper::ChooseNextAction()
             anim_once = false;
             anim_use_track = false;
             next_anim = GetAnimIndex(ANIM_BREATH01A);
-            act_mission->game->camera.PopMode(false);
+            act_mission->GetGame()->GetCamera().PopMode(false);
             C_web_node *t = last_node;
             last_node = node;
             node = t;
             dir = node->GetPos() - last_node->GetPos();
             if (car)
             {
-                I3D_frame *frm = car->frame;
-                S_vector pos = frm->GetPos();
+                I3D_frame *frm = car->GetFrame();
+                S_vector car_pos = frm->GetPos();
                 S_vector right = frm->GetMatrix()(0);
                 right.Normalize();
-                pos += right;
-                car->frame->SetPos(pos);
+                car_pos += right;
+                car->GetFrame()->SetPos(car_pos);
                 car->Reset(0.0f, false);
-                act_mission->game->camera.SetCar(car);
+                act_mission->GetGame()->GetCamera().SetCar(car);
                 car->SetEngineOn(true, true);
                 car->Lock(false);
                 C_human *owner = car->GetOwner(0);
@@ -868,7 +873,7 @@ void C_pumper::ChooseNextAction()
     case PUMPER_STATE_START:
         state = PUMPER_STATE_PLAYER_TALK;
         dabing_channel = DabingGetFreeChanel();
-        DabingSetModel(dabing_channel, (I3D_model *)act_mission->game->player->frame);
+        DabingSetModel(dabing_channel, (I3D_model *)act_mission->GetGame()->player->frame);
         DabingSpeak(dabing_channel, PUMPER_SPEECH_PLAYER_START, false, 0);
         break;
     case PUMPER_STATE_PLAYER_TALK:
@@ -877,7 +882,7 @@ void C_pumper::ChooseNextAction()
     case PUMPER_STATE_TALK:
         state = PUMPER_STATE_PLAYER_REPLY;
         dabing_channel = DabingGetFreeChanel();
-        DabingSetModel(dabing_channel, (I3D_model *)act_mission->game->player->frame);
+        DabingSetModel(dabing_channel, (I3D_model *)act_mission->GetGame()->player->frame);
         DabingSpeak(dabing_channel, PUMPER_SPEECH_PLAYER_END, false, 0);
         break;
     case PUMPER_STATE_PLAYER_REPLY:
@@ -906,7 +911,7 @@ void C_pumper::NextNode()
     for (int i = node->num_conns; i--; )
     {
         next = &act_mission->web_path->nodes[node->GetConn(i)->node];
-        if (next != last_node && next->flags & WEBF_UNKNOWN_2)
+        if (next != last_node && (next->flags & WEBF_WALK_AREA))
             break;
         next = NULL;
     }
@@ -945,16 +950,16 @@ bool C_pumper::Start(C_car *car)
             act_mission->effects->DestroyParticle(xcigaro_particle);
         car->Deactivate(0);
         S_vector v = pump_frame->GetDir();
-        car->frame->SetDir(v, 0.0f);
-        car->frame->Update();
+        car->GetFrame()->SetDir(v, 0.0f);
+        car->GetFrame()->Update();
         car->Reset(0.0f, false);
         car->Deactivate(0);
         v = car->fuel_pos * car->model_matrix;
         const S_vector &fp = pump_frame->GetPos();
-        v.x = car->frame->GetPos().x - (v.x - fp.x);
-        v.y = car->frame->GetPos().y;
-        v.z = car->frame->GetPos().z - (v.z - fp.z);
-        car->frame->SetPos(v);
+        v.x = car->GetFrame()->GetPos().x - (v.x - fp.x);
+        v.y = car->GetFrame()->GetPos().y;
+        v.z = car->GetFrame()->GetPos().z - (v.z - fp.z);
+        car->GetFrame()->SetPos(v);
         car->Reset(0.0f, false);
         car->SetActState(ACTSTATE_ACTIVE);
         car->locks++;
@@ -962,10 +967,9 @@ bool C_pumper::Start(C_car *car)
         C_human *owner = car->GetOwner(0);
         if (owner->type == ACTOR_PLAYER)
             ((C_player *)owner)->LockControls(true);
-        act_mission->game->camera.PushMode();
+        act_mission->GetGame()->GetCamera().PushMode();
         const S_vector &look = camera_frame->GetPos();
-        G_Camera *cam = &act_mission->game->camera;
-        cam->SetLookTo(look, frame->FindChildFrame("base", ENUMF_ALL));
+        act_mission->GetGame()->GetCamera().SetLookTo(look, frame->FindChildFrame("base", ENUMF_ALL));
         this->car = car;
         return true;
     }
@@ -984,14 +988,15 @@ int C_pumper::CanPump(C_car *car)
     S_vector p = pump_frame->GetPos();
     S_vector q;
     q = car->fuel_pos * car->model_matrix;
+    // The original tests "within" with `<=` and negates it
     if (!((p - q).Magnitude() <= PUMPER_FUEL_RANGE))
         return 0;
-    if (car->GetOwner(0) && act_mission->game->shvestky.IdePoliciePoPlayeroviBoPumper())
+    if (car->GetOwner(0) && act_mission->GetGame()->shvestky.IdePoliciePoPlayeroviBoPumper())
     {
         mafiaIndicators.RaceFlashText(textDatabase.GetText(PUMPER_TEXT_POLICE), 4.0f);
         return PUMPER_BUSY;
     }
-    if (act_mission->game->sledovacka.HoniMiHoNekdoZKanclu(car))
+    if (act_mission->GetGame()->sledovacka.HoniMiHoNekdoZKanclu(car))
     {
         mafiaIndicators.RaceFlashText(textDatabase.GetText(PUMPER_TEXT_POLICE), 4.0f);
         return PUMPER_BUSY;
@@ -999,7 +1004,7 @@ int C_pumper::CanPump(C_car *car)
     q = car->pos;
     if ((p - q).Magnitude() <= PUMPER_CAR_RANGE)
     {
-        if (car->speed <= PUMPER_CAR_SPEED)
+        if (car->GetSpeed() <= PUMPER_CAR_SPEED)
         {
             q = pump_frame->GetDir();
             p = car->dir;
@@ -1027,6 +1032,7 @@ uint __stdcall pumper_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE mess
     C_pumper *pumper = (C_pumper *)*p;
     if (pumper->type != ACTOR_PUMPER)
         return 0;
+    // The effects through the mission's accessor, as the original (its inlining)
     switch (param1)
     {
     case PUMPER_NOTE_START_FUEL:
@@ -1133,7 +1139,7 @@ void C_pumper::EndPumpFuel()
     if (car)
     {
         car->SetFuel(car->GetTankSize());
-        act_mission->game->ScoreSet(act_mission->game->score - 500);
+        act_mission->GetGame()->ScoreSet(act_mission->GetGame()->score - PUMPER_FUEL_PRICE);
     }
     PlaySound(PUMPER_SOUND_FUEL, false);
 }
@@ -1388,8 +1394,8 @@ bool C_pumper::SaveGameLoad(void **buf)
             C_human *owner = car->GetOwner(0);
             if (owner->type == ACTOR_PLAYER)
                 ((C_player *)owner)->LockControls(true);
-            act_mission->GetGame()->camera.PushMode();
-            act_mission->GetGame()->camera.SetLookTo(camera_frame->GetPos(), frame);
+            act_mission->GetGame()->GetCamera().PushMode();
+            act_mission->GetGame()->GetCamera().SetLookTo(camera_frame->GetPos(), frame);
         }
         break;
     case PUMPER_STATE_SMOKE_LOOP:
@@ -1397,9 +1403,10 @@ bool C_pumper::SaveGameLoad(void **buf)
     case PUMPER_STATE_SMOKE_LIGHT:
     case PUMPER_STATE_SMOKE_TOSS:
     {
-        S_vector dir(0.0f, 1.0f, 0.0f);
-        S_vector pos(0.0f, 0.0f, 0.0f);
-        cigaro_particle = act_mission->effects->CreateParticle(PUMPER_PARTICLE_CIGARO, pos, dir, 0, cigaro);
+        S_vector particle_dir(0.0f, 1.0f, 0.0f);
+        S_vector particle_pos(0.0f, 0.0f, 0.0f);
+        cigaro_particle = act_mission->effects->CreateParticle(PUMPER_PARTICLE_CIGARO, particle_pos, particle_dir, 0,
+            cigaro);
         break;
     }
     case PUMPER_STATE_PANIC:
@@ -1466,9 +1473,9 @@ bool C_pumper::IsInPanic()
 // FUNCTION: GAME 0x481840
 int C_pumper::ScriptCanPump(uint id)
 {
-    for (uint i = 0; i < act_mission->actors.size(); i++)
+    for (uint i = 0; i < act_mission->GetActors().size(); i++)
     {
-        C_actor *act = act_mission->actors[i];
+        C_actor *act = act_mission->GetActors()[i];
         if (act->type == ACTOR_PUMPER && ((C_pumper *)act)->id == id)
             return ((C_pumper *)act)->IsInPanic() ? 0 : 1;
     }

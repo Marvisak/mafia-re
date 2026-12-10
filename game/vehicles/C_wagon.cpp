@@ -24,6 +24,10 @@
 #include "vehicles/C_car.h"
 #include "vehicles/C_Vehicle.h"
 
+// The most nodes of a wagon's two paths, and how long it waits at a stop in ms (the names are ours)
+#define WAGON_MAX_NODES 100
+#define WAGON_STOP_TIME 10000
+
 // FUNCTION: GAME 0x4f1b50
 C_wagon::C_wagon()
 {
@@ -62,7 +66,7 @@ bool C_wagon::LoadData(C_chunk *chunk)
 // FUNCTION: GAME 0x4f1ca0
 int C_wagon::SaveGameGetSize()
 {
-    int size = C_actor::SaveGameGetSize() + 95;
+    int size = C_actor::SaveGameGetSize() + sizeof(S_wagon_savegame);
     size += sizeof(uint) * forward_nodes.size();
     size += sizeof(uint) * back_nodes.size();
     return size;
@@ -87,7 +91,7 @@ bool C_wagon::SaveGameSave(void **buf)
     s->stop_time = stop_time;
     s->drive_speed = drive_speed;
     s->safe_speed = safe_speed;
-    int number = -1;
+    int number = -1;                    // one local for both actors' numbers
     if (blocker)
         s->blocker_number = blocker->number;
     else
@@ -129,7 +133,7 @@ bool C_wagon::SaveGameLoad(void **buf)
     drive_speed = s->drive_speed;
     safe_speed = s->safe_speed;
     C_actor *act = act_mission->GetGame()->GetActorFromGUID(s->blocker_number);
-    if (act && act->type != ACTOR_WAGON)
+    if (act && act->GetType() != ACTOR_WAGON)
         act = NULL;
     blocker = act;
     event_id = s->event_id;
@@ -137,9 +141,9 @@ bool C_wagon::SaveGameLoad(void **buf)
     act = act_mission->GetGame()->GetActorFromGUID(s->event_actor_number);
     if (act)
     {
-        if (act->type == ACTOR_DETECTOR)
+        if (act->GetType() == ACTOR_DETECTOR)
             event_program = (C_detector *)act;
-        else if (act->type == ACTOR_ENTITY)
+        else if (act->GetType() == ACTOR_ENTITY)
             event_program = (C_entity *)act;
     }
     node_dir = s->node_dir;
@@ -189,14 +193,12 @@ bool C_wagon::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vect
 void C_wagon::CreateBackVector(S_vector pos)
 {
     uint count = 0;
-    while (back_nodes.size() < 100)
+    while (back_nodes.size() < WAGON_MAX_NODES)
     {
-        C_web_node *node = &act_mission->web_path->nodes[back_nodes.back()];
+        C_web_node *node = &GetCheckpoints()[back_nodes.back()];
         bool found = false;
-        uint i = node->num_conns;
-        while (i)
+        for (uint i = node->num_conns; i--;)
         {
-            i--;
             if (node->GetConn(i)->flags & WEBF_ONEWAY)
             {
                 if (back_nodes.size() >= 2 && back_nodes[back_nodes.size() - 2] == node->GetConn(i)->node)
@@ -208,8 +210,8 @@ void C_wagon::CreateBackVector(S_vector pos)
         }
         if (!found)
             return;
-        float dist = (act_mission->web_path->nodes[back_nodes.back()].GetPos() - pos).Magnitude();
-        float limit = back_dist;
+        float dist = (GetCheckpoints()[back_nodes.back()].GetPos() - pos).Magnitude();
+        float limit = back_dist;        // read into a local first, as the original
         if (dist > limit)
             count++;
         if (count > 2)
@@ -242,14 +244,12 @@ void C_wagon::CreateForwardVector(uint index, float dist)
             node = &GetCheckpoints()[forward_nodes[n - 1]];
         else
             node = &GetCheckpoints()[index];
-        while (forward_nodes.size() < 100 && !(total > dist))
+        while (forward_nodes.size() < WAGON_MAX_NODES && !(total > dist))
         {
             S_vector prev = node->GetPos();
             found_next = false;
-            uint i = node->num_conns;
-            while (i)
+            for (uint i = node->num_conns; i--;)
             {
-                i--;
                 if (!(node->GetConn(i)->flags & WEBF_ONEWAY))
                 {
                     if (forward_nodes.size() >= 2 && forward_nodes[forward_nodes.size() - 2] == node->GetConn(i)->node)
@@ -272,16 +272,16 @@ void C_wagon::CreateForwardVector(uint index, float dist)
 // FUNCTION: GAME 0x4f28c0 FOLDED
 bool C_wagon::IsStopPoint(uint index)
 {
-    return (act_mission->web_path->nodes[index].flags & WEBF_STOP) ? true : false;
+    return (act_mission->GetWebPath()->nodes[index].flags & WEBF_STOP) ? true : false;
 }
 
 // The distance to the next stop along the path ahead, -1 for none
 // FUNCTION: GAME 0x4f28f0
 float C_wagon::MustStop()
 {
-    if (back_nodes.size() != 0)
+    if (back_nodes.size())
     {
-        C_web_node *node = &act_mission->web_path->nodes[back_nodes[0]];
+        C_web_node *node = &GetCheckpoints()[back_nodes[0]];
         S_vector prev = front_pos - node->GetPos();
         float dist = 0.0f;
         dist += prev.Magnitude();
@@ -291,7 +291,7 @@ float C_wagon::MustStop()
         int count = forward_nodes.size();
         for (int i = 0; i < count; i++)
         {
-            node = &act_mission->web_path->nodes[forward_nodes[i]];
+            node = &GetCheckpoints()[forward_nodes[i]];
             prev -= node->GetPos();
             dist += prev.Magnitude();
             if (IsStopPoint(forward_nodes[i]))
@@ -311,8 +311,8 @@ S_vector C_wagon::FindBackPos(S_vector pos, float dist, int *index)
     S_vector d;
     for (; i <= size; i++)
     {
-        d = act_mission->web_path->nodes[back_nodes[i]].GetPos() - pos;
-        if (d.Magnitude() > dist + 0.001f)
+        d = GetCheckpoints()[back_nodes[i]].GetPos() - pos;
+        if (d.Magnitude() > dist + .001f)
             break;
     }
     if (i == size)
@@ -325,31 +325,30 @@ S_vector C_wagon::FindBackPos(S_vector pos, float dist, int *index)
     }
     else
     {
-        S_vector a = act_mission->web_path->nodes[back_nodes[i - 1]].GetPos() - pos;
-        S_vector b = act_mission->web_path->nodes[back_nodes[i]].GetPos() - pos;
-        S_vector c = act_mission->web_path->nodes[back_nodes[i]].GetPos() -
-                     act_mission->web_path->nodes[back_nodes[i - 1]].GetPos();
+        S_vector a = GetCheckpoints()[back_nodes[i - 1]].GetPos() - pos;
+        S_vector b = GetCheckpoints()[back_nodes[i]].GetPos() - pos;
+        S_vector c = GetCheckpoints()[back_nodes[i]].GetPos() - GetCheckpoints()[back_nodes[i - 1]].GetPos();
         float len_a = a.Magnitude();
         float len_b = b.Magnitude();
         float delta = len_b - len_a;
         if (delta < MRG_ZERO)
         {
-            result = act_mission->web_path->nodes[back_nodes[i]].GetPos();
+            result = GetCheckpoints()[back_nodes[i]].GetPos();
         }
         else
         {
             S_vector v = c * ((dist - len_a) / delta);
-            result = act_mission->web_path->nodes[back_nodes[i - 1]].GetPos() + v;
+            result = GetCheckpoints()[back_nodes[i - 1]].GetPos() + v;
             *index = i;
         }
     }
     return result;
 }
 
-// Turns the wagon's spring angle on and swings the two ends p1 and p2 by it: out is their middle, dir their
+// Turns the wagon's spring angle on and swings the two ends front and back by it: out is their middle, dir their
 // direction, normalized
 // FUNCTION: GAME 0x4f3110
-void C_wagon::SpringProcess(uint time, int index, S_vector *out, S_vector *dir, S_vector p1, S_vector p2)
+void C_wagon::SpringProcess(uint time, int index, S_vector *out, S_vector *dir, S_vector front, S_vector back)
 {
     if (drive_speed < MRG_ZERO)
         return;
@@ -360,27 +359,27 @@ void C_wagon::SpringProcess(uint time, int index, S_vector *out, S_vector *dir, 
     m(3).x = 0.0f;
     float k = drive_speed / max_speed;
     wagon_angles[index] += (float)time / (1000.0f / (12.0f * k));
-    if (wagon_angles[index] > PI * 2.0f)
-        wagon_angles[index] -= PI * 2.0f;
+    if (wagon_angles[index] > 2.0f * PI)
+        wagon_angles[index] -= 2.0f * PI;
     S_vector v(1.0f, 0.0f, 0.0f);
     v *= m;
     float s = (float)sin(wagon_angles[index] + PI / 2);
-    p1 += v * s * 0.01f * k;
-    p2 -= v * s * 0.01f * k;
-    *dir = p1 - p2;
-    *out = p2 + *dir * 0.5f;
+    front += v * s * .01f * k;
+    back -= v * s * .01f * k;
+    *dir = front - back;
+    *out = back + *dir * .5f;
     dir->Normalize();
 }
 
-// AI's sweep (C_railway::Collide's twin, an inline helper of its own: the vector operators inside it are calls the
-// original leaves out of line, where AI's own code inlines them): a sphere goes ahead of the front along the move d,
-// the front moves on by d, and what the sphere meets is hit: a car takes the impulse, a wagon in the way stops this
-// one (or ends its path if it has finished), a pedestrian or anything else is pushed aside, the world raises the event
+// AI's sweep (C_railway::Collide's twin; written out in AI its vector operators inline, where the original calls them):
+// a sphere goes ahead of the front along the move d, the front moves on by d, and what the sphere meets is hit: a car
+// takes the impulse, a wagon in the way stops this one (or ends its path if it has finished), a pedestrian or anything
+// else is pushed aside, the world raises the event
 inline void C_wagon::Collide(S_vector &d)
 {
     S_vector from = d;
     from.Normalize();
-    from *= (wagon_length - vehicle_length) * 0.5f;
+    from *= (wagon_length - vehicle_length) * .5f;
     from += front_pos;
     gifCollision.DynSetNextCollOwner(&coll, NULL);
     S_vector hitpos;
@@ -390,7 +389,7 @@ inline void C_wagon::Collide(S_vector &d)
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     hitpos += normal * -1.5f;
     front_pos += d;
-    if (hit && (hit->flags & COLLHF_UNKNOWN_40))
+    if (hit && (hit->flags & COLLHF_DYNAMIC))
     {
         C_actor *owner = hit->owner;
         if (owner)
@@ -406,22 +405,22 @@ inline void C_wagon::Collide(S_vector &d)
                 break;
             }
             case ACTOR_WAGON:
-                if (owner->act_state == 2)
+                if (owner->act_state == ACTSTATE_NONE)
                 {
                     if (event_program)
                         event_program->SetEvent(event_id);
-                    SetActState(2);
+                    SetActState(ACTSTATE_NONE);
                 }
                 else
                 {
                     front_pos += hitpos - from;
-                    drive_speed = 0;
+                    drive_speed = 0.0f;
                     blocker = owner;
                 }
                 break;
             default:
             {
-                I3D_frame *ofrm = owner->frame;
+                I3D_frame *ofrm = owner->GetFrame();
                 if (!ofrm)
                     break;
                 S_vector wp = ofrm->GetWorldPos();
@@ -443,7 +442,7 @@ inline void C_wagon::Collide(S_vector &d)
         {
             if (event_program)
                 event_program->SetEvent(event_id);
-            SetActState(2);
+            SetActState(ACTSTATE_NONE);
         }
     }
 }
@@ -458,16 +457,16 @@ void C_wagon::AI(uint time)
     // Stopped by a wagon in the way: free again once it moves on, at its path's end raises the event
     if (blocker)
     {
-        if (blocker->act_state == 0)
+        if (blocker->act_state == ACTSTATE_ACTIVE)
         {
             blocker = NULL;
             return;
         }
-        if (blocker->act_state == 2)
+        if (blocker->act_state == ACTSTATE_NONE)
         {
             if (event_program)
                 event_program->SetEvent(event_id);
-            SetActState(2);
+            SetActState(ACTSTATE_NONE);
         }
         return;
     }
@@ -475,11 +474,11 @@ void C_wagon::AI(uint time)
     if (stopped)
     {
         stop_time += time;
-        if (stop_time > 10000)
+        if (stop_time > WAGON_STOP_TIME)
         {
             stop_time = 0;
             stopped = false;
-            drive_speed = 0;
+            drive_speed = 0.0f;
             safe_speed = max_speed;
             if (sound)
             {
@@ -487,10 +486,10 @@ void C_wagon::AI(uint time)
                 sound->SetOn(true);
             }
         }
-        for (int zi = 0; zi <= num_wagons; zi++)
+        for (int i = 0; i <= num_wagons; i++)
         {
-            pos_deltas[zi].Zero();
-            dir_deltas[zi].Zero();
+            pos_deltas[i].Zero();
+            dir_deltas[i].Zero();
         }
         return;
     }
@@ -498,14 +497,14 @@ void C_wagon::AI(uint time)
     // behind it on the rails
     if (back_nodes.size())
     {
-        S_vector d = act_mission->web_path->nodes[back_nodes[0]].GetPos() - front_pos;
+        S_vector d = act_mission->GetWebPath()->nodes[back_nodes[0]].GetPos() - front_pos;
         if (node_dir.IsNull())
             node_dir = d;
-        if (d.AngleTo(node_dir) >= PI / 2 || d.Magnitude() < 0.1f)
+        if (d.AngleTo(node_dir) >= PI / 2 || d.Magnitude() < .1f)
         {
             uint *first = back_nodes.begin();
             if (IsStopPoint(*first))
-                safe_speed = 0;
+                safe_speed = 0.0f;
             C_web_node *node = &act_mission->web_path->nodes[*first];
             if (!forward_nodes.empty())
             {
@@ -541,33 +540,33 @@ void C_wagon::AI(uint time)
         if (found_next)
             CreateForwardVector(back_nodes[0], brake_dist);
         d.Normalize();
-        float step = time * drive_speed * 0.001f;
+        float step = time * drive_speed * .001f;
         d *= step;
         Collide(d);
         d = act_mission->web_path->nodes[back_nodes[0]].GetPos() - front_pos;
         float angle = d.AngleTo(node_dir);
         if (forward_nodes.empty())
         {
-            if (angle >= PI / 2 || d.Magnitude() < 0.1f)
+            if (angle >= PI / 2 || d.Magnitude() < .1f)
             {
                 if (event_program)
                     event_program->SetEvent(event_id);
-                SetActState(2);
+                SetActState(ACTSTATE_NONE);
             }
         }
         if (safe_speed > drive_speed)
         {
-            drive_speed += time * acceleration * 0.001f;
+            drive_speed += time * acceleration * .001f;
             if (drive_speed > safe_speed)
                 drive_speed = safe_speed;
         }
         else if (safe_speed < drive_speed)
         {
-            drive_speed -= time * acceleration * 0.001f;
+            drive_speed -= time * acceleration * .001f;
             if (drive_speed < safe_speed)
                 drive_speed = safe_speed;
         }
-        if (drive_speed == 0 && safe_speed == 0)
+        if (drive_speed == 0.0f && safe_speed == 0.0f)
         {
             stop_time = 0;
             stopped = true;
@@ -609,7 +608,7 @@ void C_wagon::AI(uint time)
     else
     {
         // Not on a path yet: start at the nearest rail node
-        int node = act_mission->web_path->GetNearNode(pos, -1.0f, 0xc);
+        int node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEBF_RAIL | WEBF_STOP);
         if (node != -1)
         {
             back_nodes.push_back(node);
@@ -629,7 +628,7 @@ void C_wagon::Update(uint time)
         return;
     frame->SetPos(pos);
     frame->SetDir(dir, 0.0f);
-    act_mission->scene->SetFrameSector(frame);
+    act_mission->GetScene()->SetFrameSector(frame);
     frame->Update();
     if (num_wagons)
     {
@@ -639,7 +638,7 @@ void C_wagon::Update(uint time)
             {
                 wagon_frames[w]->SetPos(wagon_pos[w]);
                 wagon_frames[w]->SetDir(wagon_dirs[w], 0.0f);
-                act_mission->scene->SetFrameSector(wagon_frames[w]);
+                act_mission->GetScene()->SetFrameSector(wagon_frames[w]);
                 wagon_frames[w]->Update();
             }
         }
@@ -659,14 +658,15 @@ void C_wagon::Update(uint time)
         }
     }
     S_quat q;
-    float f = time * drive_speed;
-    f = f * 0.001f;
+    float f = time * drive_speed;       // in three steps, as the original
+    f = f * .001f;
     f = f * inv_wheel_radius;
     q.Make(S_vector(1.0f, 0.0f, 0.0f), -f);
-    for (int i = wheel_frames.size(); i > 0;)
+    for (int i = wheel_frames.size(); i--;)
     {
-        i--;
-        wheel_frames[i]->SetRot(wheel_frames[i]->GetRot() * q);
+        S_quat rot = wheel_frames[i]->GetRot();     // a copy turned in place, as PS2 has it
+        rot *= q;
+        wheel_frames[i]->SetRot(rot);
         wheel_frames[i]->Update();
     }
 }
@@ -700,7 +700,7 @@ void C_wagon::GameInit()
         wagon_frames = new I3D_frame *[num_wagons];
         wagon_pos = new S_vector[num_wagons];
         wagon_dirs = new S_vector[num_wagons];
-        I3D_frame *vehicle = frame;
+        I3D_frame *vehicle = frame;     // a copy, as the original (GameInit's registers)
         const char *file = ((I3D_model *)vehicle)->GetFileName();
         const char *name = strrchr(file, '\\');
         if (!name)
@@ -721,8 +721,8 @@ void C_wagon::GameInit()
                 wagon_frames[i]->Update();
                 sprintf(buf, "%s_vagon%i", vehicle->GetName(), i);
                 wagon_frames[i]->SetName(buf);
-                I3D_frame *wf = wagon_frames[i];
-                I3D_scene *scene = act_mission->scene;
+                I3D_frame *wf = wagon_frames[i];    // the two locals keep the original's order of the templates
+                I3D_scene *scene = act_mission->GetScene();
                 scene->SetFrameSector(wf);
                 C_actor::DebustizeFrame(wagon_frames[i]);
             }
@@ -771,7 +771,7 @@ void C_wagon::GameInit()
         }
     }
     memset(&coll, 0, sizeof(coll));
-    coll.type = DYNCOLL_UNKNOWN_40;
+    coll.type = DYNCOLL_OBB;
     coll.frame = frame;
     coll.owner = this;
     I3D_bvolume bvol;
@@ -781,7 +781,7 @@ void C_wagon::GameInit()
     float mx = Max(ext.x, Max(ext.y, ext.z));
     ((I3D_bsphere &)coll.bsphere).radius = mx * bvol.bsphere.radius;
     ((I3D_bsphere &)coll.bsphere).pos = bvol.bsphere.pos * frame->GetMatrix();
-    coll.flags = DYNCOLLF_UNKNOWN_2000;
+    coll.flags = DYNCOLLF_RAIL;
     coll.matrix = (S_matrix *)&frame->GetMatrix();
     coll_matrix = *coll.matrix;
     coll_matrix.Invert();
@@ -839,12 +839,12 @@ void C_wagon::GameDone()
                 wagon_frames[i]->Release();
             }
         }
-        delete wagon_pos;
-        delete wagon_dirs;
-        delete wagon_angles;
-        delete pos_deltas;
-        delete dir_deltas;
-        delete wagon_frames;
+        delete[] wagon_pos;
+        delete[] wagon_dirs;
+        delete[] wagon_angles;
+        delete[] pos_deltas;
+        delete[] dir_deltas;
+        delete[] wagon_frames;
         wagon_frames = NULL;
     }
     C_actor::GameDone();

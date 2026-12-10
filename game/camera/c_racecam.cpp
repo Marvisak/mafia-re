@@ -67,12 +67,12 @@ void C_racecam::DuplicateFrom(C_actor *act)
 void C_racecam::GameInit()
 {
     C_actor::GameInit();
-    unknown_65 = true;
+    not_saved = true;
     race_camera.frame = frame;
     race_camera.gate_from = 0;
     race_camera.gate_to = 0;
     if (CRacing)
-        act_mission->game->camera.AddRaceCamera(&race_camera);
+        act_mission->GetGame()->GetCamera().AddRaceCamera(&race_camera);
     SetActState(ACTSTATE_NONE);
 }
 
@@ -80,7 +80,7 @@ void C_racecam::GameInit()
 void C_racecam::GameDone()
 {
     C_actor::GameDone();
-    act_mission->game->camera.RemoveRaceCamera(&race_camera);
+    act_mission->GetGame()->GetCamera().RemoveRaceCamera(&race_camera);
 }
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's

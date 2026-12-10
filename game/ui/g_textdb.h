@@ -5,7 +5,7 @@
 // The game's texts (PS2 G_TextDatabase, g_textdb.cpp): tables\textdb_<language>.def, which G_LoadSaveClass::
 // LanguageSelect loads. The file holds the count of texts, a dword, then an id and an offset into the file for each
 // text, the texts (zero-terminated) after them; LoadDatabase reads the whole file and turns the offsets into pointers.
-// Only what the start uses so far.
+// PS2's Transpose isn't on the PC.
 class G_TextDatabase
 {
 public:

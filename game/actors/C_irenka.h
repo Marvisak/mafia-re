@@ -30,15 +30,15 @@ public:
     // The strip put into the game where its frame stands (PC only, C_shvestky::CreateIris; the name is ours): the
     // frame in its sector and on, the line and the collision moved there
     void Activate();
-    // Whether a tyre moving along the line from `from` to `to` crosses the strip (PS2 name, Czech "we'll prick
-    // ourselves"): in x and z, both segments' parameters of the crossing within 0 to 1, a short move lengthened to
+    // Whether a tyre moving along the line from `from` to `to` crosses the strip (PS2 name, Czech): in x and z,
+    // both segments' parameters of the crossing within 0 to 1, a short move lengthened to
     // 0.1 first
     bool ZapichameSi(const S_vector &from, const S_vector &to);
 
     // 0x70, set by C_shvestky for the road block's strips, whose frames it created: GameDone unlinks and releases the
     // frame (the name is ours)
     bool road_block;
-    // 0x74, the strip's collision, a box of the frame's bound volume narrowed to 0.1 by 1 (DYNCOLL_UNKNOWN_40, in the
+    // 0x74, the strip's collision, a box of the frame's bound volume narrowed to 0.1 by 1 (DYNCOLL_OBB, in the
     // moving objects' grid while the strip is in the game; the name is ours)
     tDynamicCollObject coll;
     S_matrix inv_matrix;                // 0xbc, the world matrix's inverse, the collision's (the name is ours)

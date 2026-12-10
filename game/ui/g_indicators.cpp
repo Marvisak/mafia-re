@@ -3,8 +3,8 @@
 // and the cutscenes' subtitles, the mission's help, the console, the blood splashes, the wide screen, the fades, the
 // radar's cars and objects, the races' setters), DrawAll, ResolutionChanged with the dials' vertex helpers, Tick, the
 // texts' functions and the PC's own (the menus' cursor, the camera's field of view, ParheliaSetCenter). Open: DrawAll
-// and OutText, AddBloodSplash (the angle's sines and cosines on the FPU stack), SubtitlesAdd, Tick, ResolutionChanged
-// and TachometrSetValues (registers), and the .bss order (the header).
+// and OutText, AddBloodSplash (the angle's sines and cosines on the FPU stack), SubtitlesAdd, Tick, ResolutionChanged,
+// TachometrSetValues and WideScreenSetOn (registers), and the .bss order (below).
 
 #include "ui/g_indicators.h"
 #include "ai/pathweb.h"
@@ -24,6 +24,23 @@
 
 // The needles' angles were written in degrees, with pi as 3.1415 (the name is ours)
 #define DEGREES(a) ((a) * 3.1415f / 180.0f)
+
+// Text database ids (the names are ours): the city map's "Out of City Limits", the race's time formats (minutes and
+// seconds, the position and the lap) and the bonus's "$%d"
+#define TEXT_OUT_OF_CITY 0x5f
+#define TEXT_BONUS 0xb3
+#define TEXT_RACE_TIME 0x2c8
+#define TEXT_RACE_BEST_TIME 0x2c9
+#define TEXT_RACE_POSITION 0x2ca
+#define TEXT_RACE_LAPS 0x2cb
+#define TEXT_RACE_LAP_TIME 0x2d0
+
+// DXS_ZFUNC's values (the names are ours)
+#define ZFUNC_ALWAYS 0
+#define ZFUNC_LESS_EQUAL 1
+
+// race_start_flag and race_start_flag_last when no light shows (the name is ours)
+#define RACE_START_HIDDEN 0xff
 
 // The original's file starts with one empty initializer (0x5f6a20), the two S_vector2 globals below declared together
 // (VC6 gives a declaration of several variables one initializer), then constructs the indicators, defined after them as
@@ -190,7 +207,7 @@ void G_IndicatorsClass::ResetValues()
     symbol_index = 0;
     symbol_color = -1;
     map_enabled = false;
-    text_out_of_city = textDatabase.GetText(0x5f);
+    text_out_of_city = textDatabase.GetText(TEXT_OUT_OF_CITY);
     parhelia_center = false;
     IntroSubtitlesClear();
     BonusSetCount(BONUS_NONE);
@@ -252,7 +269,7 @@ void G_IndicatorsClass::LanguageSelect(uint language)
 // FUNCTION: GAME 0x5f70d0
 uint G_IndicatorsClass::GetLanguage()
 {
-    return *(uint *)language_primary.language;
+    return language_primary.language;
 }
 
 // PS2's loads the fonts first, after preloading the menus' textures, and the icons, which the PC leaves unloaded
@@ -358,7 +375,7 @@ void G_IndicatorsClass::Destroy()
 // FUNCTION: GAME 0x5f73c0
 void G_IndicatorsClass::GameInit()
 {
-    if (act_mission->game->night_mission)
+    if (act_mission->GetGame()->night_mission)
     {
         if (texture_int2)
             texture_int2->Release();
@@ -421,10 +438,10 @@ void G_IndicatorsClass::TimerSetTime(uint hour, uint minute, uint second)
 void G_IndicatorsClass::TimerSetInterval(uint interval)
 {
     this->interval = interval * 1000;
-    interval_minute = (timer_minute + interval / 60) * (1.0f / 60);
+    interval_minute = (timer_minute + interval / 60) / 60.0f;
     if (interval_minute > 1.0f)
         interval_minute -= 1.0f;
-    interval_second = ((float)timer_second + interval % 60) * (1.0f / 60);
+    interval_second = ((float)timer_second + interval % 60) / 60.0f;
     timer_minutes.value = -1.0f;
     timer_hours.value = -1.0f;
     timer_seconds.value = -1.0f;
@@ -969,9 +986,8 @@ void G_IndicatorsClass::TachometrSetGear(int gear, bool flag)
 // The needles move only when their values change. The odometer shows five digits of a hundredth of the distance (a
 // tenth of it, 999999 added below 0, without its last digit), each digit's u from the texture's strip of digits 13
 // texels apart: the lowest rolls with the last digit, the next ones only while the digits below them are at 9. PS2's
-// has no revs and divides by 10 and 255 where the PC's multiplies. The digit through a uint local, as the original
-// converts it; open: the original keeps n's loop value in eax and copies it to edi in the body, ours the other way
-// round, which no spelling of the loop, its counter, the divisions or the locals' first appearances moved.
+// has no revs and divides by 10 and 255 where the PC's multiplies. The digit goes through a uint local, as the
+// original converts it. Open: the digit loop's registers (n and the loop's copy of it are swapped).
 // FUNCTION: GAME 0x5f86b0
 void G_IndicatorsClass::TachometrSetValues(float speed, float revs, float fuel, float odometer)
 {
@@ -1060,7 +1076,7 @@ void G_IndicatorsClass::PlayerSetAccuracy(float accuracy)
 // FUNCTION: GAME 0x5f8950
 void G_IndicatorsClass::PlayerSetWingmanName(uint wingman, uint name)
 {
-    if (wingman <= MAX_WINGMEN - 1)
+    if (wingman <= MAX_WINGMEN - 1)     // not < MAX_WINGMEN: the original's compare is against 3
         wingman_names[wingman] = name & 7;
 }
 
@@ -1104,7 +1120,7 @@ void G_IndicatorsClass::SubtitlesAdd(uint id, uint time, bool clear)
         s.text = text;
         s.end = end;
         s.hidden = 0;
-        s.alpha = time ? time : SUBTITLE_FOREVER;
+        s.alpha = time ? time : SUBTITLE_FOREVER;   // time is never 0 here, but the original tests it
         subtitles.push_back(s);
         text = (char *)end + 1;
         end = HledejZlom(text, hud_size.x * .9f, size, 0, NULL);
@@ -1320,7 +1336,7 @@ void G_IndicatorsClass::MissionHelpSetTime(uint time)
 void G_IndicatorsClass::MapEnable(bool enable)
 {
     map_enabled = enable;
-    text_out_of_city = textDatabase.GetText(0x5f);
+    text_out_of_city = textDatabase.GetText(TEXT_OUT_OF_CITY);
 }
 
 // PS2's also stops its console's timer, which the PC's lines have each
@@ -1778,7 +1794,7 @@ void G_IndicatorsClass::RaceSetStartFlag(uint flag)
     {
     case 0:
         show_flags |= INDF_RACE_START;
-        race_start_flag_last = 0xff;
+        race_start_flag_last = RACE_START_HIDDEN;
         race_start_flag = 0;
         race_start_last_time = 1.0f;
         race_start_time = 1.0f;
@@ -1786,9 +1802,9 @@ void G_IndicatorsClass::RaceSetStartFlag(uint flag)
     case RACE_START_DONE:
     case RACE_START_NONE:
         show_flags &= ~INDF_RACE_START;
-        race_start_flag_last = 0xff;
+        race_start_flag_last = RACE_START_HIDDEN;
         race_start_last_time = 1.0f;
-        race_start_flag = 0xff;
+        race_start_flag = RACE_START_HIDDEN;
         race_start_time = 1.0f;
         break;
     default:
@@ -1805,34 +1821,34 @@ void G_IndicatorsClass::RaceSetStartFlag(uint flag)
 void G_IndicatorsClass::RaceSetTime(uint time)
 {
     uint seconds = time / 1000;
-    sprintf(race_time, textDatabase.GetText(0x2c8), seconds / 60, seconds % 60);
+    sprintf(race_time, textDatabase.GetText(TEXT_RACE_TIME), seconds / 60, seconds % 60);
 }
 
 // FUNCTION: GAME 0x5faee0
 void G_IndicatorsClass::RaceSetLapTime(uint time)
 {
     uint seconds = time / 1000;
-    sprintf(race_lap_time, textDatabase.GetText(0x2d0), seconds / 60, seconds % 60);
+    sprintf(race_lap_time, textDatabase.GetText(TEXT_RACE_LAP_TIME), seconds / 60, seconds % 60);
 }
 
 // FUNCTION: GAME 0x5faf20
 void G_IndicatorsClass::RaceSetBestTime(uint time)
 {
     uint seconds = time / 1000;
-    sprintf(race_best_time, textDatabase.GetText(0x2c9), seconds / 60, seconds % 60);
+    sprintf(race_best_time, textDatabase.GetText(TEXT_RACE_BEST_TIME), seconds / 60, seconds % 60);
 }
 
 // The race's position of the cars' count and its lap of the laps (PS2 names; PS2's takes lap 0 for 1)
 // FUNCTION: GAME 0x5faf60
 void G_IndicatorsClass::RaceSetPosition(uint position, uint count)
 {
-    sprintf(race_position, textDatabase.GetText(0x2ca), position, count);
+    sprintf(race_position, textDatabase.GetText(TEXT_RACE_POSITION), position, count);
 }
 
 // FUNCTION: GAME 0x5faf90
 void G_IndicatorsClass::RaceSetLaps(uint lap, uint laps)
 {
-    sprintf(race_laps, textDatabase.GetText(0x2cb), lap, laps);
+    sprintf(race_laps, textDatabase.GetText(TEXT_RACE_LAPS), lap, laps);
 }
 
 // The race's flashing text at that alpha (PS2's name)
@@ -1850,17 +1866,16 @@ void G_IndicatorsClass::BonusSetCount(int count)
 {
     bonus_count = count;
     if (count != BONUS_NONE)
-        sprintf(bonus_text, textDatabase.GetText(0xb3), count);
+        sprintf(bonus_text, textDatabase.GetText(TEXT_BONUS), count);
     else
         bonus_text[0] = 0;
 }
 
-// Whether the camera has CAMPF_UNKNOWN_8, the scripted cameras' flag ("C LookTo", "C Lock", "C Dialog"), which hides
-// the crosshair (the name is ours): the original tests the flag through an inline function, which keeps its shift (PS2
-// has no such function)
+// Whether the camera has CAMPF_SCRIPTED, the scripted cameras' flag ("C LookTo", "C Lock", "C Dialog"), which hides
+// the crosshair (the name is ours; the original tests it through an inline function, PS2 has none)
 static inline bool CameraHidesCrosshair(const G_Camera &camera)
 {
-    return (camera.flags >> 3) & 1;
+    return (camera.flags & CAMPF_SCRIPTED) != 0;
 }
 
 // The whole HUD, block by block in the flags' order, each block's quads written into one vertex array: the frame shows
@@ -1868,10 +1883,6 @@ static inline bool CameraHidesCrosshair(const G_Camera &camera)
 // into it, over the unused space above. Open: the original's frame has two more dwords among the scalars, which are in
 // another order, and its inline budget runs out where ours doesn't: it calls S_vector2's constructor and operators
 // out of line in the map and from the race's start lights on, and the vectors' begin(), end() and size() at the end.
-// The function is past the size where the budget depends on where source sits: 53 dead statements anywhere in it
-// (`verts[0].x = verts[0].y * verts[0].z + verts[0].u;` in an `if (0)`) give exactly the original's out-of-line calls
-// and 96% with registers and stack offsets masked, so the original had about that much more source compiling to
-// nothing. No block's respellings that keep its code account for more than a few of them.
 // FUNCTION: GAME 0x5fb060
 void G_IndicatorsClass::DrawAll()
 {
@@ -2338,9 +2349,10 @@ void G_IndicatorsClass::DrawAll()
                 igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
             }
         }
-        if (show_flags & INDF_CROSSHAIR && !CameraHidesCrosshair(act_mission->game->camera))
+        if (show_flags & INDF_CROSSHAIR && !CameraHidesCrosshair(act_mission->game->GetCamera()))
         {
-            // Lines around screen_center, spread by the accuracy: the profile's cross, the point or both
+            // Lines around screen_center, spread by the accuracy: the profile's cross, the point or both. The original
+            // calls GetIGraph() for their SetTexture, not reading igraph.
             float size = screen_scale.x * 10.0f;
             float spread = accuracy * 4.0f * screen_scale.x;
             switch (mafiaLoadSave.settings.cursor)
@@ -2977,7 +2989,7 @@ void G_IndicatorsClass::DrawAll()
             LS3D_VIEWPORT vp = *igraph->GetViewPort();
             int use_zb = driver->GetState(RS_USEZB);
             driver->SetState(RS_USEZB, 1);
-            igraph->SetState(DXS_ZFUNC, 0);
+            igraph->SetState(DXS_ZFUNC, ZFUNC_ALWAYS);
             S_vector2 pos = levyOkraj + screen_scale * 29.0f;
             S_vector2 size = screen_scale * 144.0f;
             verts[0].x = pos.x;
@@ -3050,7 +3062,7 @@ void G_IndicatorsClass::DrawAll()
             radar_vp.max_z = 1.0f;
             igraph->SetViewPort(&radar_vp);
             // The world turned with the camera's direction in the ground plane, around the player's car
-            S_vector dir = act_mission->GetScene()->current_camera->GetWorldDir();
+            S_vector dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
             dir.y = 0.0f;
             S_matrix m;
             m.Identity();
@@ -3060,7 +3072,7 @@ void G_IndicatorsClass::DrawAll()
             m.Inverse(S_matrix(m));
             S_vector center(pos.x + size.x * .5, 0.0f, pos.y + size.y * .5);
             igraph->SetTexture(NULL);
-            igraph->SetState(DXS_ZFUNC, 1);
+            igraph->SetState(DXS_ZFUNC, ZFUNC_LESS_EQUAL);
             S_matrix mat;
             S_vector corners[8];
             // Each car's box from above: the player's, and the others while their frames are on
@@ -3238,14 +3250,15 @@ void G_IndicatorsClass::DrawAll()
         if (show_flags & INDF_COMPASS && compass_destination)
         {
             S_vector dir;
-            dir = compass_destination->GetWorldPos() - act_mission->GetScene()->current_camera->GetWorldPos();
-            S_vector cam_dir = act_mission->GetScene()->current_camera->GetWorldDir();
+            dir = compass_destination->GetWorldPos() - act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
+            S_vector cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
             dir.y = 0.0f;
             cam_dir.y = 0.0f;
             float angle = dir.AngleTo(cam_dir);
             S_vector side(dir.z, dir.y, -dir.x);
             if (cam_dir.Dot(side) > 0.0f)
                 angle = -angle;
+            // (the dial's place is written as a product with the origin, which keeps its operator call and its constant)
             S_vector2 pos = levyOkraj + S_vector2(0.0f, 0.0f) * screen_scale;
             S_vector2 size = screen_scale * 50.0f;
             verts[0].x = pos.x;
@@ -3332,12 +3345,12 @@ void G_IndicatorsClass::DrawAll()
             }
             else
             {
-                dir = act_mission->GetScene()->current_camera->GetWorldDir();
-                pos = act_mission->GetScene()->current_camera->GetWorldPos();
+                dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
+                pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
             }
             // The world's x and z on the map texture, 0 to 1
             pos *= S_vector(.00022986f, 0.0f, -.00050728f);
-            pos += S_vector(.734642386f, 0.0f, .470245987f);
+            pos += S_vector(.7346424f, 0.0f, .470246f);
             dir.y = 0.0f;
             dir.Normalize();
             S_vector2 map_pos;
@@ -3369,7 +3382,7 @@ void G_IndicatorsClass::DrawAll()
             {
                 dest_pos = compass_destination->GetWorldPos();
                 dest_pos *= S_vector(.00022986f, 0.0f, -.00050728f);
-                dest_pos += S_vector(.734642386f, 0.0f, .470245987f);
+                dest_pos += S_vector(.7346424f, 0.0f, .470246f);
                 dest = S_vector2(dest_pos.x, dest_pos.z);
             }
             // The window of the map shown, .4 by .55 of it, centered on the player as far as the map goes
@@ -3979,18 +3992,18 @@ void G_IndicatorsClass::ResolutionChanged()
     switch (parheliaIndex)
     {
     case PARHELIA_DUAL:
-        screen_scale = S_vector2((float)igraph->Scrn_sx() * (1.0f / 1600), (float)igraph->Scrn_sy() * (1.0f / 600));
-        hud_scale = S_vector2((float)igraph->Scrn_sx() * (1.0f / 1600), (float)igraph->Scrn_sy() * (1.0f / 600));
+        screen_scale = S_vector2((float)igraph->Scrn_sx() / 1600.0f, (float)igraph->Scrn_sy() / 600.0f);
+        hud_scale = S_vector2((float)igraph->Scrn_sx() / 1600.0f, (float)igraph->Scrn_sy() / 600.0f);
         hud_size.x *= .5f;
         break;
     case PARHELIA_TRIPLE:
-        screen_scale = S_vector2((float)igraph->Scrn_sx() * (1.0f / 2400), (float)igraph->Scrn_sy() * (1.0f / 600));
-        hud_scale = S_vector2((float)igraph->Scrn_sx() * (1.0f / 2400), (float)igraph->Scrn_sy() * (1.0f / 600));
-        hud_size.x *= 1.0f / 3;
+        screen_scale = S_vector2((float)igraph->Scrn_sx() / 2400.0f, (float)igraph->Scrn_sy() / 600.0f);
+        hud_scale = S_vector2((float)igraph->Scrn_sx() / 2400.0f, (float)igraph->Scrn_sy() / 600.0f);
+        hud_size.x /= 3.0f;
         break;
     default:
-        screen_scale = S_vector2((float)igraph->Scrn_sx() * (1.0f / 800), (float)igraph->Scrn_sy() * (1.0f / 600));
-        hud_scale = S_vector2((float)igraph->Scrn_sx() * (1.0f / 800), (float)igraph->Scrn_sy() * (1.0f / 600));
+        screen_scale = S_vector2((float)igraph->Scrn_sx() / 800.0f, (float)igraph->Scrn_sy() / 600.0f);
+        hud_scale = S_vector2((float)igraph->Scrn_sx() / 800.0f, (float)igraph->Scrn_sy() / 600.0f);
     }
     tachometr_pos = pravyOkraj - hud_scale * 189.0f;
     revs_pos = pravyOkraj - S_vector2(259.0f, 84.0f) * hud_scale;
@@ -4118,7 +4131,7 @@ inline void SetDiamondVertices(const S_vector2 &pos, const S_vector2 &size, floa
 // nested in an inline function, as Tick's two calls of this one give.
 static inline void SetIntervalVertices(const S_vector2 &center, const S_vector2 &radius, float end, float value)
 {
-    float start = value * (1.0f / 60);
+    float start = value / 60.0f;
     if (end < start)
         end += 1.0f;
     start *= 2 * PI;
@@ -4220,7 +4233,7 @@ void G_IndicatorsClass::Tick(uint time)
                 SetIntervalVertices(center, radius, interval_minute, timer_minutes.value);
             }
         }
-        float hours = timer_minute * (1.0f / 60) + timer_hour;
+        float hours = timer_minute / 60.0f + timer_hour;
         if (hours != timer_hours.value)
         {
             timer_hours.value = hours;
@@ -4290,6 +4303,7 @@ void G_IndicatorsClass::Tick(uint time)
     {
         for (uint i = 0; i < console_count; i++)
         {
+            // the time left through a reference and a temporary, which the original's loads and stores show
             float &t = console_times[(console_first + i) % CONSOLE_LINES];
             float v = t - dt;
             if (v < 0.0f)
@@ -4420,7 +4434,7 @@ void G_IndicatorsClass::Tick(uint time)
             if (race_start_time < 0.0f)
             {
                 race_start_time = 0.0f;
-                race_start_flag = 0xff;
+                race_start_flag = RACE_START_HIDDEN;
             }
         }
         if (race_start_last_time > 0.0f)
@@ -4429,7 +4443,7 @@ void G_IndicatorsClass::Tick(uint time)
             if (race_start_last_time < 0.0f)
             {
                 race_start_last_time = 0.0f;
-                race_start_flag_last = 0xff;
+                race_start_flag_last = RACE_START_HIDDEN;
             }
         }
     }
@@ -4581,15 +4595,15 @@ float G_IndicatorsClass::OutText(const char *text, float x, float y, float sx, f
     }
     float cur_x = x;
     int num = 0;
-    float ch_width;
     TLVERTEX verts[450];
     for (; *text; text++)
     {
+        float ch_width;
         if (stop && text >= stop)
             break;
         uchar c = *text;
         ushort code = trans[c];
-        if (!c)
+        if (!c)                         // never true in the loop, but PS2 tests it too
             continue;
         if (code > 0xff)
         {
@@ -4842,7 +4856,7 @@ void G_IndicatorsClass::SetCameraFOV(I3D_camera *cam, float fov)
         if (parhelia_center)
         {
             cam->SetFOV(fov);
-            cam->SetAspectRatio((float)igraph->Scrn_sx() / igraph->Scrn_sy() * (1.0f / 3));
+            cam->SetAspectRatio((float)igraph->Scrn_sx() / igraph->Scrn_sy() / 3.0f);
         }
         else
         {
@@ -4892,7 +4906,7 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
             igraph->Present();
             act_mission->GetScene()->SetViewport(igraph->Scrn_sx() / 3, 0, igraph->Scrn_sx() / 3 * 2, igraph->Scrn_sy());
             if (cam)
-                cam->SetAspectRatio((float)igraph->Scrn_sx() / igraph->Scrn_sy() * (1.0f / 3));
+                cam->SetAspectRatio((float)igraph->Scrn_sx() / igraph->Scrn_sy() / 3.0f);
             break;
         default:
             act_mission->GetScene()->SetViewport(0, 0, igraph->Scrn_sx(), igraph->Scrn_sy());

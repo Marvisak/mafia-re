@@ -11,7 +11,7 @@ struct S_dyn_object_record
     int type;                           // 0x4
     S_vector pos;                       // 0x8, the frame's position
     S_quat rot;                         // 0x14, its rotation
-    uchar unknown_24[4];                // 0x24
+    uchar unknown_24[4];                // 0x24, the record is 0x28 bytes; nothing reads or writes the last dword
 };
 
 // Where a part is (0x4c bytes, the names are ours): the position and the world matrix, which PlaceFrame gives the frame
@@ -45,9 +45,9 @@ struct S_dyn_part
 #define DYN_MAX_TOUCHING 5
 // SaveData's version
 #define DYN_OBJECT_DATA_VERSION 0x11
-// The collision types of the dummies dynA and dynS (dynB's is DYNCOLL_UNKNOWN_40; the names are ours, by value)
-#define DYNCOLL_UNKNOWN_81 0x81
-#define DYNCOLL_UNKNOWN_82 0x82
+// The collision types of the dummies dynA and dynS (dynB's is DYNCOLL_OBB; the names are guesses)
+#define DYNCOLL_DYNA 0x81
+#define DYNCOLL_DYNS 0x82
 
 // The objects of dynamic parts (PC only, the name is ours: its model's dummy frames named dynA, dynB and dynS give the
 // collision, a part of 0xc8 bytes each from 0x130 on), 0xc9c bytes: a rigid body (a box or a sphere) AI moves in
@@ -59,13 +59,13 @@ class C_dyn_object : public C_actor
 public:
     C_dyn_object();
     virtual ~C_dyn_object();
-    // The vtable's other overrides (the slots' names are C_actor's): written or stubs that log and run the base's, but
-    // the linker's folded constant functions
-    virtual int RecordKey(int a);
-    virtual void PlayRecord(int a);
+    // The vtable's other overrides (the slots' names are C_actor's); PlayRecord, GetRecordPos, GetRecordRot and
+    // DuplicateFrom are the linker's folded constant functions
+    virtual int RecordKey(int time);
+    virtual void PlayRecord(int time);
     virtual void PlayStep(int time);
-    virtual S_vector GetRecordPos(int a);
-    virtual S_quat GetRecordRot(int a);
+    virtual S_vector GetRecordPos(int time);
+    virtual S_quat GetRecordRot(int time);
     virtual bool AddToCutscene();
     virtual void AI(uint time);
     virtual bool Init(I3D_frame *frm);
@@ -110,8 +110,8 @@ public:
     void Orthonormalize(S_matrix &m);
     // The step of dt from cur_part to next_part: the position, the matrix, the velocities and the inverse inertia
     void IntegrateStep(float dt);
-    // A contact's response on a part (its four parameters are guesses)
-    bool ApplyContact(int part, const S_vector *a, const S_vector *b, const S_vector *c);
+    // A contact's response on a part: the contact's normal, its point and the velocity there
+    bool ApplyContact(int part, const S_vector *normal, const S_vector *point, const S_vector *vel);
     // Puts a contact into the ring (its place, the time and the actor it is of), the ring's index
     int AddContact(const S_vector &pos, float time, C_actor *act);
     // Clears the ring's contacts of the index
@@ -149,8 +149,8 @@ public:
     S_vector corners[8];                // 0x88, the box's corners in the frame's space
     C_dyn_object *touching[DYN_MAX_TOUCHING];   // 0xe8, the objects it touches, which wake up with it
     int num_touching;                   // 0xfc
-    bool unknown_100;                   // 0x100, 1 from GameInit
-    int unknown_104;                    // 0x104, 5 from AddForce and ExternalImpuls
+    bool unknown_100;                   // 0x100, 1 from GameInit, nothing reads it
+    int sleep_delay;                    // 0x104, 5 from AddForce and ExternalImpuls, AI counts it down (a guess)
     int tick;                           // 0x108, AI's (-1 .. its parity and its fourth)
     int contact_index;                  // 0x10c, the ring contact it rests on, -1 for none
     float inv_mass;                     // 0x110
@@ -162,8 +162,8 @@ public:
     float angular_drag;                 // 0x38c, .5 from Init
     S_vector force_sum;                 // 0x390, AddForce's
     S_vector torque_sum;                // 0x39c
-    bool unknown_3a8;                   // 0x3a8
-    I3D_frame *unknown_3ac;             // 0x3ac, the frame of the actor the last Collision came from
+    bool in_contact;                    // 0x3a8, AI sets it after a pass with contacts; AddForce and IntegrateStep clear it
+    I3D_frame *last_collider_frame;     // 0x3ac, the last Collision's actor's frame (a guess; unread)
     int step_count;                     // 0x3b0, IntegrateStep's: every third clamps the matrix
     S_vector ring_pos[DYN_NUM_RING];    // 0x3b4, the contacts' ring: the places (zero for a free entry)
     float ring_time[DYN_NUM_RING];      // 0x51c
@@ -180,18 +180,18 @@ public:
     int num_support_points;             // 0xb64
     bool awake;                         // 0xb68, ACTSTATE_ACTIVE (AI puts it to sleep)
     bool woke;                          // 0xb69
-    uchar unknown_b6c[0x48];            // 0xb6c
+    uchar unknown_b6c[0x48];            // 0xb6c, no reference to it
     S_matrix matrix;                    // 0xbb4, the frame's, which the collision uses
     S_matrix inv_matrix;                // 0xbf4
-    tDynamicCollObject coll;            // 0xc34, DYNCOLL_UNKNOWN_40 (dynB), 0x81 (dynA) or 0x82 (dynS)
+    tDynamicCollObject coll;            // 0xc34, DYNCOLL_OBB (dynB), 0x81 (dynA) or 0x82 (dynS)
     I3D_frame *coll_frame;              // 0xc7c, the dummy frame cbEnumColl took
     float density;                      // 0xc80, 50 from Init, 1 where not above zero
     float friction;                     // 0xc84, .4
-    float unknown_c88;                  // 0xc88, 2.5
+    float side_friction;                // 0xc88, 2.5; CalcForces' friction along a cylinder's side (a guess)
     float restitution;                  // 0xc8c, .6: an impulse takes 1 + it
-    bool unknown_c90;                   // 0xc90, false from Init, nothing sets it
+    bool is_cylinder;                   // 0xc90, false from Init, nothing sets it
     float radius;                       // 0xc94, half_size's length (GameInit)
-    uchar unknown_c98[4];               // 0xc98
+    uchar unknown_c98[4];               // 0xc98, unread; the size needs it (CreateActor's new pushes 0xc9c)
 };
 
 // SYNTHETIC: GAME 0x4189b0

@@ -2,8 +2,8 @@
 // functions in PS2's order, OnCreate first, RefreshCar last (PS2's destructor after it is implicit on the PC, its
 // OnBeforeCreate's copy is in Main.cpp's range). The PC's OnMouse turns the turntable by the mouse and slows it down
 // to its default speed, where PS2's OnTick does the latter, and the PC adds Home, End, H and Space to the keys.
-// The mission's and the scene's accessors (GetScene, GetActiveCamera, GetPrimarySector) are the original's pending
-// inline calls: written as the members, OnCreate and RefreshCar inline the names' erase and insert(P, x), which the
+// The mission's GetScene and the scene's GetActiveCamera and GetPrimarySector are the original's pending inline calls:
+// with the scene read as the member, OnCreate and RefreshCar inline the erase and insert(P, x) of names, which the
 // original calls. The scene is searched with the frame's FindChildFrame (vtable 0x38), not the scene's FindFrame.
 // Open: OnTick's first product loads zoom before the frame's x (equivalent code).
 
@@ -58,8 +58,8 @@ int GM_Carcyclopedia::OnCreate()
     speed = CARC_SPEED;
     roof_off = false;
     RefreshCar();
-    act_mission->GetGame()->camera.PushMode();
-    act_mission->GetGame()->camera.SetMode(CAMERA_MENU, true);
+    act_mission->GetGame()->GetCamera().PushMode();
+    act_mission->GetGame()->GetCamera().SetMode(CAMERA_MENU, true);
     zoom = 1.0f;
     autosalon = act_mission->GetScene()->FindChildFrame("autosalon", ENUMF_ALL);
     // STRING: GAME 0x638110
@@ -82,7 +82,7 @@ int GM_Carcyclopedia::OnClose()
 {
     mafiaCarDatabase.UnloadDetails();
     model->Release();
-    act_mission->GetGame()->camera.PopMode(false);
+    act_mission->GetGame()->GetCamera().PopMode(false);
     return 0;
 }
 
@@ -219,7 +219,7 @@ int GM_Carcyclopedia::OnKey(uchar key, uint)
         SetHidden(CARC_WINDOW_SHOW, show_mode);
         return 0;
     case DIK_ESCAPE:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     }
     return 0;

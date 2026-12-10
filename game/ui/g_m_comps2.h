@@ -77,11 +77,11 @@ public:
                 break;
             }
             mafiaLoadSave.RemoveBinding(control, &binding, false);
-            mafiaLoadSave.bindings[control] = binding;
-            MenuClose((uint)-1);
+            mafiaLoadSave.GetBinding(control) = binding;
+            MenuClose(-1);
             break;
         case SETCONTROLTOVID_NO:
-            MenuClose((uint)-1);
+            MenuClose(-1);
             break;
         }
         return 0;
@@ -190,7 +190,7 @@ public:
         {
             if (input->device == CONTROL_KEY && input->code == DIK_ESCAPE)
             {
-                MenuClose((uint)-1);
+                MenuClose(-1);
                 return 0;
             }
             MenuOpen(new GM_SetControlToVid(control, other, *input), open_id);
@@ -222,12 +222,12 @@ public:
             }
             if (input->device == CONTROL_KEY && input->code == DIK_ESCAPE)
             {
-                MenuClose((uint)-1);
+                MenuClose(-1);
                 return 0;
             }
             mafiaLoadSave.RemoveBinding(control, input, false);
-            mafiaLoadSave.bindings[control] = *input;
-            MenuClose((uint)-1);
+            mafiaLoadSave.GetBinding(control) = *input;
+            MenuClose(-1);
         }
         igraph->ProcessWinMessages();
         igraph->UpdateKeyboardData();
@@ -267,14 +267,14 @@ public:
         if (mafiaLoadSave.GetBinding(text_id).device == CONTROL_JOY)
         {
             // STRING: GAME 0x63819c
-            sprintf(buffer, "Joy%d / ", mafiaLoadSave.bindings[text_id].joy);
-            const char *name = controls.GetControlName(&mafiaLoadSave.bindings[text_id]);
+            sprintf(buffer, "Joy%d / ", mafiaLoadSave.GetBinding(text_id).joy);
+            const char *name = controls.GetControlName(&mafiaLoadSave.GetBinding(text_id));
             if (name)
                 strcat(buffer, name);
             else
                 // STRING: GAME 0x638194
                 strcat(buffer, "Unknown");
-            switch (mafiaLoadSave.bindings[text_id].half)
+            switch (mafiaLoadSave.GetBinding(text_id).half)
             {
             case CONTROL_AXIS_POSITIVE:
                 // STRING: GAME 0x638184
@@ -289,7 +289,7 @@ public:
         }
         else
         {
-            const char *name = controls.GetControlName(&mafiaLoadSave.bindings[text_id]);
+            const char *name = controls.GetControlName(&mafiaLoadSave.GetBinding(text_id));
             if (name)
                 strncpy(buffer, name, sizeof(buffer));
             else
@@ -304,7 +304,7 @@ public:
             Rectangle(x, y, sx, sy, 0xff000000);
             mafiaIndicators.OutText((char *)text, x, y, sx, sy, 0xff000000,
                 OUTTEXT_UNDERLINE | OUTTEXT_INDENT | OUTTEXT_FIT, 0, NULL);
-            Triangle(x + sy / 8, y + sy * (1.0f / 6), sy * (1.0f / 3), sy * (2.0f / 3), TRIANGLE_RIGHT, 0xffbe002c);
+            Triangle(x + sy / 8.0f, y + sy * (1.0f / 6), sy * (1.0f / 3), sy * (2.0f / 3), TRIANGLE_RIGHT, 0xffbe002c);
         }
         else
         {
@@ -331,7 +331,7 @@ public:
                 none.code = 0;
                 none.joy = 0;
                 none.half = CONTROL_AXIS_FULL;
-                mafiaLoadSave.bindings[text_id] = none;
+                mafiaLoadSave.GetBinding(text_id) = none;
             }
             ForceUpdate();
             break;
@@ -424,11 +424,11 @@ public:
     virtual int OnClick(uint id)
     {
         if (id == COMBOMENU_BACKGROUND)
-            MenuClose((uint)-1);
+            MenuClose(-1);
         if (items && items->size() && id >= COMBOMENU_ITEM && id < COMBOMENU_ITEM_END)
         {
             combo->SetDword((*items)[id - COMBOMENU_ITEM].value);
-            MenuClose((uint)-1);
+            MenuClose(-1);
         }
         return 0;
     }
@@ -556,7 +556,7 @@ public:
 struct GM_ListBoxStruct
 {
     uchar *text;
-    uint unknown_4;                     // nothing here reads it
+    uint unknown_4;                     // 0x4, between text and selected; nothing reads it
     bool selected;                      // 0x8, a click toggles it
 };
 

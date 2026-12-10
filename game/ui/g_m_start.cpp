@@ -1,6 +1,6 @@
 // The profiles' menu (PS2 g_m_start.cpp, where PS2's GM_ProfileSelect, GM_ProfileCreate and GM_ProfileDelete are; the
-// PC's file is the one at 0x5e84c0-0x5e8d0c, docs/game-files.md), written: the profiles' menu, which
-// G_LoadSaveClass::Init runs, the name dialog GM_ProfileCreate and the deletion GM_ProfileDelete.
+// PC's file is the one at 0x5e84c0-0x5e8d0c, docs/game-files.md): the profiles' menu, which G_LoadSaveClass::Init runs,
+// the name dialog GM_ProfileCreate and the deletion GM_ProfileDelete.
 
 #include "ui/g_m_start.h"
 
@@ -20,8 +20,7 @@ int GM_ProfileSelect::OnCreate()
     std::vector<G_Profile_FileHead> *profiles = mafiaLoadSave.ProfileGetList();
     float height = 0.0f;
     strcpy(new_name, textDatabase.GetText(TEXT_DEFAULT));
-    int count = profiles->size();
-    if (count)
+    if (profiles->size())
     {
         std::vector<G_Profile_FileHead>::iterator it = profiles->begin();
         uint id = PROFILESELECT_PROFILE;
@@ -52,8 +51,7 @@ int GM_ProfileSelect::OnCreate()
         SetDisabled(PROFILESELECT_PROFILE, false);
         SetDisabled(PROFILESELECT_DELETE, false);
     }
-    count = mafiaLoadSave.ProfileGetList()->size();
-    if (count)
+    if (mafiaLoadSave.ProfileGetList()->size())
         dialog = PROFILEDIALOG_NONE;
     else
         dialog = PROFILEDIALOG_CREATE;
@@ -71,8 +69,7 @@ int GM_ProfileSelect::OnCloseChild(GM_Menu *child, uint id, uint code)
     {
         if (!code)
         {
-            int count = mafiaLoadSave.ProfileGetList()->size();
-            if (count)
+            if (mafiaLoadSave.ProfileGetList()->size())
                 dialog = PROFILEDIALOG_NONE;
             else
                 dialog = PROFILEDIALOG_CREATE;
@@ -124,14 +121,14 @@ int GM_ProfileSelect::OnClick(uint id)
             MenuOpen(new GM_ProfileDelete, PROFILESELECT_DELETE);
         break;
     case PROFILESELECT_QUIT_GAME:
-        MenuCloseAll((uint)-1, PROFILESELECT_QUIT);
+        MenuCloseAll(-1, PROFILESELECT_QUIT);
         break;
     default:
         if (id >= PROFILESELECT_PROFILE && id < PROFILESELECT_PROFILE_END)
         {
             if (id - PROFILESELECT_PROFILE < mafiaLoadSave.ProfileGetList()->size())
                 mafiaLoadSave.ProfileSelect(id - PROFILESELECT_PROFILE);
-            MenuCloseAll((uint)-1, PROFILESELECT_CHOSEN);
+            MenuCloseAll(-1, PROFILESELECT_CHOSEN);
         }
     }
     return 0;
@@ -188,8 +185,7 @@ int GM_ProfileDelete::OnCreate()
     flags &= ~MENUF_DRAW_PARENT;
     std::vector<G_Profile_FileHead> *profiles = mafiaLoadSave.ProfileGetList();
     float height = 0.0f;
-    int count = profiles->size();
-    if (count)
+    if (profiles->size())
     {
         std::vector<G_Profile_FileHead>::iterator it = profiles->begin();
         uint id = PROFILEDELETE_PROFILE;
@@ -232,7 +228,7 @@ int GM_ProfileDelete::OnClick(uint id)
     switch (id)
     {
     case PROFILEDELETE_CANCEL:
-        MenuClose((uint)-1);
+        MenuClose(-1);
         break;
     default:
         if (id >= PROFILEDELETE_PROFILE && id < PROFILEDELETE_PROFILE_END)

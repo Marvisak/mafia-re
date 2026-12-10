@@ -59,9 +59,9 @@ void C_public_physics::DuplicateFrom(C_actor *act)
 void C_public_physics::GameInit()
 {
     C_PhThing::GameInit();
-    unknown_65 = true;
+    not_saved = true;
     frame->m_RefCount++;
-    if (act_mission->game->initialized)
+    if (act_mission->GetGame()->IsInitialized())
     {
         bool found = false;
         for (int i = spawned_things.size(); i--;)
@@ -76,8 +76,8 @@ void C_public_physics::GameInit()
             spawned_things.push_back(this);
         if (spawned_things.size() > MAX_SPAWNED_THINGS)
         {
-            act_mission->game->InvalidateActor(spawned_things[0], false);
-            act_mission->game->RemoveTemporaryActor(spawned_things[0]);
+            act_mission->GetGame()->InvalidateActor(spawned_things[0], false);
+            act_mission->GetGame()->RemoveTemporaryActor(spawned_things[0]);
             spawned_things.erase(spawned_things.begin());
         }
     }

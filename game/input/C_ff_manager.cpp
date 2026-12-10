@@ -146,30 +146,28 @@ void C_ff_manager::GameInit()
     next_id = 0;
 }
 
-// Frees the effects, stopping the started ones first. The second list emptied by an erase of the whole, whose begin
-// and end are inline calls still to come at the first clear: they leave its std::copy and _Destroy out of line, as the
-// original (clear() inlines the copy)
+// Frees the effects, stopping the started ones first
 // FUNCTION: GAME 0x444740
 void C_ff_manager::GameDone()
 {
     uint i;
     for (i = 0; i < effects.size(); i++)
     {
-        if (effects[i]->effect)
-            effects[i]->effect->Release();
+        if (effects[i]->GetFFEffect())
+            effects[i]->GetFFEffect()->Release();
         delete effects[i];
     }
     effects.clear();
     for (i = 0; i < started_effects.size(); i++)
     {
-        if (started_effects[i]->effect)
+        if (started_effects[i]->GetFFEffect())
         {
-            started_effects[i]->effect->Stop(true);
-            started_effects[i]->effect->Release();
+            started_effects[i]->GetFFEffect()->Stop(true);
+            started_effects[i]->GetFFEffect()->Release();
         }
         delete started_effects[i];
     }
-    started_effects.erase(started_effects.begin(), started_effects.end());
+    started_effects.clear();
 }
 
 // Empty: CloseSystem's call goes to the empty function the linker folded the game's into (0x4aabe0, C_ff_manager.h)
@@ -240,8 +238,8 @@ int C_ff_manager::CreateEffect(int type, float direction, uint duration, float g
     }
     effects.push_back(e);
     e->SetType();
-    e->effect->UpdateEffect();
-    return e->GetId();
+    e->GetFFEffect()->UpdateEffect();
+    return e->id;
 }
 
 // FUNCTION: GAME 0x444a70
@@ -328,8 +326,8 @@ void C_ff_manager::SetGain(int id, float gain)
     if (e && e->type != FF_NONE)
     {
         e->gain = gain;
-        if (e->effect)
-            e->effect->SetGain(gain, true);
+        if (e->GetFFEffect())
+            e->GetFFEffect()->SetGain(gain, true);
     }
 }
 
@@ -340,8 +338,8 @@ void C_ff_manager::SetDirection(int id, float direction)
     if (e && e->type != FF_NONE)
     {
         e->direction = direction;
-        if (e->effect)
-            e->effect->SetDirection(direction, true);
+        if (e->GetFFEffect())
+            e->GetFFEffect()->SetDirection(direction, true);
     }
 }
 
@@ -352,8 +350,8 @@ void C_ff_manager::SetDuration(int id, uint duration)
     if (e && e->type != FF_NONE)
     {
         e->duration = duration;
-        if (e->effect)
-            e->effect->SetDuration(duration, true);
+        if (e->GetFFEffect())
+            e->GetFFEffect()->SetDuration(duration, true);
     }
 }
 
@@ -382,14 +380,14 @@ bool C_ff_manager::Start(int id)
     S_effect *e = GetEffect(id);
     if (e && e->type != FF_NONE)
     {
-        if (e->IsPlaying() && e->effect)
-            e->effect->Stop(true);
-        if (!e->IsPlaying() && e->effect)
+        if (e->IsPlaying() && e->GetFFEffect())
+            e->GetFFEffect()->Stop(true);
+        if (!e->IsPlaying() && e->GetFFEffect())
         {
             e->Update();
             while (true)
             {
-                if (e->effect->Play(0, false))
+                if (e->GetFFEffect()->Play(0, false))
                     break;
                 S_effect *lowest = GetLowest();
                 if (!lowest)
@@ -429,8 +427,8 @@ void C_ff_manager::DeleteEffect(int id)
     {
         if ((*it)->id == id)
         {
-            if ((*it)->effect)
-                (*it)->effect->Release();
+            if ((*it)->GetFFEffect())
+                (*it)->GetFFEffect()->Release();
             delete *it;
             effects.erase(it);
             break;
@@ -440,10 +438,10 @@ void C_ff_manager::DeleteEffect(int id)
     {
         if ((*it)->id == id)
         {
-            if ((*it)->effect)
+            if ((*it)->GetFFEffect())
             {
-                (*it)->effect->Stop(true);
-                (*it)->effect->Release();
+                (*it)->GetFFEffect()->Stop(true);
+                (*it)->GetFFEffect()->Release();
             }
             delete *it;
             started_effects.erase(it);
@@ -461,7 +459,7 @@ void C_ff_manager::Stop(int id)
     {
         if ((*it)->id == id)
         {
-            (*it)->effect->Stop(true);
+            (*it)->GetFFEffect()->Stop(true);
             effects.push_back(*it);
             started_effects.erase(it);
             break;

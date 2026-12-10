@@ -17,7 +17,7 @@
 #define CRASHF_PARTICLE 0x80            // L
 #define CRASHF_DESTROY 0x8000           // set by DestroyOuterMostCrashObject: AI takes the object out
 
-// The pieces a crash breaks off (PS2 C_crash_obj, C_crash_obj.cpp), a physical thing of type 0x1a, 0x3c0 bytes: its
+// The pieces a crash breaks off (PS2 C_crash_obj, C_crash_obj.cpp), a physical thing (ACTOR_CRASH_OBJ), 0x3c0 bytes: its
 // constructor (0x431b40) is called by a helper of the file's (0x4311d0) that walks a model's frames.
 // VTABLE: GAME 0x623918
 class C_crash_obj : public C_PhThing
@@ -86,10 +86,10 @@ public:
     static int count;
 };
 
-// The crash actors of a model, broken off at pos along dir with the power (PS2 name; the parameters' names are ours,
-// the last five's meaning isn't known), which C_game::DestroyControlSignal calls with the model's file name
-bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power, char *name, bool unknown1,
-    uchar unknown2, int unknown3, bool unknown4, bool unknown5);
+// The crash actors of a model, broken off at pos along dir with the power (PS2 name; the parameters' names are ours):
+// numbered says name has a digit before its '.', levels how many parents up from the hit frame the crash starts
+bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power, char *name, bool numbered,
+    uchar number, int levels, bool all_roots, bool physics);
 // The crash model a shot breaks off the frame (PS2 name; the parameters' names are ours): at pos along dir, with
 // the shot's power
 bool CreateCrashModel(I3D_frame *frm, S_vector &pos, S_vector &dir, float power);

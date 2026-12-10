@@ -282,7 +282,7 @@ public:
     void RefreshInventory();
 
     G_Inventory *inventory;             // 0x30 (PS2 0x2c), the player's (the names are ours)
-    uchar unknown_34[4];                // 0x34 (PS2 0x30)
+    uchar unknown_34[4];                // 0x34 (PS2 0x30), untouched by PS2's functions too
     // 0x38 (PS2 0x34), the shop's weapons, OnCreate's: their ids in gameItemTable, in the list's order
     uint weapons[0x100];
     uint num_weapons;                   // 0x438 (PS2 0x434)
@@ -297,13 +297,13 @@ public:
 
 // The loading screen (PS2 GM_LoadProgress, g_m_func.cpp), 0x40 bytes: "loadprogress", whose bar the mission's opening
 // fills to mission_part and the game's Init the rest. C_mission::Open creates one into mafiaLoadSave.progress, the
-// load callback (cbLoadScene) one of its own without it. Only what those two use so far.
+// load callback (cbLoadScene) one of its own without it.
 // VTABLE: GAME 0x6275c0
 class GM_LoadProgress : public GM_Menu
 {
 public:
     float mission_part;                 // 0x30, the bar's part the mission's opening fills (the name is ours)
-    int unknown_34;                     // 0x34
+    uchar unknown_34[4];                // 0x34 (PS2 0x30), not stored by PS2's constructor
     // 0x38, a title of the text database, which OnCreate shows with "press <ESC> to Abort", 0 for none (the name is
     // ours)
     uint title;

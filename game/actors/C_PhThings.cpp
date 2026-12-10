@@ -8,6 +8,15 @@
 #include "g_material.h"
 #include "tools.h"
 
+// The longest tick AI and Update take, in ms (the names are ours)
+#define PHTHING_MAX_TICK 83
+// A thing that stayed within .2 for longer than this is at rest, in ms
+#define PHTHING_REST_STILL_TIME 4000
+// How long an actor the thing touched stays in surr_acts, in ms
+#define PHTHING_ACTOR_TIME 1000
+// A hit sound still playing isn't restarted within this time, in ms
+#define PHTHING_HIT_SOUND_TIME 150
+
 // The defaults of a thing before InitBox or InitWheel: no type, the gravity's 10 and AI's step of .028 s
 // FUNCTION: GAME 0x459e90
 C_PhThing::C_PhThing()
@@ -71,7 +80,7 @@ void C_PhThing::GameInit()
     dir = matrix(2);
     pos = frame->GetWorldPos();
     I3D_bbox bbox = frame->GetHRBoundVolume().bbox;
-    float sq = bbox.max.Square() > bbox.min.Square() ? bbox.max.Square() : bbox.min.Square();
+    float sq = max(bbox.max.Square(), bbox.min.Square());
     float sphere_radius;
     if (IsMrgZeroLess(sq))
         sphere_radius = 0.0f;
@@ -80,7 +89,7 @@ void C_PhThing::GameInit()
     else
         sphere_radius = (float)sqrt(sq);
     memset(&coll, 0, sizeof(coll));
-    coll.type = DYNCOLL_UNKNOWN_40;
+    coll.type = DYNCOLL_OBB;
     ((I3D_bsphere &)coll.bsphere).pos = pos;
     ((I3D_bsphere &)coll.bsphere).radius = sphere_radius;
     coll.bbox.min = bbox.min;
@@ -89,7 +98,7 @@ void C_PhThing::GameInit()
     coll.matrix = &matrix;
     coll.inv_matrix = &inv_matrix;
     coll.owner = this;
-    coll.flags = DYNCOLLF_UNKNOWN_800;
+    coll.flags = DYNCOLLF_PHTHING;
     gifCollision.DynInsert(&coll);
     gifCollision.DynUpdate(&coll);
     if (has_center_offset)
@@ -97,20 +106,16 @@ void C_PhThing::GameInit()
     else
         center = pos;
     spring_force = 0.0f;
-    rot_velocity.x = 0.0f;
-    rot_velocity.y = 0.0f;
-    rot_velocity.z = 0.0f;
+    rot_velocity.Zero();
     rest_time = 0.0f;
-    contact_pos.x = 0.0f;
-    contact_pos.y = 0.0f;
-    contact_pos.z = 0.0f;
+    contact_pos.Zero();
     rest_limit = .6f;
     still_time = 0;
     rest_pos = pos;
     sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
     if (sound)
     {
-        sound->LinkTo(act_mission->scene->GetPrimarySector(), 0);
+        sound->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
         sound->SetPos(S_vector(0.0f, 0.0f, 0.0f));
     }
     memset(contact_materials, 0, sizeof(contact_materials));
@@ -139,7 +144,7 @@ void C_PhThing::FindActors()
         if (surr_acts.size())
         {
             rest_time = rest_limit + 1.0f;
-            still_time = 4001;
+            still_time = PHTHING_REST_STILL_TIME + 1;
             wake_resets_rest = false;
             SetActState(ACTSTATE_ACTIVE);
         }
@@ -166,13 +171,13 @@ void C_PhThing::AI(uint time)
 {
     if (rest_time > rest_limit)
         return;
-    if (still_time > 4000)
+    if (still_time > PHTHING_REST_STILL_TIME)
         return;
     time_scale = 1.0f;
-    if (time > 83)
+    if (time > PHTHING_MAX_TICK)
     {
-        time_scale = 83.0f / time;
-        time = 83;
+        time_scale = (float)PHTHING_MAX_TICK / time;
+        time = PHTHING_MAX_TICK;
     }
     else if (time < 1)
         return;
@@ -211,8 +216,8 @@ void C_PhThing::AI(uint time)
 // FUNCTION: GAME 0x45a7a0
 void C_PhThing::Update(uint time)
 {
-    if (time > 83)
-        time = 83;
+    if (time > PHTHING_MAX_TICK)
+        time = PHTHING_MAX_TICK;
     else if (time < 1)
         return;
     float dt = time * .001f;
@@ -229,7 +234,7 @@ void C_PhThing::Update(uint time)
             still_time = 0;
             rest_pos = pos;
         }
-        if (!(rest_time > rest_limit) && still_time <= 4000)
+        if (!(rest_time > rest_limit) && still_time <= PHTHING_REST_STILL_TIME)
         {
             if (surr_acts.size())
             {
@@ -261,7 +266,7 @@ void C_PhThing::Update(uint time)
             SetActState(ACTSTATE_NONE);
     }
     frame->Update();
-    act_mission->scene->SetFrameSector(frame);
+    act_mission->GetScene()->SetFrameSector(frame);
     UpdateImportantVariables();
     ((I3D_bsphere &)coll.bsphere).pos = pos;
     gifCollision.DynUpdate(&coll);
@@ -271,7 +276,7 @@ void C_PhThing::Update(uint time)
         bool playing = sound->IsPlaying(false);
         float lo = weight * .4f;
         float hi = weight * 5.6f;
-        if (!(playing && hit_sound_time <= 150) && hit_impulse > lo && contact_materials[hit_index] > 0 &&
+        if (!(playing && hit_sound_time <= PHTHING_HIT_SOUND_TIME) && hit_impulse > lo && contact_materials[hit_index] > 0 &&
             contact_materials[hit_index] < numOfMaterials && (hit_sound_restart || !sound->IsPlaying(false)))
         {
             sound->SetOn(false);
@@ -371,16 +376,16 @@ void C_PhThing::MoveWheel(float time)
     float reach = radius + radius + contact_reach + len;
     S_vector down = S_vector(0.0f, -1.0f, 0.0f) * reach;
     S_vector hitpos;
-    S_vector xpt, xdir, r, t1, t2, nrm;
+    S_vector xpt, xdir, rel, binormal, radial, rim;
     S_plane wheel_plane, ground_plane;
-    bool flag;
+    bool car;
     S_vector from = pos;
     gifCollision.DynSetNextCollOwner(&coll, NULL);
     int hit = gifCollision.TestLineV(from, down, &hitpos, &contact_normal, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (hit)
     {
-        g_collision_header *col = CollisionFilter((uint *)hit, hitpos, contact_normal, flag);
+        g_collision_header *col = CollisionFilter((uint *)hit, hitpos, contact_normal, car);
         if (col)
         {
             contact_materials[0] = col->material;
@@ -396,7 +401,7 @@ void C_PhThing::MoveWheel(float time)
                 gifCollision.DynSetNextCollOwner(NULL, NULL);
                 if (hit)
                 {
-                    if (CollisionFilter((uint *)hit, hitpos, contact_normal, flag))
+                    if (CollisionFilter((uint *)hit, hitpos, contact_normal, car))
                         contact_dist = (hitpos - old_pos).Magnitude() - (len + radius);
                 }
             }
@@ -412,19 +417,19 @@ void C_PhThing::MoveWheel(float time)
         ground_plane = S_plane(contact_normal, -hitpos.Dot(contact_normal));
         if (wheel_plane.IntersectionLine(ground_plane, xpt, xdir))
         {
-            r = pos - xpt;
-            t1 = xdir.Cross(r);
-            t2 = t1.Cross(xdir);
-            nrm = -t2;
-            nrm.Normalize();
-            nrm *= radius;
-            nrm += pos;
+            rel = pos - xpt;
+            binormal = xdir.Cross(rel);
+            radial = binormal.Cross(xdir);
+            rim = -radial;
+            rim.Normalize();
+            rim *= radius;
+            rim += pos;
             S_vector axis = dir_x;
             float half = width * 0.5f;
             if (contact_normal.Dot(dir_x) > 0.0f)
                 half = -half;
             axis *= half;
-            axis += nrm;
+            axis += rim;
             contact_pos = axis;
         }
         else
@@ -469,7 +474,7 @@ void C_PhThing::MoveWheel(float time)
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         if (hit)
         {
-            g_collision_header *col = CollisionFilter((uint *)hit, hitpos, contact_normal, flag);
+            g_collision_header *col = CollisionFilter((uint *)hit, hitpos, contact_normal, car);
             if (col)
             {
                 contact_materials[0] = col->material;
@@ -477,19 +482,19 @@ void C_PhThing::MoveWheel(float time)
                 ground_plane = S_plane(contact_normal, -hitpos.Dot(contact_normal));
                 if (wheel_plane.IntersectionLine(ground_plane, xpt, xdir))
                 {
-                    r = pos - xpt;
-                    t1 = xdir.Cross(r);
-                    t2 = t1.Cross(xdir);
-                    nrm = -t2;
-                    nrm.Normalize();
-                    nrm *= radius;
-                    nrm += pos;
+                    rel = pos - xpt;
+                    binormal = xdir.Cross(rel);
+                    radial = binormal.Cross(xdir);
+                    rim = -radial;
+                    rim.Normalize();
+                    rim *= radius;
+                    rim += pos;
                     S_vector axis = dir_x;
                     float half = width * 0.5f;
                     if (contact_normal.Dot(dir_x) > 0.0f)
                         half = -half;
                     axis *= half;
-                    axis += nrm;
+                    axis += rim;
                     p3 = axis;
                 }
                 else
@@ -583,13 +588,13 @@ void C_PhThing::MoveBox(float time)
         gifCollision.DynSetNextCollOwner(0, 0);
         if (!hit)
             continue;
-        bool b;
-        g_collision_header *col = CollisionFilter((uint *)hit, hit_pos[i], contact_normal, b);
+        bool car;
+        g_collision_header *col = CollisionFilter((uint *)hit, hit_pos[i], contact_normal, car);
         if (!col)
             continue;
-        if (col->flags & COLLHF_UNKNOWN_40)
+        if (col->flags & COLLHF_DYNAMIC)
             hit_acts[i] = col->owner;
-        if (b)
+        if (car)
             hit_acts[i] = NULL;
         contact_materials[i] = col->material;
         contact_dist = world[i].Dot(contact_normal) - hit_pos[i].Dot(contact_normal);
@@ -633,7 +638,7 @@ void C_PhThing::MoveBox(float time)
                 {
                     if (surr_acts[j].act == a)
                     {
-                        surr_acts[j].time = 1000;
+                        surr_acts[j].time = PHTHING_ACTOR_TIME;
                         break;
                     }
                 }
@@ -642,7 +647,7 @@ void C_PhThing::MoveBox(float time)
                     S_SURR_ACT s;
                     s.act = a;
                     s.pos = a->GetWorldPos();
-                    s.time = 1000;
+                    s.time = PHTHING_ACTOR_TIME;
                     surr_acts.push_back(s);
                 }
             }
@@ -685,9 +690,7 @@ void C_PhThing::MoveCount(float time, const S_vector &move)
 {
     S_vector w = rot_velocity * time;
     S_matrix m = inv_matrix;
-    m(3, 0) = 0.0f;
-    m(3, 1) = 0.0f;
-    m(3, 2) = 0.0f;
+    m(3).Zero();
     w *= m;
     S_quat q;
     q.Make(dir_x, w.x);
@@ -744,7 +747,7 @@ void C_PhThing::CollisionCount(S_vector &vel, S_vector &rot_vel, S_vector &norma
     float vn = rel.Dot(normal);
     if (vn < 0.0f)
     {
-        float e = (-bounce) * vn;
+        float e = (-bounce) * vn;   // the parentheses keep the negation: -bounce * vn gives other code
         float d = a.Cross(r).Dot(normal) + 1.0f / weight;
         if (fabs(d) < 1e-6f)
             d = 1e-6f;
@@ -836,7 +839,7 @@ void C_PhThing::InitBox(S_THING_BOX *box)
             inv_inertia.x = k * (aa / (b > c ? b * b : c * c));
         }
         else
-            goto longest_c;   // the same block as the b <= c arm
+            goto longest_c;   // the b <= c arm's block: written out twice it changes the code
     }
     else if (b > c)
     {
@@ -1006,7 +1009,7 @@ void C_PhThing::InvalidateActor(C_actor *act)
 g_collision_header *C_PhThing::CollisionFilter(uint *obj, S_vector &point, S_vector &normal, bool &car)
 {
     g_collision_header *coll = (g_collision_header *)obj;
-    if (coll->flags & COLLHF_UNKNOWN_40 && coll->owner)
+    if (coll->flags & COLLHF_DYNAMIC && coll->owner)
         car = coll->owner->GetType() == ACTOR_CAR;
     return coll->material == MAT_WATER_DEATH ? NULL : coll;
 }
@@ -1035,7 +1038,7 @@ void C_PhThing::UpdateImportantVariables()
 // FUNCTION: GAME 0x4603b0
 int C_PhThing::SaveGameGetSize()
 {
-    return C_actor::SaveGameGetSize() + 0xd3;
+    return C_actor::SaveGameGetSize() + sizeof(S_phthing_savegame);
 }
 
 // Saves the actor, then the thing's frame, box or wheel and velocities (S_phthing_savegame)
@@ -1045,7 +1048,7 @@ bool C_PhThing::SaveGameSave(void **buf)
     if (!C_actor::SaveGameSave(buf))
         return false;
     S_phthing_savegame *s = (S_phthing_savegame *)*buf;
-    S_matrix unknown_43;
+    S_matrix uninitialized;   // the original saves a local it never sets
     s->version = PHTHING_SAVEGAME_VERSION;
     s->pos = frame->GetPos();
     s->rot = frame->GetRot();
@@ -1055,7 +1058,7 @@ bool C_PhThing::SaveGameSave(void **buf)
     s->max_step = max_step;
     s->weight = weight;
     s->inv_inertia = inv_inertia;
-    s->unknown_43 = unknown_43;
+    s->uninitialized_matrix = uninitialized;
     s->velocity = velocity;
     s->rot_velocity = rot_velocity;
     s->friction = friction;
@@ -1068,7 +1071,7 @@ bool C_PhThing::SaveGameSave(void **buf)
     s->rolling_friction = rolling_friction;
     s->spring_force = spring_force;
     s->contact_pos = contact_pos;
-    s->unknown_cb = contact_reach;
+    s->contact_reach_copy = contact_reach;
     s->rest_time = rest_time;
     *buf = (uchar *)*buf + sizeof(S_phthing_savegame);
     return true;

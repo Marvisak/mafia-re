@@ -26,14 +26,14 @@ C_actor_shot::~C_actor_shot()
 
 // No records: the origin. The same code as C_dyn_object's, which the linker kept
 // FUNCTION: GAME 0x41bae0 FOLDED
-S_vector C_actor_shot::GetRecordPos(int a)
+S_vector C_actor_shot::GetRecordPos(int time)
 {
     return S_vector(0.0f, 0.0f, 0.0f);
 }
 
 // No records: a zero quaternion, the same code as C_dyn_object's, which the linker kept
 // FUNCTION: GAME 0x41bb00 FOLDED
-S_quat C_actor_shot::GetRecordRot(int a)
+S_quat C_actor_shot::GetRecordRot(int time)
 {
     return S_quat(0.0f, 0.0f, 0.0f, 0.0f);
 }
@@ -84,17 +84,17 @@ void C_actor_shot::Update(uint time)
                 sound->SetOn(true, true);
         }
         S_vector pos = frame->GetWorldPos();
-        act_mission->game->AddShootLight(pos, 7.0f, 50, 0);
+        act_mission->GetGame()->AddShootLight(pos, 7.0f, 50, 0);
         if (shoots)
         {
             S_vector shot_dir = frame->GetWorldDir();
             S_item_def *item = &gameItemTable[weapon];
             shot_dir *= item->range;
             int shots = (item->flags & ITEMF_CLOSE_RANGE) ? 10 : 1;
-            act_mission->game->NewShoot(NULL, pos, shot_dir, item->power, muzzle, frame, shots);
+            act_mission->GetGame()->NewShoot(NULL, pos, shot_dir, item->power, muzzle, frame, shots);
         }
         else if (muzzle > 0)
-            act_mission->effects->CreateParticle(muzzle, S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 1.0f), 0,
+            act_mission->GetEffects()->CreateParticle(muzzle, S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 1.0f), 0,
                 frame);
     }
     else
@@ -117,7 +117,7 @@ void C_actor_shot::GameInit()
         sound->Update();
     }
     SetWeapon(0);
-    unknown_65 = true;
+    not_saved = true;
 }
 
 // FUNCTION: GAME 0x5673f0
@@ -131,7 +131,7 @@ void C_actor_shot::GameDone()
         sound = NULL;
     }
     if (particle >= 0)
-        act_mission->effects->DestroyParticle(particle);
+        act_mission->GetEffects()->DestroyParticle(particle);
 }
 
 // The linker's folded copy of the out-of-line kind (0x4aa430)
@@ -165,7 +165,7 @@ void C_actor_shot::SetWeapon(int new_weapon)
     if (frame)
     {
         muzzle = atoi(frame->GetProperty());
-        if (act_mission->game->night_mission)
+        if (act_mission->GetGame()->night_mission)
             muzzle++;
     }
 }

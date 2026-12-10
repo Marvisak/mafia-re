@@ -2,6 +2,9 @@
 // seats (S_RailSeats), the passengers (S_rail_human) and their update, the vehicle's statics, the vehicle (C_railway),
 // its entries (rail_entries), doors (rail_doors) and windows (rail_glass, rail_window).
 
+// The engine's math first: FindBackPos is the original's code only when the vector operators' copies are compiled
+// before it (under /YX they then come due in the file's middle, not at its end).
+#include "I3D/I3d_math.h"
 #include "vehicles/C_railway.h"
 
 #include <math.h>
@@ -49,7 +52,7 @@ uint S_RailSeats::FindFreeSeat(uint wagon, S_vector *pos, float dist)
             {
                 if (!pos || (pos->z < dist && GetSeatPos(rows[r].first_seat + s).z < dist) ||
                     (pos->z > dist && GetSeatPos(rows[r].first_seat + s).z > dist))
-                    {
+                {
                     uint seat = rows[r].first_seat + s;
                     counter++;
                     return seat;
@@ -57,7 +60,7 @@ uint S_RailSeats::FindFreeSeat(uint wagon, S_vector *pos, float dist)
             }
         }
     }
-    return 0xffff;
+    return RSEAT_NONE;
 }
 
 // The seats free in a wagon (-1: in all)
@@ -203,7 +206,7 @@ void S_RailSeats::Duplicate(uint wagons)
         for (uint w = 0; w < wagons; w++)
         {
             for (uint i = 0; i < num_rows; i++)
-                {
+            {
                 rail_seat_row *dst = &new_rows[k++];
                 *dst = rows[i];
             }
@@ -217,10 +220,10 @@ void S_RailSeats::Duplicate(uint wagons)
 // Lays the rows out for the vehicle's wagons: each row's seats (its length in units) get their number, wagon and
 // the direction across the row, towards the origin's side of the row's plane, all free
 // FUNCTION: GAME 0x482e20
-void S_RailSeats::Init(void *railway)
+void S_RailSeats::Init(void *tram)
 {
     uint rows_per_wagon = num_rows;
-    Duplicate(((C_railway *)railway)->num_wagons + 1);
+    Duplicate(((C_railway *)tram)->num_wagons + 1);
     uint seat = 0;
     for (uint i = 0; i < num_rows; i++)
     {
@@ -243,7 +246,7 @@ void S_RailSeats::Init(void *railway)
         if (!rows[i].num_seats)
             rows[i].num_seats = 1;
         rows[i].state = new uint[rows[i].num_seats];
-        rows[i].who = (void **)new uint[rows[i].num_seats];
+        rows[i].who = new void *[rows[i].num_seats];
         seat += rows[i].num_seats;
         for (uint j = 0; j < rows[i].num_seats; j++)
         {
@@ -317,7 +320,7 @@ bool S_rail_human::MoveTo(S_vector pos, uint time)
     if (angle > 0.0f)
     {
         float step;
-        if (angle > .034906585f)
+        if (angle > 2.0f * PI / 180.0f)
         {
             new_animation_number = RANIM_RIGHT;
             step = -2.0f * (time * .001f);
@@ -359,7 +362,7 @@ bool S_rail_human::MoveTo(S_vector pos, uint time)
     }
     else
     {
-        if (angle < -.034906585f)
+        if (angle < -2.0f * PI / 180.0f)
         {
             new_animation_number = RANIM_LEFT;
             float step = 2.0f * (time * .001f);
@@ -412,8 +415,8 @@ bool S_rail_human::MoveTo(S_vector pos, uint time)
     return true;
 }
 
-// The passengers' animations (PS2 ranims), RANIM_*'s index: the animation, use_track and load_track (flag1) and once
-// (flag2) of C_animations_machine_de_luxe::SetAnim
+// The passengers' animations (PS2 ranims), RANIM_*'s index: the animation, use_track and load_track (use_track) and once
+// (once) of C_animations_machine_de_luxe::SetAnim
 // GLOBAL: GAME 0x6345c0
 S_rail_anim ranims[27] = {
     // STRING: GAME 0x634870
@@ -468,8 +471,8 @@ S_rail_anim ranims[27] = {
 void S_rail_human::SetAnim(uint time)
 {
     if (new_animation_number != animation_number && anim_container)
-        anim_container->SetAnim(ranims[new_animation_number].file, false, false, ranims[new_animation_number].flag2,
-            4.0f, 0.0f, ranims[new_animation_number].flag1, ranims[new_animation_number].flag1, NULL, true, (uint)-1);
+        anim_container->SetAnim(ranims[new_animation_number].file, false, false, ranims[new_animation_number].once,
+            4.0f, 0.0f, ranims[new_animation_number].use_track, ranims[new_animation_number].use_track, NULL, true, (uint)-1);
     if (anim_container && anim_container->IsActive() && (anim_container->Tick(time) & ANIMTICK_END))
         anim_running = false;
     if (frame_model)
@@ -644,13 +647,13 @@ void C_railway::trafficAI(uint time)
             if (metro)
             {
                 p->state = RH_WALK_IN;
-                p->new_animation_number = 1;
+                p->new_animation_number = RANIM_WALK;
                 p->target_position = p->frame_model->GetPos() + p->frame_model->GetDir();
             }
             else
             {
                 p->state = RH_BOARD_ANIM;
-                p->new_animation_number = 2;
+                p->new_animation_number = RANIM_SALINA_NASTUP;
                 p->anim_running = true;
             }
             break;
@@ -667,7 +670,7 @@ void C_railway::trafficAI(uint time)
             I3D_frame *wagon_frame = p->wagon_index ? wagon_frames[p->wagon_index - 1] : frame;
             const S_matrix &wm = wagon_frame->GetMatrix();
             S_matrix m = wm;
-            m.Inverse(S_matrix(wm));
+            m.Invert();
             S_matrix anim_m = m;
             S_vector pos = p->frame_model->GetWorldPos();
             S_vector dir = p->frame_model->GetWorldDir();
@@ -681,7 +684,7 @@ void C_railway::trafficAI(uint time)
             p->frame_model->SetDir(dir, 0.0f);
             p->frame_model->Update();
             p->anim_container->RecompileMatrix(anim_m);
-            p->new_animation_number = 1;
+            p->new_animation_number = RANIM_WALK;
             p->state = RH_FIND_SEAT;
             S_vector down(0.0f, -0.6f, 0.0f);
             // PS2 adds the whole vector (0, 0.3, 0); the zeros fold away here, but the operator call's inline budget
@@ -718,7 +721,7 @@ void C_railway::trafficAI(uint time)
                 break;
             S_vector pos = p->frame_model->GetPos();
             int seat = seats.FindFreeSeat(p->wagon_index, &pos, center_z);
-            if (seat != 0xffff)
+            if (seat != RSEAT_NONE)
             {
                 // frm is kept across GetSeatPos for the reservation; the collision test reads the model again
                 I3D_frame *frm = p->frame_model;
@@ -795,13 +798,13 @@ void C_railway::trafficAI(uint time)
             if (metro)
             {
                 p->state = RH_WALK_OUT;
-                p->new_animation_number = 1;
+                p->new_animation_number = RANIM_WALK;
                 p->target_position = p->frame_model->GetPos() + p->frame_model->GetDir();
             }
             else
             {
                 p->state = RH_ALIGHT_ANIM;
-                p->new_animation_number = 3;
+                p->new_animation_number = RANIM_SALINA_VYSTUP;
             }
             break;
         case RH_ALIGHT_ANIM:
@@ -822,14 +825,14 @@ void C_railway::trafficAI(uint time)
             pos *= m;
             m(3).x = m(3).y = m(3).z = 0.0f;
             dir *= m;
-            p->frame_model->LinkTo(act_mission->scene->GetPrimarySector(), 0);
+            p->frame_model->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
             p->frame_model->SetPos(pos);
             p->frame_model->SetDir(dir, 0.0f);
             p->frame_model->Update();
             p->anim_container->RecompileMatrix(anim_m);
             act_mission->GetScene()->SetFrameSector(wagon_frame);
             p->state = RH_WALK_AWAY;
-            p->new_animation_number = 1;
+            p->new_animation_number = RANIM_WALK;
             p->target_position = pos + dir;
             break;
         }
@@ -941,12 +944,13 @@ bool S_rail_human::IsWoman()
     return false;
 }
 
-// Whether a passenger stands ready to leave
+// Whether a passenger stands ready to leave. Only a shown or soon shown vehicle answers; ok is never set otherwise (PS2
+// sets it to false first, the PC's code leaves it unset: the same in WantEnter)
 // FUNCTION: GAME 0x486320
 bool C_railway::WantLeave()
 {
     bool ok;
-    if (visibility == 0 || visibility == 2)
+    if (visibility == RAILVIS_SHOWN || visibility == RAILVIS_TO_SHOW)
         ok = true;
     if (!ok)
         return false;
@@ -965,7 +969,7 @@ bool C_railway::WantLeave()
 bool C_railway::WantEnter()
 {
     bool ok;
-    if (visibility == 0 || visibility == 2)
+    if (visibility == RAILVIS_SHOWN || visibility == RAILVIS_TO_SHOW)
         ok = true;
     if (!ok)
         return false;
@@ -978,18 +982,10 @@ bool C_railway::WantEnter()
     return false;
 }
 
-// What PreduceMovement looks out for besides the cars (the names are placeholders), moving things with a position and a
-// velocity, the latter 6 seconds' worth
-struct S_unknown_63d7d8
-{
-    uchar unknown_0[0x10];              // 0x0
-    S_vector pos;                       // 0x10
-    S_vector vel;                       // 0x1c
-};
-
-// Their list (the name is a placeholder; not a class member: its destructor has no guard)
+// The pedestrians PreduceMovement looks out for besides the cars (PS2's name, a static vector read only by that loop;
+// nothing in the game fills it). Not a class member: its destructor has no guard
 // GLOBAL: GAME 0x63d7d8
-static std::vector<S_unknown_63d7d8 *> unknown_63d7d8;
+static std::vector<C_traffic_element *> trf_elem_array;
 
 // GLOBAL: GAME 0x63d7c8
 std::vector<S_shedule_item *> C_railway::shedule_table;
@@ -1011,7 +1007,7 @@ C_railway::C_railway()
 {
     collided = false;
     type = ACTOR_RAILWAY;
-    rlw_state = 0;
+    rlw_state = RLW_DRIVE;
     num_wagons = 1;
     wagon_length = 17.0f;
     vehicle_length = 8.0f;
@@ -1025,9 +1021,9 @@ C_railway::C_railway()
     salina_v_kine = false;
     for (int i = 0; i < 3; i++)
         sounds[i] = NULL;
-    semaphore_phase = 0;
-    ahead = 0;
-    coll_frame = 0;
+    semaphore_phase = NULL;
+    ahead = NULL;
+    coll_frame = NULL;
 }
 
 // Stops the model's animation and clears the timer; the vectors free themselves
@@ -1100,10 +1096,8 @@ void C_railway::CreateBackVector(S_vector pos)
     while (back_nodes.size() < 100)
     {
         C_web_node *node = &GetCheckpoints()->nodes[back_nodes.back()];
-        uint i = node->num_conns;
-        while (i)
+        for (uint i = node->num_conns; i--; )
         {
-            i--;
             if (node->GetConn(i)->flags & WEBF_ONEWAY)
             {
                 uint next = node->GetConn(i)->node;
@@ -1149,10 +1143,8 @@ void C_railway::CreateForwardVector(uint index, float dist)
     while (forward_nodes.size() < 100 && !(total > dist))
     {
         S_vector prev = node->GetPos();
-        uint i = node->num_conns;
-        while (i)
+        for (uint i = node->num_conns; i--; )
         {
-            i--;
             if (!(node->GetConn(i)->flags & WEBF_ONEWAY))
             {
                 forward_nodes.push_back(node->GetConn(i)->node);
@@ -1178,7 +1170,7 @@ static const int rail_semaphore_colors[10] = {
 // FUNCTION: GAME 0x4f28c0 FOLDED
 bool C_railway::IsStopPoint(uint index)
 {
-    return (act_mission->web_path->nodes[index].flags & WEBF_STOP) ? true : false;
+    return (act_mission->GetWebPath()->nodes[index].flags & WEBF_STOP) ? true : false;
 }
 
 // Whether the path node is a crossing's semaphore the vehicle faces at a red light: it takes the phase of the
@@ -1186,7 +1178,7 @@ bool C_railway::IsStopPoint(uint index)
 // FUNCTION: GAME 0x487120
 bool C_railway::IsSemaPoint(uint index)
 {
-    C_web_node *node = &act_mission->web_path->nodes[index];
+    C_web_node *node = &act_mission->GetWebPath()->nodes[index];
     if (node->flags & WEBF_SEMAPHORE)
     {
         for (uint i = 0; i < semaphores.size(); i++)
@@ -1196,9 +1188,9 @@ bool C_railway::IsSemaPoint(uint index)
                 S_vector a = frame->GetDir();
                 S_vector b = frame->GetDir();
                 if ((float)fabs(b.x) > (float)fabs(a.z))
-                    semaphore_phase = &act_mission->game->semaphore_phase_x;
+                    semaphore_phase = &act_mission->GetGame()->semaphore_phase_x;
                 else
-                    semaphore_phase = &act_mission->game->semaphore_phase_z;
+                    semaphore_phase = &act_mission->GetGame()->semaphore_phase_z;
                 if (rail_semaphore_colors[*semaphore_phase] & SEMAPHORE_RED)
                     return true;
             }
@@ -1217,9 +1209,9 @@ float C_railway::MustStop(uint *flags)
 {
     *flags = 0;
     float dist = 0.0f;
-    if (back_nodes.size() != 0)
+    if (!back_nodes.empty())
     {
-        C_web_node *node = &act_mission->web_path->nodes[back_nodes[0]];
+        C_web_node *node = &act_mission->GetWebPath()->nodes[back_nodes[0]];
         S_vector prev = front_pos - node->GetPos();
         dist += prev.Magnitude();
         prev = node->GetPos();
@@ -1236,7 +1228,7 @@ float C_railway::MustStop(uint *flags)
         int count = forward_nodes.size();
         for (int i = 0; i < count; i++)
         {
-            node = &act_mission->web_path->nodes[forward_nodes[i]];
+            node = &act_mission->GetWebPath()->nodes[forward_nodes[i]];
             S_vector cur = node->GetPos();
             prev -= cur;
             dist += prev.Magnitude();
@@ -1248,10 +1240,11 @@ float C_railway::MustStop(uint *flags)
     return -1.0f;
 }
 
-// The position dist along the path behind pos, from the node index on, which it moves on to
-// Open: PS2 reads every node as act_mission->web_path->nodes[back_nodes[i]] (no p and mission locals), and the
-// original keeps act_mission and &back_nodes[i] in registers across the S_vector constructor's calls, which VC6
-// does only where that constructor's out-of-line copy was compiled before this function (/YX)
+// The position dist along the path behind pos, from the node index on, which it moves on to. PS2's reads: every node
+// through GetCheckpoints(), the node's pos copied directly where nothing is subtracted from it
+// Open: the original keeps act_mission and &back_nodes[i] in registers across the S_vector constructor's calls,
+// which VC6 does only where that constructor's out-of-line copy was compiled before this function (/YX: the math
+// header first in the precompiled stream gives it)
 // FUNCTION: GAME 0x4877a0
 S_vector C_railway::FindBackPos(S_vector pos, float dist, int *index)
 {
@@ -1260,7 +1253,7 @@ S_vector C_railway::FindBackPos(S_vector pos, float dist, int *index)
     S_vector d;
     for (; i <= size; i++)
     {
-        d = act_mission->web_path->nodes[back_nodes[i]].GetPos() - pos;
+        d = GetCheckpoints()->nodes[back_nodes[i]].GetPos() - pos;
         if (d.Magnitude() > dist + 0.001f)
             break;
     }
@@ -1274,33 +1267,31 @@ S_vector C_railway::FindBackPos(S_vector pos, float dist, int *index)
     }
     else
     {
-        uint *p = &back_nodes[i];
-        C_mission *mission = act_mission;
-        S_vector a = mission->web_path->nodes[p[-1]].GetPos() - pos;
-        S_vector b = mission->web_path->nodes[*p].GetPos() - pos;
-        S_vector c = mission->web_path->nodes[*p].GetPos() - mission->web_path->nodes[p[-1]].GetPos();
+        S_vector a = GetCheckpoints()->nodes[back_nodes[i - 1]].GetPos() - pos;
+        S_vector b = GetCheckpoints()->nodes[back_nodes[i]].GetPos() - pos;
+        S_vector c = GetCheckpoints()->nodes[back_nodes[i]].GetPos() -
+            GetCheckpoints()->nodes[back_nodes[i - 1]].GetPos();
         float len_a = a.Magnitude();
         float len_b = b.Magnitude();
         float delta = len_b - len_a;
         if (delta < MRG_ZERO)
         {
-            result = mission->web_path->nodes[*p].GetPos();
+            result = GetCheckpoints()->nodes[back_nodes[i]].pos;
         }
         else
         {
             float t = (dist - len_a) / delta;
-            S_vector v = c * t;
-            result = mission->web_path->nodes[p[-1]].GetPos() + v;
+            result = GetCheckpoints()->nodes[back_nodes[i - 1]].GetPos() + c * t;
             *index = i;
         }
     }
     return result;
 }
 
-// Turns the wagon's spring angle on and swings the two ends p1 and p2 by it: out is their middle, dir their
+// Turns the wagon's spring angle on and swings the two ends front and back by it: out is their middle, dir their
 // direction, normalized
 // FUNCTION: GAME 0x487d30
-void C_railway::SpringProcess(uint time, int index, S_vector *out, S_vector *dir, S_vector p1, S_vector p2)
+void C_railway::SpringProcess(uint time, int index, S_vector *out, S_vector *dir, S_vector front, S_vector back)
 {
     if (drive_speed < MRG_ZERO)
         return;
@@ -1316,29 +1307,29 @@ void C_railway::SpringProcess(uint time, int index, S_vector *out, S_vector *dir
     S_vector v(1.0f, 0.0f, 0.0f);
     v *= m;
     float s = (float)sin(wagon_angles[index] + PI / 2);
-    p1 += v * s * 0.03f * k;
-    p2 -= v * s * 0.03f * k;
-    *dir = p1 - p2;
-    *out = p2 + *dir * 0.5f;
+    front += v * s * 0.03f * k;
+    back -= v * s * 0.03f * k;
+    *dir = front - back;
+    *out = back + *dir * 0.5f;
     dir->Normalize();
 }
 
-// Sets the near or far state of the vehicle (visibility) from the distance of the position, with the hysteresis the
-// two switches give (PS2 name; inlined)
+// Sets the near or far state of the vehicle (visibility) from the distance of the position (500 m), with the
+// hysteresis the two switches give (PS2 name; inlined)
 inline void C_railway::CheckDistance(S_vector &pos)
 {
     if ((pos - front_pos).Square() >= 250000.0f)
     {
         switch (visibility)
         {
-        case 0:
-            visibility = 1;
+        case RAILVIS_SHOWN:
+            visibility = RAILVIS_TO_HIDE;
             break;
-        case 1:
-            visibility = 3;
+        case RAILVIS_TO_HIDE:
+            visibility = RAILVIS_HIDDEN;
             break;
-        case 2:
-            visibility = 1;
+        case RAILVIS_TO_SHOW:
+            visibility = RAILVIS_TO_HIDE;
             break;
         }
     }
@@ -1346,14 +1337,14 @@ inline void C_railway::CheckDistance(S_vector &pos)
     {
         switch (visibility)
         {
-        case 1:
-            visibility = 2;
+        case RAILVIS_TO_HIDE:
+            visibility = RAILVIS_TO_SHOW;
             break;
-        case 2:
-            visibility = 0;
+        case RAILVIS_TO_SHOW:
+            visibility = RAILVIS_SHOWN;
             break;
-        case 3:
-            visibility = 2;
+        case RAILVIS_HIDDEN:
+            visibility = RAILVIS_TO_SHOW;
             break;
         }
     }
@@ -1367,12 +1358,12 @@ void C_railway::AI(uint time)
 {
     if (salina_v_kine)
         return;
-    unknown_e4 = 0;
+    rlw_flags = 0;
     // A copy for CheckDistance's reference (PS2 copies the camera's position to the stack too)
-    S_vector cam_pos = act_mission->scene->GetActiveCamera()->GetWorldPos();
+    S_vector cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
     CheckDistance(cam_pos);
     bool traffic;
-    if (visibility == 0 || visibility == 2)
+    if (visibility == RAILVIS_SHOWN || visibility == RAILVIS_TO_SHOW)
     {
         traffic = true;
         trafficAI(time);
@@ -1384,10 +1375,10 @@ void C_railway::AI(uint time)
     {
     case RLW_STOPPED:
     {
-        if (sounds[0])
-            sounds[0]->SetOn(false);
-        if (sounds[2])
-            sounds[2]->SetOn(false);
+        if (sounds[RAILSND_ENGINE])
+            sounds[RAILSND_ENGINE]->SetOn(false);
+        if (sounds[RAILSND_BROUSICKA])
+            sounds[RAILSND_BROUSICKA]->SetOn(false);
         if (act_mission->GetGame()->GetPlayer())
         {
             if (act_mission->GetGame()->GetPlayer()->car == (C_car *)this)
@@ -1402,28 +1393,28 @@ void C_railway::AI(uint time)
             int index = -1;
             if (act_mission->GetGame()->GetPlayer())
             {
-                S_vector pp = act_mission->GetGame()->GetPlayer()->pos;
+                S_vector pp = act_mission->GetGame()->GetPlayer()->GetPos();
                 float dist = (frame->GetPos() - pp).Magnitude();
                 for (uint wi = 0; wi < num_wagons; wi++)
                 {
-                    S_vector pp2 = act_mission->GetGame()->GetPlayer()->pos;
+                    S_vector pp2 = act_mission->GetGame()->GetPlayer()->GetPos();
                     if ((wagon_frames[wi]->GetPos() - pp2).Magnitude() < dist)
                         index = wi;
                 }
             }
-            if (sounds[1])
+            if (sounds[RAILSND_HORN])
             {
-                if (!sounds[1]->IsPlaying(false))
+                if (!sounds[RAILSND_HORN]->IsPlaying(false))
                 {
-                    if (sound_table.ConstructSound(sounds[1], sound_ids[1]))
+                    if (sound_table.ConstructSound(sounds[RAILSND_HORN], sound_ids[RAILSND_HORN]))
                     {
                         if (index == -1)
-                            sounds[1]->LinkTo(frame, 0);
+                            sounds[RAILSND_HORN]->LinkTo(frame, 0);
                         else
-                            sounds[1]->LinkTo(wagon_frames[index], 0);
+                            sounds[RAILSND_HORN]->LinkTo(wagon_frames[index], 0);
                     }
-                    sounds[1]->SetLoop(false);
-                    sounds[1]->SetOn(true);
+                    sounds[RAILSND_HORN]->SetLoop(false);
+                    sounds[RAILSND_HORN]->SetOn(true);
                 }
             }
         }
@@ -1466,38 +1457,38 @@ void C_railway::AI(uint time)
             int index = -1;
             if (act_mission->GetGame()->GetPlayer())
             {
-                S_vector pp = act_mission->GetGame()->GetPlayer()->pos;
+                S_vector pp = act_mission->GetGame()->GetPlayer()->GetPos();
                 float dist = (frame->GetPos() - pp).Magnitude();
                 for (uint wi = 0; wi < num_wagons; wi++)
                 {
-                    S_vector pp2 = act_mission->GetGame()->GetPlayer()->pos;
+                    S_vector pp2 = act_mission->GetGame()->GetPlayer()->GetPos();
                     if ((wagon_frames[wi]->GetPos() - pp2).Magnitude() < dist)
                         index = wi;
                 }
             }
-            if (sounds[1])
+            if (sounds[RAILSND_HORN])
             {
-                if (!sounds[1]->IsPlaying(false))
+                if (!sounds[RAILSND_HORN]->IsPlaying(false))
                 {
-                    if (sound_table.ConstructSound(sounds[1], sound_ids[1]))
+                    if (sound_table.ConstructSound(sounds[RAILSND_HORN], sound_ids[RAILSND_HORN]))
                     {
                         if (index == -1)
-                            sounds[1]->LinkTo(frame, 0);
+                            sounds[RAILSND_HORN]->LinkTo(frame, 0);
                         else
-                            sounds[1]->LinkTo(wagon_frames[index], 0);
+                            sounds[RAILSND_HORN]->LinkTo(wagon_frames[index], 0);
                     }
-                    sounds[1]->SetOn(true);
+                    sounds[RAILSND_HORN]->SetOn(true);
                 }
             }
         }
         else
         {
-            if (sounds[1])
+            if (sounds[RAILSND_HORN])
             {
-                if (!sounds[1]->IsPlaying(false))
+                if (!sounds[RAILSND_HORN]->IsPlaying(false))
                 {
-                    if (sound_table.ConstructSound(sounds[1], sound_ids[1]))
-                        sounds[1]->SetOn(true);
+                    if (sound_table.ConstructSound(sounds[RAILSND_HORN], sound_ids[RAILSND_HORN]))
+                        sounds[RAILSND_HORN]->SetOn(true);
                 }
             }
         }
@@ -1506,8 +1497,8 @@ void C_railway::AI(uint time)
         safe_speed = max_speed;
         for (uint zi = 0; zi <= num_wagons; zi++)
         {
-            unknown_c8[zi].Zero();
-            unknown_cc[zi].Zero();
+            pos_deltas[zi].Zero();
+            dir_deltas[zi].Zero();
         }
         RemoveInnerEntries();
         RemoveOuterEntries();
@@ -1519,9 +1510,9 @@ void C_railway::AI(uint time)
     {
         state_time += time;
         doors.Close();
-        if (sounds[0])
+        if (sounds[RAILSND_ENGINE])
         {
-            sounds[0]->SetVolume(drive_speed / max_speed);
+            sounds[RAILSND_ENGINE]->SetVolume(drive_speed / max_speed);
             // Computed and dropped, here and in the other states (PS2 multiplies GetDir's result by drive_speed out of
             // line and keeps nothing)
             S_vector velocity = frame->GetDir() * drive_speed;
@@ -1532,7 +1523,7 @@ void C_railway::AI(uint time)
         float speed = 0;
         safe_speed = GetSafeSpeed(speed);
         DoBrousicka();
-        if ((unknown_e4 & RLWF_STOP_POINT) && traffic)
+        if ((rlw_flags & RLWF_STOP_POINT) && traffic)
         {
             drive_speed = 0;
             safe_speed = 0;
@@ -1592,10 +1583,10 @@ void C_railway::AI(uint time)
         doors.Close();
         if (drive_speed > 0)
         {
-            if (sounds[0])
+            if (sounds[RAILSND_ENGINE])
             {
                 S_vector velocity = frame->GetDir() * drive_speed;
-                sounds[0]->SetVolume(drive_speed / max_speed);
+                sounds[RAILSND_ENGINE]->SetVolume(drive_speed / max_speed);
             }
             drive_speed -= time * acceleration * 0.001f;
             if (drive_speed <= 0)
@@ -1614,8 +1605,8 @@ void C_railway::AI(uint time)
         }
         else
         {
-            if (sounds[0])
-                sounds[0]->SetOn(false);
+            if (sounds[RAILSND_ENGINE])
+                sounds[RAILSND_ENGINE]->SetOn(false);
             state_time += time;
             if (state_time > 5000 && !PreduceMovement())
             {
@@ -1628,16 +1619,17 @@ void C_railway::AI(uint time)
         }
         if (!metro && drive_speed == 0 && horn_timer.Tick(time))
         {
-            if (sounds[1] && !sounds[1]->IsPlaying(false) && sound_table.ConstructSound(sounds[1], sound_ids[1]))
+            if (sounds[RAILSND_HORN] && !sounds[RAILSND_HORN]->IsPlaying(false) &&
+                sound_table.ConstructSound(sounds[RAILSND_HORN], sound_ids[RAILSND_HORN]))
             {
-                sounds[1]->SetOn(true);
+                sounds[RAILSND_HORN]->SetOn(true);
                 horn_timer.Reset(7000);
             }
         }
         Place(time);
         if (traffic)
             Collide();
-        if ((unknown_e4 & RLWF_STOP_POINT) && traffic)
+        if ((rlw_flags & RLWF_STOP_POINT) && traffic)
         {
             drive_speed = 0;
             safe_speed = 0;
@@ -1659,10 +1651,10 @@ void C_railway::AI(uint time)
         }
         if (drive_speed > 0)
         {
-            if (sounds[0])
+            if (sounds[RAILSND_ENGINE])
             {
                 S_vector velocity = frame->GetDir() * drive_speed;
-                sounds[0]->SetVolume(drive_speed / max_speed);
+                sounds[RAILSND_ENGINE]->SetVolume(drive_speed / max_speed);
             }
             drive_speed -= time * acceleration * 0.001f;
             if (drive_speed <= 0)
@@ -1671,22 +1663,22 @@ void C_railway::AI(uint time)
                 state_time = 0;
             }
             I3D_frame *last = ahead->frame;
-            if ((int)ahead->num_wagons > 0)
+            if (ahead->num_wagons > 0)
                 last = ahead->wagon_frames[ahead->num_wagons - 1];
             if ((frame->GetPos() - last->GetPos()).Square() > 100.0f)
                 drive_speed = 0;
         }
         else
         {
-            if (sounds[0])
-                sounds[0]->SetOn(false);
+            if (sounds[RAILSND_ENGINE])
+                sounds[RAILSND_ENGINE]->SetOn(false);
             state_time += time;
         }
         Place(time);
         if (traffic)
         {
             Collide();
-            if (unknown_e4 & RLWF_STOP_POINT)
+            if (rlw_flags & RLWF_STOP_POINT)
             {
                 drive_speed = 0;
                 safe_speed = 0;
@@ -1697,7 +1689,7 @@ void C_railway::AI(uint time)
         }
         {
             I3D_frame *last = ahead->frame;
-            if ((int)ahead->num_wagons > 0)
+            if (ahead->num_wagons > 0)
                 last = ahead->wagon_frames[ahead->num_wagons - 1];
             if ((frame->GetPos() - last->GetPos()).Square() > 2500.0f && lock_count == 0)
             {
@@ -1712,10 +1704,10 @@ void C_railway::AI(uint time)
     }
     case RLW_STOP_SLOW:
     {
-        if (sounds[0])
+        if (sounds[RAILSND_ENGINE])
         {
             S_vector velocity = frame->GetDir() * drive_speed;
-            sounds[0]->SetVolume(drive_speed / max_speed);
+            sounds[RAILSND_ENGINE]->SetVolume(drive_speed / max_speed);
         }
         uint stop_type;
         float dist = MustStop(&stop_type);
@@ -1742,7 +1734,7 @@ void C_railway::AI(uint time)
         Place(time);
         if (traffic)
             Collide();
-        if ((unknown_e4 & RLWF_STOP_POINT) && traffic)
+        if ((rlw_flags & RLWF_STOP_POINT) && traffic)
         {
             drive_speed = 0;
             safe_speed = 0;
@@ -1762,10 +1754,10 @@ void C_railway::AI(uint time)
         }
         if (drive_speed > 0)
         {
-            if (sounds[0])
+            if (sounds[RAILSND_ENGINE])
             {
                 S_vector velocity = frame->GetDir() * drive_speed;
-                sounds[0]->SetVolume(drive_speed / max_speed);
+                sounds[RAILSND_ENGINE]->SetVolume(drive_speed / max_speed);
             }
             drive_speed -= time * acceleration * 0.001f;
             if (drive_speed <= 0)
@@ -1773,13 +1765,13 @@ void C_railway::AI(uint time)
         }
         else
         {
-            if (sounds[0])
-                sounds[0]->SetOn(false);
+            if (sounds[RAILSND_ENGINE])
+                sounds[RAILSND_ENGINE]->SetOn(false);
         }
         Place(time);
         if (traffic)
             Collide();
-        if (unknown_e4 & RLWF_SEMA_POINT)
+        if (rlw_flags & RLWF_SEMA_POINT)
         {
             drive_speed = 0;
             safe_speed = 0;
@@ -1792,8 +1784,8 @@ void C_railway::AI(uint time)
         }
         break;
     case RLW_NO_DRIVER:
-        if (sounds[0])
-            sounds[0]->SetOn(false);
+        if (sounds[RAILSND_ENGINE])
+            sounds[RAILSND_ENGINE]->SetOn(false);
         if (drive_speed == 0 && act_mission->GetGame()->GetPlayer())
         {
             if (act_mission->GetGame()->GetPlayer()->car == (C_car *)this)
@@ -1804,10 +1796,10 @@ void C_railway::AI(uint time)
         safe_speed = 0;
         if (drive_speed > 0)
         {
-            if (sounds[0])
+            if (sounds[RAILSND_ENGINE])
             {
                 S_vector velocity = frame->GetDir() * drive_speed;
-                sounds[0]->SetVolume(drive_speed / max_speed);
+                sounds[RAILSND_ENGINE]->SetVolume(drive_speed / max_speed);
             }
             drive_speed -= time * acceleration * 0.001f;
             if (drive_speed <= 0)
@@ -1815,8 +1807,8 @@ void C_railway::AI(uint time)
         }
         else
         {
-            if (sounds[0])
-                sounds[0]->SetOn(false);
+            if (sounds[RAILSND_ENGINE])
+                sounds[RAILSND_ENGINE]->SetOn(false);
         }
         break;
     }
@@ -1826,8 +1818,8 @@ void C_railway::AI(uint time)
 // and collisions, the lights
 inline void C_railway::InRangeActivate()
 {
-    if (rlw_state == RLW_DRIVE && sounds[0])
-        sounds[0]->SetOn(true);
+    if (rlw_state == RLW_DRIVE && sounds[RAILSND_ENGINE])
+        sounds[RAILSND_ENGINE]->SetOn(true);
     frame->SetOn(true);
     if (!metro)
         mafiaIndicators.RadarAddObject(colls, 0xffffff00);
@@ -1852,19 +1844,19 @@ void C_railway::Update(uint time)
     uint i;
     int w;
     int s;
-    bool visible = visibility == 0 || visibility == 2;
-    if (visibility == 2)
+    bool visible = visibility == RAILVIS_SHOWN || visibility == RAILVIS_TO_SHOW;
+    if (visibility == RAILVIS_TO_SHOW)
         InRangeActivate();
-    // Hides the vehicle: PS2's OutOfRangeDeactivate, written out here with locals of its own (inline, its nested
-    // calls would starve). The passengers on foot or standing leave with the hidden vehicle; the seated and the driver
+    // Hides the vehicle: PS2's OutOfRangeDeactivate, written out (as an inline member its nested calls starve) with a
+    // counter of its own. The passengers on foot or standing leave with the hidden vehicle; the seated and the driver
     // stay, the dead driver goes back to his place
-    if (visibility == 1)
+    if (visibility == RAILVIS_TO_HIDE)
     {
         uint i;
-        if (sounds[0])
-            sounds[0]->SetOn(false);
-        if (sounds[2])
-            sounds[2]->SetOn(false);
+        if (sounds[RAILSND_ENGINE])
+            sounds[RAILSND_ENGINE]->SetOn(false);
+        if (sounds[RAILSND_BROUSICKA])
+            sounds[RAILSND_BROUSICKA]->SetOn(false);
         frame->SetOn(false);
         if (!metro)
             mafiaIndicators.RadarRemoveObject(colls);
@@ -1930,17 +1922,16 @@ void C_railway::Update(uint time)
     }
     if (visible)
     {
-        I3D_sound **sound = &sounds[0];
-        for (s = 0; s < 3; s++, sound++)
+        for (s = 0; s < 3; s++)
         {
-            if (*sound && (*sound)->IsPlaying(false))
-                (*sound)->Update();
+            if (sounds[s] && sounds[s]->IsPlaying(false))
+                sounds[s]->Update();
         }
-        if (unknown_298)
-            unknown_298->Update();
+        if (extra_sound)
+            extra_sound->Update();
         frame->SetPos(pos);
         frame->SetDir(dir, 0.0f);
-        act_mission->scene->SetFrameSector(frame);
+        act_mission->GetScene()->SetFrameSector(frame);
         frame->Update();
         if (!coll_frame)
         {
@@ -2012,7 +2003,7 @@ void C_railway::Update(uint time)
     {
         frame->SetPos(pos);
         frame->SetDir(dir, 0.0f);
-        act_mission->scene->SetFrameSector(frame);
+        act_mission->GetScene()->SetFrameSector(frame);
         frame->Update();
         for (w = 0; w < (int)num_wagons; w++)
         {
@@ -2049,15 +2040,15 @@ void C_railway::GameInit()
     // STRING: GAME 0x6348b4
     if (strcmp(name, "metro.i3d") == 0)
         metro = true;
-    unknown_70.Zero();
+    node_dir.Zero();
     wagon_angles = new float[num_wagons + 1];
     wagon_angles[0] = rnd() * PI;
-    unknown_c8 = new S_vector[num_wagons + 1];
-    unknown_cc = new S_vector[num_wagons + 1];
+    pos_deltas = new S_vector[num_wagons + 1];
+    dir_deltas = new S_vector[num_wagons + 1];
     for (i = 0; i <= num_wagons; i++)
     {
-        unknown_c8[i].Zero();
-        unknown_cc[i].Zero();
+        pos_deltas[i].Zero();
+        dir_deltas[i].Zero();
     }
     if (num_wagons)
     {
@@ -2094,7 +2085,7 @@ void C_railway::GameInit()
                 wagon_frames[i]->Update();
                 char buf[128];
                 // STRING: GAME 0x6348a8
-                sprintf(buf, "%s_vagon%i", ((I3D_frame *)vehicle)->GetName(), i);
+                sprintf(buf, "%s_vagon%i", vehicle->GetName(), i);
                 wagon_frames[i]->SetName(buf);
                 act_mission->GetScene()->SetFrameSector(wagon_frames[i]);
                 C_actor **p = new C_actor *;
@@ -2114,10 +2105,9 @@ void C_railway::GameInit()
     back_pos = pos - dir * (vehicle_length / 2.0f);
     back_nodes.clear();
     forward_nodes.clear();
-    sound_ids[0] = metro ? 0x9d : 0x9e;
-    sound_ids[1] = metro ? 0x123 : 0xa0;
-    sound_ids[2] = 0xa1;
-    // The engine, the brakes' and the bell's sounds
+    sound_ids[RAILSND_ENGINE] = metro ? 0x9d : 0x9e;
+    sound_ids[RAILSND_HORN] = metro ? 0x123 : 0xa0;
+    sound_ids[RAILSND_BROUSICKA] = 0xa1;
     for (i = 0; i < 3; i++)
     {
         sounds[i] = act_mission->FrmActBuff_GetActorSound(this, i);
@@ -2141,19 +2131,19 @@ void C_railway::GameInit()
             sounds[i]->Update();
         }
     }
-    if (sounds[0])
+    if (sounds[RAILSND_ENGINE])
     {
-        sounds[0]->SetLoop(true);
-        sounds[0]->Update();
+        sounds[RAILSND_ENGINE]->SetLoop(true);
+        sounds[RAILSND_ENGINE]->Update();
     }
-    SetRLWState(0);
-    unknown_298 = 0;
+    SetRLWState(RLW_DRIVE);
+    extra_sound = NULL;
     // The vehicle's collision and one for each wagon
     colls = new tDynamicCollObject[num_wagons + 1];
     inv_matrices = new S_matrix[num_wagons + 1];
-    // The pointer's size, not the array's (PS2 the same): only the first type is cleared
+    // The original's slip: sizeof(colls) is the pointer's, so only the first 4 bytes are cleared (PS2 the same)
     memset(colls, 0, sizeof(colls));
-    colls[0].type = DYNCOLL_UNKNOWN_40;
+    colls[0].type = DYNCOLL_OBB;
     colls[0].frame = frame;
     colls[0].owner = this;
     // STRING: GAME 0x63489c
@@ -2192,13 +2182,13 @@ void C_railway::GameInit()
         colls[0].matrix = &coll_matrix;
     }
     colls[0].inv_matrix = &inv_matrices[0];
-    colls[0].flags = DYNCOLLF_UNKNOWN_2000;
+    colls[0].flags = DYNCOLLF_RAIL;
     if (!metro)
         mafiaIndicators.RadarAddObject(&colls[0], 0xffffff00);
     gifCollision.DynInsert(&colls[0]);
     for (i = 1; i <= num_wagons; i++)
     {
-        colls[i].type = DYNCOLL_UNKNOWN_40;
+        colls[i].type = DYNCOLL_OBB;
         colls[i].frame = wagon_frames[i - 1];
         colls[i].owner = this;
         I3D_bvolume bvol;
@@ -2209,7 +2199,7 @@ void C_railway::GameInit()
         float mx = Max(ext.x, Max(ext.y, ext.z));
         ((I3D_bsphere &)colls[i].bsphere).radius = mx * bvol.bsphere.radius;
         ((I3D_bsphere &)colls[i].bsphere).pos = bvol.bsphere.pos * frame->GetMatrix();
-        colls[i].flags = DYNCOLLF_UNKNOWN_2000;
+        colls[i].flags = DYNCOLLF_RAIL;
         colls[i].matrix = (S_matrix *)&wagon_frames[i - 1]->GetMatrix();
         inv_matrices[i] = *colls[i].matrix;
         inv_matrices[i].Invert();
@@ -2219,7 +2209,7 @@ void C_railway::GameInit()
         gifCollision.DynInsert(&colls[i]);
     }
     dyn_colls = new std::vector<tDynamicCollObject *>[num_wagons + 1];
-    int node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEBF_UNKNOWN_4 | WEBF_STOP);
+    int node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEBF_RAIL | WEBF_STOP);
     if (node != -1)
     {
         back_nodes.push_back(node);
@@ -2241,7 +2231,7 @@ void C_railway::GameInit()
     GenEntries();
     glass.GameInit();
     lock_count = 0;
-    visibility = 0;
+    visibility = RAILVIS_SHOWN;
     C_actor::DebustizeFrame(frame);
     for (i = 0; i < num_wagons; i++)
         C_actor::DebustizeFrame(wagon_frames[i]);
@@ -2250,7 +2240,7 @@ void C_railway::GameInit()
     ctx.tram = this;
     if (act_mission->GetGame()->night_mission)
     {
-        if (act_mission->options.game_effects > 0)
+        if (act_mission->GetOptions().game_effects > OPTION_LOW)
         {
             S_vector lp;
             lp.x = (bvol.bbox.min.x + bvol.bbox.max.x) * .5f;
@@ -2264,7 +2254,7 @@ void C_railway::GameInit()
             light->SetDiffuse(.839f, .757f, .588f);
             light->SetDiffusePower(3.0f);
             light->SetRange(1.0f, 10.0f);
-            light->SetMode(1);
+            light->SetMode(I3DLIGHTMODE_VERTEX);
             light->SetOn(true);
             light->LinkTo(frame, 0);
             light->Update();
@@ -2279,7 +2269,7 @@ void C_railway::GameInit()
                 light->SetDiffuse(.839f, .757f, .588f);
                 light->SetDiffusePower(3.0f);
                 light->SetRange(1.0f, 10.0f);
-                light->SetMode(1);
+                light->SetMode(I3DLIGHTMODE_VERTEX);
                 light->SetOn(true);
                 light->LinkTo(wagon_frames[i], 0);
                 light->Update();
@@ -2389,7 +2379,7 @@ void C_railway::GameInit()
             person->should_keep_sitting = rnd(200) + 5;
             person->wagon_index = rnd(num_wagons + 1);
             person->seat_index = seats.FindFreeSeat(person->wagon_index, NULL, 0.0f);
-            if (person->seat_index != 0xffff)
+            if (person->seat_index != RSEAT_NONE)
             {
                 seats.ReserveSeat(person->seat_index, person);
                 person->should_keep_sitting = rnd(5) + 3;
@@ -2440,7 +2430,7 @@ void C_railway::GameInit()
             for (k = 0; k < 4; k++)
             {
                 ushort cn = crossing->conns[k];
-                if (cn == 0xffff)
+                if (cn == NEARNODE_NONE)
                     continue;
                 if (!back_nodes.size())
                     continue;
@@ -2474,7 +2464,7 @@ void C_railway::GameInit()
                         best_len = len;
                         best = cur;
                     }
-                    // The original counts the start's connections here, not the node's
+                    // The original's slip: it counts the start's connections here, not the node's
                     for (j = 0; j < start->num_conns; j++)
                     {
                         C_web_connection *conn = cur->GetConn(j);
@@ -2532,12 +2522,12 @@ void C_railway::GameDone()
             sounds[i] = NULL;
         }
     }
-    if (unknown_298)
+    if (extra_sound)
     {
-        unknown_298->LinkTo(NULL, 0);
-        unknown_298->SetOn(false);
-        unknown_298->Release();
-        unknown_298 = NULL;
+        extra_sound->LinkTo(NULL, 0);
+        extra_sound->SetOn(false);
+        extra_sound->Release();
+        extra_sound = NULL;
     }
     glass.GameDone();
     for (u = 0; u < lights.size(); u++)
@@ -2546,8 +2536,8 @@ void C_railway::GameDone()
     frame->EnumFrames(cbEnumDestroy, 0, ENUMF_LIGHT, NULL);
     for (i = 0; i < num_wagons; i++)
         wagon_frames[i]->EnumFrames(cbEnumDestroy, 0, ENUMF_LIGHT, NULL);
-    delete unknown_c8;
-    delete unknown_cc;
+    delete pos_deltas;
+    delete dir_deltas;
     delete wagon_angles;
     if (wagon_frames)
     {
@@ -2621,13 +2611,14 @@ void C_railway::GameDone()
     }
 }
 
-// A person the vehicle hits is taken out of its passengers and given to the traffic as a free pedestrian, which the
-// don's tail then lets react; a car that hits it breaks the windows near the place (the windows of the wagon it is
-// in), and the vehicle has the frame's collision. The seat is emptied with the passenger indexed for each argument, as
-// PS2 has it; the windows' loop counts in the wagons' counter i.
+// A person the vehicle hits is taken out of its passengers and given to the traffic as a free pedestrian, which
+// don_ocas then lets react; a car that hits one of the vehicle's frames hard breaks the windows of that wagon near
+// the place. The seat is emptied with the passenger indexed for each argument, as PS2 has it; the windows' loop
+// counts in the wagons' counter i. The original's slip: the passengers' collisions are compared with the vehicle's own
+// frame, which none has (hit_pos, vel, normal and mass are ours: C_actor's names are v1, v2, v3 and f)
 // FUNCTION: GAME 0x48d530
-bool C_railway::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
-    I3D_frame *frm)
+bool C_railway::Collision(C_actor *act, const S_vector &hit_pos, const S_vector &vel, const S_vector &normal,
+    float mass, I3D_frame *frm)
 {
     int i;
     uint u;
@@ -2662,7 +2653,7 @@ bool C_railway::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, 
                 person->Done();
                 delete person;
                 C_traffic_generator::AddFreePerson(model, this, false);
-                act_mission->GetGame()->don_ocas->Collision(act, v1, v2, v3, f, model);
+                act_mission->GetGame()->don_ocas->Collision(act, hit_pos, vel, normal, mass, model);
                 Unlock();
             }
         }
@@ -2670,19 +2661,19 @@ bool C_railway::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, 
     else
     {
         collided = true;
-        if (act->type == ACTOR_CAR)
+        if (act->GetType() == ACTOR_CAR)
         {
             const S_matrix &wm = colls[index].frame->GetMatrix();
             S_matrix inv = wm;
             inv.Invert();
-            S_vector local = v1 * inv;
-            if (v2.Square() > 16.0f)
+            S_vector local = hit_pos * inv;
+            if (vel.Square() > 16.0f)
             {
                 for (i = 0; i < glass.num_windows; i++)
                 {
                     float dist = (glass.windows[i].frame->GetPos() - local).Magnitude();
                     if (glass.windows[i].wagon_num == index && glass.windows[i].state && dist < 3.0f)
-                        glass.windows[i].Hit(v2, glass.glass_material);
+                        glass.windows[i].Hit(vel, glass.glass_material);
                 }
             }
         }
@@ -2690,66 +2681,41 @@ bool C_railway::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, 
     return false;
 }
 
-// g_collision::TestSphereSphere's body (PS2 name; C_car.cpp's out-of-line copy), which the original has inline in a
-// header: TestSphereCurve inlines it, its own calls left out of line
-static inline float TestSphereSphereInline(const S_vector &p0, const S_vector &d0, float r0, const S_vector &p1,
-    const S_vector &d1, float r1)
-{
-    S_vector dp = p1 - p0;
-    S_vector dv = d1 - d0;
-    float rr = (r0 + r1) * (r0 + r1);
-    if (dp.Dot(dp) <= rr)
-        return 0.0f;
-    float a = dv.Dot(dv);
-    if (a <= 0.0f)
-        return -1.0f;
-    float b = 2.0f * dv.Dot(dp);
-    float disc = b * b - 4.0f * a * (dp.Dot(dp) - rr);
-    if (disc < 0.0f)
-        return disc;
-    float s = (float)sqrt(disc);
-    float inv = 1.0f / (2.0f * a);
-    float t1 = (s - b) * inv;
-    float t2 = (-b - s) * inv;
-    if (t1 < t2)
-        return t1;
-    return t2;
-}
-
-// Whether the actor at v1 moving by v2 (a sphere of radius f) runs into the vehicle: first a sphere around the
-// vehicle moving by its direction, then, where the vehicle isn't on its rails (rlw_state) or is in a game of its own
-// (metro), the spheres along its length, then the spheres of each wagon; the part of the move where they first
+// Whether the actor at act_pos moving by act_move (a sphere of the radius) runs into the vehicle: first a sphere around
+// the vehicle moving by its direction, then, where the vehicle isn't on its rails (rlw_state) or is in a game of its
+// own (metro), the spheres along its length, then the spheres of each wagon; the part of the move where they first
 // meet into dist, the vehicle into coll (the parameters' names are ours). The vehicle's spheres inline
-// TestSphereSphere, the wagons' call it; move, c and p serve both parts (assigned, not initialized: each value is
-// built in a temporary and copied)
+// TestSphereSphere, the wagons' call it; move, c and p serve both parts (assigned, not initialized: the original
+// builds each value in a temporary and copies it)
 // FUNCTION: GAME 0x48d890
-bool C_railway::IsPossibleColl(C_actor *act, S_vector v1, S_vector v2, float f, float &dist, C_actor **coll)
+bool C_railway::IsPossibleColl(C_actor *act, S_vector act_pos, S_vector act_move, float radius, float &dist,
+    C_actor **coll)
 {
     uint u;
     uint k;
     S_vector c;
     S_vector p;
     S_vector move = this->dir * drive_speed * 6.0f;
-    float t = TestSphereSphereInline(v1, v2, f, pos, move, wagon_length * 0.5f);
-    if (t < 1.0f && t >= 0.0f)
+    float t_whole = gifCollision.TestSphereSphere(act_pos, act_move, radius, pos, move, wagon_length * 0.5f);
+    if (t_whole < 1.0f && t_whole >= 0.0f)
     {
-        if (rlw_state >= 1 && rlw_state <= 5 && !metro)
+        if (rlw_state >= RLW_STOPPED && rlw_state <= RLW_SCHEDULE && !metro)
         {
-            dist = t;
+            dist = t_whole;
             *coll = this;
             return true;
         }
-        uint n = (uint)(wagon_length * .3333f);
+        uint num_spheres = (uint)(wagon_length * .3333f);
         float best = 1.1f;
         c = this->dir * (wagon_length * 0.5f - 1.5f) + pos;
-        for (u = 0; u < n - 1; u++)
+        for (u = 0; u < num_spheres - 1; u++)
         {
             p = c - this->dir * (((float)(u * 2) + 1.0f) * 1.5f);
-            float t2 = TestSphereSphereInline(v1, v2, f, p, move, 1.5f);
-            if (t2 < 1.0f && t2 >= 0.0f)
+            float t_sphere = gifCollision.TestSphereSphere(act_pos, act_move, radius, p, move, 1.5f);
+            if (t_sphere < 1.0f && t_sphere >= 0.0f)
             {
-                if (t2 < best)
-                    best = t2;
+                if (t_sphere < best)
+                    best = t_sphere;
                 *coll = this;
             }
         }
@@ -2762,26 +2728,27 @@ bool C_railway::IsPossibleColl(C_actor *act, S_vector v1, S_vector v2, float f, 
     for (u = 0; u < num_wagons; u++)
     {
         move = wagon_dirs[u] * drive_speed;
-        float t4 = gifCollision.TestSphereSphere(v1, v2, f, wagon_pos[u], move, wagon_length * 0.5f);
-        if (t4 < 1.0f && t4 >= 0.0f)
+        float t_wagon =
+            gifCollision.TestSphereSphere(act_pos, act_move, radius, wagon_pos[u], move, wagon_length * 0.5f);
+        if (t_wagon < 1.0f && t_wagon >= 0.0f)
         {
-            uint n2 = (uint)(wagon_length * .3333f);
+            uint num_wagon_spheres = (uint)(wagon_length * .3333f);
             c = wagon_dirs[u] * (wagon_length * 0.5f - 1.5f) + wagon_pos[u];
-            float best2 = 1.1f;
-            for (k = 0; k < n2 - 1; k++)
+            float wagon_best = 1.1f;
+            for (k = 0; k < num_wagon_spheres - 1; k++)
             {
                 p = c - wagon_dirs[u] * (((float)(k * 2) + 1.0f) * 1.5f);
-                float t5 = gifCollision.TestSphereSphere(v1, v2, f, p, move, 1.5f);
-                if (t5 < 1.0f && t5 >= 0.0f)
+                float t_sphere = gifCollision.TestSphereSphere(act_pos, act_move, radius, p, move, 1.5f);
+                if (t_sphere < 1.0f && t_sphere >= 0.0f)
                 {
-                    if (t5 < best2)
-                        best2 = t5;
+                    if (t_sphere < wagon_best)
+                        wagon_best = t_sphere;
                     *coll = this;
                 }
             }
-            if (best2 != 1.1f)
+            if (wagon_best != 1.1f)
             {
-                dist = best2;
+                dist = wagon_best;
                 return true;
             }
         }
@@ -2803,9 +2770,9 @@ void C_railway::FillCurve(std::vector<g_collision::gcol_CurveSphereStruct> *curv
     pt.pos = GetDir() * 0.2f + front_pos;
     pt.t = 0.0f;
     curve->push_back(pt);
-    S_vector d;
+    S_vector d, diff;                   // diff declared in the loop leaves the loop's GetPos constructor out of line
     float rem = reach;
-    S_vector cur = act_mission->web_path->nodes[back_nodes[0]].GetPos();
+    S_vector cur = GetCheckpoints()->nodes[back_nodes[0]].GetPos();
     float len = (cur - pt.pos).Magnitude();
     if (len > rem)
     {
@@ -2822,7 +2789,7 @@ void C_railway::FillCurve(std::vector<g_collision::gcol_CurveSphereStruct> *curv
     pt.t = 1.0f / (reach / (reach - rem));
     curve->push_back(pt);
     uint i = 0;
-    cur = act_mission->web_path->nodes[forward_nodes[i]].GetPos();
+    cur = GetCheckpoints()->nodes[forward_nodes[i]].GetPos();
     len = (cur - pt.pos).Magnitude();
     while (len < rem)
     {
@@ -2831,8 +2798,8 @@ void C_railway::FillCurve(std::vector<g_collision::gcol_CurveSphereStruct> *curv
         pt.t = 1.0f / (reach / (reach - rem));
         curve->push_back(pt);
         i++;
-        cur = act_mission->web_path->nodes[forward_nodes[i]].GetPos();
-        S_vector diff = cur - pt.pos;
+        cur = GetCheckpoints()->nodes[forward_nodes[i]].GetPos();
+        diff = cur - pt.pos;
         len = diff.Magnitude();
     }
     d = cur - pt.pos;
@@ -2843,9 +2810,9 @@ void C_railway::FillCurve(std::vector<g_collision::gcol_CurveSphereStruct> *curv
     curve->push_back(pt);
 }
 
-// When the sphere (f's radius) moving as pos + vel * t, t in the curve's time, first meets the curve's spheres (radius
+// When the sphere of the radius moving as pos + vel * t, t in the curve's time, first meets the curve's spheres (radius
 // 1): each segment by TestSphereSphere in its own time, then scaled back; FLT_MAX for a curve of fewer than two points
-inline float TestMovingCurve(const S_vector &pos, const S_vector &vel, float f,
+inline float TestMovingCurve(const S_vector &pos, const S_vector &vel, float radius,
     std::vector<g_collision::gcol_CurveSphereStruct> &curve)
 {
     float m = 1000.0f;
@@ -2855,7 +2822,7 @@ inline float TestMovingCurve(const S_vector &pos, const S_vector &vel, float f,
     while (a1 < curve.end())
     {
         float dt = a1->t - a->t;
-        float t = gifCollision.TestSphereSphere(pos + vel * a->t, vel * dt, f, a->pos, a1->pos - a->pos, 1.0f);
+        float t = gifCollision.TestSphereSphere(pos + vel * a->t, vel * dt, radius, a->pos, a1->pos - a->pos, 1.0f);
         t = t * dt + a->t;
         if (t >= 0.0f)
         {
@@ -2871,8 +2838,10 @@ inline float TestMovingCurve(const S_vector &pos, const S_vector &vel, float f,
 
 // Whether something is in the way of the vehicle: the earliest time (0 to 1) of its curve that a car or a pedestrian
 // of the game meets it, which sets state_time to 0 (the vehicle brakes); collided once makes it true without a test.
-// GetAIPos is called in both branches (push 1 / push 0 before one merged call); the game is read again for the
-// inactive actors (loop 4 reloads act_mission); the actor is tested before it is taken as a car (a copy, mov edi, edx)
+// A standing active car is tested from its position, a standing traffic car from GetAIPos's point. GetAIPos is
+// called in both branches, the game is read again for the inactive actors, the actor's type is tested before it is
+// taken as a car, and the cars' and pedestrians' members are read through their accessors: the original's shapes.
+// Open: the original inlines the first two constructors of both car loops' distance expressions
 // FUNCTION: GAME 0x48e780
 bool C_railway::PreduceMovement()
 {
@@ -2894,92 +2863,90 @@ bool C_railway::PreduceMovement()
     int i;
     for (i = game->active_actors.size(); i--;)
     {
-        if (game->active_actors[i]->type != ACTOR_CAR)
+        if (game->active_actors[i]->GetType() != ACTOR_CAR)
             continue;
         C_car *car = (C_car *)game->active_actors[i];
-        S_vector v6 = car->velocity * 6.0f;
-        S_vector dir = car->velocity;
-        float f = 0.9f;
-        if (car->velocity.Magnitude() < 0.1f)
+        S_vector vel6 = car->GetVelocityRef() * 6.0f;
+        S_vector car_dir = car->GetVelocityRef();
+        float radius = 0.9f;
+        if (car->GetVelocityRef().Magnitude() < 0.1f)
         {
-            dir = car->GetDir();
-            v6 = dir * 0.1f;
-            f = 1.0f;
+            car_dir = car->GetDir();
+            vel6 = car_dir * 0.1f;
+            radius = 1.0f;
         }
-        S_vector P;
-        if (dir.Dot(GetDir()) < 0.0f)
-            P = car->GetAIPos(true);
+        S_vector car_pos;
+        if (car_dir.Dot(GetDir()) < 0.0f)
+            car_pos = car->GetAIPos(true);
         else
-            P = car->GetAIPos(false);
-        if (car->velocity.Magnitude() < 0.1f)
-            P = car->GetPos();
-        float cr = car->speed * 6.0f + 0.1f;
-        float dist = (GetDir() * 0.2f + front_pos - P).Magnitude();
-        if ((dist < cr + margin || dist < 4.0f) && dist < reach)
+            car_pos = car->GetAIPos(false);
+        if (car->GetVelocityRef().Magnitude() < 0.1f)
+            car_pos = car->GetPos();
+        float car_reach = car->GetSpeed() * 6.0f + 0.1f;
+        float dist = (GetDir() * 0.2f + front_pos - car_pos).Magnitude();
+        if ((dist < car_reach + margin || dist < 4.0f) && dist < reach)
         {
-            float m = TestMovingCurve(P, v6, f, curve);
-            if (m != FLT_MAX && m >= 0.0f && m < 1.0f && m < best)
-                best = m;
+            float meet = TestMovingCurve(car_pos, vel6, radius, curve);
+            if (meet != FLT_MAX && meet >= 0.0f && meet < 1.0f && meet < best)
+                best = meet;
         }
     }
     std::vector<C_traffic_car::S_ELEMENT *> elems = C_traffic_car::GetElems();
     for (i = elems.size(); i--;)
     {
-        C_car *car = elems[i]->unknown_10;
+        C_car *car = elems[i]->orig_car;
         if (!car)
             car = elems[i]->car;
         if (!car)
             continue;
-        S_vector v6 = car->velocity * 6.0f;
-        S_vector dir = car->velocity;
-        float f = 0.9f;
-        if (car->velocity.Magnitude() < 0.1f)
+        S_vector vel6 = car->GetVelocityRef() * 6.0f;
+        S_vector car_dir = car->GetVelocityRef();
+        float radius = 0.9f;
+        if (car->GetVelocityRef().Magnitude() < 0.1f)
         {
-            dir = car->GetDir();
-            v6 = dir * 0.1f;
-            f = 1.0f;
+            car_dir = car->GetDir();
+            vel6 = car_dir * 0.1f;
+            radius = 1.0f;
         }
-        S_vector P;
-        if (dir.Dot(GetDir()) < 0.0f)
-            P = car->GetAIPos(true);
+        S_vector car_pos;
+        if (car_dir.Dot(GetDir()) < 0.0f)
+            car_pos = car->GetAIPos(true);
         else
-            P = car->GetAIPos(false);
-        if (car->velocity.Magnitude() < 0.1f)
-            P = car->GetPos();
-        float cr = car->speed * 6.0f + 0.1f;
-        float dist = (GetDir() * 0.2f + front_pos - P).Magnitude();
-        if ((dist < cr + margin || dist < 4.0f) && dist < reach)
+            car_pos = car->GetAIPos(false);
+        float car_reach = car->GetSpeed() * 6.0f + 0.1f;
+        float dist = (GetDir() * 0.2f + front_pos - car_pos).Magnitude();
+        if ((dist < car_reach + margin || dist < 4.0f) && dist < reach)
         {
-            float m = TestMovingCurve(P, v6, f, curve);
-            if (m != FLT_MAX && m >= 0.0f && m < 1.0f && m < best)
-                best = m;
+            float meet = TestMovingCurve(car_pos, vel6, radius, curve);
+            if (meet != FLT_MAX && meet >= 0.0f && meet < 1.0f && meet < best)
+                best = meet;
         }
     }
-    for (i = unknown_63d7d8.size(); i--;)
+    for (i = trf_elem_array.size(); i--;)
     {
-        S_unknown_63d7d8 *e = unknown_63d7d8[i];
-        float dist = (GetDir() * 0.2f + front_pos - e->pos).Magnitude();
+        C_traffic_element *e = trf_elem_array[i];
+        float dist = (GetDir() * 0.2f + front_pos - e->GetPos()).Magnitude();
         if ((dist < margin + 1.0f || dist < 4.0f) && dist < reach)
         {
-            float m = TestMovingCurve(e->pos, e->vel, 0.4f, curve);
-            if (m != FLT_MAX && m >= 0.0f && m < 1.0f && m < best)
-                best = m;
+            float meet = TestMovingCurve(e->GetPos(), e->dir, 0.4f, curve);
+            if (meet != FLT_MAX && meet >= 0.0f && meet < 1.0f && meet < best)
+                best = meet;
         }
     }
     game = act_mission->GetGame();
     for (i = game->inactive_actors.size(); i--;)
     {
-        if (game->inactive_actors[i]->type != ACTOR_CAR)
+        if (game->inactive_actors[i]->GetType() != ACTOR_CAR)
             continue;
         C_car *car = (C_car *)game->inactive_actors[i];
-        S_vector P = car->GetPos();
-        float cr = car->speed * 6.0f + 0.1f;
-        float dist = (GetDir() * 0.2f + front_pos - P).Magnitude();
-        if ((dist < cr + margin || dist < 4.0f) && dist < reach)
+        S_vector car_pos = car->GetPos();
+        float car_reach = car->GetSpeed() * 6.0f + 0.1f;
+        float dist = (GetDir() * 0.2f + front_pos - car_pos).Magnitude();
+        if ((dist < car_reach + margin || dist < 4.0f) && dist < reach)
         {
-            float m = gifCollision.TestSphereCurve(P, car->GetDir() * 0.1f, 1.5f, &curve, 1.0f);
-            if (m != FLT_MAX && m >= 0.0f && m < 1.0f && m < best)
-                best = m;
+            float meet = gifCollision.TestSphereCurve(car_pos, car->GetDir() * 0.1f, 1.5f, &curve, 1.0f);
+            if (meet != FLT_MAX && meet >= 0.0f && meet < 1.0f && meet < best)
+                best = meet;
         }
     }
     if (best != FLT_MAX)
@@ -2991,28 +2958,27 @@ bool C_railway::PreduceMovement()
 }
 
 // Moves the vehicle along its rails by time: when it has reached its next node, takes the next one off the path;
-// then puts the vehicle and its wagons on the rails, unknown_c8 and unknown_cc getting how far each of them moved and
+// then puts the vehicle and its wagons on the rails, pos_deltas and dir_deltas getting how far each of them moved and
 // turned. front_pos through a reference (the original keeps its address in edi throughout)
 // FUNCTION: GAME 0x48f860
 void C_railway::Place(int time)
 {
-    unknown_e4 = 0;
+    rlw_flags = 0;
     brake_dist = drive_speed * drive_speed / (2.0f * acceleration);
     if (back_nodes.empty())
         return;
     S_vector &front = front_pos;
-    S_vector d = act_mission->web_path->nodes[back_nodes[0]].GetPos() - front;
-    if (unknown_70.IsNull())
-        unknown_70 = d;
-    if (d.AngleTo(unknown_70) >= PI / 2 || d.Magnitude() < 0.1f)
+    S_vector d = GetCheckpoints()->nodes[back_nodes[0]].GetPos() - front;
+    if (node_dir.IsNull())
+        node_dir = d;
+    if (d.AngleTo(node_dir) >= PI / 2 || d.Magnitude() < 0.1f)
     {
-        unknown_e4 |= RLWF_NODE;
-        uint f = unknown_e4;
+        rlw_flags |= RLWF_NODE;
         if (IsStopPoint(back_nodes[0]))
-            unknown_e4 = f | RLWF_STOP_POINT;
+            rlw_flags |= RLWF_STOP_POINT;
         if (IsSemaPoint(back_nodes[0]))
-            unknown_e4 |= RLWF_SEMA_POINT;
-        C_web_node *node = &act_mission->web_path->nodes[back_nodes[0]];
+            rlw_flags |= RLWF_SEMA_POINT;
+        C_web_node *node = &GetCheckpoints()->nodes[back_nodes[0]];
         if (!forward_nodes.empty())
         {
             back_nodes.insert(back_nodes.begin(), forward_nodes.front());
@@ -3032,13 +2998,13 @@ void C_railway::Place(int time)
         }
         while (back_nodes.size() > 2)
         {
-            S_vector back = front - act_mission->web_path->nodes[back_nodes.back()].GetPos();
+            S_vector back = front - GetCheckpoints()->nodes[back_nodes.back()].GetPos();
             if (!(back.Magnitude() > back_dist))
                 break;
             back_nodes.pop_back();
         }
-        d = act_mission->web_path->nodes[back_nodes[0]].GetPos() - front;
-        unknown_70 = d;
+        d = GetCheckpoints()->nodes[back_nodes[0]].GetPos() - front;
+        node_dir = d;
     }
     CreateForwardVector(back_nodes[0], brake_dist + 5.0f);
     uint first = back_nodes[0];
@@ -3051,23 +3017,23 @@ void C_railway::Place(int time)
     front += d;
     int index = 1;
     back_pos = FindBackPos(front, vehicle_length, &index);
-    *unknown_c8 = pos;
-    *unknown_cc = dir;
+    *pos_deltas = pos;
+    *dir_deltas = dir;
     SpringProcess(time, 0, &pos, &dir, front, back_pos);
-    *unknown_c8 = pos - *unknown_c8;
-    *unknown_cc = dir - *unknown_cc;
+    *pos_deltas = pos - *pos_deltas;
+    *dir_deltas = dir - *dir_deltas;
     S_vector back = back_pos;
     if (num_wagons)
     {
-        for (int i = 0; i < (int)num_wagons; i++)
+        for (int i = 0; i < num_wagons; i++)
         {
             S_vector a = FindBackPos(back, (wagon_length - vehicle_length) * 0.5f, &index);
             S_vector b = FindBackPos(a, vehicle_length, &index);
-            unknown_c8[i + 1] = wagon_pos[i];
-            unknown_cc[i + 1] = wagon_dirs[i];
+            pos_deltas[i + 1] = wagon_pos[i];
+            dir_deltas[i + 1] = wagon_dirs[i];
             SpringProcess(time, i + 1, &wagon_pos[i], &wagon_dirs[i], a, b);
-            unknown_c8[i + 1] = wagon_pos[i] - unknown_c8[i + 1];
-            unknown_cc[i + 1] = wagon_dirs[i] - unknown_cc[i + 1];
+            pos_deltas[i + 1] = wagon_pos[i] - pos_deltas[i + 1];
+            dir_deltas[i + 1] = wagon_dirs[i] - dir_deltas[i + 1];
             back = b;
         }
     }
@@ -3102,7 +3068,7 @@ void C_railway::Collide()
     hitpos += normal * -1.5f;
     if (!hit)
         return;
-    if (!(hit->flags & COLLHF_UNKNOWN_40))
+    if (!(hit->flags & COLLHF_DYNAMIC))
         return;
     C_actor *owner = hit->owner;
     switch (owner->type)
@@ -3140,8 +3106,7 @@ void C_railway::Collide()
             den = 1e-5f;
         float j = rel / den;
         S_vector v = normal * j;
-        S_vector w = v * inv_m;
-        S_vector y = w * mass;
+        S_vector y = v * inv_m * mass;
         v += y;
         owner->Collision(this, hitpos, v, normal, vehicle_mass, NULL);
         break;
@@ -3152,19 +3117,21 @@ void C_railway::Collide()
     {
         move_velocity = ndir * drive_speed;
         S_vector v = move_velocity;
-        v.x *= 23.2f;
+        // 0x41b99999 in the original (and PS2), one step below 23.2f's; it folds from .58f * 40.0f, 1.16f * 20.0f,
+        // 2.32f * 10.0f, 4.64f * 5.0f, .29f * 80.0f or 69.6f / 3.0f, nothing here says which
+        v.x *= 23.199999f;
         v.y = 0.0f;
-        v.z *= 23.2f;
+        v.z *= 23.199999f;
         owner->Collision(this, hitpos, v, normal, 1.0f, NULL);
         collided = true;
         break;
     }
-    case 0x13:
+    case ACTOR_DON_OCAS:
     {
         move_velocity = ndir * drive_speed;
         S_vector v = move_velocity;
         v.y = 0.0f;
-        float k = 23.2f;
+        float k = 23.199999f;
         v *= k;
         owner->Collision(this, hitpos, v, normal, 1.0f, hit->frame);
         collided = true;
@@ -3226,11 +3193,11 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
     }
     case HIT_SHOT:
     {
-        C_human *player = act_mission->GetGame()->player;
+        C_human *player = act_mission->GetGame()->GetPlayer();
         if (player && (C_railway *)player->car == this && act != player)
-            player->frame->SetOn(true);
+            player->GetFrame()->SetOn(true);
         int wagon = -1;
-        for (w = 0; w <= (int)num_wagons; w++)
+        for (w = 0; w <= num_wagons; w++)
         {
             if (colls[w].frame == frm)
             {
@@ -3255,7 +3222,7 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
                             person->Done();
                             delete person;
                             C_traffic_generator::AddFreePerson((I3D_model *)model, this, false);
-                            act_mission->GetGame()->don_ocas->Hit(HIT_SHOT, v1, v2, v3, f, act, 5, model);
+                            act_mission->GetGame()->don_ocas->Hit(HIT_SHOT, v1, v2, v3, f, act, HIT_PART_BODY, model);
                             C_traffic_generator::NewPanic(model);
                             Unlock();
                             material = MAT_PASSENGER;
@@ -3273,7 +3240,7 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
         for (;;)
         {
             I3D_COLLISION col;
-            I3D_frame *cur = act_mission->scene->TestColHierarchy(v2, pos100, frm, col, 0, NULL, 0, NULL);
+            I3D_frame *cur = act_mission->GetScene()->TestColHierarchy(v2, pos100, frm, col, 0, NULL, 0, NULL);
             if (!cur)
                 break;
             bool found = false;
@@ -3299,13 +3266,13 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
                 C_actor **pa = GetFrameActor(cur);
                 if (pa && *pa)
                 {
-                    switch ((*pa)->type)
+                    switch ((*pa)->GetType())
                     {
                     case ACTOR_PLAYER:
                     case ACTOR_HUMAN:
                     case ACTOR_UNKNOWN_7:
                     case ACTOR_ENTITY:
-                        (*pa)->Hit(HIT_SHOT, v1, v2, v3, f, act, 5, NULL);
+                        (*pa)->Hit(HIT_SHOT, v1, v2, v3, f, act, HIT_PART_BODY, NULL);
                         material = (*pa)->GetMaterialID(NULL);
                         hit = true;
                         break;
@@ -3351,9 +3318,9 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
             if (glass.windows[i].state == RWINDOW_CRACKED)
                 glass.windows[i].frame->SetOn(true);
         }
-        player = act_mission->GetGame()->player;
+        player = act_mission->GetGame()->GetPlayer();
         if (player && (C_railway *)player->car == this && act != player)
-            player->frame->SetOn(false);
+            player->GetFrame()->SetOn(false);
         DoPanic(10000, wagon);
         return hit;
     }
@@ -3362,10 +3329,10 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
 }
 
 // The speed the vehicle may go: the curve ahead along its path (the nodes behind it and in front, from the vehicle's
-// position as far as the look-ahead distance) decides it, the cosines of the turns between the path's pieces. PS2 has
-// the result's computation written in each case.
+// position as far as the look-ahead distance) decides it, the cosines of the turns between the path's pieces (the last
+// one stays in the parameter). PS2 has the result's computation written in each case.
 // FUNCTION: GAME 0x4914c0
-float C_railway::GetSafeSpeed(float &speed)
+float C_railway::GetSafeSpeed(float &cos_turn)
 {
     S_vector pos = front_pos;
     float limit = brake_dist + 4.0f;
@@ -3411,8 +3378,8 @@ float C_railway::GetSafeSpeed(float &speed)
         f = a.Dot(b);
         a = extra;
         a.Normalize();
-        speed = a.Dot(b);
-        acc = speed * f;
+        cos_turn = a.Dot(b);
+        acc = cos_turn * f;
         if (acc > 0.9865)
             acc = max_speed;
         else
@@ -3428,8 +3395,8 @@ float C_railway::GetSafeSpeed(float &speed)
         f = a.Dot(b);
         a = GetCheckpoints()->nodes[forward_nodes[1]].GetPos() - GetCheckpoints()->nodes[forward_nodes[0]].GetPos();
         a.Normalize();
-        speed = a.Dot(b);
-        acc = speed * f;
+        cos_turn = a.Dot(b);
+        acc = cos_turn * f;
         for (int i = 0; i < n - 2; i++)
         {
             a = GetCheckpoints()->nodes[forward_nodes[i + 1]].GetPos() -
@@ -3438,8 +3405,8 @@ float C_railway::GetSafeSpeed(float &speed)
                 GetCheckpoints()->nodes[forward_nodes[i + 1]].GetPos();
             a.Normalize();
             b.Normalize();
-            speed = a.Dot(b);
-            acc *= speed;
+            cos_turn = a.Dot(b);
+            acc *= cos_turn;
         }
         if (acc > 0.9865)
             acc = max_speed;
@@ -3458,20 +3425,20 @@ bool C_railway::AddPerson(I3D_model *model, int wagon, int entry)
     if (!model)
         return false;
     S_vector pos = model->GetPos();
-    int vagon = GetNearestVagon(&pos);
-    if (wagon >= 0 && wagon <= (int)num_wagons)
-        vagon = wagon;
-    if (!seats.NumFreeSeats(vagon))
+    int wagon_num = GetNearestVagon(&pos);
+    if (wagon >= 0 && wagon <= num_wagons)
+        wagon_num = wagon;
+    if (!seats.NumFreeSeats(wagon_num))
         return false;
     S_rail_human *rh = new S_rail_human;
     rh->state = RH_CHOOSE_ENTRY;
     rh->frame_model = model;
     rh->should_keep_sitting = rnd(2) + 2;
-    rh->wagon_index = vagon;
+    rh->wagon_index = wagon_num;
     rh->animation_number = -1;
-    if (wagon == vagon && entry >= 0 && entry < entries.num_entries)
+    if (wagon == wagon_num && entry >= 0 && entry < entries.num_entries)
         rh->animation_number = entry;
-    rh->new_animation_number = 0;
+    rh->new_animation_number = RANIM_BREATH;
     rh->anim_container = new C_animations_machine_de_luxe;
     rh->anim_container->Init((I3D_model *)rh->frame_model);
     rh->anim_running = false;
@@ -3486,12 +3453,12 @@ bool C_railway::AddPerson(I3D_model *model, int wagon, int entry)
     I3D_bvolume bvol;
     rh->frame_model->GetHRBoundVolume(bvol);
     tDynamicCollObject *coll = new tDynamicCollObject;
-    coll->type = DYNCOLL_UNKNOWN_42;
+    coll->type = DYNCOLL_SPHERE;
     coll->frame = rh->frame_model;
     coll->owner = this;
     ((I3D_bsphere *)coll->bsphere)->radius = bvol.bsphere.radius;
     ((I3D_bsphere *)coll->bsphere)->pos = bvol.bsphere.pos * rh->frame_model->GetMatrix();
-    coll->flags = DYNCOLLF_UNKNOWN_2000 | DYNCOLLF_UPPER;
+    coll->flags = DYNCOLLF_RAIL | DYNCOLLF_UPPER;
     gifCollision.DynInsert(coll);
     person_colls.push_back(coll);
     return true;
@@ -3516,15 +3483,15 @@ void C_railway::RemovePerson(S_rail_human *person)
 
 // The wagon (from 1) whose position is nearest to the point, 0 for the vehicle alone
 // FUNCTION: GAME 0x492d60
-uint C_railway::GetNearestVagon(S_vector *p)
+uint C_railway::GetNearestVagon(S_vector *point)
 {
-    S_vector d = pos - *p;
+    S_vector d = pos - *point;
     float best = d.Square();
     uint nearest = 0;
-    for (int i = 0; i < (int)num_wagons; i++)
+    for (int i = 0; i < num_wagons; i++)
     {
-        S_vector e = wagon_pos[i] - *p;
-        float dist = e.x * e.x + e.y * e.y + e.z * e.z;
+        S_vector e = wagon_pos[i] - *point;
+        float dist = e.Square();
         if (dist < best)
         {
             best = dist;
@@ -3545,7 +3512,7 @@ void C_railway::Enumerate()
     rail_entry entry;
     rail_seat_row row;
     I3D_frame *model = frame;
-    memset(&entries, 0, sizeof(rail_entry));
+    memset(&entries, 0, sizeof(rail_entry));  // the original's size (0x18): it also clears the doors' first 16 bytes
     memset(&seats, 0, sizeof(seats));
     memset(&doors, 0, sizeof(doors));
     memset(&glass, 0, sizeof(glass));
@@ -3562,7 +3529,7 @@ void C_railway::Enumerate()
         {
             tDynamicCollObject *coll = new tDynamicCollObject;
             memset(coll, 0, sizeof(tDynamicCollObject));
-            coll->type = DYNCOLL_UNKNOWN_40;
+            coll->type = DYNCOLL_OBB;
             coll->frame = dummies[0].frame;
             coll->owner = this;
             I3D_frame *frm = dummies[0].frame;
@@ -3585,7 +3552,7 @@ void C_railway::Enumerate()
             *coll->inv_matrix = *coll->matrix;
             coll->inv_matrix->Invert();
             dummy_colls.push_back(coll);
-            for (int i = 0; i <= (int)num_wagons; i++)
+            for (int i = 0; i <= num_wagons; i++)
                 gifCollision.DynGetIn(coll, &dyn_colls[i]);
             dummies.erase(dummies.begin());
             break;
@@ -3607,7 +3574,7 @@ void C_railway::Enumerate()
                 {
                     entry.outer_pos = dummies[0].frame->GetPos();
                     entry.inner_pos = dummies[j].frame->GetPos();
-                    seats.AddRow(&row);
+                    seats.AddRow(&row);  // the PC's code calls AddRow with the last row here (PS2: AddEntry)
                 }
                 if (dummies[0].side == 1)
                 {
@@ -3660,7 +3627,7 @@ void C_railway::Enumerate()
                 const char *dot = strchr(prop, '.');
                 if (dot)
                     prop = dot + 1;
-                for (int i = 0; i < (int)num_wagons; i++)
+                for (int i = 0; i < num_wagons; i++)
                 {
                     I3D_frame *leaf = wagon_frames[i]->FindChildFrame(prop, ENUMF_ALL);
                     if (leaf)
@@ -3674,7 +3641,7 @@ void C_railway::Enumerate()
                 const char *dot = strchr(prop, '.');
                 if (dot)
                     prop = dot + 1;
-                for (int i = 0; i < (int)num_wagons; i++)
+                for (int i = 0; i < num_wagons; i++)
                 {
                     I3D_frame *leaf = wagon_frames[i]->FindChildFrame(prop, ENUMF_ALL);
                     if (leaf)
@@ -3686,7 +3653,7 @@ void C_railway::Enumerate()
         case RDUMMY_GLASS:
             win.frame = dummies[0].frame;
             win.wagon_num = 0;
-            win.state = 1;
+            win.state = RWINDOW_WHOLE;
             glass.AddWindow(&win);
             dummies.erase(dummies.begin());
             break;
@@ -3695,7 +3662,7 @@ void C_railway::Enumerate()
             break;
         }
     }
-    for (int w = 0; w < (int)num_wagons; w++)
+    for (int w = 0; w < num_wagons; w++)
     {
         wagon_frames[w]->EnumFrames(cbEnumDummiesVagons, (uint)&dummies, ENUMF_VISUAL | ENUMF_DUMMY, NULL);
         while (dummies.size())
@@ -3706,7 +3673,7 @@ void C_railway::Enumerate()
             {
                 win.frame = dummies[0].frame;
                 win.wagon_num = w + 1;
-                win.state = 1;
+                win.state = RWINDOW_WHOLE;
                 glass.AddWindow(&win);
                 dummies.erase(dummies.begin());
             }
@@ -3882,7 +3849,7 @@ I3DENUMRET __stdcall cbEnumLights(I3D_frame *frm, uint user)
 {
     S_enum_lights *ctx = (S_enum_lights *)user;
     const char *name = frm->GetProperty();
-    bool night = act_mission->game->night_mission;
+    bool night = act_mission->GetGame()->night_mission;
     C_railway *tram = ctx->tram;
     // STRING: GAME 0x634934
     if (!strcmpi(name, "RAIL_LIGHT_ON"))
@@ -3903,7 +3870,7 @@ I3DENUMRET __stdcall cbEnumLights(I3D_frame *frm, uint user)
     // STRING: GAME 0x634914
     if (!strcmpi(name, "RAIL_PROJECTOR"))
     {
-        if (night && act_mission->options.game_effects > 1)
+        if (night && act_mission->GetOptions().game_effects > OPTION_MEDIUM)
         {
             I3D_projector *proj = (I3D_projector *)driver->CreateVisual(I3D_VISUAL_PROJECTOR);
             if (!proj)
@@ -3994,7 +3961,7 @@ void C_railway::GenEntries()
         C_using_object::S_using_object *outer = &outer_entries[i];
         C_using_object::S_using_object *inner = &inner_entries[i];
         outer->pos = entries.entries[i].outer_pos;
-        outer->radius_2 = .8f;
+        outer->radius_sq = .8f;
         outer->pos.y += 1.0f;
         outer->matrix = &frame->GetMatrix();
         outer->flags = 0;
@@ -4004,7 +3971,7 @@ void C_railway::GenEntries()
         outer->item.ammo_loaded = metro ? USING_ACTION_BOARD_TRAIN : USING_ACTION_BOARD_TROLLEY;
         outer->item.using_object = outer;
         inner->pos = entries.entries[i].inner_pos;
-        inner->radius_2 = .8f;
+        inner->radius_sq = .8f;
         inner->pos.y += 1.0f;
         inner->matrix = &frame->GetMatrix();
         inner->flags = 0;
@@ -4021,7 +3988,7 @@ void C_railway::GenEntries()
             C_using_object::S_using_object *outer = &outer_entries[(w + 1) * entries.num_entries + i];
             C_using_object::S_using_object *inner = &inner_entries[(w + 1) * entries.num_entries + i];
             outer->pos = entries.entries[i].outer_pos;
-            outer->radius_2 = .8f;
+            outer->radius_sq = .8f;
             outer->pos.y += 1.0f;
             outer->matrix = &wagon_frames[w]->GetMatrix();
             outer->actor = this;
@@ -4031,7 +3998,7 @@ void C_railway::GenEntries()
             outer->item.ammo_loaded = USING_ACTION_BOARD_TRAIN;
             outer->item.using_object = outer;
             inner->pos = entries.entries[i].inner_pos;
-            inner->radius_2 = .8f;
+            inner->radius_sq = .8f;
             inner->pos.y += 1.0f;
             inner->matrix = &wagon_frames[w]->GetMatrix();
             inner->flags = 0;
@@ -4095,8 +4062,8 @@ bool C_railway::GetOuterEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
         {
             m = wagon_frames[*wagon - 1]->GetMatrix();
             p = entries.entries[i].outer_pos * m;
-            S_vector d = p - act->frame->GetWorldPos();
-            float dist = d.y * d.y + d.x * d.x + d.z * d.z;
+            S_vector d = p - act->GetFrame()->GetWorldPos();
+            float dist = d.y * d.y + d.x * d.x + d.z * d.z;  // not Square(): the original's sum differs
             if (dist < best_dist)
             {
                 best_dist = dist;
@@ -4117,7 +4084,7 @@ bool C_railway::GetOuterEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
         {
             m = frame->GetMatrix();
             p = entries.entries[i].outer_pos * m;
-            float dist = (p - act->frame->GetWorldPos()).Square();
+            float dist = (p - act->GetFrame()->GetWorldPos()).Square();
             if (dist < best_dist)
             {
                 best_dist = dist;
@@ -4198,9 +4165,9 @@ bool C_railway::GetInnerEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
 // FUNCTION: GAME 0x495d30
 bool C_railway::GetEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *wagon)
 {
-    if (act->type == ACTOR_PLAYER || act->type == ACTOR_HUMAN || act->type == ACTOR_ENTITY)
+    if (act->GetType() == ACTOR_PLAYER || act->GetType() == ACTOR_HUMAN || act->GetType() == ACTOR_ENTITY)
     {
-        if (((C_human *)act)->car)
+        if (((C_human *)act)->GetCar())
             return GetInnerEntry(act, pos, dir, wagon);
     }
     return GetOuterEntry(act, pos, dir, wagon);
@@ -4366,13 +4333,13 @@ void rail_doors::Close()
 // FUNCTION: GAME 0x496820
 void rail_doors::Place()
 {
-    rot1.Make(axis, -angle);
-    rot2.Make(axis, angle);
+    rot_right.Make(axis, -angle);
+    rot_left.Make(axis, angle);
     uint i;
-    for (i = 0; i < num_leaves1; i++)
-        leaves1[i]->SetRot(rot1);
-    for (i = 0; i < num_leaves2; i++)
-        leaves2[i]->SetRot(rot2);
+    for (i = 0; i < num_leaves_right; i++)
+        leaves_right[i]->SetRot(rot_right);
+    for (i = 0; i < num_leaves_left; i++)
+        leaves_left[i]->SetRot(rot_left);
 }
 
 // Moves the doors on their way (time in milliseconds, speed in radians a second) and stops them at the end
@@ -4406,25 +4373,25 @@ void rail_doors::AddFrame(I3D_frame *frm, bool first)
 {
     if (first)
     {
-        I3D_frame **new_leaves = new I3D_frame *[num_leaves1 + 1];
-        if (leaves1)
-            memcpy(new_leaves, leaves1, num_leaves1 * sizeof(I3D_frame *));
-        new_leaves[num_leaves1] = frm;
-        num_leaves1++;
-        if (leaves1)
-            delete leaves1;
-        leaves1 = new_leaves;
+        I3D_frame **new_leaves = new I3D_frame *[num_leaves_right + 1];
+        if (leaves_right)
+            memcpy(new_leaves, leaves_right, num_leaves_right * sizeof(I3D_frame *));
+        new_leaves[num_leaves_right] = frm;
+        num_leaves_right++;
+        if (leaves_right)
+            delete leaves_right;
+        leaves_right = new_leaves;
     }
     else
     {
-        I3D_frame **new_leaves = new I3D_frame *[num_leaves2 + 1];
-        if (leaves2)
-            memcpy(new_leaves, leaves2, num_leaves2 * sizeof(I3D_frame *));
-        new_leaves[num_leaves2] = frm;
-        num_leaves2++;
-        if (leaves2)
-            delete leaves2;
-        leaves2 = new_leaves;
+        I3D_frame **new_leaves = new I3D_frame *[num_leaves_left + 1];
+        if (leaves_left)
+            memcpy(new_leaves, leaves_left, num_leaves_left * sizeof(I3D_frame *));
+        new_leaves[num_leaves_left] = frm;
+        num_leaves_left++;
+        if (leaves_left)
+            delete leaves_left;
+        leaves_left = new_leaves;
     }
 }
 
@@ -4432,8 +4399,8 @@ void rail_doors::AddFrame(I3D_frame *frm, bool first)
 // FUNCTION: GAME 0x496a40
 void rail_doors::Init()
 {
-    num_leaves2 = 0;
-    num_leaves1 = 0;
+    num_leaves_left = 0;
+    num_leaves_right = 0;
     angle = 0.0f;
     max_angle = PI / 2;
     speed = 1.0f;
@@ -4445,10 +4412,10 @@ void rail_doors::Init()
 // FUNCTION: GAME 0x496a90
 void rail_doors::Destroy()
 {
-    if (leaves1)
-        delete leaves1;
-    if (leaves2)
-        delete leaves2;
+    if (leaves_right)
+        delete leaves_right;
+    if (leaves_left)
+        delete leaves_left;
 }
 
 // Takes the first window's material and makes a copy of it with the glass' texture
@@ -4466,7 +4433,7 @@ void rail_glass::GameInit()
                 "2ft19r.bmp",
                 // STRING: GAME 0x634950
                 "2ft19r+.bmp", 4, &texture))
-                {
+        {
             glass_material->SetTexture(texture);
             texture->Release();
         }
@@ -4552,7 +4519,7 @@ void rail_window::Hit(const S_vector &pos, I3D_material *mat)
 // FUNCTION: GAME 0x496d90
 bool C_railway::isInStation()
 {
-    if ((uint)rlw_state > 0 && (uint)rlw_state <= 4)
+    if (rlw_state > RLW_DRIVE && rlw_state <= RLW_DOORS_OPEN)
         return true;
     return false;
 }
@@ -4563,17 +4530,17 @@ bool C_railway::isInStop()
 {
     switch (rlw_state)
     {
-    case 7:
-    case 10:
-    case 11:
-    case 12:
+    case RLW_OBSTACLE:
+    case RLW_SIGNAL_SLOW:
+    case RLW_NO_DRIVER:
+    case RLW_FOLLOW:
         if (!metro && drive_speed == 0.0f)
             return true;
         return false;
-    case 1:
-    case 2:
-    case 3:
-    case 4:
+    case RLW_STOPPED:
+    case RLW_LEAVING:
+    case RLW_ENTERING:
+    case RLW_DOORS_OPEN:
         return true;
     }
     return false;
@@ -4629,7 +4596,7 @@ bool C_railway::SaveGameSave(void **buf)
     MemWrite(buf, &brake_dist, 1, sizeof(float));
     MemWrite(buf, &state_time, 1, sizeof(int));
     MemWrite(buf, &rlw_state, 1, sizeof(int));
-    MemWrite(buf, &unknown_e4, 1, sizeof(int));
+    MemWrite(buf, &rlw_flags, 1, sizeof(int));
     MemWrite(buf, &visibility, 1, sizeof(int));
     MemWrite(buf, &back_nodes[0], 1, sizeof(uint));
     return true;
@@ -4656,17 +4623,17 @@ bool C_railway::SaveGameLoad(void **buf)
     MemRead(buf, &brake_dist, 1, sizeof(float));
     MemRead(buf, &state_time, 1, sizeof(int));
     MemRead(buf, &rlw_state, 1, sizeof(int));
-    MemRead(buf, &unknown_e4, 1, sizeof(int));
-    MemRead(buf, &version, 1, sizeof(int));
+    MemRead(buf, &rlw_flags, 1, sizeof(int));
+    MemRead(buf, &version, 1, sizeof(int));  // the saved visibility, read into version (the original's slip)
     MemRead(buf, &index, 1, sizeof(uint));
     dir.Normalize();
-    unknown_70.Zero();
+    node_dir.Zero();
     front_pos = dir * (vehicle_length * 0.5f) + pos;
     back_pos = pos - dir * (vehicle_length * 0.5f);
     back_nodes.clear();
     forward_nodes.clear();
-    if (!(act_mission->web_path->nodes[index].flags & (WEBF_UNKNOWN_4 | WEBF_STOP)))
-        index = act_mission->web_path->GetNearNode(pos, -1.0f, WEBF_UNKNOWN_4 | WEBF_STOP);
+    if (!(act_mission->web_path->nodes[index].flags & (WEBF_RAIL | WEBF_STOP)))
+        index = act_mission->web_path->GetNearNode(pos, -1.0f, WEBF_RAIL | WEBF_STOP);
     back_nodes.push_back(index);
     CreateBackVector(front_pos);
     CreateForwardVector(back_nodes[0], brake_dist + 5.0f);
@@ -4702,7 +4669,7 @@ float g_collision::TestSphereCurve(const S_vector &pos, const S_vector &dir, flo
         while (a1 < curve->end())
         {
             float dt = a1->t - a->t;
-            float t = TestSphereSphereInline(pos + dir * a->t, dir * dt, r0, a->pos, a1->pos - a->pos, r1);
+            float t = gifCollision.TestSphereSphere(pos + dir * a->t, dir * dt, r0, a->pos, a1->pos - a->pos, r1);
             t = t * dt + a->t;
             if (t >= 0.0f)
             {
@@ -4770,24 +4737,24 @@ void C_railway::DoPanic(uint time, uint how)
     }
 }
 
-// Sets the state; the frame comes on for 0
+// Sets the state; the first sound (looping since GameInit) comes on for driving
 // FUNCTION: GAME 0x497c90
 void C_railway::SetRLWState(uint state)
 {
-    if (state == 0 && sounds[0])
-        sounds[0]->SetOn(true);
+    if (state == RLW_DRIVE && sounds[RAILSND_ENGINE])
+        sounds[RAILSND_ENGINE]->SetOn(true);
     rlw_state = state;
 }
 
-// The trolley's shoe: while the vehicle is near the first node behind it and the way bends there by a small angle, the
-// shoe's sound plays. The velocity along the frame's direction is computed and not used (PS2 the same).
+// While the vehicle is near the first node behind it and the way bends there by a small angle, the third sound plays.
+// The velocity along the frame's direction is computed and not used (PS2 the same; without it the code changes).
 // FUNCTION: GAME 0x497cc0
 void C_railway::DoBrousicka()
 {
     if (back_nodes.size() > 1 && forward_nodes.size())
     {
         C_web_node &a = GetCheckpoints()->GetNode(back_nodes[0]);
-        if ((frame->GetPos() - a.GetPos()).Square() < 25.0f)
+        if ((frame->GetPos() - a.GetPos()).Square() < 5.0f * 5.0f)
         {
             // PS2 takes both nodes before the first difference
             C_web_node &b = GetCheckpoints()->GetNode(back_nodes[1]);
@@ -4795,13 +4762,13 @@ void C_railway::DoBrousicka()
             S_vector v1 = a.GetPos() - b.GetPos();
             S_vector v2 = f.GetPos() - a.GetPos();
             float angle = v1.AngleTo(v2);
-            if (angle > .17f && angle < 1.4007964f && sounds[2])
+            if (angle > .17f && angle < PI / 2 - .17f && sounds[RAILSND_BROUSICKA])
             {
-                sounds[2]->SetVolume(1.0f);
-                if (!sounds[2]->IsPlaying(false))
-                    sounds[2]->SetOn(true);
+                sounds[RAILSND_BROUSICKA]->SetVolume(1.0f);
+                if (!sounds[RAILSND_BROUSICKA]->IsPlaying(false))
+                    sounds[RAILSND_BROUSICKA]->SetOn(true);
                 S_vector vel = GetFrame()->GetDir() * drive_speed;
-                sounds[2]->Update();
+                sounds[RAILSND_BROUSICKA]->Update();
             }
         }
     }
@@ -4825,12 +4792,12 @@ void C_railway::ChangeState()
                 sounds[i] = NULL;
             }
         }
-        if (unknown_298)
+        if (extra_sound)
         {
-            unknown_298->LinkTo(NULL, 0);
-            unknown_298->SetOn(false);
-            unknown_298->Release();
-            unknown_298 = NULL;
+            extra_sound->LinkTo(NULL, 0);
+            extra_sound->SetOn(false);
+            extra_sound->Release();
+            extra_sound = NULL;
         }
         if (!metro)
             mafiaIndicators.RadarRemoveObject(colls);
@@ -4848,7 +4815,8 @@ void C_railway::ChangeState()
 
 // The vehicle's outline: the frame's and the wagons' boxes, 0.5 out on each side, as one polygon of their bottom
 // corners (the frame's first three, each wagon's two on the far side, back along the wagons' other side, and the
-// frame's last). Four corner vectors, each reused (the frame's four 12-byte areas, one per corner)
+// frame's last). Four corner vectors, each reused (the frame's four 12-byte areas, one per corner). The original's
+// slip: the wagons' frames are compared with the vehicle's own, and frm is unused
 // FUNCTION: GAME 0x498180
 bool C_railway::GetBoundPoints2D(std::vector<S_vector2> &points, I3D_frame *frm)
 {
@@ -4856,7 +4824,7 @@ bool C_railway::GetBoundPoints2D(std::vector<S_vector2> &points, I3D_frame *frm)
     if (frame)
         ok = true;
     int i;
-    for (i = 0; i < (int)num_wagons; i++)
+    for (i = 0; i < num_wagons; i++)
         if (wagon_frames[i] == frame)
             ok = true;
     if (ok)
@@ -4887,7 +4855,7 @@ bool C_railway::GetBoundPoints2D(std::vector<S_vector2> &points, I3D_frame *frm)
             S_vector2 p(front_right.x, front_right.z);
             points.push_back(p);
         }
-        for (i = 0; i < (int)num_wagons; i++)
+        for (i = 0; i < num_wagons; i++)
         {
             I3D_frame *wagon = wagon_frames[i];
             bvol = wagon->GetHRBoundVolume();
@@ -4902,7 +4870,7 @@ bool C_railway::GetBoundPoints2D(std::vector<S_vector2> &points, I3D_frame *frm)
             front_right *= wagon->GetMatrix();
             points.push_back(S_vector2(front_right.x, front_right.z));
         }
-        for (i = (int)num_wagons - 1; i >= 0; i--)
+        for (i = num_wagons - 1; i >= 0; i--)
         {
             I3D_frame *wagon = wagon_frames[i];
             bvol = wagon->GetHRBoundVolume();
@@ -4950,7 +4918,7 @@ void C_railway::FindVehicleAhead()
 {
     if (back_nodes.size())
     {
-        C_web_node *nodes = act_mission->web_path->nodes;
+        C_web_node *nodes = GetCheckpoints()->nodes;
         C_web_node *start = &nodes[back_nodes[0]];
         C_web_node *node = NextNode(nodes, start);
         while (start != node)
@@ -4961,7 +4929,7 @@ void C_railway::FindVehicleAhead()
                 if (other->back_nodes.size() && &nodes[other->back_nodes[0]] == node)
                 {
                     ahead = other;
-                    goto found;
+                    goto found;  // not a return: that changes the code
                 }
             }
             node = NextNode(nodes, node);
@@ -4979,9 +4947,9 @@ void C_railway::StopBehindVehicleAhead()
     if (ahead && ahead != this && rlw_state != RLW_FOLLOW)
     {
         I3D_frame *frm = ahead->frame;
-        if ((int)ahead->num_wagons > 0)
+        if (ahead->num_wagons > 0)
             frm = ahead->wagon_frames[ahead->num_wagons - 1];
-        if ((frame->GetPos() - frm->GetPos()).Square() < 1600.0f)
+        if ((frame->GetPos() - frm->GetPos()).Square() < 40.0f * 40.0f)
         {
             saved_rlw_state = rlw_state;
             SetRLWState(RLW_FOLLOW);
@@ -4995,19 +4963,19 @@ void C_railway::SetRainDummy(bool in, I3D_frame *frm)
 {
     if (in)
     {
-        if (act_mission->scene->GetWeatherSystemParam(WS_PARAM_ON))
+        if (act_mission->GetScene()->GetWeatherSystemParam(WS_PARAM_ON))
         {
             I3D_bvolume bvol;
             frm->GetHRBoundVolume(bvol);
             rain_dummy->SetBBox(bvol.bbox);
             rain_dummy->LinkTo(frm, 0);
-            act_mission->scene->WeatherSystemAddDummy(rain_dummy);
+            act_mission->GetScene()->WeatherSystemAddDummy(rain_dummy);
         }
     }
     else
     {
         rain_dummy->LinkTo(NULL, 0);
-        act_mission->scene->WeatherSystemDelDummy(rain_dummy);
+        act_mission->GetScene()->WeatherSystemDelDummy(rain_dummy);
     }
 }
 

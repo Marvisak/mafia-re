@@ -51,8 +51,8 @@ struct S_dog_savegame
     uchar blood_drops;                  // 0x44
     bool anim_once;                     // 0x45
     bool anim_use_track;                // 0x46
-    bool unknown_e7;                    // 0x47
-    bool unknown_30f;                   // 0x48
+    bool ext_anim_started;              // 0x47
+    bool looks_for_enemy;               // 0x48, the name is a guess
     uint enemy_period;                  // 0x4c, enemy_timer's
     uint enemy_time;                    // 0x50
     uint ground_time;                   // 0x54, ground_timer's time
@@ -68,28 +68,28 @@ struct S_dog_savegame
 class C_dog : public C_actor
 {
 public:
-    // The dogs' states (C_dog::state, PS2's C_dog::E_state; the names are placeholders, by value). ChooseAction sets
-    // one and its animation: the numbers 0 to 0x10 it knows (its jump table), AI's 0 to 0x11
+    // The dogs' states (C_dog::state, PS2's C_dog::E_state; the names are by what AI does in them, and the guesses are
+    // marked). ChooseAction sets one and its animation: the numbers 0 to 0x10 it knows (its jump table), AI's 0 to 0x11
     enum E_state
     {
-        DOG_STATE_0,                        // ChooseNextCheckPoint(false), DOGANIM_RUN
-        DOG_STATE_1,                        // ChooseNextCheckPoint(false), DOGANIM_WALK
-        DOG_STATE_2,                        // DOGANIM_BARK1, once
-        DOG_STATE_3,                        // DOGANIM_SIT, once
-        DOG_STATE_4,                        // nothing but the state
-        DOG_STATE_5,                        // picks the nearest web node, then a state 0 or 1 at random
-        DOG_STATE_6,                        // DOGANIM_BREATH
-        DOG_STATE_7,                        // nothing but the state
-        DOG_STATE_8,                        // nothing but the state
-        DOG_STATE_9,                        // DOGANIM_BREATH, a timer of 1000 to 1999 ms (timer_22c)
-        DOG_STATE_10,                       // takes the enemy's place as the goal (UpdatePath), DOGANIM_BREATH
-        DOG_STATE_11,                       // nothing but the state
-        DOG_STATE_12,                       // DOGANIM_BREATH, timer_2ec of 300 ms
-        DOG_STATE_13,                       // DOGANIM_STAND, once
-        DOG_STATE_14,                       // stops the sounds, DOGANIM_HIT
-        DOG_STATE_15,                       // stops the sounds, DOGANIM_DEATH, once and on the track, blood
-        DOG_STATE_16,                       // "Dbark3.I3D" at random: DOGANIM_SITTING, else DOG_STATE_17's
-        DOG_STATE_17                        // DOGANIM_DRB
+        DOG_STATE_RUN,                      // ChooseNextCheckPoint(false), DOGANIM_RUN
+        DOG_STATE_WALK,                     // ChooseNextCheckPoint(false), DOGANIM_WALK
+        DOG_STATE_BARK,                     // DOGANIM_BARK1, once
+        DOG_STATE_SIT,                      // DOGANIM_SIT, once
+        DOG_STATE_RANDOM,                   // only passed with a random count, never a state (the name is a guess)
+        DOG_STATE_NEAREST_NODE,             // picks the nearest web node, then a state 0 or 1 at random
+        DOG_STATE_CHASE,                    // follows the path to the enemy (the name is a guess)
+        DOG_STATE_BITE,                     // DOGANIM_ATTACK, once
+        DOG_STATE_FACE_ENEMY,               // turns to the goal, then the bite starts
+        DOG_STATE_WAIT,                     // DOGANIM_BREATH, 1000 to 1999 ms (wait_timer; the name is a guess)
+        DOG_STATE_SEARCH,                   // the enemy's last place as the goal (UpdatePath; the name is a guess)
+        DOG_STATE_11,                       // no case handles it, nothing chooses it
+        DOG_STATE_IDLE,                     // DOGANIM_BREATH, idle_timer of 300 ms (the name is a guess)
+        DOG_STATE_STAND,                    // DOGANIM_STAND, once
+        DOG_STATE_HIT,                      // stops the sounds, DOGANIM_HIT
+        DOG_STATE_DEATH,                    // stops the sounds, DOGANIM_DEATH, once and on the track, blood
+        DOG_STATE_SIT_BARK,                 // "Dbark3.I3D" at random: DOGANIM_SITTING, else DOG_STATE_DRB's
+        DOG_STATE_DRB                       // DOGANIM_DRB
     };
 
     C_dog();
@@ -154,39 +154,39 @@ public:
     bool UnblockPath();
     bool UpdatePath(const S_vector &goal);
 
-    float walk_speed;                   // 0x70, 1.0 from the constructor (AI_walk_run's limit in DOG_STATE_1)
+    float walk_speed;                   // 0x70, 1.0 from the constructor (AI_walk_run's limit in DOG_STATE_WALK)
     float run_speed;                    // 0x74, 5.5 (the limit otherwise)
     float acceleration;                 // 0x78, 4.0
     float max_energy;                   // 0x7c, 100.0, GameInit's energy
     float damage;                       // 0x80, 40.0, the bite's (AI passes it to Hit)
     float attack_range;                 // 0x84, 20.0, TestEnemy's distance
-    bool unknown_88;                    // 0x88, true (copied to unknown_30f by GameInit)
-    bool unknown_89;                    // 0x89, false (BloodStep's, cbCollTester sets it)
+    bool aggressive;                    // 0x88, true, mission data: GameInit copies it to looks_for_enemy (a guess)
+    bool bloody_paws;                   // 0x89, false (cbCollTester sets it, BloodStep clears it)
     // SaveData and LoadData write and read these (0x70 to 0x88): 0x70, 0x74, 0x78, 0x7c, the sounds, 0x80, 0x84, 0x88
     int sound_ids[DOG_NUM_SOUNDS];      // 0x8c, the sound table's: 0x7f, 0x7f, 0x7e, 0x81, 0x80 from the constructor
     I3D_sound *sounds[DOG_NUM_SOUNDS];  // 0xa0, InitSound's
     E_state state;                      // 0xb4, DOG_STATE_*, 0xc from the constructor
     S_vector move_dir;                  // 0xb8, the dog's direction (AI_turn turns it, Update takes it to the frame)
-    uchar unknown_c4[0xc];              // 0xc4
+    uchar unknown_c4[0xc];              // 0xc4, nothing reads or writes it
     float energy;                       // 0xd0, max_energy from GameInit
     float speed;                        // 0xd4, AI_walk_run's
-    int unknown_d8;                     // 0xd8
+    int unknown_d8;                     // 0xd8, 0 from the constructor, nothing reads it
     uint anim;                          // 0xdc, the animation SetAnim started (DOGANIM_*)
     uint next_anim;                     // 0xe0, the one ChooseAction chose
     bool anim_once;                     // 0xe4, SetAnim's once
     bool anim_use_track;                // 0xe5, SetAnim's use_track
-    bool unknown_e6;                    // 0xe6, true from GameInit
+    bool ticks_anim;                    // 0xe6, true from GameInit: AI ticks the animation while it is set (a guess)
     // 0xe7, false from GameInit: AI starts the extended animation once, then waits for its time
-    bool unknown_e7;
+    bool ext_anim_started;
     C_animations_machine_de_luxe anim_machine;  // 0xe8
     // 0x210, the extended animation: ChooseAction's "Dbark3.I3D", which AI plays with SetExtendedAnim and releases at
     // its end
     I3D_animation_set *ext_anim;
     S_timer anim_timer;                 // 0x214, ChooseAction's: the extended animation's length, which AI waits for
-    S_timer timer_21c;                  // 0x21c, the constructor's only
+    S_timer timer_21c;                  // 0x21c, only its constructor runs; nothing uses it
     S_timer blood_timer;                // 0x224, Update's, 2000 ms from the constructor: the wounded dog bleeds
-    // 0x22c, ChooseAction sets it in DOG_STATE_9 (1000 to 1999 ms), AI waits for it before DOG_STATE_6
-    S_timer timer_22c;
+    // 0x22c, DOG_STATE_WAIT's 1000 to 1999 ms, which AI waits for before DOG_STATE_CHASE (the name is a guess)
+    S_timer wait_timer;
     // 0x234, the dog's own collisions, which its tests leave out (jp_ai_checkpoints.cpp's DynSetNextCollOwnerMult)
     tDynamicCollObject *colls[2];
     S_vector goal;                      // 0x23c, where the dog heads (UpdatePath's)
@@ -197,7 +197,7 @@ public:
     C_web_node *last_node;              // 0x2d8, the one before
     S_timer ground_timer;               // 0x2dc, ground's
     S_timer enemy_timer;                // 0x2e4, TestEnemy's, 1000 ms from the constructor, 2000 ms after a test
-    S_timer timer_2ec;                  // 0x2ec, ChooseAction's DOG_STATE_12
+    S_timer idle_timer;                 // 0x2ec, DOG_STATE_IDLE's 300 ms, nothing ticks it (the name is a guess)
     C_actor *enemy;                     // 0x2f4, the player's, while the dog attacks him
     ai_path *path;                      // 0x2f8, the way to the goal, which GetOptimalPath allocates (UpdatePath)
     std::vector<blocked_con> blocked_cons;  // 0x2fc, the ways the path leaves out (ai_wayfind::SetBlockedCons)
@@ -208,7 +208,7 @@ public:
     // are left, which BloodStep counts down and fades the prints by (the names are ours)
     uchar track_steps_max;
     uchar track_steps;
-    bool unknown_30f;                   // 0x30f, GameInit copies unknown_88 (Update tests it: TestEnemy runs only then)
+    bool looks_for_enemy;               // 0x30f, aggressive's copy; Update runs TestEnemy while it is set (a guess)
 };
 
 // SYNTHETIC: GAME 0x434230

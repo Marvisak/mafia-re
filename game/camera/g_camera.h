@@ -46,7 +46,7 @@ struct G_RaceCamera
 #define CAMERA_C_BEHIND_EMETH 8             // "C Behind Emeth"
 #define CAMERA_C_BEHIND3 9                  // "C Behind3"
 #define CAMERA_C_AROUND 10                  // behind the car, turned round it by LookAround
-#define CAMERA_C_BEHIND_HELLBOY_11 11       // "C Beh. Hellboy", turned towards the velocity
+#define CAMERA_C_BEHIND_HELLBOY_VELOCITY 11       // "C Beh. Hellboy", towards the velocity (the name is a guess)
 #define CAMERA_C_CHASE 12                   // "C Chase"
 #define CAMERA_C_IN 13                      // "C In", at the driver's head
 #define CAMERA_C_OVER 14                    // "C Over"
@@ -57,7 +57,7 @@ struct G_RaceCamera
 #define CAMERA_C_RACING 20                  // "C Racing"
 #define CAMERA_C_LOOK_TO 21                 // "C LookTo"
 #define CAMERA_C_LOCK 22                    // "C Lock"
-#define CAMERA_P_BEHIND_23 23               // "P Behind", as C RailwayIn lower
+#define CAMERA_P_BEHIND_TRUCK 23               // "P Behind", as C RailwayIn lower
 #define CAMERA_MENU 24                      // the car encyclopedia's, which moves the camera itself: Tick does nothing in it
                                             // (the name is a guess)
 // SetMode's: the camera's next one, G_Camera::next_mode (the name is ours)
@@ -77,16 +77,16 @@ struct G_RaceCamera
 #define LOOK_BEHIND 2
 
 // S_camera_params' flags (the names are ours, by value where the use isn't known): the code copies 1 into
-// G_Camera::unknown_22
-#define CAMPF_UNKNOWN_1 1
+// G_Camera::inside_view
+#define CAMPF_INSIDE_VIEW 1
 // Begin turns the car's frame off ("C Chase", between its wheels) and sets C_car::hidden_by_camera
 #define CAMPF_HIDE_CAR 2
 // Tick moves the camera into the player's eyes while it comes close to his head
 #define CAMPF_EYES 4
-#define CAMPF_UNKNOWN_8 8
+#define CAMPF_SCRIPTED 8                    // "C LookTo", "C Lock", "C Dialog" (the name is a guess)
 
 // The indices of a camera's values (S_camera_params::values, G_Camera::params). The names are ours, after their use in
-// Tick: the car cameras' behind the car (CAMERA_C_BEHIND_HELLBOY to CAMERA_C_BEHIND_HELLBOY_11)
+// Tick: the car cameras' behind the car (CAMERA_C_BEHIND_HELLBOY to CAMERA_C_BEHIND_HELLBOY_VELOCITY)
 #define CAMV_C_HEIGHT 0                     // the point the camera looks at, above the car's: times 10
 #define CAMV_C_DOWN 1                       // how far down the camera looks, times 10, against CAMV_C_ALONG
 #define CAMV_C_ALONG 2                      // times 20
@@ -137,10 +137,10 @@ public:
     uint flags;                         // 0x18, the camera's CAMPF_*
     // The camera's values, the first camera's after Reset (PS2 0xd0)
     float *params;                      // 0x1c
-    bool unknown_20;                    // 0x20 (PS2 0x1c)
-    bool unknown_21;                    // 0x21
-    bool unknown_22;                    // 0x22, the flags' 1
-    float unknown_24;                   // 0x24, 5 after Reset (PS2 0x20)
+    bool frozen;                        // 0x20 (PS2 0x1c), Tick and WantPos stop at it (the name is a guess)
+    bool unknown_21;                    // 0x21, Reset clears it; nothing reads it
+    bool inside_view;                   // 0x22, the flags' CAMPF_INSIDE_VIEW
+    float unknown_24;                   // 0x24, 5 after Reset; nothing reads it (PS2 0x20)
     // The on-foot cameras' tilt in half turns, 0.5 (level) after Reset: their direction is the player's times sin(tilt
     // * pi), its y cos(tilt * pi) (the name is ours)
     float tilt;                         // 0x28
@@ -148,7 +148,7 @@ public:
     // ours)
     float look_around_want;             // 0x2c
     float look_around;                  // 0x30
-    uchar unknown_34[0x18];             // 0x34
+    uchar unknown_34[0x18];             // 0x34, nothing touches it (PS2's gap too)
     // 0x4c, the up vector the camera is turned with, an S_vector (the name is ours): the header doesn't include the
     // engine's math, which would move the code of the files that include it through game.h (their /YX precompiled
     // headers)
@@ -233,7 +233,7 @@ public:
     // parameters' names are guesses)
     void LockAt(const S_vector &pos, const S_vector &dir);
     // CAMERA_C_LOCK beside two humans, looking at the point between them, on the first side the collision tests leave
-    // free (PS2 name, Czech: "stare at them")
+    // free (PS2 name, Czech slang for looking at them)
     void CumNaNe(C_human *from, C_human *to);
     // The camera before LockAt or CumNaNe back, with PopMode(clear), if it is CAMERA_C_LOCK (PS2 name)
     void Unlock(bool clear);

@@ -2,6 +2,10 @@
 // (PC only), the compass, the cinema's bars, the fires, the objects the player can use, the sound table and the sounds
 // the humans hear, after PS2's direction tables.
 
+// The engine's headers first (behind windows.h whole): under /YX the sound table's copies then come in the
+// original's order.
+#include <windows.h>
+#include "I3D/I3D.h"
 #include "tools.h"
 #include "Winstuff.h"
 #include "I3D_cache.h"
@@ -19,6 +23,11 @@
 
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
+
+// A fire that burns this long (ms) has a sound, which fades out over the same time at its end; soundArena keeps a sound
+// this long and forgets the old ones this often (the names are ours)
+#define FIRE_SOUND_TIME 2000
+#define ARENA_SOUND_TIME 2000
 
 // PS2's direction tables (Dir8TableN, Dir8Table and Dir16Table, header statics there) have no initializer here: they
 // are unnamed_71.cpp's, the original's object of their own. Open: the original's .bss has sound_table (788) before
@@ -106,10 +115,10 @@ bool PlayLogo(const char *name, float sx, float sy)
 // FUNCTION: GAME 0x55d770
 void C_compass::Activate(I3D_frame *frm)
 {
-    unknown_c = igraph->Scrn_sx() / 25;
-    unknown_10 = igraph->Scrn_sy() / 40;
-    unknown_4 = igraph->Scrn_sx() / 15;
-    unknown_8 = igraph->Scrn_sy() / 20;
+    pos_x = igraph->Scrn_sx() / 25;
+    pos_y = igraph->Scrn_sy() / 40;
+    size_x = igraph->Scrn_sx() / 15;
+    size_y = igraph->Scrn_sy() / 20;
     frame = frm;
 }
 
@@ -157,12 +166,12 @@ void C_fire::Init(S_vector &at, I3D_frame *frm, int time, float range, float dmg
     pos = at;
     frame = frm;
     life = time;
-    range_2 = range * range;
+    range_sq = range * range;
     damage = dmg;
     timer.Reset(rnd(100) + 450);
     hurts = hurt;
     particle = act_mission->GetEffects()->CreateParticle(PARTICLE_FIRE, pos, S_vector(0.0f, 0.0f, 1.0f), 0, frame);
-    if (time >= 2000)
+    if (time >= FIRE_SOUND_TIME)
     {
         sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
         if (sound)
@@ -173,7 +182,7 @@ void C_fire::Init(S_vector &at, I3D_frame *frm, int time, float range, float dmg
                 if (frame)
                     p *= frame->GetMatrix();
                 sound->SetPos(p);
-                act_mission->scene->SetFrameSector(sound);
+                act_mission->GetScene()->SetFrameSector(sound);
                 sound->SetLoop(true);
                 sound->Update();
                 sound->SetOn(true);
@@ -208,12 +217,12 @@ bool C_fire::Tick(uint time)
             sound = NULL;
         }
         if (particle > -1)
-            act_mission->effects->DestroyParticle(particle);
+            act_mission->GetEffects()->DestroyParticle(particle);
         return false;
     }
-    if (sound && life < 2000)
+    if (sound && life < FIRE_SOUND_TIME)
     {
-        float vol = life * .0005f;
+        float vol = life / (float)FIRE_SOUND_TIME;
         if (vol < 0.0f)
             vol = 0.0f;
         sound->SetVolume(vol);
@@ -231,20 +240,20 @@ bool C_fire::Tick(uint time)
             act = *GetFrameActor(frame);
     }
     float dmg = (life * .001f) * damage;
-    std::vector<C_actor *> &active = act_mission->game->active_actors;
+    std::vector<C_actor *> &active = act_mission->GetGame()->GetActiveActors();
     for (int i = active.size(); i--;)
     {
         if (act == active[i])
             continue;
-        if ((active[i]->frame->GetWorldPos() - p).Square() < range_2)
+        if ((active[i]->GetFrame()->GetWorldPos() - p).Square() < range_sq)
             active[i]->Hit(HIT_FIRE, p, p, p, dmg, NULL, 0, NULL);
     }
-    std::vector<C_actor *> &inactive = act_mission->game->inactive_actors;
+    std::vector<C_actor *> &inactive = act_mission->GetGame()->inactive_actors;
     for (int j = inactive.size(); j--;)
     {
         if (act == inactive[j])
             continue;
-        if ((inactive[j]->frame->GetWorldPos() - p).Square() < range_2)
+        if ((inactive[j]->GetFrame()->GetWorldPos() - p).Square() < range_sq)
             inactive[j]->Hit(HIT_FIRE, p, p, p, dmg, NULL, 0, NULL);
     }
     if (act)
@@ -252,7 +261,7 @@ bool C_fire::Tick(uint time)
         S_vector act_pos = act->GetWorldPos();
         act->Hit(HIT_FIRE, act_pos, act_pos, act_pos, dmg, NULL, 0, NULL);
     }
-    C_traffic_generator::Fire(p, range_2, dmg);
+    C_traffic_generator::Fire(p, range_sq, dmg);
     return true;
 }
 
@@ -279,7 +288,7 @@ void C_using_object::DelObject(S_using_object *obj)
         {
             if (objects[i]->frame && objects[i]->flags & USINGF_FRAME)
             {
-                act_mission->game->InvalidateFrame(objects[i]->frame);
+                act_mission->GetGame()->InvalidateFrame(objects[i]->frame);
                 objects[i]->frame->LinkTo(NULL, 0);
                 objects[i]->frame->Release();
             }
@@ -301,7 +310,7 @@ void C_using_object::ClearObjects()
     {
         if (objects[i]->flags & USINGF_FRAME && objects[i]->frame)
         {
-            act_mission->game->InvalidateFrame(objects[i]->frame);
+            act_mission->GetGame()->InvalidateFrame(objects[i]->frame);
             objects[i]->frame->LinkTo(NULL, 0);
             objects[i]->frame->Release();
         }
@@ -324,7 +333,7 @@ bool C_using_object::IsAnyObjectNear(const S_vector &pos, const S_vector &dir, I
         if (objects[i]->matrix)
             d *= *objects[i]->matrix;
         d -= pos;
-        if (d.y * d.y < 2.25f && d.x * d.x + d.z * d.z <= objects[i]->radius_2)
+        if (d.y * d.y < 2.25f && d.x * d.x + d.z * d.z <= objects[i]->radius_sq)
             return true;
     }
     return false;
@@ -350,7 +359,7 @@ void C_using_object::FindNearObjects(const S_vector &pos, const S_vector &dir, s
         if (d.y * d.y < 2.25f)
         {
             float dist = d.x * d.x + d.z * d.z;
-            if (dist <= objects[i]->radius_2)
+            if (dist <= objects[i]->radius_sq)
             {
                 items.push_back(objects[i]->item);
                 dists.push_back(dist);
@@ -435,7 +444,7 @@ int C_using_object::SaveGameGetSize()
     for (int j = C_actor::global_actors.size(); j--;)
     {
         C_drop_in_weapon *weapon = (C_drop_in_weapon *)C_actor::global_actors[j];
-        if (weapon->type == ACTOR_DROP_IN_WEAPON && weapon->frame && weapon->item.id > GAMEITEM_SPECIAL_ACTION)
+        if (weapon->GetType() == ACTOR_DROP_IN_WEAPON && weapon->GetFrame() && weapon->item.id > GAMEITEM_SPECIAL_ACTION)
             size += sizeof(S_using_object_savegame);
     }
     return size;
@@ -460,23 +469,23 @@ bool C_using_object::SaveGameSave(void **buf)
             s->item = objects[i]->item;
             s->pos = objects[i]->frame->GetWorldPos();
             s->rot = objects[i]->frame->GetWorldRot();
-            s->radius_2 = objects[i]->radius_2;
+            s->radius_sq = objects[i]->radius_sq;
         }
     }
     for (int j = C_actor::global_actors.size(); j--;)
     {
-        if (C_actor::global_actors[j]->type == ACTOR_DROP_IN_WEAPON)
+        if (C_actor::global_actors[j]->GetType() == ACTOR_DROP_IN_WEAPON)
         {
             C_drop_in_weapon *weapon = (C_drop_in_weapon *)C_actor::global_actors[j];
-            if (!weapon->frame || weapon->item.id <= GAMEITEM_SPECIAL_ACTION)
+            if (!weapon->GetFrame() || weapon->item.id <= GAMEITEM_SPECIAL_ACTION)
                 continue;
             S_using_object_savegame *s = (S_using_object_savegame *)*buf;
             *buf = (uchar *)*buf + sizeof(S_using_object_savegame);
             (*num)++;
             s->item = weapon->item;
-            s->pos = weapon->frame->GetWorldPos();
-            s->rot = weapon->frame->GetWorldRot();
-            s->radius_2 = .5f;
+            s->pos = weapon->GetFrame()->GetWorldPos();
+            s->rot = weapon->GetFrame()->GetWorldRot();
+            s->radius_sq = .5f;
             S_vector hit;
             if (gifCollision.TestLineV(s->pos + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -50.0f, 0.0f),
                 &hit, NULL, COLF_ALL, 0))
@@ -509,11 +518,11 @@ bool C_using_object::SaveGameLoad(void **buf)
             model->SetName("load_wpn");
             model->SetPos(s->pos);
             model->SetRot(s->rot);
-            model->LinkTo(act_mission->scene->GetPrimarySector(), 0);
-            act_mission->scene->SetFrameSector(model);
+            model->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
+            act_mission->GetScene()->SetFrameSector(model);
             S_using_object *obj = new S_using_object;
             obj->pos = s->pos;
-            obj->radius_2 = s->radius_2;
+            obj->radius_sq = s->radius_sq;
             obj->matrix = NULL;
             obj->flags = USINGF_DELETE | USINGF_FRAME;
             obj->actor = NULL;
@@ -614,7 +623,7 @@ void C_sound_table::DelSound(uint id)
         {
             delete[] tables[i].name;
             tables[i].name = NULL;
-            for (int j = 0; j < 6; j++)
+            for (int j = 0; j < SOUND_TABLE_FILES; j++)
             {
                 delete[] tables[i].file_names[j];
                 tables[i].file_names[j] = NULL;
@@ -680,24 +689,24 @@ void C_sound_table::OptimalizeTable(S_sound_table *table)
 void C_sound_table::LoadTables(const char *name)
 {
     int h = dtaOpen(name, false);
-    if (h == -1)
+    if (h == DTA_INVALID_HANDLE)
         return;
     int version;
-    dtaRead(h, &version, 4);
+    dtaRead(h, &version, sizeof(version));
     if (version != 2)
     {
         dtaClose(h);
         return;
     }
-    dtaRead(h, &next_group_id, 4);
-    dtaRead(h, &next_sound_id, 4);
+    dtaRead(h, &next_group_id, sizeof(next_group_id));
+    dtaRead(h, &next_sound_id, sizeof(next_sound_id));
     int num;
-    dtaRead(h, &num, 4);
+    dtaRead(h, &num, sizeof(num));
     sound_group.clear();
     if (num)
-        dtaSeek(h, num * sizeof(S_sound_group), 1);
+        dtaSeek(h, num * sizeof(S_sound_group), SEEK_CUR);
     tables.clear();
-    dtaRead(h, &num, 4);
+    dtaRead(h, &num, sizeof(num));
     for (int i = 0; i < num; i++)
     {
         S_sound_table t;
@@ -706,23 +715,23 @@ void C_sound_table::LoadTables(const char *name)
         memset(&tables.back(), 0, sizeof(S_sound_table));
         tables.back().visible = true;
         int len;
-        dtaRead(h, &len, 4);
+        dtaRead(h, &len, sizeof(len));
         if (len)
-            dtaSeek(h, len, 1);
-        dtaRead(h, &tables.back().id, 4);
-        dtaRead(h, &tables.back().group, 4);
-        dtaRead(h, &tables.back().num_files, 1);
-        dtaRead(h, &tables.back().num_params, 1);
+            dtaSeek(h, len, SEEK_CUR);
+        dtaRead(h, &tables.back().id, sizeof(int));
+        dtaRead(h, &tables.back().group, sizeof(int));
+        dtaRead(h, &tables.back().num_files, sizeof(uchar));
+        dtaRead(h, &tables.back().num_params, sizeof(uchar));
         for (int j = 0; j < tables.back().num_files; j++)
         {
-            dtaRead(h, &len, 4);
+            dtaRead(h, &len, sizeof(len));
             if (len)
             {
                 tables.back().file_names[j] = new char[len + 1];
                 dtaRead(h, tables.back().file_names[j], len);
                 tables.back().file_names[j][len] = 0;
             }
-            dtaRead(h, &tables.back().file_probability[j], 4);
+            dtaRead(h, &tables.back().file_probability[j], sizeof(int));
         }
         if (tables.back().num_params > 0)
             dtaRead(h, tables.back().params, tables.back().num_params * sizeof(S_sound_param));
@@ -738,32 +747,32 @@ void C_sound_table::SaveTables(const char *name)
     if (h == DTA_INVALID_HANDLE)
         return;
     int version = 2;
-    dtaWrite(h, &version, 4);
-    dtaWrite(h, &next_group_id, 4);
-    dtaWrite(h, &next_sound_id, 4);
+    dtaWrite(h, &version, sizeof(version));
+    dtaWrite(h, &next_group_id, sizeof(next_group_id));
+    dtaWrite(h, &next_sound_id, sizeof(next_sound_id));
     int num = sound_group.size();
-    dtaWrite(h, &num, 4);
+    dtaWrite(h, &num, sizeof(num));
     if (num)
         dtaWrite(h, sound_group.begin(), num * sizeof(S_sound_group));
     num = tables.size();
-    dtaWrite(h, &num, 4);
+    dtaWrite(h, &num, sizeof(num));
     for (int i = 0; i < num; i++)
     {
         int len = strlen(tables[i].name);
-        dtaWrite(h, &len, 4);
+        dtaWrite(h, &len, sizeof(len));
         if (len)
             dtaWrite(h, tables[i].name, len);
-        dtaWrite(h, &tables[i].id, 4);
-        dtaWrite(h, &tables[i].group, 4);
-        dtaWrite(h, &tables[i].num_files, 1);
-        dtaWrite(h, &tables[i].num_params, 1);
+        dtaWrite(h, &tables[i].id, sizeof(int));
+        dtaWrite(h, &tables[i].group, sizeof(int));
+        dtaWrite(h, &tables[i].num_files, sizeof(uchar));
+        dtaWrite(h, &tables[i].num_params, sizeof(uchar));
         for (int j = 0; j < tables[i].num_files; j++)
         {
             len = strlen(tables[i].file_names[j]);
-            dtaWrite(h, &len, 4);
+            dtaWrite(h, &len, sizeof(len));
             if (len)
                 dtaWrite(h, tables[i].file_names[j], len);
-            dtaWrite(h, &tables[i].file_probability[j], 4);
+            dtaWrite(h, &tables[i].file_probability[j], sizeof(int));
         }
         if (tables[i].num_params > 0)
             dtaWrite(h, tables[i].params, tables[i].num_params * sizeof(S_sound_param));
@@ -843,12 +852,12 @@ void C_sound_table::ClearInvisibleFlag()
 void soundArena::SoundEmit(S_vector &pos, float range, float loudness, uint id, C_actor *act)
 {
     uint i;
-    if (act_mission->game->game_time > next_clear)
+    if (act_mission->GetGame()->GetGameTime() > next_clear)
     {
-        next_clear = act_mission->game->game_time + 2000;
+        next_clear = act_mission->GetGame()->GetGameTime() + ARENA_SOUND_TIME;
         for (i = 0; i < NUM_ARENA_SOUNDS; i++)
         {
-            if (act_mission->game->game_time - sounds[i].time > 2000)
+            if (act_mission->GetGame()->GetGameTime() - sounds[i].time > ARENA_SOUND_TIME)
             {
                 sounds[i].id = 0;
                 sounds[i].act = NULL;
@@ -860,7 +869,7 @@ void soundArena::SoundEmit(S_vector &pos, float range, float loudness, uint id, 
         if (sounds[i].act == act && sounds[i].id == id)
         {
             sounds[i].pos = pos;
-            sounds[i].time = act_mission->game->game_time;
+            sounds[i].time = act_mission->GetGame()->GetGameTime();
             sounds[i].loudness = loudness;
             sounds[i].range = range;
             return;
@@ -869,7 +878,7 @@ void soundArena::SoundEmit(S_vector &pos, float range, float loudness, uint id, 
     last = (last + 1) % NUM_ARENA_SOUNDS;
     sounds[last].pos = pos;
     sounds[last].id = id;
-    sounds[last].time = act_mission->game->game_time;
+    sounds[last].time = act_mission->GetGame()->GetGameTime();
     sounds[last].loudness = loudness;
     sounds[last].range = range;
     sounds[last].act = act;
@@ -883,7 +892,7 @@ void soundArena::GetSounds(C_entity *ent)
     {
         if (!sounds[i].id || sounds[i].act == ent)
             continue;
-        float dist = (ent->frame->GetWorldPos() - sounds[i].pos).Magnitude();
+        float dist = (ent->GetFrame()->GetWorldPos() - sounds[i].pos).Magnitude();
         float level = sounds[i].loudness - (dist * sounds[i].loudness) / sounds[i].range;
         if (level > 1.05f - ent->GetHearQuality())
         {

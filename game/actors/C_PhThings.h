@@ -42,24 +42,24 @@ struct S_phthing_savegame
     S_vector center_offset;             // 0xe
     S_quat rot;                         // 0x1a, the frame's rotation
     int thing_type;                     // 0x2a
-    bool unknown_2e;                    // 0x2e, always true
+    bool unknown_2e;                    // 0x2e, SaveGameSave stores true, SaveGameLoad ignores it
     float max_step;                     // 0x2f
     float weight;                       // 0x33
     S_vector inv_inertia;               // 0x37
-    S_matrix unknown_43;                // 0x43, SaveGameSave writes a local it never sets, SaveGameLoad doesn't read it
+    S_matrix uninitialized_matrix;      // 0x43, SaveGameSave writes a local it never sets (the original's slip)
     S_vector velocity;                  // 0x83
     S_vector rot_velocity;              // 0x8f
     float friction;                     // 0x9b
     float bounce;                       // 0x9f
     float contact_reach;                // 0xa3, which SaveGameLoad also takes for contact_dist
     float stiffness;                    // 0xa7
-    float unknown_258;                  // 0xab
+    float unknown_258;                  // 0xab, C_PhThing::unknown_258's
     float width;                        // 0xaf
     float radius;                       // 0xb3
     float rolling_friction;             // 0xb7
     float spring_force;                 // 0xbb
     S_vector contact_pos;               // 0xbf
-    float unknown_cb;                   // 0xcb, contact_reach again, which SaveGameLoad doesn't read
+    float contact_reach_copy;           // 0xcb, contact_reach again, which SaveGameLoad doesn't read
     float rest_time;                    // 0xcf
 };
 #pragma pack(pop)
@@ -151,7 +151,7 @@ public:
     // 0xa0, the world matrix's first and second rows (the third is dir; the names are ours): a wheel's axle and up
     S_vector dir_x;
     S_vector dir_y;
-    // 0xb8, the thing's collision (DYNCOLL_UNKNOWN_40, its box the frame's), which GameInit puts in and GameDone takes
+    // 0xb8, the thing's collision (DYNCOLL_OBB, its box the frame's), which GameInit puts in and GameDone takes
     // out (the name is ours)
     tDynamicCollObject coll;
     // 0x100, the normal of the surface the last line test hit, (0, 1, 0) from the constructor (the name is ours)
@@ -180,7 +180,7 @@ public:
     // (0, -1, 0) before them (the name is ours)
     S_vector gravity_force;
     float gravity;                      // 0x254, 10 from the constructor (the name is ours)
-    float unknown_258;                  // 0x258, a box's 4 times its weight
+    float unknown_258;                  // 0x258, a box's 4 times its weight (InitBox); only saved and loaded
     // 0x25c, a wheel's (S_THING_WHEEL's; the names are ours): half the width moves its contact along the axle, the
     // rolling friction times the weight's force over the radius brakes it
     float width;
@@ -193,7 +193,7 @@ public:
     float spring_force;
     S_vector contact_pos;               // 0x318
     float contact_dist;                 // 0x324
-    uchar unknown_328[4];               // 0x328
+    uchar unknown_328[4];               // 0x328, no reference to it
     // 0x32c, how long the thing has been slow, in seconds: AI moves it while that is at most rest_limit (the names
     // are ours)
     float rest_time;

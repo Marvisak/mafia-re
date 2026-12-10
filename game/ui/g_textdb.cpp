@@ -6,6 +6,9 @@
 
 #include "rw_data.h"
 
+// The file's head before the ids and offsets, the count and a dword (the name is ours)
+#define TEXTDB_HEAD_SIZE 8
+
 // GLOBAL: GAME 0x6d8714
 G_TextDatabase textDatabase;
 
@@ -40,7 +43,7 @@ bool G_TextDatabase::LoadDatabase(char *name)
     dtaRead(file, data, size);
     dtaClose(file);
     num_texts = *(uint *)data;
-    texts = (S_text *)(data + 8);
+    texts = (S_text *)(data + TEXTDB_HEAD_SIZE);
     for (uint i = 0; i < num_texts; i++)
         texts[i].text += (uint)data;
     return true;
@@ -66,7 +69,8 @@ char *G_TextDatabase::GetText(uint id)
     if (step)
     {
         uint pos = texts[step].id < id ? num_texts - step - 1 : 0;
-        for (step >>= 1; step; )
+        step >>= 1;
+        while (step)
         {
             uint i = pos + step;
             step >>= 1;
@@ -90,7 +94,8 @@ char *G_TextDatabase::GetTextOrNULL(uint id)
     if (step)
     {
         uint pos = texts[step].id <= id ? num_texts - step - 1 : 0;
-        for (step >>= 1; step; )
+        step >>= 1;
+        while (step)
         {
             uint i = pos + step;
             step >>= 1;

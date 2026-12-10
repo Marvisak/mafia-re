@@ -36,7 +36,7 @@ void C_irenka::GameInit()
     C_actor::GameInit();
     road_block = false;
     memset(&coll, 0, sizeof(coll));
-    coll.type = DYNCOLL_UNKNOWN_40;
+    coll.type = DYNCOLL_OBB;
     coll.frame = frame;
     coll.owner = this;
     I3D_bvolume bvol;
@@ -52,7 +52,7 @@ void C_irenka::GameInit()
     ((I3D_bsphere &)coll.bsphere).pos = bvol.bsphere.pos;
     ((I3D_bsphere &)coll.bsphere).pos.y += .5f;
     ((I3D_bsphere &)coll.bsphere).pos *= frame->GetMatrix();
-    coll.flags = DYNCOLLF_UNKNOWN_1000;
+    coll.flags = DYNCOLLF_BOX;
     coll.matrix = (S_matrix *)&frame->GetMatrix();
     inv_matrix = *coll.matrix;
     inv_matrix.Invert();
@@ -67,7 +67,7 @@ void C_irenka::GameInit()
     line_start.x = start.x;
     line_end.y = end.z;
     line_end.y = end.z;
-    unknown_65 = true;
+    SetNotSaved(true);
 }
 
 // A road block's strip takes its frame with it
@@ -99,7 +99,7 @@ void C_irenka::Activate()
 {
     if (frame)
     {
-        act_mission->scene->SetFrameSector(frame);
+        act_mission->GetScene()->SetFrameSector(frame);
         frame->SetOn(true);
         I3D_bvolume bvol;
         frame->GetHRBoundVolume(bvol);
@@ -111,6 +111,7 @@ void C_irenka::Activate()
         line_end.x = end.x;
         line_end.y = end.z;
     }
+    // Outside the frame's test, as the original
     I3D_bvolume bvol;
     frame->GetHRBoundVolume(bvol);
     inv_matrix = *coll.matrix;
@@ -175,6 +176,7 @@ bool C_irenka::ZapichameSi(const S_vector &from, const S_vector &to)
         return false;
     S_vector2 r = q - line_start;
     float t;
+    // The range test is written in each branch (the bytes: written once after them it compiles differently)
     if ((float)abs(e.x) > (float)abs(e.y))
     {
         t = r.x / e.x;

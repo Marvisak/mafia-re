@@ -32,8 +32,8 @@ struct ai_check_search
     S_vector dir;                       // 0x18, the way the searcher looks
     // 0x24, the square of the range around the start node the weights take nodes from (2 from the job; FindWaySEARCH
     // scales it by the start node's range)
-    float max_dist_2;
-    float max_center_dist_2;            // 0x28, the square of the range around center (the job's own float)
+    float max_dist_sq;
+    float max_center_dist_sq;           // 0x28, the square of the range around center (the job's own float)
     float best_weight;                  // 0x2c, the best node's weight so far, -66666 from the job
     int best_node;                      // 0x30, the best node so far, -1 for none
 };
@@ -42,14 +42,14 @@ struct ai_check_search
 // methods are in jp_ai_checkpoints.cpp), a local of WeightCheckpoints. The members' names are ours.
 struct ai_check_desc
 {
-    uint unknown_0;                     // 0x0, UNPACKDATA's top 8 bits
-    uint unknown_4;                     // 0x4, bits 20 to 23
-    uint unknown_8;                     // 0x8, bits 16 to 19
-    uint unknown_c;                     // 0xc, bits 8 to 15
-    uint unknown_10;                    // 0x10, the low 8 bits
-    float unknown_14;                   // 0x14, UNPACKRANGES' top 8 bits, a quarter each
-    float unknown_18;                   // 0x18, bits 16 to 23, a quarter each
-    float unknown_1c;                   // 0x1c, the low 16 bits, a hundredth each
+    uint unknown_0;                     // 0x0, UNPACKDATA's top 8 bits; nothing reads them
+    uint unknown_4;                     // 0x4, bits 20 to 23: WeightCheckpoints' first weight by its value (0 to 9)
+    uint unknown_8;                     // 0x8, bits 16 to 19: the second weight's selector
+    uint unknown_c;                     // 0xc, bits 8 to 15; nothing reads them
+    uint unknown_10;                    // 0x10, the low 8 bits; nothing reads them
+    float range_scale;                  // 0x14, UNPACKRANGES' top 8 bits, a quarter each
+    float unknown_18;                   // 0x18, bits 16 to 23, a quarter each; nothing reads them
+    float width;                        // 0x1c, the low 16 bits, a hundredth each
 
     // PS2 names
     void UNPACKDATA(uint data);
@@ -88,7 +88,7 @@ struct ai_path_node
 struct ai_path_specnode
 {
     S_vector pos;                       // 0x0, the way point (GetNextSpecWaypoint's)
-    int unknown_c;                      // 0xc, 1 from GetSpecNode*
+    int unknown_c;                      // 0xc, 1 from every GetSpecNode*, read by nothing
     C_actor *actor;                     // 0x10, the actor gone round, which Invalidate takes the node out for
     tDynamicCollObject *coll;           // 0x14, its collision, which Tick gives the ghost
 };
@@ -100,6 +100,16 @@ struct ai_actor_evading
     int side;                           // 0x8, 1 or 2, the side it is passed on: 2 after ForceRight
     C_actor *actor;                     // 0xc
 };
+
+// ai_path_node::type (the names are ours, 1 and 2 by the sharp turn's side): GetLR gives a way point in a sharp turn
+// the type of the turn's side (its edges' lines meet at the corner), a straight one 0; left and right are guesses
+#define AIPATHNODE_STRAIGHT 0
+#define AIPATHNODE_CORNER_LEFT 1
+#define AIPATHNODE_CORNER_RIGHT 2
+
+// ai_actor_evading::side (the names are ours: ForceRight sets 2)
+#define AIEVADE_LEFT 1
+#define AIEVADE_RIGHT 2
 
 // ai_path::state, what the path walks and whether it is over (the names are ours: Tick and Update take 1 for the normal
 // way points, 2 for the special ones; GetSpecNode* end it blocked (a locked door, both sides taken), Update failed
@@ -185,9 +195,9 @@ public:
     {
         return target;
     }
-    float GetReach2()
+    float GetReachSq()
     {
-        return reach_2;
+        return reach_sq;
     }
 
     // 0x0, where the walker was when Update last saw it near (GetOptimalPath clears it): one who moved away from it
@@ -214,8 +224,8 @@ public:
     // 0x8c (PS2 0x90), AIPATH_*: Tick and Update take 1 for the normal way points, 2 for the special ones, 3 and 4 end
     // it (the name is ours)
     int state;
-    float reach_2;                      // 0x90, the square of the radius the way point counts as reached within
-    uchar unknown_94[4];                // 0x94
+    float reach_sq;                     // 0x90, the square of the radius the way point counts as reached within
+    uchar unknown_94[4];                // 0x94, nothing touches them; GetOptimalPath's new allocates the 0x9c bytes
     // 0x98, the special point the path reaches next (the name is ours): an actor of its name is looked up once there
     check_seg_special_1 *special;
 };
@@ -230,13 +240,13 @@ public:
 // ?erase@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEPAUai_path_node@@PAU3@0@Z
 
 // TEMPLATE: GAME 0x504fd0
-// ?erase@?$vector@US_road_node@@V?$allocator@US_road_node@@@std@@@std@@QAEPAUS_road_node@@PAU3@0@Z
+// ?erase@?$vector@Uai_path_specnode@@V?$allocator@Uai_path_specnode@@@std@@@std@@QAEPAUai_path_specnode@@PAU3@0@Z
 
 // TEMPLATE: GAME 0x505070
 // ?insert@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEXPAUai_path_node@@IABU3@@Z
 
 // TEMPLATE: GAME 0x505370
-// ?_Ucopy@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@IAEPAUai_path_node@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_COLBODY_EMITOR@@V?$allocator@US_COLBODY_EMITOR@@@std@@@std@@IAEPAUS_COLBODY_EMITOR@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x4d29e0
 // ?_Ufill@?$vector@US_COLBODY_EMITOR@@V?$allocator@US_COLBODY_EMITOR@@@std@@@std@@IAEXPAUS_COLBODY_EMITOR@@IABU3@@Z
@@ -273,12 +283,14 @@ public:
     S_vector dir;                       // 0x18
     S_vector found_pos;                 // 0x24
     float min_dist;                     // 0x30, FORWARD's: the square of the distance the end has to keep
-    int unknown_34;                     // 0x34
-    float run_dist_2;                   // 0x38, RUNAWAY's: the square of the distance to run, at most 400
-    int unknown_3c;                     // 0x3c, a mode (fxForward2EndFuncV1's switch)
+    int unknown_34;                     // 0x34, nothing touches it
+    float run_dist_sq;                  // 0x38, RUNAWAY's: the square of the distance to run, at most 400
+    // 0x3c, fxForward2FuncV1 leaves 0, 1 (a node farther from the target found, 666666) or 2 (within reach),
+    // fxForward2EndFuncV1's switch turns it into its verdict (the name is a guess)
+    int forward_state;
     int target_node;                    // 0x40, FORWARD_V3's: the target's node, -1 for none
     int target_node2;                   // 0x44, and the other node of its connection, the same where it stands on one
-    bool unknown_48;                    // 0x48
+    bool unknown_48;                    // 0x48, FindWayFORWARD_V2 and V3 set it false, nothing reads it
     // 0x4c (PS2 0x80, which PS2's ai_manager::Init reserves 100 of), the web's nodes of the way a search found
     std::vector<uint> path_nodes;
     // 0x5c (the name is ours), the blocked ways the searches leave out (C_entity's, C_dog's), set before a search and cleared after it
@@ -343,7 +355,7 @@ public:
 class ai_manager
 {
 public:
-    int unknown_0;                      // 0x0
+    int unknown_0;                      // 0x0, nothing touches it
     check_seg_clusters segments;        // 0x4
     ai_wayfind wayfind;                 // 0xc (PS2 0x10)
     ai_police_nastenka police;          // 0x90 (PS2 0xb0)

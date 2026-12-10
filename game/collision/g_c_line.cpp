@@ -60,27 +60,27 @@ bool g_collision::LineInDynamics(tCLineParam &p)
                 }
                 if (owner)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.DistanceToLine(p.from, p.dir) >
-                    ((I3D_bsphere &)(*it)->bsphere).radius)
+                if (DYNCOLL_BSPHERE(*it).pos.DistanceToLine(p.from, p.dir) >
+                    DYNCOLL_BSPHERE(*it).radius)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.x + ((I3D_bsphere &)(*it)->bsphere).radius < p.min_x)
+                if (DYNCOLL_BSPHERE(*it).pos.x + DYNCOLL_BSPHERE(*it).radius < p.min_x)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.x - ((I3D_bsphere &)(*it)->bsphere).radius > p.max_x)
+                if (DYNCOLL_BSPHERE(*it).pos.x - DYNCOLL_BSPHERE(*it).radius > p.max_x)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.z + ((I3D_bsphere &)(*it)->bsphere).radius < p.min_z)
+                if (DYNCOLL_BSPHERE(*it).pos.z + DYNCOLL_BSPHERE(*it).radius < p.min_z)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.z - ((I3D_bsphere &)(*it)->bsphere).radius > p.max_z)
+                if (DYNCOLL_BSPHERE(*it).pos.z - DYNCOLL_BSPHERE(*it).radius > p.max_z)
                     continue;
-                switch ((*it)->type & 0xff)
+                switch ((*it)->type & DYNCOLL_TYPE)
                 {
-                case DYNCOLL_UNKNOWN_48:
+                case DYNCOLL_TRACK:
                     if (step_actor)
                         step_actor->cbCollTester(*it);
                     break;
-                case DYNCOLL_UNKNOWN_42:
-                case DYNCOLL_UNKNOWN_44:
+                case DYNCOLL_SPHERE:
+                case DYNCOLL_SPHERE_OUTSIDE:
                 {
-                    const I3D_bsphere &bs = (I3D_bsphere &)(*it)->bsphere;
+                    const I3D_bsphere &bs = DYNCOLL_BSPHERE(*it);
                     S_vector d = bs.pos - p.from;
                     float b = d.Dot(p.dir);
                     float r = bs.radius;
@@ -98,14 +98,14 @@ bool g_collision::LineInDynamics(tCLineParam &p)
                     hit = true;
                     break;
                 }
-                case DYNCOLL_UNKNOWN_41:
+                case DYNCOLL_AABB:
                     if (LineInAABox((*it)->bbox.min, (*it)->bbox.max, p))
                     {
                         p.hit = (g_collision_header *)*it;
                         hit = true;
                     }
                     break;
-                case DYNCOLL_UNKNOWN_40:
+                case DYNCOLL_OBB:
                 {
                     tCLineParam lp = p;
                     lp.from *= *(*it)->inv_matrix;
@@ -168,33 +168,33 @@ bool g_collision::LineInDynamicsInnerDyn(tCLineParam &p)
                 }
                 if (owner)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.DistanceToLine(p.from, p.dir) >
-                    ((I3D_bsphere &)(*it)->bsphere).radius)
+                if (DYNCOLL_BSPHERE(*it).pos.DistanceToLine(p.from, p.dir) >
+                    DYNCOLL_BSPHERE(*it).radius)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.x + ((I3D_bsphere &)(*it)->bsphere).radius < p.min_x)
+                if (DYNCOLL_BSPHERE(*it).pos.x + DYNCOLL_BSPHERE(*it).radius < p.min_x)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.x - ((I3D_bsphere &)(*it)->bsphere).radius > p.max_x)
+                if (DYNCOLL_BSPHERE(*it).pos.x - DYNCOLL_BSPHERE(*it).radius > p.max_x)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.z + ((I3D_bsphere &)(*it)->bsphere).radius < p.min_z)
+                if (DYNCOLL_BSPHERE(*it).pos.z + DYNCOLL_BSPHERE(*it).radius < p.min_z)
                     continue;
-                if (((I3D_bsphere &)(*it)->bsphere).pos.z - ((I3D_bsphere &)(*it)->bsphere).radius > p.max_z)
+                if (DYNCOLL_BSPHERE(*it).pos.z - DYNCOLL_BSPHERE(*it).radius > p.max_z)
                     continue;
-                switch ((*it)->type & 0xff)
+                switch ((*it)->type & DYNCOLL_TYPE)
                 {
                 case DYNCOLL_SCATTER:
-                    if ((*it)->owner->type == ACTOR_SCATTER)
+                    if ((*it)->owner->GetType() == ACTOR_SCATTER)
                         ((C_scatter *)(*it)->owner)->LineHit(*it, p);
                     break;
-                case DYNCOLL_UNKNOWN_42:
-                case DYNCOLL_UNKNOWN_44:
+                case DYNCOLL_SPHERE:
+                case DYNCOLL_SPHERE_OUTSIDE:
                 {
-                    const I3D_bsphere &bs = (I3D_bsphere &)(*it)->bsphere;
+                    const I3D_bsphere &bs = DYNCOLL_BSPHERE(*it);
                     S_vector d = bs.pos - p.from;
                     float r2 = bs.radius * bs.radius;
                     float sq = d.Square();
                     if (sq < r2)
                     {
-                        p.normal = ((I3D_bsphere &)(*it)->bsphere).pos - p.from;
+                        p.normal = DYNCOLL_BSPHERE(*it).pos - p.from; // not through bs: the original reads it again
                         p.t = 0.0f;
                         p.hit = (g_collision_header *)*it;
                         hit = true;
@@ -215,17 +215,17 @@ bool g_collision::LineInDynamicsInnerDyn(tCLineParam &p)
                     hit = true;
                     break;
                 }
-                case DYNCOLL_UNKNOWN_41:
+                case DYNCOLL_AABB:
                     if (LineInAABox((*it)->bbox.min, (*it)->bbox.max, p))
                     {
                         p.hit = (g_collision_header *)*it;
                         hit = true;
                     }
                     break;
-                case DYNCOLL_UNKNOWN_40:
+                case DYNCOLL_OBB:
                 {
-                    // Declared, then assigned (or a memcpy): initialized from p, as LineInDynamics' copy, it leaves
-                    // the budget for DistanceToLine's operator* above, which the original calls out of line here
+                    // Declared, then assigned: initialized from p it changes the inline decisions above (the original
+                    // calls DistanceToLine's operator* out of line here)
                     tCLineParam lp;
                     lp = p;
                     lp.from *= *(*it)->inv_matrix;
@@ -392,7 +392,7 @@ bool g_collision::LineInAABoxInverted(const S_vector &min, const S_vector &max, 
 // FUNCTION: GAME 0x5c60e0
 bool g_collision::LineInNonface(g_volume_triface *vol, tCLineParam &p)
 {
-    switch (vol->flags & 0xff)
+    switch (vol->flags & VOLF_TYPE)
     {
     case VOLTYPE_CYLINDER:
     {
@@ -407,7 +407,7 @@ bool g_collision::LineInNonface(g_volume_triface *vol, tCLineParam &p)
         float inv = 1.0f / len;
         d *= inv;
         float dot = a.Dot(d);
-        float disc = cyl->radius * cyl->radius - (a.Dot(a) - dot * dot);
+        float disc = cyl->radius * cyl->radius - (a.Square() - dot * dot);
         if (disc < 0.0f)
             return false;
         float t = dot - sqrt(disc);
@@ -481,7 +481,7 @@ bool g_collision::LineInNonface(g_volume_triface *vol, tCLineParam &p)
             return false;
         S_vector a = sph->pos - p.from;
         float dot = a.Dot(p.dir);
-        float disc = dot * dot - (a.Dot(a) - sph->radius * sph->radius) * p.dir_sq;
+        float disc = dot * dot - (a.Square() - sph->radius * sph->radius) * p.dir_sq;
         if (disc < 0.0f)
             return false;
         float t = (dot - sqrt(disc)) / p.dir_sq;
@@ -536,6 +536,7 @@ bool g_collision::LineInTreeLevel(tCollTreeLevel *cell, tCLineParam &p)
             min_z = z;
         else if (z > u)
             u = z;
+        // The negated compares are the original's (x87 flag tests)
         if (!(min_z <= p.max_z))
             continue;
         if (!(u >= p.min_z))
@@ -560,7 +561,7 @@ bool g_collision::LineInTreeLevel(tCollTreeLevel *cell, tCLineParam &p)
         float e2z = c.z - z0;
         float e1y = b.y - a.y;
         float e2y = c.y - a.y;
-        switch ((uchar)f->flags)
+        switch ((uchar)f->flags) // the coherence code, VOLF_COHERENCE
         {
         case COHERENCE_X_LEVEL:
             u = py / e2y;
@@ -652,7 +653,7 @@ int g_collision::_TestLineV(const S_vector &from, const S_vector &dir, S_vector 
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
     float min_y = Min(from.y, p.to.y);
-    p.dir_sq = dir.Dot(dir);
+    p.dir_sq = dir.Square();
     if (flags != COLF_ALL && dyn_grid)
         LineInDynamics(p);
     float f = 1.0f / level->cell_size_x;
@@ -716,7 +717,7 @@ int g_collision::_TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
     float min_y = Min(from.y, p.to.y);
-    p.dir_sq = dir.Dot(dir);
+    p.dir_sq = dir.Square();
     if (flags != COLF_ALL && dyn_grid)
         LineInDynamicsInnerDyn(p);
     float f = 1.0f / level->cell_size_x;
@@ -762,7 +763,7 @@ int g_collision::_TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S
 
 // A line from from along dir against the level's static collisions (PS2's): a line nearly upright goes to _TestLineV
 // (without the moving objects). Otherwise flags2 gives the volumes' flags left out, as _TestLineV's, but those with
-// COLF2_UNKNOWN_200000 are left out only half the time, at random. The grid's cells are walked along the line, column
+// COLF2_SHOT_PASS_HALF are left out only half the time, at random. The grid's cells are walked along the line, column
 // by column where it runs more along x, row by row where it runs more along z (the line's octant picks the order),
 // each cell whose volumes reach the line's lower end tested, until the column or row holds the end of the line at the
 // nearest hit so far. The hit's place into pos, its normal turned against the line and normalized into normal; the
@@ -779,10 +780,10 @@ int g_collision::TestLineHStatic(const S_vector &from, const S_vector &dir, S_ve
     p.hit = NULL;
     p.walked = 0;
     p.flags2 = flags2 | VOLF_DISABLED;
-    if (flags2 & COLF2_UNKNOWN_200000)
+    if (flags2 & COLF2_SHOT_PASS_HALF)
     {
         if (rand() & 8)
-            p.flags2 ^= COLF2_UNKNOWN_200000;
+            p.flags2 ^= COLF2_SHOT_PASS_HALF;
     }
     p.t = 1.0f;
     p.from = from;
@@ -793,7 +794,7 @@ int g_collision::TestLineHStatic(const S_vector &from, const S_vector &dir, S_ve
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
     float min_y = Min(from.y, p.to.y);
-    p.dir_sq = dir.Dot(dir);
+    p.dir_sq = dir.Square();
     int x0 = (int)((p.min_x - level->min_x) / level->cell_size_x);
     int x1 = (int)((p.max_x - level->min_x) / level->cell_size_x + 1.0f);
     int z0 = (int)((p.min_z - level->min_z) / level->cell_size_z);
@@ -1030,7 +1031,7 @@ tDynamicCollObject *g_collision::TestLineHDynamic(const S_vector &from, const S_
     p.min_z = Min(from.z, p.to.z);
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
-    p.dir_sq = dir.Dot(dir);
+    p.dir_sq = dir.Square();
     if (!dyn_grid || !LineInDynamicsInnerDyn(p))
         return NULL;
     if (pos)
@@ -1073,7 +1074,7 @@ int g_collision::_TestLineH(const S_vector &from, const S_vector &dir, S_vector 
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
     float min_y = Min(from.y, p.to.y);
-    p.dir_sq = dir.Dot(dir);
+    p.dir_sq = dir.Square();
     if (flags != COLF_ALL && dyn_grid && LineInDynamics(p))
     {
         p.to = from + dir * p.t;
@@ -1337,12 +1338,12 @@ bool g_collision::LineInVehicle(std::vector<tDynamicCollObject *> *colls, tCLine
         }
         if (owner)
             continue;
-        switch (obj->type & 0xff)
+        switch (obj->type & DYNCOLL_TYPE)
         {
-        case DYNCOLL_UNKNOWN_42:
-        case DYNCOLL_UNKNOWN_44:
+        case DYNCOLL_SPHERE:
+        case DYNCOLL_SPHERE_OUTSIDE:
         {
-            const I3D_bsphere &bs = (I3D_bsphere &)obj->bsphere;
+            const I3D_bsphere &bs = DYNCOLL_BSPHERE(obj);
             S_vector d = bs.pos - p.from;
             float b = d.Dot(p.dir);
             float r = bs.radius;
@@ -1360,14 +1361,14 @@ bool g_collision::LineInVehicle(std::vector<tDynamicCollObject *> *colls, tCLine
             hit = true;
             break;
         }
-        case DYNCOLL_UNKNOWN_41:
+        case DYNCOLL_AABB:
             if (LineInAABox(obj->bbox.min, obj->bbox.max, p))
             {
                 p.hit = (g_collision_header *)obj;
                 hit = true;
             }
             break;
-        case DYNCOLL_UNKNOWN_40:
+        case DYNCOLL_OBB:
         {
             tCLineParam lp = p;
             lp.from *= *obj->inv_matrix;
@@ -1382,7 +1383,7 @@ bool g_collision::LineInVehicle(std::vector<tDynamicCollObject *> *colls, tCLine
             }
             break;
         }
-        case DYNCOLL_UNKNOWN_45:
+        case DYNCOLL_OBB_INSIDE:
         {
             tCLineParam lp = p;
             lp.from *= *obj->inv_matrix;
@@ -1416,7 +1417,7 @@ int g_collision::TestLineInVehicle(std::vector<tDynamicCollObject *> *colls, con
     p.t = 1.0f;
     p.dir = dir;
     p.to = from + dir;
-    p.dir_sq = dir.Dot(dir);
+    p.dir_sq = dir.Square();
     if (LineInVehicle(colls, p))
     {
         if (pos)

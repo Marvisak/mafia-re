@@ -9,14 +9,13 @@
 // have no PC counterpart. The copies of the inline functions the file calls out of line and of its templates follow
 // (m_cache.h, ls3df/I3D/I3d_math.h, common/C_str.h).
 // Open: Open (see its comment); DeactivateBlock's own copy adds the inlined HideModel's set and copy offsets the other
-// way round, where VisibleAllFrames' copy of it has the original's (c2's range ids: references to the model, the set or
-// the block and HideModel's tests in other forms don't give it); the precompiled header (below).
+// way round, where VisibleAllFrames' copy of it has the original's (c2's range ids); the precompiled header (below).
 
 // The original was compiled with a precompiled header: C_str's copies follow IsBlockInRange, not OpenModel, their
 // first caller (and the chunks' Descend and Read at 0x404ce0, which Open calls, are most likely this file's copies
 // that never came due). Without one, as here, the copies of S_vector2's inline functions Tick calls (operator-
 // 0x402530, Magnitude 0x402550, DistanceToLine 0x402570) come right after it, as the original's do, and
-// IsBlockInRange's copy needs Magnitude's compiled before it; under /YX ours are deferred past it (97.66%).
+// IsBlockInRange's copy needs Magnitude's compiled before it; under /YX ours are deferred past it.
 #pragma hdrstop
 #include "mission/m_cache.h"
 
@@ -26,6 +25,9 @@
 #include "I3D_cache.h"
 #include "mission/Mission.h"
 #include "mission/game.h"
+
+// The index of no model set and of no copy of a set's model (the name is ours)
+#define CACHE_NONE 0xffff
 
 // GLOBAL: GAME 0x63d268
 C_cache_base_block base_cache;
@@ -76,7 +78,7 @@ void C_cache_base_block::Close()
 void C_cache_base_block::PrepareScene()
 {
     I3D_frame *first = NULL;
-    act_mission->scene->EnumFrames(S_hlp::cbDupl, (uint)&first, ENUMF_VISUAL, NULL);
+    act_mission->GetScene()->EnumFrames(S_hlp::cbDupl, (uint)&first, ENUMF_VISUAL, NULL);
 }
 
 // The first frame of a name goes into the primary sector, switched off, and the others under it
@@ -92,7 +94,7 @@ I3DENUMRET __stdcall C_cache_base_block::S_hlp::cbDupl(I3D_frame *frm, uint user
             frm->LinkTo(*first, I3DLINK_UPDMATRIX);
         else
         {
-            frm->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
+            frm->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
             frm->SetOn(false);
             *first = frm;
         }
@@ -104,7 +106,7 @@ I3DENUMRET __stdcall C_cache_base_block::S_hlp::cbDupl(I3D_frame *frm, uint user
             frm->LinkTo(*first, I3DLINK_UPDMATRIX);
         else
         {
-            frm->LinkTo(act_mission->scene->GetPrimarySector(), I3DLINK_UPDMATRIX);
+            frm->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
             frm->SetOn(false);
             *first = frm;
         }
@@ -116,11 +118,10 @@ I3DENUMRET __stdcall C_cache_base_block::S_hlp::cbDupl(I3D_frame *frm, uint user
 // its visual children until the block is active), then a chunk for each of the block's models, loaded through the
 // model cache. The name buffer grows as longer names come. A missing model is reported in a message box (Czech
 // "Chybi model", the model is missing); 0rek23.i3d is replaced by 0rek17.i3d.
-// Open: the original calls blocks.size() out of line (0x4036c0) where ours inlines it: its budget is about three
-// dead statements smaller (a Spend(0) of three, or three statements less anywhere, gives it; no real spelling found:
-// an accessor for the count, int, uint or a static helper, calls size() but then inlines ~S_cache_base_block, which
-// the original calls), and three reload orders (name_size, name, this) are the reverse of ours (c2's build ids: the
-// original numbers name and name_size after this)
+// Open: the original calls blocks.size() out of line (0x4036c0) where ours inlines it: its budget is a little smaller
+// (no spelling of the count gives it without inlining ~S_cache_base_block, which the original calls), and three reload
+// orders (name_size, name, this) are the reverse of ours (c2's build ids: the original numbers name and name_size after
+// this)
 // FUNCTION: GAME 0x4013f0
 int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
 {
@@ -188,7 +189,7 @@ int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
                 if (type == CHUNK_CACHE_MODEL)
                 {
                     S_cache_model_inbb m;
-                    m.instance = 0xffff;
+                    m.instance = CACHE_NONE;
                     chunk->Read(&len, sizeof(len));
                     if (!name)
                     {
@@ -208,7 +209,7 @@ int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
                         // STRING: GAME 0x62e454
                         strcpy(name, "0rek17.i3d");
                     m.model = OpenModel(name);
-                    if (m.model == 0xffff)
+                    if (m.model == CACHE_NONE)
                     {
                         char text[128];
                         // STRING: GAME 0x62e43c
@@ -247,7 +248,7 @@ int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
 // FUNCTION: GAME 0x401ca0
 ushort C_cache_base_block::OpenModel(const char *name)
 {
-    ushort index = 0xffff;
+    ushort index = CACHE_NONE;
     for (int i = model_sets.size(); i--;)
     {
         if (!_stricmp(name, model_sets[i].name))
@@ -256,7 +257,7 @@ ushort C_cache_base_block::OpenModel(const char *name)
             break;
         }
     }
-    if (index == 0xffff)
+    if (index == CACHE_NONE)
     {
         index = model_sets.size();
         S_cache_model_set set;
@@ -278,7 +279,7 @@ ushort C_cache_base_block::OpenModel(const char *name)
         else
         {
             model->Release();
-            index = 0xffff;
+            index = CACHE_NONE;
         }
     }
     return index;
@@ -300,7 +301,7 @@ void C_cache_base_block::Tick(uint time)
         if (++tick_set >= model_sets.size())
             tick_set = 0;
     }
-    I3D_camera *cam = act_mission->scene->GetActiveCamera();
+    I3D_camera *cam = act_mission->GetScene()->GetActiveCamera();
     if (!cam)
         return;
     // Named and squared written out: the temporary's Square() squares in another order
@@ -312,8 +313,9 @@ void C_cache_base_block::Tick(uint time)
     timer = 0;
     cam_pos = cam->GetWorldPos();
     float inner = 200.0f, outer = 230.0f;
-    // Converted to bool, which VC6 reads with a shift (shr 9; test cl, 1)
-    if ((bool)(act_mission->game->cheats & GAMEF_FAR_BLOCKS))
+    // Through a bool: the original shifts the cheat bit down (shr 9; test cl, 1), where the bit itself is tested in place
+    bool far_blocks = act_mission->GetGame()->cheats & GAMEF_FAR_BLOCKS;
+    if (far_blocks)
     {
         inner = 550.0f;
         outer = 580.0f;
@@ -371,7 +373,7 @@ void C_cache_base_block::ActivateBlock(uint index)
     {
         if (frames[i])
         {
-            act_mission->scene->SetFrameSector(frames[i]);
+            act_mission->GetScene()->SetFrameSector(frames[i]);
             frames[i]->Update();
         }
     }
@@ -423,9 +425,9 @@ static void TransparentModel(I3D_frame *frm, bool on)
 // NULL for no set: the test is here, as PS2's has it (ActivateBlock's NULL comes from the inlined return).
 inline I3D_frame *C_cache_base_block::ShowModel(ushort model, ushort *instance)
 {
-    if (model == 0xffff)
+    if (model == CACHE_NONE)
         return NULL;
-    *instance = 0xffff;
+    *instance = CACHE_NONE;
     for (uint k = 0; k < model_sets[model].instances.size(); k++)
     {
         if (!model_sets[model].instances[k].used)
@@ -452,7 +454,7 @@ inline I3D_frame *C_cache_base_block::ShowModel(ushort model, ushort *instance)
 
 inline void C_cache_base_block::HideModel(ushort model, ushort instance)
 {
-    if (model == 0xffff || instance == 0xffff)
+    if (model == CACHE_NONE || instance == CACHE_NONE)
         return;
     if (model_sets[model].instances[instance].used)
     {
@@ -465,7 +467,7 @@ inline void C_cache_base_block::HideModel(ushort model, ushort instance)
 // FUNCTION: GAME 0x402cb0
 I3D_frame *C_cache_base_block::FindModel(ushort model, ushort instance)
 {
-    if (model == 0xffff || instance == 0xffff)
+    if (model == CACHE_NONE || instance == CACHE_NONE)
         return NULL;
     return model_sets[model].instances[instance].frame;
 }

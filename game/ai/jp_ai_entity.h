@@ -113,7 +113,7 @@ struct ai_corner_hide_info;
 #define ESCRIPTF_RUN 0x4                    // the script's move runs (HumanMoveTo's run; the name is a guess)
 #define ESCRIPTF_JOB 0x8
 // set by ENTITY_STOP, cleared by ENTITY_LOOKTO, ENTITY_LOOK and the commands that move the entity, tested by ENTITY_WAIT
-#define ESCRIPTF_UNKNOWN_10 0x10
+#define ESCRIPTF_STOPPED 0x10
 #define ESCRIPTF_TALKING 0x20               // ENTITY_TALK's speech runs on the channel it keeps in command_state
 #define ESCRIPTF_ENTER_DOOR 0x80            // ENTITY_ENTER_DOOR's job runs
 #define ESCRIPTF_RAILWAY 0x100              // ENTITY_USE_RAILWAY's ride runs
@@ -124,7 +124,7 @@ struct ai_corner_hide_info;
 // ENTITY_ACTION_FOLLOW's, set where the command has FOLLOWF_NONEXT (the script doesn't go on), which ForceScript turns
 // into the next one (the name is ours)
 #define ESCRIPTF_NONEXT 0x1000
-#define ESCRIPTF_UNKNOWN_2000 0x2000
+#define ESCRIPTF_NEXT 0x2000
 // ENTITY_PODVADIM_JAK's: ai_sensors::Sniff gives the actor's own position and direction
 #define ESCRIPTF_PODVADIM_JAK 0x4000
 #define ESCRIPTF_NAPRDELIVAUTE 0x8000       // ENTITY_NAPRDELIVAUTE's
@@ -136,8 +136,11 @@ struct ai_corner_hide_info;
 #define ESCRIPTF_NEVYHAZUJ 0x80000          // ENEMY_NEVYHAZUJ's
 #define ESCRIPTF_IGNORE_CORPSE 0x100000     // ENTITY_IGNORE_CORPSE's, and ENTITY_LOCKSTATE's for the state 3
 #define ESCRIPTF_BLASTFIRE 0x200000         // ENTITY_BLASTFIRE's
-// The parent parameter's value of the jobs a script command gives (the name is a guess)
-#define ENTITY_JOB_PARENT 0x13
+// The way finder's mode (a mask of the web nodes' WEBF_* flags: FindStartCheckpoint, GetNearNode and FindPath test
+// mode & node->flags) of the jobs a script command gives (WEBF_PEDESTRIAN | WEBF_WALK_AREA | WEBF_PASSAGE) and the
+// AI's own (the first two); the names are guesses
+#define ENTITY_SCRIPT_WEBF 0x13
+#define ENTITY_AI_WEBF 0x3
 // How long ENTITY_LOCKSTATE keeps the substate 2 locked for (ms; the name is a guess)
 #define ENTITY_LOCK_LONG 1100000.0f
 // The moving objects a sight line to a target leaves out, FindDynamicCollsInLine's mask of DYNCOLLF_* (0x8000 has no
@@ -146,7 +149,7 @@ struct ai_corner_hide_info;
 #define WATCH_COLL_FLAGS 0x348d02
 // The moving objects the strafes' sphere tests of their way leave out (actionTick's AIACTION_STRAFE, AIACTION_STRAFEHIM
 // and AIACTION_STRAFEBEWARE; the name is ours)
-#define STRAFE_COLL_FLAGS (DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_400 | DYNCOLLF_UNKNOWN_40000 | DYNCOLLF_UNKNOWN_200000)
+#define STRAFE_COLL_FLAGS (DYNCOLLF_UPPER | DYNCOLLF_BOTTLE | DYNCOLLF_SEAGULL | DYNCOLLF_TRACK)
 // The target's frames that ENTITY_WATCH sees the target by, and the share of the target each is worth
 #define WATCH_PARTS 6
 
@@ -157,9 +160,9 @@ struct ai_corner_hide_info;
 // named after what actionTick's case does, or by value.
 #define AIACTION_MOVE 0x0
 #define AIACTION_FOLLOW 0x1
-#define AIACTION_UNKNOWN_2 0x2
-#define AIACTION_UNKNOWN_3 0x3
-#define AIACTION_UNKNOWN_4 0x4
+#define AIACTION_UNKNOWN_2 0x2          // no New* function, nothing creates one; actionTick returns 0
+#define AIACTION_POSETO 0x3             // the case sets the pose (PoseSetPoseAimed / PoseSetPoseNormal) toward the actor
+#define AIACTION_UNKNOWN_4 0x4          // as AIACTION_UNKNOWN_2
 #define AIACTION_TURNTO 0x5
 #define AIACTION_FIRE 0x6
 #define AIACTION_OPENDOOR 0x7
@@ -169,8 +172,8 @@ struct ai_corner_hide_info;
 #define AIACTION_SIDELOOK 0xb
 #define AIACTION_BACKLOOK 0xc
 #define AIACTION_UNLINK 0xd
-#define AIACTION_UNKNOWN_E 0xe
-#define AIACTION_UNKNOWN_F 0xf
+#define AIACTION_UNKNOWN_E 0xe          // nothing creates one; the case returns 1 for a zero int param, else 0
+#define AIACTION_UNKNOWN_F 0xf          // as AIACTION_UNKNOWN_2
 #define AIACTION_RUNCLOSERTO 0x10
 #define AIACTION_LOOKAROUND 0x11
 #define AIACTION_FREEZE 0x12
@@ -200,36 +203,52 @@ struct ai_corner_hide_info;
 #define AIACTION_STRAFEBEWARE 0x2a
 // The length of the names of the actors a saved job keeps (the PC saves them by name, or by number)
 #define AIACTION_NAME_LEN 0x20
-// actionTick's flags word (its fourth parameter): the job's busy bit, which the cases clear
-#define ACTIONTICK_BUSY 0x1
-// ai_cornerfight_params::unknown_24, the corner fight's states (the names are ours, by value; 0 to 2 start
+// actionTick's flags word (its fourth parameter) is C_entity::action_flags, ACTIONSF_*: the cases clear the first
+// bit where the job takes the entity over
+// ai_cornerfight_params::state, the corner fight's states (the names are ours, by value; 0 to 2 start
 // NewCornerFire, NewCornerCoverFire and NewCornerLook)
-#define CORNERFIGHT_STATE_0 0x0
-#define CORNERFIGHT_STATE_1 0x1
-#define CORNERFIGHT_STATE_2 0x2
-#define CORNERFIGHT_STATE_3 0x3
-#define CORNERFIGHT_STATE_4 0x4
-#define CORNERFIGHT_STATE_5 0x5
-#define CORNERFIGHT_STATE_6 0x6
-#define CORNERFIGHT_STATE_7 0x7
-#define CORNERFIGHT_STATE_8 0x8
-#define CORNERFIGHT_STATE_9 0x9
-#define CORNERFIGHT_STATE_A 0xa
-#define CORNERFIGHT_STATE_B 0xb
-// ai_cornerfight_params::unknown_2c's low bits (the names are ours, by value); the rest is a time (<< 4)
-#define CORNERFIGHTF_1 0x1
-#define CORNERFIGHTF_2 0x2
-#define CORNERFIGHTF_4 0x4
-#define CORNERFIGHTF_8 0x8
-// ai_crouchfight_params::unknown_34, which move it chose last (4 none), and unknown_30's bits (the names are
-// ours, by value)
-#define CROUCHFIGHT_STATE_4 0x4
-#define CROUCHFIGHTF_2 0x2
-#define CROUCHFIGHTF_4 0x4
-#define CROUCHFIGHTF_8 0x8
-#define CROUCHFIGHTF_10 0x10
-// ai_normal_fight_params::state, which ENEMY_GETHOSTILESTATE tests (the name is ours, by value; PS2 the same)
-#define NORMALFIGHT_STATE_A 0xa
+#define CORNERFIGHT_STATE_FIRE 0x0
+#define CORNERFIGHT_STATE_COVERFIRE 0x1
+#define CORNERFIGHT_STATE_LOOK 0x2
+#define CORNERFIGHT_STATE_CHOOSE 0x3
+#define CORNERFIGHT_STATE_TAKEPOS 0x4
+#define CORNERFIGHT_STATE_GOTO_COVER 0x5
+#define CORNERFIGHT_STATE_SIDESTEP 0x6
+#define CORNERFIGHT_STATE_FACE 0x7
+#define CORNERFIGHT_STATE_CHECK 0x8
+#define CORNERFIGHT_STATE_ESCAPE 0x9
+#define CORNERFIGHT_STATE_JUMP 0xa
+#define CORNERFIGHT_STATE_STRAFE 0xb
+// ai_cornerfight_params::flags' low bits (the names are ours, by value); the rest is a time (<< 4)
+#define CORNERFIGHTF_CROUCH 0x1
+#define CORNERFIGHTF_STRAFE 0x2         // ESCAPE turns and strafes away with it (NewCornerFight always sets it)
+#define CORNERFIGHTF_JUMP 0x4           // ESCAPE turns and jumps away with it (rnd(16))
+#define CORNERFIGHTF_STANDUP 0x8        // adds JUMPF_STANDUP / STRAFEF_STANDUP to the escape (rnd(16))
+// ai_crouchfight_params::last_move, which move it chose last (the names are ours, after the strafe each starts), and
+// flags' bits (by value)
+#define CROUCHFIGHT_MOVE_RIGHT 0x0
+#define CROUCHFIGHT_MOVE_LEFT 0x1
+#define CROUCHFIGHT_MOVE_FRONT 0x2
+#define CROUCHFIGHT_MOVE_BACK 0x3
+#define CROUCHFIGHT_MOVE_NONE 0x4
+#define CROUCHFIGHTF_STANDUP 0x2        // Do_Crouched(false) where the fight ends (NewCrouchFight sets it at random)
+#define CROUCHFIGHTF_GUARD 0x4          // every ENTITY_SUB_FIGHT_GUARD* substate passes it: the fight never ends
+#define CROUCHFIGHTF_STAND 0x8          // ENTITY_SUB_FIGHT_GUARD_STAND passes it
+#define CROUCHFIGHTF_NOHOSTILE 0x10     // ENTITY_SUB_FIGHT_GUARD_NOHOSTILE passes it
+// ai_normal_fight_params::state (the names are ours, from what each state does); ENEMY_GETHOSTILESTATE tests the
+// one by value (PS2 the same)
+#define NORMALFIGHT_STATE_FINDWAY 0x0   // finds a way to the target
+#define NORMALFIGHT_STATE_FIGHT 0x1     // follows the way, aims and shoots
+#define NORMALFIGHT_STATE_LOST 0x2      // follows the way to where the target was sensed last
+#define NORMALFIGHT_STATE_FINDWAY_LOST 0x3  // finds that way
+#define NORMALFIGHT_STATE_HEARD 0x4     // listens for the target
+#define NORMALFIGHT_STATE_FINDWAY_HEARD 0x5 // finds a way to where it was heard
+#define NORMALFIGHT_STATE_TURN 0x6      // turns to where the noise came from
+#define NORMALFIGHT_STATE_LOOK 0x7      // looks around for a moment
+#define NORMALFIGHT_STATE_GIVE_UP 0x8   // ends the job
+#define NORMALFIGHT_STATE_FINDWAY_CLOSE 0x9 // finds a way close to the target
+#define NORMALFIGHT_STATE_WATCH 0xa         // waits for the cover to be taken
+#define NORMALFIGHT_STATE_WAIT_WEAPON 0xb // waits for the weapon to be ready
 
 // The jobs' parameters, which the New* functions allocate by the job's type (the names are ours, after those functions;
 // the sizes the PC's allocations, the members dwords by their offsets until the code shows them). The types without a
@@ -246,7 +265,7 @@ struct ai_move_params                   // AIACTION_MOVE, 0x20 bytes
 {
     S_vector pos;                       // 0x0, where to
     uint mode;                          // 0xc, MOVE_MODE_*
-    uint unknown_10;                    // 0x10, the way finder's third parameter
+    uint way_mode;                      // 0x10, the way finder's mode (a mask of WEBF_*)
     uint flags;                         // 0x14, MOVEF_*
     float dist;                         // 0x18, how near is there (the MOVEF_STOP_NEAR's), the run away's distance
     ai_path *path;                      // 0x1c
@@ -258,6 +277,8 @@ struct ai_move_params                   // AIACTION_MOVE, 0x20 bytes
 #define FOLLOWF_RETURN 0x4         // the follower is dismissed (DelFollower) once it is near, else the job only ends
 #define FOLLOWF_RUN 0x8                // runs whatever the distance
 #define FOLLOWF_SAME_CAR 0x10          // ends with the target's car being its own
+// The flags of the follow job an entity gets to follow the player with (ESCRIPTF_FOLLOWPLAYER; the name is ours)
+#define FOLLOWF_TO_PLAYER (FOLLOWF_LINK | FOLLOWF_RUN | FOLLOWF_SAME_CAR)
 // ENTITY_ACTION_FOLLOW's own (the names are ours, after the scripts' words)
 #define FOLLOWF_TARGET 0x40000000       // TARGET, with a number after it
 #define FOLLOWF_NONEXT 0x80000000
@@ -267,12 +288,12 @@ struct ai_follow_params                 // AIACTION_FOLLOW, 0x14 bytes
     C_human *target;                    // 0x0, whom to follow (a human: actionTick asks for its car)
     float dist;                         // 0x4, how near to
     uint flags;                         // 0x8, FOLLOWF_*
-    uint mode;                          // 0xc, the way finder's third parameter
+    uint way_mode;                      // 0xc, the way finder's mode
     ai_path *path;                      // 0x10
 };
 
-// AIACTION_UNKNOWN_3, 4 bytes (LoadActionMan's allocation; GetActionSize saves 0x20, the actor's name)
-struct ai_unknown3_params
+// AIACTION_POSETO, 4 bytes (LoadActionMan's allocation; GetActionSize saves 0x20, the actor's name)
+struct ai_poseto_params
 {
     // 0x0, the actor whose feet (1.5 above) the entity aims at
     C_actor *actor;
@@ -292,7 +313,7 @@ struct ai_fire_params                   // AIACTION_FIRE, 0xc bytes
 // ai_fire_params::flags' bits (the names are ours)
 #define FIREF_DIST 0x1                 // the range is dist's
 #define FIREF_NO_SEAT_SWITCH 0x2       // does not climb over to the other seat of a car
-#define FIREF_UNKNOWN_4 0x4
+#define FIREF_UNKNOWN_4 0x4            // ENTITY_ACTION_FIRE's jobs set it, nothing tests it
 
 // AIACTION_OPENDOOR, 4 bytes (LoadActionMan's allocation; GetActionSize saves 0x20, the door's name)
 struct ai_opendoor_params
@@ -313,7 +334,7 @@ struct ai_followlink_params             // AIACTION_FOLLOWLINK, 0x18 bytes (NewF
     C_human *human;                     // 0x0, whose car the entity follows into
     // 0x4, the car or rail vehicle the entity holds while it walks to it (0 at first)
     C_railway *rail;
-    uint unknown_8;                     // 0x8, the way finder's last parameter before its bool
+    uint way_mode;                      // 0x8, the way finder's mode
     uint flags;                         // 0xc, FOLLOWLINK_*
     float dist_sq;                      // 0x10, the square of NewFollowLink's distance
     ai_path *path;                      // 0x14
@@ -322,27 +343,27 @@ struct ai_followlink_params             // AIACTION_FOLLOWLINK, 0x18 bytes (NewF
 struct ai_blockedway_params             // AIACTION_BLOCKEDWAY, 8 bytes
 {
     uint until;                         // 0x0, the game's time the job ends at (the name is ours)
-    int unknown_4;                      // 0x4
+    int unknown_4;                      // 0x4, NewBlockedWay's second parameter, 0 at every call; saved, read by nothing
 };
 
 struct ai_runawaydist_params            // AIACTION_RUNAWAYDIST, 0x20 bytes (NewRunawayDist's)
 {
     C_actor *actor;                     // 0x0, whom the entity runs from
     float dist;                         // 0x4, how far (NewRunawayDist's, 1 or more)
-    uint unknown_8;                     // 0x8, the way finder's
+    uint way_mode;                      // 0x8, the way finder's mode
     // 0xc, what the entity did last to the actor: Do_ShockStart's 0-3 by the case (4 as 0), its bit 8 ends
     // the job
     uint last_shock;
     uint look_wait;                     // 0x10, the range of the look-around's random time
-    int unknown_14;                     // 0x14
-    uint timer;                         // 0x18, the time the job has run since the last look-around
+    int unknown_14;                     // 0x14, 0 from NewRunawayDist, saved, read by nothing
+    uint timer;                      // 0x18, the time the job has run since the last look-around
     ai_path *path;                      // 0x1c
 };
 
 struct ai_sidelook_params               // AIACTION_SIDELOOK, 0x18 bytes (NewSideLook's)
 {
     S_vector pos;                       // 0x0, the direction to look in, from the head (the name is ours)
-    float unknown_c;                    // 0xc
+    float unknown_c;                    // 0xc, NewSideLook's float, 1.0 at every call; saved, read by nothing
     uint duration;                      // 0x10, how long it looks that way (the name is ours)
     uint state;                         // 0x14, 0 turns, 1 turns back (the name is ours)
 };
@@ -357,7 +378,7 @@ struct ai_backlook_params               // AIACTION_BACKLOOK, 0x20 bytes (NewBac
 
 struct ai_unlink_params                 // AIACTION_UNLINK, 4 bytes
 {
-    uint unknown_0;                     // 0x0
+    uint unknown_0;                     // 0x0, NewUnLink's parameter, 0 at every call; read by nothing
 };
 
 // ai_runcloserto_params::flags' bits (the names are ours)
@@ -368,9 +389,9 @@ struct ai_runcloserto_params            // AIACTION_RUNCLOSERTO, 0x24 bytes
 {
     S_vector pos;                       // 0x0, where the target was when the way was found
     C_actor *actor;                     // 0xc, whom to run closer to (NewRunCloserTo's first parameter)
-    float unknown_10;                   // 0x10, NewRunCloserTo's first distance squared
-    float unknown_14;                   // 0x14, its second one squared: the job ends once the entity is nearer
-    uint unknown_18;                    // 0x18, the way finder's flags (NewRunCloserTo's fourth parameter)
+    float dist_sq;                      // 0x10, NewRunCloserTo's first distance squared, read by nothing (a guess)
+    float end_dist_sq;                  // 0x14, its second one squared: the job ends once the entity is nearer
+    uint way_mode;                      // 0x18, the way finder's mode (NewRunCloserTo's fourth parameter)
     uint flags;                         // 0x1c, RUNCLOSERF_*
     ai_path *path;                      // 0x20
 };
@@ -379,8 +400,8 @@ struct ai_runcloserto_params            // AIACTION_RUNCLOSERTO, 0x24 bytes
 struct ai_lookaround_params
 {
     int wait_max;                       // 0x0, how long (ms, at most) it waits before it looks around
-    int unknown_4;                      // 0x4
-    int unknown_8;                      // 0x8
+    int unknown_4;                      // 0x4, saved and loaded only (no New* function)
+    int unknown_8;                      // 0x8, as unknown_4
     ai_path *path;                      // 0xc
 };
 
@@ -403,10 +424,10 @@ struct ai_closedoor_params
 struct ai_movetocar_params              // AIACTION_MOVETOCAR, 0x28 bytes
 {
     S_vector pos;                       // 0x0, where the car's seat was when the way was found
-    float unknown_c;                    // 0xc, NewMoveToCar's first distance squared
-    float unknown_10;                   // 0x10, its second one squared: the job's last steps start within it
-    int unknown_14;                     // 0x14, the seat (GetPlacementFromTCK1's)
-    uint unknown_18;                    // 0x18, the way finder's flags
+    float dist_sq;                      // 0xc, NewMoveToCar's first distance squared; saved, read by nothing (a guess)
+    float end_dist_sq;                  // 0x10, its second one squared: the job's last steps start within it
+    int seat;                           // 0x14, the seat (GetPlacementFromTCK1's)
+    uint way_mode;                      // 0x18, the way finder's mode
     // 0x1c, MOVETOCARF_* in the low word, the ms the entity has spent on the way (the name is ours) in the high one
     uint flags;
     C_car *car;                         // 0x20
@@ -436,9 +457,9 @@ struct ai_strafe_params                 // AIACTION_STRAFE, 0x1c bytes
 {
     S_vector pos;                       // 0x0, where the actor was (NewStrafe takes its frame's place)
     float radius_sq;                    // 0xc, NewStrafe's radius squared
-    uint flags;                         // 0x10, STRAFEF_* (NewStrafe's unknown2)
+    uint flags;                         // 0x10, STRAFEF_* (NewStrafe's flags)
     uint time;                          // 0x14, the game's time of the way's next test (NewStrafe starts it at the game's time)
-    uint duration;                      // 0x18, how long it goes on (NewStrafe's unknown)
+    uint duration;                      // 0x18, how long it goes on (NewStrafe's duration)
 };
 
 // ai_jump_params::flags (the names are ours, by the case's use)
@@ -451,7 +472,7 @@ struct ai_strafe_params                 // AIACTION_STRAFE, 0x1c bytes
 
 struct ai_jump_params                   // AIACTION_JUMP, 4 bytes
 {
-    uint flags;                         // 0x0, JUMPF_* (NewJump's unknown)
+    uint flags;                         // 0x0, JUMPF_* (NewJump's flags)
 };
 
 // The cover a corner gives (PS2 ai_corner_hide_info), 0x24 bytes, which ai_wayfind::FindWayCORNERNEAR fills in and
@@ -460,8 +481,8 @@ struct ai_jump_params                   // AIACTION_JUMP, 4 bytes
 struct ai_corner_hide_info
 {
     S_vector pos;                       // 0x0, where the human takes cover
-    S_vector unknown_c;                 // 0xc
-    ai_seg_corner *corner;              // 0x18, NULL where FindWayCORNERNEAR found the place
+    S_vector dir;                       // 0xc
+    ai_seg_corner *corner;            // 0x18, NULL where FindWayCORNERNEAR found the place
     // 0x1c, 0 to 2: which way the cover leans (CORNERTAKEPOS's states 3 and 4 switch on it)
     uint side;
     float distance;                     // 0x20, how far the corner is: the corner mode's priority falls with it
@@ -483,8 +504,8 @@ struct ai_cornertakepos_params          // AIACTION_CORNERTAKEPOS, 0x40 bytes
 // AIACTION_CORNERLOOK, AIACTION_CORNERCOVERFIRE and AIACTION_CORNERFIRE, 0x10 bytes each
 struct ai_corner_params
 {
-    uint flags;                         // 0x0, CORNERF_* (NewCornerLook's unknown)
-    uint state;                         // 0x4, 0 to 2 (NewCornerLook's unknown2)
+    uint flags;                         // 0x0, CORNERF_* (NewCornerLook's flags)
+    uint state;                         // 0x4, 0 to 2 (NewCornerLook's state)
     C_human::E_corner_view view;        // 0x8
     C_actor *target;                    // 0xc
 };
@@ -494,49 +515,50 @@ struct ai_cornerfight_params            // AIACTION_CORNERFIGHT, 0x48 bytes
     // 0x0, the corner's cover (NewCornerFight copies it): where the entity stands, the way it looks round, the corner
     // (whose use_time and user hold the time and the entity using it) and the sides (hasCornerVisHide's)
     ai_corner_hide_info info;
-    uint unknown_24;                    // 0x24, CORNERFIGHT_STATE_*
-    uint unknown_28;                    // 0x28, which corner job the last fire state started (0 fire, 1 cover fire, 2 look)
-    uint unknown_2c;                    // 0x2c, CORNERFIGHTF_* and a time << 4
-    uint unknown_30;                    // 0x30, the time the last job started
-    uint unknown_34;                    // 0x34, the later of the log's two times
-    uint unknown_38;                    // 0x38, the time the state last changed
-    C_human::E_corner_view unknown_3c;  // 0x3c
-    C_human *unknown_40;                // 0x40, the enemy
-    ai_character_log *unknown_44;       // 0x44, the entity's log of the enemy
+    uint state;                         // 0x24, CORNERFIGHT_STATE_*
+    // 0x28, which corner job the last fire state started (0 fire, 1 cover fire, 2 look)
+    uint last_job_state;
+    uint flags;                         // 0x2c, CORNERFIGHTF_* and a time << 4
+    uint job_time;                      // 0x30, the time the last job started
+    uint log_time;                      // 0x34, the later of the log's contact_time and seen_time (the name is a guess)
+    uint state_time;                    // 0x38, the time the state last changed
+    C_human::E_corner_view view;        // 0x3c
+    C_human *target;                    // 0x40, the enemy
+    ai_character_log *log;              // 0x44, the entity's log of the enemy
 };
 
 struct ai_crouchfight_params            // AIACTION_CROUCHFIGHT, 0x40 bytes
 {
-    S_vector unknown_0;                 // 0x0, where the entity fights from
-    S_vector unknown_c;                 // 0xc, where it last heard or smelled the enemy
-    float unknown_18;                   // 0x18, the squared range of the moves' places
-    float unknown_1c;                   // 0x1c, the hit chance as it follows the fight mode's
-    float unknown_20;                   // 0x20, how much it just changed
-    uint unknown_24;                    // 0x24, the time of that
-    uint unknown_28;                    // 0x28, the time of the last move
-    uint unknown_2c;                    // 0x2c, the time the enemy was last heard or smelled
-    uint unknown_30;                    // 0x30, CROUCHFIGHTF_*
-    uint unknown_34;                    // 0x34, the last move: 0 to 3, CROUCHFIGHT_STATE_4 none
-    C_actor *unknown_38;                // 0x38, the enemy
-    I3D_frame *unknown_3c;              // 0x3c, the frame the entity aims at (the enemy's)
+    S_vector pos;                       // 0x0, where the entity fights from
+    S_vector last_pos;                  // 0xc, where it last heard or smelled the enemy
+    float range_sq;                     // 0x18, the squared range of the moves' places
+    float hit_stat;                     // 0x1c, the hit chance as it follows the fight mode's
+    float hit_stat_change;              // 0x20, how much it just changed
+    uint hit_stat_time;                 // 0x24, the time of that
+    uint move_time;                     // 0x28, the time of the last move
+    uint last_pos_time;                 // 0x2c, the time the enemy was last heard or smelled
+    uint flags;                         // 0x30, CROUCHFIGHTF_*
+    uint last_move;                     // 0x34, the last move: CROUCHFIGHT_MOVE_*
+    C_actor *target;                    // 0x38, the enemy
+    I3D_frame *aim_frame;               // 0x3c, the frame the entity aims at (the enemy's)
 };
 
 struct ai_normal_fight_params           // AIACTION_NORMALFIGHT, 0x58 bytes (the names are ours)
 {
     S_vector pos;                       // 0x0, where the target was when the way was found
-    S_vector pos_c;                     // 0xc, where the entity heard or smelled it (Sniff's, Hear's)
-    S_vector dir_18;                    // 0x18, the way it went (Sniff's, Hear's)
+    S_vector last_pos;                  // 0xc, where the entity heard or smelled it (Sniff's, Hear's)
+    S_vector last_dir;                  // 0x18, the way it went (Sniff's, Hear's)
     float path_range;                   // 0x24, how far the target may go from pos before the way is found again
     uint path_time;                     // 0x28, the game's time a way was found (+1500) or the state 0xa began
-    uint level_2c;                      // 0x2c, Sniff's third parameter (the alert level of the smell)
+    uint last_pos_time;                 // 0x2c, the game's time of last_pos (Sniff's time, compared with ai_blob::time)
     uint sense_time;                    // 0x30, the game's time the entity last sensed the target without seeing it
     uint turn_time;                     // 0x34, the game's time the entity last straightened its pose
     // 0x38 (PS2 0x44), NORMALFIGHT_STATE_*: NewNormalFight sets 1 (the name is a guess, after ENEMY_GETHOSTILESTATE)
     int state;
-    int wayfind_arg;                    // 0x3c, a parameter of AIManager.wayfind's CanFindWay (the name is a guess)
+    int way_mode;                       // 0x3c, the way finder's mode
     int path_mode;                      // 0x40, 2 or 3, which Init of the way's followers read (the name is a guess)
-    int unknown_44;                     // 0x44
-    int unknown_48;                     // 0x48
+    int unknown_44;                     // 0x44, 0 from NewNormalFight, saved, read by nothing
+    int unknown_48;                     // 0x48, as unknown_44
     C_actor *target;                    // 0x4c
     ai_path *path;                      // 0x50, NULL for none
     I3D_frame *aim_frame;               // 0x54, the frame the entity aims at
@@ -549,19 +571,19 @@ struct ai_normal_fight_params           // AIACTION_NORMALFIGHT, 0x58 bytes (the
 struct ai_barricadefight_params         // AIACTION_BARRICADEFIGHT, 0x1c bytes
 {
     S_vector pos;                       // 0x0, the barricade's place, where the fight starts when the target comes within radius
-    float unknown_c;                    // 0xc
+    float unknown_c;                    // 0xc, NewBarricadeFight's float, 5.0 at its one call; saved, read by nothing
     float radius;                       // 0x10
     int state;                          // 0x14, BARRICADEFIGHT_STATE_*
     C_human *target;                    // 0x18
 };
 
 // ai_followinrail_params::state, one bit at a time (the names are ours, by value)
-#define FOLLOWINRAIL_STATE_1 0x1        // walk to pos
-#define FOLLOWINRAIL_STATE_2 0x2        // (passes on)
-#define FOLLOWINRAIL_STATE_4 0x4        // look at the human until he is in the same vehicle
-#define FOLLOWINRAIL_STATE_8 0x8        // look at pos
-#define FOLLOWINRAIL_STATE_10 0x10      // wait until the vehicle is in a stop, then lock it
-#define FOLLOWINRAIL_STATE_20 0x20      // walk to pos and get out
+#define FOLLOWINRAIL_STATE_WALK 0x1        // walk to pos
+#define FOLLOWINRAIL_STATE_WALKED 0x2       // only passes on to 4 the next tick (the name is a guess)
+#define FOLLOWINRAIL_STATE_WATCH 0x4        // look at the human until he is in the same vehicle
+#define FOLLOWINRAIL_STATE_LOOK 0x8         // look at pos
+#define FOLLOWINRAIL_STATE_WAIT_STOP 0x10   // wait until the vehicle is in a stop, then lock it
+#define FOLLOWINRAIL_STATE_GET_OUT 0x20     // walk to pos and get out
 
 struct ai_followinrail_params           // AIACTION_FOLLOWINRAIL, 0x14 bytes
 {
@@ -574,9 +596,9 @@ struct ai_followinrail_params           // AIACTION_FOLLOWINRAIL, 0x14 bytes
 #define POLICEACTION_STATE_FINDWAY 0    // finds the way to the target
 #define POLICEACTION_STATE_CHASE 1      // follows it, warns, fines or arrests
 #define POLICEACTION_STATE_GOTO_LAST 2  // goes to where it saw him last
-#define POLICEACTION_STATE_3 3          // a new way to where it smelled him
+#define POLICEACTION_STATE_FINDWAY_LAST 3          // a new way to where it smelled him
 #define POLICEACTION_STATE_HEARD 4      // goes to where it heard him
-#define POLICEACTION_STATE_5 5          // a new way to where it heard him
+#define POLICEACTION_STATE_FINDWAY_HEARD 5          // a new way to where it heard him
 #define POLICEACTION_STATE_TURN 6       // turns to where the noise came from
 #define POLICEACTION_STATE_LOOK 7       // looks around
 #define POLICEACTION_STATE_WAIT 8
@@ -588,53 +610,70 @@ struct ai_followinrail_params           // AIACTION_FOLLOWINRAIL, 0x14 bytes
 #define POLICEACTION_MODE_ARREST 0
 #define POLICEACTION_MODE_FINE 1
 // The sound table's sound of the police's call at a fleeing human (a guess: the whistle)
-#define SOUND_UNKNOWN_A3 0xa3
+#define SOUND_POLICE_WHISTLE 0xa3
 
 struct ai_policeaction_params           // AIACTION_POLICEACTION, 0x60 bytes
 {
     S_vector target_pos;                // 0x0, where the way finding found the target
     S_vector last_pos;                  // 0xc, where it last saw, smelled or heard him
     S_vector last_dir;                  // 0x18, the direction of the noise heard
-    float unknown_24;                   // 0x24
-    uint unknown_28;                    // 0x28, a time
-    uint smell_level;                   // 0x2c, Sniff's (or the police action's)
-    uint unknown_30;                    // 0x30, a time
+    // 0x24, NewPoliceAction's float (5.0), at ai_normal_fight_params::path_range's offset and parameter position; read
+    // by nothing (the name is a guess)
+    float path_range;
+    // 0x28, now + 1000 when CHASE finds a way (now in GOTO_LAST): the way is dropped only after it
+    uint path_time;
+    uint last_pos_time;                 // 0x2c, Sniff's time (or the police action's), compared with ai_blob::time
+    // 0x30, the game's time a state began or waits until (now, +800 in ARREST_PLACE, +3000, the animations' end)
+    uint state_time;
     int state;                          // 0x34, POLICEACTION_STATE_*
     uint way_mode;                      // 0x38, FindWaySHORTEST's
-    uint unknown_3c;                    // 0x3c, time counted up to unknown_40
-    uint unknown_40;                    // 0x40
+    uint look_timer;                    // 0x3c, SEARCH adds the ticks; a look when it passes look_delay, then 0
+    uint look_delay;                    // 0x40, rnd(10000) after each look (rnd(4000) at first)
     int mode;                           // 0x44, POLICEACTION_MODE_*
-    uint unknown_48;                    // 0x48, a time
-    uint unknown_4c;                    // 0x4c, time counted up
-    uint unknown_50;                    // 0x50, a time
-    uint unknown_54;                    // 0x54, a count
+    // 0x48, CHASE shouts (Say 15) or whistles (SOUND_POLICE_WHISTLE) at the target once past it, then now + 4 to 7 s;
+    // the other states put it 2 s off (the name is a guess)
+    uint call_time;
+    // 0x4c, the ticks spent chasing (CHASE, WAIT and SEARCH add them); FINE asks to arrest past 15000
+    uint chase_timer;
+    uint warn_time;                     // 0x50, the game's time of the last warning of a fined driver
+    // 0x54, the warnings given: more than 3 make the colonel arrest (PlukovnikuRadsiHoZatknemNebudemSeSrat)
+    uint warn_count;
     C_human *target;                    // 0x58
     ai_path *path;                      // 0x5c
 };
 
-// AIACTION_SEARCH's states (ai_search_params::state, the names are ours): 0 and 3 find a way to pos and pos2, 1 and 2
-// follow it, 4 waits and looks around
+// AIACTION_SEARCH's states (ai_search_params::state, the names are ours)
+#define SEARCH_STATE_FINDWAY 0          // finds a way to pos
+#define SEARCH_STATE_WALK 1             // follows it
+#define SEARCH_STATE_WALK2 2            // follows the way to pos2
+#define SEARCH_STATE_FINDWAY2 3         // finds it
+#define SEARCH_STATE_LOOK 4             // waits and looks around
 struct ai_search_params                 // AIACTION_SEARCH, 0x34 bytes
 {
     S_vector pos;                       // 0x0, the place to search (the names are ours)
     S_vector pos2;                      // 0xc, the place the second way (state 3) goes to
-    float unknown_18;                   // 0x18, ai_check_search's unknown_28
-    uint unknown_1c;                    // 0x1c, the game's time state 4 waits till
+    float max_center_dist_sq;           // 0x18, ai_check_search's max_center_dist_sq
+    uint look_until;                    // 0x1c, the game's time state 4 waits till
     int state;                          // 0x20
-    uint unknown_24;                    // 0x24, the way finders' third argument
-    uint unknown_28;                    // 0x28, the time state 4 waited (look around when rnd(10000) is below it)
-    uint unknown_2c;                    // 0x2c, the same (look back when rnd(16000) is it)
+    uint way_mode;                      // 0x24, the way finder's mode
+    // 0x28, LOOK adds the ticks; a side look when rnd(10000) is below it, then 0 (the name is a guess)
+    uint look_timer;
+    // 0x2c, LOOK adds the ticks; a look back when rnd(16000) equals it (the original's test), then 0 (a guess)
+    uint back_look_timer;
     ai_path *path;                      // 0x30
 };
 
-// AIACTION_KICKDRIVER's states (state): 1 starts, 2 looks at the driver, else it goes to the car's door and kicks him
-// out (PS2 NewKickDriver's arguments the human and the two floats)
+// AIACTION_KICKDRIVER's states (state, the names are ours): the entity goes to the car's door and kicks the driver
+// out (PS2 NewKickDriver's arguments the human and the two floats), then waits and looks at him
+#define KICKDRIVER_STATE_GOTO 0
+#define KICKDRIVER_STATE_KICKED 1       // the driver is thrown out: takes the time
+#define KICKDRIVER_STATE_WAIT 2         // looks at him for 5 seconds
 struct ai_kickdriver_params             // AIACTION_KICKDRIVER, 0x28 bytes
 {
     S_vector pos;                       // 0x0, where the door was when the way was found (the name is ours)
-    float unknown_c;                    // 0xc, how far the driver may be (squared)
-    float unknown_10;                   // 0x10, how near the door must be (squared)
-    uint unknown_14;                    // 0x14, the way finder's third argument
+    float max_dist_sq;                  // 0xc, how far the driver may be (squared)
+    float door_dist_sq;                 // 0x10, how near the door must be (squared)
+    uint way_mode;                      // 0x14, the way finder's mode
     int state;                          // 0x18
     C_car *car;                         // 0x1c, the driver's car
     C_human *human;                     // 0x20, the driver
@@ -643,12 +682,14 @@ struct ai_kickdriver_params             // AIACTION_KICKDRIVER, 0x28 bytes
 
 // AIACTION_HOSTILECOVERAGE's parameters, after ai_space_coverage
 
+#define CARJUMPF_ASKED 0x1              // ai_carjump_params::flags' bit (the name is ours)
 struct ai_carjump_params                // AIACTION_CARJUMP, 0x10 bytes
 {
-    uint unknown_0;                     // 0x0, bit 0: the jump was asked for (the original sets it before the New call)
-    uint unknown_4;                     // 0x4, the game's time of the last look for a car
-    int unknown_8;                      // 0x8
-    int unknown_c;                      // 0xc
+    uint flags;                         // 0x0, bit 0: the jump was asked for (the original sets it before the New call)
+    uint check_time;                    // 0x4, the game's time of the last look for a car
+    // 0x8 and 0xc, nothing sets or reads them (the job isn't saved); the original's new allocates the 0x10 bytes
+    int unknown_8;
+    int unknown_c;
 };
 
 // ai_car_params::state of AIACTION_CARSTOP (the names are ours): the entity walks to a place by the car, knocks on
@@ -722,24 +763,36 @@ struct ai_strafebeware_params           // AIACTION_STRAFEBEWARE, 0x30 bytes (th
     uint time;                          // 0x2c, the game's time it ends at (the job's start and 0x320)
 };
 
-// ai_action::unknown_18's bits that actionTick tests (the names are ours, by value): a job with the first set ends
-// with the pose nulled (search, hostile coverage), one with the last set ends at once (car jump)
-#define AIACTIONF_UNKNOWN_1 0x1
-#define AIACTIONF_UNKNOWN_80 0x80
+// ai_action::flags' bits that actionTick tests (the names are ours, by value): a job with the first set ends with the
+// pose nulled (search, hostile coverage), one with the last set ends at once (car jump); the abort is a guess, after
+// the arrest scene's SignalToChilds(0x80), which ends car jump, car stop and car aim
+#define AIACTIONF_STOP 0x1
+#define AIACTIONF_ABORT 0x80
+
+// actionTick's third parameter, which list of the action manager the action is from (actionsTick's three calls; the
+// names are ours)
+#define ACTIONKIND_JOB 0
+#define ACTIONKIND_IDLE 1
+#define ACTIONKIND_MODIFIER 2
+// What actionTick returns, ai_action::result's values (the names are ours, from actionsTick): the job is done
+// (NextJob); it goes on and its modifiers and idles tick; it goes on and only its modifiers tick
+#define ACTIONRES_DONE 1
+#define ACTIONRES_IDLE 2
+#define ACTIONRES_BUSY 3
 
 // A job of an entity (PS2 ai_action), 0x24 bytes: the New* functions allocate it and its params
 struct ai_action
 {
     int type;                           // 0x0, AIACTION_*
     uint uid;                           // 0x4, the job's number (ai_action_manager::GenUID's)
-    uint unknown_8;                     // 0x8, the New* functions' last parameter, as parent_id
+    uint job_uid;                       // 0x8, the job a modifier or idle belongs to: the New* functions' last parameter
     // 0xc, the number of the job it was derived from (PS2's DeriveJob stores the current job's), 0 for a base job:
     // GetBaseJob takes the last job where it is 0 (the name is ours)
     uint parent_id;
-    uint unknown_10;                    // 0x10, the game's time where a New* function was given a path, else 0
+    uint time;                          // 0x10, the game's time where a New* function was given a path, else 0
     uint params_size;                   // 0x14, the size of params (the name is ours)
-    int unknown_18;                     // 0x18
-    int unknown_1c;                     // 0x1c
+    int flags;                          // 0x18, AIACTIONF_*
+    int result;                         // 0x1c, what actionTick returned last: ACTIONRES_*
     // 0x20 (PS2 0x20), the job's parameters, one of the ai_*_params by its type (the name is ours)
     void *params;
 };
@@ -757,50 +810,51 @@ public:
 
     // PS2 names
     // The jobs ended (PS2 name)
-    void Clear(bool unknown);
+    // reset_uid: true also sets uid (GenUID's counter) back to 0 (the name is a guess)
+    void Clear(bool reset_uid);
     uint GenUID();
     void DestroyAction(ai_action *action);
     void InvalidatePath(ai_action *action, C_actor *act);
     void Invalidate(C_actor *act);
-    ai_action *NewMove(S_vector &pos, uint unknown, uint unknown2, uint unknown3, float unknown4, ai_path *path,
-        uint parent);
-    ai_action *NewFollow(C_actor *act, float unknown, uint unknown2, uint unknown3, ai_path *path, uint parent);
-    ai_action *NewTurnTo(C_actor *act, uint parent);
-    ai_action *NewFire(C_actor *act, float unknown, uint unknown2, uint parent);
-    ai_action *NewFollowLink(C_human *human, uint unknown, uint unknown2, float unknown3, ai_path *path, uint parent);
-    ai_action *NewBlockedWay(uint unknown, uint unknown2, uint parent);
-    ai_action *NewRunawayDist(C_actor *act, float unknown, uint unknown2, uint unknown3, uint unknown4, ai_path *path,
-        uint parent);
-    ai_action *NewSideLook(S_vector &pos, float unknown, uint unknown2, uint parent);
-    ai_action *NewBackLook(S_vector &pos, uint unknown, bool unknown2, uint parent);
-    ai_action *NewUnLink(uint unknown, uint parent);
-    ai_action *NewRunCloserTo(C_actor *act, float unknown, float unknown2, uint unknown3, uint unknown4, ai_path *path,
-        uint parent);
-    ai_action *NewFreeze(uint unknown, uint unknown2, uint parent);
-    ai_action *NewMoveToCar(C_car *car, float unknown, float unknown2, uint unknown3, uint unknown4, uint unknown5,
-        ai_path *path, uint parent);
-    ai_action *NewStepAway(C_actor *act, uint parent);
-    ai_action *NewStrafe(C_actor *act, uint unknown, uint unknown2, float unknown3, uint parent);
-    ai_action *NewJump(uint unknown, uint parent);
-    ai_action *NewCornerLook(C_actor *act, uint unknown, uint unknown2, C_human::E_corner_view view, uint parent);
-    ai_action *NewCornerCoverFire(C_actor *act, uint unknown, uint unknown2, C_human::E_corner_view view, uint parent);
-    ai_action *NewCornerFire(C_actor *act, uint unknown, uint unknown2, C_human::E_corner_view view, uint parent);
-    ai_action *NewCornerTakePos(C_actor *act, ai_seg_corner *corner, uint parent);
-    ai_action *NewCornerFight(C_actor *act, ai_corner_hide_info *info, uint parent);
-    ai_action *NewCrouchFight(C_actor *act, C_actor *act2, float unknown, uint unknown2, uint parent);
-    ai_action *NewNormalFight(C_actor *act, C_actor *act2, float unknown, uint unknown2, uint parent);
-    ai_action *NewBarricadeFight(C_actor *act, C_actor *act2, float unknown, float unknown2, uint parent);
-    ai_action *NewFollowInRail(C_human *human, C_human *human2, uint parent);
-    ai_action *NewPoliceAction(C_actor *act, uint unknown, float unknown2, uint unknown3, uint parent);
-    ai_action *NewSearch(C_actor *act, float unknown, uint unknown2, uint parent);
-    ai_action *NewKickDriver(C_human *human, float unknown, float unknown2, uint unknown3, ai_path *path, uint parent);
-    ai_action *NewHostileCoverage(C_actor *act, uint unknown, std::vector<C_actor *> *actors, uint parent);
-    ai_action *NewCarJump(uint unknown, uint parent);
-    ai_action *NewCarStop(C_actor *act, C_car *car, uint unknown, S_vector &pos, uint parent);
-    ai_action *NewCarAim(C_actor *act, C_car *car, uint unknown, S_vector &pos, uint parent);
-    ai_action *NewPoliceCall(uint unknown, uint unknown2, uint unknown3, ai_path *path, uint parent);
-    ai_action *NewStrafeHim(C_human *human, uint unknown, uint parent);
-    ai_action *NewStrafeBeware(ai_fire_area *area, uint unknown, uint parent);
+    // The New* functions' last parameter is the job a modifier or idle belongs to (ai_action::job_uid)
+    ai_action *NewMove(S_vector &pos, uint mode, uint way_mode, uint flags, float dist, ai_path *path, uint job_uid);
+    ai_action *NewFollow(C_actor *act, float dist, uint way_mode, uint flags, ai_path *path, uint job_uid);
+    ai_action *NewTurnTo(C_actor *act, uint job_uid);
+    ai_action *NewFire(C_actor *act, float dist, uint flags, uint job_uid);
+    ai_action *NewFollowLink(C_human *human, uint way_mode, uint flags, float dist, ai_path *path, uint job_uid);
+    ai_action *NewBlockedWay(uint until, uint unknown2, uint job_uid);
+    ai_action *NewRunawayDist(C_actor *act, float dist, uint last_shock, uint look_wait, uint way_mode, ai_path *path,
+        uint job_uid);
+    ai_action *NewSideLook(S_vector &pos, float unknown, uint duration, uint job_uid);
+    ai_action *NewBackLook(S_vector &pos, uint duration, bool backwards, uint job_uid);
+    ai_action *NewUnLink(uint unknown, uint job_uid);
+    ai_action *NewRunCloserTo(C_actor *act, float dist, float end_dist, uint flags, uint way_mode, ai_path *path,
+        uint job_uid);
+    ai_action *NewFreeze(uint time, uint stage, uint job_uid);
+    ai_action *NewMoveToCar(C_car *car, float dist, float end_dist, uint seat, uint flags, uint way_mode, ai_path *path,
+        uint job_uid);
+    ai_action *NewStepAway(C_actor *act, uint job_uid);
+    ai_action *NewStrafe(C_actor *act, uint duration, uint flags, float radius, uint job_uid);
+    ai_action *NewJump(uint flags, uint job_uid);
+    ai_action *NewCornerLook(C_actor *act, uint flags, uint state, C_human::E_corner_view view, uint job_uid);
+    ai_action *NewCornerCoverFire(C_actor *act, uint flags, uint state, C_human::E_corner_view view, uint job_uid);
+    ai_action *NewCornerFire(C_actor *act, uint flags, uint state, C_human::E_corner_view view, uint job_uid);
+    ai_action *NewCornerTakePos(C_actor *act, ai_seg_corner *corner, uint job_uid);
+    ai_action *NewCornerFight(C_actor *act, ai_corner_hide_info *info, uint job_uid);
+    ai_action *NewCrouchFight(C_actor *enemy, C_actor *entity, float range, uint flags, uint job_uid);
+    ai_action *NewNormalFight(C_actor *enemy, C_actor *entity, float path_range, uint way_mode, uint job_uid);
+    ai_action *NewBarricadeFight(C_actor *enemy, C_actor *entity, float value, float radius, uint job_uid);
+    ai_action *NewFollowInRail(C_human *human, C_human *entity, uint job_uid);
+    ai_action *NewPoliceAction(C_actor *act, uint mode, float value, uint way_mode, uint job_uid);
+    ai_action *NewSearch(C_actor *act, float range, uint way_mode, uint job_uid);
+    ai_action *NewKickDriver(C_human *human, float dist, float door_dist, uint way_mode, ai_path *path, uint job_uid);
+    ai_action *NewHostileCoverage(C_actor *act, uint interval, std::vector<C_actor *> *actors, uint job_uid);
+    ai_action *NewCarJump(uint flags, uint job_uid);
+    ai_action *NewCarStop(C_actor *act, C_car *car, uint way_mode, S_vector &pos, uint job_uid);
+    ai_action *NewCarAim(C_actor *act, C_car *car, uint way_mode, S_vector &pos, uint job_uid);
+    ai_action *NewPoliceCall(uint phone, uint time, uint way_mode, ai_path *path, uint job_uid);
+    ai_action *NewStrafeHim(C_human *human, uint flags, uint job_uid);
+    ai_action *NewStrafeBeware(ai_fire_area *area, uint flags, uint job_uid);
     void AddJob(ai_action *action);
     void NewJob(ai_action *action);
     void AddModifier(ai_action *action);
@@ -978,6 +1032,8 @@ public:
 // its owner last
 // ai_vis_logs's slots with none (the name is ours): the distance of an empty entry, which GetLog's 666 equals
 #define VISLOG_NONE 666
+#define VISLOG_ENTRIES 8                // the characters it watches at once
+#define VISLOG_BONES 6                  // the bones of VisBoneNames Tick looks at in turn
 
 // One of the characters the entity watches (the names are ours), 0x14 bytes
 struct ai_vis_entry
@@ -992,7 +1048,7 @@ struct ai_vis_entry
 class ai_vis_logs
 {
 public:
-    ai_vis_entry entries[8];            // 0x0
+    ai_vis_entry entries[VISLOG_ENTRIES];  // 0x0
     uint tick_time;                     // 0xa0, the game's time Tick looks at the actors again at (a second apart)
     uint corpse_time;                   // 0xa4, the same for the corpses it looks at (two seconds apart)
     // 0xa8, the index of the entry AddEntity added with its flag (the player's, as Tick passes it), which it keeps
@@ -1008,13 +1064,17 @@ public:
     void Tick();
 };
 
-// ai_character_log::relation, what the character is to the entity (the names are ours): Event takes it from the kinds
-// of both (C_entity::unknown_f4c, the player's 0) for a new log, a hit makes a friend an enemy (or the third, when it
-// angers the entity less) and the other two enemies
+// ai_character_log::relation, what the character is to the entity (the names are ours): Event takes it from the
+// factions of both (C_entity::faction, the player's 0) for a new log, a hit makes a friend an enemy (or the third, when
+// it angers the entity less) and the other two enemies
 #define LOGREL_FRIEND 0                 // C_entity::Hit leaves out its hits
 #define LOGREL_ENEMY 1                  // cbHitInfo tells the entity's hits of it (ENTITY_EVENT_HIT_ENEMY)
-#define LOGREL_UNKNOWN_2 2
-#define LOGREL_UNKNOWN_3 3
+// the police's relation to everyone, the friends' to factions 5 and 6, a friend who angers a little (EventHit 1.125);
+// exposure 0.5/0.75/1 (EXPOSURE_TABLE); turns enemy when it hits; CanSafeShoot spares it (the name is a guess)
+#define LOGREL_SUSPECT 2
+// Event's default for unknown factions, ai_vis_logs::Tick's for one it sees; exposure 0/0.25/0.5 (dangerous only
+// aiming or shooting); turns enemy when it hits (the name is a guess)
+#define LOGREL_NEUTRAL 3
 
 // What ENTITY_EVENT_ATTACKED and ENTITY_EVENT_HIT_ENEMY pass (PS2 ai_event_hit): the PC's senders pass a float (the
 // name is ours)
@@ -1033,7 +1093,7 @@ struct ai_character_log
     // ai_vis_logs::Tick and GetMaxDeathCharacter take and the other GetMax*'s leave out
     uint encounters;
     // 0x8, LOGREL_*, which StateSwitcher switches on: BewareCrossFire takes LOGREL_ENEMY for the player's,
-    // ai_vis_logs::Tick LOGREL_UNKNOWN_3 for one it sees
+    // ai_vis_logs::Tick LOGREL_NEUTRAL for one it sees
     uint relation;
     float damage_dealt;                 // 0xc, the entity's hits of the character in the encounter (EventEnemyHit)
     float damage_taken;                 // 0x10, the character's hits of the entity in the encounter (EventHit)
@@ -1082,7 +1142,7 @@ struct ai_character_log
 class ai_logs
 {
 public:
-    uchar unknown_0[0x20];              // 0x0, which Init clears and the saved game keeps
+    uchar unknown_0[0x20];              // 0x0, which Init clears and the saved game keeps; nothing reads them
     std::vector<ai_character_log> logs; // 0x20
     C_entity *owner;                    // 0x30, Init's
 
@@ -1121,15 +1181,15 @@ public:
 class ai_character
 {
 public:
-    int unknown_0;                      // 0x0
-    float unknown_4;                    // 0x4, GetInteligence's
-    float unknown_8;                    // 0x8, GetMoralka's
-    int unknown_c;                      // 0xc
-    float unknown_10;                   // 0x10, GetAgresivita's
-    float unknown_14;                   // 0x14, GetZrak's
-    float unknown_18;                   // 0x18, GetSluch's
-    int unknown_1c;                     // 0x1c
-    int unknown_20;                     // 0x20
+    int unknown_0;                      // 0x0, Init's 0, saved and loaded, read by nothing
+    float intelligence_bonus;           // 0x4, GetInteligence's
+    float morale_bonus;                 // 0x8, GetMoralka's
+    int unknown_c;                      // 0xc, as unknown_0
+    float aggresivity_bonus;            // 0x10, GetAgresivita's
+    float sight_bonus;                  // 0x14, GetZrak's
+    float hearing_bonus;                // 0x18, GetSluch's
+    int unknown_1c;                     // 0x1c, as unknown_0
+    int unknown_20;                     // 0x20, as unknown_0
     C_human *owner;                     // 0x24
 
     // PS2 names: Czech for morale, intelligence, aggressiveness, sight and hearing
@@ -1145,8 +1205,8 @@ public:
 #define FIGHTMODE_NORMAL 0              // NewNormalFight's (PS2's Tick also takes it for an entity without a weapon)
 #define FIGHTMODE_CROUCH 1              // NewCrouchFight's
 #define FIGHTMODE_CORNER 2              // NewCornerFight's, from the cover ai_wayfind::FindCORNERNEAR finds
-#define FIGHTMODE_UNKNOWN_3 3
-#define FIGHTMODE_UNKNOWN_4 4
+#define FIGHTMODE_UNKNOWN_3 3           // Tick gives it priority 0 and Select starts nothing: never chosen
+#define FIGHTMODE_UNKNOWN_4 4           // as FIGHTMODE_UNKNOWN_3
 #define FIGHTMODE_NONE 5                // nothing chosen: Select clears the jobs
 #define FIGHTMODES 6
 
@@ -1199,7 +1259,8 @@ public:
 #define TALKF_ACTIVE 0x1                // Tick says its line when the time comes
 #define TALKF_ONCE 0x2                  // then clears TALKF_ACTIVE
 #define TALKF_SAID 0x8                  // Say asked for it this frame, which NewFrame clears
-#define TALKF_UNKNOWN_20 0x20           // Tick sets it with 0x2, Say clears both
+#define TALKF_AUTO_ONCE 0x20            // Tick sets it with TALKF_ONCE on a repeating slot Say didn't ask for this
+                                        // frame (one last line), Say clears both (the name is a guess)
 
 // Say's flags (the names are ours)
 #define SAYF_ONCE 0x2                   // the slot's TALKF_ONCE
@@ -1229,13 +1290,13 @@ struct ai_talk_slot
     uint probability;                   // 0x1c, in per cent, that the line is said
     int priority;                       // 0x20, the voice's: a higher one takes a slot another line holds
 };
-
+#define AITALK_SLOTS 4
 // What the entity says (PS2 ai_talkman), C_entity's 0x10cc, 0x98 bytes
 class ai_talkman
 {
 public:
     bool enabled;                       // 0x0, Init's: false and Tick says nothing (the name is ours)
-    ai_talk_slot slots[4];              // 0x4
+    ai_talk_slot slots[AITALK_SLOTS];   // 0x4
     C_human *owner;                     // 0x94, Init's
 
     // PS2 names
@@ -1255,8 +1316,8 @@ public:
     float coverage[8];                  // 0xc, how well each direction (Dir8TableN's) is watched
     float preffer[8];                   // 0x2c, Preffer's, which Tick adds to coverage
     uint next_time;                     // 0x4c, the game's time Tick looks again at
-    uint blocked;                       // 0x50, TestSpace8RExt's bits: the directions that are blocked
-    float unknown_54;                   // 0x54, what TestSpace8RExt gave besides
+    uint space;                       // 0x50, TestSpace8RExt's bits: the directions that are space
+    float threshold;                   // 0x54, what TestSpace8RExt gave besides
     uint dir;                           // 0x58, the direction Tick was given last (666 from Compute)
 
     // PS2 names
@@ -1267,17 +1328,22 @@ public:
 };
 
 // AIACTION_HOSTILECOVERAGE's parameters, 0x84 bytes: watches the directions around the entity against the
-// hostile actors (states: 0 turns to the best direction, 1 and 2 aim a pose at it, 3 looks at it, 4 waits)
+// hostile actors (the states' names are ours)
+#define HOSTILECOVERAGE_STATE_NEW 0     // a new direction: turns to it
+#define HOSTILECOVERAGE_STATE_POSE 1    // aims a pose at it
+#define HOSTILECOVERAGE_STATE_POSE_TURNED 2 // the same, after the turn
+#define HOSTILECOVERAGE_STATE_LOOK 3    // looks at it
+#define HOSTILECOVERAGE_STATE_WATCH 4   // waits for the next direction
 struct ai_hostilecoverage_params
 {
     ai_space_coverage coverage;         // 0x0
-    S_vector unknown_5c;                // 0x5c, the direction GetLook gave (the name is ours)
-    uint unknown_68;                    // 0x68, the game's time the next look is chosen at
-    uint unknown_6c;                    // 0x6c, the time between two choices (and its random part's size)
-    uint unknown_70;                    // 0x70, the direction GetLook gave last
+    S_vector look_dir;                  // 0x5c, the direction GetLook gave (the name is ours)
+    uint next_time;                     // 0x68, the game's time the next look is chosen at
+    uint interval;                      // 0x6c, the time between two choices (and its random part's size)
+    uint look;                          // 0x70, the direction GetLook gave last
     int state;                          // 0x74
-    float unknown_78;                   // 0x78, the dot product of the entity's direction and unknown_5c
-    C_actor *unknown_7c;                // 0x7c, NewHostileCoverage's actor
+    float look_dot;                     // 0x78, the dot product of the entity's direction and look_dir
+    C_actor *entity;                    // 0x7c, NewHostileCoverage's actor
     std::vector<C_actor *> *actors;     // 0x80, the hostile actors (NewHostileCoverage's vector)
 };
 
@@ -1286,7 +1352,7 @@ struct ai_ghost_actor
 {
     S_vector pos;                       // 0x0, where the actor was when it was added
     uint time;                          // 0xc, the game's time it stays until (Add's)
-    float radius;                       // 0x10, the square of the distance it stays within (Add's; the names are ours)
+    float radius_sq;                       // 0x10, the square of the distance it stays within (Add's; the names are ours)
     C_actor *act;                       // 0x14
     tDynamicCollObject *coll;           // 0x18
 };
@@ -1297,7 +1363,7 @@ class ai_ghost
 {
 public:
     std::vector<ai_ghost_actor> actors; // 0x0 (the names are ours)
-    bool unknown_10;                    // 0x10
+    bool changed;                    // 0x10
 
     // PS2 names
     void Add(C_actor *act, tDynamicCollObject *obj, uint time, float radius);
@@ -1316,48 +1382,61 @@ struct ai_substate_lock
 };
 
 
-// C_entity::ai_flags's bits (the names are ours): HUMAN_RETURNFROMPANIC sets the first with a zero parameter and clears
-// it with a nonzero one (PS2's ForceScript tests it); PS2's StateSwitcher does nothing while the second
-// is set, which GROUP_DISBAND sets for the members without a car and clears when they go free
-// C_entity::action_flags' bits (the names are guesses, after actionsTick): the job ran this tick; set and cleared
-// around actionTick; the caller forces the jobs even where the human isn't ready (and a tick later it is
-// remembered in the fourth bit, which clears both)
-#define ACTIONSF_RAN 0x1
-#define ACTIONSF_UNKNOWN_2 0x2
+// C_entity::action_flags' bits (the names are guesses, after actionsTick): set before each actionTick and cleared by
+// the cases that move the entity, actionsTick calls Do_Breath at the end only while it is still set; the caller forces
+// the jobs even where the human isn't ready (and a tick later it is remembered in the fourth bit, which clears both)
+#define ACTIONSF_BREATHE 0x1
+#define ACTIONSF_UNKNOWN_2 0x2          // actionsTick clears it every tick; nothing sets it
 #define ACTIONSF_FORCED 0x4
 #define ACTIONSF_FORCED_BEFORE 0x8
 
+// C_entity::ai_flags's bits (the names are ours): HUMAN_RETURNFROMPANIC sets the first with a zero parameter and clears
+// it with a nonzero one (PS2's ForceScript tests it); PS2's StateSwitcher does nothing while the second
+// is set, which GROUP_DISBAND sets for the members without a car and clears when they go free
 #define ENTITYF_NORETURNFROMPANIC 0x1
 #define ENTITYF_NOSTATESWITCH 0x2
 // C_entity::ai_state_flags's (the name is a guess): Death and ENTITY_EVENT_DISMISS set it (PS2's too, and PS2's police
 // action TakZnovuDoToho, "so, into it again", clears it for its members); a living entity of the police's faces whose
 // human_type is 4 goes once it has it (C_shvestky::TickDoRiciActors)
 #define AISTATEF_DISMISSED 0x8
-// Set by ENTITY_EVENT_UNKNOWN_1B (nothing reads it in this file; the name is ours, by value)
-#define AISTATEF_UNKNOWN_20 0x20
+// Set by ENTITY_EVENT_IN_FIRE_LINE (nothing reads it in this file; the name is ours, by value)
+#define AISTATEF_IN_FIRE_LINE 0x20
 // BewareCrossFire's (the names are ours, by value): the first is set while a shooter threatens the entity and the
 // second is cleared with it, the second tells it was shot at lately (the name is a guess)
-#define AISTATEF_UNKNOWN_10 0x10
+#define AISTATEF_IN_FIRE_AREA 0x10
 
 // The version of the saved game's data C_entity::SaveGameSave writes after C_human's and C_program's, the only one
 // SaveGameLoad takes (the name is ours)
 #define ENTITY_SAVEGAME_VERSION 1
 
-// What C_entity::ai_state adds to the state (the names are ours, by value): GetAIState and GETENEMYAISTATE take them
-// off, PS2's hasLockedState compares the state with 666
-#define ENTITY_STATE_10000 10000
-#define ENTITY_STATE_666 666
+// What C_entity::ai_state adds to the state (the names are ours): GetAIState and GETENEMYAISTATE take them off. The
+// stopped one VseckyUbozakyStopni adds and VseckyUbozakyRozejdi takes off (AI only breathes; PS2's NeserADejchej adds
+// it too), the blocked one SedniNaPrdelASledujKino adds and VzbudSeUzSouTitulky takes off (AI returns at or above it)
+#define ENTITY_STATE_STOPPED 10000
+#define ENTITY_STATE_BLOCKED 666
+// locked_state's value for no locked state (the name is ours; PS2's hasLockedState compares it with 666)
+#define ENTITY_STATE_NONE 666
 
 // C_entity::ai_state's values (the names are ours, after the scripts' words of ENTITY_SETSTATE and ENTITY_LOCKSTATE, or
 // by value): 0 is the script's (ForceScript sets it, ForceAI leaves it), the others ForceAI's: StateSwitcher's 2 for
 // the entity that sees a character die, 3 the fight, 4 the fear (ForceScript tests it against the flag
 // HUMAN_RETURNFROMPANIC sets), 6 a police officer's (Event's police events test it, PS2's the same)
 #define ENTITY_STATE_SCRIPT 0
-#define ENTITY_STATE_1 1
+#define ENTITY_STATE_1 1                // only ForceAI compares it; nothing sets the state 1
 #define ENTITY_STATE_HOSTILE 2
 #define ENTITY_STATE_FIGHT 3
 #define ENTITY_STATE_PANIC 4
 #define ENTITY_STATE_POLICE 6
+
+// C_entity::faction's values, what GameInit takes from human_type (the names are guesses; 3 and 5 are by value; the
+// player's own is 0 in the logs' relations too)
+#define ENTITY_FACTION_FRIEND 0             // HUMAN_TYPE_FRIEND's
+#define ENTITY_FACTION_DEFAULT 1            // every other human_type
+#define ENTITY_FACTION_POLICE 2             // HUMAN_TYPE_POLICE's
+#define ENTITY_FACTION_3 3                  // human_type 8 (the missions' data only): friend with the police and itself
+#define ENTITY_FACTION_MAFIOSO 4            // HUMAN_TYPE_MAFIA's
+#define ENTITY_FACTION_5 5                  // human_type 0x20 (the missions' data only): friend with itself
+#define ENTITY_FACTION_ARMED_DRIVER 6       // HUMAN_TYPE_CIVILIAN_ARMED's, the armed driver thrown out of a car
 
 // C_entity::Event's events (the names are ours, from what the PC's and PS2's Event do with them, and from their
 // senders); Event does nothing with 1 to 6, 0xa, 0x14, 0x16, 0x19 and 0x1a.
@@ -1381,7 +1460,7 @@ struct ai_substate_lock
 #define ENTITY_EVENT_STEP_AWAY 0x8
 // The entity strafes (NewStrafe's 1 s, 0.5 as the job's parameter), what C_human's hits would send
 #define ENTITY_EVENT_STRAFE 0x9
-#define ENTITY_EVENT_UNKNOWN_A 0xa
+#define ENTITY_EVENT_INIT 0xa           // GameInit sends it to the entity itself; Event does nothing with it
 // The data is an ai_blob, which the senses take as a smell contact (PS2's NewSmellCon) and the entity deletes: the
 // fights' Tick sends it with the target of the entity's fighting party (PS2's ai_group::GetSniff and the entity's
 // Process too)
@@ -1394,8 +1473,8 @@ struct ai_substate_lock
 #define ENTITY_EVENT_POLICE_LEAVE 0xc
 #define ENTITY_EVENT_POLICE_KILL 0xd
 #define ENTITY_EVENT_POLICE_ARREST 0xe
-#define ENTITY_EVENT_POLICE_STATE_5 0xf
-#define ENTITY_EVENT_POLICE_STATE_4 0x10
+#define ENTITY_EVENT_POLICE_GET_OUT 0xf
+#define ENTITY_EVENT_POLICE_TO_CAR 0x10
 #define ENTITY_EVENT_POLICE_NOCAR 0x11
 #define ENTITY_EVENT_POLICE_CALL 0x12
 // Sets AISTATEF_DISMISSED: C_shvestky::Tick sends it to the entities of a road block that ends
@@ -1408,8 +1487,8 @@ struct ai_substate_lock
 #define ENTITY_EVENT_SEE_CORPSE 0x16
 #define ENTITY_EVENT_POLICE_PATROL 0x17
 #define ENTITY_EVENT_POLICE_RELEASE 0x18
-// AISTATEF_UNKNOWN_20 is set
-#define ENTITY_EVENT_UNKNOWN_1B 0x1b
+// AISTATEF_IN_FIRE_LINE is set
+#define ENTITY_EVENT_IN_FIRE_LINE 0x1b
 
 // The parameters of the entity's script commands, which C_entity::DecodeParams allocates as S_instruction::params for
 // C_entity::Process (the names are ours). A command whose parameters are all integers has an int[] of them.
@@ -1421,34 +1500,16 @@ struct S_entity_move_params
     bool run;                           // 0x8, RUN
 };
 
-// ENTITY_ACTION_FOLLOW's: the actor to follow, the flags, the number after TARGET and the distance (the names are
-// guesses)
-struct S_entity_follow_params
-{
-    int actor;                          // 0x0
-    uint flags;                         // 0x4, FOLLOWF_*
-    int target;                         // 0x8
-    float distance;                     // 0xc
-};
-
 // ENTITY_ACTION_RUNAWAY's and ENTITY_MOVE_TO_FRAME's flags (the names are ours)
 #define RUNAWAYF_RETURN 0x8
 #define MOVETOFRAMEF_RUN 0x1
 
-// An integer, flags and a float: ENTITY_ACTION_RUNAWAY's and ENTITY_MOVE_TO_FRAME's
+// An integer, flags and a float: ENTITY_ACTION_RUNAWAY's
 struct S_entity_flags_params
 {
     int value;                          // 0x0
     uint flags;                         // 0x4
     float distance;                     // 0x8
-};
-
-// ENTITY_ACTION_RUNCLOSERTO's
-struct S_entity_runcloserto_params
-{
-    int actor;                          // 0x0
-    float unknown_4;                    // 0x4
-    float unknown_8;                    // 0x8
 };
 
 // ENTITY_ACTION_STRAFE's flags (the names are ours, after the scripts' words)
@@ -1507,16 +1568,6 @@ struct S_entity_car_moveto_params
     uint flags;                         // 0x10, CARMOVETOF_*
 };
 
-// ENTITY_WATCH's
-struct S_entity_watch_params
-{
-    int unknown_0;                      // 0x0
-    int unknown_4;                      // 0x4
-    int unknown_8;                      // 0x8
-    float unknown_c;                    // 0xc
-    float unknown_10;                   // 0x10
-};
-
 // ENTITY_SETSTATE's and ENTITY_LOCKSTATE's states and substates (the names are ours, after the scripts' words: PANIC_FREEZE,
 // HOSTILE_SEARCH, FIGHT_GUARD, ...; SLEEP's state has no word)
 #define ENTITY_SUB_SLEEP 2              // of ENTITY_STATE_SCRIPT
@@ -1528,6 +1579,20 @@ struct S_entity_watch_params
 #define ENTITY_SUB_FIGHT_GUARD_NOHOSTILE 5
 #define ENTITY_SUB_FIGHT_GUARD 6
 #define ENTITY_SUB_FIGHT_GUARD_STAND 7
+#define ENTITY_SUB_FIGHT_PARTY 8          // the party's car decides (the name is a guess)
+#define ENTITY_SUB_SCRIPT 0             // of ENTITY_STATE_SCRIPT: the script runs (ScriptSwitch's first)
+
+// ENTITY_STATE_POLICE's substates (the names are guesses, after what AI does in each)
+#define ENTITY_SUB_POLICE_IDLE 0        // breathes
+#define ENTITY_SUB_POLICE_BARRICADE 1        // runs its jobs
+#define ENTITY_SUB_POLICE_FIGHT 2       // fights the action's suspect on foot
+#define ENTITY_SUB_POLICE_FIRE 3        // fires at him
+#define ENTITY_SUB_POLICE_TO_CAR 4      // goes to the action's car
+#define ENTITY_SUB_POLICE_GET_OUT 5     // out of the car, on to the substate the action's state asks for
+#define ENTITY_SUB_POLICE_IN_CAR 6      // waits in the car
+#define ENTITY_SUB_POLICE_ACTION 7       // SpawnPolice's: runs its jobs until none is left
+#define ENTITY_SUB_POLICE_RIDE 8        // rides along with the action's car
+#define ENTITY_SUB_POLICE_CALL 9        // sends the kill or arrest event, or leaves, by what it last saw
 
 // ENTITY_LOCKSTATE's lock, S_entity_state_params::lock (the names are ours, after the script's NOW and UNLOCK;
 // ENTITY_SETSTATE's is always unlocked)
@@ -1585,14 +1650,14 @@ struct S_entity_compareowner_params     // COMPAREOWNERWITH
 struct S_entity_move_to_car_params      // ENTITY_MOVE_TO_CAR
 {
     int reg;                            // 0x0
-    uint unknown_4;                     // 0x4
-    int unknown_8;                      // 0x8
+    uint seat;                     // 0x4
+    int run;                      // 0x8
 };
 
 struct S_entity_action_move_params      // ENTITY_ACTION_MOVE
 {
     ushort node;                        // 0x0, the web node's id
-    uint unknown_4;                     // 0x4
+    uint mode;                     // 0x4
 };
 
 struct S_entity_action_follow_params    // ENTITY_ACTION_FOLLOW
@@ -1600,7 +1665,7 @@ struct S_entity_action_follow_params    // ENTITY_ACTION_FOLLOW
     int reg;                            // 0x0
     uint flags;                         // 0x4
     int frame_reg;                      // 0x8
-    float unknown_c;                    // 0xc
+    float dist;                    // 0xc
 };
 
 // The parameters of the entity's script commands (C_entity::DecodeParams's), named by the command after PS2 where
@@ -1618,33 +1683,9 @@ struct S_move_to_frame_params
     uint flags;                         // 0x4, 1 with the word ahead of the float
     float value;                        // 0x8
 };
-struct S_box_goto_params
-{
-    int id;                             // 0x0, the box's destination's id
-    float value;                        // 0x4, 2 at first
-};
-struct S_strafe_params
-{
-    uint flags;                         // 0x0
-    float value;                        // 0x4
-};
 struct S_jump_params
 {
     uint flags;                         // 0x0
-};
-struct S_setstate_params
-{
-    uint state;                         // 0x0
-    uint unknown;                       // 0x4
-    uint unknown2;                      // 0x8, not read by Process
-    float value;                        // 0xc
-};
-struct S_lockstate_params
-{
-    uint state;                         // 0x0
-    uint substate;                      // 0x4
-    int mode;                           // 0x8, 0 lock, 1 clear the jobs and lock, 2 unlock
-    float value;                        // 0xc
 };
 struct S_group_add_params
 {
@@ -1656,11 +1697,6 @@ struct S_group_del_params
 {
     uint group_reg;                     // 0x0
     uint actor_reg;                     // 0x4
-};
-struct S_naserse_params
-{
-    uint reg;                           // 0x0
-    float value;                        // 0x4
 };
 struct S_group_addcar_params
 {
@@ -1694,9 +1730,9 @@ public:
     void Reset();
     // PS2 name, which C_mission::FrmActBuff_GetActor calls for a kept entity before it activates it
     void ResetState();
-    // Crouches no more, straightens the pose and clears the blob log (PC only, no PS2 name):
-    // VzbudSeUzSouTitulky calls it
-    void unknown_507d10();
+    // Crouches no more, straightens the pose and clears the blob log (PC only, no PS2 function: the name is a guess):
+    // VzbudSeUzSouTitulky calls it once the entity is no longer blocked
+    void ResetAfterBlock();
     virtual void GameDone();
     virtual bool SaveData(C_chunk *chunk);
     virtual bool LoadData(C_chunk *chunk);
@@ -1708,7 +1744,7 @@ public:
     void cbHitInfo(int type, float f, C_actor *act);
     virtual void AI(uint time);
     // One job's tick (PS2 name; PS2 splits it into actionTick and actionTick_2): a switch on its type
-    uint actionTick(ai_action *action, uint time, uint unknown, uint *flags);
+    uint actionTick(ai_action *action, uint time, uint kind, uint *flags);
     void actionsTick(uint time);
     virtual void Update(uint time);
     virtual void Death();
@@ -1724,11 +1760,13 @@ public:
     S_vector GetHeadDir();
     S_vector GetHeadPos();
     void ScriptSwitch();
-    void ForceAI(uint state, uint unknown, uint flags, float unknown2);
+    // Forces the state with its substate, AISTATEF_* flags and the task param (ai_state_param, the fights' tasks)
+    void ForceAI(uint state, uint substate, uint flags, float param);
     bool isFakeScript();
-    // Gives the entity its script back (PS2 name; PS2's takes two bools, the PC's one), which
-    // ENEMY_FORCESCRIPT asks with false
-    bool ForceScript(bool unknown);
+    // Gives the entity its script back (PS2 name; PS2's takes two bools, the PC's one): keep_running true leaves an
+    // entity already in its script as it is (StateSwitcher's calls), false forces it back and turns ESCRIPTF_NONEXT
+    // into ESCRIPTF_NEXT (ENEMY_FORCESCRIPT's); the name is a guess
+    bool ForceScript(bool keep_running);
     virtual void CallBack(E_cb_action action);
     void Event(C_actor *act, uint id, void *data);
     void WeaponChoose();
@@ -1742,27 +1780,29 @@ public:
     // What the entity's AI takes of the weapon in its hand (PS2 name), which
     // C_human::ChangeWeaponModel calls
     void WeaponGetInfo();
-    void Do_Shoot_Timed(bool unknown, S_vector *pos, C_actor *act);
-    void WeaponTimingSetup(uint unknown);
+    void Do_Shoot_Timed(bool shoot, S_vector *dir, C_actor *act);
+    void WeaponTimingSetup(uint id);
     // Forgets an actor (PS2 name), which C_game::InvalidateActor calls
     void InvalidateActor(C_actor *act);
     // Forgets what the entity's AI keeps of its model (PS2 name), which C_human::_intern_ChangeModel
     // calls
     void InvalidateSelf();
-    bool CanSafeShoot(C_actor *act, bool unknown, bool unknown2);
-    ai_blob *TraceHuman(C_human *human, ai_blob *unknown);
+    bool CanSafeShoot(C_actor *act, bool ignore_rel3, bool ignore_rel2);
+    ai_blob *TraceHuman(C_human *human, ai_blob *unused);
     // Gives the game its action button object (PS2 name)
     void AddUsingObject();
     void StateSwitcher();
-    void SpawnPolice(C_human *human, uint unknown, uint unknown2, float unknown3, uint unknown4);
+    // The police action's officer takes its place (ForceAI(ENTITY_STATE_POLICE, substate), the barricade's radius, the
+    // action's mode (POLICEACTION_MODE_*) and number: police_action_id)
+    void SpawnPolice(C_human *human, uint substate, uint action_mode, float radius, uint action_id);
     // PS2 names: the fights' Tick locks a substate with its member's state and passes the target's
     // ai_blob through the event ENTITY_EVENT_SNIFF, which the entity deletes
-    void LockSubstate(uint unknown, uint unknown2, float unknown3, uint unknown4, bool unknown5);
+    void LockSubstate(uint state, uint substate, float time, uint param, bool lock_state);
     // Lets the substate go that LockSubstate locked (PS2 name; the number is the one the fights'
     // states give)
-    void UnlockSubstate(uint unknown);
+    void UnlockSubstate(uint state);
     bool hasLockedState();
-    bool hasLockedSubstate(uint unknown, uint *unknown2, float *unknown3);
+    bool hasLockedSubstate(uint state, uint *substate, float *time);
     // Where the entity stands for the actor (PS2 name): ai_group::GetSniff asks each member for it
     bool GetGroupPosition(C_actor *act, S_vector *pos);
     // Copy count elements of size bytes between the record and memory, and move the record's pointer past them (PS2
@@ -1801,7 +1841,7 @@ public:
     void GetPlayerFireMetrics(C_player *player, ai_fire_area *area);
     C_actor *GetTarget();
     void BewareCrossFire(uint time);
-    bool isHearedShooting(uint unknown, uint unknown2);
+    bool isHearedShooting(uint now, uint window);
     // Whether one of the game's entities has one of five jobs aimed at this one, AIACTION_NORMALFIGHT
     // among them (PS2 name), which ai_follow_manager::Update asks
     bool IsInDanger();
@@ -1835,10 +1875,10 @@ public:
     uint GetAIState() const
     {
         uint state = ai_state;
-        if (state >= ENTITY_STATE_10000)
-            state -= ENTITY_STATE_10000;
-        while (state >= ENTITY_STATE_666)
-            state -= ENTITY_STATE_666;
+        if (state >= ENTITY_STATE_STOPPED)
+            state -= ENTITY_STATE_STOPPED;
+        while (state >= ENTITY_STATE_BLOCKED)
+            state -= ENTITY_STATE_BLOCKED;
         return state;
     }
     // After HUMAN_RETURNFROMPANIC (PS2 inlines it the same way)
@@ -1877,9 +1917,9 @@ public:
     }
     // The accessors whose copies follow GetProgram's (the names are ours)
     // FUNCTION: GAME 0x51b030
-    int GetUnknownF4C()
+    int GetFaction()
     {
-        return unknown_f4c;
+        return faction;
     }
     // FUNCTION: GAME 0x51b040
     ai_fight_modes *GetFightModes()
@@ -1894,7 +1934,9 @@ public:
     S_vector look_pos;                  // 0xee4, where ENTITY_LOOKTO and ENTITY_LOOK have the entity look
     // 0xef0, where a command's walk goes (ENTITY_USE_RAILWAY's: the outer entry, then the frame's position)
     S_vector walk_target;
-    S_vector unknown_efc;               // 0xefc
+    // 0xefc, ENTITY_EXIT_RAILWAY's: GetInnerEntry's dir out-parameter beside walk_target; saved, read by nothing (the
+    // name is a guess)
+    S_vector walk_dir;
     // 0xf08, ESCRIPTF_* (C_program::Process tests them at its this + 0x46c)
     uint script_flags;
     // 0xf0c, the state of the script's command, each command's own (the name is ours; PS2's Process uses its 0x10f4
@@ -1904,7 +1946,7 @@ public:
     // ENTITY_WAIT after it waits for and clears (ESCRIPTF_TALKING). SaveState saves it.
     int command_state;
     int script_walking;                 // 0xf10, 1 while a command's path walk runs (the name is a guess)
-    uint unknown_f14;                   // 0xf14
+    uint walk_retry_time;               // 0xf14, the game's time a command's walk looks for its way again
     // 0xf18, the rail vehicle ENTITY_USE_RAILWAY uses (SaveState saves its name)
     C_railway *used_railway;
     // 0xf1c, what ai_logs::ComputeAttitude scales the anger at a character by, 1 from the start, which AI ticks: the
@@ -1930,18 +1972,19 @@ public:
     // 0xf48 (PS2 0x1130), AISTATEF_*: ForceAI stores its third parameter there when it changes ai_state, and
     // ForceScript clears it with the state, PS2's and the PC's (the name is a guess)
     uint ai_state_flags;
-    // 0xf4c (PS2 0x1134), compared between a fighting party's commander and an entity joining or leaving it, and with
-    // 2 by ai_fight_followship::TakeCar
-    uint unknown_f4c;
+    // 0xf4c (PS2 0x1134), ENTITY_FACTION_*: the side GameInit puts the entity on by its human_type, which the logs'
+    // relations follow from (two factions) and which a fighting party's commander and an entity joining or leaving
+    // it and ai_fight_followship::TakeCar compare
+    uint faction;
     uint ai_flags;                      // 0xf50 (PS2 0x1138), ENTITYF_* (the name is ours)
-    uint unknown_f54;                   // 0xf54
-    float unknown_f58;                  // 0xf58
-    float unknown_f5c;                  // 0xf5c
-    int unknown_f60;                    // 0xf60
+    uint police_action_id;              // 0xf54, SpawnPolice's action number (ai_police_action::id), MamCisloDejAkci's
+    float ai_state_priority;            // 0xf58, ForceAI's 1.0, ForceScript's 0: ScriptSwitch weighs ai_priority by it
+    float ai_state_param;               // 0xf5c, ForceAI's last parameter (the fights' task, AI's switch on it)
+    int beware_time;                    // 0xf60, BewareCrossFire's: the game's time it looks again, 500 ms on (a guess)
     ai_fight_modes fight_modes;         // 0xf64 (PS2 0x114c)
     std::vector<ai_substate_lock> substate_locks;  // 0x10b4 (the name is ours)
-    // 0x10c4 and 0x10c8, the state LockSubstate locked (ENTITY_LOCKSTATE's), which hasLockedState compares with 666
-    // (ENTITY_STATE_666, none), and LockSubstate's parameter; ENTITY_BRAINWASH resets them to 666 and 0
+    // 0x10c4 and 0x10c8, the state LockSubstate locked (ENTITY_LOCKSTATE's), which hasLockedState compares with
+    // ENTITY_STATE_NONE, and LockSubstate's parameter; ENTITY_BRAINWASH resets them to that and 0
     uint locked_state;
     int locked_substate;
     ai_talkman talkman;                 // 0x10cc
@@ -1959,29 +2002,35 @@ public:
     S_vector head_dir;
     S_vector head_pos;
     I3D_frame *neck;                    // 0x11cc, the model's "neck" frame (GameInit's, InvalidateSelf's)
-    int unknown_11d0;                   // 0x11d0
     // What WeaponGetInfo takes of the weapon in the hand (the getters' values)
-    float unknown_11d4;                 // 0x11d4, WeaponGetMaxRange's
-    float unknown_11d8;                 // 0x11d8, WeaponGetBestRange's
-    float unknown_11dc;                 // 0x11dc, WeaponGetRozptyl's
-    float unknown_11e0;                 // 0x11e0, WeaponGetReady's
-    // 0x11e4: the low 28 bits a game time, the high four a flag nibble (WeaponChoose's)
+    float weapon_min_range;             // 0x11d0, the item's min_range (the name is a guess); saved, read by nothing
+    float weapon_max_range;             // 0x11d4, WeaponGetMaxRange's
+    float weapon_best_range;            // 0x11d8, WeaponGetBestRange's
+    float weapon_rozptyl;               // 0x11dc, WeaponGetRozptyl's
+    float weapon_ready;                 // 0x11e0, WeaponGetReady's
+    // 0x11e4: the low 28 bits a game time, the high four a flag nibble (WeaponChoose's; the names are guesses):
+    // GameInit, Reset and WeaponChoose(id) clear both at once; the time is when WeaponChoose last looked at the
+    // weapon, the flags are 0xf where Do_ChangeWeapon starts and 0 once the hand holds a firearm: the substate stays
+    // locked while they are set
     union {
-        uint unknown_11e4;
+        uint weapon_check;
         struct {
-            uint unknown_11e4_time : 28;
-            uint unknown_11e4_flags : 4;
+            uint weapon_check_time : 28;
+            uint weapon_changing : 4;
         };
     };
-    int unknown_11e8;                   // 0x11e8
-    bool unknown_11ec;                  // 0x11ec, WeaponIsArmed's
-    // WeaponTimingSetup's and Do_Shoot_Timed's
-    int unknown_11f0;                   // 0x11f0
-    int unknown_11f4;                   // 0x11f4
-    int unknown_11f8;                   // 0x11f8
-    int unknown_11fc;                   // 0x11fc
-    uint unknown_1200;                  // 0x1200
-    uint unknown_1204;                  // 0x1204
+    // 0x11e8, WeaponChoose's: 1 wants melee or hands, 2 wants a firearm (nothing sets 1 or 2 on the PC), 3 holds melee
+    // or hands, 4 a firearm, 6 wanted a firearm and has none (the name is a guess)
+    int weapon_state;
+    bool weapon_armed;                  // 0x11ec, WeaponIsArmed's
+    // WeaponTimingSetup's and Do_Shoot_Timed's: the burst and the pause with the random part of each, when the burst
+    // ends (the entity shoots until then) and the pause
+    int burst_duration;                 // 0x11f0
+    int pause_duration_range;           // 0x11f4
+    int pause_duration;                 // 0x11f8
+    int burst_duration_range;           // 0x11fc
+    uint burst_end_time;                // 0x1200
+    uint pause_end_time;                // 0x1204
     ai_fire_area fire_area;             // 0x1208 (PS2 0x13f0), what BewareCrossFire gives NewStrafeBeware
     // The entity's action button object, which the game's objects hold while it has one (PS2 0x1420; the name is ours)
     C_using_object::S_using_object using_object;  // 0x1230

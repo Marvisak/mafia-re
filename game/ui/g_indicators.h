@@ -106,8 +106,8 @@ struct G_FontChar
 // A HUD font, tables\font<n><suffix>.gmf (the names are ours), 0x101c bytes: the scales relative to the text's size
 struct G_Font
 {
-    uchar unknown_0[8];
-    float height;                       // 0x8, the characters' height
+    char magic[4]; uint unknown_4;      // 0x0, "GFnt" and a zero dword in the font files
+    float height;                      // 0x8, the characters' height
     float width;                        // 0xc, the scale of their widths, relative to the height
     float tex_height;                   // 0x10, their height in the texture
     float spacing;                      // 0x14, what each character overlaps the next
@@ -217,9 +217,9 @@ public:
     S_vector2 screen_size;              // 0x40b8
     S_vector2 screen_scale;             // 0x40c0, the HUD's screen relative to 800x600
     S_vector2 hud_size;                 // 0x40c8, the size of the HUD's screen: the middle one with Parhelia's three
-    uchar unknown_40d0[0xc];
+    uchar unknown_40d0[0xc];            // 0x40d0, never touched
     S_vector2 timer_pos;                // 0x40dc, the clock's dial
-    uchar unknown_40e4[8];
+    uchar unknown_40e4[8];              // 0x40e4, never touched
     // The clock's hands; TimerSetTime and TimerSetInterval set their values to -1, which no time has, so the hands are
     // computed again
     G_RafickaValue timer_hours;         // 0x40ec
@@ -236,7 +236,7 @@ public:
     G_RafickaValue tachometr_speed;     // 0x4174, in km/h
     G_RafickaValue tachometr_revs;      // 0x4198
     G_RafickaValue tachometr_fuel;      // 0x41bc
-    uchar unknown_41e0[4];
+    uchar unknown_41e0[4];              // 0x41e0, never touched
     float display_column;               // 0x41e4, the tachometer's small display's, as gear_column (the name is ours)
     float gear_column;                  // 0x41e8, TachometrSetGear's: the gear's column in the texture (PS2 0x41e4)
     S_vector2 hud_scale;                // 0x41ec, the same as screen_scale
@@ -259,15 +259,15 @@ public:
     char lives_text[0x10];              // 0x421c
     char ammo_text[0x10];               // 0x422c, "<ammo>/<spare>"
     float accuracy;                     // 0x423c, the crosshair's spread
-    uchar unknown_4240[4];
+    uchar unknown_4240[4];              // 0x4240, never touched
     // 0x4244, the alpha of the dials' texture's icon above the panel, none for 0 (the name is ours)
     uint panel_icon_alpha;
-    uchar unknown_4248[4];
+    uchar unknown_4248[4];              // 0x4248, never touched
     // The wingmen's (PS2 0x4244 and 0x4254)
     uint wingman_names[MAX_WINGMEN];    // 0x424c, 0 to 7
     uint wingman_lives[MAX_WINGMEN];    // 0x425c
     S_vector2 screen_center;            // 0x426c
-    uchar unknown_4274[4];
+    uchar unknown_4274[4];              // 0x4274, never touched
     // 0x4278, PS2's CompassSetDestination's (PS2 0x4270): the frame INDF_COMPASS's arrow, the radar and the map point to,
     // cleared by ResetValues
     I3D_frame *compass_destination;
@@ -365,7 +365,7 @@ public:
     void TimerGetInterval(uint *interval);
     // The clock's time, TimerSetTime's (PS2 name)
     void TimerGetTime(uint *hour, uint *minute, uint *second);
-    // A needle's corners for its value, on the dial at pos (PS2's name: "compute the needle")
+    // A needle's corners for its value, on the dial at pos (PS2's name)
     void _SpocitejRafiku2(G_RafickaDef *def, G_RafickaValue *value, S_vector2 &pos, TLVERTEX *verts);
     // The player's panel, quads added to verts from *count on, which they advance (PS2's names: "add the wingman's
     // background", "the ammo's background", "the wingman's health", "the ammo"): the background of the player (index 0)
@@ -558,11 +558,11 @@ extern G_IndicatorsClass mafiaIndicators;
 struct S_language
 {
     char magic[4];                      // "Lang"
-    char language[4];                   // 0x4, its two letters
+    uint language;                      // 0x4, its two letters
     char name[0x20];                    // 0x8, "English"
     char font_suffix[8];                // 0x28, of the fonts' files, "_lat"
-    uchar unknown_30[8];
-    ushort chars[0x100];                // 0x38, the fonts' character for each byte of a text
+    uint num_chars; uint unknown_34;    // 0x30, 0x100 and 0 in the language files (the name is a guess)
+    ushort chars[0x100];               // 0x38, the fonts' character for each byte of a text
 };
 
 extern S_language language_primary;

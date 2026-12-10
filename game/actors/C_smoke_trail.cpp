@@ -21,7 +21,7 @@ C_smoke_trail::~C_smoke_trail()
 {
 }
 
-// C_cartridge's code, which the linker folded it with
+// The base's result converted again, as C_cartridge's, which the linker folded it with
 // FUNCTION: GAME 0x430830 FOLDED
 bool C_smoke_trail::Init(I3D_frame *frm)
 {
@@ -37,8 +37,8 @@ void C_smoke_trail::AI(uint time)
     C_bottle::AI(time);
     if (speed <= MRG_ZERO && fall_speed <= MRG_ZERO || fall_speed > 50.0f)
     {
-        act_mission->game->InvalidateActor(this, false);
-        act_mission->game->RemoveTemporaryActor(this);
+        act_mission->GetGame()->InvalidateActor(this, false);
+        act_mission->GetGame()->RemoveTemporaryActor(this);
     }
 }
 
@@ -64,7 +64,7 @@ void C_smoke_trail::GameInit()
     axis = S_vector(0.0f, 1.0f, 0.0f);
     set_states = false;
     radius = .1f;
-    unknown_65 = true;
+    not_saved = true;
 }
 
 // The bottle's, then the frame turned off, unlinked and released

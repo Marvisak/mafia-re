@@ -18,24 +18,36 @@ class C_roads;
 #define SLEDF_BESIDE 0x4
 // AddCarEscape's: away from the target along the roads, braking where it is too far behind
 #define SLEDF_ESCAPE 0x10
-// AddCarMoveTo's: straight to the place (a path of two nodes), or along the roads
-#define SLEDF_MOVE_DIRECT 0x20
+// AddCarMoveTo's: backwards (the script's VZAD) straight to the place (a path of two nodes), or along the roads
+#define SLEDF_MOVE_BACKWARDS 0x20
 #define SLEDF_MOVE_ROADS 0x40
-#define SLEDF_UNKNOWN_100 0x100
-#define SLEDF_UNKNOWN_200 0x200
-#define SLEDF_UNKNOWN_400 0x400
-#define SLEDF_UNKNOWN_800 0x800
+// The scripts' CARHUNT_* words (jp_ai_entity.h), passed through as flags
+#define SLEDF_SLEDOVANI 0x100
+#define SLEDF_ROBERTEK 0x200
+#define SLEDF_BOKOVKA 0x400
+#define SLEDF_ZPET_NI_KROK 0x800
+// AddCarHunt keeps it from the flags, Tick drives it as BOKOVKA's side chase without the ram; nothing passes it
 #define SLEDF_UNKNOWN_1000 0x1000
-#define SLEDF_UNKNOWN_100000 0x100000
-#define SLEDF_UNKNOWN_200000 0x200000
-#define SLEDF_UNKNOWN_1000000 0x1000000
-#define SLEDF_UNKNOWN_2000000 0x2000000
+// Tick sets it on a SLEDF_MOVE_ROADS car stopped for 2 s: it then drives as an escape for 15 s (the name is a guess)
+#define SLEDF_PUSH_THROUGH 0x100000
+#define SLEDF_NATVRDO 0x200000
+#define SLEDF_LEFT_SIDE 0x1000000
+// Set where both of the target's sides are taken: Tick treats the car as ROBERTEK until it has hit the chased (the name
+// is a guess)
+#define SLEDF_ROBERTEK_ONCE 0x2000000
+// ROBERTEK's car picks one of the two at random to join the side chase; every test takes both
 #define SLEDF_UNKNOWN_4000000 0x4000000
 #define SLEDF_UNKNOWN_8000000 0x8000000
-#define SLEDF_UNKNOWN_20000000 0x20000000
-#define SLEDF_UNKNOWN_40000000 0x40000000
-#define SLEDF_UNKNOWN_80000000 0x80000000
+#define SLEDF_IN_FRONT 0x20000000
+#define SLEDF_AT_SIDE 0x40000000
+#define SLEDF_TO_SIDE 0x80000000
 // SLEDF_END
+
+// S_ELEMENT::vole_mode (the names are ours): AddCarHunt's after a target and to a place, AddCarEscape's, AddCarMoveTo's
+#define VOLE_TARGET 1
+#define VOLE_PLACE 2
+#define VOLE_ESCAPE 3
+#define VOLE_MOVE_TO 4
 
 // The cars that chase, flee or follow (PS2 C_sledovacka, C_sledovacka.cpp), the game's 0x2b18. PS2's is 0x20 bytes, its
 // offsets in the comments; the PC's is 0x24 bytes.
@@ -76,14 +88,14 @@ public:
         int vole_mode;
         // 0x28, a time in ms Tick counts by the mode: the target out of sight (after it along the roads or
         // straight, past the node limit2), the target's car standing (beside it), the car stopped or waiting
-        // (SLEDF_MOVE_ROADS, SLEDF_UNKNOWN_100000); DevaaateeeZasNeznaCas returns it in vole mode 1 with a
+        // (SLEDF_MOVE_ROADS, SLEDF_PUSH_THROUGH); DevaaateeeZasNeznaCas returns it in vole mode 1 with a
         // chased actor
         uint timer;
         // 0x2c, a time in ms Tick counts too: to the next line test of the target (200 or 500 ms), and the car
         // on its roof
         uint timer2;
-        uchar unknown_30[4];            // 0x30
-        // 0x34, the car in the way, which TickDriver drives around while the driver's DRIVER19C_BLOCKED is set
+        uchar unknown_30[4];            // 0x30, between timer2 and blocking_car, nothing reads it
+        // 0x34, the car in the way, which TickDriver drives around while the driver's DRIVER_STATE_BLOCKED is set
         // (it takes the driver's blocking_car over; the name is ours)
         C_car *blocking_car;
         // 0x38 and 0x3c, the mode's limits: after the target, the time in ms it may be out of sight
@@ -131,14 +143,14 @@ public:
     // a car without one; unsigned: ai_follow_manager::Update's switch compares it so). Update calls AddCarHunt,
     // AddCarMoveTo and ActionStatus for a group's car; nothing written calls AddCarEscape yet.
     bool AddCarHunt(C_car *car, C_actor *target, uint flags, uint time, const S_vector &pos, float factor);
-    bool AddCarEscape(C_car *car, C_actor *target, const S_vector &pos, bool unknown, float speed, float dist,
+    bool AddCarEscape(C_car *car, C_actor *target, const S_vector &pos, bool stop, float speed, float dist,
         float factor);
-    bool AddCarMoveTo(C_car *car, const S_vector &pos, bool direct, bool unknown, uint flags);
+    bool AddCarMoveTo(C_car *car, const S_vector &pos, bool backwards, bool stop, uint flags);
     uint ActionStatus(C_car *car);
     // False for a car without a chase
     bool SetActionStatus(C_car *car, E_STATUS status);
     // PS2 names, which the AI's files call: a car's vole_mode, 0 for a car without a chase, and its timer in vole
-    // mode 1 with a chased actor, without SLEDF_BESIDE (Czech, roughly "it doesn't know the time again")
+    // mode 1 with a chased actor, without SLEDF_BESIDE (Czech)
     int GetVoleMode(C_car *car);
     uint DevaaateeeZasNeznaCas(C_car *car);
     // The chases in a saved game (PS2 names), which C_game's SaveGame functions call: the save and the load false
@@ -151,10 +163,10 @@ public:
 // What Init's inlined push_back calls out of line: the bridges' _Ucopy and _Ufill, folded with other vectors' of 8-byte
 // elements (the original kept g_indicators.cpp's copies)
 // TEMPLATE: GAME 0x604dd0
-// ?_Ucopy@?$vector@US_vector2@@V?$allocator@US_vector2@@@std@@@std@@IAEPAUS_vector2@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_cache_model_one@@V?$allocator@US_cache_model_one@@@std@@@std@@IAEPAUS_cache_model_one@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604e00
-// ?_Ufill@?$vector@US_vector2@@V?$allocator@US_vector2@@@std@@@std@@IAEXPAUS_vector2@@IABU3@@Z
+// ?_Ufill@?$vector@US_cache_model_one@@V?$allocator@US_cache_model_one@@@std@@@std@@IAEXPAUS_cache_model_one@@IABU3@@Z
 
 // What Tick's second pass calls out of line, its inline budget spent: the elements' size and operator[]
 // TEMPLATE: GAME 0x4a9940
@@ -211,34 +223,34 @@ struct S_sledovacka_savegame
     uint flags;                         // 0xc
     int status;                         // 0x10
     int vole_mode;                      // 0x14
-    uint unknown_28;                    // 0x18
-    uint unknown_2c;                    // 0x1c
-    S_vector driver_124;                // 0x20
-    uchar driver_130[0x1c];             // 0x2c
-    uchar driver_14c[0x14];             // 0x48
+    uint timer;                    // 0x18
+    uint timer2;                    // 0x1c
+    S_vector driver_prev_pos;                // 0x20
+    uchar driver_lights_flash[0x1c];             // 0x2c, C_driver::lights_flash whole (S_DRIVER_FLASH_LIGHTS)
+    uchar driver_horn_flash[0x14];             // 0x48, C_driver::horn_flash whole (S_DRIVER_FLASH_HORN)
     uint next_node;                     // 0x5c
-    int driver_174;                     // 0x60
-    float driver_17c;                   // 0x64
-    int driver_180;                     // 0x68
-    int driver_184;                     // 0x6c
-    ushort driver_188;                  // 0x70
-    ushort driver_18a;                  // 0x72
-    ushort driver_18c;                  // 0x74
-    S_vector2 driver_190;               // 0x76, C_driver::unknown_190
-    uint driver_19c;                    // 0x7e
+    int driver_prev_node;                     // 0x60
+    float driver_speed_limit;                   // 0x64
+    int driver_180;                     // 0x68, C_driver::unknown_180's copy, which stays
+    int driver_end_lane;                     // 0x6c
+    ushort driver_end_conn;                  // 0x70
+    ushort driver_road_conn;                  // 0x72
+    ushort driver_road_crossing;                  // 0x74
+    S_vector2 driver_end_dir;               // 0x76, C_driver::end_dir
+    uint driver_state;                    // 0x7e
     int driver_blocking_car;            // 0x82
-    int driver_1a4;                     // 0x86
-    int driver_1bc;                     // 0x8a
-    float driver_218;                   // 0x8e
-    int driver_1c4;                     // 0x92
-    int driver_1d8;                     // 0x96
+    int driver_lane_blocker;                     // 0x86
+    int driver_tolerance_node;                     // 0x8a
+    float driver_end_speed;                   // 0x8e
+    int driver_car_axis;                     // 0x92
+    int driver_traffic_orders;                     // 0x96
     uint driver_flags;                  // 0x9a
-    float driver_1e0;                   // 0x9e
-    int driver_1fc;                     // 0xa2
-    int driver_200;                     // 0xa6
-    int driver_208;                     // 0xaa
+    float driver_steer;                   // 0x9e
+    int driver_ignored_target;                     // 0xa2
+    int driver_ignored_chased;                     // 0xa6
+    int driver_mode;                     // 0xaa
     ushort num_nodes;                   // 0xae
-    float unknown_38;                   // 0xb0
-    float unknown_3c;                   // 0xb4
+    float limit;                   // 0xb0
+    float limit2;                   // 0xb4
 };
 #pragma pack(pop)

@@ -52,15 +52,15 @@ void C_detector::DuplicateFrom(C_actor *act)
     human_types = ((C_detector *)act)->human_types;
 }
 
-// The script compiled for the actor; one without instructions sets the actor's unknown_65, as a plain actor's
+// The script compiled for the actor; one without instructions sets the actor's not_saved, as a plain actor's
 // FUNCTION: GAME 0x432a00
 void C_detector::GameInit()
 {
     C_actor::GameInit();
     actor = this;
     C_program::Init();
-    if (instructions.size() < 1)
-        C_actor::unknown_65 = true;
+    if (instructions.size() < 1) // not empty(): that changes the code
+        C_actor::not_saved = true;
     DebustizeFrame(frame);
     signal = false;
     wait_for_use = false;
@@ -75,28 +75,28 @@ void C_detector::GameInit()
 // FUNCTION: GAME 0x432a80
 void C_detector::GameDone()
 {
-    act_mission->game->using_object.DelObject(&using_object);
+    act_mission->GetGame()->GetUsingObject().DelObject(&using_object);
     C_actor::GameDone();
     C_program::Done();
     EraseColls();
 }
 
-// A byte of 1, which LoadData skips, the dword at 0xd8, then the script (PS2's the same)
+// A byte of 1, which LoadData skips (most likely a version), the dword at 0xd8, then the script (PS2's the same)
 // FUNCTION: GAME 0x432ac0
 bool C_detector::SaveData(C_chunk *chunk)
 {
-    uchar unknown = 1;
-    chunk->Write(&unknown, sizeof(unknown));
+    uchar version = 1;
+    chunk->Write(&version, sizeof(version));
     chunk->Write(&human_types, sizeof(human_types));
     return C_program::SaveSourceCode(chunk);
 }
 
-// A byte nothing reads, the dword at 0xd8, then the script, as PS2's
+// The version byte, which nothing checks, the dword at 0xd8, then the script, as PS2's
 // FUNCTION: GAME 0x432b20
 bool C_detector::LoadData(C_chunk *chunk)
 {
-    uchar unknown;
-    chunk->Read(&unknown, sizeof(unknown));
+    uchar version;
+    chunk->Read(&version, sizeof(version));
     chunk->Read(&human_types, sizeof(human_types));
     return LoadSourceCode(chunk);
 }
@@ -127,12 +127,12 @@ bool C_detector::SaveGameSave(void **buf)
     return true;
 }
 
-// The using object and the collisions taken away first; a signal on clears the actor's unknown_65, as SetSignal,
+// The using object and the collisions taken away first; a signal on clears the actor's not_saved, as SetSignal,
 // and the waits make their collisions and their using object again
 // FUNCTION: GAME 0x432ca0
 bool C_detector::SaveGameLoad(void **buf)
 {
-    act_mission->game->using_object.DelObject(&using_object);
+    act_mission->GetGame()->GetUsingObject().DelObject(&using_object);
     EraseColls();
     if (!C_actor::SaveGameLoad(buf))
         return false;
@@ -144,7 +144,7 @@ bool C_detector::SaveGameLoad(void **buf)
     human_types = s->human_types;
     signal = s->signal;
     if (signal)
-        C_actor::unknown_65 = false;
+        C_actor::not_saved = false;
     wait_for_use = s->wait_for_use;
     wait_for_hit = s->wait_for_hit;
     *buf = (uchar *)*buf + sizeof(S_detector_savegame);
@@ -184,7 +184,7 @@ void C_detector::Update(uint time)
             continue;
         I3D_bvolume bvol = frame->GetHRBoundVolume();
         S_vector half = bvol.bbox.max - bvol.bbox.min;
-        half *= 0.5f;
+        half *= .5f;
         float radius = half.Magnitude();
         radius *= frame->GetWorldScale().y;
         ((I3D_bsphere &)colls[i]->bsphere).pos = half + bvol.bbox.min;
@@ -222,7 +222,8 @@ bool C_detector::Hit(int type, const S_vector &v1, const S_vector &v2, const S_v
 
 // A collision for each of the frame's dummies whose property starts with DYNB, counted first, unless dynamic; with
 // none, one around the frame's hierarchy (a dummy's box in place of a dummy's bound volume), its sphere and its box
-// scaled by the frame's world scale, its matrices the frame's rotation at its world position
+// scaled by the frame's world scale, its matrices the frame's rotation at its world position. The new collision is
+// written through colls[num_colls] throughout: a local pointer changes the code.
 // FUNCTION: GAME 0x4330b0
 void C_detector::CreateColls(bool dynamic)
 {
@@ -247,13 +248,13 @@ void C_detector::CreateColls(bool dynamic)
     else
         bvol = frame->GetHRBoundVolume();
     S_vector half = bvol.bbox.max - bvol.bbox.min;
-    half *= 0.5f;
+    half *= .5f;
     float radius = half.Magnitude();
     radius *= frame->GetWorldScale().y;
     colls[num_colls] = new tDynamicCollObject;
     memset(colls[num_colls], 0, sizeof(tDynamicCollObject));
-    colls[num_colls]->type = DYNCOLL_UNKNOWN_40;
-    colls[num_colls]->flags = DYNCOLLF_UNKNOWN_4000 | DYNCOLLF_UPPER;
+    colls[num_colls]->type = DYNCOLL_OBB;
+    colls[num_colls]->flags = DYNCOLLF_TRIGGER | DYNCOLLF_UPPER;
     ((I3D_bsphere &)colls[num_colls]->bsphere).pos = half + bvol.bbox.min;
     ((I3D_bsphere &)colls[num_colls]->bsphere).pos *= frame->GetMatrix();
     ((I3D_bsphere &)colls[num_colls]->bsphere).radius = radius;
@@ -302,8 +303,8 @@ I3DENUMRET __stdcall C_detector::S_hlp::cbDummyCreate(I3D_frame *frm, uint user)
         radius *= frm->GetWorldScale().y;
         det->colls[det->num_colls] = new tDynamicCollObject;
         memset(det->colls[det->num_colls], 0, sizeof(tDynamicCollObject));
-        det->colls[det->num_colls]->type = DYNCOLL_UNKNOWN_40;
-        det->colls[det->num_colls]->flags = DYNCOLLF_UNKNOWN_4000;
+        det->colls[det->num_colls]->type = DYNCOLL_OBB;
+        det->colls[det->num_colls]->flags = DYNCOLLF_TRIGGER;
         ((I3D_bsphere &)det->colls[det->num_colls]->bsphere).pos = frm->GetWorldPos();
         ((I3D_bsphere &)det->colls[det->num_colls]->bsphere).radius = radius;
         bbox.min *= frm->GetWorldScale();
@@ -316,7 +317,7 @@ I3DENUMRET __stdcall C_detector::S_hlp::cbDummyCreate(I3D_frame *frm, uint user)
         det->coll_inv_matrices[det->num_colls] = m;
         det->coll_inv_matrices[det->num_colls].Invert();
         det->colls[det->num_colls]->inv_matrix = &det->coll_inv_matrices[det->num_colls];
-        det->colls[det->num_colls]->frame = det->frame;
+        det->colls[det->num_colls]->frame = det->GetFrame();
         det->colls[det->num_colls]->owner = det;
         gifCollision.DynInsert(det->colls[det->num_colls]);
         det->num_colls++;
@@ -354,7 +355,7 @@ void C_detector::EraseColls()
 void C_detector::CreateUO(int action, bool in_sector)
 {
     using_object.pos = frame->GetWorldPos();
-    using_object.radius_2 = 1.5f;
+    using_object.radius_sq = 1.5f;
     using_object.matrix = NULL;
     using_object.flags = 0;
     using_object.frame = NULL;
@@ -370,7 +371,7 @@ void C_detector::CreateUO(int action, bool in_sector)
     }
     else
         using_object.sector = NULL;
-    act_mission->game->using_object.AddObject(&using_object);
+    act_mission->GetGame()->GetUsingObject().AddObject(&using_object);
     wait_for_use = true;
     SetActState(ACTSTATE_INACTIVE);
 }
@@ -382,7 +383,7 @@ void C_detector::UseDetector()
         return;
     wait_for_use = false;
     SetActState(ACTSTATE_ACTIVE);
-    act_mission->game->using_object.DelObject(&using_object);
+    act_mission->GetGame()->GetUsingObject().DelObject(&using_object);
     if (cur_command < instructions.size() && instructions[cur_command].command == CMD_DETECTOR_WAITFORUSE)
         NextCommand(NULL);
 }
@@ -427,19 +428,20 @@ void C_detector::Process(uint time)
     case CMD_DETECTOR_INRANGE:
     {
         S_int_float_params *p = (S_int_float_params *)ins.params;
-        float range = p->value2 * p->value2;
+        float range_2 = p->value2 * p->value2;
         if (num_float_regs > p->value1 && p->value1 >= 0)
         {
             float_regs[p->value1] = 0.0f;
-            std::vector<C_actor *> &acts = act_mission->game->active_actors;
+            std::vector<C_actor *> &acts = act_mission->GetGame()->GetActiveActors();
             for (int i = acts.size(); i--;)
             {
                 C_actor *act = acts[i];
-                if ((act->type == ACTOR_ENTITY || act->type == ACTOR_PLAYER)
+                if ((act->GetType() == ACTOR_ENTITY || act->GetType() == ACTOR_PLAYER)
                     && ((C_human *)act)->human_type & human_types)
                 {
-                    S_vector d = frame->GetWorldPos() - act->frame->GetWorldPos();
-                    if (d.x * d.x + d.y * d.y + d.z * d.z <= range)
+                    S_vector d = frame->GetWorldPos() - act->GetFrame()->GetWorldPos();
+                    // written out: d.Square() changes the code
+                    if (d.x * d.x + d.y * d.y + d.z * d.z <= range_2)
                         float_regs[p->value1] += 1.0f;
                 }
             }
@@ -451,7 +453,7 @@ void C_detector::Process(uint time)
     case CMD_DETECTOR_WAITFORUSE:
     {
         int *p = (int *)ins.params;
-        act_mission->game->using_object.DelObject(&using_object);
+        act_mission->GetGame()->GetUsingObject().DelObject(&using_object);
         CreateUO(p[0], !p[1]);
         break;
     }

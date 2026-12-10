@@ -63,7 +63,7 @@ public:
     uint num_vehicles;                  // 0x70, the trams and the trains made, of each, 1 from the constructor
     uint ai_period;                     // 0x74, ms between AI's tries to send a vehicle, 5000 from the constructor
     float range;                        // 0x78, how far from the camera a vehicle starts, 130 from the constructor
-    int unknown_7c;                     // 0x7c, 1 from the constructor
+    int unknown_7c;                     // 0x7c, 1 from the constructor: not saved, not read (PS2's 0x8c the same)
     uint ai_timer;                      // 0x80, ms since AI's last try (the name is ours)
 };
 

@@ -6,6 +6,10 @@
 // adds its two parameters, the size 9, so its buffer is packed, where ours adds 9 to the length; a packed C_rep moves
 // LS3DF); the time shift's Add (0x545280) and the order of the inline copies after OpenBin.
 
+// The engine's headers first (behind windows.h whole): under /YX two more of their copies then come in the
+// original's order among the file's.
+#include <windows.h>
+#include "I3D/I3D.h"
 #include "mission/Mission.h"
 #include "mission/game.h"
 #include "mission/tshift.h"
@@ -56,8 +60,12 @@
 #include "I3D/I3D.h"
 #include "ISound/ISound.h"
 
-// Whether the mission has a cache.bin: Open clears it, sets it to 1 when it finds the file and to 2 after OpenBin, and
-// ShowProgress reads it (PS2 name, the same values in PS2's Open)
+// Which part of the loading bar ShowProgress fills (PS2 name, the same values in PS2's Open): Open clears it, sets it
+// when it finds a cache.bin, which the bar's last four fifths wait for, and again after OpenBin (the names are ours)
+#define PROGRESS_WHOLE 0
+#define PROGRESS_FIRST_FIFTH 1
+#define PROGRESS_LAST_FOUR_FIFTHS 2
+
 // GLOBAL: GAME 0x646db0
 int _can_show_progress_;
 
@@ -366,7 +374,7 @@ bool C_mission::DelActor(C_actor *actor)
                     break;
                 }
             }
-            I3D_frame *frm = actor->frame;
+            I3D_frame *frm = actor->GetFrame();
             if (frm)
             {
                 C_actor **p = GetFrameActor(frm);
@@ -390,7 +398,7 @@ void C_mission::DelActors()
 {
     for (int i = actors.size(); i--;)
     {
-        I3D_frame *frm = actors[i]->frame;
+        I3D_frame *frm = actors[i]->GetFrame();
         if (frm)
         {
             C_actor **p = GetFrameActor(frm);
@@ -416,7 +424,7 @@ void C_mission::DelNotMeActors()
         {
             if (actors[j] == not_me_actors[i])
             {
-                I3D_frame *frm = actors[j]->frame;
+                I3D_frame *frm = actors[j]->GetFrame();
                 if (frm)
                 {
                     C_actor **p = GetFrameActor(frm);
@@ -563,7 +571,7 @@ void C_mission::Tick(int time)
     driver->Tick(time);
     for (int i = anim_models.size(); i--;)
         anim_models[i].model->Tick(time);
-    if (game && game->initialized)
+    if (game && game->IsInitialized())
         game->Tick(time);
     for (uint j = 0; j < t_transparent.size();)
     {
@@ -589,7 +597,7 @@ void C_mission::Tick(int time)
 void ShowProgress(C_chunk *chunk)
 {
     float progress;
-    int pos = dtaSeek(chunk->handle, 0, SEEK_CUR);
+    int pos = chunk->GetPos();
     int size = chunk->file_size;
     if (size)
         progress = (float)pos / size;
@@ -597,13 +605,14 @@ void ShowProgress(C_chunk *chunk)
         progress = 1.0f;
     switch (_can_show_progress_)
     {
-    case 1:
+    case PROGRESS_FIRST_FIFTH:
         progress *= .2f;
         break;
-    case 2:
+    case PROGRESS_LAST_FOUR_FIFTHS:
         progress = progress * .8f + .2f;
         break;
     }
+    // Through the float's address, as the original reads it from memory (I3DFloatAsInt's copy goes by the FPU stack)
     cbLoadScene(CBM_MISSION_PROGRESS, *(uint *)&progress, LOAD_PROGRESS_STEP, NULL);
 }
 
@@ -661,12 +670,12 @@ int C_mission::Open(const char *name, bool log, uint flags, bool progress)
     }
     // STRING: GAME 0x6361a0
     C_fstr dir("missions\\%s", name);
-    _can_show_progress_ = 0;
+    _can_show_progress_ = PROGRESS_WHOLE;
     // STRING: GAME 0x6361ac
     if (chunk.ROpen(C_fstr("missions\\%s\\cache.bin", name)))
     {
         chunk.Close();
-        _can_show_progress_ = 1;
+        _can_show_progress_ = PROGRESS_FIRST_FIFTH;
     }
     if (isound)
     {
@@ -677,8 +686,8 @@ int C_mission::Open(const char *name, bool log, uint flags, bool progress)
     int ret = OpenBin(dir, flags);
     if (isound)
         isound->SetVolume(mafiaLoadSave.settings.sound_volume);
-    if (_can_show_progress_ == 1)
-        _can_show_progress_ = 2;
+    if (_can_show_progress_ == PROGRESS_FIRST_FIFTH)
+        _can_show_progress_ = PROGRESS_LAST_FOUR_FIFTHS;
     if (ret)
         return MISSION_OPEN_FAILED;
     opened = true;
@@ -840,14 +849,6 @@ static inline S_quat ReadQuatOld(C_chunk &chunk)
     return q;
 }
 
-// A copy of a string, deleted with delete[] (the name is ours; PS2 copies the names the same way)
-static inline char *CopyString(const char *s)
-{
-    char *copy = new char[strlen(s) + 1];
-    strcpy(copy, s);
-    return copy;
-}
-
 // The scene2.bin of a mission's folder: the scene's camera, then its chunks, the objects in the order of the file, a
 // frame's chunks setting it up or creating it, and finally the lights and sounds whose sector or area came later.
 // PS2's has the frames found by FindFrame and more chunks (the inter-city missions' among them); the PC's finds them in
@@ -914,7 +915,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                 chunk.Read(&version_minor, sizeof(version_minor));
                 break;
             case CT_MISSION_DATA:
-                chunk.Read(this, 8);
+                chunk.Read(&unknown_0, sizeof(unknown_0) + sizeof(unknown_4));
                 break;
             case CT_BG_COLOR:
             {
@@ -971,7 +972,8 @@ int C_mission::OpenBin(const char *dir, uint flags)
                         uint obj_flags = 0;
                         S_vector scale(1.0f, 1.0f, 1.0f);
                         bool world_pos_read = false;
-                        // PS2's too, unused
+                        // PS2's OpenBin has a vector of uints here too (it inserts into it); the original's code has
+                        // its constructor and destructor, and nothing of ours uses it
                         std::vector<uint> unused;
                         int visual_type;
                         S_vector pos, world_pos;
@@ -991,7 +993,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                 break;
                             case CT_NAME:
                                 chunk.ReadString(name);
-                                if (!frame_type)
+                                if (frame_type == FRAME_NULL)
                                     frm = frames[name];
                                 else if (!frames[name])
                                 {
@@ -1076,7 +1078,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                         {
                                             uint mode = chunk.ReadDword();
                                             if (version * 100 + version_minor < 510)
-                                                mode |= 0x40;
+                                                mode |= I3DLIGHTMODE_LIGHTNESS;
                                             light->SetMode(mode);
                                             break;
                                         }
@@ -1090,7 +1092,8 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                             {
                                                 S_sound_light_sector s;
                                                 s.frm = light;
-                                                s.name = CopyString(name);
+                                                s.name = new char[strlen(name) + 1];
+                                                strcpy(s.name, name);
                                                 sectors.push_back(s);
                                             }
                                             break;
@@ -1153,6 +1156,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                         }
                                         case CT_SOUND_RANGE_VOL:
                                         {
+                                            // Four reads: one of the whole array changes OpenBin's code
                                             float range[4];
                                             chunk.Read(&range[0], sizeof(float));
                                             chunk.Read(&range[1], sizeof(float));
@@ -1185,7 +1189,8 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                             {
                                                 S_sound_light_sector s;
                                                 s.frm = sound;
-                                                s.name = CopyString(name);
+                                                s.name = new char[strlen(name) + 1];
+                                                strcpy(s.name, name);
                                                 sectors.push_back(s);
                                             }
                                             break;
@@ -1200,7 +1205,8 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                             {
                                                 S_sound_light_sector s;
                                                 s.frm = sound;
-                                                s.name = CopyString(name);
+                                                s.name = new char[strlen(name) + 1];
+                                                strcpy(s.name, name);
                                                 areas.push_back(s);
                                             }
                                             break;
@@ -1224,7 +1230,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                         chunk.RAscend(index);
                                         uint data;
                                         chunk.Read(&data, sizeof(data));
-                                        if (!index)
+                                        if (index == SSD_ROOM_LF)
                                             ((I3D_sector *)frm)->SetSoundData(SSD_ROOM, data);
                                         ((I3D_sector *)frm)->SetSoundData((I3D_SECTOR_SOUND_DATA_INDEX)index, data);
                                         chunk.Descend();
@@ -1246,8 +1252,8 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                         S_vector v;
                                         switch (index)
                                         {
-                                        case 20:
-                                        case 21:
+                                        case SSD_REFLECTIONS_PAN:
+                                        case SSD_REVERB_PAN:
                                             chunk.Read(&v, sizeof(v));
                                             ((I3D_sector *)frm)->SetSoundData((I3D_SECTOR_SOUND_DATA_INDEX)index,
                                                 (uint)&v);
@@ -1354,6 +1360,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                     }
                                     if (i)
                                         name[i - 1] = 0;
+                                    // Copied again, so the string's size is the shortened length
                                     name = (const char *)name;
                                     // STRING: GAME 0x63620c
                                     name += ".i3d";
@@ -1503,13 +1510,13 @@ int C_mission::OpenBin(const char *dir, uint flags)
                         goto fail;
                     if (type == CT_TSHIFT)
                     {
-                        ushort a;
-                        float b, c;
+                        ushort shift_flags;
+                        float u_speed, v_speed;
                         int len;
                         char frame_name[256];
-                        chunk.Read(&a, sizeof(a));
-                        chunk.Read(&b, sizeof(b));
-                        chunk.Read(&c, sizeof(c));
+                        chunk.Read(&shift_flags, sizeof(shift_flags));
+                        chunk.Read(&u_speed, sizeof(u_speed));
+                        chunk.Read(&v_speed, sizeof(v_speed));
                         chunk.Read(&len, sizeof(len));
                         chunk.Read(frame_name, len);
                         frame_name[len] = 0;
@@ -1525,8 +1532,8 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                 (mesh = ((I3D_object *)frm)->GetMesh()) != NULL)
                             {
                                 S_tshift_elem elem;
-                                elem.Init((I3D_visual *)frm, mesh, b, c, a);
-                                GetTShift()->Add(elem);
+                                elem.Init((I3D_visual *)frm, mesh, u_speed, v_speed, shift_flags);
+                                GetTShift()->Add(&elem);
                             }
                         }
                     }
@@ -1612,6 +1619,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
             {
                 int count;
                 chunk.Read(&count, sizeof(count));
+                // Counting up (with the loop's continue) changes OpenBin's code
                 for (int i = count; i; i--)
                 {
                     int len;
@@ -1771,20 +1779,20 @@ void C_mission::RestoreSettings()
 void S_mission_options::SetLevelOfDetail(float level)
 {
     level_of_detail = level;
-    if (level < 0.4f)
-        level_of_detail = 0.4f;
-    else if (level > 2.0f)
-        level_of_detail = 2.0f;
+    if (level < LOD_MIN)
+        level_of_detail = LOD_MIN;
+    else if (level > LOD_MAX)
+        level_of_detail = LOD_MAX;
 }
 
 // FUNCTION: GAME 0x545b60
 void S_mission_options::SetDrawDistance(float distance)
 {
     draw_distance = distance;
-    if (draw_distance < 0.3f)
-        draw_distance = 0.3f;
-    if (draw_distance > 1.0f)
-        draw_distance = 1.0f;
+    if (draw_distance < DRAW_DISTANCE_MIN)
+        draw_distance = DRAW_DISTANCE_MIN;
+    if (draw_distance > DRAW_DISTANCE_MAX)
+        draw_distance = DRAW_DISTANCE_MAX;
 }
 
 // FUNCTION: GAME 0x545ba0
@@ -1937,6 +1945,7 @@ C_actor *C_mission::FrmActBuff_GetActor(const char *name, int type)
             {
             case ACTOR_ENTITY:
                 ((C_entity *)actor)->ResetState();
+                // Falls through: an entity is activated as a player is
             case ACTOR_PLAYER:
                 ((C_human *)actor)->Activate();
                 break;

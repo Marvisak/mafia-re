@@ -1,7 +1,7 @@
 // The last file of the menus' components (PS2 g_m_compsm.cpp, which has the big static texts, the carousel and the
 // color selection; the PC's file is most likely the one at 0x5dfdb0-0x5e063c, docs/game-files.md): the factory of the
 // PC's grid ('grid'), then its class's functions written here, out of line, and the copies of its in-class functions
-// (g_m_compsm.h) after the factory's Make. Written whole.
+// (g_m_compsm.h) after the factory's Make.
 
 // No precompiled header (#pragma hdrstop before the includes): the copies of each class's in-class functions follow
 // its factory's Make, as the original's do, where under /YX they came after all the factories' functions.
@@ -58,12 +58,13 @@ void GM_Grid::Draw(uint draw_flags)
     {
         width = sx - bar_width;
         float thumb_y = scroll / scroll_max * (sy - bar_width * 3.0f);
+        // Two calls (a color through a local or a ?: changes the code)
         if (flags & COMPF_ACTIVE)
             RectangleFilled(x + sx - bar_width, y + bar_width + thumb_y, bar_width, bar_width, 0xffff0000, NULL);
         else
             RectangleFilled(x + sx - bar_width, y + bar_width + thumb_y, bar_width, bar_width, 0xff7f7f7f, NULL);
         Rectangle(x + sx - bar_width, y, bar_width, sy, 0xff000000);
-        Rectangle(x + sx - bar_width, y + bar_width, bar_width, sy - bar_width * 2, 0xff000000);
+        Rectangle(x + sx - bar_width, y + bar_width, bar_width, sy - bar_width * 2.0f, 0xff000000);
         SetViewport((int)x, (int)y, (int)(sx - bar_width), (int)(sy + 1.0f));
     }
     uint i;
