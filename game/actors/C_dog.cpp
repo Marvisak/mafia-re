@@ -482,6 +482,9 @@ void C_dog::AI(uint time)
             ChooseAction(DOG_STATE_RANDOM, 2);
         break;
     }
+    case DOG_STATE_IDLE:
+        ChooseAction(DOG_STATE_RANDOM, 2);
+        break;
     case DOG_STATE_SIT:
     {
         uint anim_time, anim_length;
