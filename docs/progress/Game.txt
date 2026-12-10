@@ -778,7 +778,7 @@
 0x0044ca50  100.00%   C_don_ocas::Collision
 0x0044ccf0  92.81%    C_don_ocas::Hit
 0x0044d1c0  100.00%   C_don_ocas::GetBoundPoints2D
-0x0044d410  86.36%    C_traffic_generator::C_traffic_generator
+0x0044d410  100.00%   C_traffic_generator::C_traffic_generator
 0x0044d480  100.00%   C_traffic_generator::`scalar deleting destructor'
 0x0044d4a0  100.00%   C_traffic_generator::~C_traffic_generator
 0x0044d510  100.00%   C_traffic_generator::DuplicateFrom

@@ -276,15 +276,18 @@ bool C_don_ocas::GetBoundPoints2D(std::vector<S_vector2> &points, I3D_frame *frm
 // C_actor's, then the type and the defaults of a generator that has no models yet
 // FUNCTION: GAME 0x44d410
 C_traffic_generator::C_traffic_generator()
-    : elements(NULL), models(NULL), num_models(0), model_counts(NULL)
 {
     type = ACTOR_TRAFFIC_GENERATOR;
+    elements = NULL;
+    activate_min = 50.0f;
     activate_max = 90.0f;
     max_dist = 100.0f;
-    activate_min = 50.0f;
     unknown_94 = 50.0f;
     range = 100.0f;
     no_range = true;
+    models = NULL;
+    num_models = 0;
+    model_counts = NULL;
     max_active = 10;
 }
 
