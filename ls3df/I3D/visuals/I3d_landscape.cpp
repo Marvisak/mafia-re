@@ -7,9 +7,8 @@
 // frame, into the file's one vertex buffer, with the frame's matrix.
 // Shapes the original needs: <new> (the landscape's destructor sets no EH state for its patches), the driver's list
 // through a reference in the constructor, the patch number computed from the loop counters in Init.
-// Still open: I3D_landpatch::Init (88%) keeps heightX in a register and stores m_HeightMap late, ours adds heightX
-// from memory, which moves the loop's registers; no spelling that compiles to the same code changed it. Our linker
-// keeps this file's copy of the empty m_RenderFGroup's fold group, the original the base classes' (I3d_driver.h).
+// Still open: our linker keeps this file's copy of the empty m_RenderFGroup's fold group, the original the base
+// classes' (I3d_driver.h).
 #include "I3D/I3D.h"
 #include "I3D/render/render.h"
 #include "IGraph/IGraph.h"
@@ -210,9 +209,9 @@ uchar I3D_landpatch::RecursComputeVariance(int leftX, int leftY, uchar leftZ, in
 }
 
 // The demo's, then the PC's: the bound volume from the patch's heights, and the frame's position at its place in the
-// map. The heights' loops run over the members, the box's corners are set one at a time through one temporary (the
-// two-vector constructor keeps two), the sphere's center is a local computed before the box is copied, and the
-// position is stored member by member (the frame's SetPos takes a vector, which goes through a temporary).
+// map. The heights' loops run over the members, each height a byte as in the map; the box's corners are set one at a
+// time through one temporary (the two-vector constructor keeps two), the sphere from the box's half size as the
+// engine's other bound volumes have it, and the position through the frame's three-value SetPos.
 // FUNCTION: LS3DF 0x1001f690
 // FUNCTION: LS3DF11 0x1001f1b0
 void I3D_landpatch::Init(int heightX, int heightY, int worldX, int worldY, uchar *hMap)
@@ -230,7 +229,7 @@ void I3D_landpatch::Init(int heightX, int heightY, int worldX, int worldY, uchar
     float min_height = 255.0f;
     for (int y = m_WorldY; y < m_WorldY + PATCH_SIZE; y++) {
         for (int x = m_WorldX; x < m_WorldX + PATCH_SIZE; x++) {
-            float h = hMap[y * MAP_SIZE + x];
+            uchar h = hMap[y * MAP_SIZE + x];
             if (h > max_height)
                 max_height = h;
             if (h < min_height)
@@ -238,23 +237,17 @@ void I3D_landpatch::Init(int heightX, int heightY, int worldX, int worldY, uchar
         }
     }
     texture = NULL;
-    float half = (max_height - min_height) * 0.5f;
     I3D_bbox bb;
     bb.min = S_vector(0.0f, min_height, 0.0f);
     bb.max = S_vector(PATCH_SIZE, max_height, PATCH_SIZE);
-    float center = min_height + half;
     vis_bound.bbox = bb;
-    vis_bound.bsphere.pos = S_vector(PATCH_SIZE / 2, center, PATCH_SIZE / 2);
-    vis_bound.bsphere.radius = S_vector(PATCH_SIZE / 2, half, PATCH_SIZE / 2).Magnitude();
+    S_vector half = (bb.max - bb.min) * 0.5f;
+    vis_bound.bsphere.pos = bb.min + half;
+    vis_bound.bsphere.radius = half.Magnitude();
     if (!(vis_flags & VISF_WORLD_SPACE))
         vis_flags &= ~VISF_WBOUND_VALID;
     m_FrmFlags &= ~(FRMFLAGS_HR_BOUND_VALID | FRMFLAGS_HR_BOUND_W_VALID);
-    if (!(m_FrmFlags & FRMFLAGS_LOCKED)) {
-        m_LocalMatrix.m[3][0] = (float)m_WorldX;
-        m_LocalMatrix.m[3][1] = 0.0f;
-        m_LocalMatrix.m[3][2] = (float)m_WorldY;
-        m_FrmFlags = (m_FrmFlags & ~(FRMFLAGS_HR_BOUND_W_VALID | FRMFLAGS_WMAT_VALID)) | FRMFLAGS_UPDATE;
-    }
+    SetPos((float)m_WorldX, 0.0f, (float)m_WorldY);
 }
 
 // FUNCTION: LS3DF 0x1001f8e0

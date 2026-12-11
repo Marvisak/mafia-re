@@ -271,7 +271,7 @@
 0x1001f140  100.00%   I3D_landpatch::RecursTessellate
 0x1001f1e0  100.00%   I3D_landpatch::RecursRender
 0x1001f570  100.00%   I3D_landpatch::RecursComputeVariance
-0x1001f690  85.62%    I3D_landpatch::Init
+0x1001f690  100.00%   I3D_landpatch::Init
 0x1001f8e0  100.00%   I3D_landpatch::Reset
 0x1001f920  100.00%   I3D_landpatch::ComputeVariance
 0x1001f9b0  100.00%   I3D_landpatch::Tessellate

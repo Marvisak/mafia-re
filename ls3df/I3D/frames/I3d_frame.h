@@ -98,7 +98,7 @@ public:
         m_FrmFlags = (m_FrmFlags & ~(FRMFLAGS_HR_BOUND_W_VALID | FRMFLAGS_WMAT_VALID)) | FRMFLAGS_UPDATE;
     }
 
-    // The same from three values (the game's)
+    // The same from three values (the game's, and the landscape patch's Init)
     // The matrix's elements directly: stored through the row (m_LocalMatrix(3).x), they may alias the flags, which
     // VC6 then reads again after them
     // FUNCTION: GAME 0x47a6d0
