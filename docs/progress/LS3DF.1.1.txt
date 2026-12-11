@@ -1001,7 +1001,7 @@
 0x10062d50  100.00%   PrepareLights
 0x10063e20  100.00%   $E11
 0x10063e30  100.00%   SetVertexAlpha
-0x10063ec0  68.97%    TexelCallback
+0x10063ec0  100.00%   TexelCallback
 0x10064170  83.43%    VertexLightingProcess
 0x10064fe0  100.00%   $CRT_CPP_Initializer(82)
 0x10065000  100.00%   EnvProcess

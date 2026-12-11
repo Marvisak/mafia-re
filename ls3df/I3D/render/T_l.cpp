@@ -604,18 +604,10 @@ void SetVertexAlpha(uchar *dst, uint dst_stride, I3D_mesh_level *level, I3D_obje
 // A face's texel's effect on the color a ray has gathered (color): 2 if the texel is transparent (alpha below 0.1),
 // 0 if it's opaque (above 0.95), else 1 with the color blended towards itself times the texel's color by the alpha.
 // The texture's bytes are A, R, G, B; an additive one (MATF_ADD_MODE) takes the texel's luminance for its alpha, one
-// without pixels its diffuse color and alpha. pos, f and frm are unused. PS2's has the same blend in both branches
-// (the S_vector temporary times a, through __ml__8S_vectorCFRCf); it scales the coordinates by the size - 1 where the
-// PC clamps them. The x clamp is windows.h's min: as an if, VC6 keeps v on the FPU stack, not in a stack slot.
-// The texture is tested through the material and read through a local, so VC6 doesn't take the test's load of the
-// pixels for the lookup's (as the same expression or through an accessor it does, keeps it across the __ftol calls and
-// x loses its stack slot): the original loads them again after the conversions.
-// Not matching yet: the original inlines less: in the diffuse branch operator*'s S_vector constructor is a call, which
-// keeps col in esi (pushed at the start) and moves the frame's slots. Six dead statements with a sum and a product
-// (if (0) col += c * a;) at the texture branch's end give that, and all of the function but one load's order (col
-// before a at the texture branch's blend); five don't, seven also leave operator+= out of line. Pending inline calls
-// after the blend don't, and neither did any spelling of the color, the luminance (Dot) or the blend (a helper, the
-// diffuse branch first, Insanity3D's col += col * c * a). PS2's lays out the diffuse branch first.
+// without pixels its diffuse color and alpha. pos, f and frm are unused. The branches are in PS2's order; its blend
+// is the same in both (the S_vector temporary times a, through __ml__8S_vectorCFRCf), it reads the texture again for
+// each channel, and it scales the coordinates by the size - 1 where the PC clamps them. H&D Deluxe's S_hlp::cbTexel
+// (Lmap.cpp) has the blend as opacity *= (1.0f - alpha); opacity += (opacity * color * alpha).
 // FUNCTION: LS3DF 0x10066be0
 // FUNCTION: LS3DF11 0x10063ec0
 int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *color, void *context)
@@ -623,37 +615,36 @@ int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *
     S_texel_info *ti = (S_texel_info *)context;
     S_vector &col = *(S_vector *)color;
     I3D_material *mat = ti->mat;
-    if (mat->texture && mat->texture->m_pPixels) {
-        ITexture *texture = mat->texture;
-        float u = ti->u;
-        float v = ti->v;
-        uint x = min((uint)(texture->m_Width * u), (uint)(texture->m_Width - 1));
-        uint y = min((uint)(texture->m_Height * v), (uint)(texture->m_Height - 1));
-        const uchar *texel = &texture->m_pPixels[(y * texture->m_Width + x) * 4];
-        S_vector c;
-        c.x = texel[1] * (1.0f / 255.0f);
-        c.y = texel[2] * (1.0f / 255.0f);
-        c.z = texel[3] * (1.0f / 255.0f);
-        float a;
-        if (mat->flags & MATF_ADD_MODE)
-            a = c.x * 0.3f + c.y * 0.6f + c.z * 0.1f;
-        else
-            a = texel[0] * (1.0f / 255.0f);
-        a *= mat->GetAlpha();
-        if (a < 0.1)
-            return TEXEL_TRANSPARENT;
-        if (a > 0.95)
-            return TEXEL_OPAQUE;
-        col *= (float)(1.0 - a);
-        col += S_vector(col.x * c.x, col.y * c.y, col.z * c.z) * a;
-    } else {
+    if (!mat->texture || !mat->texture->GetPixels()) {
         S_vector c = mat->diffuse;
         float a = mat->GetAlpha();
         if (a < 0.1)
             return TEXEL_TRANSPARENT;
         if (a > 0.95)
             return TEXEL_OPAQUE;
-        col *= (float)(1.0 - a);
+        col *= 1.0 - a;
+        col += S_vector(col.x * c.x, col.y * c.y, col.z * c.z) * a;
+    } else {
+        ITexture *texture = mat->texture;
+        float u = ti->u;
+        float v = ti->v;
+        uint x = min((uint)(texture->GetWidth() * u), (uint)(texture->GetWidth() - 1));
+        uint y = min((uint)(texture->GetHeight() * v), (uint)(texture->GetHeight() - 1));
+        S_vector c;
+        c.x = texture->GetPixels()[(y * texture->GetWidth() + x) * 4 + 1] / 255.0f;
+        c.y = texture->GetPixels()[(y * texture->GetWidth() + x) * 4 + 2] / 255.0f;
+        c.z = texture->GetPixels()[(y * texture->GetWidth() + x) * 4 + 3] / 255.0f;
+        float a;
+        if (mat->GetFlags() & MATF_ADD_MODE)
+            a = c.x * 0.3f + c.y * 0.6f + c.z * 0.1f;
+        else
+            a = texture->GetPixels()[(y * texture->GetWidth() + x) * 4] / 255.0f;
+        a *= mat->GetAlpha();
+        if (a < 0.1)
+            return TEXEL_TRANSPARENT;
+        if (a > 0.95)
+            return TEXEL_OPAQUE;
+        col *= 1.0 - a;
         col += S_vector(col.x * c.x, col.y * c.y, col.z * c.z) * a;
     }
     return TEXEL_PARTIAL;

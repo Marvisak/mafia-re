@@ -811,22 +811,22 @@ static int __stdcall DefaultTexelCallback(const S_vector &pos, float dist, I3D_f
 {
     S_texel_info *ti = (S_texel_info *)texel;
     I3D_material *mat = ti->mat;
-    if (mat->texture && mat->texture->m_pPixels) {
+    if (mat->texture && mat->texture->GetPixels()) {
         ITexture *texture = mat->texture;
         float u = ti->u;
         float v = ti->v;
-        uint x = min((uint)(texture->m_Width * u), (uint)(texture->m_Width - 1));
-        uint y = min((uint)(texture->m_Height * v), (uint)(texture->m_Height - 1));
+        uint x = min((uint)(texture->GetWidth() * u), (uint)(texture->GetWidth() - 1));
+        uint y = min((uint)(texture->GetHeight() * v), (uint)(texture->GetHeight() - 1));
         float a;
-        if (mat->flags & MATF_ADD_MODE) {
-            const uchar *p = &texture->m_pPixels[(y * texture->m_Width + x) * 4];
+        if (mat->GetFlags() & MATF_ADD_MODE) {
+            const uchar *p = &texture->GetPixels()[(y * texture->GetWidth() + x) * 4];
             S_vector c;
-            c.x = p[1] * (1.0f / 255.0f);
-            c.y = p[2] * (1.0f / 255.0f);
-            c.z = p[3] * (1.0f / 255.0f);
+            c.x = p[1] / 255.0f;
+            c.y = p[2] / 255.0f;
+            c.z = p[3] / 255.0f;
             a = c.x * 0.3f + c.y * 0.6f + c.z * 0.1f;
         } else
-            a = texture->m_pPixels[(y * texture->m_Width + x) * 4] * (1.0f / 255.0f);
+            a = texture->GetPixels()[(y * texture->GetWidth() + x) * 4] / 255.0f;
         if (a * mat->GetAlpha() < 0.1)
             return TEXEL_TRANSPARENT;
     } else if (mat->GetAlpha() < 0.1f)

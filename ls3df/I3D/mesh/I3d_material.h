@@ -118,6 +118,12 @@ public:
     }
 
     // The name is a guess
+    uint GetFlags() const
+    {
+        return flags;
+    }
+
+    // The name is a guess
     const float &GetAlpha() const
     {
         return alpha;

@@ -694,6 +694,22 @@ public:
         return m_Format;
     }
 
+    // The image's size and its 32-bit copy, NULL without one (the names are guesses)
+    ushort GetWidth() const
+    {
+        return m_Width;
+    }
+
+    ushort GetHeight() const
+    {
+        return m_Height;
+    }
+
+    uchar *GetPixels() const
+    {
+        return m_pPixels;
+    }
+
 private:
     bool m_TryPresavedDXT(const char *name, const char *alpha_name, int dxt, FILETIME *time, FILETIME *alpha_time);
     bool m_TryPresaved_555_565(const char *name, FILETIME *time);
