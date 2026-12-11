@@ -1650,9 +1650,7 @@ void I3D_scene::m_RenderWeatherSystem()
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }
 
-// Whether the frame's bounding sphere is inside the camera's view. Open in both versions: the products' order in its
-// sums (the near plane's x term pos first, the side planes' x, y, z). The order moves with changes elsewhere (headers;
-// parentheses and the locals' order then matter or don't).
+// Whether the frame's bounding sphere is inside the camera's view
 // FUNCTION: LS3DF 0x1004e550
 // FUNCTION: LS3DF11 0x1004c3e0
 bool I3D_scene::TestVisibility(I3D_frame *frame, I3D_camera *cam)
@@ -1660,15 +1658,16 @@ bool I3D_scene::TestVisibility(I3D_frame *frame, I3D_camera *cam)
     if (!frame || !cam)
         return false;
     const I3D_bvolume *bvol;
-    if (frame->GetType() == FRAME_VISUAL)
-        bvol = &((I3D_visual *)frame)->GetWBoundVolume();
-    else {
+    if (frame->GetType() == FRAME_VISUAL) {
+        I3D_visual *vis = (I3D_visual *)frame;
+        bvol = &vis->GetWBoundVolume();
+    } else {
         if (!(frame->m_FrmFlags & FRMFLAGS_HR_BOUND_W_VALID))
             frame->UpdateHRBoundVolW();
         bvol = &frame->m_HRBoundVolW;
     }
-    const S_vector &pos = bvol->bsphere.pos;
     float r = bvol->bsphere.radius;
+    const S_vector &pos = bvol->bsphere.pos;
     const S_frustum &f = cam->frustums[CAMFRUSTUM_VIEW];
     float d = f.normal[0].x * pos.x + f.normal[0].y * pos.y + f.normal[0].z * pos.z + f.d[0];
     if (d + r < cam->ncp)

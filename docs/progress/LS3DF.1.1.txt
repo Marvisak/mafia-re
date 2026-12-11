@@ -738,7 +738,7 @@
 0x1004bc50  100.00%   $E30
 0x1004bc60  100.00%   I3D_scene::m_RenderWeatherSystem
 0x1004c220  100.00%   SetFog
-0x1004c3e0  100.00%*  I3D_scene::TestVisibility
+0x1004c3e0  100.00%   I3D_scene::TestVisibility
 0x1004c570  100.00%   C_list<WE_STRUCT>::reserve
 0x1004c630  100.00%   C_list<WE_STRUCT>::push_back
 0x1004c710  100.00%   C_list<DUMMY_STRUCT>::push_back
