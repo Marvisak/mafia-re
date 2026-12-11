@@ -54,6 +54,10 @@ public:
     void m_FreeAllUnusedVBuffers(C_VBuffer *buffer);
     void m_FreeAllVBuffers();
     void m_FreeAllVRAMVBuffers();
+#if ENGINE_VERSION >= 395
+    // The locked buffers' count, by reference (the name is a guess): C_VBuffer::Lock reads the next index through it
+    const int &NumLockedBuffers() const { return locked_buffers.used_size; }
+#endif
 };
 
 // One vertex buffer, 0x4c bytes (PS2 name; 1.1's 0x40). It stays locked, in C_VBManager's list, until
@@ -119,19 +123,20 @@ inline uchar *C_VBuffer::Lock(int index, uint lock_flags)
     flags = lock_flags;
     vb->Lock(0, 0, &data, lock_flags);
     if (lock_index < 0) {
-        lock_index = cVBMan.locked_buffers.size();
+        lock_index = cVBMan.NumLockedBuffers();
         cVBMan.locked_buffers.push_back(this);
     }
     return data + stride * index;
 }
 #else
-// 1.1's locks only an unlocked buffer, with the caller's flags (BUFFER_LOCK_FLAGS, I3d_common.h)
+// 1.1's locks only an unlocked buffer, with the caller's flags (BUFFER_LOCK_FLAGS, I3d_common.h). Nothing reads
+// the result's local: it is one more variable for VC6 to number where the lock is inlined (a guess)
 // FUNCTION: LS3DF11 0x1000ac10
 inline uchar *C_VBuffer::Lock(int index, uint lock_flags)
 {
     if (data)
         return data + stride * index;
-    vb->Lock(0, 0, &data, lock_flags);
+    HRESULT hr = vb->Lock(0, 0, &data, lock_flags);
     return data + stride * index;
 }
 #endif

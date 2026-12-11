@@ -29,6 +29,9 @@ public:
     MorphDef(int lods, int regs);
     ~MorphDef();
     int Release();
+    int NumLods() const;                // the three inline in I3d_morph.cpp, which alone reads them
+    int NumRegions() const;
+    morph_region *GetRegions() const;
 
 private:
     int m_numLods;                      // 0x00

@@ -88,11 +88,26 @@ void morphBase::NormalizeWeights()
     }
 }
 
+// The definition's counts and regions, by value (the names are guesses). Defined here, before the one file's reads
+inline int MorphDef::NumLods() const
+{
+    return m_numLods;
+}
+
+inline int MorphDef::NumRegions() const
+{
+    return m_numRegions;
+}
+
+inline morph_region *MorphDef::GetRegions() const
+{
+    return m_pRegions;
+}
+
 // A region's indices, data and count are three locals declared in that order: the count in the for statement, or any
-// other order, moves the loads. Not matching yet: the first level's product for the normal's x loads the weight first
-// (fld [w]; fmul [d]), the original the level's x. No spelling of the function moved it (its locals, their order and
-// scopes, the loop forms, the weight through a reference, declarations before it, its place in the file), nor did the
-// allocator's ids; the same body with the second UpdateMorphLod's parameters loads all six of these products d first.
+// other order, moves the loads. Which factor a product loads first follows VC6's symbol and temporary numbers
+// (tools/c2tuples.py): hence the weight's reference for the position's product only here, and the compare through
+// it in the second UpdateMorphLod.
 // FUNCTION: LS3DF 0x10034570
 // FUNCTION: LS3DF11 0x100335d0
 void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh)
@@ -103,8 +118,8 @@ void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh)
     if (!m_pMorphDef)
         return;
     morph_region *r = NULL;
-    if (lod < m_pMorphDef->m_numLods)
-        r = &m_pMorphDef->m_pRegions[lod * m_pMorphDef->m_numRegions];
+    if (lod < m_pMorphDef->NumLods())
+        r = &m_pMorphDef->GetRegions()[lod * m_pMorphDef->NumRegions()];
     if (!r || !mesh)
         return;
     I3D_mesh_level *level = mesh->GetLOD(lod);
@@ -126,7 +141,7 @@ void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh)
                 if (*wp > MRG_ZERO) {
                     const float &weight = *wp;
                     pos += d[0] * weight;
-                    normal += d[1] * weight;
+                    normal += d[1] * *wp;
                 }
             }
             I3D_vertex &v = verts[*ind];
@@ -149,8 +164,8 @@ void morphBase::UpdateMorphLod(void *pos_out, uint stride, int lod, I3D_mesh_obj
     if (!m_pMorphDef)
         return;
     morph_region *r = NULL;
-    if (lod < m_pMorphDef->m_numLods)
-        r = &m_pMorphDef->m_pRegions[lod * m_pMorphDef->m_numRegions];
+    if (lod < m_pMorphDef->NumLods())
+        r = &m_pMorphDef->GetRegions()[lod * m_pMorphDef->NumRegions()];
     if (!r || !mesh)
         return;
     I3D_mesh_level *level = mesh->GetLOD(lod);
@@ -169,8 +184,8 @@ void morphBase::UpdateMorphLod(void *pos_out, uint stride, int lod, I3D_mesh_obj
             d += 2;
             const float *wp = w + 1;
             for (int j = m_numLevels - 1; j; j--, wp++, d += 2) {
-                if (*wp > MRG_ZERO) {
-                    const float &weight = *wp;
+                const float &weight = *wp;
+                if (weight > MRG_ZERO) {
                     pos += d[0] * weight;
                     normal += d[1] * weight;
                 }

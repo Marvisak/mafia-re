@@ -60,7 +60,7 @@
 0x10005f40  100.00%   I3D_billboard::SetMesh
 0x10005f60  100.00%   I3D_billboard::Duplicate
 0x10006090  96.82%    I3D_billboard::ProductBillMatrix
-0x100073c0  92.71%    I3D_billboard::m_AddFGroups
+0x100073c0  93.55%    I3D_billboard::m_AddFGroups
 0x10008390  100.00%   $CRT_CPP_Initializer(7)
 0x100083b0  100.00%   I3D_billboard::m_RenderFGroup
 0x100094d0  100.00%   I3D_billboard::LoadImage
@@ -505,7 +505,7 @@
 0x10034460  100.00%   morphBase::SetWeightB
 0x10034490  100.00%   morphBase::GetWeightB
 0x100344b0  100.00%   morphBase::NormalizeWeights
-0x10034570  99.07%    morphBase::UpdateMorphLod(int, class I3D_mesh_object *)
+0x10034570  100.00%   morphBase::UpdateMorphLod(int, class I3D_mesh_object *)
 0x10034810  100.00%   morphBase::UpdateMorphLod(void *, unsigned int, int, class I3D_mesh_object *)
 0x10034ad0  100.00%   morphBase::DuplicateMorphDef
 0x10034bd0  100.00%   morphBase::LoadImageB
@@ -600,7 +600,7 @@
 0x10040740  100.00%   I3D_part_base::`scalar deleting destructor'
 0x10040760  100.00%   I3D_part_base::~I3D_part_base
 0x10040770  100.00%   I3D_part_base::Duplicate
-0x10040820  97.55%    I3D_part_base::m_AddFGroups
+0x10040820  100.00%*  I3D_part_base::m_AddFGroups
 0x10041320  100.00%   I3D_part_base::m_RenderFGroup
 0x10041700  100.00%   C_list<C_VBuffer *>::push_back
 0x10041770  100.00%   C_sort_list<int>::ReAllocate
