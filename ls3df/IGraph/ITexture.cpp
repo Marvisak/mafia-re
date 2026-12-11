@@ -2106,7 +2106,6 @@ void ReleaseManagedTextures()
 
 // Creates the pools' textures up to their budgets. flags are IGraph::Init's (m_InitDesc.flags), which name no 0x80000:
 // the test has ITC_MANAGED_DXT's value. The game sets neither it nor IGRAPH_RENDER_THREAD, which IGraph calls it for.
-// Open: VC6's pointer into pool_textures is on res_size in the original, on used_size in ours.
 // FUNCTION: LS3DF 0x1007a710
 // FUNCTION: LS3DF11 0x10077580
 void RestoreManagedTextures(uint flags)
@@ -2117,15 +2116,16 @@ void RestoreManagedTextures(uint flags)
         format = m_DXTTexturePixelFormat;
     else
         format = m_TexturePixelFormat;
+    C_list<S_texture_slot> *pools = pool_textures;
     for (int i = 0; i < NUM_TEXTURE_POOLS; i++) {
-        pool_textures[i].SetGrowSize(0x400);
+        pools[i].SetGrowSize(0x400);
         m_pD3DDevice8->CreateTexture(pool_sizes[i], pool_sizes[i], 1, 0, format, D3DPOOL_SYSTEMMEM,
             &sysmem_textures[i].d3d_texture);
         sysmem_textures[i].d3d_texture->GetSurfaceLevel(0, &sysmem_textures[i].surface);
         sysmem_textures[i].surface->GetDesc(&sysmem_textures[i].desc);
         sysmem_textures[i].texture = NULL;
         while (pool_budgets[i] > pools_memory[i]) {
-            S_texture_slot &slot = pool_textures[i].push_back();
+            S_texture_slot &slot = pools[i].push_back();
             m_pD3DDevice8->CreateTexture(pool_sizes[i], pool_sizes[i], 1, 0, format, D3DPOOL_DEFAULT,
                 &slot.d3d_texture);
             slot.d3d_texture->GetSurfaceLevel(0, &slot.surface);
