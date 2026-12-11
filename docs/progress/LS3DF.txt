@@ -1248,7 +1248,7 @@
 0x10078820  100.00%   ITexture::Unlock
 0x10078850  100.00%   ITexture::AddDirtyRect
 0x10078860  100.00%   ITexture::Preload
-0x10078940  84.14%    ITexture::Fill
+0x10078940  100.00%   ITexture::Fill
 0x10078b70  100.00%   ITexture::Draw(int, int)
 0x10078cf0  100.00%   ITexture::Draw(struct tagRECT, unsigned int, unsigned int, unsigned int, unsigned int)
 0x10078e40  100.00%   ITexture::SaveToTGA

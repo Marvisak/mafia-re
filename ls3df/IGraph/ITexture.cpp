@@ -1210,9 +1210,6 @@ LS3D_RESULT ITexture::Preload()
 }
 
 // Fills a rectangle of a level (the whole level without one) with a color, given as X8R8G8B8
-// Open: the original's rep stos counts come from the row's bytes (mov ecx, sx*4; shr ecx, 2; lea ecx, [sx*2]; shr
-// ecx, 1) and it steps p with lea [p + sx*4]; every counted loop tried (up or down, int or unsigned, pointer or byte
-// counters, indexed, std::fill) counts sx, or (n - 1) / 4 + 1 for byte counters.
 // FUNCTION: LS3DF 0x10078940
 // FUNCTION: LS3DF11 0x100757b0
 bool ITexture::Fill(RECT *rect, uint color, ushort level)
@@ -1229,7 +1226,7 @@ bool ITexture::Fill(RECT *rect, uint color, ushort level)
     switch (m_Format) {
     case D3DFMT_A8R8G8B8:
     case D3DFMT_X8R8G8B8: {
-        uint add = pitch - sx * 4;
+        uint add = pitch - (sx << 2);
         for (uint y = sy; y; y--) {
             for (uint x = sx; x; x--) {
                 *(uint *)p = color;
@@ -1243,7 +1240,7 @@ bool ITexture::Fill(RECT *rect, uint color, ushort level)
     case D3DFMT_X1R5G5B5:
     case D3DFMT_A1R5G5B5:
     case D3DFMT_A4R4G4B4: {
-        uint add = pitch - sx * 2;
+        uint add = pitch - (sx << 1);
         for (uint y = sy; y; y--) {
             for (uint x = sx; x; x--) {
                 *(ushort *)p = (ushort)color;
