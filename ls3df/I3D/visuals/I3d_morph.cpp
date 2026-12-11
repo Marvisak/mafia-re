@@ -89,9 +89,10 @@ void morphBase::NormalizeWeights()
 }
 
 // A region's indices, data and count are three locals declared in that order: the count in the for statement, or any
-// other order, moves the loads. Not matching yet: two fmuls take their operands the other way round (the normal's x
-// before the loop, the position's x in it), which goes by the allocator's live range ids (tools/c2trace.py); the second
-// UpdateMorphLod has the second of them.
+// other order, moves the loads. Not matching yet: the first level's product for the normal's x loads the weight first
+// (fld [w]; fmul [d]), the original the level's x. No spelling of the function moved it (its locals, their order and
+// scopes, the loop forms, the weight through a reference, declarations before it, its place in the file), nor did the
+// allocator's ids; the same body with the second UpdateMorphLod's parameters loads all six of these products d first.
 // FUNCTION: LS3DF 0x10034570
 // FUNCTION: LS3DF11 0x100335d0
 void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh)
@@ -123,8 +124,9 @@ void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh)
             const float *wp = w + 1;
             for (int j = m_numLevels - 1; j; j--, wp++, d += 2) {
                 if (*wp > MRG_ZERO) {
-                    pos += d[0] * *wp;
-                    normal += d[1] * *wp;
+                    const float &weight = *wp;
+                    pos += d[0] * weight;
+                    normal += d[1] * weight;
                 }
             }
             I3D_vertex &v = verts[*ind];
@@ -168,8 +170,9 @@ void morphBase::UpdateMorphLod(void *pos_out, uint stride, int lod, I3D_mesh_obj
             const float *wp = w + 1;
             for (int j = m_numLevels - 1; j; j--, wp++, d += 2) {
                 if (*wp > MRG_ZERO) {
-                    pos += d[0] * *wp;
-                    normal += d[1] * *wp;
+                    const float &weight = *wp;
+                    pos += d[0] * weight;
+                    normal += d[1] * weight;
                 }
             }
             I3D_vertex &v = verts[*ind];

@@ -506,8 +506,8 @@
 0x100334c0  100.00%   morphBase::SetWeightB
 0x100334f0  100.00%   morphBase::GetWeightB
 0x10033510  100.00%   morphBase::NormalizeWeights
-0x100335d0  97.99%    morphBase::UpdateMorphLod(int, class I3D_mesh_object *)
-0x10033840  100.00%*  morphBase::UpdateMorphLod(void *, unsigned int, int, class I3D_mesh_object *)
+0x100335d0  98.99%    morphBase::UpdateMorphLod(int, class I3D_mesh_object *)
+0x10033840  100.00%   morphBase::UpdateMorphLod(void *, unsigned int, int, class I3D_mesh_object *)
 0x10033ad0  100.00%   morphBase::DuplicateMorphDef
 0x10033bd0  100.00%   morphBase::LoadImageB
 0x10033e30  100.00%   I3D_morph::I3D_morph
