@@ -401,7 +401,7 @@
 0x1002ec00  100.00%   S_quat::RotationMatrix
 0x1002ed60  100.00%   S_quat::GetDir
 0x1002ee00  100.00%   S_quat::Make(struct S_vector const &, float)
-0x1002eef0  92.62%    S_quat::Make(struct S_matrix const &)
+0x1002eef0  94.09%    S_quat::Make(struct S_matrix const &)
 0x1002f9f0  100.00%   S_vector::Magnitude
 0x1002fa70  100.00%   S_quat::operator*
 0x1002fb50  100.00%   S_quat::SetDir

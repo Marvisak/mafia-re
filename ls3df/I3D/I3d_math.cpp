@@ -1035,17 +1035,20 @@ void S_quat::Make(const S_vector &axis, float angle)
 }
 
 // PS2's algorithm, each block spelled as the PC's code shows: the three fabs tests are >=, the rare case first; the
-// second GetScale goes into a new local, and the recursion's result is copied member by member; y_axis and the
-// diagonal are assigned from temporaries, the diagonal a copy of y_axis plus += (PS2's operator+=); the constant
+// second GetScale goes into a new local, and the recursion's result is copied member by member; the scale's
+// reciprocals are a vector of their own (PS2 computes all three); the diagonal is assigned the scaled y row from a
+// temporary and copied into y_axis before the x row is added (PS2's order and operator+=); the constant
 // quaternions use the four-float constructor, and both acos paths assign the axis and Normalize it in place; the
 // rotated (1, 1, 0) is assigned an S_vector(...) in both branches (stores into its fields get merged with the other
 // branch's and spill its products), each component a flat sum of two matrix elements (a pair in parentheses would
-// stay a group). The element accessors are inline calls too, which keep GetScale's and row 0's constructors out of
-// line, as in the original, and the const one's asserts (I3d_math.h) leave q1 * q2 a call of S_quat::operator*:
-// Normalize's two forced bodies here charge the budget without adding source.
-// Not matching yet: the rows' inlined Cross multiply their operands in the other order (no spelling of Cross or of the
-// row accessor changes it), the term order of d1.Dot(d2) and of the Cross and Dot test, and two swapped stack slots
-// (Magnitude's sq and the assembly helper's argument).
+// stay a group); the cross product the last test reads is a local, as PS2 has it. The element accessors are inline
+// calls too, which keep GetScale's and row 0's constructors out of line, as in the original, and the const one's
+// asserts (I3d_math.h) leave q1 * q2 a call of S_quat::operator*: Normalize's two forced bodies here charge the
+// budget without adding source.
+// Not matching yet: the first Magnitude sums the squares with x last, the term order of the cross product's Dot test,
+// and two swapped stack slots (Magnitude's sq and the assembly helper's argument). The first follows the number of
+// the compiler's temporaries: one fewer gives the original's sum but swaps operands in the rows' Cross products,
+// and none of the natural spellings tried gives both.
 // FUNCTION: LS3DF 0x1002eef0
 // FUNCTION: LS3DF11 0x1002e1f0
 void S_quat::Make(const S_matrix &m)
@@ -1098,12 +1101,11 @@ void S_quat::Make(const S_matrix &m)
     }
     // Turn the z axis into the y row, then rotate around it to the x row. The rows are read element by element, which
     // addresses them from m (m(1).y would go through the address GetScale already took).
-    float ix = 1.0f / scale.x;
-    float iy = 1.0f / scale.y;
+    S_vector inv_scale = S_vector(1.0f / scale.x, 1.0f / scale.y, 1.0f / scale.z);
     S_vector y_axis, diag;
-    y_axis = S_vector(m(1, 0) * iy, m(1, 1) * iy, m(1, 2) * iy);
-    diag = y_axis;
-    diag += S_vector(m(0, 0) * ix, m(0, 1) * ix, m(0, 2) * ix);
+    diag = S_vector(m(1, 0) * inv_scale.y, m(1, 1) * inv_scale.y, m(1, 2) * inv_scale.y);
+    y_axis = diag;
+    diag += S_vector(m(0, 0) * inv_scale.x, m(0, 1) * inv_scale.x, m(0, 2) * inv_scale.x);
     S_quat q1;
     if (fabs(y_axis.y) >= QUAT_ONE_LIMIT) {
         if (y_axis.y > 0.0f)
@@ -1140,7 +1142,8 @@ void S_quat::Make(const S_matrix &m)
     float d = d1.Dot(d2);
     S_quat q2;
     if (fabs(d) >= QUAT_ONE_LIMIT) {
-        if (y_axis.Cross(d1).Dot(diag) > 0.0f)
+        S_vector normal = y_axis.Cross(d1);
+        if (normal.Dot(diag) > 0.0f)
             q2.Make(-y_axis, d > 0.0f ? 0.0f : PI);
         else
             q2.Make(y_axis, d > 0.0f ? 0.0f : PI);
