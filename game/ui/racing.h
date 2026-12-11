@@ -25,6 +25,11 @@ class C_champ_circuit;
 // A best time of a circuit (PS2 C_best_time, racing.cpp), 0x28 bytes: what the best times files hold per time
 class C_best_time
 {
+    friend class C_champ_circuit;
+    friend class C_circuit;
+    friend class GM_ChampionshipRace;
+    friend class GM_SingleRaceResults;
+    friend class GM_SingleRaceSecond;
 public:
     C_best_time();
     // A time of a racer (the compiler's inline copy in TestBestLap and TestBestRace; the arguments' names are ours)
@@ -38,19 +43,34 @@ public:
     // push_back's insert and pop_back's copy out of line)
     uint GetTime() const { return time; }
 
+private:
     char name[0x20];                    // 0x0, the driver's name ("mafia test driver" from the constructor)
     uint time;                          // 0x20, 100 from the constructor (the name is a guess: PS2's compSegID sorts by it)
     uint name_index;                    // 0x24, 0 from the constructor (PS2 saves GetOpponentNameIdx(name) there)
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    const char *GetName() const
+    {
+        return name;
+    }
+    const uint &GetNameIndex() const
+    {
+        return name_index;
+    }
 };
 
 // A gate of a circuit (PS2 C_racing_gate, which PS2's InternTestGate takes), 0x2c bytes: a ring, built by
 // C_circuit::LoadGatesFromScene
 class C_racing_gate
 {
+    friend class C_circuit;
+    friend class G_Camera;
 public:
     // Inline: LoadGatesFromScene has it expanded (defined there)
     C_racing_gate(C_web_node *node, C_web_node *side_node, bool timed);
 
+private:
     C_web_node *node;                   // 0x0, the path web's node it stands on
     C_web_node *side_node;              // 0x4, the node with a single connection by it (the name is ours)
     S_vector pos;                       // 0x8, the middle between the two nodes
@@ -60,6 +80,61 @@ public:
     bool timed;                         // 0x20, from the side node's connection (WEBF_ONEWAY); DoGates flashes the lap's time at such a gate (the name is a guess)
     uint pass_time;                     // 0x24, 0 from the constructor; the lap's time of the first racer through a timed gate (the name is a guess)
     float distance;                     // 0x28, the distance to the next gate, which GetDistanceByGates sums
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    C_web_node *GetNode() const
+    {
+        return node;
+    }
+    C_web_node *GetSideNode() const
+    {
+        return side_node;
+    }
+    const S_vector &GetPos() const
+    {
+        return pos;
+    }
+    C_racing_gate *const &GetNext() const
+    {
+        return next;
+    }
+    void SetNext(C_racing_gate *value)
+    {
+        next = value;
+    }
+    C_racing_gate *const &GetPrev() const
+    {
+        return prev;
+    }
+    void SetPrev(C_racing_gate *value)
+    {
+        prev = value;
+    }
+    const uint &GetNumber() const
+    {
+        return number;
+    }
+    void SetNumber(uint value)
+    {
+        number = value;
+    }
+    bool IsTimed() const
+    {
+        return timed;
+    }
+    uint GetPassTime() const
+    {
+        return pass_time;
+    }
+    void SetPassTime(uint value)
+    {
+        pass_time = value;
+    }
+    float GetDistance() const
+    {
+        return distance;
+    }
 };
 
 // One of a circuit's race cameras (PS2's name isn't known; ours): PS2's C_circuit::DetermineRaceCams gives it the
@@ -108,6 +183,7 @@ public:
     bool SaveBestTimes(int stream);
     bool LoadBestTimes(int stream);
 
+private:
     char name[0x20];                    // 0x0 (PS2 0x88), the first name of the record
     char mission_name[0x20];                   // 0x20 (PS2 0xa8), the second one
     std::vector<C_racing_gate *> gates; // 0x40 (PS2 0x50, a gif::vector)
@@ -125,6 +201,45 @@ public:
     std::vector<C_web_node *> left_path;  // 0xac, LoadPaths(2, ..) (the names are PS2's GetLeftPath and GetRightPath)
     std::vector<C_web_node *> right_path; // 0xbc, LoadPaths(3, ..)
     std::vector<S_circuit_race_cam *> race_cams; // 0xcc (PS2 0x7c)
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    const char *GetName() const
+    {
+        return name;
+    }
+    char *GetMissionName()
+    {
+        return mission_name;
+    }
+    const std::vector<C_racing_gate *> &GetGates() const
+    {
+        return gates;
+    }
+    int GetLockState() const
+    {
+        return lock_state;
+    }
+    void SetLockState(int value)
+    {
+        lock_state = value;
+    }
+    std::vector<C_best_time *> &GetBestTimes()
+    {
+        return best_times;
+    }
+    int GetRacerCount() const
+    {
+        return racer_count;
+    }
+    void SetRacerCount(int value)
+    {
+        racer_count = value;
+    }
+    std::vector<S_circuit_race_cam *> &GetRaceCams()
+    {
+        return race_cams;
+    }
 };
 
 // The lock states of the circuits (C_circuit::lock_state, C_champ_circuit::lock_state: PS2 ER_lock_state; the
@@ -153,12 +268,44 @@ public:
     bool SaveBestTimes(int stream);
     bool LoadBestTimes(int stream);
 
+private:
     C_circuit *circuit;                 // 0x0
     bool final_positions_set;                     // 0x4, FinalPositionsSet sets it
     int lock_state;                     // 0x8, 2 from the constructor (PS2 ER_lock_state)
     uint final_positions[CHAMP_RACERS]; // 0xc, SetFinalPos's (the name is ours)
     int laps;                     // 0x60, 3 from the constructor
     std::vector<C_best_time *> best_times; // 0x64
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    C_circuit *GetCircuit() const
+    {
+        return circuit;
+    }
+    void SetFinalPositionsSet(bool b)
+    {
+        final_positions_set = b;
+    }
+    int GetLockState() const
+    {
+        return lock_state;
+    }
+    uint GetFinalPosition(int index) const
+    {
+        return final_positions[index];
+    }
+    int GetLaps() const
+    {
+        return laps;
+    }
+    void SetLaps(int value)
+    {
+        laps = value;
+    }
+    std::vector<C_best_time *> &GetBestTimes()
+    {
+        return best_times;
+    }
 };
 
 // A racer's result in a championship: FillChampResults sorts them by the points (PS2's name isn't known; ours)
@@ -203,6 +350,60 @@ public:
     // models' menus test them (the name is ours)
     uint car_classes;
     uint bonus_car;                    // 0xdc
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    S_champ_result &GetResult(int index)
+    {
+        return results[index];
+    }
+    std::vector<C_champ_circuit *> &GetCircuits()
+    {
+        return circuits;
+    }
+    const std::vector<S_champ_opponent *> &GetOpponents() const
+    {
+        return opponents;
+    }
+    int GetLockState() const
+    {
+        return lock_state;
+    }
+    void SetLockState(int value)
+    {
+        lock_state = value;
+    }
+    int GetDifficulty() const
+    {
+        return difficulty;
+    }
+    void SetDifficulty(int value)
+    {
+        difficulty = value;
+    }
+    uint GetOpponentCount() const
+    {
+        return opponent_count;
+    }
+    void SetOpponentCount(uint value)
+    {
+        opponent_count = value;
+    }
+    uint GetCarClasses() const
+    {
+        return car_classes;
+    }
+    void SetCarClasses(uint value)
+    {
+        car_classes = value;
+    }
+    const uint &GetBonusCar() const
+    {
+        return bonus_car;
+    }
+    void SetBonusCar(uint value)
+    {
+        bonus_car = value;
+    }
 };
 
 #define OJED_BEHIND_LEFT 0x1
@@ -250,8 +451,20 @@ public:
         return false;
     }
 
+private:
     uint time;                          // 0x0
     uint period;                        // 0x4
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    uint GetTime() const
+    {
+        return time;
+    }
+    uint GetPeriod() const
+    {
+        return period;
+    }
 };
 
 // A car in the race (PS2 C_opponent), 0x1ac bytes (the new of AddOpponent and GenerateOpponents; PS2's is 0x1f0): its
@@ -259,6 +472,12 @@ public:
 // on the track (Recover).
 class C_opponent
 {
+    friend class C_program;
+    friend class C_racing;
+    friend class GM_ChampionshipRace;
+    friend class GM_SingleRaceResults;
+    friend class GM_SingleRaceSecond;
+    friend class G_Camera;
 public:
     C_opponent();
     C_opponent(uint index);
@@ -301,6 +520,7 @@ public:
             best_lap_record = record;
     }
 
+private:
     char name[0x20];                    // 0x0, the constructors strcpy a name there
     // 0x20, the driver's model, its index in tables\playerindex.def (G_CarDatabase::GetPlayerModel's), which
     // RACING_CHANGE_MODEL gives the human (the name is ours); 0x3a from the constructors
@@ -368,11 +588,170 @@ public:
     // its start lane for before it blends over 500 to the racing line (CreateDriverPath; the name is a guess)
     int start_lane_length;
 
+public:
     // The accessors whose copies are among those at the end of the file at 0x460a50 (the names are ours)
     // FUNCTION: GAME 0x47a370
     int GetId() const
     {
         return id;
+    }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    char *GetName()
+    {
+        return name;
+    }
+    uint GetDriverModel() const
+    {
+        return driver_model;
+    }
+    void SetDriverModel(uint value)
+    {
+        driver_model = value;
+    }
+    uint GetCarId() const
+    {
+        return car_id;
+    }
+    void SetCarId(uint value)
+    {
+        car_id = value;
+    }
+    C_car *const &GetCar() const
+    {
+        return car;
+    }
+    C_human *GetHuman() const
+    {
+        return human;
+    }
+    I3D_model *GetHumanModel() const
+    {
+        return human_model;
+    }
+    int GetQtime() const
+    {
+        return qtime;
+    }
+    void SetQtime(int value)
+    {
+        qtime = value;
+    }
+    uint GetLapStartTime() const
+    {
+        return lap_start_time;
+    }
+    void SetLapStartTime(uint value)
+    {
+        lap_start_time = value;
+    }
+    bool IsFinished() const
+    {
+        return finished;
+    }
+    void SetFinished(bool b)
+    {
+        finished = b;
+    }
+    bool IsStarting() const
+    {
+        return starting;
+    }
+    void SetStarting(bool b)
+    {
+        starting = b;
+    }
+    bool IsLapStarted() const
+    {
+        return lap_started;
+    }
+    void SetLapStarted(bool b)
+    {
+        lap_started = b;
+    }
+    void SetRecreatePath(bool b)
+    {
+        recreate_path = b;
+    }
+    C_driver *const &GetDriver() const
+    {
+        return driver;
+    }
+    void SetDriver(C_driver *value)
+    {
+        driver = value;
+    }
+    float GetGateProgress() const
+    {
+        return gate_progress;
+    }
+    const float &GetPowerCoeff() const
+    {
+        return power_coeff;
+    }
+    C_racing_gate *GetGate() const
+    {
+        return gate;
+    }
+    void SetGate(C_racing_gate *value)
+    {
+        gate = value;
+    }
+    void SetPlayer(bool b)
+    {
+        is_player = b;
+    }
+    uint GetPosition() const
+    {
+        return position;
+    }
+    void SetPosition(uint value)
+    {
+        position = value;
+    }
+    void SetId(int value)
+    {
+        id = value;
+    }
+    uint GetLap() const
+    {
+        return lap;
+    }
+    void SetLap(uint value)
+    {
+        lap = value;
+    }
+    C_best_time *GetBestLapRecord() const
+    {
+        return best_lap_record;
+    }
+    C_best_time *GetBestRaceRecord() const
+    {
+        return best_race_record;
+    }
+    uint GetBestLapTime() const
+    {
+        return best_lap_time;
+    }
+    void SetBestLapTime(uint value)
+    {
+        best_lap_time = value;
+    }
+    int GetRaceTime() const
+    {
+        return race_time;
+    }
+    void SetRaceTime(int value)
+    {
+        race_time = value;
+    }
+    bool IsDead() const
+    {
+        return dead;
+    }
+    C_car *GetOjedCar() const
+    {
+        return ojed_car;
     }
 };
 
@@ -381,15 +760,56 @@ public:
 // as its current one
 class C_racing_osegment
 {
+    friend class C_racing;
 public:
     C_racing_osegment();
 
+private:
     S_vector pos[10];                   // 0x0 (R10's names)
     float width[10];                    // 0x78
     uint count;                         // 0xa0, the points in use
     // 0xa4, the time the car took along the segment, -1 for none (the name is ours): the player's own copy of it adds
     // up while the car drives it (current_segment.time, 0x638), and the best one is kept in the circuit's list
     uint time;
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    S_vector &GetPos(int index)
+    {
+        return pos[index];
+    }
+    void SetPos(int index, const S_vector &value)
+    {
+        pos[index] = value;
+    }
+    float GetWidth(int index) const
+    {
+        return width[index];
+    }
+    void SetWidth(int index, float value)
+    {
+        width[index] = value;
+    }
+    float *GetWidthArray()
+    {
+        return width;
+    }
+    const uint &GetCount() const
+    {
+        return count;
+    }
+    void SetCount(uint value)
+    {
+        count = value;
+    }
+    uint GetTime() const
+    {
+        return time;
+    }
+    void SetTime(uint value)
+    {
+        time = value;
+    }
 };
 
 // The segment ids of the cars: C_racing::osegments has a list for each, which GetSegmentIdFromCarIdG indexes by car
@@ -427,6 +847,8 @@ public:
 // PC's (PS2's class is larger: its arrays have 5 entries where the PC's have 20, and it has a replay's state).
 class C_racing
 {
+    friend class C_game;
+    friend class G_Camera;
 public:
     C_racing();
     ~C_racing();
@@ -501,6 +923,7 @@ public:
     C_opponent *GetOpponentFromCar(C_car *car);
     void FillDriverCurve(C_car *car, C_driver *driver, std::vector<g_collision::gcol_CurveSphereStruct> *curve, bool from_rear, float margin);
 
+private:
     bool results_visible;               // 0x0 (PS2 0xb08), what GMenuTogleResultsVisibility toggles
     // 0x1, set by RacingMisse06, which creates the racing for mission 6's race: C_game::Done deletes the racing then
     // (the name is ours)
@@ -562,6 +985,7 @@ public:
     I3D_model *podium_frames[PODIUM_PLACES * 2]; // 0x668, the models loaded for them
     C_racing_timer power_timer;         // 0x680
 
+public:
     // The accessors whose copies are among those at the end of the file at 0x460a50 (the names are ours; PS2's
     // GetOpponentCount, out of line at 0x552620, returns the other count)
     // FUNCTION: GAME 0x47a380
@@ -573,6 +997,128 @@ public:
     int GetRacerCount() const
     {
         return opponent_count;
+    }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    bool IsMissionRace() const
+    {
+        return mission_race;
+    }
+    void SetMissionRace(bool b)
+    {
+        mission_race = b;
+    }
+    void SetDamageAsked(bool b)
+    {
+        damage_asked = b;
+    }
+    bool IsRepeatRace() const
+    {
+        return repeat_race;
+    }
+    void SetRepeatRace(bool b)
+    {
+        repeat_race = b;
+    }
+    std::vector<C_circuit *> &GetCircuits()
+    {
+        return circuits;
+    }
+    std::vector<C_championship *> &GetChamps()
+    {
+        return champs;
+    }
+    int GetRaceType() const
+    {
+        return race_type;
+    }
+    void SetRaceType(int value)
+    {
+        race_type = value;
+    }
+    int GetRaceMode() const
+    {
+        return race_mode;
+    }
+    void SetRaceMode(int value)
+    {
+        race_mode = value;
+    }
+    C_champ_circuit *GetCurrentChampCircuit() const
+    {
+        return current_champ_circuit;
+    }
+    C_championship *GetCurrentChamp() const
+    {
+        return current_champ;
+    }
+    int GetDifficulty() const
+    {
+        return difficulty;
+    }
+    void SetDifficulty(int value)
+    {
+        difficulty = value;
+    }
+    C_opponent &GetHumanOpponent()
+    {
+        return human_opponent;
+    }
+    C_opponent *GetChampOpponent(int index) const
+    {
+        return champ_opponents[index];
+    }
+    C_opponent *const *GetChampOpponents() const
+    {
+        return champ_opponents;
+    }
+    int GetLaps() const
+    {
+        return laps;
+    }
+    void SetLaps(int value)
+    {
+        laps = value;
+    }
+    void SetSavedLaps(int value)
+    {
+        saved_laps = value;
+    }
+    uint NumOpponents() const
+    {
+        return num_opponents;
+    }
+    int GetRaceState() const
+    {
+        return race_state;
+    }
+    bool IsMirror() const
+    {
+        return mirror;
+    }
+    void SetMirror(bool b)
+    {
+        mirror = b;
+    }
+    bool IsReplay() const
+    {
+        return replay;
+    }
+    void SetReplay(bool b)
+    {
+        replay = b;
+    }
+    bool IsDamage() const
+    {
+        return damage;
+    }
+    C_racing_timer &GetRcamTimer()
+    {
+        return rcam_timer;
+    }
+    std::vector<C_racing_osegment *> &GetOsegment(int index)
+    {
+        return osegments[index];
     }
 };
 

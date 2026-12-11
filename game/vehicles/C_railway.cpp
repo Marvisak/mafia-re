@@ -223,7 +223,7 @@ void S_RailSeats::Duplicate(uint wagons)
 void S_RailSeats::Init(void *tram)
 {
     uint rows_per_wagon = num_rows;
-    Duplicate(((C_railway *)tram)->num_wagons + 1);
+    Duplicate(((C_railway *)tram)->NumWagons() + 1);
     uint seat = 0;
     for (uint i = 0; i < num_rows; i++)
     {

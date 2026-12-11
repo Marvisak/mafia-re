@@ -270,7 +270,7 @@ void InternMissionInit()
     // The carried actors leave the old mission's game
     if (NewMissionActors[0])
     {
-        switch (NewMissionActors[0]->type)
+        switch (NewMissionActors[0]->GetType())
         {
         case ACTOR_PLAYER:
             ((C_human *)NewMissionActors[0])->DeactivateColls(false);
@@ -282,7 +282,7 @@ void InternMissionInit()
             ((C_car *)NewMissionActors[0])->EnableSounds(false);
             break;
         }
-        NewMissionActors[0]->frame->LinkTo(NULL, 0);
+        NewMissionActors[0]->GetFrame()->LinkTo(NULL, 0);
     }
 
     // The player's inventory, kept aside while the missions change (constructed as C_human's constructor does it: the
@@ -291,10 +291,10 @@ void InternMissionInit()
     int i;
     for (i = 0; i < 2; i++)
     {
-        if (NewMissionActors[i] && NewMissionActors[i]->type == ACTOR_PLAYER)
+        if (NewMissionActors[i] && NewMissionActors[i]->GetType() == ACTOR_PLAYER)
         {
-            inventory = ((C_human *)NewMissionActors[i])->inventory;
-            ((C_human *)NewMissionActors[i])->inventory.Clear();
+            inventory = ((C_human *)NewMissionActors[i])->GetInventory();
+            ((C_human *)NewMissionActors[i])->GetInventory().Clear();
             ((C_human *)NewMissionActors[i])->ChangeWeaponModel();
             break;
         }
@@ -316,9 +316,9 @@ void InternMissionInit()
         found = false;
         for (i = actors.size(); i--;)
         {
-            if (actors[i]->type == ACTOR_PLAYER)
+            if (actors[i]->GetType() == ACTOR_PLAYER)
             {
-                I3D_frame *frm = actors[i]->frame;
+                I3D_frame *frm = actors[i]->GetFrame();
                 act_mission->DelActor(actors[i]);
                 frm->LinkTo(NULL, 0);
                 frm->Release();
@@ -329,16 +329,17 @@ void InternMissionInit()
     } while (found);
     // A frame of the carried car's name in the new mission: the car's own gets an underscore after it (the name's copy
     // isn't freed)
-    if (NewMissionActors[0] && NewMissionActors[0]->type == ACTOR_CAR && NewMissionActors[0]->frame)
+    if (NewMissionActors[0] && NewMissionActors[0]->GetType() == ACTOR_CAR && NewMissionActors[0]->GetFrame())
     {
         for (i = actors.size(); i--;)
         {
-            if (actors[i]->frame && !strcmp(actors[i]->frame->GetName(), NewMissionActors[0]->frame->GetName()))
+            if (actors[i]->GetFrame() &&
+                !strcmp(actors[i]->GetFrame()->GetName(), NewMissionActors[0]->GetFrame()->GetName()))
             {
-                char *new_name = new char[strlen(NewMissionActors[0]->frame->GetName()) + 2];
-                strcpy(new_name, NewMissionActors[0]->frame->GetName());
+                char *new_name = new char[strlen(NewMissionActors[0]->GetFrame()->GetName()) + 2];
+                strcpy(new_name, NewMissionActors[0]->GetFrame()->GetName());
                 strcat(new_name, "_");
-                NewMissionActors[0]->frame->SetName(new_name);
+                NewMissionActors[0]->GetFrame()->SetName(new_name);
                 break;
             }
         }
@@ -352,22 +353,22 @@ void InternMissionInit()
             // The original pushes a temporary's address, PS2's too, so the argument is an rvalue, not the global (VC6
             // keeps a cast to the same type an lvalue); through a reference to the vector, the temporary is stored
             // after the mission's load, as the original's
-            std::vector<C_actor *> &carried = act_mission->GetGame()->carried_actors;
+            std::vector<C_actor *> &carried = act_mission->GetGame()->GetCarriedActors();
             carried.push_back(&*NewMissionActors[i]);
-            if (NewMissionActors[i]->type != ACTOR_CAR)
-                NewMissionActors[i]->own_frame = true;
-            NewMissionActors[i]->saved_parent = NULL;
+            if (NewMissionActors[i]->GetType() != ACTOR_CAR)
+                NewMissionActors[i]->SetOwnFrame(true);
+            NewMissionActors[i]->SetSavedParent(NULL);
         }
     }
     // The player gets the inventory back
     for (i = 0; i < 2; i++)
     {
-        if (NewMissionActors[i] && NewMissionActors[i]->type == ACTOR_PLAYER)
+        if (NewMissionActors[i] && NewMissionActors[i]->GetType() == ACTOR_PLAYER)
         {
             ((C_human *)NewMissionActors[i])->inventory = inventory;
             ((C_human *)NewMissionActors[i])->ChangeWeaponModel();
             if (!act_mission->GetGame()->GetPlayer())
-                ((C_player *)NewMissionActors[i])->AddAlphaObject(((C_human *)NewMissionActors[i])->weapon_model);
+                ((C_player *)NewMissionActors[i])->AddAlphaObject(((C_human *)NewMissionActors[i])->GetWeaponModel());
             break;
         }
     }
@@ -375,45 +376,45 @@ void InternMissionInit()
     // At the entry
     I3D_frame *entry = act_mission->GetScene()->GetPrimarySector()->FindChildFrame(NewMission_ENTRY, ENUMF_ALL);
     std::vector<C_actor *> &active_actors = act_mission->GetGame()->GetActiveActors();
-    if (NewMissionActors[0] && NewMissionActors[0]->frame)
+    if (NewMissionActors[0] && NewMissionActors[0]->GetFrame())
     {
-        NewMissionActors[0]->frame->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
-        NewMissionActors[0]->frame->Update();
+        NewMissionActors[0]->GetFrame()->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
+        NewMissionActors[0]->GetFrame()->Update();
         if (entry)
         {
             S_matrix m = entry->GetMatrix();
             NewMission_POS *= m;
-            NewMissionActors[0]->frame->SetPos(NewMission_POS);
+            NewMissionActors[0]->GetFrame()->SetPos(NewMission_POS);
             m(3).x = m(3).y = m(3).z = 0.0f;
             NewMission_ROT[0] *= m;
             NewMission_ROT[1] *= m;
-            NewMissionActors[0]->frame->SetDir1(NewMission_ROT[0], NewMission_ROT[1]);
-            NewMissionActors[0]->frame->Update();
+            NewMissionActors[0]->GetFrame()->SetDir1(NewMission_ROT[0], NewMission_ROT[1]);
+            NewMissionActors[0]->GetFrame()->Update();
         }
         mafiaIndicators.show_flags &= ~INDF_MAP;
         if (NewMissionActors[0])
         {
-            switch (NewMissionActors[0]->type)
+            switch (NewMissionActors[0]->GetType())
             {
             case ACTOR_PLAYER:
                 {
-                    ((C_human *)NewMissionActors[0])->track_test = 0;
+                    ((C_human *)NewMissionActors[0])->SetTrackTest(0);
                     // The placement from the frame through one load of the actor and of its frame, kept across
                     // GetDir's calls (PS2 the same): the global written at each use is loaded again after the stores
                     C_actor *player = NewMissionActors[0];
-                    player->pos = player->frame->GetPos();
-                    player->dir = player->frame->GetDir();
+                    player->pos = player->GetFrame()->GetPos();
+                    player->dir = player->GetFrame()->GetDir();
                     mafiaIndicators.show_flags &= ~INDF_TACHOMETR;
                     ((C_player *)NewMissionActors[0])->IndicatorSetAimed();
                     ((C_player *)NewMissionActors[0])->LockControls(true);
                     ((C_player *)NewMissionActors[0])->LockControls(false);
-                    ((C_human *)NewMissionActors[0])->anim_machine.Reset();
+                    ((C_human *)NewMissionActors[0])->GetAnimMachine().Reset();
                     ((C_human *)NewMissionActors[0])->ActivateColls(HUMAN_COLLS_ALL);
                     // Each case's spare in a block of its own: they share the slot of GetDir's square, where an
                     // address taken in the case's scope keeps them apart, and VC6 merges the two cases from GetAmmo
                     {
                         int spare;
-                        uint ammo = ((C_human *)NewMissionActors[0])->inventory.GetAmmo(&spare);
+                        uint ammo = ((C_human *)NewMissionActors[0])->GetInventory().GetAmmo(&spare);
                         mafiaIndicators.PlayerSetAmmo(ammo, spare);
                     }
                 }
@@ -429,20 +430,20 @@ void InternMissionInit()
                         if (car->GetOwner(seat) != NewMissionActors[1])
                             car->SetOwner(NULL, seat, 0.0f);
                     }
-                    if (!((C_human *)NewMissionActors[1])->seat)
+                    if (!((C_human *)NewMissionActors[1])->GetSeat())
                         mafiaIndicators.show_flags |= INDF_RADAR | INDF_TACHOMETR;
                     mafiaIndicators.show_flags &= ~INDF_CROSSHAIR;
                     mafiaIndicators.RadarAddCar((C_car *)NewMissionActors[0], (uint)-1);
                     car->AddProjectorLightsToSectors();
                     car->AddSoundsToSectors();
                     mafiaLoadSave.CarIsStolen((C_car *)NewMissionActors[0]);
-                    if (car->speed_limit < 800.0f)
+                    if (car->GetSpeedLimit() < 800.0f)
                         mafiaIndicators.show_flags |= INDF_SPEED_LIMITER;
                     if (NewMissionActors[1])
                     {
                         ((C_player *)NewMissionActors[1])->IndicatorSetAimed();
                         int spare;
-                        uint ammo = ((C_human *)NewMissionActors[1])->inventory.GetAmmo(&spare);
+                        uint ammo = ((C_human *)NewMissionActors[1])->GetInventory().GetAmmo(&spare);
                         mafiaIndicators.PlayerSetAmmo(ammo, spare);
                     }
                 }
@@ -460,18 +461,18 @@ void InternMissionInit()
             act_mission->AddActor(NewMissionActors[i], false);
             active_actors.push_back(NewMissionActors[i]);
             C_human *human = (C_human *)NewMissionActors[i];
-            if (human->type == ACTOR_PLAYER)
+            if (human->GetType() == ACTOR_PLAYER)
             {
                 // The HUD's health, never 0 while he lives
-                uint lives = (int)(human->properties[HUMAN_PROPERTY_ENERGY] /
-                    human->max_properties[HUMAN_PROPERTY_ENERGY] * 100.0f);
-                if (human->alive && lives < 1)
+                uint lives = (int)(human->GetProperty(HUMAN_PROPERTY_ENERGY) /
+                    human->GetMaxProperty(HUMAN_PROPERTY_ENERGY) * 100.0f);
+                if (human->GetAlive() && lives < 1)
                     lives = 1;
                 mafiaIndicators.PlayerSetLives(lives);
                 C_game *game = act_mission->GetGame();
-                game->player = game->camera_human = human;
+                game->SetPlayer(game->camera_human = human);
                 game->GetCamera().SetPlayer(human);
-                human->blob_log.Clear();
+                human->GetBlobLog().Clear();
                 human->loc.Init(human);
             }
             NewMissionActors[i]->number |= ACTOR_NUMBER_CARRIED;
@@ -552,11 +553,11 @@ void GameLoopSingle()
                 pressed[j] = 0.0f;
             }
         }
-        if (act_mission->GetGame()->initialized)
+        if (act_mission->GetGame()->IsInitialized())
             cutscene.ScaleTime(time);
         act_mission->Tick(time);
         cutscene.Tick(time);
-        if (base_cache.open)
+        if (base_cache.IsOpen())
             base_cache.Tick(time);
         if (key == DIK_ESCAPE)
         {
@@ -564,11 +565,11 @@ void GameLoopSingle()
                 cutscene.Stop();
             else
             {
-                act_mission->game->PauseAllSounds();
+                act_mission->GetGame()->PauseAllSounds();
                 int choice = GM_Menu::ExecuteMenu(new GM_GameMenu, false, true);
-                act_mission->game->PlayAllSounds(choice != GAMEMENU_RESULT_EXIT);
+                act_mission->GetGame()->PlayAllSounds(choice != GAMEMENU_RESULT_EXIT);
                 if (choice == GAMEMENU_RESULT_CONTROLS)
-                    act_mission->game->UpdateControls();
+                    act_mission->GetGame()->UpdateControls();
                 else if (choice == GAMEMENU_RESULT_EXIT)
                 {
                     if (cutscene.IsPlaying())
@@ -587,11 +588,11 @@ void GameLoopSingle()
             if (cutscene.IsPlaying())
                 cutscene.Stop();
         }
-        if (act_mission->game->mission_end)
+        if (act_mission->GetGame()->GetMissionEnd())
         {
-            if (act_mission->game->mission_end == MISSION_END_EXIT)
+            if (act_mission->GetGame()->GetMissionEnd() == MISSION_END_EXIT)
                 return;
-            if (act_mission->game->mission_end == MISSION_END_RETRY)
+            if (act_mission->GetGame()->GetMissionEnd() == MISSION_END_RETRY)
             {
                 act_mission->ResetMissionNumbers();
                 mafiaLoadSave.SaveGameLoad();
@@ -601,7 +602,7 @@ void GameLoopSingle()
         act_mission->GetScene()->Render();
         if (act_mission->PresentFrame())
             igraph->Present();
-        if (silver_screen.active)
+        if (silver_screen.IsActive())
             silver_screen.Tick(time);
         if (ActiveNewMission)
         {
@@ -681,14 +682,14 @@ int main(HINSTANCE hInstance)
     if (!ok)
         goto end;
 
-    act_mission->options.SetLevelOfDetail(setting.level_of_detail);
-    act_mission->options.SetDrawDistance(setting.draw_distance);
-    act_mission->options.SetGameEffects(setting.game_effects);
-    act_mission->options.SetGameSounds(setting.game_sounds);
-    act_mission->options.SetShadows(setting.shadows);
-    act_mission->options.SetParticles(setting.particles);
+    act_mission->GetOptions().SetLevelOfDetail(setting.level_of_detail);
+    act_mission->GetOptions().SetDrawDistance(setting.draw_distance);
+    act_mission->GetOptions().SetGameEffects(setting.game_effects);
+    act_mission->GetOptions().SetGameSounds(setting.game_sounds);
+    act_mission->GetOptions().SetShadows(setting.shadows);
+    act_mission->GetOptions().SetParticles(setting.particles);
     _is_intro_ = false;
-    act_mission->game->Init();
+    act_mission->GetGame()->Init();
 
     int choice;
     bool restart;
@@ -710,7 +711,7 @@ int main(HINSTANCE hInstance)
                     CloseSystem();
                     goto end;
                 }
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
             }
             reload = true;
             choice = GM_Menu::ExecuteMenu(new GM_MainMenu, true, true);
@@ -736,7 +737,7 @@ int main(HINSTANCE hInstance)
                 gifCollision.LoadCollision("missions\\tutorial\\tree.klz", true);
                 act_mission->ResetMissionNumbers();
                 mafiaLoadSave.SaveGameNewGame();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 GameLoopSingle();
                 act_mission->Close();
                 break;
@@ -751,7 +752,7 @@ int main(HINSTANCE hInstance)
                 // STRING: GAME 0x637aec
                 gifCollision.LoadCollision("missions\\intro\\tree.klz", true);
                 act_mission->ResetMissionNumbers();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 _is_intro_ = true;
                 GameLoopSingle();
                 _is_intro_ = false;
@@ -766,7 +767,7 @@ int main(HINSTANCE hInstance)
                 gifCollision.LoadCollision("missions\\mise01\\tree.klz", true);
                 act_mission->ResetMissionNumbers();
                 mafiaLoadSave.SaveGameNewGame();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 GameLoopSingle();
                 act_mission->Close();
                 break;
@@ -783,7 +784,7 @@ int main(HINSTANCE hInstance)
                 act_mission->ResetMissionNumbers();
                 mafiaLoadSave.SaveGameNewGame();
                 mafiaLoadSave.FreerideSetup();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 mafiaLoadSave.FreerideSetupAfter();
                 GameLoopSingle();
                 act_mission->Close();
@@ -801,7 +802,7 @@ int main(HINSTANCE hInstance)
                 act_mission->ResetMissionNumbers();
                 mafiaLoadSave.SaveGameNewGame();
                 mafiaLoadSave.FreerideSetup();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 mafiaLoadSave.FreerideSetupAfter();
                 GameLoopSingle();
                 act_mission->Close();
@@ -819,7 +820,7 @@ int main(HINSTANCE hInstance)
                 act_mission->ResetMissionNumbers();
                 mafiaLoadSave.SaveGameNewGame();
                 mafiaLoadSave.FreerideSetup();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 mafiaLoadSave.FreerideSetupAfter();
                 GameLoopSingle();
                 act_mission->Close();
@@ -837,7 +838,7 @@ int main(HINSTANCE hInstance)
                 act_mission->ResetMissionNumbers();
                 mafiaLoadSave.SaveGameNewGame();
                 mafiaLoadSave.FreerideSetup();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 mafiaLoadSave.FreerideSetupAfter();
                 GameLoopSingle();
                 act_mission->Close();
@@ -855,7 +856,7 @@ int main(HINSTANCE hInstance)
                 act_mission->ResetMissionNumbers();
                 mafiaLoadSave.SaveGameNewGame();
                 mafiaLoadSave.FreerideSetup();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 mafiaLoadSave.FreerideSetupAfter();
                 GameLoopSingle();
                 act_mission->Close();
@@ -872,7 +873,7 @@ int main(HINSTANCE hInstance)
                 gifCollision.LoadCollision("missions\\extreme\\tree.klz", true);
                 act_mission->ResetMissionNumbers();
                 mafiaLoadSave.SaveGameNewGame();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 GameLoopSingle();
                 act_mission->Close();
                 break;
@@ -895,7 +896,7 @@ int main(HINSTANCE hInstance)
                 // STRING: GAME 0x6379a0
                 gifCollision.LoadCollision("missions\\autosalon\\tree.klz", true);
                 act_mission->ResetMissionNumbers();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 mafiaIndicators.ParheliaSetCenter(true);
                 GM_Menu::ExecuteMenu(new GM_Carcyclopedia, false, true);
                 mafiaIndicators.ParheliaSetCenter(false);
@@ -910,7 +911,7 @@ int main(HINSTANCE hInstance)
                 }
                 gifCollision.LoadCollision("missions\\intro\\tree.klz", true);
                 act_mission->ResetMissionNumbers();
-                act_mission->game->Init();
+                act_mission->GetGame()->Init();
                 _is_intro_ = true;
                 GameLoopSingle();
                 _is_intro_ = false;
@@ -928,12 +929,12 @@ int main(HINSTANCE hInstance)
     } while (restart);
 
     act_mission->Close();
-    setting.level_of_detail = act_mission->options.GetLevelOfDetail();
-    setting.draw_distance = act_mission->options.GetDrawDistance();
-    setting.game_effects = act_mission->options.game_effects;
-    setting.game_sounds = act_mission->options.game_sounds;
-    setting.shadows = act_mission->options.GetShadows();
-    setting.particles = act_mission->options.GetParticles();
+    setting.level_of_detail = act_mission->GetOptions().GetLevelOfDetail();
+    setting.draw_distance = act_mission->GetOptions().GetDrawDistance();
+    setting.game_effects = act_mission->GetOptions().game_effects;
+    setting.game_sounds = act_mission->GetOptions().game_sounds;
+    setting.shadows = act_mission->GetOptions().GetShadows();
+    setting.particles = act_mission->GetOptions().GetParticles();
     SaveSettings(setting);
     CloseSystem();
 end:

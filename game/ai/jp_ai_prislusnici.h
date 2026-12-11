@@ -27,9 +27,10 @@ struct ai_anim_item
 // The police's frames (PS2 ai_animitem_manager), the notice board's base: PS2 calls its methods on the board itself
 class ai_animitem_manager
 {
-public:
+private:
     std::vector<ai_anim_item> items;    // 0x0
 
+public:
     // PS2 names
     void Clear();
     void Init();
@@ -119,7 +120,9 @@ struct ai_police_action
 // bytes (PS2's 0x2c). Its methods' names are PS2's, Czech.
 class ai_police_nastenka : public ai_animitem_manager
 {
-public:
+    friend class C_program;
+    friend class ai_police_action;
+private:
     std::vector<ai_police_action> actions;  // 0x10 (PS2 0xc)
     // 0x20, the next action's number (JaChcuCislo, "I want a number", returns it and counts it up; the name is ours)
     int next_id;
@@ -132,6 +135,7 @@ public:
     uchar on_duty;
     C_entity *customer;                 // 0x30, PS2's TuMasZakaznika's ("here's a customer for you")
 
+public:
     // The methods in PS2's order (PS2 names, Czech; the parameters' names are ours)
     // The shift's start
     void ZacatekSmeny();
@@ -195,6 +199,12 @@ public:
     void ZastavMotorizovaneJednotky();
     // "Crap away" (0x53d8b0)
     void SrackyPryc();
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    float GetSpeedFactor() const
+    {
+        return speed_factor;
+    }
 };
 
 // The police actions' vector (the board's actions) and the helpers the board's MamProVasAkciHosi reaches out of line:

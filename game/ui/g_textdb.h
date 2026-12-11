@@ -16,10 +16,12 @@ public:
         char *text;
     };
 
+private:
     char *data;                         // 0x0, the whole file
     uint num_texts;                     // 0x4
     S_text *texts;                      // 0x8, in the file, after the count and the dword
 
+public:
     G_TextDatabase();
     ~G_TextDatabase();
     // Loads the file, false if there is none. PS2's has a second parameter, a bool it doesn't use.

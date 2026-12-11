@@ -114,7 +114,7 @@ void C_mission::Init(I3D_driver *driver)
     if (!game)
     {
         game = new C_game;
-        game->mission = this;
+        game->SetMission(this);
     }
 }
 
@@ -474,7 +474,7 @@ C_actor *C_mission::FindActorByName(const char *name)
         return NULL;
     for (int i = actors.size(); i--;)
     {
-        if (!strcmp(name, actors[i]->frame->GetName()))
+        if (!strcmp(name, actors[i]->GetFrame()->GetName()))
             return actors[i];
     }
     return NULL;
@@ -503,7 +503,7 @@ void C_mission::GlobalProgramRun(const char *name)
         return;
     for (int i = programs.size(); i--;)
     {
-        if (!_strcmpi(programs[i]->name, name))
+        if (!_strcmpi(programs[i]->GetName(), name))
         {
             programs[i]->CallSubroutine();
             return;
@@ -527,7 +527,7 @@ void C_mission::Close()
     FrmActBuff_ClearAll();
     cutscene.Close();
     if (tshift)
-        tshift->elems.clear();
+        tshift->GetElems().clear();
     if (web_path)
         web_path->ClearNode();
     if (roads)
@@ -562,7 +562,7 @@ void C_mission::Tick(int time)
     {
         restore_volume = false;
         if (isound)
-            isound->SetVolume(mafiaLoadSave.settings.sound_volume);
+            isound->SetVolume(mafiaLoadSave.GetSettings().sound_volume);
     }
     if (tshift)
         tshift->Tick(time);
@@ -598,7 +598,7 @@ void ShowProgress(C_chunk *chunk)
 {
     float progress;
     int pos = chunk->GetPos();
-    int size = chunk->file_size;
+    int size = chunk->GetFileSize();
     if (size)
         progress = (float)pos / size;
     else
@@ -646,8 +646,8 @@ int C_mission::Open(const char *name, bool log, uint flags, bool progress)
     }
     mission_name = new char[strlen(name) + 1];
     strcpy(mission_name, name);
-    if (progress && !mafiaLoadSave.progress)
-        mafiaLoadSave.progress = new GM_LoadProgress(0, .7f, NULL);
+    if (progress && !mafiaLoadSave.GetProgress())
+        mafiaLoadSave.SetProgress(new GM_LoadProgress(0, .7f, NULL));
     // STRING: GAME 0x6361f4
     scene->Open(C_fstr("missions\\%s\\scene.i3d", name), (log ? I3DLOAD_LOG : 0) | I3DLOAD_PROGRESS | I3DLOAD_ERRORS,
         __SceneErrFnc, NULL);
@@ -1853,7 +1853,7 @@ void S_mission_options::SetParticles(int level)
 // emits it after StoreActor, Mission.h)
 static void ClearCarSeats(C_car *car)
 {
-    for (int i = car->seats.size(); i--;)
+    for (int i = car->GetSeats().size(); i--;)
         car->SetOwner(NULL, i, 0.0f);
 }
 
@@ -1864,7 +1864,7 @@ bool C_mission::FrmActBuff_StoreActor(C_actor *actor, bool release_frame)
 {
     if (!actor)
         return false;
-    I3D_frame *frm = actor->frame;
+    I3D_frame *frm = actor->GetFrame();
     if (!frm || frm->GetType() != FRAME_MODEL || NewMissionActors[0] == actor || NewMissionActors[1] == actor)
         return false;
     for (int i = frame_actor_buffer.size(); i--;)
@@ -1872,7 +1872,7 @@ bool C_mission::FrmActBuff_StoreActor(C_actor *actor, bool release_frame)
         if (frame_actor_buffer[i].actor == actor)
             return false;
     }
-    switch (actor->type)
+    switch (actor->GetType())
     {
     case ACTOR_PLAYER:
     case ACTOR_ENTITY:
@@ -1887,7 +1887,7 @@ bool C_mission::FrmActBuff_StoreActor(C_actor *actor, bool release_frame)
     S_frame_actor_buffer b;
     b.release_frame = release_frame;
     b.actor = actor;
-    b.frame = actor->frame;
+    b.frame = actor->GetFrame();
     const char *name = ((I3D_model *)b.frame)->GetFileName();
     const char *s = strrchr(name, '\\');
     if (s)
@@ -1934,14 +1934,14 @@ C_actor *C_mission::FrmActBuff_GetActor(const char *name, int type)
     for (int i = frame_actor_buffer.size(); i--;)
     {
         if (!_stricmp(frame_actor_buffer[i].name, name) && frame_actor_buffer[i].actor &&
-            frame_actor_buffer[i].actor->type == type)
+            frame_actor_buffer[i].actor->GetType() == type)
         {
             C_actor *actor = frame_actor_buffer[i].actor;
             actor->Rebirth();
             delete[] frame_actor_buffer[i].name;
             frame_actor_buffer[i] = frame_actor_buffer.back();
             frame_actor_buffer.pop_back();
-            switch (actor->type)
+            switch (actor->GetType())
             {
             case ACTOR_ENTITY:
                 ((C_entity *)actor)->ResetState();
@@ -1989,7 +1989,7 @@ bool C_mission::FrmActBuff_StoreActiveActor(C_actor *actor)
         if (active_actors[i] == actor)
             return false;
     }
-    if (actor->type == ACTOR_CAR)
+    if (actor->GetType() == ACTOR_CAR)
     {
         ClearCarSeats((C_car *)actor);
         ((C_car *)actor)->DeactivateCar(2);
@@ -2025,7 +2025,7 @@ bool C_mission::FrmActBuff_IsActiveActor(C_actor *actor)
     {
         if (active_actors[i] == actor)
         {
-            if (active_actors[i]->type == ACTOR_CAR)
+            if (active_actors[i]->GetType() == ACTOR_CAR)
             {
                 ((C_car *)active_actors[i])->Reset(0.0f, true);
                 ((C_car *)active_actors[i])->SetFuel(((C_car *)active_actors[i])->GetTankSize());

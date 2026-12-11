@@ -82,6 +82,32 @@ public:
         flags = 0;
     }
     ~C_web_connection() {}
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    ushort GetNode() const
+    {
+        return node;
+    }
+    void SetNode(ushort value)
+    {
+        node = value;
+    }
+    const ushort &GetFlags() const
+    {
+        return flags;
+    }
+    void SetFlags(ushort value)
+    {
+        flags = value;
+    }
+    const float &GetDistance() const
+    {
+        return distance;
+    }
+    void SetDistance(float value)
+    {
+        distance = value;
+    }
 };
 
 class C_web_node
@@ -143,6 +169,56 @@ public:
     uint GetWidth() const
     {
         return width & 0xffff;
+    }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    ushort GetFlags() const
+    {
+        return flags;
+    }
+    void SetFlags(ushort value)
+    {
+        flags = value;
+    }
+    ushort GetId() const
+    {
+        return id;
+    }
+    void SetId(ushort value)
+    {
+        id = value;
+    }
+    void SetWidth(uint value)
+    {
+        width = value;
+    }
+    uint GetPackedDesc() const
+    {
+        return packed_desc;
+    }
+    void SetPackedDesc(uint value)
+    {
+        packed_desc = value;
+    }
+    C_web_connection *const &GetConns() const
+    {
+        return conns;
+    }
+    void SetConns(C_web_connection *value)
+    {
+        conns = value;
+    }
+    void SetMaxConns(uchar value)
+    {
+        max_conns = value;
+    }
+    uchar NumConns() const
+    {
+        return num_conns;
+    }
+    void SetNumConns(uchar value)
+    {
+        num_conns = value;
     }
 };
 
@@ -248,6 +324,16 @@ public:
     virtual void MergeNodes(C_chunk *chunk);
     virtual void RecompileDistance(uint node);
     virtual void FlipOneWay(uint node1, uint node2, bool both);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    C_web_node *GetNodes() const
+    {
+        return nodes;
+    }
+    const uint &NumNodes() const
+    {
+        return num_nodes;
+    }
 };
 
 #pragma pack(pop)

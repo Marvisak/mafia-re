@@ -59,6 +59,7 @@ public:
     // object pushed along the line
     void LineHit(tDynamicCollObject *obj, tCLineParam &p);
 
+private:
     // 0x70, the scattered objects: GameInit makes counts[i] of them of the frame's ith child (the first is the child
     // itself), GameDone gives the frames back (the name is ours)
     std::vector<S_scatter_object> objects;

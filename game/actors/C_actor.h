@@ -457,6 +457,36 @@ public:
     {
         return act_flags;
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    void SetActFlags(int value)
+    {
+        act_flags = value;
+    }
+    C_cutscene_records *GetRecords() const
+    {
+        return records;
+    }
+    void SetRecords(C_cutscene_records *value)
+    {
+        records = value;
+    }
+    int GetNumber() const
+    {
+        return number;
+    }
+    void SetSavedParent(I3D_frame *value)
+    {
+        saved_parent = value;
+    }
+    const bool &IsNotSaved() const
+    {
+        return not_saved;
+    }
+    void SetUnknown6d(bool b)
+    {
+        unknown_6d = b;
+    }
 };
 
 // SYNTHETIC: GAME 0x405d70

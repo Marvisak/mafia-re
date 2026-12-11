@@ -168,6 +168,7 @@ public:
     virtual bool SaveGameSave(void **buf);
     virtual bool SaveGameLoad(void **buf);
 
+private:
     // The members (the names are ours)
     // 0x70, GameInit sets it, nothing clears it; AI activates and culls cars every 350 ms only while it is set, and
     // takes the camera at its end otherwise (the name is a guess)
@@ -200,6 +201,7 @@ public:
     uchar unknown_264[4];               // 0x264, between two dwords, nothing reads it
     uint lane_change_timer;                    // 0x268, a time in ms
 
+public:
     // The class's statics (PS2 names), the counts ChlupatejVystrik and MafianVystrik count down
     static int chlupac_count;
     static int mafian_count;

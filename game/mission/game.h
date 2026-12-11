@@ -1201,6 +1201,108 @@ public:
         // The same for InvalidateFrame (PS2 name), which walks only the children that have children of their own
         static void cbDelFrame(I3D_frame *frm, std::vector<S_frame_placement> &list);
     };
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    std::vector<I3D_frame *> &GetHiddenFrames()
+    {
+        return hidden_frames;
+    }
+    void SetMission(C_mission *value)
+    {
+        mission = value;
+    }
+    int GetMissionEnd() const
+    {
+        return mission_end;
+    }
+    void SetPlayer(C_human *value)
+    {
+        player = value;
+    }
+    void SetCameraHuman(C_human *value)
+    {
+        camera_human = value;
+    }
+    std::vector<C_actor *> &GetInactiveActors()
+    {
+        return inactive_actors;
+    }
+    std::vector<C_actor *> &GetTemporaryActors()
+    {
+        return temporary_actors;
+    }
+    std::vector<C_actor *> &GetCarriedActors()
+    {
+        return carried_actors;
+    }
+    std::vector<S_RoadBlock> &GetRoadBlocks()
+    {
+        return road_blocks;
+    }
+    const std::vector<I3D_frame *> &GetTaxiPoints() const
+    {
+        return taxi_points;
+    }
+    C_Break_plain_glass &GetGlass()
+    {
+        return glass;
+    }
+    C_Debris &GetDebris()
+    {
+        return debris;
+    }
+    float GetPlayerSpeed() const
+    {
+        return player_speed;
+    }
+    C_don_ocas *GetDonOcas() const
+    {
+        return don_ocas;
+    }
+    I3D_sound **GetShootSounds()
+    {
+        return shoot_sounds;
+    }
+    bool IsGameFailed() const
+    {
+        return game_failed;
+    }
+    void SetGameFailed(bool b)
+    {
+        game_failed = b;
+    }
+    bool IsNightMission() const
+    {
+        return night_mission;
+    }
+    float GetWheelAnimTime() const
+    {
+        return wheel_anim_time;
+    }
+    C_blood_manager &GetBloodManager()
+    {
+        return blood_manager;
+    }
+    bool IsGameDone() const
+    {
+        return game_done;
+    }
+    uint GetCheats() const
+    {
+        return cheats;
+    }
+    ushort GetCameraScreamAreas() const
+    {
+        return camera_scream_areas;
+    }
+    const bool &IsScoreOn() const
+    {
+        return score_on;
+    }
+    bool IsMissionPassed() const
+    {
+        return mission_passed;
+    }
 };
 
 // The road blocks' destructors, which the constructor's unwinding and the destructor call: the original kept the copies
@@ -1244,7 +1346,7 @@ public:
 // ?insert@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@QAEPAUS_shoot@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x5bc0a0
-// ?erase@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEPAUS_i_show@C_game@@PAU34@0@Z
+// ?erase@?$vector@US_stop_sounds@C_game@@V?$allocator@US_stop_sounds@C_game@@@std@@@std@@QAEPAUS_stop_sounds@C_game@@PAU34@0@Z
 
 // TEMPLATE: GAME 0x5bc0f0
 // ?insert@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEXPAUS_i_show@C_game@@IABU34@@Z
@@ -1282,7 +1384,7 @@ public:
 // ?_Ufill@?$vector@US_DEFORM_ZONE@@V?$allocator@US_DEFORM_ZONE@@@std@@@std@@IAEXPAUS_DEFORM_ZONE@@IABU3@@Z
 
 // TEMPLATE: GAME 0x4d2a10
-// ?_Ufill@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@IAEXPAUI3D_vertex@@IABU3@@Z
+// ?_Ufill@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@IAEXPAUS_LIGHT@@IABU3@@Z
 
 // SYNTHETIC: GAME 0x5bca20
 // ??4S_RoadBlock@C_game@@QAEAAU01@ABU01@@Z

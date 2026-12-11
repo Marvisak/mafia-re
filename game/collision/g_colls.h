@@ -375,6 +375,7 @@ public:
     void DynWipeOut();
     void DeleteCollsLevel();
 
+private:
     // 0x0, the sliding sphere test's contacts (_TestSphereSlide, which TestSphereSlide returns), and their number
     // (0x280)
     S_slide_contact contacts[20];
@@ -407,6 +408,13 @@ public:
     tCollTreeLevel *last_cell;
     int last_x, last_z;
     uchar unknown_2e8[8];               // 0x2e8, no code references it; the class's end
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    void SetStepActor(C_actor *value)
+    {
+        step_actor = value;
+    }
 };
 
 // The implicit destructor (the two vectors'), which the initializer's atexit helper jumps to, after the initializer

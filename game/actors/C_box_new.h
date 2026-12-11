@@ -24,6 +24,7 @@ public:
     virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
         uint u, I3D_frame *frm);
 
+private:
     // The scene's data, the members in the order SaveData writes them, Init's defaults (the names are ours)
     bool is_box;                        // 0x38c, a box (InitBox), else a wheel (InitWheel)
     float radius;                       // 0x390, the wheel's, 1

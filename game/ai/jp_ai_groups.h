@@ -82,7 +82,7 @@ struct ai_group
 
 class ai_groups
 {
-public:
+private:
     // 0x0, the game's time at which Tick unlocks the player's controls, -1 for none, as after Init and Destroy (unsigned:
     // Tick compares it so, as PS2's). The names are ours.
     uint unlock_time;
@@ -91,6 +91,7 @@ public:
     // The actors the groups let go (PS2's second vector, a gif::vector<C_actor *, 2> at 0x14)
     std::vector<C_actor *> free_actors; // 0x18
 
+public:
     // PS2 names
     void Init();
     void Destroy();
@@ -164,11 +165,12 @@ struct ai_follow_group
 
 class ai_follow_manager
 {
-public:
+private:
     std::vector<ai_follow_group> groups;    // 0x0
     // 0x10, a time in ms: Update's next look at the followers' jobs, cleared by Init and Destroy (the name is ours)
     uint check_time;
 
+public:
     // A follower leaves his group, which goes with its last follower (PS2 name)
     void DelFollower(C_actor *act);
     // The follower (first) joins the leader's (second) group, a new one for a leader without; the third parameter is
@@ -280,9 +282,10 @@ struct ai_fight_followship
 // PS2's has its parties only, as the PC's: AIManager's next member is PS2's sight manager too
 class ai_fight_manager
 {
-public:
+private:
     std::vector<ai_fight_followship> parties;   // 0x0
 
+public:
     // PS2 names
     void Init();
     void Destroy();

@@ -154,6 +154,7 @@ public:
     bool UnblockPath();
     bool UpdatePath(const S_vector &goal);
 
+private:
     float walk_speed;                   // 0x70, 1.0 from the constructor (AI_walk_run's limit in DOG_STATE_WALK)
     float run_speed;                    // 0x74, 5.5 (the limit otherwise)
     float acceleration;                 // 0x78, 4.0
@@ -209,6 +210,17 @@ public:
     uchar track_steps_max;
     uchar track_steps;
     bool looks_for_enemy;               // 0x30f, aggressive's copy; Update runs TestEnemy while it is set (a guess)
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    bool IsBloodyPaws() const
+    {
+        return bloody_paws;
+    }
+    tDynamicCollObject **GetColls()
+    {
+        return colls;
+    }
 };
 
 // SYNTHETIC: GAME 0x434230

@@ -35,7 +35,7 @@ void __stdcall cbLoadScene(LS3D_CALLBACK_MESSAGE msg, uint prm1, uint prm2, void
         // PS2's InitProgressScreen, which PS2's C_mission::Open calls: mafiaLoadSave's loading screen, or one of its own.
         // Written here, not a helper: VC6 inlines no function whose new needs an unwind state for its constructor, not
         // even __forceinline, and the original has that state.
-        if (!mafiaLoadSave.progress)
+        if (!mafiaLoadSave.GetProgress())
         {
             menuProgress = new GM_LoadProgress(0, 1.0f, NULL);
             menuProgress->Create();
@@ -44,8 +44,8 @@ void __stdcall cbLoadScene(LS3D_CALLBACK_MESSAGE msg, uint prm1, uint prm2, void
         else
         {
             menuProgress = NULL;
-            mafiaLoadSave.progress->Create();
-            mafiaLoadSave.progress->Present();
+            mafiaLoadSave.GetProgress()->Create();
+            mafiaLoadSave.GetProgress()->Present();
         }
         last_bit = 0.0f;
         break;
@@ -53,10 +53,10 @@ void __stdcall cbLoadScene(LS3D_CALLBACK_MESSAGE msg, uint prm1, uint prm2, void
         if (bit - last_bit < .02f)
             break;
         igraph->SetState(DXS_ALPHA, ALPHASTATE_BLEND);
-        if (mafiaLoadSave.progress)
+        if (mafiaLoadSave.GetProgress())
         {
-            mafiaLoadSave.progress->SetProgressMissionOpen(bit);
-            mafiaLoadSave.progress->Present();
+            mafiaLoadSave.GetProgress()->SetProgressMissionOpen(bit);
+            mafiaLoadSave.GetProgress()->Present();
         }
         else if (menuProgress)
         {

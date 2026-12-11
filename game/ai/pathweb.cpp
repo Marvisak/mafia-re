@@ -36,9 +36,9 @@ void C_web_node::AddConn(ushort node, S_vector from, S_vector to, ushort flags)
     Resize(num_conns + 1);
     float distance = (to - from).Magnitude();
     C_web_connection &c = conns[num_conns];
-    c.node = node;
-    c.distance = distance;
-    c.flags = flags;
+    c.SetNode(node);
+    c.SetDistance(distance);
+    c.SetFlags(flags);
     num_conns++;
 }
 
@@ -56,7 +56,7 @@ void C_web_node::DeleteConn(ushort i)
 ushort C_web_node::FindConnIdx(ushort node)
 {
     for (ushort i = 0; i < num_conns; i++)
-        if (conns[i].node == node)
+        if (conns[i].GetNode() == node)
             return i;
     return WEB_NONE;
 }
@@ -79,17 +79,17 @@ void C_web_path::Resize(uint num)
         while (max_nodes < num);
         C_web_node *n = new C_web_node[max_nodes];
         for (uint i = 0; i < num_nodes; i++) {
-            n[i].Resize(nodes[i].num_conns);
+            n[i].Resize(nodes[i].NumConns());
             // The members one by one: n[i].pos = nodes[i].pos compiles to other code
             n[i].pos.x = nodes[i].pos.x;
             n[i].pos.y = nodes[i].pos.y;
             n[i].pos.z = nodes[i].pos.z;
-            n[i].id = nodes[i].id;
-            n[i].flags = nodes[i].flags;
-            n[i].num_conns = nodes[i].num_conns;
-            n[i].width = nodes[i].width;
-            n[i].packed_desc = nodes[i].packed_desc;
-            memcpy(n[i].conns, nodes[i].conns, nodes[i].num_conns * sizeof(C_web_connection));
+            n[i].SetId(nodes[i].GetId());
+            n[i].SetFlags(nodes[i].GetFlags());
+            n[i].SetNumConns(nodes[i].NumConns());
+            n[i].SetWidth(nodes[i].width);
+            n[i].SetPackedDesc(nodes[i].GetPackedDesc());
+            memcpy(n[i].GetConns(), nodes[i].GetConns(), nodes[i].NumConns() * sizeof(C_web_connection));
         }
         delete[] nodes;
         nodes = n;
@@ -104,9 +104,9 @@ void C_web_path::AddNode(float x, float y, float z, ushort flags)
     n.pos.x = x;
     n.pos.y = y;
     n.pos.z = z;
-    n.flags = flags;
-    n.id = 0;
-    nodes[num_nodes].num_conns = 0;
+    n.SetFlags(flags);
+    n.SetId(0);
+    nodes[num_nodes].SetNumConns(0);
     num_nodes++;
 }
 
@@ -127,13 +127,13 @@ void C_web_path::DeleteNode(uint node)
             if (i != node) {
                 uint c = nodes[i].FindConnIdx(num_nodes - 1);
                 if (c != WEB_NONE)
-                    nodes[i].conns[c].node = node;
+                    nodes[i].GetConns()[c].SetNode(node);
             }
-        delete[] nodes[node].conns;
+        delete[] nodes[node].GetConns();
         nodes[node] = nodes[num_nodes - 1];
-        nodes[num_nodes - 1].max_conns = 0;
-        nodes[num_nodes - 1].num_conns = 0;
-        nodes[num_nodes - 1].conns = NULL;
+        nodes[num_nodes - 1].SetMaxConns(0);
+        nodes[num_nodes - 1].SetNumConns(0);
+        nodes[num_nodes - 1].SetConns(NULL);
         num_nodes--;
     }
 }
@@ -152,7 +152,7 @@ void C_web_path::CreateConnect(uint node1, uint node2)
         uint i;
         bool found = false;
         for (i = 0; i < nodes[node1].num_conns; i++)
-            if (nodes[node1].conns[i].node == node2) {
+            if (nodes[node1].GetConns()[i].GetNode() == node2) {
                 found = true;
                 break;
             }
@@ -165,8 +165,8 @@ void C_web_path::CreateConnect(uint node1, uint node2)
             }
         } else {
             nodes[node1].DeleteConn(i);
-            for (uint j = 0; j < nodes[node2].num_conns; j++)
-                if (nodes[node2].conns[j].node == node1) {
+            for (uint j = 0; j < nodes[node2].NumConns(); j++)
+                if (nodes[node2].GetConns()[j].GetNode() == node1) {
                     nodes[node2].DeleteConn(j);
                     break;
                 }
@@ -179,8 +179,8 @@ void C_web_path::CreateConnect(uint node1, uint node2)
 bool C_web_path::LegalConnect(uint node1, uint node2, ushort &conn)
 {
     conn = 0;
-    ushort f1 = nodes[node1].flags;
-    ushort f2 = nodes[node2].flags;
+    ushort f1 = nodes[node1].GetFlags();
+    ushort f2 = nodes[node2].GetFlags();
     uint both = f1 | f2;
     bool a = (both & WEBF_RAIL) || (both & WEBF_STOP);
     bool b = (both & (WEBF_PEDESTRIAN | WEBF_WALK_AREA | WEBF_PASSAGE)) != 0;
@@ -208,15 +208,15 @@ void C_web_path::ControlNodeConn(uint node)
 {
     for (uint j = 0; j < nodes[node].num_conns; j++) {
         C_web_connection *c = &nodes[node].conns[j];
-        uint other = c->node;
-        uint oneway = c->flags & WEBF_ONEWAY;
+        uint other = c->GetNode();
+        uint oneway = c->GetFlags() & WEBF_ONEWAY;
         ushort back = nodes[other].FindConnIdx(node);
-        uint backoneway = nodes[other].conns[back].flags & WEBF_ONEWAY;
+        uint backoneway = nodes[other].GetConns()[back].GetFlags() & WEBF_ONEWAY;
         ushort conn;
         if (LegalConnect(node, other, conn)) {
-            if (conn != c->flags) {
-                c->flags = oneway | conn;
-                nodes[other].conns[nodes[other].FindConnIdx(node)].flags = backoneway | conn;
+            if (conn != c->GetFlags()) {
+                c->SetFlags(oneway | conn);
+                nodes[other].GetConns()[nodes[other].FindConnIdx(node)].SetFlags(backoneway | conn);
             }
         } else {
             nodes[node].DeleteConn(j);
@@ -251,13 +251,13 @@ void C_web_path::LoadNodes(C_chunk *chunk)
         num_nodes = count;
         chunk->Read(nodes, num_nodes * sizeof(C_web_node));
         for (uint i = 0; i < num_nodes; i++) {
-            count = nodes[i].num_conns;
-            nodes[i].max_conns = 0;
-            nodes[i].num_conns = 0;
-            nodes[i].conns = NULL;
+            count = nodes[i].NumConns();
+            nodes[i].SetMaxConns(0);
+            nodes[i].SetNumConns(0);
+            nodes[i].SetConns(NULL);
             nodes[i].Resize(count);
-            nodes[i].num_conns = (uchar)count;
-            chunk->Read(nodes[i].conns, nodes[i].num_conns * sizeof(C_web_connection));
+            nodes[i].SetNumConns((uchar)count);
+            chunk->Read(nodes[i].GetConns(), nodes[i].num_conns * sizeof(C_web_connection));
         }
     }
 }
@@ -278,15 +278,15 @@ void C_web_path::MergeNodes(C_chunk *chunk)
         uint first = num_nodes;
         num_nodes += count;
         for (uint i = first; i < num_nodes; i++) {
-            count = nodes[i].num_conns;
-            nodes[i].max_conns = 0;
-            nodes[i].num_conns = 0;
-            nodes[i].conns = NULL;
+            count = nodes[i].NumConns();
+            nodes[i].SetMaxConns(0);
+            nodes[i].SetNumConns(0);
+            nodes[i].SetConns(NULL);
             nodes[i].Resize(count);
-            nodes[i].num_conns = (uchar)count;
-            chunk->Read(nodes[i].conns, nodes[i].num_conns * sizeof(C_web_connection));
+            nodes[i].SetNumConns((uchar)count);
+            chunk->Read(nodes[i].GetConns(), nodes[i].NumConns() * sizeof(C_web_connection));
             for (uint j = 0; j < count; j++)
-                nodes[i].conns[j].node += (ushort)first;
+                nodes[i].GetConns()[j].node += (ushort)first;
         }
     }
 }
@@ -296,14 +296,14 @@ void C_web_path::MergeNodes(C_chunk *chunk)
 void C_web_path::RecompileDistance(uint node)
 {
     for (uint i = 0; i < nodes[node].num_conns; i++) {
-        uint other = nodes[node].conns[i].node;
+        uint other = nodes[node].GetConns()[i].GetNode();
         S_vector from = nodes[node].GetPos();
         S_vector to = nodes[other].GetPos();
         float distance = (to - from).Magnitude();
-        nodes[node].conns[i].distance = distance;
+        nodes[node].GetConns()[i].SetDistance(distance);
         ushort back = nodes[other].FindConnIdx(node);
         if (back != -1) // always true for a ushort, as the original's
-            nodes[other].conns[back].distance = distance;
+            nodes[other].GetConns()[back].SetDistance(distance);
     }
 }
 
@@ -311,8 +311,8 @@ void C_web_path::RecompileDistance(uint node)
 void C_web_path::ReleaseSelect()
 {
     for (uint i = 0; i < num_nodes; i++)
-        for (uint j = 0; j < nodes[i].num_conns; j++)
-            nodes[i].conns[j].flags &= ~WEBF_SELECTED;
+        for (uint j = 0; j < nodes[i].NumConns(); j++)
+            nodes[i].GetConns()[j].flags &= ~WEBF_SELECTED;
 }
 
 // FUNCTION: GAME 0x54af60
@@ -320,7 +320,7 @@ int C_web_path::FindNodeID(ushort id)
 {
     int result = -1;
     for (uint i = 0; i < num_nodes; i++)
-        if (nodes[i].id == id) {
+        if (nodes[i].GetId() == id) {
             result = i;
             break;
         }
@@ -410,7 +410,7 @@ bool C_web_path::FindPath(uint from, uint to, std::vector<uint> *path, ushort fl
     if (!finding_by_roads) {
         S_vector a = nodes[from].GetPos(), b = nodes[to].GetPos();
         S_vector d = a - b;
-        if (d.Square() > 500.0f * 500.0f && act_mission->GetRoads()->crossings.size()) {
+        if (d.Square() > 500.0f * 500.0f && act_mission->GetRoads()->GetCrossings().size()) {
             finding_by_roads = true;
             bool result = FindPath_FastByRoads(from, to, path, flags);
             finding_by_roads = false;
@@ -438,16 +438,16 @@ bool C_web_path::FindPath(uint from, uint to, std::vector<uint> *path, ushort fl
 
     while (cur->size()) {
         for (uint i = 0; i < cur->size(); i++) {
-            for (int j = 0; j < nodes[(*cur)[i]].num_conns; j++) {
-                if (!(nodes[(*cur)[i]].conns[j].flags & flags))
+            for (int j = 0; j < nodes[(*cur)[i]].NumConns(); j++) {
+                if (!(nodes[(*cur)[i]].GetConns()[j].GetFlags() & flags))
                     continue;
-                if (nodes[(*cur)[i]].conns[j].flags & (WEBF_ONEWAY | WEBF_BLOCKED))
+                if (nodes[(*cur)[i]].GetConns()[j].GetFlags() & (WEBF_ONEWAY | WEBF_BLOCKED))
                     continue;
-                float distance = pathfind[(*cur)[i]].distance + nodes[(*cur)[i]].conns[j].distance;
-                if (!(distance >= best) && !(distance >= pathfind[nodes[(*cur)[i]].conns[j].node].distance)) {
+                float distance = pathfind[(*cur)[i]].distance + nodes[(*cur)[i]].GetConns()[j].GetDistance();
+                if (!(distance >= best) && !(distance >= pathfind[nodes[(*cur)[i]].GetConns()[j].GetNode()].distance)) {
                     bool is_new = true;
                     for (uint k = 0; k < next->size(); k++) {
-                        if ((*next)[k] == nodes[(*cur)[i]].conns[j].node) {
+                        if ((*next)[k] == nodes[(*cur)[i]].GetConns()[j].node) {
                             is_new = false;
                             break;
                         }
@@ -525,7 +525,7 @@ bool C_web_path::FindPathCompFunc(uint from, uint to, std::vector<uint> *path, t
 
     while (cur->size()) {
         for (uint i = 0; i < cur->size(); i++) {
-            for (int j = 0; j < nodes[(*cur)[i]].num_conns; j++) {
+            for (int j = 0; j < nodes[(*cur)[i]].NumConns(); j++) {
                 if (!(nodes[(*cur)[i]].conns[j].flags & flags))
                     continue;
                 if (nodes[(*cur)[i]].conns[j].flags & (WEBF_ONEWAY | WEBF_BLOCKED))
@@ -611,8 +611,8 @@ bool C_web_path::FindPathCompFunc(uint from, t_web_end_func end, std::vector<uin
 
     while (cur->size()) {
         for (uint i = 0; i < cur->size(); i++) {
-            for (int j = 0; j < nodes[(*cur)[i]].num_conns; j++) {
-                if (!(nodes[(*cur)[i]].conns[j].flags & flags))
+            for (int j = 0; j < nodes[(*cur)[i]].NumConns(); j++) {
+                if (!(nodes[(*cur)[i]].GetConns()[j].flags & flags))
                     continue;
                 if (nodes[(*cur)[i]].conns[j].flags & (WEBF_ONEWAY | WEBF_BLOCKED))
                     continue;
@@ -671,10 +671,10 @@ bool C_web_path::FindPathCompFunc(uint from, t_web_end_func end, std::vector<uin
 void C_web_path::FindSelectedLine(uint &node1, uint &node2)
 {
     for (uint i = 0; i < num_nodes; i++)
-        for (uint j = 0; j < nodes[i].num_conns; j++)
-            if (nodes[i].conns[j].flags & WEBF_SELECTED) {
+        for (uint j = 0; j < nodes[i].NumConns(); j++)
+            if (nodes[i].GetConns()[j].GetFlags() & WEBF_SELECTED) {
                 node1 = i;
-                node2 = nodes[i].conns[j].node;
+                node2 = nodes[i].GetConns()[j].GetNode();
                 return;
             }
     node2 = (uint)-1;
@@ -692,8 +692,8 @@ void C_web_path::IncludeNode(uint node1, uint node2)
         AddNode(mid.x, mid.y, mid.z, conn);
         uint idx1 = nodes[node1].FindConnIdx(node2);
         uint idx2 = nodes[node2].FindConnIdx(node1);
-        uint flags1 = nodes[node1].conns[idx1].flags;
-        uint flags2 = nodes[node2].conns[idx2].flags;
+        uint flags1 = nodes[node1].GetConns()[idx1].GetFlags();
+        uint flags2 = nodes[node2].GetConns()[idx2].GetFlags();
         nodes[node1].DeleteConn(idx1);
         nodes[node2].DeleteConn(idx2);
         S_vector pos1 = nodes[node1].GetPos();
@@ -715,14 +715,14 @@ void C_web_path::FlipOneWay(uint node1, uint node2, bool both)
     if (c1 == WEB_NONE || c2 == WEB_NONE)
         return;
     if (both) {
+        nodes[node1].GetConns()[c1].flags &= ~WEBF_ONEWAY;
+        nodes[node2].GetConns()[c2].flags &= ~WEBF_ONEWAY;
+    } else if (nodes[node1].GetConns()[c1].GetFlags() & WEBF_ONEWAY) {
         nodes[node1].conns[c1].flags &= ~WEBF_ONEWAY;
-        nodes[node2].conns[c2].flags &= ~WEBF_ONEWAY;
-    } else if (nodes[node1].conns[c1].flags & WEBF_ONEWAY) {
-        nodes[node1].conns[c1].flags &= ~WEBF_ONEWAY;
-        nodes[node2].conns[c2].flags |= WEBF_ONEWAY;
+        nodes[node2].GetConns()[c2].flags |= WEBF_ONEWAY;
     } else {
         nodes[node1].conns[c1].flags |= WEBF_ONEWAY;
-        nodes[node2].conns[c2].flags &= ~WEBF_ONEWAY;
+        nodes[node2].GetConns()[c2].flags &= ~WEBF_ONEWAY;
     }
 }
 
@@ -756,9 +756,9 @@ int C_web_path::GetNearNode(const S_vector &pos, float radius, ushort flags)
         int start = idx;
         for (; idx >= 0; idx--) {
             C_web_node &n = nodes[idx];
-            if (!(n.flags & flags))
+            if (!(n.GetFlags() & flags))
                 continue;
-            if (n.flags & WEBF_BLOCKED)
+            if (n.GetFlags() & WEBF_BLOCKED)
                 continue;
             float dy = pos.y - n.pos.y;
             float dx = pos.x - n.pos.x;
@@ -776,9 +776,9 @@ int C_web_path::GetNearNode(const S_vector &pos, float radius, ushort flags)
         }
         for (uint j = start + 1; j < num_nodes; j++) {
             C_web_node &n = nodes[j];
-            if (!(n.flags & flags))
+            if (!(n.GetFlags() & flags))
                 continue;
-            if (n.flags & WEBF_BLOCKED)
+            if (n.GetFlags() & WEBF_BLOCKED)
                 continue;
             float dy = pos.y - n.pos.y;
             float dx = n.pos.x - pos.x;
@@ -813,12 +813,12 @@ void C_web_path::SortNodesByX()
         if (min == i)
             continue;
         for (uint k = 0; k < num_nodes; k++)
-            for (uint c = 0; c < nodes[k].num_conns; c++) {
-                C_web_connection &conn = nodes[k].conns[c];
-                if (conn.node == min)
-                    conn.node = i;
-                else if (conn.node == i)
-                    conn.node = min;
+            for (uint c = 0; c < nodes[k].NumConns(); c++) {
+                C_web_connection &conn = nodes[k].GetConns()[c];
+                if (conn.GetNode() == min)
+                    conn.SetNode(i);
+                else if (conn.GetNode() == i)
+                    conn.SetNode(min);
             }
         uchar *tmp = new uchar[sizeof(C_web_node)];
         memcpy(tmp, &nodes[i], sizeof(C_web_node));
@@ -844,8 +844,8 @@ void C_web_path::DeRiciConns()
 {
     for (int i = num_nodes; i--;) {
         nodes[i].flags &= ~(WEBF_SEMA_SEARCHED | WEBF_BLOCKED);
-        for (int j = nodes[i].num_conns; j--;)
-            nodes[i].conns[j].flags &= ~(WEBF_SEMA_SEARCHED | WEBF_BLOCKED);
+        for (int j = nodes[i].NumConns(); j--;)
+            nodes[i].GetConns()[j].flags &= ~(WEBF_SEMA_SEARCHED | WEBF_BLOCKED);
     }
 }
 
@@ -873,13 +873,13 @@ std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost
     std::vector<uint> *result = NULL;
     C_web_node *n = &act_mission->GetWebPath()->nodes[from];
     float len = 0.0f;
-    for (uint i = 0; i < n->num_conns; i++) {
-        if (n->GetConn(i)->flags & (WEBF_ONEWAY | WEBF_BLOCKED))
+    for (uint i = 0; i < n->NumConns(); i++) {
+        if (n->GetConn(i)->GetFlags() & (WEBF_ONEWAY | WEBF_BLOCKED))
             continue;
-        uint to = n->GetConn(i)->node;
+        uint to = n->GetConn(i)->GetNode();
         if (to == node)
             continue;
-        if (act_mission->GetWebPath()->nodes[to].flags & WEBF_BLOCKED)
+        if (act_mission->GetWebPath()->GetNodes()[to].GetFlags() & WEBF_BLOCKED)
             continue;
         len = cost(from, to, i);
         switch (end(to)) {

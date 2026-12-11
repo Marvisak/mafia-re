@@ -43,9 +43,10 @@ struct S_tshift_elem
 
 class C_tshift
 {
-public:
+private:
     std::vector<S_tshift_elem> elems;   // 0x0
 
+public:
     C_tshift();
     ~C_tshift();
 
@@ -57,6 +58,12 @@ public:
     void Add(const S_tshift_elem *elem)
     {
         if (elem) elems.push_back(*elem);
+    }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    std::vector<S_tshift_elem> &GetElems()
+    {
+        return elems;
     }
 };
 

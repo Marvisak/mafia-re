@@ -55,47 +55,47 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
         visual = (I3D_part_base *)I3DGetDriver()->CreateVisual(I3D_VISUAL_PART_BASE);
     visual->SetSortGroup(id);
     visual->vis_flags &= ~VISF_PROJECTOR;
-    if (!visual || !part || !part->subparts.size())
+    if (!visual || !part || !part->GetSubparts().size())
     {
         time_left = 0x7fffffff;
         return false;
     }
-    visual->Duplicate(part->frame);
+    visual->Duplicate(part->GetFrame());
     // STRING: GAME 0x632588
     visual->SetName("MaraJe");
-    visual->SetPartFlags(1 << part->blend | PARTF_UNKNOWN_100);
+    visual->SetPartFlags(1 << part->GetBlend() | PARTF_UNKNOWN_100);
     act_mission->GetScene()->SetFrameSector(visual);
-    visual->SetScale(part->scale + part->scale_spread * (rnd() * 2.0f - 1.0f));
+    visual->SetScale(part->GetScale() + part->GetScaleSpread() * (rnd() * 2.0f - 1.0f));
     visual->SetPartTransparency((rnd() * 2.0f - 1.0f) * part->transparency_spread + part->transparency);
     if (!part->dir.IsNull())
     {
-        if (part->parent && part->flags & PTYPEF_LOCAL_DIR)
-            velocity = part->dir.RotateByMatrix(part->parent->GetMatrix());
+        if (part->GetParent() && part->flags & PTYPEF_LOCAL_DIR)
+            velocity = part->GetDir().RotateByMatrix(part->GetParent()->GetMatrix());
         else
-            velocity = part->dir;
+            velocity = part->GetDir();
     }
     else
         velocity = dir;
     type = part;
     SetPhase(0);
     S_vector spread;
-    if (part->parent && part->flags & PTYPEF_LOCAL_DIR)
-        spread = part->dir_spread.RotateByMatrix(part->parent->GetMatrix());
+    if (part->GetParent() && part->GetFlags() & PTYPEF_LOCAL_DIR)
+        spread = part->GetDirSpread().RotateByMatrix(part->GetParent()->GetMatrix());
     else
-        spread = part->dir_spread;
+        spread = part->GetDirSpread();
     for (int i = 0; i < 3; i++)
         (&velocity.x)[i] += (rnd() * 2.0f - 1.0f) * (&spread.x)[i];
-    velocity *= (rnd() * 2.0f - 1.0f) * part->speed_spread + part->speed;
-    S_vector at = part->offset;
+    velocity *= (rnd() * 2.0f - 1.0f) * part->GetSpeedSpread() + part->GetSpeed();
+    S_vector at = part->GetOffset();
     S_vector offset;
-    offset.x = (rnd() * 2.0f - 1.0f) * part->offset_spread.x;
-    offset.y = (rnd() * 2.0f - 1.0f) * part->offset_spread.y;
-    offset.z = (rnd() * 2.0f - 1.0f) * part->offset_spread.z;
+    offset.x = (rnd() * 2.0f - 1.0f) * part->GetOffsetSpread().x;
+    offset.y = (rnd() * 2.0f - 1.0f) * part->GetOffsetSpread().y;
+    offset.z = (rnd() * 2.0f - 1.0f) * part->GetOffsetSpread().z;
     at += offset;
-    if (part->parent && part->flags & PTYPEF_LOCAL_POS)
-        at = at.RotateByMatrix(part->parent->GetMatrix());
+    if (part->GetParent() && part->GetFlags() & PTYPEF_LOCAL_POS)
+        at = at.RotateByMatrix(part->GetParent()->GetMatrix());
     visual->SetPos(at + pos);
-    if (type->subparts[0]->IsOn())
+    if (type->GetSubparts()[0]->IsOn())
         visual->SetOn(true);
     else
         visual->SetOn(false);
@@ -122,7 +122,7 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
 void C_Particle::SetPhase(int phase)
 {
     subpart = phase;
-    S_particle_subpart *sp = type->subparts[phase];
+    S_particle_subpart *sp = type->GetSubparts()[phase];
     duration = time_left = (int)((rnd() * 2.0f - 1.0f) * sp->duration_range + sp->duration);
     if (!sp->dir.IsNull() || !sp->dir_spread.IsNull())
     {
@@ -130,8 +130,8 @@ void C_Particle::SetPhase(int phase)
         if (!sp->dir_spread.IsNull())
             SpreadDir(dir, sp->dir_spread);
         dir.Normalize();
-        if (type->parent && type->flags & PTYPEF_LOCAL_DIR)
-            dir = dir.RotateByMatrix(type->parent->GetMatrix());
+        if (type->GetParent() && type->GetFlags() & PTYPEF_LOCAL_DIR)
+            dir = dir.RotateByMatrix(type->GetParent()->GetMatrix());
         S_vector cur = velocity;
         cur.Normalize();
         if (cur.Dot(dir) < .95f)

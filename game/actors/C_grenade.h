@@ -31,6 +31,7 @@ struct S_grenade_savegame
 // VTABLE: GAME 0x623d70
 class C_grenade : public C_bottle
 {
+    friend class C_game;
 public:
     C_grenade();
     virtual ~C_grenade();
@@ -71,6 +72,7 @@ public:
         fire_damage = damage;
     }
 
+private:
     // The fuse (the names are ours): AI counts fuse_time (ms) down while timer is set, and sets the grenade off below 0
     bool timer;                         // 0x138
     int fuse_time;                      // 0x13c

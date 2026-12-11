@@ -34,6 +34,7 @@ public:
     virtual void GameInit();
     virtual void GameDone();
 
+private:
     // The hands, the frame's visuals "Mala", "Velka" and "Sekundova" (Czech: the small, the big and the second's; the
     // names are ours)
     I3D_frame *hand_hour;               // 0x70

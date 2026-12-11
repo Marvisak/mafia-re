@@ -111,6 +111,16 @@ public:
     S_matrix *coll_matrices;            // 0x11c
     S_matrix *coll_inv_matrices;        // 0x120
     int num_colls;                      // 0x124
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    tDynamicCollObject **GetColls() const
+    {
+        return colls;
+    }
+    int NumColls() const
+    {
+        return num_colls;
+    }
 };
 
 // SYNTHETIC: GAME 0x432910

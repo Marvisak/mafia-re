@@ -59,6 +59,7 @@ public:
     // The passengers made (PS2 name), 10 from the constructor
     static int max_person_count;
 
+private:
     // The parameters (SaveData's and LoadData's; the names are ours)
     uint num_vehicles;                  // 0x70, the trams and the trains made, of each, 1 from the constructor
     uint ai_period;                     // 0x74, ms between AI's tries to send a vehicle, 5000 from the constructor

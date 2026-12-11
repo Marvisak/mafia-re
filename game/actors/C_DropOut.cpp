@@ -205,8 +205,8 @@ bool C_DropOut::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
 // FUNCTION: GAME 0x443ff0 FOLDED
 void C_DropOut::PlayStep(int time)
 {
-    S_dropout_record *rec = (S_dropout_record *)records->cur;
-    S_dropout_record *next = (S_dropout_record *)records->next;
+    S_dropout_record *rec = (S_dropout_record *)records->GetCur();
+    S_dropout_record *next = (S_dropout_record *)records->GetNext();
     if (cutscene.scaled_time <= rec->time)
     {
         frame->SetPos(rec->pos);
@@ -243,12 +243,12 @@ bool C_DropOut::AddToCutscene()
 int C_DropOut::RecordKey(int time)
 {
     bool add = false;
-    S_dropout_record *last = (S_dropout_record *)records->cur;
+    S_dropout_record *last = (S_dropout_record *)records->GetCur();
     S_vector pos = frame->GetPos();
     S_quat rot = frame->GetRot();
     if (last)
     {
-        if (act_state != ACTSTATE_INACTIVE || time - records->last_key_time >= DROPOUT_REC_REST_TIME)
+        if (act_state != ACTSTATE_INACTIVE || time - records->GetLastKeyTime() >= DROPOUT_REC_REST_TIME)
             add = true;
         if (act_state == ACTSTATE_INACTIVE)
         {

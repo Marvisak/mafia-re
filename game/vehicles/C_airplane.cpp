@@ -282,10 +282,10 @@ void C_airplane::NextNode()
     turn_progress = 0.0f;
     C_web_node *next = NULL;
     int i;
-    for (i = node->num_conns; i--; )
+    for (i = node->NumConns(); i--; )
     {
         if (!(node->GetConn(i)->flags & WEBF_ONEWAY))
-            next = &act_mission->web_path->nodes[node->GetConn(i)->node];
+            next = &act_mission->web_path->nodes[node->GetConn(i)->GetNode()];
     }
     if (!next)
     {
@@ -342,10 +342,10 @@ void C_airplane::AI_fly(uint time)
         turn_progress = (along - prev_node->GetPos()).Magnitude() / (node->GetPos() - prev_node->GetPos()).Magnitude();
         C_web_node *next = NULL;
         int i;
-        for (i = node->num_conns; i--; )
+        for (i = node->NumConns(); i--; )
         {
-            if (!(node->GetConn(i)->flags & WEBF_ONEWAY))
-                next = &act_mission->web_path->nodes[node->GetConn(i)->node];
+            if (!(node->GetConn(i)->GetFlags() & WEBF_ONEWAY))
+                next = &act_mission->web_path->nodes[node->GetConn(i)->GetNode()];
         }
         if (next)
         {
@@ -437,7 +437,7 @@ void C_airplane::AI(uint time)
         if (turn_progress >= 1.0f || (pos - node_pos).Square() < 0.5f)
         {
             NextNode();
-            if (prev_node->id == start_node_id + 1 && state == AIRPLANE_STATE_STANDING)
+            if (prev_node->GetId() == start_node_id + 1 && state == AIRPLANE_STATE_STANDING)
             {
                 state = AIRPLANE_STATE_NONE;
                 speed = 0.0f;
@@ -456,7 +456,7 @@ void C_airplane::AI(uint time)
                 PlaySound(AIRPLANE_SOUND_FLIGHT);
             break;
         case AIRPLANE_STATE_STANDING:
-            if (node->id == start_node_id + 1)
+            if (node->GetId() == start_node_id + 1)
             {
                 float seg = (node->GetPos() - prev_node->GetPos()).Square();
                 speed = (node->GetPos() - pos).Square() / seg * taxi_speed;
@@ -546,9 +546,9 @@ void C_airplane::Start(uint node_id, float new_speed)
     if (speed > 0.0f)
     {
         pos = node->GetPos();
-        for (int i = node->num_conns; i--; )
+        for (int i = node->NumConns(); i--; )
         {
-            if (!(node->GetConn(i)->flags & WEBF_ONEWAY))
+            if (!(node->GetConn(i)->GetFlags() & WEBF_ONEWAY))
                 next = &act_mission->web_path->nodes[node->GetConn(i)->node];
         }
         if (!next)
@@ -616,7 +616,7 @@ bool C_airplane::Hit(int type, const S_vector &v1, const S_vector &v2, const S_v
             fi.speed_min = 8.0f;
             fi.time_max = 0.5f;
             fi.time_min = 0.25f;
-            act_mission->GetGame()->debris.GenerateFlash(&fi);
+            act_mission->GetGame()->GetDebris().GenerateFlash(&fi);
         }
     }
     else
@@ -636,7 +636,7 @@ bool C_airplane::Hit(int type, const S_vector &v1, const S_vector &v2, const S_v
             fi.speed_min = 8.0f;
             fi.time_max = 0.5f;
             fi.time_min = 0.25f;
-            act_mission->GetGame()->debris.GenerateFlash(&fi);
+            act_mission->GetGame()->GetDebris().GenerateFlash(&fi);
         }
     }
     UpdateParticles();
@@ -793,8 +793,8 @@ bool C_airplane::SaveGameSave(void **buf)
     s->turn_progress = turn_progress;
     s->rot = rot;
     s->rot_init = rot_init;
-    s->node = node - act_mission->GetWebPath()->nodes;
-    s->prev_node = prev_node - act_mission->GetWebPath()->nodes;
+    s->node = node - act_mission->GetWebPath()->GetNodes();
+    s->prev_node = prev_node - act_mission->GetWebPath()->GetNodes();
     s->propeller_angle = propeller_angle;
     s->propeller_turn = propeller_turn;
     s->show_on_vrt = show_on_vrt;
@@ -820,11 +820,11 @@ bool C_airplane::SaveGameLoad(void **buf)
     turn_progress = s->turn_progress;
     rot = s->rot;
     rot_init = s->rot_init;
-    if (s->node < act_mission->GetWebPath()->num_nodes)
+    if (s->node < act_mission->GetWebPath()->NumNodes())
         node = &act_mission->GetWebPath()->nodes[s->node];
     else
         node = NULL;
-    if (s->prev_node < act_mission->GetWebPath()->num_nodes)
+    if (s->prev_node < act_mission->GetWebPath()->NumNodes())
         prev_node = &act_mission->GetWebPath()->nodes[s->prev_node];
     else
         prev_node = NULL;

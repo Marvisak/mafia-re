@@ -13,6 +13,7 @@
 // as high waits in effects, which Tick and DeleteEffect try again.
 class C_ff_manager
 {
+    friend class C_game;
 public:
     // What an effect keeps for C_FF_effect::SetEnvelope (the name is a guess: the effect's only parameters IJoy takes
     // that it has no other member for); nothing sets it but its constructor
@@ -120,6 +121,7 @@ public:
         void Update();
     };
 
+private:
     // The effects not started, which GameDone releases, and those started, which it stops first (the names are ours)
     std::vector<S_effect *> effects;    // 0x0
     std::vector<S_effect *> started_effects;    // 0x10
@@ -131,6 +133,7 @@ public:
     bool human_effects;
     bool car_effects;
 
+public:
     C_ff_manager();
     ~C_ff_manager();
 
@@ -184,6 +187,16 @@ public:
             return human_effects;
         else
             return car_effects;
+    }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    bool IsHumanEffects() const
+    {
+        return human_effects;
+    }
+    bool IsCarEffects() const
+    {
+        return car_effects;
     }
 };
 

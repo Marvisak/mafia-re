@@ -28,12 +28,12 @@ bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move
     for (;;)
     {
         uint index = segment_index * 9 + point_index;
-        if (index >= current_circuit->left_path.size())
+        if (index >= current_circuit->GetLeftPath().size())
             index = 0;
         S_vector p = pos;
         S_vector m = move;
-        C_web_node *na = current_circuit->left_path[index];
-        C_web_node *nb = current_circuit->right_path[index];
+        C_web_node *na = current_circuit->GetLeftPath()[index];
+        C_web_node *nb = current_circuit->GetRightPath()[index];
         S_vector a;
         a.x = na->pos.x;
         a.z = na->pos.z;
@@ -58,11 +58,11 @@ bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move
                 return true;
             if (g > -0.2f && g < 1.2f)
             {
-                current_segment.pos[point_index].x = e.x;
-                current_segment.pos[point_index].z = e.z;
-                current_segment.width[point_index] = speed;
+                current_segment.GetPos(point_index).x = e.x;
+                current_segment.GetPos(point_index).z = e.z;
+                current_segment.SetWidth(point_index, speed);
                 point_index++;
-                if (point_index == current_segment.count)
+                if (point_index == current_segment.GetCount())
                 {
                     NextSegment(segment_index);
                     TickSegments(0, pos, move, speed);
@@ -89,9 +89,9 @@ void C_racing::CreateSegments()
             S_vector b = current_circuit->GetRightPath()[i]->GetPos();
             S_vector d = b - a;
             S_vector h = d * 0.5f;
-            seg->pos[n] = current_circuit->GetLeftPath()[i]->GetPos() + h;
+            seg->SetPos(n, current_circuit->GetLeftPath()[i]->GetPos() + h);
             seg->width[n++] = 1000.0f;
-            seg->count = n;
+            seg->SetCount(n);
             if (n == 10)
             {
                 n = 0;
@@ -135,10 +135,10 @@ bool C_racing::SaveSegments()
                 {
                     ok &= dtaWrite(file, &osegments[k][j]->count, sizeof(uint)) == sizeof(uint);
                     ok &= dtaWrite(file, &osegments[k][j]->time, sizeof(uint)) == sizeof(uint);
-                    ok &= dtaWrite(file, osegments[k][j], osegments[k][j]->count * sizeof(S_vector)) ==
+                    ok &= dtaWrite(file, osegments[k][j], osegments[k][j]->GetCount() * sizeof(S_vector)) ==
                         osegments[k][j]->count * sizeof(S_vector);
-                    ok &= dtaWrite(file, osegments[k][j]->width, osegments[k][j]->count * sizeof(float)) ==
-                        osegments[k][j]->count * sizeof(float);
+                    ok &= dtaWrite(file, osegments[k][j]->GetWidthArray(),
+                        osegments[k][j]->GetCount() * sizeof(float)) == osegments[k][j]->count * sizeof(float);
                 }
             }
             dtaClose(file);
@@ -174,15 +174,16 @@ bool C_racing::LoadSegments(bool unused)
                     C_racing_osegment *seg = new C_racing_osegment;
                     ok &= dtaRead(file, &seg->count, sizeof(uint)) == sizeof(uint);
                     ok &= dtaRead(file, &seg->time, sizeof(uint)) == sizeof(uint);
-                    ok &= dtaRead(file, seg, seg->count * sizeof(S_vector)) == seg->count * sizeof(S_vector);
-                    ok &= dtaRead(file, seg->width, seg->count * sizeof(float)) == seg->count * sizeof(float);
-                    total += seg->count;
+                    ok &= dtaRead(file, seg, seg->GetCount() * sizeof(S_vector)) == seg->count * sizeof(S_vector);
+                    ok &= dtaRead(file, seg->GetWidthArray(), seg->GetCount() * sizeof(float)) ==
+                        seg->count * sizeof(float);
+                    total += seg->GetCount();
                     osegments[k].push_back(seg);
                 }
                 total -= count;
             }
             dtaClose(file);
-            if (total / (float)RACING_SEGMENT_IDS != current_circuit->left_path.size())
+            if (total / (float)RACING_SEGMENT_IDS != current_circuit->GetLeftPath().size())
                 ok = false;
             return ok;
         }
@@ -204,7 +205,7 @@ void C_racing::ClearSegments()
 // FUNCTION: GAME 0x4822b0
 uint C_racing::GetSegmentIdFromCarId()
 {
-    return GetSegmentIdFromCarIdG(human_opponent.car_id);
+    return GetSegmentIdFromCarIdG(human_opponent.GetCarId());
 }
 
 // The segment's end (the name is ours): the copy of the segment the car drove is the circuit's, if it was faster and
@@ -213,17 +214,17 @@ uint C_racing::GetSegmentIdFromCarId()
 void C_racing::NextSegment(uint id)
 {
     C_racing_osegment *seg = osegments[GetSegmentIdFromCarId()][id];
-    if (current_segment.time < seg->time && keep_best_segments)
+    if (current_segment.GetTime() < seg->GetTime() && keep_best_segments)
     {
         *osegments[GetSegmentIdFromCarId()][id] = current_segment;
         seg = osegments[GetSegmentIdFromCarId()][id];
-        for (uint i = 0; i < seg->count; i++)
+        for (uint i = 0; i < seg->GetCount(); i++)
         {
-            S_vector from(seg->pos[i].x, seg->pos[i].y + 1.0f, seg->pos[i].z);
+            S_vector from(seg->GetPos(i).x, seg->GetPos(i).y + 1.0f, seg->GetPos(i).z);
             S_vector dir(0.0f, -10.5f, 0.0f);
             S_vector hit_pos, hit_normal;
             if (gifCollision.TestLineV(from, dir, &hit_pos, &hit_normal, COLF_ALL, 0))
-                seg->pos[i] = hit_pos;
+                seg->SetPos(i, hit_pos);
         }
     }
     segment_index++;
@@ -231,7 +232,7 @@ void C_racing::NextSegment(uint id)
     if (segment_index == osegments[GetSegmentIdFromCarId()].size())
         segment_index = 0;
     current_segment = *osegments[GetSegmentIdFromCarId()][segment_index];
-    current_segment.time = 0;
+    current_segment.SetTime(0);
 }
 
 // The time the segments of a car class add up to, the lap's: -1 for a class past the last, a segment nobody has
@@ -244,7 +245,7 @@ uint C_racing::GetSegmentTotalTime(uint segment)
     uint total = 0;
     for (uint i = 0; i < osegments[segment].size(); i++)
     {
-        uint time = osegments[segment][i]->time;
+        uint time = osegments[segment][i]->GetTime();
         if (time != -1)
             total += time;
     }

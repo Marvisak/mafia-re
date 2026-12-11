@@ -72,6 +72,7 @@ struct S_cache_base_block
 // GameLoopSingle ticks: the blocks around the camera are active, their models placed from the copies of the model sets
 class C_cache_base_block
 {
+    friend class C_game;
 public:
     // The scene's callback (PS2's S_hlp, the name of PrepareScene's local struct)
     struct S_hlp;
@@ -106,12 +107,32 @@ public:
         return open;
     }
 
+private:
     std::vector<S_cache_base_block> blocks;  // 0x0 (the names are ours)
     std::vector<S_cache_model_set> model_sets;  // 0x10
     uint tick_set;                      // 0x20, the model set Tick releases an unused copy of, one set a tick
     bool open;                          // 0x24, which Close clears first and GameLoopSingle tests before the Tick
     uint timer;                         // 0x28, the time since Tick last looked at the blocks
     S_vector cam_pos;                   // 0x2c, the camera's position then
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    std::vector<S_cache_base_block> &GetBlocks()
+    {
+        return blocks;
+    }
+    const std::vector<S_cache_model_set> &GetModelSets() const
+    {
+        return model_sets;
+    }
+    void SetTimer(uint value)
+    {
+        timer = value;
+    }
+    void SetCamPos(const S_vector &value)
+    {
+        cam_pos = value;
+    }
 };
 
 // The one object (PS2 name)

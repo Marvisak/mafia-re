@@ -15,7 +15,8 @@ class I3D_frame;
 // static_emitters the ones in use. The members' names are ours.
 class C_ParticleEmitter
 {
-public:
+    friend class C_effects;
+private:
     I3D_frame *parent;                  // 0x0, the frame the effect is at (LoadStaticParticles')
     std::vector<C_ParticleType *> types;  // 0x4
     ushort id;                          // 0x14, the driver's count of emitters
@@ -28,6 +29,7 @@ public:
     bool local_pos;                     // 0x4a, pos and offset are turned by the frame's matrix
     bool local_dir;                     // 0x4b, dir is turned by it
 
+public:
     C_ParticleEmitter() : parent(NULL)
     {
         emitting = true;
@@ -47,6 +49,12 @@ public:
     void CreateParticle(C_ParticleType *type, int time);
     // The effect by the time passed: false once it has ended (PS2's name)
     bool Tick(int time);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    void SetEmitting(bool b)
+    {
+        emitting = b;
+    }
 };
 
 // The free emitters (C_effects.cpp's, the name is ours)

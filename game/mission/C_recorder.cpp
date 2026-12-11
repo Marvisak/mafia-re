@@ -139,45 +139,45 @@ C_cutscene_records *C_recorder::CreateRecords(int size1, int size2, int size3, i
     C_cutscene_records *records = new C_cutscene_records;
     if (!records)
         return NULL;
-    records->record_sizes[0] = sizeof(S_cutscene_record);
+    records->SetRecordSize(0, sizeof(S_cutscene_record));
     records->record_sizes[1] = size1;
     records->record_sizes[2] = size2;
     records->record_sizes[3] = size3;
-    records->cur = NULL;
-    records->next = NULL;
-    records->unknown_8 = NULL;
-    records->unknown_c = NULL;
-    records->unknown_10 = NULL;
-    records->last_key_time = RECORDS_NO_KEY;
-    records->first_block = NULL;
-    records->last_block = NULL;
+    records->SetCur(NULL);
+    records->SetNext(NULL);
+    records->SetUnknown8(NULL);
+    records->SetUnknownC(NULL);
+    records->SetUnknown10(NULL);
+    records->SetLastKeyTime(RECORDS_NO_KEY);
+    records->SetFirstBlock(NULL);
+    records->SetLastBlock(NULL);
     switch (type)
     {
     case ACTOR_ACTOR:
         // STRING: GAME 0x636f20
-        sprintf(records->name, "act%d", records_act++);
+        sprintf(records->GetName(), "act%d", records_act++);
         break;
     case ACTOR_DYN_OBJECT:
         // STRING: GAME 0x636f18
-        sprintf(records->name, "box%d", records_box++);
+        sprintf(records->GetName(), "box%d", records_box++);
         break;
     case ACTOR_CAR:
         // STRING: GAME 0x636f10
-        sprintf(records->name, "car%d", records_car++);
+        sprintf(records->GetName(), "car%d", records_car++);
         break;
     case ACTOR_PLAYER:
     case ACTOR_HUMAN:
     case ACTOR_ENTITY:
         // STRING: GAME 0x636f08
-        sprintf(records->name, "hum%d", records_hum++);
+        sprintf(records->GetName(), "hum%d", records_hum++);
         break;
     case ACTOR_DROP_OUT:
         // STRING: GAME 0x636f00
-        sprintf(records->name, "drp%d", records_drp++);
+        sprintf(records->GetName(), "drp%d", records_drp++);
         break;
     default:
         // STRING: GAME 0x636ef8
-        sprintf(records->name, "unk%d", records_unk++);
+        sprintf(records->GetName(), "unk%d", records_unk++);
         break;
     }
     return records;
@@ -189,14 +189,14 @@ void C_recorder::ResetRecords(C_cutscene_records *records)
 {
     if (records)
     {
-        records->cur = NULL;
-        records->next = NULL;
-        records->unknown_8 = NULL;
-        records->unknown_c = NULL;
-        records->unknown_10 = NULL;
-        records->last_key_time = RECORDS_NO_KEY;
-        records->first_block = NULL;
-        records->last_block = NULL;
+        records->SetCur(NULL);
+        records->SetNext(NULL);
+        records->SetUnknown8(NULL);
+        records->SetUnknownC(NULL);
+        records->SetUnknown10(NULL);
+        records->SetLastKeyTime(RECORDS_NO_KEY);
+        records->SetFirstBlock(NULL);
+        records->SetLastBlock(NULL);
     }
 }
 
@@ -352,10 +352,10 @@ C_actor *C_recorder::AddActor(C_actor *actor, int size1, int size2, int size3)
 {
     if (!HasActor(actor))
     {
-        actor->records = CreateRecords(size1, size2, size3, actor->GetType());
-        if (!actor->records)
+        actor->SetRecords(CreateRecords(size1, size2, size3, actor->GetType()));
+        if (!actor->GetRecords())
             return NULL;
-        actor->records->actor = actor;
+        actor->GetRecords()->SetActor(actor);
         actor->act_flags |= ACTF_CUTSCENE;
         actors.push_back(actor);
         recording.AddActor(actor);
@@ -371,8 +371,8 @@ C_actor *C_recorder::AddPlayedActor(C_actor *actor)
     if (!HasActor(actor))
     {
         actors.push_back(actor);
-        actor->records = NULL;
-        actor->act_flags = actor->GetActFlags() | ACTF_CUTSCENE;
+        actor->SetRecords(NULL);
+        actor->SetActFlags(actor->GetActFlags() | ACTF_CUTSCENE);
         actor->SetCutscenePlay(true);
         actor->SetCutsceneRecord(false);
     }
@@ -419,15 +419,15 @@ void C_recorder::RemoveActors()
     {
         for (i = 0; i < actors.size(); i++)
         {
-            delete actors[i]->records;
+            delete actors[i]->GetRecords();
             actors[i]->act_flags &= ~ACTF_CUTSCENE;
-            actors[i]->records = NULL;
+            actors[i]->SetRecords(NULL);
         }
         for (i = 0; i < recorded_actors.size(); i++)
         {
-            delete recorded_actors[i]->records;
+            delete recorded_actors[i]->GetRecords();
             recorded_actors[i]->act_flags &= ~ACTF_CUTSCENE;
-            recorded_actors[i]->records = NULL;
+            recorded_actors[i]->SetRecords(NULL);
         }
         recording.Clear();
     }
@@ -886,15 +886,15 @@ void C_recorder::Tick(uint time)
 // FUNCTION: GAME 0x59a240
 void C_recorder::RewindActor(C_actor *actor)
 {
-    if (actor && actor->records)
+    if (actor && actor->GetRecords())
     {
-        if (actor->records->first_block)
-            actor->records->cur = actor->records->unknown_8 = actor->records->unknown_10 =
-                actor->records->first_block + RECORDS_BLOCK_HEADER;
+        if (actor->GetRecords()->GetFirstBlock())
+            actor->GetRecords()->SetCur(actor->records->unknown_8 = actor->records->unknown_10 =
+                actor->GetRecords()->GetFirstBlock() + RECORDS_BLOCK_HEADER);
         else
-            actor->records->cur = actor->records->unknown_8 = actor->records->unknown_10 = NULL;
-        actor->records->next = actor->records->cur;
-        actor->records->ended = 0;
+            actor->GetRecords()->SetCur(actor->GetRecords()->unknown_8 = actor->GetRecords()->unknown_10 = NULL);
+        actor->GetRecords()->SetNext(actor->GetRecords()->GetCur());
+        actor->GetRecords()->SetEnded(0);
     }
 }
 
@@ -904,30 +904,30 @@ void C_recorder::RewindActor(C_actor *actor)
 // FUNCTION: GAME 0x59a2a0
 void C_recorder::PlayActor(C_actor *actor, uint time)
 {
-    if (!actor->records->first_block || !actor->records->cur || !actor->records->next)
+    if (!actor->GetRecords()->GetFirstBlock() || !actor->GetRecords()->GetCur() || !actor->GetRecords()->GetNext())
         return;
-    C_cutscene_records *rec = actor->records;
-    if (!rec->ended)
+    C_cutscene_records *rec = actor->GetRecords();
+    if (!rec->GetEnded())
     {
-        while (scaled_time >= ((S_cutscene_record *)rec->next)->time)
+        while (scaled_time >= ((S_cutscene_record *)rec->GetNext())->time)
         {
-            rec->cur = rec->next;
-            if (((S_cutscene_record *)rec->cur)->time < rec->last_key_time)
-                rec->next = rec->cur + rec->record_sizes[((S_cutscene_record *)rec->cur)->type];
-            if (((S_cutscene_record *)rec->cur)->type & 2)
+            rec->SetCur(rec->GetNext());
+            if (((S_cutscene_record *)rec->GetCur())->time < rec->GetLastKeyTime())
+                rec->SetNext(rec->GetCur() + rec->GetRecordSize(((S_cutscene_record *)rec->GetCur())->type));
+            if (((S_cutscene_record *)rec->GetCur())->type & 2)
             {
-                rec->unknown_8 = rec->cur;
-                if (((S_cutscene_record *)rec->cur)->type & 3)
-                    rec->unknown_10 = rec->cur;
+                rec->SetUnknown8(rec->GetCur());
+                if (((S_cutscene_record *)rec->GetCur())->type & 3)
+                    rec->SetUnknown10(rec->GetCur());
             }
             actor->PlayRecord(scaled_time);
-            if (((S_cutscene_record *)rec->cur)->time >= rec->last_key_time)
+            if (((S_cutscene_record *)rec->GetCur())->time >= rec->GetLastKeyTime())
                 break;
         }
     }
     actor->PlayStep(time);
-    if (scaled_time >= rec->last_key_time)
-        rec->ended = 1;
+    if (scaled_time >= rec->GetLastKeyTime())
+        rec->SetEnded(1);
 }
 
 // The actor's records from their start, played up to the cutscene's time (SetTime's and Tick's, the name is ours)
@@ -945,8 +945,8 @@ void C_recorder::RecordActor(C_actor *actor, uint time)
 {
     if (actor->RecordKey(scaled_time) != -1)
     {
-        actor->records->last_key_time = scaled_time;
-        actor->records->cur = actor->records->next;
+        actor->GetRecords()->SetLastKeyTime(scaled_time);
+        actor->GetRecords()->SetCur(actor->GetRecords()->GetNext());
     }
 }
 
@@ -1001,15 +1001,15 @@ bool C_recorder::RecLoadFull(const char *name)
         if (!strcmp(e.frame_name, "<none>"))
         {
             C_cutscene_records *rec = new C_cutscene_records;
-            rec->ended = e.ended;
-            rec->last_key_time = e.last_key_time;
+            rec->SetEnded(e.ended);
+            rec->SetLastKeyTime(e.last_key_time);
             for (int j = 0; j < 4; j++)
-                rec->record_sizes[j] = e.record_sizes[j];
-            rec->cur = rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL;
-            rec->first_block = data;
-            rec->last_block = data;
-            strcpy(rec->name, e.name);
-            recording.AddEntry(true, shared, rec->name, NULL, rec, e.type);
+                rec->SetRecordSize(j, e.record_sizes[j]);
+            rec->SetCur(rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL);
+            rec->SetFirstBlock(data);
+            rec->SetLastBlock(data);
+            strcpy(rec->GetName(), e.name);
+            recording.AddEntry(true, shared, rec->GetName(), NULL, rec, e.type);
             data += e.size;
         }
         else
@@ -1020,15 +1020,15 @@ bool C_recorder::RecLoadFull(const char *name)
                 if (!strcmp(act->GetFrame()->GetName(), e.frame_name))
                 {
                     C_cutscene_records *rec = new C_cutscene_records;
-                    rec->ended = e.ended;
-                    rec->last_key_time = e.last_key_time;
+                    rec->SetEnded(e.ended);
+                    rec->SetLastKeyTime(e.last_key_time);
                     for (int k = 0; k < 4; k++)
-                        rec->record_sizes[k] = e.record_sizes[k];
-                    rec->cur = rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL;
-                    rec->first_block = data;
-                    rec->last_block = data;
-                    strcpy(rec->name, e.name);
-                    recording.AddEntry(true, shared, rec->name, act, rec, e.type);
+                        rec->SetRecordSize(k, e.record_sizes[k]);
+                    rec->SetCur(rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL);
+                    rec->SetFirstBlock(data);
+                    rec->SetLastBlock(data);
+                    strcpy(rec->GetName(), e.name);
+                    recording.AddEntry(true, shared, rec->GetName(), act, rec, e.type);
                 }
             }
             data += e.size;
@@ -1145,10 +1145,10 @@ bool C_recorder::RecSaveFull(const char *name)
     header.tracks_size = GetTracksSize();
     memset(header.reserved, 0, sizeof(header.reserved));
     uint i;
-    for (i = 0; i < recording.actors.size(); i++)
+    for (i = 0; i < recording.GetActors().size(); i++)
     {
         header.num_actors++;
-        header.data_size += recording.actors[i].records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
+        header.data_size += recording.GetActors()[i].records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
     }
     uint keys_size = camera.num_keys * sizeof(S_cutscene_camera_key) +
         camera.num_targets * sizeof(S_cutscene_target_key);
@@ -1156,19 +1156,19 @@ bool C_recorder::RecSaveFull(const char *name)
     uchar *data = new uchar[header.data_size];
     uchar *keys_buf = new uchar[keys_size];
     uchar *p = data;
-    for (i = 0; i < recording.actors.size(); i++)
+    for (i = 0; i < recording.GetActors().size(); i++)
     {
-        entries[i].type = recording.actors[i].type;
-        entries[i].ended = recording.actors[i].records->ended;
-        entries[i].last_key_time = recording.actors[i].records->last_key_time;
-        entries[i].size = recording.actors[i].records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
+        entries[i].type = recording.GetActors()[i].type;
+        entries[i].ended = recording.GetActors()[i].records->GetEnded();
+        entries[i].last_key_time = recording.GetActors()[i].records->GetLastKeyTime();
+        entries[i].size = recording.GetActors()[i].records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
         entries[i].offset = i > 0 ? entries[i - 1].size + entries[i - 1].offset : 0;
         for (int j = 0; j < 4; j++)
-            entries[i].record_sizes[j] = recording.actors[i].records->record_sizes[j];
-        strcpy(entries[i].frame_name, recording.actors[i].actor ? recording.actors[i].actor->GetFrame()->GetName() :
-            "<none>");
-        strcpy(entries[i].name, recording.actors[i].records->name);
-        memcpy(p, recording.actors[i].records->first_block, entries[i].size);
+            entries[i].record_sizes[j] = recording.GetActors()[i].records->GetRecordSize(j);
+        strcpy(entries[i].frame_name,
+            recording.GetActors()[i].actor ? recording.GetActors()[i].actor->GetFrame()->GetName() : "<none>");
+        strcpy(entries[i].name, recording.GetActors()[i].records->GetName());
+        memcpy(p, recording.GetActors()[i].records->GetFirstBlock(), entries[i].size);
         p += entries[i].size;
     }
     uchar *q = keys_buf;
@@ -1274,9 +1274,9 @@ void C_recorder::ScaleTime(uint &time)
 int C_recorder::GetSaveSize()
 {
     int size = 4;
-    for (uint i = 0; i < recording.actors.size(); i++)
+    for (uint i = 0; i < recording.GetActors().size(); i++)
     {
-        S_cutscene_actor &a = recording.actors[i];
+        S_cutscene_actor &a = recording.GetActors()[i];
         // STRING: GAME 0x636150
         if (!strcmp(a.frame_name, "<NONE>"))
             size += a.records->GetRecordsSize() + RECORDS_BLOCK_HEADER + 4 + sizeof(a.name) + 7 * sizeof(int);
@@ -1294,17 +1294,17 @@ void C_recorder::SaveBuffer(void *buf)
     int count = 0;
     GetSaveSize();
     uint i;
-    for (i = 0; i < recording.actors.size(); i++)
+    for (i = 0; i < recording.GetActors().size(); i++)
     {
-        if (!strcmp(recording.actors[i].frame_name, "<NONE>"))
+        if (!strcmp(recording.GetActors()[i].frame_name, "<NONE>"))
             count++;
     }
     uchar *p = (uchar *)buf;
     *(int *)p = count;
     p += 4;
-    for (i = 0; i < recording.actors.size(); i++)
+    for (i = 0; i < recording.GetActors().size(); i++)
     {
-        S_cutscene_actor &a = recording.actors[i];
+        S_cutscene_actor &a = recording.GetActors()[i];
         if (!strcmp(a.frame_name, "<NONE>"))
         {
             uint size = a.records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
@@ -1312,21 +1312,21 @@ void C_recorder::SaveBuffer(void *buf)
             p += 4;
             memcpy(p, a.name, sizeof(a.name));
             p += sizeof(a.name);
-            *(int *)p = a.records->record_sizes[0];
+            *(int *)p = a.records->GetRecordSize(0);
             p += 4;
-            *(int *)p = a.records->record_sizes[1];
+            *(int *)p = a.records->GetRecordSize(1);
             p += 4;
-            *(int *)p = a.records->record_sizes[2];
+            *(int *)p = a.records->GetRecordSize(2);
             p += 4;
-            *(int *)p = a.records->record_sizes[3];
+            *(int *)p = a.records->GetRecordSize(3);
             p += 4;
-            *(int *)p = a.records->ended;
+            *(int *)p = a.records->GetEnded();
             p += 4;
-            *(int *)p = a.records->last_key_time;
+            *(int *)p = a.records->GetLastKeyTime();
             p += 4;
             *(int *)p = a.type;
             p += 4;
-            memcpy(p, a.records->first_block, size);
+            memcpy(p, a.records->GetFirstBlock(), size);
             p += size;
         }
     }
@@ -1366,17 +1366,17 @@ void C_recorder::LoadBuffer(void *buf)
         memcpy(data, p, size);
         p += size;
         C_cutscene_records *rec = new C_cutscene_records;
-        rec->ended = ended;
-        rec->last_key_time = last_key_time;
-        rec->record_sizes[0] = record_sizes[0];
-        rec->record_sizes[1] = record_sizes[1];
-        rec->record_sizes[2] = record_sizes[2];
-        rec->record_sizes[3] = record_sizes[3];
-        rec->first_block = data;
-        rec->last_block = data;
-        rec->cur = rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL;
-        strcpy(rec->name, name);
-        recording.AddEntry(true, false, rec->name, NULL, rec, type);
+        rec->SetEnded(ended);
+        rec->SetLastKeyTime(last_key_time);
+        rec->SetRecordSize(0, record_sizes[0]);
+        rec->SetRecordSize(1, record_sizes[1]);
+        rec->SetRecordSize(2, record_sizes[2]);
+        rec->SetRecordSize(3, record_sizes[3]);
+        rec->SetFirstBlock(data);
+        rec->SetLastBlock(data);
+        rec->SetCur(rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL);
+        strcpy(rec->GetName(), name);
+        recording.AddEntry(true, false, rec->GetName(), NULL, rec, type);
     }
 }
 
@@ -2175,7 +2175,7 @@ void C_cutscene_recording::RemoveActor(C_actor *actor, bool drop_records)
                 if (!actors[i].in_data)
                     actors[i].records->Reset();
                 actors[i].records = NULL;
-                actors[i].actor->records = NULL;
+                actors[i].actor->SetRecords(NULL);
             }
             actors[i].actor = NULL;
             actors.erase(actors.begin() + i);
@@ -2192,7 +2192,7 @@ void C_cutscene_recording::Clear()
         if (!actors[i].in_data)
             actors[i].records->Reset();
         if (actors[i].actor)
-            actors[i].actor->records->first_block = NULL;
+            actors[i].actor->GetRecords()->SetFirstBlock(NULL);
     }
     actors.clear();
     ReleaseData();
@@ -2281,7 +2281,7 @@ void C_cutscene_recording::AddEntry(bool add, bool shared, const char *name, C_a
             a->in_data = shared ? 1 : 0;
             a->type = type;
             if (a->actor)
-                a->actor->records = a->records;
+                a->actor->SetRecords(a->records);
         }
         else
         {
@@ -2297,7 +2297,7 @@ void C_cutscene_recording::AddEntry(bool add, bool shared, const char *name, C_a
             e.in_data = shared ? 1 : 0;
             e.type = type;
             if (actor)
-                actor->records = records;
+                actor->SetRecords(records);
             actors.push_back(e);
             cutscene.RewindActor(actor);
         }
@@ -2312,10 +2312,10 @@ void C_cutscene_recording::AddActor(C_actor *actor)
     if (actor)
     {
         S_cutscene_actor e;
-        strcpy(e.name, actor->records->name);
+        strcpy(e.name, actor->GetRecords()->GetName());
         strcpy(e.frame_name, actor->GetFrame()->GetName());
         e.type = actor->GetType();
-        e.records = actor->records;
+        e.records = actor->GetRecords();
         e.actor = actor;
         e.in_data = 0;
         actors.push_back(e);
@@ -2354,14 +2354,14 @@ bool C_cutscene_recording::RecLoad(const char *name)
             if (!strcmp(ra->name, fa->name) && ra->actor && fa->type == ra->actor->GetType())
             {
                 C_cutscene_records *rec = new C_cutscene_records;
-                rec->ended = fa->ended;
-                rec->last_key_time = fa->last_key_time;
+                rec->SetEnded(fa->ended);
+                rec->SetLastKeyTime(fa->last_key_time);
                 for (int k = 0; k < 4; k++)
-                    rec->record_sizes[k] = fa->record_sizes[k];
-                rec->cur = rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL;
-                rec->first_block = new uchar[fa->size];
-                memcpy(rec->first_block, file_data + fa->offset, fa->size);
-                rec->last_block = rec->first_block;
+                    rec->SetRecordSize(k, fa->record_sizes[k]);
+                rec->SetCur(rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL);
+                rec->SetFirstBlock(new uchar[fa->size]);
+                memcpy(rec->GetFirstBlock(), file_data + fa->offset, fa->size);
+                rec->SetLastBlock(rec->GetFirstBlock());
                 AddEntry(true, false, ra->name, ra->actor, rec, fa->type);
             }
         }
@@ -2400,7 +2400,7 @@ void C_cutscene_recording::AttachActor(C_actor *actor, const char *name)
         strcpy(a->frame_name, actor->GetFrame()->GetName());
         a->actor = actor;
         cutscene.AddPlayedActor(actor);
-        actor->records = a->records;
+        actor->SetRecords(a->records);
     }
 }
 
@@ -2597,8 +2597,8 @@ void C_seagull::GameInit()
     num_planes = 0;
     int first = act_mission->GetWebPath()->GetNearNode(frame->GetWorldPos(), -1.0f, WEBF_STOP);
     int cur = first;
-    int prev = act_mission->GetWebPath()->nodes[first].num_conns ? act_mission->GetWebPath()->nodes[first].GetConn(0)->node :
-        first;
+    int prev = act_mission->GetWebPath()->GetNodes()[first].NumConns() ?
+        act_mission->GetWebPath()->GetNodes()[first].GetConn(0)->GetNode() : first;
     int next = -2;
     S_vector p1, p2;
     while (next != first)

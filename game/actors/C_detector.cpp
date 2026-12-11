@@ -301,11 +301,11 @@ I3DENUMRET __stdcall C_detector::S_hlp::cbDummyCreate(I3D_frame *frm, uint user)
         I3D_bbox bbox = ((I3D_dummy *)frm)->bbox;
         float radius = (bbox.max - bbox.min).Magnitude() * .5f;
         radius *= frm->GetWorldScale().y;
-        det->colls[det->num_colls] = new tDynamicCollObject;
-        memset(det->colls[det->num_colls], 0, sizeof(tDynamicCollObject));
-        det->colls[det->num_colls]->type = DYNCOLL_OBB;
-        det->colls[det->num_colls]->flags = DYNCOLLF_TRIGGER;
-        ((I3D_bsphere &)det->colls[det->num_colls]->bsphere).pos = frm->GetWorldPos();
+        det->GetColls()[det->NumColls()] = new tDynamicCollObject;
+        memset(det->GetColls()[det->NumColls()], 0, sizeof(tDynamicCollObject));
+        det->GetColls()[det->NumColls()]->type = DYNCOLL_OBB;
+        det->GetColls()[det->NumColls()]->flags = DYNCOLLF_TRIGGER;
+        ((I3D_bsphere &)det->GetColls()[det->NumColls()]->bsphere).pos = frm->GetWorldPos();
         ((I3D_bsphere &)det->colls[det->num_colls]->bsphere).radius = radius;
         bbox.min *= frm->GetWorldScale();
         bbox.max *= frm->GetWorldScale();
@@ -437,7 +437,7 @@ void C_detector::Process(uint time)
             {
                 C_actor *act = acts[i];
                 if ((act->GetType() == ACTOR_ENTITY || act->GetType() == ACTOR_PLAYER)
-                    && ((C_human *)act)->human_type & human_types)
+                    && ((C_human *)act)->GetHumanType() & human_types)
                 {
                     S_vector d = frame->GetWorldPos() - act->GetFrame()->GetWorldPos();
                     // written out: d.Square() changes the code

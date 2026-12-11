@@ -180,6 +180,16 @@ public:
     virtual bool SaveData(C_chunk *chunk);
     virtual bool MergeData(C_chunk *chunk);
     virtual void RecompileDistances();
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    std::vector<S_road_crossing> &GetCrossings()
+    {
+        return crossings;
+    }
+    std::vector<S_road_node> &GetNodes()
+    {
+        return nodes;
+    }
 };
 
 // What C_mission::Close's inlined Clear calls (Mission.cpp's copies): the crossings' erase, and the nodes' clear, with

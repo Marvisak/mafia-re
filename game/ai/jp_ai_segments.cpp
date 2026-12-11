@@ -97,7 +97,7 @@ check_seg *check_seg_clusters::GetSegment(uint index)
     if (cluster >= num_clusters)
         return NULL;
     check_seg *seg = &clusters[cluster].segs[i];
-    if (!seg->flags)
+    if (!seg->GetFlags())
         return NULL;
     return seg;
 }
@@ -109,7 +109,7 @@ uint check_seg_clusters::NumSegments()
         return 0;
     uint num = (num_clusters - 1) * 4;
     for (uint i = 0; i < 4; i++) {
-        if (clusters[num_clusters - 1].segs[i].flags)
+        if (clusters[num_clusters - 1].segs[i].GetFlags())
             num++;
     }
     return num;
@@ -133,8 +133,8 @@ void check_seg_clusters::AddSegment(check_seg *seg)
         check_seg_cluster *grown = new check_seg_cluster[num_clusters + 1];
         for (i = 0; i < num_clusters; i++) {
             for (uint j = 0; j < 4; j++) {
-                grown[i].segs[j].flags = clusters[i].segs[j].flags;
-                grown[i].segs[j].pos = clusters[i].segs[j].pos;
+                grown[i].segs[j].SetFlags(clusters[i].segs[j].GetFlags());
+                grown[i].segs[j].SetPos(clusters[i].segs[j].pos);
                 grown[i].segs[j].radius = clusters[i].segs[j].radius;
                 grown[i].segs[j].data = clusters[i].segs[j].data;
                 grown[i].segs[j].specials = clusters[i].segs[j].specials;
@@ -175,10 +175,10 @@ void check_seg_clusters::Init()
     clusters = new check_seg_cluster[1];
     num_clusters = 1;
     for (uint i = 0; i < 4; i++) {
-        clusters->segs[i].flags = 0;
-        clusters->segs[i].data = NULL;
-        clusters->segs[i].specials = NULL;
-        clusters->segs[i].indexes.clear();
+        clusters->segs[i].SetFlags(0);
+        clusters->segs[i].SetData(NULL);
+        clusters->segs[i].SetSpecials(NULL);
+        clusters->segs[i].GetIndexes().clear();
     }
 }
 
@@ -187,30 +187,30 @@ void check_seg_clusters::Clear()
 {
     for (uint i = 0; i < num_clusters; i++) {
         for (int j = 0; j < 4; j++) {
-            if (clusters[i].segs[j].data) {
+            if (clusters[i].segs[j].GetData()) {
                 uint type;
                 void *data;
                 clusters[i].segs[j].GetType(&type, &data);
                 switch (type) {
                 case CHECK_SEG_UNKNOWN_1:
-                    delete (check_seg_data_1 *)clusters[i].segs[j].data;
+                    delete (check_seg_data_1 *)clusters[i].segs[j].GetData();
                     break;
                 case CHECK_SEG_UNKNOWN_2:
-                    delete (check_seg_data_2 *)clusters[i].segs[j].data;
+                    delete (check_seg_data_2 *)clusters[i].segs[j].GetData();
                     break;
                 case CHECK_SEG_UNKNOWN_4:
-                    delete (check_seg_data_4 *)clusters[i].segs[j].data;
+                    delete (check_seg_data_4 *)clusters[i].segs[j].GetData();
                     break;
                 }
-                clusters[i].segs[j].data = NULL;
+                clusters[i].segs[j].SetData(NULL);
             }
             uint num = clusters[i].segs[j].NumSpecials();
             for (uint k = 0; k < num; k++)
-                delete clusters[i].segs[j].specials[k];
-            delete clusters[i].segs[j].specials;
-            clusters[i].segs[j].specials = NULL;
-            clusters[i].segs[j].flags = 0;
-            clusters[i].segs[j].indexes.clear();
+                delete clusters[i].segs[j].GetSpecials()[k];
+            delete clusters[i].segs[j].GetSpecials();
+            clusters[i].segs[j].SetSpecials(NULL);
+            clusters[i].segs[j].SetFlags(0);
+            clusters[i].segs[j].GetIndexes().clear();
         }
     }
     delete[] clusters;
@@ -240,10 +240,10 @@ bool check_seg_clusters::Load()
     for (uint i = 0; i < num; i++) {
         dtaRead(file, &seg.flags, sizeof(seg.flags));
         dtaRead(file, &seg.radius, sizeof(seg.radius));
-        dtaRead(file, &seg.pos, sizeof(seg.pos));
+        dtaRead(file, &seg.GetPos(), sizeof(seg.GetPos()));
         uint count;
         dtaRead(file, &count, sizeof(count));
-        seg.indexes.clear();
+        seg.GetIndexes().clear();
         uint value;
         uint j;
         for (j = 0; j < count; j++) {
@@ -254,12 +254,12 @@ bool check_seg_clusters::Load()
         seg.GetType(&value, &data);
         switch (value) {
         case CHECK_SEG_UNKNOWN_1:
-            seg.data = new uchar[sizeof(check_seg_data_1)];
-            dtaRead(file, seg.data, sizeof(check_seg_data_1));
+            seg.SetData(new uchar[sizeof(check_seg_data_1)]);
+            dtaRead(file, seg.GetData(), sizeof(check_seg_data_1));
             break;
         case CHECK_SEG_UNKNOWN_2:
-            seg.data = new uchar[sizeof(check_seg_data_2)];
-            dtaRead(file, seg.data, sizeof(check_seg_data_2));
+            seg.SetData(new uchar[sizeof(check_seg_data_2)]);
+            dtaRead(file, seg.GetData(), sizeof(check_seg_data_2));
             break;
         case CHECK_SEG_UNKNOWN_4:
             seg.data = new uchar[sizeof(check_seg_data_4)];

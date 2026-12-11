@@ -34,9 +34,11 @@ public:
     // C_game::NewCartidge's, for the case it throws out (the name is ours)
     void SetShotgunShell(bool on);
 
+private:
     // 0x138, a shotgun's shell (C_game::shotgun_shells'), which sounds as one and bounces less (the name is ours)
     bool shotgun_shell;
 
+public:
     // The cases' sounds, which C_game::Init creates and DoneIntern releases (PS2 name)
     static I3D_sound *sounds[CARTRIDGE_SOUNDS];
 };

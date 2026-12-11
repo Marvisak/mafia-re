@@ -101,6 +101,7 @@ public:
     // AI's sweep along the move d (C_railway::Collide's twin; an inline helper of ours, which PS2 doesn't have)
     inline void Collide(S_vector &d);
 
+private:
     // The direction to back_nodes[0] when the wagon took that node: past the node once the direction to it turns
     // away from this one (the name is ours)
     S_vector node_dir;                  // 0x70

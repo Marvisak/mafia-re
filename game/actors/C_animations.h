@@ -219,6 +219,56 @@ public:
     {
         tracks.clear();
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    I3D_model *const &GetModel() const
+    {
+        return model;
+    }
+    bool IsStageBlending() const
+    {
+        return stage_blending;
+    }
+    float GetBlendSpeed() const
+    {
+        return blend_speed;
+    }
+    const uint &GetAnimIndex() const
+    {
+        return anim_index;
+    }
+    const int &GetPrevTrack() const
+    {
+        return prev_track;
+    }
+    const bool &IsExtOn() const
+    {
+        return ext_on;
+    }
+    bool IsExtBlocking() const
+    {
+        return ext_blocking;
+    }
+    void SetExtBlocking(bool b)
+    {
+        ext_blocking = b;
+    }
+    ushort GetExtId() const
+    {
+        return ext_id;
+    }
+    void SetExtId(ushort value)
+    {
+        ext_id = value;
+    }
+    void SetDisabled(bool b)
+    {
+        disabled = b;
+    }
+    S_vector &GetTrackOffset()
+    {
+        return track_offset;
+    }
 };
 
 // The tracks' compiler-generated functions. The clear that CloseSystem inlines destroys each track through its scalar

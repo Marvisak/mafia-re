@@ -63,7 +63,7 @@ void cbEnumProp(I3D_frame *frm, C_car_ex *car)
             exh.frm = frm;
             exh.phase = rnd() * 6.283185f;
             exh.rot = frm->GetRot();
-            car->exh_tops.push_back(exh);
+            car->GetExhTops().push_back(exh);
         }
         // STRING: GAME 0x632410
         char *p = strstr(prop, "~C");
@@ -130,21 +130,21 @@ void cbEnumProp(I3D_frame *frm, C_car_ex *car)
             }
             clap.pos = frm->GetPos();
             clap.rot = frm->GetRot();
-            car->claps.push_back(clap);
+            car->GetClaps().push_back(clap);
         }
         // STRING: GAME 0x632408
         if (strstr(prop, "~DCS"))
         {
-            car->has_truck_pos = true;
-            car->truck_pos = frm->GetPos();
-            car->truck_dir = frm->GetDir();
+            car->SetHasTruckPos(true);
+            car->SetTruckPos(frm->GetPos());
+            car->SetTruckDir(frm->GetDir());
         }
         // STRING: GAME 0x632400
         if (strstr(prop, "~DCC") && frm->GetType() == FRAME_DUMMY)
         {
-            if (!car->dyn_colls)
+            if (!car->GetDynColls())
             {
-                car->dyn_colls = new std::vector<tDynamicCollObject *>;
+                car->SetDynColls(new std::vector<tDynamicCollObject *>);
                 memset(car->dyn_colls, 0, sizeof(car->dyn_colls));  // the original's slip: the pointer's size
             }
             S_dyn_coll dc;
@@ -288,7 +288,7 @@ void C_car_ex::Update(uint time)
             if (rnd(2) == 0)
                 v *= -1.0f;
             persons[0]->_intern_ChangeModel("ohorelec01.i3d", false);
-            persons[0]->ThrowFromCarTruck(v, persons[0]->properties[HUMAN_PROPERTY_ENERGY]);
+            persons[0]->ThrowFromCarTruck(v, persons[0]->GetProperty(HUMAN_PROPERTY_ENERGY));
         }
     }
 
@@ -299,7 +299,7 @@ void C_car_ex::Update(uint time)
     {
         for (int i = persons.size(); i--;)
         {
-            S_vector hp = persons[i]->pos;
+            S_vector hp = persons[i]->GetPos();
             persons[i]->Hit(HIT_SHOT, dir, hp, dir, seats_damage, NULL, HIT_PART_BODY, NULL);
         }
     }

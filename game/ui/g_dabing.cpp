@@ -70,9 +70,9 @@ void DabingSetHuman(int chanel, C_human *human)
     if (!human)
         return;
     ch->speaker_frame = human->GetFrame();
-    ch->target_e = human->target_e;
-    ch->target_n = human->target_n;
-    I3D_frame *base = human->base_frame;
+    ch->target_e = human->GetTargetE();
+    ch->target_n = human->GetTargetN();
+    I3D_frame *base = human->GetBaseFrame();
     if (base && base->GetType() == FRAME_VISUAL &&
         ((I3D_visual *)base)->GetVisualType() == I3D_VISUAL_SINGLEMORPH)
     {
@@ -255,7 +255,7 @@ void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
         }
         dtaClose(file);
     }
-    if (mafiaLoadSave.settings.speech_volume > .01f)
+    if (mafiaLoadSave.GetSettings().speech_volume > .01f)
     {
         if (!ch->sound)
             ch->sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
@@ -282,7 +282,7 @@ void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
     {
         ch->sound->priority = 0x80;
         // the speech's volume against the sounds' (the sounds' is the sound driver's, so this sets it back)
-        float volume = mafiaLoadSave.settings.GetSpeechVolume();
+        float volume = mafiaLoadSave.GetSettings().GetSpeechVolume();
         I3D_frame *neck;
         if (ch->face && (neck = ch->face->FindChildFrame("neck", ENUMF_ALL)))
         {

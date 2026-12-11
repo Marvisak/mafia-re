@@ -55,6 +55,7 @@ public:
     virtual int OnKey(uchar key, uint);
     virtual int OnClick(uint id);
 
+private:
     char *text;                         // 0x30, item 0x82's (the names are ours)
     char *title;                        // 0x34, the window's, NULL to keep the menu's
 };
@@ -143,6 +144,7 @@ public:
     virtual int OnKey(uchar key, uint);
     virtual int OnClick(uint id);
 
+private:
     char *title;                        // 0x30 (the names are ours)
     char *text;                         // 0x34
 };
@@ -179,6 +181,7 @@ public:
     // Closes the menus with GAMEFAILED_RESULT_RETRY or GAMEFAILED_RESULT_EXIT
     virtual int OnClick(uint id);
 
+private:
     uint text_id;                       // 0x30, of the text database, the failure's (the name is ours)
 };
 
@@ -203,6 +206,7 @@ public:
     // The item's name into the component of that id, its second parameter unused (PC only, the name is ours)
     void SetItem(uint id, uint, S_GameItem *item);
 
+private:
     G_Inventory *inventory;             // 0x30, the player's (the names are ours)
     std::vector<S_GameItem> *dropped;   // 0x34
 };
@@ -240,6 +244,7 @@ public:
     // had no place for it), an inventory's out of the inventories (PS2's name, the parameters' are ours)
     void PickUp(uint idx, bool drop);
 
+private:
     G_Inventory *inventory;             // 0x30
     // 0x34, the other inventories the items can come from, a dead body's (PS2's G_Inventory::ItemPickUp's last
     // parameter)
@@ -281,6 +286,7 @@ public:
     // The inventory's places and items into their components (PS2's name; PS2's does nothing)
     void RefreshInventory();
 
+private:
     G_Inventory *inventory;             // 0x30 (PS2 0x2c), the player's (the names are ours)
     uchar unknown_34[4];                // 0x34 (PS2 0x30), untouched by PS2's functions too
     // 0x38 (PS2 0x34), the shop's weapons, OnCreate's: their ids in gameItemTable, in the list's order
@@ -301,7 +307,7 @@ public:
 // VTABLE: GAME 0x6275c0
 class GM_LoadProgress : public GM_Menu
 {
-public:
+private:
     float mission_part;                 // 0x30, the bar's part the mission's opening fills (the name is ours)
     uchar unknown_34[4];                // 0x34 (PS2 0x30), not stored by PS2's constructor
     // 0x38, a title of the text database, which OnCreate shows with "press <ESC> to Abort", 0 for none (the name is
@@ -310,6 +316,7 @@ public:
     // 0x3c, the mission whose picture and name OnCreate shows, act_mission's while NULL (the name is ours)
     uchar *mission_name;
 
+public:
     // The menus' screen scale too
     GM_LoadProgress(uint title, float mission_part, uchar *mission_name);
 
@@ -380,6 +387,7 @@ public:
     virtual int OnKey(uchar key, uint);
     virtual int OnClick(uint id);
 
+private:
     std::vector<S_garage_item> *items;  // 0x30, GarageGameDone's cars (the names are ours)
     std::vector<uint> *discard;         // 0x34, the indices of items to give up
     std::vector<C_car *> *cars;         // 0x38, the mission's cars GarageGameDone was given
@@ -408,6 +416,7 @@ public:
     virtual int OnKey(uchar key, uint);
     virtual int OnClick(uint id);
 
+private:
     std::vector<S_garage_item> *items;  // 0x30, CarManager's cars (the names are ours)
     std::vector<uint> *destroy;         // 0x34, the indices of the items chosen to destroy
     uint *active;                       // 0x38, the item clicked last, active again when the menu runs again
@@ -435,6 +444,7 @@ public:
     // 0, as PS2's: the vtable's entry is a folded copy of another file's (0x5e4d50, whose by-name marker is above)
     virtual int OnClick(uint id);
 
+private:
     std::vector<uint> *added;           // 0x30, the cars' descriptors (the names are ours)
     std::vector<uint> *removed;         // 0x34
 };

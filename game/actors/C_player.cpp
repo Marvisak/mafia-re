@@ -254,7 +254,7 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
         else
             side_step_left = left;
     }
-    if (mafiaLoadSave.settings.side_roll)
+    if (mafiaLoadSave.GetSettings().side_roll)
     {
         switch (side_step_state)
         {
@@ -317,10 +317,10 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
     Do_Breath();
 
     // The mouse: up and down the tilt, sideways the turn
-    float y = mafiaLoadSave.settings.aiming_sensitivity_y * values[CTRL_AIM + CTRL_SECONDARY];
-    if (mafiaLoadSave.settings.mouse_inverted)
+    float y = mafiaLoadSave.GetSettings().aiming_sensitivity_y * values[CTRL_AIM + CTRL_SECONDARY];
+    if (mafiaLoadSave.GetSettings().mouse_inverted)
         y *= -1.0f;
-    if (act_mission->GetGame()->GetCamera().mode == CAMERA_CP_SNIPER)
+    if (act_mission->GetGame()->GetCamera().GetMode() == CAMERA_CP_SNIPER)
         y *= .05f;
     tilt += y;
     if (tilt > .85f)
@@ -328,7 +328,7 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
     else if (tilt < .1f)
         tilt = .1f;
     float dt = time * .001f;
-    float x = mafiaLoadSave.settings.aiming_sensitivity_x * values[CTRL_AIM] * 5.0f;
+    float x = mafiaLoadSave.GetSettings().aiming_sensitivity_x * values[CTRL_AIM] * 5.0f;
     if (act_mission->GetGame()->GetCamera().GetMode() == CAMERA_CP_SNIPER)
         x *= .05f;
     bool turning = anim_id == ANIM_LEFT1 || anim_id == ANIM_RIGHT1;
@@ -349,7 +349,7 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
         turn_last = x;
     }
     float turn = turn_pending;
-    float max = mafiaLoadSave.settings.aiming_speed_x * dt * 40.0f;
+    float max = mafiaLoadSave.GetSettings().aiming_speed_x * dt * 40.0f;
     if (fabs(turn) > max)
         turn = turn > 0.0f ? max : -max;
     turn_pending -= turn;
@@ -715,9 +715,9 @@ void C_player::AI_drive(uint time, float *values, float *pressed)
     bool handbrake = values[CTRL_HANDBRAKE] != 0.0f || values[CTRL_HANDBRAKE + CTRL_SECONDARY] != 0.0f;
     c->SetHandbrake(handbrake);
     if (pressed[CTRL_GEAR_UP] != 0.0f || pressed[CTRL_GEAR_UP + CTRL_SECONDARY] != 0.0f)
-        c->SetGear(c->gear + 1);
+        c->SetGear(c->GetGear() + 1);
     if (pressed[CTRL_GEAR_DOWN] != 0.0f || pressed[CTRL_GEAR_DOWN + CTRL_SECONDARY] != 0.0f)
-        c->SetGear(c->gear - 1);
+        c->SetGear(c->GetGear() - 1);
     if (horn)
     {
         if (values[CTRL_HORN] == 0.0f && values[CTRL_HORN + CTRL_SECONDARY] == 0.0f)
@@ -735,11 +735,11 @@ void C_player::AI_drive(uint time, float *values, float *pressed)
             C_traffic_generator::t_horn = 1000;
         act_mission->GetGame()->PHorn_Horn();
     }
-    mafiaIndicators.TachometrSetGear(car->gear, car->GetAutoGearing());
+    mafiaIndicators.TachometrSetGear(car->GetGear(), car->GetAutoGearing());
     mafiaIndicators.TachometrSetValues(car->GetSpeed(), car->GetRotations() / car->GetMaxRotations(),
         car->GetTankFuel() / car->GetTankSize(), car->GetOdometer());
     if (can_car_damage)
-        mafiaIndicators.car_damage = 1.0f - car->ShowCarEnergy();
+        mafiaIndicators.SetCarDamage(1.0f - car->ShowCarEnergy());
     if (pressed[CTRL_GEARING] > .25f)
     {
         manual_gearing = !manual_gearing;
@@ -747,7 +747,7 @@ void C_player::AI_drive(uint time, float *values, float *pressed)
     }
     if (!CRacing && (pressed[CTRL_SPEED_LIMITER] > .25f || pressed[CTRL_SPEED_LIMITER + CTRL_SECONDARY] > .25f))
     {
-        if (car->speed_limit > 800.0f)
+        if (car->GetSpeedLimit() > 800.0f)
         {
             car->SetSpeedLimit(16.0f);
             speed_limiter = true;
@@ -1016,7 +1016,7 @@ void C_player::AI(uint time)
     }
     else if (damage_car && car_damage_time > 0)
     {
-        mafiaIndicators.car_damage = 1.0f - damage_car->ShowCarEnergy();
+        mafiaIndicators.SetCarDamage(1.0f - damage_car->ShowCarEnergy());
         car_damage_time -= time;
         if (car_damage_time <= 0)
         {
@@ -1050,11 +1050,11 @@ void C_player::AI(uint time)
         (using_car ? using_car->GetType() != ACTOR_RAILWAY : true))
     {
         act_mission->GetGame()->GetCamera().SetMode(CAMERA_NEXT, true);
-        bool hide = act_mission->GetGame()->GetCamera().inside_view;
+        bool hide = act_mission->GetGame()->GetCamera().IsInsideView();
         if (frame)
             frame->SetOn(!hide);
         if (car && car->GetType() == ACTOR_CAR)
-            car->inside_view = hide;
+            car->SetInsideView(hide);
     }
     if (values[CTRL_OBJECTIVES] > .25f)
         mafiaLoadSave.ObjectivesDisplay();
@@ -1084,11 +1084,11 @@ void C_player::AI(uint time)
     }
     else if (car && car->GetType() == ACTOR_CAR && !seat)
     {
-        mafiaIndicators.TachometrSetGear(car->gear, car->GetAutoGearing());
+        mafiaIndicators.TachometrSetGear(car->GetGear(), car->GetAutoGearing());
         mafiaIndicators.TachometrSetValues(car->GetSpeed(), car->GetRotations() / car->GetMaxRotations(),
             car->GetTankFuel() / car->GetTankSize(), car->GetOdometer());
         if (can_car_damage)
-            mafiaIndicators.car_damage = 1.0f - car->ShowCarEnergy();
+            mafiaIndicators.SetCarDamage(1.0f - car->ShowCarEnergy());
     }
     if (!car && !using_car && !controls_locked && !look_frame)
     {
@@ -1158,7 +1158,7 @@ void C_player::AI(uint time)
         if (weapon_model2)
             weapon_model2->SetOn(true);
         act_mission->GetGame()->Stop3DSound(steal_sound, false, .001f);
-        act_mission->GetGame()->shvestky.CarSteal(this, false, false);
+        act_mission->GetGame()->GetShvestky()->CarSteal(this, false, false);
         act_mission->GetGame()->GetCamera().EnableFreeLook(false, false);
     }
 }
@@ -1200,7 +1200,7 @@ void C_player::GameInit()
         alpha_base = (I3D_object *)base;
     alpha_objects.clear();
     C_human::GameInit();
-    inventory.messages = true;
+    inventory.SetMessages(true);
     horn_sound = NULL;
     horn_time = 0;
     idle_anims = true;
@@ -1224,7 +1224,7 @@ void C_player::GameDone()
 bool C_player::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
                          I3D_frame *frm)
 {
-    if (controls_locked && !AIManager.police.SemTrefenaLocklaKurva(this))
+    if (controls_locked && !AIManager.GetPolice().SemTrefenaLocklaKurva(this))
         return false;
     return C_human::Collision(act, v1, v2, v3, f, frm);
 }
@@ -1234,7 +1234,7 @@ bool C_player::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, c
 bool C_player::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
                    uint u, I3D_frame *frm)
 {
-    if (controls_locked && !AIManager.police.SemTrefenaLocklaKurva(this))
+    if (controls_locked && !AIManager.GetPolice().SemTrefenaLocklaKurva(this))
         return false;
     C_human::Hit(type, v1, v2, v3, f, act, u, frm);
     if (act_mission->GetGame()->GetPlayer() == this)
@@ -1254,7 +1254,7 @@ bool C_player::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
 void C_player::UpdateControls()
 {
     if (act_mission->GetGame()->IsInitialized() && car && car->GetType() == ACTOR_CAR && !seat)
-        car->SetSteeringLinearity(mafiaLoadSave.settings.steering_linearity);
+        car->SetSteeringLinearity(mafiaLoadSave.GetSettings().steering_linearity);
 }
 
 // The action button on foot (PS2 name): a dead body carried is dropped. Else the objects to use near the player (looked
@@ -1336,7 +1336,7 @@ void C_player::Do_AB_OwnerNULL()
                         {
                             // The body's inventory in the menu
                             std::vector<S_GameItem> body_dropped, body_picked;
-                            inventories.push_back(&((C_human *)obj->actor)->inventory);
+                            inventories.push_back(&((C_human *)obj->actor)->GetInventory());
                             items.clear();
                             GM_Menu::ExecuteMenu(new GM_ItemPickUp(&inventory, &inventories, &items, &body_dropped,
                                 &body_picked), false, true);
@@ -1370,7 +1370,7 @@ void C_player::Do_AB_OwnerNULL()
                         int seat = ((C_car *)obj->actor)->GetUSindex(obj);
                         if (seat > -1)
                         {
-                            if (((C_car *)obj->actor)->must_steal)
+                            if (((C_car *)obj->actor)->MustSteal())
                             {
                                 if (items[result].ammo_loaded == USING_ACTION_GET_IN_FRONT)
                                     Can_UseCar((C_car *)obj->actor, seat);
@@ -1388,7 +1388,7 @@ void C_player::Do_AB_OwnerNULL()
                         int seat = ((C_car *)obj->actor)->GetUSindex(obj);
                         if (seat > -1)
                         {
-                            if (((C_car *)obj->actor)->must_steal)
+                            if (((C_car *)obj->actor)->MustSteal())
                                 Can_UseCar((C_car *)obj->actor, seat);
                             else
                                 Use_Actor(obj->actor, HUMAN_USE_IN, seat, 1);
@@ -1418,12 +1418,12 @@ void C_player::Do_AB_OwnerNULL()
                         if (!obj->actor || obj->actor->GetType() != ACTOR_CAR)
                             break;
                         C_car *c = (C_car *)obj->actor;
-                        bool traffic = c->traffic_car;
-                        bool can = !(c->mafia_driven || c->police_car) || !traffic;
+                        bool traffic = c->IsTrafficCar();
+                        bool can = !(c->IsMafiaDriven() || c->IsPoliceCar()) || !traffic;
                         // The cast reads the cheat's bit shifted down, as the original does
-                        if (can && !(bool)(act_mission->GetGame()->cheats & GAMEF_STEAL_ALL) &&
+                        if (can && !(bool)(act_mission->GetGame()->GetCheats() & GAMEF_STEAL_ALL) &&
                             !mafiaLoadSave.CanSteal((uchar *)c->GetModelName()))
-                            can = !traffic && !((C_car *)obj->actor)->must_steal;
+                            can = !traffic && !((C_car *)obj->actor)->MustSteal();
                         if (can)
                         {
                             int seat = ((C_car *)obj->actor)->GetUSindex(obj);
@@ -1433,7 +1433,7 @@ void C_player::Do_AB_OwnerNULL()
                                 if (owner && (owner->GetType() == ACTOR_PLAYER || owner->GetType() == ACTOR_ENTITY))
                                 {
                                     // Not a friend's who lives
-                                    if (owner->GetDead() || owner->human_type != HUMAN_TYPE_FRIEND)
+                                    if (owner->GetDead() || owner->GetHumanType() != HUMAN_TYPE_FRIEND)
                                         Do_ThrowCocotFromCar((C_car *)obj->actor, seat);
                                 }
                                 else
@@ -1481,7 +1481,7 @@ void C_player::Do_AB_OwnerCar()
         return;
     }
     if (seat)
-        AIManager.follow.Event(4, this);
+        AIManager.GetFollow().Event(4, this);
     if (car->GetSpeed() > .5f)
         return;
     if (car->GetEngineOn())
@@ -1535,7 +1535,7 @@ void C_player::Do_AB_OwnerCar()
                     Use_Actor(car, HUMAN_USE_OUT, 0, 0);
                     break;
                 case TEXT_PUMP_REFUEL:
-                    act_mission->GetGame()->shvestky.ZlikvidujVsechnyNasraneVyhozeneCuraky();
+                    act_mission->GetGame()->GetShvestky()->ZlikvidujVsechnyNasraneVyhozeneCuraky();
                     pumper->Start(car);
                     break;
                 }
@@ -1600,7 +1600,7 @@ void C_player::SetSniperMode(bool on)
             sniper_mode = false;
             act_mission->GetGame()->GetCamera().SetSniperMode(false);
             if (frame)
-                frame->SetOn(!act_mission->GetGame()->GetCamera().inside_view);
+                frame->SetOn(!act_mission->GetGame()->GetCamera().IsInsideView());
         }
         return;
     }
@@ -1614,7 +1614,7 @@ void C_player::SetSniperMode(bool on)
             act_mission->GetGame()->GetCamera().SetSniperMode(true);
             act_mission->GetGame()->GetCamera().SetSniperFov(.12f);
             if (frame)
-                frame->SetOn(!act_mission->GetGame()->GetCamera().inside_view);
+                frame->SetOn(!act_mission->GetGame()->GetCamera().IsInsideView());
             if (!aimed)
             {
                 aimed = true;
@@ -1650,11 +1650,11 @@ void C_player::Can_UseCar(C_car *car, int seat)
 {
     if (!car)
         return;
-    if (car->police_car && act_mission->GetGame()->shvestky.active)
-        act_mission->GetGame()->shvestky.CorujuPoldumMasinu(this, car);
+    if (car->IsPoliceCar() && act_mission->GetGame()->GetShvestky()->GetActive())
+        act_mission->GetGame()->GetShvestky()->CorujuPoldumMasinu(this, car);
     // The (bool) cast reads the cheat's bit shifted down, as the original does
     if (!mafiaLoadSave.CanSteal((uchar *)car->GetModelName()) &&
-        !(bool)(act_mission->GetGame()->cheats & GAMEF_STEAL_ALL))
+        !(bool)(act_mission->GetGame()->GetCheats() & GAMEF_STEAL_ALL))
     {
         NewScream(rnd(3) + VOICE_CANT_STEAL);
         return;
@@ -1662,7 +1662,7 @@ void C_player::Can_UseCar(C_car *car, int seat)
     bool b1, b2, b3, b4;
     if (!car->GetSeatProperty(seat, b1, b2, b3, b4))
         return;
-    int id = GetAnimIDForUseCar(b1, b2, b3, b4, false, car->seats.size() && !car->seats[0].door);
+    int id = GetAnimIDForUseCar(b1, b2, b3, b4, false, car->GetSeats().size() && !car->GetSeats()[0].door);
     S_vector p, d;
     if (car->GetPlacementFromTCK(seat, id, p, d))
     {
@@ -1715,14 +1715,14 @@ void C_player::Can_UseCar(C_car *car, int seat)
     sound->Update();
     sound->LinkTo(frame, 0);
     steal_sound = act_mission->GetGame()->Play3DSound(sound);
-    act_mission->GetGame()->shvestky.CarSteal(this, true, false);
+    act_mission->GetGame()->GetShvestky()->CarSteal(this, true, false);
 }
 
 // The car the player strikes, if it shows its damage (SHOWCARDAMAGE's): the HUD's bar for 3 seconds
 // FUNCTION: GAME 0x595c30
 void C_player::SetCarDamage(C_car *car)
 {
-    if (car && car->show_damage)
+    if (car && car->IsShowDamage())
     {
         damage_car = car;
         car_damage_time = 3000;
@@ -1820,7 +1820,7 @@ void C_player::ShowWeaponName()
     shown_weapon = inventory.GetItemInRightHand(NULL);
     if (car && car->GetType() == ACTOR_CAR)
     {
-        if (inventory.right_hand.id || !inventory.car_item.id)
+        if (inventory.GetRightHand().id || !inventory.GetCarItem().id)
             mafiaIndicators.ConsoleAddTextByID(inventory.GetItemInRightHand(NULL) + TEXT_WEAPON_NAMES, 0xffffff);
     }
     else
@@ -1850,7 +1850,7 @@ void C_player::LockControls(bool lock)
             if (weapon_model2)
                 weapon_model2->SetOn(true);
             act_mission->GetGame()->Stop3DSound(steal_sound, false, .001f);
-            act_mission->GetGame()->shvestky.CarSteal(this, false, false);
+            act_mission->GetGame()->GetShvestky()->CarSteal(this, false, false);
             act_mission->GetGame()->GetCamera().EnableFreeLook(false, false);
         }
         switch (vehicle_action)

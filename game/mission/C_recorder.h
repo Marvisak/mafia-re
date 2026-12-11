@@ -62,6 +62,7 @@ public:
     // Frees the array
     void Clear();
 
+private:
     int num_items;                      // 0x4
     S_cutscene_anim_name *items;        // 0x8, new[], one more for each item AddItem adds
     int last_id;                        // 0xc, the last id NewId gave, 0x100 from the constructor
@@ -103,6 +104,84 @@ public:
     // ours)
     int ended;
     C_actor *actor;                     // 0x58, the actor whose records they are (C_recorder::AddActor's)
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    uchar *GetCur() const
+    {
+        return cur;
+    }
+    void SetCur(uchar *value)
+    {
+        cur = value;
+    }
+    uchar *GetNext() const
+    {
+        return next;
+    }
+    void SetNext(uchar *value)
+    {
+        next = value;
+    }
+    void SetUnknown8(uchar *value)
+    {
+        unknown_8 = value;
+    }
+    void SetUnknownC(uchar *value)
+    {
+        unknown_c = value;
+    }
+    void SetUnknown10(uchar *value)
+    {
+        unknown_10 = value;
+    }
+    int GetLastKeyTime() const
+    {
+        return last_key_time;
+    }
+    void SetLastKeyTime(int value)
+    {
+        last_key_time = value;
+    }
+    uchar *GetFirstBlock() const
+    {
+        return first_block;
+    }
+    void SetFirstBlock(uchar *value)
+    {
+        first_block = value;
+    }
+    uchar *GetLastBlock() const
+    {
+        return last_block;
+    }
+    void SetLastBlock(uchar *value)
+    {
+        last_block = value;
+    }
+    char *GetName()
+    {
+        return name;
+    }
+    int GetRecordSize(int index) const
+    {
+        return record_sizes[index];
+    }
+    void SetRecordSize(int index, int value)
+    {
+        record_sizes[index] = value;
+    }
+    int GetEnded() const
+    {
+        return ended;
+    }
+    void SetEnded(int value)
+    {
+        ended = value;
+    }
+    void SetActor(C_actor *value)
+    {
+        actor = value;
+    }
 };
 
 // The last key's time of records without keys (the name is ours)
@@ -174,11 +253,19 @@ public:
     // Adds an entry for the actor (0x59da60, C_recorder::AddActor's; the name is ours)
     void AddActor(C_actor *actor);
 
+private:
     // 0x0, the records' data RecLoadFull loaded (SetData's), new: the records of the entries with in_data lie in it
     // (the name is ours)
     uchar *data;
     std::vector<S_cutscene_actor> actors;   // 0x4
     std::vector<S_cutscene_rec_actor> rec_actors;  // 0x14, RecAddActor's
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    std::vector<S_cutscene_actor> &GetActors()
+    {
+        return actors;
+    }
 };
 
 // The implicit destructor's copy, which the recorder's constructor's unwinding calls
@@ -704,6 +791,7 @@ public:
     // A virtual function of its own (the original's last slot)
     virtual void vfunc_38(int a, int b);
 
+private:
     // 0x70, a box's (DYNCOLL_OBB, the box and its matrix the seagulls'), which GameInit fills but nothing puts in
     tDynamicCollObject coll;
     S_matrix matrix;                    // 0xb8, the identity: the collision's matrix and its inverse

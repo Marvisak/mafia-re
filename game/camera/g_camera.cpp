@@ -198,7 +198,7 @@ void G_Camera::Reset()
     player = NULL;
     car = NULL;
     link = NULL;
-    mode = mafiaLoadSave.settings.camera;
+    mode = mafiaLoadSave.GetSettings().camera;
     next_mode = mode;
     frozen = false;
     unknown_21 = false;
@@ -248,10 +248,10 @@ void G_Camera::SetCar(C_car *c)
     End();
     car = c;
     if (car)
-        mode = mafiaLoadSave.settings.car_camera;
+        mode = mafiaLoadSave.GetSettings().car_camera;
     else
     {
-        mode = mafiaLoadSave.settings.camera;
+        mode = mafiaLoadSave.GetSettings().camera;
         free_look = false;
     }
     Begin();
@@ -266,7 +266,7 @@ void G_Camera::Link(I3D_frame *frm)
     if (link)
         SetMode(CAMERA_C_RAILWAY_IN, true);
     else
-        SetMode(mafiaLoadSave.settings.camera, true);
+        SetMode(mafiaLoadSave.GetSettings().camera, true);
 }
 
 // FUNCTION: GAME 0x5ed210
@@ -332,9 +332,9 @@ void G_Camera::SetMode(uint m, bool begin)
     if (m == CAMERA_NEXT)
         m = next_mode;
     if (m >= CAMERA_C_FIRST && m < CAMERA_C_END)
-        mafiaLoadSave.settings.car_camera = m;
+        mafiaLoadSave.GetSettings().car_camera = m;
     if (m >= CAMERA_P_FIRST && m < CAMERA_P_END)
-        mafiaLoadSave.settings.camera = m;
+        mafiaLoadSave.GetSettings().camera = m;
     mode = m;
     if (begin)
         Begin();
@@ -354,10 +354,10 @@ void G_Camera::LezeDoToyoty(bool on)
             mode_changed = true;
         }
     }
-    else if (mode != mafiaLoadSave.settings.car_camera)
+    else if (mode != mafiaLoadSave.GetSettings().car_camera)
     {
         End();
-        mode = mafiaLoadSave.settings.car_camera;
+        mode = mafiaLoadSave.GetSettings().car_camera;
         Begin();
         mode_changed = true;
     }
@@ -429,16 +429,16 @@ void G_Camera::Tick(uint time)
             if (!player)
                 return;
             interpInDeath += dt;
-            C_actor *killer = player->killer;
-            if (interpInDeath >= 0.0f && killer && killer->frame)
+            C_actor *killer = player->GetKiller();
+            if (interpInDeath >= 0.0f && killer && killer->GetFrame())
             {
                 S_vector target;
                 // STRING: GAME 0x632640
-                I3D_frame *frm = killer->frame->FindChildFrame("neck", ENUMF_ALL);
+                I3D_frame *frm = killer->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
                 if (frm)
                     target = frm->GetWorldPos();
                 else
-                    target = killer->frame->GetWorldPos() + S_vector(0.0f, 1.5f, 0.0f);
+                    target = killer->GetFrame()->GetWorldPos() + S_vector(0.0f, 1.5f, 0.0f);
                 if (interpInDeath < 1.0f)
                     target = destInDeath * (1.0f - interpInDeath) + target * interpInDeath;
                 camera->SetPos(cameraInDeath);
@@ -446,7 +446,7 @@ void G_Camera::Tick(uint time)
                 camera->Update();
                 return;
             }
-            I3D_frame *frm = player->frame->FindChildFrame("neck", ENUMF_ALL);
+            I3D_frame *frm = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
             if (!frm)
                 return;
             camera->SetPos(cameraInDeath);
@@ -579,7 +579,7 @@ void G_Camera::Tick(uint time)
                 float max_y = -(car->GetVehicleSize(false).y - p[CAMV_C_HEIGHT] * 10.0f);
                 if (look.y > max_y)
                     look.y = max_y;
-                WantPosCar(car->world_pos + S_vector(0.0f, p[CAMV_C_HEIGHT] * 10.0f, 0.0f), look);
+                WantPosCar(car->GetVehiclePos() + S_vector(0.0f, p[CAMV_C_HEIGHT] * 10.0f, 0.0f), look);
             }
             break;
         // Only the heights of the direction and the position are filtered; the camera turns round the car with
@@ -653,7 +653,7 @@ void G_Camera::Tick(uint time)
                 if (s > 1.0f)
                     s = 1.0f;
                 dir *= s;
-                dir += car->GetDir() * (car->GetSpeed() > 0.4f ? (car->velocity_angle < PI / 2 ? 1 : -1) : 0.0f) *
+                dir += car->GetDir() * (car->GetSpeed() > 0.4f ? (car->GetVelocityAngle() < PI / 2 ? 1 : -1) : 0.0f) *
                     (1.0f - s);
                 dir.Normalize();
                 float c = (float)cos(look_around * PI);
@@ -687,7 +687,7 @@ void G_Camera::Tick(uint time)
                 float max_y = -(car->GetVehicleSize(false).y - p[CAMV_C_HEIGHT] * 10.0f);
                 if (look.y > max_y)
                     look.y = max_y;
-                WantPosCar(car->world_pos + S_vector(0.0f, p[CAMV_C_HEIGHT] * 10.0f, 0.0f), look);
+                WantPosCar(car->GetVehiclePos() + S_vector(0.0f, p[CAMV_C_HEIGHT] * 10.0f, 0.0f), look);
             }
             break;
         // "C Chase" (PS2's is another camera, with C_Vehicle::GetWheelCamPos; the PC's has C Over's code)
@@ -700,9 +700,9 @@ void G_Camera::Tick(uint time)
         case CAMERA_C_IN:
             {
                 dir = S_vector(sin(look_around * PI), -0.03f, cos(look_around * PI));
-                S_vector sum = car->wheels[0]->tyre_force;
-                for (int i = car->num_wheels - 1; i > 0; i--)
-                    sum += car->wheels[i]->tyre_force;
+                S_vector sum = car->GetWheels()[0]->tyre_force;
+                for (int i = car->GetNumWheels() - 1; i > 0; i--)
+                    sum += car->GetWheels()[i]->tyre_force;
                 sum = sum.RotateByMatrix(car->GetInvModelMatrix(false));
                 sum *= 3e-6f;
                 // PS2's names and order: oldSpeed (guard init$2496) first, oldS (init$2499) second
@@ -939,7 +939,7 @@ void G_Camera::Tick(uint time)
                 S_vector d = dir * s;
                 d.y = c;
                 S_vector eye = behind + d * (p[CAMV_P_ALONG] * 10.0f - 5.0f);
-                I3D_frame *neck = player->frame->FindChildFrame("neck", ENUMF_ALL);
+                I3D_frame *neck = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
                 camInDir = player->GetDir();
                 if (!neck)
                     camInPos = player->GetPos() + S_vector(0.0f, EYE_HEIGHT, 0.0f);
@@ -1000,7 +1000,7 @@ void G_Camera::Tick(uint time)
                 S_vector d = dir * s;
                 d.y = c;
                 S_vector eye = behind + d * (p[CAMV_P_ALONG] * 10.0f - 5.0f);
-                I3D_frame *neck = player->frame->FindChildFrame("neck", ENUMF_ALL);
+                I3D_frame *neck = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
                 camInDir = S_vector((float)sin(cameraDirRot), 0.0f, (float)cos(cameraDirRot));
                 if (!neck)
                     camInPos = player->GetPos() + S_vector(0.0f, EYE_HEIGHT, 0.0f);
@@ -1160,10 +1160,10 @@ void G_Camera::Begin()
             flags = cameraParams[i].flags;
             inside_view = (flags & CAMPF_INSIDE_VIEW) != 0;
             next_mode = cameraParams[i].next;
-            if (car && car->frame)
+            if (car && car->GetFrame())
             {
-                car->frame->SetOn(!(flags & CAMPF_HIDE_CAR));
-                car->hidden_by_camera = (flags & CAMPF_HIDE_CAR) != 0;
+                car->GetFrame()->SetOn(!(flags & CAMPF_HIDE_CAR));
+                car->SetHiddenByCamera((flags & CAMPF_HIDE_CAR) != 0);
             }
             if (!(flags & CAMPF_EYES))
             {
@@ -1254,7 +1254,7 @@ void G_Camera::End()
     if (car)
     {
         car->GetFrame()->SetOn(true);
-        car->hidden_by_camera = false;
+        car->SetHiddenByCamera(false);
     }
 }
 
@@ -1281,12 +1281,12 @@ void G_Camera::EnableFreeLook(bool on, bool behind)
 // FUNCTION: GAME 0x5f3520
 void G_Camera::FreeLook(float x, float y)
 {
-    int dx = (int)(mafiaLoadSave.settings.aiming_sensitivity_x * x * 800.0f);
+    int dx = (int)(mafiaLoadSave.GetSettings().aiming_sensitivity_x * x * 800.0f);
     int dy;
-    if (mafiaLoadSave.settings.mouse_inverted)
-        dy = (int)(mafiaLoadSave.settings.aiming_sensitivity_y * y * -800.0f);
+    if (mafiaLoadSave.GetSettings().mouse_inverted)
+        dy = (int)(mafiaLoadSave.GetSettings().aiming_sensitivity_y * y * -800.0f);
     else
-        dy = (int)(mafiaLoadSave.settings.aiming_sensitivity_y * y * 800.0f);
+        dy = (int)(mafiaLoadSave.GetSettings().aiming_sensitivity_y * y * 800.0f);
     if (dx || dy)
     {
         S_vector dir = camera->GetDir();
@@ -1320,32 +1320,32 @@ void G_Camera::FreeLook(float x, float y)
 // FUNCTION: GAME 0x5f3810
 void G_Camera::FreeLookBase(float x, float y, S_vector &dir, S_vector &up, S_vector &right)
 {
-    if (!(mafiaIndicators.show_flags & INDF_MENU))
+    if (!(mafiaIndicators.GetShowFlags() & INDF_MENU))
     {
         // PS2's factor order; any order compiles alike. Each branch's update is hoisted above the branch.
         if (x < 0.0f)
         {
-            freeLookX -= 3.0f * x * mafiaLoadSave.settings.aiming_sensitivity_x;
+            freeLookX -= 3.0f * x * mafiaLoadSave.GetSettings().aiming_sensitivity_x;
             if (freeLookX > 2 * PI)
                 freeLookX -= 2 * PI;
         }
         else
         {
-            freeLookX -= 3.0f * x * mafiaLoadSave.settings.aiming_sensitivity_x;
+            freeLookX -= 3.0f * x * mafiaLoadSave.GetSettings().aiming_sensitivity_x;
             if (freeLookX < 0.0f)
                 freeLookX += 2 * PI;
         }
-        if (mafiaLoadSave.settings.mouse_inverted)
+        if (mafiaLoadSave.GetSettings().mouse_inverted)
         {
             if (y > 0.0f)
             {
-                freeLookZ += 2.0f * y * mafiaLoadSave.settings.aiming_sensitivity_y;
+                freeLookZ += 2.0f * y * mafiaLoadSave.GetSettings().aiming_sensitivity_y;
                 if (freeLookZ > 1.5f)
                     freeLookZ = 1.5f;
             }
             else
             {
-                freeLookZ += 2.0f * y * mafiaLoadSave.settings.aiming_sensitivity_y;
+                freeLookZ += 2.0f * y * mafiaLoadSave.GetSettings().aiming_sensitivity_y;
                 if (freeLookZ < -1.5f)
                     freeLookZ = -1.5f;
             }
@@ -1354,13 +1354,13 @@ void G_Camera::FreeLookBase(float x, float y, S_vector &dir, S_vector &up, S_vec
         {
             if (y < 0.0f)
             {
-                freeLookZ -= 2.0f * y * mafiaLoadSave.settings.aiming_sensitivity_y;
+                freeLookZ -= 2.0f * y * mafiaLoadSave.GetSettings().aiming_sensitivity_y;
                 if (freeLookZ > 1.5f)
                     freeLookZ = 1.5f;
             }
             else
             {
-                freeLookZ -= 2.0f * y * mafiaLoadSave.settings.aiming_sensitivity_y;
+                freeLookZ -= 2.0f * y * mafiaLoadSave.GetSettings().aiming_sensitivity_y;
                 if (freeLookZ < -1.5f)
                     freeLookZ = -1.5f;
             }
@@ -1570,7 +1570,7 @@ void G_Camera::RemoveRaceCamera(G_RaceCamera *rc)
 // FUNCTION: GAME 0x5f48d0
 void G_Camera::InitRaceCameras()
 {
-    std::vector<S_circuit_race_cam *> &cams = CRacing->GetCurrentCircuit()->race_cams;
+    std::vector<S_circuit_race_cam *> &cams = CRacing->GetCurrentCircuit()->GetRaceCams();
     for (G_RaceCamera **it = race_cameras.begin(); it < race_cameras.end(); it++)
     {
         float best = FLT_MAX;
@@ -1580,16 +1580,16 @@ void G_Camera::InitRaceCameras()
             if (dist < best)
             {
                 best = dist;
-                if (!(*rc)->gate_from->number &&
-                    (*rc)->gate_to->number == CRacing->GetCurrentCircuit()->gates.size() - 1)
+                if (!(*rc)->gate_from->GetNumber() &&
+                    (*rc)->gate_to->GetNumber() == CRacing->GetCurrentCircuit()->GetGates().size() - 1)
                 {
                     (*it)->gate_from = -1;
                     (*it)->gate_to = 0;
                 }
                 else
                 {
-                    (*it)->gate_from = (*rc)->gate_from->number;
-                    (*it)->gate_to = (*rc)->gate_to->number;
+                    (*it)->gate_from = (*rc)->gate_from->GetNumber();
+                    (*it)->gate_to = (*rc)->gate_to->GetNumber();
                 }
             }
         }

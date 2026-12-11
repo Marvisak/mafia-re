@@ -31,6 +31,7 @@ public:
     virtual void GameInit();
     virtual void GameDone();
 
+private:
     // 0x70, the camera on the actor's frame, which GameInit gives the game's camera (the name is ours)
     G_RaceCamera race_camera;
 };

@@ -135,9 +135,9 @@
 0x00409210  100.00%   C_actor::GetMaterialID
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
-0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
+0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
 0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
-0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
+0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
 0x00409360  100.00%   $CRT_CPP_Initializer(9)
 0x00409380  100.00%   $E49(1)
 0x00409390  100.00%   C_airplane::C_airplane
@@ -148,7 +148,7 @@
 0x00409a40  100.00%   C_airplane::DuplicateFrom
 0x00409b00  86.31%    C_airplane::GameInit
 0x0040a800  100.00%   C_airplane::GameDone
-0x0040a8e0  55.38%    C_airplane::NextNode
+0x0040a8e0  55.12%    C_airplane::NextNode
 0x0040ae30  58.94%    C_airplane::AI_fly
 0x0040b9e0  100.00%   S_vector::operator*=(float const &)
 0x0040ba70  100.00%   C_airplane::Vrtule
@@ -194,7 +194,7 @@
 0x0040e900  100.00%   C_animations_machine_de_luxe::RecompileMatrix
 0x0040e950  100.00%   C_animations_machine_de_luxe::SetAnim
 0x0040f170  100.00%   C_animations_machine_de_luxe::IsActive
-0x0040f1b0  100.00%   C_animations_machine_de_luxe::Tick
+0x0040f1b0  100.00%*  C_animations_machine_de_luxe::Tick
 0x00410060  100.00%   C_animations_machine_de_luxe::SetExtendedAnim
 0x00410150  100.00%   C_animations_machine_de_luxe::DelExtendedAnim
 0x004101d0  100.00%   C_animations_machine_de_luxe::GetPlacementFromTCK
@@ -509,7 +509,7 @@
 0x004352a0  96.18%    C_dog::Hit
 0x00435660  100.00%   C_dog::Death
 0x004356e0  100.00%   C_dog::AI
-0x00435e60  59.57%    C_dog::SolvePath
+0x00435e60  90.18%    C_dog::SolvePath
 0x004365b0  100.00%   C_dog::AI_walk_run
 0x00436920  100.00%   C_dog::AI_turn
 0x00436cc0  100.00%   C_dog::ChooseAction
@@ -569,7 +569,7 @@
 0x0043bf70  100.00%   C_driver::ComputeRadius
 0x0043c180  100.00%   C_driver::Reset
 0x0043c350  100.00%   C_driver::SetCar
-0x0043c4f0  82.35%    C_driver::Tick
+0x0043c4f0  81.48%    C_driver::Tick
 0x0043f050  100.00%   C_driver::FillStartValues
 0x0043f330  100.00%   C_driver::OptimizeNextCheckpoints
 0x0043f5b0  100.00%   C_driver::NevimJakToNazvat
@@ -584,7 +584,7 @@
 0x00441420  79.87%    C_driver::PredvidaciKolize
 0x00442300  100.00%*  C_driver::SnizRychlostVzatacce
 0x004426c0  100.00%   C_driver::UtekloPraseZase
-0x004428c0  91.29%    C_driver::Zatoc
+0x004428c0  100.00%*  C_driver::Zatoc
 0x00442e30  100.00%   C_driver::DoLights
 0x004430e0  100.00%   C_driver::DoSounds
 0x004431a0  100.00%   std::vector<S_car_node,std::allocator<S_car_node> >::size
@@ -683,7 +683,7 @@
 0x00446000  100.00%   $CRT_CPP_Initializer(37)
 0x00446020  100.00%   $E23(2)
 0x00446030  100.00%   HumanLookTo
-0x00446470  64.23%    HumanMoveTo
+0x00446470  64.59%    HumanMoveTo
 0x00446ef0  100.00%   $CRT_CPP_Initializer(38)
 0x00446f10  100.00%   $E40(3)
 0x00446f20  100.00%   SpreadDir
@@ -732,7 +732,7 @@
 0x0044a2d0  100.00%   C_effects::PauseParticle
 0x0044a2f0  100.00%   C_effects::ClearEmitters
 0x0044a350  100.00%   C_effects::Clear
-0x0044a3a0  45.35%    C_effects::CreateSParticle
+0x0044a3a0  44.92%    C_effects::CreateSParticle
 0x0044ad30  95.25%    C_effects::LoadStaticParticles
 0x0044b170  100.00%   C_str::operator[]
 0x0044b1f0  100.00%   std::vector<int,C_chunk_allocator<int> >::~vector<int,C_chunk_allocator<int> >
@@ -798,7 +798,7 @@
 0x0044edb0  100.00%   C_traffic_generator::AI
 0x0044ef70  100.00%   C_traffic_generator::TickElements
 0x0044f090  100.00%   C_traffic_generator::IsCarHasOcas
-0x0044f0e0  98.73%    C_traffic_generator::TryGoToAssHole
+0x0044f0e0  99.58%    C_traffic_generator::TryGoToAssHole
 0x0044f740  100.00%   C_traffic_generator::PlayerInTaxi
 0x0044f7d0  100.00%   C_traffic_generator::GeneratePassengerForTaxi
 0x0044fcf0  100.00%   C_traffic_generator::EnableTaxiDriver
@@ -821,9 +821,9 @@
 0x004513a0  100.00%   C_traffic_element::C_traffic_element
 0x00451400  82.69%    C_traffic_element::ObejdiTuPicovinu
 0x00451860  100.00%   C_traffic_element::SetNewNode
-0x00451ff0  94.83%    C_traffic_element::MavaNaTaxi
+0x00451ff0  93.52%    C_traffic_element::MavaNaTaxi
 0x00452ca0  100.00%   C_traffic_element::EndMavaniNaTaxi
-0x00452cd0  59.14%    C_traffic_element::Tick
+0x00452cd0  58.88%    C_traffic_element::Tick
 0x004564a0  100.00%   S_vector::operator-=
 0x004564f0  100.00%   C_traffic_element::UpdateModel
 0x00456630  94.88%    C_traffic_element::SetModel
@@ -840,7 +840,7 @@
 0x00459850  100.00%   C_traffic_element::PlayerNaMneMluvi
 0x004598d0  100.00%   C_traffic_element::Karle_hoj
 0x00459a50  100.00%   C_traffic_element::DropUmbrella
-0x00459b90  100.00%   C_traffic_element::CreateMafianos
+0x00459b90  100.00%*  C_traffic_element::CreateMafianos
 0x00459e60  100.00%   $CRT_CPP_Initializer(57)
 0x00459e80  100.00%   $E90
 0x00459e90  100.00%   C_PhThing::C_PhThing
@@ -1125,7 +1125,7 @@
 0x0047c780  100.00%   C_pumper::SaveData
 0x0047c860  100.00%   C_pumper::LoadData
 0x0047ca60  100.00%   C_pumper::DuplicateFrom
-0x0047caa0  91.37%    C_pumper::GameInit
+0x0047caa0  92.13%    C_pumper::GameInit
 0x0047e6e0  100.00%   C_pumper::GameDone
 0x0047e940  100.00%   C_pumper::Collision
 0x0047e9c0  100.00%   C_pumper::Hit
@@ -1167,7 +1167,7 @@
 0x004822b0  100.00%   C_racing::GetSegmentIdFromCarId
 0x004822c0  100.00%   C_racing::NextSegment
 0x00482460  100.00%   C_racing::GetSegmentTotalTime
-0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_effect_subpart **, class C_effect_subpart *const &)
+0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_ParticleType **, class C_ParticleType *const &)
 0x00482660  100.00%   $CRT_CPP_Initializer(67)
 0x00482680  100.00%   $E18(3)
 0x00482690  100.00%   $CRT_CPP_Initializer(68)
@@ -1392,10 +1392,10 @@
 0x004a0af0  100.00%   C_sledovacka::AddCarEscape
 0x004a1220  96.82%    C_sledovacka::AddCarMoveTo
 0x004a1c30  100.00%   C_sledovacka::RemoveCar
-0x004a1da0  44.37%    C_sledovacka::RecompilePath
+0x004a1da0  44.05%    C_sledovacka::RecompilePath
 0x004a28c0  100.00%*  C_sledovacka::PreparePath
 0x004a2a80  89.31%    C_sledovacka::TickDriver
-0x004a3e70  82.26%    C_sledovacka::Tick
+0x004a3e70  81.46%    C_sledovacka::Tick
 0x004a8670  100.00%   C_sledovacka::ActionStatus
 0x004a86d0  100.00%   C_sledovacka::SetActionStatus
 0x004a8730  100.00%   C_sledovacka::GetVoleMode
@@ -1480,16 +1480,16 @@
 0x004ab130  100.00%   C_actor::DuplicateFrom
 0x004ab140  97.26%    C_traffic_car::DeactivateElem
 0x004ab900  100.00%   C_traffic_car::S_ELEMENT::~S_ELEMENT
-0x004ab910  45.76%    C_traffic_car::ActivateElems
+0x004ab910  46.22%    C_traffic_car::ActivateElems
 0x004af150  100.00%   S_vector2::Intersection
 0x004af1c0  100.00%   C_traffic_car::GetNewPosInfo
 0x004af6a0  40.26%    C_traffic_car::FindLastCrossing
-0x004afc40  60.06%    C_traffic_car::AI
+0x004afc40  59.72%    C_traffic_car::AI
 0x004b30b0  82.50%    C_traffic_car::PrepareNextDir
 0x004b3e10  100.00%   C_traffic_car::ClearBlocking
 0x004b3ea0  42.42%    C_traffic_car::LockCrossing
 0x004b5270  100.00%   C_traffic_car::Update
-0x004b54a0  84.38%    C_traffic_car::GameInit
+0x004b54a0  84.56%    C_traffic_car::GameInit
 0x004b8000  100.00%   C_traffic_car::S_ELEMENT::S_ELEMENT
 0x004b8010  100.00%*  C_traffic_car::GameDone
 0x004b8480  100.00%   C_traffic_car::Corovacka
@@ -1508,7 +1508,7 @@
 0x004bad30  100.00%   C_traffic_car::ChcesMeSejmout
 0x004bad80  100.00%   C_traffic_car::TakATedSiVasKupim_Vsecky
 0x004badd0  100.00%   C_traffic_car::DostalJsemRanuKachlou
-0x004baec0  91.37%    C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu
+0x004baec0  96.47%    C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu
 0x004bbe90  100.00%   C_traffic_car::VypraskeeeKaaaru
 0x004bc150  100.00%   C_traffic_car::SaveGameGetSize
 0x004bc160  100.00%   C_traffic_car::SaveGameSave
@@ -1776,7 +1776,7 @@
 0x004f28f0  100.00%   C_wagon::MustStop
 0x004f2b50  95.59%    C_wagon::FindBackPos
 0x004f3110  100.00%   C_wagon::SpringProcess
-0x004f3520  85.94%    C_wagon::AI
+0x004f3520  86.15%    C_wagon::AI
 0x004f48f0  98.76%    C_wagon::Update
 0x004f4d70  86.06%    C_wagon::GameInit
 0x004f5b30  100.00%   `C_wagon::GameInit'::`26'::S_hlp::cbEnumFrame
@@ -1847,14 +1847,14 @@
 0x004f8af0  100.00%   fxRunawayEndFuncV1
 0x004f8ba0  100.00%   fxRunawayFuncV1
 0x004f8da0  100.00%   fxForward2EndFuncV1
-0x004f8dc0  79.08%    fxForward2FuncV1
+0x004f8dc0  82.13%    fxForward2FuncV1
 0x004f9250  100.00%   ai_check_desc::UNPACKDATA
 0x004f9290  100.00%   ai_check_desc::UNPACKRANGES
 0x004f9300  78.62%    ai_wayfind::GetPathNode(class C_web_node *, class C_web_node *, class C_web_node *, struct ai_path_node *)
 0x004f9950  97.30%    ai_wayfind::GetPathNode(class C_web_node *, struct S_vector const &, struct S_vector const &, struct ai_path_node *)
 0x004f9bb0  100.00%   S_vector::operator/=
-0x004f9be0  73.36%    ai_wayfind::GetOptimalPath
-0x004fb220  63.87%    ai_wayfind::FindStartCheckpoint
+0x004f9be0  73.73%    ai_wayfind::GetOptimalPath
+0x004fb220  62.45%    ai_wayfind::FindStartCheckpoint
 0x004fb6e0  64.37%    ai_wayfind::FindEndCheckpoint
 0x004fbae0  100.00%   ai_wayfind::GetPosition
 0x004fbb20  92.58%    ai_wayfind::FindWaySHORTEST
@@ -1865,9 +1865,9 @@
 0x004fcfd0  83.01%    ai_wayfind::FindWaySEARCH
 0x004fd330  100.00%   ai_wayfind::hasCornerVisHide
 0x004fd630  100.00%   ai_path::Destroy
-0x004fd6c0  43.82%    ai_path::GetSpecNodeA
-0x004feb80  44.86%    ai_path::GetSpecNodeB
-0x004ffdd0  41.73%    ai_path::GetSpecNodeC
+0x004fd6c0  45.28%    ai_path::GetSpecNodeA
+0x004feb80  44.59%    ai_path::GetSpecNodeB
+0x004ffdd0  42.03%    ai_path::GetSpecNodeC
 0x005010a0  52.96%    ai_path::UpdateSpec
 0x005019d0  100.00%   ai_path::GetNextNormalWaypoint
 0x00501c60  100.00%   ai_path::GetNormalWaypoint
@@ -1930,7 +1930,7 @@
 0x00506340  100.00%   ai_vis_logs::Init
 0x00506390  100.00%   ai_vis_logs::AddEntity
 0x00506440  100.00%   ai_vis_logs::DelEntity
-0x005064a0  99.46%    ai_vis_logs::Tick
+0x005064a0  99.89%    ai_vis_logs::Tick
 0x005071a0  100.00%   C_entity::C_entity
 0x005072f0  100.00%   C_entity::`scalar deleting destructor'
 0x00507310  100.00%   C_entity::~C_entity
@@ -1946,7 +1946,7 @@
 0x00507ec0  100.00%   C_entity::Collision
 0x00507ed0  92.55%    C_entity::Hit
 0x005080e0  100.00%   C_entity::cbHitInfo
-0x00508150  72.38%    C_entity::AI
+0x00508150  72.15%    C_entity::AI
 0x0050a2c0  80.79%    C_entity::actionTick
 0x0051ac60  100.00%   S_vector2::Square
 0x0051ac80  100.00%   UpCross
@@ -1982,7 +1982,7 @@
 0x0051cd90  100.00%   S_params_copy::~S_params_copy
 0x0051cdd0  100.00%   C_entity::DecodeInstruction
 0x0051f3e0  100.00%   C_entity::DecompileCommand
-0x0051fda0  75.21%    C_entity::Process
+0x0051fda0  74.49%    C_entity::Process
 0x00523370  missing   Unknown FUNCTION
 0x00523390  100.00%   ai_group::AddCar
 0x00523540  100.00%   C_entity::scriptTick
@@ -2086,7 +2086,7 @@
 0x00529e10  100.00%   C_entity::SaveVisLogs
 0x00529ee0  100.00%   C_entity::LoadVisLogs
 0x00529f80  100.00%   C_entity::GetSensorsSize
-0x00529f90  90.48%    C_entity::SaveSensors
+0x00529f90  100.00%   C_entity::SaveSensors
 0x0052a2b0  100.00%   C_entity::LoadSensors
 0x0052a540  100.00%   C_entity::GetLogsSize
 0x0052a5a0  98.62%    C_entity::SaveLogs
@@ -2256,7 +2256,7 @@
 0x00538c70  100.00%   $E23(5)
 0x00538c80  100.00%   ai_police_action::HosiKoncime
 0x00538da0  100.00%   ai_police_action::EventVsem
-0x00538df0  70.58%    ai_police_action::Tick
+0x00538df0  73.10%    ai_police_action::Tick
 0x0053b240  100.00%   ai_police_action::KolikatejSemSefe
 0x0053b270  100.00%   ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas
 0x0053b750  100.00%   ai_police_action::TakZnovuDoToho
@@ -2343,7 +2343,7 @@
 0x00540490  100.00%   C_mission::FindActorByName
 0x00540520  100.00%   C_mission::GlobalProgramGameInit
 0x00540550  100.00%   C_mission::GlobalProgramGameDone
-0x00540580  100.00%*  C_mission::GlobalProgramRun
+0x00540580  100.00%   C_mission::GlobalProgramRun
 0x005405e0  100.00%   C_mission::Close
 0x005407e0  100.00%   C_mission::Tick
 0x00540950  100.00%   ShowProgress
@@ -2424,7 +2424,7 @@
 0x00549170  100.00%   PlayMovie
 0x005491e0  100.00%   StartPodiumCutscene
 0x00549300  100.00%   EndPodiumCutscene
-0x005493d0  81.19%    GameLoopSingle1
+0x005493d0  85.31%    GameLoopSingle1
 0x005498f0  100.00%   GM_Menu::OnKey
 0x00549910  100.00%   GM_GameMenuRacing::OnBeforeCreate
 0x00549920  100.00%   RunRacing
@@ -2473,7 +2473,7 @@
 0x0054ccf0  100.00%   C_web_path::IsSorted
 0x0054cd20  100.00%   C_web_path::DeRiciConns
 0x0054cd70  100.00%   _STDVECTCOPY
-0x0054cf30  85.45%    nodeproc
+0x0054cf30  94.27%    nodeproc
 0x0054d240  100.00%   C_web_path::FindPathCompFuncJIPO
 0x0054d2b0  100.00%   C_web_connection::C_web_connection
 0x0054d2c0  100.00%   C_web_node::C_web_node
@@ -2508,12 +2508,12 @@
 0x0054e930  100.00%   C_opponent::C_opponent(void)
 0x0054ea00  100.00%   C_opponent::C_opponent(unsigned int)
 0x0054eab0  100.00%   C_opponent::GameDone
-0x0054eb40  77.97%    C_opponent::GameInit
+0x0054eb40  77.01%    C_opponent::GameInit
 0x0054fc00  100.00%   C_opponent::CreateDriver
-0x0054fcd0  52.17%    C_opponent::Recover
+0x0054fcd0  52.85%    C_opponent::Recover
 0x00550690  100.00%   C_opponent::DoRecover
 0x005507c0  100.00%   C_opponent::TickRecover
-0x005508f0  56.45%    C_opponent::CreateDriverPath
+0x005508f0  56.83%    C_opponent::CreateDriverPath
 0x005515e0  100.00%   C_racing::SetRCamIndex
 0x00551670  100.00%   C_opponent::GetRacePoints(void)
 0x005516e0  100.00%   C_opponent::GetRacePoints(unsigned int)
@@ -2529,7 +2529,7 @@
 0x00552200  100.00%   C_racing::SetCurrentChampCircuit
 0x00552260  100.00%   C_racing::AddOpponents
 0x005522f0  100.00%   C_racing::AddOpponent
-0x00552360  59.85%    C_racing::GenerateOpponents
+0x00552360  58.88%    C_racing::GenerateOpponents
 0x005525d0  100.00%   C_racing::ClearOpponents
 0x00552620  100.00%   C_racing::GetOpponentCount
 0x00552630  100.00%   C_racing::FillOpponentNameModel
@@ -2552,11 +2552,11 @@
 0x00553b70  100.00%   C_opponent::EndOjed
 0x00553d50  100.00%   C_opponent::ObjzTestNodeValidCars
 0x00553ec0  69.57%    C_opponent::ObjzTestNodeValid
-0x00554050  92.80%    C_opponent::OjedMeZePredu
-0x00554360  92.83%    C_opponent::OjedMeZleva
-0x00554680  92.83%    C_opponent::OjedMeZprava
-0x005549a0  92.83%    C_opponent::OjedMeZeZadu
-0x00554cc0  74.39%    C_opponent::Ojed
+0x00554050  100.00%   C_opponent::OjedMeZePredu
+0x00554360  100.00%   C_opponent::OjedMeZleva
+0x00554680  100.00%   C_opponent::OjedMeZprava
+0x005549a0  100.00%   C_opponent::OjedMeZeZadu
+0x00554cc0  74.86%    C_opponent::Ojed
 0x00555c40  100.00%   C_opponent::FillObjzNode
 0x00555d00  100.00%   C_opponent::GetNextDriverRoute(void)
 0x00555d50  100.00%   C_opponent::GetPrevDriverRoute(void)
@@ -2568,7 +2568,7 @@
 0x00556590  100.00%   C_racing::FlushText
 0x00556640  85.12%    C_racing::TestBestLap
 0x00556960  100.00%   C_racing::TestBestRace
-0x00556b20  75.28%    C_racing::EndRace
+0x00556b20  79.94%    C_racing::EndRace
 0x00556f30  100.00%   GM_SingleRaceResults::OnBeforeCreate
 0x00556f40  100.00%   GM_ChampionshipResults::OnBeforeCreate
 0x00556f50  100.00%   GM_BonusCar::OnBeforeCreate
@@ -2847,7 +2847,7 @@
 0x00571b90  100.00%   C_human::Intern_UseRailway
 0x005721b0  100.00%   C_human::_intern_UseCarTruck
 0x00572530  100.00%   C_human::ThrowFromCarTruck
-0x00572b80  97.13%    C_human::Update
+0x00572b80  96.36%    C_human::Update
 0x00573ce0  100.00%   C_human::ChangeDeadAnim
 0x00573e50  100.00%   C_human::PersonAnim
 0x005747d0  100.00%   C_human::ShiftAnimation
@@ -2871,10 +2871,10 @@
 0x0057a5f0  100.00%   C_human::PoseValidate
 0x0057a630  100.00%   C_human::GetAnimIDForDeath
 0x0057a710  95.68%    C_human::Movement
-0x0057b660  87.56%    C_human::MovementIntern
+0x0057b660  86.81%    C_human::MovementIntern
 0x0057cb60  100.00%   C_human::TestMoveColl
 0x0057cfe0  100.00%   C_human::DynSetNextCollOwnerMult
-0x0057d0e0  81.16%    C_human::TestMoveCollInOwner
+0x0057d0e0  100.00%   C_human::TestMoveCollInOwner
 0x0057d2e0  100.00%   C_human::Do_StopAnim
 0x0057d310  100.00%   C_human::Do_Breath
 0x0057d360  100.00%   C_human::Go_Front
@@ -2903,7 +2903,7 @@
 0x00580ca0  100.00%   C_human::ZasrateLezeniZAuta_ve2rano
 0x00581220  72.61%    C_human::ZasrateVybliknutiZAuta_ve3rano
 0x00581eb0  96.38%    C_human::Do_ClimbInCarLR
-0x00582180  100.00%*  C_human::Use_Actor
+0x00582180  100.00%   C_human::Use_Actor
 0x00583590  100.00%   C_human::Do_Shoot
 0x00583f40  100.00%   C_human::Do_ThrowGrenade
 0x00584010  82.95%    C_human::Can_SpecialStroke
@@ -2928,7 +2928,7 @@
 0x00587cb0  100.00%   C_human::Do_ShockUp
 0x00587cf0  100.00%   C_human::Do_ShockStumble
 0x00587d30  100.00%   C_human::cbCollTester
-0x00587d70  81.07%    C_human::Do_ThrowCocotFromCar
+0x00587d70  80.19%    C_human::Do_ThrowCocotFromCar
 0x00588b40  100.00%*  C_human::_intern_ThrowMeFromCar
 0x00589140  100.00%   C_human::Do_FuckingBox
 0x00589680  100.00%   C_human::Do_FuckingBoxCancel
@@ -2993,10 +2993,10 @@
 0x0058f2f0  100.00%   C_player::SaveGameSave
 0x0058f380  100.00%   C_player::SaveGameLoad
 0x0058f4a0  100.00%   C_player::Death
-0x0058f4b0  83.26%    C_player::AI_walk
+0x0058f4b0  83.05%    C_player::AI_walk
 0x005917f0  92.11%    C_player::AI_drive
 0x00592b70  98.10%    C_player::AI_car_fire
-0x005937b0  99.32%    C_player::AI
+0x005937b0  100.00%   C_player::AI
 0x00594050  100.00%   C_player::Update
 0x00594060  100.00%   C_player::GameInit
 0x00594180  100.00%   C_player::GameDone
@@ -3099,7 +3099,7 @@
 0x0059b130  100.00%   C_recorder::ScaleTime
 0x0059b210  100.00%   C_recorder::GetSaveSize
 0x0059b2a0  100.00%   C_recorder::SaveBuffer
-0x0059b430  100.00%*  C_recorder::LoadBuffer
+0x0059b430  100.00%   C_recorder::LoadBuffer
 0x0059b570  100.00%   C_recorder::SaveFile
 0x0059b5b0  100.00%   C_recorder::LoadFile
 0x0059b5f0  100.00%   C_cutscene_anim_names::C_cutscene_anim_names
@@ -3165,7 +3165,7 @@
 0x0059d500  100.00%   C_cutscene_recording::RecAddActor
 0x0059d740  100.00%   C_cutscene_recording::AddEntry
 0x0059da60  100.00%   C_cutscene_recording::AddActor
-0x0059dcd0  100.00%*  C_cutscene_recording::RecLoad
+0x0059dcd0  100.00%   C_cutscene_recording::RecLoad
 0x0059df40  100.00%   C_cutscene_recording::DetachActor
 0x0059dfb0  100.00%   C_cutscene_recording::AttachActor
 0x0059e020  100.00%   C_recorder::GetAnimEndTime
@@ -3192,7 +3192,7 @@
 0x0059e7e0  100.00%   C_seagull::C_seagull
 0x0059e830  100.00%   C_seagull::`scalar deleting destructor'
 0x0059e850  100.00%   C_seagull::~C_seagull
-0x0059e890  76.25%    C_seagull::GameInit
+0x0059e890  76.15%    C_seagull::GameInit
 0x0059f6a0  100.00%   C_seagull::GameDone
 0x0059f710  100.00%   C_seagull::Collision
 0x0059f770  100.00%   C_seagull::Hit
@@ -3209,17 +3209,17 @@
 0x005a07c0  100.00%   $E110
 0x005a07d0  100.00%   $E109(1)
 0x005a07e0  100.00%   C_game::SetHuman
-0x005a0810  75.29%    C_game::Init
+0x005a0810  76.81%    C_game::Init
 0x005a3960  100.00%   _show_progress_
 0x005a3990  100.00%   AddCheatCarDetector
 0x005a3b90  100.00%   C_game::S_hlp::cbEnumSectors
 0x005a3bd0  100.00%   C_game::S_hlp::PreloadAnim
 0x005a3c30  100.00%   GM_LoadProgress::`scalar deleting destructor'
 0x005a3c50  100.00%   GM_LoadProgress::~GM_LoadProgress
-0x005a3c60  95.07%    C_game::Done
+0x005a3c60  98.01%    C_game::Done
 0x005a4d20  93.31%    C_game::DoneIntern
 0x005a5070  100.00%   C_game::ChangeActState
-0x005a51c0  82.62%    C_game::Tick
+0x005a51c0  82.32%    C_game::Tick
 0x005a6d60  100.00%   C_game::DoubleKiss
 0x005a77c0  100.00%   C_game::AddTemporaryActor
 0x005a79a0  100.00%   C_game::RemoveTemporaryActor
@@ -3231,7 +3231,7 @@
 0x005a8030  100.00%   C_game::CheatKey
 0x005a8470  100.00%   C_game::SetTrafficVisible
 0x005a84a0  100.00%*  C_game::NewShoot
-0x005a8e70  73.02%    C_game::TickShoot
+0x005a8e70  75.39%    C_game::TickShoot
 0x005aae10  92.98%    C_game::NewExplosion
 0x005ab680  100.00%   _explosion
 0x005ab8f0  100.00%   C_game::NewSmokeTrail
@@ -3265,7 +3265,7 @@
 0x005af840  100.00%   NewFrameActor
 0x005af860  100.00%   C_game::ClearDiffData
 0x005afca0  100.00%   C_game::S_hlp::cbFreeFramePlacement
-0x005afd50  100.00%*  C_game::GlobalProgramRun
+0x005afd50  100.00%   C_game::GlobalProgramRun
 0x005afdb0  100.00%   C_game::InvalidateColl
 0x005afe40  80.82%    C_game::InvalidateActor
 0x005b0210  100.00%   C_game::InvalidateFrame
@@ -3474,7 +3474,7 @@
 0x005bd5f0  100.00%   InitJoy
 0x005bd870  100.00%   CloseJoy
 0x005bd8d0  100.00%   cbScene
-0x005bd910  100.00%   InternMissionInit
+0x005bd910  100.00%*  InternMissionInit
 0x005be750  100.00%   GameLoopSingle
 0x005beaf0  100.00%   GM_GameMenu::OnBeforeCreate
 0x005beb00  100.00%   GraphErrorHandler
@@ -4067,7 +4067,7 @@
 0x005e5160  100.00%   GM_SelectCircuit::OnCreate
 0x005e5230  100.00%   GM_SelectCircuit::OnClick
 0x005e5290  100.00%   GM_SelectCircuit::OnChange
-0x005e5300  86.41%    GM_SelectCarManufacturer::OnCreate
+0x005e5300  100.00%   GM_SelectCarManufacturer::OnCreate
 0x005e5560  100.00%   GM_SelectCarManufacturer::OnClick
 0x005e5610  100.00%   GM_SelectCarModel::OnBeforeCreate
 0x005e5630  100.00%   GM_SelectCarModel::OnCreate
@@ -4081,7 +4081,7 @@
 0x005e5c50  100.00%   GM_SelectOpponents::OnCreate
 0x005e5d10  100.00%   GM_SelectOpponents::OnCloseChild
 0x005e5d50  100.00%   GM_SelectOpponents::OnClick
-0x005e5e30  78.26%    GM_SingleRaceSecond::OnCreate
+0x005e5e30  79.37%    GM_SingleRaceSecond::OnCreate
 0x005e62e0  100.00%   GM_SingleRaceSecond::OnClick
 0x005e6360  76.62%    GM_SingleRaceResults::OnCreate
 0x005e6aa0  100.00%   GM_SingleRaceResults::OnClick
@@ -4094,15 +4094,15 @@
 0x005e6fc0  100.00%   GM_SelectInRound::OnTick
 0x005e6fe0  100.00%   GM_SelectInRound::OnCreate
 0x005e70f0  100.00%   GM_SelectInRound::OnClick
-0x005e71b0  79.30%    GM_ChampionshipRace::OnCreate
+0x005e71b0  84.27%    GM_ChampionshipRace::OnCreate
 0x005e7740  100.00%   GM_ChampionshipRace::OnClick
 0x005e7870  100.00%   GM_SelectChampCarManufacturer::OnBeforeCreate
 0x005e7890  100.00%   GM_ChampionshipRace::OnCloseChild
 0x005e78c0  100.00%   GM_GameMenuRacing::OnClick
-0x005e79a0  64.90%    GM_ChampionshipResults::OnCreate
+0x005e79a0  79.03%    GM_ChampionshipResults::OnCreate
 0x005e7f20  100.00%   GM_ChampionshipResults::OnTick
 0x005e7f70  100.00%   GM_ChampionshipResults::OnClick
-0x005e80b0  77.98%    GM_SelectChampCarManufacturer::OnCreate
+0x005e80b0  100.00%   GM_SelectChampCarManufacturer::OnCreate
 0x005e8260  100.00%   GM_SelectChampCarManufacturer::OnClick
 0x005e8340  100.00%   GM_SelectChampCarManufacturer::OnCloseChild
 0x005e8370  100.00%   GM_BonusCar::OnCreate
@@ -4229,12 +4229,12 @@
 0x005ed3e0  100.00%   G_Camera::LookFromEyes
 0x005ed400  100.00%   G_Camera::SetMode
 0x005ed460  100.00%   G_Camera::LezeDoToyoty
-0x005ed4c0  52.54%    G_Camera::Tick
+0x005ed4c0  56.50%    G_Camera::Tick
 0x005f20e0  100.00%   $E61
 0x005f20f0  100.00%   $E60(2)
 0x005f2100  100.00%   G_Camera::WantPosCar
 0x005f2580  100.00%   G_Camera::WantPos
-0x005f2ea0  88.70%    G_Camera::Begin
+0x005f2ea0  88.21%    G_Camera::Begin
 0x005f3450  100.00%   G_Camera::End
 0x005f34c0  100.00%   G_Camera::EnableFreeLook
 0x005f3520  100.00%   G_Camera::FreeLook
@@ -4403,7 +4403,7 @@
 0x00606020  100.00%   G_LoadSaveClass::SaveGameLoadHeader
 0x00606150  100.00%   G_LoadSaveClass::SaveGameLoad
 0x00606d80  100.00%   G_LoadSaveClass::_SaveProc
-0x00606ea0  82.58%    G_LoadSaveClass::SaveGameSave
+0x00606ea0  89.24%    G_LoadSaveClass::SaveGameSave
 0x006072e0  100.00%   G_LoadSaveClass::GetScreenShotIdx
 0x006072f0  100.00%   G_LoadSaveClass::SaveGameFromScript
 0x00607360  100.00%   G_LoadSaveClass::LanguageSelect
@@ -4510,7 +4510,7 @@
 0x0060b9f0  100.00%   G_LoadSaveClass::AddCarByActor
 0x0060baa0  100.00%   G_LoadSaveClass::RemoveCar
 0x0060baf0  87.42%    G_LoadSaveClass::GarageGameInit
-0x0060c640  86.25%    G_LoadSaveClass::GarageGameDone
+0x0060c640  85.40%    G_LoadSaveClass::GarageGameDone
 0x0060d480  100.00%   GM_GarageEndOfMission::OnBeforeCreate
 0x0060d490  100.00%   G_LoadSaveClass::CarManager
 0x0060da70  100.00%   GM_GarageManager::OnBeforeCreate

@@ -88,14 +88,14 @@ void ai_logs::Tick()
         if (logs[i].tick_time < time) {
             logs[i].tick_time = time + 250;
             C_human *act = (C_human *)logs[i].character;
-            ai_sensors *sensors = &owner->sensors;
+            ai_sensors *sensors = owner->GetSensors();
             if (sensors->isVisible(logs[i].character)) {
                 logs[i].seen_time = time;
-                if (!act->GetCar() && act->inventory.HaveSomeWeapon(true, ITEMF_WEAPON))
+                if (!act->GetCar() && act->GetInventory().HaveSomeWeapon(true, ITEMF_WEAPON))
                     logs[i].armed_time = time;
-                if (act->GetCar() && act->inventory.HaveSomeWeapon(true, ITEMF_WEAPON) && act->aimed)
+                if (act->GetCar() && act->GetInventory().HaveSomeWeapon(true, ITEMF_WEAPON) && act->IsAimed())
                     logs[i].armed_time = time;
-                if (time - act->last_fire_time < 250 && time > 250)
+                if (time - act->GetLastFireTime() < 250 && time > 250)
                     logs[i].shot_time = time;
                 if (logs[i].contact_end - time < 20000)
                     logs[i].contact_end = time + 20000;
@@ -103,7 +103,7 @@ void ai_logs::Tick()
                 logs[i].heard_time = time;
                 if (logs[i].contact_end - time < 20000)
                     logs[i].contact_end = time + 20000;
-                if (time - act->last_fire_time < 250 && time > 250)
+                if (time - act->GetLastFireTime() < 250 && time > 250)
                     logs[i].shot_time = time;
             } else {
                 if (sensors->isHearable(logs[i].character, ARENA_SOUND_SHOT, false) &&
@@ -266,14 +266,14 @@ found:
     switch (id) {
     case ENTITY_EVENT_ATTACKED:
         logs[i].EventHit((ai_event_hit *)data);
-        owner->fight_modes.Hit(((ai_event_hit *)data)->damage, true);
+        owner->GetFightModes()->Hit(((ai_event_hit *)data)->damage, true);
         break;
     case ENTITY_EVENT_UNDER_ATTACK:
         logs[i].EventFriendHit((float *)data);
         break;
     case ENTITY_EVENT_HIT_ENEMY:
         logs[i].EventEnemyHit((ai_event_hit *)data);
-        owner->fight_modes.Hit(((ai_event_hit *)data)->damage, false);
+        owner->GetFightModes()->Hit(((ai_event_hit *)data)->damage, false);
         break;
     case ENTITY_EVENT_SEE:
         logs[i].EventVisualCon(true);
@@ -355,8 +355,8 @@ float ai_logs::GetShootingWeight(ai_character_log *log)
 void ai_logs::ComputeAttitude(ai_character_log *log)
 {
     C_entity *ent = owner;
-    float moralka = ent->character.GetMoralka();
-    float agresivita = ent->character.GetAgresivita();
+    float moralka = ent->GetCharacter().GetMoralka();
+    float agresivita = ent->GetCharacter().GetAgresivita();
     if (moralka >= 0.5f) {
         if (log->damage_rate >= 0.0f)
             log->hostility = 1.0f + log->damage_rate * (1.5f - moralka);
@@ -381,12 +381,12 @@ void ai_logs::ComputeAttitude(ai_character_log *log)
         rest = 0.0f;
     log->ohrozeni = rest * EXPOSURE_TABLE[log->relation][0] + aim * EXPOSURE_TABLE[log->relation][1] +
         shoot * EXPOSURE_TABLE[log->relation][2];
-    log->ohrozeni *= ent->ohrozeni_scale.GetValue();
-    float wounds = 0.5f * (1.0f - ent->properties[HUMAN_PROPERTY_ENERGY] / ent->max_properties[HUMAN_PROPERTY_ENERGY]);
+    log->ohrozeni *= ent->GetOhrozeniScale().GetValue();
+    float wounds = 0.5f * (1.0f - ent->GetProperty(HUMAN_PROPERTY_ENERGY) / ent->GetMaxProperty(HUMAN_PROPERTY_ENERGY));
     log->anger = (agresivita + 0.5f) * (log->ohrozeni + log->provocation * 0.05f);
     log->anger *= ent->GetAngerScale();
     log->fear = 2.0f * ((1.0f - moralka) * (log->ohrozeni + wounds));
-    log->fear *= ent->fear_scale.GetValue();
+    log->fear *= ent->GetFearScale().GetValue();
 }
 
 // The character hit the entity: an encounter begins (or goes on 30 s more) with the damage, and a friend that angers
@@ -627,7 +627,7 @@ void ai_logs::LooseDistant()
         t = time - logs[i].heard_time;
         if (t > 5000)
             far_count++;
-        if (owner->sensors.Sniff(logs[i].character, NULL, NULL, &t, NULL)) {
+        if (owner->GetSensors()->Sniff(logs[i].character, NULL, NULL, &t, NULL)) {
             t = time - t;
             if (t > 10000)
                 far_count++;

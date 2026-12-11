@@ -150,6 +150,44 @@ public:
     float rel_x, rel_y;
     GM_Component *parent;               // 0x2c, NULL for the root
     std::vector<GM_Component *> children; // 0x30
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    const uint &GetId() const
+    {
+        return id;
+    }
+    void SetId(uint value)
+    {
+        id = value;
+    }
+    const float &GetSx() const
+    {
+        return sx;
+    }
+    const float &GetSy() const
+    {
+        return sy;
+    }
+    void SetSy(float value)
+    {
+        sy = value;
+    }
+    float GetRelY() const
+    {
+        return rel_y;
+    }
+    void SetRelY(float value)
+    {
+        rel_y = value;
+    }
+    GM_Component *GetParent() const
+    {
+        return parent;
+    }
+    std::vector<GM_Component *> &GetChildren()
+    {
+        return children;
+    }
 };
 
 // A stand-in (PS2's GM_Nahrada, Czech "nahrada", a substitute), 'xxxx': a green outline with its text in it, a parent
@@ -444,6 +482,7 @@ public:
         return 0;
     }
 
+private:
     // The names are ours
     float scroll_max;                   // 0x40, the range's maximum (not max, windows.h's macro)
     float scroll;                       // 0x44, the value
@@ -512,6 +551,7 @@ public:
             mafiaIndicators.OutText((char *)text, x, y, sx, sy, color, 0, flags & COMPF_FONT, NULL);
     }
 
+private:
     char buffer[STATICTEXTMEM_SIZE];    // 0x40 (the name is ours)
 };
 
@@ -558,6 +598,7 @@ public:
             mafiaIndicators.OutText(buffer, x, y, sx, sy, color, 0, flags & COMPF_FONT, NULL);
     }
 
+private:
     char buffer[STATICTEXTNUM_SIZE];    // 0x40 (the name is ours)
 };
 
@@ -601,6 +642,7 @@ public:
             mafiaIndicators.OutText(buffer, x, y, sx, sy, color, 0, flags & COMPF_FONT, NULL);
     }
 
+private:
     char buffer[STATICTEXTNUM_SIZE];    // 0x40 (the name is ours)
 };
 
@@ -705,6 +747,7 @@ public:
         igraph->CreateITexture((const char *)text, NULL, ITC_ALPHA, &texture);
     }
 
+private:
     ITexture *texture;                  // 0x40 (the name is ours)
 };
 
@@ -731,6 +774,7 @@ public:
     }
     virtual void SetFloat(float value) { this->value = value; }
 
+private:
     float value;                        // 0x40 (the name is ours)
 };
 
@@ -842,6 +886,7 @@ public:
         this->text = (uchar *)buffer;
     }
 
+private:
     char buffer[STATICTEXTMEM_SIZE];    // 0x40 (the name is ours)
 };
 
@@ -982,6 +1027,7 @@ public:
         return id;
     }
 
+private:
     // The names are ours (not min and max, windows.h's macros)
     uint min_value;                     // 0x40
     uint max_value;                     // 0x44
@@ -1070,6 +1116,7 @@ public:
         return 0;
     }
 
+private:
     uchar *state_text;                  // 0x40 (the names are ours)
     uchar *locked_text;               // 0x44
 };
@@ -1302,6 +1349,7 @@ public:
         return 0;
     }
 
+private:
     float value;                        // 0x40 (the name is ours)
 };
 
@@ -1436,6 +1484,7 @@ public:
         return 0;
     }
 
+private:
     // The names are ours (not min and max, windows.h's macros)
     int min_value;                      // 0x40
     int max_value;                      // 0x44
@@ -1523,6 +1572,7 @@ public:
     // PS2's is its own empty function, the PC's folded with the base's
     virtual uint Key(uint shift_keys, uint key) { return 0; }
 
+private:
     // The names are ours
     char name[0x50];                    // 0x40, most likely the player's name (no function of the class reads it)
     char car_name[0x50];                // 0x90, most likely the car's
@@ -1611,6 +1661,7 @@ public:
         buffer[max_length] = 0;
     }
 
+private:
     char buffer[TEXTEDIT_SIZE];         // 0x40 (the names are ours)
     uint max_length;                    // 0x80
 };
@@ -1687,6 +1738,7 @@ public:
         return 0;
     }
 
+private:
     bool checked;                       // 0x40 (the name is ours)
 };
 
@@ -1748,6 +1800,7 @@ public:
         return 0;
     }
 
+private:
     // 0x40, the range of the text database's ids (the names are ours: not min and max, windows.h's macros)
     uint first_text, last_text;
 };
@@ -1827,6 +1880,7 @@ public:
         return 0;
     }
 
+private:
     // 0x40, the text database's ids of false and true (the names are ours)
     uint false_text, true_text;
     bool value;                         // 0x48 (the name is ours)
@@ -1953,6 +2007,7 @@ public:
         return 0;
     }
 
+private:
     // The names are ours (not min and max, windows.h's macros)
     uint min_value;                     // 0x40
     uint max_value;                     // 0x44
@@ -2071,7 +2126,7 @@ public:
 // ?SetDword@GM_StaticTextNum@@UAEXI@Z
 
 // FUNCTION: GAME 0x5da3f0
-// ?Draw@GM_StaticTextNum@@UAEXI@Z
+// ?Draw@GM_StaticTextTime@@UAEXI@Z
 
 // FUNCTION: GAME 0x5da560
 // ?GetType@GM_StaticTextTime@@UAEIXZ
@@ -2280,7 +2335,7 @@ public:
 
 // The original kept the copy of the yes or no selection ('bslb'), which draws the same, after its factory's Make
 // FUNCTION: GAME 0x5dd040
-// ?Draw@GM_ButtonSelectBool@@UAEXI@Z
+// ?Draw@GM_ButtonSelect@@UAEXI@Z
 
 // FUNCTION: GAME 0x5dd0d0
 // ?Mouse@GM_ButtonSelectBool@@UAEIHHHII@Z
@@ -2316,7 +2371,7 @@ public:
 
 // The original kept the text input's copy ('tinp', g_m_comps2.cpp), the same code
 // FUNCTION: GAME 0x5df8f0
-// ?Draw@GM_TextInput@@UAEXI@Z
+// ?Draw@GM_Nahrada@@UAEXI@Z
 
 // In the last file of components (g_m_compsm.cpp)
 // SYNTHETIC: GAME 0x5e0580

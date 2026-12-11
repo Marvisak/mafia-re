@@ -145,6 +145,7 @@ public:
     uint GetAmmoByID(uint id, int *spare);
     void _Sesyp();
 
+private:
     // The inventory's places (the names are ours): the right hand, the pockets for the weapons that aren't big, the
     // place for a big weapon, the other items' and, in a car, the car's for what has no other place (Select's kinds)
     // 0x0, big_weapon takes a big weapon (SetCanHaveBigWeapon, 1 from Clear), an ITEMF_SHORT one even without it
@@ -164,6 +165,7 @@ public:
     // inventory has already, or whose ammunition it took
     bool messages;
 
+public:
     // The accessors whose copies are among those at the end of the file at 0x460a50 (the names are ours)
     // Empties the inventory, the script's INVENTORY_CLEAR (PS2's goes on with an empty item and CyclePrepare)
     // FUNCTION: GAME 0x47b020
@@ -190,6 +192,40 @@ public:
             *item = &right_hand;
         return right_hand.id;
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    int GetInCar() const
+    {
+        return in_car;
+    }
+    uint NumItems() const
+    {
+        return num_items;
+    }
+    S_GameItem &GetRightHand()
+    {
+        return right_hand;
+    }
+    S_GameItem &GetPocket(int index)
+    {
+        return pockets[index];
+    }
+    S_GameItem &GetBigWeapon()
+    {
+        return big_weapon;
+    }
+    S_GameItem &GetItem(int index)
+    {
+        return items[index];
+    }
+    S_GameItem &GetCarItem()
+    {
+        return car_item;
+    }
+    void SetMessages(bool b)
+    {
+        messages = b;
+    }
 };
 
 // The arrays' constructions, which C_human's constructor calls for the inventory's (the compiler's helper)
@@ -204,7 +240,7 @@ public:
 // The items' insert, which C_human's Do_WeaponDrop and the others' inlined push_backs call: the original kept the copy at
 // 0x438f00 of its folded group
 // TEMPLATE: GAME 0x438f00
-// ?insert@?$vector@US_GameItem@@V?$allocator@US_GameItem@@@std@@@std@@QAEXPAUS_GameItem@@IABU3@@Z
+// ?insert@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@QAEXPAUblocked_con@@IABU3@@Z
 
 // The items' erase, which C_using_object::FindNearObjects' clear calls: the original's copy is in jp_ai_entity.cpp's
 // range

@@ -265,6 +265,220 @@ public:
     void Zatoc();
     void DoLights(uint time, float braking);
     void DoSounds(uint time);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    void SetPowerCoeff(float value)
+    {
+        power_coeff = value;
+    }
+    void SetHiddenPowerCoeff(float value)
+    {
+        hidden_power_coeff = value;
+    }
+    void SetPowerFactor(float value)
+    {
+        power_factor = value;
+    }
+    const S_vector &GetPrevPos() const
+    {
+        return prev_pos;
+    }
+    void SetPrevPos(const S_vector &value)
+    {
+        prev_pos = value;
+    }
+    S_DRIVER_FLASH_LIGHTS &GetLightsFlash()
+    {
+        return lights_flash;
+    }
+    S_DRIVER_FLASH_HORN &GetHornFlash()
+    {
+        return horn_flash;
+    }
+    std::vector<S_car_node> &GetPath()
+    {
+        return path;
+    }
+    const uint &GetNextNode() const
+    {
+        return next_node;
+    }
+    void SetNextNode(uint value)
+    {
+        next_node = value;
+    }
+    int GetPrevNode() const
+    {
+        return prev_node;
+    }
+    void SetPrevNode(int value)
+    {
+        prev_node = value;
+    }
+    void SetPathEnding(bool b)
+    {
+        path_ending = b;
+    }
+    const float &GetSpeedLimit() const
+    {
+        return speed_limit;
+    }
+    int GetUnknown180() const
+    {
+        return unknown_180;
+    }
+    void SetUnknown180(int value)
+    {
+        unknown_180 = value;
+    }
+    int GetEndLane() const
+    {
+        return end_lane;
+    }
+    void SetEndLane(int value)
+    {
+        end_lane = value;
+    }
+    const ushort &GetEndConn() const
+    {
+        return end_conn;
+    }
+    void SetEndConn(ushort value)
+    {
+        end_conn = value;
+    }
+    ushort GetRoadConn() const
+    {
+        return road_conn;
+    }
+    void SetRoadConn(ushort value)
+    {
+        road_conn = value;
+    }
+    ushort GetRoadCrossing() const
+    {
+        return road_crossing;
+    }
+    void SetRoadCrossing(ushort value)
+    {
+        road_crossing = value;
+    }
+    S_vector2 &GetEndDir()
+    {
+        return end_dir;
+    }
+    const uint &GetState() const
+    {
+        return state;
+    }
+    void SetState(uint value)
+    {
+        state = value;
+    }
+    C_car *const &GetBlockingCar() const
+    {
+        return blocking_car;
+    }
+    void SetBlockingCar(C_car *value)
+    {
+        blocking_car = value;
+    }
+    C_actor *GetLaneBlocker() const
+    {
+        return lane_blocker;
+    }
+    void SetLaneBlocker(C_actor *value)
+    {
+        lane_blocker = value;
+    }
+    std::vector<S_LOCKCROSS> &GetLockCrosses()
+    {
+        return lock_crosses;
+    }
+    int GetToleranceNode() const
+    {
+        return tolerance_node;
+    }
+    void SetToleranceNode(int value)
+    {
+        tolerance_node = value;
+    }
+    int GetCarAxis() const
+    {
+        return car_axis;
+    }
+    void SetCarAxis(int value)
+    {
+        car_axis = value;
+    }
+    int GetTrafficOrders() const
+    {
+        return traffic_orders;
+    }
+    void SetTrafficOrders(int value)
+    {
+        traffic_orders = value;
+    }
+    const uint &GetFlags() const
+    {
+        return flags;
+    }
+    void SetFlags(uint value)
+    {
+        flags = value;
+    }
+    const float &GetSteer() const
+    {
+        return steer;
+    }
+    C_actor *GetIgnoredTarget() const
+    {
+        return ignored_target;
+    }
+    void SetIgnoredTarget(C_actor *value)
+    {
+        ignored_target = value;
+    }
+    C_actor *GetIgnoredChased() const
+    {
+        return ignored_chased;
+    }
+    void SetIgnoredChased(C_actor *value)
+    {
+        ignored_chased = value;
+    }
+    int GetMode() const
+    {
+        return mode;
+    }
+    void SetMode(int value)
+    {
+        mode = value;
+    }
+    void SetFollowPath(bool b)
+    {
+        follow_path = b;
+    }
+    const float &GetEndSpeed() const
+    {
+        return end_speed;
+    }
+    void SetEndSpeed(float value)
+    {
+        end_speed = value;
+    }
+    uint GetMovingTime() const
+    {
+        return moving_time;
+    }
+    void SetMovingTime(uint value)
+    {
+        moving_time = value;
+    }
+    void SetStopNode(int value)
+    {
+        stop_node = value;
+    }
 };
 
 // The path's vector helpers C_sledovacka::Tick calls out of line (that file's copies but insert(P, n, x), this

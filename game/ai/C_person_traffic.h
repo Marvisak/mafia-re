@@ -182,6 +182,320 @@ public:
     bool greeted;                       // 0x1fd, Karle_hoj has: PlayerNaMneMluvi answers with the other voices
     bool waving;                        // 0x1fe (PS2 0x246), waving at a taxi
     bool on_sidewalk;                   // 0x1ff, it stands on MAT_SIDEWALK, where it may wave at a taxi
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    bool IsDead() const
+    {
+        return dead;
+    }
+    void SetDead(bool b)
+    {
+        dead = b;
+    }
+    C_traffic_generator *GetGenerator() const
+    {
+        return generator;
+    }
+    C_animations_machine_de_luxe *GetMachine() const
+    {
+        return machine;
+    }
+    bool IsActive() const
+    {
+        return active;
+    }
+    void SetPos(const S_vector &value)
+    {
+        pos = value;
+    }
+    const S_vector &GetDir() const
+    {
+        return dir;
+    }
+    void SetDir(const S_vector &value)
+    {
+        dir = value;
+    }
+    const S_vector &GetVelocity() const
+    {
+        return velocity;
+    }
+    void SetVelocity(const S_vector &value)
+    {
+        velocity = value;
+    }
+    const S_vector &GetAnimPos() const
+    {
+        return anim_pos;
+    }
+    void SetAnimPos(const S_vector &value)
+    {
+        anim_pos = value;
+    }
+    I3D_model *const &GetFrame() const
+    {
+        return frame;
+    }
+    I3D_model *GetDogHead() const
+    {
+        return dog_head;
+    }
+    bool IsVisible() const
+    {
+        return visible;
+    }
+    void SetVisible(bool b)
+    {
+        visible = b;
+    }
+    const float &GetDist() const
+    {
+        return dist;
+    }
+    int GetKeepAlive() const
+    {
+        return keep_alive;
+    }
+    void SetKeepAlive(int value)
+    {
+        keep_alive = value;
+    }
+    int GetNode() const
+    {
+        return node;
+    }
+    void SetNode(int value)
+    {
+        node = value;
+    }
+    const S_vector &GetTarget() const
+    {
+        return target;
+    }
+    void SetTarget(const S_vector &value)
+    {
+        target = value;
+    }
+    const float &GetNodeWidth() const
+    {
+        return node_width;
+    }
+    void SetNodeWidth(float value)
+    {
+        node_width = value;
+    }
+    int GetPrevNode() const
+    {
+        return prev_node;
+    }
+    void SetPrevNode(int value)
+    {
+        prev_node = value;
+    }
+    const S_vector &GetWay(int index) const
+    {
+        return way[index];
+    }
+    void SetWay(int index, const S_vector &value)
+    {
+        way[index] = value;
+    }
+    int NumWay() const
+    {
+        return num_way;
+    }
+    void SetNumWay(int value)
+    {
+        num_way = value;
+    }
+    void SetDetour(bool b)
+    {
+        detour = b;
+    }
+    const float &GetAlpha() const
+    {
+        return alpha;
+    }
+    int GetAlphaDir() const
+    {
+        return alpha_dir;
+    }
+    void SetAlphaDir(int value)
+    {
+        alpha_dir = value;
+    }
+    const uchar &GetModelTypeChar(int index) const
+    {
+        return model_type[index];
+    }
+    void SetModelTypeChar(int index, uchar value)
+    {
+        model_type[index] = value;
+    }
+    const float &GetEnergy() const
+    {
+        return energy;
+    }
+    int GetAnim() const
+    {
+        return anim;
+    }
+    void SetAnimNext(int value)
+    {
+        anim_next = value;
+    }
+    int GetAnimAfter() const
+    {
+        return anim_after;
+    }
+    void SetAnimAfter(int value)
+    {
+        anim_after = value;
+    }
+    bool IsAnimOnce() const
+    {
+        return anim_once;
+    }
+    void SetAnimOnce(bool b)
+    {
+        anim_once = b;
+    }
+    bool IsAnimAfterOnce() const
+    {
+        return anim_after_once;
+    }
+    void SetAnimAfterOnce(bool b)
+    {
+        anim_after_once = b;
+    }
+    int GetAnimTime() const
+    {
+        return anim_time;
+    }
+    void SetAnimTime(int value)
+    {
+        anim_time = value;
+    }
+    const S_vector &GetAnimEnd() const
+    {
+        return anim_end;
+    }
+    int GetGroundTimer() const
+    {
+        return ground_timer;
+    }
+    void SetGroundTimer(int value)
+    {
+        ground_timer = value;
+    }
+    I3D_frame *GetLookAt() const
+    {
+        return look_at;
+    }
+    void SetLookAt(I3D_frame *value)
+    {
+        look_at = value;
+    }
+    int GetWaitTime() const
+    {
+        return wait_time;
+    }
+    void SetWaitTime(int value)
+    {
+        wait_time = value;
+    }
+    bool IsLineWalk() const
+    {
+        return line_walk;
+    }
+    void SetLineWalk(bool b)
+    {
+        line_walk = b;
+    }
+    int GetUnknown198() const
+    {
+        return unknown_198;
+    }
+    void SetUnknown198(int value)
+    {
+        unknown_198 = value;
+    }
+    bool IsRunning() const
+    {
+        return running;
+    }
+    void SetRunning(bool b)
+    {
+        running = b;
+    }
+    bool IsTurning() const
+    {
+        return turning;
+    }
+    void SetTurning(bool b)
+    {
+        turning = b;
+    }
+    bool IsFleeing() const
+    {
+        return fleeing;
+    }
+    void SetFleeing(bool b)
+    {
+        fleeing = b;
+    }
+    int GetPanicTime() const
+    {
+        return panic_time;
+    }
+    void SetPanicTime(int value)
+    {
+        panic_time = value;
+    }
+    uchar GetMegaPanic() const
+    {
+        return mega_panic;
+    }
+    bool IsMadeHuman() const
+    {
+        return made_human;
+    }
+    void SetMadeHuman(bool b)
+    {
+        made_human = b;
+    }
+    C_car *GetCar() const
+    {
+        return car;
+    }
+    void SetCar(C_car *value)
+    {
+        car = value;
+    }
+    bool IsHitWait() const
+    {
+        return hit_wait;
+    }
+    const ushort &GetWebFlags() const
+    {
+        return web_flags;
+    }
+    void SetWebFlags(ushort value)
+    {
+        web_flags = value;
+    }
+    bool IsWaving() const
+    {
+        return waving;
+    }
+    void SetWaving(bool b)
+    {
+        waving = b;
+    }
+    bool IsOnSidewalk() const
+    {
+        return on_sidewalk;
+    }
 };
 
 // The generator's saved game (the names are ours): the version, the generator's flags and its pedestrians out, then a

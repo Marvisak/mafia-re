@@ -802,12 +802,13 @@ struct ai_action
 // add to them (PS2's are at 0x0, 0xc and 0x18).
 class ai_action_manager
 {
-public:
+private:
     std::vector<ai_action *> jobs;      // 0x0, which GetBaseJob walks from the last
     std::vector<ai_action *> idles;     // 0x10
     std::vector<ai_action *> modifiers; // 0x20
     uint uid;                           // 0x30, the last job's number (GenUID's; the name is ours)
 
+public:
     // PS2 names
     // The jobs ended (PS2 name)
     // reset_uid: true also sets uid (GenUID's counter) back to 0 (the name is a guess)
@@ -876,6 +877,20 @@ public:
     bool hasAction(uint type, ai_action **action, bool only_jobs);
     ai_action *GetJob(uint type);
     void SignalToChilds(uint signal, uint uid);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    std::vector<ai_action *> &GetJobs()
+    {
+        return jobs;
+    }
+    std::vector<ai_action *> &GetIdles()
+    {
+        return idles;
+    }
+    std::vector<ai_action *> &GetModifiers()
+    {
+        return modifiers;
+    }
 };
 
 // A value that changes at a rate for a time (PS2 ai_modifier), 0xc bytes: C_entity has three at 0xf1c, 0xf28 and
@@ -980,7 +995,7 @@ struct ai_smell_contact
 // (the names are ours; the lowest is the slot that a new contact takes)
 class ai_sensors
 {
-public:
+private:
     ai_visual_contact visual[SENSE_NUM_CONTACTS];   // 0x0
     ai_sound_contact sound[SENSE_NUM_CONTACTS];     // 0xc0
     ai_smell_contact smell[SENSE_NUM_CONTACTS];     // 0x1c0
@@ -998,6 +1013,7 @@ public:
     uint sound_max_i;                   // 0x2cc
     uint smell_max_i;                   // 0x2d0
 
+public:
     // PS2 names. The has... functions return the contact's slot, -1 for none.
     int hasVisualCon(C_actor *act);
     int hasSoundCon(C_actor *act, uint id, bool any_id);
@@ -1026,6 +1042,20 @@ public:
     // Where the sound came from and its time
     bool Hear(C_actor *act, S_vector *pos, uint *time, uint id);
     ai_smell_contact *AnalyzeBlob(ai_blob *blob);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    ai_visual_contact &GetVisual(int index)
+    {
+        return visual[index];
+    }
+    ai_sound_contact &GetSound(int index)
+    {
+        return sound[index];
+    }
+    ai_smell_contact &GetSmell(int index)
+    {
+        return smell[index];
+    }
 };
 
 // What the entity has seen (PS2 ai_vis_logs), C_entity's 0xb04, 0xb0 bytes: Init clears its eight entries and keeps
@@ -1047,7 +1077,8 @@ struct ai_vis_entry
 
 class ai_vis_logs
 {
-public:
+    friend class C_entity;
+private:
     ai_vis_entry entries[VISLOG_ENTRIES];  // 0x0
     uint tick_time;                     // 0xa0, the game's time Tick looks at the actors again at (a second apart)
     uint corpse_time;                   // 0xa4, the same for the corpses it looks at (two seconds apart)
@@ -1056,12 +1087,19 @@ public:
     int locked_entry;
     C_entity *owner;                    // 0xac
 
+public:
     // PS2 names. The PC has no TickCorpses: PS2's separate function is the end of Tick here (they share the head
     // position and the time)
     void Init(void *owner);
     bool AddEntity(void *entity, float distance, bool lock);
     void DelEntity(void *entity, bool unlock);
     void Tick();
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    ai_vis_entry &GetEntry(int index)
+    {
+        return entries[index];
+    }
 };
 
 // ai_character_log::relation, what the character is to the entity (the names are ours): Event takes it from the
@@ -1141,11 +1179,12 @@ struct ai_character_log
 // bytes
 class ai_logs
 {
-public:
+private:
     uchar unknown_0[0x20];              // 0x0, which Init clears and the saved game keeps; nothing reads them
     std::vector<ai_character_log> logs; // 0x20
     C_entity *owner;                    // 0x30, Init's
 
+public:
     // PS2 names, the PC's in jp_ai_actor_history.cpp (the parameters' names are ours): its owner kept, the logs'
     // tick, what the entity remembers of the actor by the event it gets, how much the character's aiming and its
     // shots count (1.25 fading in 5 s and 20 s), the danger, the anger and the fear computed, whether it has a log of
@@ -1174,13 +1213,20 @@ public:
     {
         logs.clear();
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    std::vector<ai_character_log> &GetLogs()
+    {
+        return logs;
+    }
 };
 
 // The entity's character (PS2 ai_character), C_entity's 0xebc, 0x28 bytes: Init sets its nine values and keeps its
 // owner last
 class ai_character
 {
-public:
+    friend class C_entity;
+private:
     int unknown_0;                      // 0x0, Init's 0, saved and loaded, read by nothing
     float intelligence_bonus;           // 0x4, GetInteligence's
     float morale_bonus;                 // 0x8, GetMoralka's
@@ -1192,6 +1238,7 @@ public:
     int unknown_20;                     // 0x20, as unknown_0
     C_human *owner;                     // 0x24
 
+public:
     // PS2 names: Czech for morale, intelligence, aggressiveness, sight and hearing
     void Init(void *owner);
     float GetMoralka();
@@ -1230,7 +1277,8 @@ struct ai_fight_mode
 // The entity's ways of fighting (PS2 ai_fight_modes), C_entity's 0xf64, 0x150 bytes
 class ai_fight_modes
 {
-public:
+    friend class C_entity;
+private:
     ai_fight_mode modes[FIGHTMODES];    // 0x0
     uint mode;                          // 0x138, FIGHTMODE_*: the one chosen (FIGHTMODE_NONE from Invalidate; the names are ours)
     uint prev_mode;                     // 0x13c, the one before
@@ -1239,6 +1287,7 @@ public:
     C_actor *enemy;                     // 0x148, SetEnemy's
     C_entity *owner;                    // 0x14c, Init's
 
+public:
     // PS2 names
     void Init(void *owner);             // 0x52ea10
     void Destroy();
@@ -1253,6 +1302,12 @@ public:
     void RequestFinishMode(uint mode);
     bool ModeMustFinish(uint mode);
     void ForceMode(uint mode, C_actor *act);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    C_actor *GetEnemy() const
+    {
+        return enemy;
+    }
 };
 
 // ai_talk_slot::flags (the names are ours, by value except the first two)
@@ -1294,24 +1349,33 @@ struct ai_talk_slot
 // What the entity says (PS2 ai_talkman), C_entity's 0x10cc, 0x98 bytes
 class ai_talkman
 {
-public:
+    friend class C_entity;
+private:
     bool enabled;                       // 0x0, Init's: false and Tick says nothing (the name is ours)
     ai_talk_slot slots[AITALK_SLOTS];   // 0x4
     C_human *owner;                     // 0x94, Init's
 
+public:
     // PS2 names
     void Tick();
     void Say(uint type, uint delay, uint delay_range, uint first_delay, uint first_delay_range, uint probability,
         uint flags);
     void Init(void *owner);
     void NewFrame();
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    ai_talk_slot *GetSlots()
+    {
+        return slots;
+    }
 };
 
 // The directions around a place and how well they are watched (PS2 ai_space_coverage), at least 0x5c bytes: a fight's
 // parameters hold one (the names are ours)
 class ai_space_coverage
 {
-public:
+    friend class C_entity;
+private:
     S_vector pos;                       // 0x0, where Compute took it, which Tick follows (the names are ours)
     float coverage[8];                  // 0xc, how well each direction (Dir8TableN's) is watched
     float preffer[8];                   // 0x2c, Preffer's, which Tick adds to coverage
@@ -1320,6 +1384,7 @@ public:
     float threshold;                   // 0x54, what TestSpace8RExt gave besides
     uint dir;                           // 0x58, the direction Tick was given last (666 from Compute)
 
+public:
     // PS2 names
     void Compute(S_vector &pos);
     void Tick(S_vector &pos, S_vector &dir);
@@ -1361,16 +1426,24 @@ struct ai_ghost_actor
 
 class ai_ghost
 {
-public:
+    friend class C_entity;
+private:
     std::vector<ai_ghost_actor> actors; // 0x0 (the names are ours)
     bool changed;                    // 0x10
 
+public:
     // PS2 names
     void Add(C_actor *act, tDynamicCollObject *obj, uint time, float radius);
     void AddHuman(C_human *human, uint time, float radius);
     void Init();
     void Reset();
     void Invalidate(C_actor *act);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    void SetChanged(bool b)
+    {
+        changed = b;
+    }
 };
 
 // A lock of a substate (PS2 ai_substate_lock), 0xc bytes: C_entity's vector at 0x10b4 (LockSubstate's)
@@ -1720,6 +1793,10 @@ struct S_watch_params
 // VTABLE: GAME 0x625090 C_human
 class C_entity : public C_human, public C_program
 {
+    friend class C_program;
+    friend class ai_fight_modes;
+    friend class ai_police_action;
+    friend class ai_police_nastenka;
 public:
     // Called by C_mission::CreateActor for ACTOR_ENTITY
     C_entity();
@@ -1927,6 +2004,7 @@ public:
         return &fight_modes;
     }
 
+private:
     ai_vis_logs vis_logs;               // 0xb04 (PS2 0xc50)
     ai_sensors sensors;                 // 0xbb4 (PS2 0xd00)
     ai_logs logs;                       // 0xe88 (PS2 0x1060)
@@ -1961,12 +2039,14 @@ public:
     // other two, which only calls nested in an inline function do at AI's start; written in AI itself, all three
     // inline whatever follows them. Open: ours calls only the third, the second follows with some 17 to 20 more
     // inline calls after it in AI.
+public:
     void TickScales(uint time)
     {
         anger_scale.Tick(time);
         fear_scale.Tick(time);
         ohrozeni_scale.Tick(time);
     }
+private:
     uint ai_state;                      // 0xf40 (PS2 0x1128), ENTITY_STATE_* added
     int ai_substate;                    // 0xf44, ai_state's substate, AI's second switch (ForceAI's second parameter)
     // 0xf48 (PS2 0x1130), AISTATEF_*: ForceAI stores its third parameter there when it changes ai_state, and
@@ -2012,6 +2092,7 @@ public:
     // GameInit, Reset and WeaponChoose(id) clear both at once; the time is when WeaponChoose last looked at the
     // weapon, the flags are 0xf where Do_ChangeWeapon starts and 0 once the hand holds a firearm: the substate stays
     // locked while they are set
+public:
     union {
         uint weapon_check;
         struct {
@@ -2019,6 +2100,7 @@ public:
             uint weapon_changing : 4;
         };
     };
+private:
     // 0x11e8, WeaponChoose's: 1 wants melee or hands, 2 wants a firearm (nothing sets 1 or 2 on the PC), 3 holds melee
     // or hands, 4 a firearm, 6 wanted a firearm and has none (the name is a guess)
     int weapon_state;
@@ -2043,6 +2125,57 @@ public:
     // Update's party check keeps (the type is a guess), and the game's time after which it asks
     C_actor *party_target;
     uint party_time;
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    ai_character &GetCharacter()
+    {
+        return character;
+    }
+    uint GetScriptFlags() const
+    {
+        return script_flags;
+    }
+    ai_modifier &GetFearScale()
+    {
+        return fear_scale;
+    }
+    ai_modifier &GetOhrozeniScale()
+    {
+        return ohrozeni_scale;
+    }
+    const int &GetAiSubstate() const
+    {
+        return ai_substate;
+    }
+    uint GetAiStateFlags() const
+    {
+        return ai_state_flags;
+    }
+    ai_talkman &GetTalkman()
+    {
+        return talkman;
+    }
+    ai_action_manager &GetActionManager()
+    {
+        return action_manager;
+    }
+    uint GetGroupId() const
+    {
+        return group_id;
+    }
+    void SetGroupId(uint value)
+    {
+        group_id = value;
+    }
+    C_using_object::S_using_object &GetUsingObject()
+    {
+        return using_object;
+    }
+    ai_ghost &GetGhost()
+    {
+        return ghost;
+    }
 };
 
 // SYNTHETIC: GAME 0x5072f0

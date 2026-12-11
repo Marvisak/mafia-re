@@ -79,6 +79,44 @@ public:
     std::vector<tDynamicCollObject *> *dyn_colls;
     std::vector<S_dyn_coll> dcs;        // 0x225c, the frames' collisions ("~DCC"), taken out in GameDone
     std::vector<C_human *> persons;     // 0x226c, the humans on the truck: DCAddPerson, DCDelPerson
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    std::vector<S_clap> &GetClaps()
+    {
+        return claps;
+    }
+    std::vector<S_exh_top> &GetExhTops()
+    {
+        return exh_tops;
+    }
+    void SetHasTruckPos(bool b)
+    {
+        has_truck_pos = b;
+    }
+    const S_vector &GetTruckPos() const
+    {
+        return truck_pos;
+    }
+    void SetTruckPos(const S_vector &value)
+    {
+        truck_pos = value;
+    }
+    const S_vector &GetTruckDir() const
+    {
+        return truck_dir;
+    }
+    void SetTruckDir(const S_vector &value)
+    {
+        truck_dir = value;
+    }
+    std::vector<tDynamicCollObject *> *GetDynColls() const
+    {
+        return dyn_colls;
+    }
+    void SetDynColls(std::vector<tDynamicCollObject *> *value)
+    {
+        dyn_colls = value;
+    }
 };
 
 // The flaps' insert(P, n, x), which cbEnumProp's push_back calls (the exhaust's, at 0x430470, is a folded copy

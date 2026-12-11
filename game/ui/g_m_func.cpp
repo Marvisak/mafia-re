@@ -511,7 +511,7 @@ const char *GM_MainMenu::OnBeforeCreate()
 int GM_MainMenu::OnCreate()
 {
     SetCameraTargetID(MENUCAM_START);
-    if (mafiaLoadSave.freeride_enabled <= FREERIDE_COUNTRYSIDE)
+    if (mafiaLoadSave.GetFreerideEnabled() <= FREERIDE_COUNTRYSIDE)
         SetDisabled(MAINMENU_ITEM_FREE_RIDE_EXTREME, false);
     mafiaLoadSave.FreerideStoreA(1, 0, 1.0f, 1.0f, 1.0f);
     ActivateByIDOrNext(MAINMENU_ITEM_INTRO);
@@ -524,7 +524,7 @@ int GM_MainMenu::OnCreate()
 int GM_MainMenu::OnChange(GM_Component *active, GM_Component *)
 {
     if (active)
-        SetCameraTargetID(active->id);
+        SetCameraTargetID(active->GetId());
     return 0;
 }
 
@@ -703,12 +703,12 @@ inline const char *GM_OptionsAudioVideo::OnBeforeCreate()
 int GM_OptionsAudioVideo::OnCreate()
 {
     flags &= ~MENUF_DRAW_PARENT;
-    SetFloat(OPTIONSA_SOUNDS, mafiaLoadSave.settings.sound_volume);
-    SetFloat(OPTIONSA_MUSIC, mafiaLoadSave.settings.music_volume);
-    SetFloat(OPTIONSA_CARS, mafiaLoadSave.settings.car_volume);
-    SetFloat(OPTIONSA_SPEECH, mafiaLoadSave.settings.speech_volume);
-    SetFloat(OPTIONSA_GAMMA, mafiaLoadSave.settings.gamma);
-    SetFloat(OPTIONSA_BLOOD, mafiaLoadSave.settings.blood_level);
+    SetFloat(OPTIONSA_SOUNDS, mafiaLoadSave.GetSettings().sound_volume);
+    SetFloat(OPTIONSA_MUSIC, mafiaLoadSave.GetSettings().music_volume);
+    SetFloat(OPTIONSA_CARS, mafiaLoadSave.GetSettings().car_volume);
+    SetFloat(OPTIONSA_SPEECH, mafiaLoadSave.GetSettings().speech_volume);
+    SetFloat(OPTIONSA_GAMMA, mafiaLoadSave.GetSettings().gamma);
+    SetFloat(OPTIONSA_BLOOD, mafiaLoadSave.GetSettings().blood_level);
     SetFloat(OPTIONSA_LEVEL_OF_DETAIL, (act_mission->GetOptions().GetLevelOfDetail() - LOD_MIN) / LOD_RANGE);
     SetFloat(OPTIONSA_DRAW_DISTANCE, (act_mission->GetOptions().GetDrawDistance() - DRAW_DISTANCE_MIN) / DRAW_DISTANCE_RANGE);
     SetRangeDword(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW, TEXT_QUALITY_HIGH);
@@ -734,33 +734,33 @@ int GM_OptionsAudioVideo::OnClick(uint id)
     switch (id)
     {
     case OPTIONSA_GAMMA:
-        mafiaLoadSave.settings.gamma = GetFloat(id);
+        mafiaLoadSave.GetSettings().gamma = GetFloat(id);
         mafiaLoadSave.Refresh(REFRESH_GAMMA);
         break;
     case OPTIONSA_SOUNDS:
-        mafiaLoadSave.settings.sound_volume = GetFloat(id);
+        mafiaLoadSave.GetSettings().sound_volume = GetFloat(id);
         mafiaLoadSave.Refresh(REFRESH_SOUND);
         break;
     case OPTIONSA_MUSIC:
-        mafiaLoadSave.settings.music_volume = GetFloat(id);
+        mafiaLoadSave.GetSettings().music_volume = GetFloat(id);
         mafiaLoadSave.Refresh(REFRESH_MUSIC);
         break;
     case OPTIONSA_CARS:
-        mafiaLoadSave.settings.car_volume = GetFloat(id);
+        mafiaLoadSave.GetSettings().car_volume = GetFloat(id);
         mafiaLoadSave.Refresh(REFRESH_CARS);
         break;
     case OPTIONSA_SPEECH:
-        mafiaLoadSave.settings.speech_volume = GetFloat(id);
+        mafiaLoadSave.GetSettings().speech_volume = GetFloat(id);
         mafiaLoadSave.Refresh(REFRESH_SPEECH);
         break;
     case OPTIONSA_RESET:
         mafiaLoadSave.DefaultSettings(DEFAULTS_AUDIO_VIDEO);
-        SetFloat(OPTIONSA_SOUNDS, mafiaLoadSave.settings.sound_volume);
-        SetFloat(OPTIONSA_MUSIC, mafiaLoadSave.settings.music_volume);
-        SetFloat(OPTIONSA_CARS, mafiaLoadSave.settings.car_volume);
-        SetFloat(OPTIONSA_SPEECH, mafiaLoadSave.settings.speech_volume);
-        SetFloat(OPTIONSA_GAMMA, mafiaLoadSave.settings.gamma);
-        SetFloat(OPTIONSA_BLOOD, mafiaLoadSave.settings.blood_level);
+        SetFloat(OPTIONSA_SOUNDS, mafiaLoadSave.GetSettings().sound_volume);
+        SetFloat(OPTIONSA_MUSIC, mafiaLoadSave.GetSettings().music_volume);
+        SetFloat(OPTIONSA_CARS, mafiaLoadSave.GetSettings().car_volume);
+        SetFloat(OPTIONSA_SPEECH, mafiaLoadSave.GetSettings().speech_volume);
+        SetFloat(OPTIONSA_GAMMA, mafiaLoadSave.GetSettings().gamma);
+        SetFloat(OPTIONSA_BLOOD, mafiaLoadSave.GetSettings().blood_level);
         act_mission->GetOptions().SetGameEffects(OPTION_HIGH);
         SetTextID(OPTIONSA_GAME_EFFECTS, TEXT_QUALITY_LOW + OPTION_HIGH);
         act_mission->GetOptions().SetGameSounds(OPTION_HIGH);
@@ -834,7 +834,7 @@ int GM_OptionsAudioVideo::OnClick(uint id)
         act_mission->UpdateSettings();
         break;
     case OPTIONSA_BLOOD:
-        mafiaLoadSave.settings.blood_level = GetFloat(id);
+        mafiaLoadSave.GetSettings().blood_level = GetFloat(id);
         break;
     case OPTIONSA_GAME_EFFECTS:
         act_mission->GetOptions().SetGameEffects(GetTextID(id) - TEXT_QUALITY_LOW);
@@ -876,26 +876,26 @@ inline const char *GM_OptionsControls::OnBeforeCreate()
 int GM_OptionsControls::OnCreate()
 {
     flags &= ~MENUF_DRAW_PARENT;
-    SetFloat(OPTIONSC_STEERING_LINEARITY, mafiaLoadSave.settings.steering_linearity);
-    SetFloat(OPTIONSC_AIMING_SENSITIVITY_X, mafiaLoadSave.settings.aiming_sensitivity_x);
-    SetFloat(OPTIONSC_AIMING_SENSITIVITY_Y, mafiaLoadSave.settings.aiming_sensitivity_y);
-    SetFloat(OPTIONSC_AIMING_SPEED_X, mafiaLoadSave.settings.aiming_speed_x);
+    SetFloat(OPTIONSC_STEERING_LINEARITY, mafiaLoadSave.GetSettings().steering_linearity);
+    SetFloat(OPTIONSC_AIMING_SENSITIVITY_X, mafiaLoadSave.GetSettings().aiming_sensitivity_x);
+    SetFloat(OPTIONSC_AIMING_SENSITIVITY_Y, mafiaLoadSave.GetSettings().aiming_sensitivity_y);
+    SetFloat(OPTIONSC_AIMING_SPEED_X, mafiaLoadSave.GetSettings().aiming_speed_x);
     SetRangeDword(OPTIONSC_CURSOR, TEXT_CURSOR + CURSOR_CROSSHAIR, TEXT_CURSOR + CURSOR_BOTH);
-    SetTextID(OPTIONSC_CURSOR, TEXT_CURSOR + mafiaLoadSave.settings.cursor);
-    SetFloat(OPTIONSC_FF_VOLUME, mafiaLoadSave.settings.ff_volume);
-    SetFloat(OPTIONSC_FF_SUSPENSION, mafiaLoadSave.settings.ff_suspension);
-    SetFloat(OPTIONSC_FF_COLLISIONS, mafiaLoadSave.settings.ff_collisions);
-    SetFloat(OPTIONSC_FF_REVS, mafiaLoadSave.settings.ff_revs);
-    SetFloat(OPTIONSC_FF_TIRE_GRIP, mafiaLoadSave.settings.ff_tire_grip);
-    SetFloat(OPTIONSC_FF_PLAYER_MOVEMENT, mafiaLoadSave.settings.ff_player_movement);
+    SetTextID(OPTIONSC_CURSOR, TEXT_CURSOR + mafiaLoadSave.GetSettings().cursor);
+    SetFloat(OPTIONSC_FF_VOLUME, mafiaLoadSave.GetSettings().ff_volume);
+    SetFloat(OPTIONSC_FF_SUSPENSION, mafiaLoadSave.GetSettings().ff_suspension);
+    SetFloat(OPTIONSC_FF_COLLISIONS, mafiaLoadSave.GetSettings().ff_collisions);
+    SetFloat(OPTIONSC_FF_REVS, mafiaLoadSave.GetSettings().ff_revs);
+    SetFloat(OPTIONSC_FF_TIRE_GRIP, mafiaLoadSave.GetSettings().ff_tire_grip);
+    SetFloat(OPTIONSC_FF_PLAYER_MOVEMENT, mafiaLoadSave.GetSettings().ff_player_movement);
     SetRangeDword(OPTIONSC_SIDE_ROLL, TEXT_NO, TEXT_YES);
-    SetBool(OPTIONSC_SIDE_ROLL, mafiaLoadSave.settings.side_roll);
+    SetBool(OPTIONSC_SIDE_ROLL, mafiaLoadSave.GetSettings().side_roll);
     SetRangeDword(OPTIONSC_MOUSE_INVERTED, TEXT_NORMAL, TEXT_INVERTED);
-    SetBool(OPTIONSC_MOUSE_INVERTED, mafiaLoadSave.settings.mouse_inverted);
+    SetBool(OPTIONSC_MOUSE_INVERTED, mafiaLoadSave.GetSettings().mouse_inverted);
     SetRangeDword(OPTIONSC_SPEEDOMETER, TEXT_KILOMETERS_PER_HOUR, TEXT_MILES_PER_HOUR);
-    SetBool(OPTIONSC_SPEEDOMETER, mafiaLoadSave.settings.speedometer_mph);
+    SetBool(OPTIONSC_SPEEDOMETER, mafiaLoadSave.GetSettings().speedometer_mph);
     SetRangeDword(OPTIONSC_SUBTITLES, TEXT_DISABLED, TEXT_ENABLED);
-    SetBool(OPTIONSC_SUBTITLES, mafiaLoadSave.settings.subtitles);
+    SetBool(OPTIONSC_SUBTITLES, mafiaLoadSave.GetSettings().subtitles);
     ActivateByID(OPTIONSC_BACK);
     return 0;
 }
@@ -960,47 +960,47 @@ int GM_OptionsControls::OnClick(uint id)
         MenuClose(-1);
         break;
     case OPTIONSC_STEERING_LINEARITY:
-        mafiaLoadSave.settings.steering_linearity = GetFloat(id);
+        mafiaLoadSave.GetSettings().steering_linearity = GetFloat(id);
         break;
     case OPTIONSC_AIMING_SENSITIVITY_X:
-        mafiaLoadSave.settings.aiming_sensitivity_x = GetFloat(id);
+        mafiaLoadSave.GetSettings().aiming_sensitivity_x = GetFloat(id);
         break;
     case OPTIONSC_AIMING_SENSITIVITY_Y:
-        mafiaLoadSave.settings.aiming_sensitivity_y = GetFloat(id);
+        mafiaLoadSave.GetSettings().aiming_sensitivity_y = GetFloat(id);
         break;
     case OPTIONSC_AIMING_SPEED_X:
-        mafiaLoadSave.settings.aiming_speed_x = GetFloat(id);
+        mafiaLoadSave.GetSettings().aiming_speed_x = GetFloat(id);
         break;
     case OPTIONSC_CURSOR:
-        mafiaLoadSave.settings.cursor = GetTextID(id) - TEXT_CURSOR;
+        mafiaLoadSave.GetSettings().cursor = GetTextID(id) - TEXT_CURSOR;
         break;
     case OPTIONSC_FF_VOLUME:
     case OPTIONSC_FF_SUSPENSION:
     case OPTIONSC_FF_COLLISIONS:
     case OPTIONSC_FF_REVS:
     case OPTIONSC_FF_TIRE_GRIP:
-        mafiaLoadSave.settings.ff_volume = GetFloat(OPTIONSC_FF_VOLUME);
-        mafiaLoadSave.settings.ff_suspension = GetFloat(OPTIONSC_FF_SUSPENSION);
-        mafiaLoadSave.settings.ff_collisions = GetFloat(OPTIONSC_FF_COLLISIONS);
-        mafiaLoadSave.settings.ff_revs = GetFloat(OPTIONSC_FF_REVS);
-        mafiaLoadSave.settings.ff_tire_grip = GetFloat(OPTIONSC_FF_TIRE_GRIP);
+        mafiaLoadSave.GetSettings().ff_volume = GetFloat(OPTIONSC_FF_VOLUME);
+        mafiaLoadSave.GetSettings().ff_suspension = GetFloat(OPTIONSC_FF_SUSPENSION);
+        mafiaLoadSave.GetSettings().ff_collisions = GetFloat(OPTIONSC_FF_COLLISIONS);
+        mafiaLoadSave.GetSettings().ff_revs = GetFloat(OPTIONSC_FF_REVS);
+        mafiaLoadSave.GetSettings().ff_tire_grip = GetFloat(OPTIONSC_FF_TIRE_GRIP);
         mafiaLoadSave.Refresh(REFRESH_FORCE_FEEDBACK);
         break;
     case OPTIONSC_FF_PLAYER_MOVEMENT:
-        mafiaLoadSave.settings.ff_player_movement = GetFloat(id);
+        mafiaLoadSave.GetSettings().ff_player_movement = GetFloat(id);
         mafiaLoadSave.Refresh(REFRESH_FF_PLAYER);
         break;
     case OPTIONSC_SIDE_ROLL:
-        mafiaLoadSave.settings.side_roll = GetBool(id);
+        mafiaLoadSave.GetSettings().side_roll = GetBool(id);
         break;
     case OPTIONSC_MOUSE_INVERTED:
-        mafiaLoadSave.settings.mouse_inverted = GetBool(id);
+        mafiaLoadSave.GetSettings().mouse_inverted = GetBool(id);
         break;
     case OPTIONSC_SPEEDOMETER:
-        mafiaLoadSave.settings.speedometer_mph = GetBool(id);
+        mafiaLoadSave.GetSettings().speedometer_mph = GetBool(id);
         break;
     case OPTIONSC_SUBTITLES:
-        mafiaLoadSave.settings.subtitles = GetBool(id);
+        mafiaLoadSave.GetSettings().subtitles = GetBool(id);
         break;
     }
     return 0;
@@ -1013,7 +1013,7 @@ int GM_OptionsControls::OnClick(uint id)
 int GM_FreeRide::OnCreate()
 {
     flags &= ~MENUF_DRAW_PARENT;
-    switch (mafiaLoadSave.freeride_enabled)
+    switch (mafiaLoadSave.GetFreerideEnabled())
     {
     case FREERIDE_SMALL_CITY:
         SetDisabled(FREERIDE_ROOF, false);
@@ -1031,7 +1031,7 @@ int GM_FreeRide::OnCreate()
     SetFloat(FREERIDE_PEDESTRIANS, 1.0f);
     SetFloat(FREERIDE_POLICE, 1.0f);
     car = FREERIDE_DEFAULT_CAR;
-    if ((car & CAR_INDEX_MASK) > 0 && (car & CAR_INDEX_MASK) < mafiaCarDatabase.num_cars)
+    if ((car & CAR_INDEX_MASK) > 0 && (car & CAR_INDEX_MASK) < mafiaCarDatabase.NumCars())
         SetText(FREERIDE_CAR, (uchar *)mafiaCarDatabase.GetCarName(car));
     else
         SetTextID(FREERIDE_CAR, TEXT_NOT_SELECTED);
@@ -1084,7 +1084,7 @@ int GM_FreeRide::OnCloseChild(GM_Menu *child, uint id, uint code)
     }
     else if (id == FREERIDE_CAR && code != -1)
     {
-        if ((car & CAR_INDEX_MASK) > 0 && (car & CAR_INDEX_MASK) < mafiaCarDatabase.num_cars)
+        if ((car & CAR_INDEX_MASK) > 0 && (car & CAR_INDEX_MASK) < mafiaCarDatabase.NumCars())
             SetText(FREERIDE_CAR, (uchar *)mafiaCarDatabase.GetCarName(car));
         else
             SetTextID(FREERIDE_CAR, TEXT_NOT_SELECTED);
@@ -1155,7 +1155,7 @@ inline const char *GM_FreeRideStart::OnBeforeCreate()
 int GM_FreeRideTrack::OnCreate()
 {
     SetString(FREERIDETRACK_PICTURE, (uchar *)"freeride0.bmp");
-    switch (mafiaLoadSave.freeride_enabled)
+    switch (mafiaLoadSave.GetFreerideEnabled())
     {
     case FREERIDE_SMALL_CITY:
         SetDisabled(FREERIDETRACK_CITY_NIGHT, false);
@@ -1171,9 +1171,9 @@ int GM_FreeRideTrack::OnCreate()
 // FUNCTION: GAME 0x5e1e30
 int GM_FreeRideTrack::OnChange(GM_Component *active, GM_Component *)
 {
-    if (active && active->id > FREERIDETRACK_BACK)
+    if (active && active->GetId() > FREERIDETRACK_BACK)
     {
-        switch (active->id)
+        switch (active->GetId())
         {
         case FREERIDETRACK_CITY_SMALL:
             SetString(FREERIDETRACK_PICTURE, (uchar *)"freeride0.bmp");
@@ -1292,8 +1292,8 @@ int GM_SimpleMessage::OnCreate()
     GM_Component *message = FindComponentByID(SIMPLEMESSAGE_TEXT);
     if (message)
     {
-        float grow = mafiaIndicators.TextSize((char *)message->text, message->sy, message->flags & COMPF_FONT, NULL) -
-            message->sx;
+        float grow = mafiaIndicators.TextSize((char *)message->text, message->GetSy(), message->flags & COMPF_FONT,
+            NULL) - message->GetSx();
         if (grow > 0.0f)
         {
             GM_Component *component = FindComponentByID(SIMPLEMESSAGE_WINDOW);
@@ -1355,8 +1355,8 @@ int GM_MessageBox::OnCreate()
     GM_Component *message = FindComponentByID(MESSAGEBOX_TEXT);
     if (message)
     {
-        float grow = mafiaIndicators.TextSize((char *)message->text, message->sy, message->flags & COMPF_FONT, NULL) -
-            message->sx;
+        float grow = mafiaIndicators.TextSize((char *)message->text, message->GetSy(), message->flags & COMPF_FONT,
+            NULL) - message->GetSx();
         if (grow > 0.0f)
         {
             GM_Component *component = FindComponentByID(MESSAGEBOX_WINDOW);
@@ -1474,7 +1474,7 @@ int GM_LoadGame::OnCreate()
         GM_Component *last = FindComponentByID(id);
         GM_Component *list = FindComponentByID(LOADGAME_LIST);
         if (last && list)
-            list->SetRangeFloat(0.0f, last->rel_y + last->sy - list->sy + 4.0f);
+            list->SetRangeFloat(0.0f, last->GetRelY() + last->GetSy() - list->GetSy() + 4.0f);
     }
     else
         SetHidden(LOADGAME_ITEM, false);
@@ -1490,9 +1490,10 @@ int GM_LoadGame::OnCreate()
 // FUNCTION: GAME 0x5e2570
 int GM_LoadGame::OnTick(uint time)
 {
-    if (head_delay && !--head_delay && active && active->id >= LOADGAME_ITEM && active->id < LOADGAME_ITEM_HEAD_END)
+    if (head_delay && !--head_delay && active && active->GetId() >= LOADGAME_ITEM &&
+        active->GetId() < LOADGAME_ITEM_HEAD_END)
     {
-        mafiaLoadSave.SaveGameLoadHeader(count - (active->id - LOADGAME_ITEM) - 1, &head, &info);
+        mafiaLoadSave.SaveGameLoadHeader(count - (active->GetId() - LOADGAME_ITEM) - 1, &head, &info);
         char picture[0x100];
         // STRING: GAME 0x6382f8
         sprintf(picture, "shot%03d.bmp", mafiaLoadSave.GetScreenShotIdx(info.number));
@@ -1516,17 +1517,17 @@ int GM_LoadGame::OnKey(uchar key, uint)
         MenuClose(-1);
         break;
     case DIK_NEXT:
-        if (active && active->id >= LOADGAME_ITEM && active->id < LOADGAME_ITEM_END)
+        if (active && active->GetId() >= LOADGAME_ITEM && active->GetId() < LOADGAME_ITEM_END)
         {
-            ActivateByIDOrPrev(active->id + LOADGAME_PAGE);
+            ActivateByIDOrPrev(active->GetId() + LOADGAME_PAGE);
             mouseInUse = false;
         }
         break;
     case DIK_PRIOR:
-        if (active && active->id >= LOADGAME_ITEM && active->id < LOADGAME_ITEM_END)
+        if (active && active->GetId() >= LOADGAME_ITEM && active->GetId() < LOADGAME_ITEM_END)
         {
-            if (active->id > LOADGAME_ITEM + LOADGAME_PAGE)
-                ActivateByID(active->id - LOADGAME_PAGE);
+            if (active->GetId() > LOADGAME_ITEM + LOADGAME_PAGE)
+                ActivateByID(active->GetId() - LOADGAME_PAGE);
             else
                 ActivateByID(LOADGAME_ITEM);
             mouseInUse = false;
@@ -1565,7 +1566,7 @@ int GM_LoadGame::OnMouse(int x, int y, int z, uint, uint)
 // FUNCTION: GAME 0x5e2810
 int GM_LoadGame::OnChange(GM_Component *active, GM_Component *)
 {
-    if (active && active->id >= LOADGAME_ITEM && active->id < LOADGAME_ITEM_HEAD_END)
+    if (active && active->GetId() >= LOADGAME_ITEM && active->GetId() < LOADGAME_ITEM_HEAD_END)
         head_delay = 4;
     return 0;
 }
@@ -1691,7 +1692,7 @@ GM_Inventory::GM_Inventory(G_Inventory *inventory, std::vector<S_GameItem> *drop
 // FUNCTION: GAME 0x5e2ac0
 const char *GM_Inventory::OnBeforeCreate()
 {
-    return inventory->in_car ?
+    return inventory->GetInCar() ?
         // STRING: GAME 0x638320
         "inventorycar" :
         // STRING: GAME 0x638314
@@ -1705,25 +1706,25 @@ const char *GM_Inventory::OnBeforeCreate()
 int GM_Inventory::OnCreate()
 {
     flags |= MENUF_INVENTORY_CLOSES;
-    SetItem(INVENTORYMENU_HAND, 1, &inventory->right_hand);
+    SetItem(INVENTORYMENU_HAND, 1, &inventory->GetRightHand());
     for (int i = 0; i < INVENTORY_POCKETS; i++)
-        SetItem(INVENTORYMENU_POCKET + i, i + 3, &inventory->pockets[i]);
-    SetItem(INVENTORYMENU_COAT, 8, &inventory->big_weapon);
-    SetItem(INVENTORYMENU_CAR, 9, &inventory->car_item);
-    if (inventory->num_items)
+        SetItem(INVENTORYMENU_POCKET + i, i + 3, &inventory->GetPocket(i));
+    SetItem(INVENTORYMENU_COAT, 8, &inventory->GetBigWeapon());
+    SetItem(INVENTORYMENU_CAR, 9, &inventory->GetCarItem());
+    if (inventory->NumItems())
     {
         uint id = INVENTORYMENU_ITEM;
-        SetText(id, (uchar *)textDatabase.GetText(inventory->items[0].id + TEXT_ITEM_NAMES));
-        if (GetItemFlags(&inventory->items[0], ITEMF_NOT_IN_HAND))
+        SetText(id, (uchar *)textDatabase.GetText(inventory->GetItem(0).id + TEXT_ITEM_NAMES));
+        if (GetItemFlags(&inventory->GetItem(0), ITEMF_NOT_IN_HAND))
             SetDisabled(id, false);
         else
             SetDisabled(id, true);
-        for (uint j = 1; j < inventory->num_items; j++)
+        for (uint j = 1; j < inventory->NumItems(); j++)
         {
             PridejComponentPod(id, id + 1, INVENTORYMENU_WINDOW, INVENTORYMENU_HELP, 0, 0);
             id++;
-            SetText(id, (uchar *)textDatabase.GetText(inventory->items[j].id + TEXT_ITEM_NAMES));
-            if (GetItemFlags(&inventory->items[j], ITEMF_NOT_IN_HAND))
+            SetText(id, (uchar *)textDatabase.GetText(inventory->GetItem(j).id + TEXT_ITEM_NAMES));
+            if (GetItemFlags(&inventory->GetItem(j), ITEMF_NOT_IN_HAND))
                 SetDisabled(id, false);
             else
                 SetDisabled(id, true);
@@ -1763,33 +1764,33 @@ int GM_Inventory::OnKey(uchar key, uint)
     {
     case DIK_A:
     case DIK_S:
-        if (active && active->id >= INVENTORYMENU_HAND && active->id < INVENTORYMENU_ITEMS_END)
-            OnClick(active->id);
+        if (active && active->GetId() >= INVENTORYMENU_HAND && active->GetId() < INVENTORYMENU_ITEMS_END)
+            OnClick(active->GetId());
         break;
     case DIK_BACK:
     case DIK_X:
         if (active)
         {
-            if (active->id >= INVENTORYMENU_HAND && active->id < INVENTORYMENU_PLACES_END)
+            if (active->GetId() >= INVENTORYMENU_HAND && active->GetId() < INVENTORYMENU_PLACES_END)
             {
-                switch (active->id - INVENTORYMENU_HAND)
+                switch (active->GetId() - INVENTORYMENU_HAND)
                 {
                 case 0:
-                    inventory->Remove(&inventory->right_hand, dropped);
+                    inventory->Remove(&inventory->GetRightHand(), dropped);
                     MenuCloseAll(-1, -1);
                     break;
                 case INVENTORYMENU_COAT - INVENTORYMENU_HAND:
-                    inventory->Remove(&inventory->big_weapon, dropped);
+                    inventory->Remove(&inventory->GetBigWeapon(), dropped);
                     MenuCloseAll(-1, -1);
                     break;
                 default:
-                    inventory->Remove(&inventory->pockets[active->id - INVENTORYMENU_POCKET], dropped);
+                    inventory->Remove(&inventory->GetPocket(active->GetId() - INVENTORYMENU_POCKET), dropped);
                     MenuCloseAll(-1, -1);
                 }
             }
-            if (active->id >= INVENTORYMENU_ITEM && active->id < INVENTORYMENU_ITEMS_END)
+            if (active->GetId() >= INVENTORYMENU_ITEM && active->GetId() < INVENTORYMENU_ITEMS_END)
             {
-                inventory->Remove(&inventory->items[active->id - INVENTORYMENU_ITEM], dropped);
+                inventory->Remove(&inventory->GetItem(active->GetId() - INVENTORYMENU_ITEM), dropped);
                 MenuCloseAll(-1, -1);
             }
         }
@@ -1857,7 +1858,7 @@ int GM_ItemPickUp::OnCreate()
             for (S_GameItem **it = list.begin(); it < list.end(); it++)
                 menu_items.push_back(*it);
         }
-    if (menu_items.size() == 1 && !(bool)(act_mission->GetGame()->cheats & GAMEF_NO_AUTO_PICKUP))
+    if (menu_items.size() == 1 && !(bool)(act_mission->GetGame()->GetCheats() & GAMEF_NO_AUTO_PICKUP))
     {
         if (menu_items[0]->id == PICKUP_TEXT)
             MenuCloseAll(-1, PICKUP_ITEM_FIRST);
@@ -2148,19 +2149,19 @@ void GM_GunShop::RefreshInventory()
 {
     if (inventory)
     {
-        SetItem(GUNSHOP_HAND, 1, &inventory->right_hand);
+        SetItem(GUNSHOP_HAND, 1, &inventory->GetRightHand());
         int i;
         for (i = 0; i < INVENTORY_POCKETS; i++)
-            SetItem(GUNSHOP_POCKET + i, i + 2, &inventory->pockets[i]);
-        SetItem(GUNSHOP_COAT, 8, &inventory->big_weapon);
+            SetItem(GUNSHOP_POCKET + i, i + 2, &inventory->GetPocket(i));
+        SetItem(GUNSHOP_COAT, 8, &inventory->GetBigWeapon());
         for (i = 0; i < INVENTORY_ITEMS; i++)
         {
             SetTextID(GUNSHOP_ITEM + i, TEXT_EMPTY);
             SetDisabled(GUNSHOP_ITEM + i, false);
         }
-        for (uint j = 0; j < inventory->num_items; j++)
+        for (uint j = 0; j < inventory->NumItems(); j++)
         {
-            SetTextID(GUNSHOP_ITEM + j, inventory->items[j].id + TEXT_ITEM_NAMES);
+            SetTextID(GUNSHOP_ITEM + j, inventory->GetItem(j).id + TEXT_ITEM_NAMES);
             SetDisabled(GUNSHOP_ITEM + j, true);
         }
     }
@@ -2305,7 +2306,7 @@ int GM_GarageEndOfMission::OnCreate()
             continue;
         GM_Component *component = FindComponentByID(GARAGEENDOFMISSION_ITEM + shown);
         if (component)
-            component->id = GARAGEENDOFMISSION_CAR + j;
+            component->SetId(GARAGEENDOFMISSION_CAR + j);
         uint car = (*items)[j].car;
         if (!car && (*items)[j].actor)
             car = mafiaCarDatabase.GetIdxByModel((*items)[j].actor->GetModelName());
@@ -2497,10 +2498,10 @@ int GM_GarageSummary::OnCreate()
     float sy = 0.0f;
     GM_Component *component = FindComponentByID(GARAGESUMMARY_WINDOW);
     if (component)
-        sy = component->sy;
+        sy = component->GetSy();
     component = FindComponentByID(GARAGESUMMARY_UNKNOWN_2);
     if (component)
-        component->sy = sy;
+        component->SetSy(sy);
     mafiaCarDatabase.UnloadDetails();
     return 0;
 }

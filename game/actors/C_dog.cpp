@@ -295,7 +295,7 @@ void C_dog::LoseHead(const S_vector &hit_dir)
 bool C_dog::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act, uint u,
     I3D_frame *frm)
 {
-    if (anim_machine.ext_on)
+    if (anim_machine.IsExtOn())
         anim_machine.DelExtendedAnim(4.0f);
     energy -= f;
     looks_for_enemy = true;
@@ -321,7 +321,7 @@ bool C_dog::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
             S_vector blood_dir = n * 3.0f;
             blood_drops++;
             if (blood_drops < 10)
-                act_mission->GetGame()->blood_manager.AddBlood(blood_pos, blood_dir, .7f, 0, false);
+                act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, .7f, 0, false);
         }
     }
     else if (type == HIT_EXPLOSION)
@@ -333,7 +333,7 @@ bool C_dog::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         S_vector blood_dir(0.0f, -1.0f, .01f);
         blood_drops++;
         if (blood_drops < 10)
-            act_mission->GetGame()->blood_manager.AddBlood(blood_pos, blood_dir, 1.5f, 0, false);
+            act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, 1.5f, 0, false);
     }
     SetAnim(0.0f);
     if (sounds[3] && !sounds[3]->IsPlaying(false))
@@ -573,23 +573,23 @@ int C_dog::SolvePath(uint time)
 {
     if (!path)
         return 2;
-    switch (path->state)
+    switch (path->GetState())
     {
     case AIPATH_NORMAL:
-        if (path->special)
+        if (path->GetSpecial())
         {
-            if (!path->special->actor)
-                path->special->actor = act_mission->FindActorByName(path->special->name);
-            if (((C_door *)path->special->actor)->GetState() != C_door::STATE_OPEN && path->node_index > 0)
+            if (!path->GetSpecial()->actor)
+                path->GetSpecial()->actor = act_mission->FindActorByName(path->GetSpecial()->name);
+            if (((C_door *)path->GetSpecial()->actor)->GetState() != C_door::STATE_OPEN && path->GetNodeIndex() > 0)
             {
-                int from = path->nodes[path->node_index - 1].web_node;
-                int to = path->nodes[path->node_index].web_node;
+                int from = path->GetNodes()[path->GetNodeIndex() - 1].web_node;
+                int to = path->GetNodes()[path->GetNodeIndex()].web_node;
                 if (from != -1)
                 {
                     C_web_node *web_node = &act_mission->GetWebPath()->nodes[from];
-                    for (int i = 0; i < web_node->num_conns; i++)
+                    for (int i = 0; i < web_node->NumConns(); i++)
                     {
-                        if (web_node->GetConn(i)->node == to)
+                        if (web_node->GetConn(i)->GetNode() == to)
                         {
                             blocked_con con;
                             con.node = from;
@@ -603,13 +603,13 @@ int C_dog::SolvePath(uint time)
                 }
             }
         }
-        if (path->isLastNormalWaypoint() || !((pos - path->target).Square() < path->GetReachSq()))
+        if (path->isLastNormalWaypoint() || !((pos - path->GetTarget()).Square() < path->GetReachSq()))
         {
-            if (!AI_walk_run(time, path->target))
+            if (!AI_walk_run(time, path->GetTarget()))
                 return 0;
         }
         path->GetNextNormalWaypoint(pos, true);
-        switch (path->state)
+        switch (path->GetState())
         {
         case AIPATH_END:
             return 1;
@@ -623,15 +623,15 @@ int C_dog::SolvePath(uint time)
             return 0;
         }
         case AIPATH_BLOCKED:
-            blocked_cons.push_back(path->blocked);
+            blocked_cons.push_back(path->GetBlocked());
             return UnblockPath() ? 1 : 2;
         }
         return 0;
     case AIPATH_SPECIAL:
-        if (!AI_walk_run(time, path->target))
+        if (!AI_walk_run(time, path->GetTarget()))
             return 0;
         path->GetNextSpecWaypoint(pos);
-        if (path->state != AIPATH_END)
+        if (path->GetState() != AIPATH_END)
             return 0;
         switch (path->UpdateSpec(move_dir * .5f + pos, true, this))
         {
@@ -642,7 +642,7 @@ int C_dog::SolvePath(uint time)
             path->GetNextSpecWaypoint(pos);
             return 2;
         case AIPATH_BLOCKED:
-            blocked_cons.push_back(path->blocked);
+            blocked_cons.push_back(path->GetBlocked());
             return UnblockPath() ? 1 : 2;
         }
         return 0;
@@ -805,7 +805,7 @@ void C_dog::ChooseAction(E_state new_state, uchar random)
         {
             S_vector blood_pos = frame->GetWorldPos() + S_vector(0.0f, .5f, 0.0f);
             S_vector blood_dir(0.0f, -1.0f, .01f);
-            act_mission->GetGame()->blood_manager.AddBlood(blood_pos, blood_dir, .45f, 7, true);
+            act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, .45f, 7, true);
         }
         break;
     case DOG_STATE_CHASE:
@@ -897,7 +897,7 @@ void C_dog::Update(uint time)
         S_vector d(0.0f, -1.0f, .01f);
         blood_drops++;
         if (blood_drops < 10)
-            act_mission->GetGame()->blood_manager.AddBlood(p, d, 1.0f, 0, false);
+            act_mission->GetGame()->GetBloodManager().AddBlood(p, d, 1.0f, 0, false);
     }
 }
 
@@ -999,15 +999,16 @@ void C_dog::ChooseNextCheckPoint(bool second)
     ushort next = WEB_NONE;
     float best_angle;
     float next_angle;
-    for (int i = 0; i < node->num_conns; i++)
+    for (int i = 0; i < node->NumConns(); i++)
     {
         C_web_connection *conn = node->GetConn(i);
-        C_web_node *to = &act_mission->GetWebPath()->nodes[conn->node];
-        if (!(conn->flags & WEBF_ONEWAY) && to != last_node && (to->flags & WEBF_WALK_AREA) && !IsBlocked(conn->node))
+        C_web_node *to = &act_mission->GetWebPath()->nodes[conn->GetNode()];
+        if (!(conn->GetFlags() & WEBF_ONEWAY) && to != last_node && (to->GetFlags() & WEBF_WALK_AREA) &&
+            !IsBlocked(conn->node))
         {
             if (best == WEB_NONE)
             {
-                best = conn->node;
+                best = conn->GetNode();
                 best_angle = dir.AngleTo(to->GetPos() - pos);
             }
             else
@@ -1016,13 +1017,13 @@ void C_dog::ChooseNextCheckPoint(bool second)
                 if (angle < best_angle)
                 {
                     next = best;
-                    best = conn->node;
+                    best = conn->GetNode();
                     next_angle = best_angle;
                     best_angle = angle;
                 }
                 else if (next == WEB_NONE || angle < next_angle)
                 {
-                    next = conn->node;
+                    next = conn->GetNode();
                     next_angle = angle;
                 }
             }
@@ -1063,7 +1064,7 @@ bool C_dog::IsBlocked(uint to)
 {
     if (!node)
         return false;
-    uint from = node - act_mission->GetWebPath()->nodes;
+    uint from = node - act_mission->GetWebPath()->GetNodes();
     for (uint i = 0; i < blocked_cons.size(); i++)
     {
         blocked_con &bc = blocked_cons[i];
@@ -1085,13 +1086,13 @@ void C_dog::ground(uint time)
         return;
     if (!ground_timer.Tick(time))
         return;
-    gifCollision.step_actor = this;
+    gifCollision.SetStepActor(this);
     gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
     S_vector hit;
     int coll = gifCollision.TestLineV(pos + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.5f, 0.0f), &hit,
         &ground_normal, COLF_ALL & ~(DYNCOLLF_TRACK | DYNCOLLF_LOWER), 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
-    gifCollision.step_actor = NULL;
+    gifCollision.SetStepActor(NULL);
     if (coll)
         pos = hit;
     ground_timer.Reset(200);
@@ -1108,7 +1109,7 @@ uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message
         C_dog *dog = (C_dog *)*p;
         if (dog->GetType() == ACTOR_DOG)
         {
-            S_vector d = act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - dog->frame->GetWorldPos();
+            S_vector d = act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - dog->GetFrame()->GetWorldPos();
             if (d.x * d.x + d.y * d.y + d.z * d.z < 350.0f)
             {
                 switch (param1)
@@ -1119,12 +1120,12 @@ uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message
                 case DOG_NOTE_STEP_5:
                 {
                     I3D_sound *sound;
-                    if ((dog->act_flags == 0 || dog->act_flags == ACTF_CUTSCENE_PLAYED) &&
+                    if ((dog->GetActFlags() == 0 || dog->GetActFlags() == ACTF_CUTSCENE_PLAYED) &&
                         act_mission->GetOptions().game_effects > OPTION_LOW)
                         sound = dog->GetSound(0);
                     else
                         sound = NULL;
-                    if (act_mission->GetOptions().game_effects > OPTION_MEDIUM && dog->bloody_paws)
+                    if (act_mission->GetOptions().game_effects > OPTION_MEDIUM && dog->IsBloodyPaws())
                         dog->BloodStep(param1);
                     if (sound && !sound->IsPlaying(false))
                         sound->SetOn(true, true);
@@ -1274,7 +1275,7 @@ void C_dog::StopSound(uint i)
 // FUNCTION: GAME 0x438410
 void C_dog::ReturnFromAttackAI()
 {
-    if (anim_machine.ext_on)
+    if (anim_machine.IsExtOn())
         anim_machine.DelExtendedAnim(4.0f);
     enemy = NULL;
     int near_node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEB_NODES_ANY);
@@ -1289,7 +1290,7 @@ bool C_dog::TestEnemy()
 {
     enemy_timer.Reset(2000);
     C_human *player = act_mission->GetGame()->GetPlayer();
-    if (player && !player->car && !player->dead)
+    if (player && !player->GetCar() && !player->GetDead())
     {
         S_vector from = pos + dir * .5f + S_vector(0.0f, 1.0f, 0.0f) * .55f;
         S_vector to = player->GetPos();
@@ -1299,7 +1300,7 @@ bool C_dog::TestEnemy()
             enemy = player;
             if (UpdatePath(player->GetPos()))
             {
-                if (anim_machine.ext_on)
+                if (anim_machine.IsExtOn())
                     anim_machine.DelExtendedAnim(4.0f);
                 ChooseAction(DOG_STATE_CHASE, 0);
                 return true;
@@ -1342,9 +1343,9 @@ bool C_dog::UnblockPath()
     path->Destroy();
     delete path;
     path = NULL;
-    AIManager.wayfind.SetBlockedCons(&blocked_cons);
-    AIManager.wayfind.FindWaySHORTEST(pos, goal, WEBF_PEDESTRIAN | WEBF_WALK_AREA, true);
-    path = AIManager.wayfind.GetOptimalPath();
+    AIManager.GetWayfind().SetBlockedCons(&blocked_cons);
+    AIManager.GetWayfind().FindWaySHORTEST(pos, goal, WEBF_PEDESTRIAN | WEBF_WALK_AREA, true);
+    path = AIManager.GetWayfind().GetOptimalPath();
     if (path)
     {
         path->GetNextNormalWaypoint(pos, true);
@@ -1353,7 +1354,7 @@ bool C_dog::UnblockPath()
             path->GetNextSpecWaypoint(pos);
         else if (result == AIPATH_BLOCKED)
             return false;
-        int web_node = path->nodes[path->node_index].web_node;
+        int web_node = path->GetNodes()[path->GetNodeIndex()].web_node;
         if (web_node != -1)
         {
             last_node = node;
@@ -1369,15 +1370,15 @@ bool C_dog::UnblockPath()
 bool C_dog::UpdatePath(const S_vector &new_goal)
 {
     goal = new_goal;
-    AIManager.wayfind.SetBlockedCons(&blocked_cons);
-    AIManager.wayfind.FindWaySHORTEST(pos, goal, WEBF_PEDESTRIAN | WEBF_WALK_AREA, true);
+    AIManager.GetWayfind().SetBlockedCons(&blocked_cons);
+    AIManager.GetWayfind().FindWaySHORTEST(pos, goal, WEBF_PEDESTRIAN | WEBF_WALK_AREA, true);
     if (path)
     {
         path->Destroy();
         delete path;
         path = NULL;
     }
-    path = AIManager.wayfind.GetOptimalPath();
+    path = AIManager.GetWayfind().GetOptimalPath();
     if (path)
     {
         path->GetNextNormalWaypoint(pos, true);
@@ -1428,11 +1429,11 @@ bool C_dog::SaveGameSave(void **buf)
     s->blood_time = blood_timer.time;
     s->blood_drops = blood_drops;
     if (node)
-        s->node = node - act_mission->GetWebPath()->nodes;
+        s->node = node - act_mission->GetWebPath()->GetNodes();
     else
         s->node = -1;
     if (last_node)
-        s->last_node = last_node - act_mission->GetWebPath()->nodes;
+        s->last_node = last_node - act_mission->GetWebPath()->GetNodes();
     else
         s->last_node = -1;
     s->looks_for_enemy = looks_for_enemy;
@@ -1458,11 +1459,11 @@ bool C_dog::SaveGameLoad(void **buf)
     anim_use_track = s->anim_use_track;
     ext_anim_started = s->ext_anim_started;
     anim = 0;
-    if (s->node < act_mission->GetWebPath()->num_nodes)
+    if (s->node < act_mission->GetWebPath()->NumNodes())
         node = &act_mission->GetWebPath()->nodes[s->node];
     else
         node = NULL;
-    if (s->last_node < act_mission->web_path->num_nodes)
+    if (s->last_node < act_mission->GetWebPath()->NumNodes())
         last_node = &act_mission->web_path->nodes[s->last_node];
     else
         last_node = NULL;
@@ -1501,7 +1502,7 @@ bool C_dog::SaveGameLoad(void **buf)
     else
         SetAnim(s->anim_time);
     if (state == DOG_STATE_CHASE || state == DOG_STATE_BITE)
-        enemy = act_mission->game->GetPlayer();
+        enemy = act_mission->GetGame()->GetPlayer();
     UpdatePath(goal);
     Update(2);
     return true;
@@ -1512,7 +1513,7 @@ bool C_dog::SaveGameLoad(void **buf)
 bool C_dog::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
     I3D_frame *frm)
 {
-    if (act->type != ACTOR_CAR && act->type != ACTOR_RAILWAY)
+    if (act->GetType() != ACTOR_CAR && act->GetType() != ACTOR_RAILWAY)
         return false;
     energy -= 100.0f;
     if (energy > 0.0f)

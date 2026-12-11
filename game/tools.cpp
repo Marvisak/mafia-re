@@ -248,7 +248,7 @@ bool C_fire::Tick(uint time)
         if ((active[i]->GetFrame()->GetWorldPos() - p).Square() < range_sq)
             active[i]->Hit(HIT_FIRE, p, p, p, dmg, NULL, 0, NULL);
     }
-    std::vector<C_actor *> &inactive = act_mission->GetGame()->inactive_actors;
+    std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
     for (int j = inactive.size(); j--;)
     {
         if (act == inactive[j])
@@ -444,7 +444,8 @@ int C_using_object::SaveGameGetSize()
     for (int j = C_actor::global_actors.size(); j--;)
     {
         C_drop_in_weapon *weapon = (C_drop_in_weapon *)C_actor::global_actors[j];
-        if (weapon->GetType() == ACTOR_DROP_IN_WEAPON && weapon->GetFrame() && weapon->item.id > GAMEITEM_SPECIAL_ACTION)
+        if (weapon->GetType() == ACTOR_DROP_IN_WEAPON && weapon->GetFrame() &&
+            weapon->GetItem().id > GAMEITEM_SPECIAL_ACTION)
             size += sizeof(S_using_object_savegame);
     }
     return size;
@@ -477,12 +478,12 @@ bool C_using_object::SaveGameSave(void **buf)
         if (C_actor::global_actors[j]->GetType() == ACTOR_DROP_IN_WEAPON)
         {
             C_drop_in_weapon *weapon = (C_drop_in_weapon *)C_actor::global_actors[j];
-            if (!weapon->GetFrame() || weapon->item.id <= GAMEITEM_SPECIAL_ACTION)
+            if (!weapon->GetFrame() || weapon->GetItem().id <= GAMEITEM_SPECIAL_ACTION)
                 continue;
             S_using_object_savegame *s = (S_using_object_savegame *)*buf;
             *buf = (uchar *)*buf + sizeof(S_using_object_savegame);
             (*num)++;
-            s->item = weapon->item;
+            s->item = weapon->GetItem();
             s->pos = weapon->GetFrame()->GetWorldPos();
             s->rot = weapon->GetFrame()->GetWorldRot();
             s->radius_sq = .5f;
@@ -904,10 +905,10 @@ void soundArena::GetSounds(C_entity *ent)
             con.pos = sounds[i].pos;
             con.act = sounds[i].act;
             con.level = level;
-            ent->sensors.NewSoundCon(&con);
+            ent->GetSensors()->NewSoundCon(&con);
         }
         else
-            ent->sensors.CancelSoundCon(sounds[i].act, sounds[i].id);
+            ent->GetSensors()->CancelSoundCon(sounds[i].act, sounds[i].id);
     }
 }
 

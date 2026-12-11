@@ -53,6 +53,7 @@ class C_roads;
 // offsets in the comments; the PC's is 0x24 bytes.
 class C_sledovacka
 {
+    friend class C_traffic_car;
 public:
     // A car's action (PS2's type; the values' names are ours): ActionStatus's, STATUS_DONE for a car without a chase;
     // GROUP_DISBAND sets its fighting parties' cars to STATUS_FAILED. Tick ends a chase done at its end or near the
@@ -107,12 +108,14 @@ public:
         int horn_time;                  // 0x40, a time in ms: Tick sounds the car's horn while it runs, 200 to 800
     };
 
+private:
     std::vector<S_BRIDGE> bridges;      // 0x0
     std::vector<S_ELEMENT> elements;    // 0x10 (PS2 0xc, a gif::vector)
     // 0x20 (PS2 0x18), the roads the cars find their paths on, the mission's from AddCarHunt (the name is ours: Init's
     // local is roads)
     C_roads *road_net;
 
+public:
     // PS2's static, true from its .data: RemoveCar resets a removed car's level where it is set (or in vole modes 3
     // and 4); the AI's files set it through EnableChangeTables
     static bool change_tables;
@@ -190,7 +193,7 @@ public:
 // ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEPAUS_ELEMENT@C_sledovacka@@PAU34@ABU34@@Z
 
 // TEMPLATE: GAME 0x4a9f10
-// ?insert@?$vector@US_FLASH@@V?$allocator@US_FLASH@@@std@@@std@@QAEXPAUS_FLASH@@IABU3@@Z
+// ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEXPAUS_ELEMENT@C_sledovacka@@IABU34@@Z
 
 // TEMPLATE: GAME 0x4a9750
 // ?insert@?$vector@GV?$allocator@G@std@@@std@@QAEPAGPAGABG@Z

@@ -118,6 +118,7 @@ public:
     void PlaySound(E_AIRPLANE_SOUND sound);
     void TickSounds(uint time);
 
+private:
     float acceleration;                 // 0x70, 5.0 (the name is a guess): AI_fly's speed gain in m/s per second
     float max_speed;                    // 0x74, 25.0 (the name is a guess): the speed the engines' pitch follows
     float start_speed;                  // 0x78, 0.0: the speed GameInit starts with

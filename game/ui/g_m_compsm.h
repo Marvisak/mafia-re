@@ -96,6 +96,7 @@ public:
         return 0;
     }
 
+private:
     // The names are ours
     uint rows, cols;                    // 0x40
     GM_GridCell *cells;                 // 0x48, the rows' cells, one row after the other

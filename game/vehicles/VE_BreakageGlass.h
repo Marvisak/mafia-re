@@ -60,6 +60,7 @@ public:
     bool PrepareObject(int num, std::vector<I3D_triface> *faces, std::vector<I3D_vertex> *verts, I3D_material *mat,
         I3D_object *obj);
 
+private:
     std::vector<I3D_frame *> frames;    // 0x0 (PS2 0x10, gif::vector<I3D_frame *>)
     std::vector<S_DICE> dices;          // 0x10 (PS2 0x1c)
     S_DICE *pool;                       // 0x20, Init's array (PS2 0x28, which Init clears)
@@ -101,7 +102,7 @@ public:
 // The vertices' insert(P, x), which CutMesh's push_back and insert call out of line, with its size and _Construct
 // (its insert(P, 1, x) is C_railway.cpp's copy at 0x498cc0)
 // TEMPLATE: GAME 0x563cf0
-// ?insert@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEPAUS_LIGHT@@PAU3@ABU3@@Z
+// ?insert@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@QAEPAUI3D_vertex@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x563e90
 // ?size@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QBEIXZ

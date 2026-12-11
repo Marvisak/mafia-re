@@ -13,7 +13,7 @@ struct ai_corner_hide_info;
 // too. Nothing written uses it yet.
 class ai_sight_manager
 {
-public:
+private:
     std::vector<uint> unknown_0;        // 0x0
     std::vector<uint> unknown_10;       // 0x10
 };
@@ -133,6 +133,10 @@ struct ai_actor_evading
 // three vectors' where it can (its copy is at 0x439240, the scalar deleting destructor's at 0x51afa0).
 class ai_path
 {
+    friend class C_dog;
+    friend class C_entity;
+    friend class ai_action_manager;
+    friend class ai_wayfind;
 public:
     // PS2 names in PS2's order, which the PC's file keeps (the parameters' names are ours; PS2's take the vectors by
     // reference, the PC's GetSpecNode* by value: their ret counts them). The path emptied; the special nodes around
@@ -200,6 +204,7 @@ public:
         return reach_sq;
     }
 
+private:
     // 0x0, where the walker was when Update last saw it near (GetOptimalPath clears it): one who moved away from it
     // fails the path
     S_vector last_pos;
@@ -228,6 +233,69 @@ public:
     uchar unknown_94[4];                // 0x94, nothing touches them; GetOptimalPath's new allocates the 0x9c bytes
     // 0x98, the special point the path reaches next (the name is ours): an actor of its name is looked up once there
     check_seg_special_1 *special;
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    S_vector &GetLastPos()
+    {
+        return last_pos;
+    }
+    std::vector<ai_path_node> &GetNodes()
+    {
+        return nodes;
+    }
+    std::vector<ai_path_specnode> &GetSpecnodes()
+    {
+        return specnodes;
+    }
+    std::vector<ai_actor_evading> &GetEvading()
+    {
+        return evading;
+    }
+    blocked_con &GetBlocked()
+    {
+        return blocked;
+    }
+    int GetNodeIndex() const
+    {
+        return node_index;
+    }
+    void SetSpecIndex(int value)
+    {
+        spec_index = value;
+    }
+    void SetSearchTime(uint value)
+    {
+        search_time = value;
+    }
+    void SetStuckCount(uint value)
+    {
+        stuck_count = value;
+    }
+    C_actor *GetObstacle() const
+    {
+        return obstacle;
+    }
+    void SetObstacle(C_actor *value)
+    {
+        obstacle = value;
+    }
+    void SetWalkOnly(bool b)
+    {
+        walk_only = b;
+    }
+    const S_vector &GetNodePos() const
+    {
+        return node_pos;
+    }
+    check_seg_special_1 *GetSpecial() const
+    {
+        return special;
+    }
+    void SetSpecial(check_seg_special_1 *value)
+    {
+        special = value;
+    }
 };
 
 // The path's vectors' helpers the original kept at jp_ai_checkpoints.cpp's end: the nodes' insert(P, x) (with
@@ -345,6 +413,36 @@ public:
     {
         blocked_cons = NULL;
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    const S_vector &GetFrom() const
+    {
+        return from;
+    }
+    const S_vector &GetTo() const
+    {
+        return to;
+    }
+    void SetFoundPos(const S_vector &value)
+    {
+        found_pos = value;
+    }
+    const float &GetRunDistSq() const
+    {
+        return run_dist_sq;
+    }
+    void SetRunDistSq(float value)
+    {
+        run_dist_sq = value;
+    }
+    int GetForwardState() const
+    {
+        return forward_state;
+    }
+    void SetForwardState(int value)
+    {
+        forward_state = value;
+    }
 };
 
 // The AI (PS2 ai_manager, AIManager; PS2's jp_ai_main.cpp, the PC's file at 0x538580-0x538c7c, whose initializer
@@ -370,6 +468,32 @@ public:
     uint TestSpace8RExt(S_vector &pos, float range, float *threshold);  // 0x4f8030
     void RotateVect(S_vector &v, float angle);  // 0x4f8330
     uint GetOrientation(S_vector &dir); // 0x4f8390
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    check_seg_clusters &GetSegments()
+    {
+        return segments;
+    }
+    ai_wayfind &GetWayfind()
+    {
+        return wayfind;
+    }
+    ai_police_nastenka &GetPolice()
+    {
+        return police;
+    }
+    ai_groups &GetGroups()
+    {
+        return groups;
+    }
+    ai_follow_manager &GetFollow()
+    {
+        return follow;
+    }
+    ai_fight_manager &GetFight()
+    {
+        return fight;
+    }
 };
 
 extern ai_manager AIManager;

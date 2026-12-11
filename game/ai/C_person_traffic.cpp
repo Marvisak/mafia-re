@@ -104,12 +104,12 @@ bool C_don_ocas::IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float 
     bool ret = false;
     for (int i = C_traffic_generator::array.size(); i--;)
     {
-        if (!C_traffic_generator::array[i]->active || !C_traffic_generator::array[i]->frame ||
-            C_traffic_generator::array[i]->dead)
+        if (!C_traffic_generator::array[i]->IsActive() || !C_traffic_generator::array[i]->GetFrame() ||
+            C_traffic_generator::array[i]->IsDead())
             continue;
-        S_vector d = C_traffic_generator::array[i]->dir;
+        S_vector d = C_traffic_generator::array[i]->GetDir();
         d.Normalize();
-        switch (C_traffic_generator::array[i]->anim)
+        switch (C_traffic_generator::array[i]->GetAnim())
         {
         case ANIM_RUN1:
             d *= 20.0f;
@@ -118,15 +118,15 @@ bool C_don_ocas::IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float 
             d *= 7.0f;
             break;
         default:
-            if (C_traffic_generator::array[i]->machine->track != -1)
-                d = C_traffic_generator::array[i]->anim_end;
+            if (C_traffic_generator::array[i]->GetMachine()->track != -1)
+                d = C_traffic_generator::array[i]->GetAnimEnd();
             else
                 d *= .1f;
             break;
         }
-        if (C_traffic_generator::array[i]->hit_wait)
+        if (C_traffic_generator::array[i]->IsHitWait())
             continue;
-        S_vector center = C_traffic_generator::array[i]->pos + S_vector(0.0f, .7f, 0.0f);
+        S_vector center = C_traffic_generator::array[i]->GetPos() + S_vector(0.0f, .7f, 0.0f);
         S_vector a = center - pos;
         S_vector b = d - dir;
         float r = radius + 1.2f;
@@ -178,16 +178,16 @@ bool C_don_ocas::Collision(C_actor *act, const S_vector &v1, const S_vector &v2,
         {
             if (act->GetType() != ACTOR_CAR)
             {
-                if (IS_POLICE_KIND(e->model_type[2]))
-                    act_mission->GetGame()->shvestky.DalJsemPochuzkariDoDrzky((C_human *)act);
+                if (IS_POLICE_KIND(e->GetModelTypeChar(2)))
+                    act_mission->GetGame()->GetShvestky()->DalJsemPochuzkariDoDrzky((C_human *)act);
             }
-            else if (IS_POLICE_KIND(e->model_type[2]))
-                act_mission->GetGame()->shvestky.DalJsemPochuzkariDoDrzky(((C_car *)act)->GetOwner(0));
+            else if (IS_POLICE_KIND(e->GetModelTypeChar(2)))
+                act_mission->GetGame()->GetShvestky()->DalJsemPochuzkariDoDrzky(((C_car *)act)->GetOwner(0));
         }
-        bool near_cam = e->visible;
+        bool near_cam = e->IsVisible();
         if (!near_cam)
         {
-            I3D_frame *frame = e->frame;
+            I3D_frame *frame = e->GetFrame();
             near_cam = (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Square() <
                 400.0f;
         }
@@ -199,15 +199,15 @@ bool C_don_ocas::Collision(C_actor *act, const S_vector &v1, const S_vector &v2,
                 I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
                 if (sound)
                 {
-                    sound->SetPos(S_vector(e->pos.x, e->pos.y + 1.0f, e->pos.z));
+                    sound->SetPos(S_vector(e->GetPos().x, e->GetPos().y + 1.0f, e->GetPos().z));
                     sound_table.ConstructSound(sound, SOUND_RUN_OVER);
                     sound->SetOn(true);
                     act_mission->GetGame()->Play3DSound(sound);
                 }
             }
-            if (act && act->GetType() == ACTOR_CAR && e->energy <= 0.0f &&
-                act_mission->GetGame()->shvestky.active)
-                act_mission->GetGame()->shvestky.NextNaSrackySoudruh(((C_car *)act)->GetOwner(0));
+            if (act && act->GetType() == ACTOR_CAR && e->GetEnergy() <= 0.0f &&
+                act_mission->GetGame()->GetShvestky()->GetActive())
+                act_mission->GetGame()->GetShvestky()->NextNaSrackySoudruh(((C_car *)act)->GetOwner(0));
         }
         else
             e->Deactivate();
@@ -229,28 +229,28 @@ bool C_don_ocas::Hit(int type, const S_vector &v1, const S_vector &v2, const S_v
         if (type == HIT_STROKE)
         {
             if (act && (act->GetType() == ACTOR_PLAYER || act->GetType() == ACTOR_ENTITY) &&
-                ((C_human *)act)->strike_index == -1 &&
-                (((C_human *)act)->inventory.right_hand.id == GAMEITEM_BASEBALL_BAT ||
-                    ((C_human *)act)->inventory.right_hand.id == GAMEITEM_KNIFE))
+                ((C_human *)act)->GetStrikeIndex() == -1 &&
+                (((C_human *)act)->GetInventory().GetRightHand().id == GAMEITEM_BASEBALL_BAT ||
+                    ((C_human *)act)->GetInventory().GetRightHand().id == GAMEITEM_KNIFE))
             {
-                S_vector dir = e->frame->GetWorldDir();
+                S_vector dir = e->GetFrame()->GetWorldDir();
                 float angle = dir.AngleTo(act->GetWorldDir());
                 S_vector apos = act->GetWorldPos();
-                S_vector diff = e->frame->GetWorldPos() - apos;
-                dir = e->frame->GetWorldDir();
+                S_vector diff = e->GetFrame()->GetWorldPos() - apos;
+                dir = e->GetFrame()->GetWorldDir();
                 float angle_to = dir.AngleTo(diff);
                 if (angle < PI * .4f && angle_to < PI * .3f)
-                    f = e->energy + 1.0f;
+                    f = e->GetEnergy() + 1.0f;
             }
             e->Hit(HIT_STROKE, v1, HIT_PART_BODY, act, f);
             if (act_mission->GetOptions().particles >= OPTION_MEDIUM)
                 act_mission->GetEffects()->CreateParticle(SHOTPARTICLE_BODY, v2, v3, 0, NULL);
-            if (IS_POLICE_KIND(e->model_type[2]))
-                act_mission->GetGame()->shvestky.DalJsemPochuzkariDoDrzky((C_human *)act);
+            if (IS_POLICE_KIND(e->GetModelTypeChar(2)))
+                act_mission->GetGame()->GetShvestky()->DalJsemPochuzkariDoDrzky((C_human *)act);
             return true;
         }
         C_ShotSkeleton skeleton;
-        skeleton.Init(e->frame);
+        skeleton.Init(e->GetFrame());
         uint part = skeleton.TestCollision(v2, v1, FLT_MAX);
         if (part)
         {
@@ -458,45 +458,45 @@ bool C_traffic_generator::SaveGameSave(void **buf)
     *(char **)buf += sizeof(*g);
     for (int i = 0; i < num_elements; i++)
     {
-        if (!elements[i].active)
+        if (!elements[i].IsActive())
             continue;
         S_traffic_element_savegame *s = (S_traffic_element_savegame *)*buf;
         s->index = i;
-        s->dead = elements[i].dead;
-        s->pos = elements[i].pos;
-        s->dir = elements[i].dir;
-        s->velocity = elements[i].velocity;
-        s->anim_pos = elements[i].anim_pos;
-        s->visible = elements[i].visible;
-        s->dist = elements[i].dist;
-        s->keep_alive = elements[i].keep_alive;
-        s->node = elements[i].node;
-        s->target = elements[i].target;
-        s->node_width = elements[i].node_width;
-        s->prev_node = elements[i].prev_node;
+        s->dead = elements[i].IsDead();
+        s->pos = elements[i].GetPos();
+        s->dir = elements[i].GetDir();
+        s->velocity = elements[i].GetVelocity();
+        s->anim_pos = elements[i].GetAnimPos();
+        s->visible = elements[i].IsVisible();
+        s->dist = elements[i].GetDist();
+        s->keep_alive = elements[i].GetKeepAlive();
+        s->node = elements[i].GetNode();
+        s->target = elements[i].GetTarget();
+        s->node_width = elements[i].GetNodeWidth();
+        s->prev_node = elements[i].GetPrevNode();
         for (int j = 0; j < 4; j++)
-            s->way[j] = elements[i].way[j];
-        s->num_way = elements[i].num_way;
-        s->alpha = elements[i].alpha;
-        s->alpha_dir = elements[i].alpha_dir;
-        s->energy = elements[i].energy;
-        s->anim = elements[i].anim;
-        s->anim_after = elements[i].anim_after;
-        s->anim_once = elements[i].anim_once;
-        s->anim_after_once = elements[i].anim_after_once;
-        s->anim_time = elements[i].anim_time;
-        s->ground_timer = elements[i].ground_timer;
-        s->wait_time = elements[i].wait_time;
-        s->line_walk = elements[i].line_walk;
-        s->unknown_198 = elements[i].unknown_198;
-        s->running = elements[i].running;
-        s->turning = elements[i].turning;
-        s->fleeing = elements[i].fleeing;
-        s->panic_time = elements[i].panic_time;
-        s->mega_panic = elements[i].mega_panic;
-        s->made_human = elements[i].made_human;
-        if (elements[i].car)
-            s->car = elements[i].car->number;
+            s->way[j] = elements[i].GetWay(j);
+        s->num_way = elements[i].NumWay();
+        s->alpha = elements[i].GetAlpha();
+        s->alpha_dir = elements[i].GetAlphaDir();
+        s->energy = elements[i].GetEnergy();
+        s->anim = elements[i].GetAnim();
+        s->anim_after = elements[i].GetAnimAfter();
+        s->anim_once = elements[i].IsAnimOnce();
+        s->anim_after_once = elements[i].IsAnimAfterOnce();
+        s->anim_time = elements[i].GetAnimTime();
+        s->ground_timer = elements[i].GetGroundTimer();
+        s->wait_time = elements[i].GetWaitTime();
+        s->line_walk = elements[i].IsLineWalk();
+        s->unknown_198 = elements[i].GetUnknown198();
+        s->running = elements[i].IsRunning();
+        s->turning = elements[i].IsTurning();
+        s->fleeing = elements[i].IsFleeing();
+        s->panic_time = elements[i].GetPanicTime();
+        s->mega_panic = elements[i].GetMegaPanic();
+        s->made_human = elements[i].IsMadeHuman();
+        if (elements[i].GetCar())
+            s->car = elements[i].GetCar()->GetNumber();
         else
             s->car = -1;
         *(char **)buf += sizeof(*s);
@@ -511,7 +511,7 @@ bool C_traffic_generator::SaveGameLoad(void **buf)
 {
     for (int i = 0; i < num_elements; i++)
     {
-        if (elements[i].active)
+        if (elements[i].IsActive())
             elements[i].Deactivate();
     }
     if (!C_actor::SaveGameLoad(buf))
@@ -527,54 +527,54 @@ bool C_traffic_generator::SaveGameLoad(void **buf)
     {
         S_traffic_element_savegame *s = (S_traffic_element_savegame *)*buf;
         int n = s->index;
-        if (elements[n].frame)
+        if (elements[n].GetFrame())
         {
-            elements[n].frame->SetPos(s->pos);
-            elements[n].frame->SetDir(s->dir, 0.0f);
-            elements[n].frame->Update();
-            elements[n].web_flags = WEBF_PEDESTRIAN;
+            elements[n].GetFrame()->SetPos(s->pos);
+            elements[n].GetFrame()->SetDir(s->dir, 0.0f);
+            elements[n].GetFrame()->Update();
+            elements[n].SetWebFlags(WEBF_PEDESTRIAN);
             elements[n].ActivateFree(false, false);
-            elements[n].dead = s->dead;
-            elements[n].pos = s->pos;
-            elements[n].dir = s->dir;
-            elements[n].velocity = s->velocity;
-            elements[n].anim_pos = s->anim_pos;
-            elements[n].visible = s->visible;
+            elements[n].SetDead(s->dead);
+            elements[n].SetPos(s->pos);
+            elements[n].SetDir(s->dir);
+            elements[n].SetVelocity(s->velocity);
+            elements[n].SetAnimPos(s->anim_pos);
+            elements[n].SetVisible(s->visible);
             elements[n].dist = s->dist;
-            elements[n].keep_alive = s->keep_alive;
-            elements[n].node = s->node;
-            elements[n].target = s->target;
+            elements[n].SetKeepAlive(s->keep_alive);
+            elements[n].SetNode(s->node);
+            elements[n].SetTarget(s->target);
             elements[n].node_width = s->node_width;
-            elements[n].prev_node = s->prev_node;
+            elements[n].SetPrevNode(s->prev_node);
             // The original walks the record's points with a pointer
             S_vector *src = s->way;
             for (int k = 0; k < 4; k++, src++)
                 elements[n].way[k] = *src;
-            elements[n].num_way = s->num_way;
+            elements[n].SetNumWay(s->num_way);
             elements[n].alpha = 1.0f;
-            elements[n].alpha_dir = s->alpha_dir;
+            elements[n].SetAlphaDir(s->alpha_dir);
             elements[n].energy = s->energy;
             elements[n].anim = 0;
-            elements[n].anim_next = s->anim;
-            elements[n].anim_after = s->anim_after;
-            elements[n].anim_once = s->anim_once;
-            elements[n].anim_after_once = s->anim_after_once;
-            elements[n].anim_time = s->anim_time;
-            elements[n].ground_timer = s->ground_timer;
-            elements[n].wait_time = s->wait_time;
-            elements[n].line_walk = s->line_walk;
-            elements[n].unknown_198 = s->unknown_198;
-            elements[n].running = s->running;
-            elements[n].turning = s->turning;
-            elements[n].fleeing = s->fleeing;
-            elements[n].panic_time = s->panic_time;
+            elements[n].SetAnimNext(s->anim);
+            elements[n].SetAnimAfter(s->anim_after);
+            elements[n].SetAnimOnce(s->anim_once);
+            elements[n].SetAnimAfterOnce(s->anim_after_once);
+            elements[n].SetAnimTime(s->anim_time);
+            elements[n].SetGroundTimer(s->ground_timer);
+            elements[n].SetWaitTime(s->wait_time);
+            elements[n].SetLineWalk(s->line_walk);
+            elements[n].SetUnknown198(s->unknown_198);
+            elements[n].SetRunning(s->running);
+            elements[n].SetTurning(s->turning);
+            elements[n].SetFleeing(s->fleeing);
+            elements[n].SetPanicTime(s->panic_time);
             elements[n].mega_panic = s->mega_panic;
-            elements[n].made_human = s->made_human;
+            elements[n].SetMadeHuman(s->made_human);
             C_game *game = act_mission->GetGame();
             C_actor *car = game->GetActorFromGUID(s->car);
             if (car && car->GetType() != ACTOR_CAR)
                 car = NULL;
-            elements[n].car = (C_car *)car;
+            elements[n].SetCar((C_car *)car);
             elements[n].SetAlpha(1.0f);
         }
         *(char **)buf += sizeof(*s);
@@ -623,8 +623,8 @@ void C_traffic_generator::GameInit()
             {
                 elements[order[num_elements]].CreateModel(models[m], this);
                 elements[order[num_elements]].max_dist = max_dist;
-                elements[order[num_elements]].made_human = false;
-                if (IS_POLICE_KIND(elements[order[num_elements]].model_type[2]))
+                elements[order[num_elements]].SetMadeHuman(false);
+                if (IS_POLICE_KIND(elements[order[num_elements]].GetModelTypeChar(2)))
                     police++;
                 num_elements++;
             }
@@ -635,7 +635,7 @@ void C_traffic_generator::GameInit()
     police_last = -1;
     for (int j = 0; j < num_elements && police >= 1; j++)
     {
-        if (IS_POLICE_KIND(elements[j].model_type[2]))
+        if (IS_POLICE_KIND(elements[j].GetModelTypeChar(2)))
         {
             police_last = j;
             police--;
@@ -685,11 +685,11 @@ void C_traffic_generator::PlayerHoMaVytaseneho()
     S_vector pos = player->GetWorldPos();
     for (int i = array.size(); i--;)
     {
-        if (array[i]->active && array[i]->frame && !array[i]->look_at)
+        if (array[i]->IsActive() && array[i]->GetFrame() && !array[i]->GetLookAt())
         {
-            S_vector d = array[i]->pos - pos;
+            S_vector d = array[i]->GetPos() - pos;
             if (d.Square() < 625.0f)
-                array[i]->look_at = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
+                array[i]->SetLookAt(player->GetFrame()->FindChildFrame("neck", ENUMF_ALL));
         }
     }
 }
@@ -704,8 +704,8 @@ void C_traffic_generator::SetVisible(bool visible)
     all_visible = visible;
     for (int i = array.size(); i--;)
     {
-        if (array[i]->active && array[i]->frame)
-            array[i]->frame->SetOn(visible);
+        if (array[i]->IsActive() && array[i]->GetFrame())
+            array[i]->GetFrame()->SetOn(visible);
     }
 }
 
@@ -750,18 +750,18 @@ static inline float ElemSphere(S_vector center, const S_vector &pos, const S_vec
 // FUNCTION: GAME 0x44e9c0
 C_traffic_element *C_traffic_generator::IsPossibleCollElem(C_traffic_element *e)
 {
-    S_vector pos = e->pos + S_vector(0.0f, 1.0f, 0.0f);
+    S_vector pos = e->GetPos() + S_vector(0.0f, 1.0f, 0.0f);
     float best = 1.0f;
     C_traffic_element *ret = NULL;
     for (int i = array.size(); i--;)
     {
         C_traffic_element *o = array[i];
-        if (o != e && o->active && o->frame && !o->dead)
+        if (o != e && o->IsActive() && o->GetFrame() && !o->IsDead())
         {
-            S_vector oc = o->pos + S_vector(0.0f, 1.0f, 0.0f);
+            S_vector oc = o->GetPos() + S_vector(0.0f, 1.0f, 0.0f);
             if ((pos - oc).Square() < 100.0f)
             {
-                float t = ElemSphere(oc, pos, o->velocity, e->velocity);
+                float t = ElemSphere(oc, pos, o->GetVelocity(), e->GetVelocity());
                 if (t < best && t >= 0.0f)
                 {
                     best = t;
@@ -827,7 +827,7 @@ void C_traffic_generator::DelElement(C_traffic_element *e)
 // chose (police_last) (the name is ours)
 static inline bool CanActivate(C_traffic_element *e, int i, int last_police)
 {
-    if (IS_POLICE_KIND(e->model_type[2]))
+    if (IS_POLICE_KIND(e->GetModelTypeChar(2)))
         return i <= last_police;
     return true;
 }
@@ -847,7 +847,7 @@ void C_traffic_generator::AI(uint time)
             for (int i = 0; i < num_elements; i++)
             {
                 C_traffic_element *e = &elements[i];
-                if (e->active || !e->frame || !CanActivate(e, i, police_last) || e->made_human)
+                if (e->IsActive() || !e->GetFrame() || !CanActivate(e, i, police_last) || e->IsMadeHuman())
                     continue;
                 e->Activate(true, activate_min, activate_max);
                 if (num_active >= max_active)
@@ -864,7 +864,7 @@ void C_traffic_generator::AI(uint time)
                 spawn_timer = 0;
                 do
                 {
-                    if (!elements[i].active && elements[i].frame && !elements[i].made_human &&
+                    if (!elements[i].IsActive() && elements[i].GetFrame() && !elements[i].IsMadeHuman() &&
                         CanActivate(&elements[i], i, police_last) &&
                         elements[i].Activate(false, activate_min, activate_max))
                         break;
@@ -901,9 +901,9 @@ void C_traffic_generator::TickElements(uint time)
     S_vector cam = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
     for (int i = array.size(); i--;)
     {
-        if (array[i]->active)
+        if (array[i]->IsActive())
         {
-            S_vector d = cam - array[i]->pos;
+            S_vector d = cam - array[i]->GetPos();
             d.y = 0.0f;
             array[i]->dist = d.Square();
             array[i]->Tick(time);
@@ -929,7 +929,7 @@ bool C_traffic_generator::IsCarHasOcas(C_car *car)
 {
     for (int i = array.size(); i--;)
     {
-        if (array[i]->active && !array[i]->dead && !array[i]->fleeing && array[i]->car == car)
+        if (array[i]->IsActive() && !array[i]->IsDead() && !array[i]->IsFleeing() && array[i]->GetCar() == car)
             return true;
     }
     return false;
@@ -961,23 +961,23 @@ void C_traffic_generator::TryGoToAssHole()
     std::vector<C_traffic_car::S_ELEMENT *> &parking = C_traffic_car::GetParkingCars();
     for (int i = array.size(); i--;)
     {
-        if (array[i]->active && !array[i]->dead && !array[i]->fleeing && array[i]->generator &&
-            !array[i]->car)
+        if (array[i]->IsActive() && !array[i]->IsDead() && !array[i]->IsFleeing() && array[i]->GetGenerator() &&
+            !array[i]->GetCar())
         {
             float best = FLT_MAX;
             int best_i = -1;
             for (int j = parking.size(); j--;)
             {
                 uint mask = mafiaCarDatabase.GetCivilMaskByModel(parking[j]->car->GetModelName());
-                const char *name = strrchr(array[i]->frame->GetFileName(), '\\');
+                const char *name = strrchr(array[i]->GetFrame()->GetFileName(), '\\');
                 if (mask &
-                        mafiaCarDatabase.GetPlayerCivilMaskByModel(name ? name + 1 : array[i]->frame->GetFileName()) &&
+                    mafiaCarDatabase.GetPlayerCivilMaskByModel(name ? name + 1 : array[i]->GetFrame()->GetFileName()) &&
                     parking[j]->car->GetTimeParking() > 15000 && !C_human::IsThisCarStealing(parking[j]->car) &&
                     !IsCarHasOcas(parking[j]->car))
                 {
-                    S_vector d = parking[j]->frame->GetWorldPos() - array[i]->frame->GetWorldPos();
+                    S_vector d = parking[j]->frame->GetWorldPos() - array[i]->GetFrame()->GetWorldPos();
                     float dist = d.Square();
-                    if (dist < best && dist < 400.0f && d.AngleTo(array[i]->dir) < PI / 2)
+                    if (dist < best && dist < 400.0f && d.AngleTo(array[i]->GetDir()) < PI / 2)
                     {
                         best_i = j;
                         best = dist;
@@ -1080,16 +1080,16 @@ void C_traffic_generator::GeneratePassengerForTaxi()
         return;
     if (mafiaIndicators.IsShown(INDF_TIMER))
         return;
-    if (game->GetPlayer()->seat)
+    if (game->GetPlayer()->GetSeat())
         return;
     if (car->GetSpeed() > 20.0f)
         return;
-    if (game->taxi_points.size() < 1)
+    if (game->GetTaxiPoints().size() < 1)
         return;
-    if (act_mission->GetGame()->shvestky.active &&
-        act_mission->GetGame()->shvestky.PocetNasranych(game->GetPlayer()) > 0)
+    if (act_mission->GetGame()->GetShvestky()->GetActive() &&
+        act_mission->GetGame()->GetShvestky()->PocetNasranych(game->GetPlayer()) > 0)
         return;
-    for (int s = 1; s < (int)car->seats.size(); s++)
+    for (int s = 1; s < (int)car->GetSeats().size(); s++)
     {
         if (car->GetOwner(s))
             return;
@@ -1097,7 +1097,7 @@ void C_traffic_generator::GeneratePassengerForTaxi()
     int waving_count = 0;
     for (int j = array.size(); j--;)
     {
-        if (array[j]->waving)
+        if (array[j]->IsWaving())
             waving_count++;
     }
     if (waving_count > 1)
@@ -1111,11 +1111,12 @@ void C_traffic_generator::GeneratePassengerForTaxi()
     int i;
     for (i = array.size(); i--;)
     {
-        if (!IS_POLICE_KIND(array[i]->model_type[2]) && array[i]->model_type[2] != TRAFFIC_KIND_MAFIOSO &&
-            array[i]->active && !array[i]->dead && !array[i]->fleeing && array[i]->generator && !array[i]->car &&
-            !array[i]->waving && array[i]->anim == ANIM_WALK1 && array[i]->alpha >= 1.0f && array[i]->on_sidewalk)
+        if (!IS_POLICE_KIND(array[i]->GetModelTypeChar(2)) && array[i]->GetModelTypeChar(2) != TRAFFIC_KIND_MAFIOSO &&
+            array[i]->IsActive() && !array[i]->IsDead() && !array[i]->IsFleeing() && array[i]->GetGenerator() &&
+            !array[i]->GetCar() && !array[i]->IsWaving() && array[i]->GetAnim() == ANIM_WALK1 &&
+            array[i]->GetAlpha() >= 1.0f && array[i]->IsOnSidewalk())
         {
-            S_vector p = array[i]->frame->GetWorldPos();
+            S_vector p = array[i]->GetFrame()->GetWorldPos();
             S_vector d = p - pos;
             float dist = d.Square();
             if (dist > 400.0f && dist < 8100.0f && dir.AngleTo(d) < PI / 5)
@@ -1127,7 +1128,7 @@ void C_traffic_generator::GeneratePassengerForTaxi()
     }
     if (found != -1)
     {
-        array[found]->waving = true;
+        array[found]->SetWaving(true);
         taxi_timer += 4000;
         I3D_animation_set *set = NULL;
         const char *name;
@@ -1149,8 +1150,8 @@ void C_traffic_generator::GeneratePassengerForTaxi()
         anim_cache.Create(name, &set, NULL, NULL);
         if (set)
         {
-            array[found]->machine->SetExtendedAnim(set, 0.9f, 0.0f, false);
-            array[found]->machine->ext_id = WAVE_ANIM_ID;
+            array[found]->GetMachine()->SetExtendedAnim(set, 0.9f, 0.0f, false);
+            array[found]->GetMachine()->SetExtId(WAVE_ANIM_ID);
             set->Release();
         }
     }
@@ -1170,7 +1171,7 @@ void C_traffic_generator::ZrusVsechnyMavajici()
 {
     for (int i = array.size(); i--;)
     {
-        if (array[i]->waving)
+        if (array[i]->IsWaving())
             array[i]->EndMavaniNaTaxi();
     }
 }
@@ -1190,10 +1191,10 @@ void C_traffic_generator::ClearElements()
 // still to come; C_human.cpp and C_shvestky.cpp write the same block out)
 static inline void InitTraffic(C_human *human)
 {
-    if (!human->traffic)
-        human->traffic = new S_human_traffic;
-    memset(human->traffic, 0, sizeof(S_human_traffic));
-    human->traffic->traffic_frame = true;
+    if (!human->GetTraffic())
+        human->SetTraffic(new S_human_traffic);
+    memset(human->GetTraffic(), 0, sizeof(S_human_traffic));
+    human->GetTraffic()->traffic_frame = true;
 }
 
 // Pedestrians near the human made policemen, for the police to act on (FizlosNamakatDoAkce, Czech slang): each one in
@@ -1207,15 +1208,15 @@ void C_traffic_generator::FizlosNamakatDoAkce(C_human *human, uint mode, std::ve
     {
         for (int i = array.size(); i--;)
         {
-            if (array[i]->active && !array[i]->dead && !array[i]->made_human &&
-                IS_POLICE_KIND(array[i]->model_type[2]))
+            if (array[i]->IsActive() && !array[i]->IsDead() && !array[i]->IsMadeHuman() &&
+                IS_POLICE_KIND(array[i]->GetModelTypeChar(2)))
             {
-                S_vector d = human->frame->GetWorldPos() - array[i]->frame->GetWorldPos();
+                S_vector d = human->GetFrame()->GetWorldPos() - array[i]->GetFrame()->GetWorldPos();
                 float dist = d.Magnitude();
                 float reach = range;
                 if (in_front)
                 {
-                    float ang = d.AngleTo(array[i]->frame->GetWorldDir());
+                    float ang = d.AngleTo(array[i]->GetFrame()->GetWorldDir());
                     if (ang < PI / 2)
                         reach = cos(ang) * (range - 10.0f) + 10.0;
                     else
@@ -1225,32 +1226,32 @@ void C_traffic_generator::FizlosNamakatDoAkce(C_human *human, uint mode, std::ve
                 {
                     if (dist > 1.0f)
                     {
-                        S_vector p = array[i]->frame->GetWorldPos();
+                        S_vector p = array[i]->GetFrame()->GetWorldPos();
                         p.y += 1.2f;
                         if (gifCollision.TestLineH(p, d, NULL, NULL, COLF_ALL, COLF2_SEE_THROUGH))
                             continue;
                     }
                     I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                     array[i]->SetAlpha(1.0f);
-                    act_mission->GetGame()->DelFrameForShadow(array[i]->frame, SHADOW_TYPE_HUMAN);
-                    model->Duplicate(array[i]->frame);
-                    act_mission->GetGame()->AddFrameForShadow(array[i]->frame, SHADOW_TYPE_HUMAN,
-                        (E_shadow_type)(array[i]->model_type[0] == 1 ? SHADOW_MODEL_WOMAN : SHADOW_MODEL_MAN), NULL,
-                        NULL);
-                    model->SetPos(array[i]->pos);
-                    model->SetDir(array[i]->dir, 0.0f);
+                    act_mission->GetGame()->DelFrameForShadow(array[i]->GetFrame(), SHADOW_TYPE_HUMAN);
+                    model->Duplicate(array[i]->GetFrame());
+                    act_mission->GetGame()->AddFrameForShadow(array[i]->GetFrame(), SHADOW_TYPE_HUMAN,
+                        (E_shadow_type)(array[i]->GetModelTypeChar(0) == 1 ? SHADOW_MODEL_WOMAN : SHADOW_MODEL_MAN),
+                        NULL, NULL);
+                    model->SetPos(array[i]->GetPos());
+                    model->SetDir(array[i]->GetDir(), 0.0f);
                     model->Update();
-                    model->LinkTo(array[i]->frame->GetParent(), 0);
+                    model->LinkTo(array[i]->GetFrame()->GetParent(), 0);
                     C_entity *entity = new C_entity;
-                    entity->voice_type = rnd(2) + HUMAN_VOICE_POLICE;
+                    entity->SetVoiceType(rnd(2) + HUMAN_VOICE_POLICE);
                     entity->max_properties[HUMAN_PROPERTY_SPEED] = 1.1f;
                     if (entity->Init(model))
                     {
-                        entity->human_type = HUMAN_TYPE_POLICE;
-                        entity->max_properties[HUMAN_PROPERTY_MORALE] = 1.0f;
-                        entity->max_properties[HUMAN_PROPERTY_AGGRESIVITY] = 1.0f;
-                        entity->max_properties[HUMAN_PROPERTY_SIGHT] = 0.6f;
-                        entity->max_properties[HUMAN_PROPERTY_SPEED] = 0.9f;
+                        entity->SetHumanType(HUMAN_TYPE_POLICE);
+                        entity->SetMaxProperty(HUMAN_PROPERTY_MORALE, 1.0f);
+                        entity->SetMaxProperty(HUMAN_PROPERTY_AGGRESIVITY, 1.0f);
+                        entity->SetMaxProperty(HUMAN_PROPERTY_SIGHT, 0.6f);
+                        entity->SetMaxProperty(HUMAN_PROPERTY_SPEED, 0.9f);
                         act_mission->GetGame()->AddTemporaryActor(entity);
                         // The police's revolver: a S&W M&P with 6 rounds loaded and 30 spare
                         S_GameItem item;
@@ -1258,15 +1259,15 @@ void C_traffic_generator::FizlosNamakatDoAkce(C_human *human, uint mode, std::ve
                         item.ammo_loaded = 6;
                         item.ammo_spare = 30;
                         item.using_object = NULL;
-                        entity->inventory.Insert(&item, false);
+                        entity->GetInventory().Insert(&item, false);
                         entity->ChangeWeaponModel();
                         actors.push_back(entity);
                         if (array[i]->generator)
                         {
                             InitTraffic(entity);
-                            entity->traffic->element = array[i];
+                            entity->GetTraffic()->element = array[i];
                         }
-                        array[i]->made_human = true;
+                        array[i]->SetMadeHuman(true);
                         array[i]->Deactivate();
                         act_mission->GetGame()->shvestky.AddDoRiciActor(entity);
                     }
@@ -1297,17 +1298,17 @@ void C_traffic_generator::Explosion(S_vector &pos, float range, float power)
     S_vector hit, normal;
     for (int i = array.size(); i--;)
     {
-        if (array[i]->active)
+        if (array[i]->IsActive())
         {
-            S_vector dir = array[i]->pos - pos;
+            S_vector dir = array[i]->GetPos() - pos;
             if (!(dir.Square() > range_sq))
             {
                 if (gifCollision.TestLineHStatic(pos, dir, &hit, &normal, 0))
                 {
-                    int n = array[i]->frame->NumChildren();
+                    int n = array[i]->GetFrame()->NumChildren();
                     for (int j = 0; j < n; j++)
                     {
-                        I3D_frame *part = array[i]->frame->GetChild(j);
+                        I3D_frame *part = array[i]->GetFrame()->GetChild(j);
                         const S_vector &wp = part->GetWorldPos();
                         S_vector to_part;
                         to_part.x = wp.x - pos.x;
@@ -1337,9 +1338,9 @@ void C_traffic_generator::Fire(S_vector &pos, float range_sq, float damage)
         return;
     for (int i = array.size(); i--;)
     {
-        if (array[i]->active)
+        if (array[i]->IsActive())
         {
-            S_vector dir = array[i]->pos - pos;
+            S_vector dir = array[i]->GetPos() - pos;
             if (!(dir.Square() > range_sq))
                 array[i]->Hit(HIT_FIRE, dir, HIT_PART_BODY, NULL, damage);
         }
@@ -1352,7 +1353,7 @@ C_traffic_element *C_traffic_generator::GetElemFromFrame(I3D_frame *frm)
 {
     for (int i = array.size(); i--;)
     {
-        if (array[i]->frame == frm)
+        if (array[i]->GetFrame() == frm)
             return array[i];
     }
     return NULL;
@@ -1364,7 +1365,7 @@ void C_traffic_generator::FreeDynCollElements()
 {
     for (int i = array.size(); i--;)
     {
-        if (array[i]->active)
+        if (array[i]->IsActive())
             array[i]->Deactivate();
     }
 }
@@ -1376,9 +1377,9 @@ float C_traffic_generator::GetNearElementDist2(S_vector &pos)
     float best = 1e30f;
     for (int i = array.size(); i--;)
     {
-        if (array[i]->active && !array[i]->dead)
+        if (array[i]->IsActive() && !array[i]->IsDead())
         {
-            float d = (pos - array[i]->pos).Square();
+            float d = (pos - array[i]->GetPos()).Square();
             if (d < best)
                 best = d;
         }
@@ -1390,13 +1391,13 @@ float C_traffic_generator::GetNearElementDist2(S_vector &pos)
 // FUNCTION: GAME 0x450920
 C_traffic_element *C_traffic_generator::IsNearElementBefore(C_traffic_element *e)
 {
-    S_vector ahead = e->pos + e->dir * 0.5f;
+    S_vector ahead = e->GetPos() + e->GetDir() * 0.5f;
     ahead.y = 0.0f;
     for (int i = array.size(); i--;)
     {
-        if (array[i] == e || !array[i]->active || array[i]->dead)
+        if (array[i] == e || !array[i]->IsActive() || array[i]->IsDead())
             continue;
-        S_vector p = array[i]->pos;
+        S_vector p = array[i]->GetPos();
         p.y = 0.0f;
         if ((ahead - p).Square() < 0.25f)
             return array[i];
@@ -1422,7 +1423,7 @@ void C_traffic_generator::NewPanic(S_vector &pos)
     for (int i = array.size(); i--;)
     {
         array[i]->EndMavaniNaTaxi();
-        if (array[i]->active && !array[i]->dead)
+        if (array[i]->IsActive() && !array[i]->IsDead())
             array[i]->SetPanic();
     }
 }
@@ -1440,7 +1441,7 @@ void C_traffic_generator::NewPanic(I3D_frame *frm)
     if (e)
     {
         e->EndMavaniNaTaxi();
-        if (e->active && !e->dead)
+        if (e->IsActive() && !e->IsDead())
             e->SetPanic();
     }
 }
@@ -1457,13 +1458,13 @@ void C_traffic_generator::RailwayInStation(C_railway *rail, std::vector<rentry> 
         float best_dist2 = 225.0f;
         for (int i = array.size(); i--;)
         {
-            if (array[i]->active && !array[i]->dead && !array[i]->fleeing && array[i]->generator &&
-                array[i]->num_way < 0 && !IS_POLICE_KIND(array[i]->model_type[2]) &&
-                array[i]->model_type[2] != TRAFFIC_KIND_MAFIOSO && !array[i]->dog_head)
+            if (array[i]->IsActive() && !array[i]->IsDead() && !array[i]->IsFleeing() && array[i]->GetGenerator() &&
+                array[i]->NumWay() < 0 && !IS_POLICE_KIND(array[i]->GetModelTypeChar(2)) &&
+                array[i]->GetModelTypeChar(2) != TRAFFIC_KIND_MAFIOSO && !array[i]->GetDogHead())
             {
-                S_vector d = array[i]->pos - entries[k].pos;
+                S_vector d = array[i]->GetPos() - entries[k].pos;
                 float dist2 = d.Square();
-                if (dist2 < best_dist2 && (float)fabs(array[i]->pos.y - entries[k].pos.y) < 2.0f &&
+                if (dist2 < best_dist2 && (float)fabs(array[i]->GetPos().y - entries[k].pos.y) < 2.0f &&
                     away.AngleTo(d) < 1.3f)
                 {
                     best_dist2 = dist2;
@@ -1475,14 +1476,15 @@ void C_traffic_generator::RailwayInStation(C_railway *rail, std::vector<rentry> 
         {
             array[best]->SetAlpha(1.0f);
             I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-            act_mission->GetGame()->DelFrameForShadow(array[best]->frame, SHADOW_TYPE_HUMAN);
-            model->Duplicate(array[best]->frame);
-            act_mission->GetGame()->AddFrameForShadow(array[best]->frame, SHADOW_TYPE_HUMAN,
-                (E_shadow_type)(array[best]->model_type[0] == 1 ? SHADOW_MODEL_WOMAN : SHADOW_MODEL_MAN), NULL, NULL);
+            act_mission->GetGame()->DelFrameForShadow(array[best]->GetFrame(), SHADOW_TYPE_HUMAN);
+            model->Duplicate(array[best]->GetFrame());
+            act_mission->GetGame()->AddFrameForShadow(array[best]->GetFrame(), SHADOW_TYPE_HUMAN,
+                (E_shadow_type)(array[best]->GetModelTypeChar(0) == 1 ? SHADOW_MODEL_WOMAN : SHADOW_MODEL_MAN), NULL,
+                NULL);
             model->m_UserData = 0;
-            model->SetPos(array[best]->frame->GetPos());
-            model->SetDir(array[best]->frame->GetDir(), 0.0f);
-            model->LinkTo(array[best]->frame->GetParent(), 0);
+            model->SetPos(array[best]->GetFrame()->GetPos());
+            model->SetDir(array[best]->GetFrame()->GetDir(), 0.0f);
+            model->LinkTo(array[best]->GetFrame()->GetParent(), 0);
             model->Update();
             if (rail->AddPerson(model, entries[k].wagon, entries[k].entry))
                 array[best]->Deactivate();
@@ -1514,10 +1516,10 @@ void C_traffic_generator::AddFreePersonFromCar(I3D_model *model, C_actor *act, S
     if (e->SetModel(model))
     {
         e->ActivateFree(true, false);
-        e->way[0] = dir;
+        e->SetWay(0, dir);
         e->way[1] = pos;
-        e->num_way = 2;
-        e->detour = false;
+        e->SetNumWay(2);
+        e->SetDetour(false);
         e->SetNewNode();
     }
 }
@@ -1553,7 +1555,7 @@ void C_traffic_generator::ElementNewScream(int voice_type, int id, S_vector &pos
         snd->Update();
         snd->SetSoundType(I3DSOUND_POINT);
         snd->SetRange(near_range, far_range, mid, mid_vol);
-        snd->SetVolume(mafiaLoadSave.settings.GetSpeechVolume());
+        snd->SetVolume(mafiaLoadSave.GetSettings().GetSpeechVolume());
         snd->SetOutVol(0.0f);
         snd->SetOn(true, true);
         act_mission->GetGame()->Play3DSound(snd);
@@ -1570,23 +1572,23 @@ void C_traffic_generator::VyfunOdTeMasiny(C_car *car)
         return;
     for (int i = array.size(); i--;)
     {
-        if (array[i]->active && !array[i]->dead && array[i]->car == car)
+        if (array[i]->IsActive() && !array[i]->IsDead() && array[i]->GetCar() == car)
         {
-            switch (array[i]->num_way)
+            switch (array[i]->NumWay())
             {
             case 0:
-                array[i]->way[0] = array[i]->way[2];
-                array[i]->num_way = 2;
+                array[i]->SetWay(0, array[i]->GetWay(2));
+                array[i]->SetNumWay(2);
                 break;
             case 1:
-                array[i]->way[0] = array[i]->way[2];
-                array[i]->num_way = 1;
+                array[i]->SetWay(0, array[i]->GetWay(2));
+                array[i]->SetNumWay(1);
                 break;
             default:
-                array[i]->num_way = 0;
+                array[i]->SetNumWay(0);
                 break;
             }
-            array[i]->car = NULL;
+            array[i]->SetCar(NULL);
             array[i]->SetNewNode();
         }
     }
@@ -1629,7 +1631,7 @@ bool C_traffic_element::ObejdiTuPicovinu(C_actor *act, I3D_frame *frm)
             S_vector side(fwd.z, fwd.y, -fwd.x);
             fwd *= 2.0f;
             side *= 1.5f;
-            const S_vector &node_pos = act_mission->GetWebPath()->nodes[prev_node].pos;
+            const S_vector &node_pos = act_mission->GetWebPath()->GetNodes()[prev_node].pos;
             S_vector2 np(node_pos.x, node_pos.z);
             S_vector2 left(pos.x + side.x, pos.z + side.z);
             S_vector2 right(pos.x - side.x, pos.z - side.z);
@@ -1676,7 +1678,8 @@ bool C_traffic_element::SetNewNode()
             {
                 running = false;
                 wait_time = 3000;
-                if (act_mission->GetGame()->shvestky.DalsiChalpiDoPartie(target_human, POLICEACT_KILL_CAR, 200.0f))
+                if (act_mission->GetGame()->GetShvestky()->DalsiChalpiDoPartie(target_human, POLICEACT_KILL_CAR,
+                    200.0f))
                 {
                     if (target_human == act_mission->GetGame()->GetPlayer())
                         mafiaIndicators.ConsoleAddTextByID(0x836, 0xffff0000);
@@ -1703,8 +1706,8 @@ bool C_traffic_element::SetNewNode()
             if (detour)
             {
                 C_web_path *wp = act_mission->GetWebPath();
-                target = wp->nodes[node].GetPos();
-                node_width = (wp->nodes[node].width & 0xffff) / 100.0f;
+                target = wp->GetNodes()[node].GetPos();
+                node_width = (wp->GetNodes()[node].width & 0xffff) / 100.0f;
                 return true;
             }
             C_web_path *wp = act_mission->GetWebPath();
@@ -1712,8 +1715,8 @@ bool C_traffic_element::SetNewNode()
             if (n != -1)
             {
                 node = n;
-                target = wp->nodes[n].GetPos();
-                node_width = (wp->nodes[n].width & 0xffff) / 100.0f;
+                target = wp->GetNodes()[n].GetPos();
+                node_width = (wp->GetNodes()[n].width & 0xffff) / 100.0f;
                 return true;
             }
         }
@@ -1727,18 +1730,18 @@ bool C_traffic_element::SetNewNode()
         S_vector away = pos - C_traffic_generator::last_panic;
         float best = 10.0f;
         C_web_node *n = &wp->nodes[node];
-        for (int i = n->num_conns; i--;)
+        for (int i = n->NumConns(); i--;)
         {
             C_web_connection *c = n->GetConn(i);
-            if (web_flags & c->flags)
+            if (web_flags & c->GetFlags())
             {
-                float a = (wp->nodes[c->node].GetPos() - pos).AngleTo(away);
+                float a = (wp->GetNodes()[c->GetNode()].GetPos() - pos).AngleTo(away);
                 if (a < best)
                 {
                     best = a;
                     prev_node = node;
-                    node = c->node;
-                    target = wp->nodes[node].GetPos();
+                    node = c->GetNode();
+                    target = wp->GetNodes()[node].GetPos();
                 }
             }
         }
@@ -1747,32 +1750,32 @@ bool C_traffic_element::SetNewNode()
             int t = prev_node;
             prev_node = node;
             node = t;
-            target = wp->nodes[node].GetPos();
+            target = wp->GetNodes()[node].GetPos();
         }
     }
     else
     {
         C_web_node *n = &wp->nodes[node];
         int cnt = 0;
-        for (int i = n->num_conns; i--;)
+        for (int i = n->NumConns(); i--;)
         {
             C_web_connection *c = n->GetConn(i);
-            if ((web_flags & c->flags) && c->node != prev_node)
+            if ((web_flags & c->GetFlags()) && c->GetNode() != prev_node)
                 cnt++;
         }
         if (cnt)
         {
             int r = rnd(cnt);
-            for (int i = n->num_conns; i--;)
+            for (int i = n->NumConns(); i--;)
             {
                 C_web_connection *c = n->GetConn(i);
-                if ((web_flags & c->flags) && c->node != prev_node)
+                if ((web_flags & c->GetFlags()) && c->GetNode() != prev_node)
                 {
                     if (r == 0)
                     {
                         prev_node = node;
-                        node = c->node;
-                        target = wp->nodes[node].GetPos();
+                        node = c->GetNode();
+                        target = wp->GetNodes()[node].GetPos();
                         break;
                     }
                     r--;
@@ -1784,16 +1787,16 @@ bool C_traffic_element::SetNewNode()
             int t = prev_node;
             prev_node = node;
             node = t;
-            target = wp->nodes[node].GetPos();
+            target = wp->GetNodes()[node].GetPos();
         }
     }
-    S_vector d = wp->nodes[node].GetPos() - wp->nodes[prev_node].GetPos();
+    S_vector d = wp->GetNodes()[node].GetPos() - wp->GetNodes()[prev_node].GetPos();
     S_vector side(-d.z, 0.0f, d.x);
     side.Normalize();
-    node_width = (wp->nodes[node].width & 0xffff) / 100.0f;
+    node_width = (wp->GetNodes()[node].width & 0xffff) / 100.0f;
     side *= rnd() * node_width * 0.9f;
     target += side;
-    if (wp->nodes[node].flags & WEBF_PEDESTRIAN)
+    if (wp->GetNodes()[node].GetFlags() & WEBF_PEDESTRIAN)
         web_flags = WEBF_PEDESTRIAN;
     return true;
 }
@@ -1854,7 +1857,7 @@ void C_traffic_element::MavaNaTaxi(uint time)
         }
         I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
         // The original reads game directly here, not through GetGame()
-        act_mission->game->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
+        act_mission->GetGame()->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
         model->Duplicate(frame);
         E_shadow_type shadow = (E_shadow_type)(model_type[0] == 1 ? SHADOW_MODEL_WOMAN : SHADOW_MODEL_MAN);
         act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN, shadow, NULL, NULL);
@@ -1867,32 +1870,32 @@ void C_traffic_element::MavaNaTaxi(uint time)
         if (entity->Init(model))
         {
             entity->voice_type = (male ? HUMAN_VOICE_TRAFFIC_MALE : HUMAN_VOICE_TRAFFIC_FEMALE) + rnd(3);
-            entity->human_type = HUMAN_TYPE_CIVILIAN;
+            entity->SetHumanType(HUMAN_TYPE_CIVILIAN);
             C_chunk chunk;
             if (chunk.OpenFile("system\\taxi_pas.dat", false))
             {
                 entity->LoadSourceCode(&chunk);
-                char *source = entity->source;
+                char *source = entity->GetSource();
                 if (source && strlen(source))
                 {
                     int index = 0;
                     C_game *game = act_mission->GetGame();
-                    if (game->taxi_points.size())
+                    if (game->GetTaxiPoints().size())
                     {
                         int tries = 0;
                         S_vector d;
                         do
                         {
                             tries++;
-                            index = rnd(game->taxi_points.size());
-                            S_vector p = game->taxi_points[index]->GetWorldPos();
+                            index = rnd(game->GetTaxiPoints().size());
+                            S_vector p = game->GetTaxiPoints()[index]->GetWorldPos();
                             d = frame->GetWorldPos() - p;
                             if (d.Dot(d) > 250000.0f)
                                 break;
                         } while (tries < 10);
                     }
-                    ushort from =
-                        act_mission->GetRoads()->GetNearNode(game->taxi_points[index]->GetWorldPos()) | NEARNODE_FLAG;
+                    ushort from = act_mission->GetRoads()->GetNearNode(game->GetTaxiPoints()[index]->GetWorldPos()) |
+                        NEARNODE_FLAG;
                     ushort to = act_mission->GetRoads()->GetNearNode(frame->GetWorldPos()) | NEARNODE_FLAG;
                     std::vector<ushort> path;
                     float total = 1000.0f;
@@ -1939,7 +1942,7 @@ void C_traffic_element::MavaNaTaxi(uint time)
 // FUNCTION: GAME 0x452ca0
 void C_traffic_element::EndMavaniNaTaxi()
 {
-    if (machine->ext_id == WAVE_ANIM_ID)
+    if (machine->GetExtId() == WAVE_ANIM_ID)
         machine->DelExtendedAnim(4.0f);
     waving = false;
 }
@@ -2147,7 +2150,7 @@ void C_traffic_element::Tick(uint time)
             // Run over by a car (hit_car): the fall, and the police are told. A wave at the taxi goes on.
             if (!in_coll && energy > 0.0f && hit_car && hit_car->speed < 10.0f)
             {
-                const S_vector &cp = hit_car->frame->GetWorldPos();
+                const S_vector &cp = hit_car->GetFrame()->GetWorldPos();
                 float dx = pos.x - cp.x;
                 float dy2 = pos.y - cp.y;
                 float dz = pos.z - cp.z;
@@ -2161,18 +2164,18 @@ void C_traffic_element::Tick(uint time)
                     hit_wait = true;
                     wait_time = 1000;
                     C_game *game = act_mission->GetGame();
-                    if (!game->shvestky.active)
+                    if (!game->GetShvestky()->active)
                         return;
-                    game->shvestky.NextNaSrackySoudruh(hit_car->GetOwner(0));
+                    game->GetShvestky()->NextNaSrackySoudruh(hit_car->GetOwner(0));
                     return;
                 }
             }
             if (waving)
             {
                 C_game *game = act_mission->GetGame();
-                if (!game->shvestky.active)
+                if (!game->GetShvestky()->active)
                     return;
-                if (game->shvestky.PocetNasranych(game->player) > 0)
+                if (game->GetShvestky()->PocetNasranych(game->player) > 0)
                 {
                     C_traffic_generator::ZrusVsechnyMavajici();
                     return;
@@ -2183,7 +2186,7 @@ void C_traffic_element::Tick(uint time)
 
             // The car it walks to drives off: a new node. Its alpha fades; out of sight too long or out of its
             // range it is taken out.
-            if (car && car->seats[0].mass > 0.01f)
+            if (car && car->GetSeats()[0].mass > 0.01f)
             {
                 car = NULL;
                 num_way = 0;
@@ -2255,7 +2258,7 @@ void C_traffic_element::Tick(uint time)
                             if (h)
                             {
                                 hp -= S_vector(0.0f, 0.6f, 0.0f);
-                                machine->track_offset += hp - pos;
+                                machine->GetTrackOffset() += hp - pos;
                                 pos = hp;
                             }
                         }
@@ -2308,7 +2311,7 @@ void C_traffic_element::Tick(uint time)
                     if (h)
                     {
                         hp -= S_vector(0.0f, 0.6f, 0.0f);
-                        machine->track_offset += hp - pos;
+                        machine->GetTrackOffset() += hp - pos;
                         pos = hp;
                     }
                 }
@@ -2585,9 +2588,9 @@ neck_done:
                     }
                     else if (!on_sidewalk)
                     {
-                        for (int i = act_mission->game->active_actors.size(); i--;)
+                        for (int i = act_mission->game->GetActiveActors().size(); i--;)
                         {
-                            C_actor *a = act_mission->game->active_actors[i];
+                            C_actor *a = act_mission->game->GetActiveActors()[i];
                             if (a->type != ACTOR_TRAFFIC_CAR)
                                 continue;
                             S_vector nd = dir;
@@ -2768,7 +2771,7 @@ neck_done:
                                 continue;
                             const S_vector &fp = frame->GetWorldPos();
                             S_vector my_pos = fp;
-                            const S_vector &cp = a->frame->GetWorldPos();
+                            const S_vector &cp = a->GetFrame()->GetWorldPos();
                             S_vector d3;
                             d3.x = cp.x - my_pos.x;
                             d3.y = cp.y - my_pos.y;
@@ -2777,7 +2780,7 @@ neck_done:
                                 continue;
                             if (!(d3.z * d3.z + d3.y * d3.y + d3.x * d3.x < 9.0f))
                                 continue;
-                            S_vector cdir = a->frame->GetMatrix()(2);
+                            S_vector cdir = a->GetFrame()->GetMatrix()(2);
                             cdir.Normalize();
                             if (!(d3.AngleTo(cdir) < 1.5f && aang < 0.5f))
                                 continue;
@@ -2804,7 +2807,7 @@ neck_done:
                                 if (!greeted)
                                 {
                                     may_greet = false;
-                                    if ((((C_car *)a)->GetOwner(0) || ((C_car *)a)->seats[0].mass != 0.0f) &&
+                                    if ((((C_car *)a)->GetOwner(0) || ((C_car *)a)->GetSeats()[0].mass != 0.0f) &&
                                         rnd(10) == 0)
                                         C_traffic_generator::ElementNewScream(voice, rnd(7) + VOICE_BLOCKED_C1, pos, 1.0f,
                                             25.0f, 0.4f, 0.3f);
@@ -2891,7 +2894,7 @@ walk:
                 frame->SetPos(pos);
                 frame->SetDir(dir, 0.0f);
                 frame->Update();
-                act_mission->scene->SetFrameSector(frame);
+                act_mission->GetScene()->SetFrameSector(frame);
                 {
                     const S_vector &wp = frame->GetWorldPos();
                     ((I3D_bsphere &)coll.bsphere).pos = S_vector(wp.x, wp.y + 0.9f, wp.z);
@@ -2908,7 +2911,7 @@ walk:
                 frame->SetPos(pos);
                 frame->SetDir(dir, 0.0f);
                 frame->Update();
-                act_mission->scene->SetFrameSector(frame);
+                act_mission->GetScene()->SetFrameSector(frame);
                 ((I3D_bsphere &)coll.bsphere).pos = frame->GetWorldPos() + S_vector(0.0f, 0.9f, 0.0f);
                 inv_matrix = frame->GetMatrix();
                 m1 = inv_matrix;
@@ -2956,7 +2959,7 @@ bool C_traffic_element::SetModel(I3D_model *model)
     generator = NULL;
     frame = model;
     C_actor **p = new C_actor *;
-    *p = act_mission->GetGame()->don_ocas;
+    *p = act_mission->GetGame()->GetDonOcas();
     SetFrameActor(frame, p);
     base = NULL;
     I3D_frame *b = frame->FindChildFrame("base", ENUMF_ALL);
@@ -2995,7 +2998,7 @@ bool C_traffic_element::SetModel(I3D_model *model)
     inv_matrix = frame->GetMatrix();
     inv_matrix.Inverse(S_matrix(inv_matrix));
     coll.inv_matrix = &inv_matrix;
-    coll.owner = act_mission->GetGame()->don_ocas;
+    coll.owner = act_mission->GetGame()->GetDonOcas();
     coll.flags = DYNCOLLF_HUMAN;
     coll.frame = frame;
     using_object.pos = S_vector(0.0f, 1.0f, 0.0f);
@@ -3003,7 +3006,7 @@ bool C_traffic_element::SetModel(I3D_model *model)
     using_object.matrix = &frame->GetMatrix();
     using_object.flags = 0;
     using_object.frame = frame;
-    using_object.actor = act_mission->GetGame()->don_ocas;
+    using_object.actor = act_mission->GetGame()->GetDonOcas();
     using_object.item.id = GAMEITEM_SPECIAL_ACTION;
     using_object.item.ammo_loaded = USING_ACTION_TALK;
     using_object.item.using_object = &using_object;
@@ -3073,7 +3076,7 @@ bool C_traffic_element::CreateModel(char *name, C_traffic_generator *gen)
     inv_matrix = frame->GetMatrix();
     inv_matrix.Inverse(S_matrix(inv_matrix));
     coll.inv_matrix = &inv_matrix;
-    coll.owner = act_mission->GetGame()->don_ocas;
+    coll.owner = act_mission->GetGame()->GetDonOcas();
     coll.flags = DYNCOLLF_HUMAN;
     coll.frame = frame;
     using_object.pos = S_vector(0.0f, 1.0f, 0.0f);
@@ -3081,7 +3084,7 @@ bool C_traffic_element::CreateModel(char *name, C_traffic_generator *gen)
     using_object.matrix = &frame->GetMatrix();
     using_object.flags = 0;
     using_object.frame = frame;
-    using_object.actor = act_mission->GetGame()->don_ocas;
+    using_object.actor = act_mission->GetGame()->GetDonOcas();
     using_object.item.id = GAMEITEM_SPECIAL_ACTION;
     using_object.item.ammo_loaded = USING_ACTION_TALK;
     using_object.item.using_object = &using_object;
@@ -3149,7 +3152,7 @@ bool C_traffic_element::ActivateFree(bool both_nets, bool look_ahead)
         node = web->GetNearNode(pos, -1.0f, web_flags);
     if (node == -1)
         return false;
-    if (web->nodes[node].num_conns < 1)
+    if (web->GetNodes()[node].NumConns() < 1)
         return false;
     dog_head = NULL;
     umbrella = NULL;
@@ -3157,24 +3160,24 @@ bool C_traffic_element::ActivateFree(bool both_nets, bool look_ahead)
     prev_node = -1;
     C_web_node *n = &web->nodes[node];
     float best = 10.0f;
-    int i = n->num_conns;
+    int i = n->NumConns();
     while (i)
     {
         i--;
         S_vector from = n->GetPos();
-        S_vector to = web->nodes[n->GetConn(i)->node].GetPos() - from;
+        S_vector to = web->nodes[n->GetConn(i)->GetNode()].GetPos() - from;
         S_vector me = pos - n->GetPos();
         float angle = to.AngleTo(me);
         if (angle < best)
         {
             best = angle;
-            prev_node = n->GetConn(i)->node;
+            prev_node = n->GetConn(i)->GetNode();
         }
     }
     if (prev_node == -1)
-        prev_node = web->nodes[node].GetConn(0)->node;
-    node_width = (float)(uint)(web->nodes[node].width & 0xffff) / 100.0f;
-    target = web->nodes[node].GetPos();
+        prev_node = web->GetNodes()[node].GetConn(0)->GetNode();
+    node_width = (float)(uint)(web->GetNodes()[node].width & 0xffff) / 100.0f;
+    target = web->GetNodes()[node].GetPos();
     active = true;
     keep_alive = 2;
     frame->SetOn(true);
@@ -3259,35 +3262,35 @@ bool C_traffic_element::ActivateFree(bool both_nets, bool look_ahead)
 static inline bool PlaceOk(C_traffic_element *e, bool b)
 {
     C_web_path *web = act_mission->GetWebPath();
-    int start = web->GetNearNode(e->pos, -1.0f, e->web_flags);
+    int start = web->GetNearNode(e->GetPos(), -1.0f, e->GetWebFlags());
     if (start == -1)
         return false;
     C_web_node *from = &web->nodes[start];
     float best = 10.0f;
     C_web_node *to = NULL;
-    int i = from->num_conns;
+    int i = from->NumConns();
     while (i)
     {
         i--;
         C_web_connection *conn = from->GetConn(i);
-        if (e->web_flags & conn->flags)
+        if (e->GetWebFlags() & conn->GetFlags())
         {
-            C_web_node *other = &web->nodes[conn->node];
-            float ang = e->dir.AngleTo(other->GetPos() - from->GetPos());
+            C_web_node *other = &web->nodes[conn->GetNode()];
+            float ang = e->GetDir().AngleTo(other->GetPos() - from->GetPos());
             if (ang < best)
             {
                 to = other;
-                e->node = conn->node;
+                e->SetNode(conn->GetNode());
                 best = ang;
-                e->node_width = (web->nodes[conn->node].width & 0xffff) / 100.0f;
+                e->SetNodeWidth((web->GetNodes()[conn->GetNode()].width & 0xffff) / 100.0f);
             }
         }
     }
     if (!to)
         return false;
-    e->prev_node = start;
-    e->target = to->GetPos();
-    float d1 = (e->pos - from->GetPos()).Magnitude();
+    e->SetPrevNode(start);
+    e->SetTarget(to->GetPos());
+    float d1 = (e->GetPos() - from->GetPos()).Magnitude();
     S_vector way_vec;
     way_vec = to->GetPos() - from->GetPos();
     float t = way_vec.Magnitude();
@@ -3295,19 +3298,19 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
         t = d1;
     t = rnd() * t;
     way_vec.Normalize();
-    e->pos = from->GetPos() + way_vec * t;
+    e->SetPos(from->GetPos() + way_vec * t);
     if (C_traffic_generator::GetNearElementDist2(e->pos) < 4.0f)
         return false;
     std::vector<C_actor *> &actors = act_mission->GetGame()->GetActiveActors();
     for (int j = actors.size(); j--;)
     {
         S_vector p = actors[j]->GetPos();
-        if ((p - e->pos).Square() < 25.0f)
+        if ((p - e->GetPos()).Square() < 25.0f)
             return false;
     }
-    if (!b && e->generator)
+    if (!b && e->GetGenerator())
     {
-        float sp = act_mission->GetGame()->player_speed;
+        float sp = act_mission->GetGame()->GetPlayerSpeed();
         if (sp > 30.0f)
             sp = 30.0f;
         else if (sp < 5.0f)
@@ -3315,7 +3318,7 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
         float r = sp * (1.0f / 30.0f);
         float kk = r * 0.3f + 1.0f;
         I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
-        S_vector d = cam->GetWorldPos() - e->pos;
+        S_vector d = cam->GetWorldPos() - e->GetPos();
         d.y = 0.0f;
         if (d.Magnitude() < kk * e->generator->activate_min)
             return false;
@@ -3334,7 +3337,7 @@ bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
 {
     web_flags = WEBF_PEDESTRIAN;
     float angle = 1.0 - cos(rnd() * (PI / 2));
-    float speed = act_mission->GetGame()->player_speed;
+    float speed = act_mission->GetGame()->GetPlayerSpeed();
     if (speed > 30.0f)
         speed = 30.0f;
     else if (speed < 5.0f)
@@ -3573,7 +3576,7 @@ void C_traffic_element::Hit(int type, const S_vector &hit_dir, uint part, C_acto
             gifCollision.DynErase(&coll);
             in_coll = false;
         }
-        if (act_mission->GetGame()->score_on && act)
+        if (act_mission->GetGame()->IsScoreOn() && act)
         {
             bool by_player = false;
             if (act->GetType() == ACTOR_CAR)
@@ -3647,7 +3650,7 @@ void C_traffic_element::Hit(int type, const S_vector &hit_dir, uint part, C_acto
         blood_pos.y += 1.0f;
         blood_dir *= 3.0f;
         if (act_mission->GetOptions().game_effects >= OPTION_MEDIUM)
-            act_mission->GetGame()->blood_manager.AddBlood(blood_pos, blood_dir, 1.0f, 0, false);
+            act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, 1.0f, 0, false);
         break;
     }
     }
@@ -3883,14 +3886,14 @@ void C_traffic_element::SetPanic()
             fleeing = true;
             mega_panic = 0;
             C_web_path *web = act_mission->GetWebPath();
-            S_vector next = web->nodes[prev_node].GetPos();
+            S_vector next = web->GetNodes()[prev_node].GetPos();
             if ((pos - C_traffic_generator::last_panic).AngleTo(target - next) > PI / 2)
             {
                 target = next;
                 int node_old = node;
                 node = prev_node;
                 prev_node = node_old;
-                node_width = (web->nodes[node].width & 0xffff) / 100.0f;
+                node_width = (web->GetNodes()[node].width & 0xffff) / 100.0f;
             }
         }
     }
@@ -3949,9 +3952,10 @@ void C_traffic_element::Karle_hoj()
         return;
     if (player->GetFrame()->GetParent() != frame->GetParent())
         return;
-    if (act_mission->GetGame()->shvestky.active && act_mission->GetGame()->shvestky.PocetNasranych(player))
+    if (act_mission->GetGame()->GetShvestky()->GetActive() &&
+        act_mission->GetGame()->GetShvestky()->PocetNasranych(player))
         return;
-    if (!AIManager.police.SemTrefenaLocklaKurva(player))
+    if (!AIManager.GetPolice().SemTrefenaLocklaKurva(player))
         return;
     if (player->GetCar())
         return;
@@ -4006,31 +4010,31 @@ void C_traffic_element::CreateMafianos(int type, const S_vector &hit_pos, uint p
     model->Update();
     model->LinkTo(frame->GetParent(), 0);
     C_entity *entity = new C_entity;
-    entity->voice_type = rnd(5) + 12;
-    entity->max_properties[HUMAN_PROPERTY_SPEED] = 1.1f;
+    entity->SetVoiceType(rnd(5) + 12);
+    entity->SetMaxProperty(HUMAN_PROPERTY_SPEED, 1.1f);
     entity->max_properties[HUMAN_PROPERTY_ENERGY] = 200.0f;
     if (entity->Init(model))
     {
-        entity->human_type = HUMAN_TYPE_MAFIA;
-        entity->max_properties[HUMAN_PROPERTY_MORALE] = 1.0f;
-        entity->max_properties[HUMAN_PROPERTY_AGGRESIVITY] = 1.0f;
+        entity->SetHumanType(HUMAN_TYPE_MAFIA);
+        entity->SetMaxProperty(HUMAN_PROPERTY_MORALE, 1.0f);
+        entity->SetMaxProperty(HUMAN_PROPERTY_AGGRESIVITY, 1.0f);
         act_mission->GetGame()->AddTemporaryActor(entity);
         S_GameItem item;
         item.id = GAMEITEM_THOMPSON;
         item.ammo_loaded = 50;
         item.ammo_spare = 300;
         item.using_object = NULL;
-        entity->inventory.Insert(&item, false);
+        entity->GetInventory().Insert(&item, false);
         entity->ChangeWeaponModel();
-        entity->score_bonus = true;
+        entity->SetScoreBonus(true);
         if (generator)
         {
             InitTraffic(entity);
-            entity->traffic->element = this;
+            entity->GetTraffic()->element = this;
         }
         made_human = true;
         Deactivate();
-        act_mission->GetGame()->shvestky.AddDoRiciActor(entity);
+        act_mission->GetGame()->GetShvestky()->AddDoRiciActor(entity);
         S_vector p = model->GetWorldPos();
         p.y += 1.0f;
         if (type != HIT_IN_CAR)

@@ -302,7 +302,7 @@ struct S_freeride
 // read and written through the C library, the data encrypted with two running keys when crypt is set
 class G_Stream
 {
-public:
+private:
     bool crypt;                         // 0x0, SetParams's
     bool unknown_1;                     // 0x1, SetParams's fourth parameter; nothing reads it (PS2's neither)
     uint key1;                          // 0x4
@@ -317,6 +317,7 @@ public:
     uint pos;                           // 0x34, PS2 adds the bytes moved to it (the name is a guess)
     void *buffer;                       // 0x38, WantWrite's
 
+public:
     G_Stream();
     ~G_Stream();
     void SetParams(uint magic, bool crypt, bool unknown);
@@ -344,7 +345,13 @@ public:
 // constructor clears 0x5d4). The PC's has PS2's G_GarageClass in it too.
 class G_LoadSaveClass
 {
-public:
+    friend class C_game;
+    friend class C_human;
+    friend class C_mission;
+    friend class C_program;
+    friend class G_Camera;
+    friend class G_IndicatorsClass;
+private:
     std::vector<G_Profile_FileHead> profiles;   // 0x0, what ProfileEnumFiles found
     std::vector<G_SaveGame_FileHead> savegames; // 0x10, the profile's saved games
     G_Profile_FileHead profile;         // 0x20, the profile's head
@@ -388,6 +395,7 @@ public:
     // game's Init then (PS2's 0x3d0; the name is ours)
     GM_LoadProgress *progress;          // 0x5d4
 
+public:
     G_LoadSaveClass();
     ~G_LoadSaveClass();
 
@@ -551,6 +559,28 @@ public:
     {
         mission_name_id = id;
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    const G_Profile_FileHead &GetProfile() const
+    {
+        return profile;
+    }
+    uint GetFreerideEnabled() const
+    {
+        return freeride_enabled;
+    }
+    S_profile_settings &GetSettings()
+    {
+        return settings;
+    }
+    GM_LoadProgress *GetProgress() const
+    {
+        return progress;
+    }
+    void SetProgress(GM_LoadProgress *value)
+    {
+        progress = value;
+    }
 };
 
 // A car of tables\carindex.def (the name is ours), 0xa8 bytes
@@ -602,10 +632,11 @@ struct S_car_details
 // once for every level and once for each level (the names are ours)
 class G_EnabledCars
 {
-public:
+private:
     uint cars[4];                       // 0x0
     uint level_cars[3][4];              // 0x10, by the level (0 to 2)
 
+public:
     // Whether the set has the car (PS2 name; the parameters' names are ours): with by_level in the set of the
     // descriptor's level, false for a level above 2, otherwise in the set of every level
     bool HaveCar(uint car, bool by_level);
@@ -614,7 +645,7 @@ public:
 // The cars and the players' models (PS2 G_CarDatabase, in g_loadsave.cpp as on PC), 0xc4 bytes
 class G_CarDatabase
 {
-public:
+private:
     uint num_cars;                      // 0x0
     S_car_index *cars;                  // 0x4, tables\carindex.def
     uint num_players;                   // 0x8
@@ -627,6 +658,7 @@ public:
     uint num_details;                   // 0xbc
     S_car_details *details;             // 0xc0, tables\carcyclopedia.def
 
+public:
     G_CarDatabase();
     ~G_CarDatabase() { Close(); }
 
@@ -697,6 +729,12 @@ public:
     // only, the name is ours; PS2's GetCarsByRaceMask is in its place there): C_traffic_car::GameInit picks a
     // driver from them
     uint GetPlayersByCivilMask(uint mask, std::vector<char *> *list);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    uint NumCars() const
+    {
+        return num_cars;
+    }
 };
 
 // GetStealTime's for a model the database doesn't have, in milliseconds (the name is ours)
@@ -743,10 +781,10 @@ struct S_garage_item
 // The saved games' vector's helpers, which SaveGameEnumFiles' inlined push_back and SaveGameCreate call: the
 // original's copies are folded ones in other files' ranges
 // TEMPLATE: GAME 0x5bc800
-// ?_Ucopy@?$vector@UG_SaveGame_FileHead@@V?$allocator@UG_SaveGame_FileHead@@@std@@@std@@IAEPAUG_SaveGame_FileHead@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@IAEPAUS_AXLE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x4d2a70
-// ?_Ufill@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@IAEXPAUS_AXLE@@IABU3@@Z
+// ?_Ufill@?$vector@US_EXHAUST@@V?$allocator@US_EXHAUST@@@std@@@std@@IAEXPAUS_EXHAUST@@IABU3@@Z
 
 // TEMPLATE: GAME 0x430470
 // ?insert@?$vector@UG_SaveGame_FileHead@@V?$allocator@UG_SaveGame_FileHead@@@std@@@std@@QAEXPAUG_SaveGame_FileHead@@IABU3@@Z

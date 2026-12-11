@@ -65,7 +65,7 @@ void StartPodiumCutscene()
 {
     C_circuit *circuit = CRacing->GetCurrentCircuit();
     // STRING: GAME 0x636294
-    if (!strcmp(circuit->mission_name, "mise06-autodrom"))
+    if (!strcmp(circuit->GetMissionName(), "mise06-autodrom"))
         // STRING: GAME 0x636284
         act_mission->GetGame()->LoadDiffData("difrace6.chg");
     else
@@ -141,26 +141,26 @@ void GameLoopSingle1()
         controls.GetValues(values, 0);
         controls.GetValues(pressed, CONTROLS_PRESSED);
         if (values[CTRL_REPLACE_CAR] != 0.0f)
-            CRacing->human_opponent.Recover();
+            CRacing->GetHumanOpponent().Recover();
         if (act_mission->GetGame()->IsInitialized())
             cutscene.ScaleTime((uint &)time);
         mafiaLoadSave.ReplayTick(time);
         act_mission->Tick(time);
-        if (CRacing && CRacing->human_opponent.finished)
+        if (CRacing && CRacing->GetHumanOpponent().IsFinished())
         {
             if (!podium)
             {
                 CRacing->EndRace();
-                CRacing->rcam_timer.Set(0);
-                if (CRacing->mission_race || CRacing->repeat_race || CRacing->race_mode != RACE_MODE_RACE)
+                CRacing->GetRcamTimer().Set(0);
+                if (CRacing->IsMissionRace() || CRacing->IsRepeatRace() || CRacing->GetRaceMode() != RACE_MODE_RACE)
                     return;
-                uint place = CRacing->human_opponent.GetId();
-                if (CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
+                uint place = CRacing->GetHumanOpponent().GetId();
+                if (CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
                 {
                     if (CRacing->IsLastChampCircuit())
                     {
                         podium = true;
-                        place = CRacing->current_champ->GetChampionshipPos(&CRacing->human_opponent);
+                        place = CRacing->GetCurrentChamp()->GetChampionshipPos(&CRacing->GetHumanOpponent());
                     }
                 }
                 CRacing->FakeFinalPositions();
@@ -212,7 +212,7 @@ void GameLoopSingle1()
                     break;
                 case GAMEMENURACING_RESULT_SKIP:
                     if (CRacing)
-                        CRacing->human_opponent.SetDeath(true);
+                        CRacing->GetHumanOpponent().SetDeath(true);
                     CRacing->AddElapsedTime();
                     break;
                 default:    // the exit is tested here: as a case it compiles differently
@@ -231,10 +231,10 @@ void GameLoopSingle1()
         act_mission->GetScene()->Render();
         if (act_mission->PresentFrame())
             igraph->Present();
-        if (silver_screen.active)
+        if (silver_screen.IsActive())
             silver_screen.Tick(time);
-        if (act_mission->GetGame()->game_failed && CRacing)
-            CRacing->human_opponent.SetDeath(true);
+        if (act_mission->GetGame()->IsGameFailed() && CRacing)
+            CRacing->GetHumanOpponent().SetDeath(true);
         SetFPUControl(0x3f);
     }
 }
@@ -247,15 +247,15 @@ GM_Menu *RunRacing(uint &result)
 {
     char name[256];
     int failed;
-    if (CRacing->mirror)
+    if (CRacing->IsMirror())
     {
         // STRING: GAME 0x6362e8
-        sprintf(name, "%s_mirror", CRacing->GetCurrentCircuit()->mission_name);
+        sprintf(name, "%s_mirror", CRacing->GetCurrentCircuit()->GetMissionName());
         failed = act_mission->Open(name, false, -1, true);
     }
     else
     {
-        char *circuit_name = CRacing->GetCurrentCircuit()->mission_name;
+        char *circuit_name = CRacing->GetCurrentCircuit()->GetMissionName();
         failed = act_mission->Open(circuit_name, false, -1, true);
     }
     if (!failed)
@@ -263,50 +263,50 @@ GM_Menu *RunRacing(uint &result)
         act_mission->ResetMissionNumbers();
         act_mission->SetMissionNumber(RACING_MISSION_NUMBER);
         act_mission->KeepMissionNumber();
-        CRacing->repeat_race = true;
-        while (CRacing->repeat_race)
+        CRacing->SetRepeatRace(true);
+        while (CRacing->IsRepeatRace())
         {
-            CRacing->repeat_race = false;
-            if (CRacing->replay)
+            CRacing->SetRepeatRace(false);
+            if (CRacing->IsReplay())
                 mafiaLoadSave.ReplaySet(false, true);
             else
                 mafiaLoadSave.ReplaySet(true, false);
-            if (CRacing->mirror)
+            if (CRacing->IsMirror())
                 // STRING: GAME 0x6362cc
-                sprintf(name, "missions\\%s_mirror\\tree.klz", CRacing->GetCurrentCircuit()->mission_name);
+                sprintf(name, "missions\\%s_mirror\\tree.klz", CRacing->GetCurrentCircuit()->GetMissionName());
             else
                 // STRING: GAME 0x6362b4
-                sprintf(name, "missions\\%s\\tree.klz", CRacing->GetCurrentCircuit()->mission_name);
+                sprintf(name, "missions\\%s\\tree.klz", CRacing->GetCurrentCircuit()->GetMissionName());
             gifCollision.LoadCollision(name, true);
             act_mission->GetGame()->Init();
             GameLoopSingle1();
             act_mission->GetGame()->Done();
             mafiaLoadSave.ReplaySet(false, false);
         }
-        switch (CRacing->race_mode)
+        switch (CRacing->GetRaceMode())
         {
         case RACE_MODE_RACE:
             result = RACEMENU_RESULT_NONE;
             OpenMenuScene();
-            if (CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
+            if (CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
             {
-                if (CRacing->race_mode == RACE_MODE_PRACTICE)   // never true in this case, the original tests it
+                if (CRacing->GetRaceMode() == RACE_MODE_PRACTICE)   // never true in this case, the original tests it
                     return GM_Racing::OpenMenuForChampionship(2);
-                std::vector<C_champ_circuit *> &circuits = CRacing->current_champ->circuits;
+                std::vector<C_champ_circuit *> &circuits = CRacing->GetCurrentChamp()->GetCircuits();
                 uint count = circuits.size();
                 C_champ_circuit *last = count ? circuits[count - 1] : NULL;
-                if (CRacing->current_champ_circuit == last && CRacing->current_champ->lock_state == 0)
+                if (CRacing->GetCurrentChampCircuit() == last && CRacing->GetCurrentChamp()->GetLockState() == 0)
                     return GM_Racing::OpenMenuForChampionship(0);
                 return GM_Racing::OpenMenuForChampionship(1);
             }
-            if (CRacing->race_type == RACE_TYPE_SINGLE)
+            if (CRacing->GetRaceType() == RACE_TYPE_SINGLE)
                 return GM_Racing::OpenMenuForSingleRace(false);
             return GM_Racing::OpenMenuForSingleRace(true);
         case RACE_MODE_PRACTICE:
         case RACE_MODE_QUALIFYING:
             result = RACEMENU_RESULT_NONE;
             OpenMenuScene();
-            if (CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
+            if (CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
                 return GM_Racing::OpenMenuForChampionship(2);
             return GM_Racing::OpenMenuForSingleRace(true);
         default:
@@ -331,29 +331,29 @@ void ExecuteRacingMenu()
         switch (choice)
         {
         case RACEMENU_RESULT_PRACTICE:
-            CRacing->race_mode = RACE_MODE_PRACTICE;
-            CRacing->saved_laps = CRacing->laps;
-            CRacing->laps = 99;
+            CRacing->SetRaceMode(RACE_MODE_PRACTICE);
+            CRacing->SetSavedLaps(CRacing->GetLaps());
+            CRacing->SetLaps(99);
             menu = RunRacing(choice);
             choice = RACEMENU_RESULT_NONE;
             break;
         case RACEMENU_RESULT_QUALIFY:
-            CRacing->race_mode = RACE_MODE_QUALIFYING;
-            CRacing->saved_laps = CRacing->laps;
-            CRacing->laps = 2;
+            CRacing->SetRaceMode(RACE_MODE_QUALIFYING);
+            CRacing->SetSavedLaps(CRacing->GetLaps());
+            CRacing->SetLaps(2);
             menu = RunRacing(choice);
             choice = RACEMENU_RESULT_NONE;
             break;
         case RACEMENU_RESULT_RACE:
-            CRacing->race_mode = RACE_MODE_RACE;
+            CRacing->SetRaceMode(RACE_MODE_RACE);
             menu = RunRacing(choice);
             choice = RACEMENU_RESULT_NONE;
             break;
         case RACEMENU_RESULT_REPLAY:
             if (mafiaLoadSave.ReplayLoad(CRacing->GetCurrentCircuitID()))
             {
-                CRacing->race_type = RACE_TYPE_REPLAY;
-                CRacing->replay = true;
+                CRacing->SetRaceType(RACE_TYPE_REPLAY);
+                CRacing->SetReplay(true);
                 menu = RunRacing(choice);
             }
             choice = RACEMENU_RESULT_NONE;
@@ -370,17 +370,17 @@ void RacingMisse06(uint laps, uint opponents, uint circuit, uint car_id)
     if (!CRacing)
     {
         CRacing = new C_racing;
-        CRacing->mission_race = true;
+        CRacing->SetMissionRace(true);
         // STRING: GAME 0x6362fc
-        strcpy(CRacing->human_opponent.name, "Tommy Angelo");
-        CRacing->damage_asked = false;
-        if (circuit < CRacing->circuits.size())
-            CRacing->SetCurrentCircuit(CRacing->circuits[circuit]);
-        CRacing->difficulty = 1;
-        CRacing->human_opponent.car_id = car_id;
-        CRacing->laps = laps;
-        CRacing->race_type = RACE_TYPE_SINGLE;
-        CRacing->race_mode = RACE_MODE_RACE;
+        strcpy(CRacing->GetHumanOpponent().GetName(), "Tommy Angelo");
+        CRacing->SetDamageAsked(false);
+        if (circuit < CRacing->GetCircuits().size())
+            CRacing->SetCurrentCircuit(CRacing->GetCircuits()[circuit]);
+        CRacing->SetDifficulty(1);
+        CRacing->GetHumanOpponent().SetCarId(car_id);
+        CRacing->SetLaps(laps);
+        CRacing->SetRaceType(RACE_TYPE_SINGLE);
+        CRacing->SetRaceMode(RACE_MODE_RACE);
         CRacing->GenerateOpponents(opponents);
         CRacing->SetDamage(true);
     }
@@ -391,11 +391,11 @@ void RacingMisse06(uint laps, uint opponents, uint circuit, uint car_id)
 // FUNCTION: GAME 0x549e20
 uint RacingMisse06ExecuteLoop()
 {
-    if (CRacing->mission_race)
+    if (CRacing->IsMissionRace())
     {
         mafiaLoadSave.ReplaySet(true, false);
         GameLoopSingle1();
-        int place = CRacing->human_opponent.GetId();
+        int place = CRacing->GetHumanOpponent().GetId();
         if (place == 1)
             return 1;
         return place ? 0 : 2;

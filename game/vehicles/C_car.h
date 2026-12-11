@@ -883,6 +883,120 @@ public:
     bool in_water;                      // 0x2219 (PS2 0x248a), CAR_INWATER reads it
     bool invisible;                     // 0x221a, CAR_INVISIBLE sets it
     bool collided;                  // 0x221b
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    bool IsPoliceModel() const
+    {
+        return police_model;
+    }
+    C_actor *GetCollisionActor() const
+    {
+        return collision_actor;
+    }
+    void SetCollisionActor(C_actor *value)
+    {
+        collision_actor = value;
+    }
+    bool IsShowDamage() const
+    {
+        return show_damage;
+    }
+    void SetPoliceWatched(bool b)
+    {
+        police_watched = b;
+    }
+    bool MustSteal() const
+    {
+        return must_steal;
+    }
+    void SetMaxCutTime(float value)
+    {
+        max_cut_time = value;
+    }
+    bool IsPoliceCar() const
+    {
+        return police_car;
+    }
+    void SetPoliceCar(bool b)
+    {
+        police_car = b;
+    }
+    bool IsMafiaDriven() const
+    {
+        return mafia_driven;
+    }
+    void SetDoorLockTime(int value)
+    {
+        door_lock_time = value;
+    }
+    void SetHiddenByCamera(bool b)
+    {
+        hidden_by_camera = b;
+    }
+    bool IsDriverKilled() const
+    {
+        return driver_killed;
+    }
+    void SetDriverKilled(bool b)
+    {
+        driver_killed = b;
+    }
+    const S_vector &GetFuelPos() const
+    {
+        return fuel_pos;
+    }
+    bool IsDrivenByPlayer() const
+    {
+        return driven_by_player;
+    }
+    bool IsIllegalPath() const
+    {
+        return illegal_path;
+    }
+    bool IsTrafficCar() const
+    {
+        return traffic_car;
+    }
+    void SetLaneChange(bool b)
+    {
+        lane_change = b;
+    }
+    void SetLaneChangePos(const S_vector &value)
+    {
+        lane_change_pos = value;
+    }
+    const std::vector<S_INPOINT> &GetVSeats() const
+    {
+        return v_seats;
+    }
+    bool IsTemporary() const
+    {
+        return temporary;
+    }
+    int GetDeathFadeTime() const
+    {
+        return death_fade_time;
+    }
+    void SetDeathFadeTime(int value)
+    {
+        death_fade_time = value;
+    }
+    bool IsHitRearStatic() const
+    {
+        return hit_rear_static;
+    }
+    bool IsHitFront() const
+    {
+        return hit_front;
+    }
+    void SetResetAtRest(bool b)
+    {
+        reset_at_rest = b;
+    }
+    void SetInvisible(bool b)
+    {
+        invisible = b;
+    }
 };
 
 // SYNTHETIC: GAME 0x41bc90

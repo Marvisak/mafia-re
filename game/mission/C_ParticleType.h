@@ -115,7 +115,10 @@ struct S_particle_subpart
 // the subparts back to particle_subparts and the particles to particle_pool.
 class C_ParticleType
 {
-public:
+    friend class C_Particle;
+    friend class C_ParticleEmitter;
+    friend class C_effects;
+private:
     uchar unknown_0[4];                 // 0x0, read and written nowhere (no virtuals: not a vtable)
     std::vector<S_particle_subpart *> subparts;  // 0x4
     I3D_frame *frame;                   // 0x14, the part's frame of the effect's model, a reference of its own
@@ -148,6 +151,7 @@ public:
     bool forever;                       // 0xb8, repeats is -1
     int flags;                          // 0xbc, PTYPEF_*
 
+public:
     C_ParticleType() : frame(NULL)
     {
         speed = 0.0f;
@@ -185,6 +189,112 @@ public:
     {
         transparency = a;
         transparency_spread = a_spread;
+    }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    const std::vector<S_particle_subpart *> &GetSubparts() const
+    {
+        return subparts;
+    }
+    I3D_frame *GetFrame() const
+    {
+        return frame;
+    }
+    I3D_frame *GetParent() const
+    {
+        return parent;
+    }
+    std::vector<C_Particle *> &GetParticles()
+    {
+        return particles;
+    }
+    int GetBlend() const
+    {
+        return blend;
+    }
+    const S_vector &GetOffset() const
+    {
+        return offset;
+    }
+    const S_vector &GetOffsetSpread() const
+    {
+        return offset_spread;
+    }
+    const S_vector &GetDir() const
+    {
+        return dir;
+    }
+    const S_vector &GetDirSpread() const
+    {
+        return dir_spread;
+    }
+    const float &GetSpeed() const
+    {
+        return speed;
+    }
+    const float &GetSpeedSpread() const
+    {
+        return speed_spread;
+    }
+    const S_vector &GetScale() const
+    {
+        return scale;
+    }
+    const S_vector &GetScaleSpread() const
+    {
+        return scale_spread;
+    }
+    int GetBurst() const
+    {
+        return burst;
+    }
+    float GetRate() const
+    {
+        return rate;
+    }
+    const float &GetRateFall() const
+    {
+        return rate_fall;
+    }
+    const float &GetInterval() const
+    {
+        return interval;
+    }
+    void SetInterval(float value)
+    {
+        interval = value;
+    }
+    int GetFallDelay() const
+    {
+        return fall_delay;
+    }
+    int GetRunTime() const
+    {
+        return run_time;
+    }
+    int GetWait() const
+    {
+        return wait;
+    }
+    int GetRepeats() const
+    {
+        return repeats;
+    }
+    int GetEmitTime() const
+    {
+        return emit_time;
+    }
+    void SetEmitTime(int value)
+    {
+        emit_time = value;
+    }
+    bool IsForever() const
+    {
+        return forever;
+    }
+    int GetFlags() const
+    {
+        return flags;
     }
 };
 

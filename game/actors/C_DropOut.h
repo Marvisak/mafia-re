@@ -74,12 +74,14 @@ public:
     void InitWheel(S_DROPOUT_WHEEL *wheel);
     void InitBox(S_DROPOUT_BOX *box);
 
+private:
     int kind;                           // 0x38c, the box's (the name is a guess)
     // 0x390, false from GameInit: AI, Update, Collision and Hit take the part out of the game (ACTSTATE_NONE) where it
     // is set. PS2's ChangeState set it once the part came to rest and faded it out (C_game::AddDeathHumanFade); the
     // PC's never sets it (the name is ours).
     bool fading;
 
+public:
     // The parts at rest, oldest first (PS2 names): the array the first part's constructor allocates and the last
     // one's destructor frees, its size, the count in it, and the parts that exist
     static C_DropOut **arena;

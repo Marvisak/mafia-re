@@ -102,7 +102,7 @@ void C_driver::Reset()
     else
         prev_pos.Zero();
     lane_change_distance = 30.0f;
-    car->lane_change = false;
+    car->SetLaneChange(false);
     state = 0;
     flags = 0;
     traffic_orders = 0;
@@ -533,7 +533,7 @@ bool C_driver::Tick(uint time)
                         path.insert(path.begin() + next_node, node);
                         memset(&node, 0, sizeof(node));
                         S_vector from3 = car->GetAIPos(false) - forward * 3.5f;
-                        from3.y = car->world_pos.y;
+                        from3.y = car->GetVehiclePos().y;
                         if (gifCollision.TestLineV(from3, S_vector(0.0f, -5.0f, 0.0f), &node.pos[0], &nrm, COLF_ALL, 0))
                         {
                             node.pos[0].y += 0.5f;
@@ -583,13 +583,13 @@ bool C_driver::Tick(uint time)
                     steer = steer / car->steer_max;
                 else
                     steer = -1.0f / car->steer_max * steer;
-                car->auto_gearing = false;
+                car->SetAutoGearing(false);
                 car->SetGear(-1);
                 throttle = 1.0f;
-                if (car->gear != -1)
+                if (car->GetGear() != -1)
                     throttle = 0.0f;
                 brake = 0.0f;
-                if (forward.AngleTo(to_target) < 0.34f && car->gear == -1 || car->hit_rear_static)
+                if (forward.AngleTo(to_target) < 0.34f && car->GetGear() == -1 || car->IsHitRearStatic())
                     state &= ~DRIVER_STATE_REVERSING;
                 moved = true;
             }
@@ -598,7 +598,7 @@ bool C_driver::Tick(uint time)
                 if (!(flags & DRIVER_FLAGS_INSERTED_NODE))
                     OptimizeNextCheckpoints();
                 NevimJakToNazvat();
-                if (car->mass * 2.0f > grip)
+                if (car->GetMass() * 2.0f > grip)
                     return true;
                 TakNaCemToUbrzdim();
                 LastRouteInBrakePathPlusToleranciaLaskaASvoboda(15.0f);
@@ -607,15 +607,15 @@ bool C_driver::Tick(uint time)
                 MinV();
                 PathCorrection();
                 flags &= ~DRIVER_FLAGS_CHASED_IN_WAY;
-                PredvidaciKolize(car->speed * 6.0f);
+                PredvidaciKolize(car->GetSpeed() * 6.0f);
                 SnizRychlostVzatacce();
                 if (next_node >= num_nodes - 1 && max_speed > end_speed)
                     max_speed = end_speed;
                 UtekloPraseZase();
-                if (car->speed < 2.0f && brake > 0.0f && car->gear > 0)
-                    car->auto_gearing = false;
+                if (car->speed < 2.0f && brake > 0.0f && car->GetGear() > 0)
+                    car->SetAutoGearing(false);
                 else
-                    car->auto_gearing = true;
+                    car->SetAutoGearing(true);
                 Zatoc();
                 clear_time += time;
                 const S_vector &size = car->GetVehicleSize(false);
@@ -639,7 +639,7 @@ bool C_driver::Tick(uint time)
                         flags &= ~DRIVER_FLAGS_INSERTED_NODE;
                     }
                 }
-                if (car->hit_front && car->speed < 2.0f &&
+                if (car->IsHitFront() && car->GetSpeed() < 2.0f &&
                     !(state & (DRIVER_STATE_REVERSING | DRIVER_STATE_REVERSE_TO_NODE)) && car->gear > 0)
                 {
                     if (flags & DRIVER_FLAGS_INSERTED_NODE)
@@ -1138,12 +1138,12 @@ void C_driver::PredvidaciKoulePripPrejezduMeziPruhy()
         if (dist > 0.6f)
         {
             dir = S_vector(dir.z, dir.y, -dir.x);
-            if (dir.Dot(car->model_dir) < 0.0f)
+            if (dir.Dot(car->GetModelDir()) < 0.0f)
                 dir *= -1.0f;
             dir *= dist;
             dir += car->GetAIPos(false);
-            car->lane_change_pos = dir;
-            car->lane_change = true;
+            car->SetLaneChangePos(dir);
+            car->SetLaneChange(true);
             if (max_speed > 10.0f)
             {
                 max_speed = 10.0f;
@@ -1154,7 +1154,7 @@ void C_driver::PredvidaciKoulePripPrejezduMeziPruhy()
         }
         else
         {
-            car->lane_change = false;
+            car->SetLaneChange(false);
             state &= ~DRIVER_STATE_LANE_CHANGE;
             signals &= ~(DRIVER_SIGNAL_LEFT | DRIVER_SIGNAL_RIGHT);
             if (traffic_orders & DRIVER_ORDER_PARK)
@@ -1337,13 +1337,13 @@ void C_driver::PredvidaciKolize(float time)
 bool C_driver::SnizRychlostVzatacce()
 {
     float v = (car->GetMass() * car->GetSpeed() * car->GetSpeed()) / grip;
-    if (v < car->min_turn_radius)
-        v = car->min_turn_radius;
-    S_vector d = target_pos - car->world_pos;
+    if (v < car->GetMinTurnRadius())
+        v = car->GetMinTurnRadius();
+    S_vector d = target_pos - car->GetVehiclePos();
     if (d.Dot(side) > 0.0f)
-        curve_point = car->world_pos + side * v;
+        curve_point = car->GetVehiclePos() + side * v;
     else
-        curve_point = car->world_pos - side * v;
+        curve_point = car->GetVehiclePos() - side * v;
     if ((curve_point - target_pos).Square() < v * v)
     {
         v = (curve_point - target_pos).Magnitude() * 0.85f;
@@ -1397,13 +1397,13 @@ void C_driver::Zatoc()
         m(3, 2) = 0.0f;
         m(3, 1) = 0.0f;
         m(3, 0) = 0.0f;
-        S_vector loc = car->angular_velocity * m;
+        S_vector loc = car->GetAngularVelocity() * m;
         if (loc.y > 0.0f && steer > 0.0f || loc.y < 0.0f && steer < 0.0f)
             car->SetHandbrake(false);
         float limit = 0.7f;
         if (fabs(loc.y) > 1.5)
             limit = 0.6f;
-        if (car->model_dir.AngleTo(car->wheels[2]->ground_velocity) > limit)
+        if (car->GetModelDir().AngleTo(car->GetWheels()[2]->ground_velocity) > limit)
         {
             to_target = car->GetVelocityRef();
             brake = 0.0f;
@@ -1424,7 +1424,7 @@ void C_driver::Zatoc()
         }
         else
         {
-            if (car->gear == -1)
+            if (car->GetGear() == -1)
                 car->SetGear(1);
             if (side.Dot(to_target) < 0.0f)
                 back = true;
@@ -1434,8 +1434,8 @@ void C_driver::Zatoc()
     {
         steer_dir.Normalize();
         steer_dir *= 20.0f;
-        car->steer_point = car_pos + steer_dir;
-        car->steer_to_point = true;
+        car->SetSteerPoint(car_pos + steer_dir);
+        car->SetSteerToPoint(true);
     }
     if (back)
         steer = -steer / car->GetSteerMax();
@@ -1448,7 +1448,7 @@ void C_driver::Zatoc()
 // FUNCTION: GAME 0x442e30
 void C_driver::DoLights(uint time, float braking)
 {
-    if (!car->driver_killed)
+    if (!car->IsDriverKilled())
     {
         stopped_time += time;
         if (braking > 0.0f)
@@ -1504,7 +1504,7 @@ void C_driver::DoLights(uint time, float braking)
 // FUNCTION: GAME 0x4430e0
 void C_driver::DoSounds(uint time)
 {
-    if (!car->driver_killed)
+    if (!car->IsDriverKilled())
     {
         if (!(signals & DRIVER_SIGNAL_HORN))
             return;

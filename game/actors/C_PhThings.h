@@ -73,6 +73,7 @@ struct S_phthing_savegame
 // VTABLE: GAME 0x624088
 class C_PhThing : public C_actor
 {
+    friend class C_human;
 public:
     // An actor the thing touched (PS2 C_PhThing::S_SURR_ACT; the members' names are ours), 0x14 bytes: MoveBox adds
     // one with the time 1000 or sets an existing one's time back to it, Update counts the times down and wakes the
@@ -132,6 +133,7 @@ public:
     // The matrices, the centre and the axes taken again from the frame
     void UpdateImportantVariables();
 
+protected:
     int thing_type;                     // 0x70, PHTHING_*, 0 from the constructor (the name is ours)
     // 0x74, MoveBox's: every point is tested, not only those moving away from the centre, every other step and while
     // the thing is slow (the name is a guess)
@@ -218,6 +220,25 @@ public:
     bool hit_sound_restart;
     // 0x37c, the actors the thing touched (PS2's gif::vector<S_SURR_ACT, 8>; the name is ours)
     std::vector<S_SURR_ACT> surr_acts;
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    tDynamicCollObject &GetColl()
+    {
+        return coll;
+    }
+    void SetHitSound(int value)
+    {
+        hit_sound = value;
+    }
+    int GetMaterial() const
+    {
+        return material;
+    }
+    void SetMaterial(int value)
+    {
+        material = value;
+    }
 };
 
 // SYNTHETIC: GAME 0x459f70

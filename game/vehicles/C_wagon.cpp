@@ -93,12 +93,12 @@ bool C_wagon::SaveGameSave(void **buf)
     s->safe_speed = safe_speed;
     int number = -1;                    // one local for both actors' numbers
     if (blocker)
-        s->blocker_number = blocker->number;
+        s->blocker_number = blocker->GetNumber();
     else
         s->blocker_number = number;
     s->event_id = event_id;
-    if (event_program && event_program->actor)
-        number = event_program->actor->number;
+    if (event_program && event_program->GetActor())
+        number = event_program->GetActor()->GetNumber();
     s->event_actor_number = number;
     s->num_forward_nodes = forward_nodes.size();
     s->num_back_nodes = back_nodes.size();
@@ -197,14 +197,14 @@ void C_wagon::CreateBackVector(S_vector pos)
     {
         C_web_node *node = &GetCheckpoints()[back_nodes.back()];
         bool found = false;
-        for (uint i = node->num_conns; i--;)
+        for (uint i = node->NumConns(); i--;)
         {
-            if (node->GetConn(i)->flags & WEBF_ONEWAY)
+            if (node->GetConn(i)->GetFlags() & WEBF_ONEWAY)
             {
-                if (back_nodes.size() >= 2 && back_nodes[back_nodes.size() - 2] == node->GetConn(i)->node)
+                if (back_nodes.size() >= 2 && back_nodes[back_nodes.size() - 2] == node->GetConn(i)->GetNode())
                     continue;
                 found = true;
-                back_nodes.push_back(node->GetConn(i)->node);
+                back_nodes.push_back(node->GetConn(i)->GetNode());
                 break;
             }
         }
@@ -248,15 +248,16 @@ void C_wagon::CreateForwardVector(uint index, float dist)
         {
             S_vector prev = node->GetPos();
             found_next = false;
-            for (uint i = node->num_conns; i--;)
+            for (uint i = node->NumConns(); i--;)
             {
-                if (!(node->GetConn(i)->flags & WEBF_ONEWAY))
+                if (!(node->GetConn(i)->GetFlags() & WEBF_ONEWAY))
                 {
-                    if (forward_nodes.size() >= 2 && forward_nodes[forward_nodes.size() - 2] == node->GetConn(i)->node)
+                    if (forward_nodes.size() >= 2 &&
+                        forward_nodes[forward_nodes.size() - 2] == node->GetConn(i)->GetNode())
                         continue;
                     found_next = true;
-                    forward_nodes.push_back(node->GetConn(i)->node);
-                    node = &GetCheckpoints()[node->GetConn(i)->node];
+                    forward_nodes.push_back(node->GetConn(i)->GetNode());
+                    node = &GetCheckpoints()[node->GetConn(i)->GetNode()];
                     break;
                 }
             }
@@ -272,7 +273,7 @@ void C_wagon::CreateForwardVector(uint index, float dist)
 // FUNCTION: GAME 0x4f28c0 FOLDED
 bool C_wagon::IsStopPoint(uint index)
 {
-    return (act_mission->GetWebPath()->nodes[index].flags & WEBF_STOP) ? true : false;
+    return (act_mission->GetWebPath()->GetNodes()[index].GetFlags() & WEBF_STOP) ? true : false;
 }
 
 // The distance to the next stop along the path ahead, -1 for none
@@ -457,12 +458,12 @@ void C_wagon::AI(uint time)
     // Stopped by a wagon in the way: free again once it moves on, at its path's end raises the event
     if (blocker)
     {
-        if (blocker->act_state == ACTSTATE_ACTIVE)
+        if (blocker->GetActState() == ACTSTATE_ACTIVE)
         {
             blocker = NULL;
             return;
         }
-        if (blocker->act_state == ACTSTATE_NONE)
+        if (blocker->GetActState() == ACTSTATE_NONE)
         {
             if (event_program)
                 event_program->SetEvent(event_id);
@@ -497,7 +498,7 @@ void C_wagon::AI(uint time)
     // behind it on the rails
     if (back_nodes.size())
     {
-        S_vector d = act_mission->GetWebPath()->nodes[back_nodes[0]].GetPos() - front_pos;
+        S_vector d = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
         if (node_dir.IsNull())
             node_dir = d;
         if (d.AngleTo(node_dir) >= PI / 2 || d.Magnitude() < .1f)
@@ -513,27 +514,28 @@ void C_wagon::AI(uint time)
             }
             else
             {
-                for (ushort i = node->num_conns; i--;)
+                for (ushort i = node->NumConns(); i--;)
                 {
-                    if (node->GetConn(i)->flags & WEBF_ONEWAY)
+                    if (node->GetConn(i)->GetFlags() & WEBF_ONEWAY)
                         continue;
-                    if (back_nodes.size() >= 2 && first[back_nodes.size() - 2] == node->GetConn(i)->node)
+                    if (back_nodes.size() >= 2 && first[back_nodes.size() - 2] == node->GetConn(i)->GetNode())
                         continue;
-                    back_nodes.insert(first, node->GetConn(i)->node);
+                    back_nodes.insert(first, node->GetConn(i)->GetNode());
                     break;
                 }
             }
             while (back_nodes.size() > 2)
             {
-                S_vector back = front_pos - act_mission->web_path->nodes[back_nodes.back()].GetPos();
+                S_vector back = front_pos - act_mission->GetWebPath()->GetNodes()[back_nodes.back()].GetPos();
                 if (!(back.Magnitude() > back_dist))
                     break;
-                S_vector back2 = front_pos - act_mission->web_path->nodes[back_nodes[back_nodes.size() - 2]].GetPos();
+                S_vector back2 = front_pos -
+                    act_mission->GetWebPath()->nodes[back_nodes[back_nodes.size() - 2]].GetPos();
                 if (!(back2.Magnitude() > back_dist))
                     break;
                 back_nodes.pop_back();
             }
-            d = act_mission->web_path->nodes[back_nodes[0]].GetPos() - front_pos;
+            d = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
             node_dir = d;
         }
         float brake_dist = drive_speed * drive_speed / (2.0f * acceleration);
@@ -543,7 +545,7 @@ void C_wagon::AI(uint time)
         float step = time * drive_speed * .001f;
         d *= step;
         Collide(d);
-        d = act_mission->web_path->nodes[back_nodes[0]].GetPos() - front_pos;
+        d = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
         float angle = d.AngleTo(node_dir);
         if (forward_nodes.empty())
         {
@@ -612,7 +614,7 @@ void C_wagon::AI(uint time)
         if (node != -1)
         {
             back_nodes.push_back(node);
-            S_vector delta = act_mission->web_path->nodes[back_nodes[0]].GetPos() - front_pos;
+            S_vector delta = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
             front_pos += delta;
             back_pos += delta;
         }

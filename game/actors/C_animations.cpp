@@ -143,7 +143,7 @@ void C_animations_machine_de_luxe::Init(C_traffic_element *e)
 {
     actor = NULL;
     element = e;
-    model = e ? e->frame : NULL;
+    model = e ? e->GetFrame() : NULL;
     anim0_on = anim1_on = false;
     anim0_stop_blended = anim1_stop_blended = false;
     anim0_once = anim1_once = false;
@@ -628,14 +628,14 @@ uint C_animations_machine_de_luxe::Tick(uint time)
             if (actor)
                 actor->SetDir(dir);
             else if (element)
-                element->dir = dir;
+                element->SetDir(dir);
             else
                 model->SetDir(dir, 0.0f);
         }
         if (actor)
             actor->SetPos(pos);
         else if (element)
-            element->pos = pos;
+            element->SetPos(pos);
         else
         {
             model->SetPos(pos);
@@ -672,7 +672,7 @@ uint C_animations_machine_de_luxe::Tick(uint time)
         if (actor)
             actor->SetPos(pos);
         else if (element)
-            element->pos = pos;
+            element->SetPos(pos);
         else
         {
             model->SetPos(pos);
@@ -696,7 +696,7 @@ uint C_animations_machine_de_luxe::Tick(uint time)
         if (actor)
             actor->SetPos(corrected);
         else if (element)
-            element->pos = corrected;
+            element->SetPos(corrected);
         else
         {
             model->SetPos(corrected);
@@ -717,7 +717,7 @@ uint C_animations_machine_de_luxe::Tick(uint time)
                 model->StopAnimation(2);
                 set_blend = false;
                 if (actor && (actor->GetType() == ACTOR_ENTITY || actor->GetType() == ACTOR_PLAYER) &&
-                    ((C_human *)actor)->weapon_displaced)
+                    ((C_human *)actor)->IsWeaponDisplaced())
                     ((C_human *)actor)->RepairWeaponPosition();
             }
         }

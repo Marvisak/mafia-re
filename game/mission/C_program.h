@@ -791,6 +791,7 @@ public:
         ai_priority = priority;
     }
 
+protected:
     char *name;                         // 0x4, what S_prog_change::program names (the names are ours)
     char *source;                       // 0x8
     std::vector<S_instruction> instructions;  // 0xc
@@ -821,6 +822,21 @@ public:
     // Set by a command block's {, whose parameter gives the mode, cleared by its } (Process's, LeaveCompactBlock's)
     bool in_block;                      // 0x66
     uchar block_mode;                   // 0x67
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    char *GetName() const
+    {
+        return name;
+    }
+    char *GetSource() const
+    {
+        return source;
+    }
+    C_actor *GetActor() const
+    {
+        return actor;
+    }
 };
 
 // SYNTHETIC: GAME 0x460b20
@@ -879,7 +895,7 @@ void UnloadPatchFiles();
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@US_prog_change@C_program@@V?$allocator@US_prog_change@C_program@@@std@@@std@@IAEPAUS_prog_change@C_program@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@Uraildummy@@V?$allocator@Uraildummy@@@std@@@std@@IAEPAUraildummy@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bca00
 // ?_Construct@std@@YIXPAUai_seg_stat@@ABU2@@Z

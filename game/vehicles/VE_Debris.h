@@ -70,6 +70,7 @@ public:
     // A piece's object (PS2 name; the parameters' names are ours)
     bool PrepareObject(I3D_object *obj, float size, const S_vector *dir);
 
+private:
     std::vector<S_DEBRIS> debris;       // 0x0 (PS2 0x10, gif::vector<S_DEBRIS>)
     std::vector<S_FLASH> flashes;       // 0x10 (PS2 0x1c)
     S_vector gravity;                   // 0x20 (PS2 0x0), downwards, set by Init (the name is ours)

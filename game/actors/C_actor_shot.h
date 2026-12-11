@@ -52,6 +52,7 @@ public:
     // The weapon the shots are of, an item (gameItemTable): its sound, and the frame's name's count (PS2 name)
     void SetWeapon(int new_weapon);
 
+private:
     // 0x70, the weapon's sound, which GameInit makes, linked to the frame (the name is ours)
     I3D_sound *sound;
     int weapon;                         // 0x74, an item of gameItemTable (SetWeapon's; -1 from GameInit)

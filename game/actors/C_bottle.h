@@ -70,6 +70,7 @@ public:
     // NewExplosion, NewCartidge and NewGrenade call
     void AbsoluteImpulse(S_vector &v);
 
+protected:
     // The motion AI steps (the names are ours): along move_dir at speed and down at fall_speed. AI stops at rest
     // (both at most MRG_ZERO) and where the fall is faster than 50.
     S_vector move_dir;                  // 0x70

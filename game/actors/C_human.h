@@ -243,7 +243,8 @@ struct ai_seg_stat
 // PS2's C_human.cpp, as the PC's), 0x34 bytes, C_human's at 0x724 (the members' names are ours)
 class ai_loc
 {
-public:
+    friend class ai_wayfind;
+private:
     S_vector pos;                       // 0x0, the position of the last update
     uint node;                          // 0xc, the web's node there (ai_wayfind::GetPosition's)
     uint other_node;                    // 0x10, the other node of the connection the position is in (the name is ours)
@@ -253,6 +254,7 @@ public:
     std::vector<ai_seg_stat> segs;      // 0x20, the specials the human was in lately
     C_actor *actor;                     // 0x30, Init's
 
+public:
     // PS2 names
     void Init(C_actor *act);
     void Update();
@@ -264,6 +266,12 @@ public:
     uint GetConnNode() const
     {
         return flags & AILOC_CONN ? other_node : node;
+    }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    uint GetNode() const
+    {
+        return node;
     }
 };
 
@@ -293,10 +301,11 @@ struct ai_blob
 // members' names are ours)
 class ai_blob_log
 {
-public:
+private:
     ai_blob blobs[AI_BLOB_LOG_SIZE];    // 0x0
     int last;                           // 0x240, the last one's (mod 16), -1 for none (Clear's)
 
+public:
     // PS2 names
     void Blob(void *owner);
     // A copy of the one logged that many before the last, NULL if none: the caller deletes it (0x56ee60)
@@ -1284,6 +1293,192 @@ public:
             velocity_ramp = 0.0f;
             action_state = HUMAN_ACTION_WAIT;
         }
+    }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    void SetNextAnimId(int value)
+    {
+        next_anim_id = value;
+    }
+    void SetCar(C_car *value)
+    {
+        car = value;
+    }
+    void SetUsingCar(C_car *value)
+    {
+        using_car = value;
+    }
+    const int &GetSeat() const
+    {
+        return seat;
+    }
+    bool IsCrouching() const
+    {
+        return crouching;
+    }
+    bool IsAimed() const
+    {
+        return aimed;
+    }
+    bool IsFireHeld() const
+    {
+        return fire_held;
+    }
+    int GetStrikeTime() const
+    {
+        return strike_time;
+    }
+    int GetStrikeIndex() const
+    {
+        return strike_index;
+    }
+    float GetTilt() const
+    {
+        return tilt;
+    }
+    int GetVehicleAction() const
+    {
+        return vehicle_action;
+    }
+    g_collision_header *GetMoveColl() const
+    {
+        return move_coll;
+    }
+    void SetMoveColl(g_collision_header *value)
+    {
+        move_coll = value;
+    }
+    void SetVelocity(const S_vector &value)
+    {
+        velocity = value;
+    }
+    S_vector &GetLastVelocity()
+    {
+        return last_velocity;
+    }
+    void SetVelocityRamp(float value)
+    {
+        velocity_ramp = value;
+    }
+    int GetLastFireTime() const
+    {
+        return last_fire_time;
+    }
+    void SetTrackTest(int value)
+    {
+        track_test = value;
+    }
+    I3D_model *const &GetWeaponModel() const
+    {
+        return weapon_model;
+    }
+    I3D_frame *GetBaseFrame() const
+    {
+        return base_frame;
+    }
+    bool IsWeaponDisplaced() const
+    {
+        return weapon_displaced;
+    }
+    I3D_frame *GetTargetE() const
+    {
+        return target_e;
+    }
+    I3D_frame *GetTargetN() const
+    {
+        return target_n;
+    }
+    uint GetHumanType() const
+    {
+        return human_type;
+    }
+    void SetHumanType(uint value)
+    {
+        human_type = value;
+    }
+    const float &GetMaxProperty(int index) const
+    {
+        return max_properties[index];
+    }
+    void SetMaxProperty(int index, float value)
+    {
+        max_properties[index] = value;
+    }
+    const float &GetProperty(int index) const
+    {
+        return properties[index];
+    }
+    void SetProperty(int index, float value)
+    {
+        properties[index] = value;
+    }
+    void SetVoiceType(int value)
+    {
+        voice_type = value;
+    }
+    tDynamicCollObject **GetColls() const
+    {
+        return colls;
+    }
+    int NumColls() const
+    {
+        return num_colls;
+    }
+    I3D_sound *GetWeaponSound() const
+    {
+        return weapon_sound;
+    }
+    S_human_traffic *const &GetTraffic() const
+    {
+        return traffic;
+    }
+    void SetTraffic(S_human_traffic *value)
+    {
+        traffic = value;
+    }
+    I3D_frame *GetBox() const
+    {
+        return box;
+    }
+    int GetBoxIndex() const
+    {
+        return box_index;
+    }
+    float GetMoveRatio() const
+    {
+        return move_ratio;
+    }
+    const ai_loc &GetLoc() const
+    {
+        return loc;
+    }
+    ai_blob_log &GetBlobLog()
+    {
+        return blob_log;
+    }
+    void SetScreamAreas(ushort value)
+    {
+        scream_areas = value;
+    }
+    C_using_object::S_using_object &GetUsingObjects(int index)
+    {
+        return using_objects[index];
+    }
+    C_actor *const &GetKiller() const
+    {
+        return killer;
+    }
+    void SetKiller(C_actor *value)
+    {
+        killer = value;
+    }
+    void SetScoreBonus(bool b)
+    {
+        score_bonus = b;
+    }
+    bool IsTempDriver() const
+    {
+        return temp_driver;
     }
 };
 

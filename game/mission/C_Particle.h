@@ -14,7 +14,8 @@ class I3D_part_base;
 // to it. 0x64 bytes (C_ParticleEmitter::CreateParticle's new).
 class C_Particle
 {
-public:
+    friend class C_ParticleEmitter;
+private:
     I3D_part_base *visual;              // 0x0, the particle's (Init makes it once), released by the destructor
     C_ParticleType *type;               // 0x4, the emitter's part it belongs to
     int subpart;                        // 0x8, the index of the part's subpart it is at (SetPhase)
@@ -31,6 +32,7 @@ public:
     float transparency_change;          // 0x5c, how its transparency changes, per second
     float speed_change;                 // 0x60, how the speed changes (a fraction of it), per second
 
+public:
     C_Particle()
     {
         visual = NULL;
@@ -53,6 +55,16 @@ public:
     void SetPhase(int phase);
     // The particle by the time passed (PS2's name): it moves, turns, grows and fades by the subpart's values
     void Tick(int time);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    int GetSubpart() const
+    {
+        return subpart;
+    }
+    int GetTimeLeft() const
+    {
+        return time_left;
+    }
 };
 
 // The free particles (C_effects.cpp's, the name is ours)

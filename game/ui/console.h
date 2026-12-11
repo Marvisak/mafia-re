@@ -40,7 +40,8 @@ struct S_console_line
 // C_game::Init sets and what Render reads.
 class C_console
 {
-public:
+    friend class C_game;
+private:
     std::vector<S_console_line> text_lines; // 0x0
     int r, g, b;                        // 0x10, the text's color
     float x, y;                         // 0x1c, the position, relative to the screen
@@ -55,6 +56,7 @@ public:
     bool right_aligned;                 // 0x39, the lines end at x
     bool reversed;                      // 0x3a, the last line first
 
+public:
     // White lines of the tenth of the screen's size at its corner, 100 of them for a second each (PS2's the same)
     C_console();
     ~C_console();
@@ -64,6 +66,48 @@ public:
     void Tick(uint time);
     // Draws the lines that are on the screen (PS2 name), into the vertex buffer it shares with the other consoles
     void Render();
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    void SetR(int value)
+    {
+        r = value;
+    }
+    void SetG(int value)
+    {
+        g = value;
+    }
+    void SetB(int value)
+    {
+        b = value;
+    }
+    void SetX(float value)
+    {
+        x = value;
+    }
+    void SetY(float value)
+    {
+        y = value;
+    }
+    void SetSx(float value)
+    {
+        sx = value;
+    }
+    void SetSy(float value)
+    {
+        sy = value;
+    }
+    void SetTime(int value)
+    {
+        time = value;
+    }
+    void SetUpwards(bool b)
+    {
+        upwards = b;
+    }
+    void SetRightAligned(bool b)
+    {
+        right_aligned = b;
+    }
 };
 
 // A registered console (PS2's name; the members' names are ours), 0xc bytes: ConsoleReg counts the registrations

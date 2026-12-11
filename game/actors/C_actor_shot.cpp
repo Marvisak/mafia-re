@@ -165,7 +165,7 @@ void C_actor_shot::SetWeapon(int new_weapon)
     if (frame)
     {
         muzzle = atoi(frame->GetProperty());
-        if (act_mission->GetGame()->night_mission)
+        if (act_mission->GetGame()->IsNightMission())
             muzzle++;
     }
 }

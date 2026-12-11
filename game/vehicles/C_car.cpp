@@ -1023,12 +1023,12 @@ void C_car::GameInit()
                     GetVehiclePivotPos(false).x + 0.05f;
             v_seats[i].using_object.pos.y += 0.5f;
             seat_objects |= 1 << i;
-            act_mission->GetGame()->using_object.AddObject(&v_seats[i].using_object);
+            act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[i].using_object);
             v_seats[i].using_object_2 = v_seats[i].using_object;
             v_seats[i].using_object_2.item.ammo_loaded = USING_ACTION_GET_IN_AS_DRIVER;
             v_seats[i].using_object_2.item.using_object = &v_seats[i].using_object_2;
             if (i == 1)
-                act_mission->GetGame()->using_object.AddObject(&v_seats[1].using_object_2);
+                act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[1].using_object_2);
         }
         if (i > 1)
             SetMaxDoorAngle(i, 1.54f);
@@ -1045,10 +1045,10 @@ void C_car::GameInit()
     model_dir = dir;
     // Through a C_Vehicle pointer, as the original's code goes (the members straight give another code)
     C_Vehicle *veh = this;
-    veh->analog_steer = false;
-    veh->analog_power = false;
-    veh->analog_brake = false;
-    veh->analog_clutch = false;
+    veh->SetAnalogSteer(false);
+    veh->SetAnalogPower(false);
+    veh->SetAnalogBrake(false);
+    veh->SetAnalogClutch(false);
     C_Vehicle::GameInit();
     SetFuel(1000.0f);
     SetIndicatorAuto(true);
@@ -1060,7 +1060,7 @@ void C_car::GameInit()
     SetIndicatorL(false);
     SetIndicatorR(false);
     SetProjectorSize(-1, S_vector(15.0f, 15.0f, 15.0f));
-    if (act_mission->GetGame()->night_mission)
+    if (act_mission->GetGame()->IsNightMission())
         SetProjectors(VLIGHT_PROJECTORS);
     else
         SetProjectors(0);
@@ -1182,9 +1182,9 @@ void C_car::GameDone()
     {
         if (v_seats[i].occupied)
         {
-            act_mission->GetGame()->using_object.DelObject(&v_seats[i].using_object);
+            act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[i].using_object);
             if (i == 1)
-                act_mission->GetGame()->using_object.DelObject(&v_seats[1].using_object_2);
+                act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
         }
     }
     seat_objects = 0;
@@ -1308,7 +1308,7 @@ void C_car::AI(uint time)
     if (dead)
         SetEngineOn(false, true);
     C_Vehicle::Tick(time);
-    if (police_watched && act_mission->GetGame()->shvestky.active)
+    if (police_watched && act_mission->GetGame()->GetShvestky()->GetActive())
     {
         illegal_path = false;
         for (i = num_wheels; i--;)
@@ -1318,7 +1318,7 @@ void C_car::AI(uint time)
         }
         if (i >= 0)
         {
-            act_mission->GetGame()->shvestky.CarIllegalPath(this);
+            act_mission->GetGame()->GetShvestky()->CarIllegalPath(this);
             illegal_path = true;
         }
     }
@@ -1377,13 +1377,13 @@ void C_car::Update(uint time)
     if (v_seats.size() && v_seats[0].owner && driven_by_player) {
         // Through a C_Vehicle pointer again, as in GameInit
         C_Vehicle *veh = this;
-        veh->wheel_coll_flags2 = 0;
-        veh->body_coll_flags2 = 0;
+        veh->SetWheelCollFlags2(0);
+        veh->SetBodyCollFlags2(0);
         cut_time = 0.028f;
     } else {
         C_Vehicle *veh = this;
-        veh->wheel_coll_flags2 = COLF2_PLAYER_ONLY;
-        veh->body_coll_flags2 = COLF2_PLAYER_ONLY;
+        veh->SetWheelCollFlags2(COLF2_PLAYER_ONLY);
+        veh->SetBodyCollFlags2(COLF2_PLAYER_ONLY);
         cut_time = 0.042f;
     }
     if (cut_time > max_cut_time)
@@ -1396,9 +1396,9 @@ void C_car::Update(uint time)
         EnableSounds(true);
     else
         EnableSounds(false);
-    if (!act_mission->options.game_effects)
+    if (!act_mission->GetOptions().game_effects)
         detail_flags &= ~VEHDETAIL_SLAIF;
-    if (!act_mission->options.GetParticles())
+    if (!act_mission->GetOptions().GetParticles())
         detail_flags &= ~VEHDETAIL_PARTICLES;
     if (act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY))
         detail_flags = ~VEHDETAIL_PROJECTOR_LIGHTS;     // the original assigns, it doesn't clear the one bit
@@ -1422,19 +1422,19 @@ void C_car::Update(uint time)
                                 v_seats[i].using_object.item.ammo_loaded = USING_ACTION_GET_IN_BACK;
                         } else
                             v_seats[i].using_object.item.ammo_loaded = USING_ACTION_HIJACK_CAR;
-                        act_mission->GetGame()->using_object.AddObject(&v_seats[i].using_object);
+                        act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[i].using_object);
                         seat_objects |= mask;
                         if (i < 2 && v_seats.size() > 1 && v_seats[1].occupied) {
                             if (!(seats[0].mass > 0.0f) && !(seats[1].mass > 0.0f))
-                                act_mission->GetGame()->using_object.AddObject(&v_seats[1].using_object_2);
+                                act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[1].using_object_2);
                             else
-                                act_mission->GetGame()->using_object.DelObject(&v_seats[1].using_object_2);
+                                act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
                         }
                     } else if ((seat_objects & mask) && !(enter_protect & mask)) {
-                        act_mission->GetGame()->using_object.DelObject(&v_seats[i].using_object);
+                        act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[i].using_object);
                         seat_objects &= ~mask;
                         if (i == 1)
-                            act_mission->GetGame()->using_object.DelObject(&v_seats[1].using_object_2);
+                            act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
                     }
                 }
             }
@@ -1443,9 +1443,9 @@ void C_car::Update(uint time)
             while (i--) {
                 uint mask = 1 << i;
                 if (seat_objects & mask) {
-                    act_mission->GetGame()->using_object.DelObject(&v_seats[i].using_object);
+                    act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[i].using_object);
                     if (i == 1)
-                        act_mission->GetGame()->using_object.DelObject(&v_seats[1].using_object_2);
+                        act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
                     seat_objects &= ~mask;
                 }
             }
@@ -1673,7 +1673,7 @@ void C_car::Update(uint time)
     I3D_frame *sector = model_sector;
     if (!(act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY)) && !main_lights_manual && !in_tunnel) {
         if (engine_on && (model_frame->IsOn() || hidden_by_camera)) {
-            if (act_mission->GetGame()->night_mission)
+            if (act_mission->GetGame()->IsNightMission())
                 SetMainLights(true);
             else
                 SetMainLights(false);
@@ -1692,7 +1692,7 @@ void C_car::Update(uint time)
                 if (engine_on)
                     in_tunnel = true;
             } else {
-                if (!act_mission->GetGame()->night_mission)
+                if (!act_mission->GetGame()->IsNightMission())
                     SetProjectors(0);
                 in_tunnel = false;
                 main_lights_manual = false;
@@ -1778,7 +1778,7 @@ void C_car::Update(uint time)
                 C_human *owner = v_seats[j].owner;
                 // the original compares the owner pointer with 100 too (PS2 as well)
                 if (owner && (int)owner > 100 && (owner->GetType() == ACTOR_PLAYER || owner->GetType() == ACTOR_ENTITY))
-                    owner->Hit(HIT_IN_CAR, dir, dir, dir, owner->properties[HUMAN_PROPERTY_ENERGY] + 1.0f, NULL,
+                    owner->Hit(HIT_IN_CAR, dir, dir, dir, owner->GetProperty(HUMAN_PROPERTY_ENERGY) + 1.0f, NULL,
                         HIT_PART_BODY, NULL);
             }
         }
@@ -1888,11 +1888,11 @@ bool C_car::CarExplosion(uint unused)
     S_vector explosion_pos = pos;
     act_mission->GetGame()->NewExplosion(this, explosion_pos, CAR_EXPLOSION_RANGE, CAR_EXPLOSION_POWER, !net_direct,
         true, true, CAR_EXPLOSION_SOUND);
-    if (act_mission->GetGame()->score_on)
+    if (act_mission->GetGame()->IsScoreOn())
         act_mission->GetGame()->ScoreSet(act_mission->GetGame()->GetScore() + 100);
     if (!net_direct)
         ExternalImpuls(S_vector(0.0f, mass, 0.0f), pos, 0, S_vector(1.0f, 1.0f, 1.0f));
-    act_mission->GetGame()->debris.GenerateDebris(pos, 30, 0.1f, 0.5f, 10.0f, NULL);
+    act_mission->GetGame()->GetDebris().GenerateDebris(pos, 30, 0.1f, 0.5f, 10.0f, NULL);
     C_car *wreck = new C_car;
     C_car *car = wreck;
     if (wreck)
@@ -1976,7 +1976,7 @@ bool C_car::CarExplosion(uint unused)
                     EnableSounds(false);
                     DeactivateCar(0);
                     ShadowCarOn(false);
-                    if (act_mission->GetGame()->camera.GetCar() == this)
+                    if (act_mission->GetGame()->GetCamera().GetCar() == this)
                         act_mission->GetGame()->camera.SetCar(wreck);
                     model_frame->SetOn(false);
                     model_frame->Update();
@@ -2033,15 +2033,15 @@ void C_car::DeactivateCar(uint flags)
     {
         if (v_seats[i].occupied)
         {
-            act_mission->GetGame()->using_object.DelObject(&v_seats[i].using_object);
+            act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[i].using_object);
             if (i == 1)
-                act_mission->GetGame()->using_object.DelObject(&v_seats[1].using_object_2);
+                act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
         }
     }
     ShadowCarOn(false);
     Deactivate(flags);
     locks = 0;
-    if (traffic_car && !act_mission->GetGame()->night_mission)
+    if (traffic_car && !act_mission->GetGame()->IsNightMission())
     {
         SetProjectors(0);
     }
@@ -2083,7 +2083,7 @@ void C_car::Reset(float new_speed, bool repair)
                         else
                             act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
                     }
-                    act_mission->GetGame()->using_object.AddObject(&v_seats[i].using_object);
+                    act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[i].using_object);
                     seat_objects |= mask;
                 }
             }
@@ -2108,7 +2108,7 @@ void C_car::Reset(float new_speed, bool repair)
     }
     if (!dead)
         ShadowCarOn(true);
-    if (traffic_car && !act_mission->GetGame()->night_mission)
+    if (traffic_car && !act_mission->GetGame()->IsNightMission())
         model_sector = act_mission->GetScene()->GetPrimarySector();
     mafia_car = false;
     SetActState(ACTSTATE_ACTIVE);
@@ -2152,7 +2152,7 @@ void C_car::ResetCar()
                     v_seats[i].using_object.item.ammo_loaded = USING_ACTION_GET_IN_FRONT;
                 else
                     v_seats[i].using_object.item.ammo_loaded = USING_ACTION_GET_IN_BACK;
-                act_mission->GetGame()->using_object.AddObject(&v_seats[i].using_object);
+                act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[i].using_object);
                 if (i == 1)
                 {
                     if (!(seats[0].mass > 0.0f) && !(seats[1].mass > 0.0f))
@@ -2166,7 +2166,7 @@ void C_car::ResetCar()
     }
     if (!dead)
         ShadowCarOn(true);
-    if (traffic_car && !act_mission->GetGame()->night_mission)
+    if (traffic_car && !act_mission->GetGame()->IsNightMission())
         model_sector = act_mission->GetScene()->GetPrimarySector();
     SetActState(ACTSTATE_ACTIVE);
     death_fade_time = 0;
@@ -2720,7 +2720,7 @@ void C_car::Call_Collision(const void *context, const void *other, const S_vecto
         act->Collision(car, v1, car->velocity, v3, f, owned->frame);
         break;
     case ACTOR_CAR:
-        if (car->police_watched && act_mission->GetGame()->shvestky.active || car->driven_by_player)
+        if (car->police_watched && act_mission->GetGame()->GetShvestky()->GetActive() || car->driven_by_player)
         {
             dot = (car->velocity - ((C_car *)act)->velocity).Magnitude();
             dot = fabs(dot * cos(car->velocity.AngleTo(v3)));
@@ -2733,11 +2733,11 @@ void C_car::Call_Collision(const void *context, const void *other, const S_vecto
     default:
         act->Collision(car, v1, v2, v3, f, NULL);
     }
-    if (car->police_watched && act_mission->GetGame()->shvestky.active)
+    if (car->police_watched && act_mission->GetGame()->GetShvestky()->GetActive())
     {
         if (dot < 0.0001f)
             dot = car->GetSpeed();
-        act_mission->GetGame()->shvestky.CarCollision(car, (uint *)other, dot);
+        act_mission->GetGame()->GetShvestky()->CarCollision(car, (uint *)other, dot);
     }
 }
 
@@ -2833,7 +2833,7 @@ void C_car::Was_Collision(const void *context, const S_vector &impulse, const S_
             if (count > 10)
                 count = 10;
         }
-        act_mission->GetGame()->debris.GenerateDebris(point, count, 0.05f, 0.9f, 6.0f, NULL);
+        act_mission->GetGame()->GetDebris().GenerateDebris(point, count, 0.05f, 0.9f, 6.0f, NULL);
         float len = rel_vel.Magnitude();
         S_FLASH_INIT fi;
         memset(&fi, 0, sizeof(fi));
@@ -2852,7 +2852,7 @@ void C_car::Was_Collision(const void *context, const S_vector &impulse, const S_
             fi.speed_min = 6.0f;
             fi.time_max = 0.2f;
             fi.time_min = 0.085f;
-            act_mission->GetGame()->debris.GenerateFlash(&fi);
+            act_mission->GetGame()->GetDebris().GenerateFlash(&fi);
         }
         else if (!other_actor && len > 2.0f)
         {
@@ -2873,7 +2873,7 @@ void C_car::Was_Collision(const void *context, const S_vector &impulse, const S_
             fi.speed_max = (fi.speed_min = 4.0f * t + 2.0f) + 3.0f;
             fi.time_min = (1.0f - t) * 0.1f + 0.085f;
             fi.time_max = fi.time_min + 0.075f;
-            act_mission->GetGame()->debris.GenerateFlash(&fi);
+            act_mission->GetGame()->GetDebris().GenerateFlash(&fi);
         }
     }
     float angle = impulse.AngleTo(S_vector(0.0f, 1.0f, 0.0f));
@@ -2913,17 +2913,17 @@ void C_car::Was_Collision(const void *context, const S_vector &impulse, const S_
                 else
                 {
                     if (k > 1.0f)
-                        dmg = car->GetOwner(i)->properties[HUMAN_PROPERTY_ENERGY] + 1.0f;
+                        dmg = car->GetOwner(i)->GetProperty(HUMAN_PROPERTY_ENERGY) + 1.0f;
                     car->v_seats[i].damage += dmg;
                 }
             }
         }
     }
-    if (car->police_watched && act_mission->GetGame()->shvestky.active)
+    if (car->police_watched && act_mission->GetGame()->GetShvestky()->GetActive())
     {
         float m = rel_vel.Magnitude();
         m = fabs(m * cos(rel_vel.AngleTo(impulse)));
-        act_mission->GetGame()->shvestky.CarCollision(car, (uint *)other_coll, m);
+        act_mission->GetGame()->GetShvestky()->CarCollision(car, (uint *)other_coll, m);
     }
     float impact = car->GetMass() * power;
     car->collision_timer = 0;
@@ -2963,9 +2963,9 @@ void C_car::Break_Glass(const void *context, int i, const S_vector &pos, const c
 {
     C_car *car = (C_car *)context;
     if (!name)
-        act_mission->GetGame()->glass.BreakGlass(car->deform_zones[i].frame, &pos, "lustr1.wav", true);
+        act_mission->GetGame()->GetGlass().BreakGlass(car->deform_zones[i].frame, &pos, "lustr1.wav", true);
     else
-        act_mission->GetGame()->glass.BreakGlass(car->deform_zones[i].frame, &pos, name, true);
+        act_mission->GetGame()->GetGlass().BreakGlass(car->deform_zones[i].frame, &pos, name, true);
 }
 
 // PS2 name
@@ -3006,7 +3006,7 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
         if ((uint)car->GetOwner(0) > 100 && car->GetOwner(0)->GetType() == ACTOR_PLAYER && !car->net_direct)
         {
             C_game *game = act_mission->GetGame();
-            game->game_failed = true;
+            game->SetGameFailed(true);
             game->WFall_Player();
         }
         return other;
@@ -3022,7 +3022,7 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
             if ((uint)car->GetOwner(0) > 100 && car->GetOwner(0)->GetType() == ACTOR_PLAYER && !car->net_direct)
             {
                 C_game *game = act_mission->GetGame();
-                game->game_failed = true;
+                game->SetGameFailed(true);
                 game->WFall_Player();
             }
             if (act_mission->GetOptions().game_sounds >= OPTION_MEDIUM)
@@ -3043,7 +3043,7 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
             for (int i = car->seats.size(); i--; )
             {
                 if (!car->traffic_car && car->GetOwner(i))
-                    car->v_seats[i].damage = car->GetOwner(i)->properties[HUMAN_PROPERTY_ENERGY] + 1.0f;
+                    car->v_seats[i].damage = car->GetOwner(i)->GetProperty(HUMAN_PROPERTY_ENERGY) + 1.0f;
             }
         }
         return NULL;
@@ -3229,10 +3229,10 @@ bool C_car::Drop_Out(C_car *car, I3D_frame *frm, void *p, int i, int j)
         S_DROPOUT_BOX *box = (S_DROPOUT_BOX *)p;
         drop->InitBox(box);
         if (box->weight < DROPOUT_LIGHT_WEIGHT)
-            drop->hit_sound = DROPOUT_SOUND_LIGHT;
+            drop->SetHitSound(DROPOUT_SOUND_LIGHT);
         else
-            drop->hit_sound = DROPOUT_SOUND_HEAVY;
-        drop->material = MAT_SHEET_METAL;
+            drop->SetHitSound(DROPOUT_SOUND_HEAVY);
+        drop->SetMaterial(MAT_SHEET_METAL);
         break;
     }
     act_mission->GetGame()->AddTemporaryActor(drop);
@@ -4052,7 +4052,7 @@ void C_car::SetEnterProtect(bool protect)
             int bit = 1 << i;
             if (seat_objects & bit)
             {
-                act_mission->GetGame()->using_object.DelObject(&v_seats[i].using_object);
+                act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[i].using_object);
                 if (i == 1)
                     act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
                 seat_objects &= ~bit;
@@ -4074,7 +4074,7 @@ void C_car::SetEnterProtect(bool protect)
                         v_seats[i].using_object.item.ammo_loaded = USING_ACTION_GET_IN_FRONT;
                     else
                         v_seats[i].using_object.item.ammo_loaded = USING_ACTION_GET_IN_BACK;
-                    act_mission->GetGame()->using_object.AddObject(&v_seats[i].using_object);
+                    act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[i].using_object);
                     if (i == 1 && !(seats[0].mass > 0.0f) && !(seats[1].mass > 0.0f))
                         act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[1].using_object_2);
                     seat_objects |= bit;
@@ -4212,7 +4212,7 @@ void C_car::ChangeState()
         {
             if (v_seats[i].occupied)
             {
-                act_mission->GetGame()->using_object.DelObject(&v_seats[i].using_object);
+                act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[i].using_object);
                 if (i == 1)
                     act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
             }
@@ -4736,7 +4736,7 @@ int C_car::RecordKey(int time)
     S_car_record *rec;
     if (!dropped)
     {
-        if (time - records->last_key_time < CAR_REC_MIN_TIME)
+        if (time - records->GetLastKeyTime() < CAR_REC_MIN_TIME)
             return -1;
         rec = (S_car_record *)AddRecord(records, CAR_REC_TYPE_PLAIN);
         rec->type = CAR_REC_TYPE_PLAIN;
@@ -4745,7 +4745,7 @@ int C_car::RecordKey(int time)
     {
         rec = (S_car_record *)AddRecord(records, CAR_REC_TYPE_PART);
         rec->type = CAR_REC_TYPE_PART;
-        strcpy(rec->name, dropped->records->name);
+        strcpy(rec->name, dropped->records->GetName());
         rec->part = part;
     }
     rec->time = count + time;
@@ -4776,7 +4776,7 @@ int C_car::RecordKey(int time)
 // FUNCTION: GAME 0x42c220
 void C_car::PlayRecord(int time)
 {
-    S_car_record *rec = (S_car_record *)records->cur;
+    S_car_record *rec = (S_car_record *)records->GetCur();
     if (rec->type != CAR_REC_TYPE_PART)
         return;
     C_DropOut *drop = new C_DropOut;
@@ -4834,8 +4834,8 @@ void C_car::PlayRecord(int time)
 // FUNCTION: GAME 0x42c3e0
 void C_car::PlayStep(int time)
 {
-    S_car_record *rec = (S_car_record *)records->cur;
-    S_car_record *next = (S_car_record *)records->next;
+    S_car_record *rec = (S_car_record *)records->GetCur();
+    S_car_record *next = (S_car_record *)records->GetNext();
     if (cutscene.scaled_time <= rec->time)
     {
         frame->SetPos(rec->pos);
@@ -4884,20 +4884,20 @@ bool C_car::AddToCutscene()
 // FUNCTION: GAME 0x42c7d0
 bool C_car::PlaceAtTime(int time)
 {
-    if (!records || !records->first_block)
+    if (!records || !records->GetFirstBlock())
         return true;
-    S_car_record *rec = (S_car_record *)(records->first_block + RECORDS_BLOCK_HEADER);
+    S_car_record *rec = (S_car_record *)(records->GetFirstBlock() + RECORDS_BLOCK_HEADER);
     S_car_record *prev = rec;
-    while (rec && rec->time <= records->last_key_time)
+    while (rec && rec->time <= records->GetLastKeyTime())
     {
         if (rec->time <= time)
             prev = rec;
-        if (rec->time >= records->last_key_time)
+        if (rec->time >= records->GetLastKeyTime())
             break;
-        rec = (S_car_record *)((uchar *)rec + records->record_sizes[rec->type]);
+        rec = (S_car_record *)((uchar *)rec + records->GetRecordSize(rec->type));
     }
-    S_car_record *next = prev->time < records->last_key_time ?
-        (S_car_record *)((uchar *)prev + records->record_sizes[prev->type]) : prev;
+    S_car_record *next = prev->time < records->GetLastKeyTime() ?
+        (S_car_record *)((uchar *)prev + records->GetRecordSize(prev->type)) : prev;
     if (time <= prev->time)
     {
         frame->SetPos(prev->pos);
@@ -4928,20 +4928,20 @@ bool C_car::PlaceAtTime(int time)
 // FUNCTION: GAME 0x42cad0
 S_vector C_car::GetRecordPos(int time)
 {
-    if (!records->first_block)
+    if (!records->GetFirstBlock())
         return S_vector(0.0f, 0.0f, 0.0f);
-    S_car_record *rec = (S_car_record *)(records->first_block + RECORDS_BLOCK_HEADER);
+    S_car_record *rec = (S_car_record *)(records->GetFirstBlock() + RECORDS_BLOCK_HEADER);
     S_car_record *prev = rec;
-    while (rec && rec->time <= records->last_key_time)
+    while (rec && rec->time <= records->GetLastKeyTime())
     {
         if (rec->time <= time)
             prev = rec;
-        if (rec->time >= records->last_key_time)
+        if (rec->time >= records->GetLastKeyTime())
             break;
-        rec = (S_car_record *)((uchar *)rec + records->record_sizes[rec->type]);
+        rec = (S_car_record *)((uchar *)rec + records->GetRecordSize(rec->type));
     }
-    S_car_record *next = prev->time < records->last_key_time ?
-        (S_car_record *)((uchar *)prev + records->record_sizes[prev->type]) : prev;
+    S_car_record *next = prev->time < records->GetLastKeyTime() ?
+        (S_car_record *)((uchar *)prev + records->GetRecordSize(prev->type)) : prev;
     if (time <= prev->time)
         return prev->pos;
     if (next != prev && time <= next->time)

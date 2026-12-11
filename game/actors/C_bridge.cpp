@@ -852,7 +852,7 @@ bool C_bridge::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, c
 {
     if (act && act->GetType() == ACTOR_PLAYER)
     {
-        ((C_human *)act)->properties[HUMAN_PROPERTY_ENERGY] = 0.0f;
+        ((C_human *)act)->SetProperty(HUMAN_PROPERTY_ENERGY, 0.0f);
         act->Hit(HIT_LANDING, v2, v1, -v2, 1.0f, NULL, HIT_PART_BODY, NULL);
     }
     return false;

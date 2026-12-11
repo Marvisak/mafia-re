@@ -9,6 +9,7 @@
 // VTABLE: GAME 0x623e08
 class C_irenka : public C_actor
 {
+    friend class C_shvestky;
 public:
     C_irenka();
     virtual ~C_irenka();
@@ -35,6 +36,7 @@ public:
     // 0.1 first
     bool ZapichameSi(const S_vector &from, const S_vector &to);
 
+private:
     // 0x70, set by C_shvestky for the road block's strips, whose frames it created: GameDone unlinks and releases the
     // frame (the name is ours)
     bool road_block;

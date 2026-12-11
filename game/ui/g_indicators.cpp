@@ -375,11 +375,11 @@ void G_IndicatorsClass::Destroy()
 // FUNCTION: GAME 0x5f73c0
 void G_IndicatorsClass::GameInit()
 {
-    if (act_mission->GetGame()->night_mission)
+    if (act_mission->GetGame()->IsNightMission())
     {
         if (texture_int2)
             texture_int2->Release();
-        if (mafiaLoadSave.settings.speedometer_mph)
+        if (mafiaLoadSave.GetSettings().speedometer_mph)
             // STRING: GAME 0x6392f8
             igraph->CreateITexture("2intnocmph.tga", NULL, ITC_COLORKEY, &texture_int2);
         else
@@ -394,7 +394,7 @@ void G_IndicatorsClass::GameInit()
     {
         if (texture_int2)
             texture_int2->Release();
-        if (mafiaLoadSave.settings.speedometer_mph)
+        if (mafiaLoadSave.GetSettings().speedometer_mph)
             // STRING: GAME 0x6392d0
             igraph->CreateITexture("2intmph.tga", NULL, ITC_COLORKEY, &texture_int2);
         else
@@ -1382,7 +1382,7 @@ void G_IndicatorsClass::ConsoleAddTextByID(uint id, uint color)
 // FUNCTION: GAME 0x5f9e10
 void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
 {
-    if (mafiaLoadSave.settings.blood_level < .9f)
+    if (mafiaLoadSave.GetSettings().blood_level < .9f)
         return;
     if (crew_quads >= MAX_CREW_QUADS)
         return;

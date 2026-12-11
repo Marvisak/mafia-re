@@ -791,8 +791,8 @@ void GM_Menu::CreateCompsByDef(const char *name)
         if (design[i].type == 'upup')
         {
             if (parent)
-                while (parent->parent)
-                    parent = parent->parent;
+                while (parent->GetParent())
+                    parent = parent->GetParent();
             continue;
         }
         component = G_GlobalFactory::MakeComponent(design[i].type, &design[i], parent);
@@ -835,12 +835,12 @@ void GM_Menu::DeleteComponent(uint id)
     if (!c)
         return;
     std::vector<GM_Component *>::iterator it;
-    for (it = c->children.begin(); it < c->children.end(); it++)
-        DeleteComponent((*it)->id);
-    if (c->parent)
-        for (it = c->parent->children.begin(); it < c->parent->children.end(); it++)
+    for (it = c->GetChildren().begin(); it < c->GetChildren().end(); it++)
+        DeleteComponent((*it)->GetId());
+    if (c->GetParent())
+        for (it = c->GetParent()->GetChildren().begin(); it < c->GetParent()->GetChildren().end(); it++)
             if (*it == c)
-                c->parent->children.erase(it);
+                c->GetParent()->GetChildren().erase(it);
     for (it = components.begin(); it < components.end(); it++)
         if (*it == c)
             components.erase(it);
@@ -905,7 +905,7 @@ int GM_Menu::Tick(int mouse_rx, int mouse_ry, int mouse_rz, uint buttons, uint k
             mouseInUse = true;
     }
     GM_Component *old_active = active;
-    uint active_id = old_active ? old_active->id : 0;
+    uint active_id = old_active ? old_active->GetId() : 0;
     if (buttons || mouse_rz)
     {
         if (old_active && (old_active->flags & COMPF_MOUSE_CAPTURE ||
@@ -1008,7 +1008,7 @@ void GM_Menu::MenuExchange()
 {
     uint id = 1;
     if (active)
-        id = active->id;
+        id = active->GetId();
     for (std::vector<GM_Component *>::iterator it = components.begin(); it < components.end(); it++)
         delete *it;
     components.clear();
@@ -1047,10 +1047,10 @@ void GM_Menu::UtilCenterV(uint id)
     GM_Component *component = FindComponentByID(id);
     if (component)
     {
-        if (component->parent)
-            component->rel_y = (component->parent->sy - component->sy) * .5f;
+        if (component->GetParent())
+            component->SetRelY((component->GetParent()->GetSy() - component->GetSy()) * .5f);
         else
-            component->rel_y = (igraph->Scrn_sy() - component->sy) * .5f;
+            component->SetRelY((igraph->Scrn_sy() - component->GetSy()) * .5f);
     }
 }
 
@@ -1290,7 +1290,7 @@ void GM_Menu::ActivateByIDOrPrev(uint id)
 GM_Component *GM_Menu::FindComponentByID(uint id)
 {
     for (std::vector<GM_Component *>::iterator it = components.begin(); it < components.end(); it++)
-        if ((*it)->id == id)
+        if ((*it)->GetId() == id)
             return *it;
     return NULL;
 }
@@ -1302,19 +1302,19 @@ GM_Component *GM_Menu::FindComponentByIDPrev(uint id)
     uint found_id = 0;
     std::vector<GM_Component *>::iterator it;
     for (it = components.begin(); it < components.end(); it++)
-        if ((*it)->id < id && (*it)->flags & COMPF_ENABLED && (*it)->flags & COMPF_VISIBLE &&
-            (*it)->flags & COMPF_ACTIVATABLE && (*it)->id > found_id)
+        if ((*it)->GetId() < id && (*it)->flags & COMPF_ENABLED && (*it)->flags & COMPF_VISIBLE &&
+            (*it)->flags & COMPF_ACTIVATABLE && (*it)->GetId() > found_id)
         {
-            found_id = (*it)->id;
+            found_id = (*it)->GetId();
             found = *it;
         }
     if (found)
         return found;
     for (it = components.begin(); it < components.end(); it++)
         if ((*it)->flags & COMPF_ENABLED && (*it)->flags & COMPF_VISIBLE && (*it)->flags & COMPF_ACTIVATABLE &&
-            (*it)->id > found_id)
+            (*it)->GetId() > found_id)
         {
-            found_id = (*it)->id;
+            found_id = (*it)->GetId();
             found = *it;
         }
     return found;
@@ -1327,19 +1327,19 @@ GM_Component *GM_Menu::FindComponentByIDNext(uint id)
     uint found_id = (uint)-1;
     std::vector<GM_Component *>::iterator it;
     for (it = components.begin(); it < components.end(); it++)
-        if ((*it)->id > id && (*it)->flags & COMPF_ENABLED && (*it)->flags & COMPF_VISIBLE &&
-            (*it)->flags & COMPF_ACTIVATABLE && (*it)->id < found_id)
+        if ((*it)->GetId() > id && (*it)->flags & COMPF_ENABLED && (*it)->flags & COMPF_VISIBLE &&
+            (*it)->flags & COMPF_ACTIVATABLE && (*it)->GetId() < found_id)
         {
-            found_id = (*it)->id;
+            found_id = (*it)->GetId();
             found = *it;
         }
     if (found)
         return found;
     for (it = components.begin(); it < components.end(); it++)
         if ((*it)->flags & COMPF_ENABLED && (*it)->flags & COMPF_VISIBLE && (*it)->flags & COMPF_ACTIVATABLE &&
-            (*it)->id < found_id)
+            (*it)->GetId() < found_id)
         {
-            found_id = (*it)->id;
+            found_id = (*it)->GetId();
             found = *it;
         }
     return found;
@@ -1353,7 +1353,7 @@ GM_Component *GM_Menu::FindComponentPrev(uint id)
         return NULL;
     std::vector<GM_Component *>::iterator it = components.end();
     while (it > components.begin())
-        if ((*--it)->id == id)
+        if ((*--it)->GetId() == id)
             break;
     std::vector<GM_Component *>::iterator start = it;
     for (it--; it != start; it--)
@@ -1373,7 +1373,7 @@ GM_Component *GM_Menu::FindComponentNext(uint id)
         return NULL;
     std::vector<GM_Component *>::iterator it;
     for (it = components.begin(); it < components.end(); it++)
-        if ((*it)->id == id)
+        if ((*it)->GetId() == id)
             break;
     std::vector<GM_Component *>::iterator start = it;
     for (it++; it != start; it++)
@@ -1507,7 +1507,8 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     }
     menuScreenScale.y = igraph->Scrn_sy() * (1.0f / 600.0f);
     mafiaIndicators.PushFlags();
-    mafiaIndicators.SetFlags((mafiaIndicators.show_flags & (INDF_WIDESCREEN | INDF_FADE | INDF_SNIPER)) | INDF_MENU);
+    mafiaIndicators.SetFlags((mafiaIndicators.GetShowFlags() & (INDF_WIDESCREEN | INDF_FADE | INDF_SNIPER)) |
+        INDF_MENU);
     SetCameraTargetID(MENUCAM_NONE);
     zz_globalReturnCode = 0;
     if (!menu->root)

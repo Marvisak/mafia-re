@@ -1508,14 +1508,14 @@ int C_dyn_object::RecordKey(int time)
 {
     bool add = false;
     S_dyn_object_record *rec;
-    S_dyn_object_record *last = (S_dyn_object_record *)records->cur;
+    S_dyn_object_record *last = (S_dyn_object_record *)records->GetCur();
     S_vector pos = frame->GetPos();
     S_quat rot = frame->GetRot();
     if (last)
     {
         if (woke)
         {
-            if (!awake || time - records->last_key_time >= 100)
+            if (!awake || time - records->GetLastKeyTime() >= 100)
                 add = true;
             woke = false;
             if (awake)
@@ -1529,7 +1529,7 @@ int C_dyn_object::RecordKey(int time)
             float dist = (last->pos - pos).Magnitude();
             if (dist >= .7)
                 goto record;
-            if (time - records->last_key_time < 200)
+            if (time - records->GetLastKeyTime() < 200)
                 goto none;
             if (dist >= .3)
                 add = true;
@@ -1603,8 +1603,8 @@ S_quat C_dyn_object::GetRecordRot(int time)
 // FUNCTION: GAME 0x443ff0 FOLDED
 void C_dyn_object::PlayStep(int time)
 {
-    S_dyn_object_record *rec = (S_dyn_object_record *)records->cur;
-    S_dyn_object_record *next = (S_dyn_object_record *)records->next;
+    S_dyn_object_record *rec = (S_dyn_object_record *)records->GetCur();
+    S_dyn_object_record *next = (S_dyn_object_record *)records->GetNext();
     if (cutscene.scaled_time <= rec->time)
     {
         frame->SetPos(rec->pos);

@@ -141,6 +141,7 @@ public:
     // object's collision (the frame's matrix and inverse, the bounding box and sphere)
     static I3DENUMRET __stdcall cbEnumColl(I3D_frame *frm, uint user);
 
+private:
     S_vector half_size;                 // 0x70, the frame's box's half extents, scaled (InitMass)
     int hit_state;                      // 0x7c, FindContacts': 0 a corner crossed a plane, 1 one moves into a plane, 2 none,
                                         // 3 one lies deep behind a plane (its way out is a global)

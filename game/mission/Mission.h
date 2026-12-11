@@ -324,6 +324,20 @@ public:
         next_mission_number = 0;
         mission_number = 0;
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    int GetRenderNumber() const
+    {
+        return render_number;
+    }
+    void SetRenderNumber(int value)
+    {
+        render_number = value;
+    }
+    void SetRestoreVolume(bool b)
+    {
+        restore_volume = b;
+    }
 };
 
 // The mission (PS2 main_mission, Main.cpp's), which act_mission points to
@@ -359,7 +373,7 @@ void ShowProgress(C_chunk *chunk);
 // type: the elements' _Ucopy and _Ufill (the original kept the copies of C_animations.cpp's range), size and _Construct
 // (this file's copies)
 // TEMPLATE: GAME 0x411000
-// ?_Ucopy@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@IAEPAUS_MAFIAN@C_traffic_car@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_garage_item@@V?$allocator@US_garage_item@@@std@@@std@@IAEPAUS_garage_item@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x411040
 // ?_Ufill@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@IAEXPAUS_MAFIAN@C_traffic_car@@IABU34@@Z

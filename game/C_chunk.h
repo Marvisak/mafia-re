@@ -41,13 +41,14 @@ struct S_chunk_header {
 #pragma pack(pop)
 
 class C_chunk {
-public:
+private:
     std::vector<int, C_chunk_allocator<int> > stack;  // 0x0, the file positions where the open chunks end
     bool open;                          // 0x10
     int handle;                         // 0x14
     bool write;                         // 0x18
     int file_size;                      // 0x1c, read files only (PS2's is the stack's first entry)
 
+public:
     C_chunk() : open(false), handle(DTA_INVALID_HANDLE), write(false) {}
 
     // The methods read the state and the position through these (the names are ours): each nested call costs inline
@@ -228,6 +229,12 @@ public:
         Descend();
         return value;
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    int GetFileSize() const
+    {
+        return file_size;
+    }
 };
 
 // The stack's out-of-line functions: push_back's insert(P, x), which the parts' Load calls, and the insert(P, n, x)
@@ -257,4 +264,4 @@ public:
 // ?insert@?$vector@HV?$C_chunk_allocator@H@@@std@@QAEXPAHIABH@Z
 
 // TEMPLATE: GAME 0x598390
-// ?size@?$vector@PAVC_effect@@V?$allocator@PAVC_effect@@@std@@@std@@QBEIXZ
+// ?size@?$vector@PAVC_ParticleEmitter@@V?$allocator@PAVC_ParticleEmitter@@@std@@@std@@QBEIXZ

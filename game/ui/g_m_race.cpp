@@ -232,11 +232,11 @@ int GM_Racing::OnClick(uint id)
     switch (id)
     {
     case RACING_SINGLE_RACE:
-        CRacing->race_type = RACE_TYPE_SINGLE;
+        CRacing->SetRaceType(RACE_TYPE_SINGLE);
         MenuOpen(new GM_SingleRace, id);
         break;
     case RACING_CHAMPIONSHIP:
-        CRacing->race_type = RACE_TYPE_CHAMPIONSHIP;
+        CRacing->SetRaceType(RACE_TYPE_CHAMPIONSHIP);
         MenuOpen(new GM_Championship, id);
         break;
     case RACING_UNUSED:
@@ -255,7 +255,7 @@ int GM_Racing::OnClick(uint id)
 int GM_Racing::OnChange(GM_Component *active, GM_Component *)
 {
     if (active)
-        SetCameraTargetID(active->id);
+        SetCameraTargetID(active->GetId());
     return 0;
 }
 
@@ -290,13 +290,13 @@ GM_Menu *GM_Racing::OpenMenuForChampionship(int mode)
     if (mode)
     {
         uint index = 0;
-        for (C_championship **champ = CRacing->champs.begin(); champ < CRacing->champs.end(); champ++)
+        for (C_championship **champ = CRacing->GetChamps().begin(); champ < CRacing->GetChamps().end(); champ++)
         {
-            if (*champ == CRacing->current_champ)
+            if (*champ == CRacing->GetCurrentChamp())
                 break;
             index++;
         }
-        GM_SelectInRound *round = new GM_SelectInRound(CRacing->current_champ, index);
+        GM_SelectInRound *round = new GM_SelectInRound(CRacing->GetCurrentChamp(), index);
         championship->MenuOpen(round, 0);
         menu = round;
     }
@@ -317,17 +317,17 @@ int GM_SingleRace::OnCreate()
 {
     car = (uint)-1;
     SetRangeDword(SINGLERACE_LAPS, 1, 99);
-    SetDword(SINGLERACE_LAPS, CRacing->laps);
+    SetDword(SINGLERACE_LAPS, CRacing->GetLaps());
     SetRangeDword(SINGLERACE_TRACK_MODE, SINGLERACE_TRACK_MODE, SINGLERACE_DAMAGE);
-    SetBool(SINGLERACE_TRACK_MODE, CRacing->mirror);
-    car = CRacing->human_opponent.car_id;
+    SetBool(SINGLERACE_TRACK_MODE, CRacing->IsMirror());
+    car = CRacing->GetHumanOpponent().GetCarId();
     SetDisabled(SINGLERACE_RACE, CRacing->CanRunRace());
     SetDisabled(SINGLERACE_DISABLED, false);
     // STRING: GAME 0x6383f0
     sprintf(picture, "circuit%d.bmp", CRacing->GetCurrentCircuitID());
     SetString(SINGLERACE_PICTURE, (uchar *)picture);
-    SetText(SINGLERACE_CIRCUIT_NAME, (uchar *)CRacing->GetCurrentCircuit()->name);
-    car = CRacing->human_opponent.car_id;   // PS2 stores it twice
+    SetText(SINGLERACE_CIRCUIT_NAME, (uchar *)CRacing->GetCurrentCircuit()->GetName());
+    car = CRacing->GetHumanOpponent().GetCarId();   // PS2 stores it twice
     if (car && car < (uint)-1)
         SetText(SINGLERACE_CAR_NAME, (uchar *)mafiaCarDatabase.GetCarName(car));
     return 0;
@@ -348,13 +348,13 @@ int GM_SingleRace::OnClick(uint id)
         MenuOpen(new GM_SelectOpponents, 0);
         break;
     case SINGLERACE_TRACK_MODE:
-        CRacing->mirror = GetBool(id);
+        CRacing->SetMirror(GetBool(id));
         break;
     case SINGLERACE_DAMAGE:
         MenuOpen(new GM_DamageDifficulty, id);
         break;
     case SINGLERACE_LAPS:
-        CRacing->laps = GetDword(id);
+        CRacing->SetLaps(GetDword(id));
         break;
     case SINGLERACE_RACE:
         MenuOpen(new GM_SingleRaceSecond, id);
@@ -381,11 +381,11 @@ int GM_SingleRace::OnCloseChild(GM_Menu *child, uint id, uint code)
     {
         sprintf(picture, "circuit%d.bmp", CRacing->GetCurrentCircuitID());
         SetString(SINGLERACE_PICTURE, (uchar *)picture);
-        SetText(SINGLERACE_CIRCUIT_NAME, (uchar *)CRacing->GetCurrentCircuit()->name);
+        SetText(SINGLERACE_CIRCUIT_NAME, (uchar *)CRacing->GetCurrentCircuit()->GetName());
     }
     if (code == 1 && id == SINGLERACE_CAR)
     {
-        CRacing->human_opponent.car_id = car;
+        CRacing->GetHumanOpponent().SetCarId(car);
         CRacing->GenerateOpponents((uint)-1);
         SetDisabled(SINGLERACE_RACE, CRacing->CanRunRace());
         if (car && car < (uint)-1)
@@ -400,17 +400,17 @@ int GM_SingleRace::OnCloseChild(GM_Menu *child, uint id, uint code)
 int GM_SelectCircuit::OnCreate()
 {
     uint id = SELECTCIRCUIT_ITEM;
-    if (CRacing->circuits.size() > 0)
+    if (CRacing->GetCircuits().size() > 0)
     {
-        std::vector<C_circuit *>::iterator circuit = CRacing->circuits.begin();
+        std::vector<C_circuit *>::iterator circuit = CRacing->GetCircuits().begin();
         SetText(id, (uchar *)*circuit);
-        SetDisabled(id, (*circuit)->lock_state != ER_LOCK_LOCKED);
-        for (circuit++; circuit < CRacing->circuits.end(); circuit++)
+        SetDisabled(id, (*circuit)->GetLockState() != ER_LOCK_LOCKED);
+        for (circuit++; circuit < CRacing->GetCircuits().end(); circuit++)
         {
             PridejComponentPod(id, id + 1, 1, SELECTCIRCUIT_BACK, SELECTCIRCUIT_LINE, 0);
             id++;
             SetText(id, (uchar *)*circuit);
-            SetDisabled(id, (*circuit)->lock_state != ER_LOCK_LOCKED);
+            SetDisabled(id, (*circuit)->GetLockState() != ER_LOCK_LOCKED);
         }
     }
     sprintf(picture, "circuit%d.bmp", 0);
@@ -424,9 +424,9 @@ int GM_SelectCircuit::OnClick(uint id)
 {
     if (id == SELECTCIRCUIT_BACK)
         MenuClose(-1);
-    else if (id >= SELECTCIRCUIT_ITEM && id < SELECTCIRCUIT_ITEM_END && CRacing->circuits.size() > 0)
+    else if (id >= SELECTCIRCUIT_ITEM && id < SELECTCIRCUIT_ITEM_END && CRacing->GetCircuits().size() > 0)
     {
-        CRacing->SetCurrentCircuit(CRacing->circuits[id - SELECTCIRCUIT_ITEM]);
+        CRacing->SetCurrentCircuit(CRacing->GetCircuits()[id - SELECTCIRCUIT_ITEM]);
         MenuClose(-1);
     }
     return 0;
@@ -436,10 +436,10 @@ int GM_SelectCircuit::OnClick(uint id)
 // FUNCTION: GAME 0x5e5290
 int GM_SelectCircuit::OnChange(GM_Component *active, GM_Component *previous)
 {
-    if (active != previous && active && active->id >= SELECTCIRCUIT_ITEM && active->id < SELECTCIRCUIT_ITEM_END &&
-        CRacing->circuits.size() > 0)
+    if (active != previous && active && active->GetId() >= SELECTCIRCUIT_ITEM &&
+        active->GetId() < SELECTCIRCUIT_ITEM_END && CRacing->GetCircuits().size() > 0)
     {
-        sprintf(picture, "circuit%d.bmp", active->id - SELECTCIRCUIT_ITEM);
+        sprintf(picture, "circuit%d.bmp", active->GetId() - SELECTCIRCUIT_ITEM);
         SetString(SELECTCIRCUIT_PICTURE, (uchar *)picture);
     }
     return 0;
@@ -458,8 +458,8 @@ int GM_SelectCarManufacturer::OnCreate()
         race_cars_enabled = mafiaLoadSave.RaceCarsGetEnabled();
     else
         race_cars_enabled = race_cars;
-    if (CRacing && CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
-        champ_classes = CRacing->current_champ->car_classes;
+    if (CRacing && CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
+        champ_classes = CRacing->GetCurrentChamp()->GetCarClasses();
     else
         champ_classes = (uint)-1;
     std::vector<uint> cars;
@@ -539,15 +539,15 @@ int GM_SelectCarModel::OnCreate()
     uint freeride_cars = mafiaLoadSave.FreerideGetEnabledCars() | FREERIDE_CARS_Z;
     uint race_cars_enabled = mafiaLoadSave.RaceCarsGetEnabled();
     uint champ_classes;
-    if (CRacing && CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
-        champ_classes = CRacing->current_champ->car_classes;
+    if (CRacing && CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
+        champ_classes = CRacing->GetCurrentChamp()->GetCarClasses();
     else
         champ_classes = (uint)-1;
     uint id = SELECTCARMODEL_ITEM;
     if (cars.size() > 0)
     {
         std::vector<uint>::iterator it = cars.begin();
-        if (CRacing && CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
+        if (CRacing && CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
             while (!(mafiaCarDatabase.GetCar(*it)->car_class & champ_classes))
                 it++;
         SetText(SELECTCARMODEL_ITEM, (uchar *)mafiaCarDatabase.GetCarName(*it));
@@ -559,7 +559,8 @@ int GM_SelectCarModel::OnCreate()
             SetDisabled(SELECTCARMODEL_ITEM, false);
         for (it++; it < cars.end(); it++)
         {
-            if (CRacing && CRacing->race_type == RACE_TYPE_CHAMPIONSHIP && !(mafiaCarDatabase.GetCar(*it)->car_class & champ_classes))
+            if (CRacing && CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP &&
+                !(mafiaCarDatabase.GetCar(*it)->car_class & champ_classes))
                 continue;
             PridejComponentPod(id, id + 1, 1, SELECTCARMODEL_BACK, SELECTCARMODEL_LINE, 0);
             id++;
@@ -630,18 +631,19 @@ int GM_SelectCarModel::OnClick(uint id)
 // FUNCTION: GAME 0x5e5a20
 int GM_SelectCarModel::OnChange(GM_Component *active, GM_Component *previous)
 {
-    if (active && active != previous && active->id >= SELECTCARMODEL_ITEM && active->id < SELECTCARMODEL_ITEM_END &&
-        cars.size() > 0)
+    if (active && active != previous && active->GetId() >= SELECTCARMODEL_ITEM &&
+        active->GetId() < SELECTCARMODEL_ITEM_END && cars.size() > 0)
     {
-        SetText(SELECTCARMODEL_NAME, (uchar *)mafiaCarDatabase.GetCarName(cars[active->id - SELECTCARMODEL_ITEM]));
-        if (mafiaCarDatabase.GetCarDetails(cars[active->id - SELECTCARMODEL_ITEM]))
-            SetTextID(SELECTCARMODEL_DESCRIPTION, mafiaCarDatabase.GetCarDetails(cars[active->id - SELECTCARMODEL_ITEM])->text_id);
+        SetText(SELECTCARMODEL_NAME, (uchar *)mafiaCarDatabase.GetCarName(cars[active->GetId() - SELECTCARMODEL_ITEM]));
+        if (mafiaCarDatabase.GetCarDetails(cars[active->GetId() - SELECTCARMODEL_ITEM]))
+            SetTextID(SELECTCARMODEL_DESCRIPTION,
+                mafiaCarDatabase.GetCarDetails(cars[active->GetId() - SELECTCARMODEL_ITEM])->text_id);
         else
             // STRING: GAME 0x638484
             SetText(SELECTCARMODEL_DESCRIPTION, (uchar *)"CHYBA");
         uint index;
         char picture[0x34];
-        mafiaCarDatabase.GetCarParams(cars[active->id - SELECTCARMODEL_ITEM], &index, 0, 0);
+        mafiaCarDatabase.GetCarParams(cars[active->GetId() - SELECTCARMODEL_ITEM], &index, 0, 0);
         // STRING: GAME 0x638478
         sprintf(picture, "car%02u.bmp", index);
         SetString(SELECTCARMODEL_PICTURE, (uchar *)picture);
@@ -689,7 +691,7 @@ int GM_SelectCarModification::OnClick(uint id)
 // FUNCTION: GAME 0x5e5c50
 int GM_SelectOpponents::OnCreate()
 {
-    uint racers = CRacing->GetCurrentCircuit()->racer_count;
+    uint racers = CRacing->GetCurrentCircuit()->GetRacerCount();
     uint i;
     uint id = SELECTOPPONENTS_ITEM;
     for (i = 0; i < racers - 1; i++, id++)
@@ -698,8 +700,8 @@ int GM_SelectOpponents::OnCreate()
         cars[slot] = 0;
     for (i = 0; i < racers; i++)
     {
-        if (CRacing->champ_opponents && CRacing->champ_opponents[i])
-            cars[i] = CRacing->champ_opponents[i]->car_id;
+        if (CRacing->GetChampOpponents() && CRacing->GetChampOpponent(i))
+            cars[i] = CRacing->GetChampOpponent(i)->GetCarId();
         if (cars[i])
             SetText(SELECTOPPONENTS_ITEM + i, (uchar *)mafiaCarDatabase.GetCarName(cars[i]));
     }
@@ -723,7 +725,7 @@ int GM_SelectOpponents::OnClick(uint id)
     {
     case SELECTOPPONENTS_OK:
         CRacing->ClearOpponents();
-        CRacing->AddOpponents(cars, CRacing->GetCurrentCircuit()->racer_count);
+        CRacing->AddOpponents(cars, CRacing->GetCurrentCircuit()->GetRacerCount());
         MenuClose(-1);
         break;
     case SELECTOPPONENTS_CANCEL:
@@ -743,9 +745,9 @@ int GM_SelectOpponents::OnClick(uint id)
 int GM_SingleRaceSecond::OnCreate()
 {
     char text[0x100];
-    car = CRacing->human_opponent.car_id;
+    car = CRacing->GetHumanOpponent().GetCarId();
     C_circuit *circuit = CRacing->GetCurrentCircuit();
-    std::vector<C_best_time *> &times = circuit->best_times;
+    std::vector<C_best_time *> &times = circuit->GetBestTimes();
     C_best_time best_time;  // nothing reads it; PS2 constructs it too
     uint n = 1;
     C_best_time **it = times.begin();
@@ -754,9 +756,10 @@ int GM_SingleRaceSecond::OnCreate()
         SetDword(SINGLERACESECOND_TIMES, n++);
         SetDword(SINGLERACESECOND_TIME_VALUES, (*it)->GetTime());
         // STRING: GAME 0x63848c
-        sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->name_index));
+        sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->GetNameIndex()));
         SetText(SINGLERACESECOND_TIME_NAMES, (uchar *)text);
-        if (strncmp((*it)->name, CRacing->human_opponent.name, sizeof(CRacing->human_opponent.name)) == 0)
+        if (strncmp((*it)->GetName(), CRacing->GetHumanOpponent().GetName(),
+            sizeof(CRacing->GetHumanOpponent().name)) == 0)
         {
             SetAlternateColor(SINGLERACESECOND_TIMES, false);
             SetAlternateColor(SINGLERACESECOND_TIME_NAMES, false);
@@ -787,9 +790,10 @@ int GM_SingleRaceSecond::OnCreate()
             id_name++;
             id_time++;
             SetDword(id_time, (*it)->GetTime());
-            sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->name_index));
+            sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->GetNameIndex()));
             SetText(id_name, (uchar *)text);
-            if (strncmp((*it)->name, CRacing->human_opponent.name, sizeof(CRacing->human_opponent.name)) == 0)
+            if (strncmp((*it)->GetName(), CRacing->GetHumanOpponent().GetName(),
+                sizeof(CRacing->GetHumanOpponent().name)) == 0)
             {
                 SetAlternateColor(id_number, false);
                 SetAlternateColor(id_name, false);
@@ -817,7 +821,8 @@ int GM_SingleRaceSecond::OnCreate()
     }
     uint m = 1;
     SetDword(SINGLERACESECOND_COMPETITORS, m++);
-    sprintf(text, "%s/%s", CRacing->human_opponent.name, mafiaCarDatabase.GetCarName(CRacing->human_opponent.car_id));
+    sprintf(text, "%s/%s", CRacing->GetHumanOpponent().GetName(),
+        mafiaCarDatabase.GetCarName(CRacing->GetHumanOpponent().GetCarId()));
     SetText(SINGLERACESECOND_COMPETITOR_NAMES, (uchar *)text);
     uint i;
     uint id_number = SINGLERACESECOND_COMPETITORS;
@@ -832,17 +837,17 @@ int GM_SingleRaceSecond::OnCreate()
     }
     for (i = 0; i < CRacing->GetOpponentCount(); i++)
     {
-        C_opponent *opponent = CRacing->champ_opponents[i];
-        sprintf(text, "%s/%s", opponent->name, mafiaCarDatabase.GetCarName(opponent->car_id));
+        C_opponent *opponent = CRacing->GetChampOpponent(i);
+        sprintf(text, "%s/%s", opponent->GetName(), mafiaCarDatabase.GetCarName(opponent->GetCarId()));
         SetText(SINGLERACESECOND_COMPETITOR_NAMES + 1 + i, (uchar *)text);
     }
     // GLOBAL: GAME 0x6bd7f0
     static char picture[0x40];
     sprintf(picture, "circuit%d.bmp", CRacing->GetCurrentCircuitID());
     SetString(SINGLERACESECOND_PICTURE, (uchar *)picture);
-    SetText(SINGLERACESECOND_CIRCUIT, (uchar *)CRacing->GetCurrentCircuit()->name);
+    SetText(SINGLERACESECOND_CIRCUIT, (uchar *)CRacing->GetCurrentCircuit()->GetName());
     SetText(SINGLERACESECOND_CAR, (uchar *)mafiaCarDatabase.GetCarName(car));
-    SetTextID(SINGLERACESECOND_DAMAGE, CRacing->damage ? TEXT_DAMAGE_ON : TEXT_DAMAGE_OFF);
+    SetTextID(SINGLERACESECOND_DAMAGE, CRacing->IsDamage() ? TEXT_DAMAGE_ON : TEXT_DAMAGE_OFF);
     return 0;
 }
 
@@ -878,17 +883,17 @@ int GM_SingleRaceResults::OnCreate()
     char text[0x100];
     char finished[0x100];
     refresh_time = 0;
-    if (CRacing->mission_race)
+    if (CRacing->IsMissionRace())
         SetHidden(SINGLERACERESULTS_RETRY, false);
     if (!CRacing->GetCurrentCircuit())
         return -1;
-    std::vector<C_best_time *> &times = CRacing->GetCurrentCircuit()->best_times;
-    C_best_time *record = CRacing->human_opponent.best_lap_record;
-    uint place = CRacing->human_opponent.GetId();
+    std::vector<C_best_time *> &times = CRacing->GetCurrentCircuit()->GetBestTimes();
+    C_best_time *record = CRacing->GetHumanOpponent().GetBestLapRecord();
+    uint place = CRacing->GetHumanOpponent().GetId();
     uint record_number = 0;
     uint record_name = 0;
     uint record_time = 0;
-    switch (CRacing->race_mode)
+    switch (CRacing->GetRaceMode())
     {
     case RACE_MODE_PRACTICE:
         SetTextID(SINGLERACERESULTS_WINDOW, TEXT_RESULTS_PRACTICE);
@@ -915,7 +920,7 @@ int GM_SingleRaceResults::OnCreate()
         if (!end)
             end = strchr(ordinal, 0);
         strcpy(finished, textDatabase.GetText(TEXT_YOU_FINISHED));
-        if (CRacing->human_opponent.dead)
+        if (CRacing->GetHumanOpponent().IsDead())
             strcpy(finished, textDatabase.GetText(TEXT_YOU_DID_NOT_FINISH));
         else
             strncat(finished, ordinal, end - ordinal);
@@ -938,10 +943,10 @@ int GM_SingleRaceResults::OnCreate()
         uint n = 1;
         SetDword(SINGLERACERESULTS_TIMES, n++);
         SetDword(SINGLERACERESULTS_TIME_VALUES, (*it)->GetTime());
-        if (CRacing->mission_race && !strncmp((*it)->name, "Martin Lichtenberg", sizeof((*it)->name)))
+        if (CRacing->IsMissionRace() && !strncmp((*it)->GetName(), "Martin Lichtenberg", sizeof((*it)->name)))
             sprintf(text, "%s", "Georgio Popino");
         else
-            sprintf(text, "%s", (*it)->name);
+            sprintf(text, "%s", (*it)->GetName());
         SetText(SINGLERACERESULTS_TIME_NAMES, (uchar *)text);
         if (*it == record)
         {
@@ -953,7 +958,7 @@ int GM_SingleRaceResults::OnCreate()
         uint id_name = SINGLERACERESULTS_TIME_NAMES;
         uint id_time = SINGLERACERESULTS_TIME_VALUES;
         i = 1;
-        for (it++; it < times.end() && i < CRacing->num_opponents; it++, i++)
+        for (it++; it < times.end() && i < CRacing->NumOpponents(); it++, i++)
         {
             PridejComponentPod(id_number, id_number + 1, 0, 0, 0, 0);
             PridejComponentPod(id_name, id_name + 1, 0, 0, 0, 0);
@@ -963,10 +968,10 @@ int GM_SingleRaceResults::OnCreate()
             id_name++;
             id_time++;
             SetDword(id_time, (*it)->GetTime());
-            if (CRacing->mission_race && !strncmp((*it)->name, "Martin Lichtenberg", sizeof((*it)->name)))
+            if (CRacing->IsMissionRace() && !strncmp((*it)->GetName(), "Martin Lichtenberg", sizeof((*it)->name)))
                 sprintf(text, "%s", "Georgio Popino");
             else
-                sprintf(text, "%s", (*it)->name);
+                sprintf(text, "%s", (*it)->GetName());
             SetText(id_name, (uchar *)text);
             if (*it == record)
             {
@@ -991,19 +996,19 @@ int GM_SingleRaceResults::OnCreate()
         SetHidden(SINGLERACERESULTS_TIME_NAMES, false);
         SetHidden(SINGLERACERESULTS_TIME_VALUES, false);
     }
-    if (CRacing->race_mode != RACE_MODE_QUALIFYING && CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
+    if (CRacing->GetRaceMode() != RACE_MODE_QUALIFYING && CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
         SetHidden(SINGLERACERESULTS_TOTAL_TIMES, false);
     else
         SetHidden(SINGLERACERESULTS_POINTS, false);
     uint m = 1;
-    if (CRacing->num_opponents)
+    if (CRacing->NumOpponents())
     {
         SetDword(SINGLERACERESULTS_COMPETITORS, m++);
-        for (i = 1; i < CRacing->num_opponents; i++)
+        for (i = 1; i < CRacing->NumOpponents(); i++)
         {
             PridejComponentPod(SINGLERACERESULTS_COMPETITORS + i - 1, SINGLERACERESULTS_COMPETITORS + i, 0, 0, 0, 0);
             PridejComponentPod(SINGLERACERESULTS_COMPETITOR_NAMES + i - 1, SINGLERACERESULTS_COMPETITOR_NAMES + i, 0, 0, 0, 0);
-            if (CRacing->race_type == RACE_TYPE_CHAMPIONSHIP && CRacing->race_mode != RACE_MODE_QUALIFYING)
+            if (CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP && CRacing->GetRaceMode() != RACE_MODE_QUALIFYING)
                 PridejComponentPod(SINGLERACERESULTS_POINTS + i - 1, SINGLERACERESULTS_POINTS + i, 0, 0, 0, 0);
             else
                 PridejComponentPod(SINGLERACERESULTS_TOTAL_TIMES + i - 1, SINGLERACERESULTS_TOTAL_TIMES + i, 0, 0, 0, 0);
@@ -1017,7 +1022,7 @@ int GM_SingleRaceResults::OnCreate()
         SetHidden(SINGLERACERESULTS_POINTS, false);
         SetHidden(SINGLERACERESULTS_TOTAL_TIMES, false);
     }
-    for (i = 0; i < CRacing->num_opponents; i++)
+    for (i = 0; i < CRacing->NumOpponents(); i++)
     {
         C_opponent *opponent = CRacing->GetOpponents()[i];
         uint place = opponent->GetId();
@@ -1026,7 +1031,7 @@ int GM_SingleRaceResults::OnCreate()
             uint name_id = SINGLERACERESULTS_COMPETITOR_NAMES + place - 1;
             uint points_id = SINGLERACERESULTS_POINTS + place - 1;
             uint time_id = SINGLERACERESULTS_TOTAL_TIMES + place - 1;
-            if (opponent->dead)
+            if (opponent->IsDead())
             {
                 SetTextID(points_id, TEXT_DNF);
                 SetDword(points_id, 0);
@@ -1036,11 +1041,12 @@ int GM_SingleRaceResults::OnCreate()
             else
             {
                 SetDword(points_id, opponent->GetRacePoints());
-                SetDword(time_id, CRacing->race_mode == RACE_MODE_QUALIFYING ? opponent->qtime : opponent->race_time);
+                SetDword(time_id,
+                    CRacing->GetRaceMode() == RACE_MODE_QUALIFYING ? opponent->GetQtime() : opponent->GetRaceTime());
             }
-            sprintf(text, "%s/%s", opponent->name, mafiaCarDatabase.GetCarName(opponent->car_id));
+            sprintf(text, "%s/%s", opponent->GetName(), mafiaCarDatabase.GetCarName(opponent->car_id));
             SetText(name_id, (uchar *)text);
-            if (opponent == &CRacing->human_opponent)
+            if (opponent == &CRacing->GetHumanOpponent())
             {
                 SetAlternateColor(SINGLERACERESULTS_COMPETITORS + place - 1, false);
                 SetAlternateColor(name_id, false);
@@ -1059,8 +1065,8 @@ int GM_SingleRaceResults::OnCreate()
             SetHidden(SINGLERACERESULTS_POINTS + i, false);
         }
     }
-    SetDword(SINGLERACERESULTS_BEST_LAP, CRacing->human_opponent.best_lap_time);
-    SetDword(SINGLERACERESULTS_RACE_TIME, CRacing->human_opponent.race_time);
+    SetDword(SINGLERACERESULTS_BEST_LAP, CRacing->GetHumanOpponent().GetBestLapTime());
+    SetDword(SINGLERACERESULTS_RACE_TIME, CRacing->GetHumanOpponent().GetRaceTime());
     return 0;
 }
 
@@ -1121,10 +1127,10 @@ int GM_SingleRaceResults::OnTick(uint time)
 // FUNCTION: GAME 0x5e6ca0
 int GM_DamageDifficulty::OnCreate()
 {
-    difficulty = CRacing->difficulty;
+    difficulty = CRacing->GetDifficulty();
     SetTextID(DAMAGEDIFFICULTY_DIFFICULTY, difficulty + DIFFICULTY_TEXT_FIRST);
     SetRangeDword(DAMAGEDIFFICULTY_OPPONENT_CARS, TEXT_OPPONENT_CARS_FIRST, TEXT_OPPONENT_CARS_LAST);
-    SetBool(DAMAGEDIFFICULTY_OPPONENT_CARS, CRacing->damage);
+    SetBool(DAMAGEDIFFICULTY_OPPONENT_CARS, CRacing->IsDamage());
     return 0;
 }
 
@@ -1138,7 +1144,7 @@ int GM_DamageDifficulty::OnClick(uint id)
         MenuClose(-1);
         return 0;
     case DAMAGEDIFFICULTY_OK:
-        CRacing->difficulty = difficulty;
+        CRacing->SetDifficulty(difficulty);
         CRacing->SetDamage(GetBool(DAMAGEDIFFICULTY_OPPONENT_CARS));
         MenuClose(-1);
         return 0;
@@ -1157,14 +1163,14 @@ int GM_DamageDifficulty::OnClick(uint id)
 int GM_Championship::OnCreate()
 {
     uint id = CHAMPIONSHIP_ROUND;
-    std::vector<C_championship *> &champs = CRacing->champs;
+    std::vector<C_championship *> &champs = CRacing->GetChamps();
     std::vector<C_championship *>::iterator it = champs.begin();
     float y;
     if (champs.size())
     {
         SetTextID(CHAMPIONSHIP_CLASS, CHAMPIONSHIP_CLASS_TEXT);
         SetTextID(id, id);
-        switch ((*it)->lock_state)
+        switch ((*it)->GetLockState())
         {
         case ER_LOCK_PASSED:
             SetBool(id, true);
@@ -1177,7 +1183,7 @@ int GM_Championship::OnCreate()
         }
         GM_Component *component = FindComponentByID(id);
         if (component)
-            y = component->sy + component->y;
+            y = component->GetSy() + component->y;
         for (it++; it < champs.end(); it++)
         {
             y = PridejComponent(y, id - (CHAMPIONSHIP_ROUND - CHAMPIONSHIP_CLASS), id - (CHAMPIONSHIP_ROUND - CHAMPIONSHIP_CLASS) + 1, CHAMPIONSHIP_WINDOW,
@@ -1186,7 +1192,7 @@ int GM_Championship::OnCreate()
             id++;
             SetTextID(id - (CHAMPIONSHIP_ROUND - CHAMPIONSHIP_CLASS), id - (CHAMPIONSHIP_ROUND - CHAMPIONSHIP_CLASS_TEXT));
             SetTextID(id, id);
-            switch ((*it)->lock_state)
+            switch ((*it)->GetLockState())
             {
             case ER_LOCK_PASSED:
                 SetBool(id, true);
@@ -1213,10 +1219,10 @@ int GM_Championship::OnClick(uint id)
     {
         if (id >= CHAMPIONSHIP_ROUND && id < CHAMPIONSHIP_ROUND + CHAMPIONSHIP_MAX)
         {
-            if (CRacing->champs.size())
+            if (CRacing->GetChamps().size())
             {
-                CRacing->SetCurrentChamp(CRacing->champs[id - CHAMPIONSHIP_ROUND]);
-                MenuOpen(new GM_SelectInRound(&CRacing->champs[id - CHAMPIONSHIP_ROUND]->circuits, id), id);
+                CRacing->SetCurrentChamp(CRacing->GetChamps()[id - CHAMPIONSHIP_ROUND]);
+                MenuOpen(new GM_SelectInRound(&CRacing->GetChamps()[id - CHAMPIONSHIP_ROUND]->GetCircuits(), id), id);
             }
         }
     }
@@ -1247,9 +1253,9 @@ int GM_SelectInRound::OnCreate()
     if (circuits->size())
     {
         it = circuits->begin();
-        if ((*it)->circuit)
-            SetText(id, (uchar *)(*it)->circuit->name);
-        switch ((*it)->lock_state)
+        if ((*it)->GetCircuit())
+            SetText(id, (uchar *)(*it)->GetCircuit()->GetName());
+        switch ((*it)->GetLockState())
         {
         case ER_LOCK_PASSED:
             SetBool(id, true);
@@ -1262,14 +1268,14 @@ int GM_SelectInRound::OnCreate()
         }
         GM_Component *component = FindComponentByID(id);
         if (component)
-            y = component->sy + component->y;
+            y = component->GetSy() + component->y;
         for (it++; it < circuits->end(); it++)
         {
             y = PridejComponent(y, id, id + 1, SELECTINROUND_WINDOW, SELECTINROUND_BACK, 0, 0);
             id++;
-            if ((*it)->circuit)
-                SetText(id, (uchar *)(*it)->circuit->name);
-            switch ((*it)->lock_state)
+            if ((*it)->GetCircuit())
+                SetText(id, (uchar *)(*it)->GetCircuit()->GetName());
+            switch ((*it)->GetLockState())
             {
             case ER_LOCK_PASSED:
                 SetBool(id, true);
@@ -1322,7 +1328,7 @@ int GM_SelectInRound::OnTick(uint time)
 int GM_ChampionshipRace::OnCreate()
 {
     char text[0x100];
-    car = CRacing->human_opponent.car_id;
+    car = CRacing->GetHumanOpponent().GetCarId();
     if (!CRacing->CanRunRace())
     {
         SetDisabled(CHAMPIONSHIPRACE_PRACTICE, false);
@@ -1336,7 +1342,7 @@ int GM_ChampionshipRace::OnCreate()
         SetDisabled(CHAMPIONSHIPRACE_RACE, true);
     }
     SetDisabled(CHAMPIONSHIPRACE_REPLAY, false);
-    std::vector<C_best_time *> &times = CRacing->current_champ_circuit->best_times;
+    std::vector<C_best_time *> &times = CRacing->GetCurrentChampCircuit()->GetBestTimes();
     C_best_time best_time;  // nothing reads it; PS2 constructs it too
     uint n = 1;
     C_best_time **it = times.begin();
@@ -1344,9 +1350,10 @@ int GM_ChampionshipRace::OnCreate()
     {
         SetDword(CHAMPIONSHIPRACE_TIMES, n++);
         SetDword(CHAMPIONSHIPRACE_TIME_VALUES, (*it)->GetTime());
-        sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->name_index));
+        sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->GetNameIndex()));
         SetText(CHAMPIONSHIPRACE_TIME_NAMES, (uchar *)text);
-        if (strncmp((*it)->name, CRacing->human_opponent.name, sizeof(CRacing->human_opponent.name)) == 0)
+        if (strncmp((*it)->GetName(), CRacing->GetHumanOpponent().GetName(),
+            sizeof(CRacing->GetHumanOpponent().name)) == 0)
         {
             SetAlternateColor(CHAMPIONSHIPRACE_TIMES, false);
             SetAlternateColor(CHAMPIONSHIPRACE_TIME_NAMES, false);
@@ -1377,9 +1384,10 @@ int GM_ChampionshipRace::OnCreate()
             id_name++;
             id_time++;
             SetDword(id_time, (*it)->GetTime());
-            sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->name_index));
+            sprintf(text, "%s/%s", (*it)->name, mafiaCarDatabase.GetCarName((*it)->GetNameIndex()));
             SetText(id_name, (uchar *)text);
-            if (strncmp((*it)->name, CRacing->human_opponent.name, sizeof(CRacing->human_opponent.name)) == 0)
+            if (strncmp((*it)->GetName(), CRacing->GetHumanOpponent().GetName(),
+                sizeof(CRacing->GetHumanOpponent().name)) == 0)
             {
                 SetAlternateColor(id, false);
                 SetAlternateColor(id_name, false);
@@ -1405,24 +1413,24 @@ int GM_ChampionshipRace::OnCreate()
         DeleteComponent(CHAMPIONSHIPRACE_TIME_NAMES);
         DeleteComponent(CHAMPIONSHIPRACE_TIME_VALUES);
     }
-    if (CRacing->current_champ->opponent_count)
+    if (CRacing->GetCurrentChamp()->GetOpponentCount())
     {
         uint number = 1;
         SetDword(CHAMPIONSHIPRACE_COMPETITORS, number++);
         uint i;
-        for (i = 0; i < CRacing->current_champ->opponent_count; i++)
+        for (i = 0; i < CRacing->GetCurrentChamp()->GetOpponentCount(); i++)
         {
             PridejComponentPod(CHAMPIONSHIPRACE_COMPETITORS + i, CHAMPIONSHIPRACE_COMPETITORS + i + 1, 0, 0, 0, 0);
             PridejComponentPod(CHAMPIONSHIPRACE_COMPETITOR_NAMES + i, CHAMPIONSHIPRACE_COMPETITOR_NAMES + i + 1, 0, 0, 0, 0);
             PridejComponentPod(CHAMPIONSHIPRACE_COMPETITOR_POINTS + i, CHAMPIONSHIPRACE_COMPETITOR_POINTS + i + 1, 0, 0, 0, 0);
             SetDword(CHAMPIONSHIPRACE_COMPETITORS + i + 1, number++);
         }
-        for (i = 0; i <= CRacing->current_champ->opponent_count; i++)
+        for (i = 0; i <= CRacing->GetCurrentChamp()->GetOpponentCount(); i++)
         {
-            C_opponent *opponent = CRacing->current_champ->results[i].opponent;
-            sprintf(text, "%s/%s", opponent->name, mafiaCarDatabase.GetCarName(opponent->car_id));
+            C_opponent *opponent = CRacing->GetCurrentChamp()->GetResult(i).opponent;
+            sprintf(text, "%s/%s", opponent->GetName(), mafiaCarDatabase.GetCarName(opponent->GetCarId()));
             SetText(CHAMPIONSHIPRACE_COMPETITOR_NAMES + i, (uchar *)text);
-            if (opponent == &CRacing->human_opponent)
+            if (opponent == &CRacing->GetHumanOpponent())
             {
                 SetAlternateColor(CHAMPIONSHIPRACE_COMPETITOR_NAMES + i, false);
                 SetAlternateColor(CHAMPIONSHIPRACE_COMPETITOR_POINTS + i, false);
@@ -1431,8 +1439,8 @@ int GM_ChampionshipRace::OnCreate()
                 SetAlternateStyle(CHAMPIONSHIPRACE_COMPETITOR_POINTS + i, true);
                 SetAlternateStyle(CHAMPIONSHIPRACE_COMPETITORS + i, true);
             }
-            if (CRacing->current_champ->results[i].points)
-                SetDword(CHAMPIONSHIPRACE_COMPETITOR_POINTS + i, CRacing->current_champ->results[i].points);
+            if (CRacing->GetCurrentChamp()->GetResult(i).points)
+                SetDword(CHAMPIONSHIPRACE_COMPETITOR_POINTS + i, CRacing->GetCurrentChamp()->GetResult(i).points);
             else
                 DeleteComponent(CHAMPIONSHIPRACE_COMPETITOR_POINTS + i);
         }
@@ -1447,7 +1455,7 @@ int GM_ChampionshipRace::OnCreate()
     static char picture[0x40];
     sprintf(picture, "circuit%d.bmp", CRacing->GetCurrentCircuitID());
     SetString(CHAMPIONSHIPRACE_PICTURE, (uchar *)picture);
-    SetText(CHAMPIONSHIPRACE_CIRCUIT, (uchar *)CRacing->GetCurrentCircuit()->name);
+    SetText(CHAMPIONSHIPRACE_CIRCUIT, (uchar *)CRacing->GetCurrentCircuit()->GetName());
     if (car && car < (uint)-1)
         SetText(CHAMPIONSHIPRACE_CAR, (uchar *)mafiaCarDatabase.GetCarName(car));
     SetTextID(CHAMPIONSHIPRACE_WINDOW, CRacing->GetCurrentChampID() + CHAMPIONSHIP_ROUND);
@@ -1490,7 +1498,7 @@ int GM_ChampionshipRace::OnCloseChild(GM_Menu *child, uint id, uint code)
 {
     if (id == CHAMPIONSHIPRACE_GARAGE && code == 1)
     {
-        CRacing->human_opponent.car_id = car;
+        CRacing->GetHumanOpponent().SetCarId(car);
         MenuExchange();
     }
     return 0;
@@ -1525,11 +1533,11 @@ int GM_ChampionshipResults::OnCreate()
     exchange_timer = 500;
     if (!CRacing->GetCurrentCircuit())
         return -1;
-    C_best_time *record = CRacing->human_opponent.best_race_record;
-    std::vector<C_best_time *> &times = CRacing->current_champ_circuit->best_times;
+    C_best_time *record = CRacing->GetHumanOpponent().GetBestRaceRecord();
+    std::vector<C_best_time *> &times = CRacing->GetCurrentChampCircuit()->GetBestTimes();
     uint time_place = 0, time_name = 0, time_time = 0;
-    uint place = CRacing->current_champ->GetChampionshipPos(&CRacing->human_opponent);
-    switch (CRacing->race_mode)
+    uint place = CRacing->GetCurrentChamp()->GetChampionshipPos(&CRacing->GetHumanOpponent());
+    switch (CRacing->GetRaceMode())
     {
     case RACE_MODE_PRACTICE:
         SetTextID(CHAMPRESULTS_WINDOW, TEXT_RESULTS_PRACTICE);
@@ -1575,7 +1583,7 @@ int GM_ChampionshipResults::OnCreate()
         std::vector<C_best_time *>::iterator it = times.begin();
         SetDword(place_id, time_rank++);
         SetDword(time_id, (*it)->GetTime());
-        sprintf(text, "%s", (*it)->name);
+        sprintf(text, "%s", (*it)->GetName());
         SetText(name_id, (uchar *)text);
         if (*it == record)
         {
@@ -1584,7 +1592,7 @@ int GM_ChampionshipResults::OnCreate()
             time_time = time_id;
         }
         uint i = 1;
-        for (it++; it < times.end() && i < CRacing->num_opponents; it++, i++)
+        for (it++; it < times.end() && i < CRacing->NumOpponents(); it++, i++)
         {
             PridejComponentPod(place_id, place_id + 1, 0, 0, 0, 0);
             PridejComponentPod(name_id, name_id + 1, 0, 0, 0, 0);
@@ -1594,7 +1602,7 @@ int GM_ChampionshipResults::OnCreate()
             name_id++;
             time_id++;
             SetDword(time_id, (*it)->GetTime());
-            sprintf(text, "%s", (*it)->name);
+            sprintf(text, "%s", (*it)->GetName());
             SetText(name_id, (uchar *)text);
             if (*it == record)
             {
@@ -1619,13 +1627,13 @@ int GM_ChampionshipResults::OnCreate()
         DeleteComponent(CHAMPRESULTS_TIME_NAME);
         DeleteComponent(CHAMPRESULTS_TIME);
     }
-    if (CRacing->num_opponents)
+    if (CRacing->NumOpponents())
     {
         uint place_id = CHAMPRESULTS_STANDING_PLACE, name_id = CHAMPRESULTS_STANDING_NAME;
         uint time_id = CHAMPRESULTS_STANDING_POINTS;
         uint standing_rank = 1;
         SetDword(place_id, standing_rank++);
-        for (uint i = 1; i < CRacing->num_opponents; i++)
+        for (uint i = 1; i < CRacing->NumOpponents(); i++)
         {
             PridejComponentPod(place_id, place_id + 1, 0, 0, 0, 0);
             PridejComponentPod(name_id, name_id + 1, 0, 0, 0, 0);
@@ -1642,19 +1650,19 @@ int GM_ChampionshipResults::OnCreate()
         DeleteComponent(CHAMPRESULTS_STANDING_NAME);
         DeleteComponent(CHAMPRESULTS_STANDING_POINTS);
     }
-    for (uint i = 0; i < CRacing->num_opponents; i++)
+    for (uint i = 0; i < CRacing->NumOpponents(); i++)
     {
         C_opponent *opponent = CRacing->GetOpponents()[i];
-        uint standing = CRacing->current_champ->GetChampionshipPos(opponent);
+        uint standing = CRacing->GetCurrentChamp()->GetChampionshipPos(opponent);
         uint place_id = standing + CHAMPRESULTS_STANDING_PLACE - 1;
         uint name_id = standing + CHAMPRESULTS_STANDING_NAME - 1;
         uint points_id = standing + CHAMPRESULTS_STANDING_POINTS - 1;
-        if (opponent->finished)
+        if (opponent->IsFinished())
         {
-            SetDword(points_id, CRacing->current_champ->GetResults(opponent));
-            sprintf(text, "%s/%s", opponent->name, mafiaCarDatabase.GetCarName(opponent->car_id));
+            SetDword(points_id, CRacing->GetCurrentChamp()->GetResults(opponent));
+            sprintf(text, "%s/%s", opponent->GetName(), mafiaCarDatabase.GetCarName(opponent->GetCarId()));
             SetText(name_id, (uchar *)text);
-            if (opponent == &CRacing->human_opponent)
+            if (opponent == &CRacing->GetHumanOpponent())
             {
                 SetAlternateColor(place_id, false);
                 SetAlternateColor(name_id, false);
@@ -1671,8 +1679,8 @@ int GM_ChampionshipResults::OnCreate()
             SetHidden(points_id, false);
         }
     }
-    SetDword(CHAMPRESULTS_BEST_LAP, CRacing->human_opponent.best_lap_time);
-    SetDword(CHAMPRESULTS_TOTAL_TIME, CRacing->human_opponent.race_time);
+    SetDword(CHAMPRESULTS_BEST_LAP, CRacing->GetHumanOpponent().GetBestLapTime());
+    SetDword(CHAMPRESULTS_TOTAL_TIME, CRacing->GetHumanOpponent().GetRaceTime());
     return 0;
 }
 
@@ -1737,8 +1745,8 @@ int GM_SelectChampCarManufacturer::OnCreate()
     if (CRacing)
         mafiaLoadSave.RaceCarsGetEnabled();
     uint classes;
-    if (CRacing && CRacing->race_type == RACE_TYPE_CHAMPIONSHIP)
-        classes = CRacing->current_champ->car_classes;
+    if (CRacing && CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
+        classes = CRacing->GetCurrentChamp()->GetCarClasses();
     else
         classes = -1;
     std::vector<uint> cars;

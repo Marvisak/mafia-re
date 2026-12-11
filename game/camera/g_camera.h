@@ -268,6 +268,16 @@ public:
     {
         return car;
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    const bool &IsInsideView() const
+    {
+        return inside_view;
+    }
+    void SetTilt(float value)
+    {
+        tilt = value;
+    }
 };
 
 // GetCar's folded group (mov eax, [ecx + 0xc]; ret, with GM_Component::GetTextID): named after the copy our linker

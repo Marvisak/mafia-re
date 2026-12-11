@@ -198,6 +198,7 @@ public:
     // Whether the mission's attendant of the id can pump (the script's PUMPER_CANWORK): 1 or 0, -1 without one
     static int ScriptCanPump(uint id);
 
+private:
     float walk_speed;                   // 0x70, metres a second (AI_walk), 2.0 from the constructor
     float unknown_74;                   // 0x74, 0.5 from the constructor, nothing reads it
     // 0x78 and 0x7c, the ids (C_web_node::id) of two of the web's nodes, SaveData's: home_node_id (666 from the
@@ -250,6 +251,45 @@ public:
     uchar repeats;                      // 0x264, the idle animations' repeats left (ChooseNextAction)
     S_matrix inv_matrix;                // 0x268, the inverse of the frame's world matrix, the collisions'
     I3D_frame *hadice_parent;           // 0x2a8, the hose's parent, which GameDone links it back to
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    int GetCigaroParticle() const
+    {
+        return cigaro_particle;
+    }
+    void SetCigaroParticle(int value)
+    {
+        cigaro_particle = value;
+    }
+    void SetBreathParticle(int value)
+    {
+        breath_particle = value;
+    }
+    void SetXcigaroParticle(int value)
+    {
+        xcigaro_particle = value;
+    }
+    S_timer &GetParticleTimer()
+    {
+        return particle_timer;
+    }
+    I3D_model *GetCigaro() const
+    {
+        return cigaro;
+    }
+    I3D_model *GetCigaroBox() const
+    {
+        return cigaro_box;
+    }
+    I3D_model *GetXcigaro() const
+    {
+        return xcigaro;
+    }
+    I3D_model *GetXcigaroBox() const
+    {
+        return xcigaro_box;
+    }
 };
 
 // SYNTHETIC: GAME 0x47c6e0

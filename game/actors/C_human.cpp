@@ -54,9 +54,9 @@ bool C_human::AddToCutscene()
 int C_human::RecordKey(int time)
 {
     bool force = false;
-    if (records->cur)
+    if (records->GetCur())
     {
-        int dt = time - records->last_key_time;
+        int dt = time - records->GetLastKeyTime();
         if (dt >= 100)
             force = true;
         if ((pose_flags & HUMAN_POSEF_NEW) && dt >= 40)
@@ -166,7 +166,7 @@ int C_human::RecordKey(int time)
 // FUNCTION: GAME 0x56b670
 void C_human::PlayRecord(int time)
 {
-    S_human_record *rec = (S_human_record *)records->cur;
+    S_human_record *rec = (S_human_record *)records->GetCur();
     S_human_record *timed = NULL;
     if (rec->type == HUMAN_REC_TYPE_TIMED)
         timed = rec;
@@ -254,8 +254,8 @@ void C_human::PlayStep(int time)
 {
     S_cutscene_anim *a = NULL;
     I3D_model *model = (I3D_model *)frame;
-    S_human_record *rec = (S_human_record *)records->cur;
-    S_human_record *next = (S_human_record *)records->next;
+    S_human_record *rec = (S_human_record *)records->GetCur();
+    S_human_record *next = (S_human_record *)records->GetNext();
     int dt;
     if (cutscene_step > 0)
     {
@@ -370,14 +370,14 @@ void C_human::PlayStep(int time)
 // FUNCTION: GAME 0x56bec0
 bool C_human::PlaceAtTime(int time)
 {
-    if (!records->first_block)
+    if (!records->GetFirstBlock())
         return true;
-    S_human_record *rec = (S_human_record *)(records->first_block + RECORDS_BLOCK_HEADER);
+    S_human_record *rec = (S_human_record *)(records->GetFirstBlock() + RECORDS_BLOCK_HEADER);
     int anim = rec->anim & HUMAN_REC_ANIM;
     uint flags = rec->anim & HUMAN_REC_ANIM_FLAGS;
     uint anim_time = rec->time;
     S_human_record *prev = rec;
-    while (rec && rec->time <= records->last_key_time)
+    while (rec && rec->time <= records->GetLastKeyTime())
     {
         if (rec->time <= time)
         {
@@ -392,12 +392,12 @@ bool C_human::PlaceAtTime(int time)
             if ((rec->anim & HUMAN_REC_ANIM_FLAGS) != flags)
                 flags = rec->anim & HUMAN_REC_ANIM_FLAGS;
         }
-        if (rec->time >= records->last_key_time)
+        if (rec->time >= records->GetLastKeyTime())
             break;
-        rec = (S_human_record *)((uchar *)rec + records->record_sizes[rec->type]);
+        rec = (S_human_record *)((uchar *)rec + records->GetRecordSize(rec->type));
     }
-    S_human_record *next = prev->time < records->last_key_time ?
-        (S_human_record *)((uchar *)prev + records->record_sizes[prev->type]) : prev;
+    S_human_record *next = prev->time < records->GetLastKeyTime() ?
+        (S_human_record *)((uchar *)prev + records->GetRecordSize(prev->type)) : prev;
     S_human_record *posed = prev->type == HUMAN_REC_TYPE_POSED ? prev : NULL;
     S_vector pos;
     S_quat rot;
@@ -548,14 +548,14 @@ void C_human::DumpRecords()
     // STRING: GAME 0x6369c8
     FILE *f = fopen(name, "wt");
     // STRING: GAME 0x6369b4
-    fprintf(f, "lastKeyTime = %d\n", records->last_key_time);
-    S_human_record *rec = (S_human_record *)(records->first_block + RECORDS_BLOCK_HEADER);
-    while (rec->time < records->last_key_time)
+    fprintf(f, "lastKeyTime = %d\n", records->GetLastKeyTime());
+    S_human_record *rec = (S_human_record *)(records->GetFirstBlock() + RECORDS_BLOCK_HEADER);
+    while (rec->time < records->GetLastKeyTime())
     {
         // STRING: GAME 0x636984
         fprintf(f, "key[%d](%d):   animid = %d      animflags = %d\n", i++, rec->time, rec->anim & HUMAN_REC_ANIM,
             rec->anim & HUMAN_REC_ANIM_FLAGS);
-        rec = (S_human_record *)((uchar *)rec + records->record_sizes[rec->type]);
+        rec = (S_human_record *)((uchar *)rec + records->GetRecordSize(rec->type));
     }
     fprintf(f, "key[%d](%d):   animid = %d      animflags = %d\n", i, rec->time, rec->anim & HUMAN_REC_ANIM,
         rec->anim & HUMAN_REC_ANIM_FLAGS);
@@ -570,14 +570,14 @@ S_vector C_human::GetRecordPos(int time)
 {
     bool blended = false;
     int anim_start = 0;
-    if (!records->first_block)
+    if (!records->GetFirstBlock())
         return S_vector(0.0f, 0.0f, 0.0f);
-    S_human_record *rec = (S_human_record *)(records->first_block + RECORDS_BLOCK_HEADER);
+    S_human_record *rec = (S_human_record *)(records->GetFirstBlock() + RECORDS_BLOCK_HEADER);
     int anim = rec->anim & HUMAN_REC_ANIM;
     uint flags = rec->anim & HUMAN_REC_ANIM_FLAGS;
     int anim_time = rec->time;
     S_human_record *prev = rec;
-    while (rec && rec->time <= records->last_key_time)
+    while (rec && rec->time <= records->GetLastKeyTime())
     {
         if (rec->time <= time)
         {
@@ -590,12 +590,12 @@ S_vector C_human::GetRecordPos(int time)
             if ((rec->anim & HUMAN_REC_ANIM_FLAGS) != flags)
                 flags = rec->anim & HUMAN_REC_ANIM_FLAGS;
         }
-        if (rec->time >= records->last_key_time)
+        if (rec->time >= records->GetLastKeyTime())
             break;
-        rec = (S_human_record *)((uchar *)rec + records->record_sizes[rec->type]);
+        rec = (S_human_record *)((uchar *)rec + records->GetRecordSize(rec->type));
     }
-    S_human_record *next = prev->time < records->last_key_time ?
-        (S_human_record *)((uchar *)prev + records->record_sizes[prev->type]) : prev;
+    S_human_record *next = prev->time < records->GetLastKeyTime() ?
+        (S_human_record *)((uchar *)prev + records->GetRecordSize(prev->type)) : prev;
     S_human_record *timed = prev->type == HUMAN_REC_TYPE_TIMED ? prev : NULL;
     if (prev->type == HUMAN_REC_TYPE_POSED)
         timed = prev;
@@ -677,14 +677,14 @@ S_quat C_human::GetRecordRot(int time)
 {
     bool blended = false;
     int anim_start = 0;
-    if (!records->first_block)
+    if (!records->GetFirstBlock())
         return S_quat(0.0f, 0.0f, 0.0f, 0.0f);
-    S_human_record *rec = (S_human_record *)(records->first_block + RECORDS_BLOCK_HEADER);
+    S_human_record *rec = (S_human_record *)(records->GetFirstBlock() + RECORDS_BLOCK_HEADER);
     int anim = rec->anim & HUMAN_REC_ANIM;
     uint flags = rec->anim & HUMAN_REC_ANIM_FLAGS;
     int anim_time = rec->time;
     S_human_record *prev = rec;
-    while (rec && rec->time <= records->last_key_time)
+    while (rec && rec->time <= records->GetLastKeyTime())
     {
         if (rec->time <= time)
         {
@@ -697,12 +697,12 @@ S_quat C_human::GetRecordRot(int time)
             if ((rec->anim & HUMAN_REC_ANIM_FLAGS) != flags)
                 flags = rec->anim & HUMAN_REC_ANIM_FLAGS;
         }
-        if (rec->time >= records->last_key_time)
+        if (rec->time >= records->GetLastKeyTime())
             break;
-        rec = (S_human_record *)((uchar *)rec + records->record_sizes[rec->type]);
+        rec = (S_human_record *)((uchar *)rec + records->GetRecordSize(rec->type));
     }
-    S_human_record *next = prev->time < records->last_key_time ?
-        (S_human_record *)((uchar *)prev + records->record_sizes[prev->type]) : prev;
+    S_human_record *next = prev->time < records->GetLastKeyTime() ?
+        (S_human_record *)((uchar *)prev + records->GetRecordSize(prev->type)) : prev;
     S_human_record *timed = prev->type == HUMAN_REC_TYPE_TIMED ? prev : NULL;
     if (prev->type == HUMAN_REC_TYPE_POSED)
         timed = prev;
@@ -816,7 +816,7 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
                 if (game->GetGameTime() - human->GetStepTime() <= 300)
                     break;
                 human->SetStepTime(game->GetGameTime());
-                float volume = human->GetVelocity().Magnitude() / human->properties[HUMAN_PROPERTY_SPEED] / 2.4f;
+                float volume = human->GetVelocity().Magnitude() / human->GetProperty(HUMAN_PROPERTY_SPEED) / 2.4f;
                 if (volume > 1.0f)
                     volume = 1.0f;
                 else if (volume < .5f)
@@ -880,7 +880,7 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
                 if (!do_snd_car_door)
                     break;
                 if (human->GetUsingCar() && human->GetUsingCar()->GetType() == ACTOR_CAR)
-                    human->GetUsingCar()->OpenDoor(human->seat, 1.0f, false);
+                    human->GetUsingCar()->OpenDoor(human->GetSeat(), 1.0f, false);
                 else if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR)
                     human->GetCar()->OpenDoor(human->seat, 1.0f, false);
                 else if (human->last_car && human->last_car->GetType() == ACTOR_CAR)
@@ -948,7 +948,7 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
                     if (human->weapon_sound->IsPlaying(false))
                         human->weapon_sound->SetOn(false);
                     if (human->crouching)
-                        human->weapon_sound->SetPos(S_vector(0.0f, .6f, 1.0f));
+                        human->GetWeaponSound()->SetPos(S_vector(0.0f, .6f, 1.0f));
                     else
                         human->weapon_sound->SetPos(S_vector(0.0f, 1.3f, 1.0f));
                     human->weapon_sound->Update();
@@ -1104,7 +1104,7 @@ void ai_loc::Update()
 {
     if (((C_human *)actor)->GetCar())
         return;
-    if (!act_mission->GetWebPath()->num_nodes) {
+    if (!act_mission->GetWebPath()->NumNodes()) {
         flags = 0;
         return;
     }
@@ -1117,17 +1117,17 @@ void ai_loc::Update()
             return;
     }
     uint found;
-    AIManager.wayfind.GetPosition(pos, &node, &found, 3);
+    AIManager.GetWayfind().GetPosition(pos, &node, &found, 3);
     flags = 0;
     this->pos = pos;
     time = act_mission->GetGame()->GetGameTime();
     if (found & 1) {
         C_web_node *n = &act_mission->GetWebPath()->nodes[node];
-        for (uint i = 0; i < n->num_conns; i++) {
-            C_web_node *o = &act_mission->web_path->nodes[n->GetConn(i)->node];
+        for (uint i = 0; i < n->NumConns(); i++) {
+            C_web_node *o = &act_mission->web_path->nodes[n->GetConn(i)->GetNode()];
             if (ai_path::isInConnection(n->GetPos(), o->GetPos(), pos, (n->width & 0xffff) * .01f, (o->width & 0xffff) * .01f)) {
                 conn = i;
-                other_node = o - act_mission->web_path->nodes;
+                other_node = o - act_mission->GetWebPath()->nodes;
                 flags |= AILOC_CONN | AILOC_UPDATED;
                 goto segments;  // a break with a flag test after the loop compiles differently
             }
@@ -1136,8 +1136,8 @@ void ai_loc::Update()
     } else
         flags |= AILOC_UPDATED;
 segments:
-    for (uint i = 0; i < AIManager.segments.NumSegments(); i++) {
-        check_seg *seg = AIManager.segments.GetSegment(i);
+    for (uint i = 0; i < AIManager.GetSegments().NumSegments(); i++) {
+        check_seg *seg = AIManager.GetSegments().GetSegment(i);
         uint n = seg->NumIndexes();
         if (!n)
             continue;
@@ -1207,11 +1207,11 @@ void ai_blob_log::Blob(void *owner)
     } else
         b.dir = ((C_human *)owner)->GetFrame()->GetWorldDir();
     b.flags = 0;
-    if (((C_human *)owner)->crouching)
+    if (((C_human *)owner)->IsCrouching())
         b.flags = AIBLOB_CROUCHING;
-    if (((C_human *)owner)->fire_held)
+    if (((C_human *)owner)->IsFireHeld())
         b.flags |= AIBLOB_FIRING;
-    switch (((C_human *)owner)->anim_id & ANIM_BASE) {
+    switch (((C_human *)owner)->GetAnimId() & ANIM_BASE) {
     case ANIM_RUN1:
         b.flags |= AIBLOB_RUNNING;
         break;
@@ -1391,7 +1391,7 @@ static void _ReadOldCharStructVer4(C_chunk *chunk, C_human *human)
     human->max_properties[HUMAN_PROPERTY_HEARING] = old[12];
     human->max_properties[HUMAN_PROPERTY_DRIVING] = old[13];
     human->max_properties[HUMAN_PROPERTY_MASS] = old[14];
-    human->max_properties[HUMAN_PROPERTY_MORALE] = .5f;
+    human->SetMaxProperty(HUMAN_PROPERTY_MORALE, .5f);
 }
 
 // The versions SaveData has written: 1 had two more dwords first, 3 and 4 the type, 5 and 6 the properties as they
@@ -1528,7 +1528,7 @@ bool C_human::SaveGameLoad(void **buf)
                 if (aimed)
                 {
                     Do_Aimed(false);
-                    ((C_player *)this)->car_free_look = false;
+                    ((C_player *)this)->SetCarFreeLook(false);
                     act_mission->GetGame()->GetCamera().EnableFreeLook(false, false);
                 }
                 act_mission->GetGame()->GetCamera().LezeDoToyoty(false);
@@ -1605,7 +1605,7 @@ bool C_human::SaveGameLoad(void **buf)
     if (car && car->GetType() == ACTOR_CAR)
     {
         Intern_UseCar(car, seat);
-        if (car->speed_limit < 800.0f)
+        if (car->GetSpeedLimit() < 800.0f)
             mafiaIndicators.show_flags |= INDF_SPEED_LIMITER;
         else
             mafiaIndicators.show_flags &= ~INDF_SPEED_LIMITER;
@@ -1632,7 +1632,7 @@ bool C_human::SaveGameLoad(void **buf)
             car->LockVehicle(false);
             car->OpenDoor(seat, 0.0f, true);
             Intern_UseCar(car, seat);
-            if (car->speed_limit < 800.0f)
+            if (car->GetSpeedLimit() < 800.0f)
                 mafiaIndicators.show_flags |= INDF_SPEED_LIMITER;
             else
                 mafiaIndicators.show_flags &= ~INDF_SPEED_LIMITER;
@@ -1700,7 +1700,7 @@ void C_human::Death()
     PoseNullRotate();
     DeactivateColls(true);
     anim_machine.DelExtendedAnim(4.0f);
-    act_mission->GetGame()->shvestky.DelPerson(this);
+    act_mission->GetGame()->GetShvestky()->DelPerson(this);
     if (act_mission->GetGame()->GetPlayer() == this)
         act_mission->GetGame()->GetCamera().SetMode(CAMERA_DEATH, true);
     if (base_frame)
@@ -1741,8 +1741,8 @@ void C_human::SoundsChange(int i)
         pump_sound->SetOn(false, true);
     if (voice)
         voice->SetOn(false, true);
-    if (type == ACTOR_PLAYER && ((C_player *)this)->horn_sound)
-        ((C_player *)this)->horn_sound->SetOn(false, true);
+    if (type == ACTOR_PLAYER && ((C_player *)this)->GetHornSound())
+        ((C_player *)this)->GetHornSound()->SetOn(false, true);
 }
 
 
@@ -1770,7 +1770,8 @@ void C_human::AI(uint time)
             next_car_action = 0;
         }
     }
-    if (!loading_shells && anim_machine.ext_id == EXT_ID_SHOTGUN_RELOAD && fire_action[fire_step].action == FIRE_ACTION_END)
+    if (!loading_shells && anim_machine.GetExtId() == EXT_ID_SHOTGUN_RELOAD &&
+        fire_action[fire_step].action == FIRE_ACTION_END)
         anim_machine.DelExtendedAnim(4.0f);
 
     // The car stealing given up
@@ -1783,7 +1784,7 @@ void C_human::AI(uint time)
         if (weapon_model2)
             weapon_model2->SetOn(true);
         act_mission->GetGame()->Stop3DSound(steal_sound, false, .001f);
-        act_mission->GetGame()->shvestky.CarSteal(this, false, false);
+        act_mission->GetGame()->GetShvestky()->CarSteal(this, false, false);
         act_mission->GetGame()->GetCamera().EnableFreeLook(false, false);
     }
     if (ratio_time >= 0) {
@@ -1832,13 +1833,13 @@ void C_human::AI(uint time)
                         else
                             // STRING: GAME 0x6369e4
                             sprintf(name, "gun0%i stoj Reload.i3d", gun);
-                        if (gun != GUN_ANIM_SHOTGUN || anim_machine.ext_id != EXT_ID_SHOTGUN_RELOAD) {
+                        if (gun != GUN_ANIM_SHOTGUN || anim_machine.GetExtId() != EXT_ID_SHOTGUN_RELOAD) {
                             I3D_animation_set *as = NULL;
                             anim_cache.Create(name, &as, NULL, NULL);
                             if (as) {
                                 anim_machine.SetExtendedAnim(as, 1.0f, 4.0f, gun != GUN_ANIM_SHOTGUN);
                                 if (gun == GUN_ANIM_SHOTGUN)
-                                    anim_machine.ext_id = EXT_ID_SHOTGUN_RELOAD;
+                                    anim_machine.SetExtId(EXT_ID_SHOTGUN_RELOAD);
                                 as->Release();
                             }
                         }
@@ -1870,13 +1871,13 @@ void C_human::AI(uint time)
         uint id = inventory.GetItemInRightHand(&item);
         int spare;
         // The (bool) casts read the cheat bit as a bool; without them AI compiles worse
-        if ((bool)(act_mission->GetGame()->cheats & GAMEF_INFINITE_AMMO) && item)
+        if ((bool)(act_mission->GetGame()->GetCheats() & GAMEF_INFINITE_AMMO) && item)
             spare = item->ammo_spare;
         if (id == GAMEITEM_SHOTGUN)
             inventory.NabijJeden();
         else
             inventory.Nabij();
-        if ((bool)(act_mission->GetGame()->cheats & GAMEF_INFINITE_AMMO) && item)
+        if ((bool)(act_mission->GetGame()->GetCheats() & GAMEF_INFINITE_AMMO) && item)
             item->ammo_spare = spare;
         if (act_mission->GetGame()->GetPlayer() == this) {
             int ammo;
@@ -1888,7 +1889,7 @@ void C_human::AI(uint time)
         if (!aimed)
             aimed = true;
         if (fire_action[fire_step].action == FIRE_ACTION_END) {
-            if (inventory.right_hand.id == GAMEITEM_SHOTGUN && inventory.MuzeNabitJeden())
+            if (inventory.GetRightHand().id == GAMEITEM_SHOTGUN && inventory.MuzeNabitJeden())
                 Do_Reload();
             else {
                 loading_shells = false;
@@ -1925,7 +1926,7 @@ void C_human::AI(uint time)
                     case ACTOR_PUBLIC_PHYSICS:
                     case ACTOR_BOX_NEW:
                         {
-                            int mat = ((C_PhThing *)act)->material;
+                            int mat = ((C_PhThing *)act)->GetMaterial();
                             if (mat > -1)
                                 sound = materialList[mat].shot_sound;
                         }
@@ -1933,7 +1934,7 @@ void C_human::AI(uint time)
                     case ACTOR_PLAYER:
                     case ACTOR_DON_OCAS:
                     case ACTOR_ENTITY:
-                        switch (inventory.right_hand.id) {
+                        switch (inventory.GetRightHand().id) {
                         case GAMEITEM_NONE:
                         case GAMEITEM_KNUCKLEDUSTER:
                             sound = SOUND_STRIKE_PUNCH;
@@ -1950,7 +1951,7 @@ void C_human::AI(uint time)
                         break;
                     }
                     float damage = 5.0f;
-                    switch (inventory.right_hand.id) {
+                    switch (inventory.GetRightHand().id) {
                     case GAMEITEM_NONE:
                         damage = 4.0f;
                         break;
@@ -1974,13 +1975,13 @@ void C_human::AI(uint time)
                             if (strike_index == -1) {
                                 damage *= 2.0f;
                                 // From behind with these: the human's energy and more
-                                if (inventory.right_hand.id == GAMEITEM_BASEBALL_BAT ||
-                                    inventory.right_hand.id == GAMEITEM_KNIFE) {
+                                if (inventory.GetRightHand().id == GAMEITEM_BASEBALL_BAT ||
+                                    inventory.GetRightHand().id == GAMEITEM_KNIFE) {
                                     float angle = GetWorldDir().AngleTo(act->GetWorldDir());
                                     float angle_to = GetWorldDir().AngleTo(act->GetWorldPos() - GetWorldPos());
                                     if (angle < PI * .4f && angle_to < PI * .3f) {
                                         damage = ((C_human *)act)->properties[HUMAN_PROPERTY_ENERGY] + 1.0f;
-                                        if (inventory.right_hand.id == GAMEITEM_BASEBALL_BAT)
+                                        if (inventory.GetRightHand().id == GAMEITEM_BASEBALL_BAT)
                                             sound = SOUND_STRIKE_BACK;
                                     }
                                 }
@@ -1988,16 +1989,16 @@ void C_human::AI(uint time)
                             if (act_mission->GetOptions().particles >= OPTION_MEDIUM)
                                 act_mission->GetEffects()->CreateParticle(SHOTPARTICLE_BODY, hit_pos, normal, 0, NULL);
                             act->Hit(HIT_STROKE, d, hit_pos, normal, damage, this, rnd(2) + HIT_PART_BODY, NULL);
-                            if (act_mission->GetGame()->shvestky.active)
-                                act_mission->GetGame()->shvestky.HumanBoxing(this);
+                            if (act_mission->GetGame()->GetShvestky()->GetActive())
+                                act_mission->GetGame()->GetShvestky()->HumanBoxing(this);
                             striking = false;
                             break;
                         }
                         sound = -1;
                         hit = false;
                     } else {
-                        if (act_mission->GetGame()->shvestky.active && act->GetType() == ACTOR_DON_OCAS)
-                            act_mission->GetGame()->shvestky.HumanBoxing(this);
+                        if (act_mission->GetGame()->GetShvestky()->GetActive() && act->GetType() == ACTOR_DON_OCAS)
+                            act_mission->GetGame()->GetShvestky()->HumanBoxing(this);
                         act->Hit(HIT_STROKE, d, hit_pos, normal, damage * properties[HUMAN_PROPERTY_STRENGTH], this, 0,
                             coll->frame);
                         striking = false;
@@ -2013,7 +2014,7 @@ void C_human::AI(uint time)
                         crash_dir.Normalize();
                         crash_dir *= 2.0f;
                         float f = 5.0f;
-                        switch (inventory.right_hand.id) {
+                        switch (inventory.GetRightHand().id) {
                         case GAMEITEM_NONE:
                             f = 4.0f;
                             break;
@@ -2038,10 +2039,10 @@ void C_human::AI(uint time)
                         S_vector glass_dir = d;
                         glass_dir.Normalize();
                         glass_dir *= .3f;
-                        act_mission->GetGame()->glass.BreakGlass(coll->frame, &glass_dir, "lustr1.wav", true);
+                        act_mission->GetGame()->GetGlass().BreakGlass(coll->frame, &glass_dir, "lustr1.wav", true);
                     }
                 } else {
-                    switch (inventory.right_hand.id) {
+                    switch (inventory.GetRightHand().id) {
                     case GAMEITEM_NONE:
                     case GAMEITEM_KNUCKLEDUSTER:
                         sound = materialList[coll->material].strike_sounds[2];
@@ -2062,14 +2063,14 @@ void C_human::AI(uint time)
             }
         }
         if (hit)
-            act_mission->GetGame()->debris.GenerateDebris(strike_pos[i], 5, .02f, .5f, 2.0f, NULL);
+            act_mission->GetGame()->GetDebris().GenerateDebris(strike_pos[i], 5, .02f, .5f, 2.0f, NULL);
         strike_pos[i] = cur;
     }
     gifCollision.DynSetNextCollOwner(NULL, NULL);
 
     // The strike's sound, on a free one of the shots' sounds
     if (sound > -1) {
-        I3D_sound **sounds = act_mission->GetGame()->shoot_sounds;
+        I3D_sound **sounds = act_mission->GetGame()->GetShootSounds();
         for (int k = 0; k < NUM_SHOOT_SOUNDS; k++) {
             if (sounds[k] && !sounds[k]->IsPlaying(false)) {
                 if (sound_table.ConstructSound(sounds[k], sound)) {
@@ -2110,7 +2111,7 @@ void C_human::Intern_UseCar(bool in)
         c->LockVehicle(false);
         c->SetEnterProtect1(seat, true);
         dir = S_vector(0.0f, 0.0f, 1.0f);
-        const S_vector &seat_pos = c->v_seats[seat].pos;
+        const S_vector &seat_pos = c->GetVSeats()[seat].pos;
         pos = seat_pos;
         frame->SetPos(seat_pos);
         frame->SetDir(dir, 0.0f);
@@ -2118,8 +2119,8 @@ void C_human::Intern_UseCar(bool in)
         frame->LinkTo(car->GetFrame(), 0);
         action_state = HUMAN_ACTION_CAR;
         if (act_mission->GetGame()->GetPlayer() == this) {
-            c->inside_view = act_mission->GetGame()->GetCamera().inside_view;
-            c->SetSteeringLinearity(mafiaLoadSave.settings.steering_linearity);
+            c->SetInsideView(act_mission->GetGame()->GetCamera().IsInsideView());
+            c->SetSteeringLinearity(mafiaLoadSave.GetSettings().steering_linearity);
             if (!seat) {
                 mafiaIndicators.show_flags |= INDF_RADAR | INDF_TACHOMETR;
                 if (speed_limiter)
@@ -2136,10 +2137,10 @@ void C_human::Intern_UseCar(bool in)
             c->SetLight(false);
             c->SetLightL(false);
             c->SetLightR(false);
-            c->invisible = false;
+            c->SetInvisible(false);
             c->SetDynamicCollsOn(true, c->GetUpperCollOn());
         }
-        AIManager.police.PanoveKokotPremistujePrdel(this, NULL, false);
+        AIManager.GetPolice().PanoveKokotPremistujePrdel(this, NULL, false);
         using_car = NULL;
         HideLegs((I3D_model *)frame, true);
         vehicle_action = 0;
@@ -2186,13 +2187,13 @@ void C_human::Intern_UseRailway(bool in)
         car = using_car;
         C_railway *rail = (C_railway *)car;
         using_car = NULL;
-        S_matrix m = (wagon ? rail->wagon_frames[wagon - 1] : car->GetFrame())->GetMatrix();
+        S_matrix m = (wagon ? rail->GetWagonFrames()[wagon - 1] : car->GetFrame())->GetMatrix();
         m.Inverse(S_matrix(m));
         S_matrix anim_m = m;
         pos *= m;
         m(3).x = m(3).y = m(3).z = 0.0f;
         dir *= m;
-        frame->LinkTo(wagon ? rail->wagon_frames[wagon - 1] : car->GetFrame(), 0);
+        frame->LinkTo(wagon ? rail->GetWagonFrames()[wagon - 1] : car->GetFrame(), 0);
         frame->SetPos(pos);
         frame->SetDir(dir, 0.0f);
         frame->Update();
@@ -2203,20 +2204,20 @@ void C_human::Intern_UseRailway(bool in)
             }
         }
         anim_machine.RecompileMatrix(anim_m);
-        I3D_frame *frm = wagon ? rail->wagon_frames[wagon - 1] : rail->GetFrame();
+        I3D_frame *frm = wagon ? rail->GetWagonFrames()[wagon - 1] : rail->GetFrame();
         if (act_mission->GetGame()->GetPlayer() == this) {
             act_mission->GetGame()->GetCamera().Link(frm);
             rail->RemoveOuterEntries();
             rail->AddInnerEntries();
         }
         rail->Unlock();
-        AIManager.police.PanoveKokotPremistujePrdel(this, NULL, false);
-        rail->SetRainDummy(true, wagon ? rail->wagon_frames[wagon - 1] : car->GetFrame());
+        AIManager.GetPolice().PanoveKokotPremistujePrdel(this, NULL, false);
+        rail->SetRainDummy(true, wagon ? rail->GetWagonFrames()[wagon - 1] : car->GetFrame());
     } else {
         C_railway *rail = (C_railway *)car;
         car = NULL;
         using_car = NULL;
-        S_matrix m = (wagon ? rail->wagon_frames[wagon - 1] : rail->GetFrame())->GetMatrix();
+        S_matrix m = (wagon ? rail->GetWagonFrames()[wagon - 1] : rail->GetFrame())->GetMatrix();
         S_matrix anim_m = m;
         pos = frame->GetPos();
         dir = frame->GetDir();
@@ -2241,12 +2242,12 @@ void C_human::Intern_UseRailway(bool in)
             act_mission->GetGame()->GetCamera().Link(NULL);
             rail->RemoveInnerEntries();
             rail->AddOuterEntries();
-            if (!act_mission->GetGame()->GetCamera().inside_view && frame)
+            if (!act_mission->GetGame()->GetCamera().IsInsideView() && frame)
                 frame->SetOn(true);
         }
         rail->Unlock();
-        AIManager.police.PanoveKokotPremistujePrdel(this, rail, false);
-        rail->SetRainDummy(false, wagon ? rail->wagon_frames[wagon - 1] : rail->GetFrame());
+        AIManager.GetPolice().PanoveKokotPremistujePrdel(this, rail, false);
+        rail->SetRainDummy(false, wagon ? rail->GetWagonFrames()[wagon - 1] : rail->GetFrame());
     }
     vehicle_action = 0;
 }
@@ -2263,8 +2264,8 @@ void C_human::_intern_UseCarTruck(C_car_ex *truck, bool in)
         using_car = NULL;
         car = truck;
         seat = -1;
-        pos = truck->truck_pos;
-        dir = truck->truck_dir;
+        pos = truck->GetTruckPos();
+        dir = truck->GetTruckDir();
         frame->LinkTo(truck->GetFrame(), 0);
         frame->SetPos(pos);
         frame->SetDir(dir, 0.0f);
@@ -2273,7 +2274,7 @@ void C_human::_intern_UseCarTruck(C_car_ex *truck, bool in)
         if (act_mission->GetGame()->IsInitialized()) {
             for (int i = num_colls; i--;) {
                 if (colls[i])
-                    gifCollision.DynGetIn(colls[i], truck->dyn_colls);
+                    gifCollision.DynGetIn(colls[i], truck->GetDynColls());
             }
             act_mission->GetGame()->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
             shadow = 0;
@@ -2283,7 +2284,7 @@ void C_human::_intern_UseCarTruck(C_car_ex *truck, bool in)
             act_mission->GetGame()->GetCamera().Link(truck->GetFrame());
             act_mission->GetGame()->GetCamera().SetMode(CAMERA_P_BEHIND_TRUCK, true);
         }
-        AIManager.police.PanoveKokotPremistujePrdel(this, NULL, false);
+        AIManager.GetPolice().PanoveKokotPremistujePrdel(this, NULL, false);
         last_velocity.Zero();
         velocity_ramp = 0.0f;
         action_state = HUMAN_ACTION_STAND;
@@ -2303,13 +2304,13 @@ void C_human::_intern_UseCarTruck(C_car_ex *truck, bool in)
         if (act_mission->GetGame()->IsInitialized()) {
             for (int i = num_colls; i--;) {
                 if (colls[i])
-                    gifCollision.DynGetOut(colls[i], truck->dyn_colls);
+                    gifCollision.DynGetOut(colls[i], truck->GetDynColls());
             }
             shadow = act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
         }
         if (act_mission->GetGame()->GetPlayer() == this)
             act_mission->GetGame()->GetCamera().Link(NULL);
-        AIManager.police.PanoveKokotPremistujePrdel(this, truck, false);
+        AIManager.GetPolice().PanoveKokotPremistujePrdel(this, truck, false);
         last_velocity.Zero();
         velocity_ramp = 0.0f;
         action_state = HUMAN_ACTION_STAND;
@@ -2336,13 +2337,13 @@ void C_human::ThrowFromCarTruck(S_vector dir, float damage)
     if (act_mission->GetGame()->IsInitialized()) {
         for (int i = num_colls; i--;) {
             if (colls[i])
-                gifCollision.DynGetOut(colls[i], truck->dyn_colls);
+                gifCollision.DynGetOut(colls[i], truck->GetDynColls());
         }
         shadow = act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
     }
     if (act_mission->GetGame()->GetPlayer() == this)
         act_mission->GetGame()->GetCamera().Link(NULL);
-    AIManager.police.PanoveKokotPremistujePrdel(this, truck, false);
+    AIManager.GetPolice().PanoveKokotPremistujePrdel(this, truck, false);
     if ((properties[HUMAN_PROPERTY_ENERGY] -= damage) < .01f) {
         act_mission->GetGame()->DeathHumanTalk(this);
         properties[HUMAN_PROPERTY_ENERGY] = 0.0f;
@@ -2370,7 +2371,7 @@ void C_human::Update(uint time)
     if (act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY)) {
         C_human::AI(time);
         if (base_frame)
-            act_mission->scene->SetFrameSectorPos(frame, base_frame->GetWorldPos());
+            act_mission->GetScene()->SetFrameSectorPos(frame, base_frame->GetWorldPos());
         if (weapon_kind > WEAPON_KIND_FISTS && weapon_kind <= WEAPON_KIND_SMG && fire_held)
             Shooting();
         return;
@@ -2405,7 +2406,8 @@ void C_human::Update(uint time)
                     velocity *= velocity_ramp;
                 }
             }
-        } else if (((car && car->type == ACTOR_CAR) || (using_car && using_car->type == ACTOR_CAR)) && seat != -1) {
+        } else if (((car && car->GetType() == ACTOR_CAR) || (using_car && using_car->GetType() == ACTOR_CAR)) &&
+            seat != -1) {
             velocity_ramp = 0.0f;
             velocity.x = 0.0f;
             velocity.y = 0.0f;
@@ -2453,9 +2455,9 @@ void C_human::Update(uint time)
                         test_ground = true;
                     if (!vehicle_action) {
                         // Out of a car over its side: the police see the car stolen
-                        if (act_mission->game->shvestky.active && anim_id >= ANIM_VYHOZ_MAN_FRONT_L &&
+                        if (act_mission->GetGame()->GetShvestky()->GetActive() && anim_id >= ANIM_VYHOZ_MAN_FRONT_L &&
                             anim_id <= ANIM_VYHOZ_MRT_BACK_R)
-                            act_mission->game->shvestky.CarSteal(this, false, false);
+                            act_mission->GetGame()->GetShvestky()->CarSteal(this, false, false);
                         if (alive) {
                             action_state = HUMAN_ACTION_STAND;
                             anim_id = 0;
@@ -2494,19 +2496,19 @@ void C_human::Update(uint time)
                                         c->EnableSounds(true);
                                     }
                                     c->SetSpeedLimit(speed_limiter ? 16 : 1000);
-                                    if (act_mission->game->shvestky.active)
-                                        act_mission->game->shvestky.DriveCar(this, c);
+                                    if (act_mission->GetGame()->GetShvestky()->GetActive())
+                                        act_mission->GetGame()->GetShvestky()->DriveCar(this, c);
                                 }
                                 dir = S_vector(0.0f, 0.0f, 1.0f);
-                                const S_vector &seat_pos = c->v_seats[seat].pos;
+                                const S_vector &seat_pos = c->GetVSeats()[seat].pos;
                                 pos = seat_pos;
                                 frame->SetPos(seat_pos);
                                 frame->SetDir(dir, 0.0f);
                                 frame->Update();
                                 action_state = HUMAN_ACTION_CAR;
-                                if (act_mission->game->player == this) {
-                                    c->inside_view = act_mission->game->GetCamera().inside_view;
-                                    c->SetSteeringLinearity(mafiaLoadSave.settings.steering_linearity);
+                                if (act_mission->GetGame()->GetPlayer() == this) {
+                                    c->SetInsideView(act_mission->GetGame()->GetCamera().IsInsideView());
+                                    c->SetSteeringLinearity(mafiaLoadSave.GetSettings().steering_linearity);
                                     if (!seat) {
                                         mafiaIndicators.show_flags |= INDF_RADAR | INDF_TACHOMETR;
                                         if (speed_limiter)
@@ -2514,7 +2516,7 @@ void C_human::Update(uint time)
                                         if (C_player::can_car_damage)
                                             mafiaIndicators.show_flags |= INDF_CAR_DAMAGE;
                                         mafiaIndicators.RadarSetPlayerCar(c);
-                                        c->auto_gearing = !((C_player *)this)->manual_gearing;
+                                        c->SetAutoGearing(!((C_player *)this)->IsManualGearing());
                                     }
                                 } else
                                     c->SetAutoGearing(true);
@@ -2537,9 +2539,9 @@ void C_human::Update(uint time)
 
     // The frame's animation, and in a car its shots' animations
     if (!(act_flags & ACTF_CUTSCENE)) {
-        if (!car || car->type != ACTOR_CAR || seat == -1 || anim_machine.IsActive() || car_stance_time >= 0)
+        if (!car || car->GetType() != ACTOR_CAR || seat == -1 || anim_machine.IsActive() || car_stance_time >= 0)
             frame->Tick(time);
-        if (car && car->type == ACTOR_CAR && seat != -1 && IsReady()) {
+        if (car && car->GetType() == ACTOR_CAR && seat != -1 && IsReady()) {
             car_stance_time -= time;
             if (car_stance_time < 0 && (car_stance == HUMAN_CARSTANCE_AIMED || car_stance == HUMAN_CARSTANCE_SEATED)) {
                 if (car_stance == HUMAN_CARSTANCE_AIMED) {
@@ -2560,7 +2562,7 @@ void C_human::Update(uint time)
                 car_aim = .5f;
                 uint anim_time, length;
                 anim_machine.GetActiveAnimTime(anim_time, length);
-                car_anim_index = anim_machine.anim_index;
+                car_anim_index = anim_machine.GetAnimIndex();
                 car_anim_length = (float)length;
                 frame->Tick(0);
             }
@@ -2568,7 +2570,7 @@ void C_human::Update(uint time)
     }
 
     // Seated in a car: the frame placed as he is
-    if (car && car->type == ACTOR_CAR && seat != -1) {
+    if (car && car->GetType() == ACTOR_CAR && seat != -1) {
         if (action_state == HUMAN_ACTION_TRACK) {
             frame->SetPos(pos);
             dir.y = 0.0f;
@@ -2588,7 +2590,7 @@ void C_human::Update(uint time)
             S_vector p = frame->GetWorldPos() + S_vector(0.0f, .5f, 0.0f);
             S_vector d(0.0f, -1.0f, .01f);
             if (act_mission->GetOptions().game_effects >= OPTION_HIGH)
-                act_mission->game->blood_manager.AddBlood(p, d, .5f, 0, false);
+                act_mission->GetGame()->GetBloodManager().AddBlood(p, d, .5f, 0, false);
         }
     }
     if (look_frame)
@@ -2611,13 +2613,13 @@ void C_human::Update(uint time)
             if (hit) {
                 S_vector off = to - (track_test_pos + d);
                 off.y = 0.0f;
-                anim_machine.track_offset += off;
+                anim_machine.GetTrackOffset() += off;
             }
             pos = track_test_pos = to;
             }
             break;
         }
-        if (anim_machine.track == -1 && anim_machine.prev_track == -1) {
+        if (anim_machine.track == -1 && anim_machine.GetPrevTrack() == -1) {
             track_test = 0;
             fall = .01f;
         }
@@ -2635,7 +2637,7 @@ void C_human::Update(uint time)
     case WEAPON_KIND_KNUCKLEDUSTER:
     case WEAPON_KIND_KNIFE:
     case WEAPON_KIND_BAT:
-        if ((!car || car->type != ACTOR_CAR || seat == -1) && aimed && !anim_machine.ext_on &&
+        if ((!car || car->GetType() != ACTOR_CAR || seat == -1) && aimed && !anim_machine.IsExtOn() &&
             action_state != HUMAN_ACTION_WAIT && !fire_held) {
             I3D_animation_set *as = NULL;
             switch (weapon_kind) {
@@ -2676,7 +2678,7 @@ void C_human::Update(uint time)
         frame->Update();
     }
     if (base_frame)
-        act_mission->scene->SetFrameSectorPos(frame, base_frame->GetWorldPos());
+        act_mission->GetScene()->SetFrameSectorPos(frame, base_frame->GetWorldPos());
 
     // The idle animations
     if (alive) {
@@ -3113,7 +3115,7 @@ void C_human::ChangeState()
     case ACTSTATE_ACTIVE:
         ActivateColls(HUMAN_COLLS_ALL);
         if (type == ACTOR_ENTITY && ((C_entity *)this)->IsEventID(EVENT_USE_AB, NULL) && ab_created)
-            act_mission->GetGame()->GetUsingObject().AddObject(&((C_entity *)this)->using_object);
+            act_mission->GetGame()->GetUsingObject().AddObject(&((C_entity *)this)->GetUsingObject());
         if (!shadow && !car)
             shadow = act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
         break;
@@ -3172,7 +3174,7 @@ void C_human::ChangeState()
     case ACTSTATE_INACTIVE:
         DeactivateColls(dead);
         if (type == ACTOR_ENTITY)
-            act_mission->GetGame()->GetUsingObject().DelObject(&((C_entity *)this)->using_object);
+            act_mission->GetGame()->GetUsingObject().DelObject(&((C_entity *)this)->GetUsingObject());
         if (shadow)
         {
             act_mission->GetGame()->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
@@ -3339,7 +3341,7 @@ void C_human::GameInit()
         voice->Update();
         voice->SetSoundType(I3DSOUND_POINT);
         voice->SetRange(7.0f, 15.0f, 1.0f, 0.0f);
-        voice->SetVolume(mafiaLoadSave.settings.GetSpeechVolume());
+        voice->SetVolume(mafiaLoadSave.GetSettings().GetSpeechVolume());
         voice->SetOutVol(0.0f);
     }
 
@@ -3435,7 +3437,7 @@ void C_human::GameDone()
         for (int i = num_colls; i--;)
         {
             if (colls[i])
-                gifCollision.DynGetOut(colls[i], ((C_car_ex *)car)->dyn_colls);
+                gifCollision.DynGetOut(colls[i], ((C_car_ex *)car)->GetDynColls());
         }
     }
     if (orig_model)
@@ -3561,12 +3563,12 @@ void C_human::GameDone()
     // The pedestrian the human was made of back at his place
     if (traffic)
     {
-        if (!act_mission->GetGame()->game_done && traffic->element)
+        if (!act_mission->GetGame()->IsGameDone() && traffic->element)
         {
-            traffic->element->made_human = false;
-            traffic->element->frame->SetPos(old_pos);
-            traffic->element->frame->SetDir(old_dir, 0.0f);
-            traffic->element->frame->Update();
+            traffic->element->SetMadeHuman(false);
+            traffic->element->GetFrame()->SetPos(old_pos);
+            traffic->element->GetFrame()->SetDir(old_dir, 0.0f);
+            traffic->element->GetFrame()->Update();
             traffic->element->ActivateFree(true, false);
         }
         if (traffic->traffic_frame)
@@ -3754,9 +3756,9 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
 {
     if (type == HIT_SHOT && act == this)
         return false;
-    if (CRacing && !CRacing->damage)
+    if (CRacing && !CRacing->IsDamage())
         return false;
-    if (act_mission->GetGame()->cheats & GAMEF_INVULNERABLE) {
+    if (act_mission->GetGame()->GetCheats() & GAMEF_INVULNERABLE) {
         if (act_mission->GetGame()->GetPlayer() == this)
             return false;
         if (human_type == HUMAN_TYPE_FRIEND)
@@ -3807,7 +3809,7 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
         if (weapon_model2)
             weapon_model2->SetOn(true);
         act_mission->GetGame()->Stop3DSound(steal_sound, false, .001f);
-        act_mission->GetGame()->shvestky.CarSteal(this, false, false);
+        act_mission->GetGame()->GetShvestky()->CarSteal(this, false, false);
         act_mission->GetGame()->GetCamera().EnableFreeLook(false, false);
     }
     if (car && car->GetType() == ACTOR_CAR && seat != -1)
@@ -3914,7 +3916,7 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
         S_vector blood_pos = pos + blood_dir * .3f;
         blood_dir *= 3.0f;
         if (act_mission->GetOptions().game_effects >= OPTION_MEDIUM)
-            act_mission->GetGame()->blood_manager.AddBlood(blood_pos, blood_dir, 1.0f, 0, false);
+            act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, 1.0f, 0, false);
         if (!bleed_count && !act && !rnd(3) && properties[HUMAN_PROPERTY_ENERGY] > 1.0f &&
             properties[HUMAN_PROPERTY_ENERGY] / max_properties[HUMAN_PROPERTY_ENERGY] < .3f) {
             bleed_count = 10;
@@ -3967,7 +3969,7 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
         blood_pos.y += .6f;
         blood_dir *= 2.0f;
         if (act_mission->GetOptions().game_effects >= OPTION_MEDIUM)
-            act_mission->GetGame()->blood_manager.AddBlood(blood_pos, blood_dir, 1.0f, 0, false);
+            act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, 1.0f, 0, false);
         if (act_mission->GetOptions().particles >= OPTION_MEDIUM)
             act_mission->GetEffects()->CreateParticle(SHOTPARTICLE_BODY, blood_pos, blood_dir, 0, NULL);
         break;
@@ -3990,7 +3992,7 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
     }
     if (properties[HUMAN_PROPERTY_ENERGY] < .01f) {
         act_mission->GetGame()->DeathHumanTalk(this);
-        if (act_mission->GetGame()->score_on && act) {
+        if (act_mission->GetGame()->IsScoreOn() && act) {
             bool by_player = false;
             if (act->GetType() == ACTOR_CAR) {
                 if (((C_car *)act)->GetOwner(0) == act_mission->GetGame()->GetPlayer())
@@ -4023,13 +4025,13 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
     if (heavy && part > HIT_PART_LEG_L)
         fall = true;
     fire_held = false;
-    if (ff_manager.human_effects && act_mission->GetGame()->GetPlayer() == this) {
+    if (ff_manager.IsHumanEffects() && act_mission->GetGame()->GetPlayer() == this) {
         float gain = damage * .033333f;
         if (gain > 1.0f)
             gain = 1.0f;
         else if (gain < .2f)
             gain = .2f;
-        ff_manager.SetGain(ff_hit, gain * mafiaLoadSave.settings.ff_player_movement);
+        ff_manager.SetGain(ff_hit, gain * mafiaLoadSave.GetSettings().ff_player_movement);
         S_vector2 hit_dir(dir.x, dir.z);
         S_vector look = frame->GetWorldDir();
         S_vector2 back(-look.x, -look.z);
@@ -4048,7 +4050,7 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
     if (no_anim_hit && alive)
         return true;
     uint time = GetTickCount();
-    int render_number = act_mission->render_number;
+    int render_number = act_mission->GetRenderNumber();
     if (time - last_hit_time < 200 || render_number == last_hit_render) {
         if (alive)
             return true;
@@ -4078,7 +4080,7 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
         uint anim_time, length;
         anim_machine.GetActiveAnimTime(anim_time, length);
         anim_time = (uint)(length * .8f);
-        ((I3D_model *)frame)->SetAnimTime(anim_machine.anim_index, anim_time);
+        ((I3D_model *)frame)->SetAnimTime(anim_machine.GetAnimIndex(), anim_time);
     }
     PersonAnim(0.0f, true, false);
     return true;
@@ -4320,7 +4322,7 @@ inline void C_human::HitGunHPT(const S_vector &dir, uint part, bool heavy)
         anim_cache.Create(_anim_info_[index].name, &set, NULL, NULL);
         if (set) {
             anim_machine.SetExtendedAnim(set, 1.0f, 4.0f, true);
-            anim_machine.ext_blocking = true;
+            anim_machine.SetExtBlocking(true);
             set->Release();
         }
     }
@@ -4396,7 +4398,7 @@ bool C_human::HitInCar(int type, const S_vector &dir, const S_vector &pos, const
         properties[HUMAN_PROPERTY_ENERGY] = 0.0f;
         alive = false;
         if (!net_direct && !seat)
-            car->driver_killed = true;
+            car->SetDriverKilled(true);
         if (car_stance == HUMAN_CARSTANCE_AIMED)
             next_anim_id = car->IsSeatLeft(seat) ? ANIM_SMRT_AUTO_SPOL_OUTL : ANIM_SMRT_AUTO_SPOL_OUTR;
         else if (!seat)
@@ -4411,7 +4413,7 @@ bool C_human::HitInCar(int type, const S_vector &dir, const S_vector &pos, const
         car_stance_time = length;
         dead_time = length;
         action_state = HUMAN_ACTION_DEAD;
-        if (act_mission->GetGame()->score_on && act) {
+        if (act_mission->GetGame()->IsScoreOn() && act) {
             bool by_player = false;
             if (act->GetType() == ACTOR_CAR) {
                 if (((C_car *)act)->GetOwner(0) == act_mission->GetGame()->GetPlayer())
@@ -4486,8 +4488,8 @@ bool C_human::Collision(C_actor *act, const S_vector &pos, const S_vector &dir, 
                 act_mission->GetGame()->Play3DSound(sound);
             }
         }
-        if (!alive && act_mission->GetGame()->shvestky.active)
-            act_mission->GetGame()->shvestky.NextNaSrackySoudruh(((C_car *)act)->GetOwner(0));
+        if (!alive && act_mission->GetGame()->GetShvestky()->GetActive())
+            act_mission->GetGame()->GetShvestky()->NextNaSrackySoudruh(((C_car *)act)->GetOwner(0));
         return false;
     }
     case ACTOR_RAILWAY:
@@ -4872,7 +4874,7 @@ void C_human::Movement(uint time)
                 S_vector p = back->GetWorldPos() + S_vector(0.0f, .5f, 0.0f);
                 S_vector d(0.0f, -1.0f, .01f);
                 if (act_mission->GetOptions().game_effects >= OPTION_HIGH)
-                    act_mission->GetGame()->blood_manager.AddBlood(p, d, .5f, 7, true);
+                    act_mission->GetGame()->GetBloodManager().AddBlood(p, d, .5f, 7, true);
             }
         }
         break;
@@ -4919,7 +4921,7 @@ void C_human::Movement(uint time)
             sound->LinkTo(frame, 0);
             act_mission->GetGame()->Play3DSound(sound);
             act_mission->GetGame()->Stop3DSound(steal_sound, false, .001f);
-            act_mission->GetGame()->shvestky.CarSteal(this, false, false);
+            act_mission->GetGame()->GetShvestky()->CarSteal(this, false, false);
             act_mission->GetGame()->GetCamera().EnableFreeLook(false, false);
             stealing_car = NULL;
         } else if (act_mission->GetGame()->GetPlayer() == this)
@@ -4951,7 +4953,7 @@ void C_human::Movement(uint time)
             C_car *c = car;
             float speed = c->GetSpeed();
             if (speed > .5f && speed < 3.0f) {
-                for (int i = c->seats.size(); i--;) {
+                for (int i = c->GetSeats().size(); i--;) {
                     bool right, front, big, door_open;
                     c->GetSeatProperty(i, right, front, big, door_open);
                     if (door_open)
@@ -5014,18 +5016,19 @@ void C_human::Movement(uint time)
             car_stance = HUMAN_CARSTANCE_STEERING;
             next_anim_id = car->IsFormula() ? ANIM_FORMULE_VOLANT : ANIM_AUTO_RIDIC_VOLANT;
             PersonAnim(0.0f, true, false);
-            car_anim_index = anim_machine.anim_index;
-            if (anim_machine.stage_blending) {
-                if (anim_machine.blend_speed > 0.0f)
-                    anim_machine.blend = 1.0f;
+            car_anim_index = anim_machine.GetAnimIndex();
+            if (anim_machine.IsStageBlending()) {
+                if (anim_machine.GetBlendSpeed() > 0.0f)
+                    anim_machine.SetBlend(1.0f);
                 else
-                    anim_machine.blend = 0.0f;
+                    anim_machine.SetBlend(0.0f);
             }
         }
         // The steering wheel's animation by the car's steering
         if (car_stance == HUMAN_CARSTANCE_STEERING) {
             ((I3D_model *)frame)->SetAnimTime(car_anim_index,
-                (int)(((car->steer / car->steer_max + 1.0f) * .5f) * act_mission->GetGame()->wheel_anim_time));
+                (int)(((car->GetSteer() / car->GetSteerMax() + 1.0f) * .5f) *
+                act_mission->GetGame()->GetWheelAnimTime()));
             frame->Tick(0);
         }
         // The shot's animation by the angle to the target
@@ -5049,7 +5052,7 @@ void C_human::Movement(uint time)
             ((I3D_model *)frame)->SetAnimTime(car_anim_index, (int)(car_anim_length * car_aim));
             frame->Tick(0);
         }
-        if (anim_machine.stage_blending)
+        if (anim_machine.IsStageBlending())
             anim_machine.StageBlendingTick(time);
         break;
     }
@@ -5083,7 +5086,7 @@ void C_human::MovementIntern(uint time)
                 break;
             case ACTOR_CAR:
                 if (seat == -1)
-                    coll = (g_collision_header *)gifCollision.TestLineInVehicle(((C_car_ex *)car)->dyn_colls,
+                    coll = (g_collision_header *)gifCollision.TestLineInVehicle(((C_car_ex *)car)->GetDynColls(),
                         pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, -1.5f, 0.0f), &hitpos, &ground_normal,
                             DYNCOLLF_UPPER);
                 break;
@@ -5096,12 +5099,12 @@ void C_human::MovementIntern(uint time)
             else {
                 S_vector d = move;
                 d.Normalize();
-                gifCollision.step_actor = this;
+                gifCollision.SetStepActor(this);
                 coll = (g_collision_header *)gifCollision.TestLineV(pos + S_vector(0.0f, .5f, 0.0f) + d * .3f,
                     S_vector(0.0f, -1.5f, 0.0f), &hitpos, &ground_normal,
                     DYNCOLLF_DROPPED | DYNCOLLF_UPPER, COLF2_VEHICLE_ONLY);
             }
-            gifCollision.step_actor = NULL;
+            gifCollision.SetStepActor(NULL);
             if (coll && ground_normal.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) > 1.0f)
                 coll = NULL;
         }
@@ -5134,7 +5137,7 @@ void C_human::MovementIntern(uint time)
             }
             ground_material = coll->material;
             if (type == ACTOR_PLAYER && ground_material == MAT_DEATH) {
-                act_mission->GetGame()->game_failed = true;
+                act_mission->GetGame()->SetGameFailed(true);
                 act_mission->GetGame()->WFall_Player();
                 mafiaIndicators.PlayerSetLives(0);
             }
@@ -5234,7 +5237,7 @@ void C_human::MovementIntern(uint time)
                         step_sound->SetOn(true);
                         step_sound->SetVolume(1.0f);
                     }
-                    if (ff_manager.human_effects && act_mission->GetGame()->GetPlayer() == this) {
+                    if (ff_manager.IsHumanEffects() && act_mission->GetGame()->GetPlayer() == this) {
                         float gain = fall * .1f;
                         if (gain > 1.0f)
                             gain = 1.0f;
@@ -5242,7 +5245,7 @@ void C_human::MovementIntern(uint time)
                             gain = .2f;
                         ff_manager.SetGain(ff_fall, gain);
                         ff_manager.Start(ff_fall);
-                        ff_manager.SetGain(ff_fall, mafiaLoadSave.settings.ff_player_movement);
+                        ff_manager.SetGain(ff_fall, mafiaLoadSave.GetSettings().ff_player_movement);
                     }
                 } else if (alive) {
                     next_anim_id = ANIM_BREATH01A;
@@ -5374,7 +5377,7 @@ int C_human::TestMoveCollInOwner(const S_vector &from, const S_vector &dir, S_ve
         break;
     case ACTOR_CAR:
         if (seat == -1)
-            hit = gifCollision.TestPanak2InVehicle(((C_car_ex *)car)->dyn_colls, &p);
+            hit = gifCollision.TestPanak2InVehicle(((C_car_ex *)car)->GetDynColls(), &p);
         break;
     }
     gifCollision.DynSetNextCollOwner(NULL, NULL);
@@ -5628,7 +5631,7 @@ void C_human::Intern_UseCar(C_car *c, int s)
         c->SetEngineOn(true, false);
         c->SetSpeedLimit(speed_limiter ? 16 : 1000);
         if (act_mission->GetGame()->GetPlayer() == this)
-            c->SetAutoGearing(!((C_player *)this)->manual_gearing);
+            c->SetAutoGearing(!((C_player *)this)->IsManualGearing());
         else
             c->SetAutoGearing(true);
     }
@@ -5636,7 +5639,7 @@ void C_human::Intern_UseCar(C_car *c, int s)
     shadow = 0;
     seat = s;
     dir = S_vector(0.0f, 0.0f, 1.0f);
-    pos = c->v_seats[s].pos;
+    pos = c->GetVSeats()[s].pos;
     frame->SetPos(pos);
     frame->SetDir(dir, 0.0f);
     frame->Update();
@@ -5645,8 +5648,8 @@ void C_human::Intern_UseCar(C_car *c, int s)
     action_state = HUMAN_ACTION_CAR;
     if (act_mission->GetGame()->GetPlayer() == this) {
         act_mission->GetGame()->GetCamera().SetCar(c);
-        c->inside_view = act_mission->GetGame()->GetCamera().inside_view;
-        c->SetSteeringLinearity(mafiaLoadSave.settings.steering_linearity);
+        c->SetInsideView(act_mission->GetGame()->GetCamera().IsInsideView());
+        c->SetSteeringLinearity(mafiaLoadSave.GetSettings().steering_linearity);
         if (!seat) {
             mafiaIndicators.show_flags |= INDF_RADAR | INDF_TACHOMETR;
             if (speed_limiter)
@@ -5656,7 +5659,7 @@ void C_human::Intern_UseCar(C_car *c, int s)
             mafiaIndicators.show_flags &= ~INDF_CROSSHAIR;
             mafiaIndicators.RadarSetPlayerCar(c);
         }
-        ((C_player *)this)->fade_alpha = 1.0f;
+        ((C_player *)this)->SetFadeAlpha(1.0f);
         ((C_player *)this)->SetAlpha(1.0f);
         // The car's lights for the player
         c->SetIndicatorAuto(true);
@@ -5665,7 +5668,7 @@ void C_human::Intern_UseCar(C_car *c, int s)
         c->SetLight(false);
         c->SetLightL(false);
         c->SetLightR(false);
-        c->invisible = false;
+        c->SetInvisible(false);
         c->SetDynamicCollsOn(true, c->GetUpperCollOn());
     }
     inventory.SetInCar(true, NULL);
@@ -5679,8 +5682,8 @@ void C_human::Intern_UseCar(C_car *c, int s)
         weapon_model->SetOn(false);
     if (weapon_model2)
         weapon_model2->SetOn(false);
-    if (!seat && act_mission->GetGame()->shvestky.active)
-        act_mission->GetGame()->shvestky.DriveCar(this, c);
+    if (!seat && act_mission->GetGame()->GetShvestky()->GetActive())
+        act_mission->GetGame()->GetShvestky()->DriveCar(this, c);
     HideLegs((I3D_model *)frame, true);
 }
 
@@ -5696,15 +5699,15 @@ void C_human::Intern_FromCar(I3D_frame *frm)
         C_traffic_generator::PlayerInTaxi(NULL);
     if (act_mission->GetGame()->GetPlayer() == this && aimed) {
         Do_Aimed(false);
-        ((C_player *)this)->car_free_look = false;
+        ((C_player *)this)->SetCarFreeLook(false);
         act_mission->GetGame()->GetCamera().EnableFreeLook(false, false);
     }
     C_car *c = car;
     action_state = HUMAN_ACTION_STAND;
     if (!seat) {
         c->SetEngineOn(false, false);
-        if (act_mission->GetGame()->shvestky.active)
-            act_mission->GetGame()->shvestky.DriveCar(this, NULL);
+        if (act_mission->GetGame()->GetShvestky()->GetActive())
+            act_mission->GetGame()->GetShvestky()->DriveCar(this, NULL);
     }
     car = NULL;
     using_car = NULL;
@@ -5823,9 +5826,9 @@ void C_human::ChangeWeaponModel()
     weapon_displaced = false;
     reload_effects = false;
     bool player = act_mission->GetGame()->GetPlayer() == this;
-    if (player && ((C_player *)this)->car_free_look)
+    if (player && ((C_player *)this)->IsCarFreeLook())
     {
-        ((C_player *)this)->car_free_look = false;
+        ((C_player *)this)->SetCarFreeLook(false);
         act_mission->GetGame()->GetCamera().EnableFreeLook(false, false);
     }
     if (type == ACTOR_ENTITY)
@@ -5938,7 +5941,7 @@ void C_human::ChangeWeaponModel()
         if (shot_frame)
         {
             muzzle = atoi(shot_frame->GetProperty());
-            if (act_mission->GetGame()->night_mission)
+            if (act_mission->GetGame()->IsNightMission())
                 muzzle++;
         }
         if (seat == -1 || (!using_car || using_car->GetType() != ACTOR_CAR) && (!car || car->GetType() != ACTOR_CAR))
@@ -5972,7 +5975,7 @@ void C_human::ChangeWeaponModel()
     fire_action = _fire_action_ready_;
     fire_step = 0;
     fire_time = 0;
-    if (act_mission->GetGame()->GetPlayer() == this && ff_manager.human_effects)
+    if (act_mission->GetGame()->GetPlayer() == this && ff_manager.IsHumanEffects())
     {
         uint id = inventory.GetItemInRightHand(NULL);
         if (id == GAMEITEM_SHOTGUN || id == GAMEITEM_SAWED_OFF || id == GAMEITEM_SW_MAGNUM)
@@ -6165,10 +6168,10 @@ static inline void TruncateAmmo(S_GameItem &item)
 // FUNCTION: GAME 0x57f9a0
 void C_human::InventoryTruncate()
 {
-    TruncateAmmo(inventory.right_hand);
-    TruncateAmmo(inventory.big_weapon);
+    TruncateAmmo(inventory.GetRightHand());
+    TruncateAmmo(inventory.GetBigWeapon());
     for (int i = INVENTORY_POCKETS; i--; )
-        TruncateAmmo(inventory.pockets[i]);
+        TruncateAmmo(inventory.GetPocket(i));
 }
 
 
@@ -6238,17 +6241,17 @@ bool C_human::DropOutItems(std::vector<S_GameItem> &items)
                         case GAMEITEM_CROWBAR:
                         case GAMEITEM_BOTTLE:
                         case GAMEITEM_SWORD:
-                            weapon->hit_sound = HITSOUND_MELEE;
+                            weapon->SetHitSound(HITSOUND_MELEE);
                             break;
                         case GAMEITEM_BASEBALL_BAT:
                         case GAMEITEM_BOARD:
-                            weapon->hit_sound = HITSOUND_WOODEN;
+                            weapon->SetHitSound(HITSOUND_WOODEN);
                             break;
                         case GAMEITEM_COLT_DETECTIVE:
                         case GAMEITEM_SW_MAGNUM:
                         case GAMEITEM_SW_MP:
                         case GAMEITEM_COLT_1911:
-                            weapon->hit_sound = HITSOUND_PISTOL;
+                            weapon->SetHitSound(HITSOUND_PISTOL);
                             break;
                         case GAMEITEM_MOLOTOV:
                         case GAMEITEM_THOMPSON:
@@ -6256,16 +6259,16 @@ bool C_human::DropOutItems(std::vector<S_GameItem> &items)
                         case GAMEITEM_SAWED_OFF:
                         case GAMEITEM_SPRINGFIELD:
                         case GAMEITEM_MOSIN_NAGANT:
-                            weapon->hit_sound = HITSOUND_LONG_GUN;
+                            weapon->SetHitSound(HITSOUND_LONG_GUN);
                             break;
                         case GAMEITEM_GRENADE:
-                            weapon->hit_sound = HITSOUND_GRENADE;
+                            weapon->SetHitSound(HITSOUND_GRENADE);
                             break;
                         case GAMEITEM_BUCKET:
-                            weapon->hit_sound = HITSOUND_BUCKET;
+                            weapon->SetHitSound(HITSOUND_BUCKET);
                             break;
                         case GAMEITEM_FLASHLIGHT:
-                            weapon->hit_sound = HITSOUND_FLASHLIGHT;
+                            weapon->SetHitSound(HITSOUND_FLASHLIGHT);
                             break;
                         default:
                             weapon->hit_sound = -1;
@@ -6310,8 +6313,8 @@ C_bridge *C_human::TozNaselJsemTenNejvyssiMost()
             {
                 C_bridge *bridge = (C_bridge *)act;
                 S_vector d = frame->GetWorldPos() - bridge->GetFrame()->GetWorldPos();
-                if (d.x * d.x + d.y * d.y + d.z * d.z < 10000.0f && bridge->state >= BRIDGE_RAISING &&
-                    bridge->state <= BRIDGE_LOWERING)
+                if (d.x * d.x + d.y * d.y + d.z * d.z < 10000.0f && bridge->GetState() >= BRIDGE_RAISING &&
+                    bridge->GetState() <= BRIDGE_LOWERING)
                     return bridge;
             }
         }
@@ -6339,9 +6342,9 @@ bool C_human::Can_DropOutFromCar_Free(C_car *c, int s)
     off *= m;
     off.y = 0.0f;
     next_coll_owners.clear();
-    next_coll_owners.push_back(&c->dyn_coll);
+    next_coll_owners.push_back(&c->GetDynColl());
     gifCollision.DynSetNextCollOwnerMult(&next_coll_owners[0], next_coll_owners.size(), NULL);
-    S_vector pos = c->v_seats[s].pos * c->GetFrame()->GetMatrix();
+    S_vector pos = c->GetVSeats()[s].pos * c->GetFrame()->GetMatrix();
     S_vector hit;
     if (gifCollision.TestLineV(pos + off + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.0f, 0.0f), &hit, NULL,
         DYNCOLLF_HUMAN | DYNCOLLF_UPPER, 0))
@@ -6386,7 +6389,7 @@ bool C_human::Can_DropOutFromCar(int s)
     next_coll_owners.clear();
     for (int i = num_colls; i--; )
         next_coll_owners.push_back(colls[i]);
-    next_coll_owners.push_back(&c->dyn_coll);
+    next_coll_owners.push_back(&c->GetDynColl());
     gifCollision.DynSetNextCollOwnerMult(&next_coll_owners[0], next_coll_owners.size(), NULL);
     S_vector pos = frame->GetWorldPos();
     S_vector hit;
@@ -6427,7 +6430,7 @@ bool C_human::Can_EnterToCar(C_car *c, int s, bool test_line)
     m(3).x = m(3).y = m(3).z = 0.0f;
     off *= m;
     off.y = 0.0f;
-    S_vector pos = c->v_seats[s].pos;
+    S_vector pos = c->GetVSeats()[s].pos;
     pos *= c->GetFrame()->GetMatrix();
     next_coll_owners.clear();
     for (int i = num_colls; i--; )
@@ -6485,7 +6488,7 @@ bool C_human::ZasrateLezeniZAuta_ve2rano()
         return false;
     }
     // Beside the seat, on its side of the car
-    v = pos = c->v_seats[seat].pos;
+    v = pos = c->GetVSeats()[seat].pos;
     if (pos.x < 0.0f) {
         pos.x = -2.5f;
         dir = S_vector(-1.0f, 0.0f, 0.0f);
@@ -6506,12 +6509,12 @@ bool C_human::ZasrateLezeniZAuta_ve2rano()
     }
     if (!seat) {
         c->SetEngineOn(false, false);
-        if (act_mission->GetGame()->shvestky.active)
-            act_mission->GetGame()->shvestky.DriveCar(this, NULL);
+        if (act_mission->GetGame()->GetShvestky()->GetActive())
+            act_mission->GetGame()->GetShvestky()->DriveCar(this, NULL);
     }
     car = NULL;
     using_car = NULL;
-    AIManager.police.PanoveKokotPremistujePrdel(this, c, false);
+    AIManager.GetPolice().PanoveKokotPremistujePrdel(this, c, false);
     frame->SetPos(pos);
     frame->SetDir(dir, 0.0f);
     frame->Update();
@@ -6672,13 +6675,13 @@ bool C_human::Do_ClimbInCarLR()
         return false;
     if (!seat) {
         c->SetEngineOn(false, false);
-        if (act_mission->GetGame()->shvestky.active)
-            act_mission->GetGame()->shvestky.DriveCar(this, NULL);
+        if (act_mission->GetGame()->GetShvestky()->GetActive())
+            act_mission->GetGame()->GetShvestky()->DriveCar(this, NULL);
         if (act_mission->GetGame()->GetPlayer() == this)
             mafiaIndicators.show_flags &= ~(INDF_RADAR | INDF_TACHOMETR | INDF_SPEED_LIMITER | INDF_CAR_DAMAGE | INDF_MAP);
     }
     dir = S_vector(0.0f, 0.0f, 1.0f);
-    pos = c->v_seats[seat].pos;
+    pos = c->GetVSeats()[seat].pos;
     frame->SetPos(pos);
     frame->SetDir(dir, 0.0f);
     frame->Update();
@@ -6695,7 +6698,7 @@ bool C_human::Do_ClimbInCarLR()
         S_vector mix;
         C_animations_machine_de_luxe::GetMixingPointOfTCK(buff, mix);
         float len = (float)fabs(mix.x);
-        S_vector d = c->v_seats[seat].pos - c->v_seats[other].pos;
+        S_vector d = c->GetVSeats()[seat].pos - c->GetVSeats()[other].pos;
         if (len > .1f)
             climb_scale = (float)fabs(d.x) / len;
         else
@@ -6722,10 +6725,10 @@ bool C_human::Do_ClimbInCarLR()
 void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
 {
     PoseNullRotate();
-    switch (act->type) {
+    switch (act->GetType()) {
     case ACTOR_DOOR: {
         C_door *door = (C_door *)act;
-        switch (door->state) {
+        switch (door->GetState()) {
         case C_door::STATE_CLOSED:
             door->SetState(C_door::STATE_OPENING, this, true, true);
             UniversalUse();
@@ -6744,10 +6747,10 @@ void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
         break;
     case ACTOR_CAR: {
         C_car *vehicle = (C_car *)act;
-        if (act_mission->GetGame()->player == this)
+        if (act_mission->GetGame()->GetPlayer() == this)
             ((C_player *)this)->SetSniperMode(false);
         throw_swung = false;
-        if (this == act_mission->game->player)
+        if (this == act_mission->GetGame()->GetPlayer())
             mafiaIndicators.show_flags &= ~INDF_THIEF;
         if (how == HUMAN_USE_IN) {
             // Into the seat new_seat
@@ -6763,20 +6766,20 @@ void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
             if (c2 != vehicle) {
                 if (door)
                     c2->OpenDoor(new_seat, 1.0f, true);
-                act_mission->game->shvestky.DezoSebralGumyIRadio(c2);
+                act_mission->GetGame()->GetShvestky()->DezoSebralGumyIRadio(c2);
             }
             vehicle = c2;
-            act_mission->game->shvestky.RenamePoliceCar(c2);
+            act_mission->GetGame()->GetShvestky()->RenamePoliceCar(c2);
             c2->GetSeatProperty(new_seat, b1, b2, b3, door);
             seat = new_seat;
             bool s1, s2, s3, s4;
             if (!c2->GetSeatProperty(seat, s1, s2, s3, s4))
                 break;
-            int id = GetAnimIDForUseCar(s1, s2, s3, s4, false, c2->seats.size() && !c2->seats[0].door);
+            int id = GetAnimIDForUseCar(s1, s2, s3, s4, false, c2->GetSeats().size() && !c2->GetSeats()[0].door);
             S_vector p, d;
             if (!c2->GetPlacementFromTCK(seat, id, p, d))
                 break;
-            if (this == act_mission->game->player) {
+            if (this == act_mission->GetGame()->GetPlayer()) {
                 C_traffic_generator::PlayerInTaxi(c2);
                 mafiaIndicators.ConsoleAddText(mafiaCarDatabase.GetCarName(mafiaCarDatabase.GetIdxByModel(
                     c2->GetModelName())), 0xffffff);
@@ -6808,20 +6811,20 @@ void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
             c2->LockVehicle(true);
             c2->SetEnterProtect1(seat, false);
             vehicle_action = HUMAN_VEHICLE_CAR_IN;
-            if (act_mission->game->initialized) {
-                act_mission->game->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
+            if (act_mission->GetGame()->IsInitialized()) {
+                act_mission->GetGame()->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
                 shadow = 0;
             }
-            if (act_mission->game->player == this) {
+            if (act_mission->GetGame()->GetPlayer() == this) {
                 c2->SetNotSaved(false);
                 mafiaIndicators.show_flags &= ~INDF_CROSSHAIR;
-                act_mission->game->GetCamera().SetCar(c2);
-                act_mission->game->GetCamera().LezeDoToyoty(true);
+                act_mission->GetGame()->GetCamera().SetCar(c2);
+                act_mission->GetGame()->GetCamera().LezeDoToyoty(true);
                 mafiaIndicators.RadarAddCar(c2, 0xffffffff);
-                ((C_player *)this)->fade_alpha = 1.0f;
+                ((C_player *)this)->SetFadeAlpha(1.0f);
                 ((C_player *)this)->SetAlpha(1.0f);
                 mafiaLoadSave.CarIsStolen(c2);
-                act_mission->game->shvestky.DelDoRiciActor(c2);
+                act_mission->GetGame()->GetShvestky()->DelDoRiciActor(c2);
             }
             inventory.SetInCar(true, NULL);
             if ((weapon_kind == WEAPON_KIND_RIFLE || weapon_kind == WEAPON_KIND_SMG) && !c2->IsSeatLeft(seat))
@@ -6833,25 +6836,25 @@ void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
             if (weapon_model2)
                 weapon_model2->SetOn(false);
             if (!seat) {
-                if (act_mission->game->player == this)
-                    c2->auto_gearing = !((C_player *)this)->manual_gearing;
+                if (act_mission->GetGame()->GetPlayer() == this)
+                    c2->SetAutoGearing(!((C_player *)this)->IsManualGearing());
                 else
                     c2->SetAutoGearing(true);
-                if (act_mission->game->shvestky.active)
-                    act_mission->game->shvestky.DriveCar(this, c2);
+                if (act_mission->GetGame()->GetShvestky()->GetActive())
+                    act_mission->GetGame()->GetShvestky()->DriveCar(this, c2);
             }
         } else {
             // Out of the seat he is in
-            if (this == act_mission->game->player)
+            if (this == act_mission->GetGame()->GetPlayer())
                 C_traffic_generator::PlayerInTaxi(NULL);
-            if (!car || car->type != ACTOR_CAR || seat == -1)
+            if (!car || car->GetType() != ACTOR_CAR || seat == -1)
                 break;
             if (TozNaselJsemTenNejvyssiMost())
                 break;
-            if (act_mission->game->player == this && aimed) {
+            if (act_mission->GetGame()->GetPlayer() == this && aimed) {
                 Do_Aimed(false);
-                ((C_player *)this)->car_free_look = false;
-                act_mission->game->GetCamera().EnableFreeLook(false, false);
+                ((C_player *)this)->SetCarFreeLook(false);
+                act_mission->GetGame()->GetCamera().EnableFreeLook(false, false);
             }
             if (ZasrateLezeniZAuta_ve2rano())
                 break;
@@ -6862,14 +6865,14 @@ void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
                 action_state = HUMAN_ACTION_STAND;
                 if (!seat) {
                     vehicle->SetEngineOn(false, false);
-                    if (act_mission->game->shvestky.active)
-                        act_mission->game->shvestky.DriveCar(this, NULL);
+                    if (act_mission->GetGame()->GetShvestky()->GetActive())
+                        act_mission->GetGame()->GetShvestky()->DriveCar(this, NULL);
                 }
                 vehicle->SetOwner(NULL, seat, 0.0f);
-                vehicle->door_lock_time = 2000;
+                vehicle->SetDoorLockTime(2000);
                 vehicle->SetEnterProtect1(seat, false);
                 car = NULL;
-                AIManager.police.PanoveKokotPremistujePrdel(this, vehicle, false);
+                AIManager.GetPolice().PanoveKokotPremistujePrdel(this, vehicle, false);
                 using_car = vehicle;
                 S_matrix m = vehicle->GetFrame()->GetMatrix();
                 pos = frame->GetPos();
@@ -6880,14 +6883,14 @@ void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
                 frame->SetPos(pos);
                 frame->SetDir(dir, 0.0f);
                 frame->Update();
-                frame->LinkTo(act_mission->scene->GetPrimarySector(), 0);
-                act_mission->scene->SetFrameSectorPos(frame, base_frame->GetWorldPos());
+                frame->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
+                act_mission->GetScene()->SetFrameSectorPos(frame, base_frame->GetWorldPos());
                 next_anim_id = GetAnimIDForUseCar(s1, s2, s3, s4, true,
-                    vehicle->seats.size() && !vehicle->seats[0].door);
+                    vehicle->GetSeats().size() && !vehicle->GetSeats()[0].door);
                 int index = GetAnimIndex(next_anim_id);
                 PersonAnim(0.0f, true, false);
                 vehicle_action = HUMAN_VEHICLE_CAR_OUT;
-                if (act_mission->game->initialized) {
+                if (act_mission->GetGame()->IsInitialized()) {
                     ActivateColls(HUMAN_COLLS_UPPER);
                     lower_coll_off = true;
                 }
@@ -6904,10 +6907,10 @@ void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
                     end *= frame->GetMatrix();
                     anim_machine.SetLandHeight(_get_delta_nodyn_y_(end));
                 }
-                if (act_mission->game->player == this) {
+                if (act_mission->GetGame()->GetPlayer() == this) {
                     mafiaIndicators.show_flags &= ~(INDF_RADAR | INDF_TACHOMETR | INDF_SPEED_LIMITER | INDF_CAR_DAMAGE |
                         INDF_MAP);
-                    act_mission->game->GetCamera().LezeDoToyoty(true);
+                    act_mission->GetGame()->GetCamera().LezeDoToyoty(true);
                 }
                 HideLegs((I3D_model *)frame, false);
             } else {
@@ -6927,10 +6930,10 @@ void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
     }
     case ACTOR_RAILWAY: {
         C_railway *rail = (C_railway *)act;
-        if (act_mission->game->player == this)
+        if (act_mission->GetGame()->GetPlayer() == this)
             ((C_player *)this)->SetSniperMode(false);
         throw_swung = false;
-        if (this == act_mission->game->player)
+        if (this == act_mission->GetGame()->GetPlayer())
             mafiaIndicators.show_flags &= ~INDF_THIEF;
         S_vector p;
         if (how == HUMAN_USE_IN) {
@@ -6950,11 +6953,11 @@ void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
             frame->SetPos(p);
             frame->SetDir(dir, 0.0f);
             frame->Update();
-            if (act_mission->game->initialized) {
-                act_mission->game->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
+            if (act_mission->GetGame()->IsInitialized()) {
+                act_mission->GetGame()->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
                 shadow = 0;
             }
-            if (rail->metro) {
+            if (rail->IsMetro()) {
                 next_anim_id = ANIM_WALK1;
                 last_velocity = frame->GetDir();
                 last_velocity.Magnitude();
@@ -6978,7 +6981,7 @@ void C_human::Use_Actor(C_actor *act, int how, int new_seat, int climb_over)
             frame->SetPos(p);
             frame->SetDir(dir, 0.0f);
             frame->Update();
-            if (rail->metro) {
+            if (rail->IsMetro()) {
                 next_anim_id = ANIM_WALK1;
                 last_velocity = frame->GetDir();
                 last_velocity.Magnitude();
@@ -7023,7 +7026,7 @@ bool C_human::Do_Shoot(bool pressed, S_vector *dir)
                 fire_action = _fire_action_aimed_;
                 fire_step = 0;
                 if (this == act_mission->GetGame()->GetPlayer())
-                    ((C_player *)this)->aim_time = 3000;
+                    ((C_player *)this)->SetAimTime(3000);
             } else
                 Shooting();
             break;
@@ -7051,7 +7054,7 @@ bool C_human::Do_Shoot(bool pressed, S_vector *dir)
             if ((!car || car->GetType() != ACTOR_CAR || seat == -1) && strike_anim_time < 0) {
                 aimed = true;
                 if (this == act_mission->GetGame()->GetPlayer())
-                    ((C_player *)this)->aim_time = 3000;
+                    ((C_player *)this)->SetAimTime(3000);
                 if (!fire_held) {
                     uint dt = act_mission->GetGame()->GetGameTime() - strike_time;
                     strike_time = act_mission->GetGame()->GetGameTime();
@@ -7259,7 +7262,7 @@ bool C_human::Do_Castrate(C_human *human)
     if (!human->IsReady())
         return false;
     C_game *game = act_mission->GetGame();
-    if (game->cheats & GAMEF_INVULNERABLE)
+    if (game->GetCheats() & GAMEF_INVULNERABLE)
     {
         if (game->GetPlayer() == human)
             return false;
@@ -7282,7 +7285,7 @@ bool C_human::Do_HardHead(C_human *human)
     if (!human->IsReady())
         return false;
     C_game *game = act_mission->GetGame();
-    if (game->cheats & GAMEF_INVULNERABLE)
+    if (game->GetCheats() & GAMEF_INVULNERABLE)
     {
         if (game->GetPlayer() == human)
             return false;
@@ -7309,7 +7312,7 @@ inline void C_human::SetFreeBoxingAnim(uint id)
         if (as) {
             strike_anim_time = as->GetEndTime();
             anim_machine.SetExtendedAnim(as, 1.0f, 4.0f, true);
-            anim_machine.ext_blocking = true;
+            anim_machine.SetExtBlocking(true);
             guarding = false;
             as->Release();
         }
@@ -7335,8 +7338,8 @@ inline void C_human::ShootingInCar()
             return;
         if (weapon_displaced)
             RepairWeaponPosition();
-        if (act_mission->GetGame()->shvestky.GetActive())
-            act_mission->GetGame()->shvestky.Firing(this);
+        if (act_mission->GetGame()->GetShvestky()->GetActive())
+            act_mission->GetGame()->GetShvestky()->Firing(this);
         last_fire_time = act_mission->GetGame()->GetGameTime();
         S_item_def *weapon = inventory.GetWeaponInRightHand();
         S_vector n = d;
@@ -7370,7 +7373,7 @@ inline void C_human::ShootingInCar()
             loading_shells = true;
         if (act_mission->GetGame()->GetPlayer() == this && ff_manager.HasEffects(true)) {
             ff_manager.Start(ff_shot);
-            ff_manager.SetGain(ff_shot, mafiaLoadSave.settings.ff_player_movement);
+            ff_manager.SetGain(ff_shot, mafiaLoadSave.GetSettings().ff_player_movement);
         }
         if (weapon_sound) {
             weapon_sound->SetPos(S_vector(0.0f, 1.0f, 0.0f));
@@ -7428,7 +7431,7 @@ void C_human::Shooting()
         }
         // The cheat's Magnum fires grenades
         if (inventory.GetItemInRightHand(NULL) == GAMEITEM_SW_MAGNUM &&
-            act_mission->GetGame()->cheats & GAMEF_GRENADE_GUN) {
+            act_mission->GetGame()->GetCheats() & GAMEF_GRENADE_GUN) {
             S_vector d = throw_dir - shot_frame->GetWorldPos();
             d.Normalize();
             S_vector pos = d + shot_frame->GetWorldPos();
@@ -7445,8 +7448,8 @@ void C_human::Shooting()
         // Not behind the human, unless note_fire
         if (d.AngleTo(frame->GetWorldDir()) > PI / 2 && !note_fire)
             return;
-        if (act_mission->GetGame()->shvestky.GetActive())
-            act_mission->GetGame()->shvestky.Firing(this);
+        if (act_mission->GetGame()->GetShvestky()->GetActive())
+            act_mission->GetGame()->GetShvestky()->Firing(this);
         last_fire_time = act_mission->GetGame()->GetGameTime();
         S_item_def *weapon = inventory.GetWeaponInRightHand();
         S_vector n = d;
@@ -7457,7 +7460,7 @@ void C_human::Shooting()
         float a = rnd() * (PI * 2.0f);
         float acc = weapon->accuracy;
         if (act_mission->GetGame()->GetPlayer() == this)
-            acc = 1.0f - ((C_player *)this)->recoil * (1.0f - acc);
+            acc = 1.0f - ((C_player *)this)->GetRecoil() * (1.0f - acc);
         float r = rnd() * (1.0f - acc * properties[HUMAN_PROPERTY_SHOOTING]);
         float c = (float)cos(a);
         float s = (float)sin(a);
@@ -7706,7 +7709,7 @@ void C_human::Do_Jump()
             {
                 ff_manager.SetDirection(ff_jump, 0.0f);
                 ff_manager.Start(ff_jump);
-                ff_manager.SetGain(ff_jump, mafiaLoadSave.settings.ff_player_movement);
+                ff_manager.SetGain(ff_jump, mafiaLoadSave.GetSettings().ff_player_movement);
             }
         }
     }
@@ -7721,7 +7724,7 @@ void C_human::Do_Jump()
             {
                 ff_manager.SetDirection(ff_jump, 0.0f);
                 ff_manager.Start(ff_jump);
-                ff_manager.SetGain(ff_jump, mafiaLoadSave.settings.ff_player_movement);
+                ff_manager.SetGain(ff_jump, mafiaLoadSave.GetSettings().ff_player_movement);
             }
         }
     }
@@ -7735,7 +7738,7 @@ void C_human::Do_Jump()
         {
             ff_manager.SetDirection(ff_jump, PI / 2);
             ff_manager.Start(ff_jump);
-            ff_manager.SetGain(ff_jump, mafiaLoadSave.settings.ff_player_movement);
+            ff_manager.SetGain(ff_jump, mafiaLoadSave.GetSettings().ff_player_movement);
         }
     }
     else if (id == ANIM_STRAFR1 || id == ANIM_STRAFRR1)
@@ -7748,7 +7751,7 @@ void C_human::Do_Jump()
         {
             ff_manager.SetDirection(ff_jump, PI * 3 / 2);
             ff_manager.Start(ff_jump);
-            ff_manager.SetGain(ff_jump, mafiaLoadSave.settings.ff_player_movement);
+            ff_manager.SetGain(ff_jump, mafiaLoadSave.GetSettings().ff_player_movement);
         }
     }
     if (anim_id != next_anim_id)
@@ -7944,7 +7947,7 @@ void C_human::_intern_ChangeModel(char *name, bool restore)
         C_human *player = act_mission->GetGame()->GetPlayer();
         act_mission->GetGame()->InvalidateActor(this, true);
         if (player == this)
-            act_mission->GetGame()->player = player;
+            act_mission->GetGame()->SetPlayer(player);
     }
     act_mission->GetGame()->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
     anim_machine.StopAnims();
@@ -8130,7 +8133,7 @@ void C_human::_intern_ForceDeath()
     }
     properties[HUMAN_PROPERTY_ENERGY] = 0.0f;
     alive = false;
-    anim_machine.disabled = true;
+    anim_machine.SetDisabled(true);
     Death();
     SetActState(ACTSTATE_NONE);
     PoseValidate(false);
@@ -8142,7 +8145,7 @@ void C_human::_intern_ForceDeath()
         S_vector d(rnd() + .001f, rnd(), rnd());
         d.Normalize();
         if (act_mission->GetOptions().game_effects >= OPTION_MEDIUM)
-            act_mission->GetGame()->blood_manager.AddBlood(p, d, 1.0f, 0, false);
+            act_mission->GetGame()->GetBloodManager().AddBlood(p, d, 1.0f, 0, false);
     }
 }
 
@@ -8271,7 +8274,7 @@ bool C_human::Do_ThrowCocotFromCar(C_car *car, int seat)
             p = S_vector(-1.364f, 0.0f, .231f);
         }
     }
-    p += car->v_seats[seat].pos;
+    p += car->GetVSeats()[seat].pos;
     p *= car->GetFrame()->GetMatrix();
     pos = p;
     dir = side;
@@ -8287,13 +8290,13 @@ bool C_human::Do_ThrowCocotFromCar(C_car *car, int seat)
     else
         next_anim_id = b2 ? ANIM_VYHOZ_MAN_FRONT_L : ANIM_VYHOZ_MAN_BACK_L;
     PersonAnim(0.0f, true, false);
-    if (act_mission->GetGame()->shvestky.active)
-        act_mission->GetGame()->shvestky.CarSteal(this, true, true);
+    if (act_mission->GetGame()->GetShvestky()->GetActive())
+        act_mission->GetGame()->GetShvestky()->CarSteal(this, true, true);
     if (car->GetOwner(seat)) {
         // A player's or an entity's driver
         if (car->GetOwner(seat)->type == ACTOR_PLAYER || car->GetOwner(seat)->type == ACTOR_ENTITY) {
             C_human *owner = car->GetOwner(seat);
-            act_mission->GetGame()->sledovacka.RemoveCar(car);
+            act_mission->GetGame()->GetSledovacka()->RemoveCar(car);
             if (car->GetOwner(seat)->type == ACTOR_ENTITY)
                 ((C_entity *)car->GetOwner(seat))->ForceScript(false);
             if (car->GetOwner(seat)->GetType() == ACTOR_ENTITY)
@@ -8304,7 +8307,7 @@ bool C_human::Do_ThrowCocotFromCar(C_car *car, int seat)
         }
     } else {
         // A car of the traffic: its driver made an entity
-        bool killed = car->driver_killed;
+        bool killed = car->IsDriverKilled();
         I3D_frame *model = C_traffic_car::Corovacka(car);
         if (model) {
             bool male = true;
@@ -8358,7 +8361,7 @@ bool C_human::Do_ThrowCocotFromCar(C_car *car, int seat)
                 entity->_intern_ThrowMeFromCar();
                 entity->Event(this, ENTITY_EVENT_THROWN_FROM_CAR, NULL);
                 car->SetMustSteal(false);
-                act_mission->GetGame()->shvestky.AddDoRiciActor(entity);
+                act_mission->GetGame()->GetShvestky()->AddDoRiciActor(entity);
                 if (!killed) {
                     if (armed) {
                         // A Colt Detective Special with 5 rounds loaded and 30 spare, or a baseball bat
@@ -8432,11 +8435,11 @@ void C_human::_intern_ThrowMeFromCar()
     if (!seat) {
         c->SetPower(0.0f, true);
         c->SetBrake(0.0f);
-        if (act_mission->GetGame()->shvestky.active)
-            act_mission->GetGame()->shvestky.DriveCar(this, NULL);
+        if (act_mission->GetGame()->GetShvestky()->GetActive())
+            act_mission->GetGame()->GetShvestky()->DriveCar(this, NULL);
     }
     c->SetOwner(NULL, seat, 0.0f);
-    c->door_lock_time = 2500;
+    c->SetDoorLockTime(2500);
     using_car = c;
     car = NULL;
     S_matrix m = c->GetFrame()->GetMatrix();
@@ -8489,11 +8492,11 @@ void C_human::_intern_ThrowMeFromCar()
         act_mission->GetGame()->GetCamera().SetCar(NULL);
         if (aimed) {
             Do_Aimed(false);
-            ((C_player *)this)->car_free_look = false;
+            ((C_player *)this)->SetCarFreeLook(false);
             act_mission->GetGame()->GetCamera().EnableFreeLook(false, false);
         }
     }
-    AIManager.police.PanoveKokotPremistujePrdel(this, c, false);
+    AIManager.GetPolice().PanoveKokotPremistujePrdel(this, c, false);
     HideLegs((I3D_model *)frame, false);
     std::vector<S_GameItem> dropped;
     inventory.SetInCar(false, &dropped);
@@ -8911,7 +8914,7 @@ void C_human::EineMeineKleineAutoInLuft(C_car *wreck)
     {
         properties[HUMAN_PROPERTY_ENERGY] = 0.0f;
         alive = false;
-        anim_machine.disabled = true;
+        anim_machine.SetDisabled(true);
         Death();
         SetActState(ACTSTATE_NONE);
     }
@@ -9256,7 +9259,7 @@ void C_human::NewScream(uint id)
 {
     if (shut_up || !voice)
         return;
-    if (!(scream_areas & act_mission->GetGame()->camera_scream_areas))
+    if (!(scream_areas & act_mission->GetGame()->GetCameraScreamAreas()))
         return;
     id -= 2;
     if (id >= numOfGameVoices)
@@ -9281,7 +9284,7 @@ void C_human::NewScream(uint id)
     voice->Update();
     voice->SetSoundType(I3DSOUND_POINT);
     voice->SetRange(1.0f, 30.0f, .4f, .3f);
-    voice->SetVolume(mafiaLoadSave.settings.GetSpeechVolume());
+    voice->SetVolume(mafiaLoadSave.GetSettings().GetSpeechVolume());
     voice->SetOutVol(0.0f);
     voice->SetOn(true, true);
 }
@@ -9304,8 +9307,8 @@ void C_human::Do_FuckingBoxDrop()
         thing_box.friction = .45f;
         thing_box.velocity = dir;
         weapon->InitBox(&thing_box);
-        weapon->item.id = GAMEITEM_NONE;
-        weapon->item.ammo_loaded = box_index;
+        weapon->GetItem().id = GAMEITEM_NONE;
+        weapon->GetItem().ammo_loaded = box_index;
         act_mission->GetGame()->AddTemporaryActor(weapon);
     }
     else
@@ -9345,7 +9348,7 @@ void C_human::ResetActions()
     PoseNullRotate();
     if (type == ACTOR_PLAYER)
     {
-        ((C_player *)this)->fade_alpha = 1.0f;
+        ((C_player *)this)->SetFadeAlpha(1.0f);
         ((C_player *)this)->SetAlpha(1.0f);
     }
 }
@@ -9695,7 +9698,7 @@ void C_human::FreeHand()
             thing_box.velocity = S_vector(0.0f, -.1f, 0.0f);
             phys->InitBox(&thing_box);
             act_mission->GetGame()->AddTemporaryActor(phys);
-            phys->coll.flags = DYNCOLLF_DROPPED;
+            phys->GetColl().flags = DYNCOLLF_DROPPED;
         }
         else
         {
@@ -9758,14 +9761,14 @@ void C_human::StartWeaponEffect(int effect)
                         C_public_physics *phys = new C_public_physics;
                         if (phys->Init(vis)) {
                             S_THING_BOX thing_box;
-                            phys->hit_sound = 8;
+                            phys->SetHitSound(8);
                             thing_box.weight = .5f;
                             thing_box.friction = .45f;
                             thing_box.velocity = S_vector(0.0f, -1.0f, 0.0f);
                             phys->InitBox(&thing_box);
-                            phys->unknown_6d = false;
+                            phys->SetUnknown6d(false);
                             act_mission->GetGame()->AddTemporaryActor(phys);
-                            phys->coll.flags = DYNCOLLF_DROPPED;
+                            phys->GetColl().flags = DYNCOLLF_DROPPED;
                             if (item)
                                 item->clip_out = 1;
                         } else
@@ -10175,7 +10178,7 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
     bool result = can_hit[s][h];
     if (s == 1 && h == 0)
     {
-        ai_character_log *log = ((C_entity *)shooter)->logs.GetMaxAngryCharacter();
+        ai_character_log *log = ((C_entity *)shooter)->GetLogs()->GetMaxAngryCharacter();
         if (human != (log ? log->character : NULL))
             result = false;
     }

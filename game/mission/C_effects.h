@@ -49,10 +49,11 @@ struct S_particle_subpart;
 // VTABLE: GAME 0x623eec
 class C_effect_item
 {
-public:
+protected:
     int type;                           // 0x4, EFFECT_ITEM_*
     C_str name;                         // 0x8
 
+public:
     // FUNCTION: GAME 0x44be70
     C_effect_item()
     {
@@ -67,7 +68,8 @@ public:
 // VTABLE: GAME 0x623ef4
 class C_effect_subpart : public C_effect_item
 {
-public:
+    friend class C_effects;
+private:
     S_vector dir;                       // 0xc
     S_vector dir_spread;                // 0x18
     S_vector rot_speed;                 // 0x24
@@ -82,6 +84,7 @@ public:
     int flags;                          // 0x60, SUBPARTF_*
     float gravity;                      // 0x64
 
+public:
     C_effect_subpart()
     {
         type = EFFECT_ITEM_SUBPART;
@@ -142,13 +145,20 @@ public:
             }
         }
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    float GetSpeedChangeRange() const
+    {
+        return speed_change_range;
+    }
 };
 
 // An effect's part, 0x9c bytes: the values of the emitters' parts (C_ParticleType, C_ParticleType.h), but variant
 // VTABLE: GAME 0x623ef0
 class C_effect_part : public C_effect_item
 {
-public:
+    friend class C_effects;
+private:
     std::vector<C_effect_subpart *> subparts;   // 0xc
     C_str frame;                        // 0x1c, the name of a frame of the effect's model
     S_vector offset;                    // 0x20
@@ -171,6 +181,7 @@ public:
     float variant;                      // 0x94, CreateParticle's 4th argument must be it (the name is a guess)
     int flags;                          // 0x98, PTYPEF_*
 
+public:
     // The order of the two values outside their places is the original's stores'
     // FUNCTION: GAME 0x44b820
     C_effect_part()
@@ -273,13 +284,32 @@ public:
             }
         }
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    const std::vector<C_effect_subpart *> &GetSubparts() const
+    {
+        return subparts;
+    }
+    const C_str &GetFrame() const
+    {
+        return frame;
+    }
+    const S_vector &GetOffset() const
+    {
+        return offset;
+    }
+    const S_vector &GetOffsetSpread() const
+    {
+        return offset_spread;
+    }
 };
 
 // One of the table's effects, 0x3c bytes
 // VTABLE: GAME 0x623ee8
 class C_effect : public C_effect_item
 {
-public:
+    friend class C_effects;
+private:
     std::vector<C_effect_part *> parts; // 0xc
     S_vector offset;                    // 0x1c, the particles' offset from the effect's position (C_ParticleEmitter's)
     S_vector offset_spread;             // 0x28, null in the table; the emitter keeps it, unread (the name is a guess)
@@ -287,6 +317,7 @@ public:
     bool local_dir;                     // 0x38, the emitter's direction turned by its frame's matrix
     bool local_pos;                     // 0x39, its position and offset turned by it
 
+public:
     C_effect()
     {
         type = EFFECT_ITEM_EFFECT;
@@ -343,6 +374,32 @@ public:
             }
         }
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    const std::vector<C_effect_part *> &GetParts() const
+    {
+        return parts;
+    }
+    const S_vector &GetOffset() const
+    {
+        return offset;
+    }
+    const S_vector &GetOffsetSpread() const
+    {
+        return offset_spread;
+    }
+    const C_str &GetModel() const
+    {
+        return model;
+    }
+    const bool &IsLocalDir() const
+    {
+        return local_dir;
+    }
+    const bool &IsLocalPos() const
+    {
+        return local_pos;
+    }
 };
 
 class C_effects
@@ -355,6 +412,7 @@ public:
         int guid;                       // 0x4, CreateParticle's number for it (after PS2's FindGuid, which finds it)
     };
 
+private:
     std::vector<S_particle_in_use> in_use;  // 0x0, CreateParticle's emitters
     std::vector<C_effect *> effects;    // 0x10
     std::vector<C_ParticleEmitter *> static_emitters;  // 0x20, LoadStaticParticles' (CreateSParticle's)
@@ -362,6 +420,7 @@ public:
     // 0x34, set by Mission_Start: Mission_Done does nothing without it, and clears it (PS2's particle manager the same)
     bool started;
 
+public:
     C_effects();
     ~C_effects();
 
@@ -420,7 +479,7 @@ public:
 // which the readers call: folded with those of every other vector of pointers, whose later files' copies the original
 // kept
 // TEMPLATE: GAME 0x4824c0
-// ?insert@?$vector@PAVC_effect_subpart@@V?$allocator@PAVC_effect_subpart@@@std@@@std@@QAEPAPAVC_effect_subpart@@PAPAV3@ABQAV3@@Z
+// ?insert@?$vector@PAVC_ParticleType@@V?$allocator@PAVC_ParticleType@@@std@@@std@@QAEPAPAVC_ParticleType@@PAPAV3@ABQAV3@@Z
 
 // TEMPLATE: GAME 0x5479c0
 // ??0?$vector@PAVC_car@@V?$allocator@PAVC_car@@@std@@@std@@QAE@ABV?$allocator@PAVC_car@@@1@@Z

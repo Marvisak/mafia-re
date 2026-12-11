@@ -27,7 +27,7 @@ class I3D_model;
 // VTABLE: GAME 0x625e88
 class GM_Carcyclopedia : public GM_Menu
 {
-public:
+private:
     int car;                            // 0x30, the index in cars of the car shown, the list's selection
     uint color;                         // 0x34, its variant
     I3D_model *model;                   // 0x38, the car shown, "CarcCar"
@@ -44,6 +44,7 @@ public:
     std::vector<uchar *> names;         // 0x70, their names, the list's
     bool roof_off;                      // 0x80, C_car::OdjebajTuStrechu's
 
+public:
     // FUNCTION: GAME 0x5bf510
     virtual const char *OnBeforeCreate()
     {

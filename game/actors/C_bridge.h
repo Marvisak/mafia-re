@@ -135,6 +135,12 @@ public:
     uint sound_down;                    // 0x188
     uint sound_start;                   // 0x18c
     uint sound_signal;                  // 0x190
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    int GetState() const
+    {
+        return state;
+    }
 };
 
 // SYNTHETIC: GAME 0x567e00

@@ -117,7 +117,7 @@ void C_rail_generator::GameInit()
             C_railway *tram = new C_railway;
             if (tram->Init(model))
             {
-                tram->num_wagons = 0;
+                tram->SetNumWagons(0);
                 tram->GameInit();
                 actor_tram.push_back(tram);
             }
@@ -163,7 +163,7 @@ void C_rail_generator::GameInit()
     }
     // The tracks: the closed way through each stop (WEBF_STOP), the other plain stops on it taken off the list
     std::vector<C_web_node *> nodes;
-    for (i = 0; i < GetCheckpoints()->num_nodes; i++)
+    for (i = 0; i < GetCheckpoints()->NumNodes(); i++)
     {
         C_web_node *node = &GetCheckpoints()->nodes[i];
         if (node->flags & WEBF_STOP)
@@ -173,7 +173,7 @@ void C_rail_generator::GameInit()
     {
         S_rail_track *track = new S_rail_track;
         C_web_node *start = nodes[0];
-        if (start->id == RAIL_METRO_ID)
+        if (start->GetId() == RAIL_METRO_ID)
             track->metro = true;
         track->nodes.push_back(start);
         nodes.erase(nodes.begin());
@@ -387,7 +387,7 @@ void C_rail_generator::AI(uint time)
         S_rail_track *track = rail_tracks[i];
         if (track->vehicle)
         {
-            if (track->vehicle->visibility == RAILVIS_HIDDEN && track->time > ai_period)
+            if (track->vehicle->GetVisibility() == RAILVIS_HIDDEN && track->time > ai_period)
             {
                 std::vector<C_actor *> &actors = act_mission->GetGame()->GetActiveActors();
                 for (uint j = 0; j < actors.size(); j++)
@@ -449,11 +449,11 @@ int C_rail_generator::GetNearFreeTrackIDandNodeInRange(C_web_node **node)
 C_web_node *C_rail_generator::GetNextTrackNode(C_web_node *node)
 {
     C_web_node *next = NULL;
-    for (int i = 0; i < node->num_conns; i++)
+    for (int i = 0; i < node->NumConns(); i++)
     {
         C_web_connection *conn = node->GetConn(i);
-        if (!(conn->flags & WEBF_ONEWAY))
-            next = &GetCheckpoints()->nodes[conn->node];
+        if (!(conn->GetFlags() & WEBF_ONEWAY))
+            next = &GetCheckpoints()->nodes[conn->GetNode()];
     }
     return next;
 }
@@ -463,11 +463,11 @@ C_web_node *C_rail_generator::GetNextTrackNode(C_web_node *node)
 C_web_node *C_rail_generator::GetPrevTrackNode(C_web_node *node)
 {
     C_web_node *prev = NULL;
-    for (int i = 0; i < node->num_conns; i++)
+    for (int i = 0; i < node->NumConns(); i++)
     {
         C_web_connection *conn = node->GetConn(i);
-        if (conn->flags & WEBF_ONEWAY)
-            prev = &GetCheckpoints()->nodes[conn->node];
+        if (conn->GetFlags() & WEBF_ONEWAY)
+            prev = &GetCheckpoints()->nodes[conn->GetNode()];
     }
     return prev;
 }

@@ -90,7 +90,8 @@ struct check_seg_special_8
 // G_Inventory's) are implicit.
 class check_seg
 {
-public:
+    friend class check_seg_clusters;
+private:
     S_vector pos;                       // 0x0
     // 0xc, the web nodes' indexes the segment covers, sorted: existIndex (0x53e4b0) searches them (the name after
     // PS2's existIndex)
@@ -102,6 +103,7 @@ public:
     void *data;                         // 0x24, a check_seg_data_* of the type
     void **specials;                    // 0x28, check_seg_special_* (ai_seg_corner) of their types
 
+public:
     // The index list's accessors (the names are ours). AddSegment shows them: with the count, the index and the
     // push_back of its last copy loop inline calls of the segment, VC6 leaves that push_back's insert out of line
     // as the original has it; on the vector itself it inlines the insert.
@@ -125,6 +127,44 @@ public:
     bool isInSpecial(S_vector &pos);
     void GetType(uint *type, void **data);
     void GetSpecial(uint index, uint *type, void **data);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    S_vector &GetPos()
+    {
+        return pos;
+    }
+    void SetPos(const S_vector &value)
+    {
+        pos = value;
+    }
+    std::vector<uint> &GetIndexes()
+    {
+        return indexes;
+    }
+    uint GetFlags() const
+    {
+        return flags;
+    }
+    void SetFlags(uint value)
+    {
+        flags = value;
+    }
+    void *GetData() const
+    {
+        return data;
+    }
+    void SetData(void *value)
+    {
+        data = value;
+    }
+    void **GetSpecials() const
+    {
+        return specials;
+    }
+    void SetSpecials(void **value)
+    {
+        specials = value;
+    }
 };
 
 // Four segments (PS2 check_seg_cluster), 0xb0 bytes; its constructor (0x53e9d0) and destructor (0x53e9f0) are implicit
@@ -136,10 +176,11 @@ struct check_seg_cluster
 // The segments (PS2 check_seg_clusters), a member of AIManager, 8 bytes
 class check_seg_clusters
 {
-public:
+private:
     uint num_clusters;                  // 0x0
     check_seg_cluster *clusters;        // 0x4, new[]
 
+public:
     // PS2 names
     void AddSegment(check_seg *seg);
     void Init();

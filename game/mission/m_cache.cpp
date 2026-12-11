@@ -314,7 +314,7 @@ void C_cache_base_block::Tick(uint time)
     cam_pos = cam->GetWorldPos();
     float inner = 200.0f, outer = 230.0f;
     // Through a bool: the original shifts the cheat bit down (shr 9; test cl, 1), where the bit itself is tested in place
-    bool far_blocks = act_mission->GetGame()->cheats & GAMEF_FAR_BLOCKS;
+    bool far_blocks = act_mission->GetGame()->GetCheats() & GAMEF_FAR_BLOCKS;
     if (far_blocks)
     {
         inner = 550.0f;

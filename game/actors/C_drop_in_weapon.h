@@ -10,6 +10,9 @@
 // VTABLE: GAME 0x623c28
 class C_drop_in_weapon : public C_PhThing
 {
+    friend class C_dog;
+    friend class C_human;
+    friend class C_program;
 public:
     C_drop_in_weapon();
     virtual ~C_drop_in_weapon();
@@ -40,10 +43,18 @@ public:
     virtual bool Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act,
         uint u, I3D_frame *frm);
 
+private:
     // 0x38c (PS2 0x640), the weapon, or a box's GAMEITEM_NONE with its number in ammo_loaded (the name is ours)
     S_GameItem item;
     // 0x39c, a weapon's for the player while the actor is in the game, GameInit's (the name is ours)
     C_using_object::S_using_object using_object;
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    S_GameItem &GetItem()
+    {
+        return item;
+    }
 };
 
 // SYNTHETIC: GAME 0x443620

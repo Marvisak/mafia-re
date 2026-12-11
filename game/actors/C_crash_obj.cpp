@@ -182,7 +182,7 @@ bool CreateCrashModel(I3D_frame *frm, S_vector &pos, S_vector &dir, float power)
         strcat(name, "_c1.i3d");
     }
     CreateCrashActors(frm, pos, dir, power, name, changed, 0, num, false, physics);
-    act_mission->GetGame()->hidden_frames.push_back(frm);
+    act_mission->GetGame()->GetHiddenFrames().push_back(frm);
     frm->SetOn(false);
     C_actor::DebustizeFrame(frm);
     return true;
@@ -278,7 +278,7 @@ void C_crash_obj::AI(uint time)
         if (flags & CRASHF_GLASS)
         {
             S_vector dir(0.0f, 0.0f, 0.0f);
-            act_mission->GetGame()->glass.BreakGlass(frame, &dir, "lustr1.wav", false);
+            act_mission->GetGame()->GetGlass().BreakGlass(frame, &dir, "lustr1.wav", false);
         }
         if (flags & CRASHF_SPARKS)
         {
@@ -293,12 +293,12 @@ void C_crash_obj::AI(uint time)
             init.speed_min = 4.0f;
             init.time_max = 0.25f;
             init.time_min = 0.1f;
-            act_mission->GetGame()->debris.GenerateFlash(&init);
+            act_mission->GetGame()->GetDebris().GenerateFlash(&init);
         }
         if (flags & CRASHF_DEBRIS)
         {
             S_vector dir(0.5f, 0.5f, 0.5f);
-            act_mission->GetGame()->debris.GenerateDebris(pos, 20, 0.05f, 0.9f, 6.0f, &dir);
+            act_mission->GetGame()->GetDebris().GenerateDebris(pos, 20, 0.05f, 0.9f, 6.0f, &dir);
         }
         if ((flags & CRASHF_MODEL) && model_name)
         {
@@ -561,7 +561,7 @@ void C_crash_obj::DestroyOuterMostCrashObject()
     S_vector cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
     C_crash_obj *farthest = NULL;
     float farthest_dist = -1.0f;
-    std::vector<C_actor *> &actors = act_mission->GetGame()->temporary_actors;
+    std::vector<C_actor *> &actors = act_mission->GetGame()->GetTemporaryActors();
     int i = actors.size();
     while (i--)
     {

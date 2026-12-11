@@ -2036,13 +2036,119 @@ public:
     S_vector ai_point_back;              // 0x201c (car 0x208c), AI01's
     S_vector ai_point_front_world;              // 0x2028 (car 0x2098)
     S_vector ai_point_back_world;              // 0x2034 (car 0x20a4)
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    void SetSteerPoint(const S_vector &value)
+    {
+        steer_point = value;
+    }
+    void SetSteerToPoint(bool b)
+    {
+        steer_to_point = b;
+    }
+    void SetWheelCollFlags2(int value)
+    {
+        wheel_coll_flags2 = value;
+    }
+    void SetBodyCollFlags2(int value)
+    {
+        body_coll_flags2 = value;
+    }
+    void SetHandbrakeLock(bool b)
+    {
+        handbrake_lock = b;
+    }
+    tDynamicCollObject &GetDynColl()
+    {
+        return dyn_coll;
+    }
+    const float &GetMinTurnRadius() const
+    {
+        return min_turn_radius;
+    }
+    const S_vector &GetVehiclePos() const
+    {
+        return world_pos;
+    }
+    const S_vector &GetAngularVelocity() const
+    {
+        return angular_velocity;
+    }
+    void SetSiren(bool b)
+    {
+        siren = b;
+    }
+    void SetInsideView(bool b)
+    {
+        inside_view = b;
+    }
+    const float &GetSpeedLimit() const
+    {
+        return speed_limit;
+    }
+    void SetAnalogSteer(bool b)
+    {
+        analog_steer = b;
+    }
+    void SetAnalogPower(bool b)
+    {
+        analog_power = b;
+    }
+    void SetAnalogBrake(bool b)
+    {
+        analog_brake = b;
+    }
+    void SetAnalogClutch(bool b)
+    {
+        analog_clutch = b;
+    }
+    const int &GetGear() const
+    {
+        return gear;
+    }
+    float GetSteer() const
+    {
+        return steer;
+    }
+    S_wheel **GetWheels() const
+    {
+        return wheels;
+    }
+    const S_vector &GetModelDir() const
+    {
+        return model_dir;
+    }
+    float GetVelocityAngle() const
+    {
+        return velocity_angle;
+    }
+    void SetInitFlags(int value)
+    {
+        init_flags = value;
+    }
+    const void *GetCallbackContext() const
+    {
+        return callback_context;
+    }
+    const std::vector<S_vehicle_seat> &GetSeats() const
+    {
+        return seats;
+    }
+    const S_matrix &GetModelMatrix() const
+    {
+        return model_matrix;
+    }
+    const S_vector &GetAiPointFront() const
+    {
+        return ai_point_front;
+    }
 };
 
 // The tables' vector helpers the loaders and the Set functions call out of line: each push_back's insert(P, n, x) and
 // the parts of it the inlined copies call. The size, copy, fill and construct helpers have a copy for each element
 // size, so the linker folded them with other vectors' of that size; the original kept other files' copies of most.
 // TEMPLATE: GAME 0x42d1f0
-// ?insert@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@QAEXPAUS_shadow_item@C_game@@IABU34@@Z
+// ?insert@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@QAEXPAUS_VEH_PARTICLE@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d510
 // ?insert@?$vector@US_VEH_MATERIAL@@V?$allocator@US_VEH_MATERIAL@@@std@@@std@@QAEXPAUS_VEH_MATERIAL@@IABU3@@Z
@@ -2130,7 +2236,7 @@ public:
 // ?_Ucopy@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEPAUS_shoot@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@IAEPAUS_LPROJECTOR@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@IAEPAUS_VEH_PARTICLE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
 // ?_Ufill@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@IAEXPAUai_ghost_actor@@IABU3@@Z

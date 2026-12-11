@@ -16,9 +16,10 @@ struct RMRF_S_SETREF;
 // VTABLE: GAME 0x624b50
 class C_rmorf
 {
-public:
+private:
     RMRF_S_SETREF *sets;                // 0x4 (PS2 0x0, before its vtable)
 
+public:
     C_rmorf();
     // Not virtual: the vtable doesn't have it
     ~C_rmorf();

@@ -87,6 +87,7 @@ public:
         return 0;
     }
 
+private:
     int control;                        // 0x30, the index of the binding it sets (the names are ours)
     int other;                          // 0x34, the other control that has the binding
     S_control binding;                  // 0x38
@@ -234,6 +235,7 @@ public:
         return 0;
     }
 
+private:
     int control;                        // 0x30, the index of the binding it sets (the names are ours)
     bool axes_only;                     // 0x34, OnTick takes no keys or buttons then (nothing sets it)
 };
@@ -344,6 +346,7 @@ public:
         return 0;
     }
 
+private:
     char buffer[0x80];                  // 0x40, the text (the name is ours)
 };
 
@@ -433,6 +436,7 @@ public:
         return 0;
     }
 
+private:
     GM_Component *combo;                // 0x30, the combo box (the names are ours)
     std::vector<GM_ComboBoxStruct> *items; // 0x34, its items
 };
@@ -529,6 +533,7 @@ public:
         return 0;
     }
 
+private:
     std::vector<GM_ComboBoxStruct> *items; // 0x40 (the names are ours)
     GM_ComboBoxStruct *selected;        // 0x44, NULL for none
 };
@@ -676,6 +681,7 @@ public:
         return 0;
     }
 
+private:
     std::vector<GM_ListBoxStruct> *items; // 0x40 (the names are ours)
     float scroll_max;                   // 0x44, the range's maximum (not max, windows.h's macro)
     float scroll;                       // 0x48
@@ -788,6 +794,7 @@ public:
         return 0;
     }
 
+private:
     std::vector<uchar *> *items;        // 0x40 (the names are ours)
     int target;                         // 0x44, the row the scroll goes to
     uint selected;                      // 0x48
@@ -835,6 +842,7 @@ public:
         return 0;
     }
 
+private:
     int press_x, press_y;               // 0x40, where the button was pressed (the names are ours)
     float speed_x, speed_y;             // 0x48
 };
@@ -934,6 +942,7 @@ public:
             mafiaIndicators.OutTextMultiLine(buffer, x, y, sx, sy, 0xffffffff, 0, 0);
     }
 
+private:
     uint lines;                         // 0x40 (the names are ours)
     char buffer[STATICTEXTBIG_SIZE];    // 0x44
 };

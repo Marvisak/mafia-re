@@ -73,6 +73,7 @@ public:
     virtual int OnClick(uint id);
     virtual int OnTick(uint time);
 
+private:
     uint car;                           // 0x30, the chosen car's id in the car database, -1 for none (the name is ours)
     char picture[0x40];                 // 0x34, "circuit<n>.bmp", the circuit's picture (the name is ours)
 };
@@ -93,6 +94,7 @@ public:
     virtual int OnClick(uint id);
     virtual int OnChange(GM_Component *active, GM_Component *);
 
+private:
     char picture[0x44];                 // 0x30, "circuit<n>.bmp", the picture's file name (the name is ours)
 };
 
@@ -112,6 +114,7 @@ public:
     virtual int OnCloseChild(GM_Menu *child, uint, uint);
     virtual int OnClick(uint id);
 
+private:
     uint *car;                          // 0x30, where the car's descriptor goes (the names are ours)
     uint chosen;                        // 0x34, the car models' menu's car, -1 from OnCreate
     // 0x38, the race cars the menu offers, RaceCarsGetEnabled's bits (the name is a guess), which OnCreate reads
@@ -148,6 +151,7 @@ public:
     virtual int OnClick(uint id);
     virtual int OnChange(GM_Component *active, GM_Component *);
 
+private:
     uint manufacturer;                  // 0x30, the manufacturer's number (its item's id - 0x64), whose cars the menu lists
     std::vector<uint> cars;             // 0x34, the manufacturer's cars, one item each
     uint *chosen;                       // 0x44, where the chosen car goes (the manufacturer's chosen)
@@ -170,6 +174,7 @@ public:
     virtual int OnCreate();
     virtual int OnClick(uint id);
 
+private:
     uint car;                           // 0x30, the car (its descriptor); the chosen variant goes into it
     uint *chosen;                       // 0x34, where the chosen car's descriptor goes (the car models' menu's car)
     uint unknown_38;                    // 0x38, the last dword: not set by the constructor, nothing reads it
@@ -190,6 +195,7 @@ public:
     virtual int OnCloseChild(GM_Menu *child, uint, uint);
     virtual int OnClick(uint id);
 
+private:
     uint cars[10];                      // 0x30, each slot's car (a descriptor), 0 for an empty one
     uchar unknown_58[0x28];             // 0x58, ten dwords after cars to the class's end, nothing reads them
 };
@@ -209,6 +215,7 @@ public:
     virtual int OnCreate();
     virtual int OnClick(uint id);
 
+private:
     uint car;                           // 0x30, the human's car (its id in the car database), which OnCreate reads from the racing
 };
 
@@ -230,6 +237,7 @@ public:
     virtual int OnClick(uint id);
     virtual int OnTick(uint time);
 
+private:
     int unknown_30;                     // 0x30, 0 from the constructor, nothing reads it
     int unknown_34;                     // 0x34, 200 from the constructor, nothing reads it
     uchar unknown_38[0x84];             // 0x38, PS2's text buffer, unused
@@ -252,6 +260,7 @@ public:
     virtual int OnCreate();
     virtual int OnClick(uint id);
 
+private:
     // 0x30, the racing's difficulty, which OnCreate reads and OK stores (the name is ours): 0 to 4, the texts of
     // DAMAGEDIFFICULTY_TEXT_FIRST on
     uint difficulty;
@@ -295,6 +304,7 @@ public:
     // The original's is GM_Championship::OnTick's (0x5e6fc0), folded
     virtual int OnTick(uint time);
 
+private:
     std::vector<C_champ_circuit *> *circuits; // 0x30, the championship's (the names are ours)
     uint text_id;                       // 0x34, the window's text
 };
@@ -315,6 +325,7 @@ public:
     virtual int OnCloseChild(GM_Menu *child, uint, uint);
     virtual int OnClick(uint id);
 
+private:
     // 0x30, the human's car (its id in the car database), which the garage's menu changes (the name is ours)
     uint car;
 };
@@ -356,6 +367,7 @@ public:
     virtual int OnClick(uint id);
     virtual int OnTick(uint time);
 
+private:
     int unknown_30;                     // 0x30, 0 from the constructor, nothing reads it
     int unknown_34;                     // 0x34, 200 from the constructor, nothing reads it
     uchar unknown_38[0x84];             // 0x38, PS2's text buffer, unused
@@ -384,6 +396,7 @@ public:
     virtual int OnCloseChild(GM_Menu *child, uint, uint);
     virtual int OnClick(uint id);
 
+private:
     uint *car;                          // 0x30, where the car's descriptor goes (the names are ours)
     uint chosen;                        // 0x34, the car models' menu's car, -1 from OnCreate
     uint race_cars;                     // 0x38, -1 from the constructor: OnCreate reads it without a racing
@@ -405,5 +418,6 @@ public:
     virtual int OnCreate();
     virtual int OnClick(uint id);
 
+private:
     uint car;                           // 0x30, the car's descriptor (the name is ours)
 };

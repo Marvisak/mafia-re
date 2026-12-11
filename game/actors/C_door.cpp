@@ -77,7 +77,7 @@ bool C_door::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vecto
     {
         S_vector dir = v1;
         dir.Normalize();
-        act_mission->GetGame()->glass.BreakGlass(frm, &dir, "lustr1.wav", true);
+        act_mission->GetGame()->GetGlass().BreakGlass(frm, &dir, "lustr1.wav", true);
     }
     return true;
 }

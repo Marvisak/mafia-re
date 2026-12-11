@@ -54,6 +54,7 @@ public:
     // names are ours)
     bool NodesOK(uint &node, uint &rail1_node, uint &rail2_node);
 
+private:
     // The names of the members are ours
     float max_angle;                    // 0x70, the swing's ends, 0.5 from the constructor
     float turn_speed;                   // 0x74, the swing per ms, 0.004 from the constructor

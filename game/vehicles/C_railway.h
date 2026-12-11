@@ -577,6 +577,32 @@ public:
     float center_z;                     // 0x344, the z the seats are split at (FindFreeSeat's dist; the name is ours)
     // The bounding volume, which the dying passengers stay in (the name is ours)
     I3D_bvolume bound;                  // 0x348
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    I3D_frame **const &GetWagonFrames() const
+    {
+        return wagon_frames;
+    }
+    float GetDriveSpeed() const
+    {
+        return drive_speed;
+    }
+    int NumWagons() const
+    {
+        return num_wagons;
+    }
+    void SetNumWagons(int value)
+    {
+        num_wagons = value;
+    }
+    bool IsMetro() const
+    {
+        return metro;
+    }
+    const int &GetVisibility() const
+    {
+        return visibility;
+    }
 };
 
 // The vector constructor C_railway::GameInit's and C_racing's arrays' constructor iterators take (the original kept

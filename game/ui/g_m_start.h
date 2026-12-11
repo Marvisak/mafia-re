@@ -82,6 +82,7 @@ public:
     // Opens the dialog of PROFILEDIALOG_*, the frame after OnCreate or OnCloseChild asked for it
     virtual int OnTick(uint time);
 
+private:
     // 0x30, PROFILEDIALOG_*, which OnTick opens: OnCreate's PROFILEDIALOG_CREATE without a profile, OnCloseChild's after
     // the name dialog (the name is ours)
     int dialog;
@@ -112,6 +113,7 @@ public:
     virtual int OnClose();
     virtual int OnClick(uint id);
 
+private:
     char *name;                         // 0x30, the profiles' menu's new_name (the name is ours)
 };
 

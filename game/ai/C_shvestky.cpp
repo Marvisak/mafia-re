@@ -139,7 +139,7 @@ void C_shvestky::GameDone()
     for (i = road_block_enemies.size(); i--;)
     {
         if (!road_block_enemies[i].free)
-            act_mission->game->InternTempActDel(road_block_enemies[i].actor);
+            act_mission->GetGame()->InternTempActDel(road_block_enemies[i].actor);
         if (!act_mission->FrmActBuff_StoreActor(road_block_enemies[i].actor, false))
         {
             road_block_enemies[i].actor->GameDone();
@@ -199,7 +199,7 @@ void C_shvestky::Tick(uint time)
         temp_cars.erase(temp_cars.begin());
     }
     // The player in the cooler: once the screen has faded out, the failure's menu, as C_game::Tick's
-    if (AIManager.police.PlukovnikuMasVChladkuPlajeraFrafera() && mafiaIndicators.FadeInOutGetState())
+    if (AIManager.GetPolice().PlukovnikuMasVChladkuPlajeraFrafera() && mafiaIndicators.FadeInOutGetState())
     {
         if (mafiaIndicators.FadeInOutIsDark())
         {
@@ -210,11 +210,11 @@ void C_shvestky::Tick(uint time)
                 act_mission->GetGame()->SetMissionEnd(MISSION_END_EXIT);
                 break;
             case GAMEFAILED_RESULT_4FC:
-                act_mission->GetGame()->mission_end = MISSION_END_4FC;
+                act_mission->GetGame()->SetMissionEnd(MISSION_END_4FC);
                 break;
             case MAINMENU_LOAD_GAME:
             case GAMEFAILED_RESULT_RETRY:
-                act_mission->GetGame()->mission_end = MISSION_END_RETRY;
+                act_mission->GetGame()->SetMissionEnd(MISSION_END_RETRY);
                 break;
             }
             mafiaIndicators.FadeInOut(false, 0, 0);
@@ -238,7 +238,7 @@ void C_shvestky::Tick(uint time)
         }
         return;
     }
-    if (AIManager.police.PanoveHrajeteSiNaPoldy())
+    if (AIManager.GetPolice().PanoveHrajeteSiNaPoldy())
     {
         DobreMiPokuril_MuzeJitDom(act_mission->GetGame()->GetPlayer(), false);
         return;
@@ -250,7 +250,7 @@ void C_shvestky::Tick(uint time)
         // The records' times
         for (i = records.size(); i--;)
         {
-            int item = records[i]->human->inventory.GetItemInRightHand(NULL);
+            int item = records[i]->human->GetInventory().GetItemInRightHand(NULL);
             if (item >= SHVITEM_FIRST && item <= SHVITEM_LAST)
             {
                 records[i]->flags |= SHVF_WEAPON;
@@ -286,7 +286,7 @@ void C_shvestky::Tick(uint time)
                 if (records[i]->car && records[i]->car->GetSpeed() > 11.0f)
                 {
                     records[i]->illegal_path_time += records_timer.period;
-                    if (!records[i]->car->illegal_path)
+                    if (!records[i]->car->IsIllegalPath())
                         records[i]->flags &= ~SHVF_ILLEGAL_PATH;
                     if (records[i]->illegal_path_time > 5000)
                         records[i]->illegal_path_time = 5000;
@@ -401,7 +401,7 @@ void C_shvestky::Tick(uint time)
         }
         // The road blocks (PC only): one comes up for the first record whose police car comes near enough to it, and
         // goes once none is near, its actors handed to TickDoRiciActors
-        std::vector<C_game::S_RoadBlock> &road_blocks = act_mission->GetGame()->road_blocks;
+        std::vector<C_game::S_RoadBlock> &road_blocks = act_mission->GetGame()->GetRoadBlocks();
         for (int j = road_blocks.size(); j--;)
         {
             C_human *human = NULL;
@@ -411,7 +411,7 @@ void C_shvestky::Tick(uint time)
                 if (records[i]->car && records[i]->block_way && !records[i]->nevi)
                 {
                     S_vector d = records[i]->car->GetFrame()->GetWorldPos() -
-                        act_mission->roads->nodes[road_blocks[j].node].pos;
+                        act_mission->roads->GetNodes()[road_blocks[j].node].pos;
                     float dist = d.Square();
                     if (!road_blocks[j].active && dist < 150.0f * 150.0f)
                         continue;
@@ -491,8 +491,8 @@ inline void C_shvestky::TestOverRed()
             {
                 dir.Normalize();
                 ushort ends[2];
-                ends[0] = act_mission->roads->nodes[node].conns[0];
-                ends[1] = act_mission->roads->nodes[node].conns[1];
+                ends[0] = act_mission->GetRoads()->GetNodes()[node].conns[0];
+                ends[1] = act_mission->roads->GetNodes()[node].conns[1];
                 if (ends[0] != NEARNODE_NONE && ends[1] != NEARNODE_NONE)
                 {
                     S_vector p0 = act_mission->roads->GetPos(ends[0]);
@@ -503,7 +503,7 @@ inline void C_shvestky::TestOverRed()
                         ends[0] = ends[1];
                         ends[1] = t;
                     }
-                    bool ok = !(ends[0] & NEARNODE_FLAG) && act_mission->roads->crossings[ends[0]].semaphore;
+                    bool ok = !(ends[0] & NEARNODE_FLAG) && act_mission->roads->GetCrossings()[ends[0]].semaphore;
                     if (ok)
                     {
                         for (int j = bridge_nodes.size(); j--;)
@@ -517,7 +517,7 @@ inline void C_shvestky::TestOverRed()
                     }
                     if (ok)
                     {
-                        p1 = act_mission->roads->nodes[node].pos;
+                        p1 = act_mission->GetRoads()->GetNodes()[node].pos;
                         S_vector2 d(p0.x - p1.x, p0.z - p1.z);
                         S_vector2 n(d.y, -d.x);
                         S_vector2 line_pos(p1.x, p1.z);
@@ -616,12 +616,12 @@ inline void C_shvestky::CreateShvestkyTest()
         }
         if (records[i]->new_state < SHVSTATE_FINE && (records[i]->flags & SHVF_WEAPON))
         {
-            if (records[i]->human->car && records[i]->human->car->GetType() == ACTOR_CAR)
+            if (records[i]->human->GetCar() && records[i]->human->GetCar()->GetType() == ACTOR_CAR)
             {
-                if (records[i]->human->aimed)
+                if (records[i]->human->IsAimed())
                 {
-                    int item = records[i]->human->inventory.GetItemInRightHand(NULL);
-                    if (records[i]->human->seat)
+                    int item = records[i]->human->GetInventory().GetItemInRightHand(NULL);
+                    if (records[i]->human->GetSeat())
                     {
                         if (item >= SHVITEM_CAR_FIRST && item <= SHVITEM_CAR_LAST)
                         {
@@ -657,7 +657,7 @@ inline void C_shvestky::CreateShvestkyTest()
             records[i]->reason = SHVREASON_ILLEGAL_PATH;
         }
         if (records[i]->new_state == SHVSTATE_FINE && records[i]->state < SHVSTATE_ARREST && records[i]->car &&
-            records[i]->car->police_model)
+            records[i]->car->IsPoliceModel())
             records[i]->new_state = SHVSTATE_NONE;
         if (records[i]->new_state == SHVSTATE_FINE && records[i]->offenses >= 3)
             records[i]->new_state = SHVSTATE_ARREST;
@@ -665,7 +665,7 @@ inline void C_shvestky::CreateShvestkyTest()
         {
             bool seen = true;
             if (records[i]->nevi)
-                seen = AIManager.police.PanoveMateOciNaZmrdoviNeboCumitePoBabach(records[i]->human);
+                seen = AIManager.GetPolice().PanoveMateOciNaZmrdoviNeboCumitePoBabach(records[i]->human);
             if (records[i]->nasrany.size())
             {
                 if (seen)
@@ -673,10 +673,10 @@ inline void C_shvestky::CreateShvestkyTest()
                     switch (records[i]->new_state)
                     {
                     case SHVSTATE_ARREST:
-                        AIManager.police.PanoveZmenaZatkneteHoZmrda(records[i]->human);
+                        AIManager.GetPolice().PanoveZmenaZatkneteHoZmrda(records[i]->human);
                         break;
                     case SHVSTATE_KILL:
-                        AIManager.police.PanoveZmenaZabijteHoZmrda(records[i]->human);
+                        AIManager.GetPolice().PanoveZmenaZabijteHoZmrda(records[i]->human);
                         break;
                     }
                     records[i]->state = records[i]->new_state;
@@ -686,8 +686,8 @@ inline void C_shvestky::CreateShvestkyTest()
                 records[i]->state = records[i]->new_state;
         }
         else if (records[i]->new_state && records[i]->nasrany.size() && records[i]->nevi &&
-            AIManager.police.PanoveMateOciNaZmrdoviNeboCumitePoBabach(records[i]->human))
-            AIManager.police.PanoveVytahneteBlokyAZapisteSiZmrda(records[i]->human);
+            AIManager.GetPolice().PanoveMateOciNaZmrdoviNeboCumitePoBabach(records[i]->human))
+            AIManager.GetPolice().PanoveVytahneteBlokyAZapisteSiZmrda(records[i]->human);
         bool gone = !records[i]->nasrany.size() && records[i]->wanted_time < 0;
         int time_left = records[i]->wanted_time;
         uint count = records[i]->nasrany.size();
@@ -726,13 +726,13 @@ inline void C_shvestky::CreateShvestkyTest()
                 float alpha = 1.0f;
                 if (PocetNasranychZivych(records[i]->human))
                 {
-                    if (AIManager.police.PanoveJdeteNekdoPoZmrdovi(records[i]->human))
-                        records[i]->nevi = !AIManager.police.PanoveViditeZmrdaNeboSteTupci(records[i]->human);
+                    if (AIManager.GetPolice().PanoveJdeteNekdoPoZmrdovi(records[i]->human))
+                        records[i]->nevi = !AIManager.GetPolice().PanoveViditeZmrdaNeboSteTupci(records[i]->human);
                     else
                         records[i]->nevi = false;
                 }
-                else if (records[i]->human->car)
-                    records[i]->nevi = records[i]->known_car != records[i]->human->car;
+                else if (records[i]->human->GetCar())
+                    records[i]->nevi = records[i]->known_car != records[i]->human->GetCar();
                 else
                     records[i]->nevi = !records[i]->known_on_foot;
                 int symbol = level;
@@ -740,7 +740,7 @@ inline void C_shvestky::CreateShvestkyTest()
                     symbol = level - 3;
                 if (records[i]->nevi && !arresting_player)
                     symbol = 4;
-                if (!AIManager.police.PanoveMateOciNaZmrdoviNeboCumitePoBabach(records[i]->human))
+                if (!AIManager.GetPolice().PanoveMateOciNaZmrdoviNeboCumitePoBabach(records[i]->human))
                     alpha = .4f;
                 mafiaIndicators.SetSymbol(symbol, alpha);
                 if (level == 5)
@@ -794,10 +794,10 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
         if (actors[i]->GetType() == ACTOR_BRIDGE)
         {
             ushort node = roads->GetNearNode(actors[i]->GetWorldPos());
-            S_vector d0 = roads->crossings[roads->nodes[node].cross0].pos - actors[i]->GetWorldPos();
-            S_vector d1 = roads->crossings[roads->nodes[node].cross1].pos - actors[i]->GetWorldPos();
-            bridge_nodes.push_back(d0.Square() < d1.Square() ? roads->nodes[node & NEARNODE_INDEX].cross0
-                                                             : roads->nodes[node & NEARNODE_INDEX].cross1);
+            S_vector d0 = roads->GetCrossings()[roads->GetNodes()[node].cross0].pos - actors[i]->GetWorldPos();
+            S_vector d1 = roads->GetCrossings()[roads->GetNodes()[node].cross1].pos - actors[i]->GetWorldPos();
+            bridge_nodes.push_back(d0.Square() < d1.Square() ? roads->GetNodes()[node & NEARNODE_INDEX].cross0
+                                                             : roads->GetNodes()[node & NEARNODE_INDEX].cross1);
         }
     }
     if (on)
@@ -1048,8 +1048,8 @@ void C_shvestky::AddPerson(C_human *human)
     rec->alerted = false;
     rec->nevi = false;
     rec->support_level = 0;
-    if (human->car && human->car->GetType() == ACTOR_CAR)
-        rec->car = human->car;
+    if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR)
+        rec->car = human->GetCar();
     records.push_back(rec);
 }
 
@@ -1109,12 +1109,12 @@ void C_shvestky::DriveCar(C_human *human, C_car *car)
         {
             if (car)
             {
-                car->police_watched = true;
+                car->SetPoliceWatched(true);
                 S_vector pos = car->GetWorldPos();
                 records[i]->pos = S_vector2(pos.x, pos.z);
             }
             else if (records[i]->car)
-                records[i]->car->police_watched = false;
+                records[i]->car->SetPoliceWatched(false);
             records[i]->car = car;
             return;
         }
@@ -1371,7 +1371,7 @@ void C_shvestky::CorujuPoldumMasinu(C_human *human, C_car *car)
     {
         if (car->GetOwner(i))
         {
-            AIManager.police.PanoveKokotPremistujePrdel(human, NULL, true);
+            AIManager.GetPolice().PanoveKokotPremistujePrdel(human, NULL, true);
             return;
         }
     }
@@ -1575,8 +1575,8 @@ C_entity *C_shvestky::CreateEnemy(S_vector &pos, S_vector &dir)
             item.ammo_spare = 30;
         }
         item.using_object = NULL;
-        enemy->inventory.Insert(&item, false);
-        enemy->inventory.SelectByID(GAMEITEM_THOMPSON, NULL);
+        enemy->GetInventory().Insert(&item, false);
+        enemy->GetInventory().SelectByID(GAMEITEM_THOMPSON, NULL);
         enemy->ChangeWeaponModel();
     }
     return enemy;
@@ -1591,15 +1591,15 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
 {
     C_game *game = act_mission->GetGame();
     // The node read as a ushort where it indexes, kept whole (the original's registers)
-    uint node = game->road_blocks[index].node;
+    uint node = game->GetRoadBlocks()[index].node;
     ushort cross[2];
     // The searches' distance, which nothing reads, in a block of its own: the frame reuses its slot after it
     {
         float dist;
         cross[0] = act_mission->GetRoads()->FindCrossingFromNode(node | NEARNODE_FLAG,
-            act_mission->GetRoads()->nodes[(ushort)node].conns[0], dist);
+            act_mission->GetRoads()->GetNodes()[(ushort)node].conns[0], dist);
         cross[1] = act_mission->GetRoads()->FindCrossingFromNode(node | NEARNODE_FLAG,
-            act_mission->GetRoads()->nodes[(ushort)node].conns[1], dist);
+            act_mission->GetRoads()->GetNodes()[(ushort)node].conns[1], dist);
     }
     if (cross[0] == NEARNODE_NONE || cross[1] == NEARNODE_NONE)
         return;
@@ -1608,8 +1608,8 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
     lanes[1] = act_mission->GetRoads()->NPC_FindCrossIdxToCross(cross[1], cross[0], node);
     if (lanes[0] == -1 || lanes[1] == -1)
         return;
-    S_vector from = act_mission->GetRoads()->GetPos(act_mission->GetRoads()->nodes[(ushort)node].conns[0]);
-    S_vector to = act_mission->GetRoads()->GetPos(act_mission->GetRoads()->nodes[(ushort)node].conns[1]);
+    S_vector from = act_mission->GetRoads()->GetPos(act_mission->GetRoads()->GetNodes()[(ushort)node].conns[0]);
+    S_vector to = act_mission->GetRoads()->GetPos(act_mission->GetRoads()->GetNodes()[(ushort)node].conns[1]);
     S_vector dir = to - from;
     dir.Normalize();
     S_vector side(dir.z, 0.0f, -dir.x);
@@ -1621,7 +1621,7 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
         float along = 1.5f;
         if (!s)
             along = -1.5f;
-        S_road_lanes &road = act_mission->GetRoads()->crossings[cross[s]].lanes[lanes[s]];
+        S_road_lanes &road = act_mission->GetRoads()->GetCrossings()[cross[s]].lanes[lanes[s]];
         for (int l = 0; l < 4; l++)
         {
             if (road.lane[l].type > LANE_NONE && road.lane[l].type <= LANE_TRAFFIC)
@@ -1634,7 +1634,7 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                 case 0:
                 case 1:
                 {
-                    S_vector pos = act_mission->GetRoads()->nodes[game->road_blocks[index].node].pos;
+                    S_vector pos = act_mission->GetRoads()->GetNodes()[game->GetRoadBlocks()[index].node].pos;
                     pos += side * (road.lane[l].width * 0.5f + offset);
                     pos += dir * along;
                     S_vector d = side * (float)(rnd(2) ? 1 : -1);
@@ -1642,7 +1642,7 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                     C_car *car = CreateCar(pos, d, false);
                     if (car)
                     {
-                        game->road_blocks[index].actors.push_back((uint)car);
+                        game->GetRoadBlocks()[index].actors.push_back((uint)car);
                         cars++;
                         along *= -1.0f;
                     }
@@ -1650,7 +1650,7 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                 }
                 case 2:
                 {
-                    S_vector pos = act_mission->GetRoads()->nodes[game->road_blocks[index].node].pos;
+                    S_vector pos = act_mission->GetRoads()->GetNodes()[game->GetRoadBlocks()[index].node].pos;
                     pos += side * (road.lane[l].width * 0.5f + offset);
                     pos += dir * along * 0.5f;
                     S_vector d = side * (float)(rnd(2) ? 1 : -1);
@@ -1658,18 +1658,18 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                     C_actor *iris = CreateIris(pos, d);
                     if (iris)
                     {
-                        game->road_blocks[index].actors.push_back((uint)iris);
+                        game->GetRoadBlocks()[index].actors.push_back((uint)iris);
                         along *= -1.0f;
                     }
                     break;
                 }
                 }
-                S_vector pos = act_mission->GetRoads()->nodes[game->road_blocks[index].node].pos;
+                S_vector pos = act_mission->GetRoads()->GetNodes()[game->GetRoadBlocks()[index].node].pos;
                 pos += side * (road.lane[l].width * 0.5f + offset);
                 C_entity *enemy = CreateEnemy(pos, dir);
                 if (enemy)
                 {
-                    game->road_blocks[index].actors.push_back((uint)enemy);
+                    game->GetRoadBlocks()[index].actors.push_back((uint)enemy);
                     enemies.push_back(enemy);
                     AddNasrany(human, enemy);
                 }
@@ -1759,7 +1759,7 @@ bool C_shvestky::FreeTempCar(C_car *car)
                 road_block_cars[i].car->DeactivateCar(0);
                 road_block_cars[i].car->GetFrame()->SetOn(false);
                 road_block_cars[i].car->SetNotSaved(true);
-                AIManager.police.ZinvalidujAktora(road_block_cars[i].car);
+                AIManager.GetPolice().ZinvalidujAktora(road_block_cars[i].car);
             }
             return true;
         }
@@ -1854,19 +1854,20 @@ bool C_shvestky::FreeTempEnemy(C_entity *enemy)
         {
             if (!road_block_enemies[i].free)
             {
-                I3D_frame *frm = road_block_enemies[i].actor->frame;
+                I3D_frame *frm = road_block_enemies[i].actor->GetFrame();
                 S_vector d = act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frm->GetWorldPos();
-                if (d.Square() < 150.0f * 150.0f && !act_mission->GetGame()->game_done && C_traffic_generator::all_visible)
+                if (d.Square() < 150.0f * 150.0f && !act_mission->GetGame()->IsGameDone() &&
+                    C_traffic_generator::all_visible)
                 {
                     I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                     if (model)
                     {
-                        model->Duplicate(road_block_enemies[i].actor->frame);
+                        model->Duplicate(road_block_enemies[i].actor->GetFrame());
                         model->m_UserData = 0;
                         C_traffic_generator::AddFreePerson(model, NULL, false);
                         C_traffic_element *elem = C_traffic_generator::GetElemFromFrame(model);
                         if (elem)
-                            elem->model_type[2] = TRAFFIC_KIND_POLICE_B;
+                            elem->SetModelTypeChar(2, TRAFFIC_KIND_POLICE_B);
                     }
                 }
                 road_block_enemies[i].free = true;
@@ -1917,7 +1918,7 @@ void C_shvestky::DelDoRiciActor(C_actor *act)
     {
         if (do_rici_actors[i] == act)
         {
-            if (act->GetType() == ACTOR_CAR && ((C_car *)act)->police_car)
+            if (act->GetType() == ACTOR_CAR && ((C_car *)act)->IsPoliceCar())
                 C_traffic_car::ChlupatejVystrik();
             GlobalDelNasrany(do_rici_actors[i]);
             do_rici_actors[i] = do_rici_actors.back();
@@ -1954,8 +1955,9 @@ void C_shvestky::TickDoRiciActors(bool all)
                 {
                 case ACTOR_ENTITY:
                     remove = dist > 150.0f * 150.0f;
-                    if (!do_rici_actors[i]->GetDead() && ((C_entity *)do_rici_actors[i])->human_type == HUMAN_TYPE_POLICE)
-                        remove = (((C_entity *)do_rici_actors[i])->ai_state_flags & AISTATEF_DISMISSED) != 0;
+                    if (!do_rici_actors[i]->GetDead() &&
+                        ((C_entity *)do_rici_actors[i])->GetHumanType() == HUMAN_TYPE_POLICE)
+                        remove = (((C_entity *)do_rici_actors[i])->GetAiStateFlags() & AISTATEF_DISMISSED) != 0;
                     if (remove)
                     {
                         C_car *car = ((C_entity *)do_rici_actors[i])->GetCar();
@@ -1964,7 +1966,7 @@ void C_shvestky::TickDoRiciActors(bool all)
                             remove = dist > 150.0f * 150.0f;
                             if (remove)
                             {
-                                car->SetOwner(NULL, ((C_entity *)do_rici_actors[i])->seat, 0.0f);
+                                car->SetOwner(NULL, ((C_entity *)do_rici_actors[i])->GetSeat(), 0.0f);
                                 again = true;
                             }
                             else
@@ -1991,7 +1993,7 @@ void C_shvestky::TickDoRiciActors(bool all)
                                 p < C_actor::GetGlobalActors().end(); p++)
                             {
                                 if (p && ((*p)->GetType() == ACTOR_PLAYER || (*p)->GetType() == ACTOR_ENTITY) &&
-                                    (((C_human *)*p)->GetCar() == car || ((C_human *)*p)->using_car == car))
+                                    (((C_human *)*p)->GetCar() == car || ((C_human *)*p)->GetUsingCar() == car))
                                 {
                                     remove = false;
                                     break;
@@ -2013,7 +2015,7 @@ void C_shvestky::TickDoRiciActors(bool all)
                 {
                     mafiaIndicators.RadarRemoveCar((C_car *)do_rici_actors[i]);
                     act_mission->GetGame()->GetSledovacka()->RemoveCar((C_car *)do_rici_actors[i]);
-                    if (((C_car *)do_rici_actors[i])->police_car)
+                    if (((C_car *)do_rici_actors[i])->IsPoliceCar())
                         C_traffic_car::ChlupatejVystrik();
                 }
                 act_mission->GetGame()->InvalidateActor(do_rici_actors[i], false);
@@ -2040,7 +2042,7 @@ void C_shvestky::ZlikvidujVsechnyNasraneVyhozeneCuraky()
 {
     for (uint i = 0; i < do_rici_actors.size();)
     {
-        if (do_rici_actors[i]->GetType() == ACTOR_ENTITY && ((C_human *)do_rici_actors[i])->temp_driver)
+        if (do_rici_actors[i]->GetType() == ACTOR_ENTITY && ((C_human *)do_rici_actors[i])->IsTempDriver())
         {
             GlobalDelNasrany(do_rici_actors[i]);
             act_mission->GetGame()->InvalidateActor(do_rici_actors[i], false);
@@ -2069,7 +2071,7 @@ bool C_shvestky::DalsiChalpiDoPartie(C_human *human, uint mode, float range)
     if (GetFreeEnemy() < 2)
         return false;
     C_roads *roads = act_mission->GetRoads();
-    if (!roads->nodes.size())
+    if (!roads->GetNodes().size())
         return false;
     int idx = -1;
     for (int i = records.size(); i--;)
@@ -2091,7 +2093,7 @@ bool C_shvestky::DalsiChalpiDoPartie(C_human *human, uint mode, float range)
         S_vector offset(0.0f, 0.0f, range);
         RotateDirNoNorm(offset, rnd() * (2.0f * PI));
         pos += offset;
-        pos = act_mission->GetRoads()->nodes[act_mission->GetRoads()->GetNearNode(pos)].pos;
+        pos = act_mission->GetRoads()->GetNodes()[act_mission->GetRoads()->GetNearNode(pos)].pos;
         if ((pos - human->GetWorldPos()).Square() > near_sq)
             break;
     }
@@ -2123,27 +2125,28 @@ bool C_shvestky::DalsiChalpiDoPartie(C_human *human, uint mode, float range)
         item.ammo_loaded = 8;
         item.ammo_spare = 30;
         item.using_object = NULL;
-        ((C_entity *)policemen[j])->inventory.Insert(&item, false);
+        ((C_entity *)policemen[j])->GetInventory().Insert(&item, false);
         item.id = GAMEITEM_SW_MP;
         item.ammo_loaded = 6;
         item.ammo_spare = 30;
         item.using_object = NULL;
-        ((C_entity *)policemen[j])->inventory.Insert(&item, false);
-        ((C_entity *)policemen[j])->inventory.SelectByID(GAMEITEM_SHOTGUN, NULL);
+        ((C_entity *)policemen[j])->GetInventory().Insert(&item, false);
+        ((C_entity *)policemen[j])->GetInventory().SelectByID(GAMEITEM_SHOTGUN, NULL);
         ((C_entity *)policemen[j])->ChangeWeaponModel();
         ((C_entity *)policemen[j])->Intern_UseCar(car, j);
         AddDoRiciActor(policemen[j]);
         records[idx]->AddNasrany(policemen[j]);
     }
     AddDoRiciActor(car);
-    car->police_car = true;
+    car->SetPoliceCar(true);
     car->lights |= VLIGHT_LIGHT;
     if (car->wake_up)
-        car->wake_up(car->callback_context);
+        car->wake_up(car->GetCallbackContext());
     car->lights &= ~VLIGHT_INDICATOR_AUTO;
     mafiaIndicators.RadarAddCar(car, 0xffff0000);
     range += 20.0f;
-    AIManager.police.MamProVasAkciHosi(human, mode, policemen, (records[idx]->flags & SHVF_FORCE_ARREST) != 0, &range);
+    AIManager.GetPolice().MamProVasAkciHosi(human, mode, policemen, (records[idx]->flags & SHVF_FORCE_ARREST) != 0,
+        &range);
     return true;
 }
 
@@ -2281,7 +2284,7 @@ void C_shvestky::VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, f
                 break;
             }
             if (records[i]->alerted)
-                AIManager.police.PanoveJdeteNekdoPoZmrdovi(records[i]->human);
+                AIManager.GetPolice().PanoveJdeteNekdoPoZmrdovi(records[i]->human);
             bool in_front = records[i]->state < SHVSTATE_KILL;
             if (in_front && (records[i]->flags & SHVF_RAM_POLICE_CAR))
                 in_front = false;
@@ -2339,15 +2342,15 @@ void C_shvestky::VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, f
                         item.ammo_loaded = 6;
                         item.ammo_spare = 30;
                         item.using_object = NULL;
-                        ((C_human *)drivers[j])->inventory.Insert(&item, false);
-                        ((C_human *)drivers[j])->inventory.SelectByID(GAMEITEM_COLT_1911, NULL);
+                        ((C_human *)drivers[j])->GetInventory().Insert(&item, false);
+                        ((C_human *)drivers[j])->GetInventory().SelectByID(GAMEITEM_COLT_1911, NULL);
                         ((C_human *)drivers[j])->ChangeWeaponModel();
                         ((C_human *)drivers[j])->Intern_UseCar(car, j);
                         AddDoRiciActor(drivers[j]);
                         records[i]->AddNasrany(drivers[j]);
                     }
                     AddDoRiciActor(car);
-                    car->police_car = true;
+                    car->SetPoliceCar(true);
                     car->SetLight(true);
                     car->SetIndicatorAuto(false);
                     mafiaIndicators.RadarAddCar(car, 0xffff0000);
@@ -2355,7 +2358,7 @@ void C_shvestky::VasekSelChlastatNaOslavu(C_human *human, const S_vector &pos, f
                     {
                         told = true;
                         float radius = 300.0f;  // the barricade's radius in MamProVasAkciHosi's data; unused by these modes
-                        AIManager.police.MamProVasAkciHosi(records[i]->human, mode, drivers, !joined, &radius);
+                        AIManager.GetPolice().MamProVasAkciHosi(records[i]->human, mode, drivers, !joined, &radius);
                         drivers.clear();
                     }
                 }

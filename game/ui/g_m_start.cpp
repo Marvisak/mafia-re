@@ -32,7 +32,7 @@ int GM_ProfileSelect::OnCreate()
             id++;
             GM_Component *component = FindComponentByID(id);
             if (component)
-                height += component->sy;
+                height += component->GetSy();
             SetText(id, it->name);
         }
         GM_Component *window = FindComponentByID(PROFILESELECT_WINDOW);
@@ -196,7 +196,7 @@ int GM_ProfileDelete::OnCreate()
             id++;
             GM_Component *component = FindComponentByID(id);
             if (component)
-                height += component->sy;
+                height += component->GetSy();
             SetText(id, it->name);
         }
         GM_Component *window = FindComponentByID(PROFILEDELETE_WINDOW);

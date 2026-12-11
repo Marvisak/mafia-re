@@ -104,10 +104,12 @@ public:
         float radius_sq;                 // 0x2c
     };
 
+private:
     std::vector<S_using_object *> objects;  // 0x0 (PS2's first, destroyed last)
     // 0x10, the special actions the player can't use, AddInvalidItem's (PS2's vector<unsigned int>; the name is ours)
     std::vector<uint> invalid_items;
 
+public:
     // PS2 names
     // An object for the player to use, once
     void AddObject(S_using_object *obj);
@@ -138,7 +140,7 @@ public:
 // game's constructor's unwinding calls it, an empty function (the folded 0x404990).
 class C_compass
 {
-public:
+private:
     I3D_frame *frame;                   // 0x0, where it points, NULL when off (the name is ours)
     // Activate sets them from the screen's size, nothing reads them: most likely the compass's size and place on the
     // screen (the names are a guess)
@@ -147,6 +149,7 @@ public:
     int pos_x;                          // 0xc, width / 25
     int pos_y;                          // 0x10, height / 40
 
+public:
     C_compass() : frame(NULL) {}
     ~C_compass() {}
 
@@ -160,7 +163,7 @@ public:
 // GameLoopSingle and the racing menu tick them (the members' names are ours).
 class C_silver_screen
 {
-public:
+private:
     bool active;                        // 0x0, ticked while set
     bool moving;                        // 0x1
     float speed;                        // 0x4, 1.0
@@ -169,10 +172,17 @@ public:
     float ratio;                        // 0x10, 1 / 1.85, the cinema's (most likely the picture's between the bars)
     uchar unknown_14[0x10];             // 0x14, up to PS2's 0x24 bytes; PS2 doesn't touch it either (a global of Main.cpp)
 
+public:
     C_silver_screen() : active(false), speed(1.0f), amount(0.0f), ratio(1.0f / 1.85f) {}
     ~C_silver_screen() {}
 
     void Tick(uint time);
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    bool IsActive() const
+    {
+        return active;
+    }
 };
 
 extern C_silver_screen silver_screen;
@@ -198,10 +208,12 @@ public:
         C_actor *act;                   // 0x1c, who made it
     };
 
+private:
     S_sound sounds[NUM_ARENA_SOUNDS];   // 0x0
     uint last;                          // 0x200, the sound written last; the next wraps round
     uint next_clear;                    // 0x204, the game's time after which SoundEmit forgets the old sounds
 
+public:
     // Forgets every sound (PS2 name)
     void Init();
     // A sound of the actor's the humans hear at pos (PS2 name; the parameters' names are ours): human_notify_callback's
@@ -234,6 +246,7 @@ public:
     // deletes it
     bool Tick(uint time);
 
+private:
     S_vector pos;                       // 0x0
     // 0xc (PS2 0x10), the frame it burns on: C_game::InvalidateActor deletes the fires of an actor's frame
     I3D_frame *frame;
@@ -244,6 +257,13 @@ public:
     I3D_sound *sound;                   // 0x24 (PS2 0x28)
     bool hurts;                         // 0x28 (PS2 0x2c)
     int particle;                       // 0x2c, the effects' particle, -1 without one
+
+public:
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    I3D_frame *GetFrame() const
+    {
+        return frame;
+    }
 };
 
 // A group of the sound table's sounds (PS2 S_sound_group), 0x24 bytes: the editor's, which the game skips in the file
@@ -300,10 +320,12 @@ public:
         S_sound_param params[SOUND_TABLE_PARAMS];   // 0x40
     };
 
+private:
     int next_group_id;                  // 0x4
     uint next_sound_id;                 // 0x8
     std::vector<S_sound_table> tables;  // 0xc
 
+public:
     C_sound_table();
     // Not virtual: the vtable doesn't have it
     ~C_sound_table();

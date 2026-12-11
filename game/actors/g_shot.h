@@ -53,6 +53,7 @@ public:
     // Takes the joints of the human's model and the bones (PS2 name), which GameInit and _intern_ChangeModel call
     void Init(I3D_frame *frm);
 
+private:
     I3D_frame *joints[SHOT_JOINT_COUNT];    // 0x0, jointName's frames of the model (the name is ours)
     S_shot_bone bones[SHOT_BONE_COUNT];     // 0x40, vzoroveKosti's (the name is ours)
 };

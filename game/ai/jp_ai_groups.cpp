@@ -36,7 +36,7 @@ void ai_group::Add(C_entity *e, uint role)
     m.role = role;
     members.push_back(m);
     events.clear();
-    e->group_id = id;
+    e->SetGroupId(id);
 }
 
 // The entity leaves the group (PS2 name)
@@ -158,7 +158,7 @@ C_car *ai_group::GetCarClosestAndUsable(S_vector *pos, S_vector *place, uint *ha
     for (uint i = 0; i < cars.size(); i++)
     {
         C_car *car = cars[i];
-        if ((uint)car->death_fade_time < CAR_DEATH_FADE_PARTY && !(car->GetSpeed() > 1.0f))
+        if ((uint)car->GetDeathFadeTime() < CAR_DEATH_FADE_PARTY && !(car->GetSpeed() > 1.0f))
         {
             S_vector d = car->GetWorldPos() - *pos;
             dist = d.y * d.y + d.z * d.z + d.x * d.x;
@@ -177,7 +177,8 @@ C_car *ai_group::GetCarClosestAndUsable(S_vector *pos, S_vector *place, uint *ha
     for (j = active.size() - 1; j >= 0; j--)
     {
         C_car *car = (C_car *)active[j];
-        if (car->GetType() == ACTOR_CAR && !(car->GetSpeed() > 0.5f) && (uint)car->death_fade_time < CAR_DEATH_FADE_PARTY)
+        if (car->GetType() == ACTOR_CAR && !(car->GetSpeed() > 0.5f) &&
+            (uint)car->GetDeathFadeTime() < CAR_DEATH_FADE_PARTY)
         {
             S_vector d = car->GetWorldPos() - *pos;
             dist = d.y * d.y + d.z * d.z + d.x * d.x;
@@ -188,11 +189,11 @@ C_car *ai_group::GetCarClosestAndUsable(S_vector *pos, S_vector *place, uint *ha
             }
         }
     }
-    std::vector<C_actor *> &inactive = act_mission->GetGame()->inactive_actors;
+    std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
     for (j = inactive.size() - 1; j >= 0; j--)
     {
         C_car *car = (C_car *)inactive[j];
-        if (car->GetType() == ACTOR_CAR && (uint)car->death_fade_time < CAR_DEATH_FADE_PARTY)
+        if (car->GetType() == ACTOR_CAR && (uint)car->GetDeathFadeTime() < CAR_DEATH_FADE_PARTY)
         {
             S_vector d = car->GetWorldPos() - *pos;
             dist = d.y * d.y + d.z * d.z + d.x * d.x;
@@ -207,7 +208,7 @@ C_car *ai_group::GetCarClosestAndUsable(S_vector *pos, S_vector *place, uint *ha
     for (int k = parking.size() - 1; k >= 0; k--)
     {
         C_car *car = parking[k]->car;
-        if ((uint)car->death_fade_time < CAR_DEATH_FADE_PARTY)
+        if ((uint)car->GetDeathFadeTime() < CAR_DEATH_FADE_PARTY)
         {
             S_vector d = car->GetWorldPos() - *pos;
             dist = d.y * d.y + d.z * d.z + d.x * d.x;
@@ -220,7 +221,7 @@ C_car *ai_group::GetCarClosestAndUsable(S_vector *pos, S_vector *place, uint *ha
     }
     if (best)
     {
-        if (best->traffic_car)
+        if (best->IsTrafficCar())
         {
             best = C_traffic_car::SebraliMiKaaaruSvine(best);
             if (best)
@@ -846,7 +847,7 @@ void ai_follow_manager::Update()
             {
                 if (g.followers[j]->GetType() == ACTOR_ENTITY)
                 {
-                    ai_action_manager &am = ((C_entity *)g.followers[j])->action_manager;
+                    ai_action_manager &am = ((C_entity *)g.followers[j])->GetActionManager();
                     if (!am.hasAction(AIACTION_FOLLOW, NULL, false) || am.hasAction(AIACTION_FIRE, NULL, false))
                     {
                         g.followers.erase(g.followers.begin() + j);
@@ -894,7 +895,7 @@ bool ai_follow_manager::CanFolloshipFollow(C_actor *act)
             {
                 // the seats but the driver's that nobody sits in
                 uint free_seats = 0;
-                for (uint j = 1; j < car->seats.size(); j++)
+                for (uint j = 1; j < car->GetSeats().size(); j++)
                     if (!car->GetOwner(j))
                         free_seats++;
                 if (free_seats < groups[i].followers.size())
@@ -941,7 +942,7 @@ int ai_follow_manager::GetCarSeat(C_actor *follower, C_actor *leader)
                     if (f == follower)
                     {
                         uint n = 0;
-                        for (uint seat = 1; seat < car->seats.size(); seat++)
+                        for (uint seat = 1; seat < car->GetSeats().size(); seat++)
                         {
                             if (!car->GetOwner(seat))
                             {
@@ -952,7 +953,7 @@ int ai_follow_manager::GetCarSeat(C_actor *follower, C_actor *leader)
                         }
                         return -1;
                     }
-                    if (((C_human *)f)->GetCar() != car && ((C_human *)f)->using_car != car)
+                    if (((C_human *)f)->GetCar() != car && ((C_human *)f)->GetUsingCar() != car)
                         before++;
                 }
                 return -1;
@@ -1249,7 +1250,7 @@ void ai_fight_manager::JoinParty(C_entity *e, C_actor *act)
         }
     }
     m.entity = e;
-    m.same_group = e->group_id ? 1 : 0;
+    m.same_group = e->GetGroupId() ? 1 : 0;
     m.unknown_10 = 0;
     memset(&np, 0, sizeof(np));
     np.members.push_back(m);
@@ -1331,8 +1332,8 @@ void ai_fight_followship::SetCommander()
     for (i = 0; i < members.size(); i++)
     {
         ai_fight_member &m = members[i];
-        uint group = m.entity->group_id;
-        if (AIManager.groups.hasCarGroup(group))
+        uint group = m.entity->GetGroupId();
+        if (AIManager.GetGroups().hasCarGroup(group))
         {
             commander = m.entity;
             goto same_groups;
@@ -1348,8 +1349,8 @@ same_groups:
     for (i = 0; i < members.size(); i++)
     {
         ai_fight_member &m = members[i];
-        uint group = commander->group_id;
-        if (group && group == m.entity->group_id)
+        uint group = commander->GetGroupId();
+        if (group && group == m.entity->GetGroupId())
             m.same_group = 1;
         else
             m.same_group = 0;
@@ -1361,7 +1362,7 @@ same_groups:
 // FUNCTION: GAME 0x5340d0
 uint ai_fight_followship::CountFreeSeats(C_car *car)
 {
-    uint count = car->seats.size();
+    uint count = car->GetSeats().size();
     if (!count)
         return 0;
     C_human *owner = car->GetOwner(0);
@@ -1418,7 +1419,7 @@ ai_fight_followship *ai_fight_followship::TakeCar(C_car *car)
     {
         C_entity *e = members[i].entity;
         if ((!e->GetCar() || e->GetCar() == car) && e->GetFaction() != ENTITY_FACTION_POLICE &&
-            commander->group_id == e->group_id)
+            commander->GetGroupId() == e->GetGroupId())
         {
             if (commander != e)
             {
@@ -1440,7 +1441,7 @@ ai_fight_followship *ai_fight_followship::TakeCar(C_car *car)
     }
     if (!count)
         return NULL;
-    ai_fight_followship *party = AIManager.fight.NewCarParty(car, target);
+    ai_fight_followship *party = AIManager.GetFight().NewCarParty(car, target);
     if (!party)
         return NULL;
     for (uint j = 0; j < count; j++)
@@ -1473,7 +1474,7 @@ ai_fight_followship *ai_fight_manager::NewCarParty(C_car *car, C_actor *target)
     party->car_place.y = 0.0f;
     party->car_place.z = 0.0f;
     party->stand_time = 0;
-    car->death_fade_time = CAR_DEATH_FADE_PARTY;
+    car->SetDeathFadeTime(CAR_DEATH_FADE_PARTY);
     return party;
 }
 
@@ -1491,7 +1492,7 @@ void ai_fight_followship::AddCarMember(C_entity *e)
         uint count = members.size();
         if (ecar == car)
         {
-            if (count < car->seats.size())
+            if (count < car->GetSeats().size())
                 how = car->GetOwner(count) == (C_human *)e ? 2 : 1;
             else
                 how = 1;
@@ -1607,14 +1608,14 @@ void ai_fight_manager::DisbandCarParty(ai_fight_followship *party, bool adjust_t
     C_human *target = party->target;
     uint count = party->members.size();
     C_entity **entities = new C_entity *[count];
-    if ((uint)party->car->death_fade_time >= CAR_DEATH_FADE_PARTY)
+    if ((uint)party->car->GetDeathFadeTime() >= CAR_DEATH_FADE_PARTY)
         party->car->death_fade_time -= CAR_DEATH_FADE_PARTY;
     uint i;
     for (i = 0; i < count; i++)
     {
         entities[i] = party->members[i].entity;
         party->members[i].entity->UnlockSubstate(ENTITY_STATE_FIGHT);
-        party->members[i].entity->action_manager.Clear(false);
+        party->members[i].entity->GetActionManager().Clear(false);
     }
     for (i = 0; i < parties.size(); i++)
     {
@@ -1732,7 +1733,7 @@ void ai_fight_manager::Tick()
                             (float)FIGHTSTATE_FIGHT, 0, false);
                         bool recent_shot = false;
                         bool recent_seen = false;
-                        ai_character_log *log = m.entity->logs.GetLog(party.target);
+                        ai_character_log *log = m.entity->GetLogs()->GetLog(party.target);
                         if (log && time - log->shot_time < 2000)
                             recent_shot = true;
                         if (log && time - log->seen_time < 3000)
@@ -1918,7 +1919,7 @@ void ai_fight_manager::Tick()
                             pos = target_car->GetFrame()->GetWorldPos() - party.pos;
                             if (pos.Square() > 20.0f * 20.0f && target_car->GetSpeed() > 3.0f)
                             {
-                                ai_group *g = AIManager.groups.GetGroup(party.commander->group_id);
+                                ai_group *g = AIManager.GetGroups().GetGroup(party.commander->GetGroupId());
                                 uint has_place = 0;
                                 if (g)
                                 {
@@ -2007,12 +2008,12 @@ void ai_fight_manager::Tick()
                                 {
                                     for (uint j = 0; j < party.members.size(); j++)
                                         party.members[j].state = FIGHTSTATE_GET_OUT;
-                                    party.car->death_fade_time = 0;
+                                    party.car->SetDeathFadeTime(0);
                                 }
                             }
                             else if (party.stand_time >= FIGHT_HUNT_ENDED)
                             {
-                                party.car->death_fade_time = CAR_DEATH_FADE_START;
+                                party.car->SetDeathFadeTime(CAR_DEATH_FADE_START);
                                 act_mission->GetGame()->GetSledovacka()->RemoveCar(party.car);
                                 for (uint j = 0; j < party.members.size(); j++)
                                     party.members[j].state = FIGHTSTATE_GET_OUT;
@@ -2028,7 +2029,7 @@ void ai_fight_manager::Tick()
                                     else
                                         party.members[j].state = FIGHTSTATE_FIRE;
                                 }
-                                ai_group *g = AIManager.groups.GetGroup(party.commander->group_id);
+                                ai_group *g = AIManager.GetGroups().GetGroup(party.commander->GetGroupId());
                                 float factor = 1.0f;
                                 if (g)
                                     factor = g->GetCarFactor(party.car);
@@ -2043,7 +2044,7 @@ void ai_fight_manager::Tick()
                                     return;
                                 case C_sledovacka::STATUS_FAILED:
                                     party.stand_time = FIGHT_HUNT_ENDED;
-                                    party.car->death_fade_time = CAR_DEATH_FADE_START;
+                                    party.car->SetDeathFadeTime(CAR_DEATH_FADE_START);
                                     act_mission->GetGame()->GetSledovacka()->RemoveCar(party.car);
                                     for (j = 0; j < party.members.size(); j++)
                                         party.members[j].state = FIGHTSTATE_GET_OUT;
@@ -2054,7 +2055,7 @@ void ai_fight_manager::Tick()
                                         party.members[j].state = FIGHTSTATE_GET_OUT;
                                     return;
                                 case C_sledovacka::STATUS_NO_ENERGY:
-                                    party.car->death_fade_time = CAR_DEATH_FADE_START;
+                                    party.car->SetDeathFadeTime(CAR_DEATH_FADE_START);
                                     act_mission->GetGame()->GetSledovacka()->RemoveCar(party.car);
                                     for (j = 0; j < party.members.size(); j++)
                                         party.members[j].state = FIGHTSTATE_GET_OUT;

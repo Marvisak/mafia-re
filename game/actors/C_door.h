@@ -39,6 +39,9 @@ struct S_door_savegame
 // VTABLE: GAME 0x623b20
 class C_door : public C_actor
 {
+    friend class C_entity;
+    friend class C_program;
+    friend class ai_path;
 public:
     // The door's state (PS2's type; the names are ours, from the script's DOOR_OPEN, which opens a closed door and
     // closes an open one)
@@ -90,6 +93,7 @@ public:
         door_flags = 0;
     }
 
+private:
     E_state state;                      // 0x70 (PS2 0xf0, the name is ours)
     float angle;                        // 0x74, how far the door is open, 0 to max_angle (the name is ours)
     tDynamicCollObject coll;            // 0x78, the door's collision, a box (the name is ours)
@@ -121,6 +125,7 @@ public:
     S_vector leaf_end;
     C_using_object::S_using_object using_object;    // 0x180
 
+public:
     // The frame turned to the door's angle about its axis, and the collision moved with it (the name is ours: AI,
     // SetOpenAngle, SaveGameLoad and GameInit share the code, and the inline calls after it in each caller leave
     // its calls out of line in part, as the original's). Open: the original copies the frame's matrix into a
@@ -160,6 +165,12 @@ public:
     E_state GetState() const
     {
         return state;
+    }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    bool IsLocked() const
+    {
+        return locked;
     }
 };
 

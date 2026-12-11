@@ -68,7 +68,7 @@ void C_ParticleEmitter::CreateParticle(C_ParticleType *type, int time)
     }
     else
         p = new C_Particle;
-    S_vector d = type->flags & PTYPEF_DIR ? dir : S_vector(0.0f, 0.0f, 0.0f);
+    S_vector d = type->GetFlags() & PTYPEF_DIR ? dir : S_vector(0.0f, 0.0f, 0.0f);
     S_vector at;
     if (parent && local_pos)
         at = pos * parent->GetMatrix() + offset.RotateByMatrix(parent->GetMatrix());
@@ -103,40 +103,40 @@ bool C_ParticleEmitter::Tick(int time)
         C_ParticleType *t = types[i];
         if (emitting)
         {
-            if (t->wait > 0)
+            if (t->GetWait() > 0)
                 t->wait -= time;
-            if (!t->run_time && t->burst)
+            if (!t->GetRunTime() && t->GetBurst())
             {
-                num_new = t->burst;
+                num_new = t->GetBurst();
                 for (int j = 0; j < num_new; j++)
                     CreateParticle(t, 0);
             }
-            else if (t->rate > 0.0f && t->wait <= 0)
+            else if (t->GetRate() > 0.0f && t->GetWait() <= 0)
             {
                 t->emit_time += time;
-                float elapsed = (float)t->emit_time;
-                num_new = (int)(elapsed / t->interval);
+                float elapsed = (float)t->GetEmitTime();
+                num_new = (int)(elapsed / t->GetInterval());
                 if (num_new)
                 {
-                    t->emit_time = (int)(elapsed - num_new * t->interval);
+                    t->SetEmitTime((int)(elapsed - num_new * t->GetInterval()));
                     for (int j = 0; j < num_new; j++)
-                        CreateParticle(t, (int)(j * t->interval));
+                        CreateParticle(t, (int)(j * t->GetInterval()));
                 }
             }
         }
         else
             num_new = 0;
-        for (int j = 0; j < (int)t->particles.size() - num_new; j++)
+        for (int j = 0; j < (int)t->GetParticles().size() - num_new; j++)
         {
-            C_Particle *p = t->particles[j];
+            C_Particle *p = t->GetParticles()[j];
             p->Tick(time);
-            if (p->time_left > 0)
+            if (p->GetTimeLeft() > 0)
                 continue;
-            if (t->subparts.size() - 1 < p->subpart + 1)
+            if (t->GetSubparts().size() - 1 < p->GetSubpart() + 1)
             {
                 p->Reset();
                 particle_pool.push_back(p);
-                t->particles.erase(t->particles.begin() + j);
+                t->GetParticles().erase(t->GetParticles().begin() + j);
                 j--;
             }
             else
@@ -145,21 +145,21 @@ bool C_ParticleEmitter::Tick(int time)
         if (t->wait <= 0)
         {
             t->run_time += time;
-            if (t->run_time > t->fall_delay && t->rate > 0.0f)
+            if (t->GetRunTime() > t->GetFallDelay() && t->GetRate() > 0.0f)
             {
-                t->rate -= time * t->rate_fall * .001f;
-                if (t->rate > 0.0f)
-                    t->interval = (1.0f / t->rate) * 1000.0f;
+                t->rate -= time * t->GetRateFall() * .001f;
+                if (t->GetRate() > 0.0f)
+                    t->SetInterval((1.0f / t->GetRate()) * 1000.0f);
             }
             // Negated as the original's test (jp to the store): > gives another
-            if (!(t->rate <= 0.0f))
+            if (!(t->GetRate() <= 0.0f))
             {
                 alive = TRUE;
                 continue;
             }
-            if (t->forever || t->repeats > 1)
+            if (t->IsForever() || t->GetRepeats() > 1)
             {
-                if (t->repeats > 1)
+                if (t->GetRepeats() > 1)
                     t->repeats--;
                 t->rate = t->start_rate;
                 t->run_time = 0;

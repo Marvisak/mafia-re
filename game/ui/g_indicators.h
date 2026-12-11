@@ -550,6 +550,24 @@ public:
     {
         progress = value;
     }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    uint GetShowFlags() const
+    {
+        return show_flags;
+    }
+    const S_vector2 &GetScreenScale() const
+    {
+        return screen_scale;
+    }
+    void SetCarDamage(float value)
+    {
+        car_damage = value;
+    }
+    uint GetPlayTime() const
+    {
+        return play_time;
+    }
 };
 
 extern G_IndicatorsClass mafiaIndicators;

@@ -37,6 +37,7 @@ struct S_player_savegame
 // VTABLE: GAME 0x625878
 class C_player : public C_human
 {
+    friend class C_game;
 public:
     // What the player's model change adds (PS2 name), which C_human::_intern_ChangeModel calls
     void _intern_ChangeModel();
@@ -93,6 +94,7 @@ public:
     // The player's shot of the weapon (PS2 name; C_human::Shooting): its recoil added, the HUD's accuracy
     void ShootDeAimed(S_item_def *weapon);
 
+private:
     // 0xa9c, PRIMARY_*: the car's controls whose primary binding was pressed last, 0xffff (all) from GameInit
     // (the name is ours)
     ushort primary_controls;
@@ -157,6 +159,7 @@ public:
     I3D_sound *horn_sound;
     uint horn_time;                     // 0xafc, the game time it played last, at most every 2 s
 
+public:
     // C_game::Init clears it, the script's CARDAMAGEVISIBLE sets it (PS2 name)
     static bool can_car_damage;
     // SetPlayerNaviPoint's (PS2 name, a static of PS2's C_player.cpp)
@@ -167,6 +170,36 @@ public:
     static void SetCanCarDamage(bool on)
     {
         can_car_damage = on;
+    }
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    void SetFadeAlpha(float value)
+    {
+        fade_alpha = value;
+    }
+    const float &GetRecoil() const
+    {
+        return recoil;
+    }
+    void SetAimTime(int value)
+    {
+        aim_time = value;
+    }
+    const bool &IsManualGearing() const
+    {
+        return manual_gearing;
+    }
+    bool IsCarFreeLook() const
+    {
+        return car_free_look;
+    }
+    void SetCarFreeLook(bool b)
+    {
+        car_free_look = b;
+    }
+    I3D_sound *GetHornSound() const
+    {
+        return horn_sound;
     }
 };
 
