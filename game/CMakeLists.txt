@@ -158,6 +158,10 @@ if (MSVC_VERSION EQUAL 1200)
     # /Ob1, /O2's default: CheckCD calls FileExists, defined right before it, out of line, where /Ob2 (LS3DF's) inlines
     # it at all six calls
     target_compile_options(game PRIVATE /ML /GX /Gr)
+    # NDEBUG - a VC6 release configuration, as the engine's: the asserts of the headers the game shares with it
+    #          (C_list's and I3D_triface's index operators, S_matrix's) compile to nothing but count for the inline
+    #          budget
+    target_compile_definitions(game PRIVATE NDEBUG)
     # /YX - automatic precompiled headers, the default of a VC6 project, as LS3DF's (tools/autopch.py): C_effects.cpp's
     #       copies of its headers' inline functions come after the end marker of its range, as /YX defers the inline
     #       functions of the precompiled headers that never come due in a file (game/mission/C_effects.h)

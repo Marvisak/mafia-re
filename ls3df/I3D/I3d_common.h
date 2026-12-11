@@ -244,13 +244,15 @@ struct I3D_text_coor {
     float u, v;
 };
 
-// A float's bits as an int, for the render states that hold floats (Insanity3D's I3DFloatAsInt): the value is
-// copied to a local and read back, as the original's constants go through a stack slot. By reference: the lit
-// object's Construct calls its out-of-line copy (0x100268b0) with the float's address in ecx.
+// A float's bits as an int, for the render states that hold floats (Insanity3D's I3DFloatAsInt). The local is an
+// int the float is stored into: a store through another type is no definition for C2's stack layout, which decides
+// the local's slot wherever this is inlined. By reference: the lit object's Construct calls the copy with ecx.
+// FUNCTION: LS3DF 0x100268b0
+// FUNCTION: LS3DF11 0x10026350
 inline int I3DFloatAsInt(const float &f)
 {
-    float t = f;
-    return *(int *)&t;
+    int t; *(float *)&t = f;
+    return t;
 }
 
 // The other way (Insanity3D's I3DIntAsFloat), for the parameters that pass floats as their bits

@@ -255,7 +255,7 @@ private:
 // ?SetEnvAlpha@I3D_material@@UAG?AW4LS3D_RESULT@@M@Z
 
 // FUNCTION: LS3DF11 0x1002a480
-// ?SetDistanceFactor@ISND_3Dlistener@@UAG?AW4LS3D_RESULT@@M@Z
+// ?SetEnvAlpha@I3D_material@@UAG?AW4LS3D_RESULT@@M@Z
 
 // The hardware 3D channel lists (IS_sound.cpp; PS2 names)
 struct CHANNEL_STRUCT {

@@ -596,6 +596,7 @@ static long tell_func(void *datasource)
 }
 
 // FUNCTION: LS3DF 0x100740e0
+// FUNCTION: LS3DF11 0x10078260 FOLDED
 bool IShow::IsInit()
 {
     return m_Init;

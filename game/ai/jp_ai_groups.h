@@ -353,7 +353,7 @@ public:
 // ?copy_backward@std@@YIPAUai_fight_followship@@PAU2@00@Z
 
 // TEMPLATE: GAME 0x537910
-// ?_Construct@std@@YIXPAUai_group_event@@ABU2@@Z
+// ?_Construct@std@@YIXPAUai_fight_member@@ABU2@@Z
 
 // The groups' and the following groups' insert(P, n, x), which NewGroup's and AddFollower's push_backs call
 // TEMPLATE: GAME 0x5366c0
@@ -405,4 +405,4 @@ public:
 
 // A copy of 4-byte elements, folded with every other one: the original kept a later file's copy
 // TEMPLATE: GAME 0x564750
-// ?copy@std@@YIPAPAVC_actor@@PAPAV2@00@Z
+// ?copy@std@@YIPAPAVC_actor@@PBQAV2@0PAPAV2@@Z

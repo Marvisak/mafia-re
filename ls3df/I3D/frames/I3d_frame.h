@@ -282,6 +282,8 @@ public:
     }
 
     // FUNCTION: GAME 0x47ad00
+    // FUNCTION: LS3DF 0x10027570
+    // FUNCTION: LS3DF11 0x10026f50
     const char *GetName() const
     {
         return m_pName ? m_pName : "";

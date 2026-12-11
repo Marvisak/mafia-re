@@ -188,3 +188,16 @@ inline const S_lit_level &I3D_lit_object::GetLevel(const int &index) const
 // TEMPLATE: LS3DF 0x1002ad30
 // TEMPLATE: LS3DF11 0x1002a000
 // C_list<NEW_FACE_STRUCT>::C_list<NEW_FACE_STRUCT>
+
+// TEMPLATE: LS3DF 0x1002ad50
+// TEMPLATE: LS3DF11 0x1002a040
+// C_list<VERTEX_STRUCT>::push_back
+
+// TEMPLATE: LS3DF 0x1002add0
+// TEMPLATE: LS3DF11 0x1002a0c0
+// C_list<VERTEX_STRUCT>::operator[]
+
+// The lit object file's timeGetTime wrapper
+// FUNCTION: LS3DF 0x10026920
+// FUNCTION: LS3DF11 0x100263c0
+// GetMSCount

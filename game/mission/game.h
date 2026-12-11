@@ -1384,7 +1384,7 @@ public:
 // ?_Ufill@?$vector@US_DEFORM_ZONE@@V?$allocator@US_DEFORM_ZONE@@@std@@@std@@IAEXPAUS_DEFORM_ZONE@@IABU3@@Z
 
 // TEMPLATE: GAME 0x4d2a10
-// ?_Ufill@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@IAEXPAUS_LIGHT@@IABU3@@Z
+// ?_Ufill@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@IAEXPAUI3D_vertex@@IABU3@@Z
 
 // SYNTHETIC: GAME 0x5bca20
 // ??4S_RoadBlock@C_game@@QAEAAU01@ABU01@@Z

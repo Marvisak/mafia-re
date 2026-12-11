@@ -776,7 +776,7 @@ struct S_garage_item
 
 // ProfileCreate's push_back calls it; the original's copy is a folded one in the file at 0x4f6a60
 // TEMPLATE: GAME 0x4f7cf0
-// ?insert@?$vector@Uai_character_log@@V?$allocator@Uai_character_log@@@std@@@std@@QAEXPAUai_character_log@@IABU3@@Z
+// ?insert@?$vector@UG_Profile_FileHead@@V?$allocator@UG_Profile_FileHead@@@std@@@std@@QAEXPAUG_Profile_FileHead@@IABU3@@Z
 
 // The saved games' vector's helpers, which SaveGameEnumFiles' inlined push_back and SaveGameCreate call: the
 // original's copies are folded ones in other files' ranges
@@ -784,7 +784,7 @@ struct S_garage_item
 // ?_Ucopy@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@IAEPAUS_AXLE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x4d2a70
-// ?_Ufill@?$vector@US_EXHAUST@@V?$allocator@US_EXHAUST@@@std@@@std@@IAEXPAUS_EXHAUST@@IABU3@@Z
+// ?_Ufill@?$vector@UG_SaveGame_FileHead@@V?$allocator@UG_SaveGame_FileHead@@@std@@@std@@IAEXPAUG_SaveGame_FileHead@@IABU3@@Z
 
 // TEMPLATE: GAME 0x430470
 // ?insert@?$vector@UG_SaveGame_FileHead@@V?$allocator@UG_SaveGame_FileHead@@@std@@@std@@QAEXPAUG_SaveGame_FileHead@@IABU3@@Z

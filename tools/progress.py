@@ -33,7 +33,7 @@ from xml.sax.saxutils import escape
 from reccmp.compare import Compare
 from reccmp.compare.report import ReccmpComparedEntity, ReccmpStatusReport, report_function_accuracy
 from reccmp.project.detect import RecCmpProject
-from reccmp.types import EntityType
+from reccmp.types import EntityType, ImageId
 
 REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / "docs" / "progress"
@@ -125,8 +125,29 @@ def compare(project: RecCmpProject, target_id: str) -> ReccmpStatusReport:
     return nolib_report(target, Compare.from_target(target))
 
 
+def restore_tail_call_functions(comparison: Compare) -> None:
+    """reccmp takes every `jmp [import slot]` for an import thunk, also a function of the source whose whole body is
+    a tail call through one (LS3DF's timeGetTime wrapper GetMSCount, 0x10026920): its FUNCTION marker loses its type
+    and the function leaves the report. Where a matched import thunk carries a C++ symbol of ours that isn't the
+    import's own name, make it a function again, so that it is compared and counted."""
+    db = comparison._db  # pylint: disable=protected-access
+    found = []
+    for entity in db.get_all():
+        symbol = entity.get("symbol") or ""
+        imported = (entity.get("name") or "").rsplit("::", 1)[-1]
+        if (entity.get("type") == EntityType.IMPORT_THUNK and entity.orig_addr is not None
+                and entity.recomp_addr is not None and symbol.startswith("?") and imported not in symbol):
+            found.append((entity.orig_addr, entity.recomp_addr, symbol[1:].split("@@", 1)[0]))
+    with db.batch() as batch:
+        for orig_addr, recomp_addr, name in found:
+            name = "::".join(reversed(name.split("@")))
+            batch.set(ImageId.ORIG, orig_addr, type=EntityType.FUNCTION, skip=False, name=name, size=6)
+            batch.set(ImageId.RECOMP, recomp_addr, type=EntityType.FUNCTION, skip=False, name=name, size=6)
+
+
 def nolib_report(target, comparison: Compare) -> ReccmpStatusReport:
     """The report of a comparison already made, filtered the way reccmp-reccmp --nolib filters it."""
+    restore_tail_call_functions(comparison)
     ignored = set(target.report_config.ignore_functions)
 
     def keep(entity) -> bool:

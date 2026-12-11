@@ -60,16 +60,22 @@ public:
 
     // The members by reference (the names are guesses)
     // FUNCTION: GAME 0x47ad40
+    // FUNCTION: LS3DF 0x1002acd0
+    // FUNCTION: LS3DF11 0x10029fa0
     I3D_material *const &GetMaterial() const
     {
         return material;
     }
 
+    // FUNCTION: LS3DF 0x1002ace0
+    // FUNCTION: LS3DF11 0x10029fb0
     const int &NumFaces() const
     {
         return num_faces;
     }
 
+    // FUNCTION: LS3DF 0x1002acf0
+    // FUNCTION: LS3DF11 0x10029fc0
     I3D_face_group *const &GetNext() const
     {
         return next;

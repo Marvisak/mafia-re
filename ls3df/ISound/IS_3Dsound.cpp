@@ -16,7 +16,6 @@ ISND_3Dsound::~ISND_3Dsound()
 }
 
 // FUNCTION: LS3DF 0x1007b420
-// FUNCTION: LS3DF11 0x10078260
 bool ISND_3Dsound::Is3DInit() const
 {
     return is3d_init;

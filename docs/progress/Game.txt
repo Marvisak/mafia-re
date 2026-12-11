@@ -57,7 +57,7 @@
 0x00404290  100.00%   std::copy_backward(struct S_cache_base_block *, struct S_cache_base_block *, struct S_cache_base_block *)
 0x00404440  100.00%   std::fill(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set const &)
 0x004045f0  100.00%   std::copy_backward(struct S_cache_model_set *, struct S_cache_model_set *, struct S_cache_model_set *)
-0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
+0x004047c0  100.00%   std::fill(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm const &)
 0x00404810  100.00%   std::_Construct(struct C_sledovacka::S_ELEMENT *, struct C_sledovacka::S_ELEMENT const &)
 0x00404830  100.00%   std::_Construct(struct S_cache_model_one *, struct S_cache_model_one const &)
 0x00404840  100.00%   std::_Construct(struct S_cache_base_block *, struct S_cache_base_block const &)
@@ -136,8 +136,8 @@
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
 0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
-0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
-0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm const &)
+0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
+0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
 0x00409360  100.00%   $CRT_CPP_Initializer(9)
 0x00409380  100.00%   $E49(1)
 0x00409390  100.00%   C_airplane::C_airplane
@@ -314,7 +314,7 @@
 0x0041c680  100.00%   C_car::GetPlacementFromTCK1
 0x0041c790  100.00%   C_car::GetUSindex
 0x0041c7f0  100.00%   C_car::LoadMaterials
-0x0041ca80  72.48%    C_car::LoadParticles
+0x0041ca80  95.79%    C_car::LoadParticles
 0x0041d480  100.00%   C_car::LoadTyres
 0x0041d770  100.00%   C_car::ConvertTyres
 0x0041d810  68.38%    C_car::SetOwner
@@ -699,7 +699,7 @@
 0x00448680  100.00%   C_ParticleEmitter::Init
 0x00448710  100.00%   C_ParticleEmitter::CreateParticle
 0x00448960  100.00%   C_ParticleEmitter::Tick
-0x00448cc0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_best_time **, unsigned int, class C_best_time *const &)
+0x00448cc0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_traffic_car **, unsigned int, class C_traffic_car *const &)
 0x00448ed0  100.00%   $CRT_CPP_Initializer(40)
 0x00448ef0  100.00%   $E19(1)
 0x00448f00  100.00%   $CRT_CPP_Initializer(41)
@@ -1167,7 +1167,7 @@
 0x004822b0  100.00%   C_racing::GetSegmentIdFromCarId
 0x004822c0  100.00%   C_racing::NextSegment
 0x00482460  100.00%   C_racing::GetSegmentTotalTime
-0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_ParticleType **, class C_ParticleType *const &)
+0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(struct g_collision_header **, struct g_collision_header *const &)
 0x00482660  100.00%   $CRT_CPP_Initializer(67)
 0x00482680  100.00%   $E18(3)
 0x00482690  100.00%   $CRT_CPP_Initializer(68)
@@ -2222,7 +2222,7 @@
 0x005373d0  missing   Unknown FUNCTION
 0x00537650  100.00%   std::_Construct(struct ai_group *, struct ai_group const &)
 0x00537830  100.00%   std::_Construct(struct ai_follow_group *, struct ai_follow_group const &)
-0x00537910  100.00%   std::_Construct(struct ai_group_event *, struct ai_group_event const &)
+0x00537910  100.00%   std::_Construct(struct ai_fight_member *, struct ai_fight_member const &)
 0x00537930  100.00%   std::_Construct(struct ai_fight_followship *, struct ai_fight_followship const &)
 0x00537a50  100.00%   ai_group::operator=
 0x00537c70  100.00%   ai_follow_group::operator=
@@ -2415,8 +2415,8 @@
 0x00548fe0  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::_Buynode
 0x00549000  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Dec
 0x00549060  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::const_iterator::_Inc
-0x005490b0  100.00%   std::_Construct(struct S_con_register *, struct S_con_register const &)
-0x005490d0  100.00%   std::_Construct(struct S_VEH_PARTICLE *, struct S_VEH_PARTICLE const &)
+0x005490b0  100.00%   std::_Construct(struct ai_substate_lock *, struct ai_substate_lock const &)
+0x005490d0  100.00%   std::_Construct(struct ai_ghost_actor *, struct ai_ghost_actor const &)
 0x005490f0  100.00%   std::_Construct(struct std::pair<class C_str const, class I3D_frame *> *, struct std::pair<class C_str const, class I3D_frame *> const &)
 0x00549110  100.00%   $CRT_CPP_Initializer(144)
 0x00549130  100.00%   $E116
@@ -2721,9 +2721,9 @@
 0x005643d0  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::insert(struct I3D_triface *, unsigned int, struct I3D_triface const &)
 0x005646d0  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::_Ucopy
 0x00564710  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::_Ufill
-0x00564750  100.00%   std::copy(class C_actor **, class C_actor **, class C_actor **)
+0x00564750  100.00%   std::copy(class C_actor *const *, class C_actor *const *, class C_actor **)
 0x00564770  100.00%   std::_Construct(struct S_DICE *, struct S_DICE const &)
-0x00564820  100.00%   std::_Construct(struct I3D_vertex *, struct I3D_vertex const &)
+0x00564820  100.00%   std::_Construct(struct S_LIGHT *, struct S_LIGHT const &)
 0x00564840  100.00%   std::_Construct(struct I3D_triface *, struct I3D_triface const &)
 0x00564860  100.00%   $CRT_CPP_Initializer(170)
 0x00564880  100.00%   $E27(6)
@@ -2859,7 +2859,7 @@
 0x00575f60  100.00%   C_human::DeactivateColls
 0x00575fc0  100.00%   C_human::ActivateColls
 0x00576040  100.00%   C_human::UpdateDynColl
-0x005762a0  100.00%   C_human::Hit
+0x005762a0  99.84%    C_human::Hit
 0x00578290  100.00%   C_human::HitInCar
 0x005784a0  100.00%   C_human::Collision
 0x00578c60  100.00%   C_human::IsPossibleColl

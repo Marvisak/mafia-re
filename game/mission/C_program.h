@@ -889,13 +889,13 @@ void UnloadPatchFiles();
 // The changes' push_back calls insert out of line, and insert its helpers; the linker folded _Ucopy, _Construct and
 // _Ufill with those of every other 16-byte type, whose earlier files' copies the original kept
 // TEMPLATE: GAME 0x47be20
-// ?size@?$vector@US_GameItem@@V?$allocator@US_GameItem@@@std@@@std@@QBEIXZ
+// ?size@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x47be40
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@Uraildummy@@V?$allocator@Uraildummy@@@std@@@std@@IAEPAUraildummy@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@UG_MISubtitleStruct@@V?$allocator@UG_MISubtitleStruct@@@std@@@std@@IAEPAUG_MISubtitleStruct@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bca00
 // ?_Construct@std@@YIXPAUai_seg_stat@@ABU2@@Z

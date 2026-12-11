@@ -586,7 +586,7 @@ private:
 // LIBRARY: LS3DF11 0x100726e0
 // ?OnWaitEnd@CBaseRenderer@@UAEXXZ
 // LIBRARY: LS3DF 0x10088970
-// ?PrepareRender@CBaseRenderer@@UAEXXZ
+// ?m_AddFGroups@I3D_visual@@UAEXXZ
 
 // DECLARE_IUNKNOWN's members themselves (renbase.h)
 // LIBRARY: LS3DF 0x10075860
@@ -764,17 +764,19 @@ DWORD WINAPI RenderThreadProc(void *param);
 // The pool array's constructor, out of line for the vector constructor iterator (its default grow size is two of the
 // 0x2c-byte texture slots)
 // TEMPLATE: LS3DF 0x1007b040
+// ??0?$C_list@US_texture_slot@@@@QAE@XZ
+
 // TEMPLATE: LS3DF11 0x1002a020
-// C_list<S_texture_slot>::C_list<S_texture_slot>
+// ??0?$C_list@UVERTEX_STRUCT@@@@QAE@XZ
 
 // And its destructor, which the linker folds with the other lists' identical ones: the original's copy is in I3D code
 // (another list's, not known yet). The marker names the decorated symbol our PDB keeps for the copy, which changes
 // with the link (tools/foldfix.py re-points it).
 // TEMPLATE: LS3DF 0x10034350
-// ??1?$C_list@UGLOW_STRUCT@@@@QAE@XZ
+// ??1?$C_list@ULIT_VERTEX@@@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x1004e760
-// ??1?$C_list@US_texture_slot@@@@QAE@XZ
+// ??1?$C_list@PAVI3D_mirror@@@@QAE@XZ
 
 // The destructors ITexture.cpp's thunks register for managed_textures and for pool_textures, through the vector
 // destructor iterator (by name: I3d_scene.h has how the names pair)

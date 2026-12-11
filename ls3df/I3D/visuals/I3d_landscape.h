@@ -139,4 +139,4 @@ private:
 // CBaseRenderer::OnRenderEnd, I3D_driver::m_RecomputeUsedVRAM and others), where 1.2's kept the base classes'
 // (0x10087ec0): by the name our PDB keeps, which crtannotate then leaves out of library_strmbase_1_1.h
 // FUNCTION: LS3DF11 0x1001f6d0
-// ?m_RenderFGroup@I3D_landpatch@@UAEXPAURENDER_FG_HELP_STRUCT@@@Z
+// ?m_RecomputeUsedVRAM@I3D_driver@@UAGXXZ

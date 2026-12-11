@@ -310,12 +310,15 @@
 0x10021800  100.00%   I3D_lit_object::GetRectInfos
 0x10021830  100.00%   I3D_lit_object::UpdateLMFromRectInfos
 0x10021ad0  100.00%   I3D_lit_object::GetRectInfoFlags
-0x10021bb0  38.62%    I3D_lit_object::Construct
+0x10021bb0  97.94%    I3D_lit_object::Construct
+0x100268b0  100.00%   I3DFloatAsInt
 0x100268c0  100.00%   S_vector2::Magnitude
 0x100268e0  100.00%   S_vector2::Dot
 0x10026900  100.00%   $CRT_CPP_Initializer(30)
+0x10026920  100.00%   GetMSCount
 0x10026930  100.00%   I3D_lit_object::Destruct
 0x10026980  100.00%*  I3D_lit_object::Load
+0x10027570  100.00%   I3D_frame::GetName
 0x10027580  100.00%   I3D_lit_object::Save
 0x100275a0  100.00%   I3D_lit_object::SetMode
 0x100275d0  100.00%   I3D_lit_object::Duplicate
@@ -330,8 +333,14 @@
 0x10029f80  100.00%   litLod::~litLod
 0x1002a0e0  100.00%   litLod::Create
 0x1002a790  100.00%   litLod::postProcess
+0x1002acc0  100.00%   I3D_material::GetAlpha
+0x1002acd0  100.00%   I3D_face_group::GetMaterial
+0x1002ace0  100.00%   I3D_face_group::NumFaces
+0x1002acf0  100.00%   I3D_face_group::GetNext
 0x1002ad00  100.00%   I3D_visual::GetRenderMatrix
 0x1002ad30  100.00%   C_list<NEW_FACE_STRUCT>::C_list<NEW_FACE_STRUCT>
+0x1002ad50  100.00%   C_list<VERTEX_STRUCT>::push_back
+0x1002add0  100.00%   C_list<VERTEX_STRUCT>::operator[]
 0x1002ade0  100.00%   I3D_material::I3D_material
 0x1002ae80  100.00%   I3D_material::`scalar deleting destructor'
 0x1002aec0  100.00%   I3D_material::~I3D_material
@@ -1266,7 +1275,7 @@
 0x1007ad20  100.00%   AddTextureToTextureManager
 0x1007aee0  100.00%   RemoveTextureFromTextureManager
 0x1007afe0  100.00%   UnloadManagedTextures
-0x1007b040  100.00%   C_list<S_texture_slot>::C_list<S_texture_slot>
+0x1007b040  100.00%   C_list<VERTEX_STRUCT>::C_list<VERTEX_STRUCT>
 0x1007b060  100.00%   ISND_3Dlistener::ISND_3Dlistener
 0x1007b0a0  100.00%   ISND_3Dlistener::~ISND_3Dlistener
 0x1007b0b0  100.00%   ISND_3Dlistener::AddRef

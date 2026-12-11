@@ -488,10 +488,10 @@ struct S_plane {
 // from clipping.cpp's CheckClipFaces to I3d_pose.cpp, from I3d_singlemesh.cpp to I3d_occluder.cpp and in
 // I3d_particle.cpp, the lit object file's VERTEX_STRUCT's since I3d_lit_object.cpp)
 // FUNCTION: LS3DF 0x1004e960
-// ??0VERTEX_STRUCT@@QAE@XZ
+// ??0S_plane@@QAE@XZ
 
 // FUNCTION: LS3DF11 0x1004c7f0
-// ??0VERTEX_STRUCT@@QAE@XZ
+// ??0S_plane@@QAE@XZ
 
 LS3D_EXPORT float __cdecl RandFloat();
 I3D_MATH_API S_matrix __stdcall RotateXMatrix(float angle);
@@ -549,6 +549,16 @@ struct I3D_bbox {
 // which includes only this header) hold them.
 struct I3D_triface {
     ushort vi[3];
+
+    ushort &operator[](int i)
+    {
+        return vi[i];
+    }
+
+    const ushort &operator[](int i) const
+    {
+        return vi[i];
+    }
 };
 
 // Every engine file that includes the header gets its own (PS2 name). Its $E isn't where it is defined: the files

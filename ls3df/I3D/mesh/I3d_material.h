@@ -124,6 +124,8 @@ public:
     }
 
     // The name is a guess
+    // FUNCTION: LS3DF 0x1002acc0
+    // FUNCTION: LS3DF11 0x10029b00
     const float &GetAlpha() const
     {
         return alpha;

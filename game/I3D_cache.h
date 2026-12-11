@@ -222,8 +222,8 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 // CreateCrashActors, C_opponent::GameInit, C_pumper::GameInit, C_racing::CreatePodium and C_game::NewGrenade their
 // original out-of-line calls (three do for the first three, eight are too many for two), as four asserts compiled out
 // do. HulaaaaaMuf takes three at most, but its own budget is off before Open (an S_vector constructed out of line).
-// Insanity3D's Open has two asserts (the cached item isn't the caller's object, the new one exists), and NDEBUG for the
-// game, not settled, moves 17 objects' /YX items and C_human::Hit by itself. Not it: Insanity3D's success block and
+// Insanity3D's Open has two asserts (the cached item isn't the caller's object, the new one exists), and the game is
+// built with NDEBUG now, as the engine, so asserts would compile out here. Not it: Insanity3D's success block and
 // aggregate context, the unused parameter ((void)reserved moves other decisions), a default case, casts, the match
 // loop's and flags' locals, the scene's accessor in CreateCrashActors. CarExplosion's difference isn't the budget.
 template<class T>
@@ -475,10 +475,10 @@ extern C_I3D_anim_cache anim_cache;
 
 // The items' insert's helpers, C_actor.cpp's copies too: copy_backward and the copy constructor's _Construct
 // TEMPLATE: GAME 0x4092c0
-// ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU23@00@Z
+// ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x409320
-// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@ABU23@@Z
 
 // The items' erase, which C_mission::UnInit's inlined Clear calls out of line (CloseSystem's inlines it); the original
 // kept Mission.cpp's copy.
@@ -543,13 +543,13 @@ extern C_I3D_anim_cache anim_cache;
 // ??0S_itm@?$C_I3D_cache@VI3D_model@@@@QAE@XZ
 
 // TEMPLATE: GAME 0x47bbb0
-// ?size@?$vector@US_DYN_COLL_SETTINGS@@V?$allocator@US_DYN_COLL_SETTINGS@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_BRIDGE@C_sledovacka@@V?$allocator@US_BRIDGE@C_sledovacka@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x481890
 // ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@@Z
 
 // TEMPLATE: GAME 0x410e80
-// ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU34@ABU34@@Z
+// ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@ABU34@@Z
 
 // The items' vector's _Ufill, which its insert calls; the original's first copy is C_animations.cpp's
 // TEMPLATE: GAME 0x4110f0
@@ -570,13 +570,13 @@ extern C_I3D_anim_cache anim_cache;
 
 // The folders' functions, the three caches' folded but MakeRelative's
 // TEMPLATE: GAME 0x5c08f0
-// ?NumDirs@?$C_I3D_cache@VI3D_animation_set@@@@UBEHXZ
+// ?NumDirs@?$C_I3D_cache@VI3D_model@@@@UBEHXZ
 
 // TEMPLATE: GAME 0x5c0910
-// ?GetDir@?$C_I3D_cache@VI3D_animation_set@@@@UBEPBDH@Z
+// ?GetDir@?$C_I3D_cache@VI3D_model@@@@UBEPBDH@Z
 
 // TEMPLATE: GAME 0x5c12f0
-// ?ClearDirs@?$C_I3D_cache@VI3D_model@@@@UAEXXZ
+// ?ClearDirs@?$C_I3D_cache@VI3D_animation_set@@@@UAEXXZ
 
 // TEMPLATE: GAME 0x5c1660
 // ?SetCacheSize@?$C_I3D_cache@VI3D_model@@@@UAEXH@Z
