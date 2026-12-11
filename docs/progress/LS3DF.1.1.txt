@@ -939,7 +939,7 @@
 0x1005a2b0  100.00%   $E5(4)
 0x1005a300  100.00%   LightMap::m_ConvertRGB
 0x1005a790  100.00%   LightMap::LightMap
-0x1005a7c0  91.51%    LightMap::~LightMap
+0x1005a7c0  100.00%   LightMap::~LightMap
 0x1005acc0  100.00%   TEXBL_STRUCT::TEXBL_STRUCT
 0x1005ace0  100.00%   TEXBL_STRUCT::~TEXBL_STRUCT
 0x1005ad00  100.00%   LightMap::m_AddRectToRectList

@@ -175,9 +175,11 @@ LightMap::LightMap() : m_OffsetList(10), m_OrderList(64)
 // not, the texture leaves the driver's list and its free room the file's list. The offsets are read without a
 // reference: the calls are pending inline calls, which keep m_EraseRectList's clear() out of line and give the
 // insertion's copies the budget to inline TEXBL_STRUCT's assignment.
-// Not matching yet: push_back's store of the size (ls3df.h) and the inline budget. With the original's push_back, the
-// original also inlines the vector destructor of push_back's grow, which two dead statements more (if (0) area = 0;)
-// give exactly, anywhere before it; no source for them is known.
+// The freed room's fill is behind a debug switch that is off. The switch and its colour are ours, a guess: the
+// original's source had that much more than its code shows (the inline decisions in push_back's grow need it), and
+// neither PS2's nor Xbox's code shows what it was; H&D's LMFree logs its white fills behind such a switch.
+#define LM_DEBUG_FREED 0
+
 // FUNCTION: LS3DF 0x1005d550
 // FUNCTION: LS3DF11 0x1005a7c0
 LightMap::~LightMap()
@@ -214,7 +216,10 @@ LightMap::~LightMap()
                     m_AddRectToRectList(&tb, &rc);
                     rc.right += rc.left;
                     rc.bottom += rc.top;
-                    m_pTexture->Fill(&rc, 0xffffffff, 0);
+                    if (LM_DEBUG_FREED)
+                        m_pTexture->Fill(&rc, 0xffff0000, 0);
+                    else
+                        m_pTexture->Fill(&rc, 0xffffffff, 0);
                 }
                 bool inserted = false;
                 for (i = 0; i < GlobalRemainTexBlList.size(); i++) {
