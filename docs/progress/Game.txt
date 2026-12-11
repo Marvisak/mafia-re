@@ -690,7 +690,7 @@
 0x00447150  100.00%   C_Particle::~C_Particle
 0x00447160  100.00%   C_Particle::Reset
 0x00447190  100.00%   C_Particle::Init
-0x004476c0  98.11%    C_Particle::SetPhase
+0x004476c0  100.00%   C_Particle::SetPhase
 0x00447c20  94.67%    C_Particle::Tick
 0x00448540  100.00%   $CRT_CPP_Initializer(39)
 0x00448560  100.00%   $E23(3)

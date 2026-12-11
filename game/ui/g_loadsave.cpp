@@ -697,13 +697,16 @@ void G_LoadSaveClass::SaveGameLoad()
                         I3D_frame *frm = (*it)->GetFrame();
                         if (frm && !strcmp(actor_head.name, frm->GetName()))
                         {
-                            if ((*it)->GetType() == ACTOR_PLAYER && !act_mission->GetGame()->GetPlayer())
+                            if ((*it)->GetType() == ACTOR_PLAYER)
                             {
-                                C_human *player = (C_human *)*it;
                                 C_game *game = act_mission->GetGame();
-                                game->SetCameraHuman(player);
-                                game->SetPlayer(player);
-                                game->GetCamera().SetPlayer(player);
+                                if (!game->GetPlayer())
+                                {
+                                    C_human *player = (C_human *)*it;
+                                    game->SetCameraHuman(player);
+                                    game->SetPlayer(player);
+                                    game->GetCamera().SetPlayer(player);
+                                }
                             }
                             (*it)->SaveGameLoad(&data);
                             break;
@@ -720,7 +723,7 @@ void G_LoadSaveClass::SaveGameLoad()
                 if (head.follow_size && follow)
                 {
                     data = follow;
-                    AIManager.follow.Load(&data);
+                    AIManager.GetFollow().Load(&data);
                     delete follow;
                 }
             }
@@ -3510,8 +3513,8 @@ void G_LoadSaveClass::CarManager()
         item.slot = -1;
         items.push_back(item);
     }
-    game = act_mission->GetGame();
-    for (C_actor **b = game->GetInactiveActors().begin(); b < game->inactive_actors.end(); b++)
+    std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
+    for (C_actor **b = inactive.begin(); b < inactive.end(); b++)
     {
         if ((*b)->GetType() != ACTOR_CAR)
             continue;

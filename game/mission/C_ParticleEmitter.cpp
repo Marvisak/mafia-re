@@ -77,7 +77,7 @@ void C_ParticleEmitter::CreateParticle(C_ParticleType *type, int time)
     if (parent && local_dir && !dir.IsNull())
         d = dir.RotateByMatrix(parent->GetMatrix());
     if (p->Init(id, at, d, type, time))
-        type->particles.push_back(p);
+        type->AddParticle(p);
     else
     {
         p->Reset();

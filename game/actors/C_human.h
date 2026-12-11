@@ -1408,7 +1408,7 @@ public:
     {
         return properties[index];
     }
-    void SetProperty(int index, float value)
+    void SetProperty(int index, const float &value)
     {
         properties[index] = value;
     }

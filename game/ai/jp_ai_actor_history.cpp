@@ -88,12 +88,13 @@ void ai_logs::Tick()
         if (logs[i].tick_time < time) {
             logs[i].tick_time = time + 250;
             C_human *act = (C_human *)logs[i].character;
+            G_Inventory &inv = act->GetInventory();
             ai_sensors *sensors = owner->GetSensors();
             if (sensors->isVisible(logs[i].character)) {
                 logs[i].seen_time = time;
-                if (!act->GetCar() && act->GetInventory().HaveSomeWeapon(true, ITEMF_WEAPON))
+                if (!act->GetCar() && inv.HaveSomeWeapon(true, ITEMF_WEAPON))
                     logs[i].armed_time = time;
-                if (act->GetCar() && act->GetInventory().HaveSomeWeapon(true, ITEMF_WEAPON) && act->IsAimed())
+                if (act->GetCar() && inv.HaveSomeWeapon(true, ITEMF_WEAPON) && act->IsAimed())
                     logs[i].armed_time = time;
                 if (time - act->GetLastFireTime() < 250 && time > 250)
                     logs[i].shot_time = time;
@@ -107,7 +108,7 @@ void ai_logs::Tick()
                     logs[i].shot_time = time;
             } else {
                 if (sensors->isHearable(logs[i].character, ARENA_SOUND_SHOT, false) &&
-                    time - act->last_fire_time < 250 && time > 250)
+                    time - act->GetLastFireTime() < 250 && time > 250)
                     logs[i].shot_time = time;
                 if (sensors->isSmellable(logs[i].character, time)) {
                     logs[i].smelled_time = time;

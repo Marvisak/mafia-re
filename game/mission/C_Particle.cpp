@@ -67,9 +67,9 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
     act_mission->GetScene()->SetFrameSector(visual);
     visual->SetScale(part->GetScale() + part->GetScaleSpread() * (rnd() * 2.0f - 1.0f));
     visual->SetPartTransparency((rnd() * 2.0f - 1.0f) * part->transparency_spread + part->transparency);
-    if (!part->dir.IsNull())
+    if (!part->GetDir().IsNull())
     {
-        if (part->GetParent() && part->flags & PTYPEF_LOCAL_DIR)
+        if (part->IsLocalDir())
             velocity = part->GetDir().RotateByMatrix(part->GetParent()->GetMatrix());
         else
             velocity = part->GetDir();
@@ -79,7 +79,7 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
     type = part;
     SetPhase(0);
     S_vector spread;
-    if (part->GetParent() && part->GetFlags() & PTYPEF_LOCAL_DIR)
+    if (part->IsLocalDir())
         spread = part->GetDirSpread().RotateByMatrix(part->GetParent()->GetMatrix());
     else
         spread = part->GetDirSpread();
@@ -88,11 +88,12 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
     velocity *= (rnd() * 2.0f - 1.0f) * part->GetSpeedSpread() + part->GetSpeed();
     S_vector at = part->GetOffset();
     S_vector offset;
-    offset.x = (rnd() * 2.0f - 1.0f) * part->GetOffsetSpread().x;
-    offset.y = (rnd() * 2.0f - 1.0f) * part->GetOffsetSpread().y;
-    offset.z = (rnd() * 2.0f - 1.0f) * part->GetOffsetSpread().z;
+    const S_vector &offset_spread = part->GetOffsetSpread();
+    offset.x = (rnd() * 2.0f - 1.0f) * offset_spread.x;
+    offset.y = (rnd() * 2.0f - 1.0f) * offset_spread.y;
+    offset.z = (rnd() * 2.0f - 1.0f) * offset_spread.z;
     at += offset;
-    if (part->GetParent() && part->GetFlags() & PTYPEF_LOCAL_POS)
+    if (part->IsLocalPos())
         at = at.RotateByMatrix(part->GetParent()->GetMatrix());
     visual->SetPos(at + pos);
     if (type->GetSubparts()[0]->IsOn())
@@ -105,8 +106,8 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
         visual->GetMesh()->GetLOD(0)->GetFGroup(0)->DetachMaterial();
         ((I3D_anim_material *)visual->GetMesh()->GetLOD(0)->GetFGroup(0)->GetMaterial())->SetCurrentFrame(0);
     }
-    visual->SetBillboard(part->flags & PTYPEF_BILLBOARD);
-    flags = part->flags;
+    visual->SetBillboard(part->GetFlags() & PTYPEF_BILLBOARD);
+    flags = part->GetFlags();
     if (flags & PTYPEF_TURN)
         visual->SetDir(velocity, 0.0f);
     act_mission->GetScene()->SetFrameSector(visual);
@@ -130,7 +131,7 @@ void C_Particle::SetPhase(int phase)
         if (!sp->dir_spread.IsNull())
             SpreadDir(dir, sp->dir_spread);
         dir.Normalize();
-        if (type->GetParent() && type->GetFlags() & PTYPEF_LOCAL_DIR)
+        if (type->IsLocalDir())
             dir = dir.RotateByMatrix(type->GetParent()->GetMatrix());
         S_vector cur = velocity;
         cur.Normalize();

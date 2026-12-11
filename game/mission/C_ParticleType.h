@@ -296,6 +296,20 @@ public:
     {
         return flags;
     }
+    // Whether the part's direction and spread, or its offset and spread, are turned by the parent's matrix
+    bool IsLocalDir() const
+    {
+        return parent && (flags & PTYPEF_LOCAL_DIR);
+    }
+    bool IsLocalPos() const
+    {
+        return parent && (flags & PTYPEF_LOCAL_POS);
+    }
+    // A new particle into the type's list
+    void AddParticle(C_Particle *const &p)
+    {
+        particles.push_back(p);
+    }
 };
 
 // The free parts and subparts (C_effects.cpp's, the names are ours)

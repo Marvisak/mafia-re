@@ -2680,11 +2680,11 @@ bool C_game::CheatKey(char key)
     case CHEAT_KREFJEZIVOT:
         if (heal_cheat && player)
         {
-            player->properties[HUMAN_PROPERTY_ENERGY] = player->GetMaxProperty(HUMAN_PROPERTY_ENERGY);
-            player->properties[HUMAN_PROPERTY_ENERGY_HAND_L] = player->GetMaxProperty(HUMAN_PROPERTY_ENERGY_HAND_L);
-            player->properties[HUMAN_PROPERTY_ENERGY_HAND_R] = player->GetMaxProperty(HUMAN_PROPERTY_ENERGY_HAND_R);
-            player->properties[HUMAN_PROPERTY_ENERGY_LEG_L] = player->GetMaxProperty(HUMAN_PROPERTY_ENERGY_LEG_L);
-            player->properties[HUMAN_PROPERTY_ENERGY_LEG_R] = player->GetMaxProperty(HUMAN_PROPERTY_ENERGY_LEG_R);
+            player->SetProperty(HUMAN_PROPERTY_ENERGY, player->GetMaxProperty(HUMAN_PROPERTY_ENERGY));
+            player->SetProperty(HUMAN_PROPERTY_ENERGY_HAND_L, player->GetMaxProperty(HUMAN_PROPERTY_ENERGY_HAND_L));
+            player->SetProperty(HUMAN_PROPERTY_ENERGY_HAND_R, player->GetMaxProperty(HUMAN_PROPERTY_ENERGY_HAND_R));
+            player->SetProperty(HUMAN_PROPERTY_ENERGY_LEG_L, player->GetMaxProperty(HUMAN_PROPERTY_ENERGY_LEG_L));
+            player->SetProperty(HUMAN_PROPERTY_ENERGY_LEG_R, player->GetMaxProperty(HUMAN_PROPERTY_ENERGY_LEG_R));
             mafiaIndicators.PlayerSetLives(100);
             heal_cheat = false;
         }
@@ -4885,17 +4885,18 @@ void C_game::InventoryStackPop(C_human *human)
 {
     if (!human || !inventory_stack.size())
         return;
-    human->inventory = *inventory_stack.back();
+    G_Inventory &inventory = human->GetInventory();
+    inventory = *inventory_stack.back();
     delete inventory_stack.back();
     inventory_stack.pop_back();
     if (GetPlayer() == human)
     {
         if (human->car && human->car->GetType() == ACTOR_CAR && human->seat != -1)
-            human->inventory.SetInCar(true, NULL);
+            inventory.SetInCar(true, NULL);
         else
         {
             std::vector<S_GameItem> dropped;
-            human->inventory.SetInCar(false, &dropped);
+            inventory.SetInCar(false, &dropped);
         }
     }
 }
@@ -4976,15 +4977,15 @@ void C_game::CharacterStackPop(C_human *human)
         return;
     character_stack.pop_back();
     character_stack.pop_back();
-    human->properties[HUMAN_PROPERTY_ENERGY] = character_stack.back();
+    human->SetProperty(HUMAN_PROPERTY_ENERGY, character_stack.back());
     character_stack.pop_back();
-    human->properties[HUMAN_PROPERTY_ENERGY_HAND_L] = character_stack.back();
+    human->SetProperty(HUMAN_PROPERTY_ENERGY_HAND_L, character_stack.back());
     character_stack.pop_back();
-    human->properties[HUMAN_PROPERTY_ENERGY_HAND_R] = character_stack.back();
+    human->SetProperty(HUMAN_PROPERTY_ENERGY_HAND_R, character_stack.back());
     character_stack.pop_back();
-    human->properties[HUMAN_PROPERTY_ENERGY_LEG_L] = character_stack.back();
+    human->SetProperty(HUMAN_PROPERTY_ENERGY_LEG_L, character_stack.back());
     character_stack.pop_back();
-    human->properties[HUMAN_PROPERTY_ENERGY_LEG_R] = character_stack.back();
+    human->SetProperty(HUMAN_PROPERTY_ENERGY_LEG_R, character_stack.back());
     character_stack.pop_back();
     character_stack.pop_back();
     character_stack.pop_back();
@@ -6402,28 +6403,28 @@ void C_game::CreateSignalMarkIDX()
     for (ushort i = base_cache.GetModelSets().size(); i--;)
     {
         // STRING: GAME 0x637860
-        if (!_stricmp(base_cache.GetModelSets()[i].name, "dopravni1B.I3D"))
+        if (!_stricmp(base_cache.GetModelSet(i).name, "dopravni1B.I3D"))
             signal_mark_idx.push_back(i);
         // STRING: GAME 0x637850
-        else if (!_stricmp(base_cache.GetModelSets()[i].name, "dopravni2B.I3D"))
+        else if (!_stricmp(base_cache.GetModelSet(i).name, "dopravni2B.I3D"))
             signal_mark_idx.push_back(i);
         // STRING: GAME 0x637840
-        else if (!_stricmp(base_cache.GetModelSets()[i].name, "dopravni3B.I3D"))
+        else if (!_stricmp(base_cache.GetModelSet(i).name, "dopravni3B.I3D"))
             signal_mark_idx.push_back(i);
         // STRING: GAME 0x637830
-        else if (!_stricmp(base_cache.model_sets[i].name, "dopravni4B.I3D"))
+        else if (!_stricmp(base_cache.GetModelSet(i).name, "dopravni4B.I3D"))
             signal_mark_idx.push_back(i);
         // STRING: GAME 0x637820
-        else if (!_stricmp(base_cache.model_sets[i].name, "dopravni5B.I3D"))
+        else if (!_stricmp(base_cache.GetModelSet(i).name, "dopravni5B.I3D"))
             signal_mark_idx.push_back(i);
         // STRING: GAME 0x637810
-        else if (!_stricmp(base_cache.model_sets[i].name, "dopravni6B.I3D"))
+        else if (!_stricmp(base_cache.GetModelSet(i).name, "dopravni6B.I3D"))
             signal_mark_idx.push_back(i);
         // STRING: GAME 0x637800
-        else if (!_stricmp(base_cache.model_sets[i].name, "dopravni7B.I3D"))
+        else if (!_stricmp(base_cache.GetModelSet(i).name, "dopravni7B.I3D"))
             signal_mark_idx.push_back(i);
         // STRING: GAME 0x6377f0
-        else if (!_stricmp(base_cache.model_sets[i].name, "dopravni8B.I3D"))
+        else if (!_stricmp(base_cache.GetModelSet(i).name, "dopravni8B.I3D"))
             signal_mark_idx.push_back(i);
     }
 }

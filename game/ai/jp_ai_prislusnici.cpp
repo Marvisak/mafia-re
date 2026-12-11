@@ -1118,7 +1118,8 @@ bool ai_police_nastenka::MamProVasAkciHosi(C_actor *actor, uint mode, std::vecto
     ai_group *group;
     for (i = 0; i < actions.size(); i++) {
         if (actions[i].suspect == (C_human *)actor) {
-            group = AIManager.groups.GetGroup(((C_entity *)actions[i].members[0])->group_id);
+            C_entity *leader = (C_entity *)actions[i].members[0];
+            group = AIManager.groups.GetGroup(leader->group_id);
             if (group) {
                 for (i = 0; i < actors.size(); i++)
                     group->Add((C_entity *)actors[i], 0);
@@ -1135,22 +1136,24 @@ added:
         if (first->GetCar() && first->GetCar()->GetType() == ACTOR_CAR) {
             action->car = first->GetCar();
             action->state = POLICEACT_KILL_CAR;
-            for (i = 0; i < action->members.size(); i++)
-                if (action->members[i]->GetType() == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_FIRE, 0, 0.0f,
-                                                                  action->id);
+            for (i = 0; i < action->members.size(); i++) {
+                C_actor *member = action->members[i];
+                if (member->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)member)->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_FIRE, 0, 0.0f, action->id);
+            }
             action->substate = POLICEACT_SUB_CAR;
             C_sledovacka::EnableChangeTables(true);
             act_mission->GetGame()->GetSledovacka()->AddCarHunt(action->car, actor, SLEDF_BOKOVKA, 60,
                 S_vector(0.0f, 0.0f, 0.0f), AIManager.GetPolice().speed_factor);
-            action->car->siren = true;
+            action->car->SetSiren(true);
         } else {
             action->car = NULL;
             action->state = POLICEACT_KILL_FOOT;
-            for (i = 0; i < action->members.size(); i++)
-                if (action->members[i]->GetType() == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_FIGHT, 0, 0.0f,
-                                                                  action->id);
+            for (i = 0; i < action->members.size(); i++) {
+                C_actor *member = action->members[i];
+                if (member->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)member)->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_FIGHT, 0, 0.0f, action->id);
+            }
             action->substate = POLICEACT_SUB_FOOT;
         }
         actions.push_back(*action);
@@ -1160,22 +1163,25 @@ added:
         if (first->GetCar() && first->GetCar()->GetType() == ACTOR_CAR) {
             action->car = first->GetCar();
             action->state = POLICEACT_FINE_CAR;
-            for (i = 0; i < action->members.size(); i++)
-                if (action->members[i]->GetType() == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_IN_CAR, 0, 0.0f,
-                                                                  action->id);
+            for (i = 0; i < action->members.size(); i++) {
+                C_actor *member = action->members[i];
+                if (member->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)member)->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_IN_CAR, 0, 0.0f, action->id);
+            }
             action->substate = POLICEACT_SUB_CAR;
             C_sledovacka::EnableChangeTables(true);
             act_mission->GetGame()->GetSledovacka()->AddCarHunt(action->car, actor, SLEDF_ZPET_NI_KROK, 15,
                 S_vector(0.0f, 0.0f, 0.0f), AIManager.police.speed_factor);
-            action->car->siren = true;
+            action->car->SetSiren(true);
         } else {
             action->car = NULL;
             action->state = POLICEACT_FINE_FOOT;
-            for (i = 0; i < action->members.size(); i++)
-                if (action->members[i]->type == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_ACTION,
-                                                                  POLICEACTION_MODE_FINE, 0.0f, action->id);
+            for (i = 0; i < action->members.size(); i++) {
+                C_actor *member = action->members[i];
+                if (member->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)member)->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_ACTION,
+                        POLICEACTION_MODE_FINE, 0.0f, action->id);
+            }
             action->substate = POLICEACT_SUB_FOOT;
         }
         actions.push_back(*action);
@@ -1185,22 +1191,25 @@ added:
         if (first->GetCar() && first->GetCar()->GetType() == ACTOR_CAR) {
             action->car = first->GetCar();
             action->state = POLICEACT_ARREST_CAR;
-            for (i = 0; i < action->members.size(); i++)
-                if (action->members[i]->type == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_IN_CAR, 0, 0.0f,
-                                                                  action->id);
+            for (i = 0; i < action->members.size(); i++) {
+                C_actor *member = action->members[i];
+                if (member->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)member)->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_IN_CAR, 0, 0.0f, action->id);
+            }
             action->substate = POLICEACT_SUB_CAR;
             C_sledovacka::EnableChangeTables(true);
             act_mission->GetGame()->GetSledovacka()->AddCarHunt(action->car, actor, SLEDF_ROBERTEK, 30,
                 S_vector(0.0f, 0.0f, 0.0f), AIManager.police.speed_factor);
-            action->car->siren = true;
+            action->car->SetSiren(true);
         } else {
             action->car = NULL;
             action->state = POLICEACT_ARREST_FOOT;
-            for (i = 0; i < action->members.size(); i++)
-                if (action->members[i]->type == ACTOR_ENTITY)
-                    ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_ACTION,
-                                                                  POLICEACTION_MODE_ARREST, 0.0f, action->id);
+            for (i = 0; i < action->members.size(); i++) {
+                C_actor *member = action->members[i];
+                if (member->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)member)->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_ACTION,
+                        POLICEACTION_MODE_ARREST, 0.0f, action->id);
+            }
             action->substate = POLICEACT_SUB_FOOT;
         }
         actions.push_back(*action);
@@ -1218,10 +1227,11 @@ added:
             delete action;
             return false;
         }
-        for (i = 0; i < action->members.size(); i++)
-            if (action->members[i]->type == ACTOR_ENTITY)
-                ((C_entity *)action->members[i])->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_BARRICADE, 0, factor,
-                                                              action->id);
+        for (i = 0; i < action->members.size(); i++) {
+            C_actor *member = action->members[i];
+            if (member->GetType() == ACTOR_ENTITY)
+                ((C_entity *)member)->SpawnPolice((C_human *)actor, ENTITY_SUB_POLICE_BARRICADE, 0, factor, action->id);
+        }
         action->state = POLICEACT_BARRICADE;
         actions.push_back(*action);
         delete action;
