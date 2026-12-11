@@ -1291,33 +1291,31 @@ HRESULT CTextureRenderer::SetMediaType(const CMediaType *pmt)
 }
 
 // Copies the sample's frame into the regions' textures, the video's rows bottom up, and counts it. One src for both
-// formats, as the original's frame has. Open: the original gives pitch the dead pSample's slot and pBmpBuffer one of
-// its own, ours the reverse. The more referenced of the two gets the slot (one more use of pitch, an initializer or a
-// message, gives the original's), ties go to pBmpBuffer whatever the declarations' or last uses' order, and references
-// that leave no code (if (0) pitch++, (void)&pitch) don't count.
+// formats, as the original's frame has. The declarations at the top are the sample's (its pitch a LONG): the pitch's
+// name and its place in the function's scope decide that it, not pBmpBuffer, takes the dead pSample's stack slot.
 // FUNCTION: LS3DF 0x100755c0
 // FUNCTION: LS3DF11 0x10072420
 HRESULT CTextureRenderer::DoRenderSample(IMediaSample *pSample)
 {
-    BYTE *pBmpBuffer;
+    BYTE *pBmpBuffer, *pTxtBuffer;
+    uint lTxtPitch;
     BYTE *src;
 
     pSample->GetPointer(&pBmpBuffer);
     for (int i = m_pShow->m_RegionList.size(); i--;) {
         S_show_region &region = m_pShow->m_RegionList[i];
-        uint pitch;
-        void *bits = region.texture->Lock(NULL, pitch, 0);
+        pTxtBuffer = (BYTE *)region.texture->Lock(NULL, lTxtPitch, 0);
         switch (m_TextureFormat) {
         case D3DFMT_A8R8G8B8:
         case D3DFMT_X8R8G8B8: {
             src = pBmpBuffer + (m_lVidHeight - region.y - 1) * m_lVidPitch + region.x * 4;
             int sx = region.sx;
             int sy = region.sy;
-            int dst_add = pitch - sx * 4;
+            int dst_add = lTxtPitch - sx * 4;
             int src_sub = sx * 4 + m_lVidPitch;
             __asm {
                 mov esi, src
-                mov edi, bits
+                mov edi, pTxtBuffer
                 mov edx, sy
             row32:
                 mov ecx, sx
@@ -1335,11 +1333,11 @@ HRESULT CTextureRenderer::DoRenderSample(IMediaSample *pSample)
             src = pBmpBuffer + (m_lVidHeight - region.y - 1) * m_lVidPitch + region.x * 2;
             int sx = region.sx;
             int sy = region.sy;
-            int dst_add = pitch - sx * 2;
+            int dst_add = lTxtPitch - sx * 2;
             int src_sub = sx * 2 + m_lVidPitch;
             __asm {
                 mov esi, src
-                mov edi, bits
+                mov edi, pTxtBuffer
                 mov edx, sy
             row16:
                 mov ecx, sx

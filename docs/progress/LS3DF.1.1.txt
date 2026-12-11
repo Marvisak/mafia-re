@@ -1210,7 +1210,7 @@
 0x10072260  100.00%   CTextureRenderer::~CTextureRenderer
 0x100722e0  100.00%   CTextureRenderer::CheckMediaType
 0x10072390  100.00%   CTextureRenderer::SetMediaType
-0x10072420  95.74%    CTextureRenderer::DoRenderSample
+0x10072420  100.00%   CTextureRenderer::DoRenderSample
 0x10072660  100.00%   $CRT_CPP_Initializer(99)
 0x10072680  100.00%   IShow::GetVolume
 0x10072690  100.00%   IShow::GetDecodedFrameNum
