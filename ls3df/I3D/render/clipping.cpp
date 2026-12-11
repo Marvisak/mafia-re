@@ -13,10 +13,10 @@
 // message cites clipping.cpp, the other two clipper.cpp.
 // ClipFacegroups assigns clip_two_sided once after the blend test, and VC6 copies it into both branches; written in
 // each branch, the copies and the face groups' calls took other registers.
-// Open: the world-space ones' three temporaries before and at the loop's top: the original's clip_verts copy, matrix
-// and result address take ecx, edx and eax, ours eax, ecx and edx (a rotation, the same in both functions and both
-// loops, and with the perspective branch removed). Dead locals, (void) uses, the positions of i, v and cv, references
-// for the matrix, the vertex or the clip vertex, and the loop's other forms don't move it.
+// Open: the world-space ones' three scratch registers at each loop's top (the original's ecx, edx, eax; ours eax, ecx,
+// edx). The original loads clip_verts without a live range: VC6 merges such a copy into the global's own range, which
+// it keeps only where clip_verts is read again behind the copy with no call or store through a pointer between. A read
+// behind the loops gives the original's code plus that read's; none that leaves no code is known. The if stands in.
 #include "I3D/I3D.h"
 #include "I3D/render/clipper.h"
 

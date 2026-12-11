@@ -56,8 +56,10 @@ reference loses the pressure times the frequency. `+0x40` is the frequency-weigh
 
 It groups the events into passes, runs of creations or frees from one call site: `build` is the first build (the
 function's constants and global addresses get theirs first, as `const`), `rebuild` the rebuild of a region's ranges
-(`0x10744286`, which goes through the old ranges in ascending id). Other sites print their return address. Unnamed
-ranges are compiler temporaries, shown by their frame offset.
+(`0x10744286`, which goes through the old ranges in ascending id), a free `merged` a copy's range that became the
+other operand's (`0x107315d8`, right after the build: a local copy of a global with a range of its own), a free
+`given up` a range with too few references to keep (`0x10708777`: its uses read memory). Other sites print their
+return address. Unnamed ranges are compiler temporaries, shown by their frame offset.
 
     .venv/Scripts/python tools/c2trace.py rw_data/rw_data.cpp                         # the functions, with counts
     .venv/Scripts/python tools/c2trace.py rw_data/rw_data.cpp dtaRead                 # every pass of one function
@@ -105,7 +107,8 @@ TARGETS = {"ls3df": "LS3DF", "ls3df_1_1": "LS3DF11", "ijoy": "IJOY", "rw_data": 
 WEB_TABLE, REG_DESCRIPTORS, REG_DESCRIPTOR_SIZE = 0x107AC5B8, 0x107C4A40, 0x58
 REG_COSTS, CLASS_REGISTERS = 0x107AC480, 0x107B690C
 REGS = ("-", "eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi")
-SITES = {0x1072EA39: "const", 0x107305D6: "build", 0x10744A54: "rebuild", 0x10744488: "rebuild"}
+SITES = {0x1072EA39: "const", 0x107305D6: "build", 0x10744A54: "rebuild", 0x10744488: "rebuild",
+         0x10731890: "merged", 0x107087AE: "given up"}
 
 # --- a minimal debugger: int3 breakpoints in 32-bit processes, followed into child processes ---------------------
 
