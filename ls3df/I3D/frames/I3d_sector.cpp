@@ -287,10 +287,10 @@ void I3D_sector::UpdateV()
         (*it)->UpdatePortal();
 }
 
-// The planes of the hull's faces in world space, each once, facing out. Each plane is built by S_plane's three-point
-// constructor and assigned into one plane, as H&D Deluxe's I3D_sector::BuildBounds builds its bound planes. The
-// corners are declared with the function's locals and assigned in the loop (initialized there, VC6 constructs them in
-// place of the copies), and the count is the list's member (through size(), the constructor's Dot stays a call).
+// The planes of the hull's faces in world space, each once, facing out. The corners and the plane are declared with
+// the function's locals and assigned in the loop, the plane from S_plane's three-point constructor, as H&D Deluxe's
+// I3D_sector::BuildBounds assigns its triangles' planes (declared in the loop or constructed in place, they compile
+// otherwise). The count is the list's member (through size(), the constructor's Dot stays a call).
 // FUNCTION: LS3DF 0x1004f710
 // FUNCTION: LS3DF11 0x1004d570
 void I3D_sector::UpdateCHPlanesW()
@@ -303,12 +303,12 @@ void I3D_sector::UpdateCHPlanesW()
     const ushort *fc = faces;
     int i = num_faces;
     S_vector v0, v1, v2;
+    S_plane pl;
     UpdateWMatrix();
     for (; i; i--) {
         v0 = verts[*fc++] * m_Matrix;
         v1 = verts[*fc++] * m_Matrix;
         v2 = verts[*fc++] * m_Matrix;
-        S_plane pl;
         pl = S_plane(v0, v1, v2);
         bool add = true;
         for (S_plane *p = list.begin(); p < list.end(); p++) {
