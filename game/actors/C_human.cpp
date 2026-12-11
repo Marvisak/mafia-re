@@ -6435,7 +6435,7 @@ bool C_human::Can_EnterToCar(C_car *c, int s, bool test_line)
     next_coll_owners.clear();
     for (int i = num_colls; i--; )
         next_coll_owners.push_back(colls[i]);
-    next_coll_owners.push_back(&c->dyn_coll);
+    next_coll_owners.push_back(&c->GetDynColl());
     gifCollision.DynSetNextCollOwnerMult(&next_coll_owners[0], next_coll_owners.size(), NULL);
     S_vector hit;
     if (gifCollision.TestLineV(pos + off + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.0f, 0.0f), &hit, NULL,
@@ -6457,7 +6457,8 @@ bool C_human::Can_EnterToCar(C_car *c, int s, bool test_line)
         // The line from there to a metre above him, in hit again
         pos += off;
         I3D_COLLISION col;
-        hit = frame->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f) - pos;
+        S_vector above = frame->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f);
+        hit = above - pos;
         if (act_mission->GetScene()->TestColHierarchy(pos, hit, c->GetFrame(), col, 0, NULL, 0, NULL))
             return false;
     }

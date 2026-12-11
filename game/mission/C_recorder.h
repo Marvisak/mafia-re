@@ -631,7 +631,7 @@ public:
     void LoadTracks(void *buf);
     int GetTracksSize();
 
-    // The names are ours
+    // The actors the cutscene only plays, and those it records (the names are ours)
     std::vector<C_actor *> actors;      // 0x4
     std::vector<C_actor *> recorded_actors;    // 0x14
     std::vector<uint> unknown_24;       // 0x24, only the constructor clears it
@@ -671,6 +671,16 @@ public:
     float time_speed;                   // 0x124, the current speed key's (a float), 1.0 without them
     bool closed;                        // 0x128, cleared by SetState(CUTSCENE_IDLE) and Tick, set by Close (a guess)
     bool speed_keys_on;                 // 0x129, SetTime goes by the speed keys (each a time, its scaled_time, a speed)
+
+    // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
+    std::vector<C_actor *> &GetPlayedActors()
+    {
+        return actors;
+    }
+    std::vector<C_actor *> &GetRecordedActors()
+    {
+        return recorded_actors;
+    }
 };
 
 // The head of the tracks in a buffer, C_recorder::SaveTracks' (the names are ours): the counts of their items

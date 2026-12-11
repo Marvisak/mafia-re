@@ -310,6 +310,24 @@ public:
     {
         particles.push_back(p);
     }
+    // The part's timers: the wait before it starts, the time since its last particle, the time it has run, and how
+    // the rate falls by the time passed
+    void SubWait(int time)
+    {
+        wait -= time;
+    }
+    void AddEmitTime(int time)
+    {
+        emit_time += time;
+    }
+    void AddRunTime(int time)
+    {
+        run_time += time;
+    }
+    void FallRate(int time)
+    {
+        rate -= time * rate_fall * .001f;
+    }
 };
 
 // The free parts and subparts (C_effects.cpp's, the names are ours)

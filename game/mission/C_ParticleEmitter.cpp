@@ -104,7 +104,7 @@ bool C_ParticleEmitter::Tick(int time)
         if (emitting)
         {
             if (t->GetWait() > 0)
-                t->wait -= time;
+                t->SubWait(time);
             if (!t->GetRunTime() && t->GetBurst())
             {
                 num_new = t->GetBurst();
@@ -113,7 +113,7 @@ bool C_ParticleEmitter::Tick(int time)
             }
             else if (t->GetRate() > 0.0f && t->GetWait() <= 0)
             {
-                t->emit_time += time;
+                t->AddEmitTime(time);
                 float elapsed = (float)t->GetEmitTime();
                 num_new = (int)(elapsed / t->GetInterval());
                 if (num_new)
@@ -144,10 +144,10 @@ bool C_ParticleEmitter::Tick(int time)
         }
         if (t->wait <= 0)
         {
-            t->run_time += time;
+            t->AddRunTime(time);
             if (t->GetRunTime() > t->GetFallDelay() && t->GetRate() > 0.0f)
             {
-                t->rate -= time * t->GetRateFall() * .001f;
+                t->FallRate(time);
                 if (t->GetRate() > 0.0f)
                     t->SetInterval((1.0f / t->GetRate()) * 1000.0f);
             }

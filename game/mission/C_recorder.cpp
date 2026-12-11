@@ -2231,15 +2231,17 @@ void C_cutscene_recording::UpdateActors()
             i = -1;
         }
     }
-    for (i = 0; i < cutscene.actors.size(); i++)
+    std::vector<C_actor *> &played = cutscene.GetPlayedActors();
+    for (i = 0; i < played.size(); i++)
     {
-        C_actor *actor = cutscene.actors[i];
+        C_actor *actor = played[i];
         if (actor && actor->records && actor->records->first_block)
             AddEntry(true, false, actor->records->name, actor, actor->records, actor->GetType());
     }
-    for (i = 0; i < cutscene.recorded_actors.size(); i++)
+    std::vector<C_actor *> &recorded = cutscene.GetRecordedActors();
+    for (i = 0; i < recorded.size(); i++)
     {
-        C_actor *actor = cutscene.recorded_actors[i];
+        C_actor *actor = recorded[i];
         if (actor && actor->records && actor->records->first_block)
             AddEntry(true, false, actor->records->name, actor, actor->records, actor->GetType());
     }
