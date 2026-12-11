@@ -44,7 +44,6 @@ public:
 
     // Defined behind the class (the game's copy follows the object's GetMesh)
     const float &GetFOV() const;
-#ifndef I3D_FULL
     // The game's (Insanity3D's name): C_game::CheatKey's, whose push of near1 goes through the FPU as an inline
     // function's result does
     void GetRange(float &near1, float &far1) const
@@ -52,7 +51,6 @@ public:
         near1 = ncp;
         far1 = fcp;
     }
-#endif
 
     float fov_a;                        // 0x140, the field of view
     float ncp, fcp;                     // 0x144, the clipping planes

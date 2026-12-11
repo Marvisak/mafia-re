@@ -17,9 +17,7 @@ struct S_shadow_part {
 class ShadowDef {
     // The shadow shares and casts it; the loader (load4ds.cpp) fills it
     friend class I3D_shadow;
-#ifdef I3D_FULL
     friend LS3D_RESULT LoadShadowImage(ShadowDef *def, const char *file_name, const FILETIME *time);
-#endif
     int ref;                            // 0x00
     C_list<S_vector> verts;             // 0x04
     C_list<ushort> faces;               // 0x14, three vertex indices each

@@ -80,7 +80,7 @@ public:
     void SetFade(float f);
 
     // Insanity3D's name; the game's by reference (see I3D_frame::SetRot)
-#ifdef I3D_FULL
+#ifdef LS3DF_ENGINE
     I3D_mesh_object *GetMesh() const
     {
         return mesh;

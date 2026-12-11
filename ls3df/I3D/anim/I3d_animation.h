@@ -39,10 +39,8 @@ struct S_anim_set_data {
 class I3D_animation_set {
     // The interpolator set reads its options; the loader (Load.cpp) fills it
     friend class I3D_IPolSet;
-#ifdef I3D_FULL
     friend LS3D_RESULT LoadAnimation(const char *file_name, uint flags, I3D_LOAD_CB_PROC *cb, void *context,
         I3D_animation_set *set);
-#endif
 public:
     I3D_animation_set();
     ~I3D_animation_set();

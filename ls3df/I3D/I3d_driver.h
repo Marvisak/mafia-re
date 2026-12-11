@@ -158,10 +158,8 @@ private:
 public:
     // For the code outside the class and its friends: the game's emitters take their number as the engine's do
     // (the names are guesses)
-#ifdef I3D_FULL
     const C_list<I3D_sound *> &GetSounds() const { return sounds; }
     const C_list<I3D_scene *> &GetScenes() const { return scenes; }
-#endif
     const ushort &GetNextEmitorId() const { return next_emitor_id; }
     void SetNextEmitorId(ushort v) { next_emitor_id = v; }
 

@@ -26,10 +26,8 @@ class I3D_billboard : public I3D_object {
     // friendship with I3D_part_element: protected); the collision tests (i3d_collision.cpp) skip a billboard
     // that turns
     friend class I3D_part_base;
-#ifdef I3D_FULL
     friend void testVisual(I3D_visual *vis);
     friend void sphTestVisual(I3D_visual *vis);
-#endif
 public:
     I3D_billboard();
     ~I3D_billboard();
@@ -86,9 +84,7 @@ struct GLOW_STRUCT {
 class I3D_lensflare : public I3D_object {
     // The driver draws the flares it collected; the render's frame walk (render.cpp) collects them
     friend class I3D_driver;
-#ifdef I3D_FULL
     friend void VisualProc(I3D_visual *vis);
-#endif
 public:
     I3D_lensflare();
     ~I3D_lensflare();
@@ -120,7 +116,6 @@ private:
     float near_scale;                   // 0x278
 
 public:
-#ifndef I3D_FULL
     // The game's (the names are guesses): C_mission::OpenBin passes the values through the FPU into the members, as an
     // inline setter's parameter does, and each fade stores the other one again, so one setter takes both
     void SetSize(float f)
@@ -148,7 +143,6 @@ public:
     {
         range = r;
     }
-#endif
 };
 
 // SYNTHETIC: LS3DF 0x10009610

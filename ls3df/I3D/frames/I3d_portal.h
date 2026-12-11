@@ -26,7 +26,6 @@ class I3D_portal {
     // sector setup read the shape, the twin and the clip rectangles
     friend class I3D_scene;
     friend class I3D_sector;
-#ifdef I3D_FULL
     friend void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags);
     friend void ParsePortal(I3D_portal *parent, I3D_portal *p, bool in);
     friend void ParsePortalsInSector(I3D_sector *sct, I3D_portal *p);
@@ -34,7 +33,6 @@ class I3D_portal {
     friend void ReportBadPortals(I3D_scene *scene);
     friend void ProcessPortals(I3D_scene *scene);
     friend void OCCL_PrepareSector2(I3D_sector *sct);
-#endif
 public:
     // PS2 names
     I3D_portal();

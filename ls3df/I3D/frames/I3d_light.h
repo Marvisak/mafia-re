@@ -29,10 +29,8 @@ enum I3D_LIGHTTYPE {
 #define I3DLIGHTMODE_LIGHTNESS 0x40     // taken by I3D_scene::GetLightness (the name is a guess)
 #define I3DLIGHTMODE_DEFAULT 0xff6b     // a new light's: every bit but 0x4, 0x10 and 0x80
 
-#ifdef I3D_FULL
 class I3D_object;
 class lod;
-#endif
 
 // A light (PS2 I3D_light, 0x1f0 bytes on PC; I3d_light.cpp). The PC's has only PS2's diffuse color and one power: its
 // virtual functions are PS2's in PS2's order without the specular, ambient and attenuation setters and SetFogRange
@@ -48,13 +46,11 @@ class I3D_light : public I3D_frame {
     friend class I3D_scene;
     friend class I3D_sector;
     friend class I3D_shadow;
-#ifdef I3D_FULL
     friend bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uchar *src, uint src_stride,
         I3D_object *obj, const S_matrix &m, uint mode, bool force, lod *rec);
     friend void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_material *mat,
         I3D_scene *scene, uint flags, bool *inside, I3D_frame *frm, int x);
     friend void FogProcess(uchar *dst, const float *src, uint stride, uint count, I3D_light *light, int mode);
-#endif
 public:
     I3D_light();
     ~I3D_light();

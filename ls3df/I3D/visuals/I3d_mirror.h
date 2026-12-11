@@ -23,9 +23,7 @@ class I3D_mirror : public I3D_visual {
     // walks its faces
     friend class I3D_driver;
     friend class I3D_scene;
-#ifdef I3D_FULL
     friend void testVisual(I3D_visual *vis);
-#endif
 public:
     I3D_mirror();
     ~I3D_mirror();

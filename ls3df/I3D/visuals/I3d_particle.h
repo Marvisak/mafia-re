@@ -47,7 +47,6 @@ public:
         return sector;
     }
 
-#ifndef I3D_FULL
     // The game's (the names are ours). The setters set the value and have m_AddFGroups write the colors again: inline
     // methods, the game loads the visual once for both stores, where written out it loads it again for the flags.
     const float &GetTransparency() const
@@ -66,15 +65,12 @@ public:
         billboard = b;
         vis_flags |= VISF_COLOR_CHANGED;
     }
-#endif
 
     // For the game's particles, which set both, and the engine's code outside the class (the names are guesses)
     void SetSortGroup(ushort v) { sort_group = v; }
     void SetPartFlags(uint v) { part_flags = v; }
-#ifdef I3D_FULL
     const ushort &GetSortGroup() const { return sort_group; }
     const uint &GetPartFlags() const { return part_flags; }
-#endif
 
 protected:
     ushort sort_group;                  // 0x268, the high word of the rendering's key

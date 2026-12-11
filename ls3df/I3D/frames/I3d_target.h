@@ -18,9 +18,7 @@
 // VTABLE: LS3DF11 0x10099f58
 class I3D_target : public I3D_frame {
     // The loader (load4ds.cpp) fills its frame list
-#ifdef I3D_FULL
     friend LS3D_RESULT LoadImage(const char *file_name, const FILETIME *time);
-#endif
 public:
     I3D_target();
     ~I3D_target();

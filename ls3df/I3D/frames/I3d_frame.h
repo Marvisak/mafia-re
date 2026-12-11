@@ -75,7 +75,7 @@ public:
         }
     }
 
-#ifdef I3D_FULL
+#ifdef LS3DF_ENGINE
     I3D_FRAME_TYPE GetType() const
     {
         return m_Type;
@@ -156,11 +156,11 @@ public:
     }
 
     // The game was compiled against the engine's interface as it shipped, which differs from the engine's own build
-    // (I3D_FULL, ls3df/CMakeLists.txt) in a few inline functions: the game's out-of-line copies return GetType,
+    // (LS3DF_ENGINE, ls3df/CMakeLists.txt) in a few inline functions: the game's out-of-line copies return GetType,
     // NumChildren, I3D_visual::GetVisualType and I3D_object::GetMesh by reference, and its SetRot normalizes the
     // rotation, where the engine's code matches with them by value and without the normalization (SetDir inlines
     // that SetRot).
-#ifdef I3D_FULL
+#ifdef LS3DF_ENGINE
     // Insanity3D's name
     void SetRot(const S_quat &q)
     {
@@ -301,7 +301,7 @@ public:
         return m_pParent;
     }
 
-#ifdef I3D_FULL
+#ifdef LS3DF_ENGINE
     int NumChildren() const
     {
         return m_numChildren;
@@ -314,7 +314,6 @@ public:
     }
 #endif
 
-#ifndef I3D_FULL
     // The frame's property string, "" for none (the name is ours; the game's alone: C_human::ChangeWeaponModel reads
     // the number of the weapon's muzzle from it)
     const char *GetProperty() const
@@ -328,12 +327,10 @@ public:
     {
         return m_pChild;
     }
-#endif
 
     // The hierarchy's bound volume in the frame's space, updated first if it isn't (the name is a guess, after
     // GetHRBoundVolumeW; the game's garage reaches the private UpdateHRBoundVol through it). Defined behind the class.
     const I3D_bvolume &GetHRBoundVolume();
-#ifndef I3D_FULL
     // The same copied out (the game's; the name is ours): the doors' AI and SaveGameLoad call it out of line
     // FUNCTION: GAME 0x43bd30
     void GetHRBoundVolume(I3D_bvolume &bvol)
@@ -342,7 +339,6 @@ public:
             UpdateHRBoundVol();
         bvol = m_HRBoundVol;
     }
-#endif
 
     // The hierarchy's bound volume in world space, updated first if it isn't (the name is a guess, after the visuals'
     // GetWBoundVolume; the collision tests, free functions, reach the private UpdateHRBoundVolW through it)

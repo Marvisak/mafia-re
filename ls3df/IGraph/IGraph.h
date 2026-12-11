@@ -433,12 +433,10 @@ class IShow {
     // The renderer filter and the frame copy fill its regions; the Ogg thread and the stream's callback
     // (IShowStream.cpp) drive its sound buffer
     friend class CTextureRenderer;
-#ifdef I3D_FULL
     friend void CopyFrameToAllTextures(IShow *show);
     friend D3DFORMAT CreateRegions(int width, int height, IShow *show);
     friend DWORD WINAPI OggThreadProc(void *param);
     friend void __stdcall StreamCallback(int stream, int event);
-#endif
 public:
     IShow();
     ~IShow();

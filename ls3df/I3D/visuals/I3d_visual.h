@@ -92,7 +92,7 @@ public:
     void SetBoundVolume(const I3D_bvolume &bvol);
 
     // Insanity3D's name (its GetVisualType1); the game's by reference (see I3D_frame::SetRot)
-#ifdef I3D_FULL
+#ifdef LS3DF_ENGINE
     I3D_VISUAL_TYPE GetVisualType() const
     {
         return visual_type;
@@ -123,7 +123,7 @@ public:
         return vis_bound;
     }
 
-#ifdef I3D_FULL
+#ifdef LS3DF_ENGINE
     // The engine's two, which read the identity matrix: in the game's view of the class (whose code calls neither),
     // their bodies would give every game file a copy of it, where Game.exe has five (I3D/I3d_math.h)
     // The inverse of the world matrix, identity in world space (Insanity3D's name; other files inline it)

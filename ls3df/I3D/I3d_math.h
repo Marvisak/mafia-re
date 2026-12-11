@@ -43,9 +43,7 @@ struct S_vector2 {
     S_vector2 operator*(const S_vector2 &v) const;
     S_vector2 operator*(float f) const;
     S_vector2 operator/(float f) const;
-#ifndef I3D_FULL
-    // The game's (C_shvestky::TestOverRed). Not declared for LS3DF: with S_vector::IsNull it changes 1.1's
-    // I3D_lit_object::m_AddFGroups and I3D_singlemesh::UpdateLodVertices (equivalent, no longer identical)
+    // The game's (C_shvestky::TestOverRed)
     S_vector2 &operator+=(const S_vector2 &v);
     // The game's (C_irenka::ZapichameSi): written out, the scaled vector stays a candidate of the FPU stack past its
     // last use there
@@ -53,7 +51,6 @@ struct S_vector2 {
     // Where the line through p1 along d1 meets the line through p2 along d2, false (the vector unchanged) for parallel
     // lines (the name is ours): the game's road code's, defined inline in game/ai/road_web.h
     bool Intersection(const S_vector2 &p1, const S_vector2 &d1, const S_vector2 &p2, const S_vector2 &d2);
-#endif
     // Normalized unless null (the name is a guess)
     void Normalize();
     // The distance to the line through p along dir, positive on its left (Insanity3D's name)
@@ -77,10 +74,8 @@ struct S_vector {
     // FUNCTION: LS3DF11 0x1000d900
     S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
 
-#ifndef I3D_FULL
     // The game's (C_dyn_object's): Insanity3D's, component by component, its out-of-line copy after
-    // C_dyn_object::BoxesOverlap. Not declared for LS3DF, whose code doesn't use it (an inline body moves its files'
-    // deferred items)
+    // C_dyn_object::BoxesOverlap
     // FUNCTION: GAME 0x417820
     bool operator==(const S_vector &v) const
     {
@@ -93,7 +88,6 @@ struct S_vector {
     {
         return !(*this == v);
     }
-#endif
 
     // PS2 __ml__8S_vectorCFRCf: the factor by reference, so it is read again for each component. Before operator+:
     // the collision file's out-of-line copies of the two, deferred items of the precompiled header, come in header
@@ -149,9 +143,7 @@ struct S_vector {
         return S_vector(x * f, y * f, z * f);
     }
 
-#ifndef I3D_FULL
-    // The game's (the AI's): Insanity3D's, the reciprocal computed into the parameter as in operator/. Not declared
-    // for LS3DF, whose code doesn't use it (an inline body moves its files' deferred items)
+    // The game's (the AI's): Insanity3D's, the reciprocal computed into the parameter as in operator/
     // FUNCTION: GAME 0x4f9bb0
     S_vector &operator/=(float f)
     {
@@ -161,7 +153,6 @@ struct S_vector {
         z *= f;
         return *this;
     }
-#endif
 
     // PS2 __pl__8S_vectorCFRC8S_vector
     // FUNCTION: LS3DF 0x100112d0
@@ -313,14 +304,10 @@ struct S_vector {
         return x + y + z;
     }
 
-#ifndef I3D_FULL
     // Whether the vector is null, its square below MRG_ZERO's (the game's C_shvestky::TestOverRed; the name is a
-    // guess). Not declared for LS3DF, as S_vector2::operator+=
+    // guess)
     bool IsNull() const;
-#endif
-#ifndef I3D_FULL
-    // Insanity3D's (the game's: defined in VE_BreakageGlass.cpp, its only user; declared
-    // for LS3DF too, it changes 1.1's I3D_singlemesh::UpdateLodVertices)
+    // Insanity3D's (the game's: defined in VE_BreakageGlass.cpp, its only user)
     float DistanceToPlane(const S_vector &p, const S_vector &n) const;
     // The signed distance to the plane (the game's: the wheels' MoveWheel)
     float DistanceToPlane(const struct S_plane &pl) const;
@@ -334,7 +321,6 @@ struct S_vector {
         float u = dir.Dot(*this - p) / len_2;
         return (p + dir * u - *this).Magnitude();
     }
-#endif
 
     // The normal of the triangle u1, v1, w1: (w1 - v1) x (u1 - v1), not normalized (PS2
     // GetNormal__8S_vectorFRC8S_vectorRC8S_vectorRC8S_vector; Insanity3D has the same arithmetic with six floats). The
@@ -489,14 +475,12 @@ struct S_plane {
     __forceinline void NormalizeNormal();
 
     I3D_MATH_API bool __stdcall IntersectionLine(const S_plane &pl, S_vector &xpt, S_vector &xdir) const;
-#ifndef I3D_FULL
     // The game's: the plane from its normal's components and d, and the plane moved by a matrix (Insanity3D's
     // operator*: the normal rotated, d from a point of the plane moved), which the wheels' MoveWheel inlines
     S_plane(float x, float y, float z, float d1);
     S_plane operator*(const S_matrix &m) const;
     // Where a line meets the plane (Insanity3D's name; the game's, defined in VE_BreakageGlass.cpp)
     bool Intersection(const S_vector &pos, const S_vector &dir, S_vector &ret) const;
-#endif
 };
 
 // The vectors' empty constructor, out of line for the vector constructor iterator (the scene's weather particles and
@@ -572,7 +556,7 @@ struct I3D_triface {
 // projector's and the shadows' visual's constructors and render.cpp's mirrors read it. PS2's files also construct
 // a ZeroSQuat; the PC's construct only the vector. Every file's copy is annotated at the end of this header. The
 // game's files have none: the original's initializer table has no $E for it in them.
-#ifdef I3D_FULL
+#ifdef LS3DF_ENGINE
 static S_vector ZeroSVector(0.0f, 0.0f, 0.0f);
 #endif
 
@@ -591,7 +575,7 @@ static const D3DMATRIX IdentityMatrixData = {
     0.0f, 0.0f, 0.0f, 1.0f,
 };
 #define IdentityMatrix (*(const S_matrix *)&IdentityMatrixData)
-#ifdef I3D_FULL
+#ifdef LS3DF_ENGINE
 inline const S_matrix &I3DGetIdentityMatrix() { return IdentityMatrix; }
 #endif
 
@@ -613,14 +597,12 @@ inline S_vector2 S_vector2::operator*(const S_vector2 &v) const
     return S_vector2(x * v.x, y * v.y);
 }
 
-#ifndef I3D_FULL
 inline S_vector2 &S_vector2::operator*=(float f)
 {
     x *= f;
     y *= f;
     return *this;
 }
-#endif
 
 inline S_vector2 S_vector2::operator/(float f) const
 {
@@ -633,14 +615,12 @@ inline S_vector2 S_vector2::operator+(const S_vector2 &v) const
     return S_vector2(x + v.x, y + v.y);
 }
 
-#ifndef I3D_FULL
 inline S_vector2 &S_vector2::operator+=(const S_vector2 &v)
 {
     x += v.x;
     y += v.y;
     return *this;
 }
-#endif
 
 inline S_vector2 S_vector2::operator-(const S_vector2 &v) const
 {
@@ -658,7 +638,7 @@ inline float S_vector2::Magnitude() const
 inline void S_vector2::Normalize()
 {
     float len = Magnitude();
-#ifdef I3D_FULL
+#ifdef LS3DF_ENGINE
     if (len > MRG_ZERO) {
         float r = 1.0f / len;
         x *= r;
@@ -683,7 +663,6 @@ inline float S_vector2::DistanceToLine(const S_vector2 &p, const S_vector2 &dir)
     return Dot(n) - p.Dot(n);
 }
 
-#ifndef I3D_FULL
 inline bool S_vector::IsNull() const
 {
     return x * x + y * y + z * z < 1e-16f;
@@ -697,7 +676,6 @@ inline S_vector operator*(float f, S_vector v)
 {
     return S_vector(v.x * f, v.y * f, v.z * f);
 }
-#endif
 
 // The game's S_matrix and S_quat functions (Game.exe has their out-of-line copies; LS3DF none), after the zero
 // vector as S_vector2's. Their bodies move the /YX deferred items of twelve of LS3DF's files (ten of 1.1's),
@@ -766,7 +744,6 @@ inline S_vector &S_vector::operator-=(const S_vector &v)
 // Insanity3D's: the occluders' UpdateShadow assigns its plane along the view through a temporary of it
 inline S_plane::S_plane(const S_vector &n, float d1) : normal(n), d(d1) {}
 
-#ifndef I3D_FULL
 inline S_plane::S_plane(float x, float y, float z, float d1) : normal(x, y, z), d(d1) {}
 
 inline S_plane S_plane::operator*(const S_matrix &m) const
@@ -779,7 +756,6 @@ inline float S_vector::DistanceToPlane(const S_plane &pl) const
 {
     return Dot(pl.normal) + pl.d;
 }
-#endif
 
 // Through the constructor VC6 inlines ComputePlane's calls as the area's UpdateV does; the three calls written at the
 // call site sum the normal's squares and scale it in another order, and ComputePlane called there in yet another.

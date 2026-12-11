@@ -22,14 +22,12 @@ class I3D_occluder : public I3D_frame {
     // The sector keeps its occluders' list; the functions that prepare and cull by the lists (I3d_occluder.cpp)
     // and the portal walk's first pass (I3d_portal.cpp) read the planes and the ring
     friend class I3D_sector;
-#ifdef I3D_FULL
     friend void CullOcclsEachOther(I3D_sector *sct);
     friend void POIS_EnumProc(I3D_sector *sct);
     friend void ProcessOccludersInSector(I3D_sector *sct);
     friend void UOL_EnumProc(I3D_frame *frm);
     friend void OCCL_PrepareSector2(I3D_sector *sct);
     friend void CTP_EnumProcFirst(I3D_frame *root);
-#endif
 public:
     I3D_occluder();
     ~I3D_occluder();

@@ -41,14 +41,12 @@ public:
         return inv_matrix;
     }
 
-#ifndef I3D_FULL
     // The game's (the name is a guess): C_mission::OpenBin calls the copy in Mission.cpp's range
     // FUNCTION: GAME 0x546d10
     void SetBBox(const I3D_bbox &bb)
     {
         bbox = bb;
     }
-#endif
 
     I3D_bbox bbox;                      // 0x140, in local space
 private:
