@@ -4,8 +4,7 @@
 // time. PC only: the texture manager at the end of the file, which loads ITC_MANAGED textures from those saved files
 // on a thread of its own into a few pools of default pool textures. The header's zero vector has its $E after Create
 // (0x10078170, 1.1 0x10074fe0), as in IGraph.cpp (see tools/autopch.py).
-// 1.1 locks every surface with D3DLOCK_NOSYSLOCK too, Create has no ITC_ANYSIZE, and the loading thread's skip
-// loop advances the out index once after its if.
+// 1.1 locks every surface with D3DLOCK_NOSYSLOCK too, and its Create has no ITC_ANYSIZE.
 #include "IGraph/IGraph.h"
 #include "S3TC/s3_intrf.h"
 #include "rw_data.h"
@@ -2101,6 +2100,19 @@ void ReleaseManagedTextures()
     }
 }
 
+// Adds one more texture to a pool (the name is a guess)
+static inline S_texture_slot *AddPoolTexture(int pool, D3DFORMAT format)
+{
+    S_texture_slot *slot = &pool_textures[pool].push_back();
+    m_pD3DDevice8->CreateTexture(pool_sizes[pool], pool_sizes[pool], 1, 0, format, D3DPOOL_DEFAULT,
+        &slot->d3d_texture);
+    slot->d3d_texture->GetSurfaceLevel(0, &slot->surface);
+    slot->surface->GetDesc(&slot->desc);
+    slot->texture = NULL;
+    pools_memory[pool] += slot->desc.Size;
+    return slot;
+}
+
 // Creates the pools' textures up to their budgets. flags are IGraph::Init's (m_InitDesc.flags), which name no 0x80000:
 // the test has ITC_MANAGED_DXT's value. The game sets neither it nor IGRAPH_RENDER_THREAD, which IGraph calls it for.
 // FUNCTION: LS3DF 0x1007a710
@@ -2121,15 +2133,8 @@ void RestoreManagedTextures(uint flags)
         sysmem_textures[i].d3d_texture->GetSurfaceLevel(0, &sysmem_textures[i].surface);
         sysmem_textures[i].surface->GetDesc(&sysmem_textures[i].desc);
         sysmem_textures[i].texture = NULL;
-        while (pool_budgets[i] > pools_memory[i]) {
-            S_texture_slot &slot = pools[i].push_back();
-            m_pD3DDevice8->CreateTexture(pool_sizes[i], pool_sizes[i], 1, 0, format, D3DPOOL_DEFAULT,
-                &slot.d3d_texture);
-            slot.d3d_texture->GetSurfaceLevel(0, &slot.surface);
-            slot.surface->GetDesc(&slot.desc);
-            slot.texture = NULL;
-            pools_memory[i] += slot.desc.Size;
-        }
+        while (pool_budgets[i] > pools_memory[i])
+            AddPoolTexture(i, format);
     }
     managed_textures.reserve(0x1000);
 }
@@ -2159,8 +2164,6 @@ bool ITexture::Request()
 }
 
 // The loading thread (IGraph::Init starts it)
-// Open: the skip loop's texture path reloads the queue's length before the shared advance of the out index in the
-// original, after it in ours, and the length at the end is in edx in the original, ecx in ours (1.1: only that).
 // FUNCTION: LS3DF 0x1007a9b0
 // FUNCTION: LS3DF11 0x10077820
 DWORD WINAPI RenderThreadProc(void *param)
@@ -2169,22 +2172,9 @@ DWORD WINAPI RenderThreadProc(void *param)
         if (load_queue_len) {
             EnterCriticalSection(&m_FrameSection);
             ITexture *texture;
-            // Skip the textures nobody asked for since the last frame. The out index advanced in both branches (VC6
-            // merges them) gives the original's registers for texture and the pool's list (pool * 16); written once
-            // after the if, as 1.1 has it, the instructions are the same but those two swap ebx and ebp (1.1's
-            // registers), which declarations, first appearances and the grow path's form don't move.
+            // Skip the textures nobody asked for since the last frame
             while (load_queue_len > 0) {
                 texture = load_queue[load_queue_out];
-#if ENGINE_VERSION >= 395
-                if (texture) {
-                    if (texture->m_pManaged->last_frame + 1 >= (uint)m_FrameCounter)
-                        break;
-                    texture->m_Flags &= ~ITC_QUEUED;
-                    if (++load_queue_out >= LOAD_QUEUE_SIZE)
-                        load_queue_out = 0;
-                } else if (++load_queue_out >= LOAD_QUEUE_SIZE)
-                    load_queue_out = 0;
-#else
                 if (texture) {
                     if (texture->m_pManaged->last_frame + 1 >= (uint)m_FrameCounter)
                         break;
@@ -2192,7 +2182,6 @@ DWORD WINAPI RenderThreadProc(void *param)
                 }
                 if (++load_queue_out >= LOAD_QUEUE_SIZE)
                     load_queue_out = 0;
-#endif
                 load_queue_len--;
             }
             if (!load_queue_len) {
@@ -2223,14 +2212,7 @@ DWORD WINAPI RenderThreadProc(void *param)
                 if (oldest_frame >= (uint)m_FrameCounter - 1) {
                     // All in use: the pool grows
                     LeaveCriticalSection(&m_FrameSection);
-                    D3DFORMAT format = managed->format;
-                    slot = &pool_textures[pool].push_back();
-                    m_pD3DDevice8->CreateTexture(pool_sizes[pool], pool_sizes[pool], 1, 0, format, D3DPOOL_DEFAULT,
-                        &slot->d3d_texture);
-                    slot->d3d_texture->GetSurfaceLevel(0, &slot->surface);
-                    slot->surface->GetDesc(&slot->desc);
-                    slot->texture = NULL;
-                    pools_memory[pool] += slot->desc.Size;
+                    slot = AddPoolTexture(pool, managed->format);
                     goto load;
                 }
                 ITexture *old = pool_textures[pool][oldest].texture;
@@ -2263,8 +2245,9 @@ DWORD WINAPI RenderThreadProc(void *param)
                 load_queue_out = 0;
             load_queue_len--;
             LeaveCriticalSection(&m_FrameSection);
-        }
-        Sleep(0);
+            Sleep(0);
+        } else
+            Sleep(0);
     }
     return 0;
 }

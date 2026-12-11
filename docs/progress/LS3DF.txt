@@ -1262,7 +1262,7 @@
 0x1007a610  100.00%   ReleaseManagedTextures
 0x1007a710  100.00%   RestoreManagedTextures
 0x1007a910  100.00%   ITexture::Request
-0x1007a9b0  98.11%    RenderThreadProc
+0x1007a9b0  100.00%   RenderThreadProc
 0x1007ad20  100.00%   AddTextureToTextureManager
 0x1007aee0  100.00%   RemoveTextureFromTextureManager
 0x1007afe0  100.00%   UnloadManagedTextures
