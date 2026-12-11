@@ -57,7 +57,7 @@
 0x10005e20  100.00%   I3D_billboard::UpdateBoundProc
 0x10005f20  100.00%   I3D_billboard::SetMesh
 0x10005f40  100.00%   I3D_billboard::Duplicate
-0x10006070  96.82%    I3D_billboard::ProductBillMatrix
+0x10006070  100.00%*  I3D_billboard::ProductBillMatrix
 0x100073a0  100.00%   I3D_billboard::m_AddFGroups
 0x10008010  100.00%   $CRT_CPP_Initializer(7)
 0x10008030  100.00%   I3D_billboard::m_RenderFGroup

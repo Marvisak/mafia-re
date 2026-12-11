@@ -108,15 +108,21 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *frame)
 // takes the camera's axes scaled by the billboard's, BBMODE_SCREEN_LOCAL the local matrix times the camera's. The rows
 // a rotation keeps are copied with assembly. The first two write the rotation times GetRenderMatrix() out element by
 // element, where PS2 builds the rotation with Identity() and multiplies; the normalized vectors are PS2's (a = v; a.y =
-// 0.0f; a.Normalize(), VC6 folding the zero). The sums under e's square roots are written z first: the squares are then
-// the ones a.Normalize() computed, kept on the FPU stack as in the original (x first reorders both). BBMODE_SCREEN's
-// scale is GetWorldScale(): a conditional expression copies through a temporary, 12 bytes more frame.
-// Not matching yet: the order VC6 loads the two terms of a product sum in (a.x's term first in the original, a.z's in
-// ours; writing them the other way round changes nothing there but reorders the rest of the function), e.Normalize's
-// sum in two cases, a factor order in BBMODE_AXIS and in BBMODE_SCREEN_LOCAL's inlined UpdateMatrix. 64 combinations
-// of the square roots' term orders and e's initialization (constructor or assignment) don't do better.
+// 0.0f; a.Normalize(), VC6 folding the zero), BBMODE_AXIS's are filled member by member. The sums under e's square
+// roots are written z first: the squares are then the ones a.Normalize() computed, kept on the FPU stack as in the
+// original (x first reorders both). BBMODE_SCREEN's scale is GetWorldScale(): a conditional expression copies through
+// a temporary, 12 bytes more frame.
+// The order in which the source first names the vectors' members is the original's: VC6 numbers each member it meets
+// in that order, and the numbers order the products' loads and the normalizations' sums. Around Z the rows name a.z
+// before a.x and e.y before e.x, around X e.x first; BBMODE_AXIS's assignments name d.x before d.y.
 // The elements are read as m[r][c], not through S_matrix's const accessor, whose asserts would cost the inline budget
 // and leave more of the function's calls out of line than the original's (the same code otherwise).
+// Equivalent, not identical: four scale products in BBMODE_SCREEN_LOCAL's inlined UpdateMatrix and the sum in e's
+// normalization around Y load their two operands the other way round. The inliner's symbol numbers order them (the
+// sum's through the slots it leaves free), and those follow the front end's: with seven more symbols anywhere after
+// BBMODE_AXIS's last inv (seven unused locals, as a probe) the whole function is the original's code. Which source
+// had them is open: other spellings of the two screen modes (a camera pointer, a reference to *m, the product in a
+// named matrix, the scale by reference) add one each at most.
 // FUNCTION: LS3DF 0x10006090
 // FUNCTION: LS3DF11 0x10006070
 void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
@@ -132,10 +138,10 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             S_vector e((float)sqrt(v.z * v.z + v.x * v.x), v.y, 0.0f);
             e.Normalize();
             const S_matrix &mat = GetRenderMatrix();
-            m->m[0][0] = e.y * mat.m[1][0] + (a.x * mat.m[0][0] + a.z * mat.m[2][0]) * e.x;
-            m->m[0][1] = e.y * mat.m[1][1] + (a.x * mat.m[0][1] + a.z * mat.m[2][1]) * e.x;
-            m->m[0][2] = e.y * mat.m[1][2] + (a.x * mat.m[0][2] + a.z * mat.m[2][2]) * e.x;
-            m->m[0][3] = e.y * mat.m[1][3] + (a.x * mat.m[0][3] + a.z * mat.m[2][3]) * e.x;
+            m->m[0][0] = (a.x * mat.m[0][0] + a.z * mat.m[2][0]) * e.x + e.y * mat.m[1][0];
+            m->m[0][1] = (a.x * mat.m[0][1] + a.z * mat.m[2][1]) * e.x + e.y * mat.m[1][1];
+            m->m[0][2] = (a.x * mat.m[0][2] + a.z * mat.m[2][2]) * e.x + e.y * mat.m[1][2];
+            m->m[0][3] = (a.x * mat.m[0][3] + a.z * mat.m[2][3]) * e.x + e.y * mat.m[1][3];
             m->m[1][0] = e.x * mat.m[1][0] - (a.x * mat.m[0][0] + a.z * mat.m[2][0]) * e.y;
             m->m[1][1] = e.x * mat.m[1][1] - (a.x * mat.m[0][1] + a.z * mat.m[2][1]) * e.y;
             m->m[1][2] = e.x * mat.m[1][2] - (a.x * mat.m[0][2] + a.z * mat.m[2][2]) * e.y;
@@ -199,14 +205,14 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             S_vector e((float)sqrt(v.z * v.z + v.x * v.x), v.y, 0.0f);
             e.Normalize();
             const S_matrix &mat = GetRenderMatrix();
-            m->m[0][0] = a.x * mat.m[2][0] - a.z * mat.m[0][0];
-            m->m[0][1] = a.x * mat.m[2][1] - a.z * mat.m[0][1];
-            m->m[0][2] = a.x * mat.m[2][2] - a.z * mat.m[0][2];
-            m->m[0][3] = a.x * mat.m[2][3] - a.z * mat.m[0][3];
-            m->m[1][0] = e.x * mat.m[1][0] - (a.x * mat.m[0][0] + a.z * mat.m[2][0]) * e.y;
-            m->m[1][1] = e.x * mat.m[1][1] - (a.x * mat.m[0][1] + a.z * mat.m[2][1]) * e.y;
-            m->m[1][2] = e.x * mat.m[1][2] - (a.x * mat.m[0][2] + a.z * mat.m[2][2]) * e.y;
-            m->m[1][3] = e.x * mat.m[1][3] - (a.x * mat.m[0][3] + a.z * mat.m[2][3]) * e.y;
+            m->m[0][0] = -a.z * mat.m[0][0] + a.x * mat.m[2][0];
+            m->m[0][1] = -a.z * mat.m[0][1] + a.x * mat.m[2][1];
+            m->m[0][2] = -a.z * mat.m[0][2] + a.x * mat.m[2][2];
+            m->m[0][3] = -a.z * mat.m[0][3] + a.x * mat.m[2][3];
+            m->m[1][0] = -(a.x * mat.m[0][0] + a.z * mat.m[2][0]) * e.y + e.x * mat.m[1][0];
+            m->m[1][1] = -(a.x * mat.m[0][1] + a.z * mat.m[2][1]) * e.y + e.x * mat.m[1][1];
+            m->m[1][2] = -(a.x * mat.m[0][2] + a.z * mat.m[2][2]) * e.y + e.x * mat.m[1][2];
+            m->m[1][3] = -(a.x * mat.m[0][3] + a.z * mat.m[2][3]) * e.y + e.x * mat.m[1][3];
             m->m[2][0] = -(e.y * mat.m[1][0]) - (a.x * mat.m[0][0] + a.z * mat.m[2][0]) * e.x;
             m->m[2][1] = -(e.y * mat.m[1][1]) - (a.x * mat.m[0][1] + a.z * mat.m[2][1]) * e.x;
             m->m[2][2] = -(e.y * mat.m[1][2]) - (a.x * mat.m[0][2] + a.z * mat.m[2][2]) * e.x;
@@ -230,8 +236,10 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
         switch (rot_axis) {
         case BBAXIS_X: {
             const S_matrix &inv = GetInvMatrix();
-            S_vector d(0.0f, cam_pos.x * inv(0, 1) + cam_pos.y * inv(1, 1) + cam_pos.z * inv(2, 1) + inv(3, 1),
-                cam_pos.x * inv(0, 2) + cam_pos.y * inv(1, 2) + cam_pos.z * inv(2, 2) + inv(3, 2));
+            S_vector d;
+            d.x = 0.0f;
+            d.y = cam_pos.x * inv(0, 1) + cam_pos.y * inv(1, 1) + cam_pos.z * inv(2, 1) + inv(3, 1);
+            d.z = cam_pos.x * inv(0, 2) + cam_pos.y * inv(1, 2) + cam_pos.z * inv(2, 2) + inv(3, 2);
             d.Normalize();
             const S_matrix &mat = GetRenderMatrix();
             __asm {
@@ -259,8 +267,10 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
         }
         case BBAXIS_Y: {
             const S_matrix &inv = GetInvMatrix();
-            S_vector a(cam_pos.x * inv(0, 0) + cam_pos.y * inv(1, 0) + cam_pos.z * inv(2, 0) + inv(3, 0), 0.0f,
-                cam_pos.x * inv(0, 2) + cam_pos.y * inv(1, 2) + cam_pos.z * inv(2, 2) + inv(3, 2));
+            S_vector a;
+            a.x = cam_pos.x * inv(0, 0) + cam_pos.y * inv(1, 0) + cam_pos.z * inv(2, 0) + inv(3, 0);
+            a.y = 0.0f;
+            a.z = cam_pos.x * inv(0, 2) + cam_pos.y * inv(1, 2) + cam_pos.z * inv(2, 2) + inv(3, 2);
             a.Normalize();
             const S_matrix &mat = GetRenderMatrix();
             m->m[0][0] = a.x * mat.m[2][0] - a.z * mat.m[0][0];
@@ -290,8 +300,10 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
         }
         case BBAXIS_Z: {
             const S_matrix &inv = GetInvMatrix();
-            S_vector d(cam_pos.x * inv(0, 0) + cam_pos.y * inv(1, 0) + cam_pos.z * inv(2, 0) + inv(3, 0),
-                cam_pos.x * inv(0, 1) + cam_pos.y * inv(1, 1) + cam_pos.z * inv(2, 1) + inv(3, 1), 0.0f);
+            S_vector d;
+            d.x = cam_pos.x * inv(0, 0) + cam_pos.y * inv(1, 0) + cam_pos.z * inv(2, 0) + inv(3, 0);
+            d.y = cam_pos.x * inv(0, 1) + cam_pos.y * inv(1, 1) + cam_pos.z * inv(2, 1) + inv(3, 1);
+            d.z = 0.0f;
             d.Normalize();
             const S_matrix &mat = GetRenderMatrix();
             m->m[0][0] = d.y * mat.m[0][0] - d.x * mat.m[1][0];
@@ -324,12 +336,12 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
         (*m)(0) *= s.x;
         (*m)(1) = (*m)(2) * s.y;
         (*m)(2) = r1 * s.z;
-        (*m)(3) = GetMatrix()(3);
+        (*m)(3) = GetWorldPos();
         break;
     }
     case BBMODE_SCREEN_LOCAL:
         *m = GetLocalMatrix() * AddFGHlpStruct.camera->view_inv;
-        (*m)(3) = GetMatrix()(3);
+        (*m)(3) = GetWorldPos();
         break;
     }
 }
