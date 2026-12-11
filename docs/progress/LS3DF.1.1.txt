@@ -310,7 +310,7 @@
 0x10021330  100.00%   I3D_lit_object::GetRectInfos
 0x10021360  77.06%    I3D_lit_object::UpdateLMFromRectInfos
 0x10021600  100.00%   I3D_lit_object::GetRectInfoFlags
-0x10021650  38.60%    I3D_lit_object::Construct
+0x10021650  38.62%    I3D_lit_object::Construct
 0x10026360  100.00%   S_vector2::Magnitude
 0x10026380  100.00%   S_vector2::Dot
 0x100263a0  100.00%   $CRT_CPP_Initializer(30)
@@ -321,7 +321,7 @@
 0x10026fb0  100.00%   I3D_lit_object::Duplicate
 0x10027140  100.00%   I3D_lit_object::SetMesh
 0x10027210  100.00%   I3D_lit_object::GetTotalLMMemory
-0x10027260  98.94%    I3D_lit_object::m_AddFGroups
+0x10027260  100.00%   I3D_lit_object::m_AddFGroups
 0x100283b0  100.00%   $E14(1)
 0x100283d0  100.00%   I3D_lit_object::m_RenderFGroup
 0x10029580  100.00%   SetCullState

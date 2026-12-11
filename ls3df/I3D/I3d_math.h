@@ -638,20 +638,12 @@ inline float S_vector2::Magnitude() const
 inline void S_vector2::Normalize()
 {
     float len = Magnitude();
-#ifdef LS3DF_ENGINE
-    if (len > MRG_ZERO) {
-        float r = 1.0f / len;
-        x *= r;
-        y *= r;
-    }
-#else
-    // The game's divides: C_cache_base_block::IsBlockInRange's copy (0x402f90) keeps the reciprocal for y's multiply
-    // only so, and PS2 divides too (two div.s). LS3DF's own code keeps the multiplies.
+    // Divides: C_cache_base_block::IsBlockInRange's copy (0x402f90) keeps the reciprocal for y's multiply only so,
+    // and PS2 divides too (two div.s). The engine's code doesn't call it.
     if (len > MRG_ZERO) {
         x /= len;
         y /= len;
     }
-#endif
 }
 
 // The base blocks' file's copy (game/mission/m_cache.cpp)

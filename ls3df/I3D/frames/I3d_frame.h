@@ -157,9 +157,8 @@ public:
 
     // The game was compiled against the engine's interface as it shipped, which differs from the engine's own build
     // (LS3DF_ENGINE, ls3df/CMakeLists.txt) in a few inline functions: the game's out-of-line copies return GetType,
-    // NumChildren, I3D_visual::GetVisualType and I3D_object::GetMesh by reference, and its SetRot normalizes the
-    // rotation, where the engine's code matches with them by value and without the normalization (SetDir inlines
-    // that SetRot).
+    // I3D_visual::GetVisualType and I3D_object::GetMesh by reference, and its SetRot normalizes the rotation,
+    // where the engine's own has them by value and doesn't normalize (SetDir inlines that SetRot).
 #ifdef LS3DF_ENGINE
     // Insanity3D's name
     void SetRot(const S_quat &q)
@@ -301,18 +300,11 @@ public:
         return m_pParent;
     }
 
-#ifdef LS3DF_ENGINE
-    int NumChildren() const
-    {
-        return m_numChildren;
-    }
-#else
     // FUNCTION: GAME 0x47ad20
     const int &NumChildren() const
     {
         return m_numChildren;
     }
-#endif
 
     // The frame's property string, "" for none (the name is ours; the game's alone: C_human::ChangeWeaponModel reads
     // the number of the weapon's muzzle from it)

@@ -443,7 +443,7 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // I3d_occluder.cpp and since I3d_particle.cpp, UpdateTexture's in render.cpp), and SetDir's and SetName's are scene
 // functions of their shape or the shadow visual's (its SetCallback and Duplicate).
 // FUNCTION: LS3DF 0x1004e970
-// ?Update@I3D_scene@@UAGXXZ
+// ?m_RenderFGroup@I3D_visual@@UAEXPAURENDER_FG_HELP_STRUCT@@@Z
 
 // FUNCTION: LS3DF11 0x100726d0
 // ?OnReceiveFirstSample@CBaseRenderer@@UAEXPAUIMediaSample@@@Z
