@@ -3,9 +3,9 @@
 // in the original's order. Unlike PS2's, the PC's loads a speech's data from the archives when it speaks (PS2 has
 // DabingPreLoad and DabingPreUnload, the PC neither), and adds the speaker's targets and the cutscenes' functions.
 //
-// Open: the original's .bss has G_DabingMorphActive (0x6bdb40) before dabingChanel (0x6bdb50), the reverse of PS2's
-// definition order, where their buckets (tools/bsshash.py: 885 and 135) give the other order; as g_indicators.cpp's,
-// what an object compiled with another file's precompiled header (/Yu) gives.
+// The original's .bss has G_DabingMorphActive (0x6bdb40) before dabingChanel (0x6bdb50), the reverse of PS2's
+// definition order (tools/bsshash.py's buckets, 885 and 135, give the other order): as g_indicators.cpp's, another
+// file's precompiled header (/Yu) gives it, and game/CMakeLists.txt compiles this file that way.
 
 #include "ui/g_dabing.h"
 #include "actors/C_human.h"

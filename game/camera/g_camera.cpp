@@ -5,12 +5,12 @@
 // The file's uninitialized globals lie in the exact reverse of PS2's definition order (Tick's local statics oldS and
 // oldSpeed lowest, then its three oldDirY, filteringBuffer, ..., oldDir, oldPos), with the zero-initialized ones after
 // them in PS2's order (naklon to filteringLastPos, then Tick's rot, kl, kl2, cameraDirRot, cameraDirUpDown): what a
-// precompiled header of another file (/Yu) gives, as for g_indicators.cpp. They are defined here in that order.
-// Open: the build compiles the file with /YX, so the .bss order isn't the original's; the original's .bss also has 0xc
-// bytes nothing reads between oldDir and oldDist and 8 between oldDist and camInPos (PS2 defines a lastSphereDistance
-// before oldDist), and its initializers construct six vectors: four before humansInDialog's, two after (ours declares
-// oldPos and oldDir together for the four, as one of the original's declarations has two of the five; which isn't
-// known).
+// precompiled header of another file (/Yu) gives, as for g_indicators.cpp; game/CMakeLists.txt compiles this file
+// that way, and they are defined here in that order.
+// Open: the original's .bss also has 0xc bytes nothing reads between oldDir and oldDist and 8 between oldDist and
+// camInPos (PS2 defines a lastSphereDistance before oldDist), and its initializers construct six vectors: four before
+// humansInDialog's, two after (ours declares oldPos and oldDir together for the four, as one of the original's
+// declarations has two of the five; which isn't known).
 
 // The engine's math first: under /YX the copies of S_vector's inline functions then come due before WantPos and
 // CumNaNe, as the original's do. Compiled after them, the out-of-line constructor they call is unknown to VC6 when it

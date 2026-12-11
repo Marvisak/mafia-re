@@ -2783,7 +2783,7 @@
 0x00567d10  100.00%   C_bridge::C_bridge
 0x00567e00  100.00%   C_bridge::`scalar deleting destructor'
 0x00567e20  100.00%   C_bridge::~C_bridge
-0x00567e70  98.94%    C_bridge::Init
+0x00567e70  100.00%   C_bridge::Init
 0x00567fb0  100.00%   C_bridge::AI
 0x00568540  100.00%   C_bridge::Update
 0x00569510  100.00%*  C_bridge::GameInit
@@ -2792,7 +2792,7 @@
 0x0056a790  100.00%   C_bridge::SaveGameSave
 0x0056a7b0  100.00%   C_bridge::ShutDown
 0x0056a7e0  100.00%   C_bridge::Collision
-0x0056a840  99.33%    C_bridge::SetTitanic
+0x0056a840  100.00%   C_bridge::SetTitanic
 0x0056aa10  100.00%   std::vector<C_bridge::S_BridgeCol,std::allocator<C_bridge::S_BridgeCol> >::insert
 0x0056ad40  100.00%   std::copy(struct C_bridge::S_BridgeCol *, struct C_bridge::S_BridgeCol *, struct C_bridge::S_BridgeCol *)
 0x0056ad70  100.00%   $CRT_CPP_Initializer(178)
@@ -4262,19 +4262,19 @@
 0x005f4b90  100.00%   $E22
 0x005f4ba0  100.00%   $E21(4)
 0x005f4bc0  100.00%   DabingInit
-0x005f4c10  98.04%    DabingDone
+0x005f4c10  100.00%   DabingDone
 0x005f4ca0  100.00%   DabingGetFreeChanel
 0x005f4cd0  100.00%   DabingSetHuman
-0x005f5060  99.43%    DabingReset
+0x005f5060  100.00%   DabingReset
 0x005f5210  100.00%   DabingSetModel
-0x005f53d0  99.38%    DabingInvalidate
+0x005f53d0  100.00%   DabingInvalidate
 0x005f5570  100.00%   DabingSpeak
 0x005f5b20  100.00%   DabingLinkTargets
 0x005f5c40  100.00%   DabingIsSpeaking
 0x005f5cc0  100.00%   DabingStop
-0x005f5d10  98.33%    DabingUpdateFrames
-0x005f5dd0  98.46%    DabingTick
-0x005f65e0  98.31%    DabingPauseSounds
+0x005f5d10  100.00%   DabingUpdateFrames
+0x005f5dd0  98.61%    DabingTick
+0x005f65e0  100.00%   DabingPauseSounds
 0x005f6670  100.00%   DabingCutscene
 0x005f6760  100.00%   DabingCutsceneMorph
 0x005f69f0  100.00%   $CRT_CPP_Initializer(356)
@@ -4330,7 +4330,7 @@
 0x005fa030  100.00%   G_IndicatorsClass::ThiefIndicatorSetValue
 0x005fa040  100.00%   G_IndicatorsClass::RefullingIndicatorSetValue
 0x005fa050  100.00%   G_IndicatorsClass::WideScreenSetRatio
-0x005fa300  96.30%    G_IndicatorsClass::WideScreenSetOn
+0x005fa300  100.00%   G_IndicatorsClass::WideScreenSetOn
 0x005fa370  100.00%   G_IndicatorsClass::FadeInOut
 0x005fa3e0  100.00%   G_IndicatorsClass::FadeInOutGetState
 0x005fa400  100.00%   G_IndicatorsClass::FadeInOutIsDark
@@ -4356,7 +4356,7 @@
 0x00601520  95.70%    G_IndicatorsClass::ResolutionChanged
 0x006025f0  100.00%   SetRectVertices
 0x006026d0  100.00%   SetDiamondVertices
-0x006027b0  94.21%    G_IndicatorsClass::Tick
+0x006027b0  94.40%    G_IndicatorsClass::Tick
 0x006036d0  100.00%   G_IndicatorsClass::TextSize
 0x00603780  100.00%   G_IndicatorsClass::HledejZlom
 0x00603880  45.94%    G_IndicatorsClass::OutText

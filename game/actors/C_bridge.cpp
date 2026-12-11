@@ -3,8 +3,7 @@
 // SetTitanic is PC only). The file starts with an empty initializer (0x567cf0, uzly's) and ends with the volumes'
 // vectors' templates (C_bridge.h).
 // Open: GameInit's sound positions (the first sum's x loads its operands the other way round, the second's registers
-// are swapped) and a load the original hoists in its inlined model cache Open; the .bss order (below), which also
-// names the end of parnik in Init's and SetTitanic's loops after another global.
+// are swapped) and a load the original hoists in its inlined model cache Open.
 
 #include "actors/C_bridge.h"
 
@@ -31,8 +30,9 @@
 #define SOUND_BRIDGE_SIGNAL 0xb5
 
 // The steamships' routes (PS2 name, Czech "nodes"), tables\parnik.def's, and the length of each stretch plus one
-// (PS2 name), which GameInit computes. PS2 defines the globals in this order: the original's .bss has them in the
-// exact reverse, the order of another file's precompiled header (/Yu), where ours follows the names' buckets.
+// (PS2 name), which GameInit computes. PS2 defines the globals in this order, and the original's .bss has them in the
+// exact reverse, as another file's precompiled header (/Yu) gives: game/CMakeLists.txt compiles this file that way,
+// and the order matches.
 // GLOBAL: GAME 0x647060
 G_ParnikUzel uzly[PARNIK_ROUTES][PARNIK_NODES];
 // GLOBAL: GAME 0x646ff0
