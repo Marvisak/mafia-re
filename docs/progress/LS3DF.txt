@@ -854,7 +854,7 @@
 0x10058250  100.00%   I3D_sound::GetPlayTime
 0x10058280  100.00%   I3D_sound::SetOn(bool, bool)
 0x10058530  100.00%   I3D_sound::ForceUpdate
-0x10058540  97.66%    I3D_sound::m_UpdateSound
+0x10058540  100.00%   I3D_sound::m_UpdateSound
 0x10059230  100.00%   $CRT_CPP_Initializer(59)
 0x10059250  100.00%   I3D_sound::Duplicate
 0x10059360  100.00%   I3D_sound::m_SetState

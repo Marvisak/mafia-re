@@ -1,7 +1,7 @@
 // The sounds (PS2 I3d_sound.cpp), at 0x10057650-0x10059440 in the original: I3D_sound in PS2's order from its
 // constructor, without the out-of-line m_Pause (inlined everywhere) and with LoadImage folded into I3D_area's. The
 // header's zero vector has its $E after m_UpdateSound (0x10059230), before Duplicate and m_SetState. Names are the
-// PS2 build's unless noted. Open: m_UpdateSound's fade-out (see there).
+// PS2 build's unless noted.
 //
 // The sound driver's header comes before the engine's: the file's last two functions are the out-of-line copies of
 // ISND_source::GetFileName and I3D_sound::SetOn(bool), the deferred items of the precompiled header that never came
@@ -443,11 +443,6 @@ void I3D_sound::ForceUpdate()
 // - The near range's clamp is an if: windows.h's min stores through a compare that keeps the value (fcom, jnp).
 // - The spot sound's direction is written out: GetWorldDir()'s result is copied through a temporary, which the
 //   original has only for SetDir's argument.
-// - The fade step's (float) keeps 1.0 / fade_length a factor (VC6 turns a double product into one division), which
-//   the time multiplies with fimul.
-// - Open: the original's fade-out loads fade before the step (fld, fsubp), ours subtracts it from memory (fsubr), two
-//   bytes shorter, which moves the padding before the jump table. Double operands load it first, but then multiply
-//   the time as a double (fild qword); no spelling found has both.
 // FUNCTION: LS3DF 0x10058540
 // FUNCTION: LS3DF11 0x10055c00
 void I3D_sound::m_UpdateSound()
@@ -559,12 +554,12 @@ void I3D_sound::m_UpdateSound()
         if (fade >= 0.0f) {
             if (snd_flags & SOUNDF_FADE_IN && !IsMrgZeroLess(1.0 - fade)) {
                 uint time = timeGetTime();
-                fade = min(fade + (float)(1.0 / fade_length) * (time - fade_time), 1.0);
+                fade = min(fade + (1.0 / fade_length) * (float)(time - fade_time), 1.0);
                 fade_time = time;
                 vol *= fade;
             } else if (snd_flags & SOUNDF_FADE_OUT && !IsMrgZeroLess(fade)) {
                 uint time = timeGetTime();
-                fade = max(fade - (float)(1.0 / fade_length) * (time - fade_time), 0.0);
+                fade = max(fade - (1.0 / fade_length) * (float)(time - fade_time), 0.0);
                 fade_time = time;
                 vol *= fade;
             }
