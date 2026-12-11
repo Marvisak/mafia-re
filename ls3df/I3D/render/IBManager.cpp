@@ -43,13 +43,8 @@ C_IBuffer::C_IBuffer()
 #endif
 }
 
-// Clears the COMPLETE_IB_STRUCT of every block still given out
-// Not matching yet: the original's inlined ~multiset calls its last begin() out of line (a little inline budget short),
-// and the if (data) block loads lock_index after it clears data, ours before. An empty destructor declared in
-// S_IB_block gives the begin() (and the registers), with either loop's delete going through it, but then VC6 tests
-// the pointer before each delete, which the original doesn't. An inline call of about 4 dead statements at the start
-// or the end gives it too; zero-cost inline calls and the loops' spellings don't, and Unlock() for the block scores
-// lower (VBManager.cpp's destructor is better with it).
+// Clears the COMPLETE_IB_STRUCT of every block still given out, and unlocks the buffer (1.2 with Unlock()'s calls
+// written out)
 // FUNCTION: LS3DF 0x1005abf0
 // FUNCTION: LS3DF11 0x100582a0
 C_IBuffer::~C_IBuffer()
@@ -60,11 +55,9 @@ C_IBuffer::~C_IBuffer()
         memset((*p)->owner, 0, sizeof(COMPLETE_IB_STRUCT));
         delete *p;
     }
-    std::multiset<S_IB_block *, S_IB_block_less>::iterator it = free_blocks.begin();
-    while (it != free_blocks.end()) {
+    std::multiset<S_IB_block *, S_IB_block_less>::iterator it;
+    for (it = free_blocks.begin(); it != free_blocks.end(); it++)
         delete *it;
-        it++;
-    }
     if (data) {
         ib->Unlock();
         if (!(flags & D3DLOCK_READONLY)) {
@@ -72,9 +65,7 @@ C_IBuffer::~C_IBuffer()
             ib->Unlock();
         }
         data = NULL;
-        cIBMan.locked_buffers[cIBMan.locked_buffers.size() - 1]->lock_index = lock_index;
-        cIBMan.locked_buffers.erase(lock_index);
-        lock_index = -1;
+        m_RemoveLocked();
     }
 #else
     // As VBManager.cpp's

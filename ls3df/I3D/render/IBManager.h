@@ -92,6 +92,13 @@ public:
     // Locks the buffer if it isn't, and returns the index's address (names guessed)
     uchar *Lock(int index, uint lock_flags);
     void Unlock();
+
+private:
+#if ENGINE_VERSION >= 395
+    // Takes the buffer out of the manager's list of locked buffers, for the destructor: Unlock() has the
+    // statements itself (the name is a guess)
+    void m_RemoveLocked();
+#endif
 };
 
 inline bool S_IBuffer_less::operator()(C_IBuffer *const &b1, C_IBuffer *const &b2) const
@@ -148,6 +155,16 @@ inline uchar *C_IBuffer::Lock(int index, uint lock_flags)
 }
 #endif
 
+#if ENGINE_VERSION >= 395
+// The list's last buffer takes its place
+inline void C_IBuffer::m_RemoveLocked()
+{
+    cIBMan.locked_buffers.back()->lock_index = lock_index;
+    cIBMan.locked_buffers.erase(lock_index);
+    lock_index = -1;
+}
+#endif
+
 // 1.2's locks and unlocks a buffer that wasn't locked read-only once more
 inline void C_IBuffer::Unlock()
 {
@@ -161,7 +178,7 @@ inline void C_IBuffer::Unlock()
 #endif
         data = NULL;
 #if ENGINE_VERSION >= 395
-        cIBMan.locked_buffers[cIBMan.locked_buffers.size() - 1]->lock_index = lock_index;
+        cIBMan.locked_buffers.back()->lock_index = lock_index;
         cIBMan.locked_buffers.erase(lock_index);
         lock_index = -1;
 #endif

@@ -164,6 +164,12 @@ public:
         return array + used_size;
     }
 
+    // The last element (Insanity3D's C_vector's name)
+    T &back()
+    {
+        return array[used_size - 1];
+    }
+
     // Whether v is in the list (the name is a guess)
     bool find(const T &v) const
     {

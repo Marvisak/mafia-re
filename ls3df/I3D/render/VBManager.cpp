@@ -43,11 +43,7 @@ C_VBuffer::C_VBuffer()
 #endif
 }
 
-// Clears the COMPLETE_VB_STRUCT of every block still given out
-// Not matching yet: the original calls the free blocks' _Min out of line, and in the inlined ~multiset begin() once,
-// where ours inlines _Min and calls begin() twice; and the inlined Unlock() loads lock_index before it clears data,
-// the original after (as in its out-of-line copy). Unlock() gives the original's frame and registers, its body
-// written out (C_IBuffer's way) neither; a for loop over the free blocks scores lower.
+// Clears the COMPLETE_VB_STRUCT of every block still given out, and unlocks the buffer
 // FUNCTION: LS3DF 0x10068af0
 // FUNCTION: LS3DF11 0x10065c80
 C_VBuffer::~C_VBuffer()
@@ -58,11 +54,9 @@ C_VBuffer::~C_VBuffer()
         memset((*p)->owner, 0, sizeof(COMPLETE_VB_STRUCT));
         delete *p;
     }
-    std::multiset<S_VB_block *, S_VB_block_less>::iterator it = free_blocks.begin();
-    while (it != free_blocks.end()) {
+    std::multiset<S_VB_block *, S_VB_block_less>::iterator it;
+    for (it = free_blocks.begin(); it != free_blocks.end(); it++)
         delete *it;
-        it++;
-    }
 #else
     // Both loops with ++, the free blocks' as a for: it++ or the while inline _Inc's _Min and leave the inlined
     // ~multiset's erase out of line

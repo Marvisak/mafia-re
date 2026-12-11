@@ -144,7 +144,7 @@ inline void C_VBuffer::Unlock()
         vb->Unlock();
         data = NULL;
 #if ENGINE_VERSION >= 395
-        cVBMan.locked_buffers[cVBMan.locked_buffers.size() - 1]->lock_index = lock_index;
+        cVBMan.locked_buffers.back()->lock_index = lock_index;
         cVBMan.locked_buffers.erase(lock_index);
         lock_index = -1;
 #endif
