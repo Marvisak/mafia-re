@@ -33,8 +33,9 @@ struct S_sector_sound_properties {
     S_sector_sound_properties() {}
 
     void SetupDefaults();
-    // The blend of a and b at t (b's at 1)
-    void MakeBlend(const S_sector_sound_properties &a, const S_sector_sound_properties &b, float t, bool all);
+    // H&D's: the blend of ssp1 and ssp2, blend from 0 (all ssp1) to 1 (all ssp2)
+    void MakeBlend(const S_sector_sound_properties &ssp1, const S_sector_sound_properties &ssp2, float blend,
+        bool use_eax = true);
 };
 
 // SetSoundData's and GetSoundData's index (PS2 type): the members of S_sector_sound_properties in order, the two pans

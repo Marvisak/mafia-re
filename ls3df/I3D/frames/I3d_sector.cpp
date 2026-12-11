@@ -58,48 +58,40 @@ void S_sector_sound_properties::SetupDefaults()
     blend_time = 500;
 }
 
-// Without all, only the blend time is blended. Each pan is copied into a temporary before it is multiplied, and the
-// copies and the sum share one stack area, so the products are named locals.
-// Open: a few instructions are scheduled otherwise: t1's subtraction before the flag's load, and the copies' stores
-// among the multiplications.
+// H&D Deluxe's S_sound_env_properties::MakeBlend (its engine's Sound.cpp) with the PC's members: the blend time
+// always, the rest only with use_eax. The pans go through the free operator*(float, S_vector), which takes the
+// vector by value.
 // FUNCTION: LS3DF 0x1004ea50
 // FUNCTION: LS3DF11 0x1004c8b0
-void S_sector_sound_properties::MakeBlend(const S_sector_sound_properties &a, const S_sector_sound_properties &b,
-    float t, bool all)
+void S_sector_sound_properties::MakeBlend(const S_sector_sound_properties &ssp1, const S_sector_sound_properties &ssp2,
+    float b2, bool use_eax)
 {
-    float t1 = 1.0f - t;
-    if (all) {
-        room_lf = a.room_lf * t1 + b.room_lf * t;
-        room_hf = a.room_hf * t1 + b.room_hf * t;
-        decay_time = (int)(a.decay_time * t1 + b.decay_time * t);
-        decay_hf_ratio = a.decay_hf_ratio * t1 + b.decay_hf_ratio * t;
-        reflections = a.reflections * t1 + b.reflections * t;
-        reflections_delay = (int)(a.reflections_delay * t1 + b.reflections_delay * t);
-        reverb = a.reverb * t1 + b.reverb * t;
-        reverb_delay = (int)(a.reverb_delay * t1 + b.reverb_delay * t);
-        environment_diffusion = a.environment_diffusion * t1 + b.environment_diffusion * t;
-        decay_lf_ratio = a.decay_lf_ratio * t1 + b.decay_lf_ratio * t;
-        room = a.room * t1 + b.room * t;
-        {
-            S_vector vb = S_vector(b.reflections_pan) * t;
-            S_vector va = S_vector(a.reflections_pan) * t1;
-            reflections_pan = va + vb;
-        }
-        {
-            S_vector vb = S_vector(b.reverb_pan) * t;
-            S_vector va = S_vector(a.reverb_pan) * t1;
-            reverb_pan = va + vb;
-        }
-        echo_time = (int)(a.echo_time * t1 + b.echo_time * t);
-        echo_depth = a.echo_depth * t1 + b.echo_depth * t;
-        modulation_time = (int)(a.modulation_time * t1 + b.modulation_time * t);
-        modulation_depth = a.modulation_depth * t1 + b.modulation_depth * t;
-        room_rolloff_factor = a.room_rolloff_factor * t1 + b.room_rolloff_factor * t;
-        air_absorption_hf = a.air_absorption_hf * t1 + b.air_absorption_hf * t;
-        hf_reference = a.hf_reference * t1 + b.hf_reference * t;
-        lf_reference = a.lf_reference * t1 + b.lf_reference * t;
+    float b1 = (1.0f - b2);
+
+    if (use_eax) {
+        room_lf = b1 * ssp1.room_lf + b2 * ssp2.room_lf;
+        room_hf = b1 * ssp1.room_hf + b2 * ssp2.room_hf;
+        decay_time = b1 * ssp1.decay_time + b2 * ssp2.decay_time;
+        decay_hf_ratio = b1 * ssp1.decay_hf_ratio + b2 * ssp2.decay_hf_ratio;
+        reflections = b1 * ssp1.reflections + b2 * ssp2.reflections;
+        reflections_delay = b1 * ssp1.reflections_delay + b2 * ssp2.reflections_delay;
+        reverb = b1 * ssp1.reverb + b2 * ssp2.reverb;
+        reverb_delay = b1 * ssp1.reverb_delay + b2 * ssp2.reverb_delay;
+        environment_diffusion = b1 * ssp1.environment_diffusion + b2 * ssp2.environment_diffusion;
+        decay_lf_ratio = b1 * ssp1.decay_lf_ratio + b2 * ssp2.decay_lf_ratio;
+        room = b1 * ssp1.room + b2 * ssp2.room;
+        reflections_pan = b1 * ssp1.reflections_pan + b2 * ssp2.reflections_pan;
+        reverb_pan = b1 * ssp1.reverb_pan + b2 * ssp2.reverb_pan;
+        echo_time = b1 * ssp1.echo_time + b2 * ssp2.echo_time;
+        echo_depth = b1 * ssp1.echo_depth + b2 * ssp2.echo_depth;
+        modulation_time = b1 * ssp1.modulation_time + b2 * ssp2.modulation_time;
+        modulation_depth = b1 * ssp1.modulation_depth + b2 * ssp2.modulation_depth;
+        room_rolloff_factor = b1 * ssp1.room_rolloff_factor + b2 * ssp2.room_rolloff_factor;
+        air_absorption_hf = b1 * ssp1.air_absorption_hf + b2 * ssp2.air_absorption_hf;
+        hf_reference = b1 * ssp1.hf_reference + b2 * ssp2.hf_reference;
+        lf_reference = b1 * ssp1.lf_reference + b2 * ssp2.lf_reference;
     }
-    blend_time = (int)(a.blend_time * t1 + b.blend_time * t);
+    blend_time = b1 * ssp1.blend_time + b2 * ssp2.blend_time;
 }
 
 // FUNCTION: LS3DF 0x1004ed30

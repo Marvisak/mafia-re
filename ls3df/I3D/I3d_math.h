@@ -670,9 +670,9 @@ inline bool S_vector::IsNull() const
     return x * x + y * y + z * z < 1e-16f;
 }
 
-// The game's (PS2 has no copy: its compiler inlines it): the vector scaled, both by value; __fastcall under /Gr, so
-// the result's address comes in ecx. Game.exe's out-of-line copy is in the check builder's file (the name is a guess;
-// the first caller is C_racing's, 0x54d7b0)
+// The vector scaled, both by value (the engine's sector sound blend and the game; PS2 has no copy: its compiler
+// inlines it); __fastcall under /Gr, so the result's address comes in ecx. Game.exe's out-of-line copy is in the
+// check builder's file (the name is a guess; the first caller is C_racing's, 0x54d7b0)
 // FUNCTION: GAME 0x4f8430
 inline S_vector operator*(float f, S_vector v)
 {

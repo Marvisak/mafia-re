@@ -745,7 +745,7 @@
 0x1004c7f0  100.00%   VERTEX_STRUCT::VERTEX_STRUCT
 0x1004c800  100.00%   I3D_scene::LinkTo
 0x1004c810  100.00%   S_sector_sound_properties::SetupDefaults
-0x1004c8b0  94.92%    S_sector_sound_properties::MakeBlend
+0x1004c8b0  100.00%   S_sector_sound_properties::MakeBlend
 0x1004cb90  100.00%   I3D_sector::I3D_sector
 0x1004ccc0  100.00%   I3D_sector::`scalar deleting destructor'
 0x1004cce0  100.00%   I3D_sector::~I3D_sector

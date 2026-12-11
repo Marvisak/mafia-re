@@ -747,7 +747,7 @@
 0x1004e990  100.00%   I3D_scene::Duplicate
 0x1004e9a0  100.00%   I3D_scene::LinkTo
 0x1004e9b0  100.00%   S_sector_sound_properties::SetupDefaults
-0x1004ea50  94.92%    S_sector_sound_properties::MakeBlend
+0x1004ea50  100.00%   S_sector_sound_properties::MakeBlend
 0x1004ed30  100.00%   I3D_sector::I3D_sector
 0x1004ee60  100.00%   I3D_sector::`scalar deleting destructor'
 0x1004ee80  100.00%   I3D_sector::~I3D_sector
