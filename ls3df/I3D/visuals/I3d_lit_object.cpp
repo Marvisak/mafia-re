@@ -134,13 +134,6 @@ RECTANGLE_INFO *I3D_lit_object::GetRectInfos(int lod_index, int index)
 
 // Copies the rectangles' texels into the lightmap's texture, after the caller changed them (GetRectInfos), resized
 // where the texture has them smaller; true color lightmaps only
-// The width as a float local makes the rotated product load it first (fild, then u - 2), where the product written
-// out multiplies by it last (fimul); p built in steps loads the pitch before dst, as the original; the bytes of the
-// single color as locals shift the 16 bits first.
-// Not matching yet: only the frame differs. The original's is 0x24 bytes, ours 0x14: two of its slots nothing
-// references, q has the single color's skip's slot, the rotation flag a cell of its own and the outer counter the
-// width's conversion slot; the dead parameters hold pitch (this), src (lod_index) and p (index), where ours has p,
-// pitch, and the flag, q and the counter. No declaration scope moved it.
 // FUNCTION: LS3DF 0x10021830
 // FUNCTION: LS3DF11 0x10021360
 void I3D_lit_object::UpdateLMFromRectInfos(int lod_index, int index)
@@ -161,21 +154,21 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod_index, int index)
     RECTANGLE_INFO *ri = level.lods[lod_index]->m_pRectangles;
     int num = level.lods[lod_index]->m_numRectangles;
     while (num--) {
-        bool rotated;
-        int x;
+        OFFSET_STRUCT off;
+        uchar *p, *src, *resized;
         if (ri->u < LM_ROTATED_U) {
-            rotated = false;
+            off.rotated = false;
             float w = lm->m_pTexture->m_Width;
-            x = (int)(w * ri->u);
+            off.x = (int)(w * ri->u);
         } else {
-            rotated = true;
+            off.rotated = true;
             float w = lm->m_pTexture->m_Width;
-            x = (int)(w * (ri->u - LM_ROTATED_U));
+            off.x = (int)(w * (ri->u - LM_ROTATED_U));
         }
-        int y = (int)(lm->m_pTexture->m_Height * ri->v);
-        uchar *p = dst;
-        p += y * pitch;
-        p += x * 4;
+        off.y = (int)(lm->m_pTexture->m_Height * ri->v);
+        p = dst;
+        p += off.y * pitch;
+        p += off.x * 4;
         if (ri->tex_sx == LM_SINGLE_COLOR_SIZE && ri->tex_sy == LM_SINGLE_COLOR_SIZE) {
             uint skip = pitch - ri->tex_sx * 4;
             uint c = (uint)ri->data;
@@ -194,14 +187,13 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod_index, int index)
                 p += skip;
             }
         } else {
-            uchar *resized = NULL;
-            uchar *src;
+            resized = NULL;
             if (ri->sx != ri->tex_sx || ri->sy != ri->tex_sy) {
                 lm->m_Resize(ri, ri->tex_sx, ri->tex_sy, &resized);
                 src = resized;
             } else
                 src = ri->data;
-            if (rotated) {
+            if (off.rotated) {
                 for (int j = 0; j < ri->tex_sy; j++) {
                     uchar *q = p;
                     lm->m_FillLineRGB(&src, &q, ri->tex_sx, pitch);

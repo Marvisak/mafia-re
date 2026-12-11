@@ -308,7 +308,7 @@
 0x10021790  100.00%   I3D_lit_object::UpdateVertices(int)
 0x100217d0  100.00%   I3D_lit_object::GetNumRectInfos
 0x10021800  100.00%   I3D_lit_object::GetRectInfos
-0x10021830  77.06%    I3D_lit_object::UpdateLMFromRectInfos
+0x10021830  100.00%   I3D_lit_object::UpdateLMFromRectInfos
 0x10021ad0  100.00%   I3D_lit_object::GetRectInfoFlags
 0x10021bb0  38.62%    I3D_lit_object::Construct
 0x100268c0  100.00%   S_vector2::Magnitude
