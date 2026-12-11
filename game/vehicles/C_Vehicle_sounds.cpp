@@ -420,7 +420,7 @@ void C_Vehicle::EngineFreq(float time)
         start_timer += time;
         if (start_timer > 0.3f)
             start_timer = 0.3f;
-        sound_volume = sound_volume * start_timer * (1.0f / 0.3f);
+        sound_volume = sound_volume * start_timer / 0.3f;
         float rot = rotations;
         if (rot < min_rotations)
             rot = min_rotations;

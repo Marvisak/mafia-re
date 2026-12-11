@@ -863,7 +863,7 @@ void C_airplane::TickSounds(uint time)
 {
     if (sound_old != -1)
     {
-        sound_old_volume -= time * (1.0f / 6000);
+        sound_old_volume -= time / 6000.0f;
         if (sound_old_volume <= 0.0f)
         {
             if (sounds[sound_old])
@@ -876,7 +876,7 @@ void C_airplane::TickSounds(uint time)
     }
     if (sound_new != -1 && sound_new_volume != 1.0f)
     {
-        sound_new_volume += time * (1.0f / 6000);
+        sound_new_volume += time / 6000.0f;
         if (sound_new_volume > 1.0f)
             sound_new_volume = 1.0f;
         if (sounds[sound_new])

@@ -3315,7 +3315,7 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
             sp = 30.0f;
         else if (sp < 5.0f)
             sp = 0.0f;
-        float r = sp * (1.0f / 30.0f);
+        float r = sp / 30.0f;
         float kk = r * 0.3f + 1.0f;
         I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
         S_vector d = cam->GetWorldPos() - e->GetPos();
@@ -3342,11 +3342,11 @@ bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
         speed = 30.0f;
     else if (speed < 5.0f)
         speed = 0.0f;
-    float r = speed * (1.0f / 30.0f);
+    float r = speed / 30.0f;
     float k = r * 0.3f + 1.0f;
     near_dist *= k;
     far_dist *= k;
-    float tt = (30.0f - speed) * (1.0f / 30.0f);
+    float tt = (30.0f - speed) / 30.0f;
     angle = tt * angle * PI;
     angle = (rnd(2) == 0 ? 1.0f : -1.0f) * angle;
     dir = -act_mission->GetScene()->GetActiveCamera()->GetWorldDir();

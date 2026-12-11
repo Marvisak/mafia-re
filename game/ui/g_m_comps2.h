@@ -306,7 +306,7 @@ public:
             Rectangle(x, y, sx, sy, 0xff000000);
             mafiaIndicators.OutText((char *)text, x, y, sx, sy, 0xff000000,
                 OUTTEXT_UNDERLINE | OUTTEXT_INDENT | OUTTEXT_FIT, 0, NULL);
-            Triangle(x + sy / 8.0f, y + sy * (1.0f / 6), sy * (1.0f / 3), sy * (2.0f / 3), TRIANGLE_RIGHT, 0xffbe002c);
+            Triangle(x + sy / 8.0f, y + sy / 6.0f, sy / 3.0f, sy * (2.0f / 3), TRIANGLE_RIGHT, 0xffbe002c);
         }
         else
         {

@@ -129,7 +129,7 @@ void I3D_mirror::Draw(const S_vector &c, uint flags)
 {
     if (!verts || !faces)
         return;
-    float a = (255 - (flags & I3DDRAW_TRANPARENCY_MASK)) * (1.0f / 255.0f);
+    float a = (255 - (flags & I3DDRAW_TRANPARENCY_MASK)) / 255.0f;
     uint col = MakeColor(a, c);
     LVertList.reserve(num_verts);
     LVertList.used_size = num_verts;

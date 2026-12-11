@@ -745,7 +745,7 @@ bool ai_wayfind::FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, a
                     float corner_dist = to_corner.Magnitude();
                     if (corner_dist <= dist)
                     {
-                        S_vector corner_dir = to_corner * (1.0f / corner_dist);
+                        S_vector corner_dir = to_corner / corner_dist;
                         if (dir.Dot(corner_dir) > 0.0f)
                         {
                             if (hasCornerVisHide(corner, target, hide_pos, hide_dir, &side, false, dist))

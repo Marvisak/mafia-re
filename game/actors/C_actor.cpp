@@ -1750,7 +1750,7 @@ int rnd(int n)
 // FUNCTION: GAME 0x408470
 float rnd()
 {
-    return rand() * (1.0f / RAND_MAX);
+    return rand() / (float)RAND_MAX;
 }
 
 // The difference of the two directions' atan2s, brought into -pi to pi (PS2 name)

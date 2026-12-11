@@ -1497,15 +1497,15 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     switch (parheliaIndex)
     {
     case PARHELIA_DUAL:
-        menuScreenScale.x = igraph->Scrn_sx() * (1.0f / 1600.0f);
+        menuScreenScale.x = igraph->Scrn_sx() / 1600.0f;
         break;
     case PARHELIA_TRIPLE:
-        menuScreenScale.x = igraph->Scrn_sx() * (1.0f / 2400.0f);
+        menuScreenScale.x = igraph->Scrn_sx() / 2400.0f;
         break;
     default:
-        menuScreenScale.x = igraph->Scrn_sx() * (1.0f / 800.0f);
+        menuScreenScale.x = igraph->Scrn_sx() / 800.0f;
     }
-    menuScreenScale.y = igraph->Scrn_sy() * (1.0f / 600.0f);
+    menuScreenScale.y = igraph->Scrn_sy() / 600.0f;
     mafiaIndicators.PushFlags();
     mafiaIndicators.SetFlags((mafiaIndicators.GetShowFlags() & (INDF_WIDESCREEN | INDF_FADE | INDF_SNIPER)) |
         INDF_MENU);

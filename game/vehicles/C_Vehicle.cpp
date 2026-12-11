@@ -4399,7 +4399,7 @@ bool C_Vehicle::_GetMaxMomentByRot(float rot, float *moment, int gear, bool with
 {
     if (gear < -1 || gear > num_gears || rot + 0.001f < init.min_rotations || rot - 0.001f > init.max_rotations)
         return false;
-    rot *= 1.0f / 60.0f;
+    rot /= 60.0f;
     float m = ComputeMoment(rot, 1.0f);
     if (with_drag)
         m += ComputeMoment(rot, 0.0f);

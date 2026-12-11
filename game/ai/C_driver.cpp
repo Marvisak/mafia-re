@@ -112,9 +112,9 @@ void C_driver::Reset()
     car->SetBrakeLight(false);
     car->SetIndicatorL(false);
     car->SetIndicatorR(false);
-    float rb = rand() * (1.0f / RAND_MAX);
+    float rb = rand() / (float)RAND_MAX;
     float b = rb * 0.4f + 0.2f;
-    float ra = rand() * (1.0f / RAND_MAX);
+    float ra = rand() / (float)RAND_MAX;
     car->SetBlinkTimes(ra * 0.4f + 0.3f, b);
     signals = 0;
     brake_path = 0.0f;

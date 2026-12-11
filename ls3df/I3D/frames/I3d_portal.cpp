@@ -1687,9 +1687,9 @@ void UpdatePortalInterconnection(I3D_scene *scene)
                         max_z = v->z;
                     c1 += *v;
                 }
-                c1.x *= 1.0f / n;
-                c1.y *= 1.0f / n;
-                c1.z *= 1.0f / n;
+                c1.x /= n;
+                c1.y /= n;
+                c1.z /= n;
                 int n2 = p1->num_verts;
                 v = (const S_vector *)p1->verts_w;
                 S_vector c2(0.0f, 0.0f, 0.0f);
@@ -1709,9 +1709,9 @@ void UpdatePortalInterconnection(I3D_scene *scene)
                         max_z = u.z;
                     c2 += u;
                 }
-                c2.x *= 1.0f / n2;
-                c2.y *= 1.0f / n2;
-                c2.z *= 1.0f / n2;
+                c2.x /= n2;
+                c2.y /= n2;
+                c2.z /= n2;
                 if (max_x - min_x < .01)
                     max_x = min_x + .1;
                 if (max_y - min_y < .01)

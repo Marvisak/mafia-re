@@ -219,7 +219,7 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
             mafiaIndicators.AddFlags(INDF_THIEF);
             if (t > 1600)
                 t = 1600;
-            float f = t * (1.0f / 1600);
+            float f = t / 1600.0f;
             mafiaIndicators.ThiefIndicatorSetValue(f);
         }
     }
@@ -585,7 +585,7 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
                     mafiaIndicators.AddFlags(INDF_THIEF);
                     if (t > 300)
                         t = 300;
-                    mafiaIndicators.ThiefIndicatorSetValue(t * (1.0f / 300));
+                    mafiaIndicators.ThiefIndicatorSetValue(t / 300.0f);
                 }
             }
             break;

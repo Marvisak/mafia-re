@@ -5040,7 +5040,7 @@ void C_human::Movement(uint time)
                 if (d.Square() < 1.0f)
                     t = car_aim;
                 else
-                    t = dir.AngleTo(d) * (1.0f / PI);
+                    t = dir.AngleTo(d) / PI;
             }
             float step = (float)time * .003f;
             if (fabs(t - car_aim) <= step)

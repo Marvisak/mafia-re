@@ -493,7 +493,7 @@ void InternMissionInit()
         if (NewMissionSpeed > 0.0f)
         {
             car->Deactivate(0);
-            car->Reset(NewMissionSpeed * (1.0f / 3.6f), true);
+            car->Reset(NewMissionSpeed / 3.6f, true);
         }
         else if (NewMissionSpeed == 0.0f)
         {

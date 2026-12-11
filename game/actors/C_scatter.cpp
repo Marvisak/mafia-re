@@ -109,7 +109,7 @@ void C_scatter::GameInit()
     for (S_scatter_object *o = objects.begin(); o < objects.end(); o++)
     {
         float angle = rand() * (2.0f * PI / RAND_MAX);
-        float dist = (float)sqrt(rand() * (1.0f / RAND_MAX)) * radius;
+        float dist = (float)sqrt(rand() / (float)RAND_MAX) * radius;
         S_vector pos;
         pos = S_vector((float)(sin(angle) * dist), 0.0f, (float)(cos(angle) * dist));
         pos += frame->GetWorldPos();

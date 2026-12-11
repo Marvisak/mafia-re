@@ -869,10 +869,10 @@ void I3D_frame::UpdateWMatrixProc()
     if (m_pParent) {
         m_pParent->UpdateWMatrix();
         m_Matrix = m_LocalMatrix * m_pParent->m_Matrix;
-        m_WorldScale = (m_Scale.x + m_Scale.y + m_Scale.z) * m_pParent->m_WorldScale * (1.0f / 3.0f);
+        m_WorldScale = (m_Scale.x + m_Scale.y + m_Scale.z) * m_pParent->m_WorldScale / 3.0f;
     } else {
         m_Matrix = m_LocalMatrix;
-        m_WorldScale = (m_Scale.x + m_Scale.y + m_Scale.z) * (1.0f / 3.0f);
+        m_WorldScale = (m_Scale.x + m_Scale.y + m_Scale.z) / 3.0f;
     }
     m_FrmFlags |= FRMFLAGS_WMAT_VALID;
 }

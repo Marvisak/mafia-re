@@ -7269,7 +7269,7 @@ void C_game::ItemBlurTick(uint time)
             s = item_blurs[i].spread;
         d.Normalize();
         d *= s;
-        d *= 1.0f / item_blurs[i].num_frames;
+        d /= item_blurs[i].num_frames;
         S_vector pos = item_blurs[i].frame->GetWorldPos();
         S_quat q;
         q.Make(item_blurs[i].frame->GetMatrix());

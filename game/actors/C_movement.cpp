@@ -88,8 +88,8 @@ bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_li
         float len = (float)sqrt(dir2.x * dir2.x + dir2.y * dir2.y);
         if (len > MRG_ZERO)
         {
-            dir2.x = v.x * (1.0f / len);
-            dir2.y = v.z * (1.0f / len);
+            dir2.x = v.x / len;
+            dir2.y = v.z / len;
         }
         float dist = (float)sqrt(dist2);
         S_vector2 to;

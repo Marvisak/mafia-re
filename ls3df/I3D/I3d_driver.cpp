@@ -733,7 +733,7 @@ void I3D_driver::DrawPoint(const S_vector &pos, const S_vector &color, uint alph
         m_CurrClipState = TRUE;
         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
     }
-    float a = (255 - (alpha & 0xff)) * (1.0f / 255.0f);
+    float a = (255 - (alpha & 0xff)) / 255.0f;
     uint c = MakeColor(a, color);
     LVERTEX v;
     v.x = pos.x;
@@ -761,7 +761,7 @@ void I3D_driver::DrawPoint2D(int x, int y, const S_vector &color, uint alpha)
         m_CurrClipState = TRUE;
         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
     }
-    float a = (255 - (alpha & 0xff)) * (1.0f / 255.0f);
+    float a = (255 - (alpha & 0xff)) / 255.0f;
     uint c = MakeColor(a, color);
     TLVERTEX v;
     v.x = (float)x;
@@ -791,7 +791,7 @@ void I3D_driver::DrawLine(const S_vector &from, const S_vector &to, const S_vect
         m_CurrClipState = TRUE;
         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
     }
-    float a = (255 - (alpha & 0xff)) * (1.0f / 255.0f);
+    float a = (255 - (alpha & 0xff)) / 255.0f;
     uint c = MakeColor(a, color);
     LVERTEX v[2];
     v[0].x = from.x;
@@ -824,7 +824,7 @@ void I3D_driver::DrawLines(const S_vector *verts, uint num_verts, const ushort *
         m_CurrClipState = TRUE;
         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
     }
-    float a = (255 - (alpha & 0xff)) * (1.0f / 255.0f);
+    float a = (255 - (alpha & 0xff)) / 255.0f;
     uint c = MakeColor(a, color);
     SetColorOp(D3DTOP_MODULATE);
     SetAlphaOp(D3DTOP_MODULATE);
@@ -869,7 +869,7 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, uint num_verts, const u
         m_CurrClipState = TRUE;
         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
     }
-    float a = (255 - (flags & I3DDRAW_TRANPARENCY_MASK)) * (1.0f / 255.0f);
+    float a = (255 - (flags & I3DDRAW_TRANPARENCY_MASK)) / 255.0f;
     uint c = MakeColor(a, color);
     SetColorOp(D3DTOP_MODULATE);
     SetAlphaOp(D3DTOP_MODULATE);
@@ -971,7 +971,7 @@ void I3D_driver::DrawCircle2D(const S_vector2 &pos, float radius, const S_vector
         m_CurrClipState = TRUE;
         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
     }
-    float a = (255 - (alpha & 0xff)) * (1.0f / 255.0f);
+    float a = (255 - (alpha & 0xff)) / 255.0f;
     uint c = MakeColor(a, color);
     SetColorOp(D3DTOP_MODULATE);
     SetAlphaOp(D3DTOP_MODULATE);
@@ -1022,7 +1022,7 @@ void I3D_driver::DrawText(const S_vector &pos, const char *text, uchar alpha, fl
     m(3) = pos;
     pGlobalIGraph->SetWorldMatrix(m);
     I3D_material *mat = pFontMat;
-    float a = (255 - alpha) * (1.0f / 255.0f);
+    float a = (255 - alpha) / 255.0f;
     uint c = FloatToInt(a * 255.0f) << 24 | FloatToInt(mat->diffuse.x * 255.0f) << 16 |
         FloatToInt(mat->diffuse.y * 255.0f) << 8 | FloatToInt(mat->diffuse.z * 255.0f);
     SetColorOp(D3DTOP_MODULATE);
@@ -1099,7 +1099,7 @@ void I3D_driver::DrawText2D(int x, int y, const char *text, uchar alpha, float s
     I3D_material *mat = pFontMat;
     if (!mat)
         return;
-    float a = (255 - alpha) * (1.0f / 255.0f);
+    float a = (255 - alpha) / 255.0f;
     uint c = FloatToInt(a * 255.0f) << 24 | FloatToInt(mat->diffuse.x * 255.0f) << 16 |
         FloatToInt(mat->diffuse.y * 255.0f) << 8 | FloatToInt(mat->diffuse.z * 255.0f);
     SetColorOp(D3DTOP_MODULATE);
@@ -1195,7 +1195,7 @@ void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *mat, uchar alpha,
     S_matrix m = cam->GetMatrix();
     m(3) = pos;
     pGlobalIGraph->SetWorldMatrix(m);
-    uint c = MakeColor((255 - alpha) * (1.0f / 255.0f), mat->diffuse);
+    uint c = MakeColor((255 - alpha) / 255.0f, mat->diffuse);
     SetColorOp(D3DTOP_MODULATE);
     SetAlphaOp(D3DTOP_MODULATE);
     LVERTEX v[4];

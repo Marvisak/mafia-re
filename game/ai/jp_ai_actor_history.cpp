@@ -333,7 +333,7 @@ float ai_logs::GetAimingWeight(ai_character_log *log)
 {
     if (!log->armed_time)
         return 0.0f;
-    float weight = 1.25f - (act_mission->GetGame()->GetGameTime() - log->armed_time) * (1.0f / 5000.0f);
+    float weight = 1.25f - (act_mission->GetGame()->GetGameTime() - log->armed_time) / 5000.0f;
     if (weight < 0.0f)
         weight = 0.0f;
     return weight;
@@ -344,7 +344,7 @@ float ai_logs::GetShootingWeight(ai_character_log *log)
 {
     if (!log->shot_time)
         return 0.0f;
-    float weight = 1.25f - (act_mission->GetGame()->GetGameTime() - log->shot_time) * (1.0f / 20000.0f);
+    float weight = 1.25f - (act_mission->GetGame()->GetGameTime() - log->shot_time) / 20000.0f;
     if (weight < 0.0f)
         weight = 0.0f;
     return weight;

@@ -1539,7 +1539,7 @@ void C_car::Update(uint time)
             // the tires
             if (ff_tires_time > 230) {
                 ff_tires_time = 0;
-                float grip = 1.0f - speed * (1.0f / 6.0f);
+                float grip = 1.0f - speed / 6.0f;
                 if (grip < 0.034f)
                     grip = 0.034f;
                 grip = (ff_tire_grip * ff_volume * load) * grip;
@@ -1617,7 +1617,7 @@ void C_car::Update(uint time)
             // the road
             if (ff_road_time > 300) {
                 ff_road_time = 0;
-                float bump = (speed - 3.0f) * (1.0f / 21.0f);
+                float bump = (speed - 3.0f) / 21.0f;
                 if (bump < 0.0f)
                     bump = 0.0f;
                 else if (bump > 1.0f)
@@ -1804,7 +1804,7 @@ void C_car::Update(uint time)
                 if (!tcar->police_car && !tcar->mafia_driven) {
                     S_vector tpos = elems[k]->car->pos;
                     S_vector d = tpos - model_pos;
-                    float range = speed * (1.0f / 28.0f);
+                    float range = speed / 28.0f;
                     if (range > 1.0f)
                         range = 1.0f;
                     range = range * 2500.0f;
@@ -1839,13 +1839,13 @@ void C_car::UpdateFromRecord(uint time)
         velocity = (pos - prev_pos) / dt;
     step_distance = velocity.Magnitude() * dt;
     UpdateImportantVariables();
-    rotations = (ushort)record_state * (1.0f / 65535.0f) * max_rotations;
+    rotations = (ushort)record_state / 65535.0f * max_rotations;
     if (rotations < 1.0f)
         engine_on = false;
     else
         engine_on = true;
     record_state >>= CAR_REC_STEER_SHIFT;
-    SetSteer((char)record_state * (1.0f / 127.0f) * steer_max_slow);
+    SetSteer((char)record_state / 127.0f * steer_max_slow);
     record_state >>= CAR_REC_GEAR_SHIFT - CAR_REC_STEER_SHIFT;
     SetGear((record_state & 0xff) - 1);
     uchar bits = record_broken_wheels;
@@ -3145,7 +3145,7 @@ bool C_car::Prepare_DropOut_Wheel(const void *context, int wheel, const S_vector
     part.width = w->width;
     part.velocity = v;
     if (p)
-        part.velocity += *p * (1.0f / part.weight);
+        part.velocity += *p / part.weight;
     part.rolling_friction = w->rolling_friction;
     part.friction = w->grip_long_max;
     if (Drop_Out(car, w->frame, &part, DROPOUT_WHEEL, wheel))
@@ -3981,8 +3981,8 @@ void C_car::ReadSaveStruct(STCars *save, S_CARINIT *init, bool tyre_indices)
     lstrcpy(init->door_names_b[0], save->door_names_b[0]);
     lstrcpy(init->door_names_b[1], save->door_names_b[1]);
     car_energy_params.z = save->car_max_energy;
-    car_energy_params.x = save->car_full_speed * mass * (1.0f / 3.6f);
-    car_energy_params.y = save->car_min_speed * mass * (1.0f / 3.6f);
+    car_energy_params.x = save->car_full_speed * mass / 3.6f;
+    car_energy_params.y = save->car_min_speed * mass / 3.6f;
     car_absorb_pct = save->car_absorb_pct;
 }
 

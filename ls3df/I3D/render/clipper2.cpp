@@ -448,7 +448,7 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces)
                 S_vector c = clip_verts[in[0]].pos;
                 for (i = 1; i < clip_poly_num; i++)
                     c += clip_verts[in[i]].pos;
-                c *= 1.0f / clip_poly_num;
+                c /= clip_poly_num;
                 for (i = 0; i < clip_poly_num; i++) {
                     int vi = in[i];
                     if (vi >= first_vert) {
@@ -946,7 +946,7 @@ bool ClipFacesPersp(const I3D_triface *faces, int num_faces)
             int i;
             for (i = 1; i < clip_poly_num; i++)
                 c += clip_verts[in[i]].pos;
-            c *= 1.0f / clip_poly_num;
+            c /= clip_poly_num;
             for (i = 0; i < clip_poly_num; i++) {
                 int vi = in[i];
                 if (vi >= first_vert) {

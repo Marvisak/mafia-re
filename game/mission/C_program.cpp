@@ -3810,7 +3810,7 @@ void C_program::Process(uint time)
         if (!actor_regs[p->value1] || actor_regs[p->value1]->GetType() != ACTOR_AIRPLANE)
             break;
         // The speed in km/h, in m/s
-        ((C_airplane *)actor_regs[p->value1])->Start(p->value2, p->value * (1.0f / 3.6f));
+        ((C_airplane *)actor_regs[p->value1])->Start(p->value2, p->value / 3.6f);
         break;
     }
     case CMD_GETACTORSDIST:
@@ -5818,7 +5818,7 @@ void C_program::Process(uint time)
     {
         // In km/h
         float *f = (float *)instructions[cur_command].params;
-        act_mission->GetGame()->GetShvestky()->SetSpeed(f[0] * (1.0f / 3.6f), f[1] * (1.0f / 3.6f));
+        act_mission->GetGame()->GetShvestky()->SetSpeed(f[0] / 3.6f, f[1] / 3.6f);
     }
         break;
     case CMD_GARAGE_ADDLASTSTOLEN:
@@ -5879,7 +5879,7 @@ void C_program::Process(uint time)
             break;
         C_car *car = (C_car *)actor_regs[p->value1];
         car->Deactivate(0);
-        car->Reset(p->value2 * (1.0f / 3.6f), true);
+        car->Reset(p->value2 / 3.6f, true);
         if (act_mission->GetGame()->GetCamera().GetCar() == car)
             act_mission->GetGame()->GetCamera().SetCar(car);
     }

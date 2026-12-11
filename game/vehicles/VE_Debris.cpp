@@ -126,18 +126,18 @@ void C_Debris::GenerateDebris(const S_vector &pos, int num, float size, float sp
         if (flip)
         {
             d.roll_speed = 3.6f * PI;
-            d.roll_speed *= rand() * (1.0f / RAND_MAX) + .7f;
+            d.roll_speed *= rand() / (float)RAND_MAX + .7f;
         }
         else
         {
             d.roll_speed = -3.6f * PI;
-            d.roll_speed *= rand() * (1.0f / RAND_MAX) - .7f;
+            d.roll_speed *= rand() / (float)RAND_MAX - .7f;
         }
         flip = !flip;
         float z = (rand() * (2.0f / RAND_MAX) - 1.0f) * speed;
         d.velocity = S_vector((rand() * (2.0f / RAND_MAX) - 1.0f) * speed, 1.0f, z);
         d.velocity.Normalize();
-        d.velocity *= (.3f * (rand() * (1.0f / RAND_MAX)) + .7f) * time;
+        d.velocity *= (.3f * (rand() / (float)RAND_MAX) + .7f) * time;
         d.alive = true;
         debris.push_back(d);
     }

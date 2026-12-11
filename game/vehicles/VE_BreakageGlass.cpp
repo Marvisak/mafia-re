@@ -76,7 +76,7 @@ bool PrepareGlassSingleObject(S_DICE &dice)
                 count++;
             }
         }
-        center *= 1.0f / count;
+        center /= count;
         obj->SetPos(center);
         obj->SetDir(S_vector(0.0f, 1.0f, 0.0f), 0.0f);
         obj->Update();
@@ -593,7 +593,7 @@ bool C_Break_plain_glass::PrepareObject(int num, std::vector<I3D_triface> *faces
     v[0] = (*verts)[(*faces)[num].vi[0]];
     v[1] = (*verts)[(*faces)[num].vi[1]];
     v[2] = (*verts)[(*faces)[num].vi[2]];
-    S_vector center = (v[0].pos + v[1].pos + v[2].pos) * (1.0f / 3.0f);
+    S_vector center = (v[0].pos + v[1].pos + v[2].pos) / 3.0f;
     S_vector normal = (v[0].pos - v[1].pos).Cross(v[2].pos - v[1].pos);
     normal.Normalize();
     obj->SetPos(center);

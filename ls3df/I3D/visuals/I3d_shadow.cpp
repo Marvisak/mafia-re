@@ -603,7 +603,7 @@ bool I3D_shadow::UpdateLight()
                     shd_flags |= SHDF_NONE | SHDF_LIGHT_VALID | SHDF_OPACITY_CHANGED | SHDF_DIR_CHANGED;
                     return false;
                 }
-                float o = best / sum * best * (1.0f / 3);
+                float o = best / sum * best / 3.0f;
                 // The second strongest light fades the shadow out from 95% of the strongest one's light on. The
                 // constant is a local float: VC6 folds 1 - edge_k from the float 0.95 (0x3d4cccd0), where
                 // 1.0f - .95f gives 0.05 itself, and a file's static const float stays a variable.

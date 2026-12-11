@@ -889,7 +889,7 @@ void C_dog::Update(uint time)
     }
     if ((state == DOG_STATE_WALK || state == DOG_STATE_RUN) && path)
         path->Update(this);
-    if (max_energy * (1.0f / 3.0f) > energy && blood_timer.Tick(time) &&
+    if (max_energy / 3.0f > energy && blood_timer.Tick(time) &&
         act_mission->GetOptions().game_effects > OPTION_MEDIUM)
     {
         blood_timer.Reset(2000);

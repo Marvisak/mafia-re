@@ -874,7 +874,7 @@ static inline float BoxInvInertia(float a, float b, float mass)
 
 static inline float BoxInertia(float a, float b, float mass)
 {
-    return (a * a + b * b) * mass * (1.0f / 3.0f);
+    return (a * a + b * b) * mass / 3.0f;
 }
 
 // The mass and the inertia from the density and the frame's box, a box's or a cylinder's (is_cylinder, which nothing

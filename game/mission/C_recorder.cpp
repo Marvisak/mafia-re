@@ -2671,9 +2671,9 @@ void C_seagull::GameInit()
         gull.unknown_30 = S_vector(1.0f, 0.0f, 0.0f);
         gull.unknown_48 = S_vector(0.0f, 0.0f, 1.0f);
         S_vector pos;
-        pos.x = (rand() * (1.0f / RAND_MAX)) * (bbox.max.x - bbox.min.x) + bbox.min.x;
-        pos.y = (rand() * (1.0f / RAND_MAX)) * (bbox.max.y - bbox.min.y) + bbox.min.y;
-        pos.z = (rand() * (1.0f / RAND_MAX)) * (bbox.max.z - bbox.min.z) + bbox.min.z;
+        pos.x = (rand() / (float)RAND_MAX) * (bbox.max.x - bbox.min.x) + bbox.min.x;
+        pos.y = (rand() / (float)RAND_MAX) * (bbox.max.y - bbox.min.y) + bbox.min.y;
+        pos.z = (rand() / (float)RAND_MAX) * (bbox.max.z - bbox.min.z) + bbox.min.z;
         gull.target = pos;
         gull.dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, (rand() % 100 - 100) * .01f);
         gull.dir.Normalize();
@@ -2764,9 +2764,9 @@ void C_seagull::AI(uint time)
             bool ok;
             do
             {
-                pos.x = (rand() * (1.0f / RAND_MAX)) * (bbox.max.x - bbox.min.x) + bbox.min.x;
-                pos.y = (rand() * (1.0f / RAND_MAX)) * (bbox.max.y - bbox.min.y) + bbox.min.y;
-                pos.z = (rand() * (1.0f / RAND_MAX)) * (bbox.max.z - bbox.min.z) + bbox.min.z;
+                pos.x = (rand() / (float)RAND_MAX) * (bbox.max.x - bbox.min.x) + bbox.min.x;
+                pos.y = (rand() / (float)RAND_MAX) * (bbox.max.y - bbox.min.y) + bbox.min.y;
+                pos.z = (rand() / (float)RAND_MAX) * (bbox.max.z - bbox.min.z) + bbox.min.z;
                 ok = true;
                 for (uint i = 0; i < num_planes; i++)
                 {

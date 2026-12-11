@@ -207,7 +207,7 @@ bool C_sledovacka::AddCarEscape(C_car *car, C_actor *target, const S_vector &pos
     e.car = car;
     e.target = target;
     e.limit = dist * dist;
-    e.limit2 = speed * (1.0f / 3.6f);
+    e.limit2 = speed / 3.6f;
     e.chased = ((C_human *)target)->GetCar();
     e.driver = new C_driver;
     e.driver->SetCar(car);
@@ -1923,7 +1923,7 @@ void C_sledovacka::Tick(uint time)
                 {
                     C_traffic_car::S_ELEMENT *&te = elems[k];
                     S_vector dir = te->car->GetPos() - e.car->GetPos();
-                    float f = e.car->GetSpeed() * (1.0f / 28.0f);
+                    float f = e.car->GetSpeed() / 28.0f;
                     if (f > 1.0f)
                         f = 1.0f;
                     f *= 2500.0f;

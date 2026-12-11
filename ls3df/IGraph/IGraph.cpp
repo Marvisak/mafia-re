@@ -2581,7 +2581,7 @@ bool IGraph::SaveShot(const char *name, RECT *rect, uint flags, void *z_buffer)
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
             for (x = 0; x < sx; x++) {
-                float d = 1.0f - ((ushort *)depth_locked.pBits)[x] * (1.0f / 65535.0f);
+                float d = 1.0f - ((ushort *)depth_locked.pBits)[x] / 65535.0f;
                 if (renderState[RS_WBUFFER])
                     d = 1.0f / d;
                 z[x] = d * 10000.0f;

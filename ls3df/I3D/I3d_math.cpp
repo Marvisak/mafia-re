@@ -24,7 +24,7 @@
 // FUNCTION: LS3DF11 0x1002c0a0
 float __cdecl RandFloat()
 {
-    return rand() * (1.0f / RAND_MAX);
+    return rand() / (float)RAND_MAX;
 }
 
 // FUNCTION: LS3DF 0x1002cdc0
@@ -785,7 +785,7 @@ S_vector S_matrix::GetScale2() const
 // FUNCTION: LS3DF11 0x1002d880
 float S_matrix::GetUScale() const
 {
-    return ((*this)(0).Magnitude() + (*this)(1).Magnitude() + (*this)(2).Magnitude()) * (1.0f / 3.0f);
+    return ((*this)(0).Magnitude() + (*this)(1).Magnitude() + (*this)(2).Magnitude()) / 3.0f;
 }
 
 // The cosine of half the angle

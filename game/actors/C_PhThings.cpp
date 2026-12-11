@@ -826,15 +826,15 @@ void C_PhThing::InitBox(S_THING_BOX *box)
     float c = sz + .05f;
     if (!(a / b > 2.0f || a / b < .5f || a / c > 2.0f || a / c < .5f || c / b > 2.0f || c / b < .5f))
     {
-        float avg = (c + b + a) * (1.0f / 3.0f);
-        inv_inertia.z = inv_inertia.y = inv_inertia.x = 1.0f / (avg * avg * weight * (1.0f / 3.0f));
+        float avg = (c + b + a) / 3.0f;
+        inv_inertia.z = inv_inertia.y = inv_inertia.x = 1.0f / (avg * avg * weight / 3.0f);
     }
     else if (a > b)
     {
         if (a > c)
         {
             float aa = a * a;
-            float k = 1.0f / (aa * weight * (1.0f / 3.0f));
+            float k = 1.0f / (aa * weight / 3.0f);
             inv_inertia.z = inv_inertia.y = k;
             inv_inertia.x = k * (aa / (b > c ? b * b : c * c));
         }
@@ -844,7 +844,7 @@ void C_PhThing::InitBox(S_THING_BOX *box)
     else if (b > c)
     {
         float bb2 = b * b;
-        float k = 1.0f / (bb2 * weight * (1.0f / 3.0f));
+        float k = 1.0f / (bb2 * weight / 3.0f);
         inv_inertia.z = inv_inertia.x = k;
         inv_inertia.y = k * (bb2 / (a > c ? a * a : c * c));
     }
@@ -852,7 +852,7 @@ void C_PhThing::InitBox(S_THING_BOX *box)
     {
     longest_c:
         float cc = c * c;
-        float k = 1.0f / (cc * weight * (1.0f / 3.0f));
+        float k = 1.0f / (cc * weight / 3.0f);
         inv_inertia.x = inv_inertia.y = k;
         inv_inertia.z = k * (cc / (b > a ? b * b : a * a));
     }

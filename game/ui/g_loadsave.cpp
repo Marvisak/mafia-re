@@ -3748,7 +3748,7 @@ void G_LoadSaveClass::Refresh(uint flags)
         float exponent = 1.0f / (settings.gamma * 2.0f + 1.0f);
         for (int i = 0; i < 0x100; i++)
         {
-            uint value = (uint)(pow(i * (1.0 / 255), exponent) * 255.0 + .5);
+            uint value = (uint)(pow(i / 255.0, exponent) * 255.0 + .5);
             if (value > 0xff)
                 value = 0xff;
             ramp.red[i] = ramp.green[i] = ramp.blue[i] = value << 8;
