@@ -287,11 +287,10 @@ void I3D_sector::UpdateV()
         (*it)->UpdatePortal();
 }
 
-// The planes of the hull's faces in world space, each once, facing out. Each plane is ComputePlane's, with GetNormal
-// out of line in it as the original has it (through S_plane's constructor VC6 calls Dot out of line instead), and the
-// corners are assigned after their declaration (initialized there, they are copied otherwise).
-// Not matching yet: NormalizeNormal's last product (the original keeps z on the FPU stack, fmul st(1), ours multiplies
-// from memory), one movzx scheduled earlier and the order of push_back's copy of pl.
+// The planes of the hull's faces in world space, each once, facing out. Each plane is built by S_plane's three-point
+// constructor and assigned into one plane, as H&D Deluxe's I3D_sector::BuildBounds builds its bound planes. The
+// corners are declared with the function's locals and assigned in the loop (initialized there, VC6 constructs them in
+// place of the copies), and the count is the list's member (through size(), the constructor's Dot stays a call).
 // FUNCTION: LS3DF 0x1004f710
 // FUNCTION: LS3DF11 0x1004d570
 void I3D_sector::UpdateCHPlanesW()
@@ -303,14 +302,14 @@ void I3D_sector::UpdateCHPlanesW()
     C_list<S_plane> list(8);
     const ushort *fc = faces;
     int i = num_faces;
+    S_vector v0, v1, v2;
     UpdateWMatrix();
     for (; i; i--) {
-        S_vector v0, v1, v2;
         v0 = verts[*fc++] * m_Matrix;
         v1 = verts[*fc++] * m_Matrix;
         v2 = verts[*fc++] * m_Matrix;
         S_plane pl;
-        pl.ComputePlane(v0, v1, v2);
+        pl = S_plane(v0, v1, v2);
         bool add = true;
         for (S_plane *p = list.begin(); p < list.end(); p++) {
             if (fabs(p->d - pl.d) < .001 && fabs(p->normal.x - pl.normal.x) < .001 &&
@@ -322,7 +321,7 @@ void I3D_sector::UpdateCHPlanesW()
         if (add)
             list.push_back(pl);
     }
-    num_planes = list.size();
+    num_planes = list.used_size;
     planes = new S_plane[num_planes];
     if (!planes) {
         dbgPrintf(" !! Out of memory !!  I3D_sector::UpdateCHPlanesW() [1]");

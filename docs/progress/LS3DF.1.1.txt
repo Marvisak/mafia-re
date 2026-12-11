@@ -745,7 +745,7 @@
 0x1004d230  100.00%   I3D_sector::AddLight
 0x1004d3b0  100.00%   I3D_sector::DeleteLight
 0x1004d530  100.00%   I3D_sector::UpdateV
-0x1004d570  94.87%    I3D_sector::UpdateCHPlanesW
+0x1004d570  100.00%   I3D_sector::UpdateCHPlanesW
 0x1004d9a0  100.00%   I3D_sector::MakeReady
 0x1004db20  100.00%   I3D_sector::CheckPoint
 0x1004dc10  100.00%   I3D_sector::SetSoundData
