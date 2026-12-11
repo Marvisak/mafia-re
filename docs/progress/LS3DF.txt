@@ -899,7 +899,7 @@
 0x1005a820  100.00%   I3D_volume::`scalar deleting destructor'
 0x1005a840  100.00%   I3D_volume::~I3D_volume
 0x1005a850  100.00%   I3D_volume::GetVolumeType
-0x1005a860  77.16%    I3D_volume::UpdateV
+0x1005a860  100.00%   I3D_volume::UpdateV
 0x1005aab0  100.00%   $CRT_CPP_Initializer(64)
 0x1005aad0  100.00%   $CRT_CPP_Initializer(65)
 0x1005aaf0  100.00%   $E10(3)

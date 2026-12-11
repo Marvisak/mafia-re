@@ -18,6 +18,10 @@ public:
     virtual uint __stdcall GetVolumeType() const;
 
 private:
+    // UpdateV's world matrix (I3d_volume.cpp; the names are guesses: PS2 inlines them too)
+    void SetWMatrixValid();
+    void SetWMatrixFromLocal();
+
     // The type: UpdateV keeps 1 at scale 1, 4 at y scale 1, and gives 5 and 6 x's scale on all axes (Insanity3D's
     // types, sphere, rectangle, box, cylinder and capped cylinder, end at 5, so its names aren't taken)
     uint volume_type;                   // 0x140
