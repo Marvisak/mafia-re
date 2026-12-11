@@ -50,9 +50,6 @@
 // GLOBAL: GAME 0x6c44f8
 S_vector2 levyOkraj, pravyOkraj;
 
-// GLOBAL: GAME 0x6bf980
-G_IndicatorsClass mafiaIndicators;
-
 // The dials' needles (PS2's tachometrDefSpeed and tachometrDefPalivo, with PS2's angles; the other names are ours): the
 // tachometer's speed, revs and fuel, the clock's hands
 // GLOBAL: GAME 0x638bb8
@@ -73,10 +70,10 @@ G_RafickaDef timerDefSeconds = {0.0f, DEGREES(360), 0.0f, 60.0f, 42.0f, 80.5f, 1
 // GLOBAL: GAME 0x638cc0
 static ushort __idx[650] = {0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6, 8, 9, 10, 9, 11, 10};
 
-// Open: the original's order of the uninitialized globals is the reverse of a definition order close to PS2's
+// The original's order of the uninitialized globals is the reverse of a definition order close to PS2's
 // (parheliaIndex, levyOkraj and pravyOkraj, language_primary, language_credits, fontTranstable, mafiaIndicators,
-// textureCrew, textureRadarClip, textureIcons and textureBenzin, the vertices), as an object compiled with another
-// file's precompiled header (/Yu) gives, where their buckets (tools/bsshash.py) give another order.
+// textureCrew, textureRadarClip, textureIcons and textureBenzin, the vertices): another file's precompiled header
+// (/Yu) gives it, as game/CMakeLists.txt compiles this file too, and they are defined here in that order.
 // GLOBAL: GAME 0x6c4508
 int parheliaIndex;
 // GLOBAL: GAME 0x6c42c0
@@ -85,6 +82,8 @@ S_language language_primary;
 S_language language_credits;
 // GLOBAL: GAME 0x6c4078
 ushort *fontTranstable[NUM_FONTS];
+// GLOBAL: GAME 0x6bf980
+G_IndicatorsClass mafiaIndicators;
 // GLOBAL: GAME 0x6bf97c
 ITexture *textureCrew;
 // GLOBAL: GAME 0x6bf978

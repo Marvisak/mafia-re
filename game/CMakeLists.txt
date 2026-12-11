@@ -169,6 +169,22 @@ if (MSVC_VERSION EQUAL 1200)
     set_source_files_properties(mission/C_program.cpp PROPERTIES
         COMPILE_OPTIONS "-autopch-header-of=${CMAKE_CURRENT_SOURCE_DIR}/actors/unnamed_29.cpp"
         OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/actors/unnamed_29.cpp")
+    # C_bridge.cpp used the precompiled header of a file with the same include lines: the original's uninitialized
+    # globals come in the reverse of the declaration order, as only an explicit /Yu gives (tools/autopch.py; the .bss
+    # comment in game/actors/C_bridge.cpp). The source itself stands for the file that made the header before it,
+    # and its first include, actors/C_bridge.h, ends the header.
+    set_source_files_properties(actors/C_bridge.cpp PROPERTIES
+        COMPILE_OPTIONS "-autopch-yu=actors/C_bridge.h")
+    # g_indicators.cpp used the precompiled header of a file with the same include lines: the original's
+    # uninitialized globals come in the reverse of the declaration order (the .bss comment in game/ui/g_indicators.cpp).
+    set_source_files_properties(ui/g_indicators.cpp PROPERTIES
+        COMPILE_OPTIONS "-autopch-yu=ui/g_indicators.h")
+    # g_dabing.cpp used the precompiled header of a file with the same include lines (the .bss comment at its top).
+    set_source_files_properties(ui/g_dabing.cpp PROPERTIES
+        COMPILE_OPTIONS "-autopch-yu=ui/g_dabing.h")
+    # g_camera.cpp used the precompiled header of a file with the same include lines (the .bss comment at its top).
+    set_source_files_properties(camera/g_camera.cpp PROPERTIES
+        COMPILE_OPTIONS "-autopch-yu=I3D/I3d_math.h")
     # The original's import directory lists KERNEL32, USER32, ADVAPI32, WINMM, LS3DF, IJoy and rw_data, in the order LINK
     # searched them. Its code has LS3DF's thunks right after the game code (0x60fc30), then libcp's objects, then IJoy's and
     # rw_data's thunks (0x6101f2), then LIBC's: so IJoy and rw_data were default libraries, asked for after libcp (which

@@ -49,6 +49,14 @@ A source whose own options already name a precompiled header (/Yc or /Yu, with i
 /Yu the statics of the precompiled header aren't the using object's at all: it has no $E for them and nothing of
 them in its .bss (LS3DF's clipper2.cpp, which uses clipper.cpp's).
 
+A source whose globals the original laid out as /Yu lays them (the reverse of their declaration order instead of
+their names' buckets, C_bridge.cpp) is compiled with /Yc and /Yu explicitly:
+
+    -autopch-yu=<header ending the includes>     (an option of the source's own; VC6 targets only)
+
+The launcher compiles the creator (the /Yc compile, with -autopch-header-of, or the source itself) up to that header,
+then the source with /Yu and the same header; both use the /Fp file next to the object.
+
     python tools/autopch.py <compiler> <arguments...>
 """
 import hashlib
@@ -57,12 +65,14 @@ import subprocess
 import sys
 
 USES = "-autopch-header-of="
+YU = "-autopch-yu="
 
 if len(sys.argv) < 3:
     sys.exit(__doc__)
 compiler, args = sys.argv[1], sys.argv[2:]
 creator = next((a[len(USES):] for a in args if a.startswith(USES)), None)
-args = [a for a in args if not a.startswith(USES)]
+yu_header = next((a[len(YU):] for a in args if a.startswith(YU)), None)
+args = [a for a in args if not a.startswith((USES, YU))]
 obj = next((a[3:] for a in args if a.startswith(("/Fo", "-Fo"))), None)
 if obj is None or any(a[:3] in ("/Yc", "-Yc", "/Yu", "-Yu") for a in args):
     sys.exit(subprocess.call([compiler] + args))
@@ -70,7 +80,19 @@ pch = obj + ".pch"
 if os.path.exists(pch):
     os.remove(pch)
 made = None
-if creator:
+if yu_header:
+    # The /Yc compile, for the header alone: the command line's last argument is the source. The creator, or the
+    # source itself, ends its first include lines with the header the source then precompiles up to.
+    scratch = obj + ".creator.obj"
+    first = [a for a in args[:-1] if not a.startswith(("/Fo", "-Fo"))] + ["/Fo" + scratch, "/Yc" + yu_header,
+             "/Fp" + pch, creator or args[-1]]
+    result = subprocess.call([compiler] + first)
+    if os.path.exists(scratch):
+        os.remove(scratch)
+    if result or not os.path.exists(pch):
+        sys.exit(result or f"autopch: {creator or args[-1]} left no precompiled header")
+    result = subprocess.call([compiler] + args + ["/Yu" + yu_header, "/Fp" + pch])
+elif creator:
     # The creator's compile, for its header alone: the command line's last argument is the source
     scratch = obj + ".creator.obj"
     first = [a for a in args[:-1] if not a.startswith(("/Fo", "-Fo"))] + ["/Fo" + scratch, creator]
@@ -81,7 +103,8 @@ if creator:
         sys.exit(result or f"autopch: {creator} left no precompiled header")
     with open(pch, "rb") as f:
         made = hashlib.sha1(f.read()).digest()
-result = subprocess.call([compiler] + args + ["/YX", "/Fp" + pch])
+if not yu_header:
+    result = subprocess.call([compiler] + args + ["/YX", "/Fp" + pch])
 if made is not None and not result:
     with open(pch, "rb") as f:
         if hashlib.sha1(f.read()).digest() != made:
