@@ -142,6 +142,8 @@ inline uchar *C_VBuffer::m_Lock(int index, uint lock_flags)
 }
 #endif
 
+// Unlocks the buffer if it is locked; 1.2's moves the last locked buffer into its place in the manager's list,
+// which it reads through a reference (a guess, like m_Lock's getter: one variable more where it is inlined)
 // FUNCTION: LS3DF 0x1000b060
 // FUNCTION: LS3DF11 0x1000ac40
 inline void C_VBuffer::m_Unlock()
@@ -150,8 +152,9 @@ inline void C_VBuffer::m_Unlock()
         vb->Unlock();
         data = NULL;
 #if ENGINE_VERSION >= 395
-        cVBMan.locked_buffers.back()->lock_index = lock_index;
-        cVBMan.locked_buffers.erase(lock_index);
+        C_list<C_VBuffer *> &l = cVBMan.locked_buffers;
+        l.back()->lock_index = lock_index;
+        l.erase(lock_index);
         lock_index = -1;
 #endif
     }

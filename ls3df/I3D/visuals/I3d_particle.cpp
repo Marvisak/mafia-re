@@ -7,6 +7,7 @@
 // 1.1's code is 1.2's but for the buffers' locking (VBManager.h, IBManager.h). The renderer's m_RenderFGroup (the
 // zero-initialized locals first, the quad indices with counters of their own) and the particles' m_AddFGroups
 // (ProcessVertices in each clip branch, lv first) are spelled as 1.1's original shows them, which gives 1.2's too.
+// The particles' m_AddFGroups inlines VBManager.h's 1.2 lock and unlock, whose spellings (guesses) reach its code.
 //
 // Not matching yet:
 // - The emitter's Tick: life_max's two loads, in the other order. With both in memory VC6 loads first the operand read
@@ -15,7 +16,6 @@
 //   ahead of the FPU's pop as the original does (s * sc tests the flags after). 1.1's differ the same way.
 // - The element's Tick: the scale's copy (one store scheduled after the QUAT_VALID test in the original; the emitter's
 //   constructed vector, a reference or a local don't move it). 1.1's original is 1.2's.
-// - The particles' m_AddFGroups in 1.2: l reloaded once more in the original.
 // - SetSector and GetSector, in the class: ours come after the particles' m_AddFGroups, the original's at the file's
 //   end (its headers had more inline code before them, see tools/autopch.py). The pointer lists' push_back the
 //   original keeps is this file's (0x10041700), ours another's.
