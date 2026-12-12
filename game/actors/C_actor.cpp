@@ -718,6 +718,7 @@ void C_actor::PlayStep(int time)
 {
     S_actor_record *rec = (S_actor_record *)records->cur;
     S_actor_record *next = (S_actor_record *)records->next;
+    S_quat rot;
     if (cutscene.scaled_time > rec->time && !(rec->anim & ACTOR_REC_NO_BLEND))
     {
         if (next != rec && cutscene.scaled_time <= next->time)
@@ -733,7 +734,7 @@ void C_actor::PlayStep(int time)
             pos += rec->tangent_out * (s3 - 2.0f * s2 + s);
             pos += next->tangent_in * (s3 - s2);
             frame->SetPos(pos);
-            S_quat rot = rec->rot;
+            rot = rec->rot;
             rot = rot.Slerp(next->rot, t, true);
             frame->SetRot(rot);
         }
@@ -770,6 +771,7 @@ bool C_actor::PlaceAtTime(int time)
 {
     if (!records || type != ACTOR_ACTOR || !records->first_block)
         return true;
+    S_quat rot;
     S_actor_record *rec = (S_actor_record *)(records->first_block + RECORDS_BLOCK_HEADER);
     S_actor_record *prev = rec;
     while (rec && rec->time <= records->last_key_time)
@@ -797,7 +799,7 @@ bool C_actor::PlaceAtTime(int time)
             pos += prev->tangent_out * (s3 - 2.0f * s2 + s);
             pos += next->tangent_in * (s3 - s2);
             frame->SetPos(pos);
-            S_quat rot = prev->rot;
+            rot = prev->rot;
             rot = rot.Slerp(next->rot, t, true);
             frame->SetRot(rot);
         }
