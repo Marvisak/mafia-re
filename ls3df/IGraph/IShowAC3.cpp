@@ -14,7 +14,7 @@ C_list<IShow *> m_IShowList;
 // caller, AC3Open, and the original's is before it. A switch: an if compiles to other code.
 // FUNCTION: LS3DF 0x100758e0
 // FUNCTION: LS3DF11 0x10072770
-void __stdcall AC3CallbackFn(int stream, int event)
+void __stdcall AC3CallbackFn(uint stream, int event)
 {
     switch (event) {
     case ISND_STREAM_END:
@@ -29,7 +29,7 @@ void __stdcall AC3CallbackFn(int stream, int event)
 
 // FUNCTION: LS3DF 0x10075920
 // FUNCTION: LS3DF11 0x100727b0
-LS3D_RESULT IShow::AC3Open(const char *name, int unused)
+LS3D_RESULT IShow::AC3Open(const char *name, uint unused)
 {
     AC3Close();
     if (FAILED(pISndDriver->GetStreams()->Init(0)))

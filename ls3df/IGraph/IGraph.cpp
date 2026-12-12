@@ -2372,7 +2372,7 @@ struct S_rla_header {
 // (PC only, name guessed)
 // FUNCTION: LS3DF 0x100706d0
 // FUNCTION: LS3DF11 0x1006d760
-short RLE8Encode(uint *src, uchar *dst, int count, uint mask, int shift)
+short RLE8Encode(uint *src, uchar *dst, int count, uint mask, uint shift)
 {
     // The pointers are walked through copies, declared after len and left: with the parameters themselves, or in
     // another order, VC6 allocates other registers (walking src and dst themselves puts left and dst in memory and
@@ -2980,7 +2980,7 @@ const char *IGraph::GetKeyName(int key)
 // MOUSEMODE_*. Switching from the cursor to relative movement waits for the buttons to be released.
 // FUNCTION: LS3DF 0x10071ca0
 // FUNCTION: LS3DF11 0x1006ed30
-LS3D_RESULT IGraph::MouseInit(int mode)
+LS3D_RESULT IGraph::MouseInit(uint mode)
 {
     if (mode == MOUSEMODE_NONE)
         return (LS3D_RESULT)m_MouseMode;

@@ -249,8 +249,8 @@ public:
     virtual LS3D_RESULT __stdcall SetDopplerFactor(float factor);
     virtual LS3D_RESULT __stdcall SetRolloffFactor(float factor);
     virtual LS3D_RESULT __stdcall SetEAXProperty(int property, uint value);
-    virtual LS3D_RESULT __stdcall SetEAX3Property(uint property, void *data, uint size);
-    virtual LS3D_RESULT __stdcall GetEAX3Property(uint property, void *data, uint size, uint *returned);
+    virtual LS3D_RESULT __stdcall SetEAX3Property(DWORD property, void *data, DWORD size);
+    virtual LS3D_RESULT __stdcall GetEAX3Property(DWORD property, void *data, DWORD size, DWORD *returned);
     virtual LS3D_RESULT __stdcall Update();
     virtual LS3D_RESULT __stdcall CommitDeferredSettings();
 
@@ -306,7 +306,7 @@ struct ISND_STREAM_FUNCS {
     void *unknown_18;
     HRESULT(__fastcall *SetPan)(int stream, int unknown, int pan);          // 0x1c
     HRESULT(__fastcall *SetVolume)(int stream, int unknown, int volume);    // 0x20
-    HRESULT(__fastcall *Open)(int unknown, int *stream, void(__stdcall *callback)(int stream, int event),
+    HRESULT(__fastcall *Open)(int unknown, int *stream, void(__stdcall *callback)(uint stream, int event),
         const char *name, int unknown1);                                    // 0x24
     HRESULT(__fastcall *CloseStream)(int stream);                           // 0x28
     void *unknown_2c;

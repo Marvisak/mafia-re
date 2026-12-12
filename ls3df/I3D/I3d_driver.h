@@ -139,7 +139,7 @@ private:
     // PC only: a material whose texture is one of LS3DF's bitmaps (Insanity3D's GetIcon), and the shadow textures'
     // rasterizer (names guessed), which fills a texture with the shadow's triangles, projected onto the box (x, y, -,
     // x2, y2)
-    I3D_material *m_GetSysIconFromRes(uint res_id);
+    I3D_material *m_GetSysIconFromRes(int res_id);
     void m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint num_faces, ushort *dst, uint pitch);
     void m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, uint num_faces);
 public:

@@ -691,7 +691,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
 
 // FUNCTION: LS3DF 0x10016600
 // FUNCTION: LS3DF11 0x10016120
-I3D_material *I3D_driver::m_GetSysIconFromRes(uint res_id)
+I3D_material *I3D_driver::m_GetSysIconFromRes(int res_id)
 {
     HMODULE module = GetModuleHandleA("LS3DF.dll");
     HGLOBAL res = LoadResource(module, FindResourceA(module, (LPCSTR)res_id, RT_BITMAP));

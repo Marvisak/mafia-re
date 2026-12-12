@@ -354,7 +354,7 @@ public:
     virtual uint __stdcall GetShiftKeys(bool update);
     virtual uchar __stdcall TranslateKey(uchar key, uint shift_keys);
     virtual const char *__stdcall GetKeyName(int key);
-    virtual LS3D_RESULT __stdcall MouseInit(int mode);
+    virtual LS3D_RESULT __stdcall MouseInit(uint mode);
     virtual bool __stdcall IsMouseInit();
     virtual void __stdcall MouseClose();
     virtual LS3D_RESULT __stdcall UpdateMouseData();
@@ -439,7 +439,7 @@ class IShow {
     friend void CopyFrameToAllTextures(IShow *show);
     friend D3DFORMAT CreateRegions(int width, int height, IShow *show);
     friend DWORD WINAPI OggThreadProc(void *param);
-    friend void __stdcall AC3CallbackFn(int stream, int event);
+    friend void __stdcall AC3CallbackFn(uint stream, int event);
     IShow();
     ~IShow();
 
@@ -483,7 +483,7 @@ public:
     }
 
     // PC only: music through the sound driver's stream functions (IShowAC3.cpp)
-    virtual LS3D_RESULT __stdcall AC3Open(const char *name, int unused);
+    virtual LS3D_RESULT __stdcall AC3Open(const char *name, uint unused);
     virtual void __stdcall AC3Close();
     virtual LS3D_RESULT __stdcall AC3Play(bool loop);
 

@@ -161,7 +161,7 @@ LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int property, uint value)
 
 // FUNCTION: LS3DF 0x1007b280
 // FUNCTION: LS3DF11 0x100780c0
-LS3D_RESULT ISND_3Dlistener::SetEAX3Property(uint property, void *data, uint size)
+LS3D_RESULT ISND_3Dlistener::SetEAX3Property(DWORD property, void *data, DWORD size)
 {
     if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
         return I3DERR_UNSUPPORTED;
@@ -171,7 +171,7 @@ LS3D_RESULT ISND_3Dlistener::SetEAX3Property(uint property, void *data, uint siz
 
 // FUNCTION: LS3DF 0x1007b2d0
 // FUNCTION: LS3DF11 0x10078110
-LS3D_RESULT ISND_3Dlistener::GetEAX3Property(uint property, void *data, uint size, uint *returned)
+LS3D_RESULT ISND_3Dlistener::GetEAX3Property(DWORD property, void *data, DWORD size, DWORD *returned)
 {
     if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
         return I3DERR_UNSUPPORTED;
