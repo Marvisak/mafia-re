@@ -121,7 +121,7 @@
 0x10014970  100.00%   S_vector::SetNormalized
 0x10014aa0  100.00%   I3D_scene::TestColSphereHierarchy
 0x10014dd0  100.00%   I3D_bbox::Absorb
-0x10014e50  100.00%*  I3D_scene::TestColSphereVisual
+0x10014e50  100.00%   I3D_scene::TestColSphereVisual
 0x100152a0  100.00%   SphereIntersect
 0x100153b0  100.00%   I3D_scene::SphereToSphereD
 0x10015530  100.00%   $CRT_CPP_Initializer(17)

@@ -1494,8 +1494,9 @@ I3D_frame *I3D_scene::TestColSphereHierarchy(const S_vector &from, const S_vecto
 }
 
 // The moving sphere against one visual. Its SphereIntersect, written after more inline calls than
-// TestColSphereHierarchy's code, is the call whose out-of-line copy the linker kept (0x100152a0).
-// Not matching yet: one sum's operand order in lineDest + lineDir * radius (the allocator's live-range ids).
+// TestColSphereHierarchy's code, is the call whose out-of-line copy the linker kept (0x100152a0). The end of the move
+// is copied into a local for the box: its x then has an own symbol's number, below the product's, which VC6 loads
+// first in all three sums as the original does (with lineDest itself, x's comes from a freed inliner slot above it).
 // FUNCTION: LS3DF 0x10014e50
 // FUNCTION: LS3DF11 0x10014970
 I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &dir, float radius, I3D_visual *vis,
@@ -1508,7 +1509,8 @@ I3D_frame *I3D_scene::TestColSphereVisual(const S_vector &from, const S_vector &
     lineDest = from + dir;
     sphBox.min = from - lineDir * radius;
     sphBox.max = sphBox.min;
-    sphBox.Absorb(lineDest + lineDir * radius);
+    S_vector dest = lineDest;
+    sphBox.Absorb(dest + lineDir * radius);
     radiusA = radius;
     lpNearestObj = NULL;
     vzdalenost2 = 1e16f;
