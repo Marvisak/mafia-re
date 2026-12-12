@@ -142,11 +142,6 @@ public:
         res_size = 0;
     }
 
-    T &operator[](int i) const
-    {
-        return array[i];
-    }
-
     // The sector's portal loops run from begin() to end(), which they compute again after each call (the PS2 build's
     // too)
     T *begin()
@@ -163,17 +158,6 @@ public:
     T &back()
     {
         return array[used_size - 1];
-    }
-
-    // Whether v is in the list (the name is a guess)
-    bool exist(const T &v) const
-    {
-        const T *p = array;
-        for (int i = used_size; i--; p++) {
-            if (*p == v)
-                return true;
-        }
-        return false;
     }
 
     // Makes room for n elements (PS2 has it out of line for some element types)
@@ -228,6 +212,22 @@ public:
             array = a;
         }
         array[used_size++] = v;
+    }
+
+    T &operator[](int i) const
+    {
+        return array[i];
+    }
+
+    // Whether v is in the list (3.76's name)
+    bool exist(const T &v) const
+    {
+        const T *p = array;
+        for (int i = used_size; i--; p++) {
+            if (*p == v)
+                return true;
+        }
+        return false;
     }
 
     // Appends v unless the list has it, and tells whether it did (the name is a guess; Render's area list, the scene's
