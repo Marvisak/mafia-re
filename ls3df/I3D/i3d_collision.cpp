@@ -1045,7 +1045,8 @@ static inline bool SphereIntersect(const I3D_bsphere &bs)
     if (d < -r && d > lineSize + r)
         return false;
     S_vector p = lineBase + lineDir * d;
-    return (p - bs.pos).Magnitude2() < r * r;
+    S_vector v = p - bs.pos;
+    return v.Magnitude2() < r * r;
 }
 
 // The faces of a visual against the moving sphere, in the visual's space: a face the sphere touches at the start
@@ -1365,14 +1366,10 @@ done:
 }
 
 // The frame's hierarchy against the moving sphere: its bound sphere (a sector without one always), then a visual's
-// box and sphere and faces, then its children until a callback stops the test. The visual's type is read as the
-// member: through GetVisualType, one more inline call to come, VC6 leaves more of the second SphereIntersect's calls
-// out of line than the original.
-// Not matching yet: the stack slots of the SphereIntersects' temporaries. The original passes p - bs.pos to Square by its
-// slot, a named local (S_vector v = p - bs.pos; PS2 has one too), which gives every slot, but then the second
-// SphereIntersect leaves lineDir * d's constructor out of line: the original had about 19 statements' worth more
-// source in this function (as dead code, 18 or 19 if (0) frm = frm; give 100%). Not found: case labels, a type local,
-// the box test written out (too much), GetVisualType (too little).
+// box and sphere and faces, then its children until a callback stops the test. It brings the frame's bound volume up
+// to date itself, as H&D's engine does with its hierarchy bounds (the visual's through GetWBoundVolume). The visual's
+// type is read as the member: through GetVisualType, one more inline call to come, VC6 leaves more of the second
+// SphereIntersect's calls out of line than the original.
 // FUNCTION: LS3DF 0x10012140
 // FUNCTION: LS3DF11 0x10011c60
 static void sphTestSubtree(I3D_frame *frm)
@@ -1381,7 +1378,9 @@ static void sphTestSubtree(I3D_frame *frm)
         return;
     if (!(frm->m_FrmFlags & FRMFLAGS_ON) && !(colFlags & COLF_HIDDEN))
         return;
-    const I3D_bsphere &bs = frm->GetHRBoundVolumeW().bsphere;
+    if (!(frm->m_FrmFlags & FRMFLAGS_HR_BOUND_W_VALID))
+        frm->UpdateHRBoundVolW();
+    const I3D_bsphere &bs = frm->m_HRBoundVolW.bsphere;
     if (bs.radius > 0.0f) {
         if (!SphereIntersect(bs))
             return;

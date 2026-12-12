@@ -42,11 +42,13 @@ public:
     virtual void LoadImage();
 
 private:
-    // The scene, the sector's CheckPoint and the mirrors' search for what they reflect call UpdateHRBoundVolW
-    // (Insanity3D's frame has the scene as a friend, "for rendering and fast access")
+    // The scene, the sector's CheckPoint, the mirrors' search for what they reflect and the moving sphere's walk of the
+    // hierarchy (sphTestSubtree) call UpdateHRBoundVolW (Insanity3D's frame has the scene as a friend, "for rendering
+    // and fast access")
     friend class I3D_scene;
     friend class I3D_sector;
     friend class I3D_mirror;
+    friend void sphTestSubtree(I3D_frame *frm);
     // The driver builds the fast find tree (OptimalizeFastFindData), a joint makes its parents' local matrices
     // (GetJointMatrix), the model's duplication links the copies (duplicateChildren)
     friend class I3D_driver;

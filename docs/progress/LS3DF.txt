@@ -115,7 +115,7 @@
 0x10011d40  100.00%   $CRT_CPP_Initializer(15)
 0x10011d50  100.00%   $CRT_CPP_Initializer(16)
 0x10011d60  100.00%   I3D_scene::TestColSphere
-0x10012140  93.42%    sphTestSubtree
+0x10012140  100.00%   sphTestSubtree
 0x10012500  100.00%   S_vector::Magnitude2
 0x10012520  62.26%    sphTestVisual
 0x10014970  100.00%   S_vector::SetNormalized
