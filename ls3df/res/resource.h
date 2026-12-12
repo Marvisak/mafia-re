@@ -1,6 +1,6 @@
 // The engine's resources (ls3df.rc). The original's ids; the names are ours: the code passes the numbers.
 
-// The icons the scene draws frames with (I3D_driver::GetIcon), each named after what it shows
+// The icons the scene draws frames with (I3D_driver::m_GetSysIconFromRes), each named after what it shows
 #define IDB_LIGHT_POINT 101
 #define IDB_DUMMY 102
 #define IDB_JOINT 103

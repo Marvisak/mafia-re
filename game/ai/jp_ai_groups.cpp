@@ -304,7 +304,7 @@ void ai_groups::Tick()
     for (int j = free_actors.size() - 1; j >= 0; j--)
     {
         S_vector d = free_actors[j]->GetFrame()->GetWorldPos() - cam;
-        if (d.Square() > 150.0f * 150.0f)
+        if (d.Magnitude2() > 150.0f * 150.0f)
         {
             C_actor *act = free_actors[j];
             if (act->GetType() == ACTOR_CAR)
@@ -1802,7 +1802,7 @@ void ai_fight_manager::Tick()
                                 pos2 = m.entity->GetFrame()->GetWorldPos();
                                 // Far from the player, near the seat and the seat free: the member gets in
                                 S_vector cam = act_mission->GetGame()->GetPlayer()->GetFrame()->GetWorldPos();
-                                if ((cam - pos2).Square() > 100.0f * 100.0f)
+                                if ((cam - pos2).Magnitude2() > 100.0f * 100.0f)
                                 {
                                     S_vector d = pos2 - pos;
                                     if (d.x * d.x + d.y * d.y + d.z * d.z < 20.0f * 20.0f && !party.car->GetOwner(j))
@@ -1917,7 +1917,7 @@ void ai_fight_manager::Tick()
                         if (target_car && target_car->GetType() == ACTOR_CAR)
                         {
                             pos = target_car->GetFrame()->GetWorldPos() - party.pos;
-                            if (pos.Square() > 20.0f * 20.0f && target_car->GetSpeed() > 3.0f)
+                            if (pos.Magnitude2() > 20.0f * 20.0f && target_car->GetSpeed() > 3.0f)
                             {
                                 ai_group *g = AIManager.GetGroups().GetGroup(party.commander->GetGroupId());
                                 uint has_place = 0;
@@ -1990,7 +1990,7 @@ void ai_fight_manager::Tick()
                             pos = party.car->GetFrame()->GetWorldPos();
                             pos2 = target->GetFrame()->GetWorldPos();
                             S_vector d = pos2 - pos;
-                            if (d.Square() < 25.0f * 25.0f)
+                            if (d.Magnitude2() < 25.0f * 25.0f)
                                 act_mission->GetGame()->GetSledovacka()->RemoveCar(party.car);
                             if (party.car->GetSpeed() < 0.5f)
                             {
@@ -2073,7 +2073,7 @@ void ai_fight_manager::Tick()
                         pos = party.car->GetFrame()->GetWorldPos() - party.pos;
                         pos.y = 0.0f;
                         pos *= 0.8f;
-                        float dist = pos.Square();
+                        float dist = pos.Magnitude2();
                         uint j;
                         if (party.commander->GetCar() == party.car)
                         {

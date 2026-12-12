@@ -1,6 +1,6 @@
 // The sectors (PS2 I3d_sector.cpp), at 0x1004e9b0-0x100508b0 in the original: the sound properties' functions, then
 // I3D_sector in PS2's order, without PS2's SetBBox, Clear and CheckPointDepth. The header's zero vector has its $E at
-// the end (0x10050890), after it come SetGroupBits (an in-class function the vtable needs) and C_list::find. Names are
+// the end (0x10050890), after it come SetGroupBits (an in-class function the vtable needs) and C_list::exist. Names are
 // the PS2 build's unless noted.
 // Open: the original's .data has two 4-byte items of this file that nothing references and ours lacks: an int 1 after
 // SetName's buffer (0x100a8720, before UpdateCHPlanesW's message), and a zero among Duplicate's messages (0x100a883c,
@@ -138,7 +138,7 @@ I3D_sector::~I3D_sector()
     I3D_light **lp = &lights[0];
     int i;
     for (i = lights.size(); i--; lp++)
-        (*lp)->sectors.remove(this);
+        (*lp)->sectors.fast_pop(this);
     lights.clear();
     for (i = sounds.size(); i--; )
         DeleteSound(sounds[0]);
@@ -148,7 +148,7 @@ I3D_sector::~I3D_sector()
     for (it = portals.begin(); it != portals.end(); it++) {
         I3D_portal *p = *it;
         if (p->connect_sector)
-            p->connect_sector->portals_in.remove(p);
+            p->connect_sector->portals_in.fast_pop(p);
         delete p;
     }
     portals.clear();
@@ -220,7 +220,7 @@ void I3D_sector::AddToRemoveFromSceneRing(I3D_scene *new_scene)
 // FUNCTION: LS3DF11 0x1004d230
 void I3D_sector::AddLight(I3D_light *light)
 {
-    if (lights.find(light))
+    if (lights.exist(light))
         return;
     switch (light->ltype) {
     case I3DLIGHT_FOG:
@@ -233,7 +233,7 @@ void I3D_sector::AddLight(I3D_light *light)
     }
     lights_changed++;
     lights.push_back(light);
-    if (!light->sectors.find(this))
+    if (!light->sectors.exist(this))
         light->sectors.push_back(this);
 }
 
@@ -242,7 +242,7 @@ void I3D_sector::AddLight(I3D_light *light)
 // FUNCTION: LS3DF11 0x1004d3b0
 LS3D_RESULT I3D_sector::DeleteLight(I3D_light *light)
 {
-    if (!lights.find(light))
+    if (!lights.exist(light))
         return I3DERR_OBJECTNOTFOUND;
     switch (light->ltype) {
     case I3DLIGHT_FOG:
@@ -262,8 +262,8 @@ LS3D_RESULT I3D_sector::DeleteLight(I3D_light *light)
         break;
     }
     lights_changed++;
-    light->sectors.remove(this);
-    lights.remove(light);
+    light->sectors.fast_pop(this);
+    lights.fast_pop(light);
     return I3D_OK;
 }
 
@@ -486,10 +486,10 @@ uint I3D_sector::GetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index) const
 // FUNCTION: LS3DF11 0x1004dfe0
 void I3D_sector::AddSound(I3D_sound *sound)
 {
-    if (sounds.find(sound))
+    if (sounds.exist(sound))
         return;
     sounds.push_back(sound);
-    if (!sound->sectors.find(this))
+    if (!sound->sectors.exist(this))
         sound->sectors.push_back(this);
     if (sound->IsOn())
         sound->SetOn(true);
@@ -499,12 +499,12 @@ void I3D_sector::AddSound(I3D_sound *sound)
 // FUNCTION: LS3DF11 0x1004e150
 LS3D_RESULT I3D_sector::DeleteSound(I3D_sound *sound)
 {
-    if (!sounds.find(sound))
+    if (!sounds.exist(sound))
         return I3DERR_OBJECTNOTFOUND;
-    if (sound->sectors.remove(this) && scene && scene->GetActiveCamera() && scene->GetActiveCamera()->sector == this &&
+    if (sound->sectors.fast_pop(this) && scene && scene->GetActiveCamera() && scene->GetActiveCamera()->sector == this &&
         sound->sectors.size() > 0)
         sound->SetOn(false);
-    sounds.remove(sound);
+    sounds.fast_pop(sound);
     return I3D_OK;
 }
 
@@ -585,7 +585,7 @@ void I3D_sector::LoadImage()
     {
         I3D_bbox bbox;
         dtaRead(LoadImageHandle, &bbox, sizeof(bbox));
-        SetBoundVolume(bbox);
+        SetHRBBox(bbox);
     }
     {
         int num = 0;

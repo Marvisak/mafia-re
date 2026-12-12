@@ -197,7 +197,7 @@ LS3D_RESULT I3D_mesh_level::SetVertexMesh(const I3D_vertex *verts, int num)
         ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
         return I3DERR_OUTOFMEM;
     }
-    memcpy(vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS), verts, num * sizeof(I3D_vertex));
+    memcpy(vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS), verts, num * sizeof(I3D_vertex));
     num_vertices = num;
     UpdateBBox();
     return I3D_OK;
@@ -223,7 +223,7 @@ I3D_vertex *I3D_mesh_level::CreateVertexMesh(int num)
         return NULL;
     }
     num_vertices = num;
-    return (I3D_vertex *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+    return (I3D_vertex *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
 }
 
 #if ENGINE_VERSION >= 395
@@ -238,7 +238,7 @@ I3D_vertex *I3D_mesh_level::LockVertices(uint flags)
         lock_flags |= D3DLOCK_READONLY;
     else
         lock_flags = 0;
-    return (I3D_vertex *)vb.buffer->Lock(vb.base, lock_flags);
+    return (I3D_vertex *)vb.buffer->m_Lock(vb.base, lock_flags);
 }
 #else
 // 1.1's tests the vertex count and ignores the flags
@@ -247,7 +247,7 @@ I3D_vertex *I3D_mesh_level::LockVertices(uint flags)
 {
     if (!num_vertices)
         return NULL;
-    return (I3D_vertex *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+    return (I3D_vertex *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
 }
 #endif
 
@@ -259,7 +259,7 @@ void I3D_mesh_level::UnlockVertices()
 #if ENGINE_VERSION >= 395
     if (vb.vb)
 #endif
-        vb.buffer->Unlock();
+        vb.buffer->m_Unlock();
 }
 
 // The face groups are deleted, but the chain is cleared only without a level: the original's (AddFGroup then appends
@@ -287,7 +287,7 @@ LS3D_RESULT I3D_mesh_level::Duplicate(I3D_mesh_level *level)
     LS3D_RESULT r = SetVertexMesh(level->LockVertices(0), level->num_vertices);
     if (r < 0)
         return r;
-    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNext()) {
+    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNextFGroup()) {
         I3D_face_group *fg1 = new I3D_face_group;
         r = fg1->Duplicate(fg);
         if (r < 0) {
@@ -310,7 +310,7 @@ I3D_face_group *I3D_mesh_level::GetFGroup(int index)
     }
     I3D_face_group *fg = fgroups;
     while (index-- > 0)
-        fg = fg->GetNext();
+        fg = fg->GetNextFGroup();
     return fg;
 }
 
@@ -319,8 +319,8 @@ I3D_face_group *I3D_mesh_level::GetFGroup(int index)
 int I3D_mesh_level::NumFaces() const
 {
     int num = 0;
-    for (I3D_face_group *fg = fgroups; fg; fg = fg->GetNext())
-        num += fg->NumFaces();
+    for (I3D_face_group *fg = fgroups; fg; fg = fg->GetNextFGroup())
+        num += fg->GetNumFaces();
     return num;
 }
 
@@ -367,8 +367,8 @@ void I3D_mesh_level::AddFGroup(I3D_face_group *fg, bool last)
     if (fg->GetMaterial() && (fg->GetMaterial()->flags > MATF_TWO_SIDED || fg->GetMaterial()->GetAlpha() < 1.0) ||
         last) {
         I3D_face_group *p = fgroups;
-        while (p->GetNext())
-            p = p->GetNext();
+        while (p->GetNextFGroup())
+            p = p->GetNextFGroup();
         p->next = fg;
         fg->next = NULL;
     } else {
@@ -442,7 +442,7 @@ void I3D_mesh_object::UpdateBoundVolume()
     }
     S_vector half = (bvol.bbox.max - bvol.bbox.min) * 0.5f;
     bvol.bsphere.pos = bvol.bbox.min + half;
-    bvol.bsphere.radius = (float)sqrt(half.Square());
+    bvol.bsphere.radius = (float)sqrt(half.Magnitude2());
 }
 
 // FUNCTION: LS3DF 0x10031550
@@ -509,11 +509,11 @@ LS3D_RESULT I3D_mesh_object::Duplicate(I3D_mesh_object *mesh)
 
 // FUNCTION: LS3DF 0x10031700
 // FUNCTION: LS3DF11 0x100306d0
-LS3D_RESULT I3D_mesh_object::DetachMaterials()
+LS3D_RESULT I3D_mesh_object::DetachAllMaterials()
 {
     for (int i = 0; i < I3D_MAX_LODS; i++) {
         if (levels[i]) {
-            for (I3D_face_group *fg = levels[i]->fgroups; fg; fg = fg->GetNext()) {
+            for (I3D_face_group *fg = levels[i]->fgroups; fg; fg = fg->GetNextFGroup()) {
                 LS3D_RESULT r = fg->DetachMaterial();
                 if (r < 0)
                     return r;

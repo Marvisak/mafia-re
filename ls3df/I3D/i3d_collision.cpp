@@ -7,7 +7,7 @@
 // tests. The copies of the header's inline functions the linker kept follow their first callers: S_vector's
 // operator* and operator+, Square, SetNormalized, I3D_bbox::Absorb, and the file's SphereIntersect. The markers that
 // would be out of address order here are in I3d_scene.h, by name. Names are the PS2 build's unless noted. The texel
-// test of testVisual inlines C_VBuffer::Lock (VBManager.h).
+// test of testVisual inlines C_VBuffer::m_Lock (VBManager.h).
 #include "I3D/I3D.h"
 #include "I3D/render/VBManager.h"
 #include "IGraph/IGraph.h"
@@ -314,7 +314,7 @@ static void testVisual(I3D_visual *vis)
         return;
     }
 
-    const S_matrix *mat = vis->GetVisualType() != I3D_VISUAL_BILLBOARD ? &vis->GetRenderMatrix() : &bill_matrix;
+    const S_matrix *mat = vis->GetVisualType() != I3D_VISUAL_BILLBOARD ? &vis->GetGeoMatrix() : &bill_matrix;
     float best_dist2 = 1e16f;
     bool front = true;
     const I3D_triface *best_face = NULL;
@@ -357,7 +357,7 @@ static void testVisual(I3D_visual *vis)
                 float inv_det = 1.0f / det;
                 t *= inv_det;
                 S_vector hit = (base + dir * t - base).RotateByMatrix(*mat);
-                float hit_dist2 = hit.Square();
+                float hit_dist2 = hit.Magnitude2();
                 if (!(colFlags & COLF_INFINITE) && lineSize2 < hit_dist2) {
                     faces++;
                     continue;
@@ -417,7 +417,7 @@ static void testVisual(I3D_visual *vis)
         }
         if (!verts)
             return;
-        for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNext()) {
+        for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNextFGroup()) {
             if (!(colFlags & COLF_TWO_SIDED) && (!fg->material || !(fg->material->flags & MATF_TWO_SIDED))) {
                 // One-sided: the faces turned away from the ray are left out
                 int num = fg->num_faces;
@@ -454,7 +454,7 @@ static void testVisual(I3D_visual *vis)
                     float inv_det = 1.0f / det;
                     t *= inv_det;
                     S_vector hit = (base + dir * t - base).RotateByMatrix(*mat);
-                    float hit_dist2 = hit.Square();
+                    float hit_dist2 = hit.Magnitude2();
                     if (!(colFlags & COLF_INFINITE) && lineSize2 < hit_dist2) {
                         faces++;
                         continue;
@@ -475,7 +475,7 @@ static void testVisual(I3D_visual *vis)
                             // The texel: the point's coordinates from the level's vertices, through where the line
                             // from vert0 through it meets the opposite edge. The coordinates are vectors with a zero z.
                             const I3D_vertex *uv_verts =
-                                (const I3D_vertex *)level->vb.buffer->Lock(level->vb.base, BUFFER_LOCK_FLAGS);
+                                (const I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
                             S_vector uv0(uv_verts[faces->vi[0]].tex.u, uv_verts[faces->vi[0]].tex.v, 0.0f);
                             S_vector uv1(uv_verts[faces->vi[1]].tex.u, uv_verts[faces->vi[1]].tex.v, 0.0f);
                             S_vector uv2(uv_verts[faces->vi[2]].tex.u, uv_verts[faces->vi[2]].tex.v, 0.0f);
@@ -582,7 +582,7 @@ static void testVisual(I3D_visual *vis)
                         continue;
                     }
                     S_vector hit = (base + dir * t - base).RotateByMatrix(*mat);
-                    float hit_dist2 = hit.Square();
+                    float hit_dist2 = hit.Magnitude2();
                     if (!(colFlags & COLF_INFINITE) && lineSize2 < hit_dist2) {
                         faces++;
                         continue;
@@ -603,7 +603,7 @@ static void testVisual(I3D_visual *vis)
                             // The texel: the point's coordinates from the level's vertices, through where the line
                             // from vert0 through it meets the opposite edge. The coordinates are vectors with a zero z.
                             const I3D_vertex *uv_verts =
-                                (const I3D_vertex *)level->vb.buffer->Lock(level->vb.base, BUFFER_LOCK_FLAGS);
+                                (const I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
                             S_vector uv0(uv_verts[faces->vi[0]].tex.u, uv_verts[faces->vi[0]].tex.v, 0.0f);
                             S_vector uv1(uv_verts[faces->vi[1]].tex.u, uv_verts[faces->vi[1]].tex.v, 0.0f);
                             S_vector uv2(uv_verts[faces->vi[2]].tex.u, uv_verts[faces->vi[2]].tex.v, 0.0f);
@@ -1045,7 +1045,7 @@ inline bool SphereIntersect(const I3D_bsphere &bs)
     if (d < -r && d > lineSize + r)
         return false;
     S_vector p = lineBase + lineDir * d;
-    return (p - bs.pos).Square() < r * r;
+    return (p - bs.pos).Magnitude2() < r * r;
 }
 
 // The faces of a visual against the moving sphere, in the visual's space: a face the sphere touches at the start
@@ -1208,7 +1208,7 @@ static void sphTestVisual(I3D_visual *vis)
                         float proj = dir.Dot(p - v0);
                         S_vector c = v0 + dir * proj;
                         S_vector d = p - c;
-                        if ((v1 - v0).Square() >= proj * proj && d.Square() <= r2) {
+                        if ((v1 - v0).Magnitude2() >= proj * proj && d.Magnitude2() <= r2) {
                             best = 0.0f;
                             kolBod = c;
                             if (colFlags & COLF_FIRST_FACE)
@@ -1218,7 +1218,7 @@ static void sphTestVisual(I3D_visual *vis)
                             proj = dir.Dot(p - v2);
                             c = v2 + dir * proj;
                             S_vector d = p - c;
-                            if ((v1 - v2).Square() >= proj * proj && d.Square() <= r2) {
+                            if ((v1 - v2).Magnitude2() >= proj * proj && d.Magnitude2() <= r2) {
                                 best = 0.0f;
                                 kolBod = c;
                                 if (colFlags & COLF_FIRST_FACE)
@@ -1228,7 +1228,7 @@ static void sphTestVisual(I3D_visual *vis)
                                 proj = dir.Dot(p - v0);
                                 c = v0 + dir * proj;
                                 S_vector d = p - c;
-                                if ((v0 - v2).Square() >= proj * proj && d.Square() <= r2) {
+                                if ((v0 - v2).Magnitude2() >= proj * proj && d.Magnitude2() <= r2) {
                                     best = 0.0f;
                                     kolBod = c;
                                     if (colFlags & COLF_FIRST_FACE)
@@ -1306,7 +1306,7 @@ static void sphTestVisual(I3D_visual *vis)
                         float proj = dir.Dot(q - v0);
                         S_vector c = v0 + dir * proj;
                         S_vector d = q - c;
-                        if (proj * proj <= (v1 - v0).Square() && d.Square() <= r2) {
+                        if (proj * proj <= (v1 - v0).Magnitude2() && d.Magnitude2() <= r2) {
                             if (best > t) {
                                 best = t;
                                 kolBod = c;
@@ -1317,8 +1317,8 @@ static void sphTestVisual(I3D_visual *vis)
                             dir.SetNormalized(v1 - v2);
                             proj = dir.Dot(q - v2);
                             c = v2 + dir * proj;
-                            float dist2 = (q - c).Square();
-                            if (proj * proj <= (v1 - v2).Square() && dist2 <= r2) {
+                            float dist2 = (q - c).Magnitude2();
+                            if (proj * proj <= (v1 - v2).Magnitude2() && dist2 <= r2) {
                                 if (best > t) {
                                     best = t;
                                     kolBod = c;
@@ -1329,8 +1329,8 @@ static void sphTestVisual(I3D_visual *vis)
                                 dir.SetNormalized(v2 - v0);
                                 proj = dir.Dot(q - v0);
                                 c = v0 + dir * proj;
-                                float dist2 = (q - c).Square();
-                                if (proj * proj <= (v0 - v2).Square() && dist2 <= r2) {
+                                float dist2 = (q - c).Magnitude2();
+                                if (proj * proj <= (v0 - v2).Magnitude2() && dist2 <= r2) {
                                     if (best > t) {
                                         best = t;
                                         kolBod = c;
@@ -1351,7 +1351,7 @@ done:
         return;
     if (!(vis->vis_flags & VISF_WORLD_SPACE))
         kolBod = kolBod * *mat;
-    float d2 = (kolBod - lineBase).Square();
+    float d2 = (kolBod - lineBase).Magnitude2();
     if (lpCallbackGeo) {
         cbResult = lpCallbackGeo(ZeroSVector, (float)sqrt(d2), vis, cbContext);
         if (cbResult >= COLL_IGNORE)

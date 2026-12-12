@@ -466,7 +466,7 @@ void G_Camera::Tick(uint time)
             needLookFromEyes = 0.0f;
         if (player && camera)
         {
-            if ((player->GetPos() + S_vector(0.0f, EYE_HEIGHT - poklesVDrepu, 0.0f) - camBehindPos).Square() < 1.0f)
+            if ((player->GetPos() + S_vector(0.0f, EYE_HEIGHT - poklesVDrepu, 0.0f) - camBehindPos).Magnitude2() < 1.0f)
                 needLookFromEyes = 0.25f;
         }
         if (needLookFromEyes > 0.0f)
@@ -1576,7 +1576,7 @@ void G_Camera::InitRaceCameras()
         float best = FLT_MAX;
         for (S_circuit_race_cam **rc = cams.begin(); rc < cams.end(); rc++)
         {
-            float dist = ((*it)->frame->GetPos() - (*rc)->node->GetPos()).Square();
+            float dist = ((*it)->frame->GetPos() - (*rc)->node->GetPos()).Magnitude2();
             if (dist < best)
             {
                 best = dist;

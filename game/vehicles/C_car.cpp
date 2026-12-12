@@ -1346,7 +1346,7 @@ void C_car::Update(uint time)
                       VEHDETAIL_WHEEL_RAYS | VEHDETAIL_PROJECTOR_LIGHTS | VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM);
     // what is near the camera is what is worth working on
     S_vector camera_pos = C_Vehicle::scene->GetActiveCamera()->GetWorldPos();
-    float dist = (pos - camera_pos).Square();
+    float dist = (pos - camera_pos).Magnitude2();
     detail_flags |= VEHDETAIL_DOWNFORCE;
     detail_flags |= VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM;
     if (dist < 600.0f)
@@ -1808,7 +1808,7 @@ void C_car::Update(uint time)
                     if (range > 1.0f)
                         range = 1.0f;
                     range = range * 2500.0f;
-                    if (d.Square() < range && d.AngleTo(velocity) < 0.5f) {
+                    if (d.Magnitude2() < range && d.AngleTo(velocity) < 0.5f) {
                         bool behind = true;
                         if (d.Dot(model_right) < 0.0f)
                             behind = false;
@@ -2206,7 +2206,7 @@ C_car *C_car::ChcesMeSejmout(const S_vector &pos, float range)
     }
     S_vector d1 = pos - GetAIPos(true);
     S_vector d2 = pos - GetAIPos(false);
-    if (d1.Square() > d2.Square())
+    if (d1.Magnitude2() > d2.Magnitude2())
         d1 = d2;
     if (fabs(d1.y) > 4.0)
         return NULL;
@@ -3028,7 +3028,7 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
             if (act_mission->GetOptions().game_sounds >= OPTION_MEDIUM)
             {
                 S_vector d = act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - point;
-                if (d.Square() < 900.0f)
+                if (d.Magnitude2() < 900.0f)
                 {
                     I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
                     if (sound)

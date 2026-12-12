@@ -469,7 +469,7 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
     mat->Duplicate(fg->GetMaterial());
     S_vector normal = vertices[fg->GetFaces()[0].vi[0]].normal;
     uint i;
-    for (i = 0; i < fg->NumFaces(); i++)
+    for (i = 0; i < fg->GetNumFaces(); i++)
     {
         if (vertices[fg->GetFaces()[i].vi[0]].normal.Dot(normal) > 0.0f)
             list.push_back(i);

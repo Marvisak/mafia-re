@@ -1318,7 +1318,7 @@ void C_railway::SpringProcess(uint time, int index, S_vector *out, S_vector *dir
 // hysteresis the two switches give (PS2 name; inlined)
 inline void C_railway::CheckDistance(S_vector &pos)
 {
-    if ((pos - front_pos).Square() >= 250000.0f)
+    if ((pos - front_pos).Magnitude2() >= 250000.0f)
     {
         switch (visibility)
         {
@@ -1665,7 +1665,7 @@ void C_railway::AI(uint time)
             I3D_frame *last = ahead->frame;
             if (ahead->num_wagons > 0)
                 last = ahead->wagon_frames[ahead->num_wagons - 1];
-            if ((frame->GetPos() - last->GetPos()).Square() > 100.0f)
+            if ((frame->GetPos() - last->GetPos()).Magnitude2() > 100.0f)
                 drive_speed = 0;
         }
         else
@@ -1691,7 +1691,7 @@ void C_railway::AI(uint time)
             I3D_frame *last = ahead->frame;
             if (ahead->num_wagons > 0)
                 last = ahead->wagon_frames[ahead->num_wagons - 1];
-            if ((frame->GetPos() - last->GetPos()).Square() > 2500.0f && lock_count == 0)
+            if ((frame->GetPos() - last->GetPos()).Magnitude2() > 2500.0f && lock_count == 0)
             {
                 RemoveInnerEntries();
                 RemoveOuterEntries();
@@ -2667,7 +2667,7 @@ bool C_railway::Collision(C_actor *act, const S_vector &hit_pos, const S_vector 
             S_matrix inv = wm;
             inv.Invert();
             S_vector local = hit_pos * inv;
-            if (vel.Square() > 16.0f)
+            if (vel.Magnitude2() > 16.0f)
             {
                 for (i = 0; i < glass.num_windows; i++)
                 {
@@ -3486,12 +3486,12 @@ void C_railway::RemovePerson(S_rail_human *person)
 uint C_railway::GetNearestVagon(S_vector *point)
 {
     S_vector d = pos - *point;
-    float best = d.Square();
+    float best = d.Magnitude2();
     uint nearest = 0;
     for (int i = 0; i < num_wagons; i++)
     {
         S_vector e = wagon_pos[i] - *point;
-        float dist = e.Square();
+        float dist = e.Magnitude2();
         if (dist < best)
         {
             best = dist;
@@ -4084,7 +4084,7 @@ bool C_railway::GetOuterEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
         {
             m = frame->GetMatrix();
             p = entries.entries[i].outer_pos * m;
-            float dist = (p - act->GetFrame()->GetWorldPos()).Square();
+            float dist = (p - act->GetFrame()->GetWorldPos()).Magnitude2();
             if (dist < best_dist)
             {
                 best_dist = dist;
@@ -4144,7 +4144,7 @@ bool C_railway::GetInnerEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
     {
         S_vector p = act->GetPos() + act->GetDir();
         S_vector d = entries.entries[i].inner_pos - p;
-        float dist = d.Square();
+        float dist = d.Magnitude2();
         if (dist < best_dist)
         {
             best_dist = dist;
@@ -4192,7 +4192,7 @@ bool C_railway::GetOuterEntry(S_vector pos, S_vector *out_pos, S_vector *dir, ui
         {
             m = wagon_frames[*wagon - 1]->GetMatrix();
             p = entries.entries[i].outer_pos * m;
-            float dist = (p - pos).Square();
+            float dist = (p - pos).Magnitude2();
             if (dist < best_dist && entries.entries[i].outer_pos.x > 0.0f)
             {
                 best_dist = dist;
@@ -4214,7 +4214,7 @@ bool C_railway::GetOuterEntry(S_vector pos, S_vector *out_pos, S_vector *dir, ui
         {
             m = frame->GetMatrix();
             p = entries.entries[i].outer_pos * m;
-            float dist = (p - pos).Square();
+            float dist = (p - pos).Magnitude2();
             if (dist < best_dist && entries.entries[i].outer_pos.x > 0.0f)
             {
                 best_dist = dist;
@@ -4240,7 +4240,7 @@ bool C_railway::GetInnerEntry(S_vector pos, S_vector *out_pos, S_vector *dir, ui
     float best_dist = 1000.0f;
     for (uint i = 0; i < entries.num_entries; i++)
     {
-        float dist = (entries.entries[i].inner_pos - pos).Square();
+        float dist = (entries.entries[i].inner_pos - pos).Magnitude2();
         if (dist < best_dist && entries.entries[i].inner_pos.x > 0.0f)
         {
             best_dist = dist;
@@ -4754,7 +4754,7 @@ void C_railway::DoBrousicka()
     if (back_nodes.size() > 1 && forward_nodes.size())
     {
         C_web_node &a = GetCheckpoints()->GetNode(back_nodes[0]);
-        if ((frame->GetPos() - a.GetPos()).Square() < 5.0f * 5.0f)
+        if ((frame->GetPos() - a.GetPos()).Magnitude2() < 5.0f * 5.0f)
         {
             // PS2 takes both nodes before the first difference
             C_web_node &b = GetCheckpoints()->GetNode(back_nodes[1]);
@@ -4949,7 +4949,7 @@ void C_railway::StopBehindVehicleAhead()
         I3D_frame *frm = ahead->frame;
         if (ahead->num_wagons > 0)
             frm = ahead->wagon_frames[ahead->num_wagons - 1];
-        if ((frame->GetPos() - frm->GetPos()).Square() < 40.0f * 40.0f)
+        if ((frame->GetPos() - frm->GetPos()).Magnitude2() < 40.0f * 40.0f)
         {
             saved_rlw_state = rlw_state;
             SetRLWState(RLW_FOLLOW);

@@ -80,7 +80,7 @@ void C_PhThing::GameInit()
     dir = matrix(2);
     pos = frame->GetWorldPos();
     I3D_bbox bbox = frame->GetHRBoundVolume().bbox;
-    float sq = max(bbox.max.Square(), bbox.min.Square());
+    float sq = max(bbox.max.Magnitude2(), bbox.min.Magnitude2());
     float sphere_radius;
     if (IsMrgZeroLess(sq))
         sphere_radius = 0.0f;
@@ -124,7 +124,7 @@ void C_PhThing::GameInit()
     hit_sound_time = 0;
     time_scale = 1.0f;
     wake_resets_rest = true;
-    if (velocity.Square() < .01f)
+    if (velocity.Magnitude2() < .01f)
         SetActState(ACTSTATE_INACTIVE);
 }
 
@@ -132,7 +132,7 @@ void C_PhThing::GameInit()
 // FUNCTION: GAME 0x45a560
 void C_PhThing::FindActors()
 {
-    if (velocity.Square() < .01f)
+    if (velocity.Magnitude2() < .01f)
     {
         if (!net_direct)
         {
@@ -227,7 +227,7 @@ void C_PhThing::Update(uint time)
             rest_time += dt;
         else
             rest_time = 0.0f;
-        if ((pos - rest_pos).Square() < .04f)
+        if ((pos - rest_pos).Magnitude2() < .04f)
             still_time += time;
         else
         {
@@ -251,7 +251,7 @@ void C_PhThing::Update(uint time)
             for (int i = surr_acts.size(); i--;)
             {
                 S_vector d = surr_acts[i].pos - surr_acts[i].act->GetWorldPos();
-                if (d.Square() > 1.6e-5f)
+                if (d.Magnitude2() > 1.6e-5f)
                 {
                     surr_acts[i].pos = surr_acts[i].act->GetWorldPos();
                     rest_time = 0.0f;
@@ -567,7 +567,7 @@ void C_PhThing::MoveBox(float time)
     S_vector world[PHTHING_BOX_POINTS];
     S_vector normals[PHTHING_BOX_POINTS];
     S_vector hit_pos[PHTHING_BOX_POINTS];
-    if (velocity.Square() < 1.0f)
+    if (velocity.Magnitude2() < 1.0f)
         test_all_points = true;
 
     contact_mask = 0;
@@ -608,7 +608,7 @@ void C_PhThing::MoveBox(float time)
 
     if (found)
     {
-        if (velocity.Square() > 0.6f)
+        if (velocity.Magnitude2() > 0.6f)
             found = false;
         float count = 0.0f;
         for (i = PHTHING_BOX_POINTS; i--;)
@@ -665,7 +665,7 @@ void C_PhThing::MoveBox(float time)
             {
                 float d = -contact_dist;
                 S_vector p = normals[i] * d;
-                if (!hit_acts[i] && p.Square() > push.Square())
+                if (!hit_acts[i] && p.Magnitude2() > push.Magnitude2())
                     push = p;
             }
         }
@@ -793,7 +793,7 @@ void C_PhThing::InitWheel(S_THING_WHEEL *wheel)
     width = wheel->width;
     inv_inertia.z = inv_inertia.y = inv_inertia.x = 1.0f / ((radius * radius) * weight * .5f);
     velocity = wheel->velocity;
-    if (velocity.Square() < 1e-5f)
+    if (velocity.Magnitude2() < 1e-5f)
         SetActState(ACTSTATE_INACTIVE);
     friction = wheel->friction;
     gravity_force = S_vector(0.0f, -1.0f, 0.0f) * weight * gravity;
@@ -813,7 +813,7 @@ void C_PhThing::InitBox(S_THING_BOX *box)
     weight = box->weight;
     friction = box->friction;
     velocity = box->velocity;
-    if (velocity.Square() < .00001f)
+    if (velocity.Magnitude2() < .00001f)
         SetActState(ACTSTATE_INACTIVE);
     I3D_bbox bb = frame->GetHRBoundVolume().bbox;
     float sx = bb.max.x - bb.min.x;

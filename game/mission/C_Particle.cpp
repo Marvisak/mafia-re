@@ -16,7 +16,7 @@
 // FUNCTION: GAME 0x446f20
 void SpreadDir(S_vector &dir, const S_vector &spread)
 {
-    if (spread.Square() == 0.0f)
+    if (spread.Magnitude2() == 0.0f)
         return;
     S_vector across = dir.Cross(spread);
     S_vector delta = spread * (rnd() * 2.0f - 1.0f);

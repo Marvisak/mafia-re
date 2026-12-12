@@ -816,7 +816,7 @@ void C_driver::OptimizeNextCheckpoints()
             {
                 float angle = to_target.AngleTo(car->GetVelocityRef());
                 float angle2 = car->GetVelocityRef().AngleTo(path[following_node].pos[path[following_node].cur_lane] - car_pos);
-                if (angle > 0.7f && angle > angle2 && to_target.Square() < 900.0f)
+                if (angle > 0.7f && angle > angle2 && to_target.Magnitude2() < 900.0f)
                     state |= DRIVER_STATE_SKIP_NODE;
             }
         }
@@ -1057,7 +1057,7 @@ void C_driver::PathCorrection()
     {
         v = prev_pos - target_pos;
         dir = v;
-        if (dist > 11.0f && v.Square() > dist * dist)
+        if (dist > 11.0f && v.Magnitude2() > dist * dist)
         {
             dir.Normalize();
             target_pos = dir * (dist - 6.0f) + target_pos;
@@ -1074,7 +1074,7 @@ void C_driver::PrejezdZPruhuDoPruhuAParkovani()
     S_vector step = path[prev_node].pos[path[next_node].cur_lane] - path[next_node].pos[path[next_node].cur_lane];
     lane_blocker = NULL;
     if (path[next_node].cur_lane != path[prev_node].cur_lane && (path[next_node].road_node & NEARNODE_FLAG) &&
-        next_node > 0 && lane_change_distance * lane_change_distance > to_car.Square())
+        next_node > 0 && lane_change_distance * lane_change_distance > to_car.Magnitude2())
     {
         if (!(signals & (DRIVER_SIGNAL_LEFT | DRIVER_SIGNAL_RIGHT)))
         {
@@ -1116,7 +1116,7 @@ void C_driver::PrejezdZPruhuDoPruhuAParkovani()
             to_target.Normalize();
             to_target *= brake_distance;
         }
-        if (to_car.Square() < 225.0f)
+        if (to_car.Magnitude2() < 225.0f)
         {
             max_speed = 0.0f;
             to_target.Zero();
@@ -1239,7 +1239,7 @@ void C_driver::PredvidaciKolize(float time)
         }
         to_target.Normalize();
         to_target *= (hit_pos - look_from).Magnitude();
-        if (to_target.Square() < 3.0f)
+        if (to_target.Magnitude2() < 3.0f)
             car_axis |= VEHDETAIL_BODY_COLLS;
         if (blocking_car)
         {
@@ -1344,7 +1344,7 @@ bool C_driver::SnizRychlostVzatacce()
         curve_point = car->GetVehiclePos() + side * v;
     else
         curve_point = car->GetVehiclePos() - side * v;
-    if ((curve_point - target_pos).Square() < v * v)
+    if ((curve_point - target_pos).Magnitude2() < v * v)
     {
         v = (curve_point - target_pos).Magnitude() * 0.85f;
         v = (float)sqrt(grip * v / car->GetMass());

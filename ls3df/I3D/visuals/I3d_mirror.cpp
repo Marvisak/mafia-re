@@ -1,6 +1,6 @@
 // The mirrors (PS2 I3d_mirror.cpp), at 0x10031820-0x100333d0 in the original: I3D_mirror from its constructor, with
 // the rendering's functions (PC only) among PS2's. The header's zero vector has its $E at the end (0x100333b0), and
-// after it the out-of-line copy of SetClipping (render.h). Names are the PS2 build's unless noted.
+// after it the out-of-line copy of setNewClipState (render.h). Names are the PS2 build's unless noted.
 #include "I3D/I3D.h"
 #include "I3D/render/render.h"
 #include "IGraph/IGraph.h"
@@ -121,11 +121,11 @@ LS3D_RESULT I3D_mirror::Duplicate(I3D_frame *frame)
 
 // The faces in world space, as I3D_driver::DrawTriangles draws (the rendering draws a reflecting mirror nearly
 // transparent, the others in their color). The vertex list is reserved and sized, not resized: through resize() VC6
-// leaves the nested reserve out of line and inlines SetCullState and SetClipping, the reverse of the original. The cull
+// leaves the nested reserve out of line and inlines setNewCullState and setNewClipState, the reverse of the original. The cull
 // mode is an if/else of two calls, which VC6 merges into one call of a constant chosen by a branch.
 // FUNCTION: LS3DF 0x10031c70
 // FUNCTION: LS3DF11 0x10030c40
-void I3D_mirror::Draw(const S_vector &c, uint flags)
+void I3D_mirror::DrawFaces(const S_vector &c, uint flags)
 {
     if (!verts || !faces)
         return;
@@ -139,21 +139,21 @@ void I3D_mirror::Draw(const S_vector &c, uint flags)
         LVertList[i].z = verts[i].z;
         LVertList[i].color = col;
     }
-    SetColorOp(D3DTOP_MODULATE);
-    SetAlphaOp(D3DTOP_MODULATE);
+    setNewColorOp(D3DTOP_MODULATE);
+    setNewAlphaOp(D3DTOP_MODULATE);
     if (IsAbsMrgZero(a - 1.0))
-        SetAlphaState(ALPHASTATE_NONE);
+        setNewAlphaState(ALPHASTATE_NONE);
     else {
-        SetAlphaState(ALPHASTATE_BLEND);
-        SetBlendState(BLENDSTATE_ALPHA);
+        setNewAlphaState(ALPHASTATE_BLEND);
+        setNewBlendState(BLENDSTATE_ALPHA);
     }
     if (flags & I3DDRAW_NOCULL)
-        SetCullState(D3DCULL_NONE);
+        setNewCullState(D3DCULL_NONE);
     else if (flags & I3DDRAW_CULL_CW)
-        SetCullState(D3DCULL_CW);
+        setNewCullState(D3DCULL_CW);
     else
-        SetCullState(D3DCULL_CCW);
-    SetClipping(TRUE);
+        setNewCullState(D3DCULL_CCW);
+    setNewClipState(TRUE);
     pGlobalIGraph->SetWorldMatrix(GetMatrix());
     m_pD3DDevice8->SetTexture(0, NULL);
     pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_verts, faces, num_faces, &LVertList[0],
@@ -224,7 +224,7 @@ void I3D_mirror::Tick(int time)
         else {
             frm->Release();
             (*p)->Release();
-            copies.remove(*p);
+            copies.fast_pop(*p);
         }
     }
 }
@@ -235,7 +235,7 @@ void I3D_mirror::Tick(int time)
 // GetWorldDir's Normalize is inlined, as in the original: S_vector::Normalize is __forceinline (I3d_math.h).
 // FUNCTION: LS3DF 0x100321b0
 // FUNCTION: LS3DF11 0x10031180
-void I3D_mirror::UpdateVisibility()
+void I3D_mirror::TestVisibility()
 {
     if (m_RenderNumber != RenderNumber) {
         mirror_flags &= ~MIRF_VISIBLE;
@@ -249,13 +249,13 @@ void I3D_mirror::UpdateVisibility()
     mirror_flags |= MIRF_VISIBLE;
     float dist = FOVDistCorrection * range;
     S_vector d = GetWorldPos() - pCurrentCamera->GetWorldPos();
-    if (d.Square() > dist * dist || !(m_HardwareCaps & HWCAPS_HWTL) || !renderState[RS_DRAWMIRRORS])
+    if (d.Magnitude2() > dist * dist || !(m_HardwareCaps & HWCAPS_HWTL) || !renderState[RS_DRAWMIRRORS])
         mirror_flags &= ~MIRF_REFLECT;
     else
         mirror_flags |= MIRF_REFLECT;
 }
 
-// What PrepareReflection finds: the visuals in the mirror's view box (the names are guesses)
+// What ProcessMirror finds: the visuals in the mirror's view box (the names are guesses)
 // GLOBAL: LS3DF 0x101b433c
 // GLOBAL: LS3DF11 0x101b145c
 C_list<I3D_visual *> MirroredVisualList;
@@ -276,7 +276,7 @@ void I3D_mirror::CollectVisuals(I3D_frame *frm)
         frm->UpdateHRBoundVolW();
     S_vector d = frm->m_HRBoundVolW.bsphere.pos - pCurrentMirror->bsphere.pos;
     float r = pCurrentMirror->bsphere.radius + frm->m_HRBoundVolW.bsphere.radius;
-    if (d.Square() > r * r)
+    if (d.Magnitude2() > r * r)
         return;
     if (frm->m_Type == FRAME_VISUAL) {
         I3D_visual *vis = (I3D_visual *)frm;
@@ -317,7 +317,7 @@ void I3D_mirror::CollectVisuals(I3D_frame *frm)
 // jumps straight to the copy's creation. The source's bound volume goes through an inline accessor, which reads *p once.
 // FUNCTION: LS3DF 0x10032730
 // FUNCTION: LS3DF11 0x10031700
-int I3D_mirror::PrepareReflection()
+int I3D_mirror::ProcessMirror()
 {
     if (!(mirror_flags & MIRF_PREPARED)) {
         if (!(mirror_flags & MIRF_VIEW_BOX))
@@ -375,13 +375,13 @@ int I3D_mirror::PrepareReflection()
         m_CurrFogState = FALSE;
         m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
     }
-    SetColorOp(D3DTOP_MODULATE);
-    SetAlphaState(ALPHASTATE_NONE);
-    // SetCullState's CCW is m_CullMode: the device's mode is set to it again
+    setNewColorOp(D3DTOP_MODULATE);
+    setNewAlphaState(ALPHASTATE_NONE);
+    // setNewCullState's CCW is m_CullMode: the device's mode is set to it again
     m_CullMode = D3DCULL_CCW;
-    SetCullState(D3DCULL_NONE);
-    SetCullState(D3DCULL_CCW);
-    SetClipping(TRUE);
+    setNewCullState(D3DCULL_NONE);
+    setNewCullState(D3DCULL_CCW);
+    setNewClipState(TRUE);
     pGlobalIGraph->SetWorldMatrix(IdentityMatrix);
     m_pD3DDevice8->SetTexture(0, NULL);
     pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_verts, faces, num_faces, &LVertList[0],
@@ -413,7 +413,7 @@ int I3D_mirror::PrepareReflection()
             vis->SetCallback(NULL, FRMFLAGS_CALLBACK_MASK);
         }
         if (vis->m_UpdateCount != (*p)->m_UpdateCount) {
-            vis->SetLocalMatrix((*p)->GetRenderMatrix() * mirror_matrix);
+            vis->SetLocalMatrix((*p)->GetGeoMatrix() * mirror_matrix);
             vis->Update();
             vis->SetBoundVolume((*p)->GetBoundVolume());
             vis->m_UpdateCount = (*p)->m_UpdateCount;

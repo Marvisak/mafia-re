@@ -125,7 +125,7 @@ void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh)
     I3D_mesh_level *level = mesh->GetLOD(lod);
     if (!level)
         return;
-    I3D_vertex *verts = (I3D_vertex *)level->vb.buffer->Lock(level->vb.base, BUFFER_LOCK_FLAGS);
+    I3D_vertex *verts = (I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
     const float *w = m_pNormWeights;
     for (int i = m_numRegions; i--; r++) {
         const ushort *ind = r->indices;
@@ -171,7 +171,7 @@ void morphBase::UpdateMorphLod(void *pos_out, uint stride, int lod, I3D_mesh_obj
     I3D_mesh_level *level = mesh->GetLOD(lod);
     if (!level)
         return;
-    I3D_vertex *verts = (I3D_vertex *)level->vb.buffer->Lock(level->vb.base, BUFFER_LOCK_FLAGS);
+    I3D_vertex *verts = (I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
     const float *w = m_pNormWeights;
     for (int i = m_numRegions; i--; r++) {
         const ushort *ind = r->indices;
@@ -507,7 +507,7 @@ void I3D_morph::m_AddFGroups()
         }
         lods[lod_index] = l;
     }
-    I3D_vertex *verts = (I3D_vertex *)level->vb.buffer->Lock(level->vb.base, BUFFER_LOCK_FLAGS);
+    I3D_vertex *verts = (I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
     if (!l->vb.vb) {
         if (!l->Create((level->GetFlags() & MESHF_ENVMAP ? LODC_TEX2 : LODC_TEX1) | LODC_POSITIONS | LODC_STATIC,
                 level->num_vertices, &verts->pos, sizeof(I3D_vertex), &verts->tex, sizeof(I3D_vertex), NULL, 0,
@@ -527,9 +527,9 @@ void I3D_morph::m_AddFGroups()
         float d = 1.0f - (dist_2 / (s * s) - f) / (level->lod_dist - f);
         if (d > 1.0f)
             d = 1.0f;
-        SetFade(d);
+        m_SetLastLodDistTransparency(d);
     } else
-        SetFade(1.0f);
+        m_SetLastLodDistTransparency(1.0f);
 
     bool moved;
     if (l->update_count != m_UpdateCount) {
@@ -541,11 +541,11 @@ void I3D_morph::m_AddFGroups()
     int base = l->vb.base;
     IDirect3DVertexBuffer8 *dest = l->vb.vb;
     if (!IsAbsMrgZero(mesh->u_ofs - l->u_ofs) || !IsAbsMrgZero(mesh->v_ofs - l->v_ofs))
-        l->SetUV(level->GetFlags() & MESHF_ENVMAP ? LODC_TEX2 : LODC_TEX1, level->num_vertices, &verts->tex,
+        l->UpdateUV(level->GetFlags() & MESHF_ENVMAP ? LODC_TEX2 : LODC_TEX1, level->num_vertices, &verts->tex,
             sizeof(I3D_vertex), mesh->u_ofs, mesh->v_ofs);
 
     if (moved) {
-        lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+        lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
         if (m_HardwareCaps & HWCAPS_HWTL) {
             if (level->GetFlags() & MESHF_ENVMAP)
                 UpdateMorphLod(lv, sizeof(LVERTEX2), lod_index, mesh);
@@ -562,7 +562,7 @@ void I3D_morph::m_AddFGroups()
         l->lights_changed = AddFGHlpStruct.sector->lights_changed;
         LightingSetSector(AddFGHlpStruct.sector);
         if (!lv)
-            lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+            lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
         if (m_HardwareCaps & HWCAPS_HWTL) {
             if (level->GetFlags() & MESHF_ENVMAP)
                 PrepareLights((uchar *)&((LVERTEX2 *)lv)->color, sizeof(LVERTEX2), level, (const uchar *)verts,
@@ -581,17 +581,17 @@ void I3D_morph::m_AddFGroups()
     }
     if (l->alpha_dirty) {
         if (!lv)
-            lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+            lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
         if (m_HardwareCaps & HWCAPS_HWTL) {
             if (level->GetFlags() & MESHF_ENVMAP)
-                SetVertexAlpha((uchar *)&((LVERTEX2 *)lv)->color, sizeof(LVERTEX2), level, this, l);
+                TransparencyProcess((uchar *)&((LVERTEX2 *)lv)->color, sizeof(LVERTEX2), level, this, l);
             else
-                SetVertexAlpha((uchar *)&((LVERTEX *)lv)->color, sizeof(LVERTEX), level, this, l);
+                TransparencyProcess((uchar *)&((LVERTEX *)lv)->color, sizeof(LVERTEX), level, this, l);
         } else {
             if (level->GetFlags() & MESHF_ENVMAP)
-                SetVertexAlpha((uchar *)&((TLVERTEX2 *)lv)->color, sizeof(TLVERTEX2), level, this, l);
+                TransparencyProcess((uchar *)&((TLVERTEX2 *)lv)->color, sizeof(TLVERTEX2), level, this, l);
             else
-                SetVertexAlpha((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, this, l);
+                TransparencyProcess((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, this, l);
         }
     }
 
@@ -601,7 +601,7 @@ void I3D_morph::m_AddFGroups()
             l->env_u_ofs = mesh->env_u_ofs;
             l->env_v_ofs = mesh->env_v_ofs;
             if (!lv)
-                lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+                lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
             if (m_HardwareCaps & HWCAPS_HWTL)
                 EnvProcess(&((LVERTEX2 *)lv)->u2, sizeof(LVERTEX2), verts, sizeof(I3D_vertex), num_verts,
                     AddFGHlpStruct.cam_pos, GetMatrix(), level->env_scale, l->env_u_ofs, l->env_v_ofs,
@@ -616,22 +616,22 @@ void I3D_morph::m_AddFGroups()
     if ((renderCameraChanged || m_RenderNumber != RenderNumberMinus1 || moved) && !(m_HardwareCaps & HWCAPS_HWTL)) {
         if (m_FrmFlags & FRMFLAGS_CLIP) {
             m_pD3DDevice8->SetStreamSource(0, level->vb.vb, level->vb.buffer->stride);
-            m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetRenderMatrix());
-            level->vb.buffer->Unlock();
+            m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetGeoMatrix());
+            level->vb.buffer->m_Unlock();
             SetVertexFormat(VF_VERTEX);
-            SetClipping(TRUE);
+            setNewClipState(TRUE);
             m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
         } else {
             m_pD3DDevice8->SetStreamSource(0, level->vb.vb, level->vb.buffer->stride);
-            m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetRenderMatrix());
-            level->vb.buffer->Unlock();
+            m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetGeoMatrix());
+            level->vb.buffer->m_Unlock();
             SetVertexFormat(VF_VERTEX);
-            SetClipping(FALSE);
+            setNewClipState(FALSE);
             m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
         }
         if (!(m_HardwareCaps & HWCAPS_TABLEFOG)) {
             if (!lv)
-                lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+                lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
             if (level->GetFlags() & MESHF_ENVMAP)
                 FogProcess((uchar *)&((TLVERTEX2 *)lv)->specular + 3, &((TLVERTEX2 *)lv)->z, sizeof(TLVERTEX2),
                     num_verts, AddFGHlpStruct.sector->fog_light,
@@ -647,7 +647,7 @@ void I3D_morph::m_AddFGroups()
     h.clip = m_FrmFlags & FRMFLAGS_CLIP;
     h.sector = AddFGHlpStruct.sector;
     h.vis = this;
-    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNext()) {
+    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNextFGroup()) {
         I3D_material *mat = fg->GetMaterial();
         h.fg = fg;
         if (mat && mat->flags & MATF_TEXTURE)

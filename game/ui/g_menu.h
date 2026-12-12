@@ -405,4 +405,4 @@ public:
 // ?Magnitude@S_vector@@QBEMXZ
 
 // LIBRARY: GAME 0x4564d0
-// ?Square@S_vector@@QBEMXZ
+// ?Magnitude2@S_vector@@QBEMXZ

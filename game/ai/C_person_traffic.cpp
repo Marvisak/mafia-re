@@ -188,13 +188,13 @@ bool C_don_ocas::Collision(C_actor *act, const S_vector &v1, const S_vector &v2,
         if (!near_cam)
         {
             I3D_frame *frame = e->GetFrame();
-            near_cam = (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Square() <
+            near_cam = (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Magnitude2() <
                 400.0f;
         }
         if (near_cam)
         {
             e->Hit(HIT_IN_CAR, v2, HIT_PART_BODY, act,v2.Magnitude() * 4.2f);
-            if (v2.Square() > 25.0f)
+            if (v2.Magnitude2() > 25.0f)
             {
                 I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
                 if (sound)
@@ -688,7 +688,7 @@ void C_traffic_generator::PlayerHoMaVytaseneho()
         if (array[i]->IsActive() && array[i]->GetFrame() && !array[i]->GetLookAt())
         {
             S_vector d = array[i]->GetPos() - pos;
-            if (d.Square() < 625.0f)
+            if (d.Magnitude2() < 625.0f)
                 array[i]->SetLookAt(player->GetFrame()->FindChildFrame("neck", ENUMF_ALL));
         }
     }
@@ -759,7 +759,7 @@ C_traffic_element *C_traffic_generator::IsPossibleCollElem(C_traffic_element *e)
         if (o != e && o->IsActive() && o->GetFrame() && !o->IsDead())
         {
             S_vector oc = o->GetPos() + S_vector(0.0f, 1.0f, 0.0f);
-            if ((pos - oc).Square() < 100.0f)
+            if ((pos - oc).Magnitude2() < 100.0f)
             {
                 float t = ElemSphere(oc, pos, o->GetVelocity(), e->GetVelocity());
                 if (t < best && t >= 0.0f)
@@ -905,7 +905,7 @@ void C_traffic_generator::TickElements(uint time)
         {
             S_vector d = cam - array[i]->GetPos();
             d.y = 0.0f;
-            array[i]->dist = d.Square();
+            array[i]->dist = d.Magnitude2();
             array[i]->Tick(time);
         }
     }
@@ -976,7 +976,7 @@ void C_traffic_generator::TryGoToAssHole()
                     !IsCarHasOcas(parking[j]->car))
                 {
                     S_vector d = parking[j]->frame->GetWorldPos() - array[i]->GetFrame()->GetWorldPos();
-                    float dist = d.Square();
+                    float dist = d.Magnitude2();
                     if (dist < best && dist < 400.0f && d.AngleTo(array[i]->GetDir()) < PI / 2)
                     {
                         best_i = j;
@@ -998,7 +998,7 @@ void C_traffic_generator::TryGoToAssHole()
                     p2 *= parking[best_i]->car->frame->GetMatrix();
                     p3 *= parking[best_i]->car->frame->GetMatrix();
                     p4 *= parking[best_i]->car->frame->GetMatrix();
-                    if ((p1 - array[i]->GetPos()).Square() < (p3 - array[i]->GetPos()).Square())
+                    if ((p1 - array[i]->GetPos()).Magnitude2() < (p3 - array[i]->GetPos()).Magnitude2())
                     {
                         array[i]->way[2] = p2;
                         array[i]->way[1] = p1;
@@ -1118,7 +1118,7 @@ void C_traffic_generator::GeneratePassengerForTaxi()
         {
             S_vector p = array[i]->GetFrame()->GetWorldPos();
             S_vector d = p - pos;
-            float dist = d.Square();
+            float dist = d.Magnitude2();
             if (dist > 400.0f && dist < 8100.0f && dir.AngleTo(d) < PI / 5)
             {
                 found = i;
@@ -1301,7 +1301,7 @@ void C_traffic_generator::Explosion(S_vector &pos, float range, float power)
         if (array[i]->IsActive())
         {
             S_vector dir = array[i]->GetPos() - pos;
-            if (!(dir.Square() > range_sq))
+            if (!(dir.Magnitude2() > range_sq))
             {
                 if (gifCollision.TestLineHStatic(pos, dir, &hit, &normal, 0))
                 {
@@ -1341,7 +1341,7 @@ void C_traffic_generator::Fire(S_vector &pos, float range_sq, float damage)
         if (array[i]->IsActive())
         {
             S_vector dir = array[i]->GetPos() - pos;
-            if (!(dir.Square() > range_sq))
+            if (!(dir.Magnitude2() > range_sq))
                 array[i]->Hit(HIT_FIRE, dir, HIT_PART_BODY, NULL, damage);
         }
     }
@@ -1379,7 +1379,7 @@ float C_traffic_generator::GetNearElementDist2(S_vector &pos)
     {
         if (array[i]->IsActive() && !array[i]->IsDead())
         {
-            float d = (pos - array[i]->GetPos()).Square();
+            float d = (pos - array[i]->GetPos()).Magnitude2();
             if (d < best)
                 best = d;
         }
@@ -1399,7 +1399,7 @@ C_traffic_element *C_traffic_generator::IsNearElementBefore(C_traffic_element *e
             continue;
         S_vector p = array[i]->GetPos();
         p.y = 0.0f;
-        if ((ahead - p).Square() < 0.25f)
+        if ((ahead - p).Magnitude2() < 0.25f)
             return array[i];
     }
     return NULL;
@@ -1463,7 +1463,7 @@ void C_traffic_generator::RailwayInStation(C_railway *rail, std::vector<rentry> 
                 array[i]->GetModelTypeChar(2) != TRAFFIC_KIND_MAFIOSO && !array[i]->GetDogHead())
             {
                 S_vector d = array[i]->GetPos() - entries[k].pos;
-                float dist2 = d.Square();
+                float dist2 = d.Magnitude2();
                 if (dist2 < best_dist2 && (float)fabs(array[i]->GetPos().y - entries[k].pos.y) < 2.0f &&
                     away.AngleTo(d) < 1.3f)
                 {
@@ -2247,7 +2247,7 @@ void C_traffic_element::Tick(uint time)
                     if (machine && (machine->track != -1 || machine->prev_track != -1))
                     {
                         S_vector mv(pos.x - anim_pos.x, pos.y - anim_pos.y, pos.z - anim_pos.z);
-                        if (mv.Square() > 0.0049f)
+                        if (mv.Magnitude2() > 0.0049f)
                         {
                             gifCollision.DynSetNextCollOwner(&coll, 0);
                             S_vector hp;
@@ -2300,7 +2300,7 @@ void C_traffic_element::Tick(uint time)
             if (machine && (machine->track != -1 || machine->prev_track != -1))
             {
                 S_vector mv(pos.x - anim_pos.x, pos.y - anim_pos.y, pos.z - anim_pos.z);
-                if (mv.Square() > 0.0049f)
+                if (mv.Magnitude2() > 0.0049f)
                 {
                     gifCollision.DynSetNextCollOwner(&coll, 0);
                     S_vector hp;
@@ -2455,7 +2455,7 @@ neck_done:
                                 r = 540.0f;
                             if (ca < PI * 3.0 / 4.0)
                                 r *= 0.8f;
-                            if (!((near_car->GetFrame()->GetWorldPos() - pos).Square() > r))
+                            if (!((near_car->GetFrame()->GetWorldPos() - pos).Magnitude2() > r))
                                 break;
                             near_car = NULL;
                         }
@@ -2473,7 +2473,7 @@ neck_done:
                                 r = 200.0f;
                             if (ca < PI * 3.0 / 4.0)
                                 r *= 0.75f;
-                            if (!((near_car->GetFrame()->GetWorldPos() - pos).Square() > r))
+                            if (!((near_car->GetFrame()->GetWorldPos() - pos).Magnitude2() > r))
                                 break;
                             near_car = NULL;
                         }
@@ -2627,7 +2627,7 @@ neck_done:
                 d.y = target.y - pos.y;
                 d.z = target.z - pos.z;
                 float tol = num_way > -1 ? 0.3f : node_width;
-                if (tol * tol > d.Square())
+                if (tol * tol > d.Magnitude2())
                 {
                     if (generator && (act_mission->web_path->nodes[node].flags & WEBF_CROSSING) &&
                         !IS_POLICE_KIND(model_type[2]) && model_type[2] != TRAFFIC_KIND_MAFIOSO)
@@ -3305,7 +3305,7 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
     for (int j = actors.size(); j--;)
     {
         S_vector p = actors[j]->GetPos();
-        if ((p - e->GetPos()).Square() < 25.0f)
+        if ((p - e->GetPos()).Magnitude2() < 25.0f)
             return false;
     }
     if (!b && e->GetGenerator())
@@ -3962,7 +3962,7 @@ void C_traffic_element::Karle_hoj()
     greeted = true;
     S_vector player_pos = player->GetFrame()->GetWorldPos();
     S_vector d = player_pos - pos;
-    if (d.Square() < 25.0f && d.AngleTo(dir) < 2.0f)
+    if (d.Magnitude2() < 25.0f && d.AngleTo(dir) < 2.0f)
     {
         C_traffic_generator::ElementNewScream(voice, rnd(6) + VOICE_HELLO_AA, pos, 1.0f, 15.0f, .4f, .3f);
         look_at = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);

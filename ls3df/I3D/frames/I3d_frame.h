@@ -267,7 +267,7 @@ public:
     }
 
     // Insanity3D's name. The single meshes' proxies reach their visual through it; written as the member, VC6 inlines
-    // more of I3D_singlemesh::UpdateLodVertices' calls than the original.
+    // more of I3D_singlemesh::UpdateLod's calls than the original.
     uint GetData() const
     {
         return m_UserData;
@@ -360,7 +360,7 @@ public:
     I3D_frame *GetChildFrame(const char *frame_name, uint flags);
     void UpdateChildren();
     void DiscardHRBoundVol();
-    void SetBoundVolume(const I3D_bbox &bbox);
+    void SetHRBBox(const I3D_bbox &bbox);
 
 private:
     void OFFD_CountFrames_();

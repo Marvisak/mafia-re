@@ -46,7 +46,7 @@ void C_cartridge::AI(uint time)
         done = true;
     if (hit || done)
     {
-        if ((act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - pos).Square() < 100.0f)
+        if ((act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - pos).Magnitude2() < 100.0f)
         {
             for (int i = 0; i < CARTRIDGE_SOUNDS; i++)
             {

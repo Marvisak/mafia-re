@@ -1,9 +1,9 @@
 // The areas (PS2 I3d_area.cpp), at 0x10005180-0x10005db0 in the original: I3D_area in PS2's order, with the PC's
-// SaveImage and LoadImage at the end, then C_list::remove. Names are the PS2 build's unless noted.
+// SaveImage and LoadImage at the end, then C_list::fast_pop. Names are the PS2 build's unless noted.
 // - No precompiled header: the header's zero vector has its $E first (0x10005180), and the in-class functions the
 //   vtable needs (the frame's empty Tick, the fade time's) come right after the constructor. Under /YX
 //   (tools/autopch.py) both wait for the file's end; #pragma hdrstop before the includes leaves the file without one.
-// - The original keeps this file's copies of the empty Tick (0x10005240) and of C_list::remove (0x10005d20), which the
+// - The original keeps this file's copies of the empty Tick (0x10005240) and of C_list::fast_pop (0x10005d20), which the
 //   linker folds with other functions; ours are other files' (the markers: I3d_driver.h, ls3df.h).
 #pragma hdrstop
 #include "I3D/I3D.h"
@@ -199,10 +199,10 @@ bool I3D_area::CheckPoint(const S_vector &pos)
 void I3D_area::AddSound(I3D_sound *sound)
 {
     last_update_count = -1;
-    if (sounds.find(sound))
+    if (sounds.exist(sound))
         return;
     sounds.push_back(sound);
-    if (sound->areas.find(this))
+    if (sound->areas.exist(this))
         return;
     sound->areas.push_back(this);
 }
@@ -212,10 +212,10 @@ void I3D_area::AddSound(I3D_sound *sound)
 LS3D_RESULT I3D_area::DeleteSound(I3D_sound *sound)
 {
     last_update_count = -1;
-    if (!sounds.find(sound))
+    if (!sounds.exist(sound))
         return I3DERR_OBJECTNOTFOUND;
-    sound->areas.remove(this);
-    sounds.remove(sound);
+    sound->areas.fast_pop(this);
+    sounds.fast_pop(sound);
     return I3D_OK;
 }
 

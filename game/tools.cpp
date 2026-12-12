@@ -245,7 +245,7 @@ bool C_fire::Tick(uint time)
     {
         if (act == active[i])
             continue;
-        if ((active[i]->GetFrame()->GetWorldPos() - p).Square() < range_sq)
+        if ((active[i]->GetFrame()->GetWorldPos() - p).Magnitude2() < range_sq)
             active[i]->Hit(HIT_FIRE, p, p, p, dmg, NULL, 0, NULL);
     }
     std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
@@ -253,7 +253,7 @@ bool C_fire::Tick(uint time)
     {
         if (act == inactive[j])
             continue;
-        if ((inactive[j]->GetFrame()->GetWorldPos() - p).Square() < range_sq)
+        if ((inactive[j]->GetFrame()->GetWorldPos() - p).Magnitude2() < range_sq)
             inactive[j]->Hit(HIT_FIRE, p, p, p, dmg, NULL, 0, NULL);
     }
     if (act)

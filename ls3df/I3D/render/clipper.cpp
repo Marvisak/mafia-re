@@ -169,7 +169,7 @@ void SetClipParams(const S_matrix &m, const S_matrix &world, bool ortho, float o
 // Empties the result before the meshes are clipped
 // FUNCTION: LS3DF 0x100010c0
 // FUNCTION: LS3DF11 0x100010c0
-void ResetClipArrays()
+void BeginClipping()
 {
     num_clip_results = 0;
     num_clip_faces = 0;
@@ -240,7 +240,7 @@ bool ReserveClipArrays(int vertNum, int faceNum)
 // The face block isn't freed, in the original too
 // FUNCTION: LS3DF 0x10001370
 // FUNCTION: LS3DF11 0x10001370
-void FreeClipArrays()
+void AtExitClipper()
 {
     delete[] clip_verts;
     clip_verts = NULL;

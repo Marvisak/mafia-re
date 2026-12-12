@@ -186,7 +186,7 @@ LightMap::~LightMap()
 {
     if (m_pTexture) {
         if (m_pTexture->Release() <= 0) {
-            pI3DDriver->textures.remove(m_pTexture);
+            pI3DDriver->textures.fast_pop(m_pTexture);
             pI3DDriver->m_RecomputeUsedVRAM();
             for (int i = 0; i < GlobalRemainTexBlList.size(); i++) {
                 if (GlobalRemainTexBlList[i].texture == m_pTexture) {

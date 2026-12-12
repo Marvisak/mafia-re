@@ -11,10 +11,10 @@
 C_list<IShow *> m_IShowList;
 
 // The driver tells the end of a stream (ISND_STREAM_END). Not static: a static function comes out after its first
-// caller, OpenStream, and the original's is before it. A switch: an if compiles to other code.
+// caller, AC3Open, and the original's is before it. A switch: an if compiles to other code.
 // FUNCTION: LS3DF 0x100758e0
 // FUNCTION: LS3DF11 0x10072770
-void __stdcall StreamCallback(int stream, int event)
+void __stdcall AC3CallbackFn(int stream, int event)
 {
     switch (event) {
     case ISND_STREAM_END:
@@ -29,13 +29,13 @@ void __stdcall StreamCallback(int stream, int event)
 
 // FUNCTION: LS3DF 0x10075920
 // FUNCTION: LS3DF11 0x100727b0
-LS3D_RESULT IShow::OpenStream(const char *name, int unused)
+LS3D_RESULT IShow::AC3Open(const char *name, int unused)
 {
-    CloseStream();
+    AC3Close();
     if (FAILED(pISndDriver->GetStreams()->Init(0)))
         return I3DERR_UNSUPPORTED;
     m_StreamInit = true;
-    if (FAILED(pISndDriver->GetStreams()->Open(0, &m_Stream, StreamCallback, name, 0)))
+    if (FAILED(pISndDriver->GetStreams()->Open(0, &m_Stream, AC3CallbackFn, name, 0)))
         return I3DERR_NOFILE;
     // Added once. The pointer and the count are set before the size is tested: assigned after it, they take other
     // registers.
@@ -58,13 +58,13 @@ LS3D_RESULT IShow::OpenStream(const char *name, int unused)
 
 // FUNCTION: LS3DF 0x10075a20
 // FUNCTION: LS3DF11 0x100728b0
-void IShow::CloseStream()
+void IShow::AC3Close()
 {
     m_StreamPaused = false;
     m_StreamDone = false;
-    m_IShowList.remove(this);
+    m_IShowList.fast_pop(this);
     if (m_Stream != -1) {
-        StopStream();
+        AC3Stop();
         if (FAILED(pISndDriver->GetStreams()->CloseStream(m_Stream)))
             return;
         m_Stream = -1;
@@ -77,7 +77,7 @@ void IShow::CloseStream()
 
 // FUNCTION: LS3DF 0x10075ad0
 // FUNCTION: LS3DF11 0x10072960
-LS3D_RESULT IShow::PlayStream(bool loop)
+LS3D_RESULT IShow::AC3Play(bool loop)
 {
     if (m_StreamPaused) {
         m_StreamPaused = false;
@@ -90,14 +90,14 @@ LS3D_RESULT IShow::PlayStream(bool loop)
 
 // FUNCTION: LS3DF 0x10075b30
 // FUNCTION: LS3DF11 0x100729c0
-LS3D_RESULT IShow::StopStream()
+LS3D_RESULT IShow::AC3Stop()
 {
     return FAILED(pISndDriver->GetStreams()->Stop(m_Stream)) ? I3DERR_GENERIC : I3D_OK;
 }
 
 // FUNCTION: LS3DF 0x10075b60
 // FUNCTION: LS3DF11 0x100729f0
-LS3D_RESULT IShow::PauseStream()
+LS3D_RESULT IShow::AC3Pause()
 {
     if (FAILED(pISndDriver->GetStreams()->Pause(m_Stream)))
         return I3DERR_GENERIC;

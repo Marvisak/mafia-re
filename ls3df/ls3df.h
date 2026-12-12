@@ -171,7 +171,7 @@ public:
     }
 
     // Whether v is in the list (the name is a guess)
-    bool find(const T &v) const
+    bool exist(const T &v) const
     {
         const T *p = array;
         for (int i = used_size; i--; p++) {
@@ -221,7 +221,7 @@ public:
     // The size is stored before the copy, as PS2's is: the out-of-line C_list<TEXBL_STRUCT>::push_back (lightmap.cpp)
     // and I3D_projector::ProcessRecList are exact only this way. It spends one statement less of inline budget than
     // array[used_size] = v; used_size++, so its callers' inline decisions depend on it (I3d_singlemesh.cpp's
-    // UpdateLodVertices, I3D_part_base::m_AddFGroups).
+    // UpdateLod, I3D_part_base::m_AddFGroups).
     void push_back(const T &v)
     {
         if (used_size >= res_size) {
@@ -302,7 +302,7 @@ public:
     }
 
     // Removes the first element equal to v the same way, and tells whether there was one
-    bool remove(const T &v)
+    bool fast_pop(const T &v)
     {
         if (used_size <= 0)
             return false;
@@ -330,14 +330,14 @@ public:
 // the original keeps remove's from the areas' file, find's from the sectors' (I3D_sector::~I3D_sector calls both). The
 // names are the ones our PDB keeps (tools/foldfix.py).
 // TEMPLATE: LS3DF 0x10005d20
-// ?remove@?$C_list@PAVI3D_sound@@@@QAE_NABQAVI3D_sound@@@Z
+// ?fast_pop@?$C_list@PAVI3D_sound@@@@QAE_NABQAVI3D_sound@@@Z
 
 // TEMPLATE: LS3DF11 0x10005d10
-// ?remove@?$C_list@PAVI3D_sound@@@@QAE_NABQAVI3D_sound@@@Z
+// ?fast_pop@?$C_list@PAVI3D_sound@@@@QAE_NABQAVI3D_sound@@@Z
 
 // TEMPLATE: LS3DF 0x100508d0
 // TEMPLATE: LS3DF11 0x1004e730
-// ?find@?$C_list@PAVI3D_sound@@@@QBE_NABQAVI3D_sound@@@Z
+// ?exist@?$C_list@PAVI3D_sound@@@@QBE_NABQAVI3D_sound@@@Z
 
 #include <C_str.h>
 
@@ -364,14 +364,14 @@ enum {
     HWCAPS_SINGLEPASS = 0x80,           // not IGRAPH_MULTIPASS: the environment map blends in the texture's pass
 };
 
-// IGraph.cpp's m_CurrAlphaState, as IGraph::SetState's DXS_ALPHA and render_state.h's SetAlphaState set it (the names
+// IGraph.cpp's m_CurrAlphaState, as IGraph::SetState's DXS_ALPHA and render_state.h's setNewAlphaState set it (the names
 // are guesses). D3DRS_ALPHAFUNC is D3DCMP_GREATEREQUAL.
 #define ALPHASTATE_NONE 0               // neither blended nor tested
 #define ALPHASTATE_BLEND 1              // blended, and tested against 1: what has alpha 0 isn't drawn
 #define ALPHASTATE_BLEND_ALL 2          // blended, tested against 0
 #define ALPHASTATE_TEST 3               // not blended, tested against m_AlphaRefValue (the color keys)
 
-// m_CurrBlendState, as DXS_BLEND and render.h's SetBlendState set it: D3DRS_SRCBLEND and D3DRS_DESTBLEND (the names
+// m_CurrBlendState, as DXS_BLEND and render.h's setNewBlendState set it: D3DRS_SRCBLEND and D3DRS_DESTBLEND (the names
 // are guesses; Insanity3D's I3D_BLENDMODE has these blends under other numbers)
 #define BLENDSTATE_ALPHA 0              // SRCALPHA, INVSRCALPHA
 #define BLENDSTATE_ADD_ALPHA 1          // SRCALPHA, ONE

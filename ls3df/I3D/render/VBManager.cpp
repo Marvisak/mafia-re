@@ -69,7 +69,7 @@ C_VBuffer::~C_VBuffer()
     for (it = free_blocks.begin(); it != free_blocks.end(); ++it)
         delete *it;
 #endif
-    Unlock();
+    m_Unlock();
     if (vb)
         vb->Release();
     if (pI3DDriver)
@@ -292,7 +292,7 @@ void C_VBManager::m_UnlockAllVBuffers()
 #else
     std::multiset<C_VBuffer *, S_VBuffer_less>::iterator it;
     for (it = buffers.begin(); it != buffers.end(); it++)
-        (*it)->Unlock();
+        (*it)->m_Unlock();
 #endif
 }
 

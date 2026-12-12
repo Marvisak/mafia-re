@@ -1,5 +1,5 @@
 // The single morphs (PS2 I3d_singlemorph.cpp), at 0x10056e80-0x10057650 in the original: I3D_singlemorph in PS2's order
-// from its constructor, with the PC's UpdateLodVertices where PS2 has GetVertexPos and m_AddFGroups (the PC's are the
+// from its constructor, with the PC's UpdateLod where PS2 has GetVertexPos and m_AddFGroups (the PC's are the
 // single mesh's). The header's zero vector has its $E last (0x10057630). Names are the PS2 build's unless noted.
 //
 // SetWeight and Duplicate increment joints_changed with one inc on memory. Written as a statement on the member, VC6
@@ -239,13 +239,13 @@ void I3D_singlemorph::UpdateBoundProc()
 
 // FUNCTION: LS3DF 0x10057590
 // FUNCTION: LS3DF11 0x10054c50
-void I3D_singlemorph::UpdateLodVertices(int lod_index)
+void I3D_singlemorph::UpdateLod(int lod_index)
 {
     if (m_Flags & MORPHF_DIRTY) {
         UpdateMorphLod(lod_index, mesh);
         UpdateVertices(lod_index);
     }
-    I3D_singlemesh::UpdateLodVertices(lod_index);
+    I3D_singlemesh::UpdateLod(lod_index);
 }
 
 // The single mesh's, then the levels, unless the single mesh's failed

@@ -410,7 +410,7 @@ bool C_web_path::FindPath(uint from, uint to, std::vector<uint> *path, ushort fl
     if (!finding_by_roads) {
         S_vector a = nodes[from].GetPos(), b = nodes[to].GetPos();
         S_vector d = a - b;
-        if (d.Square() > 500.0f * 500.0f && act_mission->GetRoads()->GetCrossings().size()) {
+        if (d.Magnitude2() > 500.0f * 500.0f && act_mission->GetRoads()->GetCrossings().size()) {
             finding_by_roads = true;
             bool result = FindPath_FastByRoads(from, to, path, flags);
             finding_by_roads = false;

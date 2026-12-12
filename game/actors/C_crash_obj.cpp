@@ -568,7 +568,7 @@ void C_crash_obj::DestroyOuterMostCrashObject()
         C_actor *act = actors[i];
         if (act->GetType() != ACTOR_CRASH_OBJ)
             continue;
-        float dist = (cam_pos - act->GetFrame()->GetWorldPos()).Square();
+        float dist = (cam_pos - act->GetFrame()->GetWorldPos()).Magnitude2();
         if (dist > farthest_dist)
         {
             farthest_dist = dist;

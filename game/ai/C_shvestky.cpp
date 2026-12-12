@@ -412,7 +412,7 @@ void C_shvestky::Tick(uint time)
                 {
                     S_vector d = records[i]->car->GetFrame()->GetWorldPos() -
                         act_mission->roads->GetNodes()[road_blocks[j].node].pos;
-                    float dist = d.Square();
+                    float dist = d.Magnitude2();
                     if (!road_blocks[j].active && dist < 150.0f * 150.0f)
                         continue;
                     if (dist < 200.0f * 200.0f)
@@ -796,7 +796,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
             ushort node = roads->GetNearNode(actors[i]->GetWorldPos());
             S_vector d0 = roads->GetCrossings()[roads->GetNodes()[node].cross0].pos - actors[i]->GetWorldPos();
             S_vector d1 = roads->GetCrossings()[roads->GetNodes()[node].cross1].pos - actors[i]->GetWorldPos();
-            bridge_nodes.push_back(d0.Square() < d1.Square() ? roads->GetNodes()[node & NEARNODE_INDEX].cross0
+            bridge_nodes.push_back(d0.Magnitude2() < d1.Magnitude2() ? roads->GetNodes()[node & NEARNODE_INDEX].cross0
                                                              : roads->GetNodes()[node & NEARNODE_INDEX].cross1);
         }
     }
@@ -1856,7 +1856,7 @@ bool C_shvestky::FreeTempEnemy(C_entity *enemy)
             {
                 I3D_frame *frm = road_block_enemies[i].actor->GetFrame();
                 S_vector d = act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frm->GetWorldPos();
-                if (d.Square() < 150.0f * 150.0f && !act_mission->GetGame()->IsGameDone() &&
+                if (d.Magnitude2() < 150.0f * 150.0f && !act_mission->GetGame()->IsGameDone() &&
                     C_traffic_generator::all_visible)
                 {
                     I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
@@ -1947,7 +1947,7 @@ void C_shvestky::TickDoRiciActors(bool all)
         {
             S_vector d = pos - do_rici_actors[i]->GetFrame()->GetWorldPos();
             d.y = 0.0f;
-            float dist = d.Square();
+            float dist = d.Magnitude2();
             bool remove = all;
             if (!remove)
             {
@@ -2094,7 +2094,7 @@ bool C_shvestky::DalsiChalpiDoPartie(C_human *human, uint mode, float range)
         RotateDirNoNorm(offset, rnd() * (2.0f * PI));
         pos += offset;
         pos = act_mission->GetRoads()->GetNodes()[act_mission->GetRoads()->GetNearNode(pos)].pos;
-        if ((pos - human->GetWorldPos()).Square() > near_sq)
+        if ((pos - human->GetWorldPos()).Magnitude2() > near_sq)
             break;
     }
     if (tries < 1)

@@ -773,7 +773,7 @@ void ai_vis_logs::Tick()
             v = corpse->GetFrame()->GetWorldPos();
             v.y += 0.25f;
             diff = v - head;
-            float sq = diff.Square();
+            float sq = diff.Magnitude2();
             if (self->GetVisibleRange() * self->GetVisibleRange() < sq)
                 continue;
             // A normalized copy nothing reads: the test takes diff as it is (PS2 computes it too)
@@ -1466,7 +1466,7 @@ void C_entity::AI(uint time)
                     if (p->car == party->car)
                     {
                         S_vector d = p->pos - party->car_place;
-                        if (d.Square() < 0.1f)
+                        if (d.Magnitude2() < 0.1f)
                             break;
                     }
                 }
@@ -1479,7 +1479,7 @@ void C_entity::AI(uint time)
                     if (p->car == party->car)
                     {
                         S_vector d = p->pos - party->car_place;
-                        if (d.Square() < 0.1f)
+                        if (d.Magnitude2() < 0.1f)
                             break;
                     }
                 }
@@ -2081,7 +2081,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 if (diff.y < 2.0f && diff.y > -2.0f)
                     diff.y = 0.0f;
                 float radius = move->dist;
-                if (diff.Square() < radius * radius)
+                if (diff.Magnitude2() < radius * radius)
                     return ACTIONRES_DONE;
             }
             Do_Crouched(false);
@@ -2097,7 +2097,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 // the store goes through the path again
                 check_seg_special_1 *special = move->path->special;
                 float radius = special->radius;
-                if (other.Square() < radius * radius)
+                if (other.Magnitude2() < radius * radius)
                 {
                     if (!special->actor)
                         move->path->special->actor = act_mission->FindActorByName(special->name);
@@ -2183,7 +2183,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             {
                 diff = follow->target->GetFrame()->GetWorldPos() - GetFrame()->GetWorldPos();
                 float radius = follow->dist;
-                if (diff.Square() < radius * radius)
+                if (diff.Magnitude2() < radius * radius)
                 {
                     AIManager.follow.DelFollower(follow->target);
                     return ACTIONRES_DONE;
@@ -2251,7 +2251,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             other = follow->target->GetFrame()->GetWorldPos();
             diff = other - pos;
             // The radius's square written at each use, as PS2 has it (VC6 keeps it on the FPU stack)
-            float dist_sq = diff.Square();
+            float dist_sq = diff.Magnitude2();
             bool run = 3.0f * (follow->dist * follow->dist) < dist_sq;
             if (follow->flags & FOLLOWF_RUN)
                 run = true;
@@ -2269,7 +2269,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             if (follow->path->GetDestination(v_2c))
             {
                 diff = v_2c - other;
-                dest_dist_sq = diff.Square();
+                dest_dist_sq = diff.Magnitude2();
             }
             if (dest_dist_sq > follow->dist * follow->dist)
             {
@@ -2298,7 +2298,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 other = follow->path->special->pos - pos;
                 check_seg_special_1 *special = follow->path->special;
                 float radius = special->radius;
-                if (other.Square() < radius * radius)
+                if (other.Magnitude2() < radius * radius)
                 {
                     if (!special->actor)
                         follow->path->special->actor = act_mission->FindActorByName(special->name);
@@ -2330,7 +2330,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             other = follow->target->GetFrame()->GetWorldPos();
             diff = other - pos;
             // The radius after the distance: the original keeps both on the FPU stack
-            float dist_sq = diff.Square();
+            float dist_sq = diff.Magnitude2();
             float radius = follow->dist + 0.3f;
             if (dist_sq < radius * radius)
             {
@@ -2396,7 +2396,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             if (car && !player->GetCar() && car->GetOwner(0) == this)
             {
                 pos = player->GetFrame()->GetWorldPos() - GetFrame()->GetWorldPos();
-                if (pos.Square() < 4.0f)
+                if (pos.Magnitude2() < 4.0f)
                     Do_ClimbInCarLR();
                 return ACTIONRES_BUSY;
             }
@@ -2488,9 +2488,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             // The range's square less the distance's, worked out in each branch (PS2 the same)
             float margin;
             if (fire->flags & FIREF_DIST)
-                margin = fire->dist * fire->dist - diff.Square();
+                margin = fire->dist * fire->dist - diff.Magnitude2();
             else
-                margin = WeaponGetMaxRange() * WeaponGetMaxRange() - diff.Square();
+                margin = WeaponGetMaxRange() * WeaponGetMaxRange() - diff.Magnitude2();
             I3D_frame *neck = 0;
             visible_ok = false;
             float aim_low, aim_high;
@@ -2682,7 +2682,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         if (params->flags & FOLLOWLINK_NEAR)
         {
             diff = params->human->GetFrame()->GetWorldPos() - GetFrame()->GetWorldPos();
-            if (diff.Square() < params->dist_sq)
+            if (diff.Magnitude2() < params->dist_sq)
                 return ACTIONRES_DONE;
         }
         if (!params->human->GetCar())
@@ -2736,7 +2736,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             if (!params->path->GetDestination(diff))
                 diff = pos;
             other = v_2c - pos;
-            if (other.Square() < 1.0f)
+            if (other.Magnitude2() < 1.0f)
             {
                 Use_Actor(params->human->GetCar(), HUMAN_USE_IN, seat, 0);
                 AIManager.follow.Event(0, this);
@@ -2748,7 +2748,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 return ACTIONRES_BUSY;
             }
             other = diff - v_2c;
-            if (other.Square() < 1.0f)
+            if (other.Magnitude2() < 1.0f)
             {
                 params->path->Tick(time, this, true, true);
                 params->path->Update(this);
@@ -2904,7 +2904,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 other = params->actor->GetFrame()->GetWorldPos();
                 diff = other - pos;
                 dist = params->dist;
-                if (diff.Square() < dist * dist)
+                if (diff.Magnitude2() < dist * dist)
                 {
                     if (action->time < act_mission->GetGame()->GetGameTime())
                         goto repath;
@@ -2917,7 +2917,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             {
                 other.y = 0.0f;
                 other = params->path->special->pos - pos;
-                if (other.Square() < params->path->special->radius * params->path->special->radius)
+                if (other.Magnitude2() < params->path->special->radius * params->path->special->radius)
                 {
                     if (!params->path->special->actor)
                         params->path->special->actor = act_mission->FindActorByName(params->path->special->name);
@@ -2973,7 +2973,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             other = params->actor->GetFrame()->GetWorldPos();
             diff = other - pos;
             dist = params->dist;
-            if (diff.Square() < dist * dist)
+            if (diff.Magnitude2() < dist * dist)
             {
                 if (!heard)
                 {
@@ -3178,7 +3178,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         pos = GetFrame()->GetWorldPos();
         other = params->actor->GetFrame()->GetWorldPos();
         diff = other - pos;
-        if (diff.Square() < params->end_dist_sq)
+        if (diff.Magnitude2() < params->end_dist_sq)
         {
             if (params->flags & RUNCLOSERF_END_NEAR)
                 return ACTIONRES_DONE;
@@ -3193,7 +3193,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         if (params->path && !params->path->IsBlocked() && !params->path->IsFailed())
         {
             v_2c = other - params->pos;
-            if (act_mission->GetGame()->GetGameTime() > action->time && v_2c.Square() > 4.0f)
+            if (act_mission->GetGame()->GetGameTime() > action->time && v_2c.Magnitude2() > 4.0f)
                 goto runcloser_repath;
         }
         else
@@ -3210,7 +3210,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             other.y = 0.0f;
             other = params->path->special->pos - pos;
             float radius = params->path->special->radius;
-            if (other.Square() < radius * radius)
+            if (other.Magnitude2() < radius * radius)
             {
                 if (!params->path->special->actor)
                     params->path->special->actor = act_mission->FindActorByName(params->path->special->name);
@@ -3362,7 +3362,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         pos = GetFrame()->GetWorldPos();
         other = params->door->GetFrame()->GetWorldPos();
         diff = other - pos;
-        float dist = diff.Square();
+        float dist = diff.Magnitude2();
         if (dist > 9.0f)
             return ACTIONRES_DONE;
         if (dist < 2.0f)
@@ -3421,7 +3421,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         {
             place_delta = place_pos - params->pos;
             params->pos = place_pos;
-            if (place_delta.Square() <= params->end_dist_sq)
+            if (place_delta.Magnitude2() <= params->end_dist_sq)
             {
                 if (params->path->specnodes.size() != 0 || params->path->stuck_count > 5)
                 {
@@ -3436,7 +3436,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     other.y = 0.0f;
                     other = params->path->special->pos - pos;
                     float radius = params->path->special->radius;
-                    if (other.Square() < radius * radius)
+                    if (other.Magnitude2() < radius * radius)
                     {
                         if (!params->path->special->actor)
                             params->path->special->actor =
@@ -3743,7 +3743,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             return ACTIONRES_DONE;
         }
         dir = params->pos - GetFrame()->GetWorldPos();
-        if (dir.Square() > 1.0f)
+        if (dir.Magnitude2() > 1.0f)
             return ACTIONRES_DONE;
         if (action->time && action->time + 1800 < act_mission->GetGame()->GetGameTime())
         {
@@ -3760,7 +3760,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         ai_strafe_params *p = (ai_strafe_params *)action->params;
         if (p->flags & STRAFEF_DISTANCE) {
             pos = GetFrame()->GetWorldPos() - p->pos;
-            if (pos.Square() - p->radius_sq > 0.0f)
+            if (pos.Magnitude2() - p->radius_sq > 0.0f)
                 goto strafe_end;
             if (act_mission->GetGame()->GetGameTime() > p->duration + action->time)
                 goto strafe_end;
@@ -4090,7 +4090,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             other = pos - p->target_pos;
             v_2c = GetFrame()->GetWorldPos() - p->info.pos;
             v_2c.y = 0.0f;
-            float moved = other.Square();
+            float moved = other.Magnitude2();
             pos.y += 1.0f;
             bool visible = GetSensors()->isVisible(p->target);
             if (visible) {
@@ -4114,7 +4114,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     Do_Shoot_Timed(false, NULL, NULL);
                 }
             }
-            if (v_2c.Square() < 0.12f) {
+            if (v_2c.Magnitude2() < 0.12f) {
                 p->state = 2;
                 *flags &= ~ACTIONSF_BREATHE;
                 return ACTIONRES_BUSY;
@@ -4281,13 +4281,13 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             other.y = 0.0f;
             enemy_pos = p->target->GetFrame()->GetWorldPos();
             to_enemy = enemy_pos - pos;
-            float k_dist = 1.0f - to_enemy.Square() / 100.0f;
+            float k_dist = 1.0f - to_enemy.Magnitude2() / 100.0f;
             if (k_dist < 0.0f)
                 k_dist = 0.0f;
             else if (k_dist > 1.0f)
                 k_dist = 1.0f;
             *flags &= ~ACTIONSF_BREATHE;
-            if (other.Square() > 0.25f) {
+            if (other.Magnitude2() > 0.25f) {
                 p->state = CORNERFIGHT_STATE_CHECK;
                 return ACTIONRES_BUSY;
             }
@@ -4475,7 +4475,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             pos = GetFrame()->GetWorldPos();
             other = p->info.pos - pos;
             other.y = 0.0f;
-            if (other.Square() > 0.35f) {
+            if (other.Magnitude2() > 0.35f) {
                 p->state = CORNERFIGHT_STATE_CHECK;
                 return ACTIONRES_BUSY;
             }
@@ -4489,7 +4489,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             pos = GetFrame()->GetWorldPos();
             other = p->info.pos - pos;
             other.y = 0.0f;
-            if (other.Square() > 0.35f) {
+            if (other.Magnitude2() > 0.35f) {
                 p->state = CORNERFIGHT_STATE_CHECK;
                 return ACTIONRES_BUSY;
             }
@@ -4503,7 +4503,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             pos = GetFrame()->GetWorldPos();
             other = p->info.pos - pos;
             other.y = 0.0f;
-            if (other.Square() > 0.35f) {
+            if (other.Magnitude2() > 0.35f) {
                 p->state = CORNERFIGHT_STATE_CHECK;
                 return ACTIONRES_BUSY;
             }
@@ -4594,7 +4594,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         pos = GetFrame()->GetWorldPos();
         other = q->target->GetFrame()->GetWorldPos();
         v_2c = other - pos;
-        float dist2 = v_2c.Square();
+        float dist2 = v_2c.Magnitude2();
         if (faction == ENTITY_FACTION_POLICE) {
             ai_police_action *police_action = AIManager.police.MamCisloDejAkci(police_action_id);
             if (police_action) {
@@ -4672,19 +4672,19 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 // How well each move fits, k1 to k4 for the right, left, front and back (the places a step away
                 // would reach, by their distance from the fight's place)
                 v_6c = v_84 + side;
-                float k1 = 1.0f - v_6c.Square() / q->range_sq;
+                float k1 = 1.0f - v_6c.Magnitude2() / q->range_sq;
                 if (k1 < 0.0f)
                     k1 = 0.0f;
                 v_6c = v_84 - side;
-                float k2 = 1.0f - v_6c.Square() / q->range_sq;
+                float k2 = 1.0f - v_6c.Magnitude2() / q->range_sq;
                 if (k2 < 0.0f)
                     k2 = 0.0f;
                 v_6c = v_84 + diff;
-                float k3 = 1.0f - v_6c.Square() / q->range_sq;
+                float k3 = 1.0f - v_6c.Magnitude2() / q->range_sq;
                 if (k3 < 0.0f)
                     k3 = 0.0f;
                 v_6c = v_84 - diff;
-                float k4 = 1.0f - v_6c.Square() / q->range_sq;
+                float k4 = 1.0f - v_6c.Magnitude2() / q->range_sq;
                 if (k4 < 0.0f)
                     k4 = 0.0f;
                 float threshold = 0.7f;
@@ -5069,7 +5069,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR)
                 {
                     C_car *car = human->GetCar();
-                    if (!GetCar() && car->GetSpeed() < 0.5f && v_2c.Square() < 16.0f)
+                    if (!GetCar() && car->GetSpeed() < 0.5f && v_2c.Magnitude2() < 16.0f)
                     {
                         if (car->IsCarUsable(2) && !(script_flags & ESCRIPTF_NEVYHAZUJ))
                         {
@@ -5078,14 +5078,14 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                             return ACTIONRES_BUSY;
                         }
                     }
-                    if (v_2c.Square() < 25.0f && !car->IsCarUsable(2))
+                    if (v_2c.Magnitude2() < 25.0f && !car->IsCarUsable(2))
                     {
                         GetFightModes()->PrefferMode(1, 3.0f);
                         b_4d = true;
                     }
                 }
             }
-            dist2 = v_2c.Square();
+            dist2 = v_2c.Magnitude2();
             if (dist2 < 1.0f && !action_manager.hasAction(AIACTION_STEPAWAY, NULL, false) &&
                 !action_manager.hasAction(AIACTION_STRAFE, NULL, false))
             {
@@ -5125,7 +5125,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     if (dist2 > 4.0f)
                         dist2 = 4.0f;
                     dist2 = dist2 * p->path_range * p->path_range;
-                    if (p->path_time < act_mission->GetGame()->GetGameTime() && v_2c.Square() > dist2)
+                    if (p->path_time < act_mission->GetGame()->GetGameTime() && v_2c.Magnitude2() > dist2)
                     {
                         p->path->Destroy();
                         delete p->path;
@@ -5150,7 +5150,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                             v_84 = p->path->special->pos - pos;
                             check_seg_special_1 *link = p->path->special;
                             range = link->radius;
-                            if (v_84.Square() < range * range)
+                            if (v_84.Magnitude2() < range * range)
                             {
                                 if (!link->actor)
                                     p->path->special->actor = act_mission->FindActorByName(link->name);
@@ -5349,7 +5349,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 Do_Crouched(false);
                 v_2c = other - p->pos;
                 limit = p->path_range;
-                if (v_2c.Square() > limit * limit)
+                if (v_2c.Magnitude2() > limit * limit)
                 {
                     p->path->Destroy();
                     delete p->path;
@@ -5373,7 +5373,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                         v_84 = p->path->special->pos - pos;
                         check_seg_special_1 *link = p->path->special;
                         range = link->radius;
-                        if (v_84.Square() < range * range)
+                        if (v_84.Magnitude2() < range * range)
                         {
                             if (!link->actor)
                                 p->path->special->actor = act_mission->FindActorByName(link->name);
@@ -5414,7 +5414,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 pos = GetFrame()->GetWorldPos();
                 other = p->last_pos;
                 v_2c = other - pos;
-                if (v_2c.Square() < 25.0f && p->sense_time + 8000 < act_mission->GetGame()->GetGameTime())
+                if (v_2c.Magnitude2() < 25.0f && p->sense_time + 8000 < act_mission->GetGame()->GetGameTime())
                 {
                     ADD_HOSTILE_COVERAGE();
                     p->state = NORMALFIGHT_STATE_WATCH;
@@ -5526,7 +5526,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             if (GetSensors()->Hear(p->target, &p->last_pos, NULL, 2))
             {
                 pos = p->last_pos - GetFrame()->GetWorldPos();
-                if (pos.Square() < 64.0f && pos.y > heard_min_y && pos.y < 1.4f)
+                if (pos.Magnitude2() < 64.0f && pos.y > heard_min_y && pos.y < 1.4f)
                 {
                     ai_blob *blob = new ai_blob;
                     blob->pos = p->last_pos;
@@ -5716,7 +5716,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         other = p->target->GetFrame()->GetWorldPos();
         v_2c = other - p->pos;
         float radius = p->radius;
-        if (v_2c.Square() < radius * radius)
+        if (v_2c.Magnitude2() < radius * radius)
             inside = true;
         if (action->time + 10000 < act_mission->GetGame()->GetGameTime())
             ai_state_flags |= AISTATEF_DISMISSED;
@@ -5752,7 +5752,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 return ACTIONRES_BUSY;
             }
             diff = other - pos;
-            float dist2 = diff.Square();
+            float dist2 = diff.Magnitude2();
             if (WeaponGetMaxRange() * WeaponGetMaxRange() < dist2)
             {
                 Do_Aimed(false);
@@ -5799,7 +5799,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             pos = GetFrame()->GetPos();
             other = p->pos - pos;
             other.y = 0.0f;
-            if (other.Square() > 1.0f)
+            if (other.Magnitude2() > 1.0f)
             {
                 p->state = FOLLOWINRAIL_STATE_WALKED;
                 return ACTIONRES_BUSY;
@@ -5844,7 +5844,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             pos = GetFrame()->GetPos();
             other = p->pos - pos;
             other.y = 0.0f;
-            if (other.Square() < 0.09f)
+            if (other.Magnitude2() < 0.09f)
             {
                 Use_Actor(GetCar(), HUMAN_USE_OUT, 0, 0);
                 railway->Unlock();
@@ -5936,7 +5936,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             pos = GetFrame()->GetWorldPos();
             other = p->target->GetFrame()->GetWorldPos();
             v_2c = other - pos;
-            float dist2 = v_2c.Square();
+            float dist2 = v_2c.Magnitude2();
             if (dist2 < 16.0f && AIManager.police.HosiPrkynkujete(p->target))
             {
                 if (HumanLookTo(this, other, time, true, false))
@@ -6134,7 +6134,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             }
             Do_Crouched(false);
             v_2c = other - p->target_pos;
-            if (p->path_time < act_mission->GetGame()->GetGameTime() && v_2c.Square() > dist2)
+            if (p->path_time < act_mission->GetGame()->GetGameTime() && v_2c.Magnitude2() > dist2)
             {
                 if (p->path)
                 {
@@ -6155,7 +6155,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 v_84 = p->path->special->pos - pos;
                 check_seg_special_1 *node = p->path->special;
                 float node_radius = node->radius;
-                if (v_84.Square() < node_radius * node_radius)
+                if (v_84.Magnitude2() < node_radius * node_radius)
                 {
                     if (!node->actor)
                         p->path->special->actor = act_mission->FindActorByName(node->name);
@@ -6186,7 +6186,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 pos = GetFrame()->GetWorldPos();
                 other = p->last_pos;
                 v_2c = other - pos;
-                if (v_2c.Square() < 25.0f && p->state_time + 8000 < act_mission->GetGame()->GetGameTime())
+                if (v_2c.Magnitude2() < 25.0f && p->state_time + 8000 < act_mission->GetGame()->GetGameTime())
                 {
                     p->state = POLICEACTION_STATE_SEARCH;
                     return ACTIONRES_BUSY;
@@ -6641,7 +6641,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                         {
                             other.y = 0.0f;
                             v_84 = params->path->special->pos - pos;
-                            if (v_84.Square() < params->path->special->radius * params->path->special->radius)
+                            if (v_84.Magnitude2() < params->path->special->radius * params->path->special->radius)
                             {
                                 if (!params->path->special->actor)
                                     params->path->special->actor = act_mission->FindActorByName(params->path->special->name);
@@ -6675,7 +6675,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     {
                         other.y = 0.0f;
                         v_84 = params->path->special->pos - pos;
-                        if (v_84.Square() < params->path->special->radius * params->path->special->radius)
+                        if (v_84.Magnitude2() < params->path->special->radius * params->path->special->radius)
                         {
                             if (!params->path->special->actor)
                                 params->path->special->actor = act_mission->FindActorByName(params->path->special->name);
@@ -6803,7 +6803,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 return ACTIONRES_DONE;
             params->car = params->human->GetCar();
             diff = GetFrame()->GetWorldPos() - params->human->GetFrame()->GetWorldPos();
-            if (diff.Square() > params->max_dist_sq)
+            if (diff.Magnitude2() > params->max_dist_sq)
                 return ACTIONRES_DONE;
             diff = GetFrame()->GetWorldPos() - target_pos;
             flat.x = diff.x;
@@ -6838,7 +6838,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             {
                 diff = target_pos - params->pos;
                 diff.y = 0.0f;
-                float sq = diff.Square();
+                float sq = diff.Magnitude2();
                 if (sq > params->door_dist_sq)
                 {
                     if (flat.Square() > 16.0f)
@@ -6871,7 +6871,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 {
                     other.y = 0.0f;
                     other = params->path->special->pos - pos;
-                    if (other.Square() < params->path->special->radius * params->path->special->radius)
+                    if (other.Magnitude2() < params->path->special->radius * params->path->special->radius)
                     {
                         if (!params->path->special->actor)
                             params->path->special->actor = act_mission->FindActorByName(params->path->special->name);
@@ -6987,7 +6987,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             pos = neck->GetWorldPos();
             other = neck->GetWorldDir();
             diff = params->coverage.pos - pos;
-            if (diff.Square() > 0.25f)
+            if (diff.Magnitude2() > 0.25f)
             {
                 params->coverage.Compute(pos);
                 if (params->actors)
@@ -7079,7 +7079,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                             if (angle < 3.0 * PI / 4.0)
                                 limit *= 0.8f;
                             to_car = found->GetFrame()->GetWorldPos() - this->pos;
-                            if (to_car.Square() > limit)
+                            if (to_car.Magnitude2() > limit)
                                 found = NULL;
                         }
                         if (found)
@@ -7125,7 +7125,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                             if (angle < 3.0 * PI / 4.0)
                                 limit *= 0.75f;
                             to_car = found->GetFrame()->GetWorldPos() - this->pos;
-                            if (to_car.Square() > limit)
+                            if (to_car.Magnitude2() > limit)
                                 found = NULL;
                         }
                         if (found)
@@ -7205,7 +7205,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
 
         case CARSTOP_STATE_WALK:
             delta = GetFrame()->GetWorldPos() - p->car->GetFrame()->GetWorldPos();
-            if (delta.Square() < 16.0f)
+            if (delta.Magnitude2() < 16.0f)
             {
                 if (p->path)
                 {
@@ -7218,7 +7218,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             }
             delta = GetFrame()->GetWorldPos() - p->pos;
             delta.y = 0.0f;
-            if (delta.Square() < 0.1f)
+            if (delta.Magnitude2() < 0.1f)
             {
                 p->state = CARSTOP_STATE_KNOCK;
                 if (p->path)
@@ -7239,7 +7239,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     other = p->path->special->pos - delta;
                     other.y = 0.0f;
                     float radius = p->path->special->radius;
-                    if (other.Square() < radius * radius)
+                    if (other.Magnitude2() < radius * radius)
                     {
                         if (!p->path->special->actor)
                             p->path->special->actor = act_mission->FindActorByName(p->path->special->name);
@@ -7258,7 +7258,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         case CARSTOP_STATE_KNOCK:
             other = p->car->GetFrame()->GetWorldPos();
             delta = GetFrame()->GetWorldPos() - other;
-            if (delta.Square() < 16.0f)
+            if (delta.Magnitude2() < 16.0f)
             {
                 if (p->path)
                 {
@@ -7369,7 +7369,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
 
         case CARAIM_STATE_WALK:
             delta = GetFrame()->GetWorldPos() - p->pos;
-            if (delta.Square() < 25.0f)
+            if (delta.Magnitude2() < 25.0f)
             {
                 if (p->path)
                 {
@@ -7390,7 +7390,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     other = p->path->special->pos - delta;
                     other.y = 0.0f;
                     float radius = p->path->special->radius;
-                    if (other.Square() < radius * radius)
+                    if (other.Magnitude2() < radius * radius)
                     {
                         if (!p->path->special->actor)
                             p->path->special->actor = act_mission->FindActorByName(p->path->special->name);
@@ -7436,7 +7436,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     pos = phones[p->phone].frame->GetWorldPos() - p->phone_pos;
                 else
                     pos = phones[p->phone].cache_model->pos - p->phone_pos;
-                if (!(pos.Square() > 1.0f))
+                if (!(pos.Magnitude2() > 1.0f))
                     goto policecall_phone_found;
             }
             for (int i = Min(p->phone, phones.size() - 1); i >= 0; i--)
@@ -7445,7 +7445,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     pos = phones[i].frame->GetWorldPos() - p->phone_pos;
                 else
                     pos = phones[i].cache_model->pos - p->phone_pos;
-                if (pos.Square() < 1.0f)
+                if (pos.Magnitude2() < 1.0f)
                 {
                     p->phone = i;
                     goto policecall_phone_found;
@@ -7465,7 +7465,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             }
             pos = p->pos - GetFrame()->GetWorldPos();
             pos.y = 0.0f;
-            if (pos.Square() < 0.09f)
+            if (pos.Magnitude2() < 0.09f)
             {
                 if (p->path)
                 {
@@ -7486,7 +7486,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     other.y = 0.0f;
                     other = p->path->special->pos - pos;
                     float radius = p->path->special->radius;
-                    if (other.Square() < radius * radius)
+                    if (other.Magnitude2() < radius * radius)
                     {
                         if (!p->path->special->actor)
                             p->path->special->actor = act_mission->FindActorByName(p->path->special->name);
@@ -7543,7 +7543,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         case POLICECALL_STATE_FACE:
             pos = p->phone_pos - GetFrame()->GetWorldPos();
             pos.y = 0.0f;
-            if (pos.Square() > 0.25f)
+            if (pos.Magnitude2() > 0.25f)
             {
                 p->state = POLICECALL_STATE_COME;
                 return ACTIONRES_BUSY;
@@ -7568,7 +7568,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 return ACTIONRES_DONE;
             pos = p->phone_pos - GetFrame()->GetWorldPos();
             pos.y = 0.0f;
-            if (pos.Square() < 0.01f)
+            if (pos.Magnitude2() < 0.01f)
             {
                 p->state = POLICECALL_STATE_FACE;
                 Do_Breath();
@@ -7583,7 +7583,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     other.y = 0.0f;
                     other = p->path->special->pos - pos;
                     float radius = p->path->special->radius;
-                    if (other.Square() < radius * radius)
+                    if (other.Magnitude2() < radius * radius)
                     {
                         if (!p->path->special->actor)
                             p->path->special->actor = act_mission->FindActorByName(p->path->special->name);
@@ -10011,7 +10011,7 @@ void C_entity::Process(uint time)
                 {
                     if (((C_car *)actor_regs[p->reg])->speed > 0.1f)
                         break;
-                    if ((GetFrame()->GetWorldPos() - actor_regs[p->reg]->frame->GetWorldPos()).Square() < 9.0f)
+                    if ((GetFrame()->GetWorldPos() - actor_regs[p->reg]->frame->GetWorldPos()).Magnitude2() < 9.0f)
                     {
                         Use_Actor(actor_regs[p->reg], HUMAN_USE_IN, p->seat, 0);
                         break;
@@ -10503,7 +10503,7 @@ void C_entity::Process(uint time)
             case 0:
             {
                 S_vector d = GetFrame()->GetWorldPos() - walk_target;
-                if ((script_flags & ESCRIPTF_STOPPED) || d.Square() < 0.25f)
+                if ((script_flags & ESCRIPTF_STOPPED) || d.Magnitude2() < 0.25f)
                 {
                     if (path)
                     {
@@ -10530,7 +10530,7 @@ void C_entity::Process(uint time)
             {
                 C_railway *rail = used_railway;
                 S_vector d = walk_target - GetFrame()->GetPos();
-                float sq = d.Square();
+                float sq = d.Magnitude2();
                 Go_Front(false);
                 // The original's two equal arms
                 if (rail->metro)
@@ -11467,7 +11467,7 @@ void C_entity::scriptTick(uint time)
                 if (!path->isLastNormalWaypoint()) {
                     S_vector wp = path->GetNodePos();
                     pos = frame->GetWorldPos() - wp;
-                    if (path->GetReachSq() > pos.Square())
+                    if (path->GetReachSq() > pos.Magnitude2())
                         reached = true;
                 }
                 if (!reached) {
@@ -16192,7 +16192,7 @@ void ai_fight_modes::Tick(float *situation)
                 modes[cycle].priority = 0.0f;
                 S_vector from = owner->GetFrame()->GetWorldPos();
                 S_vector to = enemy->GetFrame()->GetWorldPos();
-                if ((from - to).Square() < 16.0f) {
+                if ((from - to).Magnitude2() < 16.0f) {
                     modes[cycle].priority = 0.0f;
                 } else if (AIManager.GetWayfind().FindCORNERNEAR(from, to, modes[cycle].corner_info)) {
                     modes[cycle].priority = (10.0f - modes[cycle].corner_info->distance) * 0.1f;
@@ -16615,7 +16615,7 @@ void C_entity::TickGhost(uint time)
         {
             I3D_frame *frm = ghost.actors[i].act->GetFrame();
             S_vector d = ghost.actors[i].pos - frm->GetWorldPos();
-            if (d.Square() > ghost.actors[i].radius_sq)
+            if (d.Magnitude2() > ghost.actors[i].radius_sq)
             {
                 ghost.actors.erase(ghost.actors.begin() + i);
                 ghost.SetChanged(true);

@@ -229,11 +229,11 @@ void g_collision::LoadCollision(const char *name, bool dyn)
                 MinMax(f.vertices[2]->z, min.z, max.z);
                 S_vector d = max - min;
                 uint n = 0;
-                if ((*f.vertices[0] - *f.vertices[1]).Square() < MRG_ZERO)
+                if ((*f.vertices[0] - *f.vertices[1]).Magnitude2() < MRG_ZERO)
                     n += 2;
-                if ((*f.vertices[1] - *f.vertices[2]).Square() < MRG_ZERO)
+                if ((*f.vertices[1] - *f.vertices[2]).Magnitude2() < MRG_ZERO)
                     n += 2;
-                if ((*f.vertices[2] - *f.vertices[0]).Square() < MRG_ZERO)
+                if ((*f.vertices[2] - *f.vertices[0]).Magnitude2() < MRG_ZERO)
                     n += 2;
                 if (fabs(d.x) < MRG_ZERO)
                     n++;
@@ -653,7 +653,7 @@ bool g_collision::BoxInNonFace(g_volume_triface *vol, tCBoxParam &p)
         S_vector v(cyl->x, p.center.y, cyl->z);
         S_vector d = v - p.center;
         float r = cyl->radius + p.radius;
-        if (d.Square() < r * r)
+        if (d.Magnitude2() < r * r)
             return true;
         return false;
     }
@@ -662,7 +662,7 @@ bool g_collision::BoxInNonFace(g_volume_triface *vol, tCBoxParam &p)
         g_volume_sphere *sph = (g_volume_sphere *)vol;
         S_vector d = sph->pos - p.center;
         float r = sph->radius + p.radius;
-        if (d.Square() < r * r)
+        if (d.Magnitude2() < r * r)
             return true;
         return false;
     }

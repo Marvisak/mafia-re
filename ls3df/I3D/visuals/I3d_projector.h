@@ -66,11 +66,11 @@ public:
         visible_range = r;
     }
 
-    // PC only, the names are guesses but ProcessRecList's, which its messages name. ProcessShadow is the shadows'
-    // visual's name for its copy of the code.
-    void AddFGroups();
+    // PC only, the 3.76 engine's names (target/LS3D.dll), ProcessRecList's also its messages'. ProcessShadow is the
+    // shadows' visual's name for its copy of ProcessProjector's code.
+    void AddToRenderList();
     void ProcessRecList();
-    void ProcessShadow();
+    void ProcessProjector();
     static void CollectReceivers(I3D_frame *frm);
 
 private:

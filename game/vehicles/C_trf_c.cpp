@@ -853,7 +853,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                         if (v_elems[k]->active && v_elems[k]->frame)
                         {
                             S_vector off = pos - v_elems[k]->frame->GetPos();
-                            if (off.Square() <= clear_2)
+                            if (off.Magnitude2() <= clear_2)
                             {
                                 S_vector local;
                                 if (update)
@@ -882,7 +882,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                 for (k = rails.size() - 1; k >= 0; k--)
                 {
                     S_vector off = pos - rails[k]->pos;
-                    if (off.Square() < 49.0f)
+                    if (off.Magnitude2() < 49.0f)
                         break;
                 }
                 if (k >= 0)
@@ -896,7 +896,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                 for (k = game->sledovacka.elements.size() - 1; k >= 0; k--)
                 {
                     S_vector off = pos - game->sledovacka.elements[k].car->pos;
-                    if (off.Square() < 49.0f)
+                    if (off.Magnitude2() < 49.0f)
                         break;
                 }
                 if (k >= 0)
@@ -1748,14 +1748,14 @@ void C_traffic_car::AI(uint time)
                         {
                             if (!elems[j]->orig_car->GetRendered())
                                 break;
-                            if ((elems[j]->orig_car->GetWorldPos() - cam_pos).Square() > 0.0f)
+                            if ((elems[j]->orig_car->GetWorldPos() - cam_pos).Magnitude2() > 0.0f)
                                 found = j;
                         }
                         else
                         {
                             if (!elems[j]->car->GetRendered())
                                 break;
-                            if ((elems[j]->car->GetWorldPos() - cam_pos).Square() > 0.0f)
+                            if ((elems[j]->car->GetWorldPos() - cam_pos).Magnitude2() > 0.0f)
                                 found = j;
                         }
                     }
@@ -3433,7 +3433,7 @@ void C_traffic_car::HulaaaaaMuf(C_actor *act, std::vector<C_car *> &cars, int ma
                 S_vector p = v_elems[index]->car->GetPos();
                 S_vector w = act->GetWorldPos();
                 S_vector d = w - p;
-                if (d.Square() > range_sq)
+                if (d.Magnitude2() > range_sq)
                     continue;
                 if (d.y * v_elems[index]->car->model_dir.y + d.z * v_elems[index]->car->model_dir.z +
                     d.x * v_elems[index]->car->model_dir.x < 0.0f)
@@ -3446,7 +3446,7 @@ void C_traffic_car::HulaaaaaMuf(C_actor *act, std::vector<C_car *> &cars, int ma
                 S_vector p = v_elems[index]->car->GetPos();
                 S_vector w = act->GetWorldPos();
                 S_vector d = w - p;
-                if (d.Square() > range_sq)
+                if (d.Magnitude2() > range_sq)
                     continue;
                 if (gifCollision.TestLineHStatic(v_elems[index]->car->world_pos, d, NULL, NULL, 0))
                     continue;

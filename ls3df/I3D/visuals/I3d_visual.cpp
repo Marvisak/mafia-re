@@ -127,7 +127,7 @@ void I3D_visual::UpdateWBoundProc()
         }
         S_vector half = (vis_bound_w.bbox.max - vis_bound_w.bbox.min) * 0.5f;
         vis_bound_w.bsphere.pos = vis_bound_w.bbox.min + half;
-        vis_bound_w.bsphere.radius = (float)sqrt(half.Square());
+        vis_bound_w.bsphere.radius = (float)sqrt(half.Magnitude2());
     } else {
         vis_bound_w.bsphere.pos.Zero();
         vis_bound_w.bsphere.radius = 0.0f;

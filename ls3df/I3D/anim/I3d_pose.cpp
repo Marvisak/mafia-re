@@ -60,7 +60,7 @@ void I3D_pose::SetRot(const S_quat *q)
 
 // FUNCTION: LS3DF 0x10045a30
 // FUNCTION: LS3DF11 0x10043ab0
-void I3D_pose::SetRotAbs(const S_quat *q)
+void I3D_pose::SetAbsRot(const S_quat *q)
 {
     if (q) {
         rot = *q;
@@ -91,7 +91,7 @@ void I3D_pose::SetDir(const S_vector &dir, float roll)
 
 // FUNCTION: LS3DF 0x10045ae0
 // FUNCTION: LS3DF11 0x10043b60
-void I3D_pose::SetDirAbs(const S_vector &dir, float roll)
+void I3D_pose::SetAbsDir(const S_vector &dir, float roll)
 {
     rot.SetDir(dir, roll);
     pose_flags = (pose_flags & ~POSEF_ROT_ADD) | POSEF_ROT;
@@ -168,7 +168,7 @@ int I3D_pose_set::Release()
 // The pose's GetName written out: through the inline function VC6 loads the pose into eax, not edx
 // FUNCTION: LS3DF 0x10045c80
 // FUNCTION: LS3DF11 0x10043d00
-const char *I3D_pose_set::GetFrameName(int index) const
+const char *I3D_pose_set::GetPoseLink(int index) const
 {
     if (index >= poses.size())
         return "";
@@ -188,7 +188,7 @@ void I3D_pose_set::AddPose(I3D_pose *pose, const char *frame_name)
 // FUNCTION: LS3DF11 0x10043e00
 LS3D_RESULT I3D_pose_set::DeletePose(I3D_pose *pose)
 {
-    if (poses.remove(pose)) {
+    if (poses.fast_pop(pose)) {
         pose->Release();
         return I3D_OK;
     }

@@ -72,7 +72,7 @@ public:
     // Ticks its particles
     virtual void __stdcall TickElements(int time);
     // Switches its particles on or off
-    virtual void __stdcall SetElementsOn(bool on);
+    virtual void __stdcall SetOnElements(bool on);
 
 private:
     ushort id;                          // 0x140, from the driver: the particles' sort_group with PARTF_RENDERER

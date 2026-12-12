@@ -55,7 +55,7 @@ struct COMPLETE_VB_STRUCT {
 };
 
 // The flags the engine's locks of its vertex and index buffers pass where they need none: 1.1's callers pass
-// D3DLOCK_NOSYSLOCK (its out-of-line C_VBuffer::Lock takes the flags from them), 1.2's nothing
+// D3DLOCK_NOSYSLOCK (its out-of-line C_VBuffer::m_Lock takes the flags from them), 1.2's nothing
 #if ENGINE_VERSION >= 395
 #define BUFFER_LOCK_FLAGS 0
 #else
@@ -103,7 +103,7 @@ enum I3D_VISUAL_TYPE {
 };
 
 // The driver's render states (PS2 type, 63 on PC; PS2's SetState takes 69, the same numbers up to 62). Every one is an
-// enumerator, as in the original most likely: with all 63, 1.1's UpdateLodVertices and the lit object's m_AddFGroups
+// enumerator, as in the original most likely: with all 63, 1.1's UpdateLod and the lit object's m_AddFGroups
 // compile to the original's code, where the 34 named ones alone don't (VC6's symbol numbering decides some of the
 // allocator's ties). The names of most aren't known: the RS_UNKNOWN_ ones are placeholders, the others guesses, after
 // Insanity3D's where the meaning agrees.

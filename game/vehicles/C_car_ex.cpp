@@ -160,7 +160,7 @@ void cbEnumProp(I3D_frame *frm, C_car_ex *car)
             dc.coll->bbox.max = S_vector(bb.max.x * scale.x, bb.max.y * scale.y, bb.max.z * scale.z);
             bb.min *= scale;
             bb.max *= scale;
-            float r = bb.min.Square() > bb.max.Square() ? bb.min.Magnitude() : bb.max.Magnitude();
+            float r = bb.min.Magnitude2() > bb.max.Magnitude2() ? bb.min.Magnitude() : bb.max.Magnitude();
             ((I3D_bsphere &)dc.coll->bsphere).pos = frm->GetPos();
             ((I3D_bsphere &)dc.coll->bsphere).radius = r;
             dc.coll->flags = 0;

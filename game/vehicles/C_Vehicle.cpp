@@ -4596,7 +4596,7 @@ int C_Vehicle::FindZoneByPos(int bits, uint code, ushort type, bool visible_only
                             parent = parent->GetParent();
                         }
                     }
-                    float dist = (pos - target).Square();
+                    float dist = (pos - target).Magnitude2();
                     if (dist < best)
                     {
                         best = dist;
@@ -4625,7 +4625,7 @@ int C_Vehicle::FindZoneByPos(int bits, uint code, ushort type, bool visible_only
                             parent = parent->GetParent();
                         }
                     }
-                    float dist = (pos - target).Square();
+                    float dist = (pos - target).Magnitude2();
                     if (dist < best)
                     {
                         best = dist;
@@ -4655,7 +4655,7 @@ int C_Vehicle::FindZoneByPos(int bits, uint code, ushort type, bool visible_only
                         parent = parent->GetParent();
                     }
                 }
-                float dist = (pos - target).Square();
+                float dist = (pos - target).Magnitude2();
                 if (dist < best)
                 {
                     best = dist;
@@ -4683,7 +4683,7 @@ int C_Vehicle::FindZoneByPos(int bits, uint code, ushort type, bool visible_only
                             parent = parent->m_pParent; // the member here too
                         }
                     }
-                    float dist = (pos - target).Square();
+                    float dist = (pos - target).Magnitude2();
                     if (dist < best)
                     {
                         best = dist;
@@ -5506,7 +5506,7 @@ bool C_Vehicle::LoadVehicleState(void *buf)
         float best_dist = 1e11f;
         for (int j = lamps.size(); j--;)
         {
-            float dist = (lamps[j].frame->GetWorldPos() * inv_model_matrix - pos).Square();
+            float dist = (lamps[j].frame->GetWorldPos() * inv_model_matrix - pos).Magnitude2();
             if (dist < best_dist)
             {
                 best_dist = dist;

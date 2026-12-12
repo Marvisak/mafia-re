@@ -777,7 +777,7 @@ S_vector S_matrix::GetScale() const
 // FUNCTION: LS3DF11 0x1002d810
 S_vector S_matrix::GetScale2() const
 {
-    return S_vector((*this)(0).Square(), (*this)(1).Square(), (*this)(2).Square());
+    return S_vector((*this)(0).Magnitude2(), (*this)(1).Magnitude2(), (*this)(2).Magnitude2());
 }
 
 // The mean scale
@@ -793,7 +793,7 @@ float S_matrix::GetUScale() const
 // FUNCTION: LS3DF11 0x1002da10
 float S_vector::CosAngleTo(const S_vector &v) const
 {
-    float c = Dot(v) / sqrt(Square() * v.Square());
+    float c = Dot(v) / sqrt(Magnitude2() * v.Magnitude2());
     return (float)sqrt((c + 1.0f) * 0.5f);
 }
 
@@ -1299,9 +1299,9 @@ bool __stdcall LineLineIntersect(const S_vector &p1, const S_vector &dir1, const
     float &u1, float &u2)
 {
     S_vector dir3 = p1 - p2;
-    float d_2_2 = dir2.Square();
+    float d_2_2 = dir2.Magnitude2();
     float d_1_2 = dir1.Dot(dir2);
-    float denom = dir1.Square() * d_2_2 - d_1_2 * d_1_2;
+    float denom = dir1.Magnitude2() * d_2_2 - d_1_2 * d_1_2;
     if (IsAbsMrgZero(denom))
         return false;
     float d_2_3 = dir3.Dot(dir2);

@@ -25,7 +25,7 @@ public:
     virtual LS3D_RESULT __stdcall SetWeight(int region, int level, float weight);
     virtual float __stdcall GetWeight(int region, int level) const;
     // The levels summed into the mesh first, if the weights changed
-    virtual void UpdateLodVertices(int lod_index);
+    virtual void UpdateLod(int lod_index);
 };
 
 // SYNTHETIC: LS3DF 0x10056ef0

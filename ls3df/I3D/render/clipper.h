@@ -95,9 +95,9 @@ extern int num_clip_results_t;          // what the projector divides clip_cente
 // $E5
 
 void SetClipParams(const S_matrix &m, const S_matrix &world, bool ortho, float offset, float expand, float reverse);
-void ResetClipArrays();
+void BeginClipping();
 bool ReserveClipArrays(int vertNum, int faceNum);
-void FreeClipArrays();
+void AtExitClipper();
 
 // clipper2.cpp
 extern ushort clip_poly_buf1[512];      // the polygon, every other plane
@@ -113,8 +113,8 @@ struct I3D_vertex;
 
 bool ClipMesh(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
     const S_matrix &m);
-bool ClipMeshW(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp);
-bool ClipSingleMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
+bool ClipMesh(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp);
+bool ClipMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
     const S_matrix &m);
-bool ClipSingleMeshW(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces,
+bool ClipMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces,
     uint transp);

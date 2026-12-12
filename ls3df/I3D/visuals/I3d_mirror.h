@@ -6,7 +6,7 @@
 // I3D_mirror::mirror_flags (names guessed)
 #define MIRF_VIEW_BOX 0x1               // view_box is set
 #define MIRF_PREPARED 0x4               // bsphere, inv_view_box and mirror_matrix are up to date (until it moves)
-#define MIRF_VISIBLE 0x100              // the camera sees its front (UpdateVisibility)
+#define MIRF_VISIBLE 0x100              // the camera sees its front (TestVisibility)
 #define MIRF_REFLECT 0x200              // near enough to render what it reflects
 
 // A mirror (PS2 I3D_mirror, 0x2ec bytes on PC; I3d_mirror.cpp): its faces, which the rendering draws in its color, or,
@@ -40,9 +40,9 @@ public:
 
     // The rendering's (PC only, the names are guesses): whether the camera sees the mirror and whether it reflects, the
     // copies of the visuals it reflects (their number), and the faces in a color, flags as I3D_driver::DrawTriangles'
-    void UpdateVisibility();
-    int PrepareReflection();
-    void Draw(const S_vector &c, uint flags);
+    void TestVisibility();
+    int ProcessMirror();
+    void DrawFaces(const S_vector &c, uint flags);
 
     // Adds the visuals in the branch from frm that are in pCurrentMirror's view box to MirroredVisualList
     static void CollectVisuals(I3D_frame *frm);

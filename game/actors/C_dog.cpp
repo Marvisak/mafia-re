@@ -603,7 +603,7 @@ int C_dog::SolvePath(uint time)
                 }
             }
         }
-        if (path->isLastNormalWaypoint() || !((pos - path->GetTarget()).Square() < path->GetReachSq()))
+        if (path->isLastNormalWaypoint() || !((pos - path->GetTarget()).Magnitude2() < path->GetReachSq()))
         {
             if (!AI_walk_run(time, path->GetTarget()))
                 return 0;
@@ -985,7 +985,7 @@ bool C_dog::TestCollision(S_vector &move)
     if (coll)
     {
         move = hit - from;
-        if (move.Square() < 0.0001)
+        if (move.Magnitude2() < 0.0001)
             move = normal * .02f;
         return true;
     }

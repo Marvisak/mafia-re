@@ -5,7 +5,7 @@
 // (VBManager.h).
 // - /YX (tools/autopch.py): the header's zero vector has its $E after SetBackdropRange (0x1004a860), ours after
 //   DeleteMirror; the copies of the class's in-class functions (folded: UpdateEnvTexture, vfunc_66, Duplicate, LinkTo)
-//   come at the file's end, after the templates, ours after m_PrepareDummyStruct. SetFog's comes where the original's
+//   come at the file's end, after the templates, ours after m_PrepareDummyStruct. setNewFogState's comes where the original's
 //   does, after m_RenderWeatherSystem, with render.h included before the buffer headers.
 // - .bss: the statics and their guards come where their decorated names hash to (tools/bsshash.py), which takes
 //   the constructor, m_UpdateSoundProperties and m_UpdateWeatherSystem private (as H&D's scene has its constructor
@@ -148,13 +148,13 @@ I3D_scene::I3D_scene()
     primary_sector->scene = this;
     primary_sector->sct_flags |= SCTF_PRIMARY;
     primary_sector->m_FrmFlags |= FRMFLAGS_LOCKED;
-    primary_sector->SetBoundVolume(bigBox);
+    primary_sector->SetHRBBox(bigBox);
     backdrop_sector = (I3D_sector *)pI3DDriver->CreateFrame(FRAME_SECTOR);
     backdrop_sector->I3D_frame::SetName(backSectorName);
     backdrop_sector->scene = this;
     backdrop_sector->sct_flags |= SCTF_BACKDROP;
     backdrop_sector->m_FrmFlags |= FRMFLAGS_LOCKED;
-    backdrop_sector->SetBoundVolume(bigBox);
+    backdrop_sector->SetHRBBox(bigBox);
     omni_sector = (I3D_sector *)pI3DDriver->CreateFrame(FRAME_SECTOR);
     omni_sector->I3D_frame::SetName(omniSectorName);
     omni_sector->scene = this;
@@ -205,7 +205,7 @@ I3D_scene::~I3D_scene()
             memset(&WSComplVBStr, 0, sizeof(WSComplVBStr));
         }
     }
-    pI3DDriver->scenes.remove(this);
+    pI3DDriver->scenes.fast_pop(this);
 }
 
 // FUNCTION: LS3DF 0x10049120
@@ -302,11 +302,11 @@ void I3D_scene::AddFrame(I3D_frame *frame)
 // FUNCTION: LS3DF11 0x10047360
 LS3D_RESULT I3D_scene::DeleteFrame(I3D_frame *frame)
 {
-    if (owned_frames.remove(frame)) {
+    if (owned_frames.fast_pop(frame)) {
         frame->m_pOwner = NULL;
         if (frame->m_FrmFlags & FRMFLAGS_TICK) {
             frame->m_FrmFlags &= ~FRMFLAGS_TICK;
-            tick_frames.remove(frame);
+            tick_frames.fast_pop(frame);
         }
         if (frame->m_RefCount > 0)
             frame->Release();
@@ -481,7 +481,7 @@ void I3D_scene::AddTickFrame(I3D_frame *frame)
 // FUNCTION: LS3DF11 0x10047fb0
 LS3D_RESULT I3D_scene::DeleteTickFrame(I3D_frame *frame)
 {
-    if (tick_frames.remove(frame)) {
+    if (tick_frames.fast_pop(frame)) {
         frame->m_FrmFlags &= ~FRMFLAGS_TICK;
         return I3D_OK;
     }
@@ -633,7 +633,7 @@ void I3D_scene::AddShadow(I3D_shadow *shadow)
 // FUNCTION: LS3DF11 0x100485a0
 LS3D_RESULT I3D_scene::DeleteShadow(I3D_shadow *shadow)
 {
-    if (shadows.remove(shadow)) {
+    if (shadows.fast_pop(shadow)) {
         shadow->scene = NULL;
         return I3D_OK;
     }
@@ -655,7 +655,7 @@ void I3D_scene::AddMirror(I3D_mirror *mirror)
 // FUNCTION: LS3DF11 0x100486f0
 LS3D_RESULT I3D_scene::DeleteMirror(I3D_mirror *mirror)
 {
-    if (mirrors.remove(mirror)) {
+    if (mirrors.fast_pop(mirror)) {
         mirror->scene = NULL;
         return I3D_OK;
     }
@@ -1067,7 +1067,7 @@ void m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dummy)
     v3 = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
     S_vector half = (v_max - v_min) * .5f;
     ds->center = v_min + half;
-    ds->radius_2 = half.Square();
+    ds->radius_2 = half.Magnitude2();
     S_plane pl;
     pl.ComputePlane(v3, v2, v1);
     ds->planes[0] = pl;
@@ -1272,7 +1272,7 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, uint value)
                 color = ws_color;
                 color_2 = ws_color_2;
             }
-            WS_VERTEX *v = (WS_VERTEX *)WSComplVBStr.buffer->Lock(WSComplVBStr.base, BUFFER_LOCK_FLAGS);
+            WS_VERTEX *v = (WS_VERTEX *)WSComplVBStr.buffer->m_Lock(WSComplVBStr.base, BUFFER_LOCK_FLAGS);
             for (uint i = ws_count; i--; v += 12) {
                 v[0].color = color_2;
                 v[1].color = color_2;
@@ -1382,12 +1382,12 @@ void I3D_scene::m_UpdateWeatherSystem()
         ws_dir = ws_wind * m;
     } else {
         S_vector dir;
-        if (!IsMrgZeroLess(move.Square())) {
+        if (!IsMrgZeroLess(move.Magnitude2())) {
             dir = ws_wind * (float)time * ws_density + move;
             dir.Normalize();
         } else
             dir = ws_wind;
-        if (!IsMrgZeroLess((ws_dir - dir).Square())) {
+        if (!IsMrgZeroLess((ws_dir - dir).Magnitude2())) {
             float t = time * .01f;
             if (1.0f < t)
                 t = 1.0f;
@@ -1434,7 +1434,7 @@ void I3D_scene::m_UpdateWeatherSystem()
             ws_elements.push_back(e);
         }
     }
-    WS_VERTEX *v = (WS_VERTEX *)WSComplVBStr.buffer->Lock(WSComplVBStr.base, BUFFER_LOCK_FLAGS);
+    WS_VERTEX *v = (WS_VERTEX *)WSComplVBStr.buffer->m_Lock(WSComplVBStr.base, BUFFER_LOCK_FLAGS);
     if (WSLastScene != this) {
         uint color, color_2;
         if (m_ProblemFlags & PROBLEM_NO_MODULATE2X) {
@@ -1514,7 +1514,7 @@ void I3D_scene::m_UpdateWeatherSystem()
             if (!(sct->m_FrmFlags & FRMFLAGS_HR_BOUND_W_VALID))
                 sct->UpdateHRBoundVolW();
             I3D_bsphere bs = sct->m_HRBoundVolW.bsphere;
-            if ((cam_pos - bs.pos).Square() < (bs.radius + ws_range) * (bs.radius + ws_range))
+            if ((cam_pos - bs.pos).Magnitude2() < (bs.radius + ws_range) * (bs.radius + ws_range))
                 WSNearSectorList.push_back(sct);
         }
     }
@@ -1522,7 +1522,7 @@ void I3D_scene::m_UpdateWeatherSystem()
     for (uint i = ws_count; i--; e++) {
         S_vector pos = e->pos + ws_wind * (float)time * density;
         S_vector d = pos - cam_pos;
-        if (pos.y <= e->min_y || d.Square() >= ws_range * ws_range) {
+        if (pos.y <= e->min_y || d.Magnitude2() >= ws_range * ws_range) {
             pos = cam_pos - S_vector(ws_range_x, ws_range_y, ws_range_x);
             pos.x += RandFloat() * ws_range_x * 2.0f;
             pos.y += RandFloat() * ws_range_y * 2.0f;
@@ -1558,7 +1558,7 @@ void I3D_scene::m_UpdateWeatherSystem()
                 DUMMY_STRUCT &ds = ws_dummies[j];
                 if (ds.update_count != ds.dummy->m_UpdateCount)
                     m_PrepareDummyStruct(&ds, ds.dummy);
-                if ((ds.center - pos).Square() > ds.radius_2 && (ds.center - pos2).Square() > ds.radius_2)
+                if ((ds.center - pos).Magnitude2() > ds.radius_2 && (ds.center - pos2).Magnitude2() > ds.radius_2)
                     continue;
                 float f = ds.planes[0].normal.Dot(pos) + ds.planes[0].d;
                 if (!(f < 0.0f || f > ds.size[0])) {
@@ -1618,31 +1618,31 @@ void I3D_scene::m_RenderWeatherSystem()
         case I3DLIGHT_FOG: {
             float end = pCurrentCamera->fcp * fog->range_f;
             float start = end * fog->range_n;
-            SetFog(TRUE, FOGTYPE_LINEAR, start, end, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
+            setNewFogState(TRUE, FOGTYPE_LINEAR, start, end, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
                 FloatToInt(fog->diffuse.y * 255.0f) << 8 | FloatToInt(fog->diffuse.z * 255.0f));
         } break;
         case I3DLIGHT_POINTAMBIENT:
-            SetFog(TRUE, FOGTYPE_EXP, fog->near_range, 0.0f, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
+            setNewFogState(TRUE, FOGTYPE_EXP, fog->near_range, 0.0f, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
                 FloatToInt(fog->diffuse.y * 255.0f) << 8 | FloatToInt(fog->diffuse.z * 255.0f));
             break;
         case I3DLIGHT_POINTFOG:
-            SetFog(TRUE, FOGTYPE_EXP2, fog->near_range, 0.0f, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
+            setNewFogState(TRUE, FOGTYPE_EXP2, fog->near_range, 0.0f, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
                 FloatToInt(fog->diffuse.y * 255.0f) << 8 | FloatToInt(fog->diffuse.z * 255.0f));
             break;
         }
     }
-    SetColorOp(m_Modulate2X);
-    SetAlphaOp(D3DTOP_MODULATE);
-    SetColorOp1(D3DTOP_DISABLE);
-    SetClipping(TRUE);
-    SetAlphaState(ALPHASTATE_BLEND);
-    SetBlendState(BLENDSTATE_ALPHA);
+    setNewColorOp(m_Modulate2X);
+    setNewAlphaOp(D3DTOP_MODULATE);
+    setNewColorOp1(D3DTOP_DISABLE);
+    setNewClipState(TRUE);
+    setNewAlphaState(ALPHASTATE_BLEND);
+    setNewBlendState(BLENDSTATE_ALPHA);
     if (ws_flags & WSF_SNOW && pSnowTexture)
         m_pD3DDevice8->SetTexture(0, pSnowTexture->m_pD3DTexture8);
     else
         m_pD3DDevice8->SetTexture(0, NULL);
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-    SetCullState(D3DCULL_NONE);
+    setNewCullState(D3DCULL_NONE);
     pGlobalIGraph->SetWorldMatrix(IdentityMatrix);
     SetVertexFormat(VF_LVERTEX);
     m_pD3DDevice8->SetStreamSource(0, WSComplVBStr.vb, sizeof(WS_VERTEX));

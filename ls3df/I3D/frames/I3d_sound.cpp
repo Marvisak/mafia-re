@@ -81,7 +81,7 @@ I3D_sound::~I3D_sound()
     I3D_area **ap = &areas[0];
     for (i = areas.size(); i--; ap++)
         (*ap)->DeleteSound(this);
-    pI3DDriver->sounds.remove(this);
+    pI3DDriver->sounds.fast_pop(this);
     if (snd_src)
         snd_src->Release();
     if (voice)
@@ -380,7 +380,7 @@ void I3D_sound::SetOn(bool on, bool update)
             I3D_area **ap = &areas[0];
             bool found = false;
             for (int n = areas.size(); n--; ap++) {
-                if (CurrentActiveAreaList.find(*ap)) {
+                if (CurrentActiveAreaList.exist(*ap)) {
                     found = true;
                     n = 0;
                 }
@@ -489,7 +489,7 @@ void I3D_sound::m_UpdateSound()
     }
     S_vector cam_pos = pCurrentCamera->GetWorldPos();
     S_vector d = cam_pos - GetWorldPos();
-    float dist_2 = d.Square();
+    float dist_2 = d.Magnitude2();
     if (snd_type != I3DSOUND_AMBIENT && dist_2 >= scaled_range_f_2) {
         m_Pause();
         return;

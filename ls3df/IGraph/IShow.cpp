@@ -177,7 +177,7 @@ IShow::IShow() : m_RegionList(1)
 IShow::~IShow()
 {
     Close();
-    CloseStream();
+    AC3Close();
     if (m_pMediaSeeking)
         m_pMediaSeeking->Release();
     if (m_pMediaControl)
@@ -219,7 +219,7 @@ int IShow::Release()
 // play is declared at the top with the other address-taken locals: declared in its block, it takes the dead
 // parameter's slot, where the original gives it one of its own and a spilled copy the parameter's.
 // FUNCTION: LS3DF 0x100735d0
-void IShow::m_FillBuffer(bool first)
+void IShow::m_FillSoundBuffer(bool first)
 {
     while (m_Filling)
         Sleep(0);
@@ -306,7 +306,7 @@ void IShow::m_FillBuffer(bool first)
 // 1.1's: all of the buffer at the start, else the part the notification just played (ptr takes the dead parameter's
 // slot)
 // FUNCTION: LS3DF11 0x10070660
-void IShow::m_FillBuffer(bool first)
+void IShow::m_FillSoundBuffer(bool first)
 {
     char *ptr;
     DWORD size;
@@ -521,7 +521,7 @@ LS3D_RESULT IShow::Open(const char *name, uint open_flags)
             }
             if (FAILED(m_pDSNotify->SetNotificationPositions(OGG_NOTIFY_COUNT, positions)))
                 return I3DERR_GENERIC;
-            m_FillBuffer(true);
+            m_FillSoundBuffer(true);
             m_Flags |= ISHOW_FILLED;
             m_pDSBuffer8->SetCurrentPosition(0);
             m_NotifyCount = 0;
@@ -559,7 +559,7 @@ DWORD WINAPI OggThreadProc(void *param)
             show->m_NotifyCount = 0;
         }
         if (show->m_Flags & ISHOW_PLAYING) {
-            show->m_FillBuffer(false);
+            show->m_FillSoundBuffer(false);
             show->m_NotifyCount++;
         }
     }
@@ -654,7 +654,7 @@ LS3D_RESULT IShow::Play()
             if (!(m_Flags & ISHOW_FILLED)) {
                 if (!(m_Flags & ISHOW_PAUSED))
                     SetCurrentPos(0);
-                m_FillBuffer(true);
+                m_FillSoundBuffer(true);
                 m_Flags |= ISHOW_FILLED;
             }
             m_pDSBuffer8->Play(0, 0, DSBPLAY_LOOPING);
@@ -881,7 +881,7 @@ LS3D_RESULT IShow::SetCurrentPos(uint pos)
             m_pDSBuffer8->Stop();
         if (!ov_time_seek(m_pVorbisFile, pos * 0.001f)) {
             m_Flags &= ~ISHOW_EOF;
-            m_FillBuffer(true);
+            m_FillSoundBuffer(true);
             m_Flags |= ISHOW_FILLED;
             m_pDSBuffer8->SetCurrentPosition(0);
             if (m_Flags & ISHOW_PLAYING)

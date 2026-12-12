@@ -1574,14 +1574,14 @@ void ParsePortalsInSector(I3D_sector *sct, I3D_portal *p)
     if (p) {
         S_vector d = p->center - pCurrentCamera->GetWorldPos();
         float fcp = pCurrentCamera->fcp;
-        if (d.Square() > p->radius * p->radius + fcp * fcp * 1.2)
+        if (d.Magnitude2() > p->radius * p->radius + fcp * fcp * 1.2)
             return;
     }
     CTP_PartlyOffPortal = false;
     if (p) {
         if (p->range_2 > 0.0f) {
             S_vector d = p->center - pCurrentCamera->GetWorldPos();
-            if (d.Square() / FOVDistCorrection2 > p->range_2) {
+            if (d.Magnitude2() / FOVDistCorrection2 > p->range_2) {
                 if (p->portal_flags & PORTALF_RANGE_STOP)
                     return;
                 CTP_PartlyOffPortal = true;

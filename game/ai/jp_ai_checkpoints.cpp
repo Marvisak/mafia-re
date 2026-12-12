@@ -88,7 +88,7 @@ float fxForwardShortest(ushort from, ushort to, uchar conn)
     C_web_node *b = &nodes[to];
     S_vector d = b->GetPos() - AIManager.GetWayfind().GetTo();
     float mult = 1.0f;
-    float dist = d.Square();
+    float dist = d.Magnitude2();
     if (dist > AIManager.GetWayfind().GetRunDistSq())
         mult += (dist - AIManager.GetWayfind().GetRunDistSq()) * .5f;
     AIManager.GetWayfind().SetRunDistSq(dist);
@@ -101,7 +101,7 @@ int fxRunawayEndFuncV1(ushort node)
 {
     C_web_node *n = &act_mission->GetWebPath()->GetNode(node);
     S_vector d = n->GetPos() - AIManager.GetWayfind().GetFrom();
-    if (d.Square() > AIManager.GetWayfind().GetRunDistSq())
+    if (d.Magnitude2() > AIManager.GetWayfind().GetRunDistSq())
     {
         AIManager.GetWayfind().SetFoundPos(n->GetPos());
         return 1;
@@ -152,7 +152,7 @@ float fxForward2FuncV1(ushort from, ushort to, uchar conn)
     int last = AIManager.wayfind.target_node2;
     S_vector d = b->GetPos();
     d -= AIManager.wayfind.to;
-    float sq = d.Square();
+    float sq = d.Magnitude2();
     float result;
     S_vector diff;
     if (to == last && first != last && from != first)
@@ -172,7 +172,7 @@ float fxForward2FuncV1(ushort from, ushort to, uchar conn)
         S_vector pa = a->GetPos();
         diff = pa - AIManager.wayfind.to;
         AIManager.wayfind.forward_state = 0;
-        if (diff.Square() < sq)
+        if (diff.Magnitude2() < sq)
         {
             AIManager.wayfind.found_pos = a->pos;
             AIManager.wayfind.forward_state = 1;
@@ -591,7 +591,7 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
     }
     C_web_node *node = &act_mission->GetWebPath()->GetNode(start_node);
     S_vector e = pos - node->GetPos();
-    if (e.Square() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
+    if (e.Magnitude2() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
         bool matched = false;
         for (int j = 0; j < node->NumConns(); j++) {
             uint cn = node->GetConn(j)->GetNode();
@@ -599,7 +599,7 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
             if (mode & other->flags) {
                 S_vector f;
                 f = pos - other->GetPos();
-                if (f.Square() < (float)other->GetWidth() * (float)other->GetWidth() * 0.0001f) {
+                if (f.Magnitude2() < (float)other->GetWidth() * (float)other->GetWidth() * 0.0001f) {
                     start_node = cn;
                     matched = true;
                     break;
@@ -653,14 +653,14 @@ void ai_wayfind::FindEndCheckpoint(S_vector &pos, uint mode, bool use_blocked)
     }
     C_web_node *node = &act_mission->GetWebPath()->GetNode(end_node);
     S_vector e = pos - node->GetPos();
-    if (e.Square() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
+    if (e.Magnitude2() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
         for (uint j = 0; j < node->NumConns(); j++) {
             uint cn = node->GetConn(j)->node;
             C_web_node *other = &act_mission->GetWebPath()->GetNode(cn);
             if (mode & other->flags) {
                 S_vector f;
                 f = pos - other->GetPos();
-                if (f.Square() < (float)other->GetWidth() * (float)other->GetWidth() * 0.0001f) {
+                if (f.Magnitude2() < (float)other->GetWidth() * (float)other->GetWidth() * 0.0001f) {
                     end_node = cn;
                     goto done;
                 }
@@ -887,7 +887,7 @@ bool ai_wayfind::FindWayFORWARD_V2(S_vector &pos, S_vector &to, float min_dist, 
         S_vector d = node->GetPos() - to;
         // The member read directly: GetWidth() here keeps the blocked loop's std::copy out of line
         float w = (float)(node->width & 0xffff);
-        if (d.Square() < w * w * .0001f) {
+        if (d.Magnitude2() < w * w * .0001f) {
             end_pos = to;
             return found;
         }
@@ -919,7 +919,7 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
                     (*blocked_cons)[i].conn)->flags |= WEBF_BLOCKED;
         }
     }
-    float d2 = (act_mission->GetWebPath()->GetNode(target->GetLoc().GetNode()).GetPos() - to).Square();
+    float d2 = (act_mission->GetWebPath()->GetNode(target->GetLoc().GetNode()).GetPos() - to).Magnitude2();
     if (d2 < min_dist)
         d2 = min_dist;
     AIManager.GetWayfind().from = pos;
@@ -949,7 +949,7 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
         C_web_node *node = &act_mission->GetWebPath()->GetNode(path_nodes[count - 1]);
         S_vector d = node->GetPos() - to;
         float w = (float)node->GetWidth();
-        if (d.Square() < w * w * .0001f)
+        if (d.Magnitude2() < w * w * .0001f)
             place_flags |= WAYFIND_END_OFF_WEB;
     }
     end_pos = to;
@@ -1011,7 +1011,7 @@ bool ai_wayfind::hasCornerVisHide(ai_seg_corner *corner, S_vector &target, S_vec
 {
     S_vector d;
     d = target - corner->pos;
-    float dist2 = d.Square();
+    float dist2 = d.Magnitude2();
     if (dist2 > range * range)
         return false;
     if (dist2 < 9.0f)
@@ -1226,7 +1226,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         }
         hit1 -= from;
         hit2 -= from;
-        if (hit1.Square() < hit2.Square()) {
+        if (hit1.Magnitude2() < hit2.Magnitude2()) {
             oa = obj->owner;
             if (oa)
                 ok = oa->GetBoundPoints2D(pts, obj->frame);
@@ -1864,7 +1864,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
         }
         hit -= from;
         hit2 -= from;
-        if (hit2.Square() > hit.Square()) {
+        if (hit2.Magnitude2() > hit.Magnitude2()) {
             owner = obj->owner;
             if (owner)
                 ok = owner->GetBoundPoints2D(points, obj->frame);
@@ -2162,7 +2162,7 @@ void ai_path::GetNextNormalWaypoint(const S_vector &pos, bool find)
                 half = (nodes[node_index].right - nodes[node_index].left) * 0.5f;
                 node_pos = nodes[node_index].left + half;
                 target = nodes[node_index].pos;
-                reach_sq = half.Square();
+                reach_sq = half.Magnitude2();
                 state = AIPATH_NORMAL;
                 break;
             }
@@ -2217,7 +2217,7 @@ void ai_path::GetNormalWaypoint(const S_vector &pos)
                 half = (nodes[node_index].right - nodes[node_index].left) * 0.5f;
                 node_pos = nodes[node_index].left + half;
                 target = nodes[node_index].pos;
-                reach_sq = half.Square();
+                reach_sq = half.Magnitude2();
                 state = AIPATH_NORMAL;
                 break;
             }
@@ -2567,7 +2567,7 @@ void ai_path::Update(C_actor *act)
             }
         }
         S_vector d = pos - last_pos;
-        if (d.Square() > 4.0f && !last_pos.IsNull())
+        if (d.Magnitude2() > 4.0f && !last_pos.IsNull())
         {
             state = AIPATH_FAILED;
             return;
@@ -2646,7 +2646,7 @@ void ai_path::GetSegments(uint index, bool find)
                             }
                         }
                         S_vector d = act_mission->GetWebPath()->GetNode(index).GetPos() - act->GetFrame()->GetWorldPos();
-                        if (d.Square() < special->radius * special->radius)
+                        if (d.Magnitude2() < special->radius * special->radius)
                             return;
                         special = NULL;
                     }
@@ -2719,10 +2719,10 @@ void ai_wayfind::WeightCheckpoints(ai_check_search *search, std::vector<uint> *s
     C_web_node *n = &act_mission->GetWebPath()->GetNode(node);
     if (!(mode & n->GetFlags()))
         return;
-    float dist_2 = (n->GetPos() - search->pos).Square();
+    float dist_2 = (n->GetPos() - search->pos).Magnitude2();
     if ((flags & 1) && dist_2 > search->max_dist_sq)
         return;
-    if ((flags & 2) && (n->GetPos() - search->center).Square() > search->max_center_dist_sq)
+    if ((flags & 2) && (n->GetPos() - search->center).Magnitude2() > search->max_center_dist_sq)
         return;
     S_vector dir;
     dir = n->GetPos() - search->pos;

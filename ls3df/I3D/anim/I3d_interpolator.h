@@ -50,7 +50,7 @@ public:
     ~I3D_interpolator();
 
     // Forgets the keys of one of the set's animations (the name is a guess)
-    virtual LS3D_RESULT __stdcall ClearAnimation(uint index);
+    virtual LS3D_RESULT __stdcall Disable(uint index);
     // PS2 names
     virtual void __stdcall SetPose(I3D_pose *p);
     virtual void __stdcall SetPoseBlend(float blend);

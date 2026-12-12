@@ -505,7 +505,7 @@ S_key_char key_table[] = {
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 static int __cdecl SortModesCallback(const void *a, const void *b);
 LS3D_RESULT ResetDevice(bool reset);
-C_str FindMapFile(C_list<char *> *list, const char *name);
+C_str m_SearchFullNameInList(C_list<char *> *list, const char *name);
 
 // FUNCTION: LS3DF 0x1006bf80
 // FUNCTION: LS3DF11 0x10069010
@@ -608,7 +608,7 @@ LS3D_RESULT IGraph::CreateITexture(const char *name, const char *alpha_name, uin
         return I3DERR_OUTOFMEM;
     C_str full_name;
     if (name && !(flags & ITC_FROM_MEMORY)) {
-        full_name = FindMapFile(&m_MapsList, name);
+        full_name = m_SearchFullNameInList(&m_MapsList, name);
         if (!full_name.Size()) {
             full_name = "Maps\\";
             full_name += name;
@@ -616,7 +616,7 @@ LS3D_RESULT IGraph::CreateITexture(const char *name, const char *alpha_name, uin
     }
     C_str full_alpha_name;
     if (alpha_name && strlen(alpha_name)) {
-        full_alpha_name = FindMapFile(&m_MapsList, alpha_name);
+        full_alpha_name = m_SearchFullNameInList(&m_MapsList, alpha_name);
         if (!full_alpha_name.Size()) {
             full_alpha_name = "Maps\\";
             full_alpha_name += alpha_name;
@@ -701,7 +701,7 @@ bool IGraph::AddDlgHWND(void *hwnd)
 // FUNCTION: LS3DF11 0x10069a30
 bool IGraph::DeleteDlgHWND(void *hwnd)
 {
-    return m_DlgHWndList.remove(hwnd);
+    return m_DlgHWndList.fast_pop(hwnd);
 }
 
 // Hands the window messages on, unless a dialog takes them, and keeps the characters typed. While the engine
@@ -1457,7 +1457,7 @@ LS3D_RESULT ResetDevice(bool reset)
     cVBMan.m_FreeAllVRAMVBuffers();
     cIBMan.m_FreeAllVRAMIBuffers();
     if (m_InitDesc.flags & IGRAPH_RENDER_THREAD)
-        ReleaseManagedTextures();
+        ReleaseAllManagedTextures();
     HRESULT hr;
     if (reset) {
         hr = m_pD3DDevice8->Reset(&m_D3DPresentParams);
@@ -2213,7 +2213,7 @@ void IGraph::Close()
         m_StateBlock = 0;
         if (m_InitDesc.flags & IGRAPH_RENDER_THREAD) {
             TerminateThread(m_RenderThread, 0);
-            ReleaseManagedTextures();
+            ReleaseAllManagedTextures();
         }
         m_RenderThread = NULL;
         m_pD3DDevice8->Release();
@@ -2372,7 +2372,7 @@ struct S_rla_header {
 // (PC only, name guessed)
 // FUNCTION: LS3DF 0x100706d0
 // FUNCTION: LS3DF11 0x1006d760
-short EncodeRLAChannel(const uint *src, uchar *dst, int count, uint mask, int shift)
+short RLE8Encode(const uint *src, uchar *dst, int count, uint mask, int shift)
 {
     // The pointers are walked through copies, declared after len and left: with the parameters themselves, or in
     // another order, VC6 allocates other registers (walking src and dst themselves puts left and dst in memory and
@@ -2568,15 +2568,15 @@ bool IGraph::SaveShot(const char *name, RECT *rect, uint flags, void *z_buffer)
             }
             short len;
             short len_be;
-            len = EncodeRLAChannel(pixels, rle, sx, 0xff0000, 16);
+            len = RLE8Encode(pixels, rle, sx, 0xff0000, 16);
             len_be = Swap16(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
-            len = EncodeRLAChannel(pixels, rle, sx, 0xff00, 8);
+            len = RLE8Encode(pixels, rle, sx, 0xff00, 8);
             len_be = Swap16(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
-            len = EncodeRLAChannel(pixels, rle, sx, 0xff, 0);
+            len = RLE8Encode(pixels, rle, sx, 0xff, 0);
             len_be = Swap16(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
@@ -2586,19 +2586,19 @@ bool IGraph::SaveShot(const char *name, RECT *rect, uint flags, void *z_buffer)
                     d = 1.0f / d;
                 z[x] = d * 10000.0f;
             }
-            len = EncodeRLAChannel((uint *)z, rle, sx, 0xff000000, 24);
+            len = RLE8Encode((uint *)z, rle, sx, 0xff000000, 24);
             len_be = Swap16(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
-            len = EncodeRLAChannel((uint *)z, rle, sx, 0xff0000, 16);
+            len = RLE8Encode((uint *)z, rle, sx, 0xff0000, 16);
             len_be = Swap16(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
-            len = EncodeRLAChannel((uint *)z, rle, sx, 0xff00, 8);
+            len = RLE8Encode((uint *)z, rle, sx, 0xff00, 8);
             len_be = Swap16(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
-            len = EncodeRLAChannel((uint *)z, rle, sx, 0xff, 0);
+            len = RLE8Encode((uint *)z, rle, sx, 0xff, 0);
             len_be = Swap16(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
@@ -3199,7 +3199,7 @@ bool m_LastMapDirOK = false;
 // maps directories, the last added first. Returns the full name, or an empty string. (PC only, name guessed)
 // FUNCTION: LS3DF 0x10072150
 // FUNCTION: LS3DF11 0x1006f1e0
-C_str FindMapFile(C_list<char *> *list, const char *name)
+C_str m_SearchFullNameInList(C_list<char *> *list, const char *name)
 {
     WIN32_FIND_DATA fd;
     if (strchr(name, '\\')) {

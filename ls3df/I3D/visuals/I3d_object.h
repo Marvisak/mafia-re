@@ -24,7 +24,7 @@ public:
 
     // Copies the texture coordinates at uv (stride bytes apart, offset by u_ofs and v_ofs) into the vertices of format
     // LODC_TEX1 or LODC_TEX2 (one or two coordinate pairs), as HWCAPS_HWTL lays them out (the name is a guess)
-    void SetUV(uint format, int num, const I3D_text_coor *uv, uint stride, float u_ofs, float v_ofs);
+    void UpdateUV(uint format, int num, const I3D_text_coor *uv, uint stride, float u_ofs, float v_ofs);
 
     // Gives the lod a vertex buffer of the format (LODC_FORMAT) if it has none, and fills in the positions
     // (LODC_POSITIONS) and texture coordinates given; false if out of memory
@@ -77,7 +77,7 @@ public:
     virtual uchar *__stdcall LockVertices(int index, uint flags);
 
     // Like SetTransparency, for fade (PC only, the name is a guess)
-    void SetFade(float f);
+    void m_SetLastLodDistTransparency(float f);
 
     // Insanity3D's name; the game's by reference (see I3D_frame::SetRot)
 #ifdef LS3DF_ENGINE

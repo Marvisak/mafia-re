@@ -179,7 +179,7 @@ lod::~lod()
 
 // FUNCTION: LS3DF 0x10036d00
 // FUNCTION: LS3DF11 0x10035a60
-void lod::SetUV(uint format, int num, const I3D_text_coor *uv, uint stride, float uo, float vo)
+void lod::UpdateUV(uint format, int num, const I3D_text_coor *uv, uint stride, float uo, float vo)
 {
     u_ofs = uo;
     v_ofs = vo;
@@ -187,7 +187,7 @@ void lod::SetUV(uint format, int num, const I3D_text_coor *uv, uint stride, floa
     if (m_HardwareCaps & HWCAPS_HWTL) {
         switch (format) {
         case LODC_TEX1: {
-            LVERTEX *v = (LVERTEX *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+            LVERTEX *v = (LVERTEX *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
             if (!uv || !num)
                 break;
             while (num--) {
@@ -199,7 +199,7 @@ void lod::SetUV(uint format, int num, const I3D_text_coor *uv, uint stride, floa
             break;
         }
         case LODC_TEX2: {
-            LVERTEX2 *v = (LVERTEX2 *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+            LVERTEX2 *v = (LVERTEX2 *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
             if (!uv || !num)
                 break;
             while (num--) {
@@ -214,7 +214,7 @@ void lod::SetUV(uint format, int num, const I3D_text_coor *uv, uint stride, floa
     } else {
         switch (format) {
         case LODC_TEX1: {
-            TLVERTEX *v = (TLVERTEX *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+            TLVERTEX *v = (TLVERTEX *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
             if (!uv || !num)
                 break;
             while (num--) {
@@ -226,7 +226,7 @@ void lod::SetUV(uint format, int num, const I3D_text_coor *uv, uint stride, floa
             break;
         }
         case LODC_TEX2: {
-            TLVERTEX2 *v = (TLVERTEX2 *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+            TLVERTEX2 *v = (TLVERTEX2 *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
             if (!uv || !num)
                 break;
             while (num--) {
@@ -285,7 +285,7 @@ bool lod::Create(uint flags, uint num, const S_vector *pos, uint pos_stride, con
         }
         switch (format) {
         case LODC_TEX2_HWTL: {
-            LVERTEX2 *verts = (LVERTEX2 *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+            LVERTEX2 *verts = (LVERTEX2 *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
             if (flags & LODC_POSITIONS) {
                 LVERTEX2 *v = verts;
                 for (uint n = num; n; n--) {
@@ -317,7 +317,7 @@ bool lod::Create(uint flags, uint num, const S_vector *pos, uint pos_stride, con
             break;
         }
         case LODC_TEX2: {
-            LVERTEX2 *verts = (LVERTEX2 *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+            LVERTEX2 *verts = (LVERTEX2 *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
             if (flags & LODC_POSITIONS) {
                 LVERTEX2 *v = verts;
                 for (uint n = num; n; n--) {
@@ -349,7 +349,7 @@ bool lod::Create(uint flags, uint num, const S_vector *pos, uint pos_stride, con
             break;
         }
         case LODC_TEX1: {
-            LVERTEX *verts = (LVERTEX *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+            LVERTEX *verts = (LVERTEX *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
             if (flags & LODC_POSITIONS) {
                 LVERTEX *v = verts;
                 for (uint n = num; n; n--) {
@@ -397,7 +397,7 @@ bool lod::Create(uint flags, uint num, const S_vector *pos, uint pos_stride, con
         }
         switch (format) {
         case LODC_TEX2: {
-            TLVERTEX2 *verts = (TLVERTEX2 *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+            TLVERTEX2 *verts = (TLVERTEX2 *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
             if (uv) {
                 TLVERTEX2 *v = verts;
                 for (uint n = num; n; n--) {
@@ -426,7 +426,7 @@ bool lod::Create(uint flags, uint num, const S_vector *pos, uint pos_stride, con
             break;
         }
         case LODC_TEX1: {
-            TLVERTEX *verts = (TLVERTEX *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+            TLVERTEX *verts = (TLVERTEX *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
             if (uv) {
                 TLVERTEX *v = verts;
                 for (uint n = num; n; n--) {
@@ -488,7 +488,7 @@ void I3D_object::SetSpace(bool world)
         }
         DetachMesh();
         I3D_mesh_object *ms = mesh;
-        S_matrix m = GetRenderMatrix();
+        S_matrix m = GetGeoMatrix();
         for (uint i = 0; i < ms->NumLODs(); i++) {
             I3D_mesh_level *level = ms->GetLOD(i);
             if (!level)
@@ -557,7 +557,7 @@ void I3D_object::ResetLightInfo()
 
 // FUNCTION: LS3DF 0x10037ea0
 // FUNCTION: LS3DF11 0x10036750
-void I3D_object::SetFade(float f)
+void I3D_object::m_SetLastLodDistTransparency(float f)
 {
     if (!mesh)
         return;
@@ -579,7 +579,7 @@ uchar *I3D_object::LockVertices(int index, uint flags)
     lod *l = lods[index];
     if (!l)
         return NULL;
-    return l->vb.buffer->Lock(l->vb.base, BUFFER_LOCK_FLAGS);
+    return l->vb.buffer->m_Lock(l->vb.base, BUFFER_LOCK_FLAGS);
 }
 
 // Queues the face groups of the level of detail the distance picks, after bringing its lod up to date: created with
@@ -625,7 +625,7 @@ void I3D_object::m_AddFGroups()
     int num_verts = level->num_vertices;
     if (!num_verts)
         return;
-    I3D_vertex *verts = (I3D_vertex *)level->vb.buffer->Lock(level->vb.base, BUFFER_LOCK_FLAGS);
+    I3D_vertex *verts = (I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
     lod *l = lods[lod_index];
     bool created = false;
     if (!l || l->dirty || !l->vb.vb) {
@@ -660,9 +660,9 @@ void I3D_object::m_AddFGroups()
         float d = 1.0f - (dist_2 / (s * s) - f) / (level->lod_dist - f);
         if (d > 1.0f)
             d = 1.0f;
-        SetFade(d);
+        m_SetLastLodDistTransparency(d);
     } else
-        SetFade(1.0f);
+        m_SetLastLodDistTransparency(1.0f);
 
     bool moved;
     if (l->update_count != m_UpdateCount) {
@@ -675,7 +675,7 @@ void I3D_object::m_AddFGroups()
     uchar *lv = NULL;
     if (vis_flags & VISF_LOD_CHANGED) {
         vis_flags &= ~VISF_LOD_CHANGED;
-        lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+        lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
         const I3D_text_coor *uv;
         uint uv_stride;
         if (cur_lod > 0) {
@@ -724,14 +724,14 @@ void I3D_object::m_AddFGroups()
         }
     }
     if (!IsAbsMrgZero(mesh->u_ofs - l->u_ofs) || !IsAbsMrgZero(mesh->v_ofs - l->v_ofs))
-        l->SetUV(level->GetFlags() & MESHF_ENVMAP ? LODC_TEX2 : LODC_TEX1, level->num_vertices, &verts->tex,
+        l->UpdateUV(level->GetFlags() & MESHF_ENVMAP ? LODC_TEX2 : LODC_TEX1, level->num_vertices, &verts->tex,
             sizeof(I3D_vertex), mesh->u_ofs, mesh->v_ofs);
 
     if (moved || l->lights_changed != AddFGHlpStruct.sector->lights_changed) {
         l->lights_changed = AddFGHlpStruct.sector->lights_changed;
         LightingSetSector(AddFGHlpStruct.sector);
         if (!lv)
-            lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+            lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
         if (m_HardwareCaps & HWCAPS_HWTL) {
             if (level->GetFlags() & MESHF_ENVMAP)
                 PrepareLights((uchar *)&((LVERTEX2 *)lv)->color, sizeof(LVERTEX2), level, (const uchar *)verts,
@@ -750,17 +750,17 @@ void I3D_object::m_AddFGroups()
     }
     if (l->alpha_dirty) {
         if (!lv)
-            lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+            lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
         if (m_HardwareCaps & HWCAPS_HWTL) {
             if (level->GetFlags() & MESHF_ENVMAP)
-                SetVertexAlpha((uchar *)&((LVERTEX2 *)lv)->color, sizeof(LVERTEX2), level, this, l);
+                TransparencyProcess((uchar *)&((LVERTEX2 *)lv)->color, sizeof(LVERTEX2), level, this, l);
             else
-                SetVertexAlpha((uchar *)&((LVERTEX *)lv)->color, sizeof(LVERTEX), level, this, l);
+                TransparencyProcess((uchar *)&((LVERTEX *)lv)->color, sizeof(LVERTEX), level, this, l);
         } else {
             if (level->GetFlags() & MESHF_ENVMAP)
-                SetVertexAlpha((uchar *)&((TLVERTEX2 *)lv)->color, sizeof(TLVERTEX2), level, this, l);
+                TransparencyProcess((uchar *)&((TLVERTEX2 *)lv)->color, sizeof(TLVERTEX2), level, this, l);
             else
-                SetVertexAlpha((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, this, l);
+                TransparencyProcess((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, this, l);
         }
     }
 
@@ -771,7 +771,7 @@ void I3D_object::m_AddFGroups()
             l->env_u_ofs = mesh->env_u_ofs;
             l->env_v_ofs = mesh->env_v_ofs;
             if (!lv)
-                lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+                lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
             if (m_HardwareCaps & HWCAPS_HWTL)
                 EnvProcess(&((LVERTEX2 *)lv)->u2, sizeof(LVERTEX2), verts, sizeof(I3D_vertex), num_verts,
                     AddFGHlpStruct.cam_pos, GetMatrix(), level->env_scale, l->env_u_ofs, l->env_v_ofs,
@@ -786,22 +786,22 @@ void I3D_object::m_AddFGroups()
     if ((renderCameraChanged || m_RenderNumber != RenderNumberMinus1 || moved) && !(m_HardwareCaps & HWCAPS_HWTL)) {
         if (m_FrmFlags & FRMFLAGS_CLIP) {
             m_pD3DDevice8->SetStreamSource(0, level->vb.vb, level->vb.buffer->stride);
-            m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetRenderMatrix());
-            level->vb.buffer->Unlock();
+            m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetGeoMatrix());
+            level->vb.buffer->m_Unlock();
             SetVertexFormat(VF_VERTEX);
-            SetClipping(TRUE);
+            setNewClipState(TRUE);
             m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
         } else {
             m_pD3DDevice8->SetStreamSource(0, level->vb.vb, level->vb.buffer->stride);
-            m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetRenderMatrix());
-            level->vb.buffer->Unlock();
+            m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetGeoMatrix());
+            level->vb.buffer->m_Unlock();
             SetVertexFormat(VF_VERTEX);
-            SetClipping(FALSE);
+            setNewClipState(FALSE);
             m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
         }
         if (!(m_HardwareCaps & HWCAPS_TABLEFOG)) {
             if (!lv)
-                lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+                lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
             // Into the specular color's alpha, Direct3D's vertex fog; FOGPROC_ALPHA for the fog pass without
             // HWCAPS_SINGLEPASS
             if (level->GetFlags() & MESHF_ENVMAP)
@@ -855,9 +855,9 @@ void I3D_object::m_AddFGroups()
 
 // Renders a face group m_AddFGroups queued: the material's states, its texture and environment map (in one pass, or
 // in two where the hardware can't blend them, without HWCAPS_SINGLEPASS), and a fog pass that renders the
-// fog color over the face group with the vertices' fog in their alpha (SwapVertexBytes)
-// The cull mode goes through render.h's SetCullState, the multipass's last SetColorOp is written out and the fog pass
-// calls SwapVertexBytes in each branch of the stride (the original pushes 0x28 and 0x20 in two arms), as in
+// fog color over the face group with the vertices' fog in their alpha (SwapBytes)
+// The cull mode goes through render.h's setNewCullState, the multipass's last setNewColorOp is written out and the fog pass
+// calls SwapBytes in each branch of the stride (the original pushes 0x28 and 0x20 in two arms), as in
 // I3D_billboard's. The out-of-line calls, and with them the registers, need the render-state helpers' asserts.
 // FUNCTION: LS3DF 0x10039280
 // FUNCTION: LS3DF11 0x100377c0
@@ -885,32 +885,32 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
     }
     IDirect3DVertexBuffer8 *vb = l->vb.vb;
     uint reset = 0;                     // set back after the draw: 1 D3DTSS_TEXCOORDINDEX, 2 ADDRESSU, 4 ADDRESSV
-    SetAlphaOp(D3DTOP_MODULATE);
+    setNewAlphaOp(D3DTOP_MODULATE);
     if (m_HardwareCaps & HWCAPS_SINGLEPASS) {
         if (!mat) {
-            SetColorOp(m_Modulate2X);
-            SetColorOp1(D3DTOP_DISABLE);
-            SetAlphaState(ALPHASTATE_NONE);
+            setNewColorOp(m_Modulate2X);
+            setNewColorOp1(D3DTOP_DISABLE);
+            setNewAlphaState(ALPHASTATE_NONE);
             m_pD3DDevice8->SetTexture(0, NULL);
         } else {
             if (h->env_texture) {
                 if (h->texture) {
                     switch ((mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT) {
                     case ENVBLEND_FACTOR:
-                        SetColorOp1(D3DTOP_BLENDFACTORALPHA);
+                        setNewColorOp1(D3DTOP_BLENDFACTORALPHA);
                         m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (uchar)(mat->env_alpha * 255.0f) << 24);
                         break;
                     case ENVBLEND_ALPHA:
-                        SetColorOp1(D3DTOP_BLENDCURRENTALPHA);
+                        setNewColorOp1(D3DTOP_BLENDCURRENTALPHA);
                         break;
                     case ENVBLEND_MODULATE:
-                        SetColorOp1(D3DTOP_MODULATE);
+                        setNewColorOp1(D3DTOP_MODULATE);
                         break;
                     case ENVBLEND_MODULATE2X:
-                        SetColorOp1(m_Modulate2X);
+                        setNewColorOp1(m_Modulate2X);
                         break;
                     case ENVBLEND_ADD:
-                        SetColorOp1(D3DTOP_ADD);
+                        setNewColorOp1(D3DTOP_ADD);
                         break;
                     default:
                         dbgPrintf("renderObject() - Undefined environment blend type: %i !!",
@@ -920,20 +920,20 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                 } else {
                     switch ((mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT) {
                     case ENVBLEND_FACTOR:
-                        SetColorOp(D3DTOP_BLENDFACTORALPHA);
+                        setNewColorOp(D3DTOP_BLENDFACTORALPHA);
                         m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (uchar)(mat->env_alpha * 255.0f) << 24);
                         break;
                     case ENVBLEND_ALPHA:
-                        SetColorOp(D3DTOP_BLENDCURRENTALPHA);
+                        setNewColorOp(D3DTOP_BLENDCURRENTALPHA);
                         break;
                     case ENVBLEND_MODULATE:
-                        SetColorOp(D3DTOP_MODULATE);
+                        setNewColorOp(D3DTOP_MODULATE);
                         break;
                     case ENVBLEND_MODULATE2X:
-                        SetColorOp(m_Modulate2X);
+                        setNewColorOp(m_Modulate2X);
                         break;
                     case ENVBLEND_ADD:
-                        SetColorOp(D3DTOP_ADD);
+                        setNewColorOp(D3DTOP_ADD);
                         break;
                     default:
                         dbgPrintf("renderObject() - Undefined environment blend type: %i !!",
@@ -941,11 +941,11 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                     }
                     m_pD3DDevice8->SetTexture(0, h->env_texture->m_pD3DTexture8);
                     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
-                    SetColorOp1(D3DTOP_DISABLE);
+                    setNewColorOp1(D3DTOP_DISABLE);
                     reset = 1;
                 }
             } else
-                SetColorOp1(D3DTOP_DISABLE);
+                setNewColorOp1(D3DTOP_DISABLE);
             if (mat->flags & MATF_ADDRESS_U_CLAMP) {
                 m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
                 reset |= 2;
@@ -955,43 +955,43 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                 reset |= 4;
             }
             if (mat->flags & MATF_ADD_MODE) {
-                SetAlphaState(ALPHASTATE_BLEND);
-                SetBlendState(BLENDSTATE_ADD_ALPHA);
+                setNewAlphaState(ALPHASTATE_BLEND);
+                setNewBlendState(BLENDSTATE_ADD_ALPHA);
             } else if (mat->flags & MATF_TXT_ALPHA || fade * transparency * mat->alpha < 1.0f) {
-                SetAlphaState(ALPHASTATE_BLEND);
+                setNewAlphaState(ALPHASTATE_BLEND);
                 if (*(int *)&mat->emissive.x || *(int *)&mat->emissive.y || *(int *)&mat->emissive.z)
-                    SetBlendState(BLENDSTATE_ADD_ALPHA);
+                    setNewBlendState(BLENDSTATE_ADD_ALPHA);
                 else
-                    SetBlendState(BLENDSTATE_ALPHA);
+                    setNewBlendState(BLENDSTATE_ALPHA);
             } else if (mat->flags & MATF_CKEY_ALPHA) {
-                SetAlphaState(ALPHASTATE_TEST);
-                SetBlendState(BLENDSTATE_ALPHA);
+                setNewAlphaState(ALPHASTATE_TEST);
+                setNewBlendState(BLENDSTATE_ALPHA);
             } else
-                SetAlphaState(ALPHASTATE_NONE);
-            SetCullState(mat->flags & MATF_TWO_SIDED ? D3DCULL_NONE : D3DCULL_CCW);
+                setNewAlphaState(ALPHASTATE_NONE);
+            setNewCullState(mat->flags & MATF_TWO_SIDED ? D3DCULL_NONE : D3DCULL_CCW);
             if (h->texture) {
-                SetColorOp(m_Modulate2X);
+                setNewColorOp(m_Modulate2X);
                 m_pD3DDevice8->SetTexture(0, h->texture->m_pD3DTexture8);
             } else if (!h->env_texture) {
-                SetColorOp(m_Modulate2X);
+                setNewColorOp(m_Modulate2X);
                 m_pD3DDevice8->SetTexture(0, NULL);
             }
         }
         if (m_HardwareCaps & HWCAPS_HWTL)
-            m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetRenderMatrix());
+            m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetGeoMatrix());
         SetVertexFormat(l->vb.buffer->vertex_format);
         m_pD3DDevice8->SetStreamSource(0, vb, l->vb.buffer->stride);
         m_pD3DDevice8->SetIndices(fg->ib.ib, l->vb.base);
         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->num_faces);
     } else {
-        SetColorOp1(D3DTOP_DISABLE);
+        setNewColorOp1(D3DTOP_DISABLE);
         int base = l->vb.base;
         C_VBuffer *buffer = l->vb.buffer;
         if (m_CurrFogState == TRUE)
             m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, FALSE);
         if (!mat) {
-            SetColorOp(m_Modulate2X);
-            SetAlphaState(ALPHASTATE_NONE);
+            setNewColorOp(m_Modulate2X);
+            setNewAlphaState(ALPHASTATE_NONE);
             m_pD3DDevice8->SetTexture(0, NULL);
         } else {
             if (mat->flags & MATF_ADDRESS_U_CLAMP) {
@@ -1003,22 +1003,22 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                 reset |= 4;
             }
             if (mat->flags & MATF_ADD_MODE) {
-                SetAlphaState(ALPHASTATE_BLEND);
-                SetBlendState(BLENDSTATE_ADD_ALPHA);
+                setNewAlphaState(ALPHASTATE_BLEND);
+                setNewBlendState(BLENDSTATE_ADD_ALPHA);
             } else if (mat->flags & MATF_TXT_ALPHA || fade * transparency * mat->alpha < 1.0f) {
-                SetAlphaState(ALPHASTATE_BLEND);
+                setNewAlphaState(ALPHASTATE_BLEND);
                 if (FloatToInt(mat->emissive.x) || FloatToInt(mat->emissive.y) || FloatToInt(mat->emissive.z))
-                    SetBlendState(BLENDSTATE_ADD_ALPHA);
+                    setNewBlendState(BLENDSTATE_ADD_ALPHA);
                 else
-                    SetBlendState(BLENDSTATE_ALPHA);
+                    setNewBlendState(BLENDSTATE_ALPHA);
             } else if (mat->flags & MATF_CKEY_ALPHA) {
-                SetAlphaState(ALPHASTATE_TEST);
-                SetBlendState(BLENDSTATE_ALPHA);
+                setNewAlphaState(ALPHASTATE_TEST);
+                setNewBlendState(BLENDSTATE_ALPHA);
             } else
-                SetAlphaState(ALPHASTATE_NONE);
-            SetCullState(mat->flags & MATF_TWO_SIDED ? D3DCULL_NONE : D3DCULL_CCW);
+                setNewAlphaState(ALPHASTATE_NONE);
+            setNewCullState(mat->flags & MATF_TWO_SIDED ? D3DCULL_NONE : D3DCULL_CCW);
             if (h->texture) {
-                SetColorOp(m_Modulate2X);
+                setNewColorOp(m_Modulate2X);
                 m_pD3DDevice8->SetTexture(0, h->texture->m_pD3DTexture8);
             } else if (h->env_texture &&
                     (!(m_ProblemFlags & PROBLEM_NO_BLENDFACTORALPHA) ||
@@ -1028,20 +1028,20 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                     (!(m_ProblemFlags & PROBLEM_NO_ADD) || (mat->flags & MATF_ENVMAP_BLEND) != MATF_ENVBLEND_ADD)) {
                 switch ((mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT) {
                 case ENVBLEND_FACTOR:
-                    SetColorOp(D3DTOP_BLENDFACTORALPHA);
+                    setNewColorOp(D3DTOP_BLENDFACTORALPHA);
                     m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, (uchar)(mat->env_alpha * 255.0f) << 24);
                     break;
                 case ENVBLEND_ALPHA:
-                    SetColorOp(D3DTOP_BLENDCURRENTALPHA);
+                    setNewColorOp(D3DTOP_BLENDCURRENTALPHA);
                     break;
                 case ENVBLEND_MODULATE:
-                    SetColorOp(D3DTOP_MODULATE);
+                    setNewColorOp(D3DTOP_MODULATE);
                     break;
                 case ENVBLEND_MODULATE2X:
-                    SetColorOp(m_Modulate2X);
+                    setNewColorOp(m_Modulate2X);
                     break;
                 case ENVBLEND_ADD:
-                    SetColorOp(D3DTOP_ADD);
+                    setNewColorOp(D3DTOP_ADD);
                     break;
                 default:
                     dbgPrintf("renderObject() - Undefined environment blend type: %i !!",
@@ -1065,16 +1065,16 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         if (h->env_texture && !(reset & 1) && (mat->flags & MATF_ENVMAP_BLEND) > MATF_ENVBLEND_ALPHA) {
             // The environment map as a second pass
             m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
-            SetAlphaState(ALPHASTATE_BLEND);
+            setNewAlphaState(ALPHASTATE_BLEND);
             switch ((mat->flags & MATF_ENVMAP_BLEND) >> MATF_ENVMAP_BLEND_SHIFT) {
             case ENVBLEND_MODULATE:
-                SetBlendState(BLENDSTATE_MODULATE);
+                setNewBlendState(BLENDSTATE_MODULATE);
                 break;
             case ENVBLEND_MODULATE2X:
-                SetBlendState(BLENDSTATE_MODULATE2X);
+                setNewBlendState(BLENDSTATE_MODULATE2X);
                 break;
             case ENVBLEND_ADD:
-                SetBlendState(BLENDSTATE_ADD);
+                setNewBlendState(BLENDSTATE_ADD);
                 break;
             default:
                 dbgPrintf("renderObject() - Undefined environment blend type: %i !!",
@@ -1089,29 +1089,29 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         if (m_CurrFogState == TRUE) {
             // The fog pass: the fog color, blended by the fog the vertices' specular alpha holds
             m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
-            SetAlphaOp(D3DTOP_SELECTARG2);
-            SetColorOp(D3DTOP_SELECTARG2);
+            setNewAlphaOp(D3DTOP_SELECTARG2);
+            setNewColorOp(D3DTOP_SELECTARG2);
             m_pD3DDevice8->SetRenderState(D3DRS_TEXTUREFACTOR, m_CurrFogColor);
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-            SetAlphaState(ALPHASTATE_BLEND);
-            SetBlendState(BLENDSTATE_ALPHA);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ALPHA);
             const I3D_triface *faces = fg->GetFaces();
-            uchar *v = buffer->Lock(base, BUFFER_LOCK_FLAGS);
+            uchar *v = buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
             if (buffer->vertex_format == VF_TLVERTEX2)
-                SwapVertexBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX2), faces, fg->num_faces, 0);
+                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX2), faces, fg->num_faces, 0);
             else
-                SwapVertexBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX), faces, fg->num_faces, 0);
+                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX), faces, fg->num_faces, 0);
             fg->UnlockFaces();
-            buffer->Unlock();
+            buffer->m_Unlock();
             m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->num_faces);
             faces = fg->GetFaces();
-            v = buffer->Lock(base, BUFFER_LOCK_FLAGS);
+            v = buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
             if (buffer->vertex_format == VF_TLVERTEX2)
-                SwapVertexBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX2), faces, fg->num_faces, 1);
+                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX2), faces, fg->num_faces, 1);
             else
-                SwapVertexBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX), faces, fg->num_faces, 1);
+                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX), faces, fg->num_faces, 1);
             fg->UnlockFaces();
-            buffer->Unlock();
+            buffer->m_Unlock();
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
             m_pD3DDevice8->SetRenderState(D3DRS_FOGENABLE, TRUE);
             m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);

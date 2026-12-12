@@ -119,7 +119,7 @@ public:
     // The joint that moves the lod's vertex (PS2 name)
     virtual I3D_joint *__stdcall GetVertexJoint(int vertex, int lod_index);
     // Moves the lod's vertices by the joints (PC only, the name is a guess)
-    virtual void UpdateLodVertices(int lod_index);
+    virtual void UpdateLod(int lod_index);
 
     // PS2 names
     LS3D_RESULT DuplicateSinglemeshDef(I3D_singlemesh *sm);
@@ -128,8 +128,8 @@ public:
     bool DBuild();
     // The positions of the lod's vertices into its vertex buffer, stride bytes apart: those no joint moves from the
     // mesh, then the moved ones (PC only, the names are guesses)
-    void CopyRigidPositions(uchar *dst, uint stride, int lod_index);
-    void CopyMovedPositions(uchar *dst, uint stride, int lod_index);
+    void UpdateVBPos0(uchar *dst, uint stride, int lod_index);
+    void UpdateVBPos(uchar *dst, uint stride, int lod_index);
 
 protected:
     int num_joints;                     // 0x21c
@@ -149,7 +149,7 @@ private:
 // destructor and destructor, as in the original, only if the header has it after that class. The local matrix through
 // GetLocalMatrix, one inline level deeper than the loop's UpdateMatrix: the copy then calls S_vector::operator*= out of
 // line for four of the first UpdateMatrix's row scalings and inlines the loop's, as the original.
-// 1.1 has no copy: the single mesh's UpdateLodVertices inlines both its calls, each keeping its first UpdateMatrix out
+// 1.1 has no copy: the single mesh's UpdateLod inlines both its calls, each keeping its first UpdateMatrix out
 // of line and inlining the loop's, with the parents' types read as the member (in 1.2 that inlines the copy away).
 // FUNCTION: LS3DF 0x10056ba0
 inline const S_matrix &I3D_joint::GetJointMatrix()

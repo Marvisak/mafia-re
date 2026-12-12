@@ -96,7 +96,7 @@ bool LoadImage(const char *name, uint sx, uint sy, uint flags, void **bits, void
     bool from_memory, FILETIME *time, int handle);
 bool CompressTexture(const char *name, int type, IDirect3DSurface8 *src, IDirect3DSurface8 *dst);
 bool AddTextureToTextureManager(ITexture *texture, const char *name, uint flags);
-bool RemoveTextureFromTextureManager(ITexture *texture);
+bool DeleteTextureFromTextureManager(ITexture *texture);
 
 // The texture size Create makes of an image: half of it with ITC_HALF, scaled down to fit the card's limits, then
 // rounded up to powers of two, at least 4 where the card needs that for DXT (HWCAPS_DXT). The minimum is tested once
@@ -1125,7 +1125,7 @@ void ITexture::Close()
 {
     Unlock();
     if (m_Flags & ITC_MANAGED) {
-        RemoveTextureFromTextureManager(this);
+        DeleteTextureFromTextureManager(this);
         m_pManaged = NULL;
         m_pD3DTexture8 = NULL;
     }
@@ -1143,8 +1143,8 @@ void ITexture::Close()
     m_pName = NULL;
     m_AlphaFileName = "";
     m_pAlphaName = NULL;
-    m_CachedTextureList.remove(this);
-    m_UncachedTextureList.remove(this);
+    m_CachedTextureList.fast_pop(this);
+    m_UncachedTextureList.fast_pop(this);
     if (m_pD3DTexture8) {
         m_pD3DTexture8->Release();
         m_pD3DTexture8 = NULL;
@@ -1289,7 +1289,7 @@ bool ITexture::Fill(RECT *rect, uint color, ushort level)
 // Draws the texture on the screen at its size
 // FUNCTION: LS3DF 0x10078b70
 // FUNCTION: LS3DF11 0x100759e0
-bool ITexture::Draw(int x, int y)
+bool ITexture::Draw2D(int x, int y)
 {
     RECT rect, screen, visible;
     rect.left = x;
@@ -1323,7 +1323,7 @@ bool ITexture::Draw(int x, int y)
 // Draws the texture stretched over a rectangle, with a color at each corner
 // FUNCTION: LS3DF 0x10078cf0
 // FUNCTION: LS3DF11 0x10075b60
-bool ITexture::Draw(RECT rect, uint color0, uint color1, uint color2, uint color3)
+bool ITexture::Draw2D(RECT rect, uint color0, uint color1, uint color2, uint color3)
 {
     RECT screen, visible;
     screen.left = 0;
@@ -2079,7 +2079,7 @@ void UnloadManagedTextures();
 
 // FUNCTION: LS3DF 0x1007a610
 // FUNCTION: LS3DF11 0x10077480
-void ReleaseManagedTextures()
+void ReleaseAllManagedTextures()
 {
     UnloadManagedTextures();
     for (int i = 0; i < NUM_TEXTURE_POOLS; i++) {
@@ -2119,7 +2119,7 @@ static inline S_texture_slot *AddPoolTexture(int pool, D3DFORMAT format)
 // FUNCTION: LS3DF11 0x10077580
 void RestoreManagedTextures(uint flags)
 {
-    ReleaseManagedTextures();
+    ReleaseAllManagedTextures();
     D3DFORMAT format;
     if (flags & ITC_MANAGED_DXT && m_DXTTexturePixelFormat)
         format = m_DXTTexturePixelFormat;
@@ -2142,7 +2142,7 @@ void RestoreManagedTextures(uint flags)
 // Whether a managed texture is loaded; queues it for the thread if it isn't
 // FUNCTION: LS3DF 0x1007a910
 // FUNCTION: LS3DF11 0x10077780
-bool ITexture::Request()
+bool ITexture::IsAvailable()
 {
     if (!(m_Flags & ITC_MANAGED))
         return true;
@@ -2298,7 +2298,7 @@ bool AddTextureToTextureManager(ITexture *texture, const char *name, uint flags)
 // Deletes the record of a managed texture and takes it out of the queue and the pools
 // FUNCTION: LS3DF 0x1007aee0
 // FUNCTION: LS3DF11 0x10077d50
-bool RemoveTextureFromTextureManager(ITexture *texture)
+bool DeleteTextureFromTextureManager(ITexture *texture)
 {
     EnterCriticalSection(&m_FrameSection);
     for (int i = managed_textures.size(); i--; ) {

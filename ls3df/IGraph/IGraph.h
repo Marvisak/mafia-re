@@ -436,7 +436,7 @@ class IShow {
     friend void CopyFrameToAllTextures(IShow *show);
     friend D3DFORMAT CreateRegions(int width, int height, IShow *show);
     friend DWORD WINAPI OggThreadProc(void *param);
-    friend void __stdcall StreamCallback(int stream, int event);
+    friend void __stdcall AC3CallbackFn(int stream, int event);
 public:
     IShow();
     ~IShow();
@@ -480,24 +480,24 @@ public:
     }
 
     // PC only: music through the sound driver's stream functions (IShowAC3.cpp)
-    virtual LS3D_RESULT __stdcall OpenStream(const char *name, int unused);
-    virtual void __stdcall CloseStream();
-    virtual LS3D_RESULT __stdcall PlayStream(bool loop);
+    virtual LS3D_RESULT __stdcall AC3Open(const char *name, int unused);
+    virtual void __stdcall AC3Close();
+    virtual LS3D_RESULT __stdcall AC3Play(bool loop);
 
     // FUNCTION: LS3DF 0x10075840
     // FUNCTION: LS3DF11 0x100726a0
-    virtual int __stdcall IsStreamPlaying()
+    virtual int __stdcall AC3IsPlaying()
     {
         return !m_StreamDone;
     }
 
-    virtual LS3D_RESULT __stdcall StopStream();
-    virtual LS3D_RESULT __stdcall PauseStream();
+    virtual LS3D_RESULT __stdcall AC3Stop();
+    virtual LS3D_RESULT __stdcall AC3Pause();
     // Two settings of the stream (guessed: the volume and the pan)
     virtual LS3D_RESULT __stdcall SetStreamVolume(int volume);
     virtual LS3D_RESULT __stdcall SetStreamPan(int pan);
 
-    void m_FillBuffer(bool first);
+    void m_FillSoundBuffer(bool first);
     void m_PrepareVerts();
     HRESULT m_CreateCTextureRenderer(const WCHAR *name);
 
@@ -536,7 +536,7 @@ private:
     int m_WritePos;                     // 0x78, how far the buffer is filled (1.1 only clears it)
     int m_BufferSize;                   // 0x7c
 #if ENGINE_VERSION >= 395
-    bool m_Filling;                     // 0x80, m_FillBuffer runs (not in 1.1: the next two 4 lower, 0x88 bytes)
+    bool m_Filling;                     // 0x80, m_FillSoundBuffer runs (not in 1.1: the next two 4 lower, 0x88 bytes)
 #endif
     OggVorbis_File *m_pVorbisFile;      // 0x84
     int m_DtaHandle;                    // 0x88, the Ogg file
@@ -684,10 +684,10 @@ public:
     virtual LS3D_RESULT __stdcall Preload();
     virtual bool __stdcall Fill(RECT *rect, uint color, ushort level);
     // Overloads share the slot of the first one, in reverse order: this one is slot 12
-    virtual bool __stdcall Draw(int x, int y);
-    virtual bool __stdcall Draw(RECT rect, uint color0, uint color1, uint color2, uint color3);
+    virtual bool __stdcall Draw2D(int x, int y);
+    virtual bool __stdcall Draw2D(RECT rect, uint color0, uint color1, uint color2, uint color3);
     virtual bool __stdcall SaveToTGA(const char *name);
-    virtual bool __stdcall Request();
+    virtual bool __stdcall IsAvailable();
 
     D3DFORMAT GetFormat() const
     {
@@ -757,7 +757,7 @@ int GetCPUSpeed();
 
 // ITexture.cpp: the texture manager (PC only, names guessed). Its thread loads the managed textures (ITC_MANAGED)
 // into default pool textures, which a device reset loses: IGraph releases them before and creates them after.
-void ReleaseManagedTextures();
+void ReleaseAllManagedTextures();
 void RestoreManagedTextures(uint flags);
 DWORD WINAPI RenderThreadProc(void *param);
 

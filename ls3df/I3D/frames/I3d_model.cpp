@@ -91,7 +91,7 @@ void I3D_model::AddFrame(I3D_frame *frame)
 // FUNCTION: LS3DF11 0x10032700
 LS3D_RESULT I3D_model::DeleteFrame(I3D_frame *frame)
 {
-    if (frames.remove(frame)) {
+    if (frames.fast_pop(frame)) {
         frame->m_pOwner = NULL;
         if (frame->m_RefCount > 0)
             frame->Release();

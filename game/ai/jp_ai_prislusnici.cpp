@@ -308,7 +308,7 @@ void ai_police_action::Tick(uint time)
                                     delta = phones[j].frame->GetWorldPos() - officer_pos;
                                 else
                                     delta = phones[j].cache_model->pos - officer_pos;
-                                if (delta.Square() < 40.0f * 40.0f) {
+                                if (delta.Magnitude2() < 40.0f * 40.0f) {
                                     next_call_time += 10000;
                                     officer->Event(NULL, ENTITY_EVENT_POLICE_CALL, &j);
                                     break;
@@ -323,7 +323,7 @@ void ai_police_action::Tick(uint time)
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
                     S_vector officer_pos = officer->GetFrame()->GetWorldPos();
-                    float dist2 = (officer_pos - human_pos).Square();
+                    float dist2 = (officer_pos - human_pos).Magnitude2();
                     if (dist2 > 20.0f * 20.0f || must_enter)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
                 }
@@ -333,7 +333,7 @@ void ai_police_action::Tick(uint time)
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
                     S_vector officer_pos = officer->GetFrame()->GetWorldPos();
-                    float dist2 = (officer_pos - human_pos).Square();
+                    float dist2 = (officer_pos - human_pos).Magnitude2();
                     if (dist2 > 200.0f * 200.0f)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
                 }
@@ -360,7 +360,7 @@ void ai_police_action::Tick(uint time)
             if (game_time - last_seen > 30000) {
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 S_vector car_pos = car->GetFrame()->GetWorldPos();
-                float dist2 = (car_pos - human_pos).Square();
+                float dist2 = (car_pos - human_pos).Magnitude2();
                 if (dist2 > 150.0f * 150.0f) {
                     HosiKoncime(NULL, false);
                     return;
@@ -373,7 +373,7 @@ void ai_police_action::Tick(uint time)
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
                     S_vector officer_pos = officer->GetFrame()->GetWorldPos();
-                    float dist2 = (officer_pos - human_pos).Square();
+                    float dist2 = (officer_pos - human_pos).Magnitude2();
                     if (dist2 > 20.0f * 20.0f || must_enter)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
                 }
@@ -383,7 +383,7 @@ void ai_police_action::Tick(uint time)
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
                     S_vector officer_pos = officer->GetFrame()->GetWorldPos();
-                    float dist2 = (officer_pos - human_pos).Square();
+                    float dist2 = (officer_pos - human_pos).Magnitude2();
                     if (dist2 > 200.0f * 200.0f)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
                 }
@@ -508,7 +508,7 @@ void ai_police_action::Tick(uint time)
                                 diff = phones[phone].frame->GetWorldPos() - member_pos;
                             else
                                 diff = phones[phone].cache_model->pos - member_pos;
-                            if (diff.Square() < 40.0f * 40.0f) {
+                            if (diff.Magnitude2() < 40.0f * 40.0f) {
                                 next_call_time += 10000;
                                 ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_CALL, &phone);
                                 break;
@@ -565,7 +565,7 @@ void ai_police_action::Tick(uint time)
                                     diff = phones[phone].frame->GetWorldPos() - member_pos;
                                 else
                                     diff = phones[phone].cache_model->pos - member_pos;
-                                if (diff.Square() < 40.0f * 40.0f) {
+                                if (diff.Magnitude2() < 40.0f * 40.0f) {
                                     next_call_time += 10000;
                                     ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_CALL, &phone);
                                     break;
@@ -622,7 +622,7 @@ void ai_police_action::Tick(uint time)
             S_vector car_pos = car->GetFrame()->GetWorldPos();
             S_vector human_pos = human->GetFrame()->GetWorldPos();
             S_vector car_d = human_pos - car_pos;
-            float dist = car_d.Square();
+            float dist = car_d.Magnitude2();
             float speed;
             if (human->GetCar()) {
                 switch (human->GetCar()->GetType()) {
@@ -652,9 +652,9 @@ void ai_police_action::Tick(uint time)
                         S_vector member_pos = member->GetFrame()->GetWorldPos();
                         S_vector human_pos = human->GetFrame()->GetWorldPos();
                         S_vector human_d = human_pos - member_pos;
-                        float human_dist = human_d.Square();
+                        float human_dist = human_d.Magnitude2();
                         S_vector member_d = car_pos - member_pos;
-                        float car_dist = member_d.Square();
+                        float car_dist = member_d.Magnitude2();
                         if (human_dist > car_dist || human_dist > 50.0f * 50.0f)
                             member->Event(NULL, ENTITY_EVENT_POLICE_TO_CAR, NULL);
                     }

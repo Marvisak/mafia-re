@@ -28,7 +28,7 @@ I3D_target::~I3D_target()
     I3D_frame **p = &frames[0];
     for (int i = frames.size(); i--; p++)
         (*p)->m_FrmFlags &= ~FRMFLAGS_TARGET;
-    globalTargetList.remove(this);
+    globalTargetList.fast_pop(this);
 }
 
 // FUNCTION: LS3DF 0x10059680
@@ -69,7 +69,7 @@ void I3D_target::AddToTarget(I3D_frame *frame)
 // FUNCTION: LS3DF11 0x10056eb0
 LS3D_RESULT I3D_target::DeleteFromTarget(I3D_frame *frame)
 {
-    if (frames.remove(frame)) {
+    if (frames.fast_pop(frame)) {
         if (frame)
             frame->m_FrmFlags &= ~FRMFLAGS_TARGET;
         return I3D_OK;

@@ -168,7 +168,7 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2)
             if (renderState[RS_TEXTURELOWDETAIL] && lod < last)
                 lod++;
             ITexture *tex = mesh->levels[lod]->fgroups->GetMaterial()->GetTexture();
-            if (tex && !tex->Request()) {
+            if (tex && !tex->IsAvailable()) {
                 int i;
                 for (i = 0; i < last; i++) {
                     if (i == lod)
@@ -225,8 +225,8 @@ inline void AddSectorFGroups(I3D_sector *sct)
 // the mirrors' reflections, the sectors, the landscapes, the particles, the near sector and the lens flares, each
 // pass sorting the face groups queued by the visuals (AddFGHlpStruct) and drawing them (m_DrawAllSortedFG). The
 // scene's callback is told of the stages in its cb_flags.
-// The lens flares' setup calls SetBlendState(BLENDSTATE_ADD_ALPHA) out of line and inlines SetClipping(TRUE) and the
-// erase after it, and the post-render callback calls SetAlphaOp out of line, as the original does, only with the
+// The lens flares' setup calls setNewBlendState(BLENDSTATE_ADD_ALPHA) out of line and inlines setNewClipState(TRUE) and the
+// erase after it, and the post-render callback calls setNewAlphaOp out of line, as the original does, only with the
 // render-state helpers' asserts (render_state.h) and the fog colors packed flat in m_DrawAllSortedFG.
 // As in the original, the sounds leaving the areas fade over the switch time of area as the walk leaves it (back at
 // the ring's first area); a sound's update tests snd_flags > 0 (the original's jbe, where a plain test gives je).
@@ -344,7 +344,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
                     if (area->CheckPoint(cam_pos))
                         CurrentActiveAreaList.push_back_unique(area);
                     else {
-                        CurrentActiveAreaList.remove(area);
+                        CurrentActiveAreaList.fast_pop(area);
                         for (int j = area->sounds.size(); j--; ) {
                             I3D_sound *snd = area->sounds[j];
                             if (snd->state != SOUNDSTATE_PAUSE && !(snd->snd_flags & SOUNDF_FADE_OUT))
@@ -358,7 +358,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
             for (int k = CurrentActiveAreaList.size(); k--; pa++) {
                 for (int j = (*pa)->sounds.size(); j--; ) {
                     I3D_sound *snd = (*pa)->sounds[j];
-                    SoundsForDeactivation.remove(snd);
+                    SoundsForDeactivation.fast_pop(snd);
                     if (!(snd->snd_flags & SOUNDF_FADE_IN)) {
                         if (snd->state == SOUNDSTATE_PAUSE)
                             snd->m_SetState(SOUNDSTATE_RESUME);
@@ -395,7 +395,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
             pLastCameraSector = pCurrentCamera->sector;
             pLastCameraSector->sct_flags &= ~SCTF_SOUND_FADE_IN;
             pLastCameraSector->sound_blend_time = time;
-            if (!sectors.find(pLastCameraSector))
+            if (!sectors.exist(pLastCameraSector))
                 sectors.push_back(pLastCameraSector);
             for (int i = pLastCameraSector->sounds.size(); i--; ) {
                 I3D_sound *snd = pLastCameraSector->sounds[i];
@@ -411,19 +411,19 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
             int i;
             for (i = pLastCameraSector->sounds.size(); i--; ) {
                 I3D_sound *snd = pLastCameraSector->sounds[i];
-                if (snd->snd_flags & SOUNDF_CAMERA_SECTOR && !pCurrentCamera->sector->sounds.find(snd)) {
+                if (snd->snd_flags & SOUNDF_CAMERA_SECTOR && !pCurrentCamera->sector->sounds.exist(snd)) {
                     snd->fade_sector = pLastCameraSector;
                     snd->snd_flags &= ~SOUNDF_CAMERA_SECTOR;
                 }
             }
             pLastCameraSector->sct_flags |= SCTF_SOUND_FADE_IN;
             pLastCameraSector->sound_blend_time = time;
-            if (!sectors.find(pLastCameraSector))
+            if (!sectors.exist(pLastCameraSector))
                 sectors.push_back(pLastCameraSector);
             pLastCameraSector = pCurrentCamera->sector;
             pLastCameraSector->sct_flags &= ~SCTF_SOUND_FADE_IN;
             pLastCameraSector->sound_blend_time = time;
-            if (!sectors.find(pLastCameraSector))
+            if (!sectors.exist(pLastCameraSector))
                 sectors.push_back(pLastCameraSector);
             // The first loop's counter again, as below for the sectors' blends: the original's frame has one slot for
             // the two loops' counters, area's
@@ -545,12 +545,12 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
             m_pD3DDevice8->SetTransform(D3DTS_PROJECTION, &pCurrentCamera->m_proj);
             I3D_mirror **pm = &scene->mirrors[0];
             for (int i = n; i--; pm++) {
-                (*pm)->UpdateVisibility();
+                (*pm)->TestVisibility();
                 if ((*pm)->mirror_flags & MIRF_VISIBLE) {
                     visible = true;
-                    if ((*pm)->mirror_flags & MIRF_REFLECT && (*pm)->PrepareReflection()) {
+                    if ((*pm)->mirror_flags & MIRF_REFLECT && (*pm)->ProcessMirror()) {
                         m_CullMode = D3DCULL_CW;
-                        SetCullState(D3DCULL_NONE);
+                        setNewCullState(D3DCULL_NONE);
                         cVBMan.m_UnlockAllVBuffers();
                         cIBMan.m_UnlockAllIBuffers();
                         int j = AddFGHlpStruct.fgroups.size();
@@ -565,7 +565,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
                 }
             }
             m_CullMode = D3DCULL_CCW;
-            SetCullState(D3DCULL_NONE);
+            setNewCullState(D3DCULL_NONE);
             if (visible) {
                 m_pD3DDevice8->Clear(0, NULL, m_HardwareCaps & HWCAPS_STENCIL ? D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL :
                     D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
@@ -576,13 +576,13 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
                         // A reflecting mirror's faces almost transparent (alpha 1, with the alpha reference 0): the
                         // reflection stays, the depth is the mirror's
                         if ((*pm2)->mirror_flags & MIRF_REFLECT)
-                            (*pm2)->Draw(ZeroSVector, 0xfe);
+                            (*pm2)->DrawFaces(ZeroSVector, 0xfe);
                         else
-                            (*pm2)->Draw((*pm2)->color, 0);
+                            (*pm2)->DrawFaces((*pm2)->color, 0);
                     }
                 }
                 m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, 1);
-                SetAlphaState(ALPHASTATE_BLEND);
+                setNewAlphaState(ALPHASTATE_BLEND);
             }
         }
     }
@@ -622,25 +622,25 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
             case I3DLIGHT_FOG: {
                 float end = pCurrentCamera->fcp * fog->range_f;
                 float start = end * fog->range_n;
-                SetFog(TRUE, FOGTYPE_LINEAR, start, end, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
+                setNewFogState(TRUE, FOGTYPE_LINEAR, start, end, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
                     FloatToInt(fog->diffuse.y * 255.0f) << 8 | FloatToInt(fog->diffuse.z * 255.0f));
             } break;
             case I3DLIGHT_POINTAMBIENT:
-                SetFog(TRUE, FOGTYPE_EXP, fog->near_range, 0.0f,
+                setNewFogState(TRUE, FOGTYPE_EXP, fog->near_range, 0.0f,
                     0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 | FloatToInt(fog->diffuse.y * 255.0f) << 8 |
                     FloatToInt(fog->diffuse.z * 255.0f));
                 break;
             case I3DLIGHT_POINTFOG:
-                SetFog(TRUE, FOGTYPE_EXP2, fog->near_range, 0.0f,
+                setNewFogState(TRUE, FOGTYPE_EXP2, fog->near_range, 0.0f,
                     0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 | FloatToInt(fog->diffuse.y * 255.0f) << 8 |
                     FloatToInt(fog->diffuse.z * 255.0f));
                 break;
             }
         }
         for (int j = landscapes.size(); j--; ) {
-            landscapes[j]->Reset();
-            landscapes[j]->Tessellate();
-            landscapes[j]->Render();
+            landscapes[j]->m_Reset();
+            landscapes[j]->m_Tessellate();
+            landscapes[j]->m_Render();
         }
     }
     scene->m_UpdateWeatherSystem();
@@ -657,16 +657,16 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
     GlobalDrawWeather = false;
 
     if (!renderCB) {
-        SetAlphaOp(D3DTOP_MODULATE);
-        SetColorOp(D3DTOP_MODULATE);
-        SetColorOp1(D3DTOP_DISABLE);
-        SetAlphaState(ALPHASTATE_BLEND);
-        SetBlendState(BLENDSTATE_ALPHA);
-        SetClipping(TRUE);
+        setNewAlphaOp(D3DTOP_MODULATE);
+        setNewColorOp(D3DTOP_MODULATE);
+        setNewColorOp1(D3DTOP_DISABLE);
+        setNewAlphaState(ALPHASTATE_BLEND);
+        setNewBlendState(BLENDSTATE_ALPHA);
+        setNewClipState(TRUE);
         if (scene->cb_flags & 1 << SCN_CALLBACK_POST_SCENE) {
             I3D_camera *cam = pCurrentCamera;
             renderCB = true;
-            SetZBias(0);
+            setNewZBias(0);
             scene->callback(SCN_CALLBACK_POST_SCENE, 0, 0);
             pCurrentCamera = cam;
             pCurrentScene = scene;
@@ -700,13 +700,13 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
         // The lens flares the visuals met, which fade out once they aren't met again
         if (scene->lensflares.size()) {
             m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
-            SetColorOp(D3DTOP_MODULATE);
-            SetAlphaOp(D3DTOP_MODULATE);
-            SetColorOp1(D3DTOP_DISABLE);
-            SetAlphaState(ALPHASTATE_BLEND);
-            SetBlendState(BLENDSTATE_ADD_ALPHA);
-            SetFog(FALSE, 0, 0.0f, 0.0f, 0);
-            SetClipping(TRUE);
+            setNewColorOp(D3DTOP_MODULATE);
+            setNewAlphaOp(D3DTOP_MODULATE);
+            setNewColorOp1(D3DTOP_DISABLE);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ADD_ALPHA);
+            setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
+            setNewClipState(TRUE);
             for (int i = 0; i < scene->lensflares.size(); i++) {
                 I3D_lensflare *lf = scene->lensflares[i];
                 if (lf->lf_flags & LFF_MET) {
@@ -725,15 +725,15 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
     }
     if (!renderCB) {
         if (scene->cb_flags & 1 << SCN_CALLBACK_POST_RENDER) {
-            SetAlphaOp(D3DTOP_MODULATE);
-            SetColorOp(D3DTOP_MODULATE);
-            SetColorOp1(D3DTOP_DISABLE);
-            SetAlphaState(ALPHASTATE_BLEND);
-            SetBlendState(BLENDSTATE_ALPHA);
-            SetClipping(TRUE);
-            SetFog(FALSE, 0, 0.0f, 0.0f, 0);
+            setNewAlphaOp(D3DTOP_MODULATE);
+            setNewColorOp(D3DTOP_MODULATE);
+            setNewColorOp1(D3DTOP_DISABLE);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ALPHA);
+            setNewClipState(TRUE);
+            setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
             renderCB = true;
-            SetZBias(0);
+            setNewZBias(0);
             scene->callback(SCN_CALLBACK_POST_RENDER, 0, 0);
             renderCB = false;
         }
@@ -776,7 +776,7 @@ static void VisualProc(I3D_visual *vis)
         break;
     case I3D_VISUAL_LENSF: {
         I3D_lensflare *lf = (I3D_lensflare *)vis;
-        if (!AddFGHlpStruct.scene->lensflares.find(lf)) {
+        if (!AddFGHlpStruct.scene->lensflares.exist(lf)) {
             lf->m_RefCount++;
             AddFGHlpStruct.scene->lensflares.push_back(lf);
             lf->last_check_col_time = 0;
@@ -857,29 +857,29 @@ inline void I3D_driver::m_DrawAllSortedFG()
                 case I3DLIGHT_FOG: {
                     float end = pCurrentCamera->fcp * fog->range_f;
                     float start = end * fog->range_n;
-                    SetFog(TRUE, FOGTYPE_LINEAR, start, end, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
+                    setNewFogState(TRUE, FOGTYPE_LINEAR, start, end, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
                         FloatToInt(fog->diffuse.y * 255.0f) << 8 | FloatToInt(fog->diffuse.z * 255.0f));
                 } break;
                 case I3DLIGHT_POINTAMBIENT:
-                    SetFog(TRUE, FOGTYPE_EXP, fog->near_range, 0.0f,
+                    setNewFogState(TRUE, FOGTYPE_EXP, fog->near_range, 0.0f,
                         0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
                         FloatToInt(fog->diffuse.y * 255.0f) << 8 | FloatToInt(fog->diffuse.z * 255.0f));
                     break;
                 case I3DLIGHT_POINTFOG:
-                    SetFog(TRUE, FOGTYPE_EXP2, fog->near_range, 0.0f,
+                    setNewFogState(TRUE, FOGTYPE_EXP2, fog->near_range, 0.0f,
                         0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
                         FloatToInt(fog->diffuse.y * 255.0f) << 8 | FloatToInt(fog->diffuse.z * 255.0f));
                     break;
                 }
             } else
-                SetFog(FALSE, 0, 0.0f, 0.0f, 0);
+                setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
         } else
-            SetFog(FALSE, 0, 0.0f, 0.0f, 0);
+            setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
         if (rfg->clip)
-            SetClipping(TRUE);
+            setNewClipState(TRUE);
         else
-            SetClipping(FALSE);
-        SetZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
+            setNewClipState(FALSE);
+        setNewZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
         rfg->vis->m_RenderFGroup(rfg);
     }
     if (GlobalDrawWeather && !renderCB)
@@ -893,27 +893,27 @@ inline void I3D_driver::m_DrawAllSortedFG()
                 case I3DLIGHT_FOG: {
                     float end = pCurrentCamera->fcp * fog->range_f;
                     float start = end * fog->range_n;
-                    SetFog(TRUE, FOGTYPE_LINEAR, start, end, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
+                    setNewFogState(TRUE, FOGTYPE_LINEAR, start, end, 0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
                         FloatToInt(fog->diffuse.y * 255.0f) << 8 | FloatToInt(fog->diffuse.z * 255.0f));
                 } break;
                 case I3DLIGHT_POINTAMBIENT:
-                    SetFog(TRUE, FOGTYPE_EXP, fog->near_range, 0.0f,
+                    setNewFogState(TRUE, FOGTYPE_EXP, fog->near_range, 0.0f,
                         0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
                         FloatToInt(fog->diffuse.y * 255.0f) << 8 | FloatToInt(fog->diffuse.z * 255.0f));
                     break;
                 case I3DLIGHT_POINTFOG:
-                    SetFog(TRUE, FOGTYPE_EXP2, fog->near_range, 0.0f,
+                    setNewFogState(TRUE, FOGTYPE_EXP2, fog->near_range, 0.0f,
                         0xff000000 | FloatToInt(fog->diffuse.x * 255.0f) << 16 |
                         FloatToInt(fog->diffuse.y * 255.0f) << 8 | FloatToInt(fog->diffuse.z * 255.0f));
                     break;
                 }
             } else
-                SetFog(FALSE, 0, 0.0f, 0.0f, 0);
+                setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
             if (rfg->clip)
-                SetClipping(TRUE);
+                setNewClipState(TRUE);
             else
-                SetClipping(FALSE);
-            SetZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
+                setNewClipState(FALSE);
+            setNewZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
             rfg->vis->m_RenderFGroup(rfg);
         }
     }

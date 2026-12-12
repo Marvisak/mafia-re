@@ -1,7 +1,7 @@
 // The shadows (PS2 I3d_shadow.cpp, whose functions are stubs), at 0x10050900-0x10054240 in the original:
 // globalShadowList's $E, I3D_shadow in PS2's order (SetTo's statics' $E before SetTo, its search right after it) with
-// the PC's UpdateVertices and UpdateLight after SetTextureSize, the header's zero vector's $E (0x100529a0), then
-// RenderTexture, Prepare, ShadowDef's destructor, the shadows' visual, its queue's $E, its m_AddFGroups, ProcessShadows
+// the PC's UpdateShadowMesh and UpdateShadowBox after SetTextureSize, the header's zero vector's $E (0x100529a0), then
+// UpdateShadowTexture, Prepare, ShadowDef's destructor, the shadows' visual, its queue's $E, its m_AddFGroups, ProcessShadows
 // with the visual's ProcessShadow and m_RenderFGroup. One object, though the visual's code has no zero vector or
 // identity matrix of its own: the visuals' queue sits among the shadow's globals in .bss (0x101b4f3c, between the zero
 // vector and globalShadowList, as VC6's hash orders them), where a second object's globals couldn't be, and the
@@ -12,7 +12,7 @@
 // Not matching yet:
 // - SetTo keeps the vertex base in memory (add [esp + 0x10], eax), where the original loads it into edi after the
 //   vertex copy and stores it with the loop's counters.
-// - UpdateLight: the spot light's squares and its dot product are scheduled differently on the FPU (the original
+// - UpdateShadowBox: the spot light's squares and its dot product are scheduled differently on the FPU (the original
 //   stores d.z and sums y, z, x), and the box's center adds its x and y in the original's other order. Its frame
 //   (0xd0 bytes, so sorted) is the original's since SetNormalized's reciprocal is one variable with the squares' sum
 //   (I3d_math.h).
@@ -84,7 +84,7 @@ I3D_shadow::~I3D_shadow()
         scene->DeleteShadow(this);
     if (visual)
         visual->Release();
-    globalShadowList.remove(this);
+    globalShadowList.fast_pop(this);
 }
 
 // A copy shares the original's geometry; SetTo gives it its frames
@@ -461,7 +461,7 @@ LS3D_RESULT I3D_shadow::SetTextureSize(int x, int y)
 // after the copy.
 // FUNCTION: LS3DF 0x10051ab0
 // FUNCTION: LS3DF11 0x1004f930
-bool I3D_shadow::UpdateVertices()
+bool I3D_shadow::UpdateShadowMesh()
 {
     // Four tests: one || of them compiles to other code
     if (!def)
@@ -508,7 +508,7 @@ bool I3D_shadow::UpdateVertices()
 // are set.
 // FUNCTION: LS3DF 0x10051c00
 // FUNCTION: LS3DF11 0x1004fa80
-bool I3D_shadow::UpdateLight()
+bool I3D_shadow::UpdateShadowBox()
 {
     if (shadow_lock >= I3DLOCK_LIGHT && shd_flags & SHDF_LIGHT_VALID)
         return true;
@@ -541,7 +541,7 @@ bool I3D_shadow::UpdateLight()
                         continue;
                     case I3DLIGHT_SPOT: {
                         S_vector d = m_Matrix(3) - (*lp)->GetWorldPos();
-                        float dist_2 = d.Square();
+                        float dist_2 = d.Magnitude2();
                         if ((*lp)->range_f_2 <= dist_2)
                             continue;
                         f = (*lp)->color.x + (*lp)->color.y + (*lp)->color.z;
@@ -693,7 +693,7 @@ bool I3D_shadow::UpdateLight()
 // Renders the points into the texture, created first, unless it is up to date or locked
 // FUNCTION: LS3DF 0x100529c0
 // FUNCTION: LS3DF11 0x10050840
-bool I3D_shadow::RenderTexture()
+bool I3D_shadow::UpdateShadowTexture()
 {
     if (shd_flags & SHDF_TEXTURE_VALID) {
         if (!(shd_flags & (SHDF_DIR_CHANGED | SHDF_VERTS_CHANGED)))
@@ -711,7 +711,7 @@ bool I3D_shadow::RenderTexture()
         }
         pI3DDriver->m_RecomputeUsedVRAM();
     }
-    pI3DDriver->RenderShadowTexture(points, num_verts, faces, num_faces, texture, &bbox.min.x);
+    pI3DDriver->m_CreateShadowTexture(points, num_verts, faces, num_faces, texture, &bbox.min.x);
     shd_flags |= SHDF_TEXTURE_VALID | SHDF_TEXTURE_CHANGED;
     return true;
 }
@@ -742,7 +742,7 @@ void I3D_shadow::Prepare()
         return;
     float r = FOVDistCorrection * visible_range;
     S_vector d = GetWorldPos() - pCurrentCamera->GetWorldPos();
-    if (d.Square() > r * r)
+    if (d.Magnitude2() > r * r)
         goto hide;
     if (shadow_lock == I3DLOCK_RECEIVERS && shd_flags & SHDF_RECEIVERS_VALID)
         return;
@@ -753,11 +753,11 @@ void I3D_shadow::Prepare()
     }
     shd_flags &= ~(SHDF_TEXTURE_CHANGED | SHDF_DIR_CHANGED | SHDF_VERTS_CHANGED | SHDF_OPACITY_CHANGED |
         SHDF_RECEIVERS_CHANGED);
-    if (!UpdateVertices())
+    if (!UpdateShadowMesh())
         goto hide;
-    if (!UpdateLight())
+    if (!UpdateShadowBox())
         goto hide;
-    if (!RenderTexture()) {
+    if (!UpdateShadowTexture()) {
 hide:
         if (visual && visual->GetParent())
             visual->LinkTo(NULL, 0);
@@ -834,7 +834,7 @@ void I3D_shadow_visual::m_AddFGroups()
         if (!num_verts)
             return;
         if (vb.vb) {
-            AddFGroups();
+            AddToRenderList();
             return;
         }
         shadow->shd_flags &= ~SHDF_RECEIVERS_VALID;
@@ -847,7 +847,7 @@ void I3D_shadow_visual::m_AddFGroups()
 // transparent ones' has none, which tells m_RenderFGroup which faces it renders.
 // FUNCTION: LS3DF 0x10053060
 // FUNCTION: LS3DF11 0x10050ee0
-void I3D_shadow_visual::AddFGroups()
+void I3D_shadow_visual::AddToRenderList()
 {
     if (!num_verts)
         return;
@@ -889,7 +889,7 @@ void ProcessShadows()
 // meshes' faces are clipped to the visual's volume (clipper.h), and the result becomes the vertices, colored by the
 // shadow and its opacity, and the faces m_RenderFGroup renders: in system memory, or with I3DLOCK_RECEIVERS in the
 // buffer managers' buffers, which keep them from frame to frame.
-// Shapes the original needs: the receivers read through (*rp) at each use, so GetRenderMatrix tests the flag again
+// Shapes the original needs: the receivers read through (*rp) at each use, so GetGeoMatrix tests the flag again
 // after the branch on it, with the single meshes' matrix a local before the call; their lod index through
 // I3D_object::GetMeshLOD; the lift through I3DIntAsFloat; the buffer's failure jumping into the system memory one (a
 // copy of it compiles to other code); the two empty results as copies, joined for the flags.
@@ -963,13 +963,13 @@ void I3D_shadow_visual::ProcessShadow()
         if (shadow->shd_flags & SHDF_RECEIVERS_VALID && !(shadow->shd_flags & (SHDF_DIR_CHANGED | SHDF_VERTS_CHANGED |
             SHDF_OPACITY_CHANGED | SHDF_RECEIVERS_CHANGED))) {
             if (num_verts)
-                AddFGroups();
+                AddToRenderList();
             return;
         }
         const S_matrix &inv = GetInvMatrix();
-        ResetClipArrays();
+        BeginClipping();
         float lift = I3DIntAsFloat(renderState[RS_LIFT_SHADOW]);
-        SetClipParams(inv, GetRenderMatrix(), shadow->orthogonal, lift, lift, shadow->reverse_factor);
+        SetClipParams(inv, GetGeoMatrix(), shadow->orthogonal, lift, lift, shadow->reverse_factor);
         rp = ShadowReceivers;
         for (i = num; i--; rp++) {
             const S_vector *corners = BBoxVertices((*rp)->GetBoundVolume().bbox);
@@ -1001,19 +1001,19 @@ void I3D_shadow_visual::ProcessShadow()
             I3D_visual *vis = *rp;
             if (vis->visual_type == I3D_VISUAL_SINGLEMESH || vis->visual_type == I3D_VISUAL_SINGLEMORPH) {
                 if ((*rp)->vis_flags & VISF_WORLD_SPACE)
-                    ClipSingleMeshW(((I3D_singlemesh *)*rp)->GetVertexPos(((I3D_object *)*rp)->GetMeshLOD()),
+                    ClipMesh(((I3D_singlemesh *)*rp)->GetVertexPos(((I3D_object *)*rp)->GetMeshLOD()),
                         level->num_vertices, level->fgroups, level->NumFaces(), (*rp)->vis_flags & VISF_SHADOW_2);
                 else {
-                    const S_matrix &m = (*rp)->GetRenderMatrix();
-                    ClipSingleMesh(((I3D_singlemesh *)*rp)->GetVertexPos(((I3D_object *)*rp)->GetMeshLOD()),
+                    const S_matrix &m = (*rp)->GetGeoMatrix();
+                    ClipMesh(((I3D_singlemesh *)*rp)->GetVertexPos(((I3D_object *)*rp)->GetMeshLOD()),
                         level->num_vertices, level->fgroups, level->NumFaces(), (*rp)->vis_flags & VISF_SHADOW_2, m);
                 }
             } else {
                 if ((*rp)->vis_flags & VISF_WORLD_SPACE)
-                    ClipMeshW(level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
+                    ClipMesh(level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
                         (*rp)->vis_flags & VISF_SHADOW_2);
                 else {
-                    const S_matrix &m = (*rp)->GetRenderMatrix();
+                    const S_matrix &m = (*rp)->GetGeoMatrix();
                     ClipMesh(level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
                         (*rp)->vis_flags & VISF_SHADOW_2, m);
                 }
@@ -1043,7 +1043,7 @@ void I3D_shadow_visual::ProcessShadow()
                         goto oom;
                     }
                 }
-                v = (S_shadow_vertex *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+                v = (S_shadow_vertex *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
             } else {
                 if (vb.buffer) {
                     cVBMan.m_Free(vb);
@@ -1113,8 +1113,8 @@ oom:
             memcpy(f + num_clip_faces * 3, clip_faces_t, num_clip_faces_t * 3 * sizeof(ushort));
             num_faces_t = num_clip_faces_t;
             if (num_clip_results_t > 0)
-                center_t = clip_center_t / (float)num_clip_results_t * GetRenderMatrix();
-            AddFGroups();
+                center_t = clip_center_t / (float)num_clip_results_t * GetGeoMatrix();
+            AddToRenderList();
             shadow->shd_flags = (shadow->shd_flags & ~(SHDF_TEXTURE_CHANGED | SHDF_DIR_CHANGED | SHDF_VERTS_CHANGED |
                 SHDF_OPACITY_CHANGED | SHDF_RECEIVERS_CHANGED)) | SHDF_RECEIVERS_VALID;
             return;
@@ -1125,25 +1125,25 @@ oom:
 }
 
 // The receivers' faces with the shadow's texture, alpha blended, clamped, biased towards the camera and without z
-// writes: the opaque ones (help's texture set, see AddFGroups) or the transparent ones after them. From the buffers the
+// writes: the opaque ones (help's texture set, see AddToRenderList) or the transparent ones after them. From the buffers the
 // transparent faces' base vertex is moved by the opaque faces' indices (the original's too). SetStreamSource is in
 // both branches: VC6 pushes its arguments before the test.
 // FUNCTION: LS3DF 0x10053ee0
 // FUNCTION: LS3DF11 0x10051c30
 void I3D_shadow_visual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
 {
-    SetColorOp(D3DTOP_MODULATE);
-    SetColorOp1(D3DTOP_DISABLE);
-    SetAlphaOp(D3DTOP_MODULATE);
-    SetAlphaState(ALPHASTATE_BLEND);
-    SetBlendState(BLENDSTATE_ALPHA);
-    SetCullState(D3DCULL_CCW);
-    SetClipping(TRUE);
+    setNewColorOp(D3DTOP_MODULATE);
+    setNewColorOp1(D3DTOP_DISABLE);
+    setNewAlphaOp(D3DTOP_MODULATE);
+    setNewAlphaState(ALPHASTATE_BLEND);
+    setNewBlendState(BLENDSTATE_ALPHA);
+    setNewCullState(D3DCULL_CCW);
+    setNewClipState(TRUE);
     m_pD3DDevice8->SetTexture(0, shadow->texture->m_pD3DTexture8);
     pGlobalIGraph->SetWorldMatrix(GetMatrix());
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-    SetZBias(RsZBiasShadow);
+    setNewZBias(RsZBiasShadow);
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
     if (shadow->shadow_lock == I3DLOCK_RECEIVERS) {
         SetVertexFormat(VF_LVERTEX);

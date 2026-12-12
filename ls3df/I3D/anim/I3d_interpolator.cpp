@@ -36,7 +36,7 @@ void I3D_interpolator::SetPoseBlend(float blend)
 
 // FUNCTION: LS3DF 0x1001d300
 // FUNCTION: LS3DF11 0x1001ce20
-LS3D_RESULT I3D_interpolator::ClearAnimation(uint index)
+LS3D_RESULT I3D_interpolator::Disable(uint index)
 {
     keys[index].flags = 0;
     return I3D_OK;

@@ -236,9 +236,9 @@ void C_human::PlayRecord(int time)
             if (ip->frame && !strcmp(ip->frame->GetOrigName(), "base"))
             {
                 if (cutscene_channel_0)
-                    model->GetInterpolators()[i]->ClearAnimation(1);
+                    model->GetInterpolators()[i]->Disable(1);
                 else
-                    model->GetInterpolators()[i]->ClearAnimation(0);
+                    model->GetInterpolators()[i]->Disable(0);
             }
         }
     }
@@ -825,7 +825,7 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
                     (human->GetType() == ACTOR_PLAYER ? OPTION_MEDIUM : OPTION_HIGH) &&
                     human->GetStepSound() && materialList[human->GetGroundMaterial()].step_sound &&
                     (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() -
-                    human->GetFrame()->GetWorldPos()).Square() < 625.0f) {
+                    human->GetFrame()->GetWorldPos()).Magnitude2() < 625.0f) {
                     if (!human->GetStepSound()->IsPlaying(false))
                         human->GetStepSound()->SetOn(false);
                     if (sound_table.ConstructSound(human->step_sound,
@@ -2390,7 +2390,7 @@ void C_human::Update(uint time)
     // The walk speeds up and slows down
     if (action_state != HUMAN_ACTION_JUMP) {
         if (!car && !using_car) {
-            if (velocity.Square() < 1e-16f) {
+            if (velocity.Magnitude2() < 1e-16f) {
                 if (velocity_ramp > 0.0f) {
                     velocity_ramp -= time * .004f;
                     if (velocity_ramp < 0.0f)
@@ -3939,7 +3939,7 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
             part = HIT_PART_BODY;
         break;
     case HIT_CAR: {
-        float len2 = dir.Square();
+        float len2 = dir.Magnitude2();
         properties[HUMAN_PROPERTY_ENERGY] -= damage;
         if (len2 > 9.0f) {
             S_vector side(dir.z, 0.0f, -dir.x);
@@ -4469,7 +4469,7 @@ bool C_human::Collision(C_actor *act, const S_vector &pos, const S_vector &dir, 
                     d *= col.dist - .8f;
                     from += d;
                     S_vector e = act->GetFrame()->GetWorldPos() - GetFrame()->GetWorldPos();
-                    if ((act->GetFrame()->GetWorldPos() - from).Square() > e.Square()) {
+                    if ((act->GetFrame()->GetWorldPos() - from).Magnitude2() > e.Magnitude2()) {
                         this->pos = from;
                         this->pos.y += _get_delta_nodyn_y_(this->pos);
                         GetFrame()->SetPos(this->pos);
@@ -4530,13 +4530,13 @@ bool C_human::IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float rad
     S_vector a = center - pos;
     S_vector b = move - dir;
     float r = radius + .7f;
-    float c = a.Square();
+    float c = a.Magnitude2();
     float r2 = r * r;
     float t;
     if (c <= r2)
         t = 0.0f;
     else {
-        float aa = b.Square();
+        float aa = b.Magnitude2();
         if (aa <= 0.0f)
             t = -1.0f;
         else {
@@ -5037,7 +5037,7 @@ void C_human::Movement(uint time)
             if (shot_frame) {
                 S_vector dir = GetFrame()->GetWorldDir();
                 S_vector d = throw_dir - shot_frame->GetWorldPos();
-                if (d.Square() < 1.0f)
+                if (d.Magnitude2() < 1.0f)
                     t = car_aim;
                 else
                     t = dir.AngleTo(d) / PI;
@@ -5117,7 +5117,7 @@ void C_human::MovementIntern(uint time)
                         act_mission->GetEffects()->CreateParticle(PARTICLE_WATER_SPLASH, frame->GetWorldPos(),
                             S_vector(0.0f, 0.0f, 1.0f), 0, NULL);
                     if (act_mission->GetOptions().game_sounds >= OPTION_MEDIUM &&
-                        (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Square() <
+                        (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Magnitude2() <
                         900.0f) {
                         I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
                         if (sound) {
@@ -5168,7 +5168,7 @@ void C_human::MovementIntern(uint time)
     move.y -= fall * t;
     if (!move.IsNull()) {
         S_vector step = move;
-        if ((action_state == HUMAN_ACTION_FALL || action_state == HUMAN_ACTION_STAND) && step.Square() < .01f) {
+        if ((action_state == HUMAN_ACTION_FALL || action_state == HUMAN_ACTION_STAND) && step.Magnitude2() < .01f) {
             step.Normalize();
             step *= .1f;
         }
@@ -5185,7 +5185,7 @@ void C_human::MovementIntern(uint time)
                     act_mission->GetEffects()->CreateParticle(PARTICLE_WATER_SPLASH, frame->GetWorldPos(),
                         S_vector(0.0f, 0.0f, 1.0f), 0, NULL);
                 if (act_mission->GetOptions().game_sounds >= OPTION_MEDIUM &&
-                    (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Square() < 900.0f) {
+                    (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Magnitude2() < 900.0f) {
                     I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
                     if (sound) {
                         sound->SetPos(frame->GetWorldPos());
@@ -5526,7 +5526,7 @@ void C_human::Go_BackRight()
     velocity = side + -dir;
     // The original tests the speed's length against MRG_ZERO here and does nothing with the result (PS2 goes on to
     // normalize it, as Go_BackLeft does)
-    if (IsMrgZeroLess(velocity.Square()))
+    if (IsMrgZeroLess(velocity.Magnitude2()))
     {
     }
     velocity *= properties[HUMAN_PROPERTY_SPEED] * 1.5f;
@@ -6090,7 +6090,7 @@ void C_human::Do_ChangeWeapon(int how, bool hide)
                 return;
             if (act_mission->GetOptions().game_sounds >= OPTION_HIGH)
             {
-                if ((act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Square() <
+                if ((act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Magnitude2() <
                     64.0f)
                 {
                     I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
@@ -7245,7 +7245,7 @@ C_human *C_human::Can_SpecialStroke()
             {
                 S_vector d = human->frame->GetWorldPos();
                 d -= frame->GetWorldPos();
-                if (d.Square() < 1.0f && d.AngleTo(frame->GetWorldDir()) < .3f &&
+                if (d.Magnitude2() < 1.0f && d.AngleTo(frame->GetWorldDir()) < .3f &&
                     d.AngleTo(human->frame->GetWorldDir()) > 2.85f)
                     return human;
             }
@@ -8660,7 +8660,7 @@ bool C_human::Do_FuckingBoxCancel()
             continue;
         if (actors[i]->GetActState() == ACTSTATE_NONE)
             continue;
-        if ((actors[i]->GetFrame()->GetWorldPos() - pos).Square() < 100.0f)
+        if ((actors[i]->GetFrame()->GetWorldPos() - pos).Magnitude2() < 100.0f)
         {
             I3D_bvolume vol = actors[i]->GetFrame()->GetHRBoundVolume();
             S_matrix m = actors[i]->GetFrame()->GetMatrix();
@@ -8683,7 +8683,7 @@ bool C_human::Do_FuckingBoxCancel()
             start = S_vector(0.0f, -10000.0f, 0.0f);
         S_vector d = pos - start;
         S_vector e = pos - dest->GetWorldPos();
-        if (d.Square() > e.Square())
+        if (d.Magnitude2() > e.Magnitude2())
         {
             if (dest)
                 act_mission->GetGame()->BoxPlacementGetNextDest(box, dest);
@@ -8856,7 +8856,7 @@ bool C_human::Do_DeadBody(I3D_frame *frm)
         if (weapon_model2)
             weapon_model2->SetOn(false);
         S_vector d = act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - GetWorldPos();
-        if (act_mission->GetOptions().game_sounds >= OPTION_HIGH && d.Square() < 400.0f)
+        if (act_mission->GetOptions().game_sounds >= OPTION_HIGH && d.Magnitude2() < 400.0f)
         {
             I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
             if (sound)
@@ -9471,7 +9471,7 @@ void C_human::RecompileDeathPos()
         }
     } else
         death_length = -1;
-    if (death_move.Square() > 1.0f && death_move.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) < PI * .2f)
+    if (death_move.Magnitude2() > 1.0f && death_move.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) < PI * .2f)
         death_move.y = 0.0f;
 }
 
@@ -9497,7 +9497,7 @@ static void SettleOnGround(I3D_frame *frm, S_vector *pts, int num)
                 normal += n;
         }
     }
-    if (!(normal.Square() < 1e-16f)) {
+    if (!(normal.Magnitude2() < 1e-16f)) {
         normal.Normalize();
         S_matrix m = frm->GetParent()->GetMatrix();
         m.Invert();
@@ -9537,7 +9537,7 @@ static bool PushOutOfWalls(I3D_frame *frm, S_vector *pts, int num)
         if (gifCollision.TestLineH(from, dir, &pos, &normal, COLF_ALL, 0) &&
             normal.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) > PI * .25f) {
             dir = pos - p;
-            float sq = dir.Square();
+            float sq = dir.Magnitude2();
             if (sq > best_dist) {
                 best = i;
                 best_dist = sq;
@@ -9582,17 +9582,17 @@ static bool SlideOffEdge(I3D_frame *frm, S_vector neck, S_vector base, S_vector 
         float best = 10000.0f;
         S_vector pos;
         if (gifCollision.TestLineV(neck, S_vector(0.0f, -50.0f, 0.0f), &pos, NULL, COLF_ALL, 0)) {
-            float d = (neck - pos).Square();
+            float d = (neck - pos).Magnitude2();
             if (d < best)
                 best = d;
         }
         if (gifCollision.TestLineV(base, S_vector(0.0f, -50.0f, 0.0f), &pos, NULL, COLF_ALL, 0)) {
-            float d = (base - pos).Square();
+            float d = (base - pos).Magnitude2();
             if (d < best)
                 best = d;
         }
         if (gifCollision.TestLineV(feet, S_vector(0.0f, -50.0f, 0.0f), &pos, NULL, COLF_ALL, 0)) {
-            float d = (feet - pos).Square();
+            float d = (feet - pos).Magnitude2();
             if (d < best)
                 best = d;
         }

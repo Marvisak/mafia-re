@@ -32,7 +32,7 @@ public:
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
 
     // PC only, the names are guesses but ProcessShadow's, which its messages name
-    void AddFGroups();
+    void AddToRenderList();
     void ProcessShadow();
 
 private:

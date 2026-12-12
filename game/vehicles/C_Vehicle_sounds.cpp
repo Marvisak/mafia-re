@@ -942,7 +942,7 @@ void C_Vehicle::SkidSnd(float time)
                 skid = t;
         }
 
-        float sq = w->ground_velocity.Square();
+        float sq = w->ground_velocity.Magnitude2();
         if (sq < 4.0f)
             skid = skid * sq * 0.25f;
 

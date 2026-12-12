@@ -191,7 +191,7 @@ bool g_collision::LineInDynamicsInnerDyn(tCLineParam &p)
                     const I3D_bsphere &bs = DYNCOLL_BSPHERE(*it);
                     S_vector d = bs.pos - p.from;
                     float r2 = bs.radius * bs.radius;
-                    float sq = d.Square();
+                    float sq = d.Magnitude2();
                     if (sq < r2)
                     {
                         p.normal = DYNCOLL_BSPHERE(*it).pos - p.from; // not through bs: the original reads it again
@@ -407,7 +407,7 @@ bool g_collision::LineInNonface(g_volume_triface *vol, tCLineParam &p)
         float inv = 1.0f / len;
         d *= inv;
         float dot = a.Dot(d);
-        float disc = cyl->radius * cyl->radius - (a.Square() - dot * dot);
+        float disc = cyl->radius * cyl->radius - (a.Magnitude2() - dot * dot);
         if (disc < 0.0f)
             return false;
         float t = dot - sqrt(disc);
@@ -481,7 +481,7 @@ bool g_collision::LineInNonface(g_volume_triface *vol, tCLineParam &p)
             return false;
         S_vector a = sph->pos - p.from;
         float dot = a.Dot(p.dir);
-        float disc = dot * dot - (a.Square() - sph->radius * sph->radius) * p.dir_sq;
+        float disc = dot * dot - (a.Magnitude2() - sph->radius * sph->radius) * p.dir_sq;
         if (disc < 0.0f)
             return false;
         float t = (dot - sqrt(disc)) / p.dir_sq;
@@ -653,7 +653,7 @@ int g_collision::_TestLineV(const S_vector &from, const S_vector &dir, S_vector 
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
     float min_y = Min(from.y, p.to.y);
-    p.dir_sq = dir.Square();
+    p.dir_sq = dir.Magnitude2();
     if (flags != COLF_ALL && dyn_grid)
         LineInDynamics(p);
     float f = 1.0f / level->cell_size_x;
@@ -717,7 +717,7 @@ int g_collision::_TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
     float min_y = Min(from.y, p.to.y);
-    p.dir_sq = dir.Square();
+    p.dir_sq = dir.Magnitude2();
     if (flags != COLF_ALL && dyn_grid)
         LineInDynamicsInnerDyn(p);
     float f = 1.0f / level->cell_size_x;
@@ -794,7 +794,7 @@ int g_collision::TestLineHStatic(const S_vector &from, const S_vector &dir, S_ve
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
     float min_y = Min(from.y, p.to.y);
-    p.dir_sq = dir.Square();
+    p.dir_sq = dir.Magnitude2();
     int x0 = (int)((p.min_x - level->min_x) / level->cell_size_x);
     int x1 = (int)((p.max_x - level->min_x) / level->cell_size_x + 1.0f);
     int z0 = (int)((p.min_z - level->min_z) / level->cell_size_z);
@@ -1031,7 +1031,7 @@ tDynamicCollObject *g_collision::TestLineHDynamic(const S_vector &from, const S_
     p.min_z = Min(from.z, p.to.z);
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
-    p.dir_sq = dir.Square();
+    p.dir_sq = dir.Magnitude2();
     if (!dyn_grid || !LineInDynamicsInnerDyn(p))
         return NULL;
     if (pos)
@@ -1074,7 +1074,7 @@ int g_collision::_TestLineH(const S_vector &from, const S_vector &dir, S_vector 
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
     float min_y = Min(from.y, p.to.y);
-    p.dir_sq = dir.Square();
+    p.dir_sq = dir.Magnitude2();
     if (flags != COLF_ALL && dyn_grid && LineInDynamics(p))
     {
         p.to = from + dir * p.t;
@@ -1417,7 +1417,7 @@ int g_collision::TestLineInVehicle(std::vector<tDynamicCollObject *> *colls, con
     p.t = 1.0f;
     p.dir = dir;
     p.to = from + dir;
-    p.dir_sq = dir.Square();
+    p.dir_sq = dir.Magnitude2();
     if (LineInVehicle(colls, p))
     {
         if (pos)

@@ -1,14 +1,14 @@
 // The materials (PS2 I3d_material.cpp), at 0x1002ade0-0x1002cda0 in the original: I3D_material from its constructor,
-// then I3D_anim_material from its constructor, each in PS2's order with the PC's additions (Set2Sided, SetEnvScale), and
+// then I3D_anim_material from its constructor, each in PS2's order with the PC's additions (Set2Sided, SetEnvTile), and
 // the two LoadImage functions last, as on PS2. The header's zero vector has its $E after them (0x1002c8a0), followed
-// by std::vector's out-of-line functions and the material's in-class IsCkey and IsAnimated, which its vtable needs.
+// by std::vector's out-of-line functions and the material's in-class IsCkey and IsAnim, which its vtable needs.
 // Names are the PS2 build's unless noted.
 // The PC's animated material keeps its frames in std::vectors where PS2 has C_lists, and its UpdateTexture counts the
 // time against a frame delay in its own way; the 4ds data and the texture flags LoadImage makes are the same.
 // Two of the class's functions are folded with other files' copies, which the original kept: SetEnvAlpha with
 // ISND_3Dlistener::SetDistanceFactor, the in-class UpdateTexture and UpdateEnvTexture with the scene file's Update.
 // Open: I3D_anim_material::Duplicate (see there), and so the original's out-of-line vector::insert(P, x)
-// (0x1002c900), which only its first push_back calls. Our IsCkey and IsAnimated come between vector::size and erase,
+// (0x1002c900), which only its first push_back calls. Our IsCkey and IsAnim come between vector::size and erase,
 // the original's after std::copy.
 #include "I3D/mesh/I3d_anim_material.h"
 #include "I3D/I3D.h"
@@ -202,7 +202,7 @@ LS3D_RESULT I3D_material::SetEnvMode(uint mode)
 
 // FUNCTION: LS3DF 0x1002b170
 // FUNCTION: LS3DF11 0x1002a460
-LS3D_RESULT I3D_material::SetEnvScale(uint scale)
+LS3D_RESULT I3D_material::SetEnvTile(uint scale)
 {
     flags = (flags & ~MATF_ENVMAP_SCALE) | scale;
     return I3D_OK;

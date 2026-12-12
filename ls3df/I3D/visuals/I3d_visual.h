@@ -142,7 +142,7 @@ public:
     // copy is the lit object file's.
     // FUNCTION: LS3DF 0x1002ad00
     // FUNCTION: LS3DF11 0x10029fd0
-    const S_matrix &GetRenderMatrix()
+    const S_matrix &GetGeoMatrix()
     {
         if (vis_flags & VISF_WORLD_SPACE)
             return IdentityMatrix;

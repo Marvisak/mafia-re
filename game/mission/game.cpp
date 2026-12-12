@@ -146,7 +146,7 @@ inline void C_game::TickShadows(uint time)
         if ((*list)[i].frame == own)
             (*list)[i].dist = 0.0f;
         else
-            (*list)[i].dist = ((*list)[i].frame->GetWorldPos() - pos).Square();
+            (*list)[i].dist = ((*list)[i].frame->GetWorldPos() - pos).Magnitude2();
     }
     qsort(&(*list)[0], list->size(), sizeof(S_shadow_item),
         (int (__cdecl *)(const void *, const void *))CompareShadows);
@@ -1694,7 +1694,7 @@ inline void C_game::LightCacheTick(uint time)
         S_vector dir = light_cache[i]->GetWorldPos() - pos;
         I3D_light *lt = light_cache[i];
         float r = (lt->far_range + range + 15.0f) * (lt->far_range + range + 15.0f);
-        if (r > dir.Square())
+        if (r > dir.Magnitude2())
             lt->SetOn(true);
         else
             lt->SetOn(false);
@@ -1717,7 +1717,7 @@ inline void C_game::TickHydrant(uint time)
                 hydrants[i].frame->Release();
             }
         }
-        else if ((hydrants[i].pos - pos).Square() > 150.0f * 150.0f)
+        else if ((hydrants[i].pos - pos).Magnitude2() > 150.0f * 150.0f)
         {
             if (hydrants[i].frame)
             {
@@ -2327,7 +2327,7 @@ void C_game::DoubleKiss(uint time)
                                 break;
                             }
                             dir -= pos;
-                            float dist2 = dir.Square();
+                            float dist2 = dir.Magnitude2();
                             bool lost = kiss_target->GetDead();
                             if (!lost && kiss_target->GetType() == ACTOR_ENTITY &&
                                 ((C_human *)kiss_target)->GetProperty(HUMAN_PROPERTY_ENERGY) < .01f)
@@ -2399,7 +2399,7 @@ void C_game::DoubleKiss(uint time)
                                     {
                                         S_vector d = actors[i]->GetFrame()->GetWorldPos();
                                         d -= pos;
-                                        float dist2 = d.Square();
+                                        float dist2 = d.Magnitude2();
                                         if (dist2 > 25.0f && dist2 < best)
                                         {
                                             best = dist2;
@@ -2777,7 +2777,7 @@ bool C_game::NewShoot(C_actor *actor, S_vector pos, S_vector dir, float power, i
         if (t > 12.0f)
         {
             S_vector p = pos + n * t;
-            if ((p - cam).Square() < 100.0f)
+            if ((p - cam).Magnitude2() < 100.0f)
             {
                 for (int i = NUM_DELAYED_SOUNDS; i--;)
                 {
@@ -2880,7 +2880,7 @@ void C_game::TickShoot(uint time)
         // The shot moved, up to the end of its range
         if (move)
         {
-            len2 = shoots[i].dir.Square();
+            len2 = shoots[i].dir.Magnitude2();
             S_vector dir = shoots[i].dir;
             dir.Normalize();
             float step = time * .3;
@@ -2888,7 +2888,7 @@ void C_game::TickShoot(uint time)
             old_pos = shoots[i].curr_pos;
             delta = new_pos - old_pos;
             shoots[i].curr_pos = new_pos;
-            if (len2 < (shoots[i].curr_pos - shoots[i].pos).Square())
+            if (len2 < (shoots[i].curr_pos - shoots[i].pos).Magnitude2())
             {
                 new_pos = shoots[i].curr_pos = shoots[i].pos + shoots[i].dir;
                 shoots[i].curr_pos = new_pos;
@@ -2911,7 +2911,7 @@ void C_game::TickShoot(uint time)
         tDynamicCollObject *hit = gifCollision.TestLineHDynamic(old_pos, delta, &hit_pos, &hit_normal, DYNCOLLF_LOWER);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         S_vector diff = new_pos - shoots[i].pos;
-        bool end = diff.Square() + 1.0f > len2;
+        bool end = diff.Magnitude2() + 1.0f > len2;
         if (!hit && !end)
         {
             i++;
@@ -2936,14 +2936,14 @@ void C_game::TickShoot(uint time)
                 {
                     if (actor->GetType() == ACTOR_PLAYER || actor->GetType() == ACTOR_ENTITY)
                     {
-                        bool can = !end || (new_pos - hit_pos).Square() > 1.0f;
+                        bool can = !end || (new_pos - hit_pos).Magnitude2() > 1.0f;
                         if (can && shoots[i].actor &&
                             (shoots[i].actor->GetType() == ACTOR_PLAYER || shoots[i].actor->GetType() == ACTOR_ENTITY))
                             can = C_human::Can_Hit_FilterHumanType((C_human *)shoots[i].actor, (C_human *)actor);
                         if (can)
                         {
                             int bone = ((C_human *)actor)->TestShotCollision(old_pos, delta,
-                                (new_pos - old_pos).Square());
+                                (new_pos - old_pos).Magnitude2());
                             if (bone)
                             {
                                 S_vector d = shoots[i].dir;
@@ -3179,7 +3179,7 @@ void C_game::NewExplosion(C_actor *actor, S_vector &pos, float range, float powe
                 active_actors[i]->Hit(HIT_EXPLOSION, pos, pos, S_vector(range, range, range), power, actor, 0, NULL);
             else
             {
-                float dist2 = (active_actors[i]->GetFrame()->GetWorldPos() - pos).Square();
+                float dist2 = (active_actors[i]->GetFrame()->GetWorldPos() - pos).Magnitude2();
                 if (dist2 < range2)
                     _explosion(active_actors[i], dist2, actor, pos, range, power);
             }
@@ -3192,7 +3192,7 @@ void C_game::NewExplosion(C_actor *actor, S_vector &pos, float range, float powe
                 inactive_actors[i]->Hit(HIT_EXPLOSION, pos, pos, S_vector(range, range, range), power, actor, 0, NULL);
             else
             {
-                float dist2 = (inactive_actors[i]->GetFrame()->GetWorldPos() - pos).Square();
+                float dist2 = (inactive_actors[i]->GetFrame()->GetWorldPos() - pos).Magnitude2();
                 if (dist2 < range2)
                     _explosion(inactive_actors[i], dist2, actor, pos, range, power);
             }
@@ -5358,9 +5358,9 @@ I3D_frame *C_game::BoxPlacementGetEnemyDest(C_human *human, int id)
         S_vector pos = boxes[i]->frame->GetWorldPos();
         float h = 10.0f - pos.y;
         S_vector d = pos - human->GetFrame()->GetWorldPos();
-        float dist = d.Square();
+        float dist = d.Magnitude2();
         dist += h * h;
-        dist += d.Square();
+        dist += d.Magnitude2();
         if (dist < best)
         {
             best = dist;
@@ -5838,7 +5838,7 @@ void C_game::LightnessTick(uint time)
         lightness_next = 0;
     S_vector pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
     pos -= lightness[lightness_next]->frame->GetWorldPos();
-    if (act_mission->GetGame()->GetGameTime() - lightness[lightness_next]->time > 250 && pos.Square() < 40.0f * 40.0f)
+    if (act_mission->GetGame()->GetGameTime() - lightness[lightness_next]->time > 250 && pos.Magnitude2() < 40.0f * 40.0f)
     {
         lightness[lightness_next]->time = act_mission->GetGame()->GetGameTime();
         I3D_frame *frm = NULL;
@@ -6461,7 +6461,7 @@ void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_v
                     if (d.y * d.y < 5.0f * 5.0f)
                     {
                         d.y = 0.0f;
-                        float dist = d.Square();
+                        float dist = d.Magnitude2();
                         if (dist < best)
                         {
                             found = &base_cache.GetBlocks()[i].models[j];
@@ -6686,7 +6686,7 @@ void C_game::ScratchAdd(C_car *car, I3D_frame *frm, uint part_type, const S_vect
     scratches[idx].frame->SetPos(pos);
     S_vector dir = car->GetVehiclePos() - pos;
     S_vector vel = car->GetVelocity();
-    if (vel.Square() < .1f)
+    if (vel.Magnitude2() < .1f)
         scratches[idx].frame->SetDir(dir, rnd() * (2.0f * PI));
     else
         scratches[idx].frame->SetDir1(dir, vel);
@@ -6767,7 +6767,7 @@ int C_game::ScratchGetFreeIdx(C_car *car, I3D_frame *frm, const S_vector &pos)
     {
         if (scratches[i].car == car && scratches[i].car_frame == frm)
         {
-            if ((pos - scratches[i].frame->GetWorldPos()).Square() < 0.16f)
+            if ((pos - scratches[i].frame->GetWorldPos()).Magnitude2() < 0.16f)
             {
                 near_idx[num_near] = i;
                 num_near++;
@@ -6799,7 +6799,7 @@ int C_game::ScratchGetFreeIdx(C_car *car, I3D_frame *frm, const S_vector &pos)
     {
         if (scratches[i].car == car)
             continue;
-        float dist = (cam_pos - scratches[i].frame->GetWorldPos()).Square();
+        float dist = (cam_pos - scratches[i].frame->GetWorldPos()).Magnitude2();
         if (dist > best_dist)
         {
             best_dist = dist;
@@ -7046,7 +7046,7 @@ void C_game::AddHydrant(I3D_frame *frm)
     if (act_mission->GetOptions().particles < OPTION_HIGH)
         return;
     S_vector pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
-    if ((pos - frm->GetWorldPos()).Square() > 150.0f * 150.0f)
+    if ((pos - frm->GetWorldPos()).Magnitude2() > 150.0f * 150.0f)
         return;
     S_hydrant h;
     h.pos = frm->GetWorldPos();
@@ -7166,7 +7166,7 @@ void C_game::TickCarSoundManager()
         {
             S_car_snd s;
             s.car = (C_car *)act;
-            s.dist = (s.car->GetFrame()->GetWorldPos() - pos).Square();
+            s.dist = (s.car->GetFrame()->GetWorldPos() - pos).Magnitude2();
             cars.push_back(s);
         }
     }
@@ -7222,7 +7222,7 @@ void C_game::ItemBlurTick(uint time)
     {
         bool ok = item_blurs[i].actor->GetRendered() && item_blurs[i].actor->GetFrame()->IsOn() &&
             item_blurs[i].actor->GetFrame()->GetParent() &&
-            (item_blurs[i].actor->GetFrame()->GetWorldPos() - cam_pos).Square() < 30.0f * 30.0f;
+            (item_blurs[i].actor->GetFrame()->GetWorldPos() - cam_pos).Magnitude2() < 30.0f * 30.0f;
         if (!ok)
         {
             if (item_blurs[i].on)

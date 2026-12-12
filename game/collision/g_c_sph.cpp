@@ -151,7 +151,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                 case DYNCOLL_SPHERE:
                 {
                     S_vector d = DYNCOLL_BSPHERE(*it).pos - p.from;
-                    float sq = d.Square();
+                    float sq = d.Magnitude2();
                     float r = p.radius + DYNCOLL_BSPHERE(*it).radius;
                     float b = d.Dot(p.dir_n);
                     if (b <= 0.0f)
@@ -201,7 +201,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     if (b <= 0.0f)
                         break;
                     float r = p.radius + DYNCOLL_BSPHERE(*it).radius;
-                    float disc = r * r - (d.Square() - b * b);
+                    float disc = r * r - (d.Magnitude2() - b * b);
                     if (disc < 0.0f)
                         break;
                     float t = b - sqrt(disc);
@@ -282,7 +282,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
                     if (b <= 0.0f)
                         break;
                     float r = (*it)->cylinder_radius + p.radius;
-                    float disc = r * r - (c.Square() - b * b);
+                    float disc = r * r - (c.Magnitude2() - b * b);
                     if (disc <= 0.0f)
                         return false;
                     // Two statements: as one expression VC6 keeps disc on the FPU stack, where the original keeps f
@@ -1147,7 +1147,7 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
                 float t = (sp.from.y + sp.radius) * (-1.0f / sp.dir.y);
                 if (t >= 0.0f) {
                     S_vector hit = sp.from + sp.dir * t;
-                    float sq = (hit - sp.from).Square();
+                    float sq = (hit - sp.from).Magnitude2();
                     if (sq < sp.dist_sq) {
                         p.dist_sq = sq;
                         p.pos = hit;
@@ -1206,7 +1206,7 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
                     t = -(n.Dot(sp.from) + d) / t;
                     hit = sp.from + sp.dir * t;
                     if (t >= 0.0f) {
-                        float sq = (hit - sp.from).Square();
+                        float sq = (hit - sp.from).Magnitude2();
                         if (sq < sp.dist_sq) {
                             p.dist_sq = sq;
                             p.pos = hit;
@@ -1416,7 +1416,7 @@ int g_collision::_TestSphereB(const S_vector &from, const S_vector &dir, float r
     p.max_x = radius + Max(from.x, p.to.x);
     p.max_z = radius + Max(from.z, p.to.z);
     bool hit = false;
-    p.dist_sq = dir.Square();
+    p.dist_sq = dir.Magnitude2();
     if (flags != COLF_ALL && dyn_grid)
     {
         if (SphereInDynamics(p))
@@ -1437,14 +1437,14 @@ int g_collision::_TestSphereB(const S_vector &from, const S_vector &dir, float r
             p.max_x = radius + Max(from.x, p.to.x);
             p.max_z = radius + Max(from.z, p.to.z);
             hit = true;
-            p.dist_sq = p.dir.Square();
+            p.dist_sq = p.dir.Magnitude2();
         }
     }
     if (flags2 != COLF_ALL)
     {
         float min_y = Min(from.y, p.to.y) - radius;
         p.side = S_vector(0.0f, 1.0f, 0.0f).Cross(p.dir_n);
-        if (p.side.Square() < .001)
+        if (p.side.Magnitude2() < .001)
             p.side = S_vector(1.0f, 0.0f, 0.0f);
         p.side.Normalize();
         // The planes along the move through the sphere's two sides. The product twice, as PS2 computes it: VC6
@@ -1643,7 +1643,7 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
             S_vector d = bs.pos - p.from;
             float t = d.Dot(p.dir_n);
             float r = bs.radius + p.radius;
-            float disc = r * r - (d.Square() - t * t);
+            float disc = r * r - (d.Magnitude2() - t * t);
             if (disc < 0.0f)
                 continue;
             t -= sqrt(disc);
@@ -1666,7 +1666,7 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
             S_vector d = bs.pos - p.from;
             float t = d.Dot(p.dir_n);
             float r = bs.radius + p.radius;
-            float disc = r * r - (d.Square() - t * t);
+            float disc = r * r - (d.Magnitude2() - t * t);
             if (disc < 0.0f)
                 continue;
             t -= sqrt(disc);
@@ -1724,7 +1724,7 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
             n *= inv;
             float b = d.Dot(n);
             float r = obj->cylinder_radius + p.radius;
-            float disc = r * r - (d.Square() - b * b);
+            float disc = r * r - (d.Magnitude2() - b * b);
             if (disc <= 0.0f)
                 return false;
             // Two statements: as (b - sqrt(disc)) * inv, VC6 keeps disc on the FPU stack instead of inv
@@ -1765,7 +1765,7 @@ int g_collision::TestSphereInVehicle(std::vector<tDynamicCollObject *> *colls, c
     p.radius = radius;
     p.flags = flags;
     p.flags2 = flags2;
-    p.dist_sq = dir.Square();
+    p.dist_sq = dir.Magnitude2();
     if (!SphereInVehicle(colls, p))
         return 0;
     lastSphereDistance = p.dist_sq;

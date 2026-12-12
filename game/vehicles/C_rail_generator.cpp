@@ -232,11 +232,11 @@ void C_rail_generator::GameInit()
                     continue;
                 S_road_node *rn = &act_mission->GetRoads()->nodes[cn & NEARNODE_INDEX];
                 C_web_node *best = rail_tracks[t]->nodes[0];
-                float best_len = (rn->pos - best->GetPos()).Square();
+                float best_len = (rn->pos - best->GetPos()).Magnitude2();
                 for (uint n = 0; n < rail_tracks[t]->nodes.size(); n++)
                 {
                     C_web_node *cur = rail_tracks[t]->nodes[n];
-                    float len = (rn->pos - cur->GetPos()).Square();
+                    float len = (rn->pos - cur->GetPos()).Magnitude2();
                     if (best_len > len)
                     {
                         best_len = len;
@@ -430,7 +430,7 @@ int C_rail_generator::GetNearFreeTrackIDandNodeInRange(C_web_node **node)
             {
                 C_web_node *n = track->nodes[j];
                 S_vector pos = n->GetPos();
-                float dist = (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - pos).Square();
+                float dist = (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - pos).Magnitude2();
                 if (dist < range * range && (best == -1.0f || dist < best))
                 {
                     best = dist;
@@ -484,7 +484,7 @@ C_web_node *C_rail_generator::GetNodeOutOfRange(bool forward, C_web_node *node)
         {
             float range_sq = range * range;
             S_vector d = cam - cur->GetPos();
-            if (d.Square() > range_sq)
+            if (d.Magnitude2() > range_sq)
                 return cur;
             cur = forward ? GetNextTrackNode(cur) : GetPrevTrackNode(cur);
         }

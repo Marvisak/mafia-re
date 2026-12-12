@@ -25,7 +25,7 @@ void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, 
         S_vector center = (obb->extents.min + obb->extents.max) / 2.0f;
         center *= obb->matrix;
         float r = half.Magnitude() + radius;
-        if ((pos - center).Square() > r * r)
+        if ((pos - center).Magnitude2() > r * r)
             break;
         for (g_collision_header **it = colls.begin(); it < colls.end(); it++)
         {
@@ -42,7 +42,7 @@ void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, 
         S_vector center = (box->extents.min + box->extents.max) / 2.0f;
         center *= box->matrix;
         float r = half.Magnitude() + radius;
-        if ((pos - center).Square() > r * r)
+        if ((pos - center).Magnitude2() > r * r)
             break;
         for (g_collision_header **it = colls.begin(); it < colls.end(); it++)
         {
@@ -58,7 +58,7 @@ void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, 
         S_vector half = (box->bbox.max - box->bbox.min) / 2.0f;
         S_vector center = (box->bbox.min + box->bbox.max) / 2.0f;
         float r = half.Magnitude() + radius;
-        if ((pos - center).Square() > r * r)
+        if ((pos - center).Magnitude2() > r * r)
             break;
         for (g_collision_header **it = colls.begin(); it < colls.end(); it++)
         {
@@ -196,7 +196,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
     p.min_z = Min(from.z, p.to.z);
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
-    p.dir_sq = dir.Square();
+    p.dir_sq = dir.Magnitude2();
     int x0 = (int)((p.min_x - dyn_grid->min_x) / dyn_grid->cell_size_x - 1.0f);
     int x1 = (int)((p.max_x - dyn_grid->min_x) / dyn_grid->cell_size_x + 2.0f);
     int z0 = (int)((p.min_z - dyn_grid->min_z) / dyn_grid->cell_size_z - 1.0f);

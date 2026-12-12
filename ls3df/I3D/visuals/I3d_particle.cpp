@@ -181,7 +181,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         if (!mesh_ib.ib &&
                 !cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_SOFTWAREPROCESSING, PART_RENDER_INDICES, mesh_ib))
             return;
-        verts = (LVERTEX *)mesh_vb.buffer->Lock(mesh_vb.base, BUFFER_LOCK_FLAGS);
+        verts = (LVERTEX *)mesh_vb.buffer->m_Lock(mesh_vb.base, BUFFER_LOCK_FLAGS);
         ushort *indices = (ushort *)mesh_ib.buffer->Lock(mesh_ib.base, BUFFER_LOCK_FLAGS);
         for (int i = first; i >= last; i--) {
             I3D_part_base *part = (I3D_part_base *)ParticleElementsList.visuals[ParticleElementsList.sort[i]].vis;
@@ -191,7 +191,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                 m = part->GetMatrix() * AddFGHlpStruct.camera->view_inv;
                 m(3) = part->GetWorldPos();
             } else
-                m = part->GetRenderMatrix();
+                m = part->GetGeoMatrix();
             uint color = PART_COLOR(part);
             const I3D_vertex *v = level->LockVertices(0);
             for (int n = level->num_vertices; n; n--) {
@@ -203,9 +203,9 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                 v++;
             }
             I3D_face_group *fg = level->fgroups;
-            num_faces += fg->NumFaces();
+            num_faces += fg->GetNumFaces();
             const I3D_triface *faces = fg->GetFaces();
-            for (int k = fg->NumFaces(); k; k--) {
+            for (int k = fg->GetNumFaces(); k; k--) {
                 indices[0] = faces->vi[0] + num_verts;
                 indices[1] = faces->vi[1] + num_verts;
                 indices[2] = faces->vi[2] + num_verts;
@@ -215,7 +215,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             fg->UnlockFaces();
             num_verts += level->num_vertices;
         }
-        mesh_vb.buffer->Unlock();
+        mesh_vb.buffer->m_Unlock();
         mesh_ib.buffer->Unlock();
     } else {
         if (!quad_vb.vb) {
@@ -223,7 +223,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                     D3DUSAGE_DYNAMIC | D3DUSAGE_SOFTWAREPROCESSING | D3DUSAGE_WRITEONLY, sizeof(LVERTEX),
                     PART_RENDER_VERTS, quad_vb, VF_LVERTEX, true))
                 return;
-            verts = (LVERTEX *)quad_vb.buffer->Lock(quad_vb.base, D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK);
+            verts = (LVERTEX *)quad_vb.buffer->m_Lock(quad_vb.base, D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK);
             LVERTEX *v = verts;
             for (int k = 0; k < PART_RENDER_QUADS; k++) {
                 v[0].u = 0.0f;
@@ -258,7 +258,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             quad_ib.buffer->Unlock();
         }
         if (!verts)
-            verts = (LVERTEX *)quad_vb.buffer->Lock(quad_vb.base, BUFFER_LOCK_FLAGS);
+            verts = (LVERTEX *)quad_vb.buffer->m_Lock(quad_vb.base, BUFFER_LOCK_FLAGS);
         for (int i = first; i >= last; i--) {
             I3D_part_base *part = (I3D_part_base *)ParticleElementsList.visuals[ParticleElementsList.sort[i]].vis;
             S_matrix m;
@@ -266,7 +266,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                 m = part->GetMatrix() * AddFGHlpStruct.camera->view_inv;
                 m(3) = part->GetWorldPos();
             } else
-                m = part->GetRenderMatrix();
+                m = part->GetGeoMatrix();
             uint color = PART_COLOR(part);
             *(S_vector *)&verts[0].x = S_vector(-.5f, -.5f, 0.0f) * m;
             verts[0].color = color;
@@ -278,16 +278,16 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             verts[3].color = color;
             verts += 4;
         }
-        quad_vb.buffer->Unlock();
+        quad_vb.buffer->m_Unlock();
     }
 
-    SetColorOp(m_Modulate2X);
-    SetAlphaOp(D3DTOP_MODULATE);
-    SetColorOp1(D3DTOP_DISABLE);
+    setNewColorOp(m_Modulate2X);
+    setNewAlphaOp(D3DTOP_MODULATE);
+    setNewColorOp1(D3DTOP_DISABLE);
     I3D_material *mat = h->fg->GetMaterial();
     int zwrite = 0;
     if (!mat) {
-        SetAlphaState(ALPHASTATE_NONE);
+        setNewAlphaState(ALPHASTATE_NONE);
         m_pD3DDevice8->SetTexture(0, NULL);
     } else {
         // The same statements in both branches, as in the particles' m_RenderFGroup: written once before the test,
@@ -295,13 +295,13 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         if (flags & PARTF_ALPHA_MASK) {
             m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
             zwrite = 1;
-            SetAlphaState(ALPHASTATE_BLEND);
-            SetBlendState(BLENDSTATE_ALPHA);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ALPHA);
         } else {
             m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
             zwrite = 1;
-            SetAlphaState(ALPHASTATE_BLEND);
-            SetBlendState(BLENDSTATE_ADD_ALPHA);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ADD_ALPHA);
         }
         if (h->texture)
             m_pD3DDevice8->SetTexture(0, h->texture->m_pD3DTexture8);
@@ -865,7 +865,7 @@ void I3D_emitor::TickElements(int t)
 
 // FUNCTION: LS3DF 0x1003f9b0
 // FUNCTION: LS3DF11 0x1003dca0
-void I3D_emitor::SetElementsOn(bool on)
+void I3D_emitor::SetOnElements(bool on)
 {
     I3D_part_element **p = &elements[0];
     for (int i = elements.size(); i--; p++)
@@ -914,7 +914,7 @@ I3D_part_element::I3D_part_element()
 I3D_part_element::~I3D_part_element()
 {
     if (emitor)
-        emitor->elements.remove(this);
+        emitor->elements.fast_pop(this);
 }
 
 // FUNCTION: LS3DF 0x1003fca0
@@ -968,7 +968,7 @@ void I3D_part_element::Tick(int time)
         pI3DDriver->DeleteFromSceneTickList(this);
         LinkTo(NULL, 0);
         if (emitor) {
-            emitor->elements.remove(this);
+            emitor->elements.fast_pop(this);
             emitor = NULL;
         }
         DeleteFromOwner();
@@ -1112,7 +1112,7 @@ void I3D_part_base::m_AddFGroups()
         return;
     }
     const I3D_bvolume &bvol = GetWBoundVolume();
-    float dist_2 = (bvol.bsphere.pos - AddFGHlpStruct.cam_pos).Square();
+    float dist_2 = (bvol.bsphere.pos - AddFGHlpStruct.cam_pos).Magnitude2();
     int lod_index = GetObjectLOD(this, dist_2);
     I3D_mesh_level *level = mesh->levels[lod_index];
     if (!level || !level->fgroups)
@@ -1120,7 +1120,7 @@ void I3D_part_base::m_AddFGroups()
     int num_verts = level->num_vertices;
     if (!num_verts)
         return;
-    I3D_vertex *verts = (I3D_vertex *)level->vb.buffer->Lock(level->vb.base, BUFFER_LOCK_FLAGS);
+    I3D_vertex *verts = (I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
     lod *l = lods[lod_index];
     if (!l || l->dirty || !l->vb.vb) {
         if (!l) {
@@ -1150,9 +1150,9 @@ void I3D_part_base::m_AddFGroups()
         float d = 1.0f - (dist_2 / (s * s) - f) / (level->lod_dist - f);
         if (d > 1.0f)
             d = 1.0f;
-        SetFade(d);
+        m_SetLastLodDistTransparency(d);
     } else
-        SetFade(1.0f);
+        m_SetLastLodDistTransparency(1.0f);
 
     bool moved;
     if (l->update_count != m_UpdateCount) {
@@ -1164,18 +1164,18 @@ void I3D_part_base::m_AddFGroups()
     int base = l->vb.base;
     IDirect3DVertexBuffer8 *dest = l->vb.vb;
     if (!IsAbsMrgZero(mesh->u_ofs - l->u_ofs) || !IsAbsMrgZero(mesh->v_ofs - l->v_ofs))
-        l->SetUV(LODC_TEX1, level->num_vertices, &verts->tex, sizeof(I3D_vertex), mesh->u_ofs, mesh->v_ofs);
+        l->UpdateUV(LODC_TEX1, level->num_vertices, &verts->tex, sizeof(I3D_vertex), mesh->u_ofs, mesh->v_ofs);
     const S_matrix *m;
     if (billboard) {
         ProductBillMatrix(AddFGHlpStruct.cam_pos, &g_matrix);
         m = &g_matrix;
     } else
-        m = &GetRenderMatrix();
+        m = &GetGeoMatrix();
 
     if (vis_flags & VISF_COLOR_CHANGED || moved || l->alpha_dirty) {
         l->alpha_dirty = false;
         vis_flags &= ~VISF_COLOR_CHANGED;
-        lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+        lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
         uint c = PART_COLOR(this);
         if (m_HardwareCaps & HWCAPS_HWTL) {
             LVERTEX *v = (LVERTEX *)lv;
@@ -1196,22 +1196,22 @@ void I3D_part_base::m_AddFGroups()
         if (m_FrmFlags & FRMFLAGS_CLIP) {
             m_pD3DDevice8->SetStreamSource(0, level->vb.vb, level->vb.buffer->stride);
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, m);
-            level->vb.buffer->Unlock();
+            level->vb.buffer->m_Unlock();
             SetVertexFormat(VF_VERTEX);
-            SetClipping(TRUE);
+            setNewClipState(TRUE);
             // In each branch: the TRUE one keeps its own SetRenderState call (1.1's original shows it)
             m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
         } else {
             m_pD3DDevice8->SetStreamSource(0, level->vb.vb, level->vb.buffer->stride);
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, m);
-            level->vb.buffer->Unlock();
+            level->vb.buffer->m_Unlock();
             SetVertexFormat(VF_VERTEX);
-            SetClipping(FALSE);
+            setNewClipState(FALSE);
             m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
         }
         if (!(m_HardwareCaps & HWCAPS_TABLEFOG)) {
             if (!lv)
-                lv = l->vb.buffer->Lock(base, BUFFER_LOCK_FLAGS);
+                lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
             FogProcess((uchar *)&((TLVERTEX *)lv)->specular + 3, &((TLVERTEX *)lv)->z, sizeof(TLVERTEX), num_verts,
                 AddFGHlpStruct.sector->fog_light, FOGPROC_FACTOR);
         }
@@ -1221,7 +1221,7 @@ void I3D_part_base::m_AddFGroups()
     h.clip = m_FrmFlags & FRMFLAGS_CLIP;
     h.vis = this;
     h.sector = sector ? sector : AddFGHlpStruct.sector;
-    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNext()) {
+    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNextFGroup()) {
         I3D_material *mat = fg->GetMaterial();
         h.fg = fg;
         h.texture = mat && mat->flags & MATF_TEXTURE ? mat->GetTexture() : NULL;
@@ -1240,7 +1240,7 @@ void I3D_part_base::m_AddFGroups()
 
 // The face group with the particle's lod: opaque with PARTF_OPAQUE while not faded, else blended (by alpha with
 // PARTF_ALPHA, else added) without depth writes; untextured, transparent while faded. Both cull modes go through
-// SetCullState: the proxy's written out leaves the inline budget for one more SetAlphaState than the original has.
+// setNewCullState: the proxy's written out leaves the inline budget for one more setNewAlphaState than the original has.
 // FUNCTION: LS3DF 0x10041320
 // FUNCTION: LS3DF11 0x1003f410
 void I3D_part_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
@@ -1252,40 +1252,40 @@ void I3D_part_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
     if (vis_flags & VISF_PROXY) {
         I3D_object *obj = (I3D_object *)GetData();
         l = obj->lods[obj->cur_lod];
-        SetCullState(D3DCULL_NONE);
+        setNewCullState(D3DCULL_NONE);
         num_verts = mesh->levels[obj->cur_lod]->num_vertices;
     } else {
         l = lods[cur_lod];
-        SetCullState(mat && mat->flags & MATF_TWO_SIDED ? D3DCULL_NONE : D3DCULL_CCW);
+        setNewCullState(mat && mat->flags & MATF_TWO_SIDED ? D3DCULL_NONE : D3DCULL_CCW);
         num_verts = mesh->levels[cur_lod]->num_vertices;
     }
-    SetColorOp(m_Modulate2X);
-    SetAlphaOp(D3DTOP_MODULATE);
-    SetColorOp1(D3DTOP_DISABLE);
+    setNewColorOp(m_Modulate2X);
+    setNewAlphaOp(D3DTOP_MODULATE);
+    setNewColorOp1(D3DTOP_DISABLE);
     IDirect3DVertexBuffer8 *vb = l->vb.vb;
     int zwrite = 0;
     if (!mat) {
         if (fade * transparency < 1.0f) {
             m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
             zwrite = 1;
-            SetAlphaState(ALPHASTATE_BLEND);
-            SetBlendState(BLENDSTATE_ALPHA);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ALPHA);
         } else
-            SetAlphaState(ALPHASTATE_NONE);
+            setNewAlphaState(ALPHASTATE_NONE);
         m_pD3DDevice8->SetTexture(0, NULL);
     } else {
         if (part_flags & PARTF_OPAQUE && fade * transparency >= 1.0f)
-            SetAlphaState(ALPHASTATE_NONE);
+            setNewAlphaState(ALPHASTATE_NONE);
         else if (part_flags & PARTF_ALPHA_MASK) {
             m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
             zwrite = 1;
-            SetAlphaState(ALPHASTATE_BLEND);
-            SetBlendState(BLENDSTATE_ALPHA);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ALPHA);
         } else {
             m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
             zwrite = 1;
-            SetAlphaState(ALPHASTATE_BLEND);
-            SetBlendState(BLENDSTATE_ADD_ALPHA);
+            setNewAlphaState(ALPHASTATE_BLEND);
+            setNewBlendState(BLENDSTATE_ADD_ALPHA);
         }
         if (h->texture)
             m_pD3DDevice8->SetTexture(0, h->texture->m_pD3DTexture8);
@@ -1293,11 +1293,11 @@ void I3D_part_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             m_pD3DDevice8->SetTexture(0, NULL);
     }
     if (m_HardwareCaps & HWCAPS_HWTL)
-        m_pD3DDevice8->SetTransform(D3DTS_WORLD, billboard ? &g_matrix : &GetRenderMatrix());
+        m_pD3DDevice8->SetTransform(D3DTS_WORLD, billboard ? &g_matrix : &GetGeoMatrix());
     SetVertexFormat(l->vb.buffer->vertex_format);
     m_pD3DDevice8->SetStreamSource(0, vb, l->vb.buffer->stride);
     m_pD3DDevice8->SetIndices(fg->ib.ib, l->vb.base);
-    m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->NumFaces());
+    m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->GetNumFaces());
     if (zwrite > 0)
         m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
 }

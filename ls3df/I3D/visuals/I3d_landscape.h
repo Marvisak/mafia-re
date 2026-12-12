@@ -58,17 +58,17 @@ public:
         return m_VarianceDirty;
     }
 
-    virtual void Init(int heightX, int heightY, int worldX, int worldY, uchar *hMap);
-    virtual void Reset();
-    virtual void Tessellate();
-    virtual void Render();
-    virtual void ComputeVariance();
+    virtual void m_Init(int heightX, int heightY, int worldX, int worldY, uchar *hMap);
+    virtual void m_Reset();
+    virtual void m_Tessellate();
+    virtual void m_Render();
+    virtual void m_ComputeVariance();
 
-    virtual void Split(TriTreeNode *tri);
-    virtual void RecursTessellate(TriTreeNode *tri, int leftX, int leftY, int rightX, int rightY, int apexX, int apexY,
+    virtual void m_Split(TriTreeNode *tri);
+    virtual void m_RecursTessellate(TriTreeNode *tri, int leftX, int leftY, int rightX, int rightY, int apexX, int apexY,
         int node);
-    virtual void RecursRender(TriTreeNode *tri, int leftX, int leftY, int rightX, int rightY, int apexX, int apexY);
-    virtual uchar RecursComputeVariance(int leftX, int leftY, uchar leftZ, int rightX, int rightY, uchar rightZ,
+    virtual void m_RecursRender(TriTreeNode *tri, int leftX, int leftY, int rightX, int rightY, int apexX, int apexY);
+    virtual uchar m_RecursComputeVariance(int leftX, int leftY, uchar leftZ, int rightX, int rightY, uchar rightZ,
         int apexX, int apexY, uchar apexZ, int node);
 
 private:
@@ -99,7 +99,7 @@ public:
     // Takes the height map, loads the textures, makes the patches and the vertex buffer. With size 0, name is the map,
     // which the landscape keeps; otherwise the map's file, MAP_SIZE + 1 bytes on a side, read whole (size isn't used
     // otherwise; the names are guesses).
-    virtual void __stdcall Init(const char *name, uint size);
+    virtual void __stdcall Open(const char *name, uint size);
 
     // The height at a place of the map (the name is a guess). Out of line for the vtable, after the file's $E for the
     // zero vector.
@@ -116,9 +116,9 @@ public:
     static TriTreeNode *AllocateTri();
 
     // Not virtual, unlike the demo's
-    void Reset();
-    void Tessellate();
-    void Render();
+    void m_Reset();
+    void m_Tessellate();
+    void m_Render();
 
 private:
     I3D_landpatch m_Patches[NUM_PATCHES_PER_SIDE][NUM_PATCHES_PER_SIDE]; // 0x140

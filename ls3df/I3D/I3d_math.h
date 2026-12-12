@@ -208,7 +208,7 @@ struct S_vector {
     // The out-of-line copy the linker kept is in collision code
     // FUNCTION: LS3DF 0x10012500
     // FUNCTION: LS3DF11 0x10012020
-    float Square() const
+    float Magnitude2() const
     {
         return x * x + y * y + z * z;
     }
@@ -231,7 +231,7 @@ struct S_vector {
     // written out, as in Magnitude.
     // __forceinline: the original inlines it where a plain inline function of any spelling gets too little budget:
     // nested in GetDir and GetWorldDir (the light's constructor, I3D_target::UpdateFrames, the mirror's
-    // UpdateVisibility and PrepareReflection, the game's C_ShotSkeleton::TestCollision; a one-statement body fits
+    // TestVisibility and ProcessMirror, the game's C_ShotSkeleton::TestCollision; a one-statement body fits
     // there, three don't, and the body written out in GetDir and GetWorldDir changes the light's constructor and
     // UpdateV) and S_quat::Make(const S_matrix &)'s second call. Forced, its body still charges the budget but adds
     // no source of its own. The linker kept no copy of it, while it kept one of every other inline of the
@@ -259,7 +259,7 @@ struct S_vector {
     // Sets the vector to v normalized (the name is a guess). The out-of-line copy the linker kept is in collision code.
     // The sum is written out, as in Magnitude: through Dot, the math's callers leave that call out of line. The
     // reciprocal goes into sq, one variable: as two, the inlined copies' locals weigh less and take other frame slots
-    // (I3D_shadow::UpdateLight's).
+    // (I3D_shadow::UpdateShadowBox's).
     // FUNCTION: LS3DF 0x10014970
     // FUNCTION: LS3DF11 0x10014490
     void SetNormalized(const S_vector &v)
@@ -315,7 +315,7 @@ struct S_vector {
     // g_collision::LineInDynamics and LineInDynamicsInnerDyn)
     float DistanceToLine(const S_vector &p, const S_vector &dir) const
     {
-        float len_2 = dir.Square();
+        float len_2 = dir.Magnitude2();
         if (len_2 < MRG_ZERO)
             return -1e+16f;
         float u = dir.Dot(*this - p) / len_2;
@@ -985,7 +985,7 @@ inline const T &Max(const T &a, const T &b)
 // GLOBAL: LS3DF11 0x10098c40
 // IdentityMatrixData
 
-// I3d_lit_object.cpp: GetInvMatrix and GetRenderMatrix use the matrix in world space
+// I3d_lit_object.cpp: GetInvMatrix and GetGeoMatrix use the matrix in world space
 // GLOBAL: LS3DF 0x101b4308
 // GLOBAL: LS3DF11 0x101b1428
 // ZeroSVector
@@ -1057,7 +1057,7 @@ inline const T &Max(const T &a, const T &b)
 // GLOBAL: LS3DF11 0x100993e0
 // IdentityMatrixData
 
-// I3d_particle.cpp: GetRenderMatrix uses the matrix in world space, the renderer as its world matrix
+// I3d_particle.cpp: GetGeoMatrix uses the matrix in world space, the renderer as its world matrix
 // GLOBAL: LS3DF 0x101b43cc
 // GLOBAL: LS3DF11 0x101b14ec
 // ZeroSVector
@@ -1081,7 +1081,7 @@ inline const T &Max(const T &a, const T &b)
 // GLOBAL: LS3DF11 0x10099750
 // IdentityMatrixData
 
-// I3d_projector.cpp: the constructor copies the vector; GetInvMatrix and GetRenderMatrix use the matrix in world
+// I3d_projector.cpp: the constructor copies the vector; GetInvMatrix and GetGeoMatrix use the matrix in world
 // space
 // GLOBAL: LS3DF 0x101b45fc
 // GLOBAL: LS3DF11 0x101b171c
@@ -1106,7 +1106,7 @@ inline const T &Max(const T &a, const T &b)
 // GLOBAL: LS3DF11 0x10099a48
 // IdentityMatrixData
 
-// I3d_shadow.cpp: the visual's constructor copies the vector; GetInvMatrix and GetRenderMatrix use the matrix in
+// I3d_shadow.cpp: the visual's constructor copies the vector; GetInvMatrix and GetGeoMatrix use the matrix in
 // world space
 // GLOBAL: LS3DF 0x101b4f30
 // GLOBAL: LS3DF11 0x101b2050

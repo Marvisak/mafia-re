@@ -34,7 +34,7 @@ struct TLVERTEX2 {
     float u2, v2;
 };
 
-// The bytes of a TLVERTEX or TLVERTEX2 the objects' fog pass swaps (SwapVertexBytes): the diffuse color's alpha and
+// The bytes of a TLVERTEX or TLVERTEX2 the objects' fog pass swaps (SwapBytes): the diffuse color's alpha and
 // the specular color's, which holds the vertex fog (FogProcess)
 #define TLV_DIFFUSE_ALPHA 0x13
 #define TLV_FOG 0x17
@@ -136,10 +136,10 @@ public:
     // PC only: a material whose texture is one of LS3DF's bitmaps (Insanity3D's GetIcon), and the shadow textures'
     // rasterizer (names guessed), which fills a texture with the shadow's triangles, projected onto the box (x, y, -,
     // x2, y2)
-    I3D_material *GetIcon(uint res_id);
-    void DrawShadowTriangles(const int *verts, const ushort *indx, uint num_faces, void *dst, int pitch);
-    void DrawShadowTrianglesSW(const int *verts, const ushort *indx, uint num_faces);
-    LS3D_RESULT RenderShadowTexture(const float *verts, uint num_verts, const ushort *indx, uint num_faces,
+    I3D_material *m_GetSysIconFromRes(uint res_id);
+    void m_DrawFilledTrianglesSW(const int *verts, const ushort *indx, uint num_faces, void *dst, int pitch);
+    void m_DrawFilledTrianglesSW_BYTE(const int *verts, const ushort *indx, uint num_faces);
+    LS3D_RESULT m_CreateShadowTexture(const float *verts, uint num_verts, const ushort *indx, uint num_faces,
         ITexture *texture, const float *box);
 
     // The fast find tree's search for a frame, which remembers the parent it came from in pFFLastUp_ (PS2 name, with
@@ -207,12 +207,14 @@ private:
 // with its plain name, where reccmp doesn't look for one, so by-name markers match them. FrameType2StringFunc's
 // buffer comes first, VisualType2String's second.
 
-// RenderShadowTexture's list of the points in texture coordinates, its guard and the destructor its first call
+// m_CreateShadowTexture's list of the points in texture coordinates, its guard and the destructor its first call
 // registers with atexit. VC6 numbers the last two per file (after the zero vector's three numbers and one for
 // <vector>'s template static, through I3D/mesh/I3d_anim_material.h), so the names hold only while no other file has
-// them. The guard's place in the original's .bss, between IconMaterialList and driverTickTime, is the hash bucket of
-// $S27 or $S33 (tools/bsshash.py, with the decorated name), ours of $S24 comes after driverTickTime: the original's
-// file numbered 3 (or 9) more before it.
+// them. Open: both hash by the function's decorated name (tools/bsshash.py), and the 3.76 engine's name
+// (target/LS3D.dll) with these parameters puts the list in bucket 7, where the original has it between TLVertList
+// (550) and OFFD_ListSize (616), as the name RenderShadowTexture did; 3.76's own parameters give 23, protected 290,
+// private 848. So 1.2's function had another name or signature. The guard's place in the original's .bss, between
+// IconMaterialList (748) and driverTickTime (853), is $S23, $S26, $S32 or $S36 under this name; ours, $S24, is 249.
 // GLOBAL: LS3DF 0x100bfc88
 // GLOBAL: LS3DF11 0x100bcda8
 // points

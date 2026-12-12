@@ -28,12 +28,12 @@ public:
     virtual void __stdcall SetScale(const S_vector *s);
     // A rotation that turns the animation's (POSEF_ROT_ADD), and one that replaces it (POSEF_ROT; the name is a guess)
     virtual void __stdcall SetRot(const S_quat *q);
-    virtual void __stdcall SetRotAbs(const S_quat *q);
+    virtual void __stdcall SetAbsRot(const S_quat *q);
     // The same from a direction and a roll (PS2 name, the reference's): a name's overloads take its first one's slot in
     // reverse declaration order, so the vtable has the reference's first
     virtual void __stdcall SetDir(const S_vector *dir, float roll);
     virtual void __stdcall SetDir(const S_vector &dir, float roll);
-    virtual void __stdcall SetDirAbs(const S_vector &dir, float roll);
+    virtual void __stdcall SetAbsDir(const S_vector &dir, float roll);
 
     // Names the frame it is for; the pose set's AddPose calls it (the name is its message's)
     void SetName(const char *n);
@@ -86,7 +86,7 @@ public:
     virtual void __stdcall AddPose(I3D_pose *pose, const char *frame_name);
     virtual LS3D_RESULT __stdcall DeletePose(I3D_pose *pose);
     // The name of the frame of a pose, "" past the end
-    virtual const char *__stdcall GetFrameName(int index) const;
+    virtual const char *__stdcall GetPoseLink(int index) const;
 
 private:
     int ref;                            // 0x04

@@ -69,14 +69,14 @@ public:
 
     // FUNCTION: LS3DF 0x1002ace0
     // FUNCTION: LS3DF11 0x10029fb0
-    const int &NumFaces() const
+    const int &GetNumFaces() const
     {
         return num_faces;
     }
 
     // FUNCTION: LS3DF 0x1002acf0
     // FUNCTION: LS3DF11 0x10029fc0
-    I3D_face_group *const &GetNext() const
+    I3D_face_group *const &GetNextFGroup() const
     {
         return next;
     }
@@ -176,7 +176,7 @@ public:
     virtual LS3D_RESULT __stdcall GetStats(I3D_mesh_stats &stats);
     virtual void __stdcall UpdateBoundVolume();
     // Every face group's DetachMaterial (PC only, the name is a guess)
-    virtual LS3D_RESULT __stdcall DetachMaterials();
+    virtual LS3D_RESULT __stdcall DetachAllMaterials();
     // Whether the meshes have as many levels with as many vertices (PC only, the name is a guess)
     virtual bool __stdcall IsCompatible(I3D_mesh_object *mesh);
 

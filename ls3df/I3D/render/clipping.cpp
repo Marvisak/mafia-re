@@ -2,7 +2,7 @@
 // in the original: a mesh's vertices into clip space, then its face groups' faces through clipper2.cpp's clipping and
 // their vertices into the result. clipper.h describes the clipper. The header's zero vector has its $E at the end
 // (0x10004850). ClipFacegroups is static: it comes after its first caller, ClipMesh, wherever it is defined.
-// Shapes the original needs: ClipMesh and ClipSingleMesh walk a pointer of their own through the vertices; the
+// Shapes the original needs: ClipMesh and ClipMesh walk a pointer of their own through the vertices; the
 // world-space ones index the clip vertices (the pointer VC6 walks them with is on clip), with clip_verts read in each
 // branch after the loop's guard, which an if around the loop gives; ClipFacegroups' result loop indexes a copy of
 // clip_verts up to a count of its own.
@@ -120,7 +120,7 @@ static bool ClipFacegroups(I3D_face_group *fg)
     clip_next_face_t = clip_faces_t + num_clip_faces_t;
     clip_added_faces = 0;
     clip_added_transp = 0;
-    for (; fg; fg = fg->GetNext()) {
+    for (; fg; fg = fg->GetNextFGroup()) {
         I3D_material *mat = fg->GetMaterial();
         if (mat) {
             if (mat->flags & (MATF_CKEY_ALPHA | MATF_TXT_ALPHA | MATF_ADD_MODE) || mat->GetAlpha() < 1.0f) {
@@ -137,8 +137,8 @@ static bool ClipFacegroups(I3D_face_group *fg)
         if (clip_backfaces)
             clip_two_sided = 1;
         if (clip_is_ortho)
-            ClipFacesOrtho(fg->GetFaces(), fg->NumFaces());
-        else if (!ClipFacesPersp(fg->GetFaces(), fg->NumFaces()))
+            ClipFacesOrtho(fg->GetFaces(), fg->GetNumFaces());
+        else if (!ClipFacesPersp(fg->GetFaces(), fg->GetNumFaces()))
             return false;
     }
     if (!clip_added_faces && !clip_added_transp)
@@ -212,7 +212,7 @@ static bool ClipFacegroups(I3D_face_group *fg)
 // The same with the vertices in world space
 // FUNCTION: LS3DF 0x10004110
 // FUNCTION: LS3DF11 0x10004110
-bool ClipMeshW(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp)
+bool ClipMesh(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp)
 {
     if (!ReserveClipArrays(num_verts, num_faces))
         return false;
@@ -290,7 +290,7 @@ bool ClipMeshW(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, 
 // ClipMesh for a single mesh's or single morph's vertices
 // FUNCTION: LS3DF 0x10004370
 // FUNCTION: LS3DF11 0x10004370
-bool ClipSingleMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
+bool ClipMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
     const S_matrix &m)
 {
     if (!ReserveClipArrays(num_verts, num_faces))
@@ -363,10 +363,10 @@ bool ClipSingleMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group
     return ClipFacegroups(fgroups);
 }
 
-// ClipMeshW for a single mesh's or single morph's vertices
+// ClipMesh for a single mesh's or single morph's vertices
 // FUNCTION: LS3DF 0x100045f0
 // FUNCTION: LS3DF11 0x100045f0
-bool ClipSingleMeshW(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces,
+bool ClipMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces,
     uint transp)
 {
     if (!ReserveClipArrays(num_verts, num_faces))

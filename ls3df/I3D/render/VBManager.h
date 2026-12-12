@@ -55,7 +55,7 @@ public:
     void m_FreeAllVBuffers();
     void m_FreeAllVRAMVBuffers();
 #if ENGINE_VERSION >= 395
-    // The locked buffers' count, by reference (the name is a guess): C_VBuffer::Lock reads the next index through it
+    // The locked buffers' count, by reference (the name is a guess): C_VBuffer::m_Lock reads the next index through it
     const int &NumLockedBuffers() const { return locked_buffers.used_size; }
 #endif
 };
@@ -93,8 +93,8 @@ public:
     bool m_Free(uint index);
 
     // Locks the buffer if it isn't, and returns the vertex's address (names guessed)
-    uchar *Lock(int index, uint lock_flags);
-    void Unlock();
+    uchar *m_Lock(int index, uint lock_flags);
+    void m_Unlock();
 };
 
 inline bool S_VBuffer_less::operator()(C_VBuffer *const &b1, C_VBuffer *const &b2) const
@@ -113,7 +113,7 @@ extern C_VBManager cVBMan;
 #if ENGINE_VERSION >= 395
 // A buffer locked read-only is locked again for writing
 // FUNCTION: LS3DF 0x1000af80
-inline uchar *C_VBuffer::Lock(int index, uint lock_flags)
+inline uchar *C_VBuffer::m_Lock(int index, uint lock_flags)
 {
     if (data) {
         if (!(flags & D3DLOCK_READONLY) || lock_flags & D3DLOCK_READONLY)
@@ -132,7 +132,7 @@ inline uchar *C_VBuffer::Lock(int index, uint lock_flags)
 // 1.1's locks only an unlocked buffer, with the caller's flags (BUFFER_LOCK_FLAGS, I3d_common.h). Nothing reads
 // the result's local: it is one more variable for VC6 to number where the lock is inlined (a guess)
 // FUNCTION: LS3DF11 0x1000ac10
-inline uchar *C_VBuffer::Lock(int index, uint lock_flags)
+inline uchar *C_VBuffer::m_Lock(int index, uint lock_flags)
 {
     if (data)
         return data + stride * index;
@@ -143,7 +143,7 @@ inline uchar *C_VBuffer::Lock(int index, uint lock_flags)
 
 // FUNCTION: LS3DF 0x1000b060
 // FUNCTION: LS3DF11 0x1000ac40
-inline void C_VBuffer::Unlock()
+inline void C_VBuffer::m_Unlock()
 {
     if (data) {
         vb->Unlock();

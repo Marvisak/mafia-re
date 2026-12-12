@@ -4,7 +4,7 @@
 
 // I3D_material::flags (names guessed). The loader reads them from the file, and LoadImage makes the texture's
 // ITexture::Create flags from them (MATF_LOD0 to MATF_IMAGE_ALPHA).
-#define MATF_ENVMAP_SCALE 0xff          // with MATF_ENVMAP, divides its level's env_scale (SetEnvScale; 1 by default)
+#define MATF_ENVMAP_SCALE 0xff          // with MATF_ENVMAP, divides its level's env_scale (SetEnvTile; 1 by default)
 #define MATF_ENVMAP_BLEND 0x700         // how the environment map is blended (ENVBLEND_*, I3D_object::m_RenderFGroup)
 #define MATF_LOD0 0x800                 // the objects render the face group from their first lod; its texture is the
                                         // texture manager's (ITC_MANAGED), cleared where there is none
@@ -26,7 +26,7 @@
 #define MATF_TWO_SIDED 0x10000000       // not culled
 // The last three are Insanity3D's names for the same roles (its values differ)
 #define MATF_CKEY_ALPHA 0x20000000      // alpha tested against m_AlphaRefValue
-#define MATF_TXT_ALPHA 0x40000000       // the texture has alpha: blended (I3D_driver::GetIcon sets it)
+#define MATF_TXT_ALPHA 0x40000000       // the texture has alpha: blended (I3D_driver::m_GetSysIconFromRes sets it)
 #define MATF_ADD_MODE 0x80000000        // blended additively
 
 // MATF_ENVMAP_BLEND's and MATF_ENVMAP_MODE's place
@@ -87,14 +87,14 @@ public:
     }
     // FUNCTION: LS3DF 0x1002cd90
     // FUNCTION: LS3DF11 0x1002c090
-    virtual uint __stdcall IsAnimated()
+    virtual uint __stdcall IsAnim()
     {
         return flags & MATF_ANIMATED;
     }
     virtual LS3D_RESULT __stdcall SetEnvType(uint type);
     virtual LS3D_RESULT __stdcall SetEnvMode(uint mode);
     // PC only (the name is a guess): MATF_ENVMAP_SCALE
-    virtual LS3D_RESULT __stdcall SetEnvScale(uint scale);
+    virtual LS3D_RESULT __stdcall SetEnvTile(uint scale);
     // Without PS2's clamp. The linker folds it with ISND_3Dlistener::SetDistanceFactor, whose copy the original kept.
     virtual LS3D_RESULT __stdcall SetEnvAlpha(float a);
     virtual ~I3D_material();

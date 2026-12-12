@@ -65,22 +65,22 @@ bool check_seg::isInSpecial(S_vector &pos)
         // The casts at each use: a local pointer to the special changes the code
         switch (type) {
         case CHECK_SPECIAL_ACTOR:
-            if ((((check_seg_special_1 *)data)->pos - pos).Square()
+            if ((((check_seg_special_1 *)data)->pos - pos).Magnitude2()
                 <= ((check_seg_special_1 *)data)->radius * ((check_seg_special_1 *)data)->radius)
                 return true;
             break;
         case CHECK_SPECIAL_CORNER:
-            if ((((ai_seg_corner *)data)->pos - pos).Square()
+            if ((((ai_seg_corner *)data)->pos - pos).Magnitude2()
                 <= ((ai_seg_corner *)data)->radius * ((ai_seg_corner *)data)->radius)
                 return true;
             break;
         case CHECK_SEG_UNKNOWN_4:
-            if ((((check_seg_special_4 *)data)->pos - pos).Square()
+            if ((((check_seg_special_4 *)data)->pos - pos).Magnitude2()
                 <= ((check_seg_special_4 *)data)->radius * ((check_seg_special_4 *)data)->radius)
                 return true;
             break;
         case CHECK_SEG_UNKNOWN_8:
-            if ((((check_seg_special_8 *)data)->pos - pos).Square()
+            if ((((check_seg_special_8 *)data)->pos - pos).Magnitude2()
                 <= ((check_seg_special_8 *)data)->radius * ((check_seg_special_8 *)data)->radius)
                 return true;
             break;

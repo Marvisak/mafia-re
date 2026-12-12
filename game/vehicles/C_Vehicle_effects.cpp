@@ -359,7 +359,7 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float radius, f
                     deform_zones[lamps[i].deform_zone].type == DEFZONE_LIGHT)
                     continue;
                 I3D_frame *frm = lamps[i].frame;
-                if ((frm->GetWorldPos() - pos).Square() < radius * radius)
+                if ((frm->GetWorldPos() - pos).Magnitude2() < radius * radius)
                 {
                     lamps[i].energy -= light_damage;
                     if (lamps[i].energy < lamp_break_energy)
@@ -421,7 +421,7 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float radius, f
         bool deformed0 = false;
         for (j = level->num_vertices; j--;)
         {
-            if ((verts[j].pos - lpos).Square() < radius_2)
+            if ((verts[j].pos - lpos).Magnitude2() < radius_2)
             {
                 deformed0 = true;
                 verts[j].pos += (ldir * (((rand() % 10) * .1f) * .3f + .7f)) * ratio;
@@ -463,7 +463,7 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float radius, f
                 verts = level->LockVertices(0);
                 for (j = level->num_vertices; j--;)
                 {
-                    if ((verts[j].pos - lpos).Square() < radius_2)
+                    if ((verts[j].pos - lpos).Magnitude2() < radius_2)
                     {
                         deformed1 = true;
                         verts[j].pos += (ldir * (((rand() % 10) * .1f) * .3f + .7f)) * ratio;
@@ -2370,7 +2370,7 @@ void C_Vehicle::UpdateWheelParticles(uint time)
         int part = v_materials[s_material_conv_tbl[wheels[i]->material]].wheel_particle;
         if (part && (wheels[i]->flags & (WHEELF_RECORDED_SKID | WHEELF_SPINNING | WHEELF_LOCKED)) &&
             v_particle.size() > part && v_particle[part].emitor &&
-            (wheels[i]->ground_velocity.Square() > 1.0f || (wheels[i]->flags & WHEELF_SPINNING)))
+            (wheels[i]->ground_velocity.Magnitude2() > 1.0f || (wheels[i]->flags & WHEELF_SPINNING)))
         {
             emitted = true;
             wheels[i]->particle_timer += time;

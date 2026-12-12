@@ -959,7 +959,7 @@ void C_opponent::CreateDriverPath(bool at_start)
         {
             node.pos[0] = pa[i]->pos + (pb[i]->pos - pa[i]->GetPos()) * track_pos;
             node.pos[0].y = cur_pos.y;
-            total += (node.pos[0] - last_pos).Square();
+            total += (node.pos[0] - last_pos).Magnitude2();
         }
         else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)(start_lane_length + 500) > total)
         {
@@ -967,7 +967,7 @@ void C_opponent::CreateDriverPath(bool at_start)
             S_vector mid = pa[i]->pos + (pb[i]->GetPos() - pa[i]->GetPos()) * track_pos;
             node.pos[0] = (cur_pos - mid) * k + mid;
             node.pos[0].y = cur_pos.y;
-            total += (node.pos[0] - last_pos).Square();
+            total += (node.pos[0] - last_pos).Magnitude2();
         }
         else
         {
@@ -1928,7 +1928,7 @@ void C_opponent::TickObjizdecka(uint time)
             S_vector c = ojed_car->GetPos();
             S_vector e = blocker->GetPos();
             S_vector d2 = e - c;
-            if (d2.Square() <= d1.Square())
+            if (d2.Magnitude2() <= d1.Magnitude2())
             {
                 ojed_car = blocker;
                 driver->SetIgnoredTarget(ojed_car);
@@ -1970,7 +1970,7 @@ void C_opponent::TickObjizdecka(uint time)
                 S_vector f = car->pos;
                 S_vector g = driver->blocking_car->pos;
                 S_vector d = g - f;
-                ojed_dist_sq = d.Square();
+                ojed_dist_sq = d.Magnitude2();
             }
         }
         break;
@@ -2002,7 +2002,7 @@ void C_opponent::TickObjizdecka(uint time)
             S_vector a = car->GetPos();
             S_vector b = ojed_car->GetPos();
             S_vector d = b - a;
-            if (d.Square() > 16.0f && !ojed_steps && ojed_car->GetSpeed() * 1.2f > car->speed)
+            if (d.Magnitude2() > 16.0f && !ojed_steps && ojed_car->GetSpeed() * 1.2f > car->speed)
             {
                 EndOjed();
                 return;
@@ -2021,12 +2021,12 @@ void C_opponent::EndOjed()
     driver->SetNextNode(ojed_route);
     driver->SetFollowPath(true);
     driver->SetIgnoredTarget(NULL);
-    float best = (driver->GetPath()[driver->GetNextNode()].pos[0] - car->GetAIPos(true)).Square();
+    float best = (driver->GetPath()[driver->GetNextNode()].pos[0] - car->GetAIPos(true)).Magnitude2();
     uint best_node = driver->GetNextNode();
     uint node = GetPrevDriverRoute();
     for (int i = 0; i < ojed_skipped; i++)
     {
-        float dist = (driver->GetPath()[node].pos[0] - car->GetAIPos(true)).Square();
+        float dist = (driver->GetPath()[node].pos[0] - car->GetAIPos(true)).Magnitude2();
         if (dist < best)
         {
             best = dist;
@@ -2292,18 +2292,18 @@ void C_opponent::Ojed(C_car *other)
 
         float dot = (driver->path[GetNextDriverRoute()].pos[0] - driver->GetPath()[driver->GetNextNode()].pos[0])
                         .Dot(driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]);
-        float node_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]).Square();
-        float car_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - car->GetPos()).Square()
-                          - (ojed_car->GetPos() - car->GetPos()).Square();
+        float node_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]).Magnitude2();
+        float car_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - car->GetPos()).Magnitude2()
+                          - (ojed_car->GetPos() - car->GetPos()).Magnitude2();
         while ((dot < 0.0f || node_dist2 < 64.0f) && car_dist2 < 400.0f)
         {
             driver->next_node = GetNextDriverRoute();
             dot = (driver->path[GetNextDriverRoute()].pos[0] - driver->GetPath()[driver->GetNextNode()].pos[0])
                       .Dot(driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]);
-            node_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]).Square();
+            node_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]).Magnitude2();
             ojed_skipped++;
-            car_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - car->GetPos()).Square()
-                        - (ojed_car->GetPos() - car->GetPos()).Square();
+            car_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - car->GetPos()).Magnitude2()
+                        - (ojed_car->GetPos() - car->GetPos()).Magnitude2();
         }
 
         uint k = ojed_test_node;
@@ -2335,7 +2335,7 @@ void C_opponent::Ojed(C_car *other)
         = (driver->path[GetPrevDriverRoute(ojed_route)].pos[0] - driver->path[ojed_route].pos[0]).Magnitude();
 
     S_car_node *node = &driver->path[driver->next_node];
-    float dist2 = (node->pos[0] - car->GetAIPos(true)).Square();
+    float dist2 = (node->pos[0] - car->GetAIPos(true)).Magnitude2();
     S_vector to_node = node->pos[0] - car->GetPos();
     ojed_steps = 0;
     float reach2 = driver->path[driver->next_node].reach_radius * driver->path[driver->next_node].reach_radius;
@@ -2344,7 +2344,7 @@ void C_opponent::Ojed(C_car *other)
         driver->next_node++;
         if (driver->next_node == driver->path.size())
             driver->next_node = 0;
-        dist2 = (driver->path[driver->next_node].pos[0] - car->GetAIPos(true)).Square();
+        dist2 = (driver->path[driver->next_node].pos[0] - car->GetAIPos(true)).Magnitude2();
         to_node = driver->path[driver->next_node].pos[0] - car->GetAIPos(true);
         ojed_steps++;
         if (ojed_steps == 2)

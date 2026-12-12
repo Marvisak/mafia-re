@@ -49,14 +49,14 @@ extern D3DVIEWPORT8 m_D3DViewPort8;
 // order the headers define them).
 // They return early when the state is set already, as IGraph::SetState's cases break, and each has one statement that
 // compiles to nothing, an assert (NDEBUG, ls3df/CMakeLists.txt): one ((void)0) less in each costs Render the
-// post-render SetAlphaOp and the lens flares' SetClipping and erase, and the object's, lit object's and billboard's
-// m_RenderFGroup their original calls. SetFog has none. SetBlendState's is Insanity3D's (default: assert(0); in
+// post-render setNewAlphaOp and the lens flares' setNewClipState and erase, and the object's, lit object's and billboard's
+// m_RenderFGroup their original calls. setNewFogState has none. setNewBlendState's is Insanity3D's (default: assert(0); in
 // SetupBlendInternal's switch, the same cost there); Insanity3D's other counterparts (SetupTextureStage, SetupAlphaTest,
 // EnableNoCull, SetFVF) assert nothing, so the others' condition is a guess.
 
 // FUNCTION: LS3DF 0x1000aa30
 // FUNCTION: LS3DF11 0x1000a6c0
-inline void SetAlphaState(uint state)
+inline void setNewAlphaState(uint state)
 {
     assert(m_pD3DDevice8);
     if (m_CurrAlphaState == state)
@@ -87,7 +87,7 @@ inline void SetAlphaState(uint state)
 
 // FUNCTION: LS3DF 0x1000ab40
 // FUNCTION: LS3DF11 0x1000a7d0
-inline void SetBlendState(uint state)
+inline void setNewBlendState(uint state)
 {
     if (m_CurrBlendState == state)
         return;
@@ -120,7 +120,7 @@ inline void SetBlendState(uint state)
 
 // FUNCTION: LS3DF 0x1000ac30
 // FUNCTION: LS3DF11 0x1000a8c0
-inline void SetColorOp(uint op)
+inline void setNewColorOp(uint op)
 {
     assert(m_pD3DDevice8);
     if (m_CurrColorOp == op)
@@ -131,7 +131,7 @@ inline void SetColorOp(uint op)
 
 // FUNCTION: LS3DF 0x1000ac60
 // FUNCTION: LS3DF11 0x1000a8f0
-inline void SetAlphaOp(uint op)
+inline void setNewAlphaOp(uint op)
 {
     assert(m_pD3DDevice8);
     if (m_CurrAlphaOp == op)
@@ -170,17 +170,17 @@ extern float vertex_light_mult;
 void LightingSetSector(I3D_sector *sector);
 bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uchar *src, uint src_stride,
     I3D_object *obj, const S_matrix &m, uint mode, bool force, lod *rec);
-void SetVertexAlpha(uchar *dst, uint dst_stride, I3D_mesh_level *level, I3D_object *obj, lod *rec);
+void TransparencyProcess(uchar *dst, uint dst_stride, I3D_mesh_level *level, I3D_object *obj, lod *rec);
 void EnvProcess(void *dst, uint dst_stride, const void *src, uint src_stride, uint count, const S_vector &cam_pos,
     const S_matrix &m, float scale, float u_ofs, float v_ofs, int mode, I3D_frame *frm);
-void TransformVertices(void *dst, const void *src, uint count, const S_matrix &m, const S_matrix &mn);
-void TransformVerticesBlend(void *dst, const void *src, uint count, const S_matrix &m1, const S_matrix &mn1,
+void TransformProcess(void *dst, const void *src, uint count, const S_matrix &m, const S_matrix &mn);
+void TransformProcessW(void *dst, const void *src, uint count, const S_matrix &m1, const S_matrix &mn1,
     const float *weights, const S_matrix &m2, const S_matrix &mn2);
 // FogProcess' modes (the names are guesses)
 #define FOGPROC_FACTOR 0                // 255 near to 0 far: Direct3D's vertex fog, into the specular alpha
 #define FOGPROC_ALPHA 1                 // 0 near to 255 far: the fog pass's alpha
 void FogProcess(uchar *dst, const float *src, uint stride, uint count, I3D_light *light, int mode);
-void SwapVertexBytes(uchar *a, uchar *b, uint stride, const I3D_triface *faces, uint num_faces, int restore);
+void SwapBytes(uchar *a, uchar *b, uint stride, const I3D_triface *faces, uint num_faces, int restore);
 int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *color, void *context);
 
 // T&l.cpp's $E5, TempLightList's constructor loop: its only reference points inside the array, so reccmp can pair it only

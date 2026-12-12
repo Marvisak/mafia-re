@@ -370,7 +370,7 @@ void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
         dir = ch->speaker_frame->GetWorldPos() - act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
     else
         dir = S_vector(0.0f, 1.0f, 0.0f);
-    if (dir.Square() < range || kind == DABING_KIND_CUTSCENE)
+    if (dir.Magnitude2() < range || kind == DABING_KIND_CUTSCENE)
     {
         if (ch->sound)
             mafiaIndicators.SubtitlesAdd(speech, ch->sound->GetPlayTime() + 500, true);

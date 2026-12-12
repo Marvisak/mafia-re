@@ -434,7 +434,7 @@ void C_airplane::AI(uint time)
     if (state != AIRPLANE_STATE_NONE)
     {
         S_vector node_pos = node->GetPos();
-        if (turn_progress >= 1.0f || (pos - node_pos).Square() < 0.5f)
+        if (turn_progress >= 1.0f || (pos - node_pos).Magnitude2() < 0.5f)
         {
             NextNode();
             if (prev_node->GetId() == start_node_id + 1 && state == AIRPLANE_STATE_STANDING)
@@ -458,8 +458,8 @@ void C_airplane::AI(uint time)
         case AIRPLANE_STATE_STANDING:
             if (node->GetId() == start_node_id + 1)
             {
-                float seg = (node->GetPos() - prev_node->GetPos()).Square();
-                speed = (node->GetPos() - pos).Square() / seg * taxi_speed;
+                float seg = (node->GetPos() - prev_node->GetPos()).Magnitude2();
+                speed = (node->GetPos() - pos).Magnitude2() / seg * taxi_speed;
             }
             else if (speed < taxi_speed)
                 speed += (float)time * acceleration * 0.001f;

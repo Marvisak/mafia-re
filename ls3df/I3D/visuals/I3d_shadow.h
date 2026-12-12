@@ -59,9 +59,9 @@ enum I3D_LOCK {
 };
 
 // I3D_shadow::shd_flags (PC only, the names are guesses). Prepare clears the changes first, then the steps set them.
-#define SHDF_TEXTURE_CHANGED 0x1        // RenderTexture rendered the texture again
+#define SHDF_TEXTURE_CHANGED 0x1        // UpdateShadowTexture rendered the texture again
 #define SHDF_DIR_CHANGED 0x2            // the light's direction changed (light_matrix)
-#define SHDF_VERTS_CHANGED 0x4          // UpdateVertices transformed the vertices again
+#define SHDF_VERTS_CHANGED 0x4          // UpdateShadowMesh transformed the vertices again
 #define SHDF_OPACITY_CHANGED 0x8
 #define SHDF_RECEIVERS_CHANGED 0x10     // ProcessShadow found other receivers
 #define SHDF_TEXTURE_VALID 0x400
@@ -114,9 +114,9 @@ public:
     // What the rendering calls for each shadow of the scene before it queues the visuals (render.cpp), and its steps
     // (PC only, the names are guesses)
     void Prepare();
-    bool UpdateVertices();
-    bool UpdateLight();
-    bool RenderTexture();
+    bool UpdateShadowMesh();
+    bool UpdateShadowBox();
+    bool UpdateShadowTexture();
 
 private:
     bool orthogonal;                    // 0x140, PS2's

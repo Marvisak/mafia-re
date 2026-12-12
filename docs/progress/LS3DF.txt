@@ -2,18 +2,18 @@
 # Written by tools/progress.py. `100.00%*` is equivalent code, `stub` a STUB marker, `missing` no function of ours matched.
 0x10001000  100.00%   $CRT_CPP_Initializer(1)
 0x10001010  100.00%   SetClipParams
-0x100010c0  100.00%   ResetClipArrays
+0x100010c0  100.00%   BeginClipping
 0x100010f0  100.00%   ReserveClipArrays
 0x10001340  100.00%   `vector constructor iterator'
-0x10001370  100.00%   FreeClipArrays
+0x10001370  100.00%   AtExitClipper
 0x100013c0  100.00%   $CRT_CPP_Initializer(2)
 0x100013e0  100.00%   ClipFacesOrtho
 0x10002530  100.00%   ClipFacesPersp
-0x10003b40  100.00%   ClipMesh
+0x10003b40  100.00%   ClipMesh(struct I3D_vertex const *, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
 0x10003dc0  100.00%   ClipFacegroups
-0x10004110  92.73%    ClipMeshW
-0x10004370  100.00%   ClipSingleMesh
-0x100045f0  92.73%    ClipSingleMeshW
+0x10004110  92.73%    ClipMesh(struct I3D_vertex const *, int, class I3D_face_group *, int, unsigned int)
+0x10004370  100.00%   ClipMesh(struct S_clip_sm_vertex const *, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
+0x100045f0  92.73%    ClipMesh(struct S_clip_sm_vertex const *, int, class I3D_face_group *, int, unsigned int)
 0x10004850  100.00%   $CRT_CPP_Initializer(3)
 0x10004870  100.00%   $CRT_CPP_Initializer(4)
 0x10004890  100.00%   I3D_animation_set::I3D_animation_set
@@ -51,7 +51,7 @@
 0x10005b90  100.00%   I3D_area::DeleteSound
 0x10005ca0  100.00%   I3D_area::SaveImage
 0x10005ce0  100.00%   I3D_area::LoadImage
-0x10005d20  100.00%   C_list<I3D_sound *>::remove
+0x10005d20  100.00%   C_list<I3D_sound *>::fast_pop
 0x10005db0  100.00%   I3D_billboard::I3D_billboard
 0x10005df0  100.00%   I3D_billboard::`scalar deleting destructor'
 0x10005e10  100.00%   I3D_billboard::~I3D_billboard
@@ -69,15 +69,15 @@
 0x10009630  100.00%   I3D_lensflare::~I3D_lensflare
 0x100096e0  100.00%   I3D_lensflare::Duplicate
 0x10009890  70.54%    I3D_lensflare::Draw
-0x1000aa30  100.00%   SetAlphaState
-0x1000ab40  100.00%   SetBlendState
-0x1000ac30  100.00%   SetColorOp
-0x1000ac60  100.00%   SetAlphaOp
+0x1000aa30  100.00%   setNewAlphaState
+0x1000ab40  100.00%   setNewBlendState
+0x1000ac30  100.00%   setNewColorOp
+0x1000ac60  100.00%   setNewAlphaOp
 0x1000ac90  100.00%   I3D_lensflare::LoadImage
 0x1000ae50  100.00%   SetVertexFormat
 0x1000af20  100.00%   C_list<GLOW_STRUCT>::reserve
-0x1000af80  100.00%   C_VBuffer::Lock
-0x1000b060  100.00%   C_VBuffer::Unlock
+0x1000af80  100.00%   C_VBuffer::m_Lock
+0x1000b060  100.00%   C_VBuffer::m_Unlock
 0x1000b0c0  100.00%   I3D_camera::I3D_camera
 0x1000b250  100.00%   I3D_camera::`scalar deleting destructor'
 0x1000b270  100.00%   I3D_camera::~I3D_camera
@@ -116,7 +116,7 @@
 0x10011d50  100.00%   $CRT_CPP_Initializer(16)
 0x10011d60  100.00%   I3D_scene::TestColSphere
 0x10012140  93.42%    sphTestSubtree
-0x10012500  100.00%   S_vector::Square
+0x10012500  100.00%   S_vector::Magnitude2
 0x10012520  62.26%    sphTestVisual
 0x10014970  100.00%   S_vector::SetNormalized
 0x10014aa0  100.00%   I3D_scene::TestColSphereHierarchy
@@ -139,11 +139,11 @@
 0x100159b0  100.00%   I3D_driver::GetStats
 0x10015a20  100.00%   I3D_driver::SetState
 0x10015e50  100.00%   I3D_driver::GetState
-0x10015e80  100.00%   I3D_driver::DrawShadowTriangles
-0x100160d0  100.00%   I3D_driver::DrawShadowTrianglesSW
-0x10016310  100.00%   I3D_driver::RenderShadowTexture
+0x10015e80  100.00%   I3D_driver::m_DrawFilledTrianglesSW
+0x100160d0  100.00%   I3D_driver::m_DrawFilledTrianglesSW_BYTE
+0x10016310  100.00%   I3D_driver::m_CreateShadowTexture
 0x100165e0  100.00%   $E25(1)
-0x10016600  100.00%   I3D_driver::GetIcon
+0x10016600  100.00%   I3D_driver::m_GetSysIconFromRes
 0x100166c0  100.00%   I3D_driver::DrawPoint
 0x100168f0  100.00%   I3D_driver::DrawPoint2D
 0x10016b20  100.00%   I3D_driver::DrawLine
@@ -233,11 +233,11 @@
 0x1001ca60  100.00%   I3D_frame::Update
 0x1001cc00  100.00%   I3D_frame::DiscardHRBoundVol
 0x1001cc50  100.00%   I3D_frame::UpdateHRBoundVol
-0x1001ce80  100.00%   I3D_frame::SetBoundVolume
+0x1001ce80  100.00%   I3D_frame::SetHRBBox
 0x1001cf90  100.00%   I3D_frame::UpdateHRBoundVolW
 0x1001d1c0  100.00%   I3D_frame::LoadImage
 0x1001d2f0  100.00%   I3D_interpolator::SetPoseBlend
-0x1001d300  100.00%   I3D_interpolator::ClearAnimation
+0x1001d300  100.00%   I3D_interpolator::Disable
 0x1001d320  55.89%    I3D_interpolator::Update
 0x1001e230  100.00%   I3D_interpolator::SetPose
 0x1001e280  100.00%   I3D_IPolSet::~I3D_IPolSet
@@ -267,22 +267,22 @@
 0x1001ef70  100.00%   I3D_landpatch::I3D_landpatch
 0x1001efa0  100.00%   I3D_landpatch::`scalar deleting destructor'
 0x1001efc0  100.00%   I3D_landpatch::~I3D_landpatch
-0x1001efe0  100.00%   I3D_landpatch::Split
-0x1001f140  100.00%   I3D_landpatch::RecursTessellate
-0x1001f1e0  100.00%   I3D_landpatch::RecursRender
-0x1001f570  100.00%   I3D_landpatch::RecursComputeVariance
-0x1001f690  100.00%   I3D_landpatch::Init
-0x1001f8e0  100.00%   I3D_landpatch::Reset
-0x1001f920  100.00%   I3D_landpatch::ComputeVariance
-0x1001f9b0  100.00%   I3D_landpatch::Tessellate
-0x1001fac0  100.00%   I3D_landpatch::Render
+0x1001efe0  100.00%   I3D_landpatch::m_Split
+0x1001f140  100.00%   I3D_landpatch::m_RecursTessellate
+0x1001f1e0  100.00%   I3D_landpatch::m_RecursRender
+0x1001f570  100.00%   I3D_landpatch::m_RecursComputeVariance
+0x1001f690  100.00%   I3D_landpatch::m_Init
+0x1001f8e0  100.00%   I3D_landpatch::m_Reset
+0x1001f920  100.00%   I3D_landpatch::m_ComputeVariance
+0x1001f9b0  100.00%   I3D_landpatch::m_Tessellate
+0x1001fac0  100.00%   I3D_landpatch::m_Render
 0x1001fbb0  100.00%   I3D_landscape::I3D_landscape
 0x1001fca0  100.00%   I3D_landscape::`scalar deleting destructor'
 0x1001fcc0  100.00%   I3D_landscape::~I3D_landscape
-0x1001fd90  100.00%   I3D_landscape::Init
-0x1001ff30  100.00%   I3D_landscape::Reset
-0x10020010  100.00%   I3D_landscape::Tessellate
-0x10020040  100.00%   I3D_landscape::Render
+0x1001fd90  100.00%   I3D_landscape::Open
+0x1001ff30  100.00%   I3D_landscape::m_Reset
+0x10020010  100.00%   I3D_landscape::m_Tessellate
+0x10020040  100.00%   I3D_landscape::m_Render
 0x100201b0  100.00%   $CRT_CPP_Initializer(28)
 0x100201d0  100.00%   I3D_landscape::GetHeight
 0x100201f0  100.00%   I3D_light::I3D_light
@@ -327,17 +327,17 @@
 0x10027880  100.00%   I3D_lit_object::m_AddFGroups
 0x10028d20  100.00%   $E14(1)
 0x10028d40  100.00%   I3D_lit_object::m_RenderFGroup
-0x10029ef0  100.00%   SetCullState
-0x10029f30  100.00%   SetColorOp1
+0x10029ef0  100.00%   setNewCullState
+0x10029f30  100.00%   setNewColorOp1
 0x10029f60  100.00%   litLod::`scalar deleting destructor'
 0x10029f80  100.00%   litLod::~litLod
 0x1002a0e0  100.00%   litLod::Create
 0x1002a790  100.00%   litLod::postProcess
 0x1002acc0  100.00%   I3D_material::GetAlpha
 0x1002acd0  100.00%   I3D_face_group::GetMaterial
-0x1002ace0  100.00%   I3D_face_group::NumFaces
-0x1002acf0  100.00%   I3D_face_group::GetNext
-0x1002ad00  100.00%   I3D_visual::GetRenderMatrix
+0x1002ace0  100.00%   I3D_face_group::GetNumFaces
+0x1002acf0  100.00%   I3D_face_group::GetNextFGroup
+0x1002ad00  100.00%   I3D_visual::GetGeoMatrix
 0x1002ad30  100.00%   C_list<NEW_FACE_STRUCT>::C_list<NEW_FACE_STRUCT>
 0x1002ad50  100.00%   C_list<VERTEX_STRUCT>::push_back
 0x1002add0  100.00%   C_list<VERTEX_STRUCT>::operator[]
@@ -356,7 +356,7 @@
 0x1002b120  100.00%   I3D_material::Set2Sided
 0x1002b130  100.00%   I3D_material::SetEnvType
 0x1002b150  100.00%   I3D_material::SetEnvMode
-0x1002b170  100.00%   I3D_material::SetEnvScale
+0x1002b170  100.00%   I3D_material::SetEnvTile
 0x1002b190  100.00%   I3D_anim_material::I3D_anim_material
 0x1002b430  100.00%   I3D_anim_material::`scalar deleting destructor'
 0x1002b450  100.00%   I3D_anim_material::~I3D_anim_material
@@ -377,7 +377,7 @@
 0x1002cd20  100.00%   std::vector<ITexture *,std::allocator<ITexture *> >::_Ufill
 0x1002cd50  100.00%   std::copy
 0x1002cd80  100.00%   I3D_material::IsCkey
-0x1002cd90  100.00%   I3D_material::IsAnimated
+0x1002cd90  100.00%   I3D_material::IsAnim
 0x1002cda0  100.00%   RandFloat
 0x1002cdc0  100.00%   RotateXMatrix
 0x1002ce10  100.00%   RotateYMatrix
@@ -447,7 +447,7 @@
 0x10031400  100.00%   I3D_mesh_object::UpdateBoundVolume
 0x10031550  100.00%   I3D_mesh_object::SetLOD
 0x100315e0  100.00%   I3D_mesh_object::Duplicate
-0x10031700  100.00%   I3D_mesh_object::DetachMaterials
+0x10031700  100.00%   I3D_mesh_object::DetachAllMaterials
 0x10031750  100.00%   I3D_mesh_object::IsCompatible
 0x100317a0  100.00%   I3D_mesh_object::GetStats
 0x10031800  100.00%   $CRT_CPP_Initializer(33)
@@ -456,19 +456,19 @@
 0x10031910  100.00%   I3D_mirror::~I3D_mirror
 0x100319f0  100.00%   I3D_mirror::SetColor
 0x10031ab0  100.00%   I3D_mirror::Duplicate
-0x10031c70  100.00%   I3D_mirror::Draw
+0x10031c70  100.00%   I3D_mirror::DrawFaces
 0x10032000  100.00%   I3D_mirror::LinkTo
 0x10032060  100.00%   I3D_mirror::UpdateV
 0x100320f0  100.00%   I3D_mirror::Tick
-0x100321b0  100.00%   I3D_mirror::UpdateVisibility
+0x100321b0  100.00%   I3D_mirror::TestVisibility
 0x100324b0  100.00%   $CRT_CPP_Initializer(34)
 0x100324e0  100.00%   $E6(1)
 0x10032500  100.00%   I3D_mirror::CollectVisuals
-0x10032730  100.00%   I3D_mirror::PrepareReflection
+0x10032730  100.00%   I3D_mirror::ProcessMirror
 0x100331b0  100.00%   I3D_mirror::SetViewBox
 0x100332e0  100.00%   I3D_mirror::LoadImage
 0x100333b0  100.00%   $CRT_CPP_Initializer(35)
-0x100333d0  100.00%   SetClipping
+0x100333d0  100.00%   setNewClipState
 0x10033410  100.00%   I3D_model::I3D_model
 0x10033460  100.00%   I3D_model::`scalar deleting destructor'
 0x10033480  100.00%   I3D_model::~I3D_model
@@ -546,13 +546,13 @@
 0x10036c70  100.00%   lod::lod
 0x10036cb0  100.00%   lod::`scalar deleting destructor'
 0x10036ce0  100.00%   lod::~lod
-0x10036d00  100.00%   lod::SetUV
+0x10036d00  100.00%   lod::UpdateUV
 0x10037030  100.00%   lod::Create
 0x100378b0  100.00%   I3D_object::SetSpace
 0x10037d50  100.00%   I3D_object::SetLightness
 0x10037dd0  100.00%   I3D_object::SetTransparency
 0x10037e60  100.00%   I3D_object::ResetLightInfo
-0x10037ea0  100.00%   I3D_object::SetFade
+0x10037ea0  100.00%   I3D_object::m_SetLastLodDistTransparency
 0x10037f30  100.00%   I3D_object::LockVertices
 0x10038020  100.00%   I3D_object::m_AddFGroups
 0x10039260  100.00%   $CRT_CPP_Initializer(40)
@@ -598,7 +598,7 @@
 0x1003f6b0  100.00%   I3D_emitor::Duplicate
 0x1003f910  100.00%   I3D_emitor::KillElements
 0x1003f960  100.00%   I3D_emitor::TickElements
-0x1003f9b0  100.00%   I3D_emitor::SetElementsOn
+0x1003f9b0  100.00%   I3D_emitor::SetOnElements
 0x1003f9f0  100.00%   I3D_emitor::LoadImage
 0x1003fa20  100.00%   I3D_part_element::I3D_part_element
 0x1003fbe0  100.00%   I3D_part_element::`scalar deleting destructor'
@@ -635,16 +635,16 @@
 0x10045980  100.00%   I3D_pose::Release
 0x100459d0  100.00%   I3D_pose::Clear
 0x100459e0  100.00%   I3D_pose::SetRot
-0x10045a30  100.00%   I3D_pose::SetRotAbs
+0x10045a30  100.00%   I3D_pose::SetAbsRot
 0x10045a80  100.00%   I3D_pose::SetDir(struct S_vector const *, float)
 0x10045ac0  100.00%   I3D_pose::SetDir(struct S_vector const &, float)
-0x10045ae0  100.00%   I3D_pose::SetDirAbs
+0x10045ae0  100.00%   I3D_pose::SetAbsDir
 0x10045b10  100.00%   I3D_pose::SetPos
 0x10045b50  100.00%   I3D_pose::SetScale
 0x10045b90  100.00%   I3D_pose_set::I3D_pose_set
 0x10045bc0  100.00%   I3D_pose_set::~I3D_pose_set
 0x10045c40  100.00%   I3D_pose_set::Release
-0x10045c80  100.00%   I3D_pose_set::GetFrameName
+0x10045c80  100.00%   I3D_pose_set::GetPoseLink
 0x10045cb0  100.00%   I3D_pose_set::AddPose
 0x10045d80  100.00%   I3D_pose_set::DeletePose
 0x10045e10  100.00%   $CRT_CPP_Initializer(45)
@@ -661,14 +661,14 @@
 0x10046460  100.00%   I3D_projector::SetMode
 0x10046480  100.00%   I3D_projector::SetProjectorLock
 0x100464a0  100.00%   I3D_projector::UpdateV
-0x100464d0  100.00%   I3D_projector::AddFGroups
+0x100464d0  100.00%   I3D_projector::AddToRenderList
 0x10046730  100.00%   $CRT_CPP_Initializer(46)
 0x10046760  100.00%   $E14(2)
 0x10046780  100.00%   I3D_projector::m_AddFGroups
 0x10046930  100.00%   ProcessProjectors
 0x10046960  100.00%   I3D_projector::ProcessRecList
 0x10048040  100.00%   $CRT_CPP_Initializer(47)
-0x10048060  100.00%   I3D_projector::ProcessShadow
+0x10048060  100.00%   I3D_projector::ProcessProjector
 0x100482c0  100.00%   I3D_projector::MakeProjection
 0x100483e0  100.00%   I3D_projector::CollectReceivers
 0x100485f0  100.00%   I3D_projector::m_RenderFGroup
@@ -736,7 +736,7 @@
 0x1004c660  92.40%    I3D_scene::m_UpdateWeatherSystem
 0x1004ddc0  100.00%   $E30
 0x1004ddd0  100.00%   I3D_scene::m_RenderWeatherSystem
-0x1004e390  100.00%   SetFog
+0x1004e390  100.00%   setNewFogState
 0x1004e550  100.00%   I3D_scene::TestVisibility
 0x1004e6e0  100.00%   C_list<WE_STRUCT>::reserve
 0x1004e7a0  100.00%   C_list<WE_STRUCT>::push_back
@@ -767,7 +767,7 @@
 0x100505c0  100.00%   I3D_sector::LoadImage
 0x10050890  100.00%   $CRT_CPP_Initializer(52)
 0x100508b0  100.00%   I3D_sector::SetGroupBits
-0x100508d0  100.00%   C_list<I3D_sound *>::find
+0x100508d0  100.00%   C_list<I3D_sound *>::exist
 0x10050900  100.00%   $CRT_CPP_Initializer(53)
 0x10050930  100.00%   $E14(4)
 0x10050950  100.00%   I3D_shadow::I3D_shadow
@@ -790,10 +790,10 @@
 0x10051980  100.00%   I3D_shadow::SetReverseFactor
 0x100519e0  100.00%   I3D_shadow::SetOrthogonal
 0x10051a20  100.00%   I3D_shadow::SetTextureSize
-0x10051ab0  100.00%   I3D_shadow::UpdateVertices
-0x10051c00  96.54%    I3D_shadow::UpdateLight
+0x10051ab0  100.00%   I3D_shadow::UpdateShadowMesh
+0x10051c00  96.54%    I3D_shadow::UpdateShadowBox
 0x100529a0  100.00%   $CRT_CPP_Initializer(55)
-0x100529c0  100.00%   I3D_shadow::RenderTexture
+0x100529c0  100.00%   I3D_shadow::UpdateShadowTexture
 0x10052a90  100.00%   I3D_shadow::Prepare
 0x10052c70  100.00%   ShadowDef::~ShadowDef
 0x10052ce0  100.00%   I3D_shadow_visual::I3D_shadow_visual
@@ -802,7 +802,7 @@
 0x10052f30  100.00%   $CRT_CPP_Initializer(56)
 0x10052f60  100.00%   $E25(2)
 0x10052f80  100.00%   I3D_shadow_visual::m_AddFGroups
-0x10053060  100.00%   I3D_shadow_visual::AddFGroups
+0x10053060  100.00%   I3D_shadow_visual::AddToRenderList
 0x10053250  100.00%   ProcessShadows
 0x10053280  100.00%   I3D_shadow_visual::ProcessShadow
 0x10053ee0  100.00%   I3D_shadow_visual::m_RenderFGroup
@@ -820,9 +820,9 @@
 0x10054d80  100.00%   findJoint
 0x10054dd0  100.00%   I3D_singlemesh::GetVertexJoint
 0x10054e30  100.00%   I3D_singlemesh::GetVertexPos
-0x10054f60  100.00%   I3D_singlemesh::UpdateLodVertices
-0x10055640  100.00%   I3D_singlemesh::CopyRigidPositions
-0x100557c0  100.00%   I3D_singlemesh::CopyMovedPositions
+0x10054f60  100.00%   I3D_singlemesh::UpdateLod
+0x10055640  100.00%   I3D_singlemesh::UpdateVBPos0
+0x100557c0  100.00%   I3D_singlemesh::UpdateVBPos
 0x10055930  94.02%    I3D_singlemesh::m_AddFGroups
 0x10056840  100.00%   $CRT_CPP_Initializer(57)
 0x10056860  100.00%   I3D_singlemesh::LoadImage
@@ -840,7 +840,7 @@
 0x100570b0  100.00%   I3D_singlemorph::SetMesh
 0x10057100  100.00%   I3D_singlemorph::Duplicate
 0x10057580  100.00%   I3D_singlemorph::UpdateBoundProc
-0x10057590  100.00%   I3D_singlemorph::UpdateLodVertices
+0x10057590  100.00%   I3D_singlemorph::UpdateLod
 0x100575d0  100.00%   I3D_singlemorph::LoadImage
 0x10057630  100.00%   $CRT_CPP_Initializer(58)
 0x10057650  100.00%   I3D_sound::I3D_sound
@@ -1009,21 +1009,21 @@
 0x100658f0  100.00%   I3D_driver::BuildAllVBuffers
 0x100659a0  100.00%   ADD_FG_HELP_STRUCT::ADD_FG_HELP_STRUCT
 0x100659d0  100.00%   PARTICLE_HLP_STRUCT::PARTICLE_HLP_STRUCT
-0x100659f0  100.00%   SetZBias
+0x100659f0  100.00%   setNewZBias
 0x10065a10  100.00%   $CRT_CPP_Initializer(80)
 0x10065a30  100.00%   $CRT_CPP_Initializer(81)
 0x10065a60  100.00%   LightingSetSector
 0x10065a70  100.00%   PrepareLights
 0x10066b40  100.00%   $E11
-0x10066b50  100.00%   SetVertexAlpha
+0x10066b50  100.00%   TransparencyProcess
 0x10066be0  100.00%   TexelCallback
 0x10066e90  83.43%    VertexLightingProcess
 0x10067d00  100.00%   $CRT_CPP_Initializer(82)
 0x10067d20  100.00%   EnvProcess
-0x10068360  100.00%   TransformVertices
-0x10068430  100.00%   TransformVerticesBlend
+0x10068360  100.00%   TransformProcess
+0x10068430  100.00%   TransformProcessW
 0x100685d0  100.00%   FogProcess
-0x10068760  100.00%   SwapVertexBytes
+0x10068760  100.00%   SwapBytes
 0x10068840  100.00%   I3D_dummy::GetInvMatrix
 0x10068880  100.00%   $CRT_CPP_Initializer(83)
 0x100688a0  100.00%   $E10(4)
@@ -1146,7 +1146,7 @@
 0x10070520  100.00%   IGraph::BPP
 0x10070530  100.00%   IGraph::GetD3DFormat
 0x10070540  100.00%   IGraph::GetImageInfo
-0x100706d0  100.00%   EncodeRLAChannel
+0x100706d0  100.00%   RLE8Encode
 0x10070890  100.00%   IGraph::SaveShot
 0x100716a0  100.00%   IGraph::KeyboardInit
 0x100717b0  100.00%   IGraph::IsKeyboardInit
@@ -1178,7 +1178,7 @@
 0x100720c0  100.00%   IGraph::GetMouseButtons
 0x100720f0  100.00%   IGraph::NullTimer
 0x10072100  100.00%   IGraph::GetTimer
-0x10072150  100.00%   FindMapFile
+0x10072150  100.00%   m_SearchFullNameInList
 0x100723e0  100.00%   m_AddNameToList
 0x100725f0  100.00%   IGraph::AddMapsDir
 0x10072610  100.00%   IGraph::DeleteMapsDir
@@ -1194,7 +1194,7 @@
 0x100734c0  100.00%   IShow::~IShow
 0x10073570  100.00%   IShow::AddRef
 0x10073580  100.00%   IShow::Release
-0x100735d0  100.00%   IShow::m_FillBuffer
+0x100735d0  100.00%   IShow::m_FillSoundBuffer
 0x100738a0  100.00%   CopyFrameToAllTextures
 0x100739b0  100.00%   CreateRegions
 0x10073ba0  100.00%   IShow::Open
@@ -1230,15 +1230,15 @@
 0x10075800  100.00%   $CRT_CPP_Initializer(99)
 0x10075820  100.00%   IShow::GetVolume
 0x10075830  100.00%   IShow::GetDecodedFrameNum
-0x10075840  100.00%   IShow::IsStreamPlaying
+0x10075840  100.00%   IShow::AC3IsPlaying
 0x10075890  100.00%   $CRT_CPP_Initializer(100)
 0x100758c0  100.00%   $E5(6)
-0x100758e0  100.00%   StreamCallback
-0x10075920  100.00%   IShow::OpenStream
-0x10075a20  100.00%   IShow::CloseStream
-0x10075ad0  100.00%   IShow::PlayStream
-0x10075b30  100.00%   IShow::StopStream
-0x10075b60  100.00%   IShow::PauseStream
+0x100758e0  100.00%   AC3CallbackFn
+0x10075920  100.00%   IShow::AC3Open
+0x10075a20  100.00%   IShow::AC3Close
+0x10075ad0  100.00%   IShow::AC3Play
+0x10075b30  100.00%   IShow::AC3Stop
+0x10075b60  100.00%   IShow::AC3Pause
 0x10075b90  100.00%   IShow::SetStreamVolume
 0x10075bc0  100.00%   IShow::SetStreamPan
 0x10075bf0  100.00%   $CRT_CPP_Initializer(101)
@@ -1258,8 +1258,8 @@
 0x10078850  100.00%   ITexture::AddDirtyRect
 0x10078860  100.00%   ITexture::Preload
 0x10078940  100.00%   ITexture::Fill
-0x10078b70  100.00%   ITexture::Draw(int, int)
-0x10078cf0  100.00%   ITexture::Draw(struct tagRECT, unsigned int, unsigned int, unsigned int, unsigned int)
+0x10078b70  100.00%   ITexture::Draw2D(int, int)
+0x10078cf0  100.00%   ITexture::Draw2D(struct tagRECT, unsigned int, unsigned int, unsigned int, unsigned int)
 0x10078e40  100.00%   ITexture::SaveToTGA
 0x10079150  100.00%   LoadImage(char const *, unsigned int, unsigned int, unsigned int, void **, void **, struct tagBITMAPINFOHEADER *, bool, struct _FILETIME *, int)
 0x100798c0  100.00%   ITexture::m_Convert
@@ -1268,12 +1268,12 @@
 0x1007a5a0  100.00%   $E5(7)
 0x1007a5c0  100.00%   $CRT_CPP_Initializer(104)
 0x1007a5f0  100.00%   $E10(5)
-0x1007a610  100.00%   ReleaseManagedTextures
+0x1007a610  100.00%   ReleaseAllManagedTextures
 0x1007a710  100.00%   RestoreManagedTextures
-0x1007a910  100.00%   ITexture::Request
+0x1007a910  100.00%   ITexture::IsAvailable
 0x1007a9b0  100.00%   RenderThreadProc
 0x1007ad20  100.00%   AddTextureToTextureManager
-0x1007aee0  100.00%   RemoveTextureFromTextureManager
+0x1007aee0  100.00%   DeleteTextureFromTextureManager
 0x1007afe0  100.00%   UnloadManagedTextures
 0x1007b040  100.00%   C_list<VERTEX_STRUCT>::C_list<VERTEX_STRUCT>
 0x1007b060  100.00%   ISND_3Dlistener::ISND_3Dlistener

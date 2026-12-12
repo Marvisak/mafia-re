@@ -4,9 +4,9 @@
 // Render state helpers of the rendering code (the file's name is a guess), included by every file that draws, the
 // driver's draws too: as calls they give those the original's inline decisions (I3d_driver.cpp's comment), and where
 // the budget doesn't inline them the calls go to the copies the linker kept (in the billboard file's code).
-// They are inline functions because the original's I3D_object::m_RenderFGroup inlines SetBlendState and
+// They are inline functions because the original's I3D_object::m_RenderFGroup inlines setNewBlendState and
 // SetVertexFormat in its first calls and calls them in later ones. Written out instead, our build inlined the
-// multipass helpers the original calls. SetBlendState is in render_state.h, with the three its copy comes between.
+// multipass helpers the original calls. setNewBlendState is in render_state.h, with the three its copy comes between.
 #include "I3D/I3d_common.h"
 #include "I3D/render/render_state.h"
 
@@ -45,10 +45,10 @@ inline void SetVertexFormat(uint format)
 
 // D3DRS_CULLMODE, D3DCULL_CCW being the driver's m_CullMode (the billboards' rendering; the name is a guess). The
 // weather renderer calls it out of line; the linker keeps I3d_lit_object.cpp's copy (I3D_driver::DrawTriangles, which
-// comes before it, inlines it, as in the original). Before SetColorOp1, as that file's copies are.
+// comes before it, inlines it, as in the original). Before setNewColorOp1, as that file's copies are.
 // FUNCTION: LS3DF 0x10029ef0
 // FUNCTION: LS3DF11 0x10029580
-inline void SetCullState(uint cull)
+inline void setNewCullState(uint cull)
 {
     assert(m_pD3DDevice8);
     if (m_CurrCullState == cull)
@@ -64,7 +64,7 @@ inline void SetCullState(uint cull)
 // keeps is I3d_lit_object.cpp's.
 // FUNCTION: LS3DF 0x10029f30
 // FUNCTION: LS3DF11 0x100295c0
-inline void SetColorOp1(uint op)
+inline void setNewColorOp1(uint op)
 {
     assert(m_pD3DDevice8);
     if (m_CurrColorOp1 == op)
@@ -77,7 +77,7 @@ inline void SetColorOp1(uint op)
 // DXS_CLIPPING: the copy the linker kept is the mirrors' file's.
 // FUNCTION: LS3DF 0x100333d0
 // FUNCTION: LS3DF11 0x100323a0
-inline void SetClipping(uint clip)
+inline void setNewClipState(uint clip)
 {
     assert(m_pD3DDevice8);
     if (m_CurrClipState == clip)
@@ -98,7 +98,7 @@ extern uint m_CurrZBias;
 // its functions.
 // FUNCTION: LS3DF 0x100659f0
 // FUNCTION: LS3DF11 0x10062cd0
-inline void SetZBias(int bias)
+inline void setNewZBias(int bias)
 {
     assert(m_pD3DDevice8);
     if (m_CurrZBias == (uint)bias)
@@ -107,12 +107,12 @@ inline void SetZBias(int bias)
     m_pD3DDevice8->SetRenderState(D3DRS_ZBIAS, bias);
 }
 
-// IGraph.cpp's fog render states, which SetFog keeps
+// IGraph.cpp's fog render states, which setNewFogState keeps
 extern int m_CurrFogType;
 extern float m_CurrFogStart;
 extern float m_CurrFogEnd;
 
-// SetFog's types, m_CurrFogType (the names are guesses): D3DFOG_LINEAR, D3DFOG_EXP and D3DFOG_EXP2, whose own values
+// setNewFogState's types, m_CurrFogType (the names are guesses): D3DFOG_LINEAR, D3DFOG_EXP and D3DFOG_EXP2, whose own values
 // differ
 #define FOGTYPE_LINEAR 0                // from start to end
 #define FOGTYPE_EXP 1                   // start is the density
@@ -122,7 +122,7 @@ extern float m_CurrFogEnd;
 // (FOGTYPE_LINEAR), or exponential or squared with start as the density
 // FUNCTION: LS3DF 0x1004e390
 // FUNCTION: LS3DF11 0x1004c220
-inline void SetFog(uint state, uint type, float start, float end, uint color)
+inline void setNewFogState(uint state, uint type, float start, float end, uint color)
 {
     if (m_CurrFogState != state) {
         m_CurrFogState = state;

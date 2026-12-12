@@ -1,7 +1,7 @@
 // The projectors (PS2 I3d_projector.cpp, which has only the settings and the loader), at 0x10045e30-0x10048a00 in the
-// original: I3D_projector from its constructor in PS2's order, then the PC's receivers: AddFGroups, the queue,
+// original: I3D_projector from its constructor in PS2's order, then the PC's receivers: AddToRenderList, the queue,
 // m_AddFGroups, ProcessProjectors and ProcessRecList, the header's zero vector's $E (0x10048040) after it, then
-// ProcessShadow, MakeProjection with CollectReceivers, m_RenderFGroup and LoadImage (PS2's is after the setters). The
+// ProcessProjector, MakeProjection with CollectReceivers, m_RenderFGroup and LoadImage (PS2's is after the setters). The
 // shadows' visual (I3d_shadow.cpp) is a copy of the receivers' code, which shares their array with it. Names are PS2's
 // unless noted. Patch 1.1's (0x10043eb0-0x10046950) differs only in the buffer managers' frees and locks (their
 // headers).
@@ -23,7 +23,7 @@ extern int RsZBiasProjector;
 
 // MakeProjection's search for CollectReceivers (PC only; the names are guesses, chosen for the original's .bss order,
 // see tools/bsshash.py): its flags, the projector's box in world space, its sector and that sector's group bits, and
-// where the next receiver goes. receiver_count counts ShadowReceivers for ProcessShadow too.
+// where the next receiver goes. receiver_count counts ShadowReceivers for the shadows' visual's ProcessShadow too.
 // GLOBAL: LS3DF 0x101b45f8
 // GLOBAL: LS3DF11 0x101b1718
 static uint projection_mode;
@@ -265,7 +265,7 @@ void I3D_projector::UpdateV()
 // tells m_RenderFGroup which faces it renders.
 // FUNCTION: LS3DF 0x100464d0
 // FUNCTION: LS3DF11 0x10044560
-void I3D_projector::AddFGroups()
+void I3D_projector::AddToRenderList()
 {
     if (num_faces) {
         rfg[0].sector = AddFGHlpStruct.sector;
@@ -315,13 +315,13 @@ void I3D_projector::m_AddFGroups()
     }
     float r = FOVDistCorrection * visible_range;
     S_vector d = GetWorldPos() - pCurrentCamera->GetWorldPos();
-    if (d.Square() > r * r)
+    if (d.Magnitude2() > r * r)
         return;
     if (proj_flags & PROJF_RECEIVERS_VALID) {
         if (!num_verts)
             return;
         if (vb.vb) {
-            AddFGroups();
+            AddToRenderList();
             return;
         }
         proj_flags &= ~PROJF_RECEIVERS_VALID;
@@ -339,7 +339,7 @@ void ProcessProjectors()
     int i = ProjectorsToRender.size();
     if (i) {
         do {
-            (*pp)->ProcessShadow();
+            (*pp)->ProcessProjector();
             pp++;
         } while (--i);
     }
@@ -355,12 +355,12 @@ void ProcessProjectors()
 // FUNCTION: LS3DF11 0x100449f0
 void I3D_projector::ProcessRecList()
 {
-    ResetClipArrays();
+    BeginClipping();
     float lift = I3DIntAsFloat(renderState[RS_LIFT_PROJECTOR]);
     if (mode != PROJECTOR_MODE_ADD && mode != PROJECTOR_MODE_ADD_FADE && mode != PROJECTOR_MODE_ADD_FADE_MID)
-        SetClipParams(GetInvMatrix(), GetRenderMatrix(), orthogonal, lift, lift, reverse_factor);
+        SetClipParams(GetInvMatrix(), GetGeoMatrix(), orthogonal, lift, lift, reverse_factor);
     else
-        SetClipParams(GetInvMatrix(), GetRenderMatrix(), orthogonal, lift, 0.0f, reverse_factor);
+        SetClipParams(GetInvMatrix(), GetGeoMatrix(), orthogonal, lift, 0.0f, reverse_factor);
     I3D_visual **rp = ShadowReceivers;
     int i;
     for (i = receiver_count; i--; rp++) {
@@ -393,19 +393,19 @@ void I3D_projector::ProcessRecList()
         I3D_visual *vis = *rp;
         if (vis->GetVisualType() == I3D_VISUAL_SINGLEMESH || vis->GetVisualType() == I3D_VISUAL_SINGLEMORPH) {
             if ((*rp)->vis_flags & VISF_WORLD_SPACE)
-                ClipSingleMeshW(((I3D_singlemesh *)*rp)->GetVertexPos(((I3D_object *)*rp)->GetMeshLOD()),
+                ClipMesh(((I3D_singlemesh *)*rp)->GetVertexPos(((I3D_object *)*rp)->GetMeshLOD()),
                     level->num_vertices, level->fgroups, level->NumFaces(), (*rp)->vis_flags & VISF_PROJECTOR_2);
             else {
-                const S_matrix &m = (*rp)->GetRenderMatrix();
-                ClipSingleMesh(((I3D_singlemesh *)*rp)->GetVertexPos(((I3D_object *)*rp)->GetMeshLOD()),
+                const S_matrix &m = (*rp)->GetGeoMatrix();
+                ClipMesh(((I3D_singlemesh *)*rp)->GetVertexPos(((I3D_object *)*rp)->GetMeshLOD()),
                     level->num_vertices, level->fgroups, level->NumFaces(), (*rp)->vis_flags & VISF_PROJECTOR_2, m);
             }
         } else {
             if ((*rp)->vis_flags & VISF_WORLD_SPACE)
-                ClipMeshW(level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
+                ClipMesh(level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
                     (*rp)->vis_flags & VISF_PROJECTOR_2);
             else {
-                const S_matrix &m = (*rp)->GetRenderMatrix();
+                const S_matrix &m = (*rp)->GetGeoMatrix();
                 ClipMesh(level->LockVertices(0), level->num_vertices, level->fgroups, level->NumFaces(),
                     (*rp)->vis_flags & VISF_PROJECTOR_2, m);
             }
@@ -436,7 +436,7 @@ void I3D_projector::ProcessRecList()
                 return;
             }
         }
-        v = (S_shadow_vertex *)vb.buffer->Lock(vb.base, BUFFER_LOCK_FLAGS);
+        v = (S_shadow_vertex *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
     } else {
         if (vb.buffer) {
             cVBMan.m_Free(vb);
@@ -666,7 +666,7 @@ void I3D_projector::ProcessRecList()
     memcpy(f + num_clip_faces * 3, clip_faces_t, num_clip_faces_t * 3 * sizeof(ushort));
     num_faces_t = num_clip_faces_t;
     if (num_clip_results_t > 0)
-        center_t = clip_center_t / (float)num_clip_results_t * GetRenderMatrix();
+        center_t = clip_center_t / (float)num_clip_results_t * GetGeoMatrix();
     // The two face groups m_AddFGroups queues. The out of memory failure clears the vertices' count (the original's
     // too).
     if (!rfg) {
@@ -691,7 +691,7 @@ void I3D_projector::ProcessRecList()
 // changed, then queued.
 // FUNCTION: LS3DF 0x10048060
 // FUNCTION: LS3DF11 0x10045fb0
-void I3D_projector::ProcessShadow()
+void I3D_projector::ProcessProjector()
 {
     if (m_FrmFlags & (FRMFLAGS_UPDATE | FRMFLAGS_CHANGED))
         m_UpdateCount++;
@@ -744,14 +744,14 @@ void I3D_projector::ProcessShadow()
         count += (*rp)->m_UpdateCount + ((I3D_object *)*rp)->GetMeshLOD();
     if (receivers_update == m_UpdateCount && receiver_count == num_receivers && count == receivers_count) {
         if (num_verts)
-            AddFGroups();
+            AddToRenderList();
         return;
     }
     receivers_update = m_UpdateCount;
     num_receivers = receiver_count;
     receivers_count = count;
     ProcessRecList();
-    AddFGroups();
+    AddToRenderList();
 }
 
 // FUNCTION: LS3DF 0x100482c0
@@ -853,7 +853,7 @@ void I3D_projector::CollectReceivers(I3D_frame *frm)
 }
 
 // The receivers' faces with the projector's texture, added or blended by the mode, without z writes: the opaque ones
-// (help's texture set, see AddFGroups) or the transparent ones after them. From the buffers the transparent faces' base
+// (help's texture set, see AddToRenderList) or the transparent ones after them. From the buffers the transparent faces' base
 // vertex is moved by the opaque faces' indices (the original's too).
 // FUNCTION: LS3DF 0x100485f0
 // FUNCTION: LS3DF11 0x10046540
@@ -861,22 +861,22 @@ void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
 {
     if (!num_verts)
         return;
-    SetColorOp(D3DTOP_MODULATE);
-    SetColorOp1(D3DTOP_DISABLE);
-    SetAlphaState(ALPHASTATE_BLEND);
+    setNewColorOp(D3DTOP_MODULATE);
+    setNewColorOp1(D3DTOP_DISABLE);
+    setNewAlphaState(ALPHASTATE_BLEND);
     if (mode != PROJECTOR_MODE_ADD && mode != PROJECTOR_MODE_ADD_FADE && mode != PROJECTOR_MODE_ADD_FADE_MID) {
-        SetBlendState(BLENDSTATE_ALPHA);
-        SetAlphaOp(D3DTOP_MODULATE);
+        setNewBlendState(BLENDSTATE_ALPHA);
+        setNewAlphaOp(D3DTOP_MODULATE);
     } else
-        SetBlendState(BLENDSTATE_ADD);
-    SetCullState(D3DCULL_CCW);
-    SetClipping(TRUE);
+        setNewBlendState(BLENDSTATE_ADD);
+    setNewCullState(D3DCULL_CCW);
+    setNewClipState(TRUE);
     if (texture)
         m_pD3DDevice8->SetTexture(0, texture->m_pD3DTexture8);
     else
         m_pD3DDevice8->SetTexture(0, material->GetTexture()->m_pD3DTexture8);
     pGlobalIGraph->SetWorldMatrix(GetMatrix());
-    SetZBias(RsZBiasProjector);
+    setNewZBias(RsZBiasProjector);
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
     if (proj_flags & PROJF_RECEIVERS_VALID) {
         SetVertexFormat(VF_LVERTEX);

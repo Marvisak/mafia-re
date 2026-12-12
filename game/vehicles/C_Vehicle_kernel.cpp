@@ -444,7 +444,7 @@ void C_Vehicle::Tick(uint time)
         }
     }
     S_vector diff = model_pos - still_pos;
-    if (diff.Square() < 0.0225f)
+    if (diff.Magnitude2() < 0.0225f)
         still_timer += time;
     else
     {
@@ -1263,9 +1263,9 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             if (handbrake_value < 0.001f || !(w->flags & WHEELF_HANDBRAKE)) {
                 w->slip_sin = (float)sin(w->roll_dir.AngleTo(w->ground_velocity));
                 if (dir.Magnitude() > 1.0f) {
-                    if (w->slip_sin > w->skid_angle && w->ground_velocity.Square() > 0.0001f)
+                    if (w->slip_sin > w->skid_angle && w->ground_velocity.Magnitude2() > 0.0001f)
                         w->flags |= WHEELF_SKIDDING;
-                    if (w->slip_sin > 0.6f && w->ground_velocity.Square() > 225.0f)
+                    if (w->slip_sin > 0.6f && w->ground_velocity.Magnitude2() > 225.0f)
                         w->flags |= WHEELF_HARD_SLIP;
                     dir.Normalize();
                 }
@@ -1314,7 +1314,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                     else
                         dir += w->roll_dir * handbrake_value;
                 }
-                if (w->ground_velocity.Square() > 1.0f && (w->flags & WHEELF_LOCKED))
+                if (w->ground_velocity.Magnitude2() > 1.0f && (w->flags & WHEELF_LOCKED))
                     w->flags |= WHEELF_SKIDDING;
             }
             float brake_tmp = brake_value;
@@ -1349,7 +1349,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                 }
                 if (scale > w->grip_long || ((gear_flags & (GEARF_IDLE | GEARF_CLUTCH_ON)) && speed < 0.7f)) {
                     w->flags |= WHEELF_LOCKED;
-                    if (w->ground_velocity.Square() > 1.0f)
+                    if (w->ground_velocity.Magnitude2() > 1.0f)
                         w->flags |= WHEELF_SKIDDING;
                     dir = w->ground_velocity * -w->grip_long;
                 } else {
@@ -1386,7 +1386,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                     }
                     if (fabs(drive_speed - speed) > 2.0) {
                         if (fabs(drive) > w->grip_long) {
-                            if (w->ground_velocity.Square() > 0.1f)
+                            if (w->ground_velocity.Magnitude2() > 0.1f)
                                 w->flags |= WHEELF_SKIDDING;
                             w->flags |= WHEELF_SPINNING;
                             wheelspin = true;
@@ -1622,11 +1622,11 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             model_pos += disp2;
             if (old_body_hit) {
                 bool moved = false;
-                if (normal_sum.Square() > 0.0025f) {
+                if (normal_sum.Magnitude2() > 0.0025f) {
                     model_pos += normal_sum;
                     moved = true;
                 }
-                if (actor_push.Square() > 0.0025f && !moved)
+                if (actor_push.Magnitude2() > 0.0025f && !moved)
                     model_pos += actor_push;
             }
             model_frame->SetPos(model_pos);
@@ -1670,7 +1670,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         velocity_dir.Normalize();
         speed = velocity.Magnitude();
         S_vector roll_dir = DoWheelsCollision(dt, down, true);
-        if (roll_dir.Square() > 0.5f) {
+        if (roll_dir.Magnitude2() > 0.5f) {
             roll_dir.Normalize();
             roll_speed = fabs(roll_dir.Dot(velocity_dir)) * speed;
         } else
@@ -1687,7 +1687,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         velocity_dir.Normalize();
         speed = velocity.Magnitude();
         S_vector roll_dir = DoWheelsCollision(dt, down, true);
-        if (roll_dir.Square() > 0.5f) {
+        if (roll_dir.Magnitude2() > 0.5f) {
             roll_dir.Normalize();
             roll_speed = fabs(roll_dir.Dot(velocity_dir)) * speed;
         } else
@@ -1740,7 +1740,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             {
                 S_wheel *w = wheels[i];
                 if (!(w->flags & WHEELF_DROPPED_OUT) &&
-                    (w->ground_velocity.Square() > 1.5625f || w->rest_travel.Square() > 0.0025f))
+                    (w->ground_velocity.Magnitude2() > 1.5625f || w->rest_travel.Magnitude2() > 0.0025f))
                     break;
             }
             if (i < 0)
@@ -1766,7 +1766,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                 if (!RayPlane(from, dir, n, d, p))
                     continue;
                 S_vector diff = p - from;
-                if (diff.Square() > dir.Square())
+                if (diff.Magnitude2() > dir.Magnitude2())
                     continue;
                 w->flags |= WHEELF_RESTING;
                 w->contact_pos = p;
@@ -1820,7 +1820,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     else
                     {
                         S_vector diff = p - from;
-                        if (diff.Square() > dir.Square())
+                        if (diff.Magnitude2() > dir.Magnitude2())
                             hit = 0;
                         else
                             nrm = front_normal;
@@ -1837,7 +1837,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     else
                     {
                         S_vector diff = p - from;
-                        if (diff.Square() > dir.Square())
+                        if (diff.Magnitude2() > dir.Magnitude2())
                             hit = 0;
                         else
                             nrm = back_normal;

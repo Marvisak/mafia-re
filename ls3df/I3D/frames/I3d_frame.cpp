@@ -981,7 +981,7 @@ void I3D_frame::UpdateHRBoundVol()
     if (m_HRBoundVol.bbox.IsValid()) {
         S_vector half = (m_HRBoundVol.bbox.max - m_HRBoundVol.bbox.min) * 0.5f;
         m_HRBoundVol.bsphere.pos = m_HRBoundVol.bbox.min + half;
-        m_HRBoundVol.bsphere.radius = (float)sqrt(half.Square());
+        m_HRBoundVol.bsphere.radius = (float)sqrt(half.Magnitude2());
     } else
         m_HRBoundVol.bsphere.radius = 0.0f;
     m_FrmFlags |= FRMFLAGS_HR_BOUND_VALID;
@@ -990,13 +990,13 @@ void I3D_frame::UpdateHRBoundVol()
 // The local bound volume of a box (PC only, the name is a guess)
 // FUNCTION: LS3DF 0x1001ce80
 // FUNCTION: LS3DF11 0x1001c9a0
-void I3D_frame::SetBoundVolume(const I3D_bbox &bbox)
+void I3D_frame::SetHRBBox(const I3D_bbox &bbox)
 {
     if (bbox.min.x <= bbox.max.x) {
         m_HRBoundVol.bbox = bbox;
         S_vector half = (bbox.max - bbox.min) * 0.5f;
         m_HRBoundVol.bsphere.pos = bbox.min + half;
-        m_HRBoundVol.bsphere.radius = (float)sqrt(half.Square());
+        m_HRBoundVol.bsphere.radius = (float)sqrt(half.Magnitude2());
     } else {
         m_HRBoundVol.bbox.Invalidate();
         m_HRBoundVol.bsphere.radius = 0.0f;
@@ -1020,7 +1020,7 @@ void I3D_frame::UpdateHRBoundVolW()
         }
         S_vector half = (m_HRBoundVolW.bbox.max - m_HRBoundVolW.bbox.min) * 0.5f;
         m_HRBoundVolW.bsphere.pos = m_HRBoundVolW.bbox.min + half;
-        m_HRBoundVolW.bsphere.radius = (float)sqrt(half.Square());
+        m_HRBoundVolW.bsphere.radius = (float)sqrt(half.Magnitude2());
     } else {
         m_HRBoundVolW.bsphere.pos = S_vector(0.0f, 0.0f, 0.0f);
         m_HRBoundVolW.bsphere.radius = 0.0f;

@@ -478,7 +478,7 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
             I3D_light *lt = pTempLight;
             pTempLight->UpdateWMatrix();
             const S_vector &lpos = lt->m_Matrix(3);
-            float dist_2 = (bpos - lpos).Square();
+            float dist_2 = (bpos - lpos).Magnitude2();
             float r = bradius + pTempLight->range_f;
             if (!(r * r <= dist_2)) {
                 TempLightEnergy = (pTempLight->color.x + pTempLight->color.y + pTempLight->color.z) /
@@ -580,7 +580,7 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
 // name is a guess)
 // FUNCTION: LS3DF 0x10066b50
 // FUNCTION: LS3DF11 0x10063e30
-void SetVertexAlpha(uchar *dst, uint dst_stride, I3D_mesh_level *level, I3D_object *obj, lod *rec)
+void TransparencyProcess(uchar *dst, uint dst_stride, I3D_mesh_level *level, I3D_object *obj, lod *rec)
 {
     if (!level || !level->fgroups)
         return;
@@ -718,7 +718,7 @@ void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_mat
         case I3DLIGHT_POINT: {
             S_vector lpos = lt->w_pos;
             S_vector d = lpos - pos;
-            float sq = d.Square();
+            float sq = d.Magnitude2();
             if (sq > lt->range_f_2)
                 continue;
             float dot = d.Dot(normal);
@@ -1210,7 +1210,7 @@ sphere_y_end:
 // the name is a guess)
 // FUNCTION: LS3DF 0x10068360
 // FUNCTION: LS3DF11 0x10065640
-void TransformVertices(void *dst, const void *src, uint count, const S_matrix &m, const S_matrix &mn)
+void TransformProcess(void *dst, const void *src, uint count, const S_matrix &m, const S_matrix &mn)
 {
     __asm {
         mov ecx, count
@@ -1287,7 +1287,7 @@ transform_loop:
 // The same blended: weights[i] of the first matrices' result, the rest of the second's (the name is a guess)
 // FUNCTION: LS3DF 0x10068430
 // FUNCTION: LS3DF11 0x10065710
-void TransformVerticesBlend(void *dst, const void *src, uint count, const S_matrix &m1, const S_matrix &mn1,
+void TransformProcessW(void *dst, const void *src, uint count, const S_matrix &m1, const S_matrix &mn1,
     const float *weights, const S_matrix &m2, const S_matrix &mn2)
 {
     __asm {
@@ -1577,7 +1577,7 @@ fog_inv_next:
 // it is swapped, and restore swaps those back (the name is a guess)
 // FUNCTION: LS3DF 0x10068760
 // FUNCTION: LS3DF11 0x10065a40
-void SwapVertexBytes(uchar *a, uchar *b, uint stride, const I3D_triface *faces, uint num_faces, int restore)
+void SwapBytes(uchar *a, uchar *b, uint stride, const I3D_triface *faces, uint num_faces, int restore)
 {
     uchar from, to;
     if (!restore) {

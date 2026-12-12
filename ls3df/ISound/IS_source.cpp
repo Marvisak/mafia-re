@@ -34,7 +34,7 @@ ISND_source::ISND_source() : lpDSB8(NULL)
 ISND_source::~ISND_source()
 {
     Close();
-    pISndDriver->sources.remove(this);
+    pISndDriver->sources.fast_pop(this);
 }
 
 // FUNCTION: LS3DF 0x1007d550
