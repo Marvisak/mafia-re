@@ -142,12 +142,7 @@ public:
         res_size = 0;
     }
 
-    T &operator[](int i)
-    {
-        return array[i];
-    }
-
-    const T &operator[](int i) const
+    T &operator[](int i) const
     {
         return array[i];
     }

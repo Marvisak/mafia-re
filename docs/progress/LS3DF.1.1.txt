@@ -211,9 +211,9 @@
 0x1001b320  100.00%   I3D_frame::SetModelName
 0x1001b410  100.00%   I3D_frame::ResetModelName
 0x1001b4f0  100.00%   I3D_frame::LinkTo
-0x1001b960  100.00%   `I3D_frame::LinkTo'::`2'::EnumHelp::I3D_EnumProc
-0x1001b980  100.00%   `I3D_frame::LinkTo'::`2'::EnumHelp1::I3D_EnumProc
-0x1001b9a0  100.00%   `I3D_frame::LinkTo'::`2'::EnumHelp2::I3D_EnumProc
+0x1001b960  100.00%   `I3D_frame::LinkTo'::`53'::EnumHelp::I3D_EnumProc
+0x1001b980  100.00%   `I3D_frame::LinkTo'::`56'::EnumHelp::I3D_EnumProc
+0x1001b9a0  100.00%   `I3D_frame::LinkTo'::`59'::EnumHelp::I3D_EnumProc
 0x1001b9c0  100.00%   I3D_frame::AddChild
 0x1001ba40  100.00%   I3D_frame::RemoveChild
 0x1001baf0  100.00%   I3D_frame::GetChild
@@ -310,7 +310,7 @@
 0x10021330  100.00%   I3D_lit_object::GetRectInfos
 0x10021360  100.00%   I3D_lit_object::UpdateLMFromRectInfos
 0x10021600  100.00%   I3D_lit_object::GetRectInfoFlags
-0x10021650  97.90%    I3D_lit_object::Construct
+0x10021650  97.94%    I3D_lit_object::Construct
 0x10026350  100.00%   I3DFloatAsInt
 0x10026360  100.00%   S_vector2::Magnitude
 0x10026380  100.00%   S_vector2::Dot
@@ -585,7 +585,7 @@
 0x1003b1c0  100.00%   I3D_particle_element_render::`scalar deleting destructor'
 0x1003b1e0  100.00%   I3D_particle_element_render::~I3D_particle_element_render
 0x1003b290  100.00%   I3D_particle_element_render::m_AddFGroups
-0x1003b630  100.00%   I3D_particle_element_render::m_RenderFGroup
+0x1003b630  100.00%*  I3D_particle_element_render::m_RenderFGroup
 0x1003c140  100.00%   I3D_emitor::I3D_emitor
 0x1003c1f0  100.00%   I3D_emitor::`scalar deleting destructor'
 0x1003c210  100.00%   I3D_emitor::~I3D_emitor

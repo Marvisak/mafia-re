@@ -67,7 +67,7 @@ I3D_triface *I3D_face_group::CreateFaces(int num)
 
 // FUNCTION: LS3DF 0x10030690
 // FUNCTION: LS3DF11 0x1002f9a0
-I3D_triface *I3D_face_group::GetFaces()
+I3D_triface *I3D_face_group::GetFaces() const
 {
     if (!num_faces)
         return NULL;
@@ -76,7 +76,7 @@ I3D_triface *I3D_face_group::GetFaces()
 
 // FUNCTION: LS3DF 0x10030780
 // FUNCTION: LS3DF11 0x1002f9f0
-void I3D_face_group::UnlockFaces()
+void I3D_face_group::UnlockFaces() const
 {
     ib.buffer->Unlock();
 }
@@ -326,7 +326,7 @@ uint I3D_mesh_level::NumFaces() const
 
 // FUNCTION: LS3DF 0x100311e0
 // FUNCTION: LS3DF11 0x100301b0
-LS3D_RESULT I3D_mesh_level::GetStats(I3D_stats_mesh &stats)
+LS3D_RESULT I3D_mesh_level::GetStats(I3D_stats_mesh &stats) const
 {
     stats.size = sizeof(I3D_mesh_level);
     stats.num_vertices = num_vertices;
@@ -525,7 +525,7 @@ LS3D_RESULT I3D_mesh_object::DetachAllMaterials()
 
 // FUNCTION: LS3DF 0x10031750
 // FUNCTION: LS3DF11 0x10030720
-bool I3D_mesh_object::IsCompatible(I3D_mesh_object *const mesh)
+bool I3D_mesh_object::IsCompatible(I3D_mesh_object *const mesh) const
 {
     if (num_lods != mesh->num_lods)
         return false;
@@ -541,7 +541,7 @@ bool I3D_mesh_object::IsCompatible(I3D_mesh_object *const mesh)
 
 // FUNCTION: LS3DF 0x100317a0
 // FUNCTION: LS3DF11 0x10030770
-LS3D_RESULT I3D_mesh_object::GetStats(I3D_stats_mesh &stats)
+LS3D_RESULT I3D_mesh_object::GetStats(I3D_stats_mesh &stats) const
 {
     stats.size = sizeof(I3D_mesh_object);
     uint verts = 0;

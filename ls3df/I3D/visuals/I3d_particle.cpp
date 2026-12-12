@@ -525,7 +525,7 @@ static uint I3DByteAsInt(const uchar &b)
 // SetParam's order; PP_UNUSED_27 gives PP_BILLBOARD's.
 // FUNCTION: LS3DF 0x1003e660
 // FUNCTION: LS3DF11 0x1003c950
-uint I3D_emitor::GetParam(PARTICLE_PARAM param) const
+uint I3D_emitor::GetParam(PARTICLE_PARAM param)
 {
     if (param >= PP_LAST) {
         dbgPrintf("!! Invalid index:%u  I3D_emitor::GetParam()", param);

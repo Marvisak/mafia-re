@@ -433,35 +433,6 @@ LS3D_RESULT I3D_frame::ResetModelName()
 // FUNCTION: LS3DF11 0x1001b4f0
 LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frame, uint flags)
 {
-    // The sectors, occluders and areas register in their scene, which changes with the sector the frame is in
-    struct EnumHelp {
-        // FUNCTION: LS3DF 0x1001be40
-        // FUNCTION: LS3DF11 0x1001b960
-        static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, uint user)
-        {
-            ((I3D_sector *)frame)->AddToRemoveFromSceneRing((I3D_scene *)user);
-            return I3DENUMRET_OK;
-        }
-    };
-    struct EnumHelp1 {
-        // FUNCTION: LS3DF 0x1001be60
-        // FUNCTION: LS3DF11 0x1001b980
-        static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, uint user)
-        {
-            ((I3D_occluder *)frame)->AddToRemoveFromSceneRing((I3D_scene *)user);
-            return I3DENUMRET_OK;
-        }
-    };
-    struct EnumHelp2 {
-        // FUNCTION: LS3DF 0x1001be80
-        // FUNCTION: LS3DF11 0x1001b9a0
-        static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, uint user)
-        {
-            ((I3D_area *)frame)->AddToRemoveFromSceneRing((I3D_scene *)user);
-            return I3DENUMRET_OK;
-        }
-    };
-
     if (frame == m_pParent)
         return I3D_OK;
     I3D_frame *old_parent = m_pParent;
@@ -539,16 +510,51 @@ LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frame, uint flags)
                 break;
             }
         }
+        // The sectors, occluders and areas register in their scene, which changes with the sector the frame is in
+        // (3.76's three local structs are each an EnumHelp in a block of its own)
         if (old_scene != new_scene) {
             if (m_Type == FRAME_SECTOR)
                 ((I3D_sector *)this)->AddToRemoveFromSceneRing(new_scene);
-            EnumFrames(EnumHelp::I3D_EnumProc, (uint)new_scene, ENUMF_SECTOR, NULL);
+            {
+                struct EnumHelp {
+                    // FUNCTION: LS3DF 0x1001be40
+                    // FUNCTION: LS3DF11 0x1001b960
+                    static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, uint user)
+                    {
+                        ((I3D_sector *)frame)->AddToRemoveFromSceneRing((I3D_scene *)user);
+                        return I3DENUMRET_OK;
+                    }
+                };
+                EnumFrames(EnumHelp::I3D_EnumProc, (uint)new_scene, ENUMF_SECTOR, NULL);
+            }
             if (m_Type == FRAME_OCCLUDER)
                 ((I3D_occluder *)this)->AddToRemoveFromSceneRing(new_scene);
-            EnumFrames(EnumHelp1::I3D_EnumProc, (uint)new_scene, ENUMF_OCCLUDER, NULL);
+            {
+                struct EnumHelp {
+                    // FUNCTION: LS3DF 0x1001be60
+                    // FUNCTION: LS3DF11 0x1001b980
+                    static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, uint user)
+                    {
+                        ((I3D_occluder *)frame)->AddToRemoveFromSceneRing((I3D_scene *)user);
+                        return I3DENUMRET_OK;
+                    }
+                };
+                EnumFrames(EnumHelp::I3D_EnumProc, (uint)new_scene, ENUMF_OCCLUDER, NULL);
+            }
             if (m_Type == FRAME_AREA)
                 ((I3D_area *)this)->AddToRemoveFromSceneRing(new_scene);
-            EnumFrames(EnumHelp2::I3D_EnumProc, (uint)new_scene, ENUMF_AREA, NULL);
+            {
+                struct EnumHelp {
+                    // FUNCTION: LS3DF 0x1001be80
+                    // FUNCTION: LS3DF11 0x1001b9a0
+                    static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, uint user)
+                    {
+                        ((I3D_area *)frame)->AddToRemoveFromSceneRing((I3D_scene *)user);
+                        return I3DENUMRET_OK;
+                    }
+                };
+                EnumFrames(EnumHelp::I3D_EnumProc, (uint)new_scene, ENUMF_AREA, NULL);
+            }
         }
     }
     return I3D_OK;

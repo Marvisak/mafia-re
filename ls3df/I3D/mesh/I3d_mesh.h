@@ -49,9 +49,9 @@ public:
     // Returns the new faces, locked
     virtual I3D_triface *__stdcall CreateFaces(int num);
     // Locks the faces (PS2 GetFaces takes a lock flag)
-    virtual I3D_triface *__stdcall GetFaces();
+    virtual I3D_triface *__stdcall GetFaces() const;
     // PC only, the name is a guess
-    virtual void __stdcall UnlockFaces();
+    virtual void __stdcall UnlockFaces() const;
     virtual LS3D_RESULT __stdcall Duplicate(I3D_face_group *const fg);
     // Gives the face group a material of its own if the material is shared (PC only)
     virtual LS3D_RESULT __stdcall DetachMaterial();
@@ -126,7 +126,7 @@ public:
     virtual uint __stdcall NumFaces() const;
     virtual I3D_face_group *__stdcall GetFGroup(int index);
     // PC only, the name is a guess
-    virtual LS3D_RESULT __stdcall GetStats(I3D_stats_mesh &stats);
+    virtual LS3D_RESULT __stdcall GetStats(I3D_stats_mesh &stats) const;
     // At the chain's end if last, or if the material is transparent, else at its start
     virtual void __stdcall AddFGroup(I3D_face_group *const fg, bool last);
     virtual LS3D_RESULT __stdcall SetVertexMesh(I3D_vertex *const verts, int num);
@@ -180,12 +180,12 @@ public:
     virtual LS3D_RESULT __stdcall SetLOD(I3D_mesh_level *const level, int index);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_mesh_object *const mesh);
     // PC only, the name is a guess
-    virtual LS3D_RESULT __stdcall GetStats(I3D_stats_mesh &stats);
+    virtual LS3D_RESULT __stdcall GetStats(I3D_stats_mesh &stats) const;
     virtual void __stdcall UpdateBoundVolume();
     // Every face group's DetachMaterial (PC only, the name is a guess)
     virtual LS3D_RESULT __stdcall DetachAllMaterials();
     // Whether the meshes have as many levels with as many vertices (PC only, the name is a guess)
-    virtual bool __stdcall IsCompatible(I3D_mesh_object *const mesh);
+    virtual bool __stdcall IsCompatible(I3D_mesh_object *const mesh) const;
 
     void AddRef()
     {

@@ -84,13 +84,13 @@ public:
     // PC only (the names are guesses, after Insanity3D's IsCkey)
     // FUNCTION: LS3DF 0x1002cd80
     // FUNCTION: LS3DF11 0x1002c080
-    virtual uint __stdcall IsCkey()
+    virtual uint __stdcall IsCkey() const
     {
         return flags & MATF_CKEY_ALPHA;
     }
     // FUNCTION: LS3DF 0x1002cd90
     // FUNCTION: LS3DF11 0x1002c090
-    virtual uint __stdcall IsAnim()
+    virtual uint __stdcall IsAnim() const
     {
         return flags & MATF_ANIMATED;
     }
