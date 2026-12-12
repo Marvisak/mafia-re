@@ -137,6 +137,10 @@ if (MSVC_VERSION EQUAL 1200)
     set_property(SOURCE I3D/render/clipper.cpp APPEND PROPERTY OBJECT_OUTPUTS ${CMAKE_CURRENT_BINARY_DIR}/clipper.pch)
     set_property(SOURCE I3D/render/clipper2.cpp APPEND PROPERTY COMPILE_OPTIONS /YuI3D/render/clipper.h /Fp${clipper_pch})
     set_property(SOURCE I3D/render/clipper2.cpp APPEND PROPERTY OBJECT_DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/clipper.pch)
+    # In the PDB build both compile into one PDB, the header's (cmake/vc6-flags.cmake)
+    file(TO_NATIVE_PATH ${CMAKE_CURRENT_BINARY_DIR}/clipper.pdb clipper_pdb)
+    set_property(SOURCE I3D/render/clipper.cpp I3D/render/clipper2.cpp APPEND PROPERTY COMPILE_OPTIONS
+        $<$<CONFIG:RelWithDebInfo>:/Fd${clipper_pdb}>)
 
     # The original's order. Its import directory lists the libraries in the order they were searched: KERNEL32, USER32,
     # GDI32, ole32, d3d8, DINPUT8, DSOUND, WINMM and vorbisfile from the command line, then rw_data and binkw32, which
@@ -168,8 +172,8 @@ if (LS3DF_1_1)
 endif()
 
 # The resources, the same in both versions: the scene's icons, the driver's font and the window's menu. Added here,
-# after the sources above got /Gr. RC's dependency output lists only included headers, not the files the script loads,
-# so a changed bitmap wouldn't rebuild them.
+# after the sources above got /Gr. The script depends on headers only (vc6_header_dependencies), not on the files it
+# loads, so a changed bitmap wouldn't rebuild them.
 target_sources(${engine} PRIVATE res/ls3df.rc)
 file(GLOB ls3df_bitmaps CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/res/*.bmp")
 set_property(SOURCE res/ls3df.rc APPEND PROPERTY OBJECT_DEPENDS ${ls3df_bitmaps})
@@ -179,7 +183,7 @@ set_property(SOURCE res/ls3df.rc APPEND PROPERTY OBJECT_DEPENDS ${ls3df_bitmaps}
 add_dependencies(${engine} rw_data binkw32)
 target_link_directories(${engine} PRIVATE $<TARGET_LINKER_FILE_DIR:rw_data> $<TARGET_LINKER_FILE_DIR:binkw32>)
 
-vc6_header_dependencies(${engine} ${CMAKE_SOURCE_DIR}/rw_data)
+vc6_header_dependencies(${engine})
 
 # IShow.cpp includes the base classes' streams.h (below)
 set_property(SOURCE IGraph/IShow.cpp APPEND PROPERTY INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/BaseClasses)
@@ -221,24 +225,35 @@ if (MSVC_VERSION EQUAL 1200)
     # The project's release settings (/O2 comes from cmake/vc6-flags.cmake; /Gi and /FD change nothing in the code)
     target_compile_options(strmbase PRIVATE /MT /W3 /GX)
     target_compile_definitions(strmbase PRIVATE NDEBUG WIN32 _MBCS _LIB _WIN32_DCOM WINVER=0x400)
-    # And its precompiled header: dllentry.cpp creates it, the others use it
+    # And its precompiled header: dllentry.cpp creates it, the others use it. In the PDB build they all compile into
+    # one PDB, the header's (cmake/vc6-flags.cmake), so one at a time (C1033).
     set(strmbase_pch "${CMAKE_CURRENT_BINARY_DIR}/strmbase.pch")
+    file(TO_NATIVE_PATH "${CMAKE_CURRENT_BINARY_DIR}/strmbase.pdb" strmbase_pdb)
+    set(strmbase_pdb "$<$<CONFIG:RelWithDebInfo>:/Fd${strmbase_pdb}>")
     file(GLOB strmbase_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/BaseClasses/*.h")
     set(strmbase_users ${strmbase_sources})
     list(REMOVE_ITEM strmbase_users BaseClasses/dllentry.cpp)
-    set_source_files_properties(BaseClasses/dllentry.cpp PROPERTIES COMPILE_OPTIONS "/Ycstreams.h;/Fp${strmbase_pch}"
+    set_source_files_properties(BaseClasses/dllentry.cpp PROPERTIES
+        COMPILE_OPTIONS "/Ycstreams.h;/Fp${strmbase_pch};${strmbase_pdb}"
         OBJECT_OUTPUTS "${strmbase_pch}" OBJECT_DEPENDS "${strmbase_headers}")
-    set_source_files_properties(${strmbase_users} PROPERTIES COMPILE_OPTIONS "/Yustreams.h;/Fp${strmbase_pch}"
+    set_source_files_properties(${strmbase_users} PROPERTIES
+        COMPILE_OPTIONS "/Yustreams.h;/Fp${strmbase_pch};${strmbase_pdb}"
         OBJECT_DEPENDS "${strmbase_pch};${strmbase_headers}")
-    # SP5's driver and front end with SP5's own back end, run from a directory of their own (see ijoy/CMakeLists.txt)
+    if (CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
+        set_property(GLOBAL APPEND PROPERTY JOB_POOLS strmbase_compile=1)
+        set_target_properties(strmbase PROPERTIES JOB_POOL_COMPILE strmbase_compile)
+    endif()
+    # SP5's driver and front end with SP5's own back end, run from a directory of their own (see ijoy/CMakeLists.txt);
+    # autopch.py before it only deletes the precompiled header before dllentry.cpp makes it anew (tools/autopch.py)
     set(strmbase_cl "${CMAKE_CURRENT_BINARY_DIR}/strmbase_cl")
     file(COPY "${CMAKE_SOURCE_DIR}/3rdparty/msvc600_sp5_vcpp/VC98/Bin/CL.EXE"
         "${CMAKE_SOURCE_DIR}/3rdparty/msvc600_sp5_vcpp/VC98/Bin/C1.DLL"
         "${CMAKE_SOURCE_DIR}/3rdparty/msvc600_sp5_vcpp/VC98/Bin/C1XX.DLL"
         "${CMAKE_SOURCE_DIR}/3rdparty/msvc600_sp5_vcpp/Common/MSDev98/Bin/MSPDB60.DLL"
         "${CMAKE_SOURCE_DIR}/3rdparty/msvc600_sp5/VC98/Bin/C2.DLL" DESTINATION "${strmbase_cl}")
-    set_target_properties(strmbase PROPERTIES
-        CXX_COMPILER_LAUNCHER "${MAFIA_PYTHON};${CMAKE_SOURCE_DIR}/tools/clswap.py;${strmbase_cl}")
+    set(strmbase_launcher "${MAFIA_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/autopch.py"
+        "${MAFIA_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/clswap.py" "${strmbase_cl}")
+    set_target_properties(strmbase PROPERTIES CXX_COMPILER_LAUNCHER "${strmbase_launcher}")
 else()
     target_compile_definitions(strmbase PRIVATE NDEBUG WIN32 _LIB)
     # The 2001 code: VC6's for scope (outputq.cpp) and a declaration without a type (ctlutil.h's operator=, which

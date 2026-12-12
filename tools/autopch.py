@@ -47,7 +47,9 @@ a file with the same include lines that made the header before it.
 
 A source whose own options already name a precompiled header (/Yc or /Yu, with its /Fp) is compiled as it is. Under
 /Yu the statics of the precompiled header aren't the using object's at all: it has no $E for them and nothing of
-them in its .bss (LS3DF's clipper2.cpp, which uses clipper.cpp's).
+them in its .bss (LS3DF's clipper2.cpp, which uses clipper.cpp's). A /Yc compile's header is deleted first: under /Zi
+VC6 reads an existing one and fails (C2858) if it was made with another PDB (LS3DF's base classes, which run this
+launcher for that alone).
 
 A source whose globals the original laid out as /Yu lays them (the reverse of their declaration order instead of
 their names' buckets, C_bridge.cpp) is compiled with /Yc and /Yu explicitly:
@@ -75,6 +77,9 @@ yu_header = next((a[len(YU):] for a in args if a.startswith(YU)), None)
 args = [a for a in args if not a.startswith((USES, YU))]
 obj = next((a[3:] for a in args if a.startswith(("/Fo", "-Fo"))), None)
 if obj is None or any(a[:3] in ("/Yc", "-Yc", "/Yu", "-Yu") for a in args):
+    made = next((a[3:] for a in args if a[:3] in ("/Fp", "-Fp")), None)
+    if made and any(a[:3] in ("/Yc", "-Yc") for a in args) and os.path.exists(made):
+        os.remove(made)
     sys.exit(subprocess.call([compiler] + args))
 pch = obj + ".pch"
 if os.path.exists(pch):

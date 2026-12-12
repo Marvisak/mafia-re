@@ -18,3 +18,8 @@ set(CMAKE_USER_MAKE_RULES_OVERRIDE "${CMAKE_CURRENT_LIST_DIR}/vc6-flags.cmake")
 
 # No automatic /MD, each target picks its own CRT (/ML is not expressible through this property)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "")
+
+# No dependency step for resource scripts: CMake's (cmcldeps) asks CL for /showIncludes, which VC6's doesn't have, and
+# recorded two lines of its warning as the dependencies, files that never exist, so every build compiled every resource
+# script again and relinked. They depend on headers through vc6_header_dependencies (CMakeLists.txt) instead.
+set(CMAKE_NINJA_CMCLDEPS_RC 0)

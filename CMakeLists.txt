@@ -4,17 +4,26 @@ project(mafia)
 
 include_directories(common)
 
-# VC6 has no /showIncludes, so Ninja can't tell which headers a source includes.
-# Make every source of the target depend on all project headers instead, and on those of the other folders given.
+# VC6 has no /showIncludes, so Ninja can't learn from the compiler which headers a source includes. tools/vc6deps.py,
+# put first among the target's compiler launchers, writes the depfile Ninja reads for each C and C++ object from the
+# include lines of its source and of the headers they name. Resource scripts get none (cmake/vc6.cmake): they depend
+# on every header of the target's folder, where their includes are.
 function(vc6_header_dependencies target)
     if (MSVC_VERSION EQUAL 1200)
-        set(globs "${CMAKE_CURRENT_SOURCE_DIR}/*.h" "${CMAKE_SOURCE_DIR}/common/*.h")
-        foreach(dir ${ARGN})
-            list(APPEND globs "${dir}/*.h")
+        foreach(lang C CXX)
+            get_target_property(launcher ${target} ${lang}_COMPILER_LAUNCHER)
+            if (NOT launcher)
+                set(launcher "")
+            endif()
+            list(PREPEND launcher "${MAFIA_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/vc6deps.py")
+            set_target_properties(${target} PROPERTIES ${lang}_COMPILER_LAUNCHER "${launcher}")
         endforeach()
-        file(GLOB_RECURSE headers CONFIGURE_DEPENDS ${globs})
-        get_target_property(sources ${target} SOURCES)
-        set_property(SOURCE ${sources} APPEND PROPERTY OBJECT_DEPENDS ${headers})
+        get_target_property(scripts ${target} SOURCES)
+        list(FILTER scripts INCLUDE REGEX "\\.rc$")
+        if (scripts)
+            file(GLOB_RECURSE headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
+            set_property(SOURCE ${scripts} APPEND PROPERTY OBJECT_DEPENDS ${headers})
+        endif()
     endif()
 endfunction()
 
@@ -35,13 +44,6 @@ endfunction()
 if (MSVC_VERSION EQUAL 1200)
     set_property(GLOBAL APPEND PROPERTY JOB_POOLS vc6_link=1)
     set(CMAKE_JOB_POOL_LINK vc6_link)
-endif()
-
-# VC6 has no /FS: /Zi compiles of one target share its vc60.pdb, and parallel ones fail with C1033.
-# Only the PDB build compiles with /Zi, so only it runs one compile at a time.
-if (MSVC_VERSION EQUAL 1200 AND CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
-    set_property(GLOBAL APPEND PROPERTY JOB_POOLS vc6_compile=1)
-    set(CMAKE_JOB_POOL_COMPILE vc6_compile)
 endif()
 
 # Visual C++ 2008 builds only Steam's 2010 setup.exe

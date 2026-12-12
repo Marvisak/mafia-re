@@ -202,7 +202,7 @@ else()
     target_link_libraries(game PRIVATE user32 advapi32 winmm ls3df ijoy)
 endif()
 
-vc6_header_dependencies(game ${CMAKE_SOURCE_DIR}/ls3df ${CMAKE_SOURCE_DIR}/ijoy ${CMAKE_SOURCE_DIR}/rw_data)
-# RC's dependency output lists only included headers, not the files the script loads, so a changed icon wouldn't
-# rebuild the resources
+vc6_header_dependencies(game)
+# The resource script depends on headers only (vc6_header_dependencies), not on the files it loads, so a changed icon
+# wouldn't rebuild the resources
 set_property(SOURCE res/game.rc APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/res/mafia.ico")
