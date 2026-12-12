@@ -19,8 +19,9 @@
 // VTABLE: LS3DF 0x1009c420
 // VTABLE: LS3DF11 0x10099420
 class I3D_occluder : public I3D_frame {
-    // The sector keeps its occluders' list; the functions that prepare and cull by the lists (I3d_occluder.cpp)
-    // and the portal walk's first pass (I3d_portal.cpp) read the planes and the ring
+    // The driver's CreateFrame makes it; the sector keeps its occluders' list; the functions that prepare and cull by
+    // the lists (I3d_occluder.cpp) and the portal walk's first pass (I3d_portal.cpp) read the planes and the ring
+    friend class I3D_driver;
     friend class I3D_sector;
     friend void CullOcclsEachOther(I3D_sector *sct);
     friend void POIS_EnumProc(I3D_sector *sct);
@@ -28,22 +29,26 @@ class I3D_occluder : public I3D_frame {
     friend void UOL_EnumProc(I3D_frame *frm);
     friend void OCCL_PrepareSector2(I3D_sector *sct);
     friend void CTP_EnumProcFirst(I3D_frame *root);
-public:
     I3D_occluder();
     ~I3D_occluder();
 
+public:
     virtual LS3D_RESULT __stdcall LinkTo(I3D_frame *frame, uint flags);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void UpdateV();
+private:
     virtual void LoadImage();
 
+public:
     // PS2 name and parameters: copies the faces and the vertices, which are stride bytes apart
     virtual LS3D_RESULT __stdcall Build(const S_vector *verts, uint num_verts, const ushort *faces, uint num_faces,
         uint stride);
 
     // PS2 names
     void AddToRemoveFromSceneRing(I3D_scene *scene);
+private:
     LS3D_RESULT Build();
+public:
     void UpdateShadow();
     bool TestVertListW(int num, S_vector *verts);
 

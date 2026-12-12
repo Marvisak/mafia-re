@@ -55,10 +55,10 @@ public:
     virtual void __stdcall SetPose(I3D_pose *p);
     virtual void __stdcall SetPoseBlend(float blend);
 
+private:
     // PS2 name
     void Update();
 
-private:
     I3D_pose *pose;                     // 0x04
     float pose_blend;                   // 0x08
     S_anim_keys keys[I3D_MAX_ANIMS];    // 0x0c, by the set's animations
@@ -96,11 +96,11 @@ public:
     LS3D_RESULT SetPoseBlend(float blend, I3D_pose_set *set);
     float GetPoseBlend() const;
     void ResetAllPoses();
+private:
     void m_releaseUnusedInterpolators();
     I3D_interpolator *GetFrameInterpolator(I3D_frame *frm);
     I3D_interpolator *GetFrameInterpolator(const char *frame_name);
 
-private:
     I3D_frame *frame;                   // the model or scene
     bool changed;                       // 0x04, an animation's blend or time was set
     S_ipol_anim anims[I3D_MAX_ANIMS];   // 0x08

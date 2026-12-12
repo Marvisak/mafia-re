@@ -73,16 +73,18 @@ struct TLVERTEX2 {
 // VTABLE: LS3DF 0x1009b830
 // VTABLE: LS3DF11 0x10098830
 class I3D_driver {
-    // Each keeps itself (the light maps their textures) in the driver's lists, and an emitter takes its number
+    // The engine's static object (Globals.cpp) makes it; each keeps itself (the light maps their textures) in the
+    // driver's lists, and an emitter takes its number
+    friend class BreBre;
     friend class I3D_scene;
     friend class I3D_sound;
     friend class I3D_landscape;
     friend class I3D_emitor;
     friend class LightMap;
-public:
     I3D_driver();
     ~I3D_driver();
 
+public:
     virtual LS3D_RESULT __stdcall Init(uint flags);
     virtual LS3D_RESULT __stdcall Close();
     virtual void __stdcall Tick(int time);
@@ -133,12 +135,14 @@ public:
     // classes (0x10087ec0). The buffer managers call it whenever they create or release a buffer.
     virtual void __stdcall m_RecomputeUsedVRAM();
 
+private:
     // PC only: a material whose texture is one of LS3DF's bitmaps (Insanity3D's GetIcon), and the shadow textures'
     // rasterizer (names guessed), which fills a texture with the shadow's triangles, projected onto the box (x, y, -,
     // x2, y2)
     I3D_material *m_GetSysIconFromRes(uint res_id);
     void m_DrawFilledTrianglesSW(const int *verts, const ushort *indx, uint num_faces, void *dst, int pitch);
     void m_DrawFilledTrianglesSW_BYTE(const int *verts, const ushort *indx, uint num_faces);
+public:
     LS3D_RESULT m_CreateShadowTexture(const float *verts, uint num_verts, const ushort *indx, uint num_faces,
         ITexture *texture, const float *box);
 

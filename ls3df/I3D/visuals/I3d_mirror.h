@@ -24,15 +24,17 @@ class I3D_mirror : public I3D_visual {
     friend class I3D_driver;
     friend class I3D_scene;
     friend void testVisual(I3D_visual *vis);
-public:
     I3D_mirror();
     ~I3D_mirror();
 
+public:
     virtual void __stdcall Tick(int time);
     virtual LS3D_RESULT __stdcall LinkTo(I3D_frame *frame, uint flags);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void UpdateV();
+private:
     virtual void LoadImage();
+public:
     // PS2 names. SetViewBox scales m's axes by half the box's size and moves it to the box's center, so that the view
     // box is the cube (-1, -1, -1)-(1, 1, 1) in view_box's space.
     virtual void __stdcall SetViewBox(const I3D_bbox &bbox, const S_matrix &m);
@@ -41,7 +43,9 @@ public:
     // The rendering's (PC only, the names are guesses): whether the camera sees the mirror and whether it reflects, the
     // copies of the visuals it reflects (their number), and the faces in a color, flags as I3D_driver::DrawTriangles'
     void TestVisibility();
+private:
     int ProcessMirror();
+public:
     void DrawFaces(const S_vector &c, uint flags);
 
     // Adds the visuals in the branch from frm that are in pCurrentMirror's view box to MirroredVisualList

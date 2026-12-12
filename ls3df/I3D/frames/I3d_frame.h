@@ -10,9 +10,10 @@
 // VTABLE: LS3DF 0x1009b9b8
 // VTABLE: LS3DF11 0x100989b8
 class I3D_frame {
-public:
+protected:
     I3D_frame();
 
+public:
     virtual uint __stdcall Release();
     virtual void __stdcall SetWorldPos(const S_vector &pos);
     virtual void __stdcall SetWorldPosDir(const S_vector &pos, const S_vector &dir, float roll);
@@ -29,7 +30,9 @@ public:
     virtual LS3D_RESULT __stdcall EnumFrames(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const;
     virtual I3D_frame *__stdcall FindChildFrame(const char *frame_name, uint flags) const;
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+protected:
     virtual ~I3D_frame();
+public:
     // Empty, defined out of class (I3d_frame.cpp, as PS2's): the original's slots point at the base classes' copy of
     // the out-of-line empty functions (CBaseVideoRenderer::OnWaitEnd, 0x10088540, renbase.cpp), and LINK folds a
     // function only with others of its kind. I3D_visual::m_AddFGroups is the in-class kind. Which copy of a group
@@ -44,13 +47,18 @@ private:
     friend class I3D_scene;
     friend class I3D_sector;
     friend class I3D_mirror;
+    // The driver builds the fast find tree (OptimalizeFastFindData), a joint makes its parents' local matrices
+    // (GetJointMatrix), the model's duplication links the copies (duplicateChildren)
+    friend class I3D_driver;
+    friend class I3D_joint;
+    friend LS3D_RESULT duplicateChildren(I3D_frame *dst, I3D_frame *src);
 
     // Exported (the decorated names say private; UpdateWMatrixProc __thiscall, the others __stdcall)
     __declspec(dllexport) void UpdateWMatrixProc();
     __declspec(dllexport) void __stdcall UpdateHRBoundVol();
     __declspec(dllexport) void __stdcall UpdateHRBoundVolW();
 
-public:
+protected:
     // Makes the local matrix from the scale and rotation, or the rotation from the matrix (PS2 name). The dummy file's
     // copy is the one linked (the game's, the airplane file's). Both branches scale the rows: the volume's UpdateV calls
     // S_vector::operator*= in each.
@@ -75,6 +83,7 @@ public:
         }
     }
 
+public:
 #ifdef LS3DF_ENGINE
     I3D_FRAME_TYPE GetType() const
     {
@@ -344,6 +353,7 @@ public:
     }
 
     void DeleteFromOwner();
+private:
     void RemoveFromFFTree();
     void AddToFFTree();
 
@@ -352,14 +362,20 @@ public:
     int OFFD_CountFrames();
     void AlphabeticalListOfFrames_();
 
+public:
     LS3D_RESULT SetModelName(const char *model_name);
     LS3D_RESULT ResetModelName();
+private:
     I3D_frame *AddChild(I3D_frame *frame);
     I3D_frame *RemoveChild(I3D_frame *frame);
     LS3D_RESULT EnumSubtree(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const;
+public:
     I3D_frame *GetChildFrame(const char *frame_name, uint flags);
+private:
     void UpdateChildren();
+public:
     void DiscardHRBoundVol();
+protected:
     void SetHRBBox(const I3D_bbox &bbox);
 
 private:

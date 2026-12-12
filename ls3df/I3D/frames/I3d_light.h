@@ -51,14 +51,16 @@ class I3D_light : public I3D_frame {
     friend void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_material *mat,
         I3D_scene *scene, uint flags, bool *inside, I3D_frame *frm, int x);
     friend void FogProcess(uchar *dst, const float *src, uint stride, uint count, I3D_light *light, int mode);
-public:
     I3D_light();
     ~I3D_light();
 
+public:
     virtual void __stdcall SetOn(bool on);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+private:
     virtual void UpdateV();
     virtual void LoadImage();
+public:
     // PS2 names (SetDiffusePower is Insanity3D's SetPower)
     virtual void __stdcall SetLightType(I3D_LIGHTTYPE type);
     virtual void __stdcall SetDiffuse(const S_vector &color);

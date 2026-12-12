@@ -17,13 +17,17 @@
 // VTABLE: LS3DF 0x1009b920
 // VTABLE: LS3DF11 0x10098920
 class I3D_dummy : public I3D_frame {
-public:
+    // The driver's CreateFrame makes it
+    friend class I3D_driver;
     I3D_dummy();
     ~I3D_dummy();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void UpdateV();
+private:
     virtual void LoadImage();
+public:
     // Moves the box into the frame's position and scale, which leaves a unit box: (-1, -1, -1) to (1, 1, 1) around the
     // box's center for mode 2, (0, 0, 0) to (1, 1, 1) from its min for the others
     virtual void __stdcall Normalize(uint mode);

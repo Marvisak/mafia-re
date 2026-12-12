@@ -140,19 +140,23 @@ class I3D_scene : public I3D_frame {
     // CreateFrame makes it, Render updates its sound and weather (the statics' names hash so)
     friend class I3D_driver;
     I3D_scene();
-public:
     ~I3D_scene();
 
+public:
     virtual void __stdcall SetDir(const S_vector &dir, float roll) {}
     virtual void __stdcall Tick(int time);
     virtual void __stdcall Update() {}
     virtual void __stdcall SetCallback(I3D_CALLBACK *cb, uint flags) {}
     virtual void __stdcall SetOn(bool on) {}
     virtual LS3D_RESULT __stdcall SetName(const char *new_name) { return I3D_OK; }
+private:
     virtual LS3D_RESULT __stdcall LinkTo(I3D_frame *frame, uint flags) { return I3DERR_UNSUPPORTED; }
+public:
     virtual LS3D_RESULT __stdcall EnumFrames(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const;
+private:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame) { return I3D_OK; }
 
+public:
     // PS2 names
     virtual SCN_CALLBACK *__stdcall SetCallback(SCN_CALLBACK *cb, uint flags);
     virtual LS3D_RESULT __stdcall Render();
@@ -231,9 +235,9 @@ public:
 private:
     void m_UpdateSoundProperties(I3D_sector *sector, I3D_sector *prev_sector, float blend);
     void m_UpdateWeatherSystem();
-public:
     void m_RenderWeatherSystem();
 
+public:
     // PC only: the shadows and mirrors in the scene (the names are guesses after DeleteShadow's and DeleteMirror's
     // messages)
     void AddShadow(I3D_shadow *shadow);
@@ -455,14 +459,14 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // ?vfunc_66@I3D_scene@@UAGXII@Z
 
 // FUNCTION: LS3DF 0x1004e990
-// ?Duplicate@I3D_scene@@UAG?AW4LS3D_RESULT@@PAVI3D_frame@@@Z
+// ?Duplicate@I3D_scene@@EAG?AW4LS3D_RESULT@@PAVI3D_frame@@@Z
 
 // FUNCTION: LS3DF11 0x10051fb0
 // ?SetName@ShadowVisual@@UAG?AW4LS3D_RESULT@@PBD@Z
 
 // FUNCTION: LS3DF 0x1004e9a0
 // FUNCTION: LS3DF11 0x1004c800
-// ?LinkTo@I3D_scene@@UAG?AW4LS3D_RESULT@@PAVI3D_frame@@I@Z
+// ?LinkTo@I3D_scene@@EAG?AW4LS3D_RESULT@@PAVI3D_frame@@I@Z
 
 // The weather system's lists, out of line after the scene's functions
 // TEMPLATE: LS3DF 0x1004e6e0

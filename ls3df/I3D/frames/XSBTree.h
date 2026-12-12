@@ -54,8 +54,10 @@ public:
         return Add_r(root);
     }
 
+protected:
     _NODE *Add_r(_NODE *n);
 
+public:
     // The nodes added
     int NumNodes() const
     {
@@ -70,7 +72,7 @@ public:
 
 // TEMPLATE: LS3DF 0x1003caf0
 // TEMPLATE: LS3DF11 0x1003b030
-// ?Add_r@?$XSBTree@UTRISIDE2@@@@QAEPAU_NODE@1@PAU21@@Z
+// ?Add_r@?$XSBTree@UTRISIDE2@@@@IAEPAU_NODE@1@PAU21@@Z
 
 // Adds tmp below n: a loop, where PS2's recursion is, with the new node's setup in each branch (VC6 merges them, and
 // keeps the zero in a register for both)

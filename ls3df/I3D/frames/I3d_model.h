@@ -9,9 +9,11 @@
 // VTABLE: LS3DF 0x1009c160
 // VTABLE: LS3DF11 0x10099160
 class I3D_model : public I3D_frame {
-public:
+    // The driver's CreateFrame makes it
+    friend class I3D_driver;
     I3D_model();
 
+public:
     virtual LS3D_RESULT __stdcall Open(const char *name, uint flags, I3D_LOAD_CB_PROC *cb, void *context);
     virtual void __stdcall Close();
     virtual void __stdcall AddFrame(I3D_frame *frame);
@@ -43,11 +45,13 @@ public:
     virtual LS3D_RESULT __stdcall DuplicateHierarchy(I3D_model *model);
     virtual LS3D_RESULT __stdcall SetName(const char *new_name);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+private:
     virtual ~I3D_model();
 
     // Gives the frames the model's name, or their own if it has none
     LS3D_RESULT SetName();
 
+public:
     // Insanity3D's name; the game's, defined behind the class
     const char *GetFileName() const;
 

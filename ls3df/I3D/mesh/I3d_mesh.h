@@ -36,8 +36,11 @@ struct I3D_stats_mesh {
 // VTABLE: LS3DF 0x1009bfe0
 // VTABLE: LS3DF11 0x10098fe0
 class I3D_face_group {
-public:
+    // The driver's CreateFaceGroup makes it, a level's Duplicate too
+    friend class I3D_driver;
+    friend class I3D_mesh_level;
     I3D_face_group();
+public:
     ~I3D_face_group();
 
     virtual void __stdcall SetMaterial(I3D_material *mat);
@@ -109,8 +112,10 @@ public:
 // VTABLE: LS3DF 0x1009bffc
 // VTABLE: LS3DF11 0x10098ffc
 class I3D_mesh_level {
-public:
+    // The driver's CreateMeshLevel makes it
+    friend class I3D_driver;
     I3D_mesh_level();
+public:
     ~I3D_mesh_level();
 
     virtual int __stdcall Release();
@@ -164,8 +169,10 @@ inline const uint &I3D_mesh_level::NumFGroups() const
 // VTABLE: LS3DF 0x1009c030
 // VTABLE: LS3DF11 0x10099030
 class I3D_mesh_object {
-public:
+    // The driver's CreateMesh makes it
+    friend class I3D_driver;
     I3D_mesh_object();
+public:
     ~I3D_mesh_object();
 
     virtual int __stdcall Release();

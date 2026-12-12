@@ -47,6 +47,7 @@ public:
         count = 0;
     }
 
+private:
     bool ReAllocate(uint new_res)
     {
         sort_entry_32 *new_base = new sort_entry_32[new_res];
@@ -59,6 +60,7 @@ public:
         return true;
     }
 
+public:
     void Reserve(uint n)
     {
         if (n > res_num) {

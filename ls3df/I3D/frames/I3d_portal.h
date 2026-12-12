@@ -33,10 +33,10 @@ class I3D_portal {
     friend void ReportBadPortals(I3D_scene *scene);
     friend void ProcessPortals(I3D_scene *scene);
     friend void OCCL_PrepareSector2(I3D_sector *sct);
-public:
     // PS2 names
     I3D_portal();
     ~I3D_portal();
+public:
     void AddToSceneRing(I3D_scene *scene);
     void UpdatePortal();
     void LoadImage();

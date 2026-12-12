@@ -60,8 +60,9 @@ struct morph_buildinfo {
 class morphBase {
     // The single morph's Duplicate reads a morph's flags
     friend class I3D_singlemorph;
-public:
+protected:
     morphBase();
+public:
     ~morphBase()
     {
         Clear();
@@ -69,8 +70,10 @@ public:
 
     // Frees the weights and the levels
     void Clear();
+protected:
     LS3D_RESULT SetWeightB(int region, int level, float weight);
     float GetWeightB(int region, int level) const;
+public:
     // m_pNormWeights from m_pWeights: each region's scaled to a sum of 1, or all on the first level if they are all
     // zero
     void NormalizeWeights();
@@ -99,12 +102,16 @@ protected:
 // VTABLE: LS3DF 0x1009c258 I3D_void_interface
 // VTABLE: LS3DF11 0x10099258 I3D_void_interface
 class I3D_morph : public I3D_object, public morphBase {
-public:
+    // The driver's CreateVisual makes it
+    friend class I3D_driver;
     I3D_morph();
     ~I3D_morph();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+protected:
     virtual void LoadImage();
+public:
     // Empty: the vertices stay in local space. The linker folded it with the billboard's (0x10005e30).
     virtual void __stdcall SetSpace(bool world);
     virtual void m_AddFGroups();

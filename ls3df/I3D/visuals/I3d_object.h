@@ -53,15 +53,22 @@ public:
 // VTABLE: LS3DF 0x1009c338 I3D_void_interface
 // VTABLE: LS3DF11 0x10099338 I3D_void_interface
 class I3D_object : public I3D_visual {
-public:
+    // The driver's CreateVisual makes it
+    friend class I3D_driver;
+protected:
     I3D_object();
     ~I3D_object();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+protected:
     virtual void LoadImage();
+public:
     virtual void __stdcall SetSpace(bool world);
+private:
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
+public:
     // keep_lods keeps the lods if the meshes are compatible
     virtual void __stdcall SetMesh(I3D_mesh_object *m, bool keep_lods);
     // Gives the object a copy of its mesh if the mesh is shared
@@ -76,9 +83,11 @@ public:
     // A lod's vertices, locked (PC only, the name is a guess; the flags aren't used)
     virtual uchar *__stdcall LockVertices(int index, uint flags);
 
+protected:
     // Like SetTransparency, for fade (PC only, the name is a guess)
     void m_SetLastLodDistTransparency(float f);
 
+public:
     // Insanity3D's name; the game's by reference (see I3D_frame::SetRot)
 #ifdef LS3DF_ENGINE
     I3D_mesh_object *GetMesh() const

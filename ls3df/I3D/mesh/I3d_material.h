@@ -51,9 +51,12 @@
 // VTABLE: LS3DF 0x1009bea0
 // VTABLE: LS3DF11 0x10098ea0
 class I3D_material {
-public:
+    // The driver's CreateMaterial makes it
+    friend class I3D_driver;
+protected:
     I3D_material();
 
+public:
     virtual int __stdcall Release();
     // Each returns I3D_OK
     virtual LS3D_RESULT __stdcall SetAmbient(const S_vector &color);
@@ -97,8 +100,10 @@ public:
     virtual LS3D_RESULT __stdcall SetEnvTile(uint scale);
     // Without PS2's clamp. The linker folds it with ISND_3Dlistener::SetDistanceFactor, whose copy the original kept.
     virtual LS3D_RESULT __stdcall SetEnvAlpha(float a);
+protected:
     virtual ~I3D_material();
 
+public:
     // The material's part of the 4ds file: the colors, the textures' names. The loader calls it (load4ds.cpp).
     void LoadImage();
 

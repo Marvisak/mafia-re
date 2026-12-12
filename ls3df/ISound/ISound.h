@@ -80,13 +80,15 @@ struct S_wave_format {
 // VTABLE: LS3DF 0x1009db90
 // VTABLE: LS3DF11 0x1009ab90
 class ISND_source {
-    // A sound duplicates its buffer and reads its format; the sound frame copies its flags
+    // The sound driver's CreateSource makes it; a sound duplicates its buffer and reads its format; the sound frame
+    // copies its flags
+    friend class ISND_driver;
     friend class ISND_sound;
     friend class I3D_sound;
-public:
     ISND_source();
     ~ISND_source();
 
+public:
     virtual int __stdcall Release();
     virtual LS3D_RESULT __stdcall Open(const char *name, uint flags);
     virtual void __stdcall Close();
@@ -132,9 +134,12 @@ private:
 // VTABLE: LS3DF 0x1009db08
 // VTABLE: LS3DF11 0x1009ab08
 class ISND_sound {
-public:
+    // The sound driver's CreateSound makes it
+    friend class ISND_driver;
+protected:
     ISND_sound();
 
+public:
     virtual int __stdcall Release();
     virtual LS3D_RESULT __stdcall Open(ISND_source *source, uint flags);
     virtual LS3D_RESULT __stdcall Close();
@@ -158,8 +163,10 @@ public:
         return source;
     }
 
+protected:
     virtual ~ISND_sound();
 
+public:
     // IS_sound.cpp reads the volume and the frequency factor (SetFrequency's) through inline functions. The operand
     // of a float compare or division is then loaded before the other one where a plain member read isn't: the volume
     // compares load both onto the FPU stack (fld, fld, fcompp), and the frequency is loaded before the call that
@@ -194,14 +201,17 @@ protected:
 // VTABLE: LS3DF 0x1009d9e0
 // VTABLE: LS3DF11 0x1009a9e0
 class ISND_3Dsound : public ISND_sound {
-    // The sound frame switches its 3D processing
+    // The sound driver's Create3DSound makes it; the sound frame switches its 3D processing
+    friend class ISND_driver;
     friend class I3D_sound;
-public:
     ISND_3Dsound();
 
+public:
     virtual LS3D_RESULT __stdcall Open(ISND_source *source, uint flags);
     virtual LS3D_RESULT __stdcall Close();
+private:
     virtual ~ISND_3Dsound();
+public:
     virtual bool __stdcall Is3DInit() const;
     virtual LS3D_RESULT __stdcall SetPos(const S_vector &pos);
     virtual LS3D_RESULT __stdcall SetDir(const S_vector &dir);
@@ -223,12 +233,13 @@ private:
 // VTABLE: LS3DF 0x1009d968
 // VTABLE: LS3DF11 0x1009a968
 class ISND_3Dlistener {
-    // The driver reads the listener's parameters into ds_data
+    // The driver reads the listener's parameters into ds_data; the scene deletes its own
     friend class ISND_driver;
-public:
+    friend class I3D_scene;
     ISND_3Dlistener();
     ~ISND_3Dlistener();
 
+public:
     virtual int __stdcall AddRef();
     virtual int __stdcall Release();
     virtual LS3D_RESULT __stdcall SetPos(const S_vector &pos);
@@ -313,13 +324,15 @@ struct ISND_STREAM_FUNCS {
 // VTABLE: LS3DF 0x1009da88
 // VTABLE: LS3DF11 0x1009aa88
 class ISND_driver {
-    // A source and a frame's sound keep the source in the driver's list
+    // The engine's static object (Globals.cpp) makes it; a source and a frame's sound keep the source in the
+    // driver's list
+    friend class BreBre;
     friend class ISND_source;
     friend class I3D_sound;
-public:
     ISND_driver();
     ~ISND_driver();
 
+public:
     virtual LS3D_RESULT __stdcall Init(void *hwnd, int mix_freq, int num_chan, int bps, uint flags);
     virtual LS3D_RESULT __stdcall Init(ISND_INIT *init);
     virtual void __stdcall Close();

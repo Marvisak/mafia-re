@@ -33,10 +33,14 @@ struct TRI_TREE_NODE {
 // VTABLE: LS3DF 0x1009bb38 I3D_void_interface
 // VTABLE: LS3DF11 0x10098b38 I3D_void_interface
 class I3D_land_patch : public I3D_visual {
-public:
+    // The driver's CreateVisual and the landscape make it
+    friend class I3D_driver;
+    friend class I3D_landscape;
+protected:
     I3D_land_patch();
     ~I3D_land_patch();
 
+public:
     // Draws nothing. Not in the class: LINK folds an identical function only with others of its kind, in-class or
     // out of line, and the original's slot points at the copy of the out-of-line ones (0x10087ec0, with
     // I3D_driver::m_RecomputeUsedVRAM), not at the visual's (0x1004e970). The original keeps the base classes' copy of
@@ -92,10 +96,12 @@ private:
 // VTABLE: LS3DF 0x1009bbe8
 // VTABLE: LS3DF11 0x10098be8
 class I3D_landscape : public I3D_frame {
-public:
+    // The driver's CreateFrame makes it
+    friend class I3D_driver;
     I3D_landscape();
     ~I3D_landscape();
 
+public:
     // Takes the height map, loads the textures, makes the patches and the vertex buffer. With size 0, name is the map,
     // which the landscape keeps; otherwise the map's file, MAP_SIZE + 1 bytes on a side, read whole (size isn't used
     // otherwise; the names are guesses).

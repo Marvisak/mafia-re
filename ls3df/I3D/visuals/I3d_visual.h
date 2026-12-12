@@ -66,19 +66,27 @@ struct RENDER_FG_HELP_STRUCT;
 // VTABLE: LS3DF 0x1009d088 I3D_void_interface
 // VTABLE: LS3DF11 0x1009a088 I3D_void_interface
 class I3D_visual : public I3D_frame, public I3D_void_interface {
-public:
+    // A frame's and the mirror's bound volume updates make its own (UpdateBoundProc); the shadow updates its visual
+    friend class I3D_frame;
+    friend class I3D_mirror;
+    friend class I3D_shadow;
+protected:
     I3D_visual();
     ~I3D_visual();
 
+private:
     virtual void UpdateV();
+public:
     // Only the derived classes that can move their vertices support a change of space; the others print an error
     virtual void __stdcall SetSpace(bool world);
     virtual void __stdcall SetShadowMode(SHADOW_MODE mode);
     virtual SHADOW_MODE __stdcall GetShadowMode() const;
     virtual void __stdcall SetProjectorMode(SHADOW_MODE mode);
     virtual SHADOW_MODE __stdcall GetProjectorMode() const;
+private:
     // Computes vis_bound (PS2 name); the base only marks it valid
     virtual void __stdcall UpdateBoundProc();
+public:
     // Empty (PS2 inlines both; the linker folded the copies with other files' empty functions). The original's slots
     // point at a copy among the base classes' functions (0x10088970) and at the scene file's Update (0x1004e970).
     virtual void m_AddFGroups() {}

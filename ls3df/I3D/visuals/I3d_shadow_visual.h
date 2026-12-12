@@ -18,7 +18,9 @@ public:
     ShadowVisual();
     ~ShadowVisual();
 
+private:
     virtual void __stdcall SetCallback(I3D_CALLBACK *cb, uint flags) {}
+public:
     virtual void __stdcall SetOn(bool on) {}
     virtual LS3D_RESULT __stdcall SetName(const char *new_name)
     {

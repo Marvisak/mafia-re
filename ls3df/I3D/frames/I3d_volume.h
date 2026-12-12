@@ -9,10 +9,12 @@
 // VTABLE: LS3DF 0x1009d158
 // VTABLE: LS3DF11 0x1009a158
 class I3D_volume : public I3D_frame {
-public:
+    // The driver's CreateFrame makes it
+    friend class I3D_driver;
     I3D_volume();
     ~I3D_volume();
 
+public:
     virtual void UpdateV();
     // PS2 name
     virtual uint __stdcall GetVolumeType() const;

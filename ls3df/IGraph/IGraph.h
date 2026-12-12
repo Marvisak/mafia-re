@@ -291,10 +291,12 @@ enum {
 // VTABLE: LS3DF 0x1009d500
 // VTABLE: LS3DF11 0x1009a500
 class IGraph {
-public:
+    // The engine's static object (Globals.cpp) makes it
+    friend class BreBre;
     IGraph();
     ~IGraph();
 
+public:
     virtual IShow *__stdcall CreateIShow();
     // Overloads share the slot of the first one, in reverse order: this one is slot 2
     virtual ITexture *__stdcall CreateITexture();
@@ -430,17 +432,18 @@ class CTextureRenderer;
 // VTABLE: LS3DF 0x1009d670
 // VTABLE: LS3DF11 0x1009a670
 class IShow {
-    // The renderer filter and the frame copy fill its regions; the Ogg thread and the stream's callback
-    // (IShowAC3.cpp) drive its sound buffer
+    // IGraph's CreateIShow makes it; the renderer filter and the frame copy fill its regions; the Ogg thread and the
+    // stream's callback (IShowAC3.cpp) drive its sound buffer
+    friend class IGraph;
     friend class CTextureRenderer;
     friend void CopyFrameToAllTextures(IShow *show);
     friend D3DFORMAT CreateRegions(int width, int height, IShow *show);
     friend DWORD WINAPI OggThreadProc(void *param);
     friend void __stdcall AC3CallbackFn(int stream, int event);
-public:
     IShow();
     ~IShow();
 
+public:
     virtual int __stdcall AddRef();
     virtual int __stdcall Release();
     virtual bool __stdcall IsInit();
@@ -667,10 +670,12 @@ struct MANAGED_TEXTURE;
 // VTABLE: LS3DF 0x1009d8d4
 // VTABLE: LS3DF11 0x1009a8d4
 class ITexture {
-public:
+    // IGraph's CreateITexture makes it
+    friend class IGraph;
     ITexture();
     ~ITexture();
 
+public:
     virtual int __stdcall Release();
     virtual LS3D_RESULT __stdcall Duplicate(ITexture *texture);
     virtual LS3D_RESULT __stdcall Create(const char *name, const char *alpha_name, uint flags, ushort sx, ushort sy,

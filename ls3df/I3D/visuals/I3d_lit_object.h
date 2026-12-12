@@ -137,10 +137,12 @@ struct S_lit_level {
 // VTABLE: LS3DF 0x1009bd5c I3D_void_interface
 // VTABLE: LS3DF11 0x10098d5c I3D_void_interface
 class I3D_lit_object : public I3D_object {
-public:
+    // The driver's CreateVisual makes it
+    friend class I3D_driver;
     I3D_lit_object();
     ~I3D_lit_object();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);

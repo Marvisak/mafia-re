@@ -12,10 +12,12 @@
 // VTABLE: LS3DF 0x1009bef0
 // VTABLE: LS3DF11 0x10098ef0
 class I3D_anim_material : public I3D_material {
-public:
+    // The driver's CreateAnimMaterial makes it
+    friend class I3D_driver;
     I3D_anim_material();
     virtual ~I3D_anim_material();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_material *mat);
     virtual void __stdcall UpdateTexture();
     virtual void __stdcall UpdateEnvTexture();

@@ -17,15 +17,18 @@
 // VTABLE: LS3DF 0x1009cf58
 // VTABLE: LS3DF11 0x10099f58
 class I3D_target : public I3D_frame {
-    // The loader (load4ds.cpp) fills its frame list
+    // The driver's CreateFrame makes it; the loader (load4ds.cpp) fills its frame list
+    friend class I3D_driver;
     friend LS3D_RESULT LoadImage(const char *file_name, const FILETIME *time);
-public:
     I3D_target();
     ~I3D_target();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+private:
     virtual void UpdateV();
     virtual void LoadImage();
+public:
     // PS2 names
     virtual void __stdcall AddToTarget(I3D_frame *frame);
     virtual LS3D_RESULT __stdcall DeleteFromTarget(I3D_frame *frame);

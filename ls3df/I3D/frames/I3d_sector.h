@@ -93,15 +93,20 @@ class I3D_occluder;
 // VTABLE: LS3DF 0x1009ca88
 // VTABLE: LS3DF11 0x10099a88
 class I3D_sector : public I3D_frame {
-public:
+    // The driver's CreateFrame and the scene's CreateSector make it
+    friend class I3D_driver;
+    friend class I3D_scene;
     I3D_sector();
     ~I3D_sector();
 
+public:
     virtual LS3D_RESULT __stdcall SetName(const char *new_name);
+private:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void UpdateV();
     virtual void LoadImage();
 
+public:
     // PS2 names, in PS2's order, without its CheckPointDepth
     virtual void __stdcall AddLight(I3D_light *light);
     virtual LS3D_RESULT __stdcall DeleteLight(I3D_light *light);
@@ -121,8 +126,10 @@ public:
         lights_changed++;
     }
 
+private:
     // PS2 names
     void UpdateCHPlanesW();
+public:
     void AddToRemoveFromSceneRing(I3D_scene *scene);
     void MakeReady();
 

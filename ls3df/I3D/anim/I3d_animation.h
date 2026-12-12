@@ -37,12 +37,13 @@ struct S_anim_set_data {
 // VTABLE: LS3DF 0x1009b3e0
 // VTABLE: LS3DF11 0x100983e0
 class I3D_animation_set {
-    // The interpolator set reads its options; the loader (Load.cpp) fills it
+    // The driver's CreateAnimationSet makes it; the interpolator set reads its options; the loader (Load.cpp) fills it
+    friend class I3D_driver;
     friend class I3D_IPolSet;
     friend LS3D_RESULT LoadAnimation(const char *file_name, uint flags, I3D_LOAD_CB_PROC *cb, void *context,
         I3D_animation_set *set);
-public:
     I3D_animation_set();
+public:
     ~I3D_animation_set();
     void Close();
 

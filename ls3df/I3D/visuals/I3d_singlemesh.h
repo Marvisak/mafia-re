@@ -96,17 +96,23 @@ private:
 // VTABLE: LS3DF 0x1009cc88 I3D_void_interface
 // VTABLE: LS3DF11 0x10099c88 I3D_void_interface
 class I3D_singlemesh : public I3D_object {
-    // A joint takes itself out of its joints and counts its moves
+    // The driver's CreateVisual makes it; a joint takes itself out of its joints and counts its moves
+    friend class I3D_driver;
     friend class I3D_joint;
-public:
+protected:
     I3D_singlemesh();
     ~I3D_singlemesh();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+protected:
     virtual void LoadImage();
+public:
     // Empty: the vertices stay in local space. The linker folded it with the billboard's (0x10005e30).
     virtual void __stdcall SetSpace(bool world);
+protected:
     virtual void __stdcall UpdateBoundProc();
+public:
     virtual void m_AddFGroups();
     // The joints are moved again too (PS2 names; VC6 puts the second at the first's slot)
     virtual void __stdcall UpdateVertices();
@@ -118,20 +124,22 @@ public:
     virtual const POS_NORM *__stdcall GetVertexPos(int lod_index);
     // The joint that moves the lod's vertex (PS2 name)
     virtual I3D_joint *__stdcall GetVertexJoint(int vertex, int lod_index);
+protected:
     // Moves the lod's vertices by the joints (PC only, the name is a guess)
     virtual void UpdateLod(int lod_index);
 
     // PS2 names
     LS3D_RESULT DuplicateSinglemeshDef(I3D_singlemesh *sm);
     void UpdateBVolumeProc();
+public:
     // Finds the joints again; false if it has none
     bool DBuild();
+protected:
     // The positions of the lod's vertices into its vertex buffer, stride bytes apart: those no joint moves from the
     // mesh, then the moved ones (PC only, the names are guesses)
     void UpdateVBPos0(uchar *dst, uint stride, int lod_index);
     void UpdateVBPos(uchar *dst, uint stride, int lod_index);
 
-protected:
     int num_joints;                     // 0x21c
     I3D_joint **joints;                 // 0x220, by their index (PS2 0x214)
     uint joints_changed;                // 0x224, counts the moves of its joints (PS2 0x218; the name is a guess)

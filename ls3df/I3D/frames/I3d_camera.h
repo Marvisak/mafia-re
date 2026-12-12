@@ -23,12 +23,14 @@ struct S_frustum {
 // VTABLE: LS3DF 0x1009b6d0
 // VTABLE: LS3DF11 0x100986d0
 class I3D_camera : public I3D_frame {
-public:
+    // The driver's CreateFrame makes it and its Render updates its sector
+    friend class I3D_driver;
     I3D_camera();
     ~I3D_camera();
 
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void UpdateV();
+public:
     // PS2 names
     virtual void __stdcall SetFOV(float fov);
     virtual void __stdcall SetNearFOV(float fov);
@@ -40,8 +42,10 @@ public:
 
     // PS2 names
     void UpdateProjMatrix();
+private:
     void UpdateSector();
 
+public:
     // Defined behind the class (the game's copy follows the object's GetMesh)
     const float &GetFOV() const;
     // The game's (Insanity3D's name): C_game::CheatKey's, whose push of near1 goes through the FPU as an inline

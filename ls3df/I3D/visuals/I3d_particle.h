@@ -25,11 +25,13 @@
 // VTABLE: LS3DF 0x1009c650 I3D_void_interface
 // VTABLE: LS3DF11 0x10099650 I3D_void_interface
 class I3D_part_element_base : public I3D_billboard {
-    // The particles' renderer reads the color through a macro of its own
+    // The driver's CreateVisual makes it; the particles' renderer reads the color through a macro of its own
+    friend class I3D_driver;
     friend class I3D_particle_element_render;
-public:
+protected:
     I3D_part_element_base();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
@@ -95,12 +97,13 @@ private:
 // VTABLE: LS3DF 0x1009c5a4 I3D_void_interface
 // VTABLE: LS3DF11 0x100995a4 I3D_void_interface
 class I3D_part_element : public I3D_part_element_base {
-    // The emitter sets up each element it emits
+    // The driver's CreateVisual makes it; the emitter sets up each element it emits
+    friend class I3D_driver;
     friend class I3D_emitor;
-public:
     I3D_part_element();
     ~I3D_part_element();
 
+public:
     virtual void __stdcall Tick(int time);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
 

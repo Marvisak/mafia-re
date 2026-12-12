@@ -11,16 +11,18 @@
 class I3D_area : public I3D_frame {
     // The driver's Render walks the scene's areas and fades their sounds
     friend class I3D_driver;
-public:
     I3D_area();
     ~I3D_area();
 
+public:
     virtual LS3D_RESULT __stdcall LinkTo(I3D_frame *frame, uint flags);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void UpdateV();
+private:
     virtual void SaveImage();
     virtual void LoadImage();
 
+public:
     // PS2 names; the PC's vtable has CheckPoint after the sounds' functions, where PS2's source has it before them.
     // Build's last parameter is the distance from one vertex to the next.
     virtual LS3D_RESULT __stdcall Build(const S_vector *verts, uint num_verts, const ushort *faces, uint num_faces,
@@ -71,7 +73,7 @@ private:
 // LoadImage is folded with I3D_sound's, the same code. The original keeps the area file's copy; which one our linker
 // keeps changes with the link, so the marker is by the name our PDB keeps (tools/foldfix.py updates it).
 // FUNCTION: LS3DF 0x10005ce0
-// ?LoadImage@I3D_area@@UAEXXZ
+// ?LoadImage@I3D_area@@EAEXXZ
 
 // FUNCTION: LS3DF11 0x10005cd0
 // ?LoadImage@I3D_sound@@UAEXXZ

@@ -22,21 +22,24 @@
 // VTABLE: LS3DF 0x1009b510 I3D_void_interface
 // VTABLE: LS3DF11 0x10098510 I3D_void_interface
 class I3D_billboard : public I3D_object {
-    // The particles are billboards drawn through one matrix (the emitter sets a new element's axis through its
-    // friendship with I3D_part_element: protected); the collision tests (i3d_collision.cpp) skip a billboard
-    // that turns
+    // The driver's CreateVisual makes it; the particles are billboards drawn through one matrix (the emitter sets a new
+    // element's axis through its friendship with I3D_part_element: protected); the collision tests (i3d_collision.cpp)
+    // skip a billboard that turns
+    friend class I3D_driver;
     friend class I3D_part_element_base;
     friend void testVisual(I3D_visual *vis);
     friend void sphTestVisual(I3D_visual *vis);
-public:
     I3D_billboard();
     ~I3D_billboard();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void LoadImage();
     // The vertices stay in local space
     virtual void __stdcall SetSpace(bool world);
+private:
     virtual void __stdcall UpdateBoundProc();
+public:
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
     virtual void __stdcall SetMesh(I3D_mesh_object *m, bool keep_lods);
@@ -85,13 +88,15 @@ class I3D_lensflare : public I3D_object {
     // The driver draws the flares it collected; the render's frame walk (render.cpp) collects them
     friend class I3D_driver;
     friend void VisualProc(I3D_visual *vis);
-public:
     I3D_lensflare();
     ~I3D_lensflare();
 
+public:
     virtual void __stdcall SetSpace(bool world);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+private:
     virtual void LoadImage();
+public:
     virtual void __stdcall Draw(bool test);
 
 private:

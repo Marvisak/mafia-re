@@ -8,10 +8,12 @@
 // VTABLE: LS3DF 0x1009cff8
 // VTABLE: LS3DF11 0x10099ff8
 class I3D_user : public I3D_frame {
-public:
+    // The driver's CreateFrame makes it
+    friend class I3D_driver;
     I3D_user();
     ~I3D_user();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
 
 private:

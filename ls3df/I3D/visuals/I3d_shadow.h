@@ -80,13 +80,14 @@ class ShadowVisual;
 // VTABLE: LS3DF 0x1009cb40
 // VTABLE: LS3DF11 0x10099b40
 class I3D_shadow : public I3D_frame {
-    // Its visual draws by its settings; the scene sets and clears its owner
+    // The driver's CreateFrame makes it; its visual draws by its settings; the scene sets and clears its owner
+    friend class I3D_driver;
     friend class ShadowVisual;
     friend class I3D_scene;
-public:
     I3D_shadow();
     ~I3D_shadow();
 
+public:
     virtual LS3D_RESULT __stdcall LinkTo(I3D_frame *frame, uint flags);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void UpdateV();

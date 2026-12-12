@@ -38,13 +38,18 @@ enum PROJECTOR_MODE {
 // VTABLE: LS3DF 0x1009c808 I3D_void_interface
 // VTABLE: LS3DF11 0x10099808 I3D_void_interface
 class I3D_projector : public I3D_visual {
-public:
+    // The driver's CreateVisual makes it, the render's ProcessProjectors projects it
+    friend class I3D_driver;
+    friend void ProcessProjectors();
     I3D_projector();
     ~I3D_projector();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void UpdateV();
+private:
     virtual void LoadImage();
+public:
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
     // PS2 names
@@ -66,11 +71,13 @@ public:
         visible_range = r;
     }
 
+private:
     // PC only, the 3.76 engine's names (target/LS3D.dll), ProcessRecList's also its messages'. ProcessShadow is the
     // shadows' visual's name for its copy of ProcessProjector's code.
     void AddToRenderList();
     void ProcessRecList();
     void ProcessProjector();
+public:
     static void CollectReceivers(I3D_frame *frm);
 
 private:

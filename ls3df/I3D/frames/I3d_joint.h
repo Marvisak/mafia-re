@@ -17,17 +17,20 @@ class I3D_singlemesh;
 // VTABLE: LS3DF 0x1009baa8
 // VTABLE: LS3DF11 0x10098aa8
 class I3D_joint : public I3D_frame {
-    // The single meshes find it by its index, and set and clear its owner
+    // The driver's CreateFrame makes it; the single meshes find it by its index, and set and clear its owner
+    friend class I3D_driver;
     friend class I3D_singlemesh;
     friend class I3D_singlemorph;
-public:
     I3D_joint();
     ~I3D_joint();
 
+public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void UpdateV();
+private:
     virtual void LoadImage();
 
+public:
     // joint_matrix, made again if the joint moved (PS2 name; defined after the single meshes' classes)
     const S_matrix &GetJointMatrix();
 

@@ -44,9 +44,11 @@ public:
     I3D_particle_element_render();
     ~I3D_particle_element_render();
 
+protected:
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
 
+public:
     COMPLETE_VB_STRUCT mesh_vb;         // 0x1e0, the meshes' vertices, transformed
     COMPLETE_IB_STRUCT mesh_ib;         // 0x1ec
     COMPLETE_VB_STRUCT quad_vb;         // 0x1f8, 0x800 quads

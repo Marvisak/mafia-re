@@ -51,10 +51,10 @@ class I3D_sound : public I3D_frame {
     friend class I3D_sector;
     friend class I3D_area;
     friend class ISND_driver;
-public:
     I3D_sound();
     ~I3D_sound();
 
+public:
     // The game's (PS2 names). In PS2's order but for SetVelocity, which comes after GetRange and GetCone there.
     virtual LS3D_RESULT __stdcall Open(const char *file_name, uint flags, I3D_LOAD_CB_PROC *cb, void *context);
     // Whether the voice plays, or with real false whether the sound would (it keeps time while paused)
@@ -89,7 +89,9 @@ public:
 
     // PS2 names
     void m_Pause();
+private:
     void m_UpdateSound();
+public:
     void m_SetState(uchar new_state);
 
     float GetRangeVolume(float dist) const;

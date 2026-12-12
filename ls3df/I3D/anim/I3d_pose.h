@@ -14,11 +14,13 @@
 // VTABLE: LS3DF 0x1009c790
 // VTABLE: LS3DF11 0x10099790
 class I3D_pose {
-    // The interpolator blends by its flags, the set returns its name; both add references
+    // The driver's CreatePose makes it; the interpolator blends by its flags, the set returns its name; both add
+    // references
+    friend class I3D_driver;
     friend class I3D_interpolator;
     friend class I3D_pose_set;
-public:
     I3D_pose();
+public:
     ~I3D_pose();
 
     virtual int __stdcall Release();
@@ -75,12 +77,13 @@ private:
 // VTABLE: LS3DF 0x1009c7b4
 // VTABLE: LS3DF11 0x100997b4
 class I3D_pose_set {
-    // The interpolator set walks its poses (SetPose, the blend)
+    // The driver's CreatePoseSet makes it; the interpolator set walks its poses (SetPose, the blend)
+    friend class I3D_driver;
     friend class I3D_IPolSet;
-public:
     I3D_pose_set();
     ~I3D_pose_set();
 
+public:
     virtual int __stdcall Release();
     // Keeps the pose, for the frame of the name
     virtual void __stdcall AddPose(I3D_pose *pose, const char *frame_name);
