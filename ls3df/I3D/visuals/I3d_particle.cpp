@@ -671,7 +671,7 @@ void I3D_emitor::UpdateV()
 // FUNCTION: LS3DF11 0x1003ce20
 void I3D_emitor::Tick(int t)
 {
-    if (!(m_FrmFlags & FRMFLAGS_ON))
+    if (!IsOn())
         return;
     time += t;
     while (time >= emit_time) {

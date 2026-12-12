@@ -596,7 +596,7 @@
 0x1003cd90  100.00%   $CRT_CPP_Initializer(42)
 0x1003cdb0  100.00%   I3D_emitor::SetOn
 0x1003ce00  100.00%   I3D_emitor::UpdateV
-0x1003ce20  100.00%*  I3D_emitor::Tick
+0x1003ce20  100.00%   I3D_emitor::Tick
 0x1003d9a0  100.00%   I3D_emitor::Duplicate
 0x1003dc00  100.00%   I3D_emitor::KillElements
 0x1003dc50  100.00%   I3D_emitor::TickElements
