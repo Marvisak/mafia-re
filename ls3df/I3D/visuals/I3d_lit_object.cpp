@@ -1182,9 +1182,7 @@ struct S_lmap_header {
 // The lightings saved in the scene file: a byte with a bit set for each, then each's header and lods
 // The texels' and the face groups' read results are locals, and the rectangles' loop steps ri first: compared in the
 // call's expression, VC6 keeps sx * sy in a register across the call, where the original computes it again after it.
-// Not matching yet: the bits' count tests num_levels & bit with the operands the other way round. Two variables give
-// the original's, ordered by their symbol numbers: an int copy of num_levels named before bit but assigned after it
-// (so only with a dead initializer, as far as found).
+// The bits are tested in an int copy of num_levels, named before bit and assigned after it (its initializer is dead).
 // FUNCTION: LS3DF 0x10026980
 // FUNCTION: LS3DF11 0x10026420
 LS3D_RESULT I3D_lit_object::Load(int handle)
@@ -1197,10 +1195,12 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
     uchar num_levels;
     dtaRead(handle, &num_levels, sizeof(num_levels));
     if (num_levels) {
+        int mask = 0;
         uchar n = 0;
         int bit = 1;
+        mask = num_levels;
         for (int i = 0; i < 8; i++, bit <<= 1) {
-            if (num_levels & bit)
+            if (mask & bit)
                 n++;
         }
         num_levels = n;

@@ -317,7 +317,7 @@
 0x10026900  100.00%   $CRT_CPP_Initializer(30)
 0x10026920  100.00%   GetMSCount
 0x10026930  100.00%   I3D_lit_object::Destruct
-0x10026980  100.00%*  I3D_lit_object::Load
+0x10026980  100.00%   I3D_lit_object::Load
 0x10027570  100.00%   I3D_frame::GetName
 0x10027580  100.00%   I3D_lit_object::Save
 0x100275a0  100.00%   I3D_lit_object::SetMode
