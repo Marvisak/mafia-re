@@ -2024,7 +2024,7 @@ bool CompressTexture(const char *name, int type, IDirect3DSurface8 *src, IDirect
 // around the header's zero vector (tools/bsshash.py); sysmem_textures lands on 0x101c6208 by its 8-byte alignment.
 
 // The record of a managed texture
-struct S_managed_texture {
+struct MANAGED_TEXTURE {
     ITexture *texture;
     char *file_name;
     D3DFORMAT format;
@@ -2033,7 +2033,7 @@ struct S_managed_texture {
 };
 
 // A texture of a pool, and its owner while it holds one
-struct S_texture_slot {
+struct CREATED_TEXTURE {
     ITexture *texture;
     IDirect3DTexture8 *d3d_texture;
     IDirect3DSurface8 *surface;
@@ -2049,15 +2049,15 @@ static ITexture *load_queue[LOAD_QUEUE_SIZE];
 
 // GLOBAL: LS3DF 0x101c628c
 // GLOBAL: LS3DF11 0x101c338c
-static C_list<S_managed_texture *> managed_textures(0x400);
+static C_list<MANAGED_TEXTURE *> managed_textures(0x400);
 
 // GLOBAL: LS3DF 0x101c61c8
 // GLOBAL: LS3DF11 0x101c32c8
-static C_list<S_texture_slot> pool_textures[NUM_TEXTURE_POOLS];
+static C_list<CREATED_TEXTURE> pool_textures[NUM_TEXTURE_POOLS];
 
 // GLOBAL: LS3DF 0x101c6208
 // GLOBAL: LS3DF11 0x101c3308
-static S_texture_slot sysmem_textures[NUM_TEXTURE_POOLS];
+static CREATED_TEXTURE sysmem_textures[NUM_TEXTURE_POOLS];
 
 // GLOBAL: LS3DF 0x101c629c
 // GLOBAL: LS3DF11 0x101c339c
@@ -2101,9 +2101,9 @@ void ReleaseAllManagedTextures()
 }
 
 // Adds one more texture to a pool (the name is a guess)
-static inline S_texture_slot *AddPoolTexture(int pool, D3DFORMAT format)
+static inline CREATED_TEXTURE *AddPoolTexture(int pool, D3DFORMAT format)
 {
-    S_texture_slot *slot = &pool_textures[pool].push_back();
+    CREATED_TEXTURE *slot = &pool_textures[pool].push_back();
     m_pD3DDevice8->CreateTexture(pool_sizes[pool], pool_sizes[pool], 1, 0, format, D3DPOOL_DEFAULT,
         &slot->d3d_texture);
     slot->d3d_texture->GetSurfaceLevel(0, &slot->surface);
@@ -2125,7 +2125,7 @@ void RestoreManagedTextures(uint flags)
         format = m_DXTTexturePixelFormat;
     else
         format = m_TexturePixelFormat;
-    C_list<S_texture_slot> *pools = pool_textures;
+    C_list<CREATED_TEXTURE> *pools = pool_textures;
     for (int i = 0; i < NUM_TEXTURE_POOLS; i++) {
         pools[i].SetGrowSize(0x400);
         m_pD3DDevice8->CreateTexture(pool_sizes[i], pool_sizes[i], 1, 0, format, D3DPOOL_SYSTEMMEM,
@@ -2190,9 +2190,9 @@ DWORD WINAPI RenderThreadProc(void *param)
             }
             texture->m_RefCount++;
             LeaveCriticalSection(&m_FrameSection);
-            S_managed_texture *managed = texture->m_pManaged;
+            MANAGED_TEXTURE *managed = texture->m_pManaged;
             int pool = managed->pool;
-            S_texture_slot *slot;
+            CREATED_TEXTURE *slot;
             int oldest = 0;
             ITexture *first = pool_textures[pool][0].texture;
             if (first) {
@@ -2258,7 +2258,7 @@ DWORD WINAPI RenderThreadProc(void *param)
 bool AddTextureToTextureManager(ITexture *texture, const char *name, uint flags)
 {
     char file[256];
-    S_managed_texture *managed = new S_managed_texture;
+    MANAGED_TEXTURE *managed = new MANAGED_TEXTURE;
     managed->texture = texture;
     managed->last_frame = 0;
     int len, size;

@@ -5549,7 +5549,7 @@ void C_program::Process(uint time)
                     IShow *show = act_mission->GetGame()->GetIShow((int)float_regs[p[0]]);
                     if (show && show->GetRegionCnt())
                     {
-                        S_show_region *regions = show->GetRegions();
+                        REGION_STRUCT *regions = show->GetRegions();
                         fg->GetMaterial()->SetTexture(regions->texture);
                     }
                 }

@@ -51,7 +51,7 @@ usually one that sorts between its neighbours'.
 | `1001a6e0–1001d2f0` | `1001c280` | `1001c780` | `I3d_frame.cpp` | `I3D_frame`; the marker after `EnumSubtree` |
 | `1001d2f0–1001ed30` | `1001e840` | | `I3d_interpolator.cpp` | `I3D_interpolator` and `I3D_IPolSet` |
 | `1001ed30–1001ef60` | `1001ef40` | | `I3d_joint.cpp` | `I3D_joint` |
-| `1001ef60–100201d0` | `100201b0` | `1001ef60` | `I3d_landscape.cpp` (PC only) | Bryan Turner's ROAM demo (`LandTex0.tga`): `I3D_landpatch` and `I3D_landscape` |
+| `1001ef60–100201d0` | `100201b0` | `1001ef60` | `I3d_landscape.cpp` (PC only) | Bryan Turner's ROAM demo (`LandTex0.tga`): `I3D_land_patch` and `I3D_landscape` |
 | `100201d0–10021570` | `10021550` | | `I3d_light.cpp` | `I3D_light` |
 | `10021570–1002ade0` | `10026900` | | `I3d_lit_object.cpp` | `I3D_lit_object` and `litLod`; the marker after `Construct` |
 | `1002ade0–1002cda0` | `1002c8a0` | | `I3d_material.cpp` | `I3D_material` and `I3D_anim_material` |
@@ -62,7 +62,7 @@ usually one that sorts between its neighbours'.
 | `10034350–100367b0` | `10036520` | | `I3d_morph.cpp` | `morphBase` and `I3D_morph` |
 | `100367b0–1003a430` | `10039260` | | `I3d_object.cpp` | `I3D_object` and the PC's `lod` |
 | `1003a430–1003cbb0` | `1003c050` | | `I3d_occluder.cpp` | `I3D_occluder` and the occlusion pass; the marker before `ProcessOccluders` |
-| `1003cbb0–10041800` | `1003eaa0` | | `I3d_particle.cpp` | the particles' renderer (PC only), `I3D_emitor`, `I3D_part_element` and `I3D_part_base` |
+| `1003cbb0–10041800` | `1003eaa0` | | `I3d_particle.cpp` | the particles' renderer (PC only), `I3D_emitor`, `I3D_part_element` and `I3D_part_element_base` |
 | `10041800–10045930` | `100437d0` | `10041de0` (empty) | `I3d_portal.cpp` | `I3D_portal` and the walk through the portals |
 | `10045930–10045e30` | `10045e10` | | `I3d_pose.cpp` | `I3D_pose` and `I3D_pose_set` |
 | `10045e30–10048060` | `10048040` | `10046730` | `I3d_projector.cpp` | `I3D_projector` and its receivers |

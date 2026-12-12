@@ -44,7 +44,7 @@ struct S_clip_vertex {
 #define CLIP_MAX_FACES 32000
 
 // A single mesh's or single morph's vertex (I3D/visuals/I3d_singlemesh.h)
-struct S_clip_sm_vertex;
+struct POS_NORM;
 
 // The driver's (I3d_driver.cpp): the frustum's edges are split where they span more depth than this
 extern float RsNonOrthoTessellation;
@@ -114,7 +114,7 @@ struct I3D_vertex;
 bool ClipMesh(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
     const S_matrix &m);
 bool ClipMesh(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp);
-bool ClipMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
+bool ClipMesh(const POS_NORM *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
     const S_matrix &m);
-bool ClipMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces,
+bool ClipMesh(const POS_NORM *verts, int num_verts, I3D_face_group *fgroups, int num_faces,
     uint transp);

@@ -352,7 +352,7 @@ I3D_joint *I3D_singlemesh::GetVertexJoint(int vertex, int lod_index)
 
 // FUNCTION: LS3DF 0x10054e30
 // FUNCTION: LS3DF11 0x10052bb0
-const S_clip_sm_vertex *I3D_singlemesh::GetVertexPos(int lod_index)
+const POS_NORM *I3D_singlemesh::GetVertexPos(int lod_index)
 {
     I3D_mesh_level *level = mesh->levels[lod_index];
     if (!level)
@@ -367,7 +367,7 @@ const S_clip_sm_vertex *I3D_singlemesh::GetVertexPos(int lod_index)
     C_VBuffer *buffer = l->vb_skin.buffer;
     if (!buffer)
         return NULL;
-    return (const S_clip_sm_vertex *)buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
+    return (const POS_NORM *)buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
 }
 
 // Each joint's vertices through its matrix, the blended ones through both joints'. The lod's buffer is made at the
@@ -399,7 +399,7 @@ void I3D_singlemesh::UpdateLod(int lod_index)
     if (!def)
         return;
     if (!l->vb_skin.buffer) {
-        if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_NORMAL, D3DUSAGE_SOFTWAREPROCESSING, sizeof(S_clip_sm_vertex),
+        if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_NORMAL, D3DUSAGE_SOFTWAREPROCESSING, sizeof(POS_NORM),
                 level->num_vertices, l->vb_skin, VF_VERTEX, false)) {
             ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
             return;
@@ -409,14 +409,14 @@ void I3D_singlemesh::UpdateLod(int lod_index)
             int first = level->num_vertices - num_rigid;
             const I3D_vertex *src =
                 (const I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base + first, BUFFER_LOCK_FLAGS);
-            S_clip_sm_vertex *dst =
-                (S_clip_sm_vertex *)l->vb_skin.buffer->m_Lock(l->vb_skin.base + first, BUFFER_LOCK_FLAGS);
+            POS_NORM *dst =
+                (POS_NORM *)l->vb_skin.buffer->m_Lock(l->vb_skin.base + first, BUFFER_LOCK_FLAGS);
 #if ENGINE_VERSION >= 395
             while (num_rigid--)
-                *dst++ = *(const S_clip_sm_vertex *)src++;
+                *dst++ = *(const POS_NORM *)src++;
 #else
             for (int k = num_rigid; k; k--)
-                *dst++ = *(const S_clip_sm_vertex *)src++;
+                *dst++ = *(const POS_NORM *)src++;
 #endif
         }
     }
@@ -430,7 +430,7 @@ void I3D_singlemesh::UpdateLod(int lod_index)
     }
     SM_INFO *info = def->info;
     I3D_joint **jp = joints;
-    S_clip_sm_vertex *dst = (S_clip_sm_vertex *)l->vb_skin.buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
+    POS_NORM *dst = (POS_NORM *)l->vb_skin.buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
     const I3D_vertex *src = (const I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
     __declspec(align(16)) S_matrix m, mn, m2, mn2;
     for (int i = num_joints; i; i--, jp++, info++) {
@@ -512,7 +512,7 @@ void I3D_singlemesh::UpdateVBPos(uchar *dst, uint stride, int lod_index)
     int num = level->num_vertices - def->num_rigid;
     if (num <= 0)
         return;
-    const S_clip_sm_vertex *src = (const S_clip_sm_vertex *)l->vb_skin.buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
+    const POS_NORM *src = (const POS_NORM *)l->vb_skin.buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
     uchar *p = dst;
     for (int i = num; i; i--) {
         *(S_vector *)p = src->pos;
@@ -631,7 +631,7 @@ void I3D_singlemesh::m_AddFGroups()
     }
     if (!l->vb_skin.buffer)
         return;
-    const S_clip_sm_vertex *sv = (const S_clip_sm_vertex *)l->vb_skin.buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
+    const POS_NORM *sv = (const POS_NORM *)l->vb_skin.buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
 
     if (moved || l->lights_changed != AddFGHlpStruct.sector->lights_changed) {
         l->lights_changed = AddFGHlpStruct.sector->lights_changed;
@@ -641,17 +641,17 @@ void I3D_singlemesh::m_AddFGroups()
         if (m_HardwareCaps & HWCAPS_HWTL) {
             if (level->GetFlags() & MESHF_ENVMAP)
                 PrepareLights((uchar *)&((LVERTEX2 *)lv)->color, sizeof(LVERTEX2), level, (const uchar *)sv,
-                    sizeof(S_clip_sm_vertex), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
+                    sizeof(POS_NORM), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
             else
                 PrepareLights((uchar *)&((LVERTEX *)lv)->color, sizeof(LVERTEX), level, (const uchar *)sv,
-                    sizeof(S_clip_sm_vertex), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
+                    sizeof(POS_NORM), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
         } else {
             if (level->GetFlags() & MESHF_ENVMAP)
                 PrepareLights((uchar *)&((TLVERTEX2 *)lv)->color, sizeof(TLVERTEX2), level, (const uchar *)sv,
-                    sizeof(S_clip_sm_vertex), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
+                    sizeof(POS_NORM), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
             else
                 PrepareLights((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, (const uchar *)sv,
-                    sizeof(S_clip_sm_vertex), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
+                    sizeof(POS_NORM), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
         }
     }
     if (l->alpha_dirty) {
@@ -675,11 +675,11 @@ void I3D_singlemesh::m_AddFGroups()
             if (!lv)
                 lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
             if (m_HardwareCaps & HWCAPS_HWTL)
-                EnvProcess(&((LVERTEX2 *)lv)->u2, sizeof(LVERTEX2), sv, sizeof(S_clip_sm_vertex), num_verts,
+                EnvProcess(&((LVERTEX2 *)lv)->u2, sizeof(LVERTEX2), sv, sizeof(POS_NORM), num_verts,
                     AddFGHlpStruct.cam_pos, GetMatrix(), level->env_scale, l->env_u_ofs, l->env_v_ofs,
                     level->GetFlags() & MESHF_ENVMAP_MODE, NULL);
             else
-                EnvProcess(&((TLVERTEX2 *)lv)->u2, sizeof(TLVERTEX2), sv, sizeof(S_clip_sm_vertex), num_verts,
+                EnvProcess(&((TLVERTEX2 *)lv)->u2, sizeof(TLVERTEX2), sv, sizeof(POS_NORM), num_verts,
                     AddFGHlpStruct.cam_pos, GetMatrix(), level->env_scale, l->env_u_ofs, l->env_v_ofs,
                     level->GetFlags() & MESHF_ENVMAP_MODE, NULL);
         }

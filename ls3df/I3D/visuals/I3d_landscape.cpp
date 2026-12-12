@@ -1,5 +1,5 @@
 // The landscape (PC only), at 0x1001ef60-0x100201d0 in the original: Bryan Turner's ROAM demo in the engine's classes
-// (I3d_landscape.h), I3D_landpatch then I3D_landscape, each in the demo's order from its constructor. The header's zero
+// (I3d_landscape.h), I3D_land_patch then I3D_landscape, each in the demo's order from its constructor. The header's zero
 // vector has its $E at the end (0x100201b0), then the copy of GetHeight. Names are the demo's where the roles agree.
 // The file's name sorts between I3d_joint.cpp and I3d_light.cpp, but is a guess.
 // The PC's patches always split down to node 0x800 and no deeper: the demo's variance test and the frame variance
@@ -61,21 +61,21 @@ int gNumLandVerts = 0;
 
 // FUNCTION: LS3DF 0x1001ef70
 // FUNCTION: LS3DF11 0x1001ea90
-I3D_landpatch::I3D_landpatch()
+I3D_land_patch::I3D_land_patch()
 {
     visual_type = I3D_VISUAL_LANDPATCH;
 }
 
 // FUNCTION: LS3DF 0x1001efc0
 // FUNCTION: LS3DF11 0x1001eae0
-I3D_landpatch::~I3D_landpatch()
+I3D_land_patch::~I3D_land_patch()
 {
 }
 
 // A triangle's split: its base neighbor is split first unless the two form a diamond, so that the mesh has no cracks
 // FUNCTION: LS3DF 0x1001efe0
 // FUNCTION: LS3DF11 0x1001eb00
-void I3D_landpatch::m_Split(TriTreeNode *tri)
+void I3D_land_patch::m_Split(TRI_TREE_NODE *tri)
 {
     if (tri->LeftChild)
         return;
@@ -124,7 +124,7 @@ void I3D_landpatch::m_Split(TriTreeNode *tri)
 // Splits every triangle down to node 0x800, two levels below the variance trees
 // FUNCTION: LS3DF 0x1001f140
 // FUNCTION: LS3DF11 0x1001ec60
-void I3D_landpatch::m_RecursTessellate(TriTreeNode *tri, int leftX, int leftY, int rightX, int rightY, int apexX,
+void I3D_land_patch::m_RecursTessellate(TRI_TREE_NODE *tri, int leftX, int leftY, int rightX, int rightY, int apexX,
     int apexY, int node)
 {
     int centerX = (leftX + rightX) >> 1;
@@ -139,7 +139,7 @@ void I3D_landpatch::m_RecursTessellate(TriTreeNode *tri, int leftX, int leftY, i
 // The leaves into the locked vertex buffer, a triangle each, white, with the map's heights for y
 // FUNCTION: LS3DF 0x1001f1e0
 // FUNCTION: LS3DF11 0x1001ed00
-void I3D_landpatch::m_RecursRender(TriTreeNode *tri, int leftX, int leftY, int rightX, int rightY, int apexX, int apexY)
+void I3D_land_patch::m_RecursRender(TRI_TREE_NODE *tri, int leftX, int leftY, int rightX, int rightY, int apexX, int apexY)
 {
     if (tri->LeftChild) {
         int centerX = (leftX + rightX) >> 1;
@@ -187,7 +187,7 @@ void I3D_landpatch::m_RecursRender(TriTreeNode *tri, int leftX, int leftY, int r
 // largest of its own and its children's down to 8 units; the trees keep it plus one
 // FUNCTION: LS3DF 0x1001f570
 // FUNCTION: LS3DF11 0x1001f090
-uchar I3D_landpatch::m_RecursComputeVariance(int leftX, int leftY, uchar leftZ, int rightX, int rightY, uchar rightZ,
+uchar I3D_land_patch::m_RecursComputeVariance(int leftX, int leftY, uchar leftZ, int rightX, int rightY, uchar rightZ,
     int apexX, int apexY, uchar apexZ, int node)
 {
     int centerX = (leftX + rightX) >> 1;
@@ -214,7 +214,7 @@ uchar I3D_landpatch::m_RecursComputeVariance(int leftX, int leftY, uchar leftZ, 
 // engine's other bound volumes have it, and the position through the frame's three-value SetPos.
 // FUNCTION: LS3DF 0x1001f690
 // FUNCTION: LS3DF11 0x1001f1b0
-void I3D_landpatch::m_Init(int heightX, int heightY, int worldX, int worldY, uchar *hMap)
+void I3D_land_patch::m_Init(int heightX, int heightY, int worldX, int worldY, uchar *hMap)
 {
     m_BaseLeft.RightNeighbor = m_BaseLeft.LeftNeighbor = m_BaseRight.RightNeighbor = m_BaseRight.LeftNeighbor =
         m_BaseLeft.LeftChild = m_BaseLeft.RightChild = m_BaseRight.LeftChild = m_BaseLeft.LeftChild = NULL;
@@ -252,7 +252,7 @@ void I3D_landpatch::m_Init(int heightX, int heightY, int worldX, int worldY, uch
 
 // FUNCTION: LS3DF 0x1001f8e0
 // FUNCTION: LS3DF11 0x1001f400
-void I3D_landpatch::m_Reset()
+void I3D_land_patch::m_Reset()
 {
     m_BaseLeft.LeftChild = m_BaseLeft.RightChild = m_BaseRight.LeftChild = m_BaseLeft.LeftChild = NULL;
     m_BaseLeft.BaseNeighbor = &m_BaseRight;
@@ -262,7 +262,7 @@ void I3D_landpatch::m_Reset()
 
 // FUNCTION: LS3DF 0x1001f920
 // FUNCTION: LS3DF11 0x1001f440
-void I3D_landpatch::m_ComputeVariance()
+void I3D_land_patch::m_ComputeVariance()
 {
     m_CurrentVariance = m_VarianceLeft;
     m_RecursComputeVariance(0, PATCH_SIZE, m_HeightMap[PATCH_SIZE * MAP_SIZE], PATCH_SIZE, 0, m_HeightMap[PATCH_SIZE],
@@ -276,7 +276,7 @@ void I3D_landpatch::m_ComputeVariance()
 // The PC's measure of the distance first: from the camera to the bound sphere, along the ground, into gMaxNode
 // FUNCTION: LS3DF 0x1001f9b0
 // FUNCTION: LS3DF11 0x1001f4d0
-void I3D_landpatch::m_Tessellate()
+void I3D_land_patch::m_Tessellate()
 {
     const I3D_bvolume &bvol = GetWBoundVolume();
     float radius = bvol.bsphere.radius;
@@ -299,7 +299,7 @@ void I3D_landpatch::m_Tessellate()
 // The patch's triangles through the shared vertex buffer, with the frame's matrix and the patch's texture
 // FUNCTION: LS3DF 0x1001fac0
 // FUNCTION: LS3DF11 0x1001f5e0
-void I3D_landpatch::m_Render()
+void I3D_land_patch::m_Render()
 {
     gNumLandVerts = 0;
     if (FAILED(gLandVB->Lock(0, 0, (BYTE **)&gLandVerts, D3DLOCK_NOSYSLOCK)))
@@ -312,7 +312,7 @@ void I3D_landpatch::m_Render()
     m_pD3DDevice8->DrawPrimitive(D3DPT_TRIANGLELIST, 0, gNumLandVerts / 3);
 }
 
-void I3D_landpatch::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
+void I3D_land_patch::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
 {
 }
 
@@ -323,14 +323,14 @@ int m_NextTriNode;
 
 // GLOBAL: LS3DF 0x100c0090
 // GLOBAL: LS3DF11 0x100bd1b0
-TriTreeNode m_TriTreePool[POOL_SIZE];
+TRI_TREE_NODE m_TriTreePool[POOL_SIZE];
 
 // Inlined into Split, its only caller
-TriTreeNode *I3D_landscape::AllocateTri()
+TRI_TREE_NODE *I3D_landscape::AllocateTri()
 {
     if (m_NextTriNode >= POOL_SIZE)
         return NULL;
-    TriTreeNode *pTri = &m_TriTreePool[m_NextTriNode++];
+    TRI_TREE_NODE *pTri = &m_TriTreePool[m_NextTriNode++];
     pTri->LeftChild = pTri->RightChild = NULL;
     return pTri;
 }
@@ -387,7 +387,7 @@ void I3D_landscape::Open(const char *name, uint size)
         for (int X = 0; X < NUM_PATCHES_PER_SIDE; X++) {
             pGlobalIGraph->SetAppNameDebug("Creating landscape patch: %i/%i", Y * NUM_PATCHES_PER_SIDE + X + 1,
                 NUM_PATCHES_PER_SIDE * NUM_PATCHES_PER_SIDE);
-            I3D_landpatch *patch = &m_Patches[Y][X];
+            I3D_land_patch *patch = &m_Patches[Y][X];
             patch->m_Init(X * PATCH_SIZE, Y * PATCH_SIZE, X * PATCH_SIZE, Y * PATCH_SIZE, m_HeightMap);
             patch->m_ComputeVariance();
             patch->LinkTo(this, 0);
@@ -410,7 +410,7 @@ void I3D_landscape::m_Reset()
     gViewPos = pCurrentCamera->GetWorldPos();
     for (int Y = 0; Y < NUM_PATCHES_PER_SIDE; Y++) {
         for (int X = 0; X < NUM_PATCHES_PER_SIDE; X++) {
-            I3D_landpatch *patch = &m_Patches[Y][X];
+            I3D_land_patch *patch = &m_Patches[Y][X];
             patch->m_Reset();
             if (patch->isDirty())
                 patch->m_ComputeVariance();
@@ -441,7 +441,7 @@ void I3D_landscape::m_Reset()
 void I3D_landscape::m_Tessellate()
 {
     int nCount;
-    I3D_landpatch *patch = &m_Patches[0][0];
+    I3D_land_patch *patch = &m_Patches[0][0];
     for (nCount = 0; nCount < NUM_PATCHES_PER_SIDE * NUM_PATCHES_PER_SIDE; nCount++, patch++) {
         if (RenderNumber == patch->m_RenderNumber)
             patch->m_Tessellate();
@@ -464,7 +464,7 @@ void I3D_landscape::m_Render()
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
 
     int nCount;
-    I3D_landpatch *patch = &m_Patches[0][0];
+    I3D_land_patch *patch = &m_Patches[0][0];
     for (nCount = 0; nCount < NUM_PATCHES_PER_SIDE * NUM_PATCHES_PER_SIDE; nCount++, patch++) {
         if (RenderNumber == patch->m_RenderNumber)
             patch->m_Render();

@@ -70,7 +70,7 @@ enum I3D_LOCK {
 #define SHDF_RECEIVERS_VALID 0x2000     // the receivers' faces are clipped (ProcessShadow)
 #define SHDF_NONE 0x8000                // no light casts it, or it has no geometry
 
-class I3D_shadow_visual;
+class ShadowVisual;
 
 // A shadow (PS2 I3D_shadow, 0x214 bytes on PC; I3d_shadow.cpp). PS2's is a stub; the PC's casts the geometry of its
 // ShadowDef, moved by the frames of the frame it is set to, from the strongest light of its sector, renders it into a
@@ -81,7 +81,7 @@ class I3D_shadow_visual;
 // VTABLE: LS3DF11 0x10099b40
 class I3D_shadow : public I3D_frame {
     // Its visual draws by its settings; the scene sets and clears its owner
-    friend class I3D_shadow_visual;
+    friend class ShadowVisual;
     friend class I3D_scene;
 public:
     I3D_shadow();
@@ -134,7 +134,7 @@ private:
     I3D_sector *sector;                 // 0x18c, the one it is in
     S_shadow_frame *frames;             // 0x190
     int num_frames;                     // 0x194
-    I3D_shadow_visual *visual;          // 0x198
+    ShadowVisual *visual;          // 0x198
     int size_x, size_y;                 // 0x19c, the texture's, PS2's
     float range;                        // 0x1a4, PS2's: how far it reaches beyond the box
     S_vector light_dir;                 // 0x1a8, from the light to the shadow

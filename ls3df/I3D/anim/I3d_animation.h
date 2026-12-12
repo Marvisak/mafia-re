@@ -17,7 +17,7 @@
 #define ANIM_VECTOR_KEY_WORDS 7         // a position or scale key: the time and an S_vector
 
 // An animation set's animation of one frame (the name is a guess)
-struct S_frame_anim {
+struct ANIMSET_TAB {
     const char *frame_name;
     const ushort *keys;                 // 0x04, see ANIMF_*
 };
@@ -28,7 +28,7 @@ struct S_frame_anim {
 struct S_anim_set_data {
     ushort num_anims;
     ushort end_time;                    // 0x02
-    S_frame_anim anims[1];              // 0x04
+    ANIMSET_TAB anims[1];              // 0x04
 };
 
 // An animation file's frames' keys (PS2 I3D_animation_set, 0x14 bytes on PC), reference counted. The PS2 build's has
@@ -70,7 +70,7 @@ public:
     }
 
     // PS2 name: the animations
-    const S_frame_anim *GetAnims() const;
+    const ANIMSET_TAB *GetAnims() const;
 
     // The game's (the name is ours; defined behind the class)
     void SetOptions(uint o);

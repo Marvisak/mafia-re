@@ -403,7 +403,7 @@ enum {
 
 // A part of the movie in a texture of its own: the movie is split into textures no larger than the card allows. The
 // vertices are a triangle strip in screen coordinates (name guessed).
-struct S_show_region {
+struct REGION_STRUCT {
     ITexture *texture;                  // 0x00
     LS3D_TLVERTEX verts[4];             // 0x04
     int x, y;                           // 0x84, in the movie
@@ -465,7 +465,7 @@ public:
     }
 
     virtual int __stdcall GetRegionCnt();
-    virtual S_show_region *__stdcall GetRegions();
+    virtual REGION_STRUCT *__stdcall GetRegions();
 #if ENGINE_VERSION >= 395
     virtual LS3D_RESULT __stdcall ProcessBinkFrame();
 #endif
@@ -517,7 +517,7 @@ private:
     uint m_Flags;                       // 0x28, ISHOW_*
     RECT m_Rect;                        // 0x2c, where on the screen
     float m_Volume;                     // 0x3c
-    C_list<S_show_region> m_RegionList; // 0x40
+    C_list<REGION_STRUCT> m_RegionList; // 0x40
     CTextureRenderer *m_pTextureRenderer; // 0x50, DirectShow's AVI files
     int m_DecodedFrameNum;              // 0x54, counted by the renderer
 #if ENGINE_VERSION < 395
@@ -659,7 +659,7 @@ enum {
     ITC_LOADED = 0x80000000,            // the texture manager: in one of its texture slots
 };
 
-struct S_managed_texture;
+struct MANAGED_TEXTURE;
 
 // A texture (PS2 ITexture.cpp, 0x4c bytes). PS2's ITexture isn't virtual; the PC's virtual functions are __stdcall.
 // Names are the PS2 build's where it has the function and m_RefCount Release's message's, the rest guessed (the members
@@ -733,7 +733,7 @@ public:
     uchar *m_pPixels;                   // 0x3c, the image as 32 bits (ARGB bytes)
     ushort m_Levels;                    // 0x40
     uint m_MemSize;                     // 0x44, of all levels
-    S_managed_texture *m_pManaged;      // 0x48, ITC_MANAGED
+    MANAGED_TEXTURE *m_pManaged;      // 0x48, ITC_MANAGED
 };
 
 // PS2 name
@@ -764,7 +764,7 @@ DWORD WINAPI RenderThreadProc(void *param);
 // The pool array's constructor, out of line for the vector constructor iterator (its default grow size is two of the
 // 0x2c-byte texture slots)
 // TEMPLATE: LS3DF 0x1007b040
-// ??0?$C_list@US_texture_slot@@@@QAE@XZ
+// ??0?$C_list@UCREATED_TEXTURE@@@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x1002a020
 // ??0?$C_list@UVERTEX_STRUCT@@@@QAE@XZ

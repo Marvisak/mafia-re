@@ -50,12 +50,12 @@ C_IBuffer::C_IBuffer()
 C_IBuffer::~C_IBuffer()
 {
 #if ENGINE_VERSION >= 395
-    S_IB_block **p = &used_blocks[0];
+    IBBlock **p = &used_blocks[0];
     for (int i = used_blocks.size(); i--; p++) {
         memset((*p)->owner, 0, sizeof(COMPLETE_IB_STRUCT));
         delete *p;
     }
-    std::multiset<S_IB_block *, S_IB_block_less>::iterator it;
+    std::multiset<IBBlock *, IBBlock_Less<IBBlock *> >::iterator it;
     for (it = free_blocks.begin(); it != free_blocks.end(); it++)
         delete *it;
     if (data) {
@@ -69,12 +69,12 @@ C_IBuffer::~C_IBuffer()
     }
 #else
     // As VBManager.cpp's
-    std::list<S_IB_block *>::iterator i;
+    std::list<IBBlock *>::iterator i;
     for (i = used_blocks.begin(); i != used_blocks.end(); ++i) {
         memset((*i)->owner, 0, sizeof(COMPLETE_IB_STRUCT));
         delete *i;
     }
-    std::multiset<S_IB_block *, S_IB_block_less>::iterator it;
+    std::multiset<IBBlock *, IBBlock_Less<IBBlock *> >::iterator it;
     for (it = free_blocks.begin(); it != free_blocks.end(); ++it)
         delete *it;
     Unlock();
@@ -121,7 +121,7 @@ bool C_IBuffer::m_Init(uint usage, uint count)
             }
         }
     }
-    free_blocks.insert(new S_IB_block(NULL, 0, num_indices));
+    free_blocks.insert(new IBBlock(NULL, 0, num_indices));
     pI3DDriver->m_RecomputeUsedVRAM();
 #if ENGINE_VERSION >= 395
     ib->Lock(0, 0, &data, this->usage & D3DUSAGE_DYNAMIC ? D3DLOCK_DISCARD : 0);
@@ -140,9 +140,9 @@ int C_IBuffer::m_Alloc(uint count, COMPLETE_IB_STRUCT *owner)
 {
     // ++it: with 1.1's std::list of used blocks, it++ leaves the insertion's pair constructor out of line (1.2 compiles
     // both alike)
-    std::multiset<S_IB_block *, S_IB_block_less>::iterator it;
+    std::multiset<IBBlock *, IBBlock_Less<IBBlock *> >::iterator it;
     for (it = free_blocks.begin(); it != free_blocks.end(); ++it) {
-        S_IB_block *block = *it;
+        IBBlock *block = *it;
         int rest = block->size - count;
         if (rest >= 0) {
             block->owner = owner;
@@ -151,7 +151,7 @@ int C_IBuffer::m_Alloc(uint count, COMPLETE_IB_STRUCT *owner)
             block->size = count;
             num_free -= count;
             if (rest > 0)
-                free_blocks.insert(new S_IB_block(NULL, block->index + count, rest));
+                free_blocks.insert(new IBBlock(NULL, block->index + count, rest));
             return block->index;
         }
     }
@@ -164,13 +164,13 @@ int C_IBuffer::m_Alloc(uint count, COMPLETE_IB_STRUCT *owner)
 bool C_IBuffer::m_Free(uint index)
 {
 #if ENGINE_VERSION >= 395
-    S_IB_block **p = &used_blocks[0];
+    IBBlock **p = &used_blocks[0];
     for (int i = 0; i < used_blocks.size(); i++, p++) {
-        S_IB_block *block = *p;
+        IBBlock *block = *p;
 #else
-    std::list<S_IB_block *>::iterator i;
+    std::list<IBBlock *>::iterator i;
     for (i = used_blocks.begin(); i != used_blocks.end(); ++i) {
-        S_IB_block *block = *i;
+        IBBlock *block = *i;
 #endif
         if (block->index == index) {
             num_free += block->size;
@@ -179,10 +179,10 @@ bool C_IBuffer::m_Free(uint index)
             uint size = block->size;
             uchar joined = 0;                   // JOINED_*
             // ++it, where the other loops have it++: each gives the original's inlining
-            std::multiset<S_IB_block *, S_IB_block_less>::iterator it;
+            std::multiset<IBBlock *, IBBlock_Less<IBBlock *> >::iterator it;
         restart:
             for (it = free_blocks.begin(); it != free_blocks.end(); ++it) {
-                S_IB_block *b = *it;
+                IBBlock *b = *it;
                 if (b->index == start + size) {
                     size += b->size;
                     free_blocks.erase(it);
@@ -229,7 +229,7 @@ C_IBManager::C_IBManager()
 C_IBManager::~C_IBManager()
 {
     // ++it, as in 1.1: 1.2 compiles it++ alike, but 1.1 inlines less with it, and the buffer tree's _Inc comes later
-    std::multiset<C_IBuffer *, S_IBuffer_less>::iterator it;
+    std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
     for (it = buffers.begin(); it != buffers.end(); ++it)
         delete *it;
     buffers.clear();
@@ -240,7 +240,7 @@ C_IBManager::~C_IBManager()
 // FUNCTION: LS3DF11 0x10058cc0
 bool C_IBManager::m_Alloc(uint usage, uint count, COMPLETE_IB_STRUCT &ib)
 {
-    std::multiset<C_IBuffer *, S_IBuffer_less>::iterator it;
+    std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
 #if ENGINE_VERSION >= 395
     for (it = buffers.begin(); it != buffers.end(); it++) {
 #else
@@ -297,7 +297,7 @@ void C_IBManager::m_UnlockAllIBuffers()
     }
     locked_buffers.reset();
 #else
-    std::multiset<C_IBuffer *, S_IBuffer_less>::iterator it;
+    std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
     for (it = buffers.begin(); it != buffers.end(); it++)
         (*it)->Unlock();
 #endif
@@ -308,7 +308,7 @@ void C_IBManager::m_UnlockAllIBuffers()
 // FUNCTION: LS3DF11 0x10058fa0
 void C_IBManager::m_FreeAllUnusedIBuffers()
 {
-    std::multiset<C_IBuffer *, S_IBuffer_less>::iterator it;
+    std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
 restart:
     for (it = buffers.begin(); it != buffers.end(); it++) {
         if ((*it)->num_free == (*it)->num_indices) {
@@ -323,7 +323,7 @@ restart:
 // FUNCTION: LS3DF11 0x10059000
 void C_IBManager::m_FreeAllIBuffers()
 {
-    std::multiset<C_IBuffer *, S_IBuffer_less>::iterator it;
+    std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
 restart:
     for (it = buffers.begin(); it != buffers.end(); it++) {
         if ((*it)->used_blocks.size() || (*it)->free_blocks.size() != 1)
@@ -340,7 +340,7 @@ restart:
 // FUNCTION: LS3DF11 0x10059070
 void C_IBManager::m_FreeAllVRAMIBuffers()
 {
-    std::multiset<C_IBuffer *, S_IBuffer_less>::iterator it;
+    std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
 restart:
     for (it = buffers.begin(); it != buffers.end(); it++) {
         if ((*it)->pool == D3DPOOL_DEFAULT) {

@@ -72,7 +72,7 @@ LS3D_RESULT I3D_animation_set::Open(const char *file_name, uint flags, I3D_LOAD_
     uint *p = (uint *)data->anims;
     for (int i = data->num_anims * 2; i--; p++)
         *p += (uint)data;
-    S_frame_anim *anim = data->anims;
+    ANIMSET_TAB *anim = data->anims;
     for (int j = data->num_anims; j--; anim++) {
         uint key_flags = *(const uint *)anim->keys;
         if (!(key_flags & ANIMF_NOTE_STRING))
@@ -142,7 +142,7 @@ const char *I3D_animation_set::GetAnimLink(int index) const
 
 // FUNCTION: LS3DF 0x10004a70
 // FUNCTION: LS3DF11 0x10004a70
-const S_frame_anim *I3D_animation_set::GetAnims() const
+const ANIMSET_TAB *I3D_animation_set::GetAnims() const
 {
     if (!data)
         return NULL;
@@ -156,7 +156,7 @@ int I3D_animation_set::GetAnimIndex(const char *frame_name) const
 {
     if (!data)
         return -1;
-    const S_frame_anim *anim = data->anims;
+    const ANIMSET_TAB *anim = data->anims;
     for (int i = 0; i < data->num_anims; anim++, i++) {
         if (!strcmp(anim->frame_name, frame_name))
             return i;

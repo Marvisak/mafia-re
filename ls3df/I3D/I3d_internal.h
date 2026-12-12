@@ -7,7 +7,7 @@
 
 // The shadows' visuals whose receivers the rendering has to clip this frame and what it calls for them (I3d_shadow.cpp),
 // the same for the projectors, and the visuals a projector or shadow falls on (I3d_projector.cpp; the names are guesses)
-extern C_list<I3D_shadow_visual *> ShadowVisualQueue;
+extern C_list<ShadowVisual *> ShadowVisualQueue;
 void ProcessShadows();
 void ProcessProjectors();
 // The receivers a shadow or a projector takes at most
@@ -21,7 +21,7 @@ extern I3D_scene *pCurrentScene;
 extern float FOVDistCorrection;
 extern float FOVDistCorrection2;
 extern ADD_FG_HELP_STRUCT AddFGHlpStruct;
-extern PARTICLE_HLP_STRUCT ParticleElementsList;
+extern ADD_PRTE_HELP_STRUCT ParticleElementsList;
 extern bool renderCameraChanged;
 extern float RSLodQuality;
 int GetObjectLOD(I3D_object *obj, const float &dist_2);
@@ -38,7 +38,7 @@ extern I3D_visual *pParticleVisual;
 // The particles' renderer's (I3d_particle.cpp, which declares the class)
 // SYNTHETIC: LS3DF 0x1003cc80
 // SYNTHETIC: LS3DF11 0x1003b1c0
-// I3D_part_renderer::`scalar deleting destructor'
+// I3D_particle_element_render::`scalar deleting destructor'
 
 // I3d_occluder.cpp (PS2 names), for the portals' processing: the sectors' lists of occluders, made again where the
 // scene's ring changed, and the volumes of a sector's occluders, which hide the portals behind them

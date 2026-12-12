@@ -7,7 +7,7 @@
 #include "I3D/I3d_math.h"
 
 class C_ParticleType;
-class I3D_part_base;
+class I3D_part_element_base;
 
 // One particle of the effects' emitters (the PC's own; the name is PS2's C_Particle, after the file, whose class the
 // PC's need not be). C_effects' particle_pool keeps the free ones, which C_ParticleType's destructor and Reset give back
@@ -16,7 +16,7 @@ class C_Particle
 {
     friend class C_ParticleEmitter;
 private:
-    I3D_part_base *visual;              // 0x0, the particle's (Init makes it once), released by the destructor
+    I3D_part_element_base *visual;              // 0x0, the particle's (Init makes it once), released by the destructor
     C_ParticleType *type;               // 0x4, the emitter's part it belongs to
     int subpart;                        // 0x8, the index of the part's subpart it is at (SetPhase)
     S_vector velocity;                  // 0xc, its direction times its speed, per second

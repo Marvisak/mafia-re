@@ -52,7 +52,7 @@ void C_Particle::Reset()
 bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_ParticleType *part, int time)
 {
     if (!visual)
-        visual = (I3D_part_base *)I3DGetDriver()->CreateVisual(I3D_VISUAL_PART_BASE);
+        visual = (I3D_part_element_base *)I3DGetDriver()->CreateVisual(I3D_VISUAL_PART_BASE);
     visual->SetSortGroup(id);
     visual->vis_flags &= ~VISF_PROJECTOR;
     if (!visual || !part || !part->GetSubparts().size())

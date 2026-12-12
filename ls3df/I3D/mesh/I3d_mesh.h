@@ -24,7 +24,7 @@ struct I3D_vertex {
 #define I3D_VERTEX_FVF (D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1)
 
 // What the meshes' GetStats fill in (PC only, names guessed)
-struct I3D_mesh_stats {
+struct I3D_stats_mesh {
     uint size;                          // of the mesh's object
     uint num_vertices;
     uint vertex_bytes;
@@ -121,7 +121,7 @@ public:
     virtual int __stdcall NumFaces() const;
     virtual I3D_face_group *__stdcall GetFGroup(int index);
     // PC only, the name is a guess
-    virtual LS3D_RESULT __stdcall GetStats(I3D_mesh_stats &stats);
+    virtual LS3D_RESULT __stdcall GetStats(I3D_stats_mesh &stats);
     // At the chain's end if last, or if the material is transparent, else at its start
     virtual void __stdcall AddFGroup(I3D_face_group *fg, bool last);
     virtual LS3D_RESULT __stdcall SetVertexMesh(const I3D_vertex *verts, int num);
@@ -173,7 +173,7 @@ public:
     virtual LS3D_RESULT __stdcall SetLOD(I3D_mesh_level *level, int index);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_mesh_object *mesh);
     // PC only, the name is a guess
-    virtual LS3D_RESULT __stdcall GetStats(I3D_mesh_stats &stats);
+    virtual LS3D_RESULT __stdcall GetStats(I3D_stats_mesh &stats);
     virtual void __stdcall UpdateBoundVolume();
     // Every face group's DetachMaterial (PC only, the name is a guess)
     virtual LS3D_RESULT __stdcall DetachAllMaterials();

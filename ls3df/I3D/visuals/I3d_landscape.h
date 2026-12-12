@@ -17,12 +17,12 @@
 #define VARIANCE_DEPTH 9
 
 // A triangle of a patch's trees: its children once split, and the triangles across its three edges (the demo's)
-struct TriTreeNode {
-    TriTreeNode *LeftChild;
-    TriTreeNode *RightChild;
-    TriTreeNode *BaseNeighbor;
-    TriTreeNode *LeftNeighbor;
-    TriTreeNode *RightNeighbor;
+struct TRI_TREE_NODE {
+    TRI_TREE_NODE *LeftChild;
+    TRI_TREE_NODE *RightChild;
+    TRI_TREE_NODE *BaseNeighbor;
+    TRI_TREE_NODE *LeftNeighbor;
+    TRI_TREE_NODE *RightNeighbor;
 };
 
 // A square of the landscape (the demo's Patch, 0x620 bytes; I3D_VISUAL_LANDPATCH): a visual whose leaves the
@@ -32,10 +32,10 @@ struct TriTreeNode {
 // VTABLE: LS3DF11 0x10098b48 I3D_frame
 // VTABLE: LS3DF 0x1009bb38 I3D_void_interface
 // VTABLE: LS3DF11 0x10098b38 I3D_void_interface
-class I3D_landpatch : public I3D_visual {
+class I3D_land_patch : public I3D_visual {
 public:
-    I3D_landpatch();
-    ~I3D_landpatch();
+    I3D_land_patch();
+    ~I3D_land_patch();
 
     // Draws nothing. Not in the class: LINK folds an identical function only with others of its kind, in-class or
     // out of line, and the original's slot points at the copy of the out-of-line ones (0x10087ec0, with
@@ -43,12 +43,12 @@ public:
     // the group; which one our linker keeps changes with the link (see the markers of folded base class functions).
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
 
-    TriTreeNode *GetBaseLeft()
+    TRI_TREE_NODE *GetBaseLeft()
     {
         return &m_BaseLeft;
     }
 
-    TriTreeNode *GetBaseRight()
+    TRI_TREE_NODE *GetBaseRight()
     {
         return &m_BaseRight;
     }
@@ -64,10 +64,10 @@ public:
     virtual void m_Render();
     virtual void m_ComputeVariance();
 
-    virtual void m_Split(TriTreeNode *tri);
-    virtual void m_RecursTessellate(TriTreeNode *tri, int leftX, int leftY, int rightX, int rightY, int apexX, int apexY,
+    virtual void m_Split(TRI_TREE_NODE *tri);
+    virtual void m_RecursTessellate(TRI_TREE_NODE *tri, int leftX, int leftY, int rightX, int rightY, int apexX, int apexY,
         int node);
-    virtual void m_RecursRender(TriTreeNode *tri, int leftX, int leftY, int rightX, int rightY, int apexX, int apexY);
+    virtual void m_RecursRender(TRI_TREE_NODE *tri, int leftX, int leftY, int rightX, int rightY, int apexX, int apexY);
     virtual uchar m_RecursComputeVariance(int leftX, int leftY, uchar leftZ, int rightX, int rightY, uchar rightZ,
         int apexX, int apexY, uchar apexZ, int node);
 
@@ -78,14 +78,14 @@ private:
     uchar m_VarianceRight[1 << VARIANCE_DEPTH]; // 0x3ec
     uchar *m_CurrentVariance;           // 0x5ec, the tree's whose triangle is being worked on
     uchar m_VarianceDirty;              // 0x5f0, the variance trees are to be computed
-    TriTreeNode m_BaseLeft;             // 0x5f4, the trees' roots
-    TriTreeNode m_BaseRight;            // 0x608
+    TRI_TREE_NODE m_BaseLeft;             // 0x5f4, the trees' roots
+    TRI_TREE_NODE m_BaseRight;            // 0x608
     ITexture *texture;                  // 0x61c, rendered with; nothing in LS3DF sets it
 };
 
 // SYNTHETIC: LS3DF 0x1001efa0
 // SYNTHETIC: LS3DF11 0x1001eac0
-// I3D_landpatch::`scalar deleting destructor'
+// I3D_land_patch::`scalar deleting destructor'
 
 // A landscape (the demo's Landscape, 0x62144 bytes; FRAME_LANDSCAPE): its patches are its children. The driver keeps
 // the landscapes in a list, and its Render resets, tessellates and renders each in turn.
@@ -113,7 +113,7 @@ public:
     // A node from the pool, NULL when it is used up. The pool and its count are the file's globals, not the demo's
     // static members: VC6 gives each static data member declared in a header one of the $E numbers of every file
     // that includes it, which would rename the other files' $Es.
-    static TriTreeNode *AllocateTri();
+    static TRI_TREE_NODE *AllocateTri();
 
     // Not virtual, unlike the demo's
     void m_Reset();
@@ -121,7 +121,7 @@ public:
     void m_Render();
 
 private:
-    I3D_landpatch m_Patches[NUM_PATCHES_PER_SIDE][NUM_PATCHES_PER_SIDE]; // 0x140
+    I3D_land_patch m_Patches[NUM_PATCHES_PER_SIDE][NUM_PATCHES_PER_SIDE]; // 0x140
     uchar *m_HeightMap;                 // 0x62140, Init's
 };
 
@@ -135,7 +135,7 @@ private:
 // SYNTHETIC: LS3DF11 0x1001ea80
 // $E5
 
-// 1.1's linker kept I3d_landscape.cpp's copy of the empty `ret 4` group (I3D_landpatch::m_RenderFGroup, folded with
+// 1.1's linker kept I3d_landscape.cpp's copy of the empty `ret 4` group (I3D_land_patch::m_RenderFGroup, folded with
 // CBaseRenderer::OnRenderEnd, I3D_driver::m_RecomputeUsedVRAM and others), where 1.2's kept the base classes'
 // (0x10087ec0): by the name our PDB keeps, which crtannotate then leaves out of library_strmbase_1_1.h
 // FUNCTION: LS3DF11 0x1001f6d0

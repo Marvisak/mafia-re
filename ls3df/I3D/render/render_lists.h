@@ -147,14 +147,14 @@ struct S_particle_item {
 
 // The particle visuals the rendering queues (VisualProc) for the particles' renderer, which sorts and renders them
 // (PC only, the names are guesses). Its constructor is out of line in render.cpp.
-struct PARTICLE_HLP_STRUCT {
+struct ADD_PRTE_HELP_STRUCT {
     C_list<S_particle_item> visuals;    // 0x00
     C_sort_list<int> sort;              // 0x10, visuals' indices
     uint unknown_1c;                    // nothing references it
 
     // FUNCTION: LS3DF 0x100659d0
     // FUNCTION: LS3DF11 0x10062cb0
-    PARTICLE_HLP_STRUCT() : visuals(0x2000) {}
+    ADD_PRTE_HELP_STRUCT() : visuals(0x2000) {}
 
     void Clear()
     {
@@ -165,7 +165,7 @@ struct PARTICLE_HLP_STRUCT {
 
 // SYNTHETIC: LS3DF 0x10061e00
 // SYNTHETIC: LS3DF11 0x1005f070
-// PARTICLE_HLP_STRUCT::~PARTICLE_HLP_STRUCT
+// ADD_PRTE_HELP_STRUCT::~ADD_PRTE_HELP_STRUCT
 
 // A vertex of a shadow's or a projector's receivers (0x18 bytes, D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1; the name is
 // a guess)

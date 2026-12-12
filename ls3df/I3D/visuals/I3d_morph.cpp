@@ -678,7 +678,7 @@ void I3D_morph::m_AddFGroups()
 // PC only. After the marker: the morph's file defines it after m_AddFGroups, and Clear inlines it all the same.
 // FUNCTION: LS3DF 0x10036540
 // FUNCTION: LS3DF11 0x100352a0
-S_morph_unknown::~S_morph_unknown()
+morph_buildinfo::~morph_buildinfo()
 {
     int i;
     for (i = 0; i < 8; i++) {

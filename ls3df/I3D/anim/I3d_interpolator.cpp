@@ -504,7 +504,7 @@ LS3D_RESULT I3D_IPolSet::SetAnimation(I3D_animation_set *set, uint index, float 
         options = set->options;
     anims[index].options = options;
     anims[index].blend = blend;
-    const S_frame_anim *anim = set->GetAnims();
+    const ANIMSET_TAB *anim = set->GetAnims();
     for (int i = set->NumAnimations(); i; anim++, i--) {
         I3D_frame **fp;
         int n;

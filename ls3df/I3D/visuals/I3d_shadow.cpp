@@ -65,7 +65,7 @@ I3D_shadow::I3D_shadow()
     lights_count = -1;
     shd_flags = 0;
     light_dir = S_vector(0.0f, 0.0f, 1.0f);
-    visual = new I3D_shadow_visual;
+    visual = new ShadowVisual;
     if (!visual) {
         dbgPrintf("!! Out of memory  I3D_shadow constructor");
         ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
@@ -779,7 +779,7 @@ ShadowDef::~ShadowDef()
 
 // FUNCTION: LS3DF 0x10052ce0
 // FUNCTION: LS3DF11 0x10050b60
-I3D_shadow_visual::I3D_shadow_visual()
+ShadowVisual::ShadowVisual()
 {
     verts = NULL;
     verts_alloc = 0;
@@ -811,7 +811,7 @@ I3D_shadow_visual::I3D_shadow_visual()
 
 // FUNCTION: LS3DF 0x10052e90
 // FUNCTION: LS3DF11 0x10050d10
-I3D_shadow_visual::~I3D_shadow_visual()
+ShadowVisual::~ShadowVisual()
 {
     delete[] verts;
     delete[] faces;
@@ -823,12 +823,12 @@ I3D_shadow_visual::~I3D_shadow_visual()
 // original's .bss order)
 // GLOBAL: LS3DF 0x101b4f3c
 // GLOBAL: LS3DF11 0x101b205c
-C_list<I3D_shadow_visual *> ShadowVisualQueue;
+C_list<ShadowVisual *> ShadowVisualQueue;
 
 // The receivers kept in the buffers (I3DLOCK_RECEIVERS) are queued at once; otherwise ProcessShadows clips them first
 // FUNCTION: LS3DF 0x10052f80
 // FUNCTION: LS3DF11 0x10050e00
-void I3D_shadow_visual::m_AddFGroups()
+void ShadowVisual::m_AddFGroups()
 {
     if (shadow->shadow_lock == I3DLOCK_RECEIVERS && shadow->shd_flags & SHDF_RECEIVERS_VALID) {
         if (!num_verts)
@@ -847,7 +847,7 @@ void I3D_shadow_visual::m_AddFGroups()
 // transparent ones' has none, which tells m_RenderFGroup which faces it renders.
 // FUNCTION: LS3DF 0x10053060
 // FUNCTION: LS3DF11 0x10050ee0
-void I3D_shadow_visual::AddToRenderList()
+void ShadowVisual::AddToRenderList()
 {
     if (!num_verts)
         return;
@@ -873,7 +873,7 @@ void I3D_shadow_visual::AddToRenderList()
 // FUNCTION: LS3DF11 0x100510d0
 void ProcessShadows()
 {
-    I3D_shadow_visual **vp = &ShadowVisualQueue[0];
+    ShadowVisual **vp = &ShadowVisualQueue[0];
     int i = ShadowVisualQueue.size();
     if (i) {
         do {
@@ -895,7 +895,7 @@ void ProcessShadows()
 // copy of it compiles to other code); the two empty results as copies, joined for the flags.
 // FUNCTION: LS3DF 0x10053280
 // FUNCTION: LS3DF11 0x10051100
-void I3D_shadow_visual::ProcessShadow()
+void ShadowVisual::ProcessShadow()
 {
     Update();
     I3D_visual *last = NULL;
@@ -1130,7 +1130,7 @@ oom:
 // both branches: VC6 pushes its arguments before the test.
 // FUNCTION: LS3DF 0x10053ee0
 // FUNCTION: LS3DF11 0x10051c30
-void I3D_shadow_visual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
+void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
 {
     setNewColorOp(D3DTOP_MODULATE);
     setNewColorOp1(D3DTOP_DISABLE);

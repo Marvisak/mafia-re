@@ -290,7 +290,7 @@ bool ClipMesh(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, i
 // ClipMesh for a single mesh's or single morph's vertices
 // FUNCTION: LS3DF 0x10004370
 // FUNCTION: LS3DF11 0x10004370
-bool ClipMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
+bool ClipMesh(const POS_NORM *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
     const S_matrix &m)
 {
     if (!ReserveClipArrays(num_verts, num_faces))
@@ -298,7 +298,7 @@ bool ClipMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgro
     clip_with_alpha = transp;
     S_clip_vertex *cv = clip_verts;
     int i;
-    const S_clip_sm_vertex *v = verts;
+    const POS_NORM *v = verts;
     if (clip_is_ortho) {
         S_matrix mm = m * *clip_matrix;
         for (i = num_verts; i; i--, cv++, v++) {
@@ -366,14 +366,14 @@ bool ClipMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgro
 // ClipMesh for a single mesh's or single morph's vertices
 // FUNCTION: LS3DF 0x100045f0
 // FUNCTION: LS3DF11 0x100045f0
-bool ClipMesh(const S_clip_sm_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces,
+bool ClipMesh(const POS_NORM *verts, int num_verts, I3D_face_group *fgroups, int num_faces,
     uint transp)
 {
     if (!ReserveClipArrays(num_verts, num_faces))
         return false;
     clip_with_alpha = transp;
     int i;
-    const S_clip_sm_vertex *v = verts;
+    const POS_NORM *v = verts;
     if (clip_is_ortho) {
         if (num_verts) {
             S_clip_vertex *cv = clip_verts;

@@ -10,7 +10,7 @@ class C_Particle;
 class I3D_frame;
 
 // C_ParticleType::flags, a part's flags (the names are ours)
-#define PTYPEF_BILLBOARD 0x1             // the particles turn to the camera (I3D_part_base::billboard)
+#define PTYPEF_BILLBOARD 0x1             // the particles turn to the camera (I3D_part_element_base::billboard)
 #define PTYPEF_TURN 0x2                  // a particle is turned to its direction (C_Particle::Init)
 #define PTYPEF_DIR 0x4                   // the particles start in the effect's direction, else in none
 #define PTYPEF_LOCAL_DIR 0x8             // dir and dir_spread are turned by the parent's matrix

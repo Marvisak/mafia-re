@@ -1,7 +1,7 @@
 // The particles (PS2 I3d_particle.cpp), at 0x1003cbb0-0x10041800 in the original (1.1: 0x1003b0f0-0x1003f880, without
 // the pointer lists' push_back): the particles' renderer with InitParticle and CloseParticle, the emitter (I3D_emitor)
 // from its constructor, the header's zero vector's $E (0x1003eaa0) after its Reset, the rest of the emitter, then the
-// particles (I3D_part_element, then I3D_part_base), each from its constructor, and the out-of-line template and
+// particles (I3D_part_element, then I3D_part_element_base), each from its constructor, and the out-of-line template and
 // in-class functions. PS2's file has an emitter of another design (PS2's I3D_emitor draws its own elements, the Xbox
 // build's too), so the PC's names are guesses but I3D_emitor, SetParam, GetParam, Reset and KillElements.
 // 1.1's code is 1.2's but for the buffers' locking (VBManager.h, IBManager.h). The renderer's m_RenderFGroup (the
@@ -39,10 +39,10 @@
 // VTABLE: LS3DF11 0x100994c8 I3D_frame
 // VTABLE: LS3DF 0x1009c4b8 I3D_void_interface
 // VTABLE: LS3DF11 0x100994b8 I3D_void_interface
-class I3D_part_renderer : public I3D_visual {
+class I3D_particle_element_render : public I3D_visual {
 public:
-    I3D_part_renderer();
-    ~I3D_part_renderer();
+    I3D_particle_element_render();
+    ~I3D_particle_element_render();
 
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
@@ -61,7 +61,7 @@ I3D_visual *pParticleVisual = NULL;
 // FUNCTION: LS3DF11 0x1003b0f0
 LS3D_RESULT InitParticle()
 {
-    pParticleVisual = new I3D_part_renderer;
+    pParticleVisual = new I3D_particle_element_render;
     return I3D_OK;
 }
 
@@ -75,7 +75,7 @@ void CloseParticle()
 
 // Out of line after CloseParticle, though InitParticle inlines it: its scalar deleting destructor follows its copy,
 // which the linker drops
-I3D_part_renderer::I3D_part_renderer()
+I3D_particle_element_render::I3D_particle_element_render()
 {
     memset(&mesh_vb, 0, sizeof(mesh_vb));
     memset(&mesh_ib, 0, sizeof(mesh_ib));
@@ -85,7 +85,7 @@ I3D_part_renderer::I3D_part_renderer()
 
 // FUNCTION: LS3DF 0x1003cca0
 // FUNCTION: LS3DF11 0x1003b1e0
-I3D_part_renderer::~I3D_part_renderer()
+I3D_particle_element_render::~I3D_particle_element_render()
 {
     cVBMan.m_Free(mesh_vb);
     cIBMan.m_Free(mesh_ib);
@@ -98,7 +98,7 @@ I3D_part_renderer::~I3D_part_renderer()
 // while not faded, else transparent; its branch returns, so its push_back isn't merged with the other one's.
 // FUNCTION: LS3DF 0x1003cd40
 // FUNCTION: LS3DF11 0x1003b290
-void I3D_part_renderer::m_AddFGroups()
+void I3D_particle_element_render::m_AddFGroups()
 {
     int i = ParticleElementsList.visuals.size();
     if (!i)
@@ -114,7 +114,7 @@ void I3D_part_renderer::m_AddFGroups()
     h.clip = 1;                         // always clipped
     h.vis = this;
     do {
-        I3D_part_base *part = (I3D_part_base *)ParticleElementsList.visuals[ParticleElementsList.sort[j]].vis;
+        I3D_part_element_base *part = (I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[j]].vis;
         h.sector = part->GetSector() ? part->GetSector() : AddFGHlpStruct.sector;
         I3D_face_group *fg = part->GetMesh()->levels[0]->fgroups;
         I3D_material *mat = fg->GetMaterial();
@@ -125,9 +125,9 @@ void I3D_part_renderer::m_AddFGroups()
         if (--j >= 0) {
             float dist = part->sort_dist;
             int group = part->sort_group;
-            while (((I3D_part_base *)ParticleElementsList.visuals[ParticleElementsList.sort[j]].vis)->sort_group ==
+            while (((I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[j]].vis)->sort_group ==
                     group) {
-                dist += ((I3D_part_base *)ParticleElementsList.visuals[ParticleElementsList.sort[j]].vis)->sort_dist;
+                dist += ((I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[j]].vis)->sort_dist;
                 h.num++;
                 if (--j < 0)
                     break;
@@ -163,7 +163,7 @@ void I3D_part_renderer::m_AddFGroups()
 // group's material, depth writes off when blended
 // FUNCTION: LS3DF 0x1003d0e0
 // FUNCTION: LS3DF11 0x1003b630
-void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
+void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
 {
     // Declared first, their zero gets esi from the function's start
     ushort num_verts = 0;
@@ -172,7 +172,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
     int first = h->first;
     uint num = h->num;
     int last = first - num + 1;
-    uint flags = ((I3D_part_base *)ParticleElementsList.visuals[ParticleElementsList.sort[first]].vis)->part_flags;
+    uint flags = ((I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[first]].vis)->part_flags;
     if (flags & PARTF_MESH) {
         if (!mesh_vb.vb && !cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1,
                 D3DUSAGE_DYNAMIC | D3DUSAGE_SOFTWAREPROCESSING | D3DUSAGE_WRITEONLY, sizeof(LVERTEX),
@@ -184,7 +184,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         verts = (LVERTEX *)mesh_vb.buffer->m_Lock(mesh_vb.base, BUFFER_LOCK_FLAGS);
         ushort *indices = (ushort *)mesh_ib.buffer->Lock(mesh_ib.base, BUFFER_LOCK_FLAGS);
         for (int i = first; i >= last; i--) {
-            I3D_part_base *part = (I3D_part_base *)ParticleElementsList.visuals[ParticleElementsList.sort[i]].vis;
+            I3D_part_element_base *part = (I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[i]].vis;
             I3D_mesh_level *level = part->GetMesh()->levels[0];
             S_matrix m;
             if (part->billboard) {
@@ -260,7 +260,7 @@ void I3D_part_renderer::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         if (!verts)
             verts = (LVERTEX *)quad_vb.buffer->m_Lock(quad_vb.base, BUFFER_LOCK_FLAGS);
         for (int i = first; i >= last; i--) {
-            I3D_part_base *part = (I3D_part_base *)ParticleElementsList.visuals[ParticleElementsList.sort[i]].vis;
+            I3D_part_element_base *part = (I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[i]].vis;
             S_matrix m;
             if (part->billboard) {
                 m = part->GetMatrix() * AddFGHlpStruct.camera->view_inv;
@@ -921,7 +921,7 @@ I3D_part_element::~I3D_part_element()
 // FUNCTION: LS3DF11 0x1003df90
 LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *frame)
 {
-    LS3D_RESULT r = I3D_part_base::Duplicate(frame);
+    LS3D_RESULT r = I3D_part_element_base::Duplicate(frame);
     if (r < I3D_OK)
         return r;
     if (frame->GetType() == FRAME_VISUAL && ((I3D_visual *)frame)->GetVisualType() == I3D_VISUAL_PART_ELEMENT) {
@@ -1034,7 +1034,7 @@ void I3D_part_element::Tick(int time)
 
 // FUNCTION: LS3DF 0x100406c0
 // FUNCTION: LS3DF11 0x1003e9b0
-I3D_part_base::I3D_part_base()
+I3D_part_element_base::I3D_part_element_base()
 {
     visual_type = I3D_VISUAL_PART_BASE;
     color = UnitVector;
@@ -1049,7 +1049,7 @@ I3D_part_base::I3D_part_base()
 // The mesh as the object's, without the billboard's
 // FUNCTION: LS3DF 0x10040770
 // FUNCTION: LS3DF11 0x1003ea60
-LS3D_RESULT I3D_part_base::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *frame)
 {
     LS3D_RESULT r = I3D_object::Duplicate(frame);
     if (r < I3D_OK)
@@ -1059,7 +1059,7 @@ LS3D_RESULT I3D_part_base::Duplicate(I3D_frame *frame)
         switch (((I3D_visual *)frame)->GetVisualType()) {
         case I3D_VISUAL_PART_BASE:
         case I3D_VISUAL_PART_ELEMENT: {
-            I3D_part_base *p = (I3D_part_base *)frame;
+            I3D_part_element_base *p = (I3D_part_element_base *)frame;
             color = p->color;
             billboard = p->billboard;
             rot_axis = p->rot_axis;
@@ -1080,12 +1080,12 @@ LS3D_RESULT I3D_part_base::Duplicate(I3D_frame *frame)
 // as the original has it.
 // FUNCTION: LS3DF 0x10040820
 // FUNCTION: LS3DF11 0x1003eb10
-void I3D_part_base::m_AddFGroups()
+void I3D_part_element_base::m_AddFGroups()
 {
     if (!mesh)
         return;
     if (vis_flags & VISF_PROXY) {
-        I3D_part_base *vis = (I3D_part_base *)GetData();
+        I3D_part_element_base *vis = (I3D_part_element_base *)GetData();
         part_flags = vis->part_flags;
         if (vis->GetSector())
             AddFGHlpStruct.sector = vis->GetSector();
@@ -1243,7 +1243,7 @@ void I3D_part_base::m_AddFGroups()
 // setNewCullState: the proxy's written out leaves the inline budget for one more setNewAlphaState than the original has.
 // FUNCTION: LS3DF 0x10041320
 // FUNCTION: LS3DF11 0x1003f410
-void I3D_part_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
+void I3D_part_element_base::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
 {
     I3D_face_group *fg = h->fg;
     I3D_material *mat = fg->GetMaterial();

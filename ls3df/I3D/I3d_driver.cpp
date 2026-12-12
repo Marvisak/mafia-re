@@ -1332,13 +1332,13 @@ I3D_visual *I3D_driver::CreateVisual(I3D_VISUAL_TYPE type)
         visual = new I3D_projector;
         break;
     case I3D_VISUAL_PART_BASE:
-        visual = new I3D_part_base;
+        visual = new I3D_part_element_base;
         break;
     case I3D_VISUAL_PART_ELEMENT:
         visual = new I3D_part_element;
         break;
     case I3D_VISUAL_LANDPATCH:
-        visual = new I3D_landpatch;
+        visual = new I3D_land_patch;
         break;
     case I3D_VISUAL_MIRROR:
         visual = new I3D_mirror;

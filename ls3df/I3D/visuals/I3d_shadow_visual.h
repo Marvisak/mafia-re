@@ -11,12 +11,12 @@
 // VTABLE: LS3DF11 0x10099bd8 I3D_frame
 // VTABLE: LS3DF 0x1009cbc4 I3D_void_interface
 // VTABLE: LS3DF11 0x10099bc4 I3D_void_interface
-class I3D_shadow_visual : public I3D_visual {
+class ShadowVisual : public I3D_visual {
     // The shadow sets itself as its owner
     friend class I3D_shadow;
 public:
-    I3D_shadow_visual();
-    ~I3D_shadow_visual();
+    ShadowVisual();
+    ~ShadowVisual();
 
     virtual void __stdcall SetCallback(I3D_CALLBACK *cb, uint flags) {}
     virtual void __stdcall SetOn(bool on) {}
@@ -55,4 +55,4 @@ private:
 
 // SYNTHETIC: LS3DF 0x10052e70
 // SYNTHETIC: LS3DF11 0x10050cf0
-// I3D_shadow_visual::`scalar deleting destructor'
+// ShadowVisual::`scalar deleting destructor'

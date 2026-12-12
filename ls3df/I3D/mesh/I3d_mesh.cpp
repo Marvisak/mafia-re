@@ -326,7 +326,7 @@ int I3D_mesh_level::NumFaces() const
 
 // FUNCTION: LS3DF 0x100311e0
 // FUNCTION: LS3DF11 0x100301b0
-LS3D_RESULT I3D_mesh_level::GetStats(I3D_mesh_stats &stats)
+LS3D_RESULT I3D_mesh_level::GetStats(I3D_stats_mesh &stats)
 {
     stats.size = sizeof(I3D_mesh_level);
     stats.num_vertices = num_vertices;
@@ -541,7 +541,7 @@ bool I3D_mesh_object::IsCompatible(I3D_mesh_object *mesh)
 
 // FUNCTION: LS3DF 0x100317a0
 // FUNCTION: LS3DF11 0x10030770
-LS3D_RESULT I3D_mesh_object::GetStats(I3D_mesh_stats &stats)
+LS3D_RESULT I3D_mesh_object::GetStats(I3D_stats_mesh &stats)
 {
     stats.size = sizeof(I3D_mesh_object);
     uint verts = 0;

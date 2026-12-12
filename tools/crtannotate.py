@@ -433,7 +433,7 @@ def main() -> None:
         # has CBasePin::QueryInternalConnections after CRendererInputPin::Receive, the original before it, and its
         # 8 bytes also fit the end of CBaseFilter::NotifyEvent; in LS3DF11's original CBaseInputPin's in-class
         # functions lie between CRendererInputPin's scalar deleting destructor and its destructor, so the rest of
-        # the object fits I3D_part_base's pair instead. A folded group's copy can be any object's (LINK's qsort),
+        # the object fits I3D_part_element_base's pair instead. A folded group's copy can be any object's (LINK's qsort),
         # so a function of several names says nothing about where its object lies, nor its object about where it
         # does; a scalar deleting destructor's two names are one function's.
         obj_of = {a: obj for a, _, obj in code_symbols}
@@ -564,7 +564,7 @@ def main() -> None:
     out = Path(target.source_paths[0]) / args.out
     csv = out.with_suffix(".csv")
     # A copy the original kept in the target's own code, which our build kept in the library (LS3DF11's folded
-    # I3D_part_base::`scalar deleting destructor', which our build kept as CRendererInputPin's), is annotated there
+    # I3D_part_element_base::`scalar deleting destructor', which our build kept as CRendererInputPin's), is annotated there
     # and so is one the target annotates by name at another address (LS3DF11's folded CBaseRenderer::OnRenderEnd,
     # whose original copy is I3d_landscape.cpp's, where the bytes would also fit the end of a base class function)
     claimed, claimed_names = set(), set()

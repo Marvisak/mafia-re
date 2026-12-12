@@ -43,11 +43,11 @@ private:
 
 // What morphBase::unknown_18 points to (PC only): nothing in LS3DF creates one, the morphs only release it. Its
 // objects' types aren't known; Release is their first virtual function, as the mesh levels'.
-struct S_morph_unknown {
+struct morph_buildinfo {
     I3D_mesh_level *unknown_00[8];
     I3D_mesh_level *unknown_20[16];
 
-    ~S_morph_unknown();
+    ~morph_buildinfo();
 };
 
 // morphBase::m_Flags (names guessed; PS2's are other bits, a dirty bit for each lod, 0x10000 and 0x20000)
@@ -89,7 +89,7 @@ protected:
     float *m_pWeights;                  // 0x0c, m_numLevels for each region; m_pNormWeights is in the same block
     float *m_pNormWeights;              // 0x10
     MorphDef *m_pMorphDef;              // 0x14
-    S_morph_unknown *unknown_18;        // 0x18
+    morph_buildinfo *unknown_18;        // 0x18
 };
 
 // A morph (PS2 I3D_morph, 0x238 bytes on PC): an object whose mesh is its own copy of the original's, which the

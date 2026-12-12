@@ -25,7 +25,7 @@ class I3D_billboard : public I3D_object {
     // The particles are billboards drawn through one matrix (the emitter sets a new element's axis through its
     // friendship with I3D_part_element: protected); the collision tests (i3d_collision.cpp) skip a billboard
     // that turns
-    friend class I3D_part_base;
+    friend class I3D_part_element_base;
     friend void testVisual(I3D_visual *vis);
     friend void sphTestVisual(I3D_visual *vis);
 public:

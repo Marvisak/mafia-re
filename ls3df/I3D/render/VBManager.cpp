@@ -49,23 +49,23 @@ C_VBuffer::C_VBuffer()
 C_VBuffer::~C_VBuffer()
 {
 #if ENGINE_VERSION >= 395
-    S_VB_block **p = &used_blocks[0];
+    VBBlock **p = &used_blocks[0];
     for (int i = used_blocks.size(); i--; p++) {
         memset((*p)->owner, 0, sizeof(COMPLETE_VB_STRUCT));
         delete *p;
     }
-    std::multiset<S_VB_block *, S_VB_block_less>::iterator it;
+    std::multiset<VBBlock *, VBBlock_Less<VBBlock *> >::iterator it;
     for (it = free_blocks.begin(); it != free_blocks.end(); it++)
         delete *it;
 #else
     // Both loops with ++, the free blocks' as a for: it++ or the while inline _Inc's _Min and leave the inlined
     // ~multiset's erase out of line
-    std::list<S_VB_block *>::iterator i;
+    std::list<VBBlock *>::iterator i;
     for (i = used_blocks.begin(); i != used_blocks.end(); ++i) {
         memset((*i)->owner, 0, sizeof(COMPLETE_VB_STRUCT));
         delete *i;
     }
-    std::multiset<S_VB_block *, S_VB_block_less>::iterator it;
+    std::multiset<VBBlock *, VBBlock_Less<VBBlock *> >::iterator it;
     for (it = free_blocks.begin(); it != free_blocks.end(); ++it)
         delete *it;
 #endif
@@ -118,7 +118,7 @@ bool C_VBuffer::m_Init(uint fvf, uint usage, uint stride, uint count, VERTEX_FOR
         }
     }
     pI3DDriver->m_RecomputeUsedVRAM();
-    free_blocks.insert(new S_VB_block(NULL, 0, num_vertices));
+    free_blocks.insert(new VBBlock(NULL, 0, num_vertices));
 #if ENGINE_VERSION >= 395
     vb->Lock(0, 0, &data, this->usage & D3DUSAGE_DYNAMIC ? D3DLOCK_DISCARD : 0);
     lock_index = cVBMan.locked_buffers.size();
@@ -136,9 +136,9 @@ int C_VBuffer::m_Alloc(uint count, COMPLETE_VB_STRUCT *owner)
 {
     // ++it: with 1.1's std::list of used blocks, it++ leaves the insertion's pair constructor out of line (1.2 compiles
     // both alike)
-    std::multiset<S_VB_block *, S_VB_block_less>::iterator it;
+    std::multiset<VBBlock *, VBBlock_Less<VBBlock *> >::iterator it;
     for (it = free_blocks.begin(); it != free_blocks.end(); ++it) {
-        S_VB_block *block = *it;
+        VBBlock *block = *it;
         int rest = block->size - count;
         if (rest >= 0) {
             block->owner = owner;
@@ -147,7 +147,7 @@ int C_VBuffer::m_Alloc(uint count, COMPLETE_VB_STRUCT *owner)
             block->size = count;
             num_free -= count;
             if (rest > 0)
-                free_blocks.insert(new S_VB_block(NULL, block->index + count, rest));
+                free_blocks.insert(new VBBlock(NULL, block->index + count, rest));
             return block->index;
         }
     }
@@ -161,13 +161,13 @@ int C_VBuffer::m_Alloc(uint count, COMPLETE_VB_STRUCT *owner)
 bool C_VBuffer::m_Free(uint index)
 {
 #if ENGINE_VERSION >= 395
-    S_VB_block **p = &used_blocks[0];
+    VBBlock **p = &used_blocks[0];
     for (int i = 0; i < used_blocks.size(); i++, p++) {
-        S_VB_block *block = *p;
+        VBBlock *block = *p;
 #else
-    std::list<S_VB_block *>::iterator i;
+    std::list<VBBlock *>::iterator i;
     for (i = used_blocks.begin(); i != used_blocks.end(); ++i) {
-        S_VB_block *block = *i;
+        VBBlock *block = *i;
 #endif
         if (block->index == index) {
             num_free += block->size;
@@ -176,10 +176,10 @@ bool C_VBuffer::m_Free(uint index)
             uint size = block->size;
             uchar joined = 0;                   // JOINED_*
             // ++it, where the other loops have it++: each gives the original's inlining
-            std::multiset<S_VB_block *, S_VB_block_less>::iterator it;
+            std::multiset<VBBlock *, VBBlock_Less<VBBlock *> >::iterator it;
         restart:
             for (it = free_blocks.begin(); it != free_blocks.end(); ++it) {
-                S_VB_block *b = *it;
+                VBBlock *b = *it;
                 if (b->index == start + size) {
                     size += b->size;
                     free_blocks.erase(it);
@@ -227,7 +227,7 @@ C_VBManager::C_VBManager()
 C_VBManager::~C_VBManager()
 {
     // ++it, as in 1.1: 1.2 compiles it++ alike, but 1.1 inlines less with it
-    std::multiset<C_VBuffer *, S_VBuffer_less>::iterator it;
+    std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it;
     for (it = buffers.begin(); it != buffers.end(); ++it)
         delete *it;
     buffers.clear();
@@ -241,7 +241,7 @@ bool C_VBManager::m_Alloc(uint fvf, uint usage, uint stride, uint count, COMPLET
     bool exclusive)
 {
     if (!exclusive) {
-        std::multiset<C_VBuffer *, S_VBuffer_less>::iterator it;
+        std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it;
         for (it = buffers.begin(); it != buffers.end(); ++it) {
             C_VBuffer *buffer = *it;
             if (buffer->fvf == fvf && buffer->usage == usage && buffer->num_free >= count) {
@@ -290,7 +290,7 @@ void C_VBManager::m_UnlockAllVBuffers()
     }
     locked_buffers.reset();
 #else
-    std::multiset<C_VBuffer *, S_VBuffer_less>::iterator it;
+    std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it;
     for (it = buffers.begin(); it != buffers.end(); it++)
         (*it)->m_Unlock();
 #endif
@@ -301,7 +301,7 @@ void C_VBManager::m_UnlockAllVBuffers()
 // FUNCTION: LS3DF11 0x100669f0
 void C_VBManager::m_FreeAllUnusedVBuffers(C_VBuffer *buffer)
 {
-    std::multiset<C_VBuffer *, S_VBuffer_less>::iterator it, it1;
+    std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it, it1;
     if (buffer) {
         if (buffer->num_free == buffer->num_vertices) {
             for (it1 = buffers.begin(); it1 != buffers.end(); it1++) {
@@ -328,7 +328,7 @@ void C_VBManager::m_FreeAllUnusedVBuffers(C_VBuffer *buffer)
 // FUNCTION: LS3DF11 0x10066ab0
 void C_VBManager::m_FreeAllVBuffers()
 {
-    std::multiset<C_VBuffer *, S_VBuffer_less>::iterator it;
+    std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it;
 restart:
     for (it = buffers.begin(); it != buffers.end(); it++) {
         if ((*it)->used_blocks.size() || (*it)->free_blocks.size() != 1)
@@ -345,7 +345,7 @@ restart:
 // FUNCTION: LS3DF11 0x10066b20
 void C_VBManager::m_FreeAllVRAMVBuffers()
 {
-    std::multiset<C_VBuffer *, S_VBuffer_less>::iterator it;
+    std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it;
 restart:
     for (it = buffers.begin(); it != buffers.end(); it++) {
         if ((*it)->pool == D3DPOOL_DEFAULT) {

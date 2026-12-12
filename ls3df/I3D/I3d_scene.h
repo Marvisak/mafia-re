@@ -458,7 +458,7 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // ?Duplicate@I3D_scene@@UAG?AW4LS3D_RESULT@@PAVI3D_frame@@@Z
 
 // FUNCTION: LS3DF11 0x10051fb0
-// ?SetName@I3D_shadow_visual@@UAG?AW4LS3D_RESULT@@PBD@Z
+// ?SetName@ShadowVisual@@UAG?AW4LS3D_RESULT@@PBD@Z
 
 // FUNCTION: LS3DF 0x1004e9a0
 // FUNCTION: LS3DF11 0x1004c800

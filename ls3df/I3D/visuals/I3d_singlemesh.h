@@ -56,7 +56,7 @@ struct SMeshDef {
 
 // A single mesh's vertex as the joints move it (0x18 bytes): its position and normal. The lods' vertex buffers are
 // transformed and lit from them, and the shadows and projectors clip them (clipper.h).
-struct S_clip_sm_vertex {
+struct POS_NORM {
     S_vector pos;
     S_vector normal;
 };
@@ -80,7 +80,7 @@ public:
 
 private:
     SMeshDef *def;                      // 0x30
-    COMPLETE_VB_STRUCT vb_skin;         // 0x34, the moved vertices (S_clip_sm_vertex)
+    COMPLETE_VB_STRUCT vb_skin;         // 0x34, the moved vertices (POS_NORM)
     uint joints_changed;                // 0x40, the single mesh's when they were moved
 };
 
@@ -115,7 +115,7 @@ public:
     virtual const I3D_bbox *__stdcall GetJointBBox(int index) const;
     // The lod's moved vertices, locked, moved again first if the joints moved (PS2 name; PS2's returns the positions,
     // in a buffer of its own)
-    virtual const S_clip_sm_vertex *__stdcall GetVertexPos(int lod_index);
+    virtual const POS_NORM *__stdcall GetVertexPos(int lod_index);
     // The joint that moves the lod's vertex (PS2 name)
     virtual I3D_joint *__stdcall GetVertexJoint(int vertex, int lod_index);
     // Moves the lod's vertices by the joints (PC only, the name is a guess)

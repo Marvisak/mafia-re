@@ -12,8 +12,8 @@
 0x10003b40  100.00%   ClipMesh(struct I3D_vertex const *, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
 0x10003dc0  100.00%   ClipFacegroups
 0x10004110  92.73%    ClipMesh(struct I3D_vertex const *, int, class I3D_face_group *, int, unsigned int)
-0x10004370  100.00%   ClipMesh(struct S_clip_sm_vertex const *, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
-0x100045f0  92.73%    ClipMesh(struct S_clip_sm_vertex const *, int, class I3D_face_group *, int, unsigned int)
+0x10004370  100.00%   ClipMesh(struct POS_NORM const *, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
+0x100045f0  92.73%    ClipMesh(struct POS_NORM const *, int, class I3D_face_group *, int, unsigned int)
 0x10004850  100.00%   $CRT_CPP_Initializer(3)
 0x10004870  100.00%   $CRT_CPP_Initializer(4)
 0x10004890  100.00%   I3D_animation_set::I3D_animation_set
@@ -264,18 +264,18 @@
 0x1001ef10  100.00%   I3D_joint::LoadImage
 0x1001ef40  100.00%   $CRT_CPP_Initializer(26)
 0x1001ef60  100.00%   $CRT_CPP_Initializer(27)
-0x1001ef70  100.00%   I3D_landpatch::I3D_landpatch
-0x1001efa0  100.00%   I3D_landpatch::`scalar deleting destructor'
-0x1001efc0  100.00%   I3D_landpatch::~I3D_landpatch
-0x1001efe0  100.00%   I3D_landpatch::m_Split
-0x1001f140  100.00%   I3D_landpatch::m_RecursTessellate
-0x1001f1e0  100.00%   I3D_landpatch::m_RecursRender
-0x1001f570  100.00%   I3D_landpatch::m_RecursComputeVariance
-0x1001f690  100.00%   I3D_landpatch::m_Init
-0x1001f8e0  100.00%   I3D_landpatch::m_Reset
-0x1001f920  100.00%   I3D_landpatch::m_ComputeVariance
-0x1001f9b0  100.00%   I3D_landpatch::m_Tessellate
-0x1001fac0  100.00%   I3D_landpatch::m_Render
+0x1001ef70  100.00%   I3D_land_patch::I3D_land_patch
+0x1001efa0  100.00%   I3D_land_patch::`scalar deleting destructor'
+0x1001efc0  100.00%   I3D_land_patch::~I3D_land_patch
+0x1001efe0  100.00%   I3D_land_patch::m_Split
+0x1001f140  100.00%   I3D_land_patch::m_RecursTessellate
+0x1001f1e0  100.00%   I3D_land_patch::m_RecursRender
+0x1001f570  100.00%   I3D_land_patch::m_RecursComputeVariance
+0x1001f690  100.00%   I3D_land_patch::m_Init
+0x1001f8e0  100.00%   I3D_land_patch::m_Reset
+0x1001f920  100.00%   I3D_land_patch::m_ComputeVariance
+0x1001f9b0  100.00%   I3D_land_patch::m_Tessellate
+0x1001fac0  100.00%   I3D_land_patch::m_Render
 0x1001fbb0  100.00%   I3D_landscape::I3D_landscape
 0x1001fca0  100.00%   I3D_landscape::`scalar deleting destructor'
 0x1001fcc0  100.00%   I3D_landscape::~I3D_landscape
@@ -310,7 +310,7 @@
 0x10021800  100.00%   I3D_lit_object::GetRectInfos
 0x10021830  100.00%   I3D_lit_object::UpdateLMFromRectInfos
 0x10021ad0  100.00%   I3D_lit_object::GetRectInfoFlags
-0x10021bb0  97.94%    I3D_lit_object::Construct
+0x10021bb0  97.92%    I3D_lit_object::Construct
 0x100268b0  100.00%   I3DFloatAsInt
 0x100268c0  100.00%   S_vector2::Magnitude
 0x100268e0  100.00%   S_vector2::Dot
@@ -529,7 +529,7 @@
 0x10035180  100.00%   I3D_morph::Duplicate
 0x100354f0  100.00%*  I3D_morph::m_AddFGroups
 0x10036520  100.00%   $CRT_CPP_Initializer(39)
-0x10036540  100.00%   S_morph_unknown::~S_morph_unknown
+0x10036540  100.00%   morph_buildinfo::~morph_buildinfo
 0x10036580  100.00%   MorphDef::MorphDef
 0x100366b0  100.00%   MorphDef::Release
 0x10036710  100.00%   morph_region::morph_region
@@ -580,10 +580,10 @@
 0x1003caf0  100.00%   XSBTree<TRISIDE2>::Add_r
 0x1003cbb0  100.00%   InitParticle
 0x1003cc70  100.00%   CloseParticle
-0x1003cc80  100.00%   I3D_part_renderer::`scalar deleting destructor'
-0x1003cca0  100.00%   I3D_part_renderer::~I3D_part_renderer
-0x1003cd40  100.00%   I3D_part_renderer::m_AddFGroups
-0x1003d0e0  100.00%   I3D_part_renderer::m_RenderFGroup
+0x1003cc80  100.00%   I3D_particle_element_render::`scalar deleting destructor'
+0x1003cca0  100.00%   I3D_particle_element_render::~I3D_particle_element_render
+0x1003cd40  100.00%   I3D_particle_element_render::m_AddFGroups
+0x1003d0e0  100.00%   I3D_particle_element_render::m_RenderFGroup
 0x1003de50  100.00%   I3D_emitor::I3D_emitor
 0x1003df00  100.00%   I3D_emitor::`scalar deleting destructor'
 0x1003df20  100.00%   I3D_emitor::~I3D_emitor
@@ -605,16 +605,16 @@
 0x1003fc00  100.00%   I3D_part_element::~I3D_part_element
 0x1003fca0  100.00%   I3D_part_element::Duplicate
 0x1003fe40  100.00%*  I3D_part_element::Tick
-0x100406c0  100.00%   I3D_part_base::I3D_part_base
-0x10040740  100.00%   I3D_part_base::`scalar deleting destructor'
-0x10040760  100.00%   I3D_part_base::~I3D_part_base
-0x10040770  100.00%   I3D_part_base::Duplicate
-0x10040820  100.00%*  I3D_part_base::m_AddFGroups
-0x10041320  100.00%   I3D_part_base::m_RenderFGroup
+0x100406c0  100.00%   I3D_part_element_base::I3D_part_element_base
+0x10040740  100.00%   I3D_part_element_base::`scalar deleting destructor'
+0x10040760  100.00%   I3D_part_element_base::~I3D_part_element_base
+0x10040770  100.00%   I3D_part_element_base::Duplicate
+0x10040820  100.00%*  I3D_part_element_base::m_AddFGroups
+0x10041320  100.00%   I3D_part_element_base::m_RenderFGroup
 0x10041700  100.00%   C_list<C_VBuffer *>::push_back
 0x10041770  100.00%   C_sort_list<int>::ReAllocate
-0x100417d0  100.00%   I3D_part_base::SetSector
-0x100417f0  100.00%   I3D_part_base::GetSector
+0x100417d0  100.00%   I3D_part_element_base::SetSector
+0x100417f0  100.00%   I3D_part_element_base::GetSector
 0x10041800  100.00%   I3D_portal::I3D_portal
 0x10041850  100.00%   I3D_portal::~I3D_portal
 0x10041890  100.00%   I3D_portal::AddToSceneRing
@@ -796,16 +796,16 @@
 0x100529c0  100.00%   I3D_shadow::UpdateShadowTexture
 0x10052a90  100.00%   I3D_shadow::Prepare
 0x10052c70  100.00%   ShadowDef::~ShadowDef
-0x10052ce0  100.00%   I3D_shadow_visual::I3D_shadow_visual
-0x10052e70  100.00%   I3D_shadow_visual::`scalar deleting destructor'
-0x10052e90  100.00%   I3D_shadow_visual::~I3D_shadow_visual
+0x10052ce0  100.00%   ShadowVisual::ShadowVisual
+0x10052e70  100.00%   ShadowVisual::`scalar deleting destructor'
+0x10052e90  100.00%   ShadowVisual::~ShadowVisual
 0x10052f30  100.00%   $CRT_CPP_Initializer(56)
 0x10052f60  100.00%   $E25(2)
-0x10052f80  100.00%   I3D_shadow_visual::m_AddFGroups
-0x10053060  100.00%   I3D_shadow_visual::AddToRenderList
+0x10052f80  100.00%   ShadowVisual::m_AddFGroups
+0x10053060  100.00%   ShadowVisual::AddToRenderList
 0x10053250  100.00%   ProcessShadows
-0x10053280  100.00%   I3D_shadow_visual::ProcessShadow
-0x10053ee0  100.00%   I3D_shadow_visual::m_RenderFGroup
+0x10053280  100.00%   ShadowVisual::ProcessShadow
+0x10053ee0  100.00%   ShadowVisual::m_RenderFGroup
 0x10054240  100.00%   I3D_singlemesh::I3D_singlemesh
 0x10054290  100.00%   I3D_singlemesh::`scalar deleting destructor'
 0x100542b0  100.00%   I3D_singlemesh::~I3D_singlemesh
@@ -912,13 +912,13 @@
 0x1005aab0  100.00%   $CRT_CPP_Initializer(64)
 0x1005aad0  100.00%   $CRT_CPP_Initializer(65)
 0x1005aaf0  100.00%   $E10(3)
-0x1005ab00  100.00%   std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::~multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >
+0x1005ab00  100.00%   std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::~multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >
 0x1005abf0  100.00%   C_IBuffer::~C_IBuffer
 0x1005ae00  100.00%   C_IBuffer::m_Init
 0x1005aff0  100.00%   C_IBuffer::m_Alloc
 0x1005b1b0  100.00%   C_IBuffer::m_Free
 0x1005b390  100.00%   C_IBManager::C_IBManager
-0x1005b4d0  100.00%   std::multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >::~multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >
+0x1005b4d0  100.00%   std::multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::~multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >
 0x1005b5c0  100.00%   C_IBManager::~C_IBManager
 0x1005b6c0  100.00%   C_IBManager::m_Alloc
 0x1005b940  100.00%   C_IBManager::m_Free
@@ -926,30 +926,30 @@
 0x1005b9d0  100.00%   C_IBManager::m_FreeAllUnusedIBuffers
 0x1005ba30  100.00%   C_IBManager::m_FreeAllIBuffers
 0x1005baa0  100.00%   C_IBManager::m_FreeAllVRAMIBuffers
-0x1005bb20  100.00%   C_list<S_IB_block *>::reserve
-0x1005bb80  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::begin
-0x1005bb90  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Kfn,S_IBuffer_less,std::allocator<C_IBuffer *> >::erase(class std::_Tree<class C_IBuffer *, class C_IBuffer *, struct std::multiset<class C_IBuffer *, struct S_IBuffer_less, class std::allocator<class C_IBuffer *>>::_Kfn, struct S_IBuffer_less, class std::allocator<class C_IBuffer *>>::iterator)
-0x1005bfa0  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Kfn,S_IBuffer_less,std::allocator<C_IBuffer *> >::erase(class std::_Tree<class C_IBuffer *, class C_IBuffer *, struct std::multiset<class C_IBuffer *, struct S_IBuffer_less, class std::allocator<class C_IBuffer *>>::_Kfn, struct S_IBuffer_less, class std::allocator<class C_IBuffer *>>::iterator, class std::_Tree<class C_IBuffer *, class C_IBuffer *, struct std::multiset<class C_IBuffer *, struct S_IBuffer_less, class std::allocator<class C_IBuffer *>>::_Kfn, struct S_IBuffer_less, class std::allocator<class C_IBuffer *>>::iterator)
-0x1005c070  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Kfn,S_IBuffer_less,std::allocator<C_IBuffer *> >::const_iterator::_Inc
-0x1005c0c0  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::al91171215
-0x1005c0f0  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::insert
-0x1005c330  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::erase
+0x1005bb20  100.00%   C_list<IBBlock *>::reserve
+0x1005bb80  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::begin
+0x1005bb90  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Kfn,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::erase(class std::_Tree<class C_IBuffer *, class C_IBuffer *, struct std::multiset<class C_IBuffer *, struct C_IBuffer_Less<class C_IBuffer *>, class std::allocator<class C_IBuffer *>>::_Kfn, struct C_IBuffer_Less<class C_IBuffer *>, class std::allocator<class C_IBuffer *>>::iterator)
+0x1005bfa0  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Kfn,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::erase(class std::_Tree<class C_IBuffer *, class C_IBuffer *, struct std::multiset<class C_IBuffer *, struct C_IBuffer_Less<class C_IBuffer *>, class std::allocator<class C_IBuffer *>>::_Kfn, struct C_IBuffer_Less<class C_IBuffer *>, class std::allocator<class C_IBuffer *>>::iterator, class std::_Tree<class C_IBuffer *, class C_IBuffer *, struct std::multiset<class C_IBuffer *, struct C_IBuffer_Less<class C_IBuffer *>, class std::allocator<class C_IBuffer *>>::_Kfn, struct C_IBuffer_Less<class C_IBuffer *>, class std::allocator<class C_IBuffer *>>::iterator)
+0x1005c070  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Kfn,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::const_iterator::_Inc
+0x1005c0c0  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::al3164a2f4
+0x1005c0f0  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::insert
+0x1005c330  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::erase
 0x1005c740  100.00%   $CRT_CPP_Initializer(66)
-0x1005c760  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::const_iterator::_Inc
-0x1005c7b0  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Kfn,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Erase
-0x1005c7f0  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Kfn,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Insert
-0x1005ca60  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Kfn,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Min
-0x1005ca80  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::_Erase
-0x1005cac0  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::_Init
-0x1005cb50  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::_Insert
-0x1005cdc0  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::_Lrotate
-0x1005ce20  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::_Min
-0x1005ce40  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::_Rrotate
-0x1005cea0  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::iterator::operator++
-0x1005cf00  100.00%   std::pair<std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Kfn,S_IBuffer_less,std::allocator<C_IBuffer *> >::iterator,bool>::pair<std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer9393d433
-0x1005cf20  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::_Buynode
-0x1005cf40  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,S_IBuffer_less,std::allocator<C_IBuffer *> >::_Kfn,S_IBuffer_less,std::allocator<C_IBuffer *> >::const_iterator::_Dec
-0x1005cfa0  100.00%   std::_Tree<S_IB_block *,S_IB_block *,std::multiset<S_IB_block *,S_IB_block_less,std::allocator<S_IB_block *> >::_Kfn,S_IB_block_less,std::allocator<S_IB_block *> >::const_iterator::_Dec
+0x1005c760  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::const_iterator::_Inc
+0x1005c7b0  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Kfn,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Erase
+0x1005c7f0  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Kfn,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Insert
+0x1005ca60  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Kfn,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Min
+0x1005ca80  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Erase
+0x1005cac0  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Init
+0x1005cb50  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Insert
+0x1005cdc0  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Lrotate
+0x1005ce20  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Min
+0x1005ce40  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Rrotate
+0x1005cea0  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::iterator::operator++
+0x1005cf00  100.00%   std::pair<std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Kfn,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::iterator,bool>::pair<std::_Tree<C_IBuffer *,C_IBuffer6299dcf1
+0x1005cf20  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Buynode
+0x1005cf40  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Kfn,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::const_iterator::_Dec
+0x1005cfa0  100.00%   std::_Tree<IBBlock *,IBBlock *,std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::_Kfn,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::const_iterator::_Dec
 0x1005d000  100.00%   std::_Construct
 0x1005d010  100.00%   $CRT_CPP_Initializer(67)
 0x1005d040  100.00%   $E5(4)
@@ -998,7 +998,7 @@
 0x10061da0  100.00%   ADD_FG_HELP_STRUCT::~ADD_FG_HELP_STRUCT
 0x10061dd0  100.00%   $CRT_CPP_Initializer(78)
 0x10061df0  100.00%   $E29(1)
-0x10061e00  100.00%   PARTICLE_HLP_STRUCT::~PARTICLE_HLP_STRUCT
+0x10061e00  100.00%   ADD_PRTE_HELP_STRUCT::~ADD_PRTE_HELP_STRUCT
 0x10061e30  100.00%   GetObjectLOD
 0x10062010  100.00%   I3D_driver::initRender
 0x10062020  100.00%   I3D_driver::closeRender
@@ -1008,7 +1008,7 @@
 0x100658d0  100.00%   $CRT_CPP_Initializer(79)
 0x100658f0  100.00%   I3D_driver::BuildAllVBuffers
 0x100659a0  100.00%   ADD_FG_HELP_STRUCT::ADD_FG_HELP_STRUCT
-0x100659d0  100.00%   PARTICLE_HLP_STRUCT::PARTICLE_HLP_STRUCT
+0x100659d0  100.00%   ADD_PRTE_HELP_STRUCT::ADD_PRTE_HELP_STRUCT
 0x100659f0  100.00%   setNewZBias
 0x10065a10  100.00%   $CRT_CPP_Initializer(80)
 0x10065a30  100.00%   $CRT_CPP_Initializer(81)
@@ -1028,13 +1028,13 @@
 0x10068880  100.00%   $CRT_CPP_Initializer(83)
 0x100688a0  100.00%   $E10(4)
 0x100688b0  100.00%   C_VBuffer::C_VBuffer
-0x10068a00  100.00%   std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::~multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >
+0x10068a00  100.00%   std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::~multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >
 0x10068af0  100.00%   C_VBuffer::~C_VBuffer
 0x10068cf0  100.00%   C_VBuffer::m_Init
 0x10068f10  100.00%   C_VBuffer::m_Alloc
 0x100690d0  100.00%   C_VBuffer::m_Free
 0x100692b0  100.00%   C_VBManager::C_VBManager
-0x100693f0  100.00%   std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::~multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >
+0x100693f0  100.00%   std::multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::~multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >
 0x100694e0  100.00%   C_VBManager::~C_VBManager
 0x100695e0  100.00%   C_VBManager::m_Alloc
 0x100697c0  100.00%   C_VBManager::m_Free
@@ -1042,24 +1042,24 @@
 0x10069820  100.00%   C_VBManager::m_FreeAllUnusedVBuffers
 0x100698e0  100.00%   C_VBManager::m_FreeAllVBuffers
 0x10069950  100.00%   C_VBManager::m_FreeAllVRAMVBuffers
-0x100699d0  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Kfn,S_VBuffer_less,std::allocator<C_VBuffer *> >::erase(class std::_Tree<class C_VBuffer *, class C_VBuffer *, struct std::multiset<class C_VBuffer *, struct S_VBuffer_less, class std::allocator<class C_VBuffer *>>::_Kfn, struct S_VBuffer_less, class std::allocator<class C_VBuffer *>>::iterator)
+0x100699d0  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Kfn,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::erase(class std::_Tree<class C_VBuffer *, class C_VBuffer *, struct std::multiset<class C_VBuffer *, struct C_VBuffer_Less<class C_VBuffer *>, class std::allocator<class C_VBuffer *>>::_Kfn, struct C_VBuffer_Less<class C_VBuffer *>, class std::allocator<class C_VBuffer *>>::iterator)
 0x10069de0  100.00%   $CRT_CPP_Initializer(84)
-0x10069e00  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Kfn,S_VBuffer_less,std::allocator<C_VBuffer *> >::erase(class std::_Tree<class C_VBuffer *, class C_VBuffer *, struct std::multiset<class C_VBuffer *, struct S_VBuffer_less, class std::allocator<class C_VBuffer *>>::_Kfn, struct S_VBuffer_less, class std::allocator<class C_VBuffer *>>::iterator, class std::_Tree<class C_VBuffer *, class C_VBuffer *, struct std::multiset<class C_VBuffer *, struct S_VBuffer_less, class std::allocator<class C_VBuffer *>>::_Kfn, struct S_VBuffer_less, class std::allocator<class C_VBuffer *>>::iterator)
-0x10069ed0  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Kfn,S_VBuffer_less,std::allocator<C_VBuffer *> >::const_iterator::_Inc
-0x10069f20  100.00%   std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::insert
-0x1006a160  100.00%   std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::erase
-0x1006a570  100.00%   std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::const_iterator::_Inc
-0x1006a5c0  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Kfn,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Erase
-0x1006a600  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Kfn,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Insert
-0x1006a870  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Kfn,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Min
-0x1006a890  100.00%   std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::_Erase
-0x1006a8d0  100.00%   std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::_Insert
-0x1006ab40  100.00%   std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::_Lrotate
-0x1006aba0  100.00%   std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::_Min
-0x1006abc0  100.00%   std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::_Rrotate
-0x1006ac20  100.00%   std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::iterator::operator++
-0x1006ac80  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Kfn,S_VBuffer_less,std::allocator<C_VBuffer *> >::const_iterator::_Dec
-0x1006ace0  100.00%   std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::const_iterator::_Dec
+0x10069e00  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Kfn,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::erase(class std::_Tree<class C_VBuffer *, class C_VBuffer *, struct std::multiset<class C_VBuffer *, struct C_VBuffer_Less<class C_VBuffer *>, class std::allocator<class C_VBuffer *>>::_Kfn, struct C_VBuffer_Less<class C_VBuffer *>, class std::allocator<class C_VBuffer *>>::iterator, class std::_Tree<class C_VBuffer *, class C_VBuffer *, struct std::multiset<class C_VBuffer *, struct C_VBuffer_Less<class C_VBuffer *>, class std::allocator<class C_VBuffer *>>::_Kfn, struct C_VBuffer_Less<class C_VBuffer *>, class std::allocator<class C_VBuffer *>>::iterator)
+0x10069ed0  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Kfn,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::const_iterator::_Inc
+0x10069f20  100.00%   std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::insert
+0x1006a160  100.00%   std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::erase
+0x1006a570  100.00%   std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::const_iterator::_Inc
+0x1006a5c0  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Kfn,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Erase
+0x1006a600  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Kfn,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Insert
+0x1006a870  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Kfn,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Min
+0x1006a890  100.00%   std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Erase
+0x1006a8d0  100.00%   std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Insert
+0x1006ab40  100.00%   std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Lrotate
+0x1006aba0  100.00%   std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Min
+0x1006abc0  100.00%   std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Rrotate
+0x1006ac20  100.00%   std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::iterator::operator++
+0x1006ac80  100.00%   std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Kfn,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::const_iterator::_Dec
+0x1006ace0  100.00%   std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::const_iterator::_Dec
 0x1006ad40  100.00%   IsCPUID
 0x1006adc0  100.00%   map_mname
 0x1006b2a0  100.00%   _cpuid
@@ -1373,8 +1373,8 @@
 0x1009b9b8  100.00%   vtable I3D_frame::`vftable'
 0x1009ba58  100.00%   vtable I3D_interpolator::`vftable'
 0x1009baa8  100.00%   vtable I3D_joint::`vftable'
-0x1009bb38  100.00%   vtable I3D_landpatch::`vftable'{for `I3D_void_interface'}
-0x1009bb48  100.00%   vtable I3D_landpatch::`vftable'{for `I3D_frame'}
+0x1009bb38  100.00%   vtable I3D_land_patch::`vftable'{for `I3D_void_interface'}
+0x1009bb48  100.00%   vtable I3D_land_patch::`vftable'{for `I3D_frame'}
 0x1009bbe8  100.00%   vtable I3D_landscape::`vftable'
 0x1009bc88  100.00%   vtable I3D_light::`vftable'
 0x1009bd5c  100.00%   vtable I3D_lit_object::`vftable'{for `I3D_void_interface'}
@@ -1394,13 +1394,13 @@
 0x1009c348  100.00%   vtable I3D_object::`vftable'{for `I3D_frame'}
 0x1009c3d8  100.00%   vtable lod::`vftable'
 0x1009c420  100.00%   vtable I3D_occluder::`vftable'
-0x1009c4b8  100.00%   vtable I3D_part_renderer::`vftable'{for `I3D_void_interface'}
-0x1009c4c8  100.00%   vtable I3D_part_renderer::`vftable'{for `I3D_frame'}
+0x1009c4b8  100.00%   vtable I3D_particle_element_render::`vftable'{for `I3D_void_interface'}
+0x1009c4c8  100.00%   vtable I3D_particle_element_render::`vftable'{for `I3D_frame'}
 0x1009c538  100.00%   vtable I3D_emitor::`vftable'
 0x1009c5a4  100.00%   vtable I3D_part_element::`vftable'{for `I3D_void_interface'}
 0x1009c5b8  100.00%   vtable I3D_part_element::`vftable'{for `I3D_frame'}
-0x1009c650  100.00%   vtable I3D_part_base::`vftable'{for `I3D_void_interface'}
-0x1009c660  100.00%   vtable I3D_part_base::`vftable'{for `I3D_frame'}
+0x1009c650  100.00%   vtable I3D_part_element_base::`vftable'{for `I3D_void_interface'}
+0x1009c660  100.00%   vtable I3D_part_element_base::`vftable'{for `I3D_frame'}
 0x1009c738  100.00%   vtable I3D_portal::`vftable'
 0x1009c790  100.00%   vtable I3D_pose::`vftable'
 0x1009c7b4  100.00%   vtable I3D_pose_set::`vftable'
@@ -1409,8 +1409,8 @@
 0x1009c8f8  100.00%   vtable I3D_scene::`vftable'
 0x1009ca88  100.00%   vtable I3D_sector::`vftable'
 0x1009cb40  100.00%   vtable I3D_shadow::`vftable'
-0x1009cbc4  100.00%   vtable I3D_shadow_visual::`vftable'{for `I3D_void_interface'}
-0x1009cbd8  100.00%   vtable I3D_shadow_visual::`vftable'{for `I3D_frame'}
+0x1009cbc4  100.00%   vtable ShadowVisual::`vftable'{for `I3D_void_interface'}
+0x1009cbd8  100.00%   vtable ShadowVisual::`vftable'{for `I3D_frame'}
 0x1009cc88  100.00%   vtable I3D_singlemesh::`vftable'{for `I3D_void_interface'}
 0x1009cc98  100.00%   vtable I3D_singlemesh::`vftable'{for `I3D_frame'}
 0x1009cd38  100.00%   vtable SMeshLod::`vftable'

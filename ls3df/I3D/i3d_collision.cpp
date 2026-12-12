@@ -413,7 +413,7 @@ static void testVisual(I3D_visual *vis)
             stride = sizeof(I3D_vertex);
         } else {
             verts = (const uchar *)((I3D_singlemesh *)vis)->GetVertexPos(vis == pSFrame ? specLod : colLod);
-            stride = sizeof(S_clip_sm_vertex);
+            stride = sizeof(POS_NORM);
         }
         if (!verts)
             return;
@@ -1123,7 +1123,7 @@ static void sphTestVisual(I3D_visual *vis)
         stride = sizeof(I3D_vertex);
     } else {
         verts = (const uchar *)((I3D_singlemesh *)vis)->GetVertexPos(vis == pSFrame ? specLod : colLod);
-        stride = sizeof(S_clip_sm_vertex);
+        stride = sizeof(POS_NORM);
     }
     if (!verts)
         return;

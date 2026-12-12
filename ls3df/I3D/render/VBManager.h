@@ -14,25 +14,26 @@
 // C_VBManager::m_UnlockAllVBuffers unlocks every buffer, always with D3DLOCK_NOSYSLOCK.
 
 // A block of a C_VBuffer, free or given out
-struct S_VB_block {
+struct VBBlock {
     COMPLETE_VB_STRUCT *owner;          // whom it is given out to (cleared when the buffer goes)
     uint index;                         // its first vertex
     uint size;                          // its number of vertices
 
-    S_VB_block(COMPLETE_VB_STRUCT *owner1, uint index1, uint size1) : owner(owner1), index(index1), size(size1) {}
+    VBBlock(COMPLETE_VB_STRUCT *owner1, uint index1, uint size1) : owner(owner1), index(index1), size(size1) {}
 };
 
 // The order of a buffer's free blocks: the smallest first
-struct S_VB_block_less {
-    bool operator()(S_VB_block *const &b1, S_VB_block *const &b2) const
+// (the 3.76 engine's name, target/LS3D.dll: a template over the element)
+template <class T> struct VBBlock_Less {
+    bool operator()(const T &b1, const T &b2) const
     {
         return b1->size < b2->size;
     }
 };
 
 // The order of the manager's buffers: the least free space first, as of insertion
-struct S_VBuffer_less {
-    bool operator()(C_VBuffer *const &b1, C_VBuffer *const &b2) const;
+template <class T> struct C_VBuffer_Less {
+    bool operator()(const T &b1, const T &b2) const;
 };
 
 // The vertex buffers (PS2 name)
@@ -42,7 +43,7 @@ class C_VBManager {
 #if ENGINE_VERSION >= 395
     C_list<C_VBuffer *> locked_buffers;
 #endif
-    std::multiset<C_VBuffer *, S_VBuffer_less> buffers;
+    std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> > buffers;
 
 public:
     C_VBManager();
@@ -74,11 +75,11 @@ public:
     uint usage;                         // D3DUSAGE_*
     uint stride;                        // the size of a vertex
     IDirect3DVertexBuffer8 *vb;
-    std::multiset<S_VB_block *, S_VB_block_less> free_blocks;
+    std::multiset<VBBlock *, VBBlock_Less<VBBlock *> > free_blocks;
 #if ENGINE_VERSION >= 395
-    C_list<S_VB_block *> used_blocks;
+    C_list<VBBlock *> used_blocks;
 #else
-    std::list<S_VB_block *> used_blocks;
+    std::list<VBBlock *> used_blocks;
 #endif
     uint num_vertices;                  // the buffer's size
     uint num_free;                      // the vertices in free blocks
@@ -97,7 +98,7 @@ public:
     void m_Unlock();
 };
 
-inline bool S_VBuffer_less::operator()(C_VBuffer *const &b1, C_VBuffer *const &b2) const
+template <class T> inline bool C_VBuffer_Less<T>::operator()(const T &b1, const T &b2) const
 {
     return b1->num_free < b2->num_free;
 }
@@ -171,108 +172,108 @@ inline void C_VBManager::m_Free(COMPLETE_VB_STRUCT &vb)
 // are folded with IBManager.cpp's (IBManager.h).
 // TEMPLATE: LS3DF 0x10068a00
 // TEMPLATE: LS3DF11 0x10065b90
-// ??1?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@QAE@XZ
+// ??1?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: LS3DF 0x100693f0
 // TEMPLATE: LS3DF11 0x100665f0
-// ??1?$multiset@PAVC_VBuffer@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@std@@@std@@QAE@XZ
+// ??1?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: LS3DF 0x100699d0
 // TEMPLATE: LS3DF11 0x100670f0
-// ?erase@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@std@@@std@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAE?AViterator@12@V312@@Z
+// ?erase@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAE?AViterator@12@V312@@Z
 
 // TEMPLATE: LS3DF 0x10069e00
 // TEMPLATE: LS3DF11 0x10067500
-// ?erase@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@std@@@std@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAE?AViterator@12@V312@0@Z
+// ?erase@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAE?AViterator@12@V312@0@Z
 
 // TEMPLATE: LS3DF 0x10069ed0
 // TEMPLATE: LS3DF11 0x100675d0
-// ?_Inc@const_iterator@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@std@@@std@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAEXXZ
+// ?_Inc@const_iterator@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAEXXZ
 
 // TEMPLATE: LS3DF 0x10069f20
-// ?insert@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@QAE?AU?$pair@Viterator@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multisedc50274a
+// ?insert@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAE?AU?$pair@Viterator@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@a7a840ca
 
 // TEMPLATE: LS3DF 0x1006a160
 // TEMPLATE: LS3DF11 0x10066c60
-// ?erase@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@QAE?AViterator@12@V312@@Z
+// ?erase@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAE?AViterator@12@V312@@Z
 
 // TEMPLATE: LS3DF 0x1006a570
 // TEMPLATE: LS3DF11 0x10067070
-// ?_Inc@const_iterator@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@QAEXXZ
+// ?_Inc@const_iterator@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAEXXZ
 
 // TEMPLATE: LS3DF 0x1006a5c0
 // TEMPLATE: LS3DF11 0x100679e0
-// ?_Erase@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@std@@@std@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@4@@std@@IAEXPAU_Node@12@@Z
+// ?_Erase@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@IAEXPAU_Node@12@@Z
 
 // TEMPLATE: LS3DF 0x1006a600
 // TEMPLATE: LS3DF11 0x10067a20
-// ?_Insert@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@std@@@std@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@4@@std@@IAE?AViterator@12@PAU_Node@12@0ABQAVC_VBuffer@@@Z
+// ?_Insert@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@IAE?AViterator@12@PAU_Node@12@0ABQAVCf55dff06
 
 // TEMPLATE: LS3DF 0x1006a870
 // TEMPLATE: LS3DF11 0x10067c90
-// ?_Min@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@std@@@std@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@4@@std@@KIPAU_Node@12@PAU312@@Z
+// ?_Min@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@KIPAU_Node@12@PAU312@@Z
 
 // TEMPLATE: LS3DF 0x1006a890
 // TEMPLATE: LS3DF11 0x10067620
-// ?_Erase@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@IAEXPAU_Node@12@@Z
+// ?_Erase@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@IAEXPAU_Node@12@@Z
 
 // TEMPLATE: LS3DF 0x1006a8d0
 // TEMPLATE: LS3DF11 0x100676f0
-// ?_Insert@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@IAE?AViterator@12@PAU_Node@12@0ABQAUS_VB_block@@@Z
+// ?_Insert@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@IAE?AViterator@12@PAU_Node@12@0ABQAUVBBlock@@@Z
 
 // TEMPLATE: LS3DF 0x1006ab40
-// ?_Lrotate@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@IAEXPAU_Node@12@@Z
+// ?_Lrotate@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@IAEXPAU_Node@12@@Z
 
 // TEMPLATE: LS3DF 0x1006aba0
 // TEMPLATE: LS3DF11 0x10067960
-// ?_Min@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@KIPAU_Node@12@PAU312@@Z
+// ?_Min@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@KIPAU_Node@12@PAU312@@Z
 
 // TEMPLATE: LS3DF 0x1006abc0
-// ?_Rrotate@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@IAEXPAU_Node@12@@Z
+// ?_Rrotate@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@IAEXPAU_Node@12@@Z
 
 // TEMPLATE: LS3DF 0x1006ac20
 // TEMPLATE: LS3DF11 0x10067980
-// ??Eiterator@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@QAE?AV012@H@Z
+// ??Eiterator@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAE?AV012@H@Z
 
 // 1.1's buffer tree's operator++(int), out of line where ~C_VBManager calls it
 // TEMPLATE: LS3DF11 0x10067cb0
-// ??Eiterator@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@std@@@std@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAE?AV012@H@Z
+// ??Eiterator@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAE?AV012@H@Z
 
 // TEMPLATE: LS3DF 0x1006ac80
 // TEMPLATE: LS3DF11 0x10067d70
-// ?_Dec@const_iterator@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@std@@@std@@US_VBuffer_less@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAEXXZ
+// ?_Dec@const_iterator@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAEXXZ
 
 // TEMPLATE: LS3DF 0x1006ace0
 // TEMPLATE: LS3DF11 0x10067d10
-// ?_Dec@const_iterator@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@QAEXXZ
+// ?_Dec@const_iterator@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAEXXZ
 
 // The trees' empty node and its reference count, after cVBMan in .bss
 // GLOBAL: LS3DF 0x101c5034
 // GLOBAL: LS3DF11 0x101c2134
-// std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::_Nilrefs
+// std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Nilrefs
 
 // GLOBAL: LS3DF 0x101c5038
 // GLOBAL: LS3DF11 0x101c2138
-// std::_Tree<S_VB_block *,S_VB_block *,std::multiset<S_VB_block *,S_VB_block_less,std::allocator<S_VB_block *> >::_Kfn,S_VB_block_less,std::allocator<S_VB_block *> >::_Nil
+// std::_Tree<VBBlock *,VBBlock *,std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Kfn,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::_Nil
 
 // GLOBAL: LS3DF 0x101c503c
 // GLOBAL: LS3DF11 0x101c213c
-// std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Kfn,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Nilrefs
+// std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Kfn,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Nilrefs
 
 // GLOBAL: LS3DF 0x101c5040
 // GLOBAL: LS3DF11 0x101c2140
-// std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Kfn,S_VBuffer_less,std::allocator<C_VBuffer *> >::_Nil
+// std::_Tree<C_VBuffer *,C_VBuffer *,std::multiset<C_VBuffer *,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Kfn,C_VBuffer_Less<C_VBuffer *>,std::allocator<C_VBuffer *> >::_Nil
 
 // 1.1's: its C_VBuffer constructor is inlined into C_VBManager::m_Alloc, which calls the block tree's _Init, and its
 // std::list of blocks has these out of line, folded with IBManager.h's (both lists of pointers)
 // TEMPLATE: LS3DF11 0x10067660
-// ?_Init@?$_Tree@PAUS_VB_block@@PAU1@U_Kfn@?$multiset@PAUS_VB_block@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@std@@@std@@US_VB_block_less@@V?$allocator@PAUS_VB_block@@@4@@std@@IAEXXZ
+// ?_Init@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@IAEXXZ
 
 // TEMPLATE: LS3DF11 0x10066ba0
-// ??1?$list@PAUS_VB_block@@V?$allocator@PAUS_VB_block@@@std@@@std@@QAE@XZ
+// ??1?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x10066bf0
-// ?erase@?$list@PAUS_VB_block@@V?$allocator@PAUS_VB_block@@@std@@@std@@QAE?AViterator@12@V312@@Z
+// ?erase@?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@QAE?AViterator@12@V312@@Z
 
 // TEMPLATE: LS3DF11 0x100670c0
-// ?_Buynode@?$list@PAUS_VB_block@@V?$allocator@PAUS_VB_block@@@std@@@std@@IAEPAU_Node@12@PAU312@0@Z
+// ?_Buynode@?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@IAEPAU_Node@12@PAU312@0@Z

@@ -358,7 +358,7 @@ void IShow::m_FillSoundBuffer(bool first)
 void CopyFrameToAllTextures(IShow *show)
 {
     for (int i = show->m_RegionList.size(); i--;) {
-        S_show_region &region = show->m_RegionList[i];
+        REGION_STRUCT &region = show->m_RegionList[i];
         uint pitch;
         void *bits = region.texture->Lock(NULL, pitch, 0);
         U32 format = 0;
@@ -404,7 +404,7 @@ D3DFORMAT CreateRegions(int width, int height, IShow *show)
         while (w > 0) {
             int sx = w > (int)m_MaxTextureWidth ? m_MaxTextureWidth : w;
             w -= sx;
-            S_show_region region;
+            REGION_STRUCT region;
             region.x = x;
             region.y = y;
             region.sx = sx;
@@ -952,7 +952,7 @@ int IShow::GetRegionCnt()
 
 // FUNCTION: LS3DF 0x10074af0
 // FUNCTION: LS3DF11 0x100719b0
-S_show_region *IShow::GetRegions()
+REGION_STRUCT *IShow::GetRegions()
 {
     Sleep(0);                           // PS2's too
     return &m_RegionList[0];
@@ -1304,7 +1304,7 @@ HRESULT CTextureRenderer::DoRenderSample(IMediaSample *pSample)
 
     pSample->GetPointer(&pBmpBuffer);
     for (int i = m_pShow->m_RegionList.size(); i--;) {
-        S_show_region &region = m_pShow->m_RegionList[i];
+        REGION_STRUCT &region = m_pShow->m_RegionList[i];
         pTxtBuffer = (BYTE *)region.texture->Lock(NULL, lTxtPitch, 0);
         switch (m_TextureFormat) {
         case D3DFMT_A8R8G8B8:

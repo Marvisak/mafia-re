@@ -3,7 +3,7 @@
 #include "I3D/I3d_common.h"
 #include "I3D/visuals/I3d_billboard.h"
 
-// I3D_part_base::part_flags (names guessed). The blend is one of the first three bits: the game sets 1 << its blend.
+// I3D_part_element_base::part_flags (names guessed). The blend is one of the first three bits: the game sets 1 << its blend.
 #define PARTF_OPAQUE 0x1                // rendered opaque while not faded, else blended
 #define PARTF_ALPHA 0x2                 // with PARTF_OPAQUE (PARTF_ALPHA_MASK): blended by alpha (else added), sort_dist
                                         // in the rendering's key
@@ -24,11 +24,11 @@
 // VTABLE: LS3DF11 0x10099660 I3D_frame
 // VTABLE: LS3DF 0x1009c650 I3D_void_interface
 // VTABLE: LS3DF11 0x10099650 I3D_void_interface
-class I3D_part_base : public I3D_billboard {
+class I3D_part_element_base : public I3D_billboard {
     // The particles' renderer reads the color through a macro of its own
-    friend class I3D_part_renderer;
+    friend class I3D_particle_element_render;
 public:
-    I3D_part_base();
+    I3D_part_element_base();
 
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
     virtual void m_AddFGroups();
@@ -83,18 +83,18 @@ private:
 
 // SYNTHETIC: LS3DF 0x10040740
 // SYNTHETIC: LS3DF11 0x1003ea30
-// I3D_part_base::`scalar deleting destructor'
+// I3D_part_element_base::`scalar deleting destructor'
 
 // The implicit destructor, a jump to the billboard's
 // SYNTHETIC: LS3DF 0x10040760
 // SYNTHETIC: LS3DF11 0x1003ea50
-// I3D_part_base::~I3D_part_base
+// I3D_part_element_base::~I3D_part_element_base
 
 // VTABLE: LS3DF 0x1009c5b8 I3D_frame
 // VTABLE: LS3DF11 0x100995b8 I3D_frame
 // VTABLE: LS3DF 0x1009c5a4 I3D_void_interface
 // VTABLE: LS3DF11 0x100995a4 I3D_void_interface
-class I3D_part_element : public I3D_part_base {
+class I3D_part_element : public I3D_part_element_base {
     // The emitter sets up each element it emits
     friend class I3D_emitor;
 public:

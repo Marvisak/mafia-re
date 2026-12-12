@@ -46,7 +46,7 @@ ADD_FG_HELP_STRUCT AddFGHlpStruct;
 
 // GLOBAL: LS3DF 0x101c4cb0
 // GLOBAL: LS3DF11 0x101c1dc0
-PARTICLE_HLP_STRUCT ParticleElementsList;
+ADD_PRTE_HELP_STRUCT ParticleElementsList;
 
 // GLOBAL: LS3DF 0x101c4cf4
 // GLOBAL: LS3DF11 0x101c1e04
@@ -757,7 +757,7 @@ static void VisualProc(I3D_visual *vis)
     switch (vis->GetVisualType()) {
     case I3D_VISUAL_PART_BASE:
     case I3D_VISUAL_PART_ELEMENT: {
-        I3D_part_base *part = (I3D_part_base *)vis;
+        I3D_part_element_base *part = (I3D_part_element_base *)vis;
         if (part->GetPartFlags() & PARTF_RENDERER) {
             S_particle_item item;
             item.vis = vis;

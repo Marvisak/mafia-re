@@ -221,7 +221,7 @@ public:
     // The size is stored before the copy, as PS2's is: the out-of-line C_list<TEXBL_STRUCT>::push_back (lightmap.cpp)
     // and I3D_projector::ProcessRecList are exact only this way. It spends one statement less of inline budget than
     // array[used_size] = v; used_size++, so its callers' inline decisions depend on it (I3d_singlemesh.cpp's
-    // UpdateLod, I3D_part_base::m_AddFGroups).
+    // UpdateLod, I3D_part_element_base::m_AddFGroups).
     void push_back(const T &v)
     {
         if (used_size >= res_size) {

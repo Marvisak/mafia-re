@@ -8,7 +8,7 @@ copy instead:
 
 - for each annotated function of the original that reccmp left unmatched,
 - the address our map lists its name at: the map lists every folded name of a copy; a decorated name VC6 cut to 255
-  characters with a hash is looked up by its first 247, a plain one (I3D_part_base::`scalar deleting destructor')
+  characters with a hash is looked up by its first 247, a plain one (I3D_part_element_base::`scalar deleting destructor')
   by the qualified name of each decorated one,
 - the symbol reccmp has for our function there, if that function is unmatched too.
 
@@ -52,7 +52,7 @@ def map_addresses(path: Path) -> dict[str, int]:
 
 
 def qualified_name(symbol: str) -> str | None:
-    """The name a decorated symbol has in the PDB, without its type: I3D_part_base::`scalar deleting destructor'."""
+    """The name a decorated symbol has in the PDB, without its type: I3D_part_element_base::`scalar deleting destructor'."""
     text = pydemumble.demangle(symbol)
     if not text or text == symbol or "(" not in text:
         return None
