@@ -1180,12 +1180,11 @@ struct S_lmap_header {
 #pragma pack(pop)
 
 // The lightings saved in the scene file: a byte with a bit set for each, then each's header and lods
-// The texels' read result is a local: compared in the call's expression, VC6 keeps sx * sy in a register across the
-// call, where the original computes it again after it and keeps the result in a slot. The rectangles' loop steps ri
-// first.
-// Not matching yet: the bits' count tests num_levels & bit with the operands the other way round (PS2's and is
-// bit & num_levels, the same on PC), the face groups' loop has f and rects in each other's register, and
-// SetNumFGI's m_numPIndex store comes before the memset's xor eax, eax.
+// The texels' and the face groups' read results are locals, and the rectangles' loop steps ri first: compared in the
+// call's expression, VC6 keeps sx * sy in a register across the call, where the original computes it again after it.
+// Not matching yet: the bits' count tests num_levels & bit with the operands the other way round. Two variables give
+// the original's, ordered by their symbol numbers: an int copy of num_levels named before bit but assigned after it
+// (so only with a dead initializer, as far as found).
 // FUNCTION: LS3DF 0x10026980
 // FUNCTION: LS3DF11 0x10026420
 LS3D_RESULT I3D_lit_object::Load(int handle)
@@ -1426,7 +1425,8 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
                             ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
                             return I3DERR_OUTOFMEM;
                         }
-                        if (dtaRead(handle, rects, num_faces * sizeof(ushort)) != num_faces * sizeof(ushort)) {
+                        uint read = dtaRead(handle, rects, num_faces * sizeof(ushort));
+                        if (read != num_faces * sizeof(ushort)) {
                             dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  handle:0x%x",
                                 this, GetName(), handle);
                             delete l;
