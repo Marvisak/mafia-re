@@ -43,24 +43,24 @@ extern C_list<I3D_area *> CurrentActiveAreaList;
 extern I3D_sector *pLastCameraSector;
 extern I3D_sector *pPrevLastCameraSector;
 
-// The sectors near the camera, and the weather regions near it
+// The sectors near the camera, and the weather regions near it (the file's globals static, as PS2 binds them)
 // GLOBAL: LS3DF 0x101b4e4c
 // GLOBAL: LS3DF11 0x101b1f6c
-C_list<I3D_sector *> WSNearSectorList;
+static C_list<I3D_sector *> WSNearSectorList;
 
 // GLOBAL: LS3DF 0x101b4e60
 // GLOBAL: LS3DF11 0x101b1f80
-C_list<DUMMY_STRUCT *> WSNearDummyList;
+static C_list<DUMMY_STRUCT *> WSNearDummyList;
 
 // The sound environment outside every sector: m_UpdateSoundProperties blends from it without a previous sector
 // GLOBAL: LS3DF 0x101b4e78
 // GLOBAL: LS3DF11 0x101b1f98
-S_sector_sound_properties InitialSoundProp;
+static S_sector_sound_properties InitialSoundProp;
 
 // SetSpace's parameter, for sceneSS
 // GLOBAL: LS3DF 0x101b4e5c
 // GLOBAL: LS3DF11 0x101b1f7c
-bool SetSpaceParam;
+static bool SetSpaceParam;
 
 // Four bytes nothing references, in both versions, right after the file's hashed globals, zero-initialized: 3.76's
 // G_pFFRoot (target/LS3D.dll, the fast find tree's root there), which 1.2 left without a use
@@ -73,27 +73,27 @@ I3D_frame *G_pFFRoot = NULL;
 // holds, the number of particles it has room for, the scenes, the particles in it and their texture.
 // GLOBAL: LS3DF 0x101b4efc
 // GLOBAL: LS3DF11 0x101b201c
-COMPLETE_VB_STRUCT WSComplVBStr = {NULL, NULL, 0};
+static COMPLETE_VB_STRUCT WSComplVBStr = {NULL, NULL, 0};
 
 // GLOBAL: LS3DF 0x101b4f08
 // GLOBAL: LS3DF11 0x101b2028
-I3D_scene *WSLastScene = NULL;
+static I3D_scene *WSLastScene = NULL;
 
 // GLOBAL: LS3DF 0x101b4f0c
 // GLOBAL: LS3DF11 0x101b202c
-int MaxWECnt = 0;
+static int MaxWECnt = 0;
 
 // GLOBAL: LS3DF 0x101b4f10
 // GLOBAL: LS3DF11 0x101b2030
-int WSRefCnt = 0;
+static int WSRefCnt = 0;
 
 // GLOBAL: LS3DF 0x101b4f14
 // GLOBAL: LS3DF11 0x101b2034
-uint CurrentWECnt = 0;
+static uint CurrentWECnt = 0;
 
 // GLOBAL: LS3DF 0x101b4f18
 // GLOBAL: LS3DF11 0x101b2038
-ITexture *pSnowTexture = NULL;
+static ITexture *pSnowTexture = NULL;
 
 // The scene's sectors' names: PS2's arrays, which the original's .data has in this order (as literals they would come
 // reversed)
