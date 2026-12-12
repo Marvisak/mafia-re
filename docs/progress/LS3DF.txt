@@ -43,7 +43,7 @@
 0x100052b0  100.00%   I3D_area::~I3D_area
 0x10005440  100.00%   I3D_area::AddToRemoveFromSceneRing
 0x10005550  100.00%   I3D_area::LinkTo
-0x100055d0  100.00%   I3D_area::UpdateV
+0x100055d0  87.57%    I3D_area::UpdateV
 0x10005820  100.00%   I3D_area::Duplicate
 0x10005880  100.00%   I3D_area::Build
 0x100059d0  100.00%   I3D_area::CheckPoint
@@ -91,7 +91,7 @@
 0x1000b930  100.00%   I3D_camera::SetOrthogonal
 0x1000b950  100.00%   I3D_camera::SetAspectRatio
 0x1000b9d0  100.00%   I3D_camera::UpdateSector
-0x1000ba30  48.12%    I3D_camera::UpdateV
+0x1000ba30  50.58%    I3D_camera::UpdateV
 0x1000dd60  100.00%   S_vector::S_vector
 0x1000dd80  100.00%   S_vector::operator-
 0x1000ddb0  100.00%   S_vector::Dot
@@ -567,7 +567,7 @@
 0x1003ac00  100.00%   I3D_occluder::Duplicate
 0x1003ac60  100.00%   I3D_occluder::Build(struct S_vector const *, unsigned int, unsigned short const *, unsigned int, unsigned int)
 0x1003ad90  100.00%   I3D_occluder::Build(void)
-0x1003b130  93.29%    I3D_occluder::UpdateShadow
+0x1003b130  85.96%    I3D_occluder::UpdateShadow
 0x1003bec0  100.00%   UOL_EnumProc
 0x1003bf30  100.00%   OCCL_UpdateOcclLists
 0x1003c050  100.00%   $CRT_CPP_Initializer(41)
@@ -622,10 +622,10 @@
 0x100419d0  100.00%   I3D_portal::IsOn
 0x100419e0  100.00%   I3D_portal::UpdatePortal
 0x10041de0  100.00%   $CRT_CPP_Initializer(43)
-0x10041df0  65.63%    CTP_EnumProcFirst
+0x10041df0  65.79%    CTP_EnumProcFirst
 0x10043000  100.00%   CTP_EnumProc
 0x100437d0  100.00%   $CRT_CPP_Initializer(44)
-0x100437f0  36.48%    CullThruPortal
+0x100437f0  32.11%    CullThruPortal
 0x10044600  98.53%    ParsePortal
 0x10044da0  100.00%   ParsePortalsInSector
 0x100450a0  100.00%   UpdatePortalInterconnection
@@ -726,7 +726,7 @@
 0x1004b370  100.00%   I3D_scene::NumInterpolators
 0x1004b390  100.00%   I3D_scene::GetInterpolators
 0x1004b3b0  100.00%   I3D_scene::WeatherSystemReset
-0x1004b510  78.04%    m_PrepareDummyStruct
+0x1004b510  100.00%   m_PrepareDummyStruct
 0x1004bbc0  100.00%   I3D_scene::WeatherSystemAddDummy
 0x1004bc30  100.00%   I3D_scene::WeatherSystemDelDummy
 0x1004bcc0  100.00%   I3D_scene::WeatherSystemGetDummyCnt

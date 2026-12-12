@@ -1232,7 +1232,7 @@ void CTP_EnumProc(I3D_frame *root)
 // from c reloaded (c - y - x, ...; v0 last, over c). Ours keeps c in registers whatever the spelling (floats, a vector
 // built by its constructor or by the operators, products as locals, first or as common subexpressions, element
 // accessors, a pointer, a helper taking the corners by reference), and the operators for the corners starve the
-// planes instead.
+// planes instead. S_plane's three-point constructor written out (H&D's) took it from 36.48% to 32.11%.
 // FUNCTION: LS3DF 0x100437f0
 // FUNCTION: LS3DF11 0x10041870
 void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)

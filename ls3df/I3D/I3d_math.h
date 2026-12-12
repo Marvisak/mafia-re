@@ -466,8 +466,8 @@ struct S_plane {
     S_vector normal;
     float d;
 
-    // Insanity3D's constructors and ComputePlane: the plane through three points, which the area's UpdateV builds
-    // for each face. Defined after the zero vector, as inline code before it moves the files' $Es (see ZeroSVector).
+    // Insanity3D's constructors and ComputePlane (the three-point one H&D's): the plane through three points, which the
+    // area's UpdateV builds for each face. Defined after the zero vector, as inline code before it moves the $Es.
     S_plane() {}
     S_plane(const S_vector &n, float d1);
     S_plane(const S_vector &v0, const S_vector &v1, const S_vector &v2);
@@ -759,15 +759,17 @@ inline float S_vector::DistanceToPlane(const S_plane &pl) const
     return Dot(pl.normal) + pl.d;
 }
 
-// Through the constructor VC6 inlines ComputePlane's calls as the area's UpdateV does; the three calls written at the
-// call site sum the normal's squares and scale it in another order, and ComputePlane called there in yet another.
+// H&D Deluxe's, the three calls written out (Insanity3D's calls ComputePlane, which m_PrepareDummyStruct's plane
+// temporaries then call out of line); PS2 inlines these three calls wherever a plane is built from three points.
 inline S_plane::S_plane(const S_vector &v0, const S_vector &v1, const S_vector &v2)
 {
-    ComputePlane(v0, v1, v2);
+    normal.GetNormal(v0, v1, v2);
+    NormalizeNormal();
+    d = -normal.Dot(v0);
 }
 
 // The normal, normalized, then d: Insanity3D's and H&D Deluxe's order (both normalize through S_vector::Normalize,
-// which the plane can't, see NormalizeNormal)
+// which the plane can't, see NormalizeNormal). The game has an out-of-line copy (C_recorder.h)
 inline void S_plane::ComputePlane(const S_vector &v0, const S_vector &v1, const S_vector &v2)
 {
     normal.GetNormal(v0, v1, v2);
@@ -775,8 +777,8 @@ inline void S_plane::ComputePlane(const S_vector &v0, const S_vector &v1, const 
     d = -normal.Dot(v0);
 }
 
-// The plane's own normalization, not S_vector::Normalize: where a null normal gets its unit vector, the planes built by
-// ComputePlane (the area's and occluder's UpdateV, the occluder's UpdateShadow, the portal's UpdatePortal) store x's
+// The plane's own normalization, not S_vector::Normalize: where a null normal gets its unit vector, the planes built from
+// three points (the area's and occluder's UpdateV, the occluder's UpdateShadow, the portal's UpdatePortal) store x's
 // and y's -1 or 1 as integer constants, which these if/else statements give, while Normalize's ternaries store y
 // through the FPU, as the vectors normalized directly need (S_quat::Inverse, the light's UpdateV, UnmapScreenPoint);
 // through Normalize the area's UpdateV changes. __forceinline: plain inline, the portal's UpdatePortal leaves it out

@@ -178,7 +178,7 @@ LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frame, uint flags)
 //   sums the normal's squares (x, y, z) and Dot's products (y, z, x) in. A named plane, the vertices in the call or
 //   the references declared from the first on sum them in other orders.
 // - The box loop's count assigned before its pointer: the original computes it first, in edx.
-// - The sphere's half diagonal by member, in two vectors: the original inlines all of ComputePlane but GetNormal's two
+// - The sphere's half diagonal by member, in two vectors: the original inlines all of the plane but GetNormal's two
 //   operator- calls, and S_vector's inline operators here (`(vmax - vmin) * .5f`) are inline calls still to come when
 //   VC6 decides the plane's nested Dot in the loop above, which then stays a call.
 // FUNCTION: LS3DF 0x1003a800
@@ -337,7 +337,8 @@ LS3D_RESULT I3D_occluder::Build()
 // object and argument swapped, the camera's position through a reference, the plane through a pointer, the vertices
 // through references in any order, the direction constructed or assigned) don't move them, except that the camera's
 // position read into a reference before the plane gives the first loop's order but steps the plane pointer after the
-// call.
+// call. With S_plane's three-point constructor H&D's (written out) more of the planes' orders differ than through
+// Insanity3D's nested ComputePlane (85.96% against 93.29%).
 // FUNCTION: LS3DF 0x1003b130
 // FUNCTION: LS3DF11 0x10039670
 void I3D_occluder::UpdateShadow()

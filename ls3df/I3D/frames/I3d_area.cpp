@@ -114,6 +114,11 @@ LS3D_RESULT I3D_area::LinkTo(I3D_frame *frame, uint flags)
 // The vertices in world space, and the faces' planes through S_plane's constructor (I3d_math.h), whose normalization
 // stores the null normal's -1 or 1 as integer constants (S_plane::NormalizeNormal), where Normalize's would go through
 // the FPU.
+// Open: the normalization's sum of squares and one pop come out in another order with the constructor H&D's (written
+// out, which m_PrepareDummyStruct needs); through Insanity3D's, a nested ComputePlane, this was identical. The order
+// follows the number of one of the normal's split members: a freed inliner slot here, a new one past ComputePlane's
+// four slots there. No loop spelling, extra local or spelling of the normalization gives it back (98.34% with the
+// plane returned by an inline helper of three parameters, the sum's order still off).
 // FUNCTION: LS3DF 0x100055d0
 // FUNCTION: LS3DF11 0x100055c0
 void I3D_area::UpdateV()

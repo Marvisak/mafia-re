@@ -1051,15 +1051,9 @@ void I3D_scene::WeatherSystemReset()
 
 // The dummy's box in world space: its center and radius, three of its faces as planes and its edges' lengths. A free
 // function despite its name, as PS2's signature has it (m_PrepareDummyStruct__FP12DUMMY_STRUCTP9I3D_dummy). The
-// radius through Square(): the original squares half's members from memory, as an inlined method does. The planes'
-// GetNormal and Dot are out of line and their normalization inline (with S_plane's integer -1 and 1), which a nested
-// call gives: here ComputePlane on one plane local, copied out.
-// Open: the inline budget. With ComputePlane the original has less budget left at the end (it calls the operator- of
-// size[1] and size[2]) and the center's constructor out of line. PS2 builds the planes in three temporaries, which
-// ds->planes[i] = S_plane(a, b, c) gives; with S_plane's three-point constructor written out (GetNormal,
-// NormalizeNormal, Dot, instead of a ComputePlane call; I3d_math.h) that gives the original's calls at the end, and
-// with about 4 statements' more cost before the center (a probe, no source found) the original's code with the
-// stack slots of the vectors left. The constructor written out breaks the area's UpdateV, though.
+// corners next to v[1] are an array: the original's frame has them in a row between v_max and v_min. The planes are
+// temporaries of S_plane's three-point constructor, as PS2 builds them. The radius through Magnitude2(): the original
+// squares half's members from memory, as an inlined method does.
 // FUNCTION: LS3DF 0x1004b510
 // FUNCTION: LS3DF11 0x10049470
 void m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dummy)
@@ -1070,23 +1064,19 @@ void m_PrepareDummyStruct(DUMMY_STRUCT *ds, I3D_dummy *dummy)
     const I3D_bbox &bb = dummy->bbox;
     S_vector v_max = bb.max * m;
     S_vector v_min = bb.min * m;
-    S_vector v1, v2, v3;
-    v1 = S_vector(bb.min.x, bb.max.y, bb.min.z) * m;
-    v2 = S_vector(bb.max.x, bb.max.y, bb.min.z) * m;
-    v3 = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
+    S_vector v[3];
+    v[0] = S_vector(bb.min.x, bb.max.y, bb.min.z) * m;
+    v[1] = S_vector(bb.max.x, bb.max.y, bb.min.z) * m;
+    v[2] = S_vector(bb.max.x, bb.min.y, bb.min.z) * m;
     S_vector half = (v_max - v_min) * .5f;
     ds->center = v_min + half;
     ds->radius_2 = half.Magnitude2();
-    S_plane pl;
-    pl.ComputePlane(v3, v2, v1);
-    ds->planes[0] = pl;
-    pl.ComputePlane(v3, v_max, v2);
-    ds->planes[1] = pl;
-    pl.ComputePlane(v2, v_max, v1);
-    ds->planes[2] = pl;
-    ds->size[0] = (v2 - v_max).Magnitude();
-    ds->size[1] = (v1 - v2).Magnitude();
-    ds->size[2] = (v2 - v3).Magnitude();
+    ds->planes[0] = S_plane(v[2], v[1], v[0]);
+    ds->planes[1] = S_plane(v[2], v_max, v[1]);
+    ds->planes[2] = S_plane(v[1], v_max, v[0]);
+    ds->size[0] = (v[1] - v_max).Magnitude();
+    ds->size[1] = (v[0] - v[1]).Magnitude();
+    ds->size[2] = (v[1] - v[2]).Magnitude();
 }
 
 // FUNCTION: LS3DF 0x1004bbc0
