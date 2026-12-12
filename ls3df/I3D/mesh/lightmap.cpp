@@ -27,10 +27,6 @@ extern uint m_MaxTextureHeight;
 #define LM_FIT_EITHER 2                 // either way: the larger piece left decides
 #define LM_FIT_ROTATED 3                // rotated: so it fits exactly, or only so
 
-// What m_AddTexture returns (the names are guesses)
-#define LM_ADD_OK 0
-#define LM_ADD_NO_ROOM 1
-
 // A texture's free room (PS2 TEXBL_STRUCT, 0x28 bytes): its free rectangles, and the rectangles packed into it.
 // Defined here: the copy of its constructor follows the destructor, its first user, where a precompiled header's
 // inline function would come later (tools/autopch.py).
@@ -395,7 +391,7 @@ bool LightMap::m_DuplicateRectList(TEXBL_STRUCT *src, TEXBL_STRUCT *dst)
 // hoists but which keeps its adds in memory (add dword ptr [nr.top], sx): written once before the if, it loads them.
 // FUNCTION: LS3DF 0x1005dd40
 // FUNCTION: LS3DF11 0x1005afb0
-int LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri)
+ADDTEX_RESULT LightMap::m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri)
 {
     int sx = ri->tex_sx;
     int sy = ri->tex_sy;

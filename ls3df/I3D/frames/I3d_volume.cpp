@@ -7,7 +7,7 @@
 // FUNCTION: LS3DF 0x1005a7a0
 // FUNCTION: LS3DF11 0x10057e50
 I3D_volume::I3D_volume() :
-    volume_type(0),
+    volume_type(I3DVOLUME_UNKNOWN_0),
     unknown_144(0),
     unknown_148(0),
     unknown_14c(0),
@@ -27,7 +27,7 @@ I3D_volume::~I3D_volume()
 
 // FUNCTION: LS3DF 0x1005a850
 // FUNCTION: LS3DF11 0x10057f00
-uint I3D_volume::GetVolumeType() const
+I3D_VOLUMETYPE I3D_volume::GetVolumeType() const
 {
     return volume_type;
 }
@@ -51,15 +51,15 @@ void I3D_volume::UpdateV()
 {
     if (m_FrmFlags & FRMFLAGS_UPDATE) {
         switch (volume_type) {
-        case 1:
+        case I3DVOLUME_UNKNOWN_1:
             SetScale(S_vector(1.0f, 1.0f, 1.0f));
             SetPos(GetWorldPos());
             break;
-        case 5:
-        case 6:
+        case I3DVOLUME_UNKNOWN_5:
+        case I3DVOLUME_UNKNOWN_6:
             SetScale(S_vector(m_Scale.x, m_Scale.x, m_Scale.x));
             break;
-        case 4:
+        case I3DVOLUME_UNKNOWN_4:
             {
                 S_vector s = m_Scale;
                 s.y = 1.0f;

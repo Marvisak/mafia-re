@@ -51,6 +51,12 @@ struct OFFSET_STRUCT {
 
 struct TEXBL_STRUCT;
 
+// What LightMap::m_AddTexture returns (3.76's type; the enumerators' names are guesses)
+enum ADDTEX_RESULT {
+    LM_ADD_OK,
+    LM_ADD_NO_ROOM,
+};
+
 // A lit object level's lightmaps (PS2 LightMap): their texture, where each rectangle is in it, and the rectangles,
 // the largest first
 class LightMap {
@@ -68,7 +74,7 @@ public:
     void m_RemoveRectFromRectList(TEXBL_STRUCT *tb, RECT_STRUCT *r);
     void m_EraseRectList(TEXBL_STRUCT *tb);
     bool m_DuplicateRectList(TEXBL_STRUCT *src, TEXBL_STRUCT *dst);
-    int m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri);
+    ADDTEX_RESULT m_AddTexture(TEXBL_STRUCT *tb, RECTANGLE_INFO *ri);
     void m_FillLineWord(ushort **src, ushort **dst, int num, uint pitch);
     void m_FillLineRGB(uchar **src, uchar **dst, int num, uint pitch);
     void m_FillLineRGB(uchar **src, uchar **r, uchar **g, uchar **b, int num, uint pitch);

@@ -310,7 +310,7 @@
 0x10021800  100.00%   I3D_lit_object::GetRectInfos
 0x10021830  100.00%   I3D_lit_object::UpdateLMFromRectInfos
 0x10021ad0  100.00%   I3D_lit_object::GetRectInfoFlags
-0x10021bb0  97.92%    I3D_lit_object::Construct
+0x10021bb0  97.94%    I3D_lit_object::Construct
 0x100268b0  100.00%   I3DFloatAsInt
 0x100268c0  100.00%   S_vector2::Magnitude
 0x100268e0  100.00%   S_vector2::Dot

@@ -2859,7 +2859,7 @@
 0x00575f60  100.00%   C_human::DeactivateColls
 0x00575fc0  100.00%   C_human::ActivateColls
 0x00576040  100.00%   C_human::UpdateDynColl
-0x005762a0  100.00%   C_human::Hit
+0x005762a0  99.84%    C_human::Hit
 0x00578290  100.00%   C_human::HitInCar
 0x005784a0  100.00%   C_human::Collision
 0x00578c60  100.00%   C_human::IsPossibleColl
@@ -3165,7 +3165,7 @@
 0x0059d500  100.00%   C_cutscene_recording::RecAddActor
 0x0059d740  100.00%   C_cutscene_recording::AddEntry
 0x0059da60  100.00%   C_cutscene_recording::AddActor
-0x0059dcd0  100.00%*  C_cutscene_recording::RecLoad
+0x0059dcd0  100.00%   C_cutscene_recording::RecLoad
 0x0059df40  100.00%   C_cutscene_recording::DetachActor
 0x0059dfb0  100.00%   C_cutscene_recording::AttachActor
 0x0059e020  100.00%   C_recorder::GetAnimEndTime
@@ -4510,7 +4510,7 @@
 0x0060b9f0  100.00%   G_LoadSaveClass::AddCarByActor
 0x0060baa0  100.00%   G_LoadSaveClass::RemoveCar
 0x0060baf0  87.42%    G_LoadSaveClass::GarageGameInit
-0x0060c640  85.31%    G_LoadSaveClass::GarageGameDone
+0x0060c640  85.40%    G_LoadSaveClass::GarageGameDone
 0x0060d480  100.00%   GM_GarageEndOfMission::OnBeforeCreate
 0x0060d490  100.00%   G_LoadSaveClass::CarManager
 0x0060da70  100.00%   GM_GarageManager::OnBeforeCreate

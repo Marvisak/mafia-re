@@ -3,6 +3,16 @@
 #include "I3D/I3d_common.h"
 #include "I3D/frames/I3d_frame.h"
 
+// A volume's type (3.76's and Insanity3D's I3D_VOLUMETYPE; Insanity3D's types, sphere, rectangle, box, cylinder
+// and capped cylinder, end at 5, so its names aren't taken: named by value)
+enum I3D_VOLUMETYPE {
+    I3DVOLUME_UNKNOWN_0,
+    I3DVOLUME_UNKNOWN_1,
+    I3DVOLUME_UNKNOWN_4 = 4,
+    I3DVOLUME_UNKNOWN_5,
+    I3DVOLUME_UNKNOWN_6,
+};
+
 // A collision volume (PS2 I3D_volume, 0x174 bytes on PC; I3d_volume.cpp). Its world matrix is its local one, made
 // again in every UpdateV. LS3DF uses none of its members but the type (the 4ds loader reads a volume as a frame), so
 // only the type and the box have names (Insanity3D's volume has both; its other members aren't the PC's).
@@ -17,16 +27,15 @@ class I3D_volume : public I3D_frame {
 public:
     virtual void UpdateV();
     // PS2 name
-    virtual uint __stdcall GetVolumeType() const;
+    virtual I3D_VOLUMETYPE __stdcall GetVolumeType() const;
 
 private:
     // UpdateV's world matrix (I3d_volume.cpp; the names are guesses: PS2 inlines them too)
     void SetWMatrixValid();
     void SetWMatrixFromLocal();
 
-    // The type: UpdateV keeps 1 at scale 1, 4 at y scale 1, and gives 5 and 6 x's scale on all axes (Insanity3D's
-    // types, sphere, rectangle, box, cylinder and capped cylinder, end at 5, so its names aren't taken)
-    uint volume_type;                   // 0x140
+    // The type: UpdateV keeps 1 at scale 1, 4 at y scale 1, and gives 5 and 6 x's scale on all axes
+    I3D_VOLUMETYPE volume_type;         // 0x140
     uint unknown_144;
     uint unknown_148;
     uint unknown_14c;
