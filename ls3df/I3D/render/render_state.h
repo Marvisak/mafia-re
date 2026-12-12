@@ -6,26 +6,26 @@
 
 // IGraph.cpp's render states, which the I3D code sets through the helpers below
 extern IDirect3DDevice8 *m_pD3DDevice8;
-extern uint m_CurrColorOp;
-extern uint m_CurrAlphaOp;
+extern D3DTEXTUREOP m_CurrColorOp;
+extern D3DTEXTUREOP m_CurrAlphaOp;
 extern uint m_CurrAlphaState;
 extern uint m_CurrBlendState;
-extern uint m_CurrCullState;
-extern uint m_CurrVertexFormat;
+extern D3DCULL m_CurrCullState;
+extern VERTEX_FORMAT m_CurrVertexFormat;
 extern DWORD m_VertexVS;
 extern DWORD m_LVertexVS;
 extern DWORD m_LVertex2VS;
 extern uint m_CurrClipState;
-extern uint m_CurrColorOp1;
+extern D3DTEXTUREOP m_CurrColorOp1;
 extern uint m_CurrFogState;
 // D3DRS_ZFUNC as IGraph set it last
 extern uint m_CurrZCompare;
 #define ZFUNC_ALWAYS 0                  // D3DCMP_ALWAYS
 #define ZFUNC_LESSEQUAL 1               // D3DCMP_LESSEQUAL
 extern uint m_CurrFogColor;
-extern uint m_CullMode;
+extern D3DCULL m_CullMode;
 // The color op that modulates by the texture: D3DTOP_MODULATE2X, or D3DTOP_MODULATE without it
-extern uint m_Modulate2X;
+extern D3DTEXTUREOP m_Modulate2X;
 // What IGraph::Init found the card lacks or gets wrong, by its caps and its make (the names are guesses)
 extern uint m_ProblemFlags;
 #define PROBLEM_CLIP_ALWAYS 0x2         // every visual is clipped (IGRAPH_CLIP_ALWAYS, single-texture cards, old Matrox
@@ -122,10 +122,9 @@ inline void setNewBlendState(uint state)
 // FUNCTION: LS3DF11 0x1000a8c0
 inline void setNewColorOp(uint op)
 {
-    assert(m_pD3DDevice8);
     if (m_CurrColorOp == op)
         return;
-    m_CurrColorOp = op;
+    m_CurrColorOp = (D3DTEXTUREOP)op;
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLOROP, op);
 }
 
@@ -133,10 +132,9 @@ inline void setNewColorOp(uint op)
 // FUNCTION: LS3DF11 0x1000a8f0
 inline void setNewAlphaOp(uint op)
 {
-    assert(m_pD3DDevice8);
     if (m_CurrAlphaOp == op)
         return;
-    m_CurrAlphaOp = op;
+    m_CurrAlphaOp = (D3DTEXTUREOP)op;
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ALPHAOP, op);
 }
 

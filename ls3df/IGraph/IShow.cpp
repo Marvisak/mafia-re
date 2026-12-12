@@ -28,14 +28,14 @@
 // IGraph.cpp
 extern HWND m_ChildHWnd;
 extern HWND m_MainHWnd;
-extern uint m_CurrColorOp;
+extern D3DTEXTUREOP m_CurrColorOp;
 extern uint m_MaxTextureHeight;
 extern uint m_CurrAlphaState;
 extern uint m_CurrFogState;
 extern uint m_CurrClipState;
 extern uint m_MaxTextureWidth;
-extern uint m_CurrColorOp1;
-extern uint m_CurrAlphaOp;
+extern D3DTEXTUREOP m_CurrColorOp1;
+extern D3DTEXTUREOP m_CurrAlphaOp;
 extern IDirect3DDevice8 *m_pD3DDevice8;
 extern D3DFORMAT m_TrueColorTexturePixelFormat;
 extern D3DFORMAT m_TexturePixelFormat;

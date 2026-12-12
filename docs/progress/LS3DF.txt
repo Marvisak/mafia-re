@@ -68,7 +68,7 @@
 0x10009610  100.00%   I3D_lensflare::`scalar deleting destructor'
 0x10009630  100.00%   I3D_lensflare::~I3D_lensflare
 0x100096e0  100.00%   I3D_lensflare::Duplicate
-0x10009890  70.54%    I3D_lensflare::Draw
+0x10009890  70.45%    I3D_lensflare::Draw
 0x1000aa30  100.00%   setNewAlphaState
 0x1000ab40  100.00%   setNewBlendState
 0x1000ac30  100.00%   setNewColorOp
@@ -149,7 +149,7 @@
 0x10016b20  100.00%   I3D_driver::DrawLine
 0x10016d70  100.00%   I3D_driver::DrawLines
 0x10016fd0  100.00%   $CRT_CPP_Initializer(20)
-0x10016ff0  100.00%   I3D_driver::DrawTriangles
+0x10016ff0  100.00%*  I3D_driver::DrawTriangles
 0x10017580  100.00%   I3D_driver::DrawCircle2D
 0x10017890  100.00%   I3D_driver::DrawText
 0x10017d40  100.00%   I3D_driver::DrawText2D
@@ -1002,7 +1002,7 @@
 0x10061e30  100.00%   GetObjectLOD
 0x10062010  100.00%   I3D_driver::initRender
 0x10062020  100.00%   I3D_driver::closeRender
-0x10062030  99.58%    I3D_driver::Render
+0x10062030  99.55%    I3D_driver::Render
 0x10065560  100.00%   VisualProc
 0x10065770  100.00%   NextFFrameProc
 0x100658d0  100.00%   $CRT_CPP_Initializer(79)

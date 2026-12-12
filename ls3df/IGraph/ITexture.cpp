@@ -22,7 +22,7 @@ extern C_list<ITexture *> m_UncachedTextureList;
 extern C_list<ITexture *> m_CachedTextureList;
 extern D3DFORMAT m_Alpha1TexturePixelFormat;
 extern D3DFORMAT m_AlphaTexturePixelFormat;
-extern uint m_CurrVertexFormat;
+extern VERTEX_FORMAT m_CurrVertexFormat;
 extern uint m_MaxTextureHeight;
 extern D3DFORMAT m_TexturePixelFormat;
 extern uint m_HardwareCaps;

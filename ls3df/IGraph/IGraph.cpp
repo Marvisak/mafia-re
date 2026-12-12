@@ -70,7 +70,7 @@ uchar m_KeyboardData[IGRAPH_NUM_KEYS];
 
 // GLOBAL: LS3DF 0x101c5400
 // GLOBAL: LS3DF11 0x101c2500
-uint m_Modulate2X;
+D3DTEXTUREOP m_Modulate2X;
 
 // GLOBAL: LS3DF 0x101c5404
 // GLOBAL: LS3DF11 0x101c2504
@@ -99,7 +99,7 @@ HWND m_MainHWnd;
 
 // GLOBAL: LS3DF 0x101c545c
 // GLOBAL: LS3DF11 0x101c255c
-uint m_CurrColorOp;
+D3DTEXTUREOP m_CurrColorOp;
 
 // GLOBAL: LS3DF 0x101c5460
 // GLOBAL: LS3DF11 0x101c2560
@@ -132,7 +132,7 @@ IDirect3D8 *m_pD3D8;
 // What DrawPrimitiveList or SetVertexFormat (render.h) set last, a VERTEX_FORMAT
 // GLOBAL: LS3DF 0x101c5480
 // GLOBAL: LS3DF11 0x101c2580
-uint m_CurrVertexFormat;
+VERTEX_FORMAT m_CurrVertexFormat;
 
 // GLOBAL: LS3DF 0x101c5488
 // GLOBAL: LS3DF11 0x101c2588
@@ -144,7 +144,7 @@ uint m_MaxTextureHeight;
 
 // GLOBAL: LS3DF 0x101c558c
 // GLOBAL: LS3DF11 0x101c268c
-uint m_CurrCullState;
+D3DCULL m_CurrCullState;
 
 // GLOBAL: LS3DF 0x101c5590
 // GLOBAL: LS3DF11 0x101c2690
@@ -238,7 +238,7 @@ static uint m_KBLastChar1;
 
 // GLOBAL: LS3DF 0x101c5944
 // GLOBAL: LS3DF11 0x101c2a44
-uint m_CullMode;
+D3DCULL m_CullMode;
 
 // GLOBAL: LS3DF 0x101c595c
 // GLOBAL: LS3DF11 0x101c2a5c
@@ -246,11 +246,11 @@ IDirectInputDevice8A *m_pDIMouse8;
 
 // GLOBAL: LS3DF 0x101c5960
 // GLOBAL: LS3DF11 0x101c2a60
-uint m_CurrColorOp1;
+D3DTEXTUREOP m_CurrColorOp1;
 
 // GLOBAL: LS3DF 0x101c5964
 // GLOBAL: LS3DF11 0x101c2a64
-uint m_CurrColorOp2;
+D3DTEXTUREOP m_CurrColorOp2;
 
 // GLOBAL: LS3DF 0x101c5968
 // GLOBAL: LS3DF11 0x101c2a68
@@ -263,7 +263,7 @@ uint m_ProblemFlags;
 
 // GLOBAL: LS3DF 0x101c5974
 // GLOBAL: LS3DF11 0x101c2a74
-uint m_CurrAlphaOp;
+D3DTEXTUREOP m_CurrAlphaOp;
 
 // The vertex buffer's next free vertex (PC only)
 // GLOBAL: LS3DF 0x101c5978
@@ -276,11 +276,11 @@ IDirect3DDevice8 *m_pD3DDevice8;
 
 // GLOBAL: LS3DF 0x101c5980
 // GLOBAL: LS3DF11 0x101c2a80
-uint m_CurrAddressU;
+D3DTEXTUREADDRESS m_CurrAddressU;
 
 // GLOBAL: LS3DF 0x101c5984
 // GLOBAL: LS3DF11 0x101c2a84
-uint m_CurrAddressV;
+D3DTEXTUREADDRESS m_CurrAddressV;
 
 // GLOBAL: LS3DF 0x101c5988
 // GLOBAL: LS3DF11 0x101c2a88
@@ -897,7 +897,7 @@ void IGraph::SetState(DX_STATE state, uint value)
     case DXS_CULL:
         if (m_CurrCullState == value)
             break;
-        m_CurrCullState = value;
+        m_CurrCullState = (D3DCULL)value;
         if (value == D3DCULL_CCW)
             m_pD3DDevice8->SetRenderState(D3DRS_CULLMODE, m_CullMode);
         else
@@ -906,25 +906,25 @@ void IGraph::SetState(DX_STATE state, uint value)
     case DXS_COLOROP:
         if (m_CurrColorOp == value)
             break;
-        m_CurrColorOp = value;
+        m_CurrColorOp = (D3DTEXTUREOP)value;
         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLOROP, value);
         break;
     case DXS_COLOROP1:
         if (m_CurrColorOp1 == value)
             break;
-        m_CurrColorOp1 = value;
+        m_CurrColorOp1 = (D3DTEXTUREOP)value;
         m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, value);
         break;
     case DXS_COLOROP2:
         if (m_CurrColorOp2 == value)
             break;
-        m_CurrColorOp2 = value;
+        m_CurrColorOp2 = (D3DTEXTUREOP)value;
         m_pD3DDevice8->SetTextureStageState(2, D3DTSS_COLOROP, value);
         break;
     case DXS_ALPHAOP:
         if (m_CurrAlphaOp == value)
             break;
-        m_CurrAlphaOp = value;
+        m_CurrAlphaOp = (D3DTEXTUREOP)value;
         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ALPHAOP, value);
         break;
     case DXS_ZBIAS:
@@ -936,14 +936,14 @@ void IGraph::SetState(DX_STATE state, uint value)
     case DXS_ADDRESSU:
         if (m_CurrAddressU == value)
             break;
-        m_CurrAddressU = value;
+        m_CurrAddressU = (D3DTEXTUREADDRESS)value;
         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, value);
         break;
     // The original sets the u address here too
     case DXS_ADDRESSV:
         if (m_CurrAddressV == value)
             break;
-        m_CurrAddressV = value;
+        m_CurrAddressV = (D3DTEXTUREADDRESS)value;
         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, value);
         break;
     case DXS_ALPHAREF:
