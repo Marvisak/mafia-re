@@ -346,7 +346,7 @@ public:
     virtual uint __stdcall ReadCharBuffer();
     virtual void __stdcall ClearCharBuffer();
     virtual bool __stdcall TestKey(uchar key);
-    virtual LS3D_RESULT __stdcall DefineKeys(const uchar *keys, uint count);
+    virtual LS3D_RESULT __stdcall DefineKeys(const char *keys, uint count);
     virtual ulong __stdcall ReadKeys();
     virtual bool __stdcall KeyShift();
     virtual bool __stdcall KeyCtrl();
@@ -452,7 +452,7 @@ public:
     virtual LS3D_RESULT __stdcall Play();
     virtual LS3D_RESULT __stdcall Stop();
     virtual LS3D_RESULT __stdcall Pause();
-    virtual LS3D_RESULT __stdcall SetRect(const RECT *rc);
+    virtual LS3D_RESULT __stdcall SetRect(RECT *rc);
     virtual LS3D_RESULT __stdcall GetRect(RECT *rc);
     virtual LS3D_RESULT __stdcall GetVideoRect(RECT *rc);
     virtual int __stdcall GetEvent();
@@ -502,7 +502,7 @@ public:
 
     void m_FillSoundBuffer(bool first);
     void m_PrepareVerts();
-    HRESULT m_CreateCTextureRenderer(const WCHAR *name);
+    HRESULT m_CreateCTextureRenderer(WCHAR *name);
 
 private:
     IGraphBuilder *m_pGraphBuilder;     // 0x04, DirectShow

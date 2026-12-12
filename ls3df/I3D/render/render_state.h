@@ -171,16 +171,17 @@ void LightingSetSector(I3D_sector *sector);
 bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uchar *src, uint src_stride,
     I3D_object *obj, const S_matrix &m, uint mode, bool force, lod *rec);
 void TransparencyProcess(uchar *dst, uint dst_stride, I3D_mesh_level *level, I3D_object *obj, lod *rec);
-void EnvProcess(void *dst, uint dst_stride, const void *src, uint src_stride, uint count, const S_vector &cam_pos,
+struct POS_NORM;
+void EnvProcess(void *dst, uint dst_stride, void *src, uint src_stride, uint count, S_vector &cam_pos,
     const S_matrix &m, float scale, float u_ofs, float v_ofs, int mode, I3D_frame *frm);
-void TransformProcess(void *dst, const void *src, uint count, const S_matrix &m, const S_matrix &mn);
-void TransformProcessW(void *dst, const void *src, uint count, const S_matrix &m1, const S_matrix &mn1,
-    const float *weights, const S_matrix &m2, const S_matrix &mn2);
+void TransformProcess(POS_NORM *dst, I3D_vertex *src, int count, const S_matrix &m, const S_matrix &mn);
+void TransformProcessW(POS_NORM *dst, I3D_vertex *src, int count, const S_matrix &m1, const S_matrix &mn1,
+    float *weights, const S_matrix &m2, const S_matrix &mn2);
 // FogProcess' modes (the names are guesses)
 #define FOGPROC_FACTOR 0                // 255 near to 0 far: Direct3D's vertex fog, into the specular alpha
 #define FOGPROC_ALPHA 1                 // 0 near to 255 far: the fog pass's alpha
-void FogProcess(uchar *dst, const float *src, uint stride, uint count, I3D_light *light, int mode);
-void SwapBytes(uchar *a, uchar *b, uint stride, const I3D_triface *faces, uint num_faces, int restore);
+void FogProcess(uchar *dst, float *src, uint stride, uint count, I3D_light *light, int mode);
+void SwapBytes(uchar *a, uchar *b, uint stride, ushort *faces, uint num_faces, int restore);
 int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *color, void *context);
 
 // T&l.cpp's $E5, TempLightList's constructor loop: its only reference points inside the array, so reccmp can pair it only

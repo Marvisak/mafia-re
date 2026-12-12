@@ -100,7 +100,7 @@ public:
     virtual void __stdcall DrawLines(const S_vector *verts, uint num_verts, const ushort *indx, uint num_indx,
         const S_vector &color, uint vstride, uint alpha);
     virtual LS3D_RESULT __stdcall DrawTriangles(const void *verts, uint num_verts, const ushort *indx, uint num_indx,
-        const S_vector &color, uint vstride, uint flags, const I3D_text_coor *tx);
+        const S_vector &color, uint vstride, uint flags, I3D_text_coor *tx);
     virtual void __stdcall DrawCircle2D(const S_vector2 &pos, float radius, const S_vector &color, int num_segments,
         uint alpha);
     virtual void __stdcall DrawText(const S_vector &pos, const char *text, uchar alpha, float size);
@@ -140,11 +140,11 @@ private:
     // rasterizer (names guessed), which fills a texture with the shadow's triangles, projected onto the box (x, y, -,
     // x2, y2)
     I3D_material *m_GetSysIconFromRes(uint res_id);
-    void m_DrawFilledTrianglesSW(const int *verts, const ushort *indx, uint num_faces, void *dst, int pitch);
-    void m_DrawFilledTrianglesSW_BYTE(const int *verts, const ushort *indx, uint num_faces);
+    void m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint num_faces, ushort *dst, uint pitch);
+    void m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, uint num_faces);
 public:
-    LS3D_RESULT m_CreateShadowTexture(const float *verts, uint num_verts, const ushort *indx, uint num_faces,
-        ITexture *const texture, const float *box);
+    LS3D_RESULT m_CreateShadowTexture(S_vector2 *verts, uint num_verts, I3D_triface *faces, uint num_faces,
+        ITexture *const texture, const I3D_bbox &box);
 
     // The fast find tree's search for a frame, which remembers the parent it came from in pFFLastUp_ (PS2 name, with
     // its underscore). The frames' code calls it.

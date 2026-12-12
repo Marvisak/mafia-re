@@ -121,7 +121,7 @@ public:
     virtual const I3D_bbox *__stdcall GetJointBBox(int index) const;
     // The lod's moved vertices, locked, moved again first if the joints moved (PS2 name; PS2's returns the positions,
     // in a buffer of its own)
-    virtual const POS_NORM *__stdcall GetVertexPos(int lod_index);
+    virtual POS_NORM *__stdcall GetVertexPos(int lod_index);
     // The joint that moves the lod's vertex (PS2 name)
     virtual I3D_joint *__stdcall GetVertexJoint(int vertex, int lod_index);
 protected:

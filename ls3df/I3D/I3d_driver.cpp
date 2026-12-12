@@ -430,14 +430,14 @@ static inline void ScanEdge(int xs, int ys, int xe, int ye)
 // of 256 bytes a row.
 // FUNCTION: LS3DF 0x10015e80
 // FUNCTION: LS3DF11 0x100159a0
-void I3D_driver::m_DrawFilledTrianglesSW(const int *verts, const ushort *indx, uint num_faces, void *dst, int pitch)
+void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint num_faces, ushort *dst, uint pitch)
 {
-    for (uint i = num_faces; i; i--, indx += 3) {
-        const int *v0 = &verts[indx[0] * 2];
+    for (uint i = num_faces; i; i--, faces++) {
+        const int *v0 = &verts[faces->vi[0] * 2];
         int x0 = v0[0], y0 = v0[1];
-        const int *v1 = &verts[indx[1] * 2];
+        const int *v1 = &verts[faces->vi[1] * 2];
         int x1 = v1[0], y1 = v1[1];
-        const int *v2 = &verts[indx[2] * 2];
+        const int *v2 = &verts[faces->vi[2] * 2];
         int x2 = v2[0], y2 = v2[1];
         __asm {
             lea edi, shadow_spans
@@ -501,14 +501,14 @@ void I3D_driver::m_DrawFilledTrianglesSW(const int *verts, const ushort *indx, u
 
 // FUNCTION: LS3DF 0x100160d0
 // FUNCTION: LS3DF11 0x10015bf0
-void I3D_driver::m_DrawFilledTrianglesSW_BYTE(const int *verts, const ushort *indx, uint num_faces)
+void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, uint num_faces)
 {
-    for (uint i = num_faces; i; i--, indx += 3) {
-        const int *v0 = &verts[indx[0] * 2];
+    for (uint i = num_faces; i; i--, faces++) {
+        const int *v0 = &verts[faces->vi[0] * 2];
         int x0 = v0[0], y0 = v0[1];
-        const int *v1 = &verts[indx[1] * 2];
+        const int *v1 = &verts[faces->vi[1] * 2];
         int x1 = v1[0], y1 = v1[1];
-        const int *v2 = &verts[indx[2] * 2];
+        const int *v2 = &verts[faces->vi[2] * 2];
         int x2 = v2[0], y2 = v2[1];
         __asm {
             lea edi, shadow_spans
@@ -567,8 +567,8 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(const int *verts, const ushort *in
 // rasterizer, or with RS_SHADOW_SW at twice the size into shadow_buffer, then averaged down 2x2 into 4-bit alpha
 // FUNCTION: LS3DF 0x10016310
 // FUNCTION: LS3DF11 0x10015e30
-LS3D_RESULT I3D_driver::m_CreateShadowTexture(const float *verts, uint num_verts, const ushort *indx, uint num_faces,
-    ITexture *const texture, const float *box)
+LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, I3D_triface *faces, uint num_faces,
+    ITexture *const texture, const I3D_bbox &box)
 {
     static C_list<int> points;
     points.reserve(num_verts * 2);
@@ -587,8 +587,8 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(const float *verts, uint num_verts
             rep stosd
         }
         sx = sx * 2 - 1;
-        float scale_x = sx / (box[3] - box[0]);
-        float scale_y = sy / (box[4] - box[1]);
+        float scale_x = sx / (box.max.x - box.min.x);
+        float scale_y = sy / (box.max.y - box.min.y);
         __asm {
             mov ecx, num_verts
             mov edi, dword ptr points
@@ -615,7 +615,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(const float *verts, uint num_verts
             fcompp
             fcompp
         }
-        m_DrawFilledTrianglesSW_BYTE(&points[0], indx, num_faces);
+        m_DrawFilledTrianglesSW_BYTE(&points[0], faces, num_faces);
         uchar *dst = (uchar *)texture->Lock(NULL, pitch, 0);
         int side = texture->m_Width;
         // Each texel sums 2 x 2 bytes of the 256 x 256 buffer: after a row of side texels (2 * side bytes), on to the
@@ -653,8 +653,8 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(const float *verts, uint num_verts
         }
     } else {
         texture->Fill(NULL, 0, 0);
-        float scale_x = (texture->m_Width - 1) / (box[3] - box[0]);
-        float scale_y = (texture->m_Height - 1) / (box[4] - box[1]);
+        float scale_x = (texture->m_Width - 1) / (box.max.x - box.min.x);
+        float scale_y = (texture->m_Height - 1) / (box.max.y - box.min.y);
         __asm {
             mov ecx, num_verts
             mov edi, dword ptr points
@@ -681,8 +681,8 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(const float *verts, uint num_verts
             fcompp
             fcompp
         }
-        void *dst = texture->Lock(NULL, pitch, 0);
-        m_DrawFilledTrianglesSW(&points[0], indx, num_faces, dst, pitch);
+        ushort *dst = (ushort *)texture->Lock(NULL, pitch, 0);
+        m_DrawFilledTrianglesSW(&points[0], faces, num_faces, dst, pitch);
     }
     texture->Unlock();
     texture->AddDirtyRect(NULL);
@@ -858,7 +858,7 @@ void I3D_driver::DrawLines(const S_vector *verts, uint num_verts, const ushort *
 // FUNCTION: LS3DF 0x10016ff0
 // FUNCTION: LS3DF11 0x10016b10
 LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, uint num_verts, const ushort *indx, uint num_indx,
-    const S_vector &color, uint vstride, uint flags, const I3D_text_coor *tx)
+    const S_vector &color, uint vstride, uint flags, I3D_text_coor *tx)
 {
     assert(verts);
     assert(indx);

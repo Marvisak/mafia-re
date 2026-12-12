@@ -36,7 +36,7 @@ void I3D_face_group::SetMaterial(I3D_material *const mat)
 
 // FUNCTION: LS3DF 0x100305b0
 // FUNCTION: LS3DF11 0x1002f8b0
-void I3D_face_group::SetFaces(const I3D_triface *const faces, int num)
+void I3D_face_group::SetFaces(I3D_triface *const faces, int num)
 {
     if (!faces) {
         cIBMan.m_Free(ib);
@@ -180,7 +180,7 @@ void I3D_mesh_level::UpdateBBox()
 
 // FUNCTION: LS3DF 0x10030b40
 // FUNCTION: LS3DF11 0x1002fd50
-LS3D_RESULT I3D_mesh_level::SetVertexMesh(const I3D_vertex *const verts, int num)
+LS3D_RESULT I3D_mesh_level::SetVertexMesh(I3D_vertex *const verts, int num)
 {
     cVBMan.m_Free(vb);
     memset(&vb, 0, sizeof(vb));

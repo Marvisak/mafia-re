@@ -1095,21 +1095,21 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
             setNewAlphaState(ALPHASTATE_BLEND);
             setNewBlendState(BLENDSTATE_ALPHA);
-            const I3D_triface *faces = fg->GetFaces();
+            I3D_triface *faces = fg->GetFaces();
             uchar *v = buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
             if (buffer->vertex_format == VF_TLVERTEX2)
-                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX2), faces, fg->num_faces, 0);
+                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX2), (ushort *)faces, fg->num_faces, 0);
             else
-                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX), faces, fg->num_faces, 0);
+                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX), (ushort *)faces, fg->num_faces, 0);
             fg->UnlockFaces();
             buffer->m_Unlock();
             m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->num_faces);
             faces = fg->GetFaces();
             v = buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
             if (buffer->vertex_format == VF_TLVERTEX2)
-                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX2), faces, fg->num_faces, 1);
+                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX2), (ushort *)faces, fg->num_faces, 1);
             else
-                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX), faces, fg->num_faces, 1);
+                SwapBytes(v + TLV_DIFFUSE_ALPHA, v + TLV_FOG, sizeof(TLVERTEX), (ushort *)faces, fg->num_faces, 1);
             fg->UnlockFaces();
             buffer->m_Unlock();
             m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);

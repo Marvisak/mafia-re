@@ -45,7 +45,7 @@ public:
 
     virtual void __stdcall SetMaterial(I3D_material *const mat);
     // A copy of the faces, NULL to free them (PC only, the name is a guess)
-    virtual void __stdcall SetFaces(const I3D_triface *const faces, int num);
+    virtual void __stdcall SetFaces(I3D_triface *const faces, int num);
     // Returns the new faces, locked
     virtual I3D_triface *__stdcall CreateFaces(int num);
     // Locks the faces (PS2 GetFaces takes a lock flag)
@@ -129,7 +129,7 @@ public:
     virtual LS3D_RESULT __stdcall GetStats(I3D_stats_mesh &stats);
     // At the chain's end if last, or if the material is transparent, else at its start
     virtual void __stdcall AddFGroup(I3D_face_group *const fg, bool last);
-    virtual LS3D_RESULT __stdcall SetVertexMesh(const I3D_vertex *const verts, int num);
+    virtual LS3D_RESULT __stdcall SetVertexMesh(I3D_vertex *const verts, int num);
     // Returns the new vertices, locked
     virtual I3D_vertex *__stdcall CreateVertexMesh(int num);
     virtual void __stdcall UpdateBBox();

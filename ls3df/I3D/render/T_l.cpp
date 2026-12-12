@@ -837,7 +837,7 @@ void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_mat
 // dummy, and the matrix took 4 bytes of padding to its 8-byte alignment.
 // FUNCTION: LS3DF 0x10067d20
 // FUNCTION: LS3DF11 0x10065000
-void EnvProcess(void *dst, uint dst_stride, const void *src, uint src_stride, uint count, const S_vector &cam_pos,
+void EnvProcess(void *dst, uint dst_stride, void *src, uint src_stride, uint count, S_vector &cam_pos,
     const S_matrix &m, float scale, float u_ofs, float v_ofs, int mode, I3D_frame *frm)
 {
     switch (mode) {
@@ -1148,7 +1148,7 @@ sphere_y_end:
             ((float *)dst)[0] = p.x * k;
             ((float *)dst)[1] = p.z * k;
             dst = (uchar *)dst + dst_stride;
-            src = (const uchar *)src + src_stride;
+            src = (uchar *)src + src_stride;
         }
         break;
     }
@@ -1161,7 +1161,7 @@ sphere_y_end:
             ((float *)dst)[0] = p.y * k;
             ((float *)dst)[1] = p.z * k;
             dst = (uchar *)dst + dst_stride;
-            src = (const uchar *)src + src_stride;
+            src = (uchar *)src + src_stride;
         }
         break;
     }
@@ -1174,7 +1174,7 @@ sphere_y_end:
             ((float *)dst)[0] = p.x * k;
             ((float *)dst)[1] = p.y * k;
             dst = (uchar *)dst + dst_stride;
-            src = (const uchar *)src + src_stride;
+            src = (uchar *)src + src_stride;
         }
         break;
     }
@@ -1199,7 +1199,7 @@ sphere_y_end:
             else
                 ((float *)dst)[1] = 1.0f - p.y;
             dst = (uchar *)dst + dst_stride;
-            src = (const uchar *)src + src_stride;
+            src = (uchar *)src + src_stride;
         }
         break;
     }
@@ -1210,7 +1210,7 @@ sphere_y_end:
 // the name is a guess)
 // FUNCTION: LS3DF 0x10068360
 // FUNCTION: LS3DF11 0x10065640
-void TransformProcess(void *dst, const void *src, uint count, const S_matrix &m, const S_matrix &mn)
+void TransformProcess(POS_NORM *dst, I3D_vertex *src, int count, const S_matrix &m, const S_matrix &mn)
 {
     __asm {
         mov ecx, count
@@ -1287,8 +1287,8 @@ transform_loop:
 // The same blended: weights[i] of the first matrices' result, the rest of the second's (the name is a guess)
 // FUNCTION: LS3DF 0x10068430
 // FUNCTION: LS3DF11 0x10065710
-void TransformProcessW(void *dst, const void *src, uint count, const S_matrix &m1, const S_matrix &mn1,
-    const float *weights, const S_matrix &m2, const S_matrix &mn2)
+void TransformProcessW(POS_NORM *dst, I3D_vertex *src, int count, const S_matrix &m1, const S_matrix &mn1,
+    float *weights, const S_matrix &m2, const S_matrix &mn2)
 {
     __asm {
         mov ecx, count
@@ -1448,7 +1448,7 @@ blend_loop:
 // (FOGPROC_FACTOR), or the other way round (FOGPROC_ALPHA). One stride steps both. (The name is a guess.)
 // FUNCTION: LS3DF 0x100685d0
 // FUNCTION: LS3DF11 0x100658b0
-void FogProcess(uchar *dst, const float *src, uint stride, uint count, I3D_light *light, int mode)
+void FogProcess(uchar *dst, float *src, uint stride, uint count, I3D_light *light, int mode)
 {
     if (!light)
         return;
@@ -1577,7 +1577,7 @@ fog_inv_next:
 // it is swapped, and restore swaps those back (the name is a guess)
 // FUNCTION: LS3DF 0x10068760
 // FUNCTION: LS3DF11 0x10065a40
-void SwapBytes(uchar *a, uchar *b, uint stride, const I3D_triface *faces, uint num_faces, int restore)
+void SwapBytes(uchar *a, uchar *b, uint stride, ushort *faces, uint num_faces, int restore)
 {
     uchar from, to;
     if (!restore) {
@@ -1587,22 +1587,22 @@ void SwapBytes(uchar *a, uchar *b, uint stride, const I3D_triface *faces, uint n
         from = 1;
         to = 0;
     }
-    for (uint i = num_faces; i; i--, faces++) {
-        uint ofs = faces->vi[0] * stride;
+    for (uint i = num_faces; i; i--, faces += 3) {
+        uint ofs = faces[0] * stride;
         if (b[ofs - 1] == from) {
             uchar c = a[ofs];
             a[ofs] = b[ofs];
             b[ofs] = c;
             b[ofs - 1] = to;
         }
-        ofs = faces->vi[1] * stride;
+        ofs = faces[1] * stride;
         if (b[ofs - 1] == from) {
             uchar c = a[ofs];
             a[ofs] = b[ofs];
             b[ofs] = c;
             b[ofs - 1] = to;
         }
-        ofs = faces->vi[2] * stride;
+        ofs = faces[2] * stride;
         if (b[ofs - 1] == from) {
             uchar c = a[ofs];
             a[ofs] = b[ofs];

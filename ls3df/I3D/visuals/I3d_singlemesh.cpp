@@ -352,7 +352,7 @@ I3D_joint *I3D_singlemesh::GetVertexJoint(int vertex, int lod_index)
 
 // FUNCTION: LS3DF 0x10054e30
 // FUNCTION: LS3DF11 0x10052bb0
-const POS_NORM *I3D_singlemesh::GetVertexPos(int lod_index)
+POS_NORM *I3D_singlemesh::GetVertexPos(int lod_index)
 {
     I3D_mesh_level *level = mesh->levels[lod_index];
     if (!level)
@@ -367,7 +367,7 @@ const POS_NORM *I3D_singlemesh::GetVertexPos(int lod_index)
     C_VBuffer *buffer = l->vb_skin.buffer;
     if (!buffer)
         return NULL;
-    return (const POS_NORM *)buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
+    return (POS_NORM *)buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
 }
 
 // Each joint's vertices through its matrix, the blended ones through both joints'. The lod's buffer is made at the
@@ -431,7 +431,7 @@ void I3D_singlemesh::UpdateLod(int lod_index)
     SM_INFO *info = def->info;
     I3D_joint **jp = joints;
     POS_NORM *dst = (POS_NORM *)l->vb_skin.buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
-    const I3D_vertex *src = (const I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
+    I3D_vertex *src = (I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
     __declspec(align(16)) S_matrix m, mn, m2, mn2;
     for (int i = num_joints; i; i--, jp++, info++) {
         if (info->m_vertNum || info->num_verts) {
@@ -631,7 +631,7 @@ void I3D_singlemesh::m_AddFGroups()
     }
     if (!l->vb_skin.buffer)
         return;
-    const POS_NORM *sv = (const POS_NORM *)l->vb_skin.buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
+    POS_NORM *sv = (POS_NORM *)l->vb_skin.buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
 
     if (moved || l->lights_changed != AddFGHlpStruct.sector->lights_changed) {
         l->lights_changed = AddFGHlpStruct.sector->lights_changed;

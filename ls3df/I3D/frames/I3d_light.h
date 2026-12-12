@@ -50,7 +50,7 @@ class I3D_light : public I3D_frame {
         I3D_object *obj, const S_matrix &m, uint mode, bool force, lod *rec);
     friend void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_material *mat,
         I3D_scene *scene, uint flags, bool *inside, I3D_frame *frm, int x);
-    friend void FogProcess(uchar *dst, const float *src, uint stride, uint count, I3D_light *light, int mode);
+    friend void FogProcess(uchar *dst, float *src, uint stride, uint count, I3D_light *light, int mode);
     I3D_light();
     ~I3D_light();
 

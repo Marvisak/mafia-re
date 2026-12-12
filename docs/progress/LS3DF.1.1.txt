@@ -9,11 +9,11 @@
 0x100013c0  100.00%   $CRT_CPP_Initializer(2)
 0x100013e0  100.00%   ClipFacesOrtho
 0x10002530  100.00%   ClipFacesPersp
-0x10003b40  100.00%   ClipMesh(struct I3D_vertex const *const, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
+0x10003b40  100.00%   ClipMesh(struct I3D_vertex *const, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
 0x10003dc0  100.00%   ClipFacegroups
-0x10004110  92.73%    ClipMesh(struct I3D_vertex const *const, int, class I3D_face_group *, int, unsigned int)
-0x10004370  100.00%   ClipMesh(struct POS_NORM const *const, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
-0x100045f0  92.73%    ClipMesh(struct POS_NORM const *const, int, class I3D_face_group *, int, unsigned int)
+0x10004110  92.73%    ClipMesh(struct I3D_vertex *const, int, class I3D_face_group *, int, unsigned int)
+0x10004370  100.00%   ClipMesh(struct POS_NORM *const, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
+0x100045f0  92.73%    ClipMesh(struct POS_NORM *const, int, class I3D_face_group *, int, unsigned int)
 0x10004850  100.00%   $CRT_CPP_Initializer(3)
 0x10004870  100.00%   $CRT_CPP_Initializer(4)
 0x10004890  100.00%   I3D_animation_set::I3D_animation_set
@@ -822,7 +822,7 @@
 0x10052b00  100.00%   findJoint
 0x10052b50  100.00%   I3D_singlemesh::GetVertexJoint
 0x10052bb0  100.00%   I3D_singlemesh::GetVertexPos
-0x10052c40  100.00%*  I3D_singlemesh::UpdateLod
+0x10052c40  72.59%    I3D_singlemesh::UpdateLod
 0x10053420  100.00%   S_vector::operator*=(float const &)
 0x10053440  100.00%   I3D_singlemesh::UpdateVBPos0
 0x10053510  100.00%   I3D_singlemesh::UpdateVBPos

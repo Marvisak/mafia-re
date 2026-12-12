@@ -37,7 +37,7 @@ bool CheckClipFaces()
 // A mesh's vertices into clip space through m and the volume's matrix, then its face groups
 // FUNCTION: LS3DF 0x10003b40
 // FUNCTION: LS3DF11 0x10003b40
-bool ClipMesh(const I3D_vertex *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
+bool ClipMesh(I3D_vertex *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
     const S_matrix &m)
 {
     if (!ReserveClipArrays(num_verts, num_faces))
@@ -212,7 +212,7 @@ static bool ClipFacegroups(I3D_face_group *fg)
 // The same with the vertices in world space
 // FUNCTION: LS3DF 0x10004110
 // FUNCTION: LS3DF11 0x10004110
-bool ClipMesh(const I3D_vertex *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp)
+bool ClipMesh(I3D_vertex *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp)
 {
     if (!ReserveClipArrays(num_verts, num_faces))
         return false;
@@ -290,7 +290,7 @@ bool ClipMesh(const I3D_vertex *const verts, int num_verts, I3D_face_group *fgro
 // ClipMesh for a single mesh's or single morph's vertices
 // FUNCTION: LS3DF 0x10004370
 // FUNCTION: LS3DF11 0x10004370
-bool ClipMesh(const POS_NORM *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
+bool ClipMesh(POS_NORM *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
     const S_matrix &m)
 {
     if (!ReserveClipArrays(num_verts, num_faces))
@@ -366,7 +366,7 @@ bool ClipMesh(const POS_NORM *const verts, int num_verts, I3D_face_group *fgroup
 // ClipMesh for a single mesh's or single morph's vertices
 // FUNCTION: LS3DF 0x100045f0
 // FUNCTION: LS3DF11 0x100045f0
-bool ClipMesh(const POS_NORM *const verts, int num_verts, I3D_face_group *fgroups, int num_faces,
+bool ClipMesh(POS_NORM *const verts, int num_verts, I3D_face_group *fgroups, int num_faces,
     uint transp)
 {
     if (!ReserveClipArrays(num_verts, num_faces))

@@ -139,7 +139,7 @@ bool C_controls::SetControl(const S_control *binding, int index)
         if (i < MAX_CONTROL_KEYS && !--key_refs[i])
         {
             keys[i] = 0;
-            igraph->DefineKeys(keys, MAX_CONTROL_KEYS);
+            igraph->DefineKeys((const char *)keys, MAX_CONTROL_KEYS);
         }
     }
     if (controls[index].device == CONTROL_MOUSE)
@@ -180,7 +180,7 @@ bool C_controls::SetControl(const S_control *binding, int index)
                 if (j < MAX_CONTROL_KEYS)
                 {
                     keys[j] = (uchar)binding->code;
-                    igraph->DefineKeys(keys, MAX_CONTROL_KEYS);
+                    igraph->DefineKeys((const char *)keys, MAX_CONTROL_KEYS);
                     key_refs[j]++;
                 }
                 else

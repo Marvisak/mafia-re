@@ -711,7 +711,7 @@ bool I3D_shadow::UpdateShadowTexture()
         }
         pI3DDriver->m_RecomputeUsedVRAM();
     }
-    pI3DDriver->m_CreateShadowTexture(points, num_verts, faces, num_faces, texture, &bbox.min.x);
+    pI3DDriver->m_CreateShadowTexture((S_vector2 *)points, num_verts, (I3D_triface *)faces, num_faces, texture, bbox);
     shd_flags |= SHDF_TEXTURE_VALID | SHDF_TEXTURE_CHANGED;
     return true;
 }

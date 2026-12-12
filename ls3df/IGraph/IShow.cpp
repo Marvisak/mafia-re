@@ -771,7 +771,7 @@ void IShow::m_PrepareVerts()
 // NULL: the window's client area
 // FUNCTION: LS3DF 0x100745a0
 // FUNCTION: LS3DF11 0x10071490
-LS3D_RESULT IShow::SetRect(const RECT *rc)
+LS3D_RESULT IShow::SetRect(RECT *rc)
 {
     HWND hwnd = m_InitDesc.flags & IGRAPH_CHILD_WINDOW ? m_ChildHWnd : m_MainHWnd;
     RECT r = {0, 0, 640, 480};          // both branches overwrite it, but without it SetRect and the constructor differ
@@ -1091,7 +1091,7 @@ LS3D_RESULT IShow::RenderVideoUntilKeyPressOrEnd()
 // original's as narrow strings otherwise.
 // FUNCTION: LS3DF 0x10074f40
 // FUNCTION: LS3DF11 0x10071da0
-HRESULT IShow::m_CreateCTextureRenderer(const WCHAR *name)
+HRESULT IShow::m_CreateCTextureRenderer(WCHAR *name)
 {
     // Statics, not locals: the original's .bss has them around the header's zero vector (0x101c5be8-0x101c5dab). And
     // the function's, not file-level globals: no consistent set of file-level names hashes into their order, natural

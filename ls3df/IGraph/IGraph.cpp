@@ -2372,7 +2372,7 @@ struct S_rla_header {
 // (PC only, name guessed)
 // FUNCTION: LS3DF 0x100706d0
 // FUNCTION: LS3DF11 0x1006d760
-short RLE8Encode(const uint *src, uchar *dst, int count, uint mask, int shift)
+short RLE8Encode(uint *src, uchar *dst, int count, uint mask, int shift)
 {
     // The pointers are walked through copies, declared after len and left: with the parameters themselves, or in
     // another order, VC6 allocates other registers (walking src and dst themselves puts left and dst in memory and
@@ -2869,7 +2869,7 @@ bool IGraph::TestKey(uchar key)
 // The keys ReadKeys reports, at most IGRAPH_READ_KEYS_MAX
 // FUNCTION: LS3DF 0x10071a50
 // FUNCTION: LS3DF11 0x1006eae0
-LS3D_RESULT IGraph::DefineKeys(const uchar *keys, uint count)
+LS3D_RESULT IGraph::DefineKeys(const char *keys, uint count)
 {
     if (!keys || count > IGRAPH_READ_KEYS_MAX)
         return I3DERR_INVALIDPARAMS;
