@@ -9,13 +9,10 @@
 // of their messages included. Names are PS2's unless noted. Patch 1.1's (0x1004e780-0x10051f90) differs only in the
 // buffer managers' frees and locks (their headers).
 //
-// Not matching yet:
-// - SetTo keeps the vertex base in memory (add [esp + 0x10], eax), where the original loads it into edi after the
-//   vertex copy and stores it with the loop's counters.
-// - UpdateShadowBox: the spot light's squares and its dot product are scheduled differently on the FPU (the original
-//   stores d.z and sums y, z, x), and the box's center adds its x and y in the original's other order. Its frame
-//   (0xd0 bytes, so sorted) is the original's since SetNormalized's reciprocal is one variable with the squares' sum
-//   (I3d_math.h).
+// Not matching yet: UpdateShadowBox. The spot light's squares and its dot product are scheduled differently on the
+// FPU (the original stores d.z and sums y, z, x), and the box's center adds its x and y in the original's other order.
+// Its frame (0xd0 bytes, so sorted) is the original's since SetNormalized's reciprocal is one variable with the
+// squares' sum (I3d_math.h).
 #include "I3D/I3D.h"
 #include "I3D/render/IBManager.h"
 #include "I3D/render/clipper.h"
@@ -149,10 +146,8 @@ static void FindParts(I3D_frame *frame);
 // Takes the geometry's parts whose frames are found under frame: their vertices, and their faces with the indices
 // moved by the vertices before them. NULL leaves the scene. The vertices' 2D points aren't freed (the original's too).
 // The frame's count is stored before base is moved on: the other way round VC6 keeps base in memory through the add.
-// Open: the original loads base into edi right after the memcpy and stores it back at the bottom of the loop, ours
-// adds in edx (in the original m->frame is already in edx when base is added). Not moved by: any order of the
-// loop's last statements, base's or n's type or declaration, base moved on in the for's increment (then stored at the
-// bottom, as in the original, but added there too), n left out, or a local copy of m->frame.
+// The loop steps sf before m: with m first, base's add goes through edx (VC6 splits the add on memory into a load and
+// a store through a register it picks in rotation, walking the block backward), not the original's edi.
 // FUNCTION: LS3DF 0x10050d80
 // FUNCTION: LS3DF11 0x1004ec00
 void I3D_shadow::SetTo(I3D_frame *const frame)
@@ -216,7 +211,7 @@ void I3D_shadow::SetTo(I3D_frame *const frame)
     ushort *f = faces;
     sf = frames;
     int base = 0;
-    for (i = FoundFrames.size(); i--; m++, sf++) {
+    for (i = FoundFrames.size(); i--; sf++, m++) {
         SHADOWOBJDEF *p = SetToParts;
         int first_vert = 0, first_face = 0;
         int j;
