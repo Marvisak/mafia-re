@@ -6,8 +6,7 @@
 //   inline; a copy of the second before ProcessOccluders would also bring the statics it calls up to it.
 //
 // Not matching yet:
-// - UpdateShadow, OCCL_PrepareSector2: the order of a few products' operands and of the terms of their sums, see the
-//   functions.
+// - UpdateShadow: the order of a few products' operands and of the terms of their sums, see the function.
 #include "I3D/I3D.h"
 #include "I3D/frames/XSBTree.h"
 #include "rw_data.h"
@@ -628,13 +627,7 @@ void ProcessOccluders(I3D_scene *scene)
 }
 
 // The volumes of the sector's occluders for the camera, and which of the sector's portals they hide. An occluder made
-// of a hull whose portals the camera sees from both sides hides no portal. The portals' planes take the camera's
-// position as Dot's argument, the first loop's through a reference. The loop over the portals into the sector has a
-// counter and an occluder variable of its own: with those of the loop before, TestVertListW's second copy sums its
-// depth test's products in another order.
-// Open: two products' operands come in the other order, the x product of the first copy's depth test and the last side
-// plane product of the second copy's. Of the variable choices of the four loops, the Dot spellings of the portal tests
-// and TestVertListW's (1024 combinations), none gives both copies; each best one leaves two products swapped.
+// of a hull whose portals the camera sees from both sides hides no portal.
 // FUNCTION: LS3DF 0x1003c610
 // FUNCTION: LS3DF11 0x1003ab50
 void OCCL_PrepareSector2(I3D_sector *sct)
@@ -665,9 +658,10 @@ void OCCL_PrepareSector2(I3D_sector *sct)
         I3D_portal *p = *pp;
         if (p->plane.normal.Dot(cpos) + p->plane.d > 0.0f) {
             p->portal_flags &= ~PORTALF_OCCLUDED;
+            S_vector *verts = (S_vector *)p->verts_w;
             for (o = sct->occluders; o; o = o->next_in_sector) {
                 if ((o->occl_flags & OCCLF_ACTIVE) && !(o->occl_flags & OCCLF_PORTAL) &&
-                    o->TestVertListW(p->num_verts, (S_vector *)p->verts_w)) {
+                    o->TestVertListW(p->num_verts, verts)) {
                     p->portal_flags |= PORTALF_OCCLUDED;
                     break;
                 }
@@ -680,9 +674,11 @@ void OCCL_PrepareSector2(I3D_sector *sct)
         if (p->plane.normal.Dot(cpos) + p->plane.d < 0.0f) {
             p->portal_flags &= ~PORTALF_OCCLUDED;
             if (!p->twin) {
+                S_vector *verts = (S_vector *)p->verts_w;
+                int num = p->num_verts;
                 for (I3D_occluder *oi = sct->occluders; oi; oi = oi->next_in_sector) {
                     if ((oi->occl_flags & OCCLF_ACTIVE) && !(oi->occl_flags & OCCLF_PORTAL) &&
-                        oi->TestVertListW(p->num_verts, (S_vector *)p->verts_w)) {
+                        oi->TestVertListW(num, verts)) {
                         p->portal_flags |= PORTALF_OCCLUDED;
                         break;
                     }

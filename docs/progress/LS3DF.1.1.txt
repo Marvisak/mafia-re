@@ -576,7 +576,7 @@
 0x1003a5b0  100.00%   ProcessOccluders
 0x1003a820  100.00%   CullOcclsEachOther
 0x1003a9c0  100.00%   POIS_EnumProc
-0x1003ab50  98.50%    OCCL_PrepareSector2
+0x1003ab50  100.00%   OCCL_PrepareSector2
 0x1003aef0  100.00%   I3D_occluder::LoadImage
 0x1003b020  100.00%   XSBTree<TRISIDE2>::~XSBTree<TRISIDE2>
 0x1003b030  100.00%   XSBTree<TRISIDE2>::Add_r
