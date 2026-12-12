@@ -86,9 +86,10 @@ LS3D_RESULT I3D_camera::Duplicate(I3D_frame *const frame)
 // The projections: the view's from the field of view or the ortho scale and the range, the backdrop's the same with the
 // scene's backdrop range (without a scene 10 times the near and 1000 times the far clipping plane), and the near one's
 // from the near field of view and range (orthogonal: the view's with the near plane moved). The backdrop's elements are
-// written as m[r][c]: through operator()(int, int) VC6 reads scene again after the first store.
-// Open: the original hoists the backdrop copy's rep movsd setup above the branch as lea edi, mov ecx, mov esi; ours
-// comes out as mov esi, mov ecx, lea edi (where the copy and the declarations go doesn't change it).
+// written as m[r][c]: through operator()(int, int) VC6 reads scene again after the first store. The perspective's
+// clip plane sizes come before the backdrop copy, as PS2 has them, and its cotangent divides two floats: VC6 hoists
+// the copy's setup above the branch from a window of 30 instructions into each branch, and the original's lea edi,
+// mov ecx, mov esi needs the lea as the last instruction of the perspective's window.
 // FUNCTION: LS3DF 0x1000b400
 // FUNCTION: LS3DF11 0x1000afa0
 void I3D_camera::UpdateProjMatrix()
@@ -116,7 +117,7 @@ void I3D_camera::UpdateProjMatrix()
         m_near_proj(3, 2) = -r1 * near_ncp;
     } else {
         float a = fov_a * .5f;
-        float w = (float)(cos(a) / sin(a));
+        float w = (float)cos(a) / (float)sin(a);
         float h = w * aspect_ratio;
         m_proj(0, 0) = w;
         m_proj(1, 1) = h;
@@ -124,9 +125,9 @@ void I3D_camera::UpdateProjMatrix()
         m_proj(2, 2) = q;
         m_proj(2, 3) = 1.0f;
         m_proj(3, 2) = -q * ncp;
-        m_bd_proj = m_proj;
         ncp_x = ncp / w;
         ncp_y = ncp / h;
+        m_bd_proj = m_proj;
         if (scene) {
             float q1 = scene->backdrop_fcp / (scene->backdrop_fcp - scene->backdrop_ncp);
             m_bd_proj.m[2][2] = q1;
@@ -139,7 +140,7 @@ void I3D_camera::UpdateProjMatrix()
         }
         memset(&m_near_proj, 0, sizeof(m_near_proj));
         a = near_fov_a * .5f;
-        w = (float)(cos(a) / sin(a));
+        w = (float)cos(a) / (float)sin(a);
         h = w * aspect_ratio;
         m_near_proj(0, 0) = w;
         m_near_proj(1, 1) = h;

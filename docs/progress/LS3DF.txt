@@ -82,7 +82,7 @@
 0x1000b250  100.00%   I3D_camera::`scalar deleting destructor'
 0x1000b270  100.00%   I3D_camera::~I3D_camera
 0x1000b290  100.00%   I3D_camera::Duplicate
-0x1000b400  100.00%*  I3D_camera::UpdateProjMatrix
+0x1000b400  100.00%   I3D_camera::UpdateProjMatrix
 0x1000b690  100.00%   I3D_camera::SetFOV
 0x1000b720  100.00%   I3D_camera::SetNearFOV
 0x1000b7b0  100.00%   I3D_camera::SetRange
