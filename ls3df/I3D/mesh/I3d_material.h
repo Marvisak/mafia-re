@@ -65,7 +65,7 @@ public:
     virtual LS3D_RESULT __stdcall SetAlpha(float a);
     virtual LS3D_RESULT __stdcall SetTexture(ITexture *texture);
     // Makes this material a copy of mat
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_material *mat);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_material *const mat);
     // Sets MATF_TWO_SIDED (Insanity3D's name, whose version takes a bool)
     virtual LS3D_RESULT __stdcall Set2Sided();
     // An animated material's frame. Empty here: the copy the original kept is the scene file's (0x1004e970).

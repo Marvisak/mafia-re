@@ -90,7 +90,7 @@ I3D_shadow::~I3D_shadow()
 // A copy shares the original's geometry; SetTo gives it its frames
 // FUNCTION: LS3DF 0x10050c60
 // FUNCTION: LS3DF11 0x1004eae0
-LS3D_RESULT I3D_shadow::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_shadow::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;
@@ -155,7 +155,7 @@ static void FindParts(I3D_frame *frame);
 // bottom, as in the original, but added there too), n left out, or a local copy of m->frame.
 // FUNCTION: LS3DF 0x10050d80
 // FUNCTION: LS3DF11 0x1004ec00
-void I3D_shadow::SetTo(I3D_frame *frame)
+void I3D_shadow::SetTo(I3D_frame *const frame)
 {
     if (!frame && scene)
         scene->DeleteShadow(this);

@@ -47,7 +47,7 @@ I3D_camera::~I3D_camera()
 
 // FUNCTION: LS3DF 0x1000b290
 // FUNCTION: LS3DF11 0x1000ae30
-LS3D_RESULT I3D_camera::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_camera::Duplicate(I3D_frame *const frame)
 {
     LS3D_RESULT ret = I3D_frame::Duplicate(frame);
     if (ret < 0)

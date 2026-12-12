@@ -20,16 +20,16 @@ public:
 
 private:
     virtual void __stdcall SetCallback(I3D_CALLBACK *cb, uint flags) {}
-public:
     virtual void __stdcall SetOn(bool on) {}
     virtual LS3D_RESULT __stdcall SetName(const char *new_name)
     {
         return I3D_OK;
     }
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame)
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame)
     {
         return I3D_OK;
     }
+public:
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
 

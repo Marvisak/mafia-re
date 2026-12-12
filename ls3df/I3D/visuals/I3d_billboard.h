@@ -33,7 +33,7 @@ class I3D_billboard : public I3D_object {
     ~I3D_billboard();
 
 public:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void LoadImage();
     // The vertices stay in local space
     virtual void __stdcall SetSpace(bool world);
@@ -42,7 +42,7 @@ private:
 public:
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
-    virtual void __stdcall SetMesh(I3D_mesh_object *m, bool keep_lods);
+    virtual void __stdcall SetMesh(I3D_mesh_object *const m, bool keep_lods);
 
     // The matrix the billboard is rendered with, turned to the camera at cam_pos (PS2 name)
     void ProductBillMatrix(S_vector &cam_pos, S_matrix *m);
@@ -93,7 +93,7 @@ class I3D_lensflare : public I3D_object {
 
 public:
     virtual void __stdcall SetSpace(bool world);
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
 private:
     virtual void LoadImage();
 public:

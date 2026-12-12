@@ -353,7 +353,7 @@ LS3D_RESULT duplicateChildren(I3D_frame *dst, I3D_frame *src)
 // to their parents again
 // FUNCTION: LS3DF 0x10033e10
 // FUNCTION: LS3DF11 0x10032e50
-LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *model)
+LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *const model)
 {
     if (!model)
         return I3DERR_INVALIDPARAMS;
@@ -409,7 +409,7 @@ LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *model)
 
 // FUNCTION: LS3DF 0x10033fd0
 // FUNCTION: LS3DF11 0x10033050
-LS3D_RESULT I3D_model::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_model::Duplicate(I3D_frame *const frame)
 {
     if (!frame)
         return I3DERR_INVALIDPARAMS;
@@ -433,7 +433,7 @@ void I3D_model::Tick(int time)
 
 // FUNCTION: LS3DF 0x10034040
 // FUNCTION: LS3DF11 0x100330c0
-void I3D_model::Tick(const int *times)
+void I3D_model::Tick(const int *const times)
 {
     if (ipol_set) {
         ipol_set->Tick(times);
@@ -469,7 +469,7 @@ I3D_interpolator **I3D_model::GetInterpolators() const
 
 // FUNCTION: LS3DF 0x100340d0
 // FUNCTION: LS3DF11 0x10033150
-LS3D_RESULT I3D_model::SetPose(I3D_pose_set *set)
+LS3D_RESULT I3D_model::SetPose(I3D_pose_set *const set)
 {
     if (!ipol_set) {
         ipol_set = new I3D_IPolSet(this);
@@ -487,7 +487,7 @@ LS3D_RESULT I3D_model::SetPose(I3D_pose_set *set)
 
 // FUNCTION: LS3DF 0x10034170
 // FUNCTION: LS3DF11 0x100331f0
-LS3D_RESULT I3D_model::SetPose(I3D_frame *frame, I3D_pose *pose)
+LS3D_RESULT I3D_model::SetPose(I3D_frame *const frame, I3D_pose *pose)
 {
     if (!ipol_set) {
         ipol_set = new I3D_IPolSet(this);
@@ -533,7 +533,7 @@ LS3D_RESULT I3D_model::SetPoseBlend(float blend)
 
 // FUNCTION: LS3DF 0x100342e0
 // FUNCTION: LS3DF11 0x10033360
-LS3D_RESULT I3D_model::SetPoseBlend(float blend, I3D_pose_set *set)
+LS3D_RESULT I3D_model::SetPoseBlend(float blend, I3D_pose_set *const set)
 {
     if (!ipol_set)
         return I3DERR_OBJECTNOTFOUND;

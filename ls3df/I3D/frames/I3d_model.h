@@ -30,21 +30,21 @@ public:
     virtual uint __stdcall GetAnimOptions(uint index) const;
     virtual bool __stdcall AnimIsOn(uint index) const;
     virtual void __stdcall Tick(int time);
-    virtual void __stdcall Tick(const int *times);
+    virtual void __stdcall Tick(const int *const times);
     // A name's new overloads take its first one's slot in reverse declaration order: the vtable has SetPose(I3D_pose_set
     // *) and SetPoseBlend(float, I3D_pose_set *) first
-    virtual LS3D_RESULT __stdcall SetPose(I3D_frame *frame, I3D_pose *pose);
+    virtual LS3D_RESULT __stdcall SetPose(I3D_frame *const frame, I3D_pose *pose);
     virtual LS3D_RESULT __stdcall SetPose(const char *frame_name, I3D_pose *pose);
-    virtual LS3D_RESULT __stdcall SetPose(I3D_pose_set *set);
+    virtual LS3D_RESULT __stdcall SetPose(I3D_pose_set *const set);
     virtual LS3D_RESULT __stdcall SetPoseBlend(float blend);
-    virtual LS3D_RESULT __stdcall SetPoseBlend(float blend, I3D_pose_set *set);
+    virtual LS3D_RESULT __stdcall SetPoseBlend(float blend, I3D_pose_set *const set);
     virtual float __stdcall GetPoseBlend() const;
     virtual void __stdcall ResetAllPoses();
     virtual int __stdcall NumInterpolators() const;
     virtual I3D_interpolator **__stdcall GetInterpolators() const;
-    virtual LS3D_RESULT __stdcall DuplicateHierarchy(I3D_model *model);
+    virtual LS3D_RESULT __stdcall DuplicateHierarchy(I3D_model *const model);
     virtual LS3D_RESULT __stdcall SetName(const char *new_name);
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
 private:
     virtual ~I3D_model();
 

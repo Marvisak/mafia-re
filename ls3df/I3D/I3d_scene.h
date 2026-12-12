@@ -154,19 +154,19 @@ private:
 public:
     virtual LS3D_RESULT __stdcall EnumFrames(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const;
 private:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame) { return I3D_OK; }
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame) { return I3D_OK; }
 
 public:
     // PS2 names
-    virtual SCN_CALLBACK *__stdcall SetCallback(SCN_CALLBACK *cb, uint flags);
+    virtual SCN_CALLBACK *__stdcall SetCallback(SCN_CALLBACK *const cb, uint flags);
     virtual LS3D_RESULT __stdcall Render();
     virtual I3D_frame *__stdcall FindFrame(const char *name, uint flags) const;
-    virtual void __stdcall AddFrame(I3D_frame *frame);
-    virtual LS3D_RESULT __stdcall DeleteFrame(I3D_frame *frame);
+    virtual void __stdcall AddFrame(I3D_frame *const frame);
+    virtual LS3D_RESULT __stdcall DeleteFrame(I3D_frame *const frame);
     // Every light of the primary sector's SetDiffuse
     virtual void __stdcall SetGlobalColor(const S_vector &color);
     // The lights' brightness at the point, 0 to 1
-    virtual float __stdcall GetLightness(const S_vector &pos, I3D_sector *sector, uint flags, I3D_frame *frame);
+    virtual float __stdcall GetLightness(const S_vector &pos, I3D_sector *sector, uint flags, I3D_frame *const frame);
     virtual void __stdcall SetActiveCamera(I3D_camera *cam);
     virtual LS3D_RESULT __stdcall UnmapScreenPoint(int x, int y, S_vector &pos, S_vector &dir) const;
     virtual LS3D_RESULT __stdcall TransformPoints(const S_vector *in, S_vector4 *out, uint num) const;
@@ -181,8 +181,8 @@ public:
     virtual bool __stdcall AnimIsOn(uint index) const;
     virtual int __stdcall NumInterpolators() const;
     virtual I3D_interpolator **__stdcall GetInterpolators() const;
-    virtual void __stdcall AddTickFrame(I3D_frame *frame);
-    virtual LS3D_RESULT __stdcall DeleteTickFrame(I3D_frame *frame);
+    virtual void __stdcall AddTickFrame(I3D_frame *const frame);
+    virtual LS3D_RESULT __stdcall DeleteTickFrame(I3D_frame *const frame);
     virtual I3D_sector *__stdcall CreateSector();
     // The sector at pos, looked for from hint first (the camera's)
     virtual I3D_sector *__stdcall GetSector(const S_vector &pos, I3D_sector *hint) const;
@@ -240,10 +240,10 @@ private:
 public:
     // PC only: the shadows and mirrors in the scene (the names are guesses after DeleteShadow's and DeleteMirror's
     // messages)
-    void AddShadow(I3D_shadow *shadow);
-    LS3D_RESULT DeleteShadow(I3D_shadow *shadow);
-    void AddMirror(I3D_mirror *mirror);
-    LS3D_RESULT DeleteMirror(I3D_mirror *mirror);
+    void AddShadow(I3D_shadow *const shadow);
+    LS3D_RESULT DeleteShadow(I3D_shadow *const shadow);
+    void AddMirror(I3D_mirror *const mirror);
+    LS3D_RESULT DeleteMirror(I3D_mirror *const mirror);
 
     // The active camera and the primary sector (Insanity3D's names; defined behind the class, where the game's
     // copies are), and the game's: the frame's sector set from its world position
@@ -459,10 +459,10 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // ?vfunc_66@I3D_scene@@UAGXII@Z
 
 // FUNCTION: LS3DF 0x1004e990
-// ?Duplicate@I3D_scene@@EAG?AW4LS3D_RESULT@@PAVI3D_frame@@@Z
+// ?Duplicate@I3D_scene@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z
 
 // FUNCTION: LS3DF11 0x10051fb0
-// ?SetName@ShadowVisual@@UAG?AW4LS3D_RESULT@@PBD@Z
+// ?SetName@ShadowVisual@@EAG?AW4LS3D_RESULT@@PBD@Z
 
 // FUNCTION: LS3DF 0x1004e9a0
 // FUNCTION: LS3DF11 0x1004c800

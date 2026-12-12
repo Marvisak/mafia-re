@@ -333,7 +333,7 @@ void I3D_interpolator::Update()
 // The set is told of the change; a pose leaving is released, one coming kept
 // FUNCTION: LS3DF 0x1001e230
 // FUNCTION: LS3DF11 0x1001dd50
-void I3D_interpolator::SetPose(I3D_pose *p)
+void I3D_interpolator::SetPose(I3D_pose *const p)
 {
     if (p == pose)
         return;
@@ -380,7 +380,7 @@ void I3D_IPolSet::Clear()
 // stops.
 // FUNCTION: LS3DF 0x1001e360
 // FUNCTION: LS3DF11 0x1001de80
-void I3D_IPolSet::Tick(const int *times)
+void I3D_IPolSet::Tick(const int *const times)
 {
     int i;
     for (i = 0; i < I3D_MAX_ANIMS; i++) {
@@ -564,7 +564,7 @@ LS3D_RESULT I3D_IPolSet::SetAnimation(I3D_animation_set *set, uint index, float 
 
 // FUNCTION: LS3DF 0x1001e7e0
 // FUNCTION: LS3DF11 0x1001e300
-LS3D_RESULT I3D_IPolSet::SetPose(I3D_frame *frm, I3D_pose *pose)
+LS3D_RESULT I3D_IPolSet::SetPose(I3D_frame *const frm, I3D_pose *pose)
 {
     I3D_interpolator *ip = GetFrameInterpolator(frm);
     if (!ip)
@@ -589,7 +589,7 @@ LS3D_RESULT I3D_IPolSet::SetPose(const char *frame_name, I3D_pose *pose)
 // Each pose to the frame of its name
 // FUNCTION: LS3DF 0x1001e860
 // FUNCTION: LS3DF11 0x1001e380
-LS3D_RESULT I3D_IPolSet::SetPose(I3D_pose_set *set)
+LS3D_RESULT I3D_IPolSet::SetPose(I3D_pose_set *const set)
 {
     I3D_pose **p = &set->poses[0];
     for (int i = set->poses.size(); i--; p++) {
@@ -615,7 +615,7 @@ void I3D_IPolSet::SetPoseBlend(float blend)
 // The blend of the frames of the set's poses
 // FUNCTION: LS3DF 0x1001e900
 // FUNCTION: LS3DF11 0x1001e420
-LS3D_RESULT I3D_IPolSet::SetPoseBlend(float blend, I3D_pose_set *set)
+LS3D_RESULT I3D_IPolSet::SetPoseBlend(float blend, I3D_pose_set *const set)
 {
     changed = true;
     I3D_pose **p = &set->poses[0];
@@ -682,7 +682,7 @@ void I3D_IPolSet::m_releaseUnusedInterpolators()
 // The frame's interpolator, made if it has none
 // FUNCTION: LS3DF 0x1001ea60
 // FUNCTION: LS3DF11 0x1001e580
-I3D_interpolator *I3D_IPolSet::GetFrameInterpolator(I3D_frame *frm)
+I3D_interpolator *I3D_IPolSet::GetFrameInterpolator(I3D_frame *const frm)
 {
     I3D_interpolator **p = &interpolators[0];
     for (int i = interpolators.size(); i--; p++) {

@@ -99,7 +99,7 @@ void I3D_singlemesh::SetSpace(bool world)
 // The copy's lods share sm's levels: a lod for each of sm's
 // FUNCTION: LS3DF 0x10054400
 // FUNCTION: LS3DF11 0x10052180
-LS3D_RESULT I3D_singlemesh::DuplicateSinglemeshDef(I3D_singlemesh *sm)
+LS3D_RESULT I3D_singlemesh::DuplicateSinglemeshDef(I3D_singlemesh *const sm)
 {
     for (int i = 0; i < I3D_MAX_LODS; i++) {
         if (!sm->lods[i])
@@ -123,7 +123,7 @@ LS3D_RESULT I3D_singlemesh::DuplicateSinglemeshDef(I3D_singlemesh *sm)
 // three copies.
 // FUNCTION: LS3DF 0x100544d0
 // FUNCTION: LS3DF11 0x10052250
-LS3D_RESULT I3D_singlemesh::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_singlemesh::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;

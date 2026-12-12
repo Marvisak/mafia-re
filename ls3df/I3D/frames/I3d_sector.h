@@ -102,7 +102,7 @@ class I3D_sector : public I3D_frame {
 public:
     virtual LS3D_RESULT __stdcall SetName(const char *new_name);
 private:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void UpdateV();
     virtual void LoadImage();
 

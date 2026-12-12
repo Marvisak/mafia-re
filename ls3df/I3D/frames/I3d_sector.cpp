@@ -513,7 +513,7 @@ LS3D_RESULT I3D_sector::DeleteSound(I3D_sound *sound)
 // portals too.
 // FUNCTION: LS3DF 0x10050430
 // FUNCTION: LS3DF11 0x1004e290
-LS3D_RESULT I3D_sector::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_sector::Duplicate(I3D_frame *const frame)
 {
     if (!frame)
         return I3DERR_INVALIDPARAMS;

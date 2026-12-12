@@ -143,10 +143,10 @@ class I3D_lit_object : public I3D_object {
     ~I3D_lit_object();
 
 public:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
-    virtual void __stdcall SetMesh(I3D_mesh_object *m, bool keep_lods);
+    virtual void __stdcall SetMesh(I3D_mesh_object *const m, bool keep_lods);
     virtual void __stdcall UpdateVertices();
     virtual void __stdcall UpdateVertices(int index);
     virtual LS3D_RESULT __stdcall Construct(I3D_scene *scene, S_vector &color, float resolution, uint flags,

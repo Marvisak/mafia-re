@@ -23,7 +23,7 @@ class I3D_dummy : public I3D_frame {
     ~I3D_dummy();
 
 public:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void UpdateV();
 private:
     virtual void LoadImage();

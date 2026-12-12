@@ -797,7 +797,7 @@ I3D_frame *I3D_frame::GetChildFrame(const char *frame_name, uint flags)
 
 // FUNCTION: LS3DF 0x1001c5b0
 // FUNCTION: LS3DF11 0x1001c0d0
-LS3D_RESULT I3D_frame::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_frame::Duplicate(I3D_frame *const frame)
 {
     if (!frame)
         return I3DERR_INVALIDPARAMS;

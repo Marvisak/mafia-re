@@ -18,7 +18,7 @@ class I3D_anim_material : public I3D_material {
     virtual ~I3D_anim_material();
 
 public:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_material *mat);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_material *const mat);
     virtual void __stdcall UpdateTexture();
     virtual void __stdcall UpdateEnvTexture();
     // Shows a frame, or (negative) restarts the animation; true

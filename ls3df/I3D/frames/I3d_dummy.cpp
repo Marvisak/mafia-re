@@ -26,7 +26,7 @@ I3D_dummy::~I3D_dummy()
 
 // FUNCTION: LS3DF 0x1001a2e0
 // FUNCTION: LS3DF11 0x10019e00
-LS3D_RESULT I3D_dummy::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_dummy::Duplicate(I3D_frame *const frame)
 {
     if (!frame)
         return I3DERR_INVALIDPARAMS;

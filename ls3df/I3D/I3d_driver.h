@@ -92,7 +92,7 @@ public:
     virtual LS3D_RESULT __stdcall GetStats(I3DSTATSINDEX index, void *data);
     virtual LS3D_RESULT __stdcall SetState(I3D_RENDERSTATE state, int value);
     virtual int __stdcall GetState(I3D_RENDERSTATE state) const;
-    virtual LS3D_RESULT __stdcall Render(I3D_scene *scene);
+    virtual LS3D_RESULT __stdcall Render(I3D_scene *const scene);
     // The debugging draws: the alphas are transparencies (0 opaque), DrawBox's has the lines' in its high byte
     virtual void __stdcall DrawPoint(const S_vector &pos, const S_vector &color, uint alpha);
     virtual void __stdcall DrawPoint2D(int x, int y, const S_vector &color, uint alpha);
@@ -105,7 +105,7 @@ public:
         uint alpha);
     virtual void __stdcall DrawText(const S_vector &pos, const char *text, uchar alpha, float size);
     virtual void __stdcall DrawText2D(int x, int y, const char *text, uchar alpha, float size);
-    virtual void __stdcall DrawSprite(const S_vector &pos, I3D_material *mat, uchar alpha, float size);
+    virtual void __stdcall DrawSprite(const S_vector &pos, I3D_material *const mat, uchar alpha, float size);
     virtual void __stdcall DrawBox(const I3D_bbox &bbox, const S_vector *line_color, const S_vector *fill_color,
         ushort alpha);
     virtual void __stdcall DrawSphere(const S_matrix &m, const I3D_bsphere &bsphere, const S_vector &color,
@@ -123,8 +123,8 @@ public:
     virtual I3D_pose_set *__stdcall CreatePoseSet();
     virtual const char *__stdcall FrameType2String(I3D_FRAME_TYPE type) const;
     virtual const char *__stdcall VisualType2String(I3D_VISUAL_TYPE type) const;
-    virtual LS3D_RESULT __stdcall EnumVisualTypes(I3D_ENUMVISUALPROC *proc, bool all) const;
-    virtual I3D_frame *__stdcall FindFrameFast(I3D_scene *scene, const char *name) const;
+    virtual LS3D_RESULT __stdcall EnumVisualTypes(I3D_ENUMVISUALPROC *const proc, bool all) const;
+    virtual I3D_frame *__stdcall FindFrameFast(I3D_scene *const scene, const char *name) const;
     virtual void __stdcall OptimalizeFastFindData();
     virtual LS3D_RESULT __stdcall EnumFFTree(I3D_ENUMPROC *proc, uint context) const;
     virtual void __stdcall DeleteFromSceneTickList(I3D_frame *frame);
@@ -144,7 +144,7 @@ private:
     void m_DrawFilledTrianglesSW_BYTE(const int *verts, const ushort *indx, uint num_faces);
 public:
     LS3D_RESULT m_CreateShadowTexture(const float *verts, uint num_verts, const ushort *indx, uint num_faces,
-        ITexture *texture, const float *box);
+        ITexture *const texture, const float *box);
 
     // The fast find tree's search for a frame, which remembers the parent it came from in pFFLastUp_ (PS2 name, with
     // its underscore). The frames' code calls it.

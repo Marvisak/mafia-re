@@ -355,7 +355,7 @@ I3D_emitor::~I3D_emitor()
 
 // FUNCTION: LS3DF 0x1003dfc0
 // FUNCTION: LS3DF11 0x1003c2b0
-void I3D_emitor::SetMesh(I3D_mesh_object *m)
+void I3D_emitor::SetMesh(I3D_mesh_object *const m)
 {
     if (m == mesh)
         return;
@@ -776,7 +776,7 @@ void I3D_emitor::Tick(int t)
 
 // FUNCTION: LS3DF 0x1003f6b0
 // FUNCTION: LS3DF11 0x1003d9a0
-LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;
@@ -921,7 +921,7 @@ I3D_part_element::~I3D_part_element()
 
 // FUNCTION: LS3DF 0x1003fca0
 // FUNCTION: LS3DF11 0x1003df90
-LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_part_element::Duplicate(I3D_frame *const frame)
 {
     LS3D_RESULT r = I3D_part_element_base::Duplicate(frame);
     if (r < I3D_OK)
@@ -1051,7 +1051,7 @@ I3D_part_element_base::I3D_part_element_base()
 // The mesh as the object's, without the billboard's
 // FUNCTION: LS3DF 0x10040770
 // FUNCTION: LS3DF11 0x1003ea60
-LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const frame)
 {
     LS3D_RESULT r = I3D_object::Duplicate(frame);
     if (r < I3D_OK)

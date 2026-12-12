@@ -28,7 +28,7 @@ class I3D_camera : public I3D_frame {
     I3D_camera();
     ~I3D_camera();
 
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void UpdateV();
 public:
     // PS2 names

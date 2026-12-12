@@ -339,7 +339,7 @@ public:
     virtual bool __stdcall IsInit() const;
     virtual LS3D_RESULT __stdcall InitBuffer(int mix_freq, int num_chan, int bps);
     virtual LS3D_RESULT __stdcall SetVolume(float volume);
-    virtual LS3D_RESULT __stdcall GetCaps(uint *caps) const;
+    virtual LS3D_RESULT __stdcall GetCaps(uint *const caps) const;
     virtual ISND_source *__stdcall CreateSource();
     virtual ISND_sound *__stdcall CreateSound();
     virtual ISND_3Dsound *__stdcall Create3DSound();

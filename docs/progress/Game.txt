@@ -135,8 +135,8 @@
 0x00409210  100.00%   C_actor::GetMaterialID
 0x00409220  100.00%   C_actor::GetProgram
 0x00409230  100.00%   std::vector<C_I3D_cache<I3D_model>::S_itm,std::allocator<C_I3D_cache<I3D_model>::S_itm> >::_Destroy
-0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm *)
-0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
+0x00409260  100.00%   std::copy(struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *, struct C_I3D_cache<class I3D_model>::S_itm *)
+0x004092c0  100.00%   std::copy_backward(struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *, struct C_I3D_cache<class I3D_sound>::S_itm *)
 0x00409320  100.00%   std::_Construct(struct C_I3D_cache<class I3D_animation_set>::S_itm *, struct C_I3D_cache<class I3D_animation_set>::S_itm const &)
 0x00409360  100.00%   $CRT_CPP_Initializer(9)
 0x00409380  100.00%   $E49(1)
@@ -3261,7 +3261,7 @@
 0x005ae390  100.00%   C_game::GetFilmMusic
 0x005ae3d0  100.00%   C_game::StreamDestroyAll
 0x005ae430  100.00%   C_game::ClearFrameFromFireHole
-0x005ae480  73.19%    C_game::LoadDiffData
+0x005ae480  72.71%    C_game::LoadDiffData
 0x005af840  100.00%   NewFrameActor
 0x005af860  100.00%   C_game::ClearDiffData
 0x005afca0  100.00%   C_game::S_hlp::cbFreeFramePlacement

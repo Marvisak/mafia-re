@@ -76,7 +76,7 @@ public:
     virtual void __stdcall SetVelocity(const S_vector &v);
     virtual void __stdcall ForceUpdate();
 
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void LoadImage();
 
     // Out of line at the file's end, for the vtable

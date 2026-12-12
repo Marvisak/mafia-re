@@ -89,7 +89,7 @@ class I3D_shadow : public I3D_frame {
 
 public:
     virtual LS3D_RESULT __stdcall LinkTo(I3D_frame *frame, uint flags);
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void UpdateV();
     // PS2 names
     virtual LS3D_RESULT __stdcall Open(const char *name, uint flags, I3D_LOAD_CB_PROC *cb, void *context);
@@ -109,7 +109,7 @@ public:
     }
 
     // PS2 names
-    void SetTo(I3D_frame *frame);
+    void SetTo(I3D_frame *const frame);
     static void DeleteFromAnyShadow(I3D_frame *frame);
 
     // What the rendering calls for each shadow of the scene before it queues the visuals (render.cpp), and its steps

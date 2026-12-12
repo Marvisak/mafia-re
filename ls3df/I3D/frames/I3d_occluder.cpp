@@ -233,7 +233,7 @@ void I3D_occluder::UpdateV()
 // The other occluder's faces are built into this one
 // FUNCTION: LS3DF 0x1003ac00
 // FUNCTION: LS3DF11 0x10039140
-LS3D_RESULT I3D_occluder::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_occluder::Duplicate(I3D_frame *const frame)
 {
     if (!frame)
         return I3DERR_INVALIDPARAMS;

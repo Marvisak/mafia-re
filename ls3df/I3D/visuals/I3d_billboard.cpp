@@ -62,7 +62,7 @@ void I3D_billboard::UpdateBoundProc()
 
 // FUNCTION: LS3DF 0x10005f40
 // FUNCTION: LS3DF11 0x10005f20
-void I3D_billboard::SetMesh(I3D_mesh_object *m, bool keep_lods)
+void I3D_billboard::SetMesh(I3D_mesh_object *const m, bool keep_lods)
 {
     I3D_object::SetMesh(m, keep_lods);
     UpdateBoundProc();
@@ -70,7 +70,7 @@ void I3D_billboard::SetMesh(I3D_mesh_object *m, bool keep_lods)
 
 // FUNCTION: LS3DF 0x10005f60
 // FUNCTION: LS3DF11 0x10005f40
-LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;
@@ -914,7 +914,7 @@ void I3D_lensflare::SetSpace(bool world)
 
 // FUNCTION: LS3DF 0x100096e0
 // FUNCTION: LS3DF11 0x10009370
-LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;

@@ -33,7 +33,7 @@ I3D_target::~I3D_target()
 
 // FUNCTION: LS3DF 0x10059680
 // FUNCTION: LS3DF11 0x10056d40
-LS3D_RESULT I3D_target::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_target::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;

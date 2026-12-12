@@ -32,7 +32,7 @@ protected:
     I3D_part_element_base();
 
 public:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
     // The sector it is lit by, else the rendering's
@@ -105,7 +105,7 @@ class I3D_part_element : public I3D_part_element_base {
 
 public:
     virtual void __stdcall Tick(int time);
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
 
 private:
     I3D_emitor *emitor;                 // 0x284, which created it, until it dies

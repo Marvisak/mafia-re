@@ -210,7 +210,7 @@ I3D_scene::~I3D_scene()
 
 // FUNCTION: LS3DF 0x10049120
 // FUNCTION: LS3DF11 0x10047080
-SCN_CALLBACK *I3D_scene::SetCallback(SCN_CALLBACK *cb, uint flags)
+SCN_CALLBACK *I3D_scene::SetCallback(SCN_CALLBACK *const cb, uint flags)
 {
     if (!cb)
         cb_flags = 0;
@@ -279,7 +279,7 @@ I3D_frame *I3D_scene::FindFrame(const char *name, uint flags) const
 // The scene takes a reference; an emitter is ticked
 // FUNCTION: LS3DF 0x10049290
 // FUNCTION: LS3DF11 0x100471f0
-void I3D_scene::AddFrame(I3D_frame *frame)
+void I3D_scene::AddFrame(I3D_frame *const frame)
 {
     if (frame->m_pOwner == frame)
         return;
@@ -300,7 +300,7 @@ void I3D_scene::AddFrame(I3D_frame *frame)
 
 // FUNCTION: LS3DF 0x10049400
 // FUNCTION: LS3DF11 0x10047360
-LS3D_RESULT I3D_scene::DeleteFrame(I3D_frame *frame)
+LS3D_RESULT I3D_scene::DeleteFrame(I3D_frame *const frame)
 {
     if (owned_frames.fast_pop(frame)) {
         frame->m_pOwner = NULL;
@@ -329,7 +329,7 @@ void I3D_scene::SetGlobalColor(const S_vector &color)
 // lights' added in; with I3D_LIGHTNESS_TESTCOL only the lights a ray from pos reaches
 // FUNCTION: LS3DF 0x10049560
 // FUNCTION: LS3DF11 0x100474c0
-float I3D_scene::GetLightness(const S_vector &pos, I3D_sector *sector, uint flags, I3D_frame *frame)
+float I3D_scene::GetLightness(const S_vector &pos, I3D_sector *sector, uint flags, I3D_frame *const frame)
 {
     if (!sector) {
         sector = GetSector(pos, NULL);
@@ -471,7 +471,7 @@ LS3D_RESULT I3D_scene::TransformPoints(const S_vector *in, S_vector4 *out, uint 
 // test reuses; the search written out here (loop forms, a count local, a flag, find()) reloads it
 // FUNCTION: LS3DF 0x10049f90
 // FUNCTION: LS3DF11 0x10047ef0
-void I3D_scene::AddTickFrame(I3D_frame *frame)
+void I3D_scene::AddTickFrame(I3D_frame *const frame)
 {
     tick_frames.push_back_unique(frame);
     frame->m_FrmFlags |= FRMFLAGS_TICK;
@@ -479,7 +479,7 @@ void I3D_scene::AddTickFrame(I3D_frame *frame)
 
 // FUNCTION: LS3DF 0x1004a050
 // FUNCTION: LS3DF11 0x10047fb0
-LS3D_RESULT I3D_scene::DeleteTickFrame(I3D_frame *frame)
+LS3D_RESULT I3D_scene::DeleteTickFrame(I3D_frame *const frame)
 {
     if (tick_frames.fast_pop(frame)) {
         frame->m_FrmFlags &= ~FRMFLAGS_TICK;
@@ -621,7 +621,7 @@ void I3D_scene::Close()
 
 // FUNCTION: LS3DF 0x1004a5a0
 // FUNCTION: LS3DF11 0x10048500
-void I3D_scene::AddShadow(I3D_shadow *shadow)
+void I3D_scene::AddShadow(I3D_shadow *const shadow)
 {
     if (shadow->scene == this)
         return;
@@ -631,7 +631,7 @@ void I3D_scene::AddShadow(I3D_shadow *shadow)
 
 // FUNCTION: LS3DF 0x1004a640
 // FUNCTION: LS3DF11 0x100485a0
-LS3D_RESULT I3D_scene::DeleteShadow(I3D_shadow *shadow)
+LS3D_RESULT I3D_scene::DeleteShadow(I3D_shadow *const shadow)
 {
     if (shadows.fast_pop(shadow)) {
         shadow->scene = NULL;
@@ -643,7 +643,7 @@ LS3D_RESULT I3D_scene::DeleteShadow(I3D_shadow *shadow)
 
 // FUNCTION: LS3DF 0x1004a6f0
 // FUNCTION: LS3DF11 0x10048650
-void I3D_scene::AddMirror(I3D_mirror *mirror)
+void I3D_scene::AddMirror(I3D_mirror *const mirror)
 {
     if (mirror->scene == this)
         return;
@@ -653,7 +653,7 @@ void I3D_scene::AddMirror(I3D_mirror *mirror)
 
 // FUNCTION: LS3DF 0x1004a790
 // FUNCTION: LS3DF11 0x100486f0
-LS3D_RESULT I3D_scene::DeleteMirror(I3D_mirror *mirror)
+LS3D_RESULT I3D_scene::DeleteMirror(I3D_mirror *const mirror)
 {
     if (mirrors.fast_pop(mirror)) {
         mirror->scene = NULL;

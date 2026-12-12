@@ -14,7 +14,7 @@ class I3D_user : public I3D_frame {
     ~I3D_user();
 
 public:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
 
 private:
     uint add_data;                      // 0x140

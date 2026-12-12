@@ -568,7 +568,7 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(const int *verts, const ushort *in
 // FUNCTION: LS3DF 0x10016310
 // FUNCTION: LS3DF11 0x10015e30
 LS3D_RESULT I3D_driver::m_CreateShadowTexture(const float *verts, uint num_verts, const ushort *indx, uint num_faces,
-    ITexture *texture, const float *box)
+    ITexture *const texture, const float *box)
 {
     static C_list<int> points;
     points.reserve(num_verts * 2);
@@ -1182,7 +1182,7 @@ void I3D_driver::DrawText2D(int x, int y, const char *text, uchar alpha, float s
 // setNewBlendState(BLENDSTATE_ADD_ALPHA) (see DrawText).
 // FUNCTION: LS3DF 0x100182f0
 // FUNCTION: LS3DF11 0x10017e10
-void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *mat, uchar alpha, float size)
+void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *const mat, uchar alpha, float size)
 {
     setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
     if (m_CurrClipState != TRUE) {
@@ -1494,7 +1494,7 @@ I3D_frame *I3D_driver::CreateFrame(I3D_FRAME_TYPE type)
 
 // FUNCTION: LS3DF 0x10019880
 // FUNCTION: LS3DF11 0x100193a0
-LS3D_RESULT I3D_driver::EnumVisualTypes(I3D_ENUMVISUALPROC *proc, bool all) const
+LS3D_RESULT I3D_driver::EnumVisualTypes(I3D_ENUMVISUALPROC *const proc, bool all) const
 {
     if (!proc)
         return I3DERR_INVALIDPARAMS;
@@ -1585,7 +1585,7 @@ const char *I3D_driver::VisualType2String(I3D_VISUAL_TYPE type) const
 // that loops back to the compare). Unlike PS2's, this one goes on past a sector of another scene.
 // FUNCTION: LS3DF 0x10019b10
 // FUNCTION: LS3DF11 0x10019630
-I3D_frame *I3D_driver::FindFrameFast(I3D_scene *scene, const char *name) const
+I3D_frame *I3D_driver::FindFrameFast(I3D_scene *const scene, const char *name) const
 {
     if (!pFFRoot)
         return NULL;

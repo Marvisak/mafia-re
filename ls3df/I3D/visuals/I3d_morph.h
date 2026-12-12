@@ -80,9 +80,9 @@ public:
     // Sums the levels of the lod's regions into its vertices, if the weights changed (the second one also into the
     // positions at pos, stride bytes apart: a lod's vertices)
     void UpdateMorphLod(int lod, I3D_mesh_object *mesh);
-    void UpdateMorphLod(void *pos, uint stride, int lod, I3D_mesh_object *mesh);
+    void UpdateMorphLod(void *pos, uint stride, int lod, I3D_mesh_object *const mesh);
     // Shares mb's levels and copies its weights
-    LS3D_RESULT DuplicateMorphDef(morphBase *mb);
+    LS3D_RESULT DuplicateMorphDef(morphBase *const mb);
     void LoadImageB();
 
 protected:
@@ -108,14 +108,14 @@ class I3D_morph : public I3D_object, public morphBase {
     ~I3D_morph();
 
 public:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
 protected:
     virtual void LoadImage();
 public:
     // Empty: the vertices stay in local space. The linker folded it with the billboard's (0x10005e30).
     virtual void __stdcall SetSpace(bool world);
     virtual void m_AddFGroups();
-    virtual void __stdcall SetMesh(I3D_mesh_object *m, bool keep_lods);
+    virtual void __stdcall SetMesh(I3D_mesh_object *const m, bool keep_lods);
     virtual int __stdcall NumLevels() const;
     virtual int __stdcall NumRegions() const;
     virtual LS3D_RESULT __stdcall SetWeight(int region, int level, float weight);

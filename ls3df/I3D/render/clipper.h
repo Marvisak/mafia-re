@@ -111,10 +111,10 @@ bool ClipFacesPersp(const I3D_triface *faces, int num_faces);
 class I3D_face_group;
 struct I3D_vertex;
 
-bool ClipMesh(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
+bool ClipMesh(const I3D_vertex *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
     const S_matrix &m);
-bool ClipMesh(const I3D_vertex *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp);
-bool ClipMesh(const POS_NORM *verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
+bool ClipMesh(const I3D_vertex *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp);
+bool ClipMesh(const POS_NORM *const verts, int num_verts, I3D_face_group *fgroups, int num_faces, uint transp,
     const S_matrix &m);
-bool ClipMesh(const POS_NORM *verts, int num_verts, I3D_face_group *fgroups, int num_faces,
+bool ClipMesh(const POS_NORM *const verts, int num_verts, I3D_face_group *fgroups, int num_faces,
     uint transp);

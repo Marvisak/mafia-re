@@ -161,7 +161,7 @@ LS3D_RESULT I3D_material::SetEnvTexture(ITexture *tex, uint blend, uint mode, fl
 
 // FUNCTION: LS3DF 0x1002b0b0
 // FUNCTION: LS3DF11 0x1002a3a0
-LS3D_RESULT I3D_material::Duplicate(I3D_material *mat)
+LS3D_RESULT I3D_material::Duplicate(I3D_material *const mat)
 {
     if (!mat)
         return I3DERR_INVALIDPARAMS;
@@ -336,7 +336,7 @@ void I3D_anim_material::UpdateEnvTexture()
 // starve the second push_back.
 // FUNCTION: LS3DF 0x1002b830
 // FUNCTION: LS3DF11 0x1002ab30
-LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *mat)
+LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const mat)
 {
     int i;
     for (i = textures.size(); i--; ) {

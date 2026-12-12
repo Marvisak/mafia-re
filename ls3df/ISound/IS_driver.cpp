@@ -133,7 +133,7 @@ LS3D_RESULT ISND_driver::SetVolume(float vol)
 }
 
 // Its marker is in ISound.h, by name: the linker folds it
-LS3D_RESULT ISND_driver::GetCaps(uint *caps) const
+LS3D_RESULT ISND_driver::GetCaps(uint *const caps) const
 {
     return I3D_OK;
 }

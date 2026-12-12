@@ -30,7 +30,7 @@ class I3D_mirror : public I3D_visual {
 public:
     virtual void __stdcall Tick(int time);
     virtual LS3D_RESULT __stdcall LinkTo(I3D_frame *frame, uint flags);
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void UpdateV();
 private:
     virtual void LoadImage();

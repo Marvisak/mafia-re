@@ -9,11 +9,11 @@
 0x100013c0  100.00%   $CRT_CPP_Initializer(2)
 0x100013e0  100.00%   ClipFacesOrtho
 0x10002530  100.00%   ClipFacesPersp
-0x10003b40  100.00%   ClipMesh(struct I3D_vertex const *, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
+0x10003b40  100.00%   ClipMesh(struct I3D_vertex const *const, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
 0x10003dc0  100.00%   ClipFacegroups
-0x10004110  92.73%    ClipMesh(struct I3D_vertex const *, int, class I3D_face_group *, int, unsigned int)
-0x10004370  100.00%   ClipMesh(struct POS_NORM const *, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
-0x100045f0  92.73%    ClipMesh(struct POS_NORM const *, int, class I3D_face_group *, int, unsigned int)
+0x10004110  92.73%    ClipMesh(struct I3D_vertex const *const, int, class I3D_face_group *, int, unsigned int)
+0x10004370  100.00%   ClipMesh(struct POS_NORM const *const, int, class I3D_face_group *, int, unsigned int, struct S_matrix const &)
+0x100045f0  92.73%    ClipMesh(struct POS_NORM const *const, int, class I3D_face_group *, int, unsigned int)
 0x10004850  100.00%   $CRT_CPP_Initializer(3)
 0x10004870  100.00%   $CRT_CPP_Initializer(4)
 0x10004890  100.00%   I3D_animation_set::I3D_animation_set
@@ -242,19 +242,19 @@
 0x1001e230  100.00%   I3D_interpolator::SetPose
 0x1001e280  100.00%   I3D_IPolSet::~I3D_IPolSet
 0x1001e2e0  100.00%   I3D_IPolSet::Clear
-0x1001e360  100.00%   I3D_IPolSet::Tick(int const *)
+0x1001e360  100.00%   I3D_IPolSet::Tick(int const *const)
 0x1001e470  100.00%   I3D_IPolSet::Tick(int)
 0x1001e580  100.00%   I3D_IPolSet::SetAnimation
-0x1001e7e0  100.00%   I3D_IPolSet::SetPose(class I3D_frame *, class I3D_pose *)
+0x1001e7e0  100.00%   I3D_IPolSet::SetPose(class I3D_frame *const, class I3D_pose *)
 0x1001e810  100.00%   I3D_IPolSet::SetPose(char const *, class I3D_pose *)
 0x1001e840  100.00%   $CRT_CPP_Initializer(25)
-0x1001e860  100.00%   I3D_IPolSet::SetPose(class I3D_pose_set *)
+0x1001e860  100.00%   I3D_IPolSet::SetPose(class I3D_pose_set *const)
 0x1001e8c0  100.00%   I3D_IPolSet::SetPoseBlend(float)
-0x1001e900  100.00%   I3D_IPolSet::SetPoseBlend(float, class I3D_pose_set *)
+0x1001e900  100.00%   I3D_IPolSet::SetPoseBlend(float, class I3D_pose_set *const)
 0x1001e960  100.00%   I3D_IPolSet::GetPoseBlend
 0x1001e9a0  100.00%   I3D_IPolSet::ResetAllPoses
 0x1001e9e0  100.00%   I3D_IPolSet::m_releaseUnusedInterpolators
-0x1001ea60  100.00%   I3D_IPolSet::GetFrameInterpolator(class I3D_frame *)
+0x1001ea60  100.00%   I3D_IPolSet::GetFrameInterpolator(class I3D_frame *const)
 0x1001eba0  100.00%   I3D_IPolSet::GetFrameInterpolator(char const *)
 0x1001ed30  100.00%   I3D_joint::I3D_joint
 0x1001edc0  100.00%   I3D_joint::`scalar deleting destructor'
@@ -497,15 +497,15 @@
 0x10033e10  100.00%   I3D_model::DuplicateHierarchy
 0x10033fd0  100.00%   I3D_model::Duplicate
 0x10034010  100.00%   I3D_model::Tick(int)
-0x10034040  100.00%   I3D_model::Tick(int const *)
+0x10034040  100.00%   I3D_model::Tick(int const *const)
 0x10034070  100.00%   I3D_model::ResetAllPoses
 0x10034090  100.00%   I3D_model::NumInterpolators
 0x100340b0  100.00%   I3D_model::GetInterpolators
-0x100340d0  100.00%   I3D_model::SetPose(class I3D_pose_set *)
-0x10034170  100.00%   I3D_model::SetPose(class I3D_frame *, class I3D_pose *)
+0x100340d0  100.00%   I3D_model::SetPose(class I3D_pose_set *const)
+0x10034170  100.00%   I3D_model::SetPose(class I3D_frame *const, class I3D_pose *)
 0x10034210  100.00%   I3D_model::SetPose(char const *, class I3D_pose *)
 0x100342b0  100.00%   I3D_model::SetPoseBlend(float)
-0x100342e0  100.00%   I3D_model::SetPoseBlend(float, class I3D_pose_set *)
+0x100342e0  100.00%   I3D_model::SetPoseBlend(float, class I3D_pose_set *const)
 0x10034310  100.00%   I3D_model::GetPoseBlend
 0x10034330  100.00%   $CRT_CPP_Initializer(38)
 0x10034350  100.00%   C_list<I3D_sound *>::~C_list<I3D_sound *>
@@ -515,7 +515,7 @@
 0x10034490  100.00%   morphBase::GetWeightB
 0x100344b0  100.00%   morphBase::NormalizeWeights
 0x10034570  100.00%   morphBase::UpdateMorphLod(int, class I3D_mesh_object *)
-0x10034810  100.00%   morphBase::UpdateMorphLod(void *, unsigned int, int, class I3D_mesh_object *)
+0x10034810  100.00%   morphBase::UpdateMorphLod(void *, unsigned int, int, class I3D_mesh_object *const)
 0x10034ad0  100.00%   morphBase::DuplicateMorphDef
 0x10034bd0  100.00%   morphBase::LoadImageB
 0x10034e30  100.00%   I3D_morph::I3D_morph
@@ -1002,7 +1002,7 @@
 0x10061e30  100.00%   GetObjectLOD
 0x10062010  100.00%   I3D_driver::initRender
 0x10062020  100.00%   I3D_driver::closeRender
-0x10062030  100.00%   I3D_driver::Render
+0x10062030  99.58%    I3D_driver::Render
 0x10065560  100.00%   VisualProc
 0x10065770  100.00%   NextFFrameProc
 0x100658d0  100.00%   $CRT_CPP_Initializer(79)

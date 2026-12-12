@@ -70,7 +70,7 @@ float I3D_singlemorph::GetWeight(int region, int level) const
 
 // FUNCTION: LS3DF 0x100570b0
 // FUNCTION: LS3DF11 0x10054770
-void I3D_singlemorph::SetMesh(I3D_mesh_object *m, bool keep_lods)
+void I3D_singlemorph::SetMesh(I3D_mesh_object *const m, bool keep_lods)
 {
     I3D_object::SetMesh(m, keep_lods);
     if (m_pMorphDef)
@@ -85,7 +85,7 @@ void I3D_singlemorph::SetMesh(I3D_mesh_object *m, bool keep_lods)
 // mesh's.
 // FUNCTION: LS3DF 0x10057100
 // FUNCTION: LS3DF11 0x100547c0
-LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_singlemorph::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;

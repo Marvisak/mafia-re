@@ -156,7 +156,7 @@ void morphBase::UpdateMorphLod(int lod, I3D_mesh_object *mesh)
 // PC only (the name is the first one's): the positions go into a lod's vertices too
 // FUNCTION: LS3DF 0x10034810
 // FUNCTION: LS3DF11 0x10033840
-void morphBase::UpdateMorphLod(void *pos_out, uint stride, int lod, I3D_mesh_object *mesh)
+void morphBase::UpdateMorphLod(void *pos_out, uint stride, int lod, I3D_mesh_object *const mesh)
 {
     if (!(m_Flags & MORPHF_DIRTY) || !(m_Flags & MORPHF_LOADED))
         return;
@@ -202,7 +202,7 @@ void morphBase::UpdateMorphLod(void *pos_out, uint stride, int lod, I3D_mesh_obj
 
 // FUNCTION: LS3DF 0x10034ad0
 // FUNCTION: LS3DF11 0x10033ad0
-LS3D_RESULT morphBase::DuplicateMorphDef(morphBase *mb)
+LS3D_RESULT morphBase::DuplicateMorphDef(morphBase *const mb)
 {
     if (!mb->m_pMorphDef) {
         dbgPrintf("!! No m_pMorphDef  morphBase::DuplicateMorphDef()");
@@ -363,7 +363,7 @@ float I3D_morph::GetWeight(int region, int level) const
 
 // FUNCTION: LS3DF 0x10035130
 // FUNCTION: LS3DF11 0x10034130
-void I3D_morph::SetMesh(I3D_mesh_object *m, bool keep_lods)
+void I3D_morph::SetMesh(I3D_mesh_object *const m, bool keep_lods)
 {
     I3D_object::SetMesh(m, keep_lods);
     if (m_pMorphDef)
@@ -378,7 +378,7 @@ void I3D_morph::SetMesh(I3D_mesh_object *m, bool keep_lods)
 // GetMesh) keep Release out of line in both Clears, as the original has it; without them VC6 inlines it.
 // FUNCTION: LS3DF 0x10035180
 // FUNCTION: LS3DF11 0x10034180
-LS3D_RESULT I3D_morph::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;

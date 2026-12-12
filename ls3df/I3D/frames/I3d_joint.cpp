@@ -55,7 +55,7 @@ void I3D_joint::UpdateV()
 
 // FUNCTION: LS3DF 0x1001eeb0
 // FUNCTION: LS3DF11 0x1001e9d0
-LS3D_RESULT I3D_joint::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_joint::Duplicate(I3D_frame *const frame)
 {
     if (!frame)
         return I3DERR_INVALIDPARAMS;

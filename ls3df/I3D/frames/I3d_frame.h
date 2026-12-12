@@ -29,7 +29,7 @@ public:
     virtual I3D_frame *__stdcall GetChild(int index) const;
     virtual LS3D_RESULT __stdcall EnumFrames(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const;
     virtual I3D_frame *__stdcall FindChildFrame(const char *frame_name, uint flags) const;
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
 protected:
     virtual ~I3D_frame();
 public:

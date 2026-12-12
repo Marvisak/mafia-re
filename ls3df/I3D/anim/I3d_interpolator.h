@@ -52,7 +52,7 @@ public:
     // Forgets the keys of one of the set's animations (the name is a guess)
     virtual LS3D_RESULT __stdcall Disable(uint index);
     // PS2 names
-    virtual void __stdcall SetPose(I3D_pose *p);
+    virtual void __stdcall SetPose(I3D_pose *const p);
     virtual void __stdcall SetPoseBlend(float blend);
 
 private:
@@ -86,19 +86,19 @@ public:
 
     // PS2 names, in PS2's order
     void Clear();
-    void Tick(const int *times);
+    void Tick(const int *const times);
     void Tick(int time);
     LS3D_RESULT SetAnimation(I3D_animation_set *set, uint index, float blend, uint options);
-    LS3D_RESULT SetPose(I3D_frame *frame, I3D_pose *pose);
+    LS3D_RESULT SetPose(I3D_frame *const frame, I3D_pose *pose);
     LS3D_RESULT SetPose(const char *frame_name, I3D_pose *pose);
-    LS3D_RESULT SetPose(I3D_pose_set *set);
+    LS3D_RESULT SetPose(I3D_pose_set *const set);
     void SetPoseBlend(float blend);
-    LS3D_RESULT SetPoseBlend(float blend, I3D_pose_set *set);
+    LS3D_RESULT SetPoseBlend(float blend, I3D_pose_set *const set);
     float GetPoseBlend() const;
     void ResetAllPoses();
 private:
     void m_releaseUnusedInterpolators();
-    I3D_interpolator *GetFrameInterpolator(I3D_frame *frm);
+    I3D_interpolator *GetFrameInterpolator(I3D_frame *const frm);
     I3D_interpolator *GetFrameInterpolator(const char *frame_name);
 
     I3D_frame *frame;                   // the model or scene

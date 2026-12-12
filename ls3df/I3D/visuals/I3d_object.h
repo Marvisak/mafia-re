@@ -60,7 +60,7 @@ protected:
     ~I3D_object();
 
 public:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
 protected:
     virtual void LoadImage();
 public:
@@ -70,7 +70,7 @@ private:
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
 public:
     // keep_lods keeps the lods if the meshes are compatible
-    virtual void __stdcall SetMesh(I3D_mesh_object *m, bool keep_lods);
+    virtual void __stdcall SetMesh(I3D_mesh_object *const m, bool keep_lods);
     // Gives the object a copy of its mesh if the mesh is shared
     virtual LS3D_RESULT __stdcall DetachMesh();
     // Marks the lods to update (PS2 names; VC6 puts the second at the first's slot)

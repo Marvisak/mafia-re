@@ -106,7 +106,7 @@ I3D_projector::~I3D_projector()
 // A projector takes another's settings; a mesh visual's first face group gives it its material
 // FUNCTION: LS3DF 0x100460c0
 // FUNCTION: LS3DF11 0x10044150
-LS3D_RESULT I3D_projector::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_projector::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;
@@ -152,7 +152,7 @@ LS3D_RESULT I3D_projector::Duplicate(I3D_frame *frame)
 
 // FUNCTION: LS3DF 0x10046240
 // FUNCTION: LS3DF11 0x100442d0
-void I3D_projector::SetTexture(ITexture *tex)
+void I3D_projector::SetTexture(ITexture *const tex)
 {
     if (texture != tex) {
         if (texture)
@@ -165,7 +165,7 @@ void I3D_projector::SetTexture(ITexture *tex)
 
 // FUNCTION: LS3DF 0x10046270
 // FUNCTION: LS3DF11 0x10044300
-void I3D_projector::SetMaterial(I3D_material *mat)
+void I3D_projector::SetMaterial(I3D_material *const mat)
 {
     if (material != mat) {
         if (material)

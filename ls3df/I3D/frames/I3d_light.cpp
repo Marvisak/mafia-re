@@ -260,7 +260,7 @@ void I3D_light::SetMode(uint m)
 
 // FUNCTION: LS3DF 0x10021490
 // FUNCTION: LS3DF11 0x10020fc0
-LS3D_RESULT I3D_light::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_light::Duplicate(I3D_frame *const frame)
 {
     if (!frame)
         return I3DERR_INVALIDPARAMS;

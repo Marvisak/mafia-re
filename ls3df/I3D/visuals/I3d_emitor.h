@@ -60,13 +60,13 @@ class I3D_emitor : public I3D_frame {
 public:
     virtual void __stdcall Tick(int time);
     virtual void __stdcall SetOn(bool on);
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void UpdateV();
 private:
     virtual void LoadImage();
 public:
     // The mesh of the particles it creates (PS2 SetTexture's slot)
-    virtual void __stdcall SetMesh(I3D_mesh_object *m);
+    virtual void __stdcall SetMesh(I3D_mesh_object *const m);
     virtual LS3D_RESULT __stdcall SetParam(PARTICLE_PARAM param, uint value);
     virtual uint __stdcall GetParam(PARTICLE_PARAM param) const;
     // The parameters' defaults

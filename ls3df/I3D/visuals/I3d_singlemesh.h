@@ -104,7 +104,7 @@ protected:
     ~I3D_singlemesh();
 
 public:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
 protected:
     virtual void LoadImage();
 public:
@@ -129,7 +129,7 @@ protected:
     virtual void UpdateLod(int lod_index);
 
     // PS2 names
-    LS3D_RESULT DuplicateSinglemeshDef(I3D_singlemesh *sm);
+    LS3D_RESULT DuplicateSinglemeshDef(I3D_singlemesh *const sm);
     void UpdateBVolumeProc();
 public:
     // Finds the joints again; false if it has none

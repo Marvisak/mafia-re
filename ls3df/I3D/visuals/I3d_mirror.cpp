@@ -83,7 +83,7 @@ void I3D_mirror::SetColor(const S_vector &c)
 // The copies are released, but stay in the list
 // FUNCTION: LS3DF 0x10031ab0
 // FUNCTION: LS3DF11 0x10030a80
-LS3D_RESULT I3D_mirror::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_mirror::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;

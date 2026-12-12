@@ -232,7 +232,7 @@ inline void AddSectorFGroups(I3D_sector *sct)
 // the ring's first area); a sound's update tests snd_flags > 0 (the original's jbe, where a plain test gives je).
 // FUNCTION: LS3DF 0x10062030
 // FUNCTION: LS3DF11 0x1005f2a0
-LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
+LS3D_RESULT I3D_driver::Render(I3D_scene *const scene)
 {
     if (!scene)
         return I3DERR_GENERIC;

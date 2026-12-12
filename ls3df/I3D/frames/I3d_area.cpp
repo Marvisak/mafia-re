@@ -138,7 +138,7 @@ void I3D_area::UpdateV()
 // VC6 saves only esi before the test of frame.
 // FUNCTION: LS3DF 0x10005820
 // FUNCTION: LS3DF11 0x10005810
-LS3D_RESULT I3D_area::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_area::Duplicate(I3D_frame *const frame)
 {
     if (!frame)
         return I3DERR_INVALIDPARAMS;

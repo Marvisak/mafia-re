@@ -606,7 +606,7 @@ void I3D_sound::m_UpdateSound()
 // does too.
 // FUNCTION: LS3DF 0x10059250
 // FUNCTION: LS3DF11 0x10056910
-LS3D_RESULT I3D_sound::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_sound::Duplicate(I3D_frame *const frame)
 {
     if (m_Type == frame->GetType()) {
         I3D_sound *snd = (I3D_sound *)frame;

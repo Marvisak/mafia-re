@@ -43,16 +43,16 @@ class I3D_face_group {
 public:
     ~I3D_face_group();
 
-    virtual void __stdcall SetMaterial(I3D_material *mat);
+    virtual void __stdcall SetMaterial(I3D_material *const mat);
     // A copy of the faces, NULL to free them (PC only, the name is a guess)
-    virtual void __stdcall SetFaces(const I3D_triface *faces, int num);
+    virtual void __stdcall SetFaces(const I3D_triface *const faces, int num);
     // Returns the new faces, locked
     virtual I3D_triface *__stdcall CreateFaces(int num);
     // Locks the faces (PS2 GetFaces takes a lock flag)
     virtual I3D_triface *__stdcall GetFaces();
     // PC only, the name is a guess
     virtual void __stdcall UnlockFaces();
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_face_group *fg);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_face_group *const fg);
     // Gives the face group a material of its own if the material is shared (PC only)
     virtual LS3D_RESULT __stdcall DetachMaterial();
 
@@ -122,14 +122,14 @@ public:
     // I3DMESHLOCK_*
     virtual I3D_vertex *__stdcall LockVertices(uint flags);
     virtual void __stdcall UnlockVertices();
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_mesh_level *level);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_mesh_level *const level);
     virtual int __stdcall NumFaces() const;
     virtual I3D_face_group *__stdcall GetFGroup(int index);
     // PC only, the name is a guess
     virtual LS3D_RESULT __stdcall GetStats(I3D_stats_mesh &stats);
     // At the chain's end if last, or if the material is transparent, else at its start
-    virtual void __stdcall AddFGroup(I3D_face_group *fg, bool last);
-    virtual LS3D_RESULT __stdcall SetVertexMesh(const I3D_vertex *verts, int num);
+    virtual void __stdcall AddFGroup(I3D_face_group *const fg, bool last);
+    virtual LS3D_RESULT __stdcall SetVertexMesh(const I3D_vertex *const verts, int num);
     // Returns the new vertices, locked
     virtual I3D_vertex *__stdcall CreateVertexMesh(int num);
     virtual void __stdcall UpdateBBox();
@@ -177,15 +177,15 @@ public:
 
     virtual int __stdcall Release();
     virtual I3D_mesh_level *__stdcall GetLOD(int index) const;
-    virtual LS3D_RESULT __stdcall SetLOD(I3D_mesh_level *level, int index);
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_mesh_object *mesh);
+    virtual LS3D_RESULT __stdcall SetLOD(I3D_mesh_level *const level, int index);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_mesh_object *const mesh);
     // PC only, the name is a guess
     virtual LS3D_RESULT __stdcall GetStats(I3D_stats_mesh &stats);
     virtual void __stdcall UpdateBoundVolume();
     // Every face group's DetachMaterial (PC only, the name is a guess)
     virtual LS3D_RESULT __stdcall DetachAllMaterials();
     // Whether the meshes have as many levels with as many vertices (PC only, the name is a guess)
-    virtual bool __stdcall IsCompatible(I3D_mesh_object *mesh);
+    virtual bool __stdcall IsCompatible(I3D_mesh_object *const mesh);
 
     void AddRef()
     {

@@ -23,7 +23,7 @@ I3D_face_group::I3D_face_group()
 
 // FUNCTION: LS3DF 0x10030580
 // FUNCTION: LS3DF11 0x1002f880
-void I3D_face_group::SetMaterial(I3D_material *mat)
+void I3D_face_group::SetMaterial(I3D_material *const mat)
 {
     if (mat != material) {
         if (material)
@@ -36,7 +36,7 @@ void I3D_face_group::SetMaterial(I3D_material *mat)
 
 // FUNCTION: LS3DF 0x100305b0
 // FUNCTION: LS3DF11 0x1002f8b0
-void I3D_face_group::SetFaces(const I3D_triface *faces, int num)
+void I3D_face_group::SetFaces(const I3D_triface *const faces, int num)
 {
     if (!faces) {
         cIBMan.m_Free(ib);
@@ -83,7 +83,7 @@ void I3D_face_group::UnlockFaces()
 
 // FUNCTION: LS3DF 0x10030800
 // FUNCTION: LS3DF11 0x1002fa10
-LS3D_RESULT I3D_face_group::Duplicate(I3D_face_group *fg)
+LS3D_RESULT I3D_face_group::Duplicate(I3D_face_group *const fg)
 {
     I3D_triface *faces = CreateFaces(fg->num_faces);
     memcpy(faces, fg->GetFaces(), fg->num_faces * sizeof(I3D_triface));
@@ -180,7 +180,7 @@ void I3D_mesh_level::UpdateBBox()
 
 // FUNCTION: LS3DF 0x10030b40
 // FUNCTION: LS3DF11 0x1002fd50
-LS3D_RESULT I3D_mesh_level::SetVertexMesh(const I3D_vertex *verts, int num)
+LS3D_RESULT I3D_mesh_level::SetVertexMesh(const I3D_vertex *const verts, int num)
 {
     cVBMan.m_Free(vb);
     memset(&vb, 0, sizeof(vb));
@@ -266,7 +266,7 @@ void I3D_mesh_level::UnlockVertices()
 // to the deleted chain)
 // FUNCTION: LS3DF 0x10031000
 // FUNCTION: LS3DF11 0x1002ffc0
-LS3D_RESULT I3D_mesh_level::Duplicate(I3D_mesh_level *level)
+LS3D_RESULT I3D_mesh_level::Duplicate(I3D_mesh_level *const level)
 {
     if (level == this)
         return I3D_OK;
@@ -339,7 +339,7 @@ LS3D_RESULT I3D_mesh_level::GetStats(I3D_stats_mesh &stats)
 
 // FUNCTION: LS3DF 0x10031220
 // FUNCTION: LS3DF11 0x100301f0
-void I3D_mesh_level::AddFGroup(I3D_face_group *fg, bool last)
+void I3D_mesh_level::AddFGroup(I3D_face_group *const fg, bool last)
 {
     if (!fg)
         return;
@@ -447,7 +447,7 @@ void I3D_mesh_object::UpdateBoundVolume()
 
 // FUNCTION: LS3DF 0x10031550
 // FUNCTION: LS3DF11 0x10030520
-LS3D_RESULT I3D_mesh_object::SetLOD(I3D_mesh_level *level, int index)
+LS3D_RESULT I3D_mesh_object::SetLOD(I3D_mesh_level *const level, int index)
 {
     if (index >= I3D_MAX_LODS) {
         dbgPrintf("!!  Invalid index %d  I3D_mesh_object::SetLOD()", index);
@@ -471,7 +471,7 @@ LS3D_RESULT I3D_mesh_object::SetLOD(I3D_mesh_level *level, int index)
 
 // FUNCTION: LS3DF 0x100315e0
 // FUNCTION: LS3DF11 0x100305b0
-LS3D_RESULT I3D_mesh_object::Duplicate(I3D_mesh_object *mesh)
+LS3D_RESULT I3D_mesh_object::Duplicate(I3D_mesh_object *const mesh)
 {
     if (mesh == this)
         return I3D_OK;
@@ -525,7 +525,7 @@ LS3D_RESULT I3D_mesh_object::DetachAllMaterials()
 
 // FUNCTION: LS3DF 0x10031750
 // FUNCTION: LS3DF11 0x10030720
-bool I3D_mesh_object::IsCompatible(I3D_mesh_object *mesh)
+bool I3D_mesh_object::IsCompatible(I3D_mesh_object *const mesh)
 {
     if (num_lods != mesh->num_lods)
         return false;

@@ -1468,7 +1468,7 @@ LS3D_RESULT I3D_lit_object::SetMode(uint mode)
 // source's first)
 // FUNCTION: LS3DF 0x100275d0
 // FUNCTION: LS3DF11 0x10026fb0
-LS3D_RESULT I3D_lit_object::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_lit_object::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;
@@ -1514,7 +1514,7 @@ LS3D_RESULT I3D_lit_object::Duplicate(I3D_frame *frame)
 // keep_lods keeps the lightings
 // FUNCTION: LS3DF 0x10027760
 // FUNCTION: LS3DF11 0x10027140
-void I3D_lit_object::SetMesh(I3D_mesh_object *m, bool keep_lods)
+void I3D_lit_object::SetMesh(I3D_mesh_object *const m, bool keep_lods)
 {
     if (m == mesh) {
         if (!m)

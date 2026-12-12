@@ -36,7 +36,7 @@ I3D_object::~I3D_object()
 
 // FUNCTION: LS3DF 0x100368e0
 // FUNCTION: LS3DF11 0x10035640
-void I3D_object::SetMesh(I3D_mesh_object *m, bool keep_lods)
+void I3D_object::SetMesh(I3D_mesh_object *const m, bool keep_lods)
 {
     if (m == mesh) {
         if (!m)
@@ -110,7 +110,7 @@ LS3D_RESULT I3D_object::DetachMesh()
 
 // FUNCTION: LS3DF 0x10036b10
 // FUNCTION: LS3DF11 0x10035870
-LS3D_RESULT I3D_object::Duplicate(I3D_frame *frame)
+LS3D_RESULT I3D_object::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;

@@ -45,7 +45,7 @@ class I3D_projector : public I3D_visual {
     ~I3D_projector();
 
 public:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *frame);
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
     virtual void UpdateV();
 private:
     virtual void LoadImage();
@@ -53,8 +53,8 @@ public:
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
     // PS2 names
-    virtual void __stdcall SetTexture(ITexture *tex);
-    virtual void __stdcall SetMaterial(I3D_material *mat);
+    virtual void __stdcall SetTexture(ITexture *const tex);
+    virtual void __stdcall SetMaterial(I3D_material *const mat);
     virtual void __stdcall SetOrthogonal(bool b);
     virtual void __stdcall SetAlpha(float a);
     virtual void __stdcall SetReverseFactor(float f);
