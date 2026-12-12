@@ -42,7 +42,7 @@
 0x100052a0  100.00%   I3D_area::~I3D_area
 0x10005430  100.00%   I3D_area::AddToRemoveFromSceneRing
 0x10005540  100.00%   I3D_area::LinkTo
-0x100055c0  87.57%    I3D_area::UpdateV
+0x100055c0  100.00%   I3D_area::UpdateV
 0x10005810  100.00%   I3D_area::Duplicate
 0x10005870  100.00%   I3D_area::Build
 0x100059c0  100.00%   I3D_area::CheckPoint
