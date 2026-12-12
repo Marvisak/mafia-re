@@ -131,7 +131,7 @@ public:
     {
         if (!rep)
             return operator=(cp);
-        int len = rep->size, len1 = strlen(cp);
+        uint len = rep->Size(), len1 = strlen(cp);
         C_str_base *new_rep = new (len + len1) C_str_base(rep->data, cp, len, len1);
         rep->Release();
         rep = new_rep;
