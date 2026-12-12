@@ -604,7 +604,7 @@
 0x1003fbe0  100.00%   I3D_part_element::`scalar deleting destructor'
 0x1003fc00  100.00%   I3D_part_element::~I3D_part_element
 0x1003fca0  100.00%   I3D_part_element::Duplicate
-0x1003fe40  100.00%*  I3D_part_element::Tick
+0x1003fe40  100.00%   I3D_part_element::Tick
 0x100406c0  100.00%   I3D_part_element_base::I3D_part_element_base
 0x10040740  100.00%   I3D_part_element_base::`scalar deleting destructor'
 0x10040760  100.00%   I3D_part_element_base::~I3D_part_element_base

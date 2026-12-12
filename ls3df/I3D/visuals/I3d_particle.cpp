@@ -1003,7 +1003,7 @@ void I3D_part_element::Tick(int time)
         m_Rot.Normalize();
         m_FrmFlags = (m_FrmFlags & ~(FRMFLAGS_HR_BOUND_W_VALID | FRMFLAGS_WMAT_VALID | FRMFLAGS_MAT_VALID |
             FRMFLAGS_ROT_VALID)) | FRMFLAGS_UPDATE | FRMFLAGS_QUAT_VALID;
-        SetScale(GetScale() * (float)(dt * grow + 1.0));
+        SetScale(GetScale() * ((float)(dt * grow) + 1.0));
 
         float alpha;
         int a = age;
