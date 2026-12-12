@@ -1380,9 +1380,14 @@ void ParsePortalsInSector(I3D_sector *sct, I3D_portal *p);
 //   and forth around the neighbour (PS2 too, the original's sub ecx, 0xc ... add ecx, 0xc), the wrap test and the loops
 //   read the count from the portal (PS2 too: a local count moves it into another register), and the parent's clip box
 //   is applied by if/else statements (windows.h's min and max load both operands onto the x87 stack).
-// Open: two registers, the vertex count times 3 at the copy loop (edx, ours eax) and times 12 in the wrap test (eax,
-// ours edi); no order of the copy's pointers, spelling of the wrap test, of the steps or of the declarations moves
-// them.
+// Open: two registers, the same in 3.76's build.
+// - The wrap test's count times 12 (eax, ours edi): C2 colours the count's range first (priority 40, all of it from
+//   the block of its load and the copy loop's leas, five things referenced there; the product's is 36), and the
+//   product then takes the count's register. One thing fewer referenced in that block, or one more in the wrap's,
+//   colours the product first; index loops for the copy do it but move its leas behind the guard.
+// - The copy loop's count times 3 (edx, ours eax): the code generator's temporaries are one step short after the
+//   projection loop's last one (the pp->z copy). In the original either a temporary follows it in the exit tests or
+//   that copy is kept in a register, with the same instructions; every spelling that moves the step changes code.
 // FUNCTION: LS3DF 0x10044600
 // FUNCTION: LS3DF11 0x10042680
 void ParsePortal(I3D_portal *parent, I3D_portal *p, bool in)
