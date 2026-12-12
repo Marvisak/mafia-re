@@ -132,7 +132,7 @@ static I3D_material *pFontMat = NULL;
 // The shadow rasterizer's spans: the leftmost and rightmost pixel of each row (PC only, the name is a guess)
 // GLOBAL: LS3DF 0x100bfda8
 // GLOBAL: LS3DF11 0x100bcec8
-static uchar poly[256][2];
+uchar poly[256][2];
 
 // The globals with dynamic initializers, in the order the original constructs them (.CRT$XCU)
 

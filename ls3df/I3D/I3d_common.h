@@ -249,7 +249,7 @@ struct I3D_text_coor {
 // the local's slot wherever this is inlined. By reference: the lit object's Construct calls the copy with ecx.
 // FUNCTION: LS3DF 0x100268b0
 // FUNCTION: LS3DF11 0x10026350
-inline int I3DFloatAsInt(const float &f)
+static inline int I3DFloatAsInt(const float &f)
 {
     int t; *(float *)&t = f;
     return t;

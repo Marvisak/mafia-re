@@ -65,11 +65,11 @@ static LS3D_TLVERTEX draw_quad_colored[4] = {
 // and the size of its textures
 // GLOBAL: LS3DF 0x100aae58
 // GLOBAL: LS3DF11 0x100a7f78
-static int m_MaxAllocatedVRAM[NUM_TEXTURE_POOLS] = {0x100000, 0x100000, 0x100000};
+int m_MaxAllocatedVRAM[NUM_TEXTURE_POOLS] = {0x100000, 0x100000, 0x100000};
 
 // GLOBAL: LS3DF 0x100aae64
 // GLOBAL: LS3DF11 0x100a7f84
-static int m_TextureLevelSize[NUM_TEXTURE_POOLS] = {256, 128, 64};
+int m_TextureLevelSize[NUM_TEXTURE_POOLS] = {256, 128, 64};
 
 // The versions of the presaved files (PS2 name for the DXT one)
 // GLOBAL: LS3DF 0x1009d8d0
@@ -2047,15 +2047,15 @@ struct CREATED_TEXTURE {
 
 // GLOBAL: LS3DF 0x101c5dc8
 // GLOBAL: LS3DF11 0x101c2ec8
-static ITexture *m_RequestRingArray[LOAD_QUEUE_SIZE];
+ITexture *m_RequestRingArray[LOAD_QUEUE_SIZE];
 
 // GLOBAL: LS3DF 0x101c628c
 // GLOBAL: LS3DF11 0x101c338c
-static C_list<MANAGED_TEXTURE *> m_ManagedTextureList(0x400);
+C_list<MANAGED_TEXTURE *> m_ManagedTextureList(0x400);
 
 // GLOBAL: LS3DF 0x101c61c8
 // GLOBAL: LS3DF11 0x101c32c8
-static C_list<CREATED_TEXTURE> m_CreatedTextureList[NUM_TEXTURE_POOLS];
+C_list<CREATED_TEXTURE> m_CreatedTextureList[NUM_TEXTURE_POOLS];
 
 // GLOBAL: LS3DF 0x101c6208
 // GLOBAL: LS3DF11 0x101c3308
@@ -2063,19 +2063,19 @@ static CREATED_TEXTURE sysmem_textures[NUM_TEXTURE_POOLS];
 
 // GLOBAL: LS3DF 0x101c629c
 // GLOBAL: LS3DF11 0x101c339c
-static int m_CurrentRingStart = 0;
+int m_CurrentRingStart = 0;
 
 // GLOBAL: LS3DF 0x101c62a0
 // GLOBAL: LS3DF11 0x101c33a0
-static int m_CurrentRingEnd = 0;
+int m_CurrentRingEnd = 0;
 
 // GLOBAL: LS3DF 0x101c62a4
 // GLOBAL: LS3DF11 0x101c33a4
-static int m_CurrentRingCnt = 0;
+int m_CurrentRingCnt = 0;
 
 // GLOBAL: LS3DF 0x101c62a8
 // GLOBAL: LS3DF11 0x101c33a8
-static int m_CurrentAllocatedVRAM[NUM_TEXTURE_POOLS] = {0};
+int m_CurrentAllocatedVRAM[NUM_TEXTURE_POOLS] = {0};
 
 void UnloadManagedTextures();
 

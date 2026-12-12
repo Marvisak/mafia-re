@@ -53,6 +53,9 @@ static uint projection_bits;
 // GLOBAL: LS3DF11 0x101b1750
 I3D_visual *ShadowReceivers[MAX_SHADOW_RECEIVERS];
 
+// The search itself, a static function in 3.76 too (the name is ours: 3.76's publics leave statics out)
+static void CollectReceivers(I3D_frame *frm);
+
 // PS2's order, the PC's members after the bound volume
 // FUNCTION: LS3DF 0x10045e30
 // FUNCTION: LS3DF11 0x10043eb0
@@ -803,7 +806,7 @@ void I3D_projector::MakeProjection(uint flags, I3D_frame *frame)
 // for each further receiver, and the search goes on (the original's too).
 // FUNCTION: LS3DF 0x100483e0
 // FUNCTION: LS3DF11 0x10046330
-void I3D_projector::CollectReceivers(I3D_frame *frm)
+static void CollectReceivers(I3D_frame *frm)
 {
     if (!frm->IsOn())
         return;

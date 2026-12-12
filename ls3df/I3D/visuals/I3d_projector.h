@@ -77,10 +77,7 @@ private:
     void AddToRenderList();
     void ProcessRecList();
     void ProcessProjector();
-public:
-    static void CollectReceivers(I3D_frame *frm);
 
-private:
     bool orthogonal;                    // 0x1e0
     float visible_range;                // 0x1e4, scaled by FOVDistCorrection: farther from the camera it isn't
                                         // rendered (100 by default)

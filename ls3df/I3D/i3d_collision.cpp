@@ -1038,7 +1038,7 @@ inline bool BoxIntersect(const I3D_bbox &a, const I3D_bbox &b)
 
 // The sphere moving from lineBase against the line through a bound sphere (the name is a guess; PS2 inlines it). The
 // test of the far end tests too little: only a sphere both behind the start and beyond the end fails it.
-inline bool SphereIntersect(const I3D_bsphere &bs)
+static inline bool SphereIntersect(const I3D_bsphere &bs)
 {
     float r = radiusA + bs.radius;
     float d = lineDir.Dot(bs.pos - lineBase);

@@ -607,33 +607,6 @@ private:
 // GLOBAL: LS3DF11 0x100a7df8
 // _GUID_71771540_2017_11cf_ae26_0020afd79767
 
-// m_CreateCTextureRenderer's statics. This compiler puts a function's static into the PDB as a module-level symbol
-// with its plain name, where reccmp doesn't look for one, so a by-name marker matches it.
-// GLOBAL: LS3DF 0x101c5be8
-// GLOBAL: LS3DF11 0x101c2ce8
-// pins_found
-// GLOBAL: LS3DF 0x101c5bf0
-// GLOBAL: LS3DF11 0x101c2cf0
-// media_types_array
-// GLOBAL: LS3DF 0x101c5c4c
-// GLOBAL: LS3DF11 0x101c2d4c
-// types_found
-// GLOBAL: LS3DF 0x101c5c50
-// GLOBAL: LS3DF11 0x101c2d50
-// name_buf
-// GLOBAL: LS3DF 0x101c5d50
-// GLOBAL: LS3DF11 0x101c2e50
-// pins_list
-// GLOBAL: LS3DF 0x101c5da0
-// GLOBAL: LS3DF11 0x101c2ea0
-// splitter
-// GLOBAL: LS3DF 0x101c5da4
-// GLOBAL: LS3DF11 0x101c2ea4
-// enum_mt
-// GLOBAL: LS3DF 0x101c5da8
-// GLOBAL: LS3DF11 0x101c2ea8
-// pin_enum
-
 // The destructor IShowAC3.cpp's thunk registers for m_IShowList: the tenth $E5 in link order, after Globals.cpp's
 // SYNTHETIC: LS3DF 0x100758c0
 // SYNTHETIC: LS3DF11 0x10072750

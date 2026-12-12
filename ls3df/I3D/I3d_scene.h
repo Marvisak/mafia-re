@@ -390,7 +390,7 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 
 // FUNCTION: LS3DF 0x100152a0
 // FUNCTION: LS3DF11 0x10014dc0
-// ?SphereIntersect@@YI_NABUI3D_bsphere@@@Z
+// SphereIntersect
 
 // The destructors the scene file's thunks register for WSNearSectorList and WSNearDummyList, and the one
 // m_UpdateWeatherSystem's CamOldPos registers (it has nothing to destroy). VC6 numbers them per file, and other files

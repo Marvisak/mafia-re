@@ -96,7 +96,7 @@ public:
 #define OGG_BITDEPTH 16
 #define OGG_READ_SIZE 0x1000
 
-DWORD WINAPI OggThreadProc(void *param);
+static DWORD WINAPI OggThreadProc(void *param);
 static size_t read_func(void *ptr, size_t size, size_t nmemb, void *datasource);
 static int seek_func(void *datasource, ogg_int64_t offset, int whence);
 static int close_func(void *datasource);
@@ -543,7 +543,7 @@ LS3D_RESULT IShow::Open(const char *name, uint open_flags)
 // played past the file's end
 // FUNCTION: LS3DF 0x10073fe0
 // FUNCTION: LS3DF11 0x10070f00
-DWORD WINAPI OggThreadProc(void *param)
+static DWORD WINAPI OggThreadProc(void *param)
 {
     IShow *show = (IShow *)param;
     for (;;) {
@@ -1085,6 +1085,43 @@ LS3D_RESULT IShow::RenderVideoUntilKeyPressOrEnd()
     return I3D_OK;
 }
 
+// m_CreateCTextureRenderer's search of the source's pins for an audio type, and the AVI Splitter it finds, which is
+// never reset (a later file without one still sees the last file's): 3.76's globals (target/LS3D.dll). The counts and
+// arrays hash around the header's zero vector, PinCnt and pMedTypes before it; the interfaces are zero-initialized and
+// follow them in declaration order, as in both engines (tools/bsshash.py); as the function's statics no names give
+// that order.
+// GLOBAL: LS3DF 0x101c5be8
+// GLOBAL: LS3DF11 0x101c2ce8
+int PinCnt;
+
+// GLOBAL: LS3DF 0x101c5bf0
+// GLOBAL: LS3DF11 0x101c2cf0
+AM_MEDIA_TYPE *pMedTypes[20];
+
+// GLOBAL: LS3DF 0x101c5c4c
+// GLOBAL: LS3DF11 0x101c2d4c
+int MedTypeCnt;
+
+// GLOBAL: LS3DF 0x101c5c50
+// GLOBAL: LS3DF11 0x101c2d50
+char szName[256];
+
+// GLOBAL: LS3DF 0x101c5d50
+// GLOBAL: LS3DF11 0x101c2e50
+IPin *pPinArray[20];
+
+// GLOBAL: LS3DF 0x101c5da0
+// GLOBAL: LS3DF11 0x101c2ea0
+IBaseFilter *pAVISplitter = NULL;
+
+// GLOBAL: LS3DF 0x101c5da4
+// GLOBAL: LS3DF11 0x101c2ea4
+IEnumMediaTypes *pEnumMTypes = NULL;
+
+// GLOBAL: LS3DF 0x101c5da8
+// GLOBAL: LS3DF11 0x101c2ea8
+IEnumPins *pEnumPins = NULL;
+
 // Builds the DirectShow graph for an AVI file: its source filter connected to the texture renderer (the DirectX SDK
 // sample's InitDShowTextureRenderer, which also ran the graph), then, if the AVI Splitter that brings in has a pin with
 // an audio type, DirectShow's sound renderer connected to it. The wide literals have STRING markers: reccmp reads the
@@ -1093,19 +1130,6 @@ LS3D_RESULT IShow::RenderVideoUntilKeyPressOrEnd()
 // FUNCTION: LS3DF11 0x10071da0
 HRESULT IShow::m_CreateCTextureRenderer(WCHAR *name)
 {
-    // Statics, not locals: the original's .bss has them around the header's zero vector (0x101c5be8-0x101c5dab). And
-    // the function's, not file-level globals: no consistent set of file-level names hashes into their order, natural
-    // names of local statics do. The names are guesses, which their place in .bss rules out (tools/bsshash.py). The
-    // splitter is never reset, so a later file without one still sees the last file's.
-    static int pins_found;
-    static AM_MEDIA_TYPE *media_types_array[20];
-    static int types_found;
-    static char name_buf[256];
-    static IPin *pins_list[20];
-    static IBaseFilter *splitter;
-    static IEnumMediaTypes *enum_mt;
-    static IEnumPins *pin_enum;
-
     HRESULT hr = -1;                    // what a failed new leaves
     IBaseFilter *pFTR;                  // Texture Renderer Filter
     IPin *pFTRPinIn = NULL;             // Texture Renderer Input Pin
@@ -1167,10 +1191,10 @@ HRESULT IShow::m_CreateCTextureRenderer(WCHAR *name)
         while (pEnum->Next(1, &pFilter, &fetched) == S_OK) {
             FILTER_INFO info;
             pFilter->QueryFilterInfo(&info);
-            WideCharToMultiByte(CP_ACP, 0, info.achName, -1, name_buf, sizeof(name_buf), NULL, NULL);
-            if (!strcmp(name_buf, "AVI Splitter")) {
-                splitter = pFilter;
-                splitter->AddRef();
+            WideCharToMultiByte(CP_ACP, 0, info.achName, -1, szName, sizeof(szName), NULL, NULL);
+            if (!strcmp(szName, "AVI Splitter")) {
+                pAVISplitter = pFilter;
+                pAVISplitter->AddRef();
             }
             info.pGraph->Release();
             pFilter->Release();
@@ -1178,26 +1202,26 @@ HRESULT IShow::m_CreateCTextureRenderer(WCHAR *name)
         pEnum->Release();
     }
 
-    if (splitter) {
+    if (pAVISplitter) {
         // Its first pin with an audio type goes to the sound renderer
-        splitter->EnumPins(&pin_enum);
-        pin_enum->Next(sizeof(pins_list) / sizeof(*pins_list), pins_list, (ULONG *)&pins_found);
+        pAVISplitter->EnumPins(&pEnumPins);
+        pEnumPins->Next(sizeof(pPinArray) / sizeof(*pPinArray), pPinArray, (ULONG *)&PinCnt);
         IPin *audio_pin = NULL;
-        for (int i = 0; i < pins_found; i++) {
-            pins_list[i]->EnumMediaTypes(&enum_mt);
-            enum_mt->Next(sizeof(media_types_array) / sizeof(*media_types_array), media_types_array,
-                (ULONG *)&types_found);
-            for (int j = 0; j < types_found; j++) {
-                if (!audio_pin && media_types_array[j]->majortype == MEDIATYPE_Audio) {
-                    audio_pin = pins_list[i];
+        for (int i = 0; i < PinCnt; i++) {
+            pPinArray[i]->EnumMediaTypes(&pEnumMTypes);
+            pEnumMTypes->Next(sizeof(pMedTypes) / sizeof(*pMedTypes), pMedTypes,
+                (ULONG *)&MedTypeCnt);
+            for (int j = 0; j < MedTypeCnt; j++) {
+                if (!audio_pin && pMedTypes[j]->majortype == MEDIATYPE_Audio) {
+                    audio_pin = pPinArray[i];
                     audio_pin->AddRef();
                 }
-                DeleteMediaType(media_types_array[j]);
+                DeleteMediaType(pMedTypes[j]);
             }
-            enum_mt->Release();
-            pins_list[i]->Release();
+            pEnumMTypes->Release();
+            pPinArray[i]->Release();
         }
-        pin_enum->Release();
+        pEnumPins->Release();
         if (audio_pin) {
             CoCreateInstance(CLSID_DSoundRender, NULL, CLSCTX_INPROC_SERVER, IID_IBaseFilter,
                 (void **)&m_pTextureRenderer->m_pSoundRenderer);
@@ -1222,7 +1246,7 @@ HRESULT IShow::m_CreateCTextureRenderer(WCHAR *name)
                 audio_pin->Release();
             }
         }
-        splitter->Release();
+        pAVISplitter->Release();
     }
     m_PrepareVerts();
     return S_OK;

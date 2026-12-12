@@ -670,7 +670,7 @@
 0x10048040  100.00%   $CRT_CPP_Initializer(47)
 0x10048060  100.00%   I3D_projector::ProcessProjector
 0x100482c0  100.00%   I3D_projector::MakeProjection
-0x100483e0  100.00%   I3D_projector::CollectReceivers
+0x100483e0  100.00%   CollectReceivers
 0x100485f0  100.00%   I3D_projector::m_RenderFGroup
 0x10048960  100.00%   I3D_projector::LoadImage
 0x10048a00  100.00%   $CRT_CPP_Initializer(48)

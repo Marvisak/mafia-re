@@ -3165,7 +3165,7 @@
 0x0059d500  100.00%   C_cutscene_recording::RecAddActor
 0x0059d740  100.00%   C_cutscene_recording::AddEntry
 0x0059da60  100.00%   C_cutscene_recording::AddActor
-0x0059dcd0  100.00%   C_cutscene_recording::RecLoad
+0x0059dcd0  100.00%*  C_cutscene_recording::RecLoad
 0x0059df40  100.00%   C_cutscene_recording::DetachActor
 0x0059dfb0  100.00%   C_cutscene_recording::AttachActor
 0x0059e020  100.00%   C_recorder::GetAnimEndTime
@@ -4510,7 +4510,7 @@
 0x0060b9f0  100.00%   G_LoadSaveClass::AddCarByActor
 0x0060baa0  100.00%   G_LoadSaveClass::RemoveCar
 0x0060baf0  87.42%    G_LoadSaveClass::GarageGameInit
-0x0060c640  85.40%    G_LoadSaveClass::GarageGameDone
+0x0060c640  85.31%    G_LoadSaveClass::GarageGameDone
 0x0060d480  100.00%   GM_GarageEndOfMission::OnBeforeCreate
 0x0060d490  100.00%   G_LoadSaveClass::CarManager
 0x0060da70  100.00%   GM_GarageManager::OnBeforeCreate
