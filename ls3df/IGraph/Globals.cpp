@@ -3,10 +3,10 @@
 // Both builds list it in one group with IGraph.cpp, IShow.cpp and ITexture.cpp, hence the IGraph folder. The PC adds
 // GetEngineVersion, dbgPrintf1 and the log file. The file ends with the header's zero vector's $E (see
 // tools/autopch.py).
-// The original's .bss (0x101c5048-0x101c529f): log_name, str, UnitVector, ZeroVector, timer_frequency, UnitBBox, the
+// The original's .bss (0x101c5048-0x101c529f): log_name, str, UnitVector, ZeroVector, PerformanceFrequencyMHz16, UnitBBox, the
 // header's zero vector, 0x60 bytes nothing references, v, v's guard, 1 byte nothing references, StaticInstance, then
 // the zero-initialized globals. The unreferenced bytes look like another function's static S_vector[8] and its guard,
-// a function /OPT:REF dropped. VC6's hash (tools/bsshash.py) orders by name: log_name and timer_frequency (PC only)
+// a function /OPT:REF dropped. VC6's hash (tools/bsshash.py) orders by name: log_name and PerformanceFrequencyMHz16 (PC only)
 // and that function are still to be named, and v's decorated name depends on BBoxVertices' return type. The other
 // names are PS2's, the two function statics' included (str$674, v$795 next to UnitBBox in PS2's .bss).
 #include "ls3df.h"
@@ -26,7 +26,7 @@ static char log_name[256];
 // QueryPerformanceFrequency's ticks per 16 microseconds (BreBre sets it, nothing reads it)
 // GLOBAL: LS3DF 0x101c51a0
 // GLOBAL: LS3DF11 0x101c22a0
-ulong timer_frequency;
+ulong PerformanceFrequencyMHz16;
 
 // VC6 lays out zero-initialized globals in declaration order, after the ones its .bss hash places (StaticInstance).
 // Hashed, pGlobalIGraph would come first.
@@ -64,10 +64,10 @@ public:
 #else
         dbgPrintf("LS3D Engine V3.93.4\t\t\t%s    GetVer:%d\n", "Feb  4 2003", ENGINE_VERSION);
 #endif
-        QueryPerformanceFrequency((LARGE_INTEGER *)&timer_frequency);
-        timer_frequency = (timer_frequency << 4) / 1000000;      // `* 16` compiles to other code
-        if (!timer_frequency)
-            timer_frequency = 1;
+        QueryPerformanceFrequency((LARGE_INTEGER *)&PerformanceFrequencyMHz16);
+        PerformanceFrequencyMHz16 = (PerformanceFrequencyMHz16 << 4) / 1000000;      // `* 16` compiles to other code
+        if (!PerformanceFrequencyMHz16)
+            PerformanceFrequencyMHz16 = 1;
         pGlobalIGraph = new IGraph;
         pI3DDriver = new I3D_driver;
         pISndDriver = new ISND_driver;

@@ -406,7 +406,7 @@ LS3D_EXPORT int __cdecl dbgPrintf1(const char *format, ...);
 void dbgPrintGuid(const void *guid);
 
 // The destructors IGraph.cpp's thunks in .CRT$XCU register with atexit, by name: m_DlgHWndList's, the one for
-// m_AppName and m_SleepAppName, m_AdapterModeList's, then m_AdapterFormatList's, m_CachedTextureList's,
+// m_AppName and m_OldAppName, m_AdapterModeList's, then m_AdapterFormatList's, m_CachedTextureList's,
 // m_UncachedTextureList's and m_MapsList's. VC6 numbers these functions per file, and reccmp pairs the annotations of
 // a name with our functions of that name in address order (with an "Ambiguous match" warning for each);
 // tools/enames.py re-points them when a header moves the numbers.

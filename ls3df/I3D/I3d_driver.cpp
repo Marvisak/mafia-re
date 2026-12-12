@@ -132,7 +132,7 @@ static I3D_material *pFontMat = NULL;
 // The shadow rasterizer's spans: the leftmost and rightmost pixel of each row (PC only, the name is a guess)
 // GLOBAL: LS3DF 0x100bfda8
 // GLOBAL: LS3DF11 0x100bcec8
-static uchar shadow_spans[256][2];
+static uchar poly[256][2];
 
 // The globals with dynamic initializers, in the order the original constructs them (.CRT$XCU)
 
@@ -416,16 +416,16 @@ static inline void ScanEdge(int xs, int ys, int xe, int ye)
     int dx = ((xe - xs) << 7) / (ye - ys);
     int x = xs << 7;
     for (int y = ys; y <= ye; y++) {
-        if (x >> 7 < shadow_spans[y][0])
-            shadow_spans[y][0] = x >> 7;
-        if (x >> 7 > shadow_spans[y][1])
-            shadow_spans[y][1] = x >> 7;
+        if (x >> 7 < poly[y][0])
+            poly[y][0] = x >> 7;
+        if (x >> 7 > poly[y][1])
+            poly[y][1] = x >> 7;
         x += dx;
     }
 }
 
 // The shadow texture rasterizer (PC only, names guessed). A shadow's silhouette comes in texture coordinates, pairs of
-// ints; each triangle's rows go into shadow_spans (its leftmost and rightmost pixel per row, in 7-bit fixed point
+// ints; each triangle's rows go into poly (its leftmost and rightmost pixel per row, in 7-bit fixed point
 // while walking an edge), which an __asm block then fills: alpha 15 in a 16-bit texture, or 255 in SW's 8-bit buffer
 // of 256 bytes a row.
 // FUNCTION: LS3DF 0x10015e80
@@ -440,7 +440,7 @@ void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint nu
         const int *v2 = &verts[faces->vi[2] * 2];
         int x2 = v2[0], y2 = v2[1];
         __asm {
-            lea edi, shadow_spans
+            lea edi, poly
             mov ecx, 0x80
             mov eax, 0x00ff00ff
             rep stosd
@@ -458,7 +458,7 @@ void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint nu
         ScanEdge(x1, y1, x2, y2);
         ScanEdge(x2, y2, x0, y0);
         __asm {
-            lea esi, shadow_spans
+            lea esi, poly
             mov eax, y_min
             mov ebx, y_max
             sub ebx, eax
@@ -511,7 +511,7 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
         const int *v2 = &verts[faces->vi[2] * 2];
         int x2 = v2[0], y2 = v2[1];
         __asm {
-            lea edi, shadow_spans
+            lea edi, poly
             mov ecx, 0x80
             mov eax, 0x00ff00ff
             rep stosd
@@ -529,7 +529,7 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
         ScanEdge(x1, y1, x2, y2);
         ScanEdge(x2, y2, x0, y0);
         __asm {
-            lea esi, shadow_spans
+            lea esi, poly
             mov eax, y_min
             mov ebx, y_max
             sub ebx, eax

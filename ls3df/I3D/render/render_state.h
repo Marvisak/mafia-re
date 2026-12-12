@@ -166,7 +166,7 @@ extern uint ZBufferEnable;
 
 // T&l.cpp: the lights' scale of the vertex colors, 128 or 255 without MODULATE2X (Insanity3D's driver member for the
 // same, 0.5 or 1.0 there)
-extern float vertex_light_mult;
+extern float Float128;
 void LightingSetSector(I3D_sector *sector);
 bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uchar *src, uint src_stride,
     I3D_object *obj, const S_matrix &m, uint mode, bool force, lod *rec);

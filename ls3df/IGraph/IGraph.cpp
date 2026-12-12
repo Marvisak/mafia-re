@@ -38,7 +38,7 @@
 // Guards the frame counter of the game's render thread (PC only)
 // GLOBAL: LS3DF 0x101c52a0
 // GLOBAL: LS3DF11 0x101c23a0
-CRITICAL_SECTION m_FrameSection;
+CRITICAL_SECTION m_TextureManagerCriticalSection;
 
 // GLOBAL: LS3DF 0x101c52b8
 // GLOBAL: LS3DF11 0x101c23b8
@@ -165,7 +165,7 @@ IDirectInput8A *m_pDI8;
 // IGraph's part of a dynamic vertex buffer, for DrawIndexedPrimitiveList (PC only)
 // GLOBAL: LS3DF 0x101c55b0
 // GLOBAL: LS3DF11 0x101c26b0
-COMPLETE_VB_STRUCT m_VB;
+COMPLETE_VB_STRUCT m_GlobalComplVBStr;
 
 // GLOBAL: LS3DF 0x101c55bc
 // GLOBAL: LS3DF11 0x101c26bc
@@ -230,7 +230,7 @@ uint m_MaxTextureWidth;
 // The render thread's id (PC only)
 // GLOBAL: LS3DF 0x101c5938
 // GLOBAL: LS3DF11 0x101c2a38
-DWORD m_RenderThreadID;
+DWORD m_TextureManagerThreadID;
 
 // GLOBAL: LS3DF 0x101c5940
 // GLOBAL: LS3DF11 0x101c2a40
@@ -289,7 +289,7 @@ POINT m_MousePos;
 // And of a dynamic index buffer (PC only)
 // GLOBAL: LS3DF 0x101c5990
 // GLOBAL: LS3DF11 0x101c2a90
-COMPLETE_IB_STRUCT m_IB;
+COMPLETE_IB_STRUCT m_GlobalComplIBStr;
 
 // The globals with dynamic initializers, in the order the original constructs them (.CRT$XCU)
 
@@ -303,8 +303,8 @@ C_list<void *> m_DlgHWndList;
 // m_AppName
 // GLOBAL: LS3DF 0x101c5484
 // GLOBAL: LS3DF11 0x101c2584
-// m_SleepAppName
-C_string m_AppName, m_SleepAppName;
+// m_OldAppName
+C_string m_AppName, m_OldAppName;
 
 // GLOBAL: LS3DF 0x101c599c
 // GLOBAL: LS3DF11 0x101c2a9c
@@ -400,12 +400,12 @@ bool m_F11Toggle = false;
 // Whether the game's render thread runs (PC only)
 // GLOBAL: LS3DF 0x101c59ce
 // GLOBAL: LS3DF11 0x101c2ace
-bool m_RenderThreadRunning = false;
+bool m_TextureManagerThreadCanRun = false;
 
 // The game's render thread, suspended while the engine sleeps (PC only)
 // GLOBAL: LS3DF 0x101c59d0
 // GLOBAL: LS3DF11 0x101c2ad0
-HANDLE m_RenderThread = NULL;
+HANDLE m_hTextureManager = NULL;
 
 // The alpha reference of DXS_ALPHA mode 3
 // GLOBAL: LS3DF 0x100a9948
@@ -527,7 +527,7 @@ IGraph::IGraph()
     memset(m_OldKeyboardData, 0, sizeof(m_OldKeyboardData));
     memset(m_ReadKeysBuffer, 0, sizeof(m_ReadKeysBuffer));
     memset(&m_MouseData, 0, sizeof(m_MouseData));
-    memset(&m_VB, 0, sizeof(m_VB));
+    memset(&m_GlobalComplVBStr, 0, sizeof(m_GlobalComplVBStr));
     m_StateBlock = 0;
     m_pDI8 = NULL;
     m_pDIKeyboard8 = NULL;
@@ -540,12 +540,12 @@ IGraph::IGraph()
     m_LeftHandedMouse = false;
     m_VBPos = 0;
     m_IBPos = 0;
-    memset(&m_IB, 0, sizeof(m_IB));
+    memset(&m_GlobalComplIBStr, 0, sizeof(m_GlobalComplIBStr));
     m_AlphaRefValue = 0x20;
     m_CachedTextureList.reserve(0x1000);
     m_UncachedTextureList.reserve(0x1000);
     CoInitialize(NULL);
-    InitializeCriticalSection(&m_FrameSection);
+    InitializeCriticalSection(&m_TextureManagerCriticalSection);
 }
 
 // FUNCTION: LS3DF 0x1006c1a0
@@ -555,7 +555,7 @@ IGraph::~IGraph()
     if (m_InitIsOK)
         dbgPrintf("!! WARNING  IGraph was initialised, but not closed");
     ClipCursor(NULL);
-    DeleteCriticalSection(&m_FrameSection);
+    DeleteCriticalSection(&m_TextureManagerCriticalSection);
 }
 
 // FUNCTION: LS3DF 0x1006c1d0
@@ -1072,9 +1072,9 @@ void IGraph::Present()
         m_pD3DDevice8->EndScene();
     }
     if (m_InitDesc.flags & IGRAPH_RENDER_THREAD) {
-        EnterCriticalSection(&m_FrameSection);
+        EnterCriticalSection(&m_TextureManagerCriticalSection);
         m_FrameCounter++;
-        LeaveCriticalSection(&m_FrameSection);
+        LeaveCriticalSection(&m_TextureManagerCriticalSection);
     }
     Sleep(0);
     HRESULT hr = m_pD3DDevice8->Present(NULL, NULL, NULL, NULL);
@@ -1190,30 +1190,30 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, uint num_verts
             // LVERTEXs, 16-bit indices
             BYTE *vb_data, *ib_data;
             if (m_VBPos + num_verts < IGRAPH_VB_SIZE)
-                m_VB.vb->Lock((m_VBPos + m_VB.base) * sizeof(LVERTEX), num_verts * sizeof(LVERTEX), &vb_data,
+                m_GlobalComplVBStr.vb->Lock((m_VBPos + m_GlobalComplVBStr.base) * sizeof(LVERTEX), num_verts * sizeof(LVERTEX), &vb_data,
                     D3DLOCK_NOOVERWRITE);
             else {
-                m_VB.vb->Lock(m_VB.base * sizeof(LVERTEX), num_verts * sizeof(LVERTEX), &vb_data, D3DLOCK_DISCARD);
+                m_GlobalComplVBStr.vb->Lock(m_GlobalComplVBStr.base * sizeof(LVERTEX), num_verts * sizeof(LVERTEX), &vb_data, D3DLOCK_DISCARD);
                 m_VBPos = 0;
             }
             memcpy(vb_data, verts, num_verts * sizeof(LVERTEX));
-            m_VB.vb->Unlock();
+            m_GlobalComplVBStr.vb->Unlock();
             if (m_IBPos + num_prims * 3 < IGRAPH_IB_SIZE)
-                m_IB.ib->Lock((m_IB.base + m_IBPos) * sizeof(ushort), num_prims * 3 * sizeof(ushort), &ib_data,
+                m_GlobalComplIBStr.ib->Lock((m_GlobalComplIBStr.base + m_IBPos) * sizeof(ushort), num_prims * 3 * sizeof(ushort), &ib_data,
                     D3DLOCK_NOOVERWRITE);
             else {
-                m_IB.ib->Lock(m_IB.base * sizeof(ushort), num_prims * 3 * sizeof(ushort), &ib_data, D3DLOCK_DISCARD);
+                m_GlobalComplIBStr.ib->Lock(m_GlobalComplIBStr.base * sizeof(ushort), num_prims * 3 * sizeof(ushort), &ib_data, D3DLOCK_DISCARD);
                 m_IBPos = 0;
             }
             memcpy(ib_data, indices, num_prims * 3 * sizeof(ushort));
-            m_IB.ib->Unlock();
+            m_GlobalComplIBStr.ib->Unlock();
             if (m_CurrVertexFormat) {
                 m_CurrVertexFormat = VF_LVERTEX;
                 m_pD3DDevice8->SetVertexShader(m_LVertexVS);
             }
-            m_pD3DDevice8->SetStreamSource(0, m_VB.vb, sizeof(LVERTEX));
-            m_pD3DDevice8->SetIndices(m_IB.ib, m_VB.base + m_VBPos);
-            m_pD3DDevice8->DrawIndexedPrimitive(d3d_type, 0, num_verts, m_IB.base + m_IBPos, num_prims);
+            m_pD3DDevice8->SetStreamSource(0, m_GlobalComplVBStr.vb, sizeof(LVERTEX));
+            m_pD3DDevice8->SetIndices(m_GlobalComplIBStr.ib, m_GlobalComplVBStr.base + m_VBPos);
+            m_pD3DDevice8->DrawIndexedPrimitive(d3d_type, 0, num_verts, m_GlobalComplIBStr.base + m_IBPos, num_prims);
             if (m_VBPos + num_verts < IGRAPH_VB_SIZE)
                 m_VBPos += num_verts;
             if (m_IBPos + num_prims * 3 < IGRAPH_IB_SIZE)
@@ -1258,7 +1258,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
     case WM_ACTIVATE: {
         if (m_DisableSleeping) {
             if (m_Sleeping) {
-                pGlobalIGraph->SetAppName(m_SleepAppName);
+                pGlobalIGraph->SetAppName(m_OldAppName);
                 m_Sleeping = false;
                 if (m_pD3DDevice8)
                     for (int i = 0; i < RS_LAST; i++) {
@@ -1266,8 +1266,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
                         renderState[i] = -1;
                         pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
                     }
-                if (m_RenderThread)
-                    ResumeThread(m_RenderThread);
+                if (m_hTextureManager)
+                    ResumeThread(m_hTextureManager);
             }
             break;
         }
@@ -1276,16 +1276,16 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
         if (m_InitDesc.flags & IGRAPH_SLEEP) {
             if (minimized) {
                 if (!m_Sleeping) {
-                    m_SleepAppName = m_AppName;
+                    m_OldAppName = m_AppName;
                     C_string name = m_AppName + " ..zzZZ";
                     pGlobalIGraph->SetAppName(name);
                     m_Sleeping = true;
-                    if (m_RenderThread)
-                        SuspendThread(m_RenderThread);
+                    if (m_hTextureManager)
+                        SuspendThread(m_hTextureManager);
                 }
             } else if (m_Sleeping) {
                 if (LOWORD(wparam)) {
-                    pGlobalIGraph->SetAppName(m_SleepAppName);
+                    pGlobalIGraph->SetAppName(m_OldAppName);
                     m_Sleeping = false;
                     if (m_pD3DDevice8)
                         for (int i = 0; i < RS_LAST; i++) {
@@ -1293,22 +1293,22 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
                             renderState[i] = -1;
                             pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
                         }
-                    if (m_RenderThread)
-                        ResumeThread(m_RenderThread);
+                    if (m_hTextureManager)
+                        ResumeThread(m_hTextureManager);
                 }
             } else if (!LOWORD(wparam)) {
                 HWND foreground = GetForegroundWindow();
                 if (!IsChild(m_MainHWnd, foreground) && m_MainHWnd != foreground) {
-                    m_SleepAppName = m_AppName;
+                    m_OldAppName = m_AppName;
                     C_string name = m_AppName + " ..zzZZ";
                     pGlobalIGraph->SetAppName(name);
                     m_Sleeping = true;
-                    if (m_RenderThread)
-                        SuspendThread(m_RenderThread);
+                    if (m_hTextureManager)
+                        SuspendThread(m_hTextureManager);
                 }
             }
         } else if (m_Sleeping) {
-            pGlobalIGraph->SetAppName(m_SleepAppName);
+            pGlobalIGraph->SetAppName(m_OldAppName);
             m_Sleeping = false;
             if (m_pD3DDevice8 && I3DIsInit)
                 for (int i = 0; i < RS_LAST; i++) {
@@ -1316,8 +1316,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
                     renderState[i] = -1;
                     pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
                 }
-            if (m_RenderThread)
-                ResumeThread(m_RenderThread);
+            if (m_hTextureManager)
+                ResumeThread(m_hTextureManager);
         } else if (m_pD3DDevice8 && I3DIsInit)
             for (int i = 0; i < RS_LAST; i++) {
                 int value = renderState[i];
@@ -1465,11 +1465,11 @@ LS3D_RESULT ResetDevice(bool reset)
             DX_ERROR(hr, 1644);
             return I3DERR_GENERIC;
         }
-        if ((m_HardwareCaps & HWCAPS_HWTL) && !m_VB.vb) {
+        if ((m_HardwareCaps & HWCAPS_HWTL) && !m_GlobalComplVBStr.vb) {
             if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY,
-                    sizeof(LVERTEX), IGRAPH_VB_SIZE, m_VB, VF_LVERTEX, false))
+                    sizeof(LVERTEX), IGRAPH_VB_SIZE, m_GlobalComplVBStr, VF_LVERTEX, false))
                 dbgPrintf("Error creating Global Vertex Buffer !");
-            if (!cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, IGRAPH_IB_SIZE, m_IB))
+            if (!cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, IGRAPH_IB_SIZE, m_GlobalComplIBStr))
                 dbgPrintf("Error creating Global Index Buffer !");
         }
         if (m_pD3DDevice8)
@@ -1847,7 +1847,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
         m_Modulate2X = D3DTOP_MODULATE2X;
     else {
         m_Modulate2X = D3DTOP_MODULATE;
-        vertex_light_mult = 255.0f;
+        Float128 = 255.0f;
     }
     if (!(caps.TextureOpCaps & D3DTEXOPCAPS_BLENDCURRENTALPHA))
         m_ProblemFlags |= PROBLEM_NO_BLENDCURRENTALPHA;
@@ -2080,9 +2080,9 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
     ResetRenderProps();
     if (m_HardwareCaps & HWCAPS_HWTL) {
         if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY,
-                sizeof(LVERTEX), IGRAPH_VB_SIZE, m_VB, VF_LVERTEX, false))
+                sizeof(LVERTEX), IGRAPH_VB_SIZE, m_GlobalComplVBStr, VF_LVERTEX, false))
             dbgPrintf("Error creating Global Vertex Buffer !");
-        if (!cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, IGRAPH_IB_SIZE, m_IB))
+        if (!cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, IGRAPH_IB_SIZE, m_GlobalComplIBStr))
             dbgPrintf("Error creating Global Index Buffer !");
     }
     if (caps.Caps2 & D3DCAPS2_FULLSCREENGAMMA) {
@@ -2098,9 +2098,9 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
     }
     if (m_InitDesc.flags & IGRAPH_RENDER_THREAD) {
         RestoreManagedTextures(m_InitDesc.flags);
-        m_RenderThreadRunning = true;
-        m_RenderThread = CreateThread(NULL, 0, RenderThreadProc, NULL, 0, &m_RenderThreadID);
-        SetThreadPriority(m_RenderThread, THREAD_PRIORITY_NORMAL);
+        m_TextureManagerThreadCanRun = true;
+        m_hTextureManager = CreateThread(NULL, 0, RenderThreadProc, NULL, 0, &m_TextureManagerThreadID);
+        SetThreadPriority(m_hTextureManager, THREAD_PRIORITY_NORMAL);
     }
     Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
     Present();
@@ -2149,19 +2149,19 @@ IGRAPH_INIT_DESC *IGraph::GetResInitDesc()
 void IGraph::Close()
 {
     ClipCursor(NULL);
-    if ((m_InitDesc.flags & IGRAPH_RENDER_THREAD) && m_RenderThreadRunning) {
-        m_RenderThreadRunning = false;
-        WaitForSingleObject(m_RenderThread, INFINITE);
-        CloseHandle(m_RenderThread);
+    if ((m_InitDesc.flags & IGRAPH_RENDER_THREAD) && m_TextureManagerThreadCanRun) {
+        m_TextureManagerThreadCanRun = false;
+        WaitForSingleObject(m_hTextureManager, INFINITE);
+        CloseHandle(m_hTextureManager);
     }
     m_LeftHandedMouse = false;
-    if (m_VB.vb) {
-        cVBMan.m_Free(m_VB);
-        memset(&m_VB, 0, sizeof(m_VB));
+    if (m_GlobalComplVBStr.vb) {
+        cVBMan.m_Free(m_GlobalComplVBStr);
+        memset(&m_GlobalComplVBStr, 0, sizeof(m_GlobalComplVBStr));
     }
-    if (m_IB.ib) {
-        cIBMan.m_Free(m_IB);
-        memset(&m_IB, 0, sizeof(m_IB));
+    if (m_GlobalComplIBStr.ib) {
+        cIBMan.m_Free(m_GlobalComplIBStr);
+        memset(&m_GlobalComplIBStr, 0, sizeof(m_GlobalComplIBStr));
     }
     cVBMan.m_FreeAllUnusedVBuffers(NULL);
     cIBMan.m_FreeAllUnusedIBuffers();
@@ -2212,10 +2212,10 @@ void IGraph::Close()
         m_pD3DDevice8->DeleteStateBlock(m_StateBlock);
         m_StateBlock = 0;
         if (m_InitDesc.flags & IGRAPH_RENDER_THREAD) {
-            TerminateThread(m_RenderThread, 0);
+            TerminateThread(m_hTextureManager, 0);
             ReleaseAllManagedTextures();
         }
-        m_RenderThread = NULL;
+        m_hTextureManager = NULL;
         m_pD3DDevice8->Release();
         m_pD3DDevice8 = NULL;
     }

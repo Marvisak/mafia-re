@@ -21,19 +21,26 @@ extern I3D_scene *pCurrentScene;
 extern float FOVDistCorrection;
 extern float FOVDistCorrection2;
 extern ADD_FG_HELP_STRUCT AddFGHlpStruct;
-extern ADD_PRTE_HELP_STRUCT ParticleElementsList;
+extern ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct;
 extern bool renderCameraChanged;
-extern float RSLodQuality;
+// 3.76's type for RSLodQuality, 12 bytes in both engines' layouts; the code stores it as an int and reads it as a
+// float (its other members are unknown)
+union CONVERT_UNION {
+    float f;
+    int i;
+    uchar unknown_0[12];
+};
+extern CONVERT_UNION RSLodQuality;
 int GetObjectLOD(I3D_object *obj, const float &dist_2);
 
 // What the rendering calls in other files (PS2 names but the particles' visual's, a guess; the particles' functions
 // aren't PS2's): the scene's portals and occluders, which decide the sectors' visuals to render, and the particles'
-// renderer, a visual of the particles' file that renders ParticleElementsList
+// renderer, a visual of the particles' file that renders AddPrtEHlpStruct
 void ProcessPortals(I3D_scene *scene);
 void ProcessOccluders(I3D_scene *scene);
 LS3D_RESULT InitParticle();
 void CloseParticle();
-extern I3D_visual *pParticleVisual;
+extern I3D_visual *pPERender;
 
 // The particles' renderer's (I3d_particle.cpp, which declares the class)
 // SYNTHETIC: LS3DF 0x1003cc80

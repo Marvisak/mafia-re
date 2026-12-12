@@ -46,7 +46,7 @@ ADD_FG_HELP_STRUCT AddFGHlpStruct;
 
 // GLOBAL: LS3DF 0x101c4cb0
 // GLOBAL: LS3DF11 0x101c1dc0
-ADD_PRTE_HELP_STRUCT ParticleElementsList;
+ADD_PRTE_HELP_STRUCT AddPrtEHlpStruct;
 
 // GLOBAL: LS3DF 0x101c4cf4
 // GLOBAL: LS3DF11 0x101c1e04
@@ -88,7 +88,7 @@ float FOVDistCorrection2;
 // sets it)
 // GLOBAL: LS3DF 0x101c4ca4
 // GLOBAL: LS3DF11 0x101c1db4
-float RSLodQuality;
+CONVERT_UNION RSLodQuality;
 
 // Nothing references the 16 bytes of zero-initialized globals between the sectors and the flags: PS2 declares
 // NearFOVFactor there, which the PC doesn't use.
@@ -113,10 +113,6 @@ bool GlobalDrawWeather;
 // GLOBAL: LS3DF11 0x101c1dec
 int ForceLodIndex;
 
-// Nothing references these 8 bytes of the hashed globals, between RSLodQuality and ParticleElementsList (the name is
-// chosen for the bucket)
-uint unknown_4CA8[2];
-
 // The level of an object's mesh to render at the squared distance dist_2: the first whose distance (scaled by
 // RSLodQuality and the object's scale) is as far or farther, or one past the last. The frame's callback is told of a
 // change. With VISF_TEXTURE_LOD (PC only) a level whose first texture isn't loaded yet gives way to one whose is, the
@@ -136,13 +132,13 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2)
             return 0;
         if (level->lod_dist <= 0.0f)
             return 0;
-        float s = RSLodQuality * obj->m_WorldScale;
+        float s = RSLodQuality.f * obj->m_WorldScale;
         if (dist_2 / (s * s) > level->lod_dist)
             lod = 1;
         else
             lod = 0;
     } else {
-        float s = RSLodQuality * obj->m_WorldScale;
+        float s = RSLodQuality.f * obj->m_WorldScale;
         float d = dist_2 / (s * s);
         num--;
         bool found = false;
@@ -315,8 +311,8 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene)
     ForceLodIndex = renderState[RS_LOD_INDEX];
     // The state holds a float's bits: stored as they are and read back as the float (I3DIntAsFloat goes through a
     // temporary, a float read of the state leaves the store dead)
-    *(int *)&RSLodQuality = renderState[RS_LOD_QUALITY];
-    RSLodQuality *= FOVDistCorrection;
+    RSLodQuality.i = renderState[RS_LOD_QUALITY];
+    RSLodQuality.f *= FOVDistCorrection;
     // The camera moved, or its sector did
     renderCameraChanged = pCurrentCamera->m_UpdateCount != pCurrentCamera->last_update_count ||
         pCurrentCamera->sector->m_UpdateCount != pCurrentCamera->last_sector_update_count || RecomputeAllGeometry;
@@ -488,7 +484,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene)
         }
     }
 
-    ParticleElementsList.Clear();
+    AddPrtEHlpStruct.Clear();
     AddFGHlpStruct.Clear();
     AddFGHlpStruct.camera = pCurrentCamera;
     AddFGHlpStruct.cam_pos = pCurrentCamera->GetWorldPos();
@@ -525,7 +521,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene)
             m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
             m_DrawAllSortedFG();
             AddFGHlpStruct.Clear();
-            ParticleElementsList.Clear();
+            AddPrtEHlpStruct.Clear();
         }
         if (renderState[RS_USEZB]) {
             if (pCurrentCamera->orthogonal)
@@ -559,7 +555,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene)
                             AddFGHlpStruct.sort.Add(j, AddFGHlpStruct.fgroups[j].sort_value);
                         AddFGHlpStruct.sort.Sort();
                         m_DrawAllSortedFG();
-                        ParticleElementsList.Clear();
+                        AddPrtEHlpStruct.Clear();
                         AddFGHlpStruct.Clear();
                     }
                 }
@@ -646,7 +642,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene)
     scene->m_UpdateWeatherSystem();
     cVBMan.m_UnlockAllVBuffers();
     cIBMan.m_UnlockAllIBuffers();
-    pParticleVisual->m_AddFGroups();
+    pPERender->m_AddFGroups();
     int k = AddFGHlpStruct.fgroups.size();
     AddFGHlpStruct.sort.Reserve(k);
     while (k--)
@@ -676,7 +672,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *const scene)
         // The near sector, in front of everything, with the near projection
         if (scene->near_sector->m_pChild && renderState[RS_DRAWVISUALS]) {
             AddFGHlpStruct.Clear();
-            ParticleElementsList.Clear();
+            AddPrtEHlpStruct.Clear();
             m_pD3DDevice8->Clear(0, NULL, m_HardwareCaps & HWCAPS_STENCIL ? D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL :
                 D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
             pViewProjMatrix = &pCurrentCamera->m_near_view_proj;
@@ -764,7 +760,7 @@ static void VisualProc(I3D_visual *vis)
             item.sort_value = (uint)part->GetSortGroup() << 16;
             if (part->GetPartFlags() & PARTF_ALPHA_MASK)
                 item.sort_value |= FloatToInt(part->sort_dist);
-            ParticleElementsList.visuals.push_back(item);
+            AddPrtEHlpStruct.visuals.push_back(item);
         } else
             vis->m_AddFGroups();
     } break;
@@ -804,7 +800,7 @@ void NextFFrameProc(I3D_frame *frm)
                         num = ((I3D_object *)vis)->GetMesh()->NumLODs();
                     for (int i = 0; i < num; i++) {
                         AddFGHlpStruct.cam_pos = vis->GetWBoundVolume().bsphere.pos;
-                        RSLodQuality = 1.0f / vis->m_WorldScale;
+                        RSLodQuality.f = 1.0f / vis->m_WorldScale;
                         float d = (float)sqrt(sqrt(((I3D_object *)vis)->GetMesh()->GetLOD(i)->lod_dist));
                         AddFGHlpStruct.cam_pos.z += (d + prev) * .5f;
                         vis->m_AddFGroups();
@@ -812,7 +808,7 @@ void NextFFrameProc(I3D_frame *frm)
                     }
                 } else {
                     AddFGHlpStruct.cam_pos = vis->GetWBoundVolume().bsphere.pos;
-                    RSLodQuality = 1.0f / vis->m_WorldScale;
+                    RSLodQuality.f = 1.0f / vis->m_WorldScale;
                     vis->m_AddFGroups();
                 }
                 AddFGHlpStruct.fgroups.reset();

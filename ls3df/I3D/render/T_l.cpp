@@ -11,8 +11,8 @@
 #include <math.h>
 
 // A vector with a fourth float, which the constructors clear (the assembly steps through vectors by 16 bytes; PS2 has
-// the name, __ct__9S_vector4Fv). 16-byte aligned: TempAmbient and TempLightList are, and PrepareLights, which uses
-// TempAmbient's inlined members, has the Processor Pack's aligned frame (no ebx: as a plain struct ours gave ebx the
+// the name, __ct__9S_vector4Fv). 16-byte aligned: GlobalAmbientEmissive and TempLightList are, and PrepareLights, which uses
+// GlobalAmbientEmissive's inlined members, has the Processor Pack's aligned frame (no ebx: as a plain struct ours gave ebx the
 // object and edi the matrix where the original reloads it).
 struct __declspec(align(16)) S_vector4 : public S_vector {
     float w;
@@ -58,20 +58,20 @@ int TempLightIndex;
 // same choice in a member of this name (0.5 or 1.0).
 // GLOBAL: LS3DF 0x100a9470
 // GLOBAL: LS3DF11 0x100a65d8
-float vertex_light_mult = 128.0f;
+float Float128 = 128.0f;
 
 // The assembly's constants (names guessed)
 // GLOBAL: LS3DF 0x100a9474
 // GLOBAL: LS3DF11 0x100a65dc
-float TwoFloat = 2.0f;
+float Float2 = 2.0f;
 
 // GLOBAL: LS3DF 0x100a9478
 // GLOBAL: LS3DF11 0x100a65e0
-float HalfFloat = 0.5f;
+float Float05 = 0.5f;
 
 // GLOBAL: LS3DF 0x100a947c
 // GLOBAL: LS3DF11 0x100a65e4
-float OneFloat = 1.0f;
+float Float1 = 1.0f;
 
 // The lights PrepareLights keeps for an object, the strongest (the name is a guess)
 #define MAX_TEMP_LIGHTS 8
@@ -83,7 +83,7 @@ S_temp_light TempLightList[MAX_TEMP_LIGHTS];
 // The ambient lights' sum (the name is a guess)
 // GLOBAL: LS3DF 0x101c4d30
 // GLOBAL: LS3DF11 0x101c1e40
-S_vector4 TempAmbient(0.0f, 0.0f, 0.0f);
+S_vector4 GlobalAmbientEmissive(0.0f, 0.0f, 0.0f);
 
 // The type of PrepareLights' static color: it has a destructor, empty, which the static's first use registers with
 // atexit (the name is a guess)
@@ -106,7 +106,7 @@ struct S_color : public S_vector {
 // The vertex the assembly lights (the name is a guess)
 // GLOBAL: LS3DF 0x101c4d40
 // GLOBAL: LS3DF11 0x101c1e50
-const uchar *pVertices;
+const uchar *pCurrentVert;
 
 // GLOBAL: LS3DF 0x101c4d5c
 // GLOBAL: LS3DF11 0x101c1e6c
@@ -119,7 +119,7 @@ I3D_light *pTempLight;
 // The vertex colors' alpha, in the top byte (the name is a guess)
 // GLOBAL: LS3DF 0x101c4d70
 // GLOBAL: LS3DF11 0x101c1e80
-uint TempAlpha;
+uint AlphaDWord;
 
 // The guard of PrepareLights' static TempColor, as our PDB names it
 // GLOBAL: LS3DF 0x101c4d74
@@ -153,8 +153,8 @@ static inline int GetTempLightIndex()
     return -1;
 }
 
-// The color of the vertex at pVertices (its position, then its normal) from TempAmbient and TempLightList, with
-// TempAlpha's alpha, scaled by vertex_light_mult. Assembly; the color is left in eax.
+// The color of the vertex at pCurrentVert (its position, then its normal) from GlobalAmbientEmissive and TempLightList, with
+// AlphaDWord's alpha, scaled by Float128. Assembly; the color is left in eax.
 #pragma warning(push)
 #pragma warning(disable: 4035)
 static inline uint LightVertex()
@@ -163,10 +163,10 @@ static inline uint LightVertex()
     __asm {
         mov ecx, GlobalLightCount
         lea esi, TempLightList
-        mov edi, pVertices
-        fld dword ptr TempAmbient
-        fld dword ptr TempAmbient + 4
-        fld dword ptr TempAmbient + 8
+        mov edi, pCurrentVert
+        fld dword ptr GlobalAmbientEmissive
+        fld dword ptr GlobalAmbientEmissive + 4
+        fld dword ptr GlobalAmbientEmissive + 8
         cmp ecx, 0
         jne light_loop
         jmp light_end
@@ -295,7 +295,7 @@ spot:
         fmul dword ptr [esi + 0x3c]
         fmulp st(2), st
 spot_near:
-        fld OneFloat
+        fld Float1
         fdiv st, st(1)
         fstp dword ptr [esp + 0xc]
         fld dword ptr [esi + 0x10]
@@ -357,8 +357,8 @@ next_light:
         add esi, 0x50
         jmp light_loop
 light_end:
-        mov eax, TempAlpha
-        fmul vertex_light_mult
+        mov eax, AlphaDWord
+        fmul Float128
         xor edx, edx
         fistp t
         mov ecx, t
@@ -367,7 +367,7 @@ light_end:
         mov ecx, 0xff
 blue_ok:
         or eax, ecx
-        fmul vertex_light_mult
+        fmul Float128
         xor edx, edx
         fistp t
         mov ecx, t
@@ -377,7 +377,7 @@ blue_ok:
 green_ok:
         shl ecx, 8
         or eax, ecx
-        fmul vertex_light_mult
+        fmul Float128
         xor edx, edx
         fistp t
         mov ecx, t
@@ -410,22 +410,22 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
 {
     if (!level || !level->fgroups)
         return false;
-    TempAmbient.x = 0.0f;
-    TempAmbient.y = 0.0f;
-    TempAmbient.z = 0.0f;
+    GlobalAmbientEmissive.x = 0.0f;
+    GlobalAmbientEmissive.y = 0.0f;
+    GlobalAmbientEmissive.z = 0.0f;
     // The object's color (the name is a guess)
     static S_color TempColor;
     TempColor.Set(obj->lightness);
     I3D_material *mat = level->fgroups->GetMaterial();
     if (mat) {
-        TempAlpha = FloatToInt(obj->fade * obj->transparency * mat->GetAlpha() * 255.0f) << 24;
+        AlphaDWord = FloatToInt(obj->fade * obj->transparency * mat->GetAlpha() * 255.0f) << 24;
         if (!(level->GetFlags() & MESHF_TEXTURE) || level->GetFlags() & MESHF_KEEP_DIFFUSE) {
             TempColor.x *= mat->diffuse.x;
             TempColor.y *= mat->diffuse.y;
             TempColor.z *= mat->diffuse.z;
         }
     } else
-        TempAlpha = FloatToInt(obj->fade * obj->transparency * 255.0f) << 24;
+        AlphaDWord = FloatToInt(obj->fade * obj->transparency * 255.0f) << 24;
     const I3D_bvolume &bvol = obj->GetWBoundVolume();
     S_vector bpos = bvol.bsphere.pos;
     float bradius = bvol.bsphere.radius;
@@ -443,7 +443,7 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
             continue;
         switch (pTempLight->ltype) {
         case I3DLIGHT_AMBIENT:
-            TempAmbient += pTempLight->color * obj->lightness;
+            GlobalAmbientEmissive += pTempLight->color * obj->lightness;
             key += pTempLight->m_UpdateCount;
             break;
         case I3DLIGHT_SPOT: {
@@ -535,15 +535,15 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
     *cached = key;
     if (mat) {
         if (!(level->GetFlags() & MESHF_TEXTURE) || level->GetFlags() & MESHF_KEEP_DIFFUSE) {
-            TempAmbient.x *= mat->ambient.x;
-            TempAmbient.y *= mat->ambient.y;
-            TempAmbient.z *= mat->ambient.z;
+            GlobalAmbientEmissive.x *= mat->ambient.x;
+            GlobalAmbientEmissive.y *= mat->ambient.y;
+            GlobalAmbientEmissive.z *= mat->ambient.z;
         }
-        TempAmbient += mat->emissive;
+        GlobalAmbientEmissive += mat->emissive;
     }
 
     uchar *p = dst;
-    pVertices = src;
+    pCurrentVert = src;
     if (obj->vis_flags & VISF_AVERAGE_LIGHT) {
         uint r = 0, g = 0, b = 0;
         for (uint n = level->num_vertices; n; n--) {
@@ -551,13 +551,13 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
             r += (color >> 16) & 0xff;
             g += (color >> 8) & 0xff;
             b += color & 0xff;
-            pVertices += src_stride;
+            pCurrentVert += src_stride;
         }
         uint num = level->num_vertices;
         uint rr = r / num > 0xff ? 0xff : r / num;
         uint gg = g / num > 0xff ? 0xff : g / num;
         uint bb = b / num > 0xff ? 0xff : b / num;
-        uint color = TempAlpha | rr << 16 | gg << 8 | bb;
+        uint color = AlphaDWord | rr << 16 | gg << 8 | bb;
         for (; num; num--) {
             *(uint *)p = color;
             p += dst_stride;
@@ -566,11 +566,11 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
         for (uint n = level->num_vertices; n; n--) {
             *(uint *)p = LightVertex();
             p += dst_stride;
-            pVertices += src_stride;
+            pCurrentVert += src_stride;
         }
     }
     if (rec) {
-        rec->alpha = (uchar)(TempAlpha >> 24);
+        rec->alpha = (uchar)(AlphaDWord >> 24);
         rec->alpha_dirty = false;
     }
     return true;
@@ -917,7 +917,7 @@ sphere_z:
             fst norm.z
             fmul st, st(4)
             faddp st(1), st
-            fmul TwoFloat
+            fmul Float2
             fld norm.x
             fmul st, st(1)
             fsub st, st(2)
@@ -942,7 +942,7 @@ sphere_z:
             fmul st, st
             faddp st(1), st
             fsqrt
-            fld OneFloat
+            fld Float1
             fdivr st(1), st
             fxch st(1)
             fmul st(2), st
@@ -959,10 +959,10 @@ sphere_z:
             fmul st(1), st
             fchs
             fmulp st(2), st
-            fadd HalfFloat
+            fadd Float05
             fadd u_ofs
             fstp dword ptr [edi]
-            fadd HalfFloat
+            fadd Float05
             fadd v_ofs
             fstp dword ptr [edi + 4]
             fstp t
@@ -974,11 +974,11 @@ sphere_z:
             align 16
 sphere_z_center:
             fcompp
-            fld HalfFloat
+            fld Float05
             fadd u_ofs
             fstp dword ptr [edi]
             fstp t
-            fld HalfFloat
+            fld Float05
             fadd v_ofs
             fstp dword ptr [edi + 4]
             fstp t
@@ -1067,7 +1067,7 @@ sphere_y:
             fst norm.z
             fmul st, st(4)
             faddp st(1), st
-            fmul TwoFloat
+            fmul Float2
             fld norm.x
             fmul st, st(1)
             fsub st, st(2)
@@ -1092,7 +1092,7 @@ sphere_y:
             fmul st, st
             faddp st(1), st
             fsqrt
-            fld OneFloat
+            fld Float1
             fdivr st(1), st
             fxch st(1)
             fmul st(2), st
@@ -1108,11 +1108,11 @@ sphere_y:
             fdivr st, st(2)
             fmul st(1), st
             fmulp st(3), st
-            fadd HalfFloat
+            fadd Float05
             fadd u_ofs
             fstp dword ptr [edi]
             fstp t
-            fadd HalfFloat
+            fadd Float05
             fadd v_ofs
             fstp dword ptr [edi + 4]
             add edi, dst_stride
@@ -1123,11 +1123,11 @@ sphere_y:
             align 16
 sphere_y_center:
             fcompp
-            fld HalfFloat
+            fld Float05
             fadd u_ofs
             fstp dword ptr [edi]
             fcompp
-            fld HalfFloat
+            fld Float05
             fadd v_ofs
             fstp dword ptr [edi + 4]
             add edi, dst_stride
@@ -1358,7 +1358,7 @@ blend_loop:
         fmul st(4), st
         fmul st(5), st
         fmul st(6), st
-        fld OneFloat
+        fld Float1
         fsubrp st(1), st
         fmul st(3), st
         fmul st(2), st
@@ -1423,7 +1423,7 @@ blend_loop:
         fmul st(4), st
         fmul st(5), st
         fmul st(6), st
-        fld OneFloat
+        fld Float1
         fsubrp st(1), st
         fmul st(3), st
         fmul st(2), st

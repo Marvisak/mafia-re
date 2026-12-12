@@ -411,7 +411,7 @@ void I3D_projector::ProcessRecList()
             }
         }
     }
-    if (!num_clip_results) {
+    if (!ClippedVertNum) {
         num_verts = 0;
         return;
     }
@@ -425,14 +425,14 @@ void I3D_projector::ProcessRecList()
             faces = NULL;
             faces_alloc = 0;
         }
-        if (verts_alloc < num_clip_results || !vb.vb) {
+        if (verts_alloc < ClippedVertNum || !vb.vb) {
             cVBMan.m_Free(vb);
-            verts_alloc = num_clip_results + 8;
+            verts_alloc = ClippedVertNum + 8;
             if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_SOFTWAREPROCESSING,
                     sizeof(S_shadow_vertex), verts_alloc, vb, VF_LVERTEX, false)) {
                 verts_alloc = 0;
                 vb.buffer = NULL;
-                dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedVertNum:%d", num_clip_results);
+                dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedVertNum:%d", ClippedVertNum);
                 return;
             }
         }
@@ -446,22 +446,22 @@ void I3D_projector::ProcessRecList()
             ib.buffer = NULL;
             faces_alloc = 0;
         }
-        if (verts_alloc < num_clip_results) {
+        if (verts_alloc < ClippedVertNum) {
             delete[] verts;
-            verts_alloc = num_clip_results + 16;
+            verts_alloc = ClippedVertNum + 16;
             if (verts_alloc < 100)
                 verts_alloc = 100;
             verts = new S_shadow_vertex[verts_alloc];
             if (!verts) {
                 verts_alloc = 0;
-                dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedVertNum:%d", num_clip_results);
+                dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedVertNum:%d", ClippedVertNum);
                 return;
             }
         }
         v = verts;
     }
-    num_verts = num_clip_results;
-    const S_vector *r = clip_results;
+    num_verts = ClippedVertNum;
+    const S_vector *r = pClippedVerts;
     if (orthogonal) {
         switch (mode) {
         case PROJECTOR_MODE_ADD_FADE:
@@ -634,39 +634,39 @@ void I3D_projector::ProcessRecList()
     }
     ushort *f;
     if (projector_lock) {
-        if (faces_alloc < num_clip_faces + num_clip_faces_t) {
-            faces_alloc = num_clip_faces + num_clip_faces_t + 4;
+        if (faces_alloc < ClippedFaceNum + ClippedFaceNumA) {
+            faces_alloc = ClippedFaceNum + ClippedFaceNumA + 4;
             if (!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, faces_alloc * 3, ib)) {
                 faces_alloc = 0;
                 ib.buffer = NULL;
                 dbgPrintf("!! Out of memory  I3D_projector::ProcessRecList()  ClippedFaceNum+ClippedFaceNumA:%d",
-                    num_clip_faces + num_clip_faces_t);
+                    ClippedFaceNum + ClippedFaceNumA);
                 return;
             }
         }
         f = (ushort *)ib.buffer->Lock(ib.base, BUFFER_LOCK_FLAGS);
     } else {
-        if (faces_alloc < num_clip_faces + num_clip_faces_t) {
+        if (faces_alloc < ClippedFaceNum + ClippedFaceNumA) {
             delete[] faces;
-            faces_alloc = num_clip_faces + num_clip_faces_t + 16;
+            faces_alloc = ClippedFaceNum + ClippedFaceNumA + 16;
             if (faces_alloc < 100)
                 faces_alloc = 100;
             faces = new ushort[faces_alloc * 3];
             if (!faces) {
                 faces_alloc = 0;
                 dbgPrintf("!! Out of memory  I3D_shadow::ProcessRecList()  ClippedFaceNum+ClippedFaceNumA:%d",
-                    num_clip_faces + num_clip_faces_t);
+                    ClippedFaceNum + ClippedFaceNumA);
                 return;
             }
         }
         f = faces;
     }
-    memcpy(f, clip_faces, num_clip_faces * 3 * sizeof(ushort));
-    num_faces = num_clip_faces;
-    memcpy(f + num_clip_faces * 3, clip_faces_t, num_clip_faces_t * 3 * sizeof(ushort));
-    num_faces_t = num_clip_faces_t;
-    if (num_clip_results_t > 0)
-        center_t = clip_center_t / (float)num_clip_results_t * GetGeoMatrix();
+    memcpy(f, clip_faces, ClippedFaceNum * 3 * sizeof(ushort));
+    num_faces = ClippedFaceNum;
+    memcpy(f + ClippedFaceNum * 3, pClippedFacesA, ClippedFaceNumA * 3 * sizeof(ushort));
+    num_faces_t = ClippedFaceNumA;
+    if (ClippedVertACnt > 0)
+        center_t = ClippedVertAPos / (float)ClippedVertACnt * GetGeoMatrix();
     // The two face groups m_AddFGroups queues. The out of memory failure clears the vertices' count (the original's
     // too).
     if (!rfg) {

@@ -62,11 +62,11 @@ S_sector_sound_properties InitialSoundProp;
 // GLOBAL: LS3DF11 0x101b1f7c
 bool SetSpaceParam;
 
-// Four bytes nothing references, in both versions, right after the file's hashed globals: a global of the original's
-// that left no use, zero-initialized or one whose name hashes last (its type and name are unknown)
+// Four bytes nothing references, in both versions, right after the file's hashed globals, zero-initialized: 3.76's
+// G_pFFRoot (target/LS3D.dll, the fast find tree's root there), which 1.2 left without a use
 // GLOBAL: LS3DF 0x101b4ef8
 // GLOBAL: LS3DF11 0x101b2018
-int unknown_101b4ef8 = 0;
+I3D_frame *G_pFFRoot = NULL;
 
 // The weather system's state the scenes share. VC6 lays out zero-initialized globals in declaration order after the
 // ones its hash places, and these come in PS2's .sbss order: the particles' vertex buffer, the scene whose colors it

@@ -420,7 +420,7 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // $E30
 
 // The destructors render.cpp's thunks register for CurrentActiveAreaList, SoundsForDeactivation, AddFGHlpStruct and
-// ParticleElementsList
+// AddPrtEHlpStruct
 // SYNTHETIC: LS3DF 0x10061d00
 // SYNTHETIC: LS3DF11 0x1005ef70
 // $E14

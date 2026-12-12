@@ -27,7 +27,7 @@ static bool ClipFacegroups(I3D_face_group *fg);
 // The opaque faces still fit their block (ClipFacegroups, after it has added them)
 bool CheckClipFaces()
 {
-    if (num_clip_faces > clip_faces_alloc) {
+    if (ClippedFaceNum > clip_faces_alloc) {
         dbgPrintf("!! Too many faces of projector/shadow (clipping.cpp)");
         return false;
     }
@@ -116,8 +116,8 @@ bool ClipMesh(I3D_vertex *const verts, int num_verts, I3D_face_group *fgroups, i
 static bool ClipFacegroups(I3D_face_group *fg)
 {
     clip_vert_end = clip_verts + clip_vert_count;
-    clip_next_face = clip_faces + num_clip_faces;
-    clip_next_face_t = clip_faces_t + num_clip_faces_t;
+    clip_next_face = clip_faces + ClippedFaceNum;
+    clip_next_face_t = pClippedFacesA + ClippedFaceNumA;
     clip_added_faces = 0;
     clip_added_transp = 0;
     for (; fg; fg = fg->GetNextFGroup()) {
@@ -144,11 +144,11 @@ static bool ClipFacegroups(I3D_face_group *fg)
     if (!clip_added_faces && !clip_added_transp)
         return false;
     // The faces' vertices get their result indices
-    short index = num_clip_results;
+    short index = ClippedVertNum;
     int i;
     if (clip_added_faces) {
-        ushort *p = clip_faces[num_clip_faces].vi;
-        num_clip_faces += clip_added_faces;
+        ushort *p = clip_faces[ClippedFaceNum].vi;
+        ClippedFaceNum += clip_added_faces;
         if (!CheckClipFaces())
             return false;
         for (i = clip_added_faces * 3; i; i--, p++) {
@@ -162,15 +162,15 @@ static bool ClipFacegroups(I3D_face_group *fg)
         }
     }
     if (clip_added_transp) {
-        ushort *p = clip_faces_t[num_clip_faces_t].vi;
-        num_clip_faces_t += clip_added_transp;
+        ushort *p = pClippedFacesA[ClippedFaceNumA].vi;
+        ClippedFaceNumA += clip_added_transp;
         for (i = clip_added_transp * 3; i; i--, p++) {
             S_clip_vertex *v = &clip_verts[*p];
             if (v->index < 0) {
                 v->index = index;
                 *p = index;
                 index++;
-                clip_center_t += v->pos;
+                ClippedVertAPos += v->pos;
             } else
                 *p = v->index;
         }
@@ -178,8 +178,8 @@ static bool ClipFacegroups(I3D_face_group *fg)
     int num = index;
     if (num > CLIP_MAX_VERTICES) {
         dbgPrintf("!! Too many result vertices:%d  ClipFacegroups()  clipper.cpp", num);
-        num_clip_faces -= clip_added_faces;
-        num_clip_faces_t -= clip_added_transp;
+        ClippedFaceNum -= clip_added_faces;
+        ClippedFaceNumA -= clip_added_transp;
         return false;
     }
     if (clip_result_alloc < num) {
@@ -190,22 +190,22 @@ static bool ClipFacegroups(I3D_face_group *fg)
             dbgPrintf("!! Out of memory  ClipFacegroups()  result vertices:%d  clipper.cpp", num);
             return false;
         }
-        if (num_clip_results)
-            memcpy(result, clip_results, num_clip_results * sizeof(S_vector));
-        delete[] clip_results;
+        if (ClippedVertNum)
+            memcpy(result, pClippedVerts, ClippedVertNum * sizeof(S_vector));
+        delete[] pClippedVerts;
         clip_result_alloc = num;
-        clip_results = result;
+        pClippedVerts = result;
     }
     int n = 0;
     S_clip_vertex *v = clip_verts;
     int count = clip_vert_count;
     for (i = 0; i != count; i++) {
         if (v[i].index >= 0) {
-            clip_results[v[i].index] = v[i].pos;
+            pClippedVerts[v[i].index] = v[i].pos;
             n++;
         }
     }
-    num_clip_results += n;
+    ClippedVertNum += n;
     return true;
 }
 

@@ -32,8 +32,8 @@
 #define PART_RENDER_VERTS (PART_RENDER_QUADS * 4)
 #define PART_RENDER_INDICES (PART_RENDER_QUADS * 6)
 
-// The particles' renderer (PC only, the name is a guess; pParticleVisual): renders the particles the rendering queued
-// in ParticleElementsList (PARTF_RENDERER), sorted, a group of one sort_group with one draw from a buffer of its own,
+// The particles' renderer (PC only, 3.76's name; pPERender): renders the particles the rendering queued
+// in AddPrtEHlpStruct (PARTF_RENDERER), sorted, a group of one sort_group with one draw from a buffer of its own,
 // their meshes transformed into it (PARTF_MESH) or quads
 // VTABLE: LS3DF 0x1009c4c8 I3D_frame
 // VTABLE: LS3DF11 0x100994c8 I3D_frame
@@ -55,15 +55,16 @@ public:
     COMPLETE_IB_STRUCT quad_ib;         // 0x204
 };
 
+// 3.76 types it as the renderer class, which this file keeps to itself
 // GLOBAL: LS3DF 0x101b43d8
 // GLOBAL: LS3DF11 0x101b14f8
-I3D_visual *pParticleVisual = NULL;
+I3D_visual *pPERender = NULL;
 
 // FUNCTION: LS3DF 0x1003cbb0
 // FUNCTION: LS3DF11 0x1003b0f0
 LS3D_RESULT InitParticle()
 {
-    pParticleVisual = new I3D_particle_element_render;
+    pPERender = new I3D_particle_element_render;
     return I3D_OK;
 }
 
@@ -71,8 +72,8 @@ LS3D_RESULT InitParticle()
 // FUNCTION: LS3DF11 0x1003b1b0
 void CloseParticle()
 {
-    if (pParticleVisual)
-        pParticleVisual->Release();
+    if (pPERender)
+        pPERender->Release();
 }
 
 // Out of line after CloseParticle, though InitParticle inlines it: its scalar deleting destructor follows its copy,
@@ -102,21 +103,21 @@ I3D_particle_element_render::~I3D_particle_element_render()
 // FUNCTION: LS3DF11 0x1003b290
 void I3D_particle_element_render::m_AddFGroups()
 {
-    int i = ParticleElementsList.visuals.size();
+    int i = AddPrtEHlpStruct.visuals.size();
     if (!i)
         return;
-    ParticleElementsList.sort.Reserve(i);
+    AddPrtEHlpStruct.sort.Reserve(i);
     while (i--)
-        ParticleElementsList.sort.Add(i, ParticleElementsList.visuals[i].sort_value);
-    ParticleElementsList.sort.Sort();
-    int j = ParticleElementsList.visuals.size() - 1;
+        AddPrtEHlpStruct.sort.Add(i, AddPrtEHlpStruct.visuals[i].sort_value);
+    AddPrtEHlpStruct.sort.Sort();
+    int j = AddPrtEHlpStruct.visuals.size() - 1;
     if (j < 0)
         return;
     RENDER_FG_HELP_STRUCT h;
     h.clip = 1;                         // always clipped
     h.vis = this;
     do {
-        I3D_part_element_base *part = (I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[j]].vis;
+        I3D_part_element_base *part = (I3D_part_element_base *)AddPrtEHlpStruct.visuals[AddPrtEHlpStruct.sort[j]].vis;
         h.sector = part->GetSector() ? part->GetSector() : AddFGHlpStruct.sector;
         I3D_face_group *fg = part->GetMesh()->levels[0]->fgroups;
         I3D_material *mat = fg->GetMaterial();
@@ -127,9 +128,9 @@ void I3D_particle_element_render::m_AddFGroups()
         if (--j >= 0) {
             float dist = part->sort_dist;
             int group = part->sort_group;
-            while (((I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[j]].vis)->sort_group ==
+            while (((I3D_part_element_base *)AddPrtEHlpStruct.visuals[AddPrtEHlpStruct.sort[j]].vis)->sort_group ==
                     group) {
-                dist += ((I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[j]].vis)->sort_dist;
+                dist += ((I3D_part_element_base *)AddPrtEHlpStruct.visuals[AddPrtEHlpStruct.sort[j]].vis)->sort_dist;
                 h.num++;
                 if (--j < 0)
                     break;
@@ -156,8 +157,8 @@ void I3D_particle_element_render::m_AddFGroups()
 // A particle's color with its alpha, for its vertices (the name is a guess). VC6 computes the operands left to right,
 // and the original's order is blue, green, red, alpha.
 #define PART_COLOR(part) \
-    (FloatToInt(vertex_light_mult * (part)->color.z) | FloatToInt(vertex_light_mult * (part)->color.y) << 8 | \
-        FloatToInt(vertex_light_mult * (part)->color.x) << 16 | \
+    (FloatToInt(Float128 * (part)->color.z) | FloatToInt(Float128 * (part)->color.y) << 8 | \
+        FloatToInt(Float128 * (part)->color.x) << 16 | \
         FloatToInt((part)->fade * (part)->transparency * 255.0f) << 24)
 
 // Draws a group m_AddFGroups queued: the meshes of its particles (their first levels' first face group's vertices and
@@ -174,7 +175,7 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
     int first = h->first;
     uint num = h->num;
     int last = first - num + 1;
-    uint flags = ((I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[first]].vis)->part_flags;
+    uint flags = ((I3D_part_element_base *)AddPrtEHlpStruct.visuals[AddPrtEHlpStruct.sort[first]].vis)->part_flags;
     if (flags & PARTF_MESH) {
         if (!mesh_vb.vb && !cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1,
                 D3DUSAGE_DYNAMIC | D3DUSAGE_SOFTWAREPROCESSING | D3DUSAGE_WRITEONLY, sizeof(LVERTEX),
@@ -186,7 +187,7 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         verts = (LVERTEX *)mesh_vb.buffer->m_Lock(mesh_vb.base, BUFFER_LOCK_FLAGS);
         ushort *indices = (ushort *)mesh_ib.buffer->Lock(mesh_ib.base, BUFFER_LOCK_FLAGS);
         for (int i = first; i >= last; i--) {
-            I3D_part_element_base *part = (I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[i]].vis;
+            I3D_part_element_base *part = (I3D_part_element_base *)AddPrtEHlpStruct.visuals[AddPrtEHlpStruct.sort[i]].vis;
             I3D_mesh_level *level = part->GetMesh()->levels[0];
             S_matrix m;
             if (part->billboard) {
@@ -262,7 +263,7 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         if (!verts)
             verts = (LVERTEX *)quad_vb.buffer->m_Lock(quad_vb.base, BUFFER_LOCK_FLAGS);
         for (int i = first; i >= last; i--) {
-            I3D_part_element_base *part = (I3D_part_element_base *)ParticleElementsList.visuals[ParticleElementsList.sort[i]].vis;
+            I3D_part_element_base *part = (I3D_part_element_base *)AddPrtEHlpStruct.visuals[AddPrtEHlpStruct.sort[i]].vis;
             S_matrix m;
             if (part->billboard) {
                 m = part->GetMatrix() * AddFGHlpStruct.camera->view_inv;
@@ -1148,7 +1149,7 @@ void I3D_part_element_base::m_AddFGroups()
         float f = level->lod_dist * 0.5f;
         if (mesh->NumLODs() > 1)
             f += mesh->levels[lod_index - 1]->lod_dist;
-        float s = RSLodQuality * m_WorldScale;
+        float s = RSLodQuality.f * m_WorldScale;
         float d = 1.0f - (dist_2 / (s * s) - f) / (level->lod_dist - f);
         if (d > 1.0f)
             d = 1.0f;

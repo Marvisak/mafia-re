@@ -5,7 +5,8 @@
 // (an orthogonal projector) or the frustum |x| <= z, |y| <= z, 0 <= z <= 1, and every face that isn't outside is clipped
 // to it. The faces collect in two lists, the opaque materials' and the transparent ones', and the vertices they use
 // in the result vertices, which the projector or shadow then renders. Names are guesses, but ReserveClipArrays and
-// ClipFacegroups, which the messages name.
+// ClipFacegroups, which the messages name, and the public globals', 3.76's (target/LS3D.dll; the projector's messages
+// print ClippedVertNum, ClippedFaceNum and ClippedFaceNumA): its statics' names are chosen for the .bss order.
 // clipper.cpp includes only the math header (I3d_math.h), the others I3D.h too: the clipper's object is the first one
 // the linker reads, and its default library requests start the original's list (libcpmt, LIBCMT, OLDNAMES), which
 // I3d_common.h's d3d8.h would put uuid ahead of.
@@ -53,7 +54,7 @@ extern float RsNonOrthoTessellation;
 // tools/bsshash.py) gives that order around the header's zero vector (bucket 275), and the last nine are
 // zero-initialized, which puts them after the hashed ones in this order.
 extern bool clip_backfaces;             // clip_rev_factor is about 1: no face is culled
-extern int num_clip_faces;              // the opaque materials' faces
+extern int ClippedFaceNum;              // the opaque materials' faces
 extern int clip_verts_max;              // no more faces are clipped once this many vertices are used
 extern bool clip_is_ortho;              // the volume is the unit box, not the frustum
 extern int clip_added_transp;           // the transparent faces ClipFacegroups adds
@@ -63,8 +64,8 @@ extern int clip_fg_blend;               // the face group's material is transpar
 extern float clip_spread;               // how far the clipping's new vertices move away from their polygon's center,
                                         // if above 0
 extern I3D_triface *clip_next_face;     // the next free opaque face
-extern S_vector clip_center_t;          // the sum of the transparent faces' new result vertices
-extern S_vector *clip_results;          // the result vertices, in clip space
+extern S_vector ClippedVertAPos;          // the sum of the transparent faces' new result vertices
+extern S_vector *pClippedVerts;          // the result vertices, in clip space
 extern uint clip_with_alpha;            // the transparent face groups are clipped too
 extern float clip_inv_reverse;          // 1 / clip_rev_factor
 extern float clip_rev_factor;           // the projector's reverse factor (PS2's SetReverseFactor): which faces turned
@@ -80,15 +81,15 @@ extern float clip_ratio_y;              // the scale of the projector's matrix, 
 extern float clip_ratio_x;              // z / x
 extern const S_matrix *clip_matrix;     // from world space into clip space
 extern S_clip_vertex *clip_verts;
-extern I3D_triface *clip_faces_t;       // the transparent materials' faces
+extern I3D_triface *pClippedFacesA;       // the transparent materials' faces
 extern I3D_triface *clip_next_face_t;
-extern int num_clip_faces_t;
+extern int ClippedFaceNumA;
 extern int clip_added_faces;            // the opaque faces ClipFacegroups adds
-extern int num_clip_results;
+extern int ClippedVertNum;
 extern int clip_two_sided;              // the face group's faces aren't culled
-extern int num_clip_results_t;          // what the projector divides clip_center_t by; nothing counts it
+extern int ClippedVertACnt;          // what the projector divides ClippedVertAPos by; nothing counts it
 
-// The initializer of clip_center_t, empty (S_vector's constructor is): the first $E5 in link order. reccmp pairs the
+// The initializer of ClippedVertAPos, empty (S_vector's constructor is): the first $E5 in link order. reccmp pairs the
 // annotations of one name with our functions of that name in address order, so it is annotated, before the others'.
 // SYNTHETIC: LS3DF 0x10001000
 // SYNTHETIC: LS3DF11 0x10001000

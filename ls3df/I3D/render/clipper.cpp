@@ -1,6 +1,6 @@
 // The clipper's arrays (PC only; clipper.cpp is the name the messages give), at 0x10001000-0x100013e0 in the original:
 // the parameters of a projector's or shadow's clipping, the arrays and their memory. clipper.h describes the clipper.
-// The header's zero vector has its $E at the end (0x100013c0), clip_center_t's its own at the start, and
+// The header's zero vector has its $E at the end (0x100013c0), ClippedVertAPos's its own at the start, and
 // ReserveClipArrays' new[] of the clip vertices emits the vector constructor iterator after it, the copy the linker
 // keeps. The file creates the precompiled header clipper2.cpp uses (/Yc, see ls3df/CMakeLists.txt), which gives its
 // object what /YX does.
@@ -15,7 +15,7 @@
 // Constructed, so its $E comes first; the order of the file's .bss is clipper.h's
 // GLOBAL: LS3DF 0x100aef58
 // GLOBAL: LS3DF11 0x100ac078
-S_vector clip_center_t;
+S_vector ClippedVertAPos;
 
 // GLOBAL: LS3DF 0x100aef30
 // GLOBAL: LS3DF11 0x100ac050
@@ -23,7 +23,7 @@ bool clip_backfaces;
 
 // GLOBAL: LS3DF 0x100aef34
 // GLOBAL: LS3DF11 0x100ac054
-int num_clip_faces;
+int ClippedFaceNum;
 
 // GLOBAL: LS3DF 0x100aef38
 // GLOBAL: LS3DF11 0x100ac058
@@ -59,7 +59,7 @@ I3D_triface *clip_next_face;
 
 // GLOBAL: LS3DF 0x100aef64
 // GLOBAL: LS3DF11 0x100ac084
-S_vector *clip_results;
+S_vector *pClippedVerts;
 
 // GLOBAL: LS3DF 0x100aef68
 // GLOBAL: LS3DF11 0x100ac088
@@ -119,7 +119,7 @@ S_clip_vertex *clip_verts = NULL;
 
 // GLOBAL: LS3DF 0x100af3ac
 // GLOBAL: LS3DF11 0x100ac4cc
-I3D_triface *clip_faces_t = NULL;
+I3D_triface *pClippedFacesA = NULL;
 
 // GLOBAL: LS3DF 0x100af3b0
 // GLOBAL: LS3DF11 0x100ac4d0
@@ -127,7 +127,7 @@ I3D_triface *clip_next_face_t = NULL;
 
 // GLOBAL: LS3DF 0x100af3b4
 // GLOBAL: LS3DF11 0x100ac4d4
-int num_clip_faces_t = 0;
+int ClippedFaceNumA = 0;
 
 // GLOBAL: LS3DF 0x100af3b8
 // GLOBAL: LS3DF11 0x100ac4d8
@@ -135,7 +135,7 @@ int clip_added_faces = 0;
 
 // GLOBAL: LS3DF 0x100af3bc
 // GLOBAL: LS3DF11 0x100ac4dc
-int num_clip_results = 0;
+int ClippedVertNum = 0;
 
 // GLOBAL: LS3DF 0x100af3c0
 // GLOBAL: LS3DF11 0x100ac4e0
@@ -143,7 +143,7 @@ int clip_two_sided = 0;
 
 // GLOBAL: LS3DF 0x100af3c4
 // GLOBAL: LS3DF11 0x100ac4e4
-int num_clip_results_t = 0;
+int ClippedVertACnt = 0;
 
 // The parameters of the next clipping: m takes world space into clip space, world is the projector's matrix
 // FUNCTION: LS3DF 0x10001010
@@ -171,11 +171,11 @@ void SetClipParams(const S_matrix &m, const S_matrix &world, bool ortho, float o
 // FUNCTION: LS3DF11 0x100010c0
 void BeginClipping()
 {
-    num_clip_results = 0;
-    num_clip_faces = 0;
-    num_clip_faces_t = 0;
-    clip_center_t.Zero();
-    num_clip_results_t = 0;
+    ClippedVertNum = 0;
+    ClippedFaceNum = 0;
+    ClippedFaceNumA = 0;
+    ClippedVertAPos.Zero();
+    ClippedVertACnt = 0;
 }
 
 // Room for a mesh of vertNum vertices and faceNum faces: the vertices aren't kept, the faces are
@@ -212,7 +212,7 @@ bool ReserveClipArrays(int vertNum, int faceNum)
         int num = faceNum * 8;
         if (!clip_is_ortho && RsNonOrthoTessellation < 1.0f)
             num = (int)((1.0f / RsNonOrthoTessellation + 1.0f) * num);
-        num += num_clip_faces;
+        num += ClippedFaceNum;
         if (num > CLIP_MAX_FACES)
             num = CLIP_MAX_FACES;
         if (clip_faces_alloc < num) {
@@ -224,14 +224,14 @@ bool ReserveClipArrays(int vertNum, int faceNum)
                     faceNum);
                 return false;
             }
-            if (num_clip_faces)
-                memcpy(faces, clip_faces, num_clip_faces * sizeof(I3D_triface));
-            if (num_clip_faces_t)
-                memcpy(faces + num, clip_faces_t, num_clip_faces_t * sizeof(I3D_triface));
+            if (ClippedFaceNum)
+                memcpy(faces, clip_faces, ClippedFaceNum * sizeof(I3D_triface));
+            if (ClippedFaceNumA)
+                memcpy(faces + num, pClippedFacesA, ClippedFaceNumA * sizeof(I3D_triface));
             delete[] clip_faces;
             clip_faces_alloc = num;
             clip_faces = faces;
-            clip_faces_t = faces + num;
+            pClippedFacesA = faces + num;
         }
     }
     return true;
@@ -246,10 +246,10 @@ void AtExitClipper()
     clip_verts = NULL;
     clip_vertices_size = 0;
     clip_faces = NULL;
-    num_clip_faces = 0;
-    delete[] clip_results;
-    clip_results = NULL;
-    num_clip_results = 0;
+    ClippedFaceNum = 0;
+    delete[] pClippedVerts;
+    pClippedVerts = NULL;
+    ClippedVertNum = 0;
     clip_result_alloc = 0;
     clip_faces_alloc = 0;
 }

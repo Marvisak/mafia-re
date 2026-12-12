@@ -656,7 +656,7 @@ void I3D_object::m_AddFGroups()
         float f = level->lod_dist * 0.5f;
         if (mesh->num_lods > 1)
             f += mesh->levels[lod_index - 1]->lod_dist * 0.5f;
-        float s = RSLodQuality * m_WorldScale;
+        float s = RSLodQuality.f * m_WorldScale;
         float d = 1.0f - (dist_2 / (s * s) - f) / (level->lod_dist - f);
         if (d > 1.0f)
             d = 1.0f;

@@ -15,7 +15,7 @@
 #undef LoadImage
 
 // IGraph.cpp
-extern CRITICAL_SECTION m_FrameSection;
+extern CRITICAL_SECTION m_TextureManagerCriticalSection;
 extern D3DFORMAT m_TrueColorTexturePixelFormat;
 extern D3DFORMAT m_DXTTexturePixelFormat;
 extern C_list<ITexture *> m_UncachedTextureList;
@@ -30,7 +30,7 @@ extern D3DFORMAT m_DXTAlphaTexturePixelFormat;
 extern uint m_MaxTextureWidth;
 extern IDirect3DDevice8 *m_pD3DDevice8;
 extern bool m_SceneBegun;
-extern bool m_RenderThreadRunning;
+extern bool m_TextureManagerThreadCanRun;
 extern int m_FrameCounter;
 
 // What Preload draws: one point, which makes the driver upload the texture
@@ -65,11 +65,11 @@ static LS3D_TLVERTEX draw_quad_colored[4] = {
 // and the size of its textures
 // GLOBAL: LS3DF 0x100aae58
 // GLOBAL: LS3DF11 0x100a7f78
-static int pool_budgets[NUM_TEXTURE_POOLS] = {0x100000, 0x100000, 0x100000};
+static int m_MaxAllocatedVRAM[NUM_TEXTURE_POOLS] = {0x100000, 0x100000, 0x100000};
 
 // GLOBAL: LS3DF 0x100aae64
 // GLOBAL: LS3DF11 0x100a7f84
-static int pool_sizes[NUM_TEXTURE_POOLS] = {256, 128, 64};
+static int m_TextureLevelSize[NUM_TEXTURE_POOLS] = {256, 128, 64};
 
 // The versions of the presaved files (PS2 name for the DXT one)
 // GLOBAL: LS3DF 0x1009d8d0
@@ -2017,11 +2017,13 @@ bool CompressTexture(const char *name, int type, IDirect3DSurface8 *src, IDirect
     return true;
 }
 
-// The texture manager (PC only, names guessed). A managed texture's levels are in the file Create would have saved,
+// The texture manager (PC only, the functions' names guessed). A managed texture's levels are in the file Create would have saved,
 // <name>_1.DX1 or <name>_1.565 for a <name> ending in its pool's number (0 to 2). Request queues it for the thread,
 // which reads the file into the pool's system memory texture and copies it to a default pool texture of the pool,
-// adding one or evicting the least recently used one. The globals' guessed names hash into the original's .bss order
-// around the header's zero vector (tools/bsshash.py); sysmem_textures lands on 0x101c6208 by its 8-byte alignment.
+// adding one or evicting the least recently used one. The globals are 3.76's (target/LS3D.dll) but sysmem_textures:
+// the two arrays hash before the header's zero vector, sysmem_textures and the managed list after it, and the ring's
+// counts and the memory per pool are zero-initialized, in declaration order after them, as in both engines
+// (tools/bsshash.py); sysmem_textures lands on 0x101c6208 by its 8-byte alignment.
 
 // The record of a managed texture
 struct MANAGED_TEXTURE {
@@ -2045,15 +2047,15 @@ struct CREATED_TEXTURE {
 
 // GLOBAL: LS3DF 0x101c5dc8
 // GLOBAL: LS3DF11 0x101c2ec8
-static ITexture *load_queue[LOAD_QUEUE_SIZE];
+static ITexture *m_RequestRingArray[LOAD_QUEUE_SIZE];
 
 // GLOBAL: LS3DF 0x101c628c
 // GLOBAL: LS3DF11 0x101c338c
-static C_list<MANAGED_TEXTURE *> managed_textures(0x400);
+static C_list<MANAGED_TEXTURE *> m_ManagedTextureList(0x400);
 
 // GLOBAL: LS3DF 0x101c61c8
 // GLOBAL: LS3DF11 0x101c32c8
-static C_list<CREATED_TEXTURE> pool_textures[NUM_TEXTURE_POOLS];
+static C_list<CREATED_TEXTURE> m_CreatedTextureList[NUM_TEXTURE_POOLS];
 
 // GLOBAL: LS3DF 0x101c6208
 // GLOBAL: LS3DF11 0x101c3308
@@ -2061,19 +2063,19 @@ static CREATED_TEXTURE sysmem_textures[NUM_TEXTURE_POOLS];
 
 // GLOBAL: LS3DF 0x101c629c
 // GLOBAL: LS3DF11 0x101c339c
-static int load_queue_out;
+static int m_CurrentRingStart = 0;
 
 // GLOBAL: LS3DF 0x101c62a0
 // GLOBAL: LS3DF11 0x101c33a0
-static int load_queue_put;
+static int m_CurrentRingEnd = 0;
 
 // GLOBAL: LS3DF 0x101c62a4
 // GLOBAL: LS3DF11 0x101c33a4
-static int load_queue_len;
+static int m_CurrentRingCnt = 0;
 
 // GLOBAL: LS3DF 0x101c62a8
 // GLOBAL: LS3DF11 0x101c33a8
-static int pools_memory[NUM_TEXTURE_POOLS];
+static int m_CurrentAllocatedVRAM[NUM_TEXTURE_POOLS] = {0};
 
 void UnloadManagedTextures();
 
@@ -2091,25 +2093,25 @@ void ReleaseAllManagedTextures()
             sysmem_textures[i].d3d_texture->Release();
             sysmem_textures[i].d3d_texture = NULL;
         }
-        for (int j = pool_textures[i].size(); j--; ) {
-            pool_textures[i][j].surface->Release();
-            pool_textures[i][j].d3d_texture->Release();
+        for (int j = m_CreatedTextureList[i].size(); j--; ) {
+            m_CreatedTextureList[i][j].surface->Release();
+            m_CreatedTextureList[i][j].d3d_texture->Release();
         }
-        pool_textures[i].clear();
-        pools_memory[i] = 0;
+        m_CreatedTextureList[i].clear();
+        m_CurrentAllocatedVRAM[i] = 0;
     }
 }
 
 // Adds one more texture to a pool (the name is a guess)
 static inline CREATED_TEXTURE *AddPoolTexture(int pool, D3DFORMAT format)
 {
-    CREATED_TEXTURE *slot = pool_textures[pool].push_back();
-    m_pD3DDevice8->CreateTexture(pool_sizes[pool], pool_sizes[pool], 1, 0, format, D3DPOOL_DEFAULT,
+    CREATED_TEXTURE *slot = m_CreatedTextureList[pool].push_back();
+    m_pD3DDevice8->CreateTexture(m_TextureLevelSize[pool], m_TextureLevelSize[pool], 1, 0, format, D3DPOOL_DEFAULT,
         &slot->d3d_texture);
     slot->d3d_texture->GetSurfaceLevel(0, &slot->surface);
     slot->surface->GetDesc(&slot->desc);
     slot->texture = NULL;
-    pools_memory[pool] += slot->desc.Size;
+    m_CurrentAllocatedVRAM[pool] += slot->desc.Size;
     return slot;
 }
 
@@ -2125,18 +2127,18 @@ void RestoreManagedTextures(uint flags)
         format = m_DXTTexturePixelFormat;
     else
         format = m_TexturePixelFormat;
-    C_list<CREATED_TEXTURE> *pools = pool_textures;
+    C_list<CREATED_TEXTURE> *pools = m_CreatedTextureList;
     for (int i = 0; i < NUM_TEXTURE_POOLS; i++) {
         pools[i].SetGrowSize(0x400);
-        m_pD3DDevice8->CreateTexture(pool_sizes[i], pool_sizes[i], 1, 0, format, D3DPOOL_SYSTEMMEM,
+        m_pD3DDevice8->CreateTexture(m_TextureLevelSize[i], m_TextureLevelSize[i], 1, 0, format, D3DPOOL_SYSTEMMEM,
             &sysmem_textures[i].d3d_texture);
         sysmem_textures[i].d3d_texture->GetSurfaceLevel(0, &sysmem_textures[i].surface);
         sysmem_textures[i].surface->GetDesc(&sysmem_textures[i].desc);
         sysmem_textures[i].texture = NULL;
-        while (pool_budgets[i] > pools_memory[i])
+        while (m_MaxAllocatedVRAM[i] > m_CurrentAllocatedVRAM[i])
             AddPoolTexture(i, format);
     }
-    managed_textures.reserve(0x1000);
+    m_ManagedTextureList.reserve(0x1000);
 }
 
 // Whether a managed texture is loaded; queues it for the thread if it isn't
@@ -2146,20 +2148,20 @@ bool ITexture::IsAvailable()
 {
     if (!(m_Flags & ITC_MANAGED))
         return true;
-    EnterCriticalSection(&m_FrameSection);
+    EnterCriticalSection(&m_TextureManagerCriticalSection);
     m_pManaged->last_frame = m_FrameCounter;
     if (m_Flags & ITC_LOADED) {
-        LeaveCriticalSection(&m_FrameSection);
+        LeaveCriticalSection(&m_TextureManagerCriticalSection);
         return true;
     }
-    if (!(m_Flags & ITC_QUEUED) && load_queue_len < LOAD_QUEUE_SIZE) {
-        load_queue[load_queue_put] = this;
-        if (++load_queue_put >= LOAD_QUEUE_SIZE)
-            load_queue_put = 0;
-        load_queue_len++;
+    if (!(m_Flags & ITC_QUEUED) && m_CurrentRingCnt < LOAD_QUEUE_SIZE) {
+        m_RequestRingArray[m_CurrentRingEnd] = this;
+        if (++m_CurrentRingEnd >= LOAD_QUEUE_SIZE)
+            m_CurrentRingEnd = 0;
+        m_CurrentRingCnt++;
         m_Flags |= ITC_QUEUED;
     }
-    LeaveCriticalSection(&m_FrameSection);
+    LeaveCriticalSection(&m_TextureManagerCriticalSection);
     return false;
 }
 
@@ -2168,61 +2170,61 @@ bool ITexture::IsAvailable()
 // FUNCTION: LS3DF11 0x10077820
 DWORD WINAPI RenderThreadProc(void *param)
 {
-    while (m_RenderThreadRunning) {
-        if (load_queue_len) {
-            EnterCriticalSection(&m_FrameSection);
+    while (m_TextureManagerThreadCanRun) {
+        if (m_CurrentRingCnt) {
+            EnterCriticalSection(&m_TextureManagerCriticalSection);
             ITexture *texture;
             // Skip the textures nobody asked for since the last frame
-            while (load_queue_len > 0) {
-                texture = load_queue[load_queue_out];
+            while (m_CurrentRingCnt > 0) {
+                texture = m_RequestRingArray[m_CurrentRingStart];
                 if (texture) {
                     if (texture->m_pManaged->last_frame + 1 >= (uint)m_FrameCounter)
                         break;
                     texture->m_Flags &= ~ITC_QUEUED;
                 }
-                if (++load_queue_out >= LOAD_QUEUE_SIZE)
-                    load_queue_out = 0;
-                load_queue_len--;
+                if (++m_CurrentRingStart >= LOAD_QUEUE_SIZE)
+                    m_CurrentRingStart = 0;
+                m_CurrentRingCnt--;
             }
-            if (!load_queue_len) {
-                LeaveCriticalSection(&m_FrameSection);
+            if (!m_CurrentRingCnt) {
+                LeaveCriticalSection(&m_TextureManagerCriticalSection);
                 continue;
             }
             texture->m_RefCount++;
-            LeaveCriticalSection(&m_FrameSection);
+            LeaveCriticalSection(&m_TextureManagerCriticalSection);
             MANAGED_TEXTURE *managed = texture->m_pManaged;
             int pool = managed->pool;
             CREATED_TEXTURE *slot;
             int oldest = 0;
-            ITexture *first = pool_textures[pool][0].texture;
+            ITexture *first = m_CreatedTextureList[pool][0].texture;
             if (first) {
-                EnterCriticalSection(&m_FrameSection);
+                EnterCriticalSection(&m_TextureManagerCriticalSection);
                 uint oldest_frame = first->m_pManaged->last_frame;
-                for (int i = 1; i < pool_textures[pool].size(); i++) {
-                    if (!pool_textures[pool][i].texture) {
+                for (int i = 1; i < m_CreatedTextureList[pool].size(); i++) {
+                    if (!m_CreatedTextureList[pool][i].texture) {
                         oldest_frame = 0;
                         oldest = i;
                         break;
                     }
-                    if (pool_textures[pool][i].texture->m_pManaged->last_frame < oldest_frame) {
-                        oldest_frame = pool_textures[pool][i].texture->m_pManaged->last_frame;
+                    if (m_CreatedTextureList[pool][i].texture->m_pManaged->last_frame < oldest_frame) {
+                        oldest_frame = m_CreatedTextureList[pool][i].texture->m_pManaged->last_frame;
                         oldest = i;
                     }
                 }
                 if (oldest_frame >= (uint)m_FrameCounter - 1) {
                     // All in use: the pool grows
-                    LeaveCriticalSection(&m_FrameSection);
+                    LeaveCriticalSection(&m_TextureManagerCriticalSection);
                     slot = AddPoolTexture(pool, managed->format);
                     goto load;
                 }
-                ITexture *old = pool_textures[pool][oldest].texture;
+                ITexture *old = m_CreatedTextureList[pool][oldest].texture;
                 if (old) {
                     old->m_pD3DTexture8 = NULL;
                     old->m_Flags &= ~(ITC_QUEUED | ITC_LOADED);
                 }
-                LeaveCriticalSection(&m_FrameSection);
+                LeaveCriticalSection(&m_TextureManagerCriticalSection);
             }
-            slot = &pool_textures[pool][oldest];
+            slot = &m_CreatedTextureList[pool][oldest];
         load:
             D3DLOCKED_RECT lr;
             sysmem_textures[pool].surface->LockRect(&lr, NULL, LOCK_FLAGS);
@@ -2235,16 +2237,16 @@ DWORD WINAPI RenderThreadProc(void *param)
             dtaClose(handle);
             sysmem_textures[pool].surface->UnlockRect();
             m_pD3DDevice8->UpdateTexture(sysmem_textures[pool].d3d_texture, slot->d3d_texture);
-            EnterCriticalSection(&m_FrameSection);
+            EnterCriticalSection(&m_TextureManagerCriticalSection);
             slot->texture = texture;
             texture->m_pD3DTexture8 = slot->d3d_texture;
             texture->m_Flags &= ~ITC_QUEUED;
             texture->m_Flags |= ITC_LOADED;
             texture->Release();
-            if (++load_queue_out >= LOAD_QUEUE_SIZE)
-                load_queue_out = 0;
-            load_queue_len--;
-            LeaveCriticalSection(&m_FrameSection);
+            if (++m_CurrentRingStart >= LOAD_QUEUE_SIZE)
+                m_CurrentRingStart = 0;
+            m_CurrentRingCnt--;
+            LeaveCriticalSection(&m_TextureManagerCriticalSection);
             Sleep(0);
         } else
             Sleep(0);
@@ -2291,7 +2293,7 @@ bool AddTextureToTextureManager(ITexture *texture, const char *name, uint flags)
     strncpy(managed->file_name, file, size);
     texture->m_pD3DTexture8 = NULL;
     texture->m_pManaged = managed;
-    managed_textures.push_back(managed);
+    m_ManagedTextureList.push_back(managed);
     return true;
 }
 
@@ -2300,31 +2302,31 @@ bool AddTextureToTextureManager(ITexture *texture, const char *name, uint flags)
 // FUNCTION: LS3DF11 0x10077d50
 bool DeleteTextureFromTextureManager(ITexture *texture)
 {
-    EnterCriticalSection(&m_FrameSection);
-    for (int i = managed_textures.size(); i--; ) {
-        if (managed_textures[i]->texture == texture) {
-            if (load_queue_len > 0 && (texture->m_Flags & ITC_QUEUED)) {
+    EnterCriticalSection(&m_TextureManagerCriticalSection);
+    for (int i = m_ManagedTextureList.size(); i--; ) {
+        if (m_ManagedTextureList[i]->texture == texture) {
+            if (m_CurrentRingCnt > 0 && (texture->m_Flags & ITC_QUEUED)) {
                 for (int j = LOAD_QUEUE_SIZE; j--; ) {
-                    if (load_queue[j] == texture)
-                        load_queue[j] = NULL;
+                    if (m_RequestRingArray[j] == texture)
+                        m_RequestRingArray[j] = NULL;
                 }
             }
-            delete[] managed_textures[i]->file_name;
-            delete managed_textures[i];
-            managed_textures.erase(i);
+            delete[] m_ManagedTextureList[i]->file_name;
+            delete m_ManagedTextureList[i];
+            m_ManagedTextureList.erase(i);
             break;
         }
     }
     if (texture->m_Flags & ITC_LOADED) {
         for (int j = 0; j < NUM_TEXTURE_POOLS; j++) {
-            for (int k = pool_textures[j].size(); k--; ) {
-                if (pool_textures[j][k].texture == texture)
-                    pool_textures[j][k].texture = NULL;
+            for (int k = m_CreatedTextureList[j].size(); k--; ) {
+                if (m_CreatedTextureList[j][k].texture == texture)
+                    m_CreatedTextureList[j][k].texture = NULL;
             }
         }
     }
     texture->m_Flags &= ~(ITC_QUEUED | ITC_LOADED);
-    LeaveCriticalSection(&m_FrameSection);
+    LeaveCriticalSection(&m_TextureManagerCriticalSection);
     return true;
 }
 
@@ -2333,14 +2335,14 @@ bool DeleteTextureFromTextureManager(ITexture *texture)
 // FUNCTION: LS3DF11 0x10077e50
 void UnloadManagedTextures()
 {
-    EnterCriticalSection(&m_FrameSection);
+    EnterCriticalSection(&m_TextureManagerCriticalSection);
     for (int i = 0; i < NUM_TEXTURE_POOLS; i++) {
-        for (int j = pool_textures[i].size(); j--; ) {
-            if (pool_textures[i][j].texture) {
-                pool_textures[i][j].texture->m_Flags &= ~ITC_LOADED;
-                pool_textures[i][j].texture = NULL;
+        for (int j = m_CreatedTextureList[i].size(); j--; ) {
+            if (m_CreatedTextureList[i][j].texture) {
+                m_CreatedTextureList[i][j].texture->m_Flags &= ~ITC_LOADED;
+                m_CreatedTextureList[i][j].texture = NULL;
             }
         }
     }
-    LeaveCriticalSection(&m_FrameSection);
+    LeaveCriticalSection(&m_TextureManagerCriticalSection);
 }
