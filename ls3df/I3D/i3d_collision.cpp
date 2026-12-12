@@ -715,7 +715,9 @@ static void testVisual(I3D_visual *vis)
 // (the original keeps max in a register of its own), and the dot product is written out: through Dot, a call of its
 // own, VC6 leaves it out of line here. The absolute values are written at each use (PS2 computes them again in each
 // test): VC6 shares them, stores |y| and |z| and keeps |x| on the FPU stack, and only so loads them before the extents
-// (as float locals the extents come first).
+// (as float locals the extents come first). Each test's radius goes into r first, so e's members are named before
+// w's: w.z's symbol number then falls past the first block of locals, above lineDir's members', and VC6 loads w.z
+// before lineDir.y and lineDir.x in the products (with the radius in the compare, after them).
 inline bool LineIntersectBox(const S_vector &min, const S_vector &max)
 {
     if (lineBase.x >= min.x && lineBase.x <= max.x && lineBase.y >= min.y && lineBase.y <= max.y &&
@@ -727,11 +729,14 @@ inline bool LineIntersectBox(const S_vector &min, const S_vector &max)
     S_vector p = lineBase + lineDir * t;
     S_vector w = center - p;
     S_vector e = (max - min) * .5f;
-    if (fabs(lineDir.z * w.y - w.z * lineDir.y) > (float)fabs(lineDir.z) * e.y + (float)fabs(lineDir.y) * e.z)
+    float r = (float)fabs(lineDir.z) * e.y + (float)fabs(lineDir.y) * e.z;
+    if (fabs(lineDir.z * w.y - w.z * lineDir.y) > r)
         return false;
-    if (fabs(w.z * lineDir.x - w.x * lineDir.z) > (float)fabs(lineDir.z) * e.x + (float)fabs(lineDir.x) * e.z)
+    r = (float)fabs(lineDir.z) * e.x + (float)fabs(lineDir.x) * e.z;
+    if (fabs(w.z * lineDir.x - w.x * lineDir.z) > r)
         return false;
-    if (fabs(w.x * lineDir.y - lineDir.x * w.y) > (float)fabs(lineDir.y) * e.x + (float)fabs(lineDir.x) * e.y)
+    r = (float)fabs(lineDir.y) * e.x + (float)fabs(lineDir.x) * e.y;
+    if (fabs(w.x * lineDir.y - lineDir.x * w.y) > r)
         return false;
     return true;
 }
@@ -756,8 +761,6 @@ inline bool LineIntersectSphere(const I3D_bsphere &bs)
 
 // The frame's hierarchy against the ray: its box (a sector without one always), then a visual's sphere and faces,
 // then its children until a callback stops the test.
-// Not matching yet: in the box's tests VC6 loads lineDir.y and lineDir.x before w.z (the original w.z first); no order
-// of the products' operands, terms or tests and no (void) reference moves them (the term order of t does change code).
 // FUNCTION: LS3DF 0x1000e370
 // FUNCTION: LS3DF11 0x1000df10
 static void testSubtree(I3D_frame *frm)
