@@ -362,7 +362,7 @@
 0x1002b450  100.00%   I3D_anim_material::~I3D_anim_material
 0x1002b580  100.00%   I3D_anim_material::UpdateTexture
 0x1002b6d0  100.00%   I3D_anim_material::UpdateEnvTexture
-0x1002b830  88.97%    I3D_anim_material::Duplicate
+0x1002b830  100.00%   I3D_anim_material::Duplicate
 0x1002bc50  100.00%   I3D_anim_material::SetCurrentFrame
 0x1002bcd0  100.00%   I3D_anim_material::SetEnvCurrentFrame
 0x1002bd50  100.00%   I3D_material::LoadImage

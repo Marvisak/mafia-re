@@ -7,9 +7,7 @@
 // time against a frame delay in its own way; the 4ds data and the texture flags LoadImage makes are the same.
 // Two of the class's functions are folded with other files' copies, which the original kept: SetEnvAlpha with
 // ISND_3Dlistener::SetDistanceFactor, the in-class UpdateTexture and UpdateEnvTexture with the scene file's Update.
-// Open: I3D_anim_material::Duplicate (see there), and so the original's out-of-line vector::insert(P, x)
-// (0x1002c900), which only its first push_back calls. Our IsCkey and IsAnim come between vector::size and erase,
-// the original's after std::copy.
+// Open: our IsCkey and IsAnim come between vector::size and erase, the original's after std::copy.
 #include "I3D/mesh/I3d_anim_material.h"
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
@@ -329,11 +327,6 @@ void I3D_anim_material::UpdateEnvTexture()
 // The first push_back's insert(P, x) stays out of line, as the original's, and the second's is inlined: that takes an
 // inline call between the two (one or two there do it, calls after the second starve it too), so the two stores
 // between them are setters.
-// Not matching yet: the original inlines vector::size in the last push_back's insert, which ours calls. With the two
-// setters, one to four more statements of source anywhere before give the original's code exactly (dead stores to a
-// local, as a probe); no real spelling of them is found: the env pair as setters, one setter for both fields, getters
-// for mat's four fields, the frames through locals in the loops and initialized counters all leave it as it is or
-// starve the second push_back.
 // FUNCTION: LS3DF 0x1002b830
 // FUNCTION: LS3DF11 0x1002ab30
 LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const mat)
@@ -377,9 +370,8 @@ LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const mat)
         texture->Release();
     if (env_texture)
         env_texture->Release();
-    uint j;
     if (amat->textures.size() > 0) {
-        for (j = 0; j < amat->textures.size(); j++) {
+        for (int j = 0; j < amat->textures.size(); j++) {
             textures.push_back(amat->textures[j]);
             if (textures[j])
                 textures[j]->m_RefCount++;
@@ -390,7 +382,7 @@ LS3D_RESULT I3D_anim_material::Duplicate(I3D_material *const mat)
         texture = NULL;
     }
     if (amat->env_textures.size() > 0) {
-        for (j = 0; j < amat->env_textures.size(); j++) {
+        for (int j = 0; j < amat->env_textures.size(); j++) {
             env_textures.push_back(amat->env_textures[j]);
             if (env_textures[j])
                 env_textures[j]->m_RefCount++;
