@@ -148,7 +148,7 @@
 0x10016640  100.00%   I3D_driver::DrawLine
 0x10016890  100.00%   I3D_driver::DrawLines
 0x10016af0  100.00%   $CRT_CPP_Initializer(20)
-0x10016b10  100.00%*  I3D_driver::DrawTriangles
+0x10016b10  100.00%   I3D_driver::DrawTriangles
 0x100170a0  100.00%   I3D_driver::DrawCircle2D
 0x100173b0  100.00%   I3D_driver::DrawText
 0x10017860  100.00%   I3D_driver::DrawText2D
