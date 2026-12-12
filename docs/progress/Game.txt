@@ -73,8 +73,8 @@
 0x00404e40  100.00%   C_actor_shot::PlayRecord
 0x00404f30  100.00%   C_actor::RecordKey
 0x00404f40  100.00%   C_actor::PlayRecord
-0x00405010  98.57%    C_actor::PlayStep
-0x004054c0  98.78%    C_actor::PlaceAtTime
+0x00405010  100.00%   C_actor::PlayStep
+0x004054c0  100.00%   C_actor::PlaceAtTime
 0x00405a00  100.00%   C_actor::GetRecordPos
 0x00405c20  100.00%   $CRT_CPP_Initializer(5)
 0x00405c30  100.00%   $CRT_CPP_Initializer(6)
