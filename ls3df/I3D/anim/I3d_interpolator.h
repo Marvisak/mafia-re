@@ -3,9 +3,12 @@
 #include "I3D/I3d_common.h"
 #include "I3D/anim/I3d_pose.h"
 
-// The animation options (PS2 type I3D_ANIMOPTIONS; the name is a guess)
-#define I3DANIMOP_ONCE 1                // stops at the end: the animation sets' default (any value but I3DANIMOP_LOOP)
-#define I3DANIMOP_LOOP 2                // starts again at the other end
+// The animation options (PS2's and 3.76's type; the enumerators' names are guesses)
+enum I3D_ANIMOPTIONS {
+    I3DANIMOP_NONE,                     // none given: the animation set's own (SetAnimation)
+    I3DANIMOP_ONCE,                     // stops at the end: the sets' default (any value but I3DANIMOP_LOOP)
+    I3DANIMOP_LOOP,                     // starts again at the other end
+};
 
 // The animations a model or a scene plays at once: the interpolator set's slots (the name is a guess)
 #define I3D_MAX_ANIMS 8
@@ -88,7 +91,7 @@ public:
     void Clear();
     void Tick(const int *const times);
     void Tick(int time);
-    LS3D_RESULT SetAnimation(I3D_animation_set *set, uint index, float blend, uint options);
+    LS3D_RESULT SetAnimation(I3D_animation_set *set, uint index, float blend, I3D_ANIMOPTIONS options);
     LS3D_RESULT SetPose(I3D_frame *const frame, I3D_pose *pose);
     LS3D_RESULT SetPose(const char *frame_name, I3D_pose *pose);
     LS3D_RESULT SetPose(I3D_pose_set *const set);

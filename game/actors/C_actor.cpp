@@ -703,7 +703,7 @@ void C_actor::PlayRecord(int time)
             t = start - rec->time + time;
             a->anim_set->SetOptions(I3DANIMOP_ONCE);
         }
-        model->SetAnimation(a->anim_set, 0, 1.0f, 0);
+        model->SetAnimation(a->anim_set, 0, 1.0f, I3DANIMOP_NONE);
         model->SetAnimTime(0, t);
     }
     model->Tick(0);
@@ -831,7 +831,7 @@ bool C_actor::PlaceAtTime(int time)
                 t = start - prev->time + time;
                 a->anim_set->SetOptions(I3DANIMOP_ONCE);
             }
-            model->SetAnimation(a->anim_set, 0, 1.0f, 0);
+            model->SetAnimation(a->anim_set, 0, 1.0f, I3DANIMOP_NONE);
             model->SetAnimTime(0, t);
         }
         model->Tick(0);

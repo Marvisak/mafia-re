@@ -885,7 +885,7 @@ void I3D_scene::m_UpdateSoundProperties(I3D_sector *sector, I3D_sector *prev_sec
 
 // FUNCTION: LS3DF 0x1004b0f0
 // FUNCTION: LS3DF11 0x10049050
-LS3D_RESULT I3D_scene::SetAnimation(I3D_animation_set *set, uint index, float blend, uint options)
+LS3D_RESULT I3D_scene::SetAnimation(I3D_animation_set *set, uint index, float blend, I3D_ANIMOPTIONS options)
 {
     if (index >= I3D_MAX_ANIMS)
         return I3DERR_INVALIDPARAMS;

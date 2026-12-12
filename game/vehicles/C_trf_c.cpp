@@ -2980,7 +2980,7 @@ void C_traffic_car::GameInit()
                     pools[i][j].driver_model->Update();
                     if (as1)
                     {
-                        pools[i][j].driver_model->SetAnimation(as1, 0, 1.0f, 0);
+                        pools[i][j].driver_model->SetAnimation(as1, 0, 1.0f, I3DANIMOP_NONE);
                         pools[i][j].driver_model->Tick(100);
                         pools[i][j].driver_model->StopAnimation(0);
                     }
@@ -3006,7 +3006,7 @@ void C_traffic_car::GameInit()
                         pools[i][j].passenger_model->Update();
                         if (as2)
                         {
-                            pools[i][j].passenger_model->SetAnimation(as2, 0, 1.0f, 0);
+                            pools[i][j].passenger_model->SetAnimation(as2, 0, 1.0f, I3DANIMOP_NONE);
                             pools[i][j].passenger_model->Tick(100);
                             pools[i][j].passenger_model->StopAnimation(0);
                         }
@@ -3043,7 +3043,7 @@ void C_traffic_car::GameInit()
                     pools[i][j].driver_model->Update();
                     if (as1)
                     {
-                        pools[i][j].driver_model->SetAnimation(as1, 0, 1.0f, 0);
+                        pools[i][j].driver_model->SetAnimation(as1, 0, 1.0f, I3DANIMOP_NONE);
                         pools[i][j].driver_model->Tick(100);
                         pools[i][j].driver_model->StopAnimation(0);
                     }
@@ -3072,7 +3072,7 @@ void C_traffic_car::GameInit()
                         pools[i][j].passenger_model->Update();
                         if (as2)
                         {
-                            pools[i][j].passenger_model->SetAnimation(as2, 0, 1.0f, 0);
+                            pools[i][j].passenger_model->SetAnimation(as2, 0, 1.0f, I3DANIMOP_NONE);
                             pools[i][j].passenger_model->Tick(100);
                             pools[i][j].passenger_model->StopAnimation(0);
                         }
@@ -3108,7 +3108,7 @@ void C_traffic_car::GameInit()
                     pools[i][j].driver_model->Update();
                     if (as1)
                     {
-                        pools[i][j].driver_model->SetAnimation(as1, 0, 1.0f, 0);
+                        pools[i][j].driver_model->SetAnimation(as1, 0, 1.0f, I3DANIMOP_NONE);
                         pools[i][j].driver_model->Tick(100);
                         pools[i][j].driver_model->StopAnimation(0);
                     }
@@ -4113,7 +4113,7 @@ bool C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu(C_car *car)
         elem->driver_model->Update();
         if (set1)
         {
-            elem->driver_model->SetAnimation(set1, 0, 1.0f, 0);
+            elem->driver_model->SetAnimation(set1, 0, 1.0f, I3DANIMOP_NONE);
             elem->driver_model->Tick(100);
             elem->driver_model->StopAnimation(0);
         }
@@ -4134,7 +4134,7 @@ bool C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu(C_car *car)
         elem->passenger_model->Update();
         if (set2)
         {
-            elem->passenger_model->SetAnimation(set2, 0, 1.0f, 0);
+            elem->passenger_model->SetAnimation(set2, 0, 1.0f, I3DANIMOP_NONE);
             elem->passenger_model->Tick(100);
             elem->passenger_model->StopAnimation(0);
         }

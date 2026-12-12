@@ -186,9 +186,9 @@ LS3D_RESULT LoadHierarchy(const char *file_name, uint flags, I3D_LOAD_CB_PROC *c
         if (r == I3D_OK) {
             set->SetOptions(I3DANIMOP_LOOP);
             if (root->GetType() == FRAME_MODEL)
-                ((I3D_model *)root)->SetAnimation(set, 0, 1.0f, 0);
+                ((I3D_model *)root)->SetAnimation(set, 0, 1.0f, I3DANIMOP_NONE);
             else
-                ((I3D_sector *)root)->scene->SetAnimation(set, 0, 1.0f, 0);
+                ((I3D_sector *)root)->scene->SetAnimation(set, 0, 1.0f, I3DANIMOP_NONE);
         }
         set->Release();
     }

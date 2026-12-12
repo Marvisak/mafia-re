@@ -4925,7 +4925,7 @@ void C_program::Process(uint time)
             if (anim)
             {
                 anim->SetOptions(I3DANIMOP_LOOP);
-                ((I3D_model *)frame_regs[n->reg])->SetAnimation(anim, 0, 1.0f, 0);
+                ((I3D_model *)frame_regs[n->reg])->SetAnimation(anim, 0, 1.0f, I3DANIMOP_NONE);
                 act_mission->AddAnimModel((I3D_model *)frame_regs[n->reg], true);
                 anim->Release();
             }

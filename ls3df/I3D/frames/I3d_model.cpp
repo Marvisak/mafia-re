@@ -105,7 +105,7 @@ LS3D_RESULT I3D_model::DeleteFrame(I3D_frame *frame)
 
 // FUNCTION: LS3DF 0x100337b0
 // FUNCTION: LS3DF11 0x100327b0
-LS3D_RESULT I3D_model::SetAnimation(I3D_animation_set *set, uint index, float blend, uint options)
+LS3D_RESULT I3D_model::SetAnimation(I3D_animation_set *set, uint index, float blend, I3D_ANIMOPTIONS options)
 {
     if (!ipol_set) {
         ipol_set = new I3D_IPolSet(this);
@@ -213,7 +213,7 @@ int I3D_model::GetAnimTime(uint index) const
 
 // FUNCTION: LS3DF 0x10033a20
 // FUNCTION: LS3DF11 0x10032a30
-LS3D_RESULT I3D_model::SetAnimOptions(uint index, uint options)
+LS3D_RESULT I3D_model::SetAnimOptions(uint index, I3D_ANIMOPTIONS options)
 {
     if (index >= I3D_MAX_ANIMS)
         return I3DERR_INVALIDPARAMS;
@@ -226,13 +226,13 @@ LS3D_RESULT I3D_model::SetAnimOptions(uint index, uint options)
 
 // FUNCTION: LS3DF 0x10033a60
 // FUNCTION: LS3DF11 0x10032a70
-uint I3D_model::GetAnimOptions(uint index) const
+I3D_ANIMOPTIONS I3D_model::GetAnimOptions(uint index) const
 {
     if (index >= I3D_MAX_ANIMS)
-        return 0;
+        return I3DANIMOP_NONE;
     if (!ipol_set)
-        return 0;
-    return ipol_set->anims[index].options;
+        return I3DANIMOP_NONE;
+    return (I3D_ANIMOPTIONS)ipol_set->anims[index].options;
 }
 
 // FUNCTION: LS3DF 0x10033a90
@@ -403,7 +403,7 @@ LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *const model)
     }
     Update();
     if (model->ipol_set)
-        SetAnimation(model->ipol_set->anims[0].set, 0, 1.0f, 0);
+        SetAnimation(model->ipol_set->anims[0].set, 0, 1.0f, I3DANIMOP_NONE);
     return r;
 }
 

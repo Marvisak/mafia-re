@@ -336,7 +336,7 @@ void C_animations_machine_de_luxe::SetAnim(const char *name, bool stop_blended, 
         // Nothing plays: slot 0 at once
         anim0_on = true;
         anim0_stop_blended = stop_blended;
-        model->SetAnimation(set, 0, 1.0f, 0);
+        model->SetAnimation(set, 0, 1.0f, I3DANIMOP_NONE);
         model->SetAnimBlend(0, 1.0f);
         model->SetAnimBlend(1, 0.0f);
         stage_blending = false;
@@ -368,7 +368,7 @@ void C_animations_machine_de_luxe::SetAnim(const char *name, bool stop_blended, 
             blend = .95f;
             blend_speed = -speed;
             anim_index = 1;
-            model->SetAnimation(set, 1, 0.0f, 0);
+            model->SetAnimation(set, 1, 0.0f, I3DANIMOP_NONE);
             model->SetAnimBlend(0, .95f);
             model->SetAnimBlend(1, .05f);
             if (equal_time)
@@ -384,7 +384,7 @@ void C_animations_machine_de_luxe::SetAnim(const char *name, bool stop_blended, 
             blend = .05f;
             blend_speed = speed;
             anim_index = 0;
-            model->SetAnimation(set, 0, 0.0f, 0);
+            model->SetAnimation(set, 0, 0.0f, I3DANIMOP_NONE);
             model->SetAnimBlend(0, .05f);
             model->SetAnimBlend(1, .95f);
             if (equal_time)
@@ -748,7 +748,7 @@ void C_animations_machine_de_luxe::SetExtendedAnim(I3D_animation_set *set, float
     set->SetOptions(once ? I3DANIMOP_ONCE : I3DANIMOP_LOOP);
     if (speed > 0.0f)
     {
-        model->SetAnimation(set, 2, 0.0f, 0);
+        model->SetAnimation(set, 2, 0.0f, I3DANIMOP_NONE);
         ext_fading = true;
         ext_blend = 0.0f;
         ext_target = target;
@@ -756,7 +756,7 @@ void C_animations_machine_de_luxe::SetExtendedAnim(I3D_animation_set *set, float
     }
     else
     {
-        model->SetAnimation(set, 2, target, 0);
+        model->SetAnimation(set, 2, target, I3DANIMOP_NONE);
         ext_fading = false;
     }
     ext_once = once;

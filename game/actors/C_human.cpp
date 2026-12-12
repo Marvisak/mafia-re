@@ -443,7 +443,7 @@ bool C_human::PlaceAtTime(int time)
             else
                 t = time - anim_time;
             model->StopAnimation(1);
-            model->SetAnimation(a->anim_set, 0, 1.0f, 0);
+            model->SetAnimation(a->anim_set, 0, 1.0f, I3DANIMOP_NONE);
             model->SetAnimTime(0, t);
             if (tck_on)
             {
@@ -8121,7 +8121,7 @@ void C_human::_intern_ForceDeath()
             model->StopAnimation(0);
             model->StopAnimation(1);
             model->StopAnimation(2);
-            model->SetAnimation(set, 0, 1.0f, 0);
+            model->SetAnimation(set, 0, 1.0f, I3DANIMOP_NONE);
             model->SetAnimBlend(0, 1.0f);
             model->SetAnimBlend(1, 0.0f);
             model->SetAnimBlend(2, 0.0f);
@@ -8942,7 +8942,7 @@ void C_human::EineMeineKleineAutoInLuft(C_car *wreck)
             model->StopAnimation(0);
             model->StopAnimation(1);
             model->StopAnimation(2);
-            model->SetAnimation(set, 0, 1.0f, 0);
+            model->SetAnimation(set, 0, 1.0f, I3DANIMOP_NONE);
             model->SetAnimBlend(0, 1.0f);
             model->SetAnimBlend(1, 0.0f);
             model->SetAnimBlend(2, 0.0f);
@@ -9396,7 +9396,7 @@ void C_human::RecompileDeathPos()
             set->SetOptions(I3DANIMOP_ONCE);
             int end = set->GetEndTime() - 1;
             death_length = end / 3;
-            model->SetAnimation(set, 3, 1.0f, 0);
+            model->SetAnimation(set, 3, 1.0f, I3DANIMOP_NONE);
             model->SetAnimBlend(3, 1.0f);
             set->Release();
             model->SetAnimTime(3, end);

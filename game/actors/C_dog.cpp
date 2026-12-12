@@ -1487,7 +1487,7 @@ bool C_dog::SaveGameLoad(void **buf)
             model->StopAnimation(0);
             model->StopAnimation(1);
             model->StopAnimation(2);
-            model->SetAnimation(set, 0, 1.0f, 0);
+            model->SetAnimation(set, 0, 1.0f, I3DANIMOP_NONE);
             model->SetAnimBlend(0, 1.0f);
             model->SetAnimBlend(1, 0.0f);
             model->SetAnimBlend(2, 0.0f);

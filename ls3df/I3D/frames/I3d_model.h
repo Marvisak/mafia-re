@@ -18,7 +18,7 @@ public:
     virtual void __stdcall Close();
     virtual void __stdcall AddFrame(I3D_frame *frame);
     virtual LS3D_RESULT __stdcall DeleteFrame(I3D_frame *frame);
-    virtual LS3D_RESULT __stdcall SetAnimation(I3D_animation_set *set, uint index, float blend, uint options);
+    virtual LS3D_RESULT __stdcall SetAnimation(I3D_animation_set *set, uint index, float blend, I3D_ANIMOPTIONS options);
     virtual I3D_animation_set *__stdcall GetAnimationSet(uint index) const;
     virtual void __stdcall StopAnimation(uint index);
     virtual void __stdcall StartAnimation(uint index);
@@ -26,8 +26,8 @@ public:
     virtual float __stdcall GetAnimBlend(uint index) const;
     virtual LS3D_RESULT __stdcall SetAnimTime(uint index, int time);
     virtual int __stdcall GetAnimTime(uint index) const;
-    virtual LS3D_RESULT __stdcall SetAnimOptions(uint index, uint options);
-    virtual uint __stdcall GetAnimOptions(uint index) const;
+    virtual LS3D_RESULT __stdcall SetAnimOptions(uint index, I3D_ANIMOPTIONS options);
+    virtual I3D_ANIMOPTIONS __stdcall GetAnimOptions(uint index) const;
     virtual bool __stdcall AnimIsOn(uint index) const;
     virtual void __stdcall Tick(int time);
     virtual void __stdcall Tick(const int *const times);

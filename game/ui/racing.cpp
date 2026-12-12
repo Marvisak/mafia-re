@@ -725,7 +725,7 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
             person_model->Update();
             if (anim_set)
             {
-                person_model->SetAnimation(anim_set, 0, 1.0f, 0);
+                person_model->SetAnimation(anim_set, 0, 1.0f, I3DANIMOP_NONE);
                 person_model->Tick(100);
                 person_model->StopAnimation(0);
             }

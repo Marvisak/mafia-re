@@ -478,7 +478,7 @@ void I3D_IPolSet::Tick(int time)
 // where none are given.
 // FUNCTION: LS3DF 0x1001e580
 // FUNCTION: LS3DF11 0x1001e0a0
-LS3D_RESULT I3D_IPolSet::SetAnimation(I3D_animation_set *set, uint index, float blend, uint options)
+LS3D_RESULT I3D_IPolSet::SetAnimation(I3D_animation_set *set, uint index, float blend, I3D_ANIMOPTIONS options)
 {
     if (anims[index].set != set) {
         if (anims[index].set) {
@@ -501,7 +501,7 @@ LS3D_RESULT I3D_IPolSet::SetAnimation(I3D_animation_set *set, uint index, float 
     // A key before the start, so the first update plays a note at 0
     anims[index].last_time = -ANIM_TIME_UNIT;
     if (!options)
-        options = set->options;
+        options = (I3D_ANIMOPTIONS)set->options;
     anims[index].options = options;
     anims[index].blend = blend;
     const ANIMSET_TAB *anim = set->GetAnims();

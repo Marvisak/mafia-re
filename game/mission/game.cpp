@@ -4618,7 +4618,7 @@ void C_game::AddDriverMan(I3D_model *model, C_car *car, int anim, bool formula)
         anim_cache.Create("AutoRidicVolant.I3D", &set, NULL, NULL);
     if (!set)
         return;
-    model->SetAnimation(set, anim, 1.0f, 0);
+    model->SetAnimation(set, anim, 1.0f, I3DANIMOP_NONE);
     set->Release();
     C_human::HideLegs(model, true);
     S_driver_man dm;

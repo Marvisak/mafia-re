@@ -171,7 +171,7 @@ public:
     virtual LS3D_RESULT __stdcall UnmapScreenPoint(int x, int y, S_vector &pos, S_vector &dir) const;
     virtual LS3D_RESULT __stdcall TransformPoints(const S_vector *in, S_vector4 *out, uint num) const;
     virtual bool __stdcall TestVisibility(I3D_frame *frame, I3D_camera *cam);
-    virtual LS3D_RESULT __stdcall SetAnimation(I3D_animation_set *set, uint index, float blend, uint options);
+    virtual LS3D_RESULT __stdcall SetAnimation(I3D_animation_set *set, uint index, float blend, I3D_ANIMOPTIONS options);
     virtual I3D_animation_set *__stdcall GetAnimationSet(uint index) const;
     virtual void __stdcall StopAnimation(uint index);
     virtual LS3D_RESULT __stdcall SetAnimBlend(uint index, float blend);

@@ -250,7 +250,7 @@ void C_pumper::GameInit()
             {
                 anim_cache.Create(name, &hadice_anim, NULL, NULL);
                 if (hadice_anim)
-                    hadice->SetAnimation(hadice_anim, 0, 1.0f, 0);
+                    hadice->SetAnimation(hadice_anim, 0, 1.0f, I3DANIMOP_NONE);
                 hadice->Tick(0);
                 if (hadice_anim)
                     hadice_anim->Release();
