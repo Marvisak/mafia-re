@@ -1,7 +1,7 @@
 // The graphics interface (PS2 IGraph.cpp): the window, Direct3D 8, DirectInput 8 and the timer, at
 // 0x1006bd40-0x10073398 in the original. The file defines all of IGraph's globals; the header's zero vector has its
-// $E in the middle (0x1006deb0, directly after WindowProc; see tools/autopch.py). The out-of-line copies of C_str's
-// inline functions (common/C_str.h) lie together in the original, from 0x1006fe20 to 0x10070100 after Init's
+// $E in the middle (0x1006deb0, directly after WindowProc; see tools/autopch.py). The out-of-line copies of C_string's
+// inline functions (common/C_string.h) lie together in the original, from 0x1006fe20 to 0x10070100 after Init's
 // SortModesCallback; ours come one by one after the functions that first call them (the constructor after
 // GetMainHWND, Release after GetAppName, operator[] after ResetRenderProps) and operator+ before the $E. They are
 // /YX's deferred items, whose place waits (the engine's headers had more inline code before them).
@@ -25,8 +25,8 @@
 #include <stdlib.h>
 #include <time.h>
 // <new> (or any STL header, which includes it: the buffer managers' headers include <set>) declares operator delete
-// throw(), so VC6 doesn't set the EH state before a C_str's destructor (CreateITexture, WindowProc,
-// C_str::operator+). The other files' destructors set it: they didn't include it.
+// throw(), so VC6 doesn't set the EH state before a C_string's destructor (CreateITexture, WindowProc,
+// C_string::operator+). The other files' destructors set it: they didn't include it.
 #include <new>
 
 // The keyboard's keys (DirectInput's state has a byte for each), the characters WM_CHAR queues (from index 1) and the
@@ -304,7 +304,7 @@ C_list<void *> m_DlgHWndList;
 // GLOBAL: LS3DF 0x101c5484
 // GLOBAL: LS3DF11 0x101c2584
 // m_SleepAppName
-C_str m_AppName, m_SleepAppName;
+C_string m_AppName, m_SleepAppName;
 
 // GLOBAL: LS3DF 0x101c599c
 // GLOBAL: LS3DF11 0x101c2a9c
@@ -505,7 +505,7 @@ S_key_char key_table[] = {
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 static int __cdecl SortModesCallback(const void *a, const void *b);
 LS3D_RESULT ResetDevice(bool reset);
-C_str m_SearchFullNameInList(C_list<char *> *list, const char *name);
+C_string m_SearchFullNameInList(C_list<char *> *list, const char *name);
 
 // FUNCTION: LS3DF 0x1006bf80
 // FUNCTION: LS3DF11 0x10069010
@@ -606,7 +606,7 @@ LS3D_RESULT IGraph::CreateITexture(const char *name, const char *alpha_name, uin
     ITexture *tex = CreateITexture();
     if (!tex)
         return I3DERR_OUTOFMEM;
-    C_str full_name;
+    C_string full_name;
     if (name && !(flags & ITC_FROM_MEMORY)) {
         full_name = m_SearchFullNameInList(&m_MapsList, name);
         if (!full_name.Size()) {
@@ -614,7 +614,7 @@ LS3D_RESULT IGraph::CreateITexture(const char *name, const char *alpha_name, uin
             full_name += name;
         }
     }
-    C_str full_alpha_name;
+    C_string full_alpha_name;
     if (alpha_name && strlen(alpha_name)) {
         full_alpha_name = m_SearchFullNameInList(&m_MapsList, alpha_name);
         if (!full_alpha_name.Size()) {
@@ -1277,7 +1277,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
             if (minimized) {
                 if (!m_Sleeping) {
                     m_SleepAppName = m_AppName;
-                    C_str name = m_AppName + " ..zzZZ";
+                    C_string name = m_AppName + " ..zzZZ";
                     pGlobalIGraph->SetAppName(name);
                     m_Sleeping = true;
                     if (m_RenderThread)
@@ -1300,7 +1300,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
                 HWND foreground = GetForegroundWindow();
                 if (!IsChild(m_MainHWnd, foreground) && m_MainHWnd != foreground) {
                     m_SleepAppName = m_AppName;
-                    C_str name = m_AppName + " ..zzZZ";
+                    C_string name = m_AppName + " ..zzZZ";
                     pGlobalIGraph->SetAppName(name);
                     m_Sleeping = true;
                     if (m_RenderThread)
@@ -3199,7 +3199,7 @@ bool m_LastMapDirOK = false;
 // maps directories, the last added first. Returns the full name, or an empty string. (PC only, name guessed)
 // FUNCTION: LS3DF 0x10072150
 // FUNCTION: LS3DF11 0x1006f1e0
-C_str m_SearchFullNameInList(C_list<char *> *list, const char *name)
+C_string m_SearchFullNameInList(C_list<char *> *list, const char *name)
 {
     WIN32_FIND_DATA fd;
     if (strchr(name, '\\')) {

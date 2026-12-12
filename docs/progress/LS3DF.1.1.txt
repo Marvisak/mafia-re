@@ -310,7 +310,7 @@
 0x10021330  100.00%   I3D_lit_object::GetRectInfos
 0x10021360  100.00%   I3D_lit_object::UpdateLMFromRectInfos
 0x10021600  100.00%   I3D_lit_object::GetRectInfoFlags
-0x10021650  97.92%    I3D_lit_object::Construct
+0x10021650  97.94%    I3D_lit_object::Construct
 0x10026350  100.00%   I3DFloatAsInt
 0x10026360  100.00%   S_vector2::Magnitude
 0x10026380  100.00%   S_vector2::Dot
@@ -585,7 +585,7 @@
 0x1003b1c0  100.00%   I3D_particle_element_render::`scalar deleting destructor'
 0x1003b1e0  100.00%   I3D_particle_element_render::~I3D_particle_element_render
 0x1003b290  100.00%   I3D_particle_element_render::m_AddFGroups
-0x1003b630  100.00%*  I3D_particle_element_render::m_RenderFGroup
+0x1003b630  100.00%   I3D_particle_element_render::m_RenderFGroup
 0x1003c140  100.00%   I3D_emitor::I3D_emitor
 0x1003c1f0  100.00%   I3D_emitor::`scalar deleting destructor'
 0x1003c210  100.00%   I3D_emitor::~I3D_emitor
@@ -1125,14 +1125,14 @@
 0x1006b810  100.00%   IGraph::GetViewPort
 0x1006b820  100.00%   IGraph::Init
 0x1006ce50  100.00%   SortModesCallback
-0x1006ceb0  100.00%   C_str::C_rep::C_rep(char const *, int)
-0x1006cef0  100.00%   C_str::C_rep::C_rep(char const *, char const *, int, int)
-0x1006cf50  100.00%   C_str::C_rep::Release
-0x1006cf60  100.00%   C_str::C_rep::operator delete
-0x1006cf70  100.00%   C_str::~C_str
-0x1006cf90  100.00%   C_str::operator=
-0x1006d010  100.00%   C_str::operator+
-0x1006d190  100.00%   C_str::operator[]
+0x1006ceb0  100.00%   C_string::C_str_base::C_str_base(void const *, int)
+0x1006cef0  100.00%   C_string::C_str_base::C_str_base(char const *, char const *, int, int)
+0x1006cf50  100.00%   C_string::C_str_base::Release
+0x1006cf60  100.00%   C_string::C_str_base::operator delete
+0x1006cf70  100.00%   C_string::~C_string
+0x1006cf90  100.00%   C_string::operator=
+0x1006d010  100.00%   C_string::operator+
+0x1006d190  100.00%   C_string::operator[]
 0x1006d210  100.00%   IGraph::IsInit
 0x1006d220  100.00%   IGraph::GetResInitDesc
 0x1006d230  100.00%   IGraph::Close

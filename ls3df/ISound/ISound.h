@@ -109,14 +109,14 @@ public:
     {
         // STRING: LS3DF 0x100af7fc
         // STRING: LS3DF11 0x100ac91c
-        return filename ? filename : C_str("");
+        return filename ? filename : C_string("");
     }
 
 private:
     // open_flags, filename, wf, lpDSB8 and the lock members are Insanity3D's names, in its order
     int ref;                            // 0x04
     uint open_flags;                    // 0x08, ISND_*
-    C_str filename;                     // 0x0c
+    C_string filename;                     // 0x0c
     S_wave_format wf;                   // 0x10
     IDirectSoundBuffer8 *lpDSB8;        // 0x20
     float bytes_per_ms;                 // 0x24

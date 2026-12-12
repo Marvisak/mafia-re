@@ -3,21 +3,18 @@
 #include <string.h>
 #include <types.h>
 
-// The reference-counted string of the engine and the game (PS2 C_str), which ls3df.h includes. An empty string has no
-// buffer and converts to the address of its null pointer, which reads as "". Insanity3D's C_str (C_str.hpp, later
-// and wider) and H&D Deluxe's C_string (earlier) have the same design; the names of the buffer and its members are
-// Insanity3D's. Each binary has its own copies of the inline functions, so both have their markers here. A header of
-// its own counts for LS3DF's /YX otherwise than the same class in ls3df.h (IGraph.cpp's and I3d_scene.cpp's).
+// The game's reference-counted string (PS2 C_str): the engine's C_string (C_string.h, which the game sees through
+// ls3df.h) with the game's members. An empty string has no buffer and converts to the address of its null pointer,
+// which reads as "". Insanity3D's C_str (C_str.hpp, later and wider) and H&D Deluxe's C_string (earlier) have the
+// same design; the names of the buffer and its members are Insanity3D's.
 class C_str {
-    // Packed, as H&D Deluxe's C_str_base; LS3DF's out-of-line copies the linker kept are in IGraph.cpp
+    // Packed, as H&D Deluxe's C_str_base
 #pragma pack(push, 1)
     struct C_rep {
         int ref;
         int size;
         char data[1];
 
-        // FUNCTION: LS3DF 0x1006fe20
-        // FUNCTION: LS3DF11 0x1006ceb0
         // FUNCTION: GAME 0x408c50
         C_rep(const char *s, int len) : ref(1), size(len)
         {
@@ -25,8 +22,6 @@ class C_str {
             data[len] = 0;
         }
 
-        // FUNCTION: LS3DF 0x1006fe60
-        // FUNCTION: LS3DF11 0x1006cef0
         // FUNCTION: GAME 0x566780
         C_rep(const char *s1, const char *s2, int len1, int len2) : ref(1), size(len1 + len2)
         {
@@ -41,8 +36,6 @@ class C_str {
         }
 
         // Frees the buffer through its sized operator delete, inlined but in ClearDirs' copy (PS2 inlines delete[])
-        // FUNCTION: LS3DF 0x1006fec0
-        // FUNCTION: LS3DF11 0x1006cf50
         // FUNCTION: GAME 0x403310
         void Release()
         {
@@ -55,8 +48,6 @@ class C_str {
             return new char[size + len];   // a new-expression: the original's null path has its own xor eax, eax
         }
 
-        // FUNCTION: LS3DF 0x1006fed0
-        // FUNCTION: LS3DF11 0x1006cf60
         // FUNCTION: GAME 0x408c90
         static void operator delete(void *p, size_t)
         {
@@ -85,8 +76,6 @@ public:
             ++rep->ref;
     }
 
-    // FUNCTION: LS3DF 0x1006fee0
-    // FUNCTION: LS3DF11 0x1006cf70
     ~C_str()
     {
         if (rep)
@@ -95,7 +84,7 @@ public:
 
     // != NULL makes the body big enough that a call nested in an inlined function goes by the budget, as the game's
     // originals have it (the mask in the caches' Match, the folder's path in LoadParticles' Open); rep ? … is inlined
-    // there whatever the budget. LS3DF's WindowProc then matches with the render states' loop written out.
+    // there whatever the budget.
     // Behind the destructor, as in H&D Deluxe's C_string: the base blocks' file's copies come in that order.
     operator const char *() const
     {
@@ -113,8 +102,6 @@ public:
         return *this;
     }
 
-    // FUNCTION: LS3DF 0x1006ff00
-    // FUNCTION: LS3DF11 0x1006cf90
     // FUNCTION: GAME 0x4033d0
     C_str &operator=(const char *cp)
     {
@@ -143,8 +130,6 @@ public:
         return *this;
     }
 
-    // FUNCTION: LS3DF 0x1006ff80
-    // FUNCTION: LS3DF11 0x1006d010
     // FUNCTION: GAME 0x403450
     C_str operator+(const char *cp) const
     {
@@ -158,8 +143,6 @@ public:
 
     // A character to change: the buffer is made the string's own first. The length for new is an accessor's value,
     // which the unwinding keeps for the delete (IGraph::CreateITexture); rep->size would be read again there.
-    // FUNCTION: LS3DF 0x10070100
-    // FUNCTION: LS3DF11 0x1006d190
     // FUNCTION: GAME 0x44b170
     char &operator[](int pos)
     {
@@ -177,10 +160,7 @@ public:
         return rep ? rep->size : 0;
     }
 
-    // The game's: the caches' DelDir and Open use them, LS3DF doesn't. Open: their bodies count for LS3DF's /YX
-    // (tools/autopch.py), which puts 15 files' deferred items later (the occluder's $E at the original's place, the
-    // interpolator's, math's, driver's, sound's and particles' one function past theirs), and they reorder 1.1's
-    // I3D_lit_object::m_AddFGroups (equivalent, not identical).
+    // The game's own members, which the caches' DelDir and Open use
 
     // The same buffer, or the same size and bytes
     bool operator==(const C_str &s) const
@@ -237,7 +217,7 @@ public:
     }
 };
 
-// The game's copies, by name: a marker line in the class moves LS3DF's /YX items (a body line from line 128 on weighs
+// The game's copies, by name: a marker line in the class moves /YX items (a body line from line 128 on weighs
 // more). operator+=(const char *) is Mission.cpp's (OpenBin's), the destructor m_cache.cpp's, folded with C_fstr's and
 // the frames' map's pair's (named after the copy our linker keeps, foldfix).
 // FUNCTION: GAME 0x5454d0

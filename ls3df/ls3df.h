@@ -339,7 +339,12 @@ public:
 // TEMPLATE: LS3DF11 0x1004e730
 // ?exist@?$C_list@PAVI3D_sound@@@@QBE_NABQAVI3D_sound@@@Z
 
+#ifdef LS3DF_ENGINE
+#include <C_string.h>
+#else
 #include <C_str.h>
+#define C_string C_str
+#endif
 
 class IGraph;
 class I3D_driver;

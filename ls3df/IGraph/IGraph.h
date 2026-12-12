@@ -721,9 +721,9 @@ public:
     IDirect3DSurface8 *m_pLockSurface;  // 0x0c, while locked
     bool m_Init;                        // 0x10
     int m_RefCount;                     // 0x14
-    C_str m_FileName;                   // 0x18
+    C_string m_FileName;                   // 0x18
     const char *m_pName;                // 0x1c, m_FileName without its directory, which the cache compares
-    C_str m_AlphaFileName;              // 0x20
+    C_string m_AlphaFileName;              // 0x20
     const char *m_pAlphaName;           // 0x24
     ushort m_Width, m_Height;           // 0x28
     D3DFORMAT m_Format;                 // 0x2c
