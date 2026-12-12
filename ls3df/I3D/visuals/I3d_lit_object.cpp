@@ -275,7 +275,7 @@ struct NEW_FACE_STRUCT {
 };
 
 // A lit vertex: a vertex in a rectangle and its coordinates there (the names are guesses)
-struct LIT_VERTEX {
+struct NEW_VERTEX_STRUCT {
     ushort vertex;                      // 0x00
     ushort rect;                        // 0x02
     float u, v;                         // 0x04
@@ -360,7 +360,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
             C_list<FACE_STRUCT> faces;
             C_list<VERTEX_STRUCT> verts;
             C_list<ushort> group_verts;
-            C_list<LIT_VERTEX> lit_verts;
+            C_list<NEW_VERTEX_STRUCT> lit_verts;
             S_matrix m = GetGeoMatrix();
             verts.reserve(ml->num_vertices);
             I3D_vertex *vtx = ml->LockVertices(I3DMESHLOCK_READONLY);
@@ -957,7 +957,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                         lists[faces[group[jj]].fg_index].push_back(nf);
                         for (int k = 0; k < 3; k++) {
                             if (verts[faces[group[jj]].face[k]].done) {
-                                LIT_VERTEX lv;
+                                NEW_VERTEX_STRUCT lv;
                                 lv.vertex = verts[faces[group[jj]].face[k]].index;
                                 lv.u = verts[faces[group[jj]].face[k]].lit_uv.x;
                                 lv.v = verts[faces[group[jj]].face[k]].lit_uv.y;

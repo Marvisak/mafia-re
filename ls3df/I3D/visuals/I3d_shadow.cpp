@@ -126,7 +126,7 @@ struct S_shadow_match {
 // them last, in their order.
 // GLOBAL: LS3DF 0x101b4f5c
 // GLOBAL: LS3DF11 0x101b207c
-static S_shadow_part *SetToParts;
+static SHADOWOBJDEF *SetToParts;
 
 // GLOBAL: LS3DF 0x101b4f60
 // GLOBAL: LS3DF11 0x101b2080
@@ -217,7 +217,7 @@ void I3D_shadow::SetTo(I3D_frame *frame)
     sf = frames;
     int base = 0;
     for (i = FoundFrames.size(); i--; m++, sf++) {
-        S_shadow_part *p = SetToParts;
+        SHADOWOBJDEF *p = SetToParts;
         int first_vert = 0, first_face = 0;
         int j;
         for (j = m->part; j--; p++) {
@@ -247,7 +247,7 @@ static void FindParts(I3D_frame *frame)
     for (I3D_frame *frm = frame->m_pChild; frm; frm = frm->m_pNext) {
         if (!frm->IsOn())
             continue;
-        S_shadow_part *p = SetToParts;
+        SHADOWOBJDEF *p = SetToParts;
         for (int i = 0; i < SetToNumParts; p++, i++) {
             if (!strcmp(frm->GetOrigName(), p->name)) {
                 S_shadow_match &m = FoundFrames.push_back();
@@ -772,7 +772,7 @@ hide:
 // FUNCTION: LS3DF11 0x10050af0
 ShadowDef::~ShadowDef()
 {
-    S_shadow_part *p = &parts[0];
+    SHADOWOBJDEF *p = &parts[0];
     for (int i = parts.size(); i--; p++)
         delete[] p->name;
 }

@@ -5,7 +5,7 @@
 
 // A part of a shadow's geometry (PC only, 0xc bytes; the names are guesses): the vertices and faces that the frame of
 // its name, under the frame the shadow is set to, moves
-struct S_shadow_part {
+struct SHADOWOBJDEF {
     char *name;                         // 0x00, the frame's name without the model's
     int num_verts;                      // 0x04
     int num_faces;                      // 0x08
@@ -21,7 +21,7 @@ class ShadowDef {
     int ref;                            // 0x00
     C_list<S_vector> verts;             // 0x04
     C_list<ushort> faces;               // 0x14, three vertex indices each
-    C_list<S_shadow_part> parts;        // 0x24
+    C_list<SHADOWOBJDEF> parts;        // 0x24
 
 public:
     ShadowDef() : verts(10), faces(64), parts(10)

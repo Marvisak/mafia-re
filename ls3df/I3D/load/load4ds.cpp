@@ -342,7 +342,7 @@ LS3D_RESULT LoadShadowImage(ShadowDef *def, const char *file_name, const FILETIM
     if (ShadowInfo.num_parts) {
         def->parts.reserve(ShadowInfo.num_parts);
         def->parts.used_size = ShadowInfo.num_parts;
-        S_shadow_part *part = &def->parts[0];
+        SHADOWOBJDEF *part = &def->parts[0];
         while (ShadowInfo.num_parts--) {
             // num_verts and num_faces
             dtaRead(LoadImageHandle, &part->num_verts, 8);
