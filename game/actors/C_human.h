@@ -271,6 +271,7 @@ public:
     // Accessors for the code outside the class (the names are ours): inline at every call, no copy of them is left
     uint GetNode() const
     {
+        assert(node < 0x10000);
         return node;
     }
 };
