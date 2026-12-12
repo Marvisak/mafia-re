@@ -1214,7 +1214,7 @@
 0x100719b0  100.00%   IShow::GetRegions
 0x100719d0  100.00%   IShow::RenderCurrentFrame
 0x10071bd0  100.00%   IShow::RenderVideoUntilKeyPressOrEnd
-0x10071da0  99.46%    IShow::m_CreateCTextureRenderer
+0x10071da0  100.00%   IShow::m_CreateCTextureRenderer
 0x10072240  100.00%   CTextureRenderer::`scalar deleting destructor'
 0x10072260  100.00%   CTextureRenderer::~CTextureRenderer
 0x100722e0  100.00%   CTextureRenderer::CheckMediaType

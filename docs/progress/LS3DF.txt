@@ -1221,7 +1221,7 @@
 0x10074b10  100.00%   IShow::ProcessBinkFrame
 0x10074b70  100.00%   IShow::RenderCurrentFrame
 0x10074d70  100.00%   IShow::RenderVideoUntilKeyPressOrEnd
-0x10074f40  99.46%    IShow::m_CreateCTextureRenderer
+0x10074f40  100.00%   IShow::m_CreateCTextureRenderer
 0x100753e0  100.00%   CTextureRenderer::`scalar deleting destructor'
 0x10075400  100.00%   CTextureRenderer::~CTextureRenderer
 0x10075480  100.00%   CTextureRenderer::CheckMediaType

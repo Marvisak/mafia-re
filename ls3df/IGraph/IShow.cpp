@@ -1122,6 +1122,30 @@ IEnumMediaTypes *pEnumMTypes = NULL;
 // GLOBAL: LS3DF11 0x101c2ea8
 IEnumPins *pEnumPins = NULL;
 
+// Keeps a reference to the graph's AVI Splitter in pAVISplitter, if it has one: DirectShow's documented filter
+// enumeration (its EnumFilters example, pEnum and pFilter its names), inlined into m_CreateCTextureRenderer. An
+// inline function of its own with the graph as a parameter: the EnumFilters call's vtable load comes ahead of pEnum's
+// store only where the graph pointer comes from outside pEnum's scope. The name is a guess.
+static inline void FindAVISplitter(IFilterGraph *pGraph)
+{
+    IEnumFilters *pEnum = NULL;
+    pGraph->EnumFilters(&pEnum);
+    IBaseFilter *pFilter;
+    ULONG fetched;
+    while (pEnum->Next(1, &pFilter, &fetched) == S_OK) {
+        FILTER_INFO info;
+        pFilter->QueryFilterInfo(&info);
+        WideCharToMultiByte(CP_ACP, 0, info.achName, -1, szName, sizeof(szName), NULL, NULL);
+        if (!strcmp(szName, "AVI Splitter")) {
+            pAVISplitter = pFilter;
+            pAVISplitter->AddRef();
+        }
+        info.pGraph->Release();
+        pFilter->Release();
+    }
+    pEnum->Release();
+}
+
 // Builds the DirectShow graph for an AVI file: its source filter connected to the texture renderer (the DirectX SDK
 // sample's InitDShowTextureRenderer, which also ran the graph), then, if the AVI Splitter that brings in has a pin with
 // an audio type, DirectShow's sound renderer connected to it. The wide literals have STRING markers: reccmp reads the
@@ -1179,28 +1203,8 @@ HRESULT IShow::m_CreateCTextureRenderer(WCHAR *name)
     pFSrcPinOut->Release();
     pFSrc->Release();
 
-    // The connection brings in the AVI Splitter between the two. A block of its own: the original gives its locals'
-    // slots to the pin loop's afterwards. Not matching yet: the original stores pEnum = NULL after the call's pushes,
-    // ours after the first push (pEnum declared before the Releases puts the call right but the store too early).
-    // Ours is VC6's usual order (I3d_sound.cpp's CreateSource(&src) has it too): the store before the vtable load.
-    {
-        IEnumFilters *pEnum = NULL;
-        m_pGraphBuilder->EnumFilters(&pEnum);
-        IBaseFilter *pFilter;
-        ULONG fetched;
-        while (pEnum->Next(1, &pFilter, &fetched) == S_OK) {
-            FILTER_INFO info;
-            pFilter->QueryFilterInfo(&info);
-            WideCharToMultiByte(CP_ACP, 0, info.achName, -1, szName, sizeof(szName), NULL, NULL);
-            if (!strcmp(szName, "AVI Splitter")) {
-                pAVISplitter = pFilter;
-                pAVISplitter->AddRef();
-            }
-            info.pGraph->Release();
-            pFilter->Release();
-        }
-        pEnum->Release();
-    }
+    // The connection brings in the AVI Splitter between the two
+    FindAVISplitter(m_pGraphBuilder);
 
     if (pAVISplitter) {
         // Its first pin with an audio type goes to the sound renderer
