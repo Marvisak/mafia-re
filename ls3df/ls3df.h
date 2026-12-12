@@ -175,14 +175,6 @@ public:
         array = a;
     }
 
-    // Makes the list n elements long, keeping the first ones. Only I3D_driver::DrawText uses it: the other draws fill
-    // their lists with reserve(n) and used_size = n, whose inline decisions follow the original's (its comment).
-    void resize(int n)
-    {
-        reserve(n);
-        used_size = n;
-    }
-
     // Appends an element and returns it, for the caller to fill in
     T *push_back()
     {

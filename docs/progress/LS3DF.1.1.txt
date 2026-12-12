@@ -152,7 +152,7 @@
 0x100170a0  100.00%   I3D_driver::DrawCircle2D
 0x100173b0  100.00%   I3D_driver::DrawText
 0x10017860  100.00%   I3D_driver::DrawText2D
-0x10017e10  100.00%*  I3D_driver::DrawSprite
+0x10017e10  100.00%   I3D_driver::DrawSprite
 0x100181c0  100.00%   I3D_driver::DrawBox
 0x100183c0  100.00%   $CRT_CPP_Initializer(21)
 0x100187e0  100.00%   I3D_driver::DrawSphere
@@ -310,7 +310,7 @@
 0x10021330  100.00%   I3D_lit_object::GetRectInfos
 0x10021360  100.00%   I3D_lit_object::UpdateLMFromRectInfos
 0x10021600  100.00%   I3D_lit_object::GetRectInfoFlags
-0x10021650  99.27%    I3D_lit_object::Construct
+0x10021650  99.32%    I3D_lit_object::Construct
 0x10026350  100.00%   I3DFloatAsInt
 0x10026360  100.00%   S_vector2::Magnitude
 0x10026380  100.00%   S_vector2::Dot
@@ -585,7 +585,7 @@
 0x1003b1c0  100.00%   I3D_particle_element_render::`scalar deleting destructor'
 0x1003b1e0  100.00%   I3D_particle_element_render::~I3D_particle_element_render
 0x1003b290  100.00%   I3D_particle_element_render::m_AddFGroups
-0x1003b630  100.00%*  I3D_particle_element_render::m_RenderFGroup
+0x1003b630  100.00%   I3D_particle_element_render::m_RenderFGroup
 0x1003c140  100.00%   I3D_emitor::I3D_emitor
 0x1003c1f0  100.00%   I3D_emitor::`scalar deleting destructor'
 0x1003c210  100.00%   I3D_emitor::~I3D_emitor

@@ -153,7 +153,7 @@
 0x10017580  100.00%   I3D_driver::DrawCircle2D
 0x10017890  100.00%   I3D_driver::DrawText
 0x10017d40  100.00%   I3D_driver::DrawText2D
-0x100182f0  100.00%*  I3D_driver::DrawSprite
+0x100182f0  100.00%   I3D_driver::DrawSprite
 0x100186a0  100.00%   I3D_driver::DrawBox
 0x100188a0  100.00%   $CRT_CPP_Initializer(21)
 0x10018cc0  100.00%   I3D_driver::DrawSphere

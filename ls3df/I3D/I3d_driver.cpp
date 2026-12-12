@@ -7,8 +7,11 @@
 // The debugging draws set D3D's render states with the rendering's inline helpers (render_state.h, render.h): setNewFogState,
 // setNewCullState, setNewBlendState and SetVertexFormat. They are calls of the helpers, not their blocks written out: the
 // original inlines them only while each draw's inline budget lasts (the short draws call setNewBlendState and
-// SetVertexFormat, the long ones inline the first of them), and the clipping block is written out for the same
-// budget. The lists are filled as load4ds.cpp fills its, reserve(n) and then used_size, except in DrawText.
+// SetVertexFormat, the long ones inline the first of them). For the same budget the primitive draws write the
+// clipping block out (setNewClipState(TRUE) would stay out of line there) and the text and sprite draws call it (with
+// the block written out DrawText and DrawSprite inline more than the original). The lists are sized as load4ds.cpp
+// sizes its, reserve(n) and then used_size: C_list has no resize (PS2 has none), and where the original inlines
+// reserve (DrawTriangles, DrawText2D) a wrapper's nested call would get too small a share of the budget.
 #include "I3D/I3D.h"
 #include "I3D/mesh/I3d_anim_material.h"
 #include "IGraph/IGraph.h"
@@ -715,8 +718,9 @@ I3D_material *I3D_driver::m_GetSysIconFromRes(int res_id)
 }
 
 // The draws' color; the alpha is a transparency. The components go through locals: as one expression it spends less
-// of the inline budget, and DrawCircle2D then inlines S_vector's constructor, which the original calls. The text draws
-// write it out with the material's color, which the original reads through the material's register.
+// of the inline budget, and DrawCircle2D then inlines S_vector's constructor, which the original calls. The text and
+// sprite draws write it out with the material's color, which the original reads through the material's register
+// after the alpha's conversion.
 static uint MakeColor(float a, const S_vector &color)
 {
     int ia = FloatToInt(a * 255.0f), r = FloatToInt(color.x * 255.0f), g = FloatToInt(color.y * 255.0f),
@@ -835,7 +839,8 @@ void I3D_driver::DrawLines(const S_vector *verts, uint num_verts, const ushort *
     setNewBlendState(BLENDSTATE_ALPHA);
     m_pD3DDevice8->SetTexture(0, NULL);
     SetVertexFormat(VF_LVERTEX);
-    LVertList.resize(num_verts);
+    LVertList.reserve(num_verts);
+    LVertList.used_size = num_verts;
     LVERTEX *lv = &LVertList[0];
     for (uint i = 0; i < num_verts; i++) {
         const S_vector *v = (const S_vector *)((const uchar *)verts + i * vstride);
@@ -982,7 +987,8 @@ void I3D_driver::DrawCircle2D(const S_vector2 &pos, float radius, const S_vector
     setNewBlendState(BLENDSTATE_ALPHA);
     S_matrix m = RotateZMatrix(PI * 2.0f / num_segments);
     num_segments++;
-    TLVertList.resize(num_segments);
+    TLVertList.reserve(num_segments);
+    TLVertList.used_size = num_segments;
     TLVERTEX *v = &TLVertList[0];
     S_vector dir(0.0f, -radius, 0.0f);
     for (int i = num_segments; i--; v++) {
@@ -1001,19 +1007,13 @@ void I3D_driver::DrawCircle2D(const S_vector2 &pos, float radius, const S_vector
 }
 
 // The size goes into two locals, the width for the x coordinates and the height for the y ones (the original stores
-// it twice). The list is sized through C_list::resize, whose nested reserve stays out of line, as in the original.
-// Open: the other draws' reserve and used_size would inline here unless about one setNewAlphaState's worth more were
-// spent before them, and the same amount fixes DrawSprite with its color written out: both draws probably had
-// something in the camera block that ours lacks.
+// it twice).
 // FUNCTION: LS3DF 0x10017890
 // FUNCTION: LS3DF11 0x100173b0
 void I3D_driver::DrawText(const S_vector &pos, const char *text, uchar alpha, float size)
 {
     setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
-    if (m_CurrClipState != TRUE) {
-        m_CurrClipState = TRUE;
-        m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
-    }
+    setNewClipState(TRUE);
     setNewCullState(D3DCULL_NONE);
     I3D_frame *cam = pCurrentCamera;
     if (!cam)
@@ -1043,7 +1043,8 @@ void I3D_driver::DrawText(const S_vector &pos, const char *text, uchar alpha, fl
     float du = 16.0f / pFontMat->GetTexture()->m_Width;
     float dv = 16.0f / pFontMat->GetTexture()->m_Height;
     int len = strlen(text);
-    LVertList.resize(len * 6);
+    LVertList.reserve(len * 6);
+    LVertList.used_size = len * 6;
     LVERTEX *v = &LVertList[0];
     for (int i = 0; i < len; i++) {
         uchar ch = text[i];
@@ -1091,10 +1092,7 @@ void I3D_driver::DrawText(const S_vector &pos, const char *text, uchar alpha, fl
 void I3D_driver::DrawText2D(int x, int y, const char *text, uchar alpha, float size)
 {
     setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
-    if (m_CurrClipState != TRUE) {
-        m_CurrClipState = TRUE;
-        m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
-    }
+    setNewClipState(TRUE);
     setNewCullState(D3DCULL_NONE);
     I3D_material *mat = pFontMat;
     if (!mat)
@@ -1176,26 +1174,24 @@ void I3D_driver::DrawText2D(int x, int y, const char *text, uchar alpha, float s
     m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, ZBufferEnable);
 }
 
-// The corners are computed where they are stored (with locals, VC6 computes both first). The texture is set in two
-// calls, which VC6 tail-merges into two pushes. Open (100%*): the original loads mat after the alpha's conversion, as
-// the color written out gives; written out, though, the budget lets the second branch inline its
-// setNewBlendState(BLENDSTATE_ADD_ALPHA) (see DrawText).
+// The color is written out as in DrawText, the material read after the alpha's conversion. The corners are computed
+// where they are stored (with locals, VC6 computes both first). The texture is set in two calls, which VC6 tail-merges
+// into two pushes.
 // FUNCTION: LS3DF 0x100182f0
 // FUNCTION: LS3DF11 0x10017e10
 void I3D_driver::DrawSprite(const S_vector &pos, I3D_material *const mat, uchar alpha, float size)
 {
     setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
-    if (m_CurrClipState != TRUE) {
-        m_CurrClipState = TRUE;
-        m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
-    }
+    setNewClipState(TRUE);
     I3D_frame *cam = pCurrentCamera;
     if (!cam)
         return;
     S_matrix m = cam->GetMatrix();
     m(3) = pos;
     pGlobalIGraph->SetWorldMatrix(m);
-    uint c = MakeColor((255 - alpha) / 255.0f, mat->diffuse);
+    float a = (255 - alpha) / 255.0f;
+    uint c = FloatToInt(a * 255.0f) << 24 | FloatToInt(mat->diffuse.x * 255.0f) << 16 |
+        FloatToInt(mat->diffuse.y * 255.0f) << 8 | FloatToInt(mat->diffuse.z * 255.0f);
     setNewColorOp(D3DTOP_MODULATE);
     setNewAlphaOp(D3DTOP_MODULATE);
     LVERTEX v[4];
