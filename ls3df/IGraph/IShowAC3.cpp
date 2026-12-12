@@ -1,6 +1,7 @@
 // PC only: IShow's music streams, through the sound driver's stream functions (ISND_STREAM_FUNCS). At
-// 0x10075890-0x10075c10 in the original, between IShow.cpp and ITexture.cpp, so the file's name sorts between theirs;
-// the name is a guess. The header's zero vector has its $E at the end (0x10075bf0).
+// 0x10075890-0x10075c10 in the original, between IShow.cpp and ITexture.cpp. The name is the 3.76 engine's object's
+// there (target/LS3D.dll), whose functions are these as an AC3 player (IShow::AC3Open, AC3Close, AC3Play, AC3Stop,
+// AC3Pause, the callback AC3CallbackFn). The header's zero vector has its $E at the end (0x10075bf0).
 #include "IGraph/IGraph.h"
 #include "ISound/ISound.h"
 

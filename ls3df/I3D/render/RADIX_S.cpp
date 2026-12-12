@@ -2,13 +2,13 @@
 // RadixSort32 with its passes inlined. A file of its own, without the engine header: the counts are the first .bss of
 // an object before render.cpp's, in VC6's hash order of their PS2 names (count1, count2, count0, count3), the
 // zero-initialized buffer after them, and the object has neither a zero vector nor an identity matrix. The name is
-// H&D Deluxe's (its Insanity engine's base library has RadixSort.cpp, an earlier relative of this one) and sorts
-// between its neighbours'.
+// the 3.76 engine's object's (RADIX_S.OBJ, target/LS3D.dll, at the same place in the link); H&D Deluxe's Insanity
+// engine has an earlier relative of it as RadixSort.cpp.
 // The loops are inline assembly, the Xbox build's out of line but for the indices' loop, which its compiler inlines
 // as VC6 does: MakeCountIndicies is inline, the other helpers are plain functions VC6 inlines (/Ob2). Names are the
 // PS2 build's but the helpers without a PS2 counterpart (H&D's).
 #include "ls3df.h"
-#include "I3D/render/RadixSort.h"
+#include "I3D/render/RADIX_S.h"
 #include <algorithm>
 
 // The counts of each byte value of the keys, by byte (PS2 names)

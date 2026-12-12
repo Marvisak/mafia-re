@@ -431,7 +431,7 @@ class CTextureRenderer;
 // VTABLE: LS3DF11 0x1009a670
 class IShow {
     // The renderer filter and the frame copy fill its regions; the Ogg thread and the stream's callback
-    // (IShowStream.cpp) drive its sound buffer
+    // (IShowAC3.cpp) drive its sound buffer
     friend class CTextureRenderer;
     friend void CopyFrameToAllTextures(IShow *show);
     friend D3DFORMAT CreateRegions(int width, int height, IShow *show);
@@ -479,7 +479,7 @@ public:
         return m_DecodedFrameNum;
     }
 
-    // PC only: music through the sound driver's stream functions (IShowStream.cpp)
+    // PC only: music through the sound driver's stream functions (IShowAC3.cpp)
     virtual LS3D_RESULT __stdcall OpenStream(const char *name, int unused);
     virtual void __stdcall CloseStream();
     virtual LS3D_RESULT __stdcall PlayStream(bool loop);
@@ -631,7 +631,7 @@ private:
 // GLOBAL: LS3DF11 0x101c2ea8
 // pin_enum
 
-// The destructor IShowStream.cpp's thunk registers for m_IShowList: the tenth $E5 in link order, after Globals.cpp's
+// The destructor IShowAC3.cpp's thunk registers for m_IShowList: the tenth $E5 in link order, after Globals.cpp's
 // SYNTHETIC: LS3DF 0x100758c0
 // SYNTHETIC: LS3DF11 0x10072750
 // $E5

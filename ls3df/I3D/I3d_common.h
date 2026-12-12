@@ -2,7 +2,7 @@
 
 #include "ls3df.h"
 #include "I3D/I3d_math.h"
-#include "I3D/render/RadixSort.h"
+#include "I3D/render/RADIX_S.h"
 
 #include <assert.h>
 #include <d3d8.h>

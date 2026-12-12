@@ -12,9 +12,10 @@ else()
 endif()
 
 # The engine. The original has 61 C++ objects and one C object of its own, the sources in the original's order, by file
-# name within each group. The top folders follow C:\MyProjects\engine8, where the original was built: I3D and IGraph
-# are in its __FILE__ strings, the sound files' folder is named here. I3D's subfolders are ours: the original's I3D was
-# flat (C:\MyProjects\engine8\I3D\IBManager.cpp).
+# name within each group. The names are those of the objects in the 3.76 engine's CodeView (target/LS3D.dll), but
+# for clipper.cpp's split (3.76 had one clipping.obj) and clipping2.cpp. The top folders follow C:\MyProjects\engine8,
+# where the original was built: I3D and IGraph are in its __FILE__ strings, the sound files' folder is named here.
+# I3D's subfolders are ours: the original's I3D was flat (C:\MyProjects\engine8\I3D\IBManager.cpp).
 add_library(${engine} SHARED
     I3D/render/clipper.cpp
     I3D/render/clipper2.cpp
@@ -61,8 +62,8 @@ add_library(${engine} SHARED
     I3D/load/Load3ds.cpp
     I3D/load/load4ds.cpp
     I3D/load/Load5ds.cpp
-    I3D/load/Load6ds.cpp
-    I3D/render/RadixSort.cpp
+    I3D/mesh/Mesh.cpp
+    I3D/render/RADIX_S.cpp
     I3D/render/render.cpp
     I3D/render/T_l.cpp
     I3D/render/VBManager.cpp
@@ -70,8 +71,9 @@ add_library(${engine} SHARED
     IGraph/Globals.cpp
     IGraph/IGraph.cpp
     IGraph/IShow.cpp
-    IGraph/IShowStream.cpp
+    IGraph/IShowAC3.cpp
     IGraph/ITexture.cpp
+    IGraph/mmgr.cpp
     ISound/IS_3Dlistener.cpp
     ISound/IS_3Dsound.cpp
     ISound/IS_driver.cpp

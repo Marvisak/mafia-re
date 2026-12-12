@@ -2,8 +2,8 @@
 
 #include <types.h>
 
-// The engine's radix sort (RadixSort.cpp), which the sort lists (render_lists.h's C_sort_list) sort with. Kept apart
-// from the engine header: RadixSort.cpp doesn't include it.
+// The engine's radix sort (RADIX_S.cpp), which the sort lists (render_lists.h's C_sort_list) sort with. Kept apart
+// from the engine header: RADIX_S.cpp doesn't include it.
 
 // A key and the data it sorts (PS2 name; the members are H&D Deluxe's S_sort_entry's, whose RadixSort32 this is an
 // earlier relative of)

@@ -21,6 +21,11 @@ original.
   through `__FILE__`. The PS2 build (`SLUS_206.71`) names its files through `__sinit_<file>.cpp`. Both builds link the
   engine in three folder groups (I3D, IGraph, ISound), each in alphabetical order, case-insensitively, as a VC6 project
   lists its files. The PC's exports and the source names in its `.data` run in that order too.
+- **The 3.76 engine's objects.** `target/LS3D.dll`, a non-final engine of 2002-07-04 built with the same toolchain,
+  carries CodeView with its module list: every object's name, in link order. Its objects are 1.2's in the same groups
+  and order but for code the final engine dropped (the 3DS and ASE filters, `Save.obj`, QHull) and the clipper, one
+  `clipping.obj` there. The files 1.2 shows nothing of take their names from it, the files with only a marker
+  included, and so does `mmgr.cpp`, the C++ object without code or an identity matrix.
 
 PS2 has 51 engine files. The PC's Rich header lists 61 C++ objects and one C object of the engine's own.
 
@@ -35,7 +40,7 @@ usually one that sorts between its neighbours'.
 | `10001000–100013e0` | `100013c0` | `10001000` (empty) | `clipper.cpp` (PC only) | the clipper's parameters and arrays (`ReserveClipArrays()` cites `clipper.cpp`). The first object: its default-library requests start the link's |
 | `100013e0–10003b40` | none | none | `clipper2.cpp`? (PC only) | the two clip routines; no strings, and no marker because it was compiled with `clipper.cpp`'s precompiled header (`/Yu`) |
 | `10003b40–10004870` | `10004850` | | `clipping.cpp` (PC only) | the entry points and `ClipFacegroups()`, whose overflow message cites `clipping.cpp` |
-| `10004870–10004890` | `10004870` | | `clipping2.cpp`? | only the marker, with its own identity matrix (`1009b360`) and zero vector |
+| `10004870–10004890` | `10004870` | | `clipping2.cpp`? | only the marker, with its own identity matrix (`1009b360`) and zero vector; 3.76's `Filtr3ds.obj` or `Filtr_ase.obj` (below) |
 | `10004890–10005180` | `10005160` | | `I3d_animation.cpp` | `I3D_animation_set`, from its constructor |
 | `10005180–10005db0` | `10005180` | | `I3d_area.cpp` | `I3D_area`; compiled without a precompiled header, so the marker comes first |
 | `10005db0–1000b0c0` | `10008390` | | `I3d_billboard.cpp` | `I3D_billboard` and `I3D_lensflare` (`renderBillboard()`); the marker before the billboard's `m_RenderFGroup` |
@@ -46,7 +51,7 @@ usually one that sorts between its neighbours'.
 | `1001a6e0–1001d2f0` | `1001c280` | `1001c780` | `I3d_frame.cpp` | `I3D_frame`; the marker after `EnumSubtree` |
 | `1001d2f0–1001ed30` | `1001e840` | | `I3d_interpolator.cpp` | `I3D_interpolator` and `I3D_IPolSet` |
 | `1001ed30–1001ef60` | `1001ef40` | | `I3d_joint.cpp` | `I3D_joint` |
-| `1001ef60–100201d0` | `100201b0` | `1001ef60` | `I3d_landscape.cpp`? (PC only) | Bryan Turner's ROAM demo (`LandTex0.tga`): `I3D_landpatch` and `I3D_landscape` |
+| `1001ef60–100201d0` | `100201b0` | `1001ef60` | `I3d_landscape.cpp` (PC only) | Bryan Turner's ROAM demo (`LandTex0.tga`): `I3D_landpatch` and `I3D_landscape` |
 | `100201d0–10021570` | `10021550` | | `I3d_light.cpp` | `I3D_light` |
 | `10021570–1002ade0` | `10026900` | | `I3d_lit_object.cpp` | `I3D_lit_object` and `litLod`; the marker after `Construct` |
 | `1002ade0–1002cda0` | `1002c8a0` | | `I3d_material.cpp` | `I3D_material` and `I3D_anim_material` |
@@ -74,11 +79,11 @@ usually one that sorts between its neighbours'.
 | `1005aad0–1005d010` | `1005c740` | `1005aad0` | `IBManager.cpp` | `__FILE__`: `C_IBuffer` and `C_IBManager` |
 | `1005d010–10060390` | `1005e380` | `1005d010` | `lightmap.cpp` | PS2's `LightMap` (`LightMap::m_CreateLM()`); the marker mid-file |
 | `10060390–10060c20` | `10060c00` | | `Load.cpp` | `LoadHierarchy`, `LoadAnimation` and the PC's `LoadShadow` (`load.cpp  ?::Open()`) |
-| `10060c20–10060c40` | `10060c20` | | `Load3ds.cpp`? | only the marker (identity matrix `1009d298`) |
+| `10060c20–10060c40` | `10060c20` | | `Load3ds.cpp` | only the marker (identity matrix `1009d298`): 3.76's 3DS loader, compiled out of the final engine |
 | `10060c40–10061800` | `10060c40` | `10060c60` | `load4ds.cpp` | `LoadImage()` and `LoadMeshImage()`; compiled without a precompiled header, so the marker comes first |
 | `10061800–10061990` | `10061970` | | `Load5ds.cpp` | `LoadAnimation5ds` (`load5ds.cpp`) |
-| `10061990–100619b0` | `10061990` | | `Load6ds.cpp`? | only the marker (identity matrix `1009d358`) |
-| `100619b0–10061cd0` | none | none | `RadixSort.cpp` | the radix sort; no engine header, so neither a marker nor an identity matrix. The name is H&D Deluxe's |
+| `10061990–100619b0` | `10061990` | | `Mesh.cpp` | only the marker (identity matrix `1009d358`): 3.76's mesh helpers, which only its 3DS loader called |
+| `100619b0–10061cd0` | none | none | `RADIX_S.cpp` | the radix sort; no engine header, so neither a marker nor an identity matrix. 3.76's object is `RADIX_S.OBJ` |
 | `10061cd0–10065a10` | `100658d0` | `10061cd0`, `10061d20`, `10061d70`, `10061dd0` | `render.cpp` | `I3D_driver::Render()` and what it calls |
 | `10065a10–10068880` | `10067d00` | `10065a10`, `10065a30` | `T&l.cpp` (ours `T_l.cpp`) | the lighting and the vertex helpers; the marker after `VertexLightingProcess` |
 | `10068880–1006ad40` | `10069de0` | `10068880` | `VBManager.cpp` | `__FILE__`: `C_VBuffer` and `C_VBManager`, then the rest of the multisets' functions after the marker |
@@ -86,8 +91,9 @@ usually one that sorts between its neighbours'.
 | `1006b430–1006bd40` | `1006bd20` | `1006b430`, `1006bb80`, `1006bca0`, `1006bcc0` | `Globals.cpp` | the first IGraph file (exports from `0x1006b6d0`) |
 | `1006bd40–100733a0` | `1006deb0` | `1006bd40`–`1006bf70` (8) | `IGraph.cpp` | `__FILE__`; the marker mid-file, the `C_str` COMDATs after `Init` |
 | `100733a0–10075890` | `10075800` | | `IShow.cpp` | `IShow` and the DirectX SDK's texture renderer; compiled `/Gd` |
-| `10075890–10075c10` | `10075bf0` | `10075890` | `IShowStream.cpp`? (PC only) | `IShow`'s music streams through the sound driver |
+| `10075890–10075c10` | `10075bf0` | `10075890` | `IShowAC3.cpp` (PC only) | `IShow`'s music streams through the sound driver; 3.76's object, the same functions as an AC3 player |
 | `10075c10–1007b053` | `10078170` | `1007a570`, `1007a5c0` | `ITexture.cpp` | `ITexture` and the PC's texture manager |
+| none | none | none | `mmgr.cpp` | Paul Nettle's memory manager: a C++ object of the Rich header with no code, no data and no engine header (3.76's object list) |
 | `1007b060–1007b370` | `1007b350` | | `IS_3Dlistener.cpp` | the ISound group, in alphabetical order |
 | `1007b370–1007b680` | `1007b660` | | `IS_3Dsound.cpp` | |
 | `1007b690–1007c2a0` | `1007c280` | | `IS_driver.cpp` | |
@@ -107,12 +113,11 @@ After the engine and before the CRT (from `0x1008d404`) come the library objects
 
 ## Open questions
 
-- **Files with only a marker** (`clipping2.cpp`, `Load3ds.cpp`, `Load6ds.cpp`): each has its own identity matrix, so
-  each is an object of its own whose functions were dropped by `/OPT:REF` or compiled out on PC. No binary names
-  them, and PS2 has no file in their places.
-- **The 61st object.** The 58 identity matrices are 48 objects of the I3D group and 5 each of IGraph and ISound.
-  With `clipper2.cpp` and `RadixSort.cpp` that makes 60 of the Rich header's 61 C++ objects, so one more object has no
-  copy: a file without the engine header, or one more compiled with another file's precompiled header.
+- **`clipping2.cpp`** has only a marker and its own identity matrix. In 3.76 the 3DS and ASE filters, `Filtr3ds.obj`
+  and `Filtr_ase.obj`, sort between `clipping.obj` and `I3d_animation.obj`; 1.2 kept one of the two objects, with
+  everything in it compiled out, and nothing left tells which.
+- **The clipper's split:** 3.76 links one `clipping.obj` with all of the clipper's functions (its messages already
+  say `clipper.cpp`), where 1.2 has three objects; `clipper2.cpp` is still a guessed name.
 - **`.bss` between `IGraph.cpp` and `IShow.cpp`.** Nothing references the 0x108 bytes from `0x101c5ad9` to
   `0x101c5be8`. They are either zero-initialized globals at the end of `IGraph.cpp` or `IShow.cpp` globals whose names
   hash to the lowest buckets.

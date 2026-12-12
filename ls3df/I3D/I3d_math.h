@@ -1220,7 +1220,7 @@ inline const T &Max(const T &a, const T &b)
 // GLOBAL: LS3DF11 0x1009a318
 // IdentityMatrixData
 
-// Load6ds.cpp
+// Mesh.cpp
 // GLOBAL: LS3DF 0x101c3c24
 // GLOBAL: LS3DF11 0x101c0d34
 // ZeroSVector
@@ -1276,7 +1276,7 @@ inline const T &Max(const T &a, const T &b)
 // GLOBAL: LS3DF11 0x1009a630
 // IdentityMatrixData
 
-// IShowStream.cpp
+// IShowAC3.cpp
 // GLOBAL: LS3DF 0x101c5dac
 // GLOBAL: LS3DF11 0x101c2eac
 // ZeroSVector

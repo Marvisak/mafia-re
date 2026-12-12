@@ -1,7 +1,7 @@
 // The rendering (PS2 render.cpp), at 0x10061cd0-0x10065a10 in the original: I3D_driver::Render and what it calls,
 // with the scene's sound environment and the areas' sounds, which the PC updates there too. Names are the PS2 build's
 // unless noted. The radix sort before it, which PS2 has at the start of this file's code, is a file of its own on PC
-// (RadixSort.cpp).
+// (RADIX_S.cpp).
 // Open: the zero vector's $E comes right after Render, the original's after NextFFrameProc (0x100658d0). 70 to 89 more
 // small inline functions before the vector in the headers put it there (tools/autopch.py); 30 or 40 leave it after
 // Render, 50 and 60 put it after VisualProc.
