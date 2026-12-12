@@ -196,7 +196,7 @@
 0x1001a4c0  100.00%   I3D_frame::~I3D_frame
 0x1001a600  100.00%   I3D_frame::Release
 0x1001a620  100.00%   I3D_frame::DeleteFromOwner
-0x1001a670  100.00%*  I3D_frame::SetDir
+0x1001a670  100.00%   I3D_frame::SetDir
 0x1001ab60  100.00%   I3D_frame::SetWorldDir
 0x1001ac80  100.00%   I3D_frame::SetWorldPos
 0x1001ad50  100.00%   I3D_frame::SetWorldPosDir

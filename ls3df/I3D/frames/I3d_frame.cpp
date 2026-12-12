@@ -122,7 +122,9 @@ void I3D_frame::DeleteFromOwner()
     }
 }
 
-// The rotation of a direction and a roll (PC: pitch from the direction's height, yaw from its ground direction)
+// The rotation of a direction and a roll (PC: pitch from the direction's height, yaw from its ground direction).
+// Without a ground x, the backward test is written in both branches of the height test, as PS2 has it: VC6 merges
+// the two copies, after it has moved dir.z's load above the branch.
 // FUNCTION: LS3DF 0x1001ab50
 // FUNCTION: LS3DF11 0x1001a670
 void I3D_frame::SetDir(const S_vector &dir, float roll)
@@ -153,9 +155,12 @@ void I3D_frame::SetDir(const S_vector &dir, float roll)
                 pitch = (float)asin(s);
             else
                 pitch = s > 0.0f ? PI * 0.5f : -PI * 0.5f;
+            if (dir.z < 0.0f)
+                yaw = PI;
+        } else {
+            if (dir.z < 0.0f)
+                yaw = PI;
         }
-        if (dir.z < 0.0f)
-            yaw = PI;
     }
     S_quat q_pitch, q_yaw, q_roll;
     q_pitch.Make(S_vector(1.0f, 0.0f, 0.0f), pitch);
