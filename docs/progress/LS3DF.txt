@@ -725,13 +725,13 @@
 0x1004b340  100.00%   I3D_scene::AnimIsOn
 0x1004b370  100.00%   I3D_scene::NumInterpolators
 0x1004b390  100.00%   I3D_scene::GetInterpolators
-0x1004b3b0  100.00%*  I3D_scene::WeatherSystemReset
+0x1004b3b0  100.00%   I3D_scene::WeatherSystemReset
 0x1004b510  78.04%    m_PrepareDummyStruct
 0x1004bbc0  100.00%   I3D_scene::WeatherSystemAddDummy
 0x1004bc30  100.00%   I3D_scene::WeatherSystemDelDummy
 0x1004bcc0  100.00%   I3D_scene::WeatherSystemGetDummyCnt
 0x1004bcd0  100.00%   I3D_scene::WeatherSystemGetDumies
-0x1004bce0  99.26%    I3D_scene::SetWeatherSystemParam
+0x1004bce0  100.00%   I3D_scene::SetWeatherSystemParam
 0x1004c4d0  100.00%   I3D_scene::GetWeatherSystemParam
 0x1004c660  92.40%    I3D_scene::m_UpdateWeatherSystem
 0x1004ddc0  100.00%   $E30

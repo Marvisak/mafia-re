@@ -236,6 +236,9 @@ private:
     void m_UpdateSoundProperties(I3D_sector *sector, I3D_sector *prev_sector, float blend);
     void m_UpdateWeatherSystem();
     void m_RenderWeatherSystem();
+    // The weather's ranges along x and y, by value (the names are guesses)
+    float GetWSRangeX() const;
+    float GetWSRangeY() const;
 
 public:
     // PC only: the shadows and mirrors in the scene (the names are guesses after DeleteShadow's and DeleteMirror's
