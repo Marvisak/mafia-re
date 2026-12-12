@@ -37,7 +37,7 @@ int MsgBox(const char *text, const char *caption, int type)
     default:
         style = MB_OK;
     }
-    switch (MessageBox(igraph ? igraph->GetMainHWND() : NULL, text, caption, style))
+    switch (MessageBox(igraph ? (HWND)igraph->GetMainHWND() : NULL, text, caption, style))
     {
     case IDRETRY:
     case IDYES:

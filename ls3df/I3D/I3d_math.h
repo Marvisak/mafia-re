@@ -818,7 +818,7 @@ extern S_vector UnitVector;
 extern S_vector ZeroVector;
 
 // The box's eight corners, in a buffer of its own
-const S_vector *BBoxVertices(const I3D_bbox &bbox);
+S_vector *BBoxVertices(const I3D_bbox &bbox);
 
 // The guard of BBoxVertices' static buffer, and the function its first call registers with atexit (it has nothing
 // to destroy). VC6 numbers both per file, after the zero vector's three numbers, so the names hold only while no

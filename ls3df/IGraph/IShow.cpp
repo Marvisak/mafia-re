@@ -833,7 +833,7 @@ LS3D_RESULT IShow::GetVideoRect(RECT *rc)
 // ISHOW_EVENT_*. DirectShow's EC_COMPLETE and EC_USERABORT stop the movie.
 // FUNCTION: LS3DF 0x10074700
 // FUNCTION: LS3DF11 0x100715c0
-int IShow::GetEvent()
+uint IShow::GetEvent()
 {
     if (!m_Init)
         return ISHOW_EVENT_NONE;

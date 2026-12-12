@@ -118,7 +118,7 @@ public:
     virtual void __stdcall UpdateVertices();
     virtual void __stdcall UpdateVertices(int index);
     // A joint's box in its space, or the first level's (index -1), from the first lod (PS2 name)
-    virtual const I3D_bbox *__stdcall GetJointBBox(int index) const;
+    virtual I3D_bbox *__stdcall GetJointBBox(int index) const;
     // The lod's moved vertices, locked, moved again first if the joints moved (PS2 name; PS2's returns the positions,
     // in a buffer of its own)
     virtual POS_NORM *__stdcall GetVertexPos(int lod_index);

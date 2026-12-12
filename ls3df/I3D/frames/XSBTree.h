@@ -39,8 +39,8 @@ public:
             delete[] root;
     }
 
-    // Adds t; returns the node whose ring it joined, or NULL
-    _NODE *Add(const T &t)
+    // Adds t; returns the data of the node whose ring it joined, or NULL
+    T *Add(const T &t)
     {
         if (free == root) {
             root->data = t;
@@ -55,7 +55,7 @@ public:
     }
 
 protected:
-    _NODE *Add_r(_NODE *n);
+    T *Add_r(_NODE *n);
 
 public:
     // The nodes added
@@ -72,12 +72,12 @@ public:
 
 // TEMPLATE: LS3DF 0x1003caf0
 // TEMPLATE: LS3DF11 0x1003b030
-// ?Add_r@?$XSBTree@UTRISIDE2@@@@IAEPAU_NODE@1@PAU21@@Z
+// ?Add_r@?$XSBTree@UTRISIDE2@@@@IAEPAUTRISIDE2@@PAU_NODE@1@@Z
 
 // Adds tmp below n: a loop, where PS2's recursion is, with the new node's setup in each branch (VC6 merges them, and
 // keeps the zero in a register for both)
 template<class T>
-typename XSBTree<T>::_NODE *XSBTree<T>::Add_r(_NODE *n)
+T *XSBTree<T>::Add_r(_NODE *n)
 {
     while (true) {
         if (tmp.key == n->data.key) {
@@ -90,7 +90,7 @@ typename XSBTree<T>::_NODE *XSBTree<T>::Add_r(_NODE *n)
             free->right = NULL;
             free->next = n;
             free++;
-            return n;
+            return &n->data;
         }
         if (tmp.key < n->data.key) {
             if (!n->left) {

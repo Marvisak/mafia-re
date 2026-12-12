@@ -75,7 +75,7 @@ void I3D_singlemesh::UpdateVertices(int index)
 
 // FUNCTION: LS3DF 0x100543b0
 // FUNCTION: LS3DF11 0x10052130
-const I3D_bbox *I3D_singlemesh::GetJointBBox(int index) const
+I3D_bbox *I3D_singlemesh::GetJointBBox(int index) const
 {
     if (index >= num_joints)
         return NULL;

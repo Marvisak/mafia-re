@@ -205,7 +205,7 @@ public:
     }
 
     // Appends an element and returns it, for the caller to fill in
-    T &push_back()
+    T *push_back()
     {
         if (used_size >= res_size) {
             res_size += grow_size;
@@ -215,7 +215,7 @@ public:
             delete[] array;
             array = a;
         }
-        return array[used_size++];
+        return &array[used_size++];
     }
 
     // The size is stored before the copy, as PS2's is: the out-of-line C_list<TEXBL_STRUCT>::push_back (lightmap.cpp)

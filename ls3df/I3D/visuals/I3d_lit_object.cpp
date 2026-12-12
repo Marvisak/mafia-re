@@ -124,7 +124,7 @@ int I3D_lit_object::GetNumRectInfos(int lod_index, int index)
 
 // FUNCTION: LS3DF 0x10021800
 // FUNCTION: LS3DF11 0x10021330
-RECTANGLE_INFO *I3D_lit_object::GetRectInfos(int lod_index, int index)
+void *I3D_lit_object::GetRectInfos(int lod_index, int index)
 {
     S_lit_level &level = levels[index];
     if (!level.lods[lod_index])
@@ -217,7 +217,7 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod_index, int index)
 // Locks the lod's index buffer (PC; PS2's locks the lightmap's texture)
 // FUNCTION: LS3DF 0x10021ad0
 // FUNCTION: LS3DF11 0x10021600
-int I3D_lit_object::GetRectInfoFlags(int lod_index, int index, int flags)
+uint I3D_lit_object::GetRectInfoFlags(int lod_index, int index, int flags)
 {
     litLod *l = levels[index].lods[lod_index];
     if (!l)

@@ -95,7 +95,7 @@ I3D_frame::~I3D_frame()
 
 // FUNCTION: LS3DF 0x1001aae0
 // FUNCTION: LS3DF11 0x1001a600
-uint I3D_frame::Release()
+int I3D_frame::Release()
 {
     if (--m_RefCount > 0)
         return m_RefCount;

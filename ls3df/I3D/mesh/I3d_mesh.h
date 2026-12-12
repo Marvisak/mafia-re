@@ -123,7 +123,7 @@ public:
     virtual I3D_vertex *__stdcall LockVertices(uint flags);
     virtual void __stdcall UnlockVertices();
     virtual LS3D_RESULT __stdcall Duplicate(I3D_mesh_level *const level);
-    virtual int __stdcall NumFaces() const;
+    virtual uint __stdcall NumFaces() const;
     virtual I3D_face_group *__stdcall GetFGroup(int index);
     // PC only, the name is a guess
     virtual LS3D_RESULT __stdcall GetStats(I3D_stats_mesh &stats);

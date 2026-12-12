@@ -215,7 +215,7 @@ int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
                         // STRING: GAME 0x62e43c
                         sprintf(text, "model \"%s\" not found.", name);
                         // STRING: GAME 0x62e430
-                        MessageBox(igraph->GetMainHWND(), text, "Chybi model", MB_OK);
+                        MessageBox((HWND)igraph->GetMainHWND(), text, "Chybi model", MB_OK);
                         delete[] name;
                         return CACHE_OPEN_NO_MODEL;
                     }

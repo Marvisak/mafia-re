@@ -303,8 +303,8 @@ public:
     virtual LS3D_RESULT __stdcall CreateITexture(const char *name, const char *alpha_name, uint flags,
         ITexture **texture);
     virtual bool __stdcall SetTexture(ITexture *texture);
-    virtual HWND __stdcall GetMainHWND();
-    virtual HWND __stdcall GetChildHWND();
+    virtual void *__stdcall GetMainHWND();
+    virtual void *__stdcall GetChildHWND();
     virtual void __stdcall SetAppName(const char *name);
     virtual void __cdecl SetAppNameDebug(const char *format, ...);
     virtual const char *__stdcall GetAppName();
@@ -347,7 +347,7 @@ public:
     virtual void __stdcall ClearCharBuffer();
     virtual bool __stdcall TestKey(uchar key);
     virtual LS3D_RESULT __stdcall DefineKeys(const char *keys, uint count);
-    virtual ulong __stdcall ReadKeys();
+    virtual __int64 __stdcall ReadKeys();
     virtual bool __stdcall KeyShift();
     virtual bool __stdcall KeyCtrl();
     virtual bool __stdcall KeyAlt();
@@ -371,9 +371,9 @@ public:
     virtual LS3D_RESULT __stdcall DeleteMapsDir(const char *dir);
     virtual void __stdcall ClearMapDirs();
     virtual ITexture **__stdcall GetCachedTextures();
-    virtual int __stdcall GetCachedTextureCnt();
+    virtual uint __stdcall GetCachedTextureCnt();
     virtual ITexture **__stdcall GetUncachedTextures();
-    virtual int __stdcall GetUncachedTextureCnt();
+    virtual uint __stdcall GetUncachedTextureCnt();
     virtual bool __stdcall SetGammaRamp(LS3DGAMMARAMP *ramp, uint flags);
     virtual bool __stdcall GetGammaRamp(LS3DGAMMARAMP *ramp);
     virtual bool __stdcall ResizeImage(int sx, int sy, uint pitch, uchar *src, int dst_sx, int dst_sy,
@@ -455,7 +455,7 @@ public:
     virtual LS3D_RESULT __stdcall SetRect(RECT *rc);
     virtual LS3D_RESULT __stdcall GetRect(RECT *rc);
     virtual LS3D_RESULT __stdcall GetVideoRect(RECT *rc);
-    virtual int __stdcall GetEvent();
+    virtual uint __stdcall GetEvent();
     virtual LS3D_RESULT __stdcall SetCurrentPos(uint pos);
     virtual LS3D_RESULT __stdcall GetCurrentPos(uint *pos);
     virtual LS3D_RESULT __stdcall SetVolume(float vol);
@@ -489,7 +489,7 @@ public:
 
     // FUNCTION: LS3DF 0x10075840
     // FUNCTION: LS3DF11 0x100726a0
-    virtual int __stdcall AC3IsPlaying()
+    virtual bool __stdcall AC3IsPlaying()
     {
         return !m_StreamDone;
     }

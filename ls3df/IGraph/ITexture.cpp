@@ -2103,7 +2103,7 @@ void ReleaseAllManagedTextures()
 // Adds one more texture to a pool (the name is a guess)
 static inline CREATED_TEXTURE *AddPoolTexture(int pool, D3DFORMAT format)
 {
-    CREATED_TEXTURE *slot = &pool_textures[pool].push_back();
+    CREATED_TEXTURE *slot = pool_textures[pool].push_back();
     m_pD3DDevice8->CreateTexture(pool_sizes[pool], pool_sizes[pool], 1, 0, format, D3DPOOL_DEFAULT,
         &slot->d3d_texture);
     slot->d3d_texture->GetSurfaceLevel(0, &slot->surface);

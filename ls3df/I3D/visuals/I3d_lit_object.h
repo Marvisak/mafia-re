@@ -158,9 +158,9 @@ public:
     virtual void __stdcall SetActiveLevel(int index);
     virtual uint __stdcall GetTotalLMMemory();
     virtual int __stdcall GetNumRectInfos(int lod_index, int index);
-    virtual RECTANGLE_INFO *__stdcall GetRectInfos(int lod_index, int index);
+    virtual void *__stdcall GetRectInfos(int lod_index, int index);
     virtual void __stdcall UpdateLMFromRectInfos(int lod_index, int index);
-    virtual int __stdcall GetRectInfoFlags(int lod_index, int index, int flags);
+    virtual uint __stdcall GetRectInfoFlags(int lod_index, int index, int flags);
 
     // The game's (the name is ours; defined behind the class)
     const S_lit_level &GetLevel(const int &index) const;

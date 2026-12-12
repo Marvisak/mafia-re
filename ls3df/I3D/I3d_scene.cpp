@@ -1001,7 +1001,7 @@ int I3D_scene::NumInterpolators() const
 
 // FUNCTION: LS3DF 0x1004b390
 // FUNCTION: LS3DF11 0x100492f0
-I3D_interpolator **I3D_scene::GetInterpolators() const
+I3D_interpolator *const *I3D_scene::GetInterpolators() const
 {
     if (!ipol_set)
         return NULL;
@@ -1111,7 +1111,7 @@ void I3D_scene::WeatherSystemDelDummy(I3D_dummy *dummy)
 
 // FUNCTION: LS3DF 0x1004bcc0
 // FUNCTION: LS3DF11 0x10049c20
-int I3D_scene::WeatherSystemGetDummyCnt()
+uint I3D_scene::WeatherSystemGetDummyCnt()
 {
     return ws_dummies.size();
 }

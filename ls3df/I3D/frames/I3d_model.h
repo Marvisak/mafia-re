@@ -41,7 +41,7 @@ public:
     virtual float __stdcall GetPoseBlend() const;
     virtual void __stdcall ResetAllPoses();
     virtual int __stdcall NumInterpolators() const;
-    virtual I3D_interpolator **__stdcall GetInterpolators() const;
+    virtual I3D_interpolator *const *__stdcall GetInterpolators() const;
     virtual LS3D_RESULT __stdcall DuplicateHierarchy(I3D_model *const model);
     virtual LS3D_RESULT __stdcall SetName(const char *new_name);
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);

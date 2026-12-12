@@ -649,14 +649,14 @@ bool IGraph::SetTexture(ITexture *texture)
 
 // FUNCTION: LS3DF 0x1006c800
 // FUNCTION: LS3DF11 0x10069890
-HWND IGraph::GetMainHWND()
+void *IGraph::GetMainHWND()
 {
     return m_MainHWnd;
 }
 
 // FUNCTION: LS3DF 0x1006c810
 // FUNCTION: LS3DF11 0x100698a0
-HWND IGraph::GetChildHWND()
+void *IGraph::GetChildHWND()
 {
     return m_ChildHWnd;
 }
@@ -2881,7 +2881,7 @@ LS3D_RESULT IGraph::DefineKeys(const char *keys, uint count)
 // A bit for each key DefineKeys gave that is down
 // FUNCTION: LS3DF 0x10071aa0
 // FUNCTION: LS3DF11 0x1006eb30
-ulong IGraph::ReadKeys()
+__int64 IGraph::ReadKeys()
 {
     ulong keys = 0;
     for (int i = 0; i < IGRAPH_READ_KEYS_MAX; i++) {
@@ -3318,7 +3318,7 @@ ITexture **IGraph::GetCachedTextures()
 
 // FUNCTION: LS3DF 0x100726e0
 // FUNCTION: LS3DF11 0x1006f770
-int IGraph::GetCachedTextureCnt()
+uint IGraph::GetCachedTextureCnt()
 {
     return m_CachedTextureList.size();
 }
@@ -3332,7 +3332,7 @@ ITexture **IGraph::GetUncachedTextures()
 
 // FUNCTION: LS3DF 0x10072700
 // FUNCTION: LS3DF11 0x1006f790
-int IGraph::GetUncachedTextureCnt()
+uint IGraph::GetUncachedTextureCnt()
 {
     return m_UncachedTextureList.size();
 }

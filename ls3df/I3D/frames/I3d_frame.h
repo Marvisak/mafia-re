@@ -14,7 +14,7 @@ protected:
     I3D_frame();
 
 public:
-    virtual uint __stdcall Release();
+    virtual int __stdcall Release();
     virtual void __stdcall SetWorldPos(const S_vector &pos);
     virtual void __stdcall SetWorldPosDir(const S_vector &pos, const S_vector &dir, float roll);
     virtual void __stdcall SetDir(const S_vector &dir, float roll);

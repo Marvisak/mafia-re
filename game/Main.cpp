@@ -189,7 +189,7 @@ void SetWBuffer(bool on)
 // FUNCTION: GAME 0x5bd5f0
 void InitJoy(HINSTANCE hinstance)
 {
-    if (!CreateJoyBase(&joy_base, hinstance, igraph->GetMainHWND(), NULL, 0))
+    if (!CreateJoyBase(&joy_base, hinstance, (HWND)igraph->GetMainHWND(), NULL, 0))
         return;
     int count = joy_base->GetDeviceCount();
     for (int i = 0; i < count; i++)
@@ -625,7 +625,7 @@ void __cdecl GraphErrorHandler(LS3D_RESULT result, E_SEVERITY severity, const ch
         igraph->Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
         igraph->Present();
         // STRING: GAME 0x637948
-        MessageBox(igraph ? igraph->GetMainHWND() : NULL, "error: #8888\r\nVideo memory overflow...", NULL,
+        MessageBox(igraph ? (HWND)igraph->GetMainHWND() : NULL, "error: #8888\r\nVideo memory overflow...", NULL,
             MB_ICONERROR);
         igraph->Close();
         exit(0);
@@ -1078,7 +1078,7 @@ static bool InitSystem(void *hinstance, bool &fatal)
     igraph->Present();
     igraph->Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
     igraph->Present();
-    SetWindowIcon((HINSTANCE)hinstance, igraph->GetMainHWND());
+    SetWindowIcon((HINSTANCE)hinstance, (HWND)igraph->GetMainHWND());
 
     // A sound failure leaves the game without sound
     if (!setting.disable_sound)

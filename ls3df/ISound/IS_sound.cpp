@@ -65,7 +65,7 @@ void UpdateAllTerminatedBuffs()
                     && TerminatedChannelList[i].sound->GetVolume() > TerminatedChannelList[best].sound->GetVolume())
                 best = i;
         }
-        CHANNEL_STRUCT &c = ChannelList.push_back();
+        CHANNEL_STRUCT &c = *ChannelList.push_back();
         c.sound = TerminatedChannelList[best].sound;
         c.buffer = TerminatedChannelList[best].buffer;
         c.priority = TerminatedChannelList[best].priority;
@@ -282,7 +282,7 @@ LS3D_RESULT ISND_sound::Play(uint flags, uint priority)
                     }
                     if (!best) {
                         // No channel: the sound waits for one
-                        TERMINATED_CHANNEL_STRUCT &t = TerminatedChannelList.push_back();
+                        TERMINATED_CHANNEL_STRUCT &t = *TerminatedChannelList.push_back();
                         t.loop = flags & ISND_LOOP;
                         t.buffer = lpDSB8;
                         t.sound = this;
@@ -291,7 +291,7 @@ LS3D_RESULT ISND_sound::Play(uint flags, uint priority)
                         t.stop_time = timeGetTime();
                         return I3D_OK;
                     }
-                    TERMINATED_CHANNEL_STRUCT &t = TerminatedChannelList.push_back();
+                    TERMINATED_CHANNEL_STRUCT &t = *TerminatedChannelList.push_back();
                     t.loop = best->loop;
                     t.buffer = best->buffer;
                     t.sound = best->sound;
@@ -306,7 +306,7 @@ LS3D_RESULT ISND_sound::Play(uint flags, uint priority)
                     best->loop = flags & ISND_LOOP;
                     best->start_time = t.stop_time;
                 } else {
-                    CHANNEL_STRUCT &c = ChannelList.push_back();
+                    CHANNEL_STRUCT &c = *ChannelList.push_back();
                     c.sound = this;
                     c.buffer = lpDSB8;
                     c.priority = priority;

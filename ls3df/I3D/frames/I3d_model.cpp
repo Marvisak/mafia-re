@@ -460,7 +460,7 @@ int I3D_model::NumInterpolators() const
 
 // FUNCTION: LS3DF 0x100340b0
 // FUNCTION: LS3DF11 0x10033130
-I3D_interpolator **I3D_model::GetInterpolators() const
+I3D_interpolator *const *I3D_model::GetInterpolators() const
 {
     if (!ipol_set)
         return NULL;

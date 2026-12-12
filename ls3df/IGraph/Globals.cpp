@@ -266,7 +266,7 @@ I3D_bbox UnitBBox(S_vector(-1.0f, -1.0f, -1.0f), S_vector(1.0f, 1.0f, 1.0f));
 
 // FUNCTION: LS3DF 0x1006bc00
 // FUNCTION: LS3DF11 0x10068c90
-const S_vector *BBoxVertices(const I3D_bbox &bbox)
+S_vector *BBoxVertices(const I3D_bbox &bbox)
 {
     static S_vector v[8];
     S_vector *p = v;

@@ -250,7 +250,7 @@ static void FindParts(I3D_frame *frame)
         SHADOWOBJDEF *p = SetToParts;
         for (int i = 0; i < SetToNumParts; p++, i++) {
             if (!strcmp(frm->GetOrigName(), p->name)) {
-                S_shadow_match &m = FoundFrames.push_back();
+                S_shadow_match &m = *FoundFrames.push_back();
                 m.part = i;
                 m.frame = frm;
                 SetToNumFaces += p->num_faces;

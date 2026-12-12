@@ -180,7 +180,7 @@ public:
     virtual int __stdcall GetAnimTime(uint index) const;
     virtual bool __stdcall AnimIsOn(uint index) const;
     virtual int __stdcall NumInterpolators() const;
-    virtual I3D_interpolator **__stdcall GetInterpolators() const;
+    virtual I3D_interpolator *const *__stdcall GetInterpolators() const;
     virtual void __stdcall AddTickFrame(I3D_frame *const frame);
     virtual LS3D_RESULT __stdcall DeleteTickFrame(I3D_frame *const frame);
     virtual I3D_sector *__stdcall CreateSector();
@@ -223,7 +223,7 @@ public:
     virtual void __stdcall WeatherSystemReset();
     virtual void __stdcall WeatherSystemAddDummy(I3D_dummy *dummy);
     virtual void __stdcall WeatherSystemDelDummy(I3D_dummy *dummy);
-    virtual int __stdcall WeatherSystemGetDummyCnt();
+    virtual uint __stdcall WeatherSystemGetDummyCnt();
     virtual DUMMY_STRUCT *__stdcall WeatherSystemGetDumies();
     virtual LS3D_RESULT __stdcall SetViewport(uint x, uint y, uint sx, uint sy);
     // PC only, empty; nothing calls it

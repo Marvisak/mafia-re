@@ -316,7 +316,7 @@ I3D_face_group *I3D_mesh_level::GetFGroup(int index)
 
 // FUNCTION: LS3DF 0x100311c0
 // FUNCTION: LS3DF11 0x10030190
-int I3D_mesh_level::NumFaces() const
+uint I3D_mesh_level::NumFaces() const
 {
     int num = 0;
     for (I3D_face_group *fg = fgroups; fg; fg = fg->GetNextFGroup())
