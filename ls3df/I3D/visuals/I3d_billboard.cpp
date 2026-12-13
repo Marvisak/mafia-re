@@ -5,7 +5,7 @@
 // setNewColorOp, setNewAlphaOp, then the lens flare's LoadImage and SetVertexFormat. That order is the headers' (/YX, see
 // tools/autopch.py): the first four are render_state.h's, in this order, and SetVertexFormat comes after LoadImage
 // only with IGraph.h's inline code between I3D.h and render.h, which is why IGraph.h is included second.
-// Patch 1.1's (0x10005da0-0x1000ac60) differs in m_AddFGroups's ProcessVertices and in the buffers' locks.
+// Patch 1.1's (0x10005da0-0x1000ac60) differs only in the buffers' locks.
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
 #include "I3D/render/render.h"
@@ -350,11 +350,6 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
 // too; a mode 5 environment map maps into the parent's first dummy child. The fade adds the previous level's whole
 // distance (fadd without the fmul by 0.5), and FogProcess is called in each branch of the stride (push 0x28 and push
 // 0x20 in two arms, as the original's); the help structure is filled in the original's store order.
-// 1.2's lod::Create gets num_verts, where 1.1's reads level->num_vertices again (as ours there): that gives 1.2's flag
-// test in memory and lod_index copied, not read twice.
-// Not matching yet: the stack slots (this, lod_index, num_verts and the Lock's push_back temporary sit elsewhere), and
-// the count argument: the original loads it from [level + 8] before the constant pushes, ours from num_verts' slot,
-// so 1.2's argument is still another spelling.
 // FUNCTION: LS3DF 0x100073c0
 // FUNCTION: LS3DF11 0x100073a0
 void I3D_billboard::m_AddFGroups()
@@ -404,15 +399,9 @@ void I3D_billboard::m_AddFGroups()
                 return;
             }
         }
-#if ENGINE_VERSION >= 395
-        if (!l->Create((level->GetFlags() & MESHF_ENVMAP ? LODC_TEX2 : LODC_TEX1) | LODC_POSITIONS | LODC_STATIC,
-                num_verts, &verts->pos, sizeof(I3D_vertex), &verts->tex, sizeof(I3D_vertex), NULL, 0, mesh->u_ofs,
-                mesh->v_ofs)) {
-#else
         if (!l->Create((level->GetFlags() & MESHF_ENVMAP ? LODC_TEX2 : LODC_TEX1) | LODC_POSITIONS | LODC_STATIC,
                 level->num_vertices, &verts->pos, sizeof(I3D_vertex), &verts->tex, sizeof(I3D_vertex), NULL, 0,
                 mesh->u_ofs, mesh->v_ofs)) {
-#endif
             dbgPrintf("!! Out of memory    renderObject()");
             ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
             return;
@@ -517,23 +506,16 @@ void I3D_billboard::m_AddFGroups()
             level->vb.buffer->m_Unlock();
             SetVertexFormat(VF_VERTEX);
             setNewClipState(TRUE);
-#if ENGINE_VERSION < 395
-            // 1.1 calls it in each branch: VC6 merges the two, but their references weigh in the frame (dest's slot)
+            // In each branch: VC6 merges the two, but their references weigh in the frame (dest's slot)
             m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
-#endif
         } else {
             m_pD3DDevice8->SetStreamSource(0, level->vb.vb, level->vb.buffer->stride);
             m_pD3DDevice8->SetTransform(D3DTS_WORLD, &g_matrix);
             level->vb.buffer->m_Unlock();
             SetVertexFormat(VF_VERTEX);
             setNewClipState(FALSE);
-#if ENGINE_VERSION < 395
             m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
-#endif
         }
-#if ENGINE_VERSION >= 395
-        m_pD3DDevice8->ProcessVertices(level->vb.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
-#endif
         if (!(m_HardwareCaps & HWCAPS_TABLEFOG)) {
             if (!lv)
                 lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
