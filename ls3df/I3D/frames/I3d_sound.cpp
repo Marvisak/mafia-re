@@ -440,9 +440,7 @@ void I3D_sound::ForceUpdate()
 
 // Gives the voice the volume for the camera's distance (and direction, for a spot sound), the fading and what changed,
 // pauses the sound out of range and plays it when it comes back.
-// - The near range's clamp is an if: windows.h's min stores through a compare that keeps the value (fcom, jnp).
-// - The spot sound's direction is written out: GetWorldDir()'s result is copied through a temporary, which the
-//   original has only for SetDir's argument.
+// The near range's clamp is an if: windows.h's min stores through a compare that keeps the value (fcom, jnp).
 // FUNCTION: LS3DF 0x10058540
 // FUNCTION: LS3DF11 0x10055c00
 void I3D_sound::m_UpdateSound()
@@ -513,8 +511,7 @@ void I3D_sound::m_UpdateSound()
         break;
     case I3DSOUND_SPOT: {
         d.Normalize();
-        S_vector dir = GetMatrix()(2);
-        dir.Normalize();
+        S_vector dir = GetWorldDir();
         float a = dir.Dot(d);
         float cone_vol;
         if (a <= cos_cone_out) {
