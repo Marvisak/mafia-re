@@ -1508,7 +1508,7 @@
 0x004bad30  100.00%   C_traffic_car::ChcesMeSejmout
 0x004bad80  100.00%   C_traffic_car::TakATedSiVasKupim_Vsecky
 0x004badd0  100.00%   C_traffic_car::DostalJsemRanuKachlou
-0x004baec0  96.47%    C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu
+0x004baec0  100.00%*  C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu
 0x004bbe90  100.00%   C_traffic_car::VypraskeeeKaaaru
 0x004bc150  100.00%   C_traffic_car::SaveGameGetSize
 0x004bc160  100.00%   C_traffic_car::SaveGameSave
