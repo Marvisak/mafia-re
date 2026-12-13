@@ -2285,12 +2285,13 @@ bool ai_path::isInConnection(const S_vector &a, const S_vector &b, const S_vecto
     S_vector n;
     n = (b - a).Cross(UP);
     n.Normalize();
-    S_vector oa = n * width_a;
-    S_vector a1 = a + oa;
-    S_vector a2 = a - oa;
-    S_vector ob = n * width_b;
-    S_vector b1 = b + ob;
-    S_vector b2 = b - ob;
+    S_vector oa, ob, a1, a2, b1, b2;
+    oa = n * width_a;
+    a1 = a + oa;
+    a2 = a - oa;
+    ob = n * width_b;
+    b1 = b + ob;
+    b2 = b - ob;
     if ((pos.x - a2.x) * (a1.z - a2.z) - (a1.x - a2.x) * (pos.z - a2.z) >= 0)
     {
         if ((pos.x - a1.x) * (b1.z - a1.z) - (b1.x - a1.x) * (pos.z - a1.z) < 0)

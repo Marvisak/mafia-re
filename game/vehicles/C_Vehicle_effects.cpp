@@ -2343,8 +2343,7 @@ void C_Vehicle::UpdateRotationWheels(float time)
                 q.Make(S_vector(1.0f, 0.0f, 0.0f), wheel->roll_angle);
             }
             S_quat q2;
-            S_vector dir = wheel->frame->GetDir();
-            q2.Make(dir, wheel->bend_angle);
+            q2.Make(wheel->frame->GetDir(), wheel->bend_angle);
             q *= q2;
             wheel->frame->SetRot(q);
         }

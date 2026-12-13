@@ -3365,8 +3365,10 @@ float C_railway::GetSafeSpeed(float &cos_turn)
         acc = a.Dot(b);
         if (acc > 0.9865)
             acc = max_speed;
+        else if (metro)
+            acc = acc * 15.0f;
         else
-            acc = acc * (metro ? 15.0f : 10.0f);
+            acc = acc * 10.0f;
         if (acc < 5.0f)
             return 5.0f;
         return acc;
@@ -3382,8 +3384,10 @@ float C_railway::GetSafeSpeed(float &cos_turn)
         acc = cos_turn * f;
         if (acc > 0.9865)
             acc = max_speed;
+        else if (metro)
+            acc = acc * 15.0f;
         else
-            acc = acc * (metro ? 15.0f : 10.0f);
+            acc = acc * 10.0f;
         if (acc < 5.0f)
             return 5.0f;
         return acc;
@@ -3410,8 +3414,10 @@ float C_railway::GetSafeSpeed(float &cos_turn)
         }
         if (acc > 0.9865)
             acc = max_speed;
+        else if (metro)
+            acc = acc * 15.0f;
         else
-            acc = acc * (metro ? 15.0f : 10.0f);
+            acc = acc * 10.0f;
         if (acc < 5.0f)
             return 5.0f;
         return acc;

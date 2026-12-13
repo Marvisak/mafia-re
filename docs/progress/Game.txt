@@ -1236,7 +1236,7 @@
 0x0048f860  100.00%*  C_railway::Place
 0x00490140  76.32%    C_railway::Collide
 0x00490b40  63.27%    C_railway::Hit
-0x004914c0  80.06%    C_railway::GetSafeSpeed
+0x004914c0  92.02%    C_railway::GetSafeSpeed
 0x004928e0  100.00%   C_railway::AddPerson
 0x00492cc0  100.00%   C_railway::RemovePerson
 0x00492d60  100.00%   C_railway::GetNearestVagon
@@ -1696,7 +1696,7 @@
 0x004dc170  39.32%    C_Vehicle::UpdateStrips
 0x004dd7a0  92.77%    C_Vehicle::UpdateMotorParticles
 0x004ddc60  100.00%*  C_Vehicle::UpdateSteeringWheels
-0x004de020  98.48%    C_Vehicle::UpdateRotationWheels
+0x004de020  100.00%*  C_Vehicle::UpdateRotationWheels
 0x004de500  100.00%   C_Vehicle::UpdateWheelParticles
 0x004dee90  100.00%   C_Vehicle::UpdateExhaustParticles
 0x004df510  100.00%   C_Vehicle::UpdateBodyParticles
@@ -1873,7 +1873,7 @@
 0x00501c60  100.00%   ai_path::GetNormalWaypoint
 0x00501ef0  100.00%   ai_path::GetNextSpecWaypoint
 0x00501f90  100.00%   ai_path::isLastNormalWaypoint
-0x00501ff0  91.33%    ai_path::isInConnection(struct S_vector const &, struct S_vector const &, struct S_vector const &, float, float)
+0x00501ff0  97.87%    ai_path::isInConnection(struct S_vector const &, struct S_vector const &, struct S_vector const &, float, float)
 0x00502310  100.00%*  ai_path::isInConnection(struct S_vector const &, struct S_vector const &, struct S_vector2 const &, float, float)
 0x00502680  100.00%   ai_path::isInCheckpoint
 0x005026c0  78.74%    ai_path::Tick
