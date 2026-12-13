@@ -1346,11 +1346,11 @@ uint I3D_scene::GetWeatherSystemParam(WS_PARAM param)
 // through a matrix local, the loops' bounds (for (int i = ws_count; i > num; i--)), the alpha masked before the
 // doubled color, the time converted inside the particle loop (VC6 hoists it), the sway's double factors, the regions'
 // f < 0.0f || f > size and d.Square() >= range * range.
-// Open: the rain's blend computes ws_dir * (1 - t) first in the original, with both factors on the FPU stack, which
-// dir * t + ws_dir * (1 - t) gives (and PS2's call order agrees), but that form moves most of the frame's slots; the
-// vertex buffer lock's early return computes the vertex's address apart (the index in ecx); the corners' pushes are
-// scheduled differently. 1.1: its frame puts the slot of v (shared with earlier float temporaries) above d's and j's,
-// ours below; v's register and reloads follow.
+// Open: the camera position's flag test is a load and a register test (C2's late split, which the direction's own
+// test folds back); the rain's blend keeps both factors on the FPU stack in the original (dir * t + ws_dir * (1 - t),
+// PS2's call order, comes closer but puts one product's temporary in c1's slot and reorders the frame); the two
+// cam_dir.Dot(d) sums add the x term (d.x on the stack) first, by the split fields' symbol numbers. 1.1: its frame puts
+// the slot of v (shared with earlier float temporaries) above d's and j's, ours below; v's register and reloads follow.
 // FUNCTION: LS3DF 0x1004c660
 // FUNCTION: LS3DF11 0x1004a520
 void I3D_scene::m_UpdateWeatherSystem()
