@@ -524,17 +524,16 @@ void I3D_singlemesh::UpdateVBPos(uchar *dst, uint stride, int lod_index)
 // As I3D_object's, with the lod's vertices moved by the joints: the lod's vertex buffer gets their positions, and is
 // lit and transformed from them. ProcessVertices is called in each clip branch, as the object's is, and the help
 // structure is filled in the particles' order (clip, vis, sector). The colour key is tested on the material's flags,
-// as the object's does: the original calls nothing there.
+// as the object's does: the original calls nothing there. The skin's buffer is read into a local, as GetVertexPos
+// reads it, and each face group is stored in the help structure before its material is read.
 // Pinned by the bytes: the position copies and FogProcess are an if/else with a call in each branch (the original
 // hoists lod_index's push above the hardware test and pushes FogProcess' stride in the branches); the original inlines
 // C_list::push_back in the alpha block's Lock and calls it in the environment map's, so those two flags are read as
 // the member (through GetFlags both Locks inline it) with enough calls pending after them (EnvProcess' two GetFlags,
 // the face groups' GetNext and GetMaterial, as in the particles' m_AddFGroups).
-// Not matching yet: the material's alpha is loaded after fade and transparency. The product's loads go by their
-// hashes (tools/c2tuples.py), and the original's order needs mat's symbol number at 32 or more, so at least three
-// more symbols named before it: three to five unused locals named before the distance's temporary give the original's
-// code (fewer, or named after it, reorder the distance's squares). No natural source for them was found. 1.1 differs
-// the same way, and its face groups' push_back copies to [ecx + eax] (the new array first) in the original.
+// Not matching yet, in 1.1 only: the face groups' push_back copies to [ecx + eax] in the original, the new array first;
+// ours puts the strength-reduced offset first, an optimizer temporary about 33 numbers short of the window where it
+// would hash below the array's slot (and still above the source's). 1.2's is identical.
 // FUNCTION: LS3DF 0x10055930
 // FUNCTION: LS3DF11 0x100535d0
 void I3D_singlemesh::m_AddFGroups()
@@ -628,9 +627,10 @@ void I3D_singlemesh::m_AddFGroups()
         else
             UpdateVBPos(lv, level->GetFlags() & MESHF_ENVMAP ? sizeof(TLVERTEX2) : sizeof(TLVERTEX), lod_index);
     }
-    if (!l->vb_skin.buffer)
+    C_VBuffer *buffer = l->vb_skin.buffer;
+    if (!buffer)
         return;
-    POS_NORM *sv = (POS_NORM *)l->vb_skin.buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
+    POS_NORM *sv = (POS_NORM *)buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
 
     if (moved || l->lights_changed != AddFGHlpStruct.sector->lights_changed) {
         l->lights_changed = AddFGHlpStruct.sector->lights_changed;
@@ -718,8 +718,8 @@ void I3D_singlemesh::m_AddFGroups()
     h.vis = this;
     h.sector = AddFGHlpStruct.sector;
     for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNextFGroup()) {
-        I3D_material *mat = fg->GetMaterial();
         h.fg = fg;
+        I3D_material *mat = fg->GetMaterial();
         if (mat && mat->flags & MATF_TEXTURE)
             h.texture = mat->GetTexture();
         else
