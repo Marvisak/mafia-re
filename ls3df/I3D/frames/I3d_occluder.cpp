@@ -6,7 +6,7 @@
 //   inline; a copy of the second before ProcessOccluders would also bring the statics it calls up to it.
 //
 // Not matching yet:
-// - UpdateShadow: the order of a few products' operands and of the terms of their sums, see the function.
+// - UpdateShadow: one inline call short, see the function.
 #include "I3D/I3D.h"
 #include "I3D/frames/XSBTree.h"
 #include "rw_data.h"
@@ -323,22 +323,16 @@ LS3D_RESULT I3D_occluder::Build()
 
 // The volume the occluder hides for the current camera: the planes of the faces turned to it, the planes through the
 // camera and each silhouette edge (an edge between a face turned to it and one turned away), and depth_plane. Gives
-// up when there would be more planes than the arrays hold. The planes come through S_plane's constructors; the three
-// edges are written out, as PS2's, and the third's first operator- is inlined in the original as in ours.
-// - The face flags' pointer steps in both branches, as PS2's: stepped after the if/else, VC6 swaps the registers of
-//   the plane and the flags.
-// - depth_plane is assigned and read through a reference and changed directly: the original keeps its address in edi
-//   for the loop's depth tests and copies the temporary plane through a register.
-// - One vector for the three edges, at the top of the function: the original keeps the three in one stack area (and
-//   ours otherwise has a frame 24 bytes larger).
-// Open: the order of some products' operands and of some sums' terms: the first loop's and depth_plane's Dot (the
-// original loads the plane's component first, ours the camera's), the view direction's squares (y, z, x in the
-// original), and the planes' squares and Dot. The orders follow VC6's internal numbering; the spellings tried (Dot's
-// object and argument swapped, the camera's position through a reference, the plane through a pointer, the vertices
-// through references in any order, the direction constructed or assigned) don't move them, except that the camera's
-// position read into a reference before the plane gives the first loop's order but steps the plane pointer after the
-// call. With S_plane's three-point constructor H&D's (written out) more of the planes' orders differ than through
-// Insanity3D's nested ComputePlane (85.96% against 93.29%).
+// up when there would be more planes than the arrays hold. The planes come through S_plane's constructors and the
+// distances through S_vector::DistanceToPlane (PS2 calls Dot on the camera or the vertex with the plane's normal and
+// adds the plane's d at all five places). The three edges are written out and each index is computed from ef again,
+// as PS2's; the face flags' pointer steps in both branches, as PS2's.
+// Open: the original inlines one operator- fewer (the second side plane's first): it had one inline call more after
+// the third side plane, or a DistanceToPlane 4 units dearer (37, so free: two compiled-out asserts would do), or 55 to
+// 226 units less source of its own. Nothing found gives any of them: accessors in the limit test or the last flag
+// test, a user operator= of the plane, a fourth call in the plane's constructor. With the call or the dearer helper the
+// rest is depth_plane's x product (the original loads the plane's first) and the scratch registers of dir's copy (one
+// temporary more before it in the original).
 // FUNCTION: LS3DF 0x1003b130
 // FUNCTION: LS3DF11 0x10039670
 void I3D_occluder::UpdateShadow()
@@ -369,8 +363,7 @@ void I3D_occluder::UpdateShadow()
     const S_plane *pl = planes;
     ushort *ff = face_flags;
     for (int i = num_faces; i--; ) {
-        const S_plane &p = *pl++;
-        if (p.normal.Dot(pCurrentCamera->GetWorldPos()) + p.d > 0.0f)
+        if (pCurrentCamera->GetWorldPos().DistanceToPlane(*pl++) > 0.0f)
             *ff++ |= OCCLFF_FACING;
         else
             *ff++ &= ~OCCLFF_FACING;
@@ -386,41 +379,38 @@ void I3D_occluder::UpdateShadow()
     int j = 0;
     S_vector dir = pCurrentCamera->GetMatrix()(2);
     dir.Normalize();
-    S_plane &dp = depth_plane;
-    dp = S_plane(dir, 0.0f);
-    depth_plane.d = -(pCurrentCamera->GetWorldPos().Dot(dp.normal) + dp.d);
+    depth_plane = S_plane(dir, 0.0f);
+    depth_plane.d = -pCurrentCamera->GetWorldPos().DistanceToPlane(depth_plane);
 
     while (n--) {
+        float d;
         if (face_flags[j] & OCCLFF_FACING) {
-            int k = ef - edge_faces;
-            *fp++ = S_plane(verts_w[faces[k + 1]], verts_w[faces[k]], verts_w[faces[k + 2]]);
+            *fp++ = S_plane(verts_w[faces[ef - edge_faces + 1]], verts_w[faces[ef - edge_faces]],
+                verts_w[faces[ef - edge_faces + 2]]);
             num_face_planes++;
             if (!(face_flags[*ef] & OCCLFF_FACING)) {
-                k = ef - edge_faces;
-                v = verts_w[faces[k + 1]];
-                *sp++ = S_plane(cpos, v, verts_w[faces[k]]);
+                v = verts_w[faces[ef - edge_faces + 1]];
+                *sp++ = S_plane(cpos, v, verts_w[faces[ef - edge_faces]]);
                 num_side_planes++;
-                float d = v.Dot(dp.normal) + dp.d;
+                d = v.DistanceToPlane(depth_plane);
                 if (d > 0.0f)
                     depth_plane.d -= d;
             }
             ef++;
             if (!(face_flags[*ef] & OCCLFF_FACING)) {
-                k = ef - edge_faces;
-                v = verts_w[faces[k + 1]];
-                *sp++ = S_plane(cpos, v, verts_w[faces[k]]);
+                v = verts_w[faces[ef - edge_faces + 1]];
+                *sp++ = S_plane(cpos, v, verts_w[faces[ef - edge_faces]]);
                 num_side_planes++;
-                float d = v.Dot(dp.normal) + dp.d;
+                d = v.DistanceToPlane(depth_plane);
                 if (d > 0.0f)
                     depth_plane.d -= d;
             }
             ef++;
             if (!(face_flags[*ef] & OCCLFF_FACING)) {
-                k = ef - edge_faces;
-                v = verts_w[faces[k - 2]];
-                *sp++ = S_plane(cpos, v, verts_w[faces[k]]);
+                v = verts_w[faces[ef - edge_faces - 2]];
+                *sp++ = S_plane(cpos, v, verts_w[faces[ef - edge_faces]]);
                 num_side_planes++;
-                float d = v.Dot(dp.normal) + dp.d;
+                d = v.DistanceToPlane(depth_plane);
                 if (d > 0.0f)
                     depth_plane.d -= d;
             }
