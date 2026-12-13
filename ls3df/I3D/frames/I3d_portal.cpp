@@ -12,7 +12,7 @@
 //
 // Not matching yet:
 // - CTP_EnumProcFirst and CullThruPortal: the inline budget of their side planes (S_plane's three-point constructor),
-//   and through it the frame and the corners' x87 registers, see the functions.
+//   CTP_EnumProcFirst's frame and CullThruPortal's corners, see the functions.
 // - ParsePortal: two registers, see the function.
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
@@ -183,28 +183,46 @@ static bool CTP_PartlyOffPortal;
 // GLOBAL: LS3DF11 0x101b1700
 static I3D_sector *CTP_pSector = NULL;
 
+// The camera's clipping planes (H&D Deluxe's names), only the occluders' range test below reads through them
+inline const float &I3D_camera::GetNCP() const
+{
+    return ncp;
+}
+
+inline const float &I3D_camera::GetFCP() const
+{
+    return fcp;
+}
+
 // The frames of the sector's hierarchy against the view: their spheres against the near and far distances and the
 // side planes, then the boxes of those that cross a side plane against it. A visual in the view goes onto the sector's
 // list of visuals to render, clipped where its sphere crosses a plane. Through a portal the frames are only marked here
 // (FRMFLAGS_IN_VIEW), and CTP_EnumProc cuts them down to the portal's planes. Then the sector's occluders in the
 // camera's own view are marked.
-// - The sums are written out (through Dot VC6 loads the vector's products the other way round), the side tests are
-//   > (their jne), and the radius is read from the frame again.
-// - The occluders' view plane goes through an S_frustum local: the original's frame has its 0x50 bytes at
-//   [ebp - 0x114], of which only normal[0] and d[0] are used.
+// - The view distance and the portal's clip tests are written out, the side distances go through Dot on the planes,
+//   the side tests are > (their jne), and the radius is read from the frame again.
 // - The occluders' part is a block of its own: its vectors share the frame with the loop's (pos with cpos, the box with
-//   two corners), which `if (root->m_Type != FRAME_SECTOR) return;` before function-scope locals doesn't give. Their
-//   distance to the view plane is written out (it loads the center's components first, through Dot the plane's), the
-//   range test is a `>` (test ah, 0x41; jne) around the rest.
-// Open: the planes' inline budget. The original inlines GetNormal in all four planes, leaving its operator- calls
-// partly out of line (the first plane's constructor and second operator-, the two constructors of the second and third,
-// the fourth's second operator-). With the loop's plane tests through Dot ours leaves all eight operator- out of line,
-// written out it inlines nearly all; two pending inline calls in the loop come closest (84-85%, no natural spelling).
-// The frame follows the weights of those inlined copies: the original's slots are r at -4; d, -r, bits and clip at -8;
-// pos at -0x14, the box at -0x7c and -0x70, d1 to d4 at -0x64, -0xb4, -0xac and -0xb0, the blocks' t at -0xbc, -0xc0,
-// -0xb8 and -0x60, f at -0xc4, root at -0xa8; in the occluders' part cpos at -0x14, c at -0x20, the corners at -0x7c,
-// -0x70, -0x98 and -0xa4, the planes at -0x5c, -0x4c, -0x3c and -0x8c (the fourth's x and y stay on the x87 stack
-// through the loop).
+//   two corners), which `if (root->m_Type != FRAME_SECTOR) return;` before function-scope locals doesn't give. Its
+//   view is an S_frustum local, as PS2 builds it: the camera's view plane copied in, then each side plane assigned from
+//   a temporary into one plane and copied in. The copies vanish (the frustum's 0x50 bytes at [ebp - 0x114] hold only
+//   normal[0] and d[0]; the tests read the plane temporaries). The tests are written out, and the range test, a `>`
+//   (test ah, 0x41; jne) around the rest, reads the camera's planes through GetNCP and GetFCP.
+// Open:
+// - The planes' inline budget. The original inlines GetNormal in all four planes and calls the first plane's first
+//   constructor and second operator-, both constructors of the second and third planes and the fourth's second
+//   operator- out of line. By C2's rule that takes the range test's two pending inline calls (with no inline call
+//   after the planes no budget gives those calls, and Dot in the loop's tests makes too many) and 62 to 208 units
+//   more budget at the first plane than ours has: ours also calls the second plane's second operator- out of line.
+//   Written out, the side distances give 384 more, too many. With the budget probed into place the code is the
+//   original's but for the frame and the first plane's d.
+// - The frame: the original's slots are r at -4; d, -r, bits and clip at -8; pos at -0x14, the box at -0x7c and -0x70,
+//   d1 to d4 at -0x64, -0xb4, -0xac and -0xb0, the blocks' t at -0xbc, -0xc0, -0xb8 and -0x60, f at -0xc4, root at
+//   -0xa8; in the occluders' part cpos at -0x14, c at -0x20, the corners at -0x7c, -0x70, -0x98 and -0xa4, the planes
+//   at -0x5c, -0x4c, -0x3c and -0x8c (the fourth's x and y stay on the x87 stack through the loop). Ours has the same
+//   slots and weights; only the ties come out in another order (d2 to d4 and root, the third and fourth corners, the
+//   first three planes), which C2's density sort gives only from other creation orders in all three groups.
+// - The first plane's d: the original multiplies the normal's x on the x87 stack by cpos.x in place, ours loads cpos.x
+//   and pops x afterwards.
 // FUNCTION: LS3DF 0x10041df0
 // FUNCTION: LS3DF11 0x1003fe70
 void CTP_EnumProcFirst(I3D_frame *root)
@@ -233,20 +251,16 @@ void CTP_EnumProcFirst(I3D_frame *root)
         if (CTP_Far - d <= r)
             frm->m_FrmFlags |= FRMFLAGS_CLIP;
         if (!CTP_pPortalW) {
-            float d1 = CTP_VFnormals[1].x * pos.x + CTP_VFnormals[1].y * pos.y + CTP_VFnormals[1].z * pos.z +
-                CTP_VFds[1];
+            float d1 = CTP_VFnormals[1].Dot(pos) + CTP_VFds[1];
             if (!(d1 > -r))
                 continue;
-            float d2 = CTP_VFnormals[2].x * pos.x + CTP_VFnormals[2].y * pos.y + CTP_VFnormals[2].z * pos.z +
-                CTP_VFds[2];
+            float d2 = CTP_VFnormals[2].Dot(pos) + CTP_VFds[2];
             if (!(d2 > -r))
                 continue;
-            float d3 = CTP_VFnormals[3].x * pos.x + CTP_VFnormals[3].y * pos.y + CTP_VFnormals[3].z * pos.z +
-                CTP_VFds[3];
+            float d3 = CTP_VFnormals[3].Dot(pos) + CTP_VFds[3];
             if (!(d3 > -r))
                 continue;
-            float d4 = CTP_VFnormals[4].x * pos.x + CTP_VFnormals[4].y * pos.y + CTP_VFnormals[4].z * pos.z +
-                CTP_VFds[4];
+            float d4 = CTP_VFnormals[4].Dot(pos) + CTP_VFds[4];
             if (!(d4 > -r))
                 continue;
             bool visible = false;
@@ -684,13 +698,13 @@ void CTP_EnumProcFirst(I3D_frame *root)
                     vfn = &pCurrentCamera->frustums[CAMFRUSTUM_VIEW].normal;
                     vfd = &pCurrentCamera->frustums[CAMFRUSTUM_VIEW].d;
                 }
-                if (pos.Dot((const S_vector &)*vfn[1]) + *vfd[1] < r)
+                if (pos.x * (*vfn[1]).x + pos.y * (*vfn[1]).y + pos.z * (*vfn[1]).z + *vfd[1] < r)
                     clip = FRMFLAGS_CLIP;
-                if (pos.Dot((const S_vector &)*vfn[2]) + *vfd[2] < r)
+                if (pos.x * (*vfn[2]).x + pos.y * (*vfn[2]).y + pos.z * (*vfn[2]).z + *vfd[2] < r)
                     clip |= FRMFLAGS_CLIP;
-                if (pos.Dot((const S_vector &)*vfn[3]) + *vfd[3] < r)
+                if (pos.x * (*vfn[3]).x + pos.y * (*vfn[3]).y + pos.z * (*vfn[3]).z + *vfd[3] < r)
                     clip |= FRMFLAGS_CLIP;
-                if (pos.Dot((const S_vector &)*vfn[4]) + *vfd[4] < r)
+                if (pos.x * (*vfn[4]).x + pos.y * (*vfn[4]).y + pos.z * (*vfn[4]).z + *vfd[4] < r)
                     clip |= FRMFLAGS_CLIP;
             }
             frm->m_FrmFlags |= clip;
@@ -719,17 +733,28 @@ void CTP_EnumProcFirst(I3D_frame *root)
         S_frustum vf;
         vf.normal[0] = pCurrentCamera->frustums[CAMFRUSTUM_VIEW].normal[0];
         vf.d[0] = pCurrentCamera->frustums[CAMFRUSTUM_VIEW].d[0];
-        S_plane pl1(cpos, p0, p1);
-        S_plane pl2(cpos, p3, p2);
-        S_plane pl3(cpos, p2, p0);
-        S_plane pl4(cpos, p1, p3);
+        S_plane pl;
+        pl = S_plane(cpos, p0, p1);
+        vf.normal[1] = (const D3DVECTOR &)pl.normal;
+        vf.d[1] = pl.d;
+        pl = S_plane(cpos, p3, p2);
+        vf.normal[2] = (const D3DVECTOR &)pl.normal;
+        vf.d[2] = pl.d;
+        pl = S_plane(cpos, p2, p0);
+        vf.normal[3] = (const D3DVECTOR &)pl.normal;
+        vf.d[3] = pl.d;
+        pl = S_plane(cpos, p1, p3);
+        vf.normal[4] = (const D3DVECTOR &)pl.normal;
+        vf.d[4] = pl.d;
         for (I3D_occluder *o = ((I3D_sector *)root)->occluders; o; o = o->next_in_sector) {
             S_vector c = o->center;
             o->dist = vf.normal[0].x * c.x + vf.normal[0].y * c.y + vf.normal[0].z * c.z + vf.d[0];
-            if (o->dist + o->radius > pCurrentCamera->ncp && o->dist - o->radius < pCurrentCamera->fcp) {
+            if (o->dist + o->radius > pCurrentCamera->GetNCP() && o->dist - o->radius < pCurrentCamera->GetFCP()) {
                 float nr = -o->radius;
-                if (pl1.normal.Dot(c) + pl1.d > nr && pl2.normal.Dot(c) + pl2.d > nr &&
-                    pl3.normal.Dot(c) + pl3.d > nr && pl4.normal.Dot(c) + pl4.d > nr)
+                if (vf.normal[1].x * c.x + vf.normal[1].y * c.y + vf.normal[1].z * c.z + vf.d[1] > nr &&
+                    vf.normal[2].x * c.x + vf.normal[2].y * c.y + vf.normal[2].z * c.z + vf.d[2] > nr &&
+                    vf.normal[3].x * c.x + vf.normal[3].y * c.y + vf.normal[3].z * c.z + vf.d[3] > nr &&
+                    vf.normal[4].x * c.x + vf.normal[4].y * c.y + vf.normal[4].z * c.z + vf.d[4] > nr)
                     o->m_FrmFlags |= FRMFLAGS_IN_VIEW;
             }
         }

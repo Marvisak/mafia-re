@@ -622,7 +622,7 @@
 0x100419d0  100.00%   I3D_portal::IsOn
 0x100419e0  100.00%   I3D_portal::UpdatePortal
 0x10041de0  100.00%   $CRT_CPP_Initializer(43)
-0x10041df0  65.79%    CTP_EnumProcFirst
+0x10041df0  82.75%    CTP_EnumProcFirst
 0x10043000  100.00%   CTP_EnumProc
 0x100437d0  100.00%   $CRT_CPP_Initializer(44)
 0x100437f0  32.11%    CullThruPortal

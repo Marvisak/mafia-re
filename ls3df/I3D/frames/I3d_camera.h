@@ -48,6 +48,9 @@ private:
 public:
     // Defined behind the class (the game's copy follows the object's GetMesh)
     const float &GetFOV() const;
+    // H&D Deluxe's names: the clipping planes, read by the portal walk's occluder test (defined in I3d_portal.cpp)
+    const float &GetNCP() const;
+    const float &GetFCP() const;
     // The game's (Insanity3D's name): C_game::CheatKey's, whose push of near1 goes through the FPU as an inline
     // function's result does
     void GetRange(float &near1, float &far1) const
