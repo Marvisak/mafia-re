@@ -16,7 +16,7 @@ inline void SetVertexFormat(uint format)
 {
     if (m_CurrVertexFormat == format)
         return;
-    m_CurrVertexFormat = (VERTEX_FORMAT)format;
+    (uint &)m_CurrVertexFormat = format;
     switch (format) {
     case VF_LVERTEX:
         m_pD3DDevice8->SetVertexShader(m_LVertexVS);
@@ -51,7 +51,7 @@ inline void setNewCullState(uint cull)
 {
     if (m_CurrCullState == cull)
         return;
-    m_CurrCullState = (D3DCULL)cull;
+    (uint &)m_CurrCullState = cull;
     if (cull == D3DCULL_CCW)
         m_pD3DDevice8->SetRenderState(D3DRS_CULLMODE, m_CullMode);
     else
@@ -66,7 +66,7 @@ inline void setNewColorOp1(uint op)
 {
     if (m_CurrColorOp1 == op)
         return;
-    m_CurrColorOp1 = (D3DTEXTUREOP)op;
+    (uint &)m_CurrColorOp1 = op;
     m_pD3DDevice8->SetTextureStageState(1, D3DTSS_COLOROP, op);
 }
 

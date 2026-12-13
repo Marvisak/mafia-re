@@ -1002,7 +1002,7 @@
 0x10061e30  100.00%   GetObjectLOD
 0x10062010  100.00%   I3D_driver::initRender
 0x10062020  100.00%   I3D_driver::closeRender
-0x10062030  99.55%    I3D_driver::Render
+0x10062030  100.00%   I3D_driver::Render
 0x10065560  100.00%   VisualProc
 0x10065770  100.00%   NextFFrameProc
 0x100658d0  100.00%   $CRT_CPP_Initializer(79)

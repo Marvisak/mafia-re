@@ -874,8 +874,7 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, uint num_verts, const u
         m_CurrClipState = TRUE;
         m_pD3DDevice8->SetRenderState(D3DRS_CLIPPING, TRUE);
     }
-    uint alpha = 255 - (flags & I3DDRAW_TRANPARENCY_MASK);
-    float a = alpha / 255.0f;
+    float a = (255 - (flags & I3DDRAW_TRANPARENCY_MASK)) / 255.0f;
     uint c = MakeColor(a, color);
     setNewColorOp(D3DTOP_MODULATE);
     setNewAlphaOp(D3DTOP_MODULATE);

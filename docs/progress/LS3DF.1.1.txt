@@ -995,7 +995,7 @@
 0x1005f0a0  100.00%   GetObjectLOD
 0x1005f280  100.00%   I3D_driver::initRender
 0x1005f290  100.00%   I3D_driver::closeRender
-0x1005f2a0  99.55%    I3D_driver::Render
+0x1005f2a0  100.00%   I3D_driver::Render
 0x100627d0  100.00%   VisualProc
 0x100629e0  100.00%   NextFFrameProc
 0x10062b40  100.00%   $CRT_CPP_Initializer(79)

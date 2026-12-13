@@ -47,12 +47,19 @@ extern D3DVIEWPORT8 m_D3DViewPort8;
 // these four here and the rest in I3D/render/render.h: VC6 inlines them where the inline budget allows it, and the
 // copies the linker kept are in the billboard file's code, in this order (/YX: a header's functions come out in the
 // order the headers define them).
-// They return early when the state is set already, as IGraph::SetState's cases break, and each has one statement that
-// compiles to nothing, an assert (NDEBUG, ls3df/CMakeLists.txt): one ((void)0) less in each costs Render the
-// post-render setNewAlphaOp and the lens flares' setNewClipState and erase, and the object's, lit object's and billboard's
-// m_RenderFGroup their original calls. setNewFogState has none. setNewBlendState's is Insanity3D's (default: assert(0); in
-// SetupBlendInternal's switch, the same cost there); Insanity3D's other counterparts (SetupTextureStage, SetupAlphaTest,
-// EnableNoCull, SetFVF) assert nothing, so the others' condition is a guess.
+// They return early when the state is set already, as IGraph::SetState's cases break, and each costs one unit of inline
+// size more than its code: one unit less in each costs Render the post-render setNewAlphaOp and the lens flares'
+// setNewClipState and erase, and the object's, lit object's and billboard's m_RenderFGroup their original calls.
+// setNewFogState has none.
+// - The five whose globals have 3.76's DirectX enum types (setNewColorOp, setNewAlphaOp, setNewColorOp1,
+//   setNewCullState, SetVertexFormat) take uint, as the callers' conversions show, and store it through a uint
+//   reference, which is the unit. A cast of the parameter ((D3DTEXTUREOP)op) costs the same, but VC6's inliner doesn't
+//   substitute an argument for a parameter the body reads as another type: each inlined copy keeps its constant in a
+//   variable, which takes an inliner slot and makes optimizer temporaries, and those numbers swap an address's two
+//   registers in Render (the near sector's sort) and in DrawTriangles (the first reserve's copy).
+// - The others have an assert that compiles to nothing (NDEBUG, ls3df/CMakeLists.txt). setNewBlendState's is
+//   Insanity3D's (default: assert(0); in SetupBlendInternal's switch, the same cost there); setNewAlphaState's
+//   counterpart there (SetupAlphaTest) asserts nothing, so the others' condition is a guess.
 
 // FUNCTION: LS3DF 0x1000aa30
 // FUNCTION: LS3DF11 0x1000a6c0
@@ -124,7 +131,7 @@ inline void setNewColorOp(uint op)
 {
     if (m_CurrColorOp == op)
         return;
-    m_CurrColorOp = (D3DTEXTUREOP)op;
+    (uint &)m_CurrColorOp = op;
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_COLOROP, op);
 }
 
@@ -134,7 +141,7 @@ inline void setNewAlphaOp(uint op)
 {
     if (m_CurrAlphaOp == op)
         return;
-    m_CurrAlphaOp = (D3DTEXTUREOP)op;
+    (uint &)m_CurrAlphaOp = op;
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ALPHAOP, op);
 }
 
