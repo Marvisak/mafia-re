@@ -125,8 +125,8 @@ inline float LineBoxIntersect(const S_vector &base, const S_vector &dir, const I
         normal = S_vector(0.0f, 0.0f, 1.0f);
         return 0.0f;
     }
-    float y = bb.min.y;
     float x = bb.min.x;
+    float y = bb.min.y;
     float t = 1e17f;
     if (dir.z != 0.0f) {
         float f = (bb.min.z - base.z) / dir.z;
@@ -195,7 +195,7 @@ inline float LineBoxIntersect(const S_vector &base, const S_vector &dir, const I
 
 // A hit the texel test lets through, or that needs none: with COLF_ACCEPT_ANY the context's vector is cleared and
 // the texel callback dropped for the rest of the test; true if COLF_FIRST_HIT stops the test at the first hit (the
-// name is a guess). As a function it spends less of testVisual's inline budget than its seven copies written out.
+// name is a guess). The face groups' tests call it; the mirror's, which has no texel test, has its code written out.
 inline bool AcceptHit(I3D_visual *vis)
 {
     if (colFlags & COLF_ACCEPT_ANY) {
@@ -211,6 +211,18 @@ inline bool AcceptHit(I3D_visual *vis)
     return false;
 }
 
+// The normal of the triangle v0, v1, v2, the cross product of its edges v2 - v1 and v0 - v1 scaled up for the
+// precision of a small face (the name is a guess): the two-sided faces' normal. Its vector operations are nested
+// inline decisions, as the original's are there; the one-sided faces' normal is written out.
+static inline void ScaledNormal(S_vector &n, const S_vector &v0, const S_vector &v1, const S_vector &v2)
+{
+    S_vector a = (v2 - v1) * 10000.0f;
+    S_vector b = (v0 - v1) * 10000.0f;
+    n.x = a.y * b.z - a.z * b.y;
+    n.y = a.z * b.x - a.x * b.z;
+    n.z = a.x * b.y - a.y * b.x;
+}
+
 // The faces of a visual against the ray, in the visual's space: the ray goes through the inverse matrix (a billboard
 // turned to the ray in modes 2 and 3, to the camera in the others, as ProductBillMatrix does), then against the
 // visual's box. With COLF_BOX the box is the hit; else a mirror's faces or the face groups of the mesh level to test,
@@ -224,23 +236,22 @@ inline bool AcceptHit(I3D_visual *vis)
 // Each test that rejects a face steps to the next face itself (PS2 has the increments there too): with the step in the
 // for statement VC6 jumps to it directly and lays out the loop's end after the rest. The face groups' loops count a
 // copy of the count: counting num itself, VC6 stores it before the GetFaces call, the original after.
-// The hit tests read the face group's material through GetMaterial, the other sites directly: the accessor brings both
-// versions closer in the hit tests and costs at the texel calls and the two-sided normal.
-// Not matching yet: the frame (16 bytes smaller than the original's, in 1.1 8, and laid out otherwise), a few nested
-// inline decisions (the mirror's GetNormal leaves both operator- calls out of line, the two-sided normal its first
-// operator* and second operator-: the original had less inline budget there), the operands VC6 keeps on the FPU stack
-// in some products (as in sphTestVisual), and the register allocation (the original keeps I3D_VISUAL_BILLBOARD in ebx
-// and zero in edi; no spelling of mat's selection gives that); 98% with registers and stack offsets masked (1.1: 96%).
+// The hit tests read the face group's material through GetMaterial, the other sites directly.
+// The two-sided groups are tested first, as PS2 tests them (VC6 lays the one-sided loop out first either way).
+// Not matching yet: a few stack slots, and the operand order of some products (dir's Cross and Dot products, the
+// squares that scale the box's distance) and what VC6 keeps on the FPU stack in others (the hit points), as in
+// sphTestVisual.
 static void testVisual(I3D_visual *vis)
 {
     S_vector dir, base;
     const I3D_bbox *bb;
-    S_matrix m, bill_matrix;
+    S_matrix bill_matrix;
     if (vis->vis_flags & VISF_WORLD_SPACE) {
         dir = lineDir;
         base = lineBase;
         bb = &vis->GetWBoundVolume().bbox;
     } else {
+        S_matrix m;
         if (vis->GetVisualType() == I3D_VISUAL_BILLBOARD) {
             I3D_billboard *bill = (I3D_billboard *)vis;
             switch (bill->axis_mode) {
@@ -363,8 +374,16 @@ static void testVisual(I3D_visual *vis)
                     continue;
                 }
                 if (lpCallbackGeoTex) {
-                    if (AcceptHit(vis))
+                    if (colFlags & COLF_ACCEPT_ANY) {
+                        if (cbContext)
+                            *(S_vector *)cbContext = S_vector(0.0f, 0.0f, 0.0f);
+                        lpCallbackGeoTex = NULL;
+                    }
+                    if (colFlags & COLF_FIRST_HIT) {
+                        lpNearestObj = vis;
+                        breakTests = true;
                         return;
+                    }
                 } else if (colFlags & COLF_FIRST_HIT) {
                     lpNearestObj = vis;
                     breakTests = true;
@@ -418,7 +437,140 @@ static void testVisual(I3D_visual *vis)
         if (!verts)
             return;
         for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNextFGroup()) {
-            if (!(colFlags & COLF_TWO_SIDED) && (!fg->material || !(fg->material->flags & MATF_TWO_SIDED))) {
+            if (colFlags & COLF_TWO_SIDED || fg->material && fg->material->flags & MATF_TWO_SIDED) {
+                // Two-sided: the faces turned away count too
+                int num = fg->num_faces;
+                const I3D_triface *faces = fg->GetFaces();
+                for (int i = num; i > 0; i--) {
+                    const S_vector *vert0 = (const S_vector *)(verts + faces->vi[0] * stride);
+                    const S_vector *vert1 = (const S_vector *)(verts + faces->vi[1] * stride);
+                    const S_vector *vert2 = (const S_vector *)(verts + faces->vi[2] * stride);
+                    S_vector edge1 = *vert1 - *vert0;
+                    S_vector edge2 = *vert2 - *vert0;
+                    S_vector pvec = dir.Cross(edge2);
+                    float det = edge1.Dot(pvec);
+                    if (det > -1e-6 && det < 1e-6) {
+                        faces++;
+                        continue;
+                    }
+                    float inv_det = 1.0f / det;
+                    S_vector tvec = base - *vert0;
+                    float u = tvec.Dot(pvec) * inv_det;
+                    if (u < 0.0 || u > 1.0) {
+                        faces++;
+                        continue;
+                    }
+                    S_vector qvec = tvec.Cross(edge1);
+                    float v = qvec.Dot(dir) * inv_det;
+                    if (v < 0.0 || u + v > 1.0) {
+                        faces++;
+                        continue;
+                    }
+                    float t = edge2.Dot(qvec) * inv_det;
+                    if (t < 0.0f) {
+                        faces++;
+                        continue;
+                    }
+                    S_vector hit = (base + dir * t - base).RotateByMatrix(*mat);
+                    float hit_dist2 = hit.Magnitude2();
+                    if (!(colFlags & COLF_INFINITE) && lineSize2 < hit_dist2) {
+                        faces++;
+                        continue;
+                    }
+                    if (lpCallbackGeoTex) {
+                        // No texel test without a material, or for an opaque one without a texture to read or
+                        // with an unblended texture (flags up to MATF_TWO_SIDED: none of the bits above it,
+                        // MATF_CKEY_ALPHA, MATF_TXT_ALPHA and MATF_ADD_MODE)
+                        if (!fg->GetMaterial() ||
+                            (!fg->GetMaterial()->texture || !fg->GetMaterial()->texture->m_pPixels) &&
+                                IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f) ||
+                            fg->GetMaterial()->texture && fg->GetMaterial()->flags <= MATF_TWO_SIDED &&
+                                IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f)) {
+                            if (AcceptHit(vis))
+                                return;
+                        } else {
+                            S_vector pos;               // never set
+                            if (fg->material->texture) {
+                                S_texel_info ti;
+                                // The texel: the point's coordinates from the level's vertices, through where the line
+                                // from vert0 through it meets the opposite edge. The coordinates are vectors with a zero z.
+                                const I3D_vertex *uv_verts =
+                                    (const I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
+                                S_vector uv0(uv_verts[faces->vi[0]].tex.u, uv_verts[faces->vi[0]].tex.v, 0.0f);
+                                S_vector uv1(uv_verts[faces->vi[1]].tex.u, uv_verts[faces->vi[1]].tex.v, 0.0f);
+                                S_vector uv2(uv_verts[faces->vi[2]].tex.u, uv_verts[faces->vi[2]].tex.v, 0.0f);
+                                S_vector dir2 = *vert2 - *vert1;
+                                S_vector dir1 = base + dir * t - *vert0;
+                                float t1, t2;
+                                LineLineIntersect(*vert0, dir1, *vert1, dir2, t1, t2);
+                                if (!IsAbsMrgZero(t1)) {
+                                    S_vector pt = *vert0 + dir1 * t1;
+                                    float sum = dir2.Sum();
+                                    if (!IsAbsMrgZero(sum)) {
+                                        t2 = (pt - *vert1).Sum() / sum;
+                                        ti.u = uv1.x + (uv2.x - uv1.x) * t2;
+                                        ti.v = uv1.y + (uv2.y - uv1.y) * t2;
+                                        t1 = 1.0f / t1;
+                                        ti.u = uv0.x + (ti.u - uv0.x) * t1;
+                                        ti.v = uv0.y + (ti.v - uv0.y) * t1;
+                                        ti.u = (float)fmod(ti.u, 1.0);
+                                        ti.v = (float)fmod(ti.v, 1.0);
+                                        if (ti.u < 0.0f)
+                                            ti.u += 1.0f;
+                                        if (ti.v < 0.0f)
+                                            ti.v += 1.0f;
+                                        ti.mat = fg->material;
+                                        switch (lpCallbackGeoTex(pos, t, vis, cbContext, &ti)) {
+                                        case TEXEL_OPAQUE:
+                                            if (AcceptHit(vis))
+                                                return;
+                                            break;
+                                        case TEXEL_TRANSPARENT:
+                                            faces++;
+                                            continue;
+                                        }
+                                    }
+                                }
+                            } else {
+                                S_texel_info ti;
+                                ti.mat = fg->material;
+                                switch (lpCallbackGeoTex(pos, t, vis, cbContext, &ti)) {
+                                case TEXEL_OPAQUE:
+                                    if (AcceptHit(vis))
+                                        return;
+                                    break;
+                                case TEXEL_TRANSPARENT:
+                                    faces++;
+                                    continue;
+                                }
+                            }
+                        }
+                    } else if (colFlags & COLF_FIRST_HIT) {
+                        lpNearestObj = vis;
+                        breakTests = true;
+                        return;
+                    }
+                    if (best_dist2 > hit_dist2) {
+                        if (inv_det < 0.0f)
+                            front = false;
+                        best_dist2 = hit_dist2;
+                        if (GetNormal || lpCallbackGeo) {
+                            // The edges scaled up, for the precision of a small face's normal
+                            ScaledNormal(normal, *vert0, *vert1, *vert2);
+                            if (inv_det < 0.0f && fg->material && fg->material->flags & MATF_TWO_SIDED) {
+                                normal.x = -normal.x;
+                                normal.y = -normal.y;
+                                normal.z = -normal.z;
+                            }
+                        }
+                        best_face = faces;
+                        best_fg = fg;
+                        if (colFlags & COLF_FIRST_FACE)
+                            goto done;
+                    }
+                    faces++;
+                }
+            } else {
                 // One-sided: the faces turned away from the ray are left out
                 int num = fg->num_faces;
                 const I3D_triface *faces = fg->GetFaces();
@@ -460,7 +612,6 @@ static void testVisual(I3D_visual *vis)
                         continue;
                     }
                     if (lpCallbackGeoTex) {
-                        S_vector pos;           // never set
                         // No texel test without a material, or for an opaque one without a texture to read or
                         // with an unblended texture (flags up to MATF_TWO_SIDED: none of the bits above it,
                         // MATF_CKEY_ALPHA, MATF_TXT_ALPHA and MATF_ADD_MODE)
@@ -471,58 +622,61 @@ static void testVisual(I3D_visual *vis)
                                 IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f)) {
                             if (AcceptHit(vis))
                                 return;
-                        } else if (fg->material->texture) {
-                            // The texel: the point's coordinates from the level's vertices, through where the line
-                            // from vert0 through it meets the opposite edge. The coordinates are vectors with a zero z.
-                            const I3D_vertex *uv_verts =
-                                (const I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
-                            S_vector uv0(uv_verts[faces->vi[0]].tex.u, uv_verts[faces->vi[0]].tex.v, 0.0f);
-                            S_vector uv1(uv_verts[faces->vi[1]].tex.u, uv_verts[faces->vi[1]].tex.v, 0.0f);
-                            S_vector uv2(uv_verts[faces->vi[2]].tex.u, uv_verts[faces->vi[2]].tex.v, 0.0f);
-                            S_vector dir2 = *vert2 - *vert1;
-                            S_vector dir1 = base + dir * t - *vert0;
-                            float t1, t2;
-                            LineLineIntersect(*vert0, dir1, *vert1, dir2, t1, t2);
-                            if (!IsAbsMrgZero(t1)) {
-                                S_vector pt = *vert0 + dir1 * t1;
-                                float sum = dir2.Sum();
-                                if (!IsAbsMrgZero(sum)) {
-                                    t2 = (pt - *vert1).Sum() / sum;
-                                    S_texel_info ti;
-                                    ti.u = uv1.x + (uv2.x - uv1.x) * t2;
-                                    ti.v = uv1.y + (uv2.y - uv1.y) * t2;
-                                    t1 = 1.0f / t1;
-                                    ti.u = uv0.x + (ti.u - uv0.x) * t1;
-                                    ti.v = uv0.y + (ti.v - uv0.y) * t1;
-                                    ti.u = (float)fmod(ti.u, 1.0);
-                                    ti.v = (float)fmod(ti.v, 1.0);
-                                    if (ti.u < 0.0f)
-                                        ti.u += 1.0f;
-                                    if (ti.v < 0.0f)
-                                        ti.v += 1.0f;
-                                    ti.mat = fg->material;
-                                    switch (lpCallbackGeoTex(pos, t, vis, cbContext, &ti)) {
-                                    case TEXEL_OPAQUE:
-                                        if (AcceptHit(vis))
-                                            return;
-                                        break;
-                                    case TEXEL_TRANSPARENT:
-                                        faces++;
-                                        continue;
+                        } else {
+                            S_vector pos;               // never set
+                            if (fg->material->texture) {
+                                S_texel_info ti;
+                                // The texel: the point's coordinates from the level's vertices, through where the line
+                                // from vert0 through it meets the opposite edge. The coordinates are vectors with a zero z.
+                                const I3D_vertex *uv_verts =
+                                    (const I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
+                                S_vector uv0(uv_verts[faces->vi[0]].tex.u, uv_verts[faces->vi[0]].tex.v, 0.0f);
+                                S_vector uv1(uv_verts[faces->vi[1]].tex.u, uv_verts[faces->vi[1]].tex.v, 0.0f);
+                                S_vector uv2(uv_verts[faces->vi[2]].tex.u, uv_verts[faces->vi[2]].tex.v, 0.0f);
+                                S_vector dir2 = *vert2 - *vert1;
+                                S_vector dir1 = base + dir * t - *vert0;
+                                float t1, t2;
+                                LineLineIntersect(*vert0, dir1, *vert1, dir2, t1, t2);
+                                if (!IsAbsMrgZero(t1)) {
+                                    S_vector pt = *vert0 + dir1 * t1;
+                                    float sum = dir2.Sum();
+                                    if (!IsAbsMrgZero(sum)) {
+                                        t2 = (pt - *vert1).Sum() / sum;
+                                        ti.u = uv1.x + (uv2.x - uv1.x) * t2;
+                                        ti.v = uv1.y + (uv2.y - uv1.y) * t2;
+                                        t1 = 1.0f / t1;
+                                        ti.u = uv0.x + (ti.u - uv0.x) * t1;
+                                        ti.v = uv0.y + (ti.v - uv0.y) * t1;
+                                        ti.u = (float)fmod(ti.u, 1.0);
+                                        ti.v = (float)fmod(ti.v, 1.0);
+                                        if (ti.u < 0.0f)
+                                            ti.u += 1.0f;
+                                        if (ti.v < 0.0f)
+                                            ti.v += 1.0f;
+                                        ti.mat = fg->material;
+                                        switch (lpCallbackGeoTex(pos, t, vis, cbContext, &ti)) {
+                                        case TEXEL_OPAQUE:
+                                            if (AcceptHit(vis))
+                                                return;
+                                            break;
+                                        case TEXEL_TRANSPARENT:
+                                            faces++;
+                                            continue;
+                                        }
                                     }
                                 }
-                            }
-                        } else {
-                            S_texel_info ti;
-                            ti.mat = fg->material;
-                            switch (lpCallbackGeoTex(pos, t, vis, cbContext, &ti)) {
-                            case TEXEL_OPAQUE:
-                                if (AcceptHit(vis))
-                                    return;
-                                break;
-                            case TEXEL_TRANSPARENT:
-                                faces++;
-                                continue;
+                            } else {
+                                S_texel_info ti;
+                                ti.mat = fg->material;
+                                switch (lpCallbackGeoTex(pos, t, vis, cbContext, &ti)) {
+                                case TEXEL_OPAQUE:
+                                    if (AcceptHit(vis))
+                                        return;
+                                    break;
+                                case TEXEL_TRANSPARENT:
+                                    faces++;
+                                    continue;
+                                }
                             }
                         }
                     } else if (colFlags & COLF_FIRST_HIT) {
@@ -539,141 +693,6 @@ static void testVisual(I3D_visual *vis)
                             normal.x = a.y * b.z - a.z * b.y;
                             normal.y = a.z * b.x - a.x * b.z;
                             normal.z = a.x * b.y - a.y * b.x;
-                        }
-                        best_face = faces;
-                        best_fg = fg;
-                        if (colFlags & COLF_FIRST_FACE)
-                            goto done;
-                    }
-                    faces++;
-                }
-            } else {
-                // Two-sided: the faces turned away count too
-                int num = fg->num_faces;
-                const I3D_triface *faces = fg->GetFaces();
-                for (int i = num; i > 0; i--) {
-                    const S_vector *vert0 = (const S_vector *)(verts + faces->vi[0] * stride);
-                    const S_vector *vert1 = (const S_vector *)(verts + faces->vi[1] * stride);
-                    const S_vector *vert2 = (const S_vector *)(verts + faces->vi[2] * stride);
-                    S_vector edge1 = *vert1 - *vert0;
-                    S_vector edge2 = *vert2 - *vert0;
-                    S_vector pvec = dir.Cross(edge2);
-                    float det = edge1.Dot(pvec);
-                    if (det > -1e-6 && det < 1e-6) {
-                        faces++;
-                        continue;
-                    }
-                    float inv_det = 1.0f / det;
-                    S_vector tvec = base - *vert0;
-                    float u = tvec.Dot(pvec) * inv_det;
-                    if (u < 0.0 || u > 1.0) {
-                        faces++;
-                        continue;
-                    }
-                    S_vector qvec = tvec.Cross(edge1);
-                    float v = qvec.Dot(dir) * inv_det;
-                    if (v < 0.0 || u + v > 1.0) {
-                        faces++;
-                        continue;
-                    }
-                    float t = edge2.Dot(qvec) * inv_det;
-                    if (t < 0.0f) {
-                        faces++;
-                        continue;
-                    }
-                    S_vector hit = (base + dir * t - base).RotateByMatrix(*mat);
-                    float hit_dist2 = hit.Magnitude2();
-                    if (!(colFlags & COLF_INFINITE) && lineSize2 < hit_dist2) {
-                        faces++;
-                        continue;
-                    }
-                    if (lpCallbackGeoTex) {
-                        S_vector pos;           // never set
-                        // No texel test without a material, or for an opaque one without a texture to read or
-                        // with an unblended texture (flags up to MATF_TWO_SIDED: none of the bits above it,
-                        // MATF_CKEY_ALPHA, MATF_TXT_ALPHA and MATF_ADD_MODE)
-                        if (!fg->GetMaterial() ||
-                            (!fg->GetMaterial()->texture || !fg->GetMaterial()->texture->m_pPixels) &&
-                                IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f) ||
-                            fg->GetMaterial()->texture && fg->GetMaterial()->flags <= MATF_TWO_SIDED &&
-                                IsAbsMrgZero(fg->GetMaterial()->alpha - 1.0f)) {
-                            if (AcceptHit(vis))
-                                return;
-                        } else if (fg->material->texture) {
-                            // The texel: the point's coordinates from the level's vertices, through where the line
-                            // from vert0 through it meets the opposite edge. The coordinates are vectors with a zero z.
-                            const I3D_vertex *uv_verts =
-                                (const I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base, BUFFER_LOCK_FLAGS);
-                            S_vector uv0(uv_verts[faces->vi[0]].tex.u, uv_verts[faces->vi[0]].tex.v, 0.0f);
-                            S_vector uv1(uv_verts[faces->vi[1]].tex.u, uv_verts[faces->vi[1]].tex.v, 0.0f);
-                            S_vector uv2(uv_verts[faces->vi[2]].tex.u, uv_verts[faces->vi[2]].tex.v, 0.0f);
-                            S_vector dir2 = *vert2 - *vert1;
-                            S_vector dir1 = base + dir * t - *vert0;
-                            float t1, t2;
-                            LineLineIntersect(*vert0, dir1, *vert1, dir2, t1, t2);
-                            if (!IsAbsMrgZero(t1)) {
-                                S_vector pt = *vert0 + dir1 * t1;
-                                float sum = dir2.Sum();
-                                if (!IsAbsMrgZero(sum)) {
-                                    t2 = (pt - *vert1).Sum() / sum;
-                                    S_texel_info ti;
-                                    ti.u = uv1.x + (uv2.x - uv1.x) * t2;
-                                    ti.v = uv1.y + (uv2.y - uv1.y) * t2;
-                                    t1 = 1.0f / t1;
-                                    ti.u = uv0.x + (ti.u - uv0.x) * t1;
-                                    ti.v = uv0.y + (ti.v - uv0.y) * t1;
-                                    ti.u = (float)fmod(ti.u, 1.0);
-                                    ti.v = (float)fmod(ti.v, 1.0);
-                                    if (ti.u < 0.0f)
-                                        ti.u += 1.0f;
-                                    if (ti.v < 0.0f)
-                                        ti.v += 1.0f;
-                                    ti.mat = fg->material;
-                                    switch (lpCallbackGeoTex(pos, t, vis, cbContext, &ti)) {
-                                    case TEXEL_OPAQUE:
-                                        if (AcceptHit(vis))
-                                            return;
-                                        break;
-                                    case TEXEL_TRANSPARENT:
-                                        faces++;
-                                        continue;
-                                    }
-                                }
-                            }
-                        } else {
-                            S_texel_info ti;
-                            ti.mat = fg->material;
-                            switch (lpCallbackGeoTex(pos, t, vis, cbContext, &ti)) {
-                            case TEXEL_OPAQUE:
-                                if (AcceptHit(vis))
-                                    return;
-                                break;
-                            case TEXEL_TRANSPARENT:
-                                faces++;
-                                continue;
-                            }
-                        }
-                    } else if (colFlags & COLF_FIRST_HIT) {
-                        lpNearestObj = vis;
-                        breakTests = true;
-                        return;
-                    }
-                    if (best_dist2 > hit_dist2) {
-                        if (inv_det < 0.0f)
-                            front = false;
-                        best_dist2 = hit_dist2;
-                        if (GetNormal || lpCallbackGeo) {
-                            // The edges scaled up, for the precision of a small face's normal
-                            S_vector a = (*vert2 - *vert1) * 10000.0f;
-                            S_vector b = (*vert0 - *vert1) * 10000.0f;
-                            normal.x = a.y * b.z - a.z * b.y;
-                            normal.y = a.z * b.x - a.x * b.z;
-                            normal.z = a.x * b.y - a.y * b.x;
-                            if (inv_det < 0.0f && fg->material && fg->material->flags & MATF_TWO_SIDED) {
-                                normal.x = -normal.x;
-                                normal.y = -normal.y;
-                                normal.z = -normal.z;
-                            }
                         }
                         best_face = faces;
                         best_fg = fg;
