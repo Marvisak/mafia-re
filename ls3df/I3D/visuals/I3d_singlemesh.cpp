@@ -522,20 +522,19 @@ void I3D_singlemesh::UpdateVBPos(uchar *dst, uint stride, int lod_index)
 }
 
 // As I3D_object's, with the lod's vertices moved by the joints: the lod's vertex buffer gets their positions, and is
-// lit and transformed from them.
+// lit and transformed from them. ProcessVertices is called in each clip branch, as the object's is, and the help
+// structure is filled in the particles' order (clip, vis, sector). The colour key is tested on the material's flags,
+// as the object's does: the original calls nothing there.
 // Pinned by the bytes: the position copies and FogProcess are an if/else with a call in each branch (the original
 // hoists lod_index's push above the hardware test and pushes FogProcess' stride in the branches); the original inlines
 // C_list::push_back in the alpha block's Lock and calls it in the environment map's, so those two flags are read as
 // the member (through GetFlags both Locks inline it) with enough calls pending after them (EnvProcess' two GetFlags,
 // the face groups' GetNext and GetMaterial, as in the particles' m_AddFGroups).
-// Not matching yet: the face group loop keeps fg in edx and reloads it after the texture updates; ours reloads it at
-// the loop's top and reads it from its slot at the latch. fg runs out of callee-saved registers and VC6 splits it by
-// regions; the original's has the four call blocks out of the loop body's region and the latch in it, which ours gives
-// with the loop head's block using esi and edi as well when fg is split (tools/c2trace.py --use 714=esi,edi, 97.58%),
-// and no spelling of the loop tried does. The original also loads the material's alpha before fade (every spelling of
-// the product compiles the same), swaps which of num_transparent++ and the push_back's size increment is a
-// read-modify-write, and some temporaries' stack slots follow. 1.1's differs the same way; there, without the Locks'
-// push_back, the flags and the face group read through the accessors or as the members compile alike.
+// Not matching yet: the material's alpha is loaded after fade and transparency. The product's loads go by their
+// hashes (tools/c2tuples.py), and the original's order needs mat's symbol number at 32 or more, so at least three
+// more symbols named before it: three to five unused locals named before the distance's temporary give the original's
+// code (fewer, or named after it, reorder the distance's squares). No natural source for them was found. 1.1 differs
+// the same way, and its face groups' push_back copies to [ecx + eax] (the new array first) in the original.
 // FUNCTION: LS3DF 0x10055930
 // FUNCTION: LS3DF11 0x100535d0
 void I3D_singlemesh::m_AddFGroups()
@@ -690,14 +689,15 @@ void I3D_singlemesh::m_AddFGroups()
                 l->vb_skin.buffer->m_Unlock();
                 SetVertexFormat(VF_VERTEX);
                 setNewClipState(TRUE);
+                m_pD3DDevice8->ProcessVertices(l->vb_skin.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
             } else {
                 m_pD3DDevice8->SetStreamSource(0, l->vb_skin.vb, l->vb_skin.buffer->stride);
                 m_pD3DDevice8->SetTransform(D3DTS_WORLD, &GetGeoMatrix());
                 l->vb_skin.buffer->m_Unlock();
                 SetVertexFormat(VF_VERTEX);
                 setNewClipState(FALSE);
+                m_pD3DDevice8->ProcessVertices(l->vb_skin.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
             }
-            m_pD3DDevice8->ProcessVertices(l->vb_skin.base, base, num_verts, dest, D3DPV_DONOTCOPYDATA);
             if (!(m_HardwareCaps & HWCAPS_TABLEFOG)) {
                 if (!lv)
                     lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
@@ -714,9 +714,9 @@ void I3D_singlemesh::m_AddFGroups()
     }
 
     RENDER_FG_HELP_STRUCT h;
-    h.sector = AddFGHlpStruct.sector;
     h.clip = m_FrmFlags & FRMFLAGS_CLIP;
     h.vis = this;
+    h.sector = AddFGHlpStruct.sector;
     for (I3D_face_group *fg = level->fgroups; fg; fg = fg->GetNextFGroup()) {
         I3D_material *mat = fg->GetMaterial();
         h.fg = fg;
@@ -735,7 +735,7 @@ void I3D_singlemesh::m_AddFGroups()
             h.sort_value = (FloatToInt(sort_dist) & PRIM_SORT_DIST_MASK) | PRIM_SORT_ALPHA;
             AddFGHlpStruct.num_transparent++;
         } else {
-            if (mat->IsCkey())
+            if (mat->flags & MATF_CKEY_ALPHA)
                 h.sort_value = ((h.texture ? h.texture->m_UID : 0) & PRIM_SORT_MAT_MASK) | PRIM_SORT_CKEY_ALPHA;
             else
                 h.sort_value = (h.texture ? h.texture->m_UID : 0) & PRIM_SORT_MAT_MASK;
