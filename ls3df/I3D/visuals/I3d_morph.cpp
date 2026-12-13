@@ -458,8 +458,8 @@ LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const frame)
 // the rest of ours, without which that Lock's push_back is inlined (an empty inline call anywhere after it does the
 // same). The distance's sum is written out, as the object's, which also gives the loop's alpha * fade * transparency
 // the original's order (alpha loaded first).
-// Not matching yet: the copy loop of the inlined fgroups push_back has one lea's registers swapped (1.2's address of
-// the new array, 1.1's of the old one; no code-identical spelling tried moved it).
+// Not matching yet: 1.2's push_back copy and 1.1's proxy store take the array as the base, the original the offset
+// (C2's symbol numbers order them); 9 to 11 or 14 to 27 unused locals more give both, no natural source was found.
 // FUNCTION: LS3DF 0x100354f0
 // FUNCTION: LS3DF11 0x10034510
 void I3D_morph::m_AddFGroups()
