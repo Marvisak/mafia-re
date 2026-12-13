@@ -479,7 +479,7 @@ public:
 // which the readers call: folded with those of every other vector of pointers, whose later files' copies the original
 // kept
 // TEMPLATE: GAME 0x4824c0
-// ?insert@?$vector@PAUg_collision_header@@V?$allocator@PAUg_collision_header@@@std@@@std@@QAEPAPAUg_collision_header@@PAPAU3@ABQAU3@@Z
+// ?insert@?$vector@PAUtDynamicPolicko@@V?$allocator@PAUtDynamicPolicko@@@std@@@std@@QAEPAPAUtDynamicPolicko@@PAPAU3@ABQAU3@@Z
 
 // TEMPLATE: GAME 0x5479c0
 // ??0?$vector@Uai_group_event@@V?$allocator@Uai_group_event@@@std@@@std@@QAE@ABV?$allocator@Uai_group_event@@@1@@Z

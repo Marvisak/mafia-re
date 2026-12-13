@@ -59,7 +59,7 @@
 0x10005e40  100.00%   I3D_billboard::UpdateBoundProc
 0x10005f40  100.00%   I3D_billboard::SetMesh
 0x10005f60  100.00%   I3D_billboard::Duplicate
-0x10006090  100.00%*  I3D_billboard::ProductBillMatrix
+0x10006090  100.00%   I3D_billboard::ProductBillMatrix
 0x100073c0  100.00%   I3D_billboard::m_AddFGroups
 0x10008390  100.00%   $CRT_CPP_Initializer(7)
 0x100083b0  100.00%   I3D_billboard::m_RenderFGroup
@@ -68,7 +68,7 @@
 0x10009610  100.00%   I3D_lensflare::`scalar deleting destructor'
 0x10009630  100.00%   I3D_lensflare::~I3D_lensflare
 0x100096e0  100.00%   I3D_lensflare::Duplicate
-0x10009890  70.45%    I3D_lensflare::Draw
+0x10009890  97.51%    I3D_lensflare::Draw
 0x1000aa30  100.00%   setNewAlphaState
 0x1000ab40  100.00%   setNewBlendState
 0x1000ac30  100.00%   setNewColorOp
@@ -117,7 +117,7 @@
 0x10011d60  100.00%   I3D_scene::TestColSphere
 0x10012140  100.00%   sphTestSubtree
 0x10012500  100.00%   S_vector::Magnitude2
-0x10012520  62.26%    sphTestVisual
+0x10012520  62.22%    sphTestVisual
 0x10014970  100.00%   S_vector::SetNormalized
 0x10014aa0  100.00%   I3D_scene::TestColSphereHierarchy
 0x10014dd0  100.00%   I3D_bbox::Absorb
@@ -310,7 +310,7 @@
 0x10021800  100.00%   I3D_lit_object::GetRectInfos
 0x10021830  100.00%   I3D_lit_object::UpdateLMFromRectInfos
 0x10021ad0  100.00%   I3D_lit_object::GetRectInfoFlags
-0x10021bb0  99.32%    I3D_lit_object::Construct
+0x10021bb0  96.99%    I3D_lit_object::Construct
 0x100268b0  100.00%   I3DFloatAsInt
 0x100268c0  100.00%   S_vector2::Magnitude
 0x100268e0  100.00%   S_vector2::Dot
@@ -410,7 +410,7 @@
 0x1002ec00  100.00%   S_quat::RotationMatrix
 0x1002ed60  100.00%   S_quat::GetDir
 0x1002ee00  100.00%   S_quat::Make(struct S_vector const &, float)
-0x1002eef0  94.09%    S_quat::Make(struct S_matrix const &)
+0x1002eef0  99.00%    S_quat::Make(struct S_matrix const &)
 0x1002f9f0  100.00%   S_vector::Magnitude
 0x1002fa70  100.00%   S_quat::operator*
 0x1002fb50  100.00%   S_quat::SetDir
@@ -733,7 +733,7 @@
 0x1004bcd0  100.00%   I3D_scene::WeatherSystemGetDumies
 0x1004bce0  100.00%   I3D_scene::SetWeatherSystemParam
 0x1004c4d0  100.00%   I3D_scene::GetWeatherSystemParam
-0x1004c660  96.36%    I3D_scene::m_UpdateWeatherSystem
+0x1004c660  95.97%    I3D_scene::m_UpdateWeatherSystem
 0x1004ddc0  100.00%   $E30
 0x1004ddd0  100.00%   I3D_scene::m_RenderWeatherSystem
 0x1004e390  100.00%   setNewFogState
@@ -863,7 +863,7 @@
 0x10058250  100.00%   I3D_sound::GetPlayTime
 0x10058280  100.00%   I3D_sound::SetOn(bool, bool)
 0x10058530  100.00%   I3D_sound::ForceUpdate
-0x10058540  100.00%   I3D_sound::m_UpdateSound
+0x10058540  100.00%*  I3D_sound::m_UpdateSound
 0x10059230  100.00%   $CRT_CPP_Initializer(59)
 0x10059250  100.00%   I3D_sound::Duplicate
 0x10059360  100.00%   I3D_sound::m_SetState

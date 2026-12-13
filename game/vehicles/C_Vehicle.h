@@ -2166,7 +2166,7 @@ public:
 // ?size@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
-// ?_Ufill@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEXPAUS_seagull@@IABU3@@Z
+// ?_Ufill@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEXPAUS_SRFC@@IABU3@@Z
 
 // The vector helpers and the implicit S_COLBODY_HEAD functions whose original copies end this file's range (0x4d1410
 // on): the body collisions', the path nodes', the lights' (its copy is in the railways' range), the doors', the dynamic

@@ -250,10 +250,10 @@ struct S_vector {
                 y = y < 0.0f ? -1.0f : 1.0f;
             return;
         }
-        float f = 1.0f / (float)sqrt(sq);
-        x *= f;
-        y *= f;
-        z *= f;
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
     }
 
     // Sets the vector to v normalized (the name is a guess). The out-of-line copy the linker kept is in collision code.

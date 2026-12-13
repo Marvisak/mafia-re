@@ -937,18 +937,13 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const frame)
 
 // Draws the glows, faded by the occlusion test (made with test, every test_interval ms): a single glow on the light,
 // sized by the distance, or several along the light's direction from a point in front of the camera, the last one
-// enlarged and the others faded by the angle to the view direction. Spellings the original's code shows: windows.h's
-// min and max, the constant first where the original loads it first (max(1.0f, ...)); the viewport's half sizes in
-// parentheses; the time step multiplied in each arm of the ternary; if (time - last_update);
-// target_color.Dot(target_color); each vertex's color assigned first and the four specular colors last. The single
-// glow's position is a local of its own (p): with pos's address taken by the out-of-line operator*=, VC6 kept pos in
-// memory and made ebx the zero register from the start, where the original keeps pos.x and pos.y in ebp and ebx and
-// zeroes ebx only after timeGetTime. SetTexture is called in each branch (the original pushes in two arms); sx and sy
-// are declared once for both branches (same code, closer slots).
-// Not matching yet: the frame (4 bytes larger in the original, its slots sorted otherwise), the order VC6 sums the
-// squares of dir's and pos's Normalize in (the original's x first lets it hoist fld pos.x above the glow count test;
-// no spelling of the else branch or of Normalize moved it), the loop's visibility * size operand order and the order
-// of some stores (the single glow's first vertex color first).
+// enlarged and the others faded by the angle to the view direction. A glow's size is its texture's, in a SIZE (the
+// type is a guess: the original keeps the two ints together in one aggregate's place, the second spilled where the
+// first stays in a register).
+// Not matching yet, all operand and store orders: pos's squares in both normalizations and in the dot product with the
+// camera's direction come x, z, y in the original (pos's split fields need numbers in C2's next symbol arena, about
+// 14 more front-end symbols; none found); visibility before size in the loop; X's high dword stored before the half
+// width's product in both viewport transforms; the single glow's first vertex color stored right after the color.
 // FUNCTION: LS3DF 0x10009890
 // FUNCTION: LS3DF11 0x10009520
 void I3D_lensflare::Draw(bool test)
@@ -959,10 +954,9 @@ void I3D_lensflare::Draw(bool test)
         return;
     S_vector dir;
     float dist;
-    int sx, sy;
     if (glows.size() == 1) {
         dir = pos - cam_pos;
-        dist = (float)sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+        dist = (float)sqrt(dir.Magnitude2());
         if (dist > range) {
             visibility = 0.0f;
             return;
@@ -1015,11 +1009,12 @@ void I3D_lensflare::Draw(bool test)
     if (glows.size() == 1) {
         S_vector p = GetWBoundVolume().bsphere.pos;
         I3D_material *mat = glows[0].mat;
+        SIZE sz;
         if (!mat->texture)
-            sx = sy = 64;               // a glow without a texture is 64 pixels
+            sz.cx = sz.cy = 64;           // a glow without a texture is 64 pixels
         else {
-            sx = mat->texture->m_Width;
-            sy = mat->texture->m_Height;
+            sz.cx = mat->texture->GetWidth();
+            sz.cy = mat->texture->GetHeight();
         }
         float s;
         if (dist < near_dist)
@@ -1029,18 +1024,18 @@ void I3D_lensflare::Draw(bool test)
         else
             s = 1.0f;
         float k = size * visibility;
-        float w = sx * k * s;
-        float h = sy * k * s;
+        float w = sz.cx * k * s;
+        float h = sz.cy * k * s;
         const S_matrix &vp = *pViewProjMatrix;
-        float pw = p.x * vp(0, 3) + p.y * vp(1, 3) + p.z * vp(2, 3) + vp(3, 3);
-        if (pw <= 0.0f) {
+        float rhw = p.x * vp(0, 3) + p.y * vp(1, 3) + p.z * vp(2, 3) + vp(3, 3);
+        if (rhw <= 0.0f) {
             visibility = 0.0f;
             return;
         }
-        float rw = 1.0f / pw;
+        rhw = 1.0f / rhw;
         p *= vp;
-        p.x = (p.x * rw + 1.0f) * (m_D3DViewPort8.Width * 0.5f) + m_D3DViewPort8.X;
-        p.y = (1.0f - p.y * rw) * (m_D3DViewPort8.Height * 0.5f) + m_D3DViewPort8.Y;
+        p.x = (p.x * rhw + 1.0f) * (m_D3DViewPort8.Width * 0.5f) + m_D3DViewPort8.X;
+        p.y = (1.0f - p.y * rhw) * (m_D3DViewPort8.Height * 0.5f) + m_D3DViewPort8.Y;
         float x0 = p.x - w * 0.5f;
         float y0 = p.y - h * 0.5f;
         float x1 = p.x + w * 0.5f;
@@ -1089,35 +1084,35 @@ void I3D_lensflare::Draw(bool test)
         return;
     }
     pos.Normalize();
-    S_vector cam_dir = pCurrentCamera->GetMatrix()(2);
-    cam_dir.Normalize();
+    S_vector cam_dir = pCurrentCamera->GetWorldDir();
     float half_fov = pCurrentCamera->GetFOV() * 0.5f;
     float fade = (float)max(0.0, (1.0 - acos(cam_dir.Dot(pos)) / half_fov) * 0.8 + 0.2f);
     S_vector center = cam_dir * 2.0f + cam_pos;
     for (int i = glows.size(); i--; ) {
         S_vector p = pos * glows[i].pos + center;
         I3D_material *mat = glows[i].mat;
+        SIZE sz;
         if (!mat->texture)
-            sx = sy = 64;               // a glow without a texture is 64 pixels
+            sz.cx = sz.cy = 64;           // a glow without a texture is 64 pixels
         else {
-            sx = mat->texture->m_Width;
-            sy = mat->texture->m_Height;
+            sz.cx = mat->texture->GetWidth();
+            sz.cy = mat->texture->GetHeight();
         }
         float k = size * visibility;
-        float w = sx * k;
-        float h = sy * k;
+        float w = sz.cx * k;
+        float h = sz.cy * k;
         if (!i) {
             w *= fade + 1.0f;
             h *= fade + 1.0f;
         }
         const S_matrix &vp = *pViewProjMatrix;
-        float pw = p.x * vp(0, 3) + p.y * vp(1, 3) + p.z * vp(2, 3) + vp(3, 3);
-        if (pw <= 0.0f)
+        float rhw = p.x * vp(0, 3) + p.y * vp(1, 3) + p.z * vp(2, 3) + vp(3, 3);
+        if (rhw <= 0.0f)
             continue;
-        float rw = 1.0f / pw;
+        rhw = 1.0f / rhw;
         p *= vp;
-        p.x = (p.x * rw + 1.0f) * (m_D3DViewPort8.Width * 0.5f) + m_D3DViewPort8.X;
-        p.y = (1.0f - p.y * rw) * (m_D3DViewPort8.Height * 0.5f) + m_D3DViewPort8.Y;
+        p.x = (p.x * rhw + 1.0f) * (m_D3DViewPort8.Width * 0.5f) + m_D3DViewPort8.X;
+        p.y = (1.0f - p.y * rhw) * (m_D3DViewPort8.Height * 0.5f) + m_D3DViewPort8.Y;
         // Halved in place: the halves stay on the FPU stack for x1 and y1 (written w * 0.5f four times, as in the
         // single glow, VC6 adds them from memory)
         w *= 0.5f;
