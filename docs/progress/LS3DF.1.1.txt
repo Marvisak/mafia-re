@@ -1241,7 +1241,7 @@
 0x10072b60  100.00%   ITexture::Release
 0x10072ba0  100.00%   ITexture::Duplicate
 0x10072dc0  100.00%   ITexture::Reload
-0x10072de0  77.94%    ITexture::Create
+0x10072de0  84.40%    ITexture::Create
 0x10074fe0  100.00%   $CRT_CPP_Initializer(102)
 0x10075000  100.00%   ITexture::m_TryPresavedDXT
 0x100752a0  100.00%   ITexture::m_TryPresaved_555_565
