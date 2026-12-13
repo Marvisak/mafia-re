@@ -300,7 +300,7 @@ static void testVisual(I3D_visual *vis)
     float d = LineBoxIntersect(base, dir, *bb, normal);
     float dist2 = d * d;
     if (vis->vis_flags & VISF_WORLD_SPACE)
-        dist2 *= dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
+        dist2 *= dir.x * dir.x + dir.z * dir.z + dir.y * dir.y;
     if (!(colFlags & COLF_INFINITE) && lineSize2 < dist2)
         return;
     if (!(colFlags & COLF_ACCEPT_ANY) && vzdalenost2 < dist2)
