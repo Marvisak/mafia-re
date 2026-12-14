@@ -70,9 +70,9 @@ int S_RailSeats::NumFreeSeats(int wagon)
     int n = 0;
     for (uint i = 0; i < num_rows; i++)
     {
-        for (uint j = 0; j < rows[i].num_seats; j++)
+        for (uint j = 0; j < GetRows()[i].num_seats; j++)
         {
-            if (rows[i].state[j] == RSEAT_FREE && (wagon == rows[i].wagon || wagon == -1))
+            if (GetRows()[i].state[j] == RSEAT_FREE && (wagon == GetRows()[i].wagon || wagon == -1))
                 n++;
         }
     }
@@ -105,8 +105,8 @@ S_vector S_RailSeats::GetSeatDir(uint seat)
 {
     for (uint i = 0; i < num_rows; i++)
     {
-        if (seat >= rows[i].first_seat && seat < rows[i].first_seat + rows[i].num_seats)
-            return rows[i].dir;
+        if (seat >= GetRows()[i].first_seat && seat < GetRows()[i].first_seat + GetRows()[i].num_seats)
+            return GetRows()[i].dir;
     }
     return S_vector(0.0f, 0.0f, 0.0f);
 }
@@ -117,13 +117,13 @@ bool S_RailSeats::EmptySeat(uint seat, void *who)
 {
     for (uint i = 0; i < num_rows; i++)
     {
-        if (seat >= rows[i].first_seat && seat < rows[i].first_seat + rows[i].num_seats)
+        if (seat >= GetRows()[i].first_seat && seat < GetRows()[i].first_seat + GetRows()[i].num_seats)
         {
-            uint s = seat - rows[i].first_seat;
-            if (rows[i].who[s] == who)
+            uint s = seat - GetRows()[i].first_seat;
+            if (GetRows()[i].who[s] == who)
             {
-                rows[i].state[s] = RSEAT_FREE;
-                rows[i].who[s] = NULL;
+                GetRows()[i].state[s] = RSEAT_FREE;
+                GetRows()[i].who[s] = NULL;
                 return true;
             }
         }
@@ -137,13 +137,13 @@ bool S_RailSeats::ReserveSeat(uint seat, void *who)
 {
     for (uint i = 0; i < num_rows; i++)
     {
-        if (seat >= rows[i].first_seat && seat < rows[i].first_seat + rows[i].num_seats)
+        if (seat >= GetRows()[i].first_seat && seat < GetRows()[i].first_seat + GetRows()[i].num_seats)
         {
-            uint s = seat - rows[i].first_seat;
-            if (rows[i].state[s] == RSEAT_FREE)
+            uint s = seat - GetRows()[i].first_seat;
+            if (GetRows()[i].state[s] == RSEAT_FREE)
             {
-                rows[i].state[s] = RSEAT_RESERVED;
-                rows[i].who[s] = who;
+                GetRows()[i].state[s] = RSEAT_RESERVED;
+                GetRows()[i].who[s] = who;
                 return true;
             }
         }
@@ -157,24 +157,24 @@ bool S_RailSeats::FullSeat(uint seat, void *who)
 {
     for (uint i = 0; i < num_rows; i++)
     {
-        if (seat >= rows[i].first_seat && seat < rows[i].first_seat + rows[i].num_seats)
+        if (seat >= GetRows()[i].first_seat && seat < GetRows()[i].first_seat + GetRows()[i].num_seats)
         {
-            uint s = seat - rows[i].first_seat;
-            if (rows[i].who[s] == who)
+            uint s = seat - GetRows()[i].first_seat;
+            if (GetRows()[i].who[s] == who)
             {
-                switch (rows[i].state[s])
+                switch (GetRows()[i].state[s])
                 {
                 case RSEAT_FREE:
-                    rows[i].who[s] = who;
-                    rows[i].state[s] = RSEAT_TAKEN;
+                    GetRows()[i].who[s] = who;
+                    GetRows()[i].state[s] = RSEAT_TAKEN;
                     return true;
                 case RSEAT_RESERVED:
-                    if (rows[i].who[s] != who)
+                    if (GetRows()[i].who[s] != who)
                         return false;
-                    rows[i].state[s] = RSEAT_TAKEN;
+                    GetRows()[i].state[s] = RSEAT_TAKEN;
                     return true;
                 case RSEAT_TAKEN:
-                    return rows[i].who[s] == who ? true : false;
+                    return GetRows()[i].who[s] == who ? true : false;
                 }
             }
         }
@@ -188,7 +188,7 @@ void S_RailSeats::AddRow(rail_seat_row *row)
 {
     rail_seat_row *new_rows = new rail_seat_row[num_rows + 1];
     if (num_rows)
-        memcpy(new_rows, rows, num_rows * sizeof(rail_seat_row));
+        memcpy(new_rows, GetRows(), num_rows * sizeof(rail_seat_row));
     rail_seat_row *dst = &new_rows[num_rows++];
     *dst = *row;
     delete[] rows;
@@ -201,14 +201,14 @@ void S_RailSeats::Duplicate(uint wagons)
 {
     rail_seat_row *new_rows = new rail_seat_row[num_rows * wagons];
     uint k = 0;
-    if (rows)
+    if (GetRows())
     {
         for (uint w = 0; w < wagons; w++)
         {
             for (uint i = 0; i < num_rows; i++)
             {
                 rail_seat_row *dst = &new_rows[k++];
-                *dst = rows[i];
+                *dst = GetRows()[i];
             }
         }
         delete[] rows;
@@ -262,8 +262,8 @@ void S_RailSeats::Destroy()
 {
     for (uint i = 0; i < num_rows; i++)
     {
-        delete[] rows[i].state;
-        delete[] rows[i].who;
+        delete[] GetRows()[i].state;
+        delete[] GetRows()[i].who;
     }
     delete[] rows;
 }

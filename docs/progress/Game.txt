@@ -1176,9 +1176,9 @@
 0x00482810  100.00%   S_RailSeats::NumFreeSeats
 0x00482850  100.00%   S_RailSeats::GetSeatPos
 0x00482a70  100.00%   S_RailSeats::GetSeatDir
-0x00482ae0  100.00%*  S_RailSeats::EmptySeat
-0x00482b70  100.00%*  S_RailSeats::ReserveSeat
-0x00482bf0  100.00%*  S_RailSeats::FullSeat
+0x00482ae0  100.00%   S_RailSeats::EmptySeat
+0x00482b70  100.00%   S_RailSeats::ReserveSeat
+0x00482bf0  100.00%   S_RailSeats::FullSeat
 0x00482ce0  100.00%   S_RailSeats::AddRow
 0x00482d60  100.00%   S_RailSeats::Duplicate
 0x00482e20  98.74%    S_RailSeats::Init

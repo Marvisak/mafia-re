@@ -48,6 +48,9 @@ struct S_RailSeats
     uint num_rows;                      // 0x0 (the name is ours)
     rail_seat_row *rows;                // 0x4 (the name is ours)
 
+    // The rows (the name is ours), which the seats' functions read through it but FindFreeSeat, GetSeatPos and Init,
+    // which read the member
+    rail_seat_row *GetRows() { return rows; }
     // A free seat of the wagon, from a row the counter spreads, on the same side of z = dist as pos if it is given;
     // 0xffff for none (PS2 name)
     uint FindFreeSeat(uint wagon, S_vector *pos, float dist);
