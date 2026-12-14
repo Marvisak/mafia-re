@@ -2845,9 +2845,9 @@ void C_car::Was_Collision(const void *context, const S_vector &impulse, const S_
             if (fi.count > 15)
                 fi.count = 15;
             S_vector w;
+            fi.dir_spread = 1.0f;
             w = S_vector(0.0f, 1.0f, 0.0f);
             fi.dir = &w;
-            fi.dir_spread = 1.0f;
             fi.speed_max = 10.0f;
             fi.speed_min = 6.0f;
             fi.time_max = 0.2f;
@@ -2865,7 +2865,7 @@ void C_car::Was_Collision(const void *context, const S_vector &impulse, const S_
             S_vector w;
             w = -rel_vel;
             w.Normalize();
-            w = w + S_vector(0.0f, 0.5f, 0.0f);
+            w += S_vector(0.0f, 0.5f, 0.0f);
             w.Normalize();
             fi.dir = &w;
             fi.dir_spread = 1.0f;
@@ -2908,13 +2908,17 @@ void C_car::Was_Collision(const void *context, const S_vector &impulse, const S_
         {
             if (car->GetOwner(i))
             {
-                if (car->has_roof)
-                    car->v_seats[i].damage += dmg;
-                else
+                if (!car->has_roof)
                 {
                     if (k > 1.0f)
                         dmg = car->GetOwner(i)->GetProperty(HUMAN_PROPERTY_ENERGY) + 1.0f;
-                    car->v_seats[i].damage += dmg;
+                    float d0 = car->v_seats[i].damage;
+                    car->v_seats[i].damage = d0 + dmg;
+                }
+                else
+                {
+                    float d0 = car->v_seats[i].damage;
+                    car->v_seats[i].damage = d0 + dmg;
                 }
             }
         }
