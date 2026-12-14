@@ -590,11 +590,11 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int sx, int sy, uchar **dst)
 // copies x, y and rotated to the stack before the switch), the texture is created in the if block, the candidate's
 // members are set in PS2's order (which gives the original's stores), m_AddTexture's results are a switch (PS2 tests
 // LM_ADD_NO_ROOM first, the original 0x80000001: VC6 compares by value; 0x80000001, I3DERR_NOFILE's value, is a result
-// m_AddTexture returns on neither PC nor PS2), each copy case has one stride for both of its branches (the 3x3
-// branches compute it first, from tex_sx, as PS2 does, but the 32-bit one after u and v), a failed fit ends its
-// loop through used_size, which VC6 reads as a word (size() reads a dword), and the rooms, candidates, offsets and
-// delete loops and the shrink message read used_size too (size()'s by-value result takes a register range where
-// the original has a scratch load, and compares from a register where it compares with memory).
+// m_AddTexture returns on neither PC nor PS2), each copy case has one stride for both of its branches, computed
+// first in each, from tex_sx, as PS2 does, a failed fit ends its loop through used_size, which VC6 reads as a word
+// (size() reads a dword), and the rooms, candidates, offsets and delete loops and the shrink message read used_size
+// too (size()'s by-value result takes a register range where the original has a scratch load, and compares from a
+// register where it compares with memory).
 // The copy loop reads the texture's format through GetFormat(), the L8 case its size through the getters and the
 // end its Direct3D texture through GetDirecXTexture(), and C_list's destructor is clear() (ls3df.h): with
 // all of these the out-of-line calls are the original's, the candidates' vector deleting destructor at all six failing
@@ -841,9 +841,9 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
             uchar *d = bits + off.y * pitch + off.x * 4;
             int stride;
             if (r.tex_sx == LM_SINGLE_COLOR_SIZE && r.tex_sy == LM_SINGLE_COLOR_SIZE) {
+                stride = pitch - r.tex_sx * 4;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
-                stride = pitch - r.tex_sx * 4;
                 uint c = (uint)r.data;
                 uchar cr = c >> 16;
                 uchar cg = c >> 8;
