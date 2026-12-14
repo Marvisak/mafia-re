@@ -35,6 +35,12 @@ class C_str {
             return size;
         }
 
+        // Takes a reference (H&D Deluxe's name)
+        void AddRef()
+        {
+            ++ref;
+        }
+
         // Frees the buffer through its sized operator delete, inlined but in ClearDirs' copy (PS2 inlines delete[])
         // FUNCTION: GAME 0x403310
         void Release()
@@ -95,7 +101,7 @@ public:
     C_str &operator=(const C_str &s)
     {
         if (s.rep)
-            ++s.rep->ref;
+            s.rep->AddRef();
         if (rep)
             rep->Release();
         rep = s.rep;

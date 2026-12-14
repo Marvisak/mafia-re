@@ -1167,7 +1167,7 @@
 0x004822b0  100.00%   C_racing::GetSegmentIdFromCarId
 0x004822c0  100.00%   C_racing::NextSegment
 0x00482460  100.00%   C_racing::GetSegmentTotalTime
-0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(struct tDynamicPolicko **, struct tDynamicPolicko *const &)
+0x004824c0  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::insert(class C_effect_part **, class C_effect_part *const &)
 0x00482660  100.00%   $CRT_CPP_Initializer(67)
 0x00482680  100.00%   $E18(3)
 0x00482690  100.00%   $CRT_CPP_Initializer(68)
@@ -2401,7 +2401,7 @@
 0x005482d0  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D7ca7b671
 0x00548300  100.00%   std::_Tree<C_str,std::pair<C_str const ,I3D_frame *>,std::map<C_str,I3D_frame *,std::less<C_str>,std::allocator<I3D_frame *> >::_Kfn,std::less<C_str>,std::allocator<I3D_frame *> >::begin
 0x00548310  100.00%   std::pair<C_str const ,I3D_frame *>::pair<C_str const ,I3D_frame *>
-0x00548330  46.27%    std::vector<C_I3D_cache<I3D_animation_set>::S_itm,std::allocator<C_I3D_cache<I3D_animation_set>::S_itm> >::erase
+0x00548330  100.00%   std::vector<C_I3D_cache<I3D_animation_set>::S_itm,std::allocator<C_I3D_cache<I3D_animation_set>::S_itm> >::erase
 0x005483d0  100.00%   C_Break_plain_glass::~C_Break_plain_glass
 0x00548480  100.00%   C_chunk::GetHandle
 0x00548490  100.00%   C_chunk::ReadDword

@@ -350,7 +350,7 @@ void ShowProgress(C_chunk *chunk);
 // What Close's inlined clear of the scripts and of the animations' models calls: the scripts' erase (folded with every
 // vector of pointers', the original kept C_effects.cpp's copy) and the models' copy (folded too, an earlier file's)
 // TEMPLATE: GAME 0x44b270
-// ?erase@?$vector@IV?$allocator@I@std@@@std@@QAEPAIPAI0@Z
+// ?erase@?$vector@PAVI3D_sector@@V?$allocator@PAVI3D_sector@@@std@@@std@@QAEPAPAVI3D_sector@@PAPAV3@0@Z
 
 // TEMPLATE: GAME 0x538520
 // ?copy@std@@YIPAUS_SORT@@PAU2@00@Z
