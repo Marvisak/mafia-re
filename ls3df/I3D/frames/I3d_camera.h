@@ -3,19 +3,6 @@
 #include "I3D/I3d_common.h"
 #include "I3D/frames/I3d_frame.h"
 
-// Planes that bound what a camera sees (PC 0x50 bytes; the name is a guess): unit normals pointing inside and their
-// distances (normal.Dot(p) + d = 0 on the plane). The first is the view direction's, the others are the sides'. The
-// normals have no constructor: the camera's constructor constructs nothing for them, as an S_vector array would need.
-struct S_frustum {
-    D3DVECTOR normal[5];
-    float d[5];
-};
-
-// I3D_camera::frustums (the names are guesses)
-#define CAMFRUSTUM_VIEW 0
-#define CAMFRUSTUM_BACKDROP 1           // the scene's backdrop range
-#define CAMFRUSTUM_NEAR 2               // the near projection
-
 // A camera (PS2 I3D_camera, 0x4f4 bytes on PC; I3d_camera.cpp). Besides the view it projects the scene's backdrop (with
 // the scene's backdrop range) and things near the viewer (the near field of view and range, PS2's SetNearFOV and
 // SetNearRange). Names are Insanity3D's where it has the member (fov_a, ncp, fcp, ortho_scale, m_view, m_proj; the
@@ -82,7 +69,17 @@ public:
     I3D_sector *sector;                 // 0x3f8, the sector it is in
     uint last_update_count;             // 0x3fc, its m_UpdateCount as of the last render that found it moved
     uint last_sector_update_count;      // 0x400, and its sector's
-    S_frustum frustums[3];              // 0x404, of the view, the backdrop and the near projection
+    // The planes that bound what the camera sees (UpdateV), as the portal walk's CTP_VFnormals and CTP_VFds (PS2
+    // names; these are guesses after them): unit normals pointing inside and their distances (normal.Dot(p) + d = 0
+    // on the plane), the first the view direction's, the others the sides'. Arrays of their own, not a struct of
+    // both, by UpdateV's inline decisions; their readers take a pointer to the normals and read the distances
+    // directly. No constructor: the camera's constructs nothing for them, as S_vector arrays would need.
+    D3DVECTOR VFnormals[5];             // 0x404, the view's
+    float VFds[5];                      // 0x440
+    D3DVECTOR bd_VFnormals[5];          // 0x454, the backdrop's (the scene's backdrop range)
+    float bd_VFds[5];                   // 0x490
+    D3DVECTOR near_VFnormals[5];        // 0x4a4, the near projection's
+    float near_VFds[5];                 // 0x4e0
 };
 
 // FUNCTION: GAME 0x47ad90

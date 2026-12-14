@@ -202,9 +202,9 @@ inline const float &I3D_camera::GetFCP() const
 //   the side tests are > (their jne), and the radius is read from the frame again.
 // - The occluders' part is a block of its own: its vectors share the frame with the loop's (pos with cpos, the box with
 //   two corners), which `if (root->m_Type != FRAME_SECTOR) return;` before function-scope locals doesn't give. Its
-//   view is an S_frustum local, as PS2 builds it: the camera's view plane copied in, then each side plane assigned from
-//   a temporary into one plane and copied in. The copies vanish (the frustum's 0x50 bytes at [ebp - 0x114] hold only
-//   normal[0] and d[0]; the tests read the plane temporaries). The tests are written out, and the range test, a `>`
+//   view is two local arrays as the camera's, as PS2 builds it: the camera's view plane copied in, then each side plane
+//   assigned from a temporary into one plane and copied in. The copies vanish (the arrays hold only VFnormals[0] and
+//   VFds[0]; the tests read the plane temporaries). The tests are written out, and the range test, a `>`
 //   (test ah, 0x41; jne) around the rest, reads the camera's planes through GetNCP and GetFCP.
 // Open:
 // - The planes' inline budget. The original inlines GetNormal in all four planes and calls the first plane's first
@@ -218,8 +218,8 @@ inline const float &I3D_camera::GetFCP() const
 //   d1 to d4 at -0x64, -0xb4, -0xac and -0xb0, the blocks' t at -0xbc, -0xc0, -0xb8 and -0x60, f at -0xc4, root at
 //   -0xa8; in the occluders' part cpos at -0x14, c at -0x20, the corners at -0x7c, -0x70, -0x98 and -0xa4, the planes
 //   at -0x5c, -0x4c, -0x3c and -0x8c (the fourth's x and y stay on the x87 stack through the loop). Ours has the same
-//   slots and weights; only the ties come out in another order (d2 to d4 and root, the third and fourth corners, the
-//   first three planes), which C2's density sort gives only from other creation orders in all three groups.
+//   slots; the ties come out in another order (d2 to d4 and root, the corners), which C2's density sort gives only
+//   from other creation orders.
 // - The first plane's d: the original multiplies the normal's x on the x87 stack by cpos.x in place, ours loads cpos.x
 //   and pops x afterwards.
 // FUNCTION: LS3DF 0x10041df0
@@ -679,23 +679,23 @@ void CTP_EnumProcFirst(I3D_frame *root)
                     mov clip, ebx
                 }
             } else {
-                // The camera's planes, read past the frustum's arrays: normal[5], [10], [15] and [20], d[5] to d[20]
+                // The camera's planes, read past its arrays: VFnormals[5], [10], [15], [20], VFds[5] to VFds[20]
                 // (PS2 reads the same elements): a pointer to the array where a pointer to its elements was meant. A
                 // switch: the compares come in value order, the default case's code first.
                 const D3DVECTOR (*vfn)[5];
                 const float (*vfd)[5];
                 switch (CTP_SectFlg) {
                 case SCTF_BACKDROP:
-                    vfn = &pCurrentCamera->frustums[CAMFRUSTUM_BACKDROP].normal;
-                    vfd = &pCurrentCamera->frustums[CAMFRUSTUM_BACKDROP].d;
+                    vfn = &pCurrentCamera->bd_VFnormals;
+                    vfd = &pCurrentCamera->bd_VFds;
                     break;
                 case SCTF_NEAR:
-                    vfn = &pCurrentCamera->frustums[CAMFRUSTUM_NEAR].normal;
-                    vfd = &pCurrentCamera->frustums[CAMFRUSTUM_NEAR].d;
+                    vfn = &pCurrentCamera->near_VFnormals;
+                    vfd = &pCurrentCamera->near_VFds;
                     break;
                 default:
-                    vfn = &pCurrentCamera->frustums[CAMFRUSTUM_VIEW].normal;
-                    vfd = &pCurrentCamera->frustums[CAMFRUSTUM_VIEW].d;
+                    vfn = &pCurrentCamera->VFnormals;
+                    vfd = &pCurrentCamera->VFds;
                 }
                 if (pos.x * (*vfn[1]).x + pos.y * (*vfn[1]).y + pos.z * (*vfn[1]).z + *vfd[1] < r)
                     clip = FRMFLAGS_CLIP;
@@ -729,31 +729,32 @@ void CTP_EnumProcFirst(I3D_frame *root)
         S_vector p2 = S_vector(x, y, z) * pCurrentCamera->view_inv;
         S_vector p3 = S_vector(x, -y, z) * pCurrentCamera->view_inv;
         S_vector cpos = pCurrentCamera->GetWorldPos();
-        S_frustum vf;
-        vf.normal[0] = pCurrentCamera->frustums[CAMFRUSTUM_VIEW].normal[0];
-        vf.d[0] = pCurrentCamera->frustums[CAMFRUSTUM_VIEW].d[0];
+        D3DVECTOR VFnormals[5];
+        float VFds[5];
+        VFnormals[0] = pCurrentCamera->VFnormals[0];
+        VFds[0] = pCurrentCamera->VFds[0];
         S_plane pl;
         pl = S_plane(cpos, p0, p1);
-        vf.normal[1] = (const D3DVECTOR &)pl.normal;
-        vf.d[1] = pl.d;
+        VFnormals[1] = (const D3DVECTOR &)pl.normal;
+        VFds[1] = pl.d;
         pl = S_plane(cpos, p3, p2);
-        vf.normal[2] = (const D3DVECTOR &)pl.normal;
-        vf.d[2] = pl.d;
+        VFnormals[2] = (const D3DVECTOR &)pl.normal;
+        VFds[2] = pl.d;
         pl = S_plane(cpos, p2, p0);
-        vf.normal[3] = (const D3DVECTOR &)pl.normal;
-        vf.d[3] = pl.d;
+        VFnormals[3] = (const D3DVECTOR &)pl.normal;
+        VFds[3] = pl.d;
         pl = S_plane(cpos, p1, p3);
-        vf.normal[4] = (const D3DVECTOR &)pl.normal;
-        vf.d[4] = pl.d;
+        VFnormals[4] = (const D3DVECTOR &)pl.normal;
+        VFds[4] = pl.d;
         for (I3D_occluder *o = ((I3D_sector *)root)->occluders; o; o = o->next_in_sector) {
             S_vector c = o->center;
-            o->dist = vf.normal[0].x * c.x + vf.normal[0].y * c.y + vf.normal[0].z * c.z + vf.d[0];
+            o->dist = VFnormals[0].x * c.x + VFnormals[0].y * c.y + VFnormals[0].z * c.z + VFds[0];
             if (o->dist + o->radius > pCurrentCamera->GetNCP() && o->dist - o->radius < pCurrentCamera->GetFCP()) {
                 float nr = -o->radius;
-                if (vf.normal[1].x * c.x + vf.normal[1].y * c.y + vf.normal[1].z * c.z + vf.d[1] > nr &&
-                    vf.normal[2].x * c.x + vf.normal[2].y * c.y + vf.normal[2].z * c.z + vf.d[2] > nr &&
-                    vf.normal[3].x * c.x + vf.normal[3].y * c.y + vf.normal[3].z * c.z + vf.d[3] > nr &&
-                    vf.normal[4].x * c.x + vf.normal[4].y * c.y + vf.normal[4].z * c.z + vf.d[4] > nr)
+                if (VFnormals[1].x * c.x + VFnormals[1].y * c.y + VFnormals[1].z * c.z + VFds[1] > nr &&
+                    VFnormals[2].x * c.x + VFnormals[2].y * c.y + VFnormals[2].z * c.z + VFds[2] > nr &&
+                    VFnormals[3].x * c.x + VFnormals[3].y * c.y + VFnormals[3].z * c.z + VFds[3] > nr &&
+                    VFnormals[4].x * c.x + VFnormals[4].y * c.y + VFnormals[4].z * c.z + VFds[4] > nr)
                     o->m_FrmFlags |= FRMFLAGS_IN_VIEW;
             }
         }
@@ -1208,16 +1209,16 @@ void CTP_EnumProc(I3D_frame *root)
                 const float (*vfd)[5];
                 switch (CTP_SectFlg) {
                 case SCTF_BACKDROP:
-                    vfn = &pCurrentCamera->frustums[CAMFRUSTUM_BACKDROP].normal;
-                    vfd = &pCurrentCamera->frustums[CAMFRUSTUM_BACKDROP].d;
+                    vfn = &pCurrentCamera->bd_VFnormals;
+                    vfd = &pCurrentCamera->bd_VFds;
                     break;
                 case SCTF_NEAR:
-                    vfn = &pCurrentCamera->frustums[CAMFRUSTUM_NEAR].normal;
-                    vfd = &pCurrentCamera->frustums[CAMFRUSTUM_NEAR].d;
+                    vfn = &pCurrentCamera->near_VFnormals;
+                    vfd = &pCurrentCamera->near_VFds;
                     break;
                 default:
-                    vfn = &pCurrentCamera->frustums[CAMFRUSTUM_VIEW].normal;
-                    vfd = &pCurrentCamera->frustums[CAMFRUSTUM_VIEW].d;
+                    vfn = &pCurrentCamera->VFnormals;
+                    vfd = &pCurrentCamera->VFds;
                 }
                 if (pos.Dot((const S_vector &)*vfn[1]) + *vfd[1] < r)
                     clip = FRMFLAGS_CLIP;
@@ -1290,22 +1291,22 @@ void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
         switch (flags) {
         case SCTF_BACKDROP:
             cpos = S_vector(0.0f, 0.0f, 0.0f);
-            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->frustums[CAMFRUSTUM_BACKDROP].normal[0];
-            CTP_VFds[0] = pCurrentCamera->frustums[CAMFRUSTUM_BACKDROP].d[0];
+            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->bd_VFnormals[0];
+            CTP_VFds[0] = pCurrentCamera->bd_VFds[0];
             CTP_Near = ((I3D_sector *)frm)->scene->backdrop_ncp;
             CTP_Far = ((I3D_sector *)frm)->scene->backdrop_fcp;
             break;
         case SCTF_NEAR:
             cpos = pCurrentCamera->GetWorldPos();
-            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->frustums[CAMFRUSTUM_NEAR].normal[0];
-            CTP_VFds[0] = pCurrentCamera->frustums[CAMFRUSTUM_NEAR].d[0];
+            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->near_VFnormals[0];
+            CTP_VFds[0] = pCurrentCamera->near_VFds[0];
             CTP_Near = pCurrentCamera->near_ncp;
             CTP_Far = pCurrentCamera->near_fcp;
             break;
         default:
             cpos = pCurrentCamera->GetWorldPos();
-            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->frustums[CAMFRUSTUM_VIEW].normal[0];
-            CTP_VFds[0] = pCurrentCamera->frustums[CAMFRUSTUM_VIEW].d[0];
+            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->VFnormals[0];
+            CTP_VFds[0] = pCurrentCamera->VFds[0];
             CTP_Near = pCurrentCamera->ncp;
             CTP_Far = pCurrentCamera->fcp;
         }
@@ -1338,22 +1339,22 @@ void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
         switch (flags) {
         case SCTF_BACKDROP:
             cpos = S_vector(0.0f, 0.0f, 0.0f);
-            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->frustums[CAMFRUSTUM_BACKDROP].normal[0];
-            CTP_VFds[0] = pCurrentCamera->frustums[CAMFRUSTUM_BACKDROP].d[0];
+            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->bd_VFnormals[0];
+            CTP_VFds[0] = pCurrentCamera->bd_VFds[0];
             CTP_Near = ((I3D_sector *)frm)->scene->backdrop_ncp;
             CTP_Far = ((I3D_sector *)frm)->scene->backdrop_fcp;
             break;
         case SCTF_NEAR:
             cpos = pCurrentCamera->GetWorldPos();
-            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->frustums[CAMFRUSTUM_NEAR].normal[0];
-            CTP_VFds[0] = pCurrentCamera->frustums[CAMFRUSTUM_NEAR].d[0];
+            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->near_VFnormals[0];
+            CTP_VFds[0] = pCurrentCamera->near_VFds[0];
             CTP_Near = pCurrentCamera->near_ncp;
             CTP_Far = pCurrentCamera->near_fcp;
             break;
         default:
             cpos = pCurrentCamera->GetWorldPos();
-            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->frustums[CAMFRUSTUM_VIEW].normal[0];
-            CTP_VFds[0] = pCurrentCamera->frustums[CAMFRUSTUM_VIEW].d[0];
+            CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->VFnormals[0];
+            CTP_VFds[0] = pCurrentCamera->VFds[0];
             CTP_Near = pCurrentCamera->ncp;
             CTP_Far = pCurrentCamera->fcp;
         }

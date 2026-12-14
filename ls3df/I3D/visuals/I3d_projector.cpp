@@ -281,9 +281,9 @@ void I3D_projector::AddToRenderList()
         rfg[1].sector = AddFGHlpStruct.sector;
         rfg[0].texture = texture ? texture : material->GetTexture();
         // the center's distance along the view, in hundredths
-        const S_frustum &f = pCurrentCamera->frustums[CAMFRUSTUM_VIEW];
-        rfg[1].sort_value = (FloatToInt((center_t.x * f.normal[0].x + center_t.y * f.normal[0].y + center_t.z *
-            f.normal[0].z + f.d[0]) * 100.0f) & PRIM_SORT_DIST_MASK) | PRIM_SORT_ALPHA;
+        const D3DVECTOR &n = pCurrentCamera->VFnormals[0];
+        rfg[1].sort_value = (FloatToInt((center_t.x * n.x + center_t.y * n.y + center_t.z *
+            n.z + pCurrentCamera->VFds[0]) * 100.0f) & PRIM_SORT_DIST_MASK) | PRIM_SORT_ALPHA;
         AddFGHlpStruct.fgroups.push_back(rfg[1]);
         AddFGHlpStruct.num_transparent++;
     }

@@ -256,25 +256,25 @@ void I3D_camera::UpdateSector()
     }
 }
 
-// The view matrices and the frustums. The frustums' side planes go through the camera's position and the far corners
-// of the near clipping plane scaled by 100 (orthogonal: the edges of the view box); the backdrop's has the same sides,
-// its first plane through the origin, the near projection's the view's first plane. PS2's statements, with the PC's
-// shapes: the transposition through m[r][c] (the original loads ahead of the stores), the four corners shared by both
-// branches and assigned (copied from the product's temporary), the others constructed in place, the near projection's
-// first plane copied by element and the orthogonal one's whole frustum by array (two rep movsd, as PS2's two memcpy).
-// Each side plane is PS2's `pl = S_plane(pos, a, b)`: the original stores a null normal's -1 or 1 as integer constants,
-// S_plane's normalization (S_vector::Normalize stores them through the FPU), its plane local's copies vanish (a
-// ComputePlane on a named plane keeps a store of d and a larger frame), and the plane constructor's nested GetNormal is
-// what VC6 starves early and inlines in the third frustum. The non-orthogonal code is the else block: its aggregates
-// share the areas of the orthogonal block's (the near corners nc1 and nc2 over that block's temporaries, the three
-// regions' plane temporaries apart), as in the original; after a `return` in the if block they don't.
-// Open: the inline budget. The original's calls (GetNormal out of line in the first two frustums with Dot inlined, in
-// the third GetNormal inlined with its operator- calls out of line, the first Dot out of line and the last plane's first
-// operator- inlined without its constructor) need about 7 more statements of source and two more pending inline calls
-// right before the near projection's second plane: dead code (`if (0) { ... }` x7) and two default-constructed
-// vectors declared there give the original's calls and 99% (the rest is the sums' operand order). Without them ours
-// calls Dot out of line in the orthogonal frustum's last two planes and in all four of the third's. No source for
-// either is known.
+// The view matrices and the planes that bound the view. The side planes go through the camera's position and the far
+// corners of the near clipping plane scaled by 100 (orthogonal: the edges of the view box); the backdrop's have the
+// same sides, their first plane through the origin, the near projection's the view's first plane. PS2's statements,
+// with the PC's shapes: the transposition through m[r][c] (the original loads ahead of the stores), the four corners
+// shared by both branches and assigned (copied from the product's temporary), the others constructed in place, the
+// near projection's first plane copied by element and the orthogonal one's planes by array (two rep movsd, as PS2's
+// two memcpy). Each side plane is PS2's `pl = S_plane(m_Matrix(3), a, b)`, one plane local for each branch: the
+// original stores a null normal's -1 or 1 as integer constants, S_plane's normalization (S_vector::Normalize stores
+// them through the FPU), and its plane local's copies vanish (a ComputePlane on a named plane keeps a store of d and a
+// larger frame). The position is the row each time, not a reference: the call in each plane's statement, pending for
+// the planes before it, leaves GetNormal out of line in the first 16 and inlines it in the last four. The perspective
+// code is the else block: its aggregates share the areas of the orthogonal block's (the near corners nc1 and nc2
+// over that block's temporaries, the three regions' plane temporaries apart), as in the original; after a `return`
+// in the if block they don't.
+// Open: three operand orders, C2's symbol numbers. The first Dot loads m_Matrix(3).x before m_Matrix(2).x (its inlined
+// pointers' slots, mod 8), and the sum of squares in the orthogonal block's first plane and in all eight of the
+// perspective planes' normalizations starts with x where the original's ends with it: the normal's split y and z
+// fields are numbered past 0x800 in ours, where their hashes wrap below x's. Nine more own symbols (unused locals)
+// give the first plane, the Dot and the perspective planes stay as they are with up to 15 (more change the budget).
 // FUNCTION: LS3DF 0x1000ba30
 // FUNCTION: LS3DF11 0x1000b5d0
 void I3D_camera::UpdateV()
@@ -299,8 +299,8 @@ void I3D_camera::UpdateV()
     m_bd_view_inv = view_inv;
     m_bd_view_inv(3).Zero();
     m_near_view_proj.Make4X4(m_view, m_near_proj);
-    frustums[CAMFRUSTUM_VIEW].normal[0] = (const D3DVECTOR &)m_Matrix(2);
-    frustums[CAMFRUSTUM_VIEW].d[0] = -m_Matrix(2).Dot(m_Matrix(3));
+    VFnormals[0] = (const D3DVECTOR &)m_Matrix(2);
+    VFds[0] = -m_Matrix(2).Dot(m_Matrix(3));
     S_vector c0, c1, c2, c3;
     if (orthogonal) {
         float x = 1.0f / ortho_scale;
@@ -313,84 +313,82 @@ void I3D_camera::UpdateV()
         S_vector v5 = S_vector(x, y, 1.0f) * m_Matrix;
         S_plane pl;
         pl = S_plane(v4, c0, c1);
-        frustums[CAMFRUSTUM_VIEW].normal[1] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_VIEW].d[1] = pl.d;
+        VFnormals[1] = (const D3DVECTOR &)pl.normal;
+        VFds[1] = pl.d;
         pl = S_plane(v5, c3, c2);
-        frustums[CAMFRUSTUM_VIEW].normal[2] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_VIEW].d[2] = pl.d;
+        VFnormals[2] = (const D3DVECTOR &)pl.normal;
+        VFds[2] = pl.d;
         pl = S_plane(v5, c2, c0);
-        frustums[CAMFRUSTUM_VIEW].normal[3] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_VIEW].d[3] = pl.d;
+        VFnormals[3] = (const D3DVECTOR &)pl.normal;
+        VFds[3] = pl.d;
         pl = S_plane(v4, c1, c3);
-        frustums[CAMFRUSTUM_VIEW].normal[4] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_VIEW].d[4] = pl.d;
-        frustums[CAMFRUSTUM_BACKDROP].normal[0] = (const D3DVECTOR &)m_Matrix(2);
-        frustums[CAMFRUSTUM_BACKDROP].d[0] = 0.0f;
+        VFnormals[4] = (const D3DVECTOR &)pl.normal;
+        VFds[4] = pl.d;
+        bd_VFnormals[0] = (const D3DVECTOR &)m_Matrix(2);
+        bd_VFds[0] = 0.0f;
         pl = S_plane(v4, c0, c1);
-        frustums[CAMFRUSTUM_BACKDROP].normal[1] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_BACKDROP].d[1] = pl.d;
+        bd_VFnormals[1] = (const D3DVECTOR &)pl.normal;
+        bd_VFds[1] = pl.d;
         pl = S_plane(v5, c3, c2);
-        frustums[CAMFRUSTUM_BACKDROP].normal[2] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_BACKDROP].d[2] = pl.d;
+        bd_VFnormals[2] = (const D3DVECTOR &)pl.normal;
+        bd_VFds[2] = pl.d;
         pl = S_plane(v5, c2, c0);
-        frustums[CAMFRUSTUM_BACKDROP].normal[3] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_BACKDROP].d[3] = pl.d;
+        bd_VFnormals[3] = (const D3DVECTOR &)pl.normal;
+        bd_VFds[3] = pl.d;
         pl = S_plane(v4, c1, c3);
-        frustums[CAMFRUSTUM_BACKDROP].normal[4] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_BACKDROP].d[4] = pl.d;
-        memcpy(frustums[CAMFRUSTUM_NEAR].normal, frustums[CAMFRUSTUM_VIEW].normal,
-            sizeof(frustums[CAMFRUSTUM_VIEW].normal));
-        memcpy(frustums[CAMFRUSTUM_NEAR].d, frustums[CAMFRUSTUM_VIEW].d, sizeof(frustums[CAMFRUSTUM_VIEW].d));
+        bd_VFnormals[4] = (const D3DVECTOR &)pl.normal;
+        bd_VFds[4] = pl.d;
+        memcpy(near_VFnormals, VFnormals, sizeof(VFnormals));
+        memcpy(near_VFds, VFds, sizeof(VFds));
     } else {
-        const S_vector &pos = m_Matrix(3);
         S_plane pl;
         c0 = S_vector(-ncp_x * 100.0f, ncp_y * 100.0f, ncp * 100.0f) * m_Matrix;
         c1 = S_vector(-ncp_x * 100.0f, -ncp_y * 100.0f, ncp * 100.0f) * m_Matrix;
         c2 = S_vector(ncp_x * 100.0f, ncp_y * 100.0f, ncp * 100.0f) * m_Matrix;
         c3 = S_vector(ncp_x * 100.0f, -ncp_y * 100.0f, ncp * 100.0f) * m_Matrix;
-        pl = S_plane(pos, c0, c1);
-        frustums[CAMFRUSTUM_VIEW].normal[1] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_VIEW].d[1] = pl.d;
-        pl = S_plane(pos, c3, c2);
-        frustums[CAMFRUSTUM_VIEW].normal[2] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_VIEW].d[2] = pl.d;
-        pl = S_plane(pos, c2, c0);
-        frustums[CAMFRUSTUM_VIEW].normal[3] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_VIEW].d[3] = pl.d;
-        pl = S_plane(pos, c1, c3);
-        frustums[CAMFRUSTUM_VIEW].normal[4] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_VIEW].d[4] = pl.d;
-        frustums[CAMFRUSTUM_BACKDROP].normal[0] = (const D3DVECTOR &)m_Matrix(2);
-        frustums[CAMFRUSTUM_BACKDROP].d[0] = 0.0f;
-        pl = S_plane(pos, c0, c1);
-        frustums[CAMFRUSTUM_BACKDROP].normal[1] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_BACKDROP].d[1] = pl.d;
-        pl = S_plane(pos, c3, c2);
-        frustums[CAMFRUSTUM_BACKDROP].normal[2] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_BACKDROP].d[2] = pl.d;
-        pl = S_plane(pos, c2, c0);
-        frustums[CAMFRUSTUM_BACKDROP].normal[3] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_BACKDROP].d[3] = pl.d;
-        pl = S_plane(pos, c1, c3);
-        frustums[CAMFRUSTUM_BACKDROP].normal[4] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_BACKDROP].d[4] = pl.d;
-        frustums[CAMFRUSTUM_NEAR].normal[0] = frustums[CAMFRUSTUM_VIEW].normal[0];
-        frustums[CAMFRUSTUM_NEAR].d[0] = frustums[CAMFRUSTUM_VIEW].d[0];
+        pl = S_plane(m_Matrix(3), c0, c1);
+        VFnormals[1] = (const D3DVECTOR &)pl.normal;
+        VFds[1] = pl.d;
+        pl = S_plane(m_Matrix(3), c3, c2);
+        VFnormals[2] = (const D3DVECTOR &)pl.normal;
+        VFds[2] = pl.d;
+        pl = S_plane(m_Matrix(3), c2, c0);
+        VFnormals[3] = (const D3DVECTOR &)pl.normal;
+        VFds[3] = pl.d;
+        pl = S_plane(m_Matrix(3), c1, c3);
+        VFnormals[4] = (const D3DVECTOR &)pl.normal;
+        VFds[4] = pl.d;
+        bd_VFnormals[0] = (const D3DVECTOR &)m_Matrix(2);
+        bd_VFds[0] = 0.0f;
+        pl = S_plane(m_Matrix(3), c0, c1);
+        bd_VFnormals[1] = (const D3DVECTOR &)pl.normal;
+        bd_VFds[1] = pl.d;
+        pl = S_plane(m_Matrix(3), c3, c2);
+        bd_VFnormals[2] = (const D3DVECTOR &)pl.normal;
+        bd_VFds[2] = pl.d;
+        pl = S_plane(m_Matrix(3), c2, c0);
+        bd_VFnormals[3] = (const D3DVECTOR &)pl.normal;
+        bd_VFds[3] = pl.d;
+        pl = S_plane(m_Matrix(3), c1, c3);
+        bd_VFnormals[4] = (const D3DVECTOR &)pl.normal;
+        bd_VFds[4] = pl.d;
+        near_VFnormals[0] = VFnormals[0];
+        near_VFds[0] = VFds[0];
         S_vector nc0 = S_vector(-near_ncp_x * 100.0f, near_ncp_y * 100.0f, near_ncp * 100.0f) * m_Matrix;
         S_vector nc1 = S_vector(-near_ncp_x * 100.0f, -near_ncp_y * 100.0f, near_ncp * 100.0f) * m_Matrix;
         S_vector nc2 = S_vector(near_ncp_x * 100.0f, near_ncp_y * 100.0f, near_ncp * 100.0f) * m_Matrix;
         S_vector nc3 = S_vector(near_ncp_x * 100.0f, -near_ncp_y * 100.0f, near_ncp * 100.0f) * m_Matrix;
-        pl = S_plane(pos, nc0, nc1);
-        frustums[CAMFRUSTUM_NEAR].normal[1] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_NEAR].d[1] = pl.d;
-        pl = S_plane(pos, nc3, nc2);
-        frustums[CAMFRUSTUM_NEAR].normal[2] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_NEAR].d[2] = pl.d;
-        pl = S_plane(pos, nc2, nc0);
-        frustums[CAMFRUSTUM_NEAR].normal[3] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_NEAR].d[3] = pl.d;
-        pl = S_plane(pos, nc1, nc3);
-        frustums[CAMFRUSTUM_NEAR].normal[4] = (const D3DVECTOR &)pl.normal;
-        frustums[CAMFRUSTUM_NEAR].d[4] = pl.d;
+        pl = S_plane(m_Matrix(3), nc0, nc1);
+        near_VFnormals[1] = (const D3DVECTOR &)pl.normal;
+        near_VFds[1] = pl.d;
+        pl = S_plane(m_Matrix(3), nc3, nc2);
+        near_VFnormals[2] = (const D3DVECTOR &)pl.normal;
+        near_VFds[2] = pl.d;
+        pl = S_plane(m_Matrix(3), nc2, nc0);
+        near_VFnormals[3] = (const D3DVECTOR &)pl.normal;
+        near_VFds[3] = pl.d;
+        pl = S_plane(m_Matrix(3), nc1, nc3);
+        near_VFnormals[4] = (const D3DVECTOR &)pl.normal;
+        near_VFds[4] = pl.d;
     }
 }

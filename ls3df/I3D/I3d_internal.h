@@ -92,7 +92,7 @@ I3D_mesh_object *LoadMeshImage();
 LS3D_RESULT LoadShadowImage(ShadowDef *def, const char *file_name, const FILETIME *time);
 // Out of line for LoadShadowImage's vertices, the file's last function; the faces' and parts' are inlined
 // TEMPLATE: LS3DF 0x10061790
-// ?reserve@?$C_list@US_vector@@@@QAEXH@Z
+// ?reserve@?$C_list@UOFFSET_STRUCT@@@@QAEXH@Z
 
 // TEMPLATE: LS3DF11 0x1005d600
 // ?reserve@?$C_list@UOFFSET_STRUCT@@@@QAEXH@Z

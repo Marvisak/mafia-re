@@ -1664,20 +1664,20 @@ bool I3D_scene::TestVisibility(I3D_frame *frame, I3D_camera *cam)
     }
     float r = bvol->bsphere.radius;
     const S_vector &pos = bvol->bsphere.pos;
-    const S_frustum &f = cam->frustums[CAMFRUSTUM_VIEW];
-    float d = f.normal[0].x * pos.x + f.normal[0].y * pos.y + f.normal[0].z * pos.z + f.d[0];
+    const D3DVECTOR *n = cam->VFnormals;
+    float d = n[0].x * pos.x + n[0].y * pos.y + n[0].z * pos.z + cam->VFds[0];
     if (d + r < cam->ncp)
         return false;
     if (d - r > cam->fcp)
         return false;
     r = -r;
-    if (f.normal[1].x * pos.x + f.normal[1].y * pos.y + f.normal[1].z * pos.z + f.d[1] < r)
+    if (n[1].x * pos.x + n[1].y * pos.y + n[1].z * pos.z + cam->VFds[1] < r)
         return false;
-    if (f.normal[2].x * pos.x + f.normal[2].y * pos.y + f.normal[2].z * pos.z + f.d[2] < r)
+    if (n[2].x * pos.x + n[2].y * pos.y + n[2].z * pos.z + cam->VFds[2] < r)
         return false;
-    if (f.normal[3].x * pos.x + f.normal[3].y * pos.y + f.normal[3].z * pos.z + f.d[3] < r)
+    if (n[3].x * pos.x + n[3].y * pos.y + n[3].z * pos.z + cam->VFds[3] < r)
         return false;
-    if (f.normal[4].x * pos.x + f.normal[4].y * pos.y + f.normal[4].z * pos.z + f.d[4] < r)
+    if (n[4].x * pos.x + n[4].y * pos.y + n[4].z * pos.z + cam->VFds[4] < r)
         return false;
     return true;
 }
