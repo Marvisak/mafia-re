@@ -2,10 +2,10 @@
 // in the original: a mesh's vertices into clip space, then its face groups' faces through clipper2.cpp's clipping and
 // their vertices into the result. clipper.h describes the clipper. The header's zero vector has its $E at the end
 // (0x10004850). ClipFacegroups is static: it comes after its first caller, ClipMesh, wherever it is defined.
-// Shapes the original needs: ClipMesh and ClipMesh walk a pointer of their own through the vertices; the
-// world-space ones index the clip vertices (the pointer VC6 walks them with is on clip), with clip_verts read in each
-// branch after the loop's guard, which an if around the loop gives; ClipFacegroups' result loop indexes a copy of
-// clip_verts up to a count of its own.
+// Shapes the original needs: the four ClipMesh walk a pointer of their own through the clip vertices; the
+// world-space ones' starts one vertex ahead (clip_verts + 1) and each pass writes the vertex behind it through a
+// reference. ClipFacegroups' result loop indexes a copy of clip_verts up to a count of its own; the copy has no
+// register of its own there because the function's first statement reads clip_verts too.
 // The face overflow check is a helper of its own (CheckClipFaces, the name is a guess), which ClipFacegroups inlines:
 // the original's data has its message first, then ClipFacegroups' other two in reverse order of use. VC6 emits each
 // function's literals after its code, so the message came from a function compiled before ClipFacegroups; the helper
@@ -13,10 +13,10 @@
 // message cites clipping.cpp, the other two clipper.cpp.
 // ClipFacegroups assigns clip_two_sided once after the blend test, and VC6 copies it into both branches; written in
 // each branch, the copies and the face groups' calls took other registers.
-// Open: the world-space ones' three scratch registers at each loop's top (the original's ecx, edx, eax; ours eax, ecx,
-// edx). The original loads clip_verts without a live range: VC6 merges such a copy into the global's own range, which
-// it keeps only where clip_verts is read again behind the copy with no call or store through a pointer between. A read
-// behind the loops gives the original's code plus that read's; none that leaves no code is known. The if stands in.
+// The world-space ones' pointer is a stand-in for whatever the original wrote: the original loads clip_verts through
+// a scratch temporary behind each loop's guard, which VC6 does for a copy that is an address on the global (one
+// vertex off either way, walked or indexed, the vertex through one reference or pointer per pass: all the same
+// code) and not for a plain copy, which takes a register and rotates the three scratch registers at the loops' tops.
 #include "I3D/I3D.h"
 #include "I3D/render/clipper.h"
 
@@ -220,67 +220,65 @@ bool ClipMesh(I3D_vertex *const verts, int num_verts, I3D_face_group *fgroups, i
     int i;
     const I3D_vertex *v = verts;
     if (clip_is_ortho) {
-        if (num_verts) {
-            S_clip_vertex *cv = clip_verts;
-            for (i = 0; i != num_verts; i++, v++) {
-                cv[i].pos = v->pos * *clip_matrix;
-                if (cv[i].pos.x < -1.0f)
-                    cv[i].clip = CLIP_LEFT;
-                else if (cv[i].pos.x > 1.0f)
-                    cv[i].clip = CLIP_RIGHT;
-                else
-                    cv[i].clip = 0;
-                if (cv[i].pos.y < -1.0f)
-                    cv[i].clip |= CLIP_BOTTOM;
-                else if (cv[i].pos.y > 1.0f)
-                    cv[i].clip |= CLIP_TOP;
-                if (cv[i].pos.z < 0.0f)
-                    cv[i].clip |= CLIP_NEAR;
-                else if (cv[i].pos.z > 1.0f)
-                    cv[i].clip |= CLIP_FAR;
-                cv[i].index = -1;
-            }
+        S_clip_vertex *cv = clip_verts + 1;
+        for (i = num_verts; i; i--, cv++, v++) {
+            S_clip_vertex &c = cv[-1];
+            c.pos = v->pos * *clip_matrix;
+            if (c.pos.x < -1.0f)
+                c.clip = CLIP_LEFT;
+            else if (c.pos.x > 1.0f)
+                c.clip = CLIP_RIGHT;
+            else
+                c.clip = 0;
+            if (c.pos.y < -1.0f)
+                c.clip |= CLIP_BOTTOM;
+            else if (c.pos.y > 1.0f)
+                c.clip |= CLIP_TOP;
+            if (c.pos.z < 0.0f)
+                c.clip |= CLIP_NEAR;
+            else if (c.pos.z > 1.0f)
+                c.clip |= CLIP_FAR;
+            c.index = -1;
         }
     } else {
-        if (num_verts) {
-            S_clip_vertex *cv = clip_verts;
-            for (i = 0; i != num_verts; i++, v++) {
-                cv[i].pos = v->pos * *clip_matrix;
-                if (cv[i].pos.z < 0.0f) {
-                    float z = -cv[i].pos.z;
-                    cv[i].clip = CLIP_NEAR;
-                    if (fabs(cv[i].pos.x) > z) {
-                        if (cv[i].pos.x < 0.0f)
-                            cv[i].clip |= CLIP_LEFT;
-                        else
-                            cv[i].clip |= CLIP_RIGHT;
-                    }
-                    if (fabs(cv[i].pos.y) > z) {
-                        if (cv[i].pos.y < 0.0f)
-                            cv[i].clip |= CLIP_BOTTOM;
-                        else
-                            cv[i].clip |= CLIP_TOP;
-                    }
-                } else {
-                    if (cv[i].pos.z > 1.0f)
-                        cv[i].clip = CLIP_FAR;
+        S_clip_vertex *cv = clip_verts + 1;
+        for (i = num_verts; i; i--, cv++, v++) {
+            S_clip_vertex &c = cv[-1];
+            c.pos = v->pos * *clip_matrix;
+            if (c.pos.z < 0.0f) {
+                float z = -c.pos.z;
+                c.clip = CLIP_NEAR;
+                if (fabs(c.pos.x) > z) {
+                    if (c.pos.x < 0.0f)
+                        c.clip |= CLIP_LEFT;
                     else
-                        cv[i].clip = 0;
-                    if (fabs(cv[i].pos.x) > cv[i].pos.z) {
-                        if (cv[i].pos.x < 0.0f)
-                            cv[i].clip |= CLIP_LEFT;
-                        else
-                            cv[i].clip |= CLIP_RIGHT;
-                    }
-                    if (fabs(cv[i].pos.y) > cv[i].pos.z) {
-                        if (cv[i].pos.y < 0.0f)
-                            cv[i].clip |= CLIP_BOTTOM;
-                        else
-                            cv[i].clip |= CLIP_TOP;
-                    }
+                        c.clip |= CLIP_RIGHT;
                 }
-                cv[i].index = -1;
+                if (fabs(c.pos.y) > z) {
+                    if (c.pos.y < 0.0f)
+                        c.clip |= CLIP_BOTTOM;
+                    else
+                        c.clip |= CLIP_TOP;
+                }
+            } else {
+                if (c.pos.z > 1.0f)
+                    c.clip = CLIP_FAR;
+                else
+                    c.clip = 0;
+                if (fabs(c.pos.x) > c.pos.z) {
+                    if (c.pos.x < 0.0f)
+                        c.clip |= CLIP_LEFT;
+                    else
+                        c.clip |= CLIP_RIGHT;
+                }
+                if (fabs(c.pos.y) > c.pos.z) {
+                    if (c.pos.y < 0.0f)
+                        c.clip |= CLIP_BOTTOM;
+                    else
+                        c.clip |= CLIP_TOP;
+                }
             }
+            c.index = -1;
         }
     }
     clip_vert_count = num_verts;
@@ -375,67 +373,65 @@ bool ClipMesh(POS_NORM *const verts, int num_verts, I3D_face_group *fgroups, int
     int i;
     const POS_NORM *v = verts;
     if (clip_is_ortho) {
-        if (num_verts) {
-            S_clip_vertex *cv = clip_verts;
-            for (i = 0; i != num_verts; i++, v++) {
-                cv[i].pos = v->pos * *clip_matrix;
-                if (cv[i].pos.x < -1.0f)
-                    cv[i].clip = CLIP_LEFT;
-                else if (cv[i].pos.x > 1.0f)
-                    cv[i].clip = CLIP_RIGHT;
-                else
-                    cv[i].clip = 0;
-                if (cv[i].pos.y < -1.0f)
-                    cv[i].clip |= CLIP_BOTTOM;
-                else if (cv[i].pos.y > 1.0f)
-                    cv[i].clip |= CLIP_TOP;
-                if (cv[i].pos.z < 0.0f)
-                    cv[i].clip |= CLIP_NEAR;
-                else if (cv[i].pos.z > 1.0f)
-                    cv[i].clip |= CLIP_FAR;
-                cv[i].index = -1;
-            }
+        S_clip_vertex *cv = clip_verts + 1;
+        for (i = num_verts; i; i--, cv++, v++) {
+            S_clip_vertex &c = cv[-1];
+            c.pos = v->pos * *clip_matrix;
+            if (c.pos.x < -1.0f)
+                c.clip = CLIP_LEFT;
+            else if (c.pos.x > 1.0f)
+                c.clip = CLIP_RIGHT;
+            else
+                c.clip = 0;
+            if (c.pos.y < -1.0f)
+                c.clip |= CLIP_BOTTOM;
+            else if (c.pos.y > 1.0f)
+                c.clip |= CLIP_TOP;
+            if (c.pos.z < 0.0f)
+                c.clip |= CLIP_NEAR;
+            else if (c.pos.z > 1.0f)
+                c.clip |= CLIP_FAR;
+            c.index = -1;
         }
     } else {
-        if (num_verts) {
-            S_clip_vertex *cv = clip_verts;
-            for (i = 0; i != num_verts; i++, v++) {
-                cv[i].pos = v->pos * *clip_matrix;
-                if (cv[i].pos.z < 0.0f) {
-                    float z = -cv[i].pos.z;
-                    cv[i].clip = CLIP_NEAR;
-                    if (fabs(cv[i].pos.x) > z) {
-                        if (cv[i].pos.x < 0.0f)
-                            cv[i].clip |= CLIP_LEFT;
-                        else
-                            cv[i].clip |= CLIP_RIGHT;
-                    }
-                    if (fabs(cv[i].pos.y) > z) {
-                        if (cv[i].pos.y < 0.0f)
-                            cv[i].clip |= CLIP_BOTTOM;
-                        else
-                            cv[i].clip |= CLIP_TOP;
-                    }
-                } else {
-                    if (cv[i].pos.z > 1.0f)
-                        cv[i].clip = CLIP_FAR;
+        S_clip_vertex *cv = clip_verts + 1;
+        for (i = num_verts; i; i--, cv++, v++) {
+            S_clip_vertex &c = cv[-1];
+            c.pos = v->pos * *clip_matrix;
+            if (c.pos.z < 0.0f) {
+                float z = -c.pos.z;
+                c.clip = CLIP_NEAR;
+                if (fabs(c.pos.x) > z) {
+                    if (c.pos.x < 0.0f)
+                        c.clip |= CLIP_LEFT;
                     else
-                        cv[i].clip = 0;
-                    if (fabs(cv[i].pos.x) > cv[i].pos.z) {
-                        if (cv[i].pos.x < 0.0f)
-                            cv[i].clip |= CLIP_LEFT;
-                        else
-                            cv[i].clip |= CLIP_RIGHT;
-                    }
-                    if (fabs(cv[i].pos.y) > cv[i].pos.z) {
-                        if (cv[i].pos.y < 0.0f)
-                            cv[i].clip |= CLIP_BOTTOM;
-                        else
-                            cv[i].clip |= CLIP_TOP;
-                    }
+                        c.clip |= CLIP_RIGHT;
                 }
-                cv[i].index = -1;
+                if (fabs(c.pos.y) > z) {
+                    if (c.pos.y < 0.0f)
+                        c.clip |= CLIP_BOTTOM;
+                    else
+                        c.clip |= CLIP_TOP;
+                }
+            } else {
+                if (c.pos.z > 1.0f)
+                    c.clip = CLIP_FAR;
+                else
+                    c.clip = 0;
+                if (fabs(c.pos.x) > c.pos.z) {
+                    if (c.pos.x < 0.0f)
+                        c.clip |= CLIP_LEFT;
+                    else
+                        c.clip |= CLIP_RIGHT;
+                }
+                if (fabs(c.pos.y) > c.pos.z) {
+                    if (c.pos.y < 0.0f)
+                        c.clip |= CLIP_BOTTOM;
+                    else
+                        c.clip |= CLIP_TOP;
+                }
             }
+            c.index = -1;
         }
     }
     clip_vert_count = num_verts;
