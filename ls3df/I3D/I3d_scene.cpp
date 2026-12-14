@@ -1353,12 +1353,12 @@ inline float I3D_camera::GetAspectRatio() const
 // f < 0.0f || f > size and d.Square() >= range * range, the rain's blend in PS2's order with t clamped by windows.h's
 // min (one definition of t: its FPU candidate then comes after the products', which keeps them on the stack, as in
 // 3.76's code), the aspect ratio through a by-value getter (its result's FPU move delays the camera's flag test so
-// C2 folds its split load back) and the direction through GetWorldDir (the Xbox build calls it here).
-// Open: the two cam_dir.Dot(d) add the x term first in the original, by d.x's and cam_dir.x's symbol numbers. They
+// C2 folds its split load back), the direction through GetWorldDir (the Xbox build calls it here), and as PS2 has them
+// the near sector test's difference in a vector of its own (copied into one, as d and pos are) and the two dot
+// products as d.Dot(cam_dir) (its inlined VU0 Dot loads d as the object).
+// Open: the two d.Dot(cam_dir) add the x term first in the original, by d.x's and cam_dir.x's symbol numbers. They
 // come out so with 4 symbols more anywhere in the function and about 7 inliner variables more between GetWorldDir
-// and the near sector list's reserve, in both engines. One of the symbols is likely a named vector for the near sector
-// test's cam_pos - bs.pos (PS2 copies that difference into a local of its own, as it does d and pos); alone it puts
-// d's square sums out of order again, so it waits for the rest.
+// and the near sector list's reserve, in both engines.
 // FUNCTION: LS3DF 0x1004c660
 // FUNCTION: LS3DF11 0x1004a520
 void I3D_scene::m_UpdateWeatherSystem()
@@ -1516,7 +1516,8 @@ void I3D_scene::m_UpdateWeatherSystem()
             if (!(sct->m_FrmFlags & FRMFLAGS_HR_BOUND_W_VALID))
                 sct->UpdateHRBoundVolW();
             I3D_bsphere bs = sct->m_HRBoundVolW.bsphere;
-            if ((cam_pos - bs.pos).Magnitude2() < (bs.radius + ws_range) * (bs.radius + ws_range))
+            S_vector dist = cam_pos - bs.pos;
+            if (dist.Magnitude2() < (bs.radius + ws_range) * (bs.radius + ws_range))
                 WSNearSectorList.push_back(sct);
         }
     }
@@ -1537,10 +1538,10 @@ void I3D_scene::m_UpdateWeatherSystem()
             pos.z += sin((e->phase + driverTickTime + 500) * .002f) * .004f;
         }
         e->pos = pos;
-        if (cam_dir.Dot(d) <= 0.0f)
+        if (d.Dot(cam_dir) <= 0.0f)
             continue;
         d.Normalize();
-        if (cam_dir.Dot(d) <= cos_fov)
+        if (d.Dot(cam_dir) <= cos_fov)
             continue;
         S_vector pos2 = pos + tail;
         // A hidden particle's min_y above any position: it starts again at a random place next frame
