@@ -62,17 +62,16 @@ static inline const void *KeyValues(const ushort *times, int n)
 // blend, then the pose by pose_blend, and tells the frame's callback of the note keys passed since the last update. A
 // track's value between two keys is interpolated (linearly, the rotations spherically); before the first key it is the
 // first, after the last the last. The first animation that moves a part replaces the frame's, the following ones blend
-// into it. The three tracks' loops are written out, each with a result pointer of its own; the rotation's advances its
-// key pointer to the later key in place. The interpolated values are block locals, assigned: the rotation's shares
-// its area with the pose code's quaternion, as the original's.
+// into it. The three tracks' loops are written out, each with a result pointer of its own, the key pointer advanced
+// to the later key. The interpolated values are block locals, assigned: the rotation's shares its area with the pose
+// code's quaternion, as the original's.
 // The inline budget: the original's full pose leaves the vector operators of its quaternion product out of line, the
 // blended one only the constructors. The pose's accessors and the key helpers' calls give that; without them ours
 // inlines more. The pose's flags are read where they are tested (the original loads them after the blend's compare,
 // hoisted from both branches; a local loads them before it), and its blended parts copy the pose's value first when
 // nothing was moved yet (the original lays the copies out inline).
-// Not matching yet: in the position and scale loops v1 and t0 take each other's registers (esi, edx), where the
-// original colours t0 before v1. The rotation loop's animation offset stays in ebp across the back edge in the
-// original, which loads n before times there; ours reloads both at the loop's top. A few stack slots differ.
+// Not matching yet: where the pose sets the rotation and num_rot to 1, the original sets num_rot before it stores the
+// rotation's last dword; for the blended position's x the original loads pose_blend first, ours the pose's x.
 // FUNCTION: LS3DF 0x1001d320
 // FUNCTION: LS3DF11 0x1001ce40
 void I3D_interpolator::Update()
@@ -92,33 +91,33 @@ void I3D_interpolator::Update()
                 const ushort *times = keys[i].pos;
                 int n = keys[i].num_pos;
                 const S_vector *v = (const S_vector *)KeyValues(times, n);
-                const S_vector *p = v;
-                if (times[0] <= t) {
-                    if (times[--n] <= t)
-                        p = v + n;
-                    else {
-                        int t0, t1;
-                        const S_vector *v0, *v1;
-                        if (n == 1) {
-                            t1 = times[1];
-                            v0 = v;
-                            v1 = v + 1;
-                            t0 = times[0];
-                        } else {
-                            int j;
-                            for (j = 1, times++; j < n; times++, j++) {
-                                if (*times > t)
-                                    break;
-                            }
-                            v1 = v + j;
-                            v0 = v1 - 1;
-                            t0 = times[-1];
-                            t1 = times[0];
+                const S_vector *p;
+                if (times[0] > t)
+                    p = v;
+                else if (times[--n] <= t)
+                    p = v + n;
+                else {
+                    int t0, t1;
+                    const S_vector *v0;
+                    if (n == 1) {
+                        t1 = times[1];
+                        v0 = v;
+                        v++;
+                        t0 = times[0];
+                    } else {
+                        int j;
+                        for (j = 1, times++; j < n; times++, j++) {
+                            if (*times > t)
+                                break;
                         }
-                        float f = (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0);
-                        v_ipol = (*v1 - *v0) * f + *v0;
-                        p = &v_ipol;
+                        v += j;
+                        v0 = v - 1;
+                        t0 = times[-1];
+                        t1 = times[0];
                     }
+                    float f = (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0);
+                    v_ipol = (*v - *v0) * f + *v0;
+                    p = &v_ipol;
                 }
                 if (num_pos && !(ipol_set->anims[i].blend >= 1.0f)) {
                     float b = ipol_set->anims[i].blend;
@@ -132,46 +131,46 @@ void I3D_interpolator::Update()
 
     int num_rot = 0;
     for (i = 0; i < I3D_MAX_ANIMS; i++) {
-        if (ipol_set->anims[i].on && (keys[i].flags & ANIMF_ROT) && !(ipol_set->anims[i].blend <= 0.0f)) {
-            S_quat q_ipol;
-            ushort t = KeyTime(ipol_set->anims[i].time);
-            const ushort *times = keys[i].rot;
-            int n = keys[i].num_rot;
-            const S_quat *q = (const S_quat *)KeyValues(times, n);
-            const S_quat *p;
-            if (times[0] > t)
-                p = q;
-            else if (times[--n] <= t)
-                p = q + n;
-            else {
-                int t0, t1;
-                const S_quat *q0;
-                if (n == 1) {
-                    t1 = times[1];
-                    q0 = q;
-                    q++;
-                    t0 = times[0];
-                } else {
-                    int j;
-                    for (j = 1, times++; j < n; times++, j++) {
-                        if (*times > t)
-                            break;
-                    }
-                    q += j;
-                    q0 = q - 1;
-                    t0 = times[-1];
-                    t1 = times[0];
-                }
-                q_ipol = q0->Slerp(*q, (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0), false);
-                p = &q_ipol;
-            }
-            if (num_rot && !(ipol_set->anims[i].blend >= 1.0f)) {
-                rot = rot.Slerp(*p, ipol_set->anims[i].blend, false);
-                num_rot++;
+        if (!ipol_set->anims[i].on || !(keys[i].flags & ANIMF_ROT) || ipol_set->anims[i].blend <= 0.0f)
+            continue;
+        S_quat q_ipol;
+        ushort t = KeyTime(ipol_set->anims[i].time);
+        const ushort *times = keys[i].rot;
+        int n = keys[i].num_rot;
+        const S_quat *q = (const S_quat *)KeyValues(times, n);
+        const S_quat *p;
+        if (times[0] > t)
+            p = q;
+        else if (times[--n] <= t)
+            p = q + n;
+        else {
+            int t0, t1;
+            const S_quat *q0;
+            if (n == 1) {
+                t1 = times[1];
+                q0 = q;
+                q++;
+                t0 = times[0];
             } else {
-                rot = *p;
-                num_rot = 1;
+                int j;
+                for (j = 1, times++; j < n; times++, j++) {
+                    if (*times > t)
+                        break;
+                }
+                q += j;
+                q0 = q - 1;
+                t0 = times[-1];
+                t1 = times[0];
             }
+            q_ipol = q0->Slerp(*q, (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0), false);
+            p = &q_ipol;
+        }
+        if (num_rot && !(ipol_set->anims[i].blend >= 1.0f)) {
+            rot = rot.Slerp(*p, ipol_set->anims[i].blend, false);
+            num_rot++;
+        } else {
+            rot = *p;
+            num_rot = 1;
         }
     }
 
@@ -184,33 +183,33 @@ void I3D_interpolator::Update()
                 const ushort *times = keys[i].scale;
                 int n = keys[i].num_scale;
                 const S_vector *v = (const S_vector *)KeyValues(times, n);
-                const S_vector *p = v;
-                if (times[0] <= t) {
-                    if (times[--n] <= t)
-                        p = v + n;
-                    else {
-                        int t0, t1;
-                        const S_vector *v0, *v1;
-                        if (n == 1) {
-                            t1 = times[1];
-                            v0 = v;
-                            v1 = v + 1;
-                            t0 = times[0];
-                        } else {
-                            int j;
-                            for (j = 1, times++; j < n; times++, j++) {
-                                if (*times > t)
-                                    break;
-                            }
-                            v1 = v + j;
-                            v0 = v1 - 1;
-                            t0 = times[-1];
-                            t1 = times[0];
+                const S_vector *p;
+                if (times[0] > t)
+                    p = v;
+                else if (times[--n] <= t)
+                    p = v + n;
+                else {
+                    int t0, t1;
+                    const S_vector *v0;
+                    if (n == 1) {
+                        t1 = times[1];
+                        v0 = v;
+                        v++;
+                        t0 = times[0];
+                    } else {
+                        int j;
+                        for (j = 1, times++; j < n; times++, j++) {
+                            if (*times > t)
+                                break;
                         }
-                        float f = (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0);
-                        v_ipol = (*v1 - *v0) * f + *v0;
-                        p = &v_ipol;
+                        v += j;
+                        v0 = v - 1;
+                        t0 = times[-1];
+                        t1 = times[0];
                     }
+                    float f = (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0);
+                    v_ipol = (*v - *v0) * f + *v0;
+                    p = &v_ipol;
                 }
                 if (num_scale && !(ipol_set->anims[i].blend >= 1.0f)) {
                     float b = ipol_set->anims[i].blend;
