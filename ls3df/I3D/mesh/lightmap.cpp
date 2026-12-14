@@ -792,10 +792,9 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
         case D3DFMT_X1R5G5B5:
         case D3DFMT_A1R5G5B5: {
             ushort *src = (ushort *)r.tex_data;
-            uint pitch2 = pitch / 2;
-            ushort *d = (ushort *)bits + off.y * pitch2 + off.x;
+            ushort *d = (ushort *)bits + off.y * (pitch / 2) + off.x;
             if (r.tex_sx == LM_SINGLE_COLOR_SIZE && r.tex_sy == LM_SINGLE_COLOR_SIZE) {
-                int stride = pitch2 - r.tex_sx;
+                int stride = pitch / 2 - r.tex_sx;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
                 uint c = (uint)r.data;
@@ -821,7 +820,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                     d++;
                 }
             } else {
-                int stride = pitch2 - r.tex_sx;
+                int stride = pitch / 2 - r.tex_sx;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
                 for (int y = 0; y < r.tex_sy; y++) {
