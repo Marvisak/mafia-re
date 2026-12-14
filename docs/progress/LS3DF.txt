@@ -91,7 +91,7 @@
 0x1000b930  100.00%   I3D_camera::SetOrthogonal
 0x1000b950  100.00%   I3D_camera::SetAspectRatio
 0x1000b9d0  100.00%   I3D_camera::UpdateSector
-0x1000ba30  98.27%    I3D_camera::UpdateV
+0x1000ba30  98.77%    I3D_camera::UpdateV
 0x1000dd60  100.00%   S_vector::S_vector
 0x1000dd80  100.00%   S_vector::operator-
 0x1000ddb0  100.00%   S_vector::Dot
@@ -622,10 +622,10 @@
 0x100419d0  100.00%   I3D_portal::IsOn
 0x100419e0  100.00%   I3D_portal::UpdatePortal
 0x10041de0  100.00%   $CRT_CPP_Initializer(43)
-0x10041df0  93.28%    CTP_EnumProcFirst
+0x10041df0  93.47%    CTP_EnumProcFirst
 0x10043000  100.00%   CTP_EnumProc
 0x100437d0  100.00%   $CRT_CPP_Initializer(44)
-0x100437f0  32.11%    CullThruPortal
+0x100437f0  100.00%   CullThruPortal
 0x10044600  100.00%   ParsePortal
 0x10044da0  100.00%   ParsePortalsInSector
 0x100450a0  100.00%   UpdatePortalInterconnection

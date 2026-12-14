@@ -3192,7 +3192,7 @@
 0x0059e7e0  100.00%   C_seagull::C_seagull
 0x0059e830  100.00%   C_seagull::`scalar deleting destructor'
 0x0059e850  100.00%   C_seagull::~C_seagull
-0x0059e890  76.15%    C_seagull::GameInit
+0x0059e890  76.25%    C_seagull::GameInit
 0x0059f6a0  100.00%   C_seagull::GameDone
 0x0059f710  100.00%   C_seagull::Collision
 0x0059f770  100.00%   C_seagull::Hit

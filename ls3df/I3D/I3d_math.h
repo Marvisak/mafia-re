@@ -775,12 +775,12 @@ inline void S_plane::ComputePlane(const S_vector &v0, const S_vector &v1, const 
 }
 
 // The plane's own normalization, not S_vector::Normalize: where a null normal gets its unit vector, the planes built from
-// three points (the area's and occluder's UpdateV, the occluder's UpdateShadow, the portal's UpdatePortal) store x's
-// and y's -1 or 1 as integer constants, which these if/else statements give, while Normalize's ternaries store y
-// through the FPU, as the vectors normalized directly need (S_quat::Inverse, the light's UpdateV, UnmapScreenPoint);
-// through Normalize the area's UpdateV changes. __forceinline: plain inline, the portal's UpdatePortal leaves it out
-// of line; written out in ComputePlane it takes the budget that inlines GetNormal there, and ComputePlane forced
-// inlines more than the original in the occluder's UpdateShadow. (The name is a guess: nothing names it.)
+// three points (the area's and occluder's UpdateV, the occluder's UpdateShadow, UpdatePortal) store x's and y's -1 or 1
+// as integer constants, which these if/else statements give; Normalize's ternaries store y through the FPU, as vectors
+// normalized directly need (S_quat::Inverse, the light's UpdateV). __forceinline: plain inline, UpdatePortal leaves it
+// out of line; written out in ComputePlane it takes the budget that inlines GetNormal there, and ComputePlane forced
+// inlines too much in UpdateShadow. The reciprocal goes into sq, as in SetNormalized: a local of its own keeps the slot
+// the plane's Dot then takes for the point's x (CullThruPortal's first plane). (The name is a guess: nothing names it.)
 __forceinline void S_plane::NormalizeNormal()
 {
     float sq = normal.x * normal.x + normal.y * normal.y + normal.z * normal.z;
@@ -805,10 +805,10 @@ __forceinline void S_plane::NormalizeNormal()
         }
         return;
     }
-    float f = 1.0f / (float)sqrt(sq);
-    normal.x *= f;
-    normal.y *= f;
-    normal.z *= f;
+    sq = 1.0f / (float)sqrt(sq);
+    normal.x *= sq;
+    normal.y *= sq;
+    normal.z *= sq;
 }
 
 // Globals.cpp (PS2 names)

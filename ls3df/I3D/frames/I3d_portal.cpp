@@ -1246,18 +1246,13 @@ void CTP_EnumProc(I3D_frame *root)
 // The side planes of what the camera sees, from the camera through the corners of the near plane (scaled out to 100
 // times its distance) or, through a portal, of the portal's clip box on it, the near and far distances and the view's
 // plane of the sector's projection, then the sector's frames against them. In the backdrop the camera is at the origin.
-// The PC computes the corners from the matrix's rows (PS2 multiplies four vectors by the matrix), each branch with its
-// own switch over the projection, whose near and default cases VC6 merges across the branches. The side planes are
-// S_planes assigned into one local and copied out: their null normals get S_plane::NormalizeNormal's integer -1 and 1
-// for y and z (Normalize's ternaries store them through the x87), and PS2 assigns each from a temporary into one plane.
-// Open: the inline budget and the corners. The original inlines GetNormal in all four planes with its operator- calls
-// partly out of line (the first three planes' constructor of the first and their second, the fourth's second); ours
-// inlines nearly all of them (any spelling of the planes, the matrix or the corners). The original computes the
-// plane's center c into v0's slot (stored at once), keeps the six row products on the x87 stack and builds each corner
-// from c reloaded (c - y - x, ...; v0 last, over c). Ours keeps c in registers whatever the spelling (floats, a vector
-// built by its constructor or by the operators, products as locals, first or as common subexpressions, element
-// accessors, a pointer, a helper taking the corners by reference), and the operators for the corners starve the
-// planes instead. S_plane's three-point constructor written out (H&D's) took it from 36.48% to 32.11%.
+// The PC computes the corners from the matrix's rows (PS2 multiplies four vectors by the matrix) in inline assembly:
+// the plane's center into v0, the six row products kept on the x87 stack, each corner from the center reloaded, v0's
+// own last, the products popped with fcompp (VC6's code never pops so). Each branch copies the matrix in both arms of
+// its test (VC6 hoists the copy's setup above it) and has its own switch over the projection, whose near and default
+// cases VC6 merges across the branches. The side planes are S_planes assigned into one local and copied out: their
+// null normals get S_plane::NormalizeNormal's integer -1 and 1 for y and z (Normalize's ternaries store them through
+// the x87), and PS2 assigns each from a temporary into one plane.
 // FUNCTION: LS3DF 0x100437f0
 // FUNCTION: LS3DF11 0x10041870
 void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
@@ -1270,24 +1265,92 @@ void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
     S_vector v0, v1, v2, v3;
     S_vector cpos;
     if (!portal) {
-        S_matrix m = flags == SCTF_BACKDROP ? pCurrentCamera->m_bd_view_inv : pCurrentCamera->view_inv;
-        v0.x = m.m[2][0] * z + m.m[3][0];
-        v0.y = m.m[2][1] * z + m.m[3][1];
-        v0.z = m.m[2][2] * z + m.m[3][2];
-        float ax = m.m[0][0] * x, ay = m.m[0][1] * x, az = m.m[0][2] * x;
-        float bx = m.m[1][0] * y, by = m.m[1][1] * y, bz = m.m[1][2] * y;
-        v1.x = v0.x - bx - ax;
-        v1.y = v0.y - by - ay;
-        v1.z = v0.z - bz - az;
-        v2.x = v0.x + bx + ax;
-        v2.y = v0.y + by + ay;
-        v2.z = v0.z + bz + az;
-        v3.x = v0.x - bx + ax;
-        v3.y = v0.y - by + ay;
-        v3.z = v0.z - bz + az;
-        v0.x = v0.x + bx - ax;
-        v0.y = v0.y + by - ay;
-        v0.z = v0.z + bz - az;
+        S_matrix m;
+        if (flags == SCTF_BACKDROP)
+            m = pCurrentCamera->m_bd_view_inv;
+        else
+            m = pCurrentCamera->view_inv;
+        // c = m(2) * z + m(3) into v0, a = m(0) * x and b = m(1) * y on the stack (bz on top, ax at the bottom); v1 =
+        // c - b - a, v2 = c + b + a, v3 = c - b + a, v0 = c + b - a (z first). The matrix's rows are at 0x10 apart.
+        __asm {
+            fld dword ptr m[0x20]
+            fmul z
+            fadd dword ptr m[0x30]
+            fstp v0.x
+            fld dword ptr m[0x24]
+            fmul z
+            fadd dword ptr m[0x34]
+            fstp v0.y
+            fld dword ptr m[0x28]
+            fmul z
+            fadd dword ptr m[0x38]
+            fstp v0.z
+            fld dword ptr m[0x00]
+            fmul x
+            fld dword ptr m[0x04]
+            fmul x
+            fld dword ptr m[0x08]
+            fmul x
+            fld dword ptr m[0x10]
+            fmul y
+            fld dword ptr m[0x14]
+            fmul y
+            fld dword ptr m[0x18]
+            fmul y
+            fld v0.x
+            fsub st, st(3)
+            fsub st, st(6)
+            fstp v1.x
+            fld v0.y
+            fsub st, st(2)
+            fsub st, st(5)
+            fstp v1.y
+            fld v0.z
+            fsub st, st(1)
+            fsub st, st(4)
+            fstp v1.z
+            fld v0.x
+            fadd st, st(3)
+            fadd st, st(6)
+            fstp v2.x
+            fld v0.y
+            fadd st, st(2)
+            fadd st, st(5)
+            fstp v2.y
+            fld v0.z
+            fadd st, st(1)
+            fadd st, st(4)
+            fstp v2.z
+            fld v0.x
+            fsub st, st(3)
+            fadd st, st(6)
+            fstp v3.x
+            fld v0.y
+            fsub st, st(2)
+            fadd st, st(5)
+            fstp v3.y
+            fld v0.z
+            fsub st, st(1)
+            fadd st, st(4)
+            fstp v3.z
+            fld v0.z
+            fxch st(1)
+            faddp st(1), st
+            fsub st, st(3)
+            fstp v0.z
+            fld v0.y
+            fxch st(1)
+            faddp st(1), st
+            fsub st, st(3)
+            fstp v0.y
+            fld v0.x
+            fxch st(1)
+            faddp st(1), st
+            fsub st, st(3)
+            fstp v0.x
+            fcompp
+            fstp st
+        }
         switch (flags) {
         case SCTF_BACKDROP:
             cpos = S_vector(0.0f, 0.0f, 0.0f);
@@ -1307,8 +1370,8 @@ void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
             cpos = pCurrentCamera->GetWorldPos();
             CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->VFnormals[0];
             CTP_VFds[0] = pCurrentCamera->VFds[0];
-            CTP_Near = pCurrentCamera->ncp;
-            CTP_Far = pCurrentCamera->fcp;
+            CTP_Near = pCurrentCamera->GetNCP();
+            CTP_Far = pCurrentCamera->GetFCP();
         }
     } else {
         // A portal of a few pixels (under 10 each way, 2 / width being one in the -1 to 1 box) lets the walk go on only
@@ -1316,26 +1379,140 @@ void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
         if (portal->clip_max.x - portal->clip_min.x < 10.0f * (2.0f / pGlobalIGraph->Scrn_sx()) &&
             portal->clip_max.y - portal->clip_min.y < 10.0f * (2.0f / pGlobalIGraph->Scrn_sy()))
             CTP_PartlyOffPortal = true;
-        S_matrix m = flags == SCTF_BACKDROP ? pCurrentCamera->m_bd_view_inv : pCurrentCamera->view_inv;
+        S_matrix m;
+        if (flags == SCTF_BACKDROP)
+            m = pCurrentCamera->m_bd_view_inv;
+        else
+            m = pCurrentCamera->view_inv;
         float x0 = portal->clip_min.x, y0 = portal->clip_min.y;
         float x1 = portal->clip_max.x, y1 = portal->clip_max.y;
-        v0.x = m.m[2][0] * z + m.m[3][0];
-        v0.y = m.m[2][1] * z + m.m[3][1];
-        v0.z = m.m[2][2] * z + m.m[3][2];
-        float ax = m.m[0][0] * x, ay = m.m[0][1] * x, az = m.m[0][2] * x;
-        float bx = m.m[1][0] * y, by = m.m[1][1] * y, bz = m.m[1][2] * y;
-        v1.x = v0.x + y0 * bx + x0 * ax;
-        v1.y = v0.y + y0 * by + x0 * ay;
-        v1.z = v0.z + y0 * bz + x0 * az;
-        v2.x = v0.x + y1 * bx + x1 * ax;
-        v2.y = v0.y + y1 * by + x1 * ay;
-        v2.z = v0.z + y1 * bz + x1 * az;
-        v3.x = v0.x + y0 * bx + x1 * ax;
-        v3.y = v0.y + y0 * by + x1 * ay;
-        v3.z = v0.z + y0 * bz + x1 * az;
-        v0.x = v0.x + y1 * bx + x0 * ax;
-        v0.y = v0.y + y1 * by + x0 * ay;
-        v0.z = v0.z + y1 * bz + x0 * az;
+        // c, a and b as above; v1 = c + y0 * b + x0 * a, v2 = c + y1 * b + x1 * a, v3 = c + y0 * b + x1 * a, v0 = c + y1
+        // * b + x0 * a (z first)
+        __asm {
+            fld dword ptr m[0x20]
+            fmul z
+            fadd dword ptr m[0x30]
+            fstp v0.x
+            fld dword ptr m[0x24]
+            fmul z
+            fadd dword ptr m[0x34]
+            fstp v0.y
+            fld dword ptr m[0x28]
+            fmul z
+            fadd dword ptr m[0x38]
+            fstp v0.z
+            fld dword ptr m[0x00]
+            fmul x
+            fld dword ptr m[0x04]
+            fmul x
+            fld dword ptr m[0x08]
+            fmul x
+            fld dword ptr m[0x10]
+            fmul y
+            fld dword ptr m[0x14]
+            fmul y
+            fld dword ptr m[0x18]
+            fmul y
+            fld v0.x
+            fld y0
+            fmul st, st(4)
+            faddp st(1), st
+            fld x0
+            fmul st, st(7)
+            faddp st(1), st
+            fstp v1.x
+            fld v0.y
+            fld y0
+            fmul st, st(3)
+            faddp st(1), st
+            fld x0
+            fmul st, st(6)
+            faddp st(1), st
+            fstp v1.y
+            fld v0.z
+            fld y0
+            fmul st, st(2)
+            faddp st(1), st
+            fld x0
+            fmul st, st(5)
+            faddp st(1), st
+            fstp v1.z
+            fld v0.x
+            fld y1
+            fmul st, st(4)
+            faddp st(1), st
+            fld x1
+            fmul st, st(7)
+            faddp st(1), st
+            fstp v2.x
+            fld v0.y
+            fld y1
+            fmul st, st(3)
+            faddp st(1), st
+            fld x1
+            fmul st, st(6)
+            faddp st(1), st
+            fstp v2.y
+            fld v0.z
+            fld y1
+            fmul st, st(2)
+            faddp st(1), st
+            fld x1
+            fmul st, st(5)
+            faddp st(1), st
+            fstp v2.z
+            fld v0.x
+            fld y0
+            fmul st, st(4)
+            faddp st(1), st
+            fld x1
+            fmul st, st(7)
+            faddp st(1), st
+            fstp v3.x
+            fld v0.y
+            fld y0
+            fmul st, st(3)
+            faddp st(1), st
+            fld x1
+            fmul st, st(6)
+            faddp st(1), st
+            fstp v3.y
+            fld v0.z
+            fld y0
+            fmul st, st(2)
+            faddp st(1), st
+            fld x1
+            fmul st, st(5)
+            faddp st(1), st
+            fstp v3.z
+            fld v0.z
+            fld y1
+            fmul st, st(2)
+            faddp st(1), st
+            fld x0
+            fmul st, st(5)
+            faddp st(1), st
+            fstp v0.z
+            fld v0.y
+            fld y1
+            fmul st, st(3)
+            faddp st(1), st
+            fld x0
+            fmul st, st(6)
+            faddp st(1), st
+            fstp v0.y
+            fld v0.x
+            fld y1
+            fmul st, st(4)
+            faddp st(1), st
+            fld x0
+            fmul st, st(7)
+            faddp st(1), st
+            fstp v0.x
+            fcompp
+            fcompp
+            fcompp
+        }
         switch (flags) {
         case SCTF_BACKDROP:
             cpos = S_vector(0.0f, 0.0f, 0.0f);
@@ -1355,8 +1532,8 @@ void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
             cpos = pCurrentCamera->GetWorldPos();
             CTP_VFnormals[0] = (const S_vector &)pCurrentCamera->VFnormals[0];
             CTP_VFds[0] = pCurrentCamera->VFds[0];
-            CTP_Near = pCurrentCamera->ncp;
-            CTP_Far = pCurrentCamera->fcp;
+            CTP_Near = pCurrentCamera->GetNCP();
+            CTP_Far = pCurrentCamera->GetFCP();
         }
     }
     // The side planes through the camera, each assigned from a temporary into one plane (PS2 too)
