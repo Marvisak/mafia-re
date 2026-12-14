@@ -62,19 +62,17 @@ static inline const void *KeyValues(const ushort *times, int n)
 // blend, then the pose by pose_blend, and tells the frame's callback of the note keys passed since the last update. A
 // track's value between two keys is interpolated (linearly, the rotations spherically); before the first key it is the
 // first, after the last the last. The first animation that moves a part replaces the frame's, the following ones blend
-// into it. The three tracks' loops are written out alike, each with a result pointer of its own. The interpolated
-// values are block locals, assigned: the rotation's shares its area with the pose code's quaternion, as the original's.
+// into it. The three tracks' loops are written out, each with a result pointer of its own; the rotation's advances its
+// key pointer to the later key in place. The interpolated values are block locals, assigned: the rotation's shares
+// its area with the pose code's quaternion, as the original's.
 // The inline budget: the original's full pose leaves the vector operators of its quaternion product out of line, the
 // blended one only the constructors. The pose's accessors and the key helpers' calls give that; without them ours
 // inlines more. The pose's flags are read where they are tested (the original loads them after the blend's compare,
 // hoisted from both branches; a local loads them before it), and its blended parts copy the pose's value first when
 // nothing was moved yet (the original lays the copies out inline).
-// Not matching yet: registers and a few stack slots all through. In the position and scale loops v1 and t0 take each
-// other's registers (esi, edx): the original colours v before v1, which then takes v's register. In every track loop
-// the keys and the animations pointers take each other's registers (ebx, ebp), and the rotation's copy of times[0]
-// takes bp where the original's has si, which spills its keys pointer. After the loops this and num_rot have each
-// other's registers (edi, esi). The notes loop keeps t_last in bx and tests the keys' flags from memory twice where
-// ours keeps them in bx.
+// Not matching yet: in the position and scale loops v1 and t0 take each other's registers (esi, edx), where the
+// original colours t0 before v1. The rotation loop's animation offset stays in ebp across the back edge in the
+// original, which loads n before times there; ours reloads both at the loop's top. A few stack slots differ.
 // FUNCTION: LS3DF 0x1001d320
 // FUNCTION: LS3DF11 0x1001ce40
 void I3D_interpolator::Update()
@@ -147,11 +145,11 @@ void I3D_interpolator::Update()
                 p = q + n;
             else {
                 int t0, t1;
-                const S_quat *q0, *q1;
+                const S_quat *q0;
                 if (n == 1) {
                     t1 = times[1];
                     q0 = q;
-                    q1 = q + 1;
+                    q++;
                     t0 = times[0];
                 } else {
                     int j;
@@ -159,12 +157,12 @@ void I3D_interpolator::Update()
                         if (*times > t)
                             break;
                     }
-                    q1 = q + j;
-                    q0 = q1 - 1;
+                    q += j;
+                    q0 = q - 1;
                     t0 = times[-1];
                     t1 = times[0];
                 }
-                q_ipol = q0->Slerp(*q1, (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0), false);
+                q_ipol = q0->Slerp(*q, (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0), false);
                 p = &q_ipol;
             }
             if (num_rot && !(ipol_set->anims[i].blend >= 1.0f)) {
@@ -313,9 +311,8 @@ void I3D_interpolator::Update()
             const char *const *notes = (const char *const *)KeyValues(times, n);
             bool wrap = ipol_set->anims[i].delta >= 0 ? t < t_last : t >= t_last;
             for (int j = 0; j < n; j++, times++) {
-                ushort kt = *times;
-                if (wrap ? kt > t_last || kt <= t : kt > t_last && kt <= t)
-                    frame->m_pCallback(frame, LS3D_CALLBACK_NOTE_STRING, (uint)notes[j], kt * ANIM_TIME_UNIT);
+                if (wrap ? *times > t_last || *times <= t : *times > t_last && *times <= t)
+                    frame->m_pCallback(frame, LS3D_CALLBACK_NOTE_STRING, (uint)notes[j], *times * ANIM_TIME_UNIT);
             }
         } else {
             if (!(frame->m_FrmFlags & LS3D_CALLBACK_NOTE))
@@ -325,9 +322,8 @@ void I3D_interpolator::Update()
             const ushort *notes = times + n;
             bool wrap = ipol_set->anims[i].delta >= 0 ? t < t_last : t >= t_last;
             for (int j = 0; j < n; j++, times++) {
-                ushort kt = *times;
-                if (wrap ? kt > t_last || kt <= t : kt > t_last && kt <= t)
-                    frame->m_pCallback(frame, LS3D_CALLBACK_NOTE, notes[j], kt * ANIM_TIME_UNIT);
+                if (wrap ? *times > t_last || *times <= t : *times > t_last && *times <= t)
+                    frame->m_pCallback(frame, LS3D_CALLBACK_NOTE, notes[j], *times * ANIM_TIME_UNIT);
             }
         }
     }

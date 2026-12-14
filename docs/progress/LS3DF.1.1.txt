@@ -237,7 +237,7 @@
 0x1001cce0  100.00%   I3D_frame::LoadImage
 0x1001ce10  100.00%   I3D_interpolator::SetPoseBlend
 0x1001ce20  100.00%   I3D_interpolator::Disable
-0x1001ce40  70.40%    I3D_interpolator::Update
+0x1001ce40  90.12%    I3D_interpolator::Update
 0x1001dd50  100.00%   I3D_interpolator::SetPose
 0x1001dda0  100.00%   I3D_IPolSet::~I3D_IPolSet
 0x1001de00  100.00%   I3D_IPolSet::Clear
