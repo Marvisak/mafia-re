@@ -8,11 +8,6 @@
 // visual's constructor copies the file's zero vector. The receivers' code is the projectors' (I3d_projector.cpp), two
 // of their messages included. Names are PS2's unless noted. Patch 1.1's (0x1004e780-0x10051f90) differs only in the
 // buffer managers' frees and locks (their headers).
-//
-// Not matching yet: UpdateShadowBox. The spot light's squares and its dot product are scheduled differently on the
-// FPU (the original stores d.z and sums y, z, x), and the box's center adds its x and y in the original's other order.
-// Its frame (0xd0 bytes, so sorted) is the original's since SetNormalized's reciprocal is one variable with the
-// squares' sum (I3d_math.h).
 #include "I3D/I3D.h"
 #include "I3D/render/IBManager.h"
 #include "I3D/render/clipper.h"
@@ -496,11 +491,6 @@ bool I3D_shadow::UpdateShadowMesh()
 // The light of the shadow's sector that casts it: of the lights with I3DLIGHTMODE_DYNAMIC_SHADOW that are on, the
 // strongest at the shadow's position. The opacity is its share of all of their light, less as the second strongest
 // comes close to it. Then the vertices into the light's space, their box, and the visual placed and scaled to it.
-// Shapes the original needs: the sector's search as UpdateV's, everything else inside its sector case; the spot
-// light's direction written out (GetMatrix()(2), then Normalize: through GetWorldDir the nested Normalize stays out of
-// line); the range tests with range_f_2 on the left; the floats initialized before the light pointer (so VC6 stores
-// immediates, not its zero register); the points' first values stored through the member, before the walking pointers
-// are set.
 // FUNCTION: LS3DF 0x10051c00
 // FUNCTION: LS3DF11 0x1004fa80
 bool I3D_shadow::UpdateShadowBox()
@@ -521,7 +511,7 @@ bool I3D_shadow::UpdateShadowBox()
                 lights_count = count;
                 shd_flags &= ~SHDF_LIGHT_VALID;
             }
-            UpdateWMatrix();
+            const S_vector &wpos = GetWorldPos();
             if (!(shd_flags & SHDF_LIGHT_VALID)) {
                 I3D_light **lp = &sector->lights[0];
                 float best = 0.0f, second = 0.0f, sum = 0.0f;
@@ -535,8 +525,8 @@ bool I3D_shadow::UpdateShadowBox()
                         sum += (*lp)->color.x + (*lp)->color.y + (*lp)->color.z;
                         continue;
                     case I3DLIGHT_SPOT: {
-                        S_vector d = m_Matrix(3) - (*lp)->GetWorldPos();
-                        float dist_2 = d.Magnitude2();
+                        S_vector d = wpos - (*lp)->GetWorldPos();
+                        float dist_2 = d.x * d.x + d.z * d.z + d.y * d.y;
                         if ((*lp)->range_f_2 <= dist_2)
                             continue;
                         f = (*lp)->color.x + (*lp)->color.y + (*lp)->color.z;
@@ -554,8 +544,8 @@ bool I3D_shadow::UpdateShadowBox()
                             f *= (cos - (*lp)->outer_cos) * (*lp)->cone_scale;
                     } break;
                     case I3DLIGHT_POINT: {
-                        S_vector d = (*lp)->GetWorldPos() - m_Matrix(3);
-                        float dist_2 = d.x * d.x + d.y * d.y + d.z * d.z;
+                        S_vector d = (*lp)->GetWorldPos() - wpos;
+                        float dist_2 = d.Magnitude2();
                         if ((*lp)->range_f_2 <= dist_2)
                             continue;
                         f = (*lp)->color.x + (*lp)->color.y + (*lp)->color.z;
@@ -567,8 +557,8 @@ bool I3D_shadow::UpdateShadowBox()
                         f = (*lp)->color.x + (*lp)->color.y + (*lp)->color.z;
                         break;
                     case I3DLIGHT_LAYEREDFOG: {
-                        S_vector d = (*lp)->GetWorldPos() - m_Matrix(3);
-                        float dist_2 = d.x * d.x + d.y * d.y + d.z * d.z;
+                        S_vector d = (*lp)->GetWorldPos() - wpos;
+                        float dist_2 = d.Magnitude2();
                         if ((*lp)->range_f_2 <= dist_2)
                             continue;
                         f = (*lp)->color.x + (*lp)->color.y + (*lp)->color.z;
@@ -622,7 +612,7 @@ bool I3D_shadow::UpdateShadowBox()
                 if (light->ltype == I3DLIGHT_DIRECTIONAL)
                     dir = light->GetWorldDir();
                 else
-                    dir.SetNormalized(m_Matrix(3) - light->GetWorldPos());
+                    dir.SetNormalized(wpos - light->GetWorldPos());
                 if (!IsMrgZeroLess(fabs(dir.x - light_dir.x) + fabs(dir.y - light_dir.y) +
                     fabs(dir.z - light_dir.z))) {
                     light_dir = dir;

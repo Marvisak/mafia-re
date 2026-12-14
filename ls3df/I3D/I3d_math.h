@@ -255,7 +255,7 @@ struct S_vector {
         z *= sq;
     }
 
-    // Sets the vector to v normalized (the name is a guess). The out-of-line copy the linker kept is in collision code.
+    // Sets the vector to v normalized (3.76's name). The out-of-line copy the linker kept is in collision code.
     // The sum is written out, as in Magnitude: through Dot, the math's callers leave that call out of line. The
     // reciprocal goes into sq, one variable: as two, the inlined copies' locals weigh less and take other frame slots
     // (I3D_shadow::UpdateShadowBox's).
