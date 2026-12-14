@@ -1122,6 +1122,35 @@ DUMMY_STRUCT *I3D_scene::WeatherSystemGetDumies()
     return &ws_dummies[0];
 }
 
+// Both particle colors with each channel doubled and clamped, the alpha kept, for a color op that can't modulate by 2
+// (PC only: PS2 writes the colors as they are). The helper's form is a guess: m_UpdateWeatherSystem's symbol numbers
+// need its variables, and SetWeatherSystemParam compiles alike with it.
+static inline void DoubleColors(const uint &c1, const uint &c2, uint &d1, uint &d2)
+{
+    uint a = c1 & 0xff000000;
+    uint r = (c1 >> 15) & 0x1fe;
+    if (r > 0xff)
+        r = 0xff;
+    uint g = (c1 >> 7) & 0x1fe;
+    if (g > 0xff)
+        g = 0xff;
+    uint b = (c1 & 0xff) << 1;
+    if (b > 0xff)
+        b = 0xff;
+    d1 = r << 16 | g << 8 | b | a;
+    a = c2 & 0xff000000;
+    r = (c2 >> 15) & 0x1fe;
+    if (r > 0xff)
+        r = 0xff;
+    g = (c2 >> 7) & 0x1fe;
+    if (g > 0xff)
+        g = 0xff;
+    b = (c2 & 0xff) << 1;
+    if (b > 0xff)
+        b = 0xff;
+    d2 = r << 16 | g << 8 | b | a;
+}
+
 // The floats come as their bits. A new color is written into the particles' vertices (doubled where the color op can't
 // modulate by 2), a new size, speed or kind gives every particle its shape again. The mode is a switch (dec, je,
 // dec, je), the color test's plain branch is the else (out of line) and the alpha is taken first, as in
@@ -1243,28 +1272,7 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, uint value)
         if (WSComplVBStr.vb) {
             uint color, color_2;
             if (m_ProblemFlags & PROBLEM_NO_MODULATE2X) {
-                uint a = ws_color & 0xff000000;
-                uint r = (ws_color >> 15) & 0x1fe;
-                if (r > 0xff)
-                    r = 0xff;
-                uint g = (ws_color >> 7) & 0x1fe;
-                if (g > 0xff)
-                    g = 0xff;
-                uint b = (ws_color & 0xff) << 1;
-                if (b > 0xff)
-                    b = 0xff;
-                color = r << 16 | g << 8 | b | a;
-                a = ws_color_2 & 0xff000000;
-                r = (ws_color_2 >> 15) & 0x1fe;
-                if (r > 0xff)
-                    r = 0xff;
-                g = (ws_color_2 >> 7) & 0x1fe;
-                if (g > 0xff)
-                    g = 0xff;
-                b = (ws_color_2 & 0xff) << 1;
-                if (b > 0xff)
-                    b = 0xff;
-                color_2 = r << 16 | g << 8 | b | a;
+                DoubleColors(ws_color, ws_color_2, color, color_2);
             } else {
                 color = ws_color;
                 color_2 = ws_color_2;
@@ -1356,9 +1364,11 @@ inline float I3D_camera::GetAspectRatio() const
 // C2 folds its split load back), the direction through GetWorldDir (the Xbox build calls it here), and as PS2 has them
 // the near sector test's difference in a vector of its own (copied into one, as d and pos are) and the two dot
 // products as d.Dot(cam_dir) (its inlined VU0 Dot loads d as the object).
-// Open: the two d.Dot(cam_dir) add the x term first in the original, by d.x's and cam_dir.x's symbol numbers. They
-// come out so with 4 symbols more anywhere in the function and about 7 inliner variables more between GetWorldDir
-// and the near sector list's reserve, in both engines.
+// The two dot products add the x term first by d.x's and cam_dir.x's symbol numbers, which need the colors doubled
+// through DoubleColors (its variables) and eight named locals more than the code shows. Which eight is a guess among
+// equal sets: tick, the magnitude of the camera's move, the particle count, the near sector count, the two sectors
+// GetSector finds, the dummy and the matrix reference (PS2, whose frame lists every named vector and which reloads
+// pCurrentCamera after each call, rules out vectors and a camera pointer).
 // FUNCTION: LS3DF 0x1004c660
 // FUNCTION: LS3DF11 0x1004a520
 void I3D_scene::m_UpdateWeatherSystem()
@@ -1368,8 +1378,9 @@ void I3D_scene::m_UpdateWeatherSystem()
         return;
     }
     static int LastUpdateTime = driverTickTime;
-    uint time = driverTickTime - LastUpdateTime;
-    LastUpdateTime = driverTickTime;
+    int tick = driverTickTime;
+    uint time = tick - LastUpdateTime;
+    LastUpdateTime = tick;
     CurrentWECnt = 0;
     float cos_fov = (float)cos((float)sqrt(pCurrentCamera->GetAspectRatio() * pCurrentCamera->GetAspectRatio() + 1.0f) *
         pCurrentCamera->GetFOV() * .5f);
@@ -1386,7 +1397,8 @@ void I3D_scene::m_UpdateWeatherSystem()
         ws_dir = ws_wind * m;
     } else {
         S_vector dir;
-        if (!IsMrgZeroLess(move.Magnitude2())) {
+        float len = move.Magnitude2();
+        if (!IsMrgZeroLess(len)) {
             dir = ws_wind * (float)time * ws_density + move;
             dir.Normalize();
         } else
@@ -1440,28 +1452,7 @@ void I3D_scene::m_UpdateWeatherSystem()
     if (WSLastScene != this) {
         uint color, color_2;
         if (m_ProblemFlags & PROBLEM_NO_MODULATE2X) {
-            uint a = ws_color & 0xff000000;
-            uint r = (ws_color >> 15) & 0x1fe;
-            if (r > 0xff)
-                r = 0xff;
-            uint g = (ws_color >> 7) & 0x1fe;
-            if (g > 0xff)
-                g = 0xff;
-            uint b = (ws_color & 0xff) << 1;
-            if (b > 0xff)
-                b = 0xff;
-            color = r << 16 | g << 8 | b | a;
-            a = ws_color_2 & 0xff000000;
-            r = (ws_color_2 >> 15) & 0x1fe;
-            if (r > 0xff)
-                r = 0xff;
-            g = (ws_color_2 >> 7) & 0x1fe;
-            if (g > 0xff)
-                g = 0xff;
-            b = (ws_color_2 & 0xff) << 1;
-            if (b > 0xff)
-                b = 0xff;
-            color_2 = r << 16 | g << 8 | b | a;
+            DoubleColors(ws_color, ws_color_2, color, color_2);
         } else {
             color = ws_color;
             color_2 = ws_color_2;
@@ -1522,7 +1513,8 @@ void I3D_scene::m_UpdateWeatherSystem()
         }
     }
     WE_STRUCT *e = &ws_elements[0];
-    for (uint i = ws_count; i--; e++) {
+    uint count = ws_count;
+    for (uint i = count; i--; e++) {
         S_vector pos = e->pos + ws_wind * (float)time * density;
         S_vector d = pos - cam_pos;
         if (pos.y <= e->min_y || d.Magnitude2() >= ws_range * ws_range) {
@@ -1545,12 +1537,15 @@ void I3D_scene::m_UpdateWeatherSystem()
             continue;
         S_vector pos2 = pos + tail;
         // A hidden particle's min_y above any position: it starts again at a random place next frame
-        if (WSNearSectorList.size() > 0) {
-            if (GetSector(pos, &WSNearSectorList[0], WSNearSectorList.size()) != primary_sector) {
+        int num_near = WSNearSectorList.size();
+        if (num_near > 0) {
+            I3D_sector *sct = GetSector(pos, &WSNearSectorList[0], WSNearSectorList.size());
+            if (sct != primary_sector) {
                 e->min_y = 1e6f;
                 continue;
             }
-            if (GetSector(pos2, &WSNearSectorList[0], WSNearSectorList.size()) != primary_sector) {
+            I3D_sector *sct2 = GetSector(pos2, &WSNearSectorList[0], WSNearSectorList.size());
+            if (sct2 != primary_sector) {
                 e->min_y = 1e6f;
                 continue;
             }
@@ -1559,8 +1554,9 @@ void I3D_scene::m_UpdateWeatherSystem()
             int j;
             for (j = ws_dummies.size(); j--; ) {
                 DUMMY_STRUCT &ds = ws_dummies[j];
-                if (ds.update_count != ds.dummy->m_UpdateCount)
-                    m_PrepareDummyStruct(&ds, ds.dummy);
+                I3D_dummy *dummy = ds.dummy;
+                if (ds.update_count != dummy->m_UpdateCount)
+                    m_PrepareDummyStruct(&ds, dummy);
                 if ((ds.center - pos).Magnitude2() > ds.radius_2 && (ds.center - pos2).Magnitude2() > ds.radius_2)
                     continue;
                 float f = ds.planes[0].normal.Dot(pos) + ds.planes[0].d;
@@ -1587,7 +1583,8 @@ void I3D_scene::m_UpdateWeatherSystem()
                 continue;
             }
         }
-        S_vector c0 = e->v[0] * ws_matrix + pos;
+        const S_matrix &mat = ws_matrix;
+        S_vector c0 = e->v[0] * mat + pos;
         S_vector c1 = e->v[1] * ws_matrix + pos;
         S_vector c2 = e->v[2] * ws_matrix + pos;
         S_vector c3 = e->v[3] * ws_matrix + pos;
