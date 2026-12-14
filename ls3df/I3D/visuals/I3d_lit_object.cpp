@@ -291,10 +291,14 @@ inline void T_swap(T &a, T &b)
 
 // The unit normal of the triangle u1, v1, w1, its edges scaled up for small faces. Construct's only: PS2 calls
 // Normalize out of line just there, a call nested in an inline function, where it inlines Construct's other five.
+// z = z is a stand-in: the original's optimizer met the normal's z before its y (it numbers a split vector's
+// members where it first meets them, and the numbers order Normalize's sum of squares: y, z, x), which these
+// stores alone give the other way round. It leaves no code. What the source had there isn't known.
 inline void S_vector::GetUnitNormal(const S_vector &u1, const S_vector &v1, const S_vector &w1)
 {
     S_vector u = (w1 - v1) * 10000.0f;
     S_vector v = (u1 - v1) * 10000.0f;
+    z = z;
     x = u.y * v.z - u.z * v.y;
     y = u.z * v.x - u.x * v.z;
     z = u.x * v.y - u.y * v.x;
@@ -324,10 +328,9 @@ inline S_matrix S_matrix::operator~() const
 // and C2's symbol numbers (tools/c2tuples.py: they order commutative operands) need about thirty-five named locals
 // more than the code shows. The original had isx, dx and dy (its code and frame show them); which others it had
 // isn't known, so the rest are guesses, and ok, packed and the eight after the texels' loops (face_no, vdone, lvi,
-// lit_uv, info, ri_size, rdata, processed) are there for the count alone. Open, four places: the face normal's
-// squares (summed y, z, x in the original, z, y, x in ours and in engine 3.76), the first reserve's copy
-// (the array is the address's base), the vertex list's two reloads after its reserve, and the level loop's last
-// reloads (the index before the constant 4).
+// lit_uv, info, ri_size, rdata, processed) are there for the count alone. Open, three places, each two registers
+// or instructions the other way round: the first reserve's copy (the array is the address's base), the vertex
+// list's two reloads after its reserve, and the level loop's last reloads (the index before the constant 4).
 // FUNCTION: LS3DF 0x10021bb0
 // FUNCTION: LS3DF11 0x10021650
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float resolution, uint flags,
@@ -395,11 +398,11 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                         "be correct !!", GetName());
                 for (uint j = 0; j < fg->GetNumFaces(); j++) {
                     FACE_STRUCT f;
+                    f.free = true;
+                    f.face_index = j;
                     f.fg = fg;
                     f.fg_index = fg_index;
-                    f.face_index = j;
                     f.face = fg->GetFaces()[j];
-                    f.free = true;
                     S_vector p0 = verts[f.face[0]].pos;
                     S_vector p1 = verts[f.face[1]].pos;
                     S_vector p2 = verts[f.face[2]].pos;
