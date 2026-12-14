@@ -853,7 +853,11 @@ void C_wagon::GameDone()
     gifCollision.DynErase(&coll);
 }
 
-// Recomputes the path ahead of every wagon, to the distance it brakes in
+// Recomputes the path ahead of every wagon, to the distance it brakes in. Open: the clear's copy loop has the end and
+// the destination in each other's registers (C2 colours the destination first, priority 92 against 80; the original
+// colours the end first), and the node's two loads take eax, edx for the original's edx, eax (the original has one
+// temporary more in the rotation before them). No spelling of the clear, the loop, the type test or the call moves
+// either.
 // FUNCTION: GAME 0x4f5d10
 void C_wagon::RecompileNewPath()
 {
