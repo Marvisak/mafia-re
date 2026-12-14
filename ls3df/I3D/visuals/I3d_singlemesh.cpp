@@ -10,10 +10,7 @@
 // Still open: GetJointMatrix's copy; and in UpdateBVolumeProc the operands of the sphere center's x sum, which come the
 // other way round (the allocator's live-range ids: every spelling of the sum compiles the same). Our linker keeps this
 // file's copy of the empty SetSpace, which it folds with the billboard's and the morphs', where the original keeps the
-// billboard file's. In 1.1 ours has S_vector::operator*= after UpdateVBPos: the file's source up to UpdateLod's end is
-// short by about 16 statements for /YX (SMeshDef's functions and GetJointMatrix defined here, not in their headers,
-// give the original's place, but then other files' deferred copies move: the billboard's setNewAlphaState, the
-// particles' SetSector).
+// billboard file's.
 #include "I3D/I3D.h"
 #include "I3D/render/render.h"
 #include "I3D/render/VBManager.h"
@@ -377,8 +374,14 @@ POS_NORM *I3D_singlemesh::GetVertexPos(int lod_index)
 // inline call pending between the second and the third Lock), the rigid copy counting num_rigid itself down (a
 // post-decrement loop of post-increments; a counter of its own is a little more source, which inlines the second
 // Lock's push_back), and jp stepped before info (the loop's last register).
-// 1.1's Lock has no push_back: its shape comes from 1.1's GetJointMatrix, the proxy's visual read as m_UserData
-// and the rigid copy counting a counter of its own down (the original's registers and operand orders, no other code).
+// 1.1's Lock has no push_back, and 1.1 inlines both GetJointMatrix calls, the second one's loop UpdateMatrix with
+// all its row scalings out of line, as 3.76's code does. That takes 6 to 29 units more source than the statements
+// without the locals below, and the first copy's row scalings, which load each pair in the order of their inliner
+// slots, four symbols more before them; the this reload after the rigid copy takes a joint or its matrix in a local.
+// Four code-neutral locals give all three: the proxy's visual, both joints and the first joint's matrix. Any four of
+// those tried give the same code if one of them is a joint or its matrix in the loop (the others: the joints' count,
+// the weights, the allocation's result, the blend joint's matrix), so which the original had is a guess. The rigid
+// copy counts a counter of its own down.
 // FUNCTION: LS3DF 0x10054f60
 // FUNCTION: LS3DF11 0x10052c40
 void I3D_singlemesh::UpdateLod(int lod_index)
@@ -424,7 +427,8 @@ void I3D_singlemesh::UpdateLod(int lod_index)
 #if ENGINE_VERSION >= 395
         ((I3D_singlemesh *)GetData())->UpdateLod(lod_index);
 #else
-        ((I3D_singlemesh *)m_UserData)->UpdateLod(lod_index);
+        I3D_singlemesh *sm = (I3D_singlemesh *)m_UserData;
+        sm->UpdateLod(lod_index);
 #endif
         return;
     }
@@ -435,7 +439,13 @@ void I3D_singlemesh::UpdateLod(int lod_index)
     __declspec(align(16)) S_matrix m, mn, m2, mn2;
     for (int i = num_joints; i; i--, jp++, info++) {
         if (info->m_vertNum || info->num_verts) {
+#if ENGINE_VERSION >= 395
             m = info->matrix * (*jp)->GetJointMatrix();
+#else
+            I3D_joint *joint = *jp;
+            const S_matrix &jm = joint->GetJointMatrix();
+            m = info->matrix * jm;
+#endif
             mn.SetRot(m);
         }
         if (info->num_verts) {
@@ -448,7 +458,12 @@ void I3D_singlemesh::UpdateLod(int lod_index)
                 m2.Identity();
                 mn2.Identity();
             } else {
+#if ENGINE_VERSION >= 395
                 m2 = joints[info->blend_joint - 1]->GetJointMatrix();
+#else
+                I3D_joint *blend = joints[info->blend_joint - 1];
+                m2 = blend->GetJointMatrix();
+#endif
                 m2 = def->info[info->blend_joint - 1].matrix * m2;
                 mn2.SetRot(m2);
             }
