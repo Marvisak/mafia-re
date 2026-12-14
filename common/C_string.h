@@ -86,7 +86,7 @@ public:
     C_string(const C_string &s) : rep(s.rep)
     {
         if (rep)
-            ++rep->ref;
+            rep->AddRef();
     }
 
     // FUNCTION: LS3DF 0x1006fee0

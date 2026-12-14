@@ -79,7 +79,7 @@ public:
     C_str(const C_str &s) : rep(s.rep)
     {
         if (rep)
-            ++rep->ref;
+            rep->AddRef();
     }
 
     ~C_str()
