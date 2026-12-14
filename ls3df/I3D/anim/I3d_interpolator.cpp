@@ -62,18 +62,19 @@ static inline const void *KeyValues(const ushort *times, int n)
 // blend, then the pose by pose_blend, and tells the frame's callback of the note keys passed since the last update. A
 // track's value between two keys is interpolated (linearly, the rotations spherically); before the first key it is the
 // first, after the last the last. The first animation that moves a part replaces the frame's, the following ones blend
-// into it. The three tracks' loops are written out, the rotation's with a result pointer of its own. The interpolated
+// into it. The three tracks' loops are written out alike, each with a result pointer of its own. The interpolated
 // values are block locals, assigned: the rotation's shares its area with the pose code's quaternion, as the original's.
 // The inline budget: the original's full pose leaves the vector operators of its quaternion product out of line, the
 // blended one only the constructors. The pose's accessors and the key helpers' calls give that; without them ours
 // inlines more. The pose's flags are read where they are tested (the original loads them after the blend's compare,
 // hoisted from both branches; a local loads them before it), and its blended parts copy the pose's value first when
 // nothing was moved yet (the original lays the copies out inline).
-// Not matching yet: registers and a few stack slots all through. The tracks' loops keep t in edx in the original, ours
-// in a register of its own (edi, ebp), which takes v's or the keys pointer's; declaring n first keeps t in edx but
-// loads n before the division, and without a t local the division comes after KeyValues. The notes loop keeps
-// t_last in bx and tests the keys' flags from memory twice where ours keeps them in bx, and the blended position's
-// and scale's stores are merged with the copies' at the join.
+// Not matching yet: registers and a few stack slots all through. In the position and scale loops v1 and t0 take each
+// other's registers (esi, edx): the original colours v before v1, which then takes v's register. In every track loop
+// the keys and the animations pointers take each other's registers (ebx, ebp), and the rotation's copy of times[0]
+// takes bp where the original's has si, which spills its keys pointer. After the loops this and num_rot have each
+// other's registers (edi, esi). The notes loop keeps t_last in bx and tests the keys' flags from memory twice where
+// ours keeps them in bx.
 // FUNCTION: LS3DF 0x1001d320
 // FUNCTION: LS3DF11 0x1001ce40
 void I3D_interpolator::Update()
@@ -93,9 +94,10 @@ void I3D_interpolator::Update()
                 const ushort *times = keys[i].pos;
                 int n = keys[i].num_pos;
                 const S_vector *v = (const S_vector *)KeyValues(times, n);
+                const S_vector *p = v;
                 if (times[0] <= t) {
                     if (times[--n] <= t)
-                        v += n;
+                        p = v + n;
                     else {
                         int t0, t1;
                         const S_vector *v0, *v1;
@@ -110,21 +112,21 @@ void I3D_interpolator::Update()
                                 if (*times > t)
                                     break;
                             }
-                            t0 = times[-1];
-                            t1 = times[0];
                             v1 = v + j;
                             v0 = v1 - 1;
+                            t0 = times[-1];
+                            t1 = times[0];
                         }
                         float f = (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0);
                         v_ipol = (*v1 - *v0) * f + *v0;
-                        v = &v_ipol;
+                        p = &v_ipol;
                     }
                 }
                 if (num_pos && !(ipol_set->anims[i].blend >= 1.0f)) {
                     float b = ipol_set->anims[i].blend;
-                    pos = *v * b + pos * (1.0f - b);
+                    pos = *p * b + pos * (1.0f - b);
                 } else
-                    pos = *v;
+                    pos = *p;
                 num_pos++;
             }
         }
@@ -157,10 +159,10 @@ void I3D_interpolator::Update()
                         if (*times > t)
                             break;
                     }
-                    t0 = times[-1];
-                    t1 = times[0];
                     q1 = q + j;
                     q0 = q1 - 1;
+                    t0 = times[-1];
+                    t1 = times[0];
                 }
                 q_ipol = q0->Slerp(*q1, (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0), false);
                 p = &q_ipol;
@@ -184,9 +186,10 @@ void I3D_interpolator::Update()
                 const ushort *times = keys[i].scale;
                 int n = keys[i].num_scale;
                 const S_vector *v = (const S_vector *)KeyValues(times, n);
+                const S_vector *p = v;
                 if (times[0] <= t) {
                     if (times[--n] <= t)
-                        v += n;
+                        p = v + n;
                     else {
                         int t0, t1;
                         const S_vector *v0, *v1;
@@ -201,21 +204,21 @@ void I3D_interpolator::Update()
                                 if (*times > t)
                                     break;
                             }
-                            t0 = times[-1];
-                            t1 = times[0];
                             v1 = v + j;
                             v0 = v1 - 1;
+                            t0 = times[-1];
+                            t1 = times[0];
                         }
                         float f = (ipol_set->anims[i].time / (float)ANIM_TIME_UNIT - t0) / (t1 - t0);
                         v_ipol = (*v1 - *v0) * f + *v0;
-                        v = &v_ipol;
+                        p = &v_ipol;
                     }
                 }
                 if (num_scale && !(ipol_set->anims[i].blend >= 1.0f)) {
                     float b = ipol_set->anims[i].blend;
-                    scale = *v * b + scale * (1.0f - b);
+                    scale = *p * b + scale * (1.0f - b);
                 } else
-                    scale = *v;
+                    scale = *p;
                 num_scale++;
             }
         }
