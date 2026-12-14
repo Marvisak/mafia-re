@@ -1340,6 +1340,11 @@ uint I3D_scene::GetWeatherSystemParam(WS_PARAM param)
     return (uint)-1;
 }
 
+inline float I3D_camera::GetAspectRatio() const
+{
+    return aspect_ratio;
+}
+
 // The particles in a box around the camera: they fall with the wind (rain, turned by the camera's movement) or sway
 // (snow), come back at a random place in the box when they leave it, and are written into the vertex buffer where
 // they are in view, outside the near sectors and the dummies' regions. Spellings that matched: the snow's rotation
@@ -1347,11 +1352,11 @@ uint I3D_scene::GetWeatherSystemParam(WS_PARAM param)
 // doubled color, the time converted inside the particle loop (VC6 hoists it), the sway's double factors, the regions'
 // f < 0.0f || f > size and d.Square() >= range * range, the rain's blend in PS2's order with t clamped by windows.h's
 // min (one definition of t: its FPU candidate then comes after the products', which keeps them on the stack, as in
-// 3.76's code).
-// Open: the camera position's flag test is a load and a register test (C2's late split, which the direction's own
-// test folds back); the four sums over d (its Magnitude2, the two cam_dir.Dot(d), the normalization's squares) add the
-// x term first in the original, by d.x's and cam_dir.x's symbol numbers: they come out so with 9 symbols more before
-// cam_dir's normalization and 5 or 6 more between it and the particle count, in both engines.
+// 3.76's code), the aspect ratio through a by-value getter (its result's FPU move delays the camera's flag test so
+// C2 folds its split load back) and the direction through GetWorldDir (the Xbox build calls it here).
+// Open: the two cam_dir.Dot(d) add the x term first in the original, by d.x's and cam_dir.x's symbol numbers. They
+// come out so with 4 symbols more anywhere in the function and about 7 inliner variables more between GetWorldDir
+// and the near sector list's reserve, in both engines.
 // FUNCTION: LS3DF 0x1004c660
 // FUNCTION: LS3DF11 0x1004a520
 void I3D_scene::m_UpdateWeatherSystem()
@@ -1364,11 +1369,10 @@ void I3D_scene::m_UpdateWeatherSystem()
     uint time = driverTickTime - LastUpdateTime;
     LastUpdateTime = driverTickTime;
     CurrentWECnt = 0;
-    float cos_fov = (float)cos((float)sqrt(pCurrentCamera->aspect_ratio * pCurrentCamera->aspect_ratio + 1.0f) *
+    float cos_fov = (float)cos((float)sqrt(pCurrentCamera->GetAspectRatio() * pCurrentCamera->GetAspectRatio() + 1.0f) *
         pCurrentCamera->GetFOV() * .5f);
     S_vector cam_pos = pCurrentCamera->GetWorldPos();
-    S_vector cam_dir = pCurrentCamera->GetMatrix()(2);
-    cam_dir.Normalize();
+    S_vector cam_dir = pCurrentCamera->GetWorldDir();
     static S_vector CamOldPos = pCurrentCamera->GetWorldPos();
     S_vector cam_move = cam_pos - CamOldPos;
     S_vector move = CamOldPos - cam_pos;

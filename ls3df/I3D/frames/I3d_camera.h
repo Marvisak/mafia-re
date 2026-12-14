@@ -35,6 +35,9 @@ private:
 public:
     // Defined behind the class (the game's copy follows the object's GetMesh)
     const float &GetFOV() const;
+    // By value (the name is a guess, H&D's font has one so); defined in I3d_scene.cpp, its only caller's file. UpdateV
+    // reads the member: through this getter its code changes
+    float GetAspectRatio() const;
     // H&D Deluxe's names: the clipping planes, read by the portal walk's occluder test (defined in I3d_portal.cpp)
     const float &GetNCP() const;
     const float &GetFCP() const;
