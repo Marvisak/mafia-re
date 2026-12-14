@@ -623,8 +623,8 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
     for (i = 0; i < m_OrderList.size(); i++)
         m_Area += ri[m_OrderList[i]].area;
     for (i = 0; i < m_OrderList.size(); i++) {
-        RECTANGLE_INFO &r = ri[m_OrderList[i]];
-        m_ConvertRGB(r.tex_sx, r.tex_sy, r.data, &r.tex_data);
+        ushort index = m_OrderList[i];
+        m_ConvertRGB(ri[index].tex_sx, ri[index].tex_sy, ri[index].data, &ri[index].tex_data);
     }
 
     // A texture with room left
@@ -641,13 +641,13 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
             return false;
         bool failed = false;
         for (ushort k = 0; k < m_OrderList.size(); k++) {
-            RECTANGLE_INFO &r = ri[m_OrderList[k]];
-            if (tb.free_area < r.area) {
+            ushort index = m_OrderList[k];
+            if (tb.free_area < ri[index].area) {
                 m_EraseRectList(&tb);
                 failed = true;
                 break;
             }
-            switch (m_AddTexture(&tb, &r)) {
+            switch (m_AddTexture(&tb, &ri[index])) {
             case LM_ADD_NO_ROOM:
                 m_EraseRectList(&tb);
                 k = m_OrderList.used_size;
@@ -713,11 +713,12 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
             int old_area = m_Area;
             for (int k = 0; k < m_OrderList.size(); k++) {
                 RECTANGLE_INFO &r = ri[m_OrderList[k]];
+                uchar *data;
                 if (r.tex_sx >= LM_MIN_COMPUTE_SIZE && r.tex_sy >= LM_MIN_COMPUTE_SIZE) {
                     m_Area -= r.area;
                     ushort sx = max(LM_MIN_COMPUTE_SIZE, r.tex_sx >> 1);
                     ushort sy = max(LM_MIN_COMPUTE_SIZE, r.tex_sy >> 1);
-                    uchar *data = NULL;
+                    data = NULL;
                     m_Resize(&r, sx, sy, &data);
                     r.tex_sx = sx;
                     r.tex_sy = sy;
@@ -835,9 +836,9 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
             uchar *src = (uchar *)r.tex_data;
             uchar *d = bits + off.y * pitch + off.x * 4;
             if (r.tex_sx == LM_SINGLE_COLOR_SIZE && r.tex_sy == LM_SINGLE_COLOR_SIZE) {
-                int stride = pitch - r.tex_sx * 4;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
+                int stride = pitch - r.tex_sx * 4;
                 uint c = (uint)r.data;
                 uchar cr = c >> 16;
                 uchar cg = c >> 8;
