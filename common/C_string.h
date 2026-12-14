@@ -39,6 +39,12 @@ class C_string {
             return size;
         }
 
+        // Takes a reference (H&D Deluxe's name)
+        void AddRef()
+        {
+            ++ref;
+        }
+
         // FUNCTION: LS3DF 0x1006fec0
         // FUNCTION: LS3DF11 0x1006cf50
         void Release()
@@ -102,7 +108,7 @@ public:
     C_string &operator=(const C_string &s)
     {
         if (s.rep)
-            ++s.rep->ref;
+            s.rep->AddRef();
         if (rep)
             rep->Release();
         rep = s.rep;
