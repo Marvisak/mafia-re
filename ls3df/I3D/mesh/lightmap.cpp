@@ -871,9 +871,9 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
         }
         case D3DFMT_L8: {
             uchar *src = (uchar *)r.tex_data;
-            uchar *d0 = bits + off.y * m_pTexture->m_Width + off.x;
-            uchar *d1 = d0 + m_pTexture->m_Width * m_pTexture->m_Height;
-            uchar *d2 = d0 + m_pTexture->m_Width * m_pTexture->m_Height * 2;
+            uchar *d0 = bits + off.y * m_pTexture->GetWidth() + off.x;
+            uchar *d1 = d0 + m_pTexture->GetWidth() * m_pTexture->GetHeight();
+            uchar *d2 = d0 + m_pTexture->GetWidth() * m_pTexture->GetHeight() * 2;
             if (r.tex_sx == LM_SINGLE_COLOR_SIZE && r.tex_sy == LM_SINGLE_COLOR_SIZE) {
                 int stride = best->sx - r.tex_sx;
                 r.u = (float)off.x / best->sx;
@@ -898,7 +898,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                     uchar *dd0 = d0;
                     uchar *dd1 = d1;
                     uchar *dd2 = d2;
-                    m_FillLineRGB(&src, &dd0, &dd1, &dd2, r.tex_sx, m_pTexture->m_Width);
+                    m_FillLineRGB(&src, &dd0, &dd1, &dd2, r.tex_sx, m_pTexture->GetWidth());
                     d0++;
                     d1++;
                     d2++;
