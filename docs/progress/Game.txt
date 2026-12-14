@@ -2896,7 +2896,7 @@
 0x0057f8a0  100.00%   C_human::Do_Crouched
 0x0057f9a0  100.00%   C_human::InventoryTruncate
 0x0057faa0  84.87%    C_human::DropOutItems
-0x005801f0  46.45%    C_human::TozNaselJsemTenNejvyssiMost
+0x005801f0  100.00%   C_human::TozNaselJsemTenNejvyssiMost
 0x005802f0  100.00%   C_human::Can_DropOutFromCar_Free
 0x005805c0  100.00%   C_human::Can_DropOutFromCar
 0x005808c0  100.00%   C_human::Can_EnterToCar

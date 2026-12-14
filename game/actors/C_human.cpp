@@ -6308,10 +6308,9 @@ C_bridge *C_human::TozNaselJsemTenNejvyssiMost()
         std::vector<C_actor *> &actors = C_actor::GetGlobalActors();
         for (int i = actors.size(); i--; )
         {
-            C_actor *act = actors[i];
-            if (act->GetType() == ACTOR_BRIDGE)
+            if (actors[i]->GetType() == ACTOR_BRIDGE)
             {
-                C_bridge *bridge = (C_bridge *)act;
+                C_bridge *bridge = (C_bridge *)actors[i];
                 S_vector d = frame->GetWorldPos() - bridge->GetFrame()->GetWorldPos();
                 if (d.x * d.x + d.y * d.y + d.z * d.z < 10000.0f && bridge->GetState() >= BRIDGE_RAISING &&
                     bridge->GetState() <= BRIDGE_LOWERING)
