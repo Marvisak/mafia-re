@@ -327,32 +327,40 @@ inline S_matrix S_matrix::operator~() const
 // smallest one around the group's vertices projected onto the plane of their mean normal. Its texels are lit at the
 // faces (or at the nearest one's nearest edge), the texels outside the faces filled from their neighbours, and the
 // rectangle is blurred (I3D_LIGHT_BLUR) or becomes a single color.
-// Equivalent, two instructions from identical. Its inlining is the original's: VC6 stops inlining once a function's
-// own size plus what it has inlined passes 35000 (tools/inltrace.py), and both pass that between the last list
-// destructor of the "!! GENERIC" return and the first one at the lightmaps' branch's end, so both call those
-// destructors (the lists' members stay in memory all through) and every helper of the colors' branch but the forced
-// FloatToInt. Size and C2's symbol numbers (tools/c2tuples.py: they order commutative operands) need about
-// thirty-five locals more than the code shows. The original had isx, dx and dy (its code and frame show them);
-// what the others were isn't known. unused1 to unused26 stand for them, each where its number has to be. They
-// hold no values: a value in a named local costs the optimizer temporaries (one for an int, ten for a vector),
-// and the count of those shows in the first reserve's copy (the offset's number against the array's), where
-// such locals were 75 too many. unused26 is a test's bool for the expression temporaries a test holds. The
-// named ones left (dsq, dist, out_edge, ok, hole, differs, no_face, rect_no, lit_count, first, num_rects) are
-// guesses the same counts keep. FACE_STRUCT::SetFree and group_verts.used_size = 0 are for C2's symbols too: a
-// member set through an inline function is a field the optimizer numbers, one the source names is the front
-// end's, and the vertex list's two reloads after its reserve come in those numbers' order. Open: the level
-// loop's last two instructions (the index's copy before the constant 4), an order of the register allocator's
-// range ids.
+// Its inlining is the original's: VC6 stops inlining once a function's own size plus what it has inlined passes
+// 35000 (tools/inltrace.py), and both pass that between the last list destructor of the "!! GENERIC" return and
+// the first one at the lightmaps' branch's end, so both call those destructors (the lists' members stay in memory
+// all through) and every helper of the colors' branch but the forced FloatToInt. Size and C2's symbol numbers
+// (tools/c2tuples.py: they order commutative operands) need about thirty-five locals more than the code shows.
+// The original had isx, dx and dy (its code and frame show them); what the others were isn't known. unused1 to
+// unused26 stand for them, each where its number has to be. They hold no values: a value in a named local costs
+// the optimizer temporaries (one for an int, ten for a vector), and the count of those shows in the first
+// reserve's copy (the offset's number against the array's), where such locals were 75 too many. unused26 is a
+// test's bool for the expression temporaries a test holds. The named ones left (dsq, dist, out_edge, ok, hole,
+// differs, no_face, rect_no, lit_count, first, num_rects) are guesses the same counts keep.
+// FACE_STRUCT::SetFree and group_verts.used_size = 0 are for C2's symbols too: a member set through an inline
+// function is a field the optimizer numbers, one the source names is the front end's, and the vertex list's two
+// reloads after its reserve come in those numbers' order.
+// The declarations nothing refers to (unreferenced1 to unreferenced23) stand for names the original declared
+// before the function's first two messages. The front end numbers every name it declares; C2 frees the
+// constants it won't keep in a register in the order of those numbers' low six bits (the messages' among them),
+// the parameters' live ranges take the freed ids, and the level loop's last two instructions (the index's copy
+// before the constant 4) follow from them. The first message's number has to be 9 to 16 higher than without
+// them, the second's 21 to 28, in both engines; what was declared there isn't known.
 // FUNCTION: LS3DF 0x10021bb0
 // FUNCTION: LS3DF11 0x10021650
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float resolution, uint flags,
     I3D_LOAD_CB_PROC *cb, void *context)
 {
+    int unreferenced1, unreferenced2, unreferenced3, unreferenced4, unreferenced5, unreferenced6, unreferenced7;
+    int unreferenced8, unreferenced9, unreferenced10, unreferenced11, unreferenced12, unreferenced13;
     Destruct(0);
     if (!mesh) {
         dbgPrintf("!! no mesh   I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
         return I3DERR_INVALIDPARAMS;
     }
+    int unreferenced14, unreferenced15, unreferenced16, unreferenced17, unreferenced18, unreferenced19;
+    int unreferenced20, unreferenced21, unreferenced22, unreferenced23;
     m_DisableSleeping = true;
     if (cb)
         cb(CBM_PROGRESS, I3DFloatAsInt(0.0f), LOAD_PROGRESS_BEGIN, context);
