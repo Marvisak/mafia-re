@@ -4,9 +4,6 @@
 // OCCL_PrepareSector2 and LoadImage, then XSBTree's out-of-line functions. Names are PS2's unless noted.
 // - TestVertListW and ProcessOccludersInSector (global on PS2) have no copy of their own on PC, so both are declared
 //   inline; a copy of the second before ProcessOccluders would also bring the statics it calls up to it.
-//
-// Not matching yet:
-// - UpdateShadow: one inline call short, see the function.
 #include "I3D/I3D.h"
 #include "I3D/frames/XSBTree.h"
 #include "rw_data.h"
@@ -139,6 +136,16 @@ void I3D_occluder::AddToRemoveFromSceneRing(I3D_scene *new_scene)
     scene->occluders_changed = true;
 }
 
+// The scene of the first sector at frm or above it, for LinkTo and UpdateShadow (the name is a guess)
+static inline I3D_scene *FindSectorScene(I3D_frame *frm)
+{
+    for (I3D_frame *f = frm; f; f = f->GetParent()) {
+        if (f->GetType() == FRAME_SECTOR)
+            return ((I3D_sector *)f)->scene;
+    }
+    return NULL;
+}
+
 // The occluder goes into the scene of its new parent: the scene that owns the parent, or the one of the sector the
 // parent is in
 // FUNCTION: LS3DF 0x1003a770
@@ -152,15 +159,8 @@ LS3D_RESULT I3D_occluder::LinkTo(I3D_frame *frame, uint flags)
         I3D_scene *scn;
         if (frame->m_pOwner && frame->m_pOwner->GetType() == FRAME_SCENE)
             scn = (I3D_scene *)frame->m_pOwner;
-        else {
-            scn = NULL;
-            for (I3D_frame *f = frame; f; f = f->GetParent()) {
-                if (f->GetType() == FRAME_SECTOR) {
-                    scn = ((I3D_sector *)f)->scene;
-                    break;
-                }
-            }
-        }
+        else
+            scn = FindSectorScene(frame);
         if (scn)
             AddToRemoveFromSceneRing(scn);
     }
@@ -326,13 +326,8 @@ LS3D_RESULT I3D_occluder::Build()
 // up when there would be more planes than the arrays hold. The planes come through S_plane's constructors and the
 // distances through S_vector::DistanceToPlane (PS2 calls Dot on the camera or the vertex with the plane's normal and
 // adds the plane's d at all five places). The three edges are written out and each index is computed from ef again,
-// as PS2's; the face flags' pointer steps in both branches, as PS2's.
-// Open: the original inlines one operator- fewer (the second side plane's first): it had one inline call more after
-// the third side plane, or a DistanceToPlane 4 units dearer (37, so free: two compiled-out asserts would do), or 55 to
-// 226 units less source of its own. Nothing found gives any of them: accessors in the limit test or the last flag
-// test, a user operator= of the plane, a fourth call in the plane's constructor. With the call or the dearer helper the
-// rest is depth_plane's x product (the original loads the plane's first) and the scratch registers of dir's copy (one
-// temporary more before it in the original).
+// as PS2's; the face flags' pointer steps in both branches, as PS2's. The counts and pointers are set in the order
+// PS2 stores and loads them.
 // FUNCTION: LS3DF 0x1003b130
 // FUNCTION: LS3DF11 0x10039670
 void I3D_occluder::UpdateShadow()
@@ -341,13 +336,7 @@ void I3D_occluder::UpdateShadow()
     if (!num_verts)
         return;
     if (!scene) {
-        I3D_scene *scn = NULL;
-        for (I3D_frame *f = m_pParent; f; f = f->GetParent()) {
-            if (f->GetType() == FRAME_SECTOR) {
-                scn = ((I3D_sector *)f)->scene;
-                break;
-            }
-        }
+        I3D_scene *scn = FindSectorScene(m_pParent);
         if (scn)
             AddToRemoveFromSceneRing(scn);
         else
@@ -356,27 +345,28 @@ void I3D_occluder::UpdateShadow()
     }
     if (!(m_FrmFlags & FRMFLAGS_IN_VIEW) || !(m_FrmFlags & FRMFLAGS_ON))
         return;
-    if (m_pParent && !m_pParent->IsOn())
+    if (m_pParent && !(m_pParent->m_FrmFlags & FRMFLAGS_ON))
         return;
 
     S_vector v;
     const S_plane *pl = planes;
     ushort *ff = face_flags;
-    for (int i = num_faces; i--; ) {
+    int n = num_faces;
+    while (n--) {
         if (pCurrentCamera->GetWorldPos().DistanceToPlane(*pl++) > 0.0f)
             *ff++ |= OCCLFF_FACING;
         else
             *ff++ &= ~OCCLFF_FACING;
     }
 
-    ushort *ef = edge_faces;
     num_side_planes = 0;
-    num_face_planes = 0;
-    int n = num_faces;
     S_plane *sp = side_planes;
+    num_face_planes = 0;
     S_plane *fp = face_planes;
-    const S_vector &cpos = pCurrentCamera->GetWorldPos();
+    ushort *ef = edge_faces;
+    n = num_faces;
     int j = 0;
+    const S_vector &cpos = pCurrentCamera->GetWorldPos();
     S_vector dir = pCurrentCamera->GetMatrix()(2);
     dir.Normalize();
     depth_plane = S_plane(dir, 0.0f);

@@ -567,7 +567,7 @@
 0x1003ac00  100.00%   I3D_occluder::Duplicate
 0x1003ac60  100.00%   I3D_occluder::Build(struct S_vector const *, unsigned int, unsigned short const *, unsigned int, unsigned int)
 0x1003ad90  100.00%   I3D_occluder::Build(void)
-0x1003b130  96.64%    I3D_occluder::UpdateShadow
+0x1003b130  100.00%   I3D_occluder::UpdateShadow
 0x1003bec0  100.00%   UOL_EnumProc
 0x1003bf30  100.00%   OCCL_UpdateOcclLists
 0x1003c050  100.00%   $CRT_CPP_Initializer(41)
