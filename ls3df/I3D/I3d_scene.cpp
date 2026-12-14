@@ -1345,12 +1345,13 @@ uint I3D_scene::GetWeatherSystemParam(WS_PARAM param)
 // they are in view, outside the near sectors and the dummies' regions. Spellings that matched: the snow's rotation
 // through a matrix local, the loops' bounds (for (int i = ws_count; i > num; i--)), the alpha masked before the
 // doubled color, the time converted inside the particle loop (VC6 hoists it), the sway's double factors, the regions'
-// f < 0.0f || f > size and d.Square() >= range * range.
+// f < 0.0f || f > size and d.Square() >= range * range, the rain's blend in PS2's order with t clamped by windows.h's
+// min (one definition of t: its FPU candidate then comes after the products', which keeps them on the stack, as in
+// 3.76's code).
 // Open: the camera position's flag test is a load and a register test (C2's late split, which the direction's own
-// test folds back); the rain's blend keeps both factors on the FPU stack in the original (dir * t + ws_dir * (1 - t),
-// PS2's call order, comes closer but puts one product's temporary in c1's slot and reorders the frame); the two
-// cam_dir.Dot(d) sums add the x term (d.x on the stack) first, by the split fields' symbol numbers. 1.1: its frame puts
-// the slot of v (shared with earlier float temporaries) above d's and j's, ours below; v's register and reloads follow.
+// test folds back); the four sums over d (its Magnitude2, the two cam_dir.Dot(d), the normalization's squares) add the
+// x term first in the original, by d.x's and cam_dir.x's symbol numbers: they come out so with 9 symbols more before
+// cam_dir's normalization and 5 or 6 more between it and the particle count, in both engines.
 // FUNCTION: LS3DF 0x1004c660
 // FUNCTION: LS3DF11 0x1004a520
 void I3D_scene::m_UpdateWeatherSystem()
@@ -1385,10 +1386,8 @@ void I3D_scene::m_UpdateWeatherSystem()
         } else
             dir = ws_wind;
         if (!IsMrgZeroLess((ws_dir - dir).Magnitude2())) {
-            float t = time * .01f;
-            if (1.0f < t)
-                t = 1.0f;
-            ws_dir = ws_dir * (1.0f - t) + dir * t;
+            float t = min(1.0f, time * .01f);
+            ws_dir = dir * t + ws_dir * (1.0f - t);
         }
     }
     S_vector tail = -ws_dir * ws_size;

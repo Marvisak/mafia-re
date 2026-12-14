@@ -734,7 +734,7 @@
 0x10049c30  100.00%   I3D_scene::WeatherSystemGetDumies
 0x10049c40  100.00%   I3D_scene::SetWeatherSystemParam
 0x1004a390  100.00%   I3D_scene::GetWeatherSystemParam
-0x1004a520  91.08%    I3D_scene::m_UpdateWeatherSystem
+0x1004a520  98.18%    I3D_scene::m_UpdateWeatherSystem
 0x1004bc50  100.00%   $E30
 0x1004bc60  100.00%   I3D_scene::m_RenderWeatherSystem
 0x1004c220  100.00%   setNewFogState
