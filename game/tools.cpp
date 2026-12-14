@@ -430,7 +430,9 @@ bool C_using_object::IsInvalidItem(uint id)
 }
 
 // A count and a record for each put down weapon: the objects that free their frame and themselves, but the script's,
-// and the dropped weapons (C_drop_in_weapon) with a frame
+// and the dropped weapons (C_drop_in_weapon) with a frame. Open: the second loop's counter and element have each
+// other's registers (C2 colours the element first, priority 48 against 43); the original's counter takes ecx as
+// it does with its guard's compare counted (a signed j-- > 0, which compiles to jle/jg).
 // FUNCTION: GAME 0x55e660
 int C_using_object::SaveGameGetSize()
 {
