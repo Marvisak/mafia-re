@@ -312,11 +312,12 @@ inline void T_swap(T &a, T &b)
 // plus what it has inlined passes 35000 (tools/inltrace.py), and both pass that between the last list destructor of
 // the "!! GENERIC" return and the first one at the lightmaps' branch's end, so both call those destructors (the
 // lists' members stay in memory all through) and every helper of the colors' branch but the forced FloatToInt. Size
-// and C2's symbol numbers (tools/c2tuples.py: they order commutative operands) need about thirty named locals more
-// than the code shows. The original had isx, dx and dy (its code and frame show them); which others it had isn't
-// known, so the rest are guesses, and one, py, ok and packed are there for the count alone. Open: the squares' order
-// in the face normal's Normalize, rect.sx stored before rect.sy, two swapped loads in a list's reserve, and
-// equal-weight slots at the frame's top (about 50 instructions).
+// and C2's symbol numbers (tools/c2tuples.py: they order commutative operands) need about thirty-five named locals
+// more than the code shows. The original had isx, dx and dy (its code and frame show them); which others it had
+// isn't known, so the rest are guesses, and ok, packed and the eight after the texels' loops (face_no, vdone, lvi,
+// lit_uv, info, ri_size, rdata, processed) are there for the count alone. Open: the face normal's Normalize (the
+// original sums its squares y, z, x and scales x with the reciprocal first), rect.sx stored before rect.sy, two
+// swapped loads in a list's reserve, and equal-weight slots at the frame's top (about 50 instructions).
 // FUNCTION: LS3DF 0x10021bb0
 // FUNCTION: LS3DF11 0x10021650
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float resolution, uint flags,
@@ -633,8 +634,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                 for (int ay = 0; ay < aa; ay++) {
                                     for (int ax = 0; ax < aa; ax++) {
                                         pt.x = x + offset + ax * step;
-                                        float py = y + offset + ay * step;
-                                        pt.y = py;
+                                        pt.y = y + offset + ay * step;
                                         // the face the sample is in, else the one with the nearest edge
                                         int found = -1;
                                         int nearest = -1;
@@ -903,8 +903,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                             rect.sx = LM_SINGLE_COLOR_SIZE;
                             rect.tex_sy = LM_SINGLE_COLOR_SIZE;
                             rect.sy = LM_SINGLE_COLOR_SIZE;
-                            int one = LM_SINGLE_COLOR_SIZE;
-                            rect.area = one * one;
+                            rect.area = LM_SINGLE_COLOR_SIZE * LM_SINGLE_COLOR_SIZE;
                             delete[] data;
                             delete[] tmp;
                             // the color itself, opaque; black where no face reached a texel (all magenta)
@@ -975,15 +974,18 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     // the faces' rectangle, and their vertices' lit vertices in it
                     for (int jj = 0; jj < group.size(); jj++) {
                         NEW_FACE_STRUCT nf;
-                        nf.face = faces[group[jj]].face_index;
+                        ushort face_no = faces[group[jj]].face_index;
+                        nf.face = face_no;
                         int rect_no = rects.size() - 1;
                         nf.rect = rect_no;
                         int fgi = faces[group[jj]].fg_index;
                         lists[fgi].push_back(nf);
                         for (int k = 0; k < 3; k++) {
-                            if (verts[faces[group[jj]].face[k]].done) {
+                            bool vdone = verts[faces[group[jj]].face[k]].done;
+                            if (vdone) {
                                 NEW_VERTEX_STRUCT lv;
-                                lv.vertex = verts[faces[group[jj]].face[k]].index;
+                                ushort lvi = verts[faces[group[jj]].face[k]].index;
+                                lv.vertex = lvi;
                                 lv.u = verts[faces[group[jj]].face[k]].lit_uv.x;
                                 lv.v = verts[faces[group[jj]].face[k]].lit_uv.y;
                                 lv.rect = rects.size() - 1;
@@ -996,7 +998,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     continue;
                 }
                 // the lit vertices, each in the slot of its vertex where it is the first one's
-                l->m_pLitUV = new I3D_text_coor[lit_verts.size()];
+                I3D_text_coor *lit_uv = new I3D_text_coor[lit_verts.size()];
+                l->m_pLitUV = lit_uv;
                 if (!l->m_pLitUV) {
                     delete l;
                     dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
@@ -1006,7 +1009,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                 }
                 int lit_count = lit_verts.size();
                 l->m_numLVertices = lit_count;
-                l->m_pVI = new VERTEX_INFO[lit_verts.size()];
+                VERTEX_INFO *info = new VERTEX_INFO[lit_verts.size()];
+                l->m_pVI = info;
                 if (!l->m_pVI) {
                     delete l;
                     dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
@@ -1043,12 +1047,14 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
                     return I3DERR_OUTOFMEM;
                 }
-                memset(ri, 0, rects.size() * sizeof(RECTANGLE_INFO));
+                int ri_size = rects.size() * sizeof(RECTANGLE_INFO);
+                memset(ri, 0, ri_size);
                 l->m_pRectangles = ri;
                 int num_rects = rects.size();
                 l->m_numRectangles = num_rects;
                 for (n = 0; n < rects.size(); n++) {
-                    ri->data = rects[n].data;
+                    uchar *rdata = rects[n].data;
+                    ri->data = rdata;
                     ri->sx = rects[n].sx;
                     ri->sy = rects[n].sy;
                     ri->tex_sx = rects[n].tex_sx;
@@ -1078,7 +1084,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                         fg_rects[lists[k][j].face] = lists[k][j].rect;
                     l->AddFGindex(fg_rects, k);
                 }
-                if (!l->postProcess(mesh->levels[lod_index], false)) {
+                bool processed = l->postProcess(mesh->levels[lod_index], false);
+                if (!processed) {
                     delete l;
                     dbgPrintf("!! GENERIC  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
                     m_DisableSleeping = false;
