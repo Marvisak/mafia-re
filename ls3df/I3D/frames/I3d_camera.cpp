@@ -259,22 +259,20 @@ void I3D_camera::UpdateSector()
 // The view matrices and the planes that bound the view. The side planes go through the camera's position and the far
 // corners of the near clipping plane scaled by 100 (orthogonal: the edges of the view box); the backdrop's have the
 // same sides, their first plane through the origin, the near projection's the view's first plane. PS2's statements,
-// with the PC's shapes: the transposition through m[r][c] (the original loads ahead of the stores), the four corners
-// shared by both branches and assigned (copied from the product's temporary), the others constructed in place, the
-// near projection's first plane copied by element and the orthogonal one's planes by array (two rep movsd, as PS2's
-// two memcpy). Each side plane is PS2's `pl = S_plane(m_Matrix(3), a, b)`, one plane local for each branch: the
+// with the PC's shapes: the transposition and the backdrop matrices' cleared translations through m[r][c] (the
+// original loads ahead of the stores; Zero() takes other inliner slots), the first plane's d as the position dotted
+// with the direction (H&D Deluxe's -cam_pos.Dot(normal); PS2 computes it with VU0 code), the four corners shared by
+// both branches and assigned (copied from the product's temporary), the others constructed in place, the near
+// projection's first plane copied by element and the orthogonal one's planes by array (two rep movsd, as PS2's two
+// memcpy). Each side plane is PS2's `pl = S_plane(m_Matrix(3), a, b)`, one plane local for each branch: the
 // original stores a null normal's -1 or 1 as integer constants, S_plane's normalization (S_vector::Normalize stores
 // them through the FPU), and its plane local's copies vanish (a ComputePlane on a named plane keeps a store of d and a
 // larger frame). The position is the row each time, not a reference: the call in each plane's statement, pending for
 // the planes before it, leaves GetNormal out of line in the first 16 and inlines it in the last four. The perspective
 // code is the else block: its aggregates share the areas of the orthogonal block's (the near corners nc1 and nc2
 // over that block's temporaries, the three regions' plane temporaries apart), as in the original; after a `return`
-// in the if block they don't.
-// Open: three operand orders, C2's symbol numbers. The first Dot loads m_Matrix(3).x before m_Matrix(2).x (its inlined
-// pointers' slots, mod 8), and the sum of squares in the orthogonal block's first plane and in all eight of the
-// perspective planes' normalizations starts with x where the original's ends with it: the normal's split y and z
-// fields are numbered past 0x800 in ours, where their hashes wrap below x's. Nine more own symbols (unused locals)
-// give the first plane, the Dot and the perspective planes stay as they are with up to 15 (more change the budget).
+// in the if block they don't. The operand orders of the Dot and the normalizations' sums follow C2's symbol and slot
+// numbers, which the element stores and the Dot's spelling give.
 // FUNCTION: LS3DF 0x1000ba30
 // FUNCTION: LS3DF11 0x1000b5d0
 void I3D_camera::UpdateV()
@@ -294,13 +292,17 @@ void I3D_camera::UpdateV()
     view_inv.Inverse(m_view);
     m_view_proj.Make4X4(m_view, m_proj);
     m_bd_view = m_view;
-    m_bd_view(3).Zero();
+    m_bd_view.m[3][0] = 0.0f;
+    m_bd_view.m[3][1] = 0.0f;
+    m_bd_view.m[3][2] = 0.0f;
     m_bd_view_proj.Make4X4(m_bd_view, m_bd_proj);
     m_bd_view_inv = view_inv;
-    m_bd_view_inv(3).Zero();
+    m_bd_view_inv.m[3][0] = 0.0f;
+    m_bd_view_inv.m[3][1] = 0.0f;
+    m_bd_view_inv.m[3][2] = 0.0f;
     m_near_view_proj.Make4X4(m_view, m_near_proj);
     VFnormals[0] = (const D3DVECTOR &)m_Matrix(2);
-    VFds[0] = -m_Matrix(2).Dot(m_Matrix(3));
+    VFds[0] = -m_Matrix(3).Dot(m_Matrix(2));
     S_vector c0, c1, c2, c3;
     if (orthogonal) {
         float x = 1.0f / ortho_scale;

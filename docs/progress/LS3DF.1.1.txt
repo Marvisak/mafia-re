@@ -90,7 +90,7 @@
 0x1000b4d0  100.00%   I3D_camera::SetOrthogonal
 0x1000b4f0  100.00%   I3D_camera::SetAspectRatio
 0x1000b570  100.00%   I3D_camera::UpdateSector
-0x1000b5d0  98.77%    I3D_camera::UpdateV
+0x1000b5d0  100.00%   I3D_camera::UpdateV
 0x1000d900  100.00%   S_vector::S_vector
 0x1000d920  100.00%   S_vector::operator-
 0x1000d950  100.00%   S_vector::Dot
