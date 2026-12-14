@@ -627,7 +627,7 @@
 0x10041080  100.00%   CTP_EnumProc
 0x10041850  100.00%   $CRT_CPP_Initializer(44)
 0x10041870  32.11%    CullThruPortal
-0x10042680  98.53%    ParsePortal
+0x10042680  100.00%   ParsePortal
 0x10042e20  100.00%   ParsePortalsInSector
 0x10043120  100.00%   UpdatePortalInterconnection
 0x10043780  100.00%   ProcessPortals

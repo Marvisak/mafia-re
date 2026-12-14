@@ -13,7 +13,6 @@
 // Not matching yet:
 // - CTP_EnumProcFirst and CullThruPortal: the inline budget of their side planes (S_plane's three-point constructor),
 //   CTP_EnumProcFirst's frame and CullThruPortal's corners, see the functions.
-// - ParsePortal: two registers, see the function.
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
@@ -1399,20 +1398,11 @@ void ParsePortalsInSector(I3D_sector *sct, I3D_portal *p);
 // leads to (out of, for a portal into the sector the walk is in). A portal partly behind the camera reaches the
 // screen's edges on the sides where its edges cross behind it; one all behind is skipped; one through the camera's
 // plane (a vertex at w = 0) is the whole screen.
-// - The whole screen is one block that the w = 0 exit and ERROR 1 go to (in the original ERROR 1 runs into the
-//   projection loop's exit, which VC6 moved after the loop); ERROR 2 has its own copy.
+// - The whole screen is written out at each of its three exits (w = 0, ERROR 1, ERROR 2), as PS2 has them.
 // - The edges are a vertex copied and the other subtracted in place (operator-=; their z is dead), with q stepped back
 //   and forth around the neighbour (PS2 too, the original's sub ecx, 0xc ... add ecx, 0xc), the wrap test and the loops
 //   read the count from the portal (PS2 too: a local count moves it into another register), and the parent's clip box
 //   is applied by if/else statements (windows.h's min and max load both operands onto the x87 stack).
-// Open: two registers, the same in 3.76's build.
-// - The wrap test's count times 12 (eax, ours edi): C2 colours the count's range first (priority 40, all of it from
-//   the block of its load and the copy loop's leas, five things referenced there; the product's is 36), and the
-//   product then takes the count's register. One thing fewer referenced in that block, or one more in the wrap's,
-//   colours the product first; index loops for the copy do it but move its leas behind the guard.
-// - The copy loop's count times 3 (edx, ours eax): the code generator's temporaries are one step short after the
-//   projection loop's last one (the pp->z copy). In the original either a temporary follows it in the exit tests or
-//   that copy is kept in a register, with the same instructions; every spelling that moves the step changes code.
 // FUNCTION: LS3DF 0x10044600
 // FUNCTION: LS3DF11 0x10042680
 void ParsePortal(I3D_portal *parent, I3D_portal *p, bool in)
@@ -1432,8 +1422,12 @@ void ParsePortal(I3D_portal *parent, I3D_portal *p, bool in)
     while (n--) {
         const S_matrix &m = *pViewProjMatrix;
         float w = m.m[0][3] * v->x + m.m[1][3] * v->y + m.m[2][3] * v->z + m.m[3][3];
-        if (w == 0.0f)
-            goto all;
+        if (w == 0.0f) {
+            p->clip_min = S_vector(-PORTAL_CLIP_EDGE, -PORTAL_CLIP_EDGE, 0.0f);
+            p->clip_max = S_vector(PORTAL_CLIP_EDGE, PORTAL_CLIP_EDGE, 0.0f);
+            ParsePortalsInSector(sct, p);
+            return;
+        }
         if (w < 0.0f)
             p->parse_flags |= PORTALPF_SOME_BEHIND;
         else if (p->parse_flags & PORTALPF_ALL_BEHIND)
@@ -1462,7 +1456,10 @@ void ParsePortal(I3D_portal *parent, I3D_portal *p, bool in)
         }
         if (q->z > 0.0f) {
             dbgPrintf("!! ParsePortal ERROR 1 !!");
-            goto all;
+            p->clip_min = S_vector(-PORTAL_CLIP_EDGE, -PORTAL_CLIP_EDGE, 0.0f);
+            p->clip_max = S_vector(PORTAL_CLIP_EDGE, PORTAL_CLIP_EDGE, 0.0f);
+            ParsePortalsInSector(sct, p);
+            return;
         }
         i = p->num_verts;
         while (i--) {
@@ -1568,11 +1565,6 @@ void ParsePortal(I3D_portal *parent, I3D_portal *p, bool in)
             p->clip_max.y = p->rect_max.y;
         ParsePortalsInSector(sct, p);
     }
-    return;
-all:
-    p->clip_min = S_vector(-PORTAL_CLIP_EDGE, -PORTAL_CLIP_EDGE, 0.0f);
-    p->clip_max = S_vector(PORTAL_CLIP_EDGE, PORTAL_CLIP_EDGE, 0.0f);
-    ParsePortalsInSector(sct, p);
 }
 
 #define SCT_LOOK_STACK_SIZE 100         // the walk's stack of sectors (the name is a guess)
