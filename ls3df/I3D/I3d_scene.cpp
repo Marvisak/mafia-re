@@ -1356,7 +1356,9 @@ inline float I3D_camera::GetAspectRatio() const
 // C2 folds its split load back) and the direction through GetWorldDir (the Xbox build calls it here).
 // Open: the two cam_dir.Dot(d) add the x term first in the original, by d.x's and cam_dir.x's symbol numbers. They
 // come out so with 4 symbols more anywhere in the function and about 7 inliner variables more between GetWorldDir
-// and the near sector list's reserve, in both engines.
+// and the near sector list's reserve, in both engines. One of the symbols is likely a named vector for the near sector
+// test's cam_pos - bs.pos (PS2 copies that difference into a local of its own, as it does d and pos); alone it puts
+// d's square sums out of order again, so it waits for the rest.
 // FUNCTION: LS3DF 0x1004c660
 // FUNCTION: LS3DF11 0x1004a520
 void I3D_scene::m_UpdateWeatherSystem()
