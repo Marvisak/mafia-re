@@ -70,8 +70,9 @@ static inline const void *KeyValues(const ushort *times, int n)
 // inlines more. The pose's flags are read where they are tested (the original loads them after the blend's compare,
 // hoisted from both branches; a local loads them before it), and its blended parts copy the pose's value first when
 // nothing was moved yet (the original lays the copies out inline).
-// Not matching yet: where the pose sets the rotation and num_rot to 1, the original sets num_rot before it stores the
-// rotation's last dword; for the blended position's x the original loads pose_blend first, ours the pose's x.
+// The note loops pass the callback its arguments through locals: the original had three to five locals more late in
+// the function, which the inliner's slots follow (the blended position's product loads pose_blend first by them), and
+// which ones is a guess.
 // FUNCTION: LS3DF 0x1001d320
 // FUNCTION: LS3DF11 0x1001ce40
 void I3D_interpolator::Update()
@@ -233,8 +234,8 @@ void I3D_interpolator::Update()
                     num_rot++;
                     rot = pose->GetRot1() * rot;
                 } else {
-                    rot = pose->GetRot1();
                     num_rot = 1;
+                    rot = pose->GetRot1();
                 }
             } else if (pose->pose_flags & POSEF_ROT) {
                 rot = pose->GetRot1();
@@ -257,8 +258,8 @@ void I3D_interpolator::Update()
             }
             if (pose->pose_flags & POSEF_ROT_ADD) {
                 if (!num_rot) {
-                    rot = pose->GetRot1();
                     num_rot = 1;
+                    rot = pose->GetRot1();
                 } else {
                     num_rot++;
                     S_quat q = pose->GetRot1();
@@ -310,8 +311,11 @@ void I3D_interpolator::Update()
             const char *const *notes = (const char *const *)KeyValues(times, n);
             bool wrap = ipol_set->anims[i].delta >= 0 ? t < t_last : t >= t_last;
             for (int j = 0; j < n; j++, times++) {
-                if (wrap ? *times > t_last || *times <= t : *times > t_last && *times <= t)
-                    frame->m_pCallback(frame, LS3D_CALLBACK_NOTE_STRING, (uint)notes[j], *times * ANIM_TIME_UNIT);
+                if (wrap ? *times > t_last || *times <= t : *times > t_last && *times <= t) {
+                    uint note = (uint)notes[j];
+                    uint time = *times * ANIM_TIME_UNIT;
+                    frame->m_pCallback(frame, LS3D_CALLBACK_NOTE_STRING, note, time);
+                }
             }
         } else {
             if (!(frame->m_FrmFlags & LS3D_CALLBACK_NOTE))
@@ -321,8 +325,11 @@ void I3D_interpolator::Update()
             const ushort *notes = times + n;
             bool wrap = ipol_set->anims[i].delta >= 0 ? t < t_last : t >= t_last;
             for (int j = 0; j < n; j++, times++) {
-                if (wrap ? *times > t_last || *times <= t : *times > t_last && *times <= t)
-                    frame->m_pCallback(frame, LS3D_CALLBACK_NOTE, notes[j], *times * ANIM_TIME_UNIT);
+                if (wrap ? *times > t_last || *times <= t : *times > t_last && *times <= t) {
+                    uint note = notes[j];
+                    uint time = *times * ANIM_TIME_UNIT;
+                    frame->m_pCallback(frame, LS3D_CALLBACK_NOTE, note, time);
+                }
             }
         }
     }
