@@ -4009,15 +4009,14 @@ bool C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu(C_car *car)
 {
     if (!v_elems.size())
         return false;
-    int n;
-    for (n = v_elems_external.size(); n--;)
+    for (int i = v_elems_external.size(); i--;)
     {
-        if (v_elems_external[n]->car == car)
+        if (v_elems_external[i]->car == car)
             return true;
     }
-    for (n = v_elems.size(); n--;)
+    for (int j = v_elems.size(); j--;)
     {
-        if (v_elems[n]->car == car || v_elems[n]->orig_car == car)
+        if (v_elems[j]->car == car || v_elems[j]->orig_car == car)
             return true;
     }
     ChlupatejVystrik();
@@ -4027,8 +4026,9 @@ bool C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu(C_car *car)
     ushort next = roads->GetNodes()[node & NEARNODE_INDEX].conns[0];
     if (!(next & NEARNODE_FLAG))
         next = roads->GetNodes()[node & NEARNODE_INDEX].conns[1];
-    S_vector pos[2] = { roads->GetNodes()[node & NEARNODE_INDEX].pos,
-        roads->GetNodes()[next & NEARNODE_INDEX].pos };
+    S_vector pos[2];
+    pos[0] = roads->GetNodes()[node & NEARNODE_INDEX].pos;
+    pos[1] = roads->GetNodes()[next & NEARNODE_INDEX].pos;
     S_vector dir;
     dir = pos[0] - pos[1];
     S_vector cd = car->GetDir();
@@ -4083,6 +4083,7 @@ bool C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu(C_car *car)
     elem->car->SetTrafficCar(true);
     mafiaIndicators.RadarAddCar(elem->car, TRAFFIC_RADAR_POLICE);
     act_mission->GetGame()->GetShvestky()->DelDoRiciActor(car);
+    int n;
     for (n = car->GetSeats().size(); n; )
     {
         n--;
