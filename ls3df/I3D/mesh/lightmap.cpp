@@ -592,8 +592,9 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int sx, int sy, uchar **dst)
 // LM_ADD_NO_ROOM first, the original 0x80000001: VC6 compares by value; 0x80000001, I3DERR_NOFILE's value, is a result
 // m_AddTexture returns on neither PC nor PS2), each copy case has one stride for both of its branches (the 3x3
 // branches compute it first, from tex_sx, as PS2 does, but the 32-bit one after u and v), a failed fit ends its
-// loop through used_size, which VC6 reads as a word (size() reads a dword), and the offsets and delete loops test
-// used_size too (the original compares with memory there).
+// loop through used_size, which VC6 reads as a word (size() reads a dword), and the rooms, candidates, offsets and
+// delete loops and the shrink message read used_size too (size()'s by-value result takes a register range where
+// the original has a scratch load, and compares from a register where it compares with memory).
 // The copy loop reads the texture's format through GetFormat(), the L8 case its size through the getters and the
 // end its Direct3D texture through GetDirecXTexture(), and C_list's destructor is clear() (ls3df.h): with
 // all of these the out-of-line calls are the original's, the candidates' vector deleting destructor at all six failing
@@ -643,7 +644,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
         if (!m_DuplicateRectList(&g, &tb))
             return false;
         bool failed = false;
-        for (ushort k = 0; k < m_OrderList.size(); k++) {
+        for (ushort k = 0; k < m_OrderList.used_size; k++) {
             ushort index = m_OrderList[k];
             if (tb.free_area < ri[index].area) {
                 m_EraseRectList(&tb);
@@ -687,7 +688,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                 t.lost_area = 0;
                 t.texture = NULL;
                 bool failed = false;
-                for (ushort k = 0; k < m_OrderList.size(); k++) {
+                for (ushort k = 0; k < m_OrderList.used_size; k++) {
                     switch (m_AddTexture(&t, &ri[m_OrderList[k]])) {
                     case LM_ADD_NO_ROOM:
                         m_EraseRectList(&t);
@@ -712,7 +713,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
             }
         }
         if (!best) {
-            dbgPrintf("m_CreateLM() - !! NEVESLO !! => zmensuji %i LM na ctvrtinu.", m_OrderList.size());
+            dbgPrintf("m_CreateLM() - !! NEVESLO !! => zmensuji %i LM na ctvrtinu.", m_OrderList.used_size);
             int old_area = m_Area;
             for (int k = 0; k < m_OrderList.size(); k++) {
                 RECTANGLE_INFO &r = ri[m_OrderList[k]];
