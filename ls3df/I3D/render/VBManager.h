@@ -130,14 +130,17 @@ inline uchar *C_VBuffer::m_Lock(int index, uint lock_flags)
     return data + stride * index;
 }
 #else
-// 1.1's locks only an unlocked buffer, with the caller's flags (BUFFER_LOCK_FLAGS, I3d_common.h). Nothing reads
-// the result's local: it is one more variable for VC6 to number where the lock is inlined (a guess)
+// 1.1's locks only an unlocked buffer, with the caller's flags (BUFFER_LOCK_FLAGS, I3d_common.h). The locked
+// buffer's return and the D3D call reach the pointer through a reference (a guess, like the 1.2 unlock's): where the
+// lock is inlined it is one more variable for VC6 to number, and the optimizer's temporaries for it order the face
+// groups' copies in the single mesh's and the morph's m_AddFGroups
 // FUNCTION: LS3DF11 0x1000ac10
 inline uchar *C_VBuffer::m_Lock(int index, uint lock_flags)
 {
+    uchar *&d = data;
     if (data)
-        return data + stride * index;
-    HRESULT hr = vb->Lock(0, 0, &data, lock_flags);
+        return d + stride * index;
+    vb->Lock(0, 0, &d, lock_flags);
     return data + stride * index;
 }
 #endif

@@ -529,7 +529,7 @@
 0x10034130  100.00%   I3D_morph::SetMesh
 0x10034180  100.00%   I3D_morph::Duplicate
 0x100344f0  100.00%   I3D_visual::UpdateBoundProc
-0x10034510  100.00%*  I3D_morph::m_AddFGroups
+0x10034510  100.00%   I3D_morph::m_AddFGroups
 0x10035280  100.00%   $CRT_CPP_Initializer(39)
 0x100352a0  100.00%   morph_buildinfo::~morph_buildinfo
 0x100352e0  100.00%   MorphDef::MorphDef
@@ -826,7 +826,7 @@
 0x10053420  100.00%   S_vector::operator*=(float const &)
 0x10053440  100.00%   I3D_singlemesh::UpdateVBPos0
 0x10053510  100.00%   I3D_singlemesh::UpdateVBPos
-0x100535d0  100.00%*  I3D_singlemesh::m_AddFGroups
+0x100535d0  100.00%   I3D_singlemesh::m_AddFGroups
 0x100541e0  100.00%   $CRT_CPP_Initializer(57)
 0x10054200  100.00%   I3D_singlemesh::LoadImage
 0x10054470  100.00%   SMeshLod::`scalar deleting destructor'

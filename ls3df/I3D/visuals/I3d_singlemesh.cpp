@@ -7,13 +7,13 @@
 // its calls) and with S_vector::operator*='s right after UpdateLod, its first caller there; its $E is at
 // 0x100541e0. 1.1's buffers lock without flags (VBManager.h).
 //
-// Still open: m_AddFGroups' face group loop (see there); GetJointMatrix's copy; and in UpdateBVolumeProc the
-// operands of the sphere center's x sum, which come the other way round (the allocator's live-range ids: every
-// spelling of the sum compiles the same). Our linker keeps this file's copy of the empty SetSpace, which it folds with
-// the billboard's and the morphs', where the original keeps the billboard file's. In 1.1 ours has
-// S_vector::operator*= after UpdateVBPos: the file's source up to UpdateLod's end is short by about 16
-// statements for /YX (SMeshDef's functions and GetJointMatrix defined here, not in their headers, give the original's
-// place, but then other files' deferred copies move: the billboard's setNewAlphaState, the particles' SetSector).
+// Still open: GetJointMatrix's copy; and in UpdateBVolumeProc the operands of the sphere center's x sum, which come the
+// other way round (the allocator's live-range ids: every spelling of the sum compiles the same). Our linker keeps this
+// file's copy of the empty SetSpace, which it folds with the billboard's and the morphs', where the original keeps the
+// billboard file's. In 1.1 ours has S_vector::operator*= after UpdateVBPos: the file's source up to UpdateLod's end is
+// short by about 16 statements for /YX (SMeshDef's functions and GetJointMatrix defined here, not in their headers,
+// give the original's place, but then other files' deferred copies move: the billboard's setNewAlphaState, the
+// particles' SetSector).
 #include "I3D/I3D.h"
 #include "I3D/render/render.h"
 #include "I3D/render/VBManager.h"
@@ -531,9 +531,6 @@ void I3D_singlemesh::UpdateVBPos(uchar *dst, uint stride, int lod_index)
 // C_list::push_back in the alpha block's Lock and calls it in the environment map's, so those two flags are read as
 // the member (through GetFlags both Locks inline it) with enough calls pending after them (EnvProcess' two GetFlags,
 // the face groups' GetNext and GetMaterial, as in the particles' m_AddFGroups).
-// Not matching yet, in 1.1 only: the face groups' push_back copies to [ecx + eax] in the original, the new array first;
-// ours puts the strength-reduced offset first, an optimizer temporary about 33 numbers short of the window where it
-// would hash below the array's slot (and still above the source's). 1.2's is identical.
 // FUNCTION: LS3DF 0x10055930
 // FUNCTION: LS3DF11 0x100535d0
 void I3D_singlemesh::m_AddFGroups()
