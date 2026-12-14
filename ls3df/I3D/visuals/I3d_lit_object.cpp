@@ -255,6 +255,12 @@ struct FACE_STRUCT {
     I3D_triface face;                   // 0x08
     bool free;                          // 0x0e, in no rectangle yet
     S_vector normal;                    // 0x10, in world space
+
+    // Not f.free = true: see Construct
+    void SetFree()
+    {
+        free = true;
+    }
 };
 
 // A face in a rectangle (PS2 NEW_FACE_STRUCT; the member names are guesses)
@@ -321,16 +327,22 @@ inline S_matrix S_matrix::operator~() const
 // smallest one around the group's vertices projected onto the plane of their mean normal. Its texels are lit at the
 // faces (or at the nearest one's nearest edge), the texels outside the faces filled from their neighbours, and the
 // rectangle is blurred (I3D_LIGHT_BLUR) or becomes a single color.
-// Not matching yet (99% identical). Its inlining is the original's: VC6 stops inlining once a function's own size
-// plus what it has inlined passes 35000 (tools/inltrace.py), and both pass that between the last list destructor of
-// the "!! GENERIC" return and the first one at the lightmaps' branch's end, so both call those destructors (the
-// lists' members stay in memory all through) and every helper of the colors' branch but the forced FloatToInt. Size
-// and C2's symbol numbers (tools/c2tuples.py: they order commutative operands) need about thirty-five named locals
-// more than the code shows. The original had isx, dx and dy (its code and frame show them); which others it had
-// isn't known, so the rest are guesses, and ok, packed and the eight after the texels' loops (face_no, vdone, lvi,
-// lit_uv, info, ri_size, rdata, processed) are there for the count alone. Open, three places, each two registers
-// or instructions the other way round: the first reserve's copy (the array is the address's base), the vertex
-// list's two reloads after its reserve, and the level loop's last reloads (the index before the constant 4).
+// Equivalent, two instructions from identical. Its inlining is the original's: VC6 stops inlining once a function's
+// own size plus what it has inlined passes 35000 (tools/inltrace.py), and both pass that between the last list
+// destructor of the "!! GENERIC" return and the first one at the lightmaps' branch's end, so both call those
+// destructors (the lists' members stay in memory all through) and every helper of the colors' branch but the forced
+// FloatToInt. Size and C2's symbol numbers (tools/c2tuples.py: they order commutative operands) need about
+// thirty-five locals more than the code shows. The original had isx, dx and dy (its code and frame show them);
+// what the others were isn't known. unused1 to unused26 stand for them, each where its number has to be. They
+// hold no values: a value in a named local costs the optimizer temporaries (one for an int, ten for a vector),
+// and the count of those shows in the first reserve's copy (the offset's number against the array's), where
+// such locals were 75 too many. unused26 is a test's bool for the expression temporaries a test holds. The
+// named ones left (dsq, dist, out_edge, ok, hole, differs, no_face, rect_no, lit_count, first, num_rects) are
+// guesses the same counts keep. FACE_STRUCT::SetFree and group_verts.used_size = 0 are for C2's symbols too: a
+// member set through an inline function is a field the optimizer numbers, one the source names is the front
+// end's, and the vertex list's two reloads after its reserve come in those numbers' order. Open: the level
+// loop's last two instructions (the index's copy before the constant 4), an order of the register allocator's
+// range ids.
 // FUNCTION: LS3DF 0x10021bb0
 // FUNCTION: LS3DF11 0x10021650
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float resolution, uint flags,
@@ -389,8 +401,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                 verts.push_back(v);
             }
             ml->UnlockVertices();
-            int num_faces = ml->NumFaces();
-            faces.reserve(num_faces);
+            int unused1 = 0;
+            faces.reserve(ml->NumFaces());
             I3D_face_group *fg = ml->fgroups;
             for (uint fg_index = 0; fg_index < ml->num_fgroups; fg_index++, fg = fg->GetNextFGroup()) {
                 if (fg->GetMaterial() && fg->GetMaterial()->GetFlags() & MATF_TWO_SIDED)
@@ -398,7 +410,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                         "be correct !!", GetName());
                 for (uint j = 0; j < fg->GetNumFaces(); j++) {
                     FACE_STRUCT f;
-                    f.free = true;
+                    f.SetFree();
                     f.face_index = j;
                     f.fg = fg;
                     f.fg_index = fg_index;
@@ -477,9 +489,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                 if (group.size()) {
                     normal.Normalize();
                     // the group's vertices
-                    group_verts.reset();
-                    int max_verts = group.size() * 3;
-                    group_verts.reserve(max_verts);
+                    group_verts.used_size = 0;
+                    int unused2 = 0;
+                    group_verts.reserve(group.size() * 3);
                     int j;
                     for (j = group.size(); j--; ) {
                         I3D_triface &fc = faces[group[j]].face;
@@ -510,10 +522,10 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                         S_vector p0 = v0 - normal * v0.DistanceToPlane(plane);
                         for (int n = k; n--; ) {
                             const S_vector &v1 = verts[group_verts[n]].pos;
-                            S_vector p1 = v1 - normal * (v1.Dot(normal) + plane.d);
-                            S_vector dir = p1 - p0;
-                            float dir_sq = dir.Magnitude2();
-                            if (IsMrgZeroLess(dir_sq))
+                            int unused3 = 0;
+                            S_vector dir = v1 - normal * (v1.Dot(normal) + plane.d) - p0;
+                            int unused4 = 0;
+                            if (IsMrgZeroLess(dir.Magnitude2()))
                                 continue;
                             mat(0) = dir;
                             mat(0).Normalize();
@@ -579,10 +591,10 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     }
                     for (int vn = 0; vn < verts.size(); vn++) {
                         S_vector p = verts[vn].pos * rm;
-                        int u_max = rect.tex_sx - 1;
-                        verts[vn].uv.x = p.x * u_max;
-                        int v_max = rect.tex_sy - 1;
-                        verts[vn].uv.y = p.y * v_max;
+                        int unused5 = 0;
+                        verts[vn].uv.x = p.x * (rect.tex_sx - 1);
+                        int unused6 = 0;
+                        verts[vn].uv.y = p.y * (rect.tex_sy - 1);
                     }
                     rect.sx = rect.tex_sx;
                     rect.sy = rect.tex_sy;
@@ -737,10 +749,10 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                         S_vector a = vtx[tri[0]].pos;
                                         S_vector b = vtx[tri[1]].pos;
                                         S_vector c = vtx[tri[2]].pos;
-                                        S_vector bc = c - b;
-                                        S_vector q = b + bc * v;
-                                        S_vector qa = q - a;
-                                        S_vector p = a + qa / u;
+                                        int unused7 = 0;
+                                        int unused8 = 0;
+                                        int unused9 = 0;
+                                        S_vector p = a + (b + (c - b) * v - a) / u;
                                         p *= m;
                                         S_vector na = vtx[tri[0]].normal;
                                         S_vector nb = vtx[tri[1]].normal;
@@ -766,8 +778,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                                 float tt = de.Dot(pt - ta) / sq;
                                                 tt = Max(INSIDE_PUSH_RATIO * 2.0f,
                                                     Min(1.0f - INSIDE_PUSH_RATIO * 2.0f, tt));
-                                                S_vector ed = pb - pa;
-                                                pos = pa + ed * tt;
+                                                int unused10 = 0;
+                                                pos = pa + (pb - pa) * tt;
                                                 pos *= m;
                                                 S_vector fn;
                                                 const I3D_vertex &v0 = vtx[tn[0]];
@@ -814,8 +826,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                     int time = GetMSCount();
                                     if (time - last_time >= MIN_PROGRESS_DELAY) {
                                         progress = (pct * faces_done + (float)(y * sx) / area * share) / 100.0;
-                                        int packed = I3DFloatAsInt(progress);
-                                        cb(CBM_PROGRESS, packed, LOAD_PROGRESS_STEP, context);
+                                        int unused11 = 0;
+                                        cb(CBM_PROGRESS, I3DFloatAsInt(progress), LOAD_PROGRESS_STEP, context);
                                         last_time = time;
                                     }
                                 }
@@ -824,8 +836,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                         // the texels outside the faces (magenta) get their neighbours' mean, again and again
                         ushort w = rect.tex_sx + 2;
                         ushort h = rect.tex_sy + 2;
-                        int tmp_px = w * h;
-                        uchar *tmp = new uchar[tmp_px * 3];
+                        int unused12 = 0;
+                        uchar *tmp = new uchar[w * h * 3];
                         if (!tmp) {
                             delete l;
                             delete[] tmp;
@@ -870,8 +882,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                                     uchar r = s[0];
                                                     uchar g = s[1];
                                                     uchar b = s[2];
-                                                    bool lit = r != 0xff || g || b != 0xff;
-                                                    if (lit) {
+                                                    int unused13 = 0;
+                                                    if (r != 0xff || g || b != 0xff) {
                                                         col.x += r;
                                                         col.y += g;
                                                         col.z += b;
@@ -880,8 +892,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                                 }
                                             }
                                         }
-                                        bool any = num != 0.0f;
-                                        if (any) {
+                                        int unused14 = 0;
+                                        if (num != 0.0f) {
                                             col /= num;
                                             data[((y - 1) * sx + x - 1) * 3] = (uchar)col.x;
                                             data[((y - 1) * sx + x - 1) * 3 + 1] = (uchar)col.y;
@@ -955,13 +967,13 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                         ushort weight = 0;
                                         for (int dy = -1; dy < 2; dy++) {
                                             for (int dx = -1; dx < 2; dx++) {
-                                                int row = y + 1 + dy;
-                                                uchar *s = &tmp[(row * w + x + 1 + dx) * 3];
+                                                int unused15 = 0;
+                                                uchar *s = &tmp[((y + 1 + dy) * w + x + 1 + dx) * 3];
                                                 uchar r = *s++;
                                                 uchar g = *s++;
                                                 uchar b = *s;
-                                                bool lit = r != 0xff || g || b != 0xff;
-                                                if (lit) {
+                                                int unused16 = 0;
+                                                if (r != 0xff || g || b != 0xff) {
                                                     float k = blur_mat[dy + 1][dx + 1];
                                                     col.x += r * k;
                                                     col.y += g * k;
@@ -984,18 +996,18 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     // the faces' rectangle, and their vertices' lit vertices in it
                     for (int jj = 0; jj < group.size(); jj++) {
                         NEW_FACE_STRUCT nf;
-                        ushort face_no = faces[group[jj]].face_index;
-                        nf.face = face_no;
+                        int unused17 = 0;
+                        nf.face = faces[group[jj]].face_index;
                         int rect_no = rects.size() - 1;
                         nf.rect = rect_no;
-                        int fgi = faces[group[jj]].fg_index;
-                        lists[fgi].push_back(nf);
+                        int unused18 = 0;
+                        lists[faces[group[jj]].fg_index].push_back(nf);
                         for (int k = 0; k < 3; k++) {
-                            bool vdone = verts[faces[group[jj]].face[k]].done;
-                            if (vdone) {
+                            int unused19 = 0;
+                            if (verts[faces[group[jj]].face[k]].done) {
                                 NEW_VERTEX_STRUCT lv;
-                                ushort lvi = verts[faces[group[jj]].face[k]].index;
-                                lv.vertex = lvi;
+                                int unused20 = 0;
+                                lv.vertex = verts[faces[group[jj]].face[k]].index;
                                 lv.u = verts[faces[group[jj]].face[k]].lit_uv.x;
                                 lv.v = verts[faces[group[jj]].face[k]].lit_uv.y;
                                 lv.rect = rects.size() - 1;
@@ -1008,8 +1020,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     continue;
                 }
                 // the lit vertices, each in the slot of its vertex where it is the first one's
-                I3D_text_coor *lit_uv = new I3D_text_coor[lit_verts.size()];
-                l->m_pLitUV = lit_uv;
+                int unused21 = 0;
+                l->m_pLitUV = new I3D_text_coor[lit_verts.size()];
                 if (!l->m_pLitUV) {
                     delete l;
                     dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
@@ -1019,8 +1031,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                 }
                 int lit_count = lit_verts.size();
                 l->m_numLVertices = lit_count;
-                VERTEX_INFO *info = new VERTEX_INFO[lit_verts.size()];
-                l->m_pVI = info;
+                int unused22 = 0;
+                l->m_pVI = new VERTEX_INFO[lit_verts.size()];
                 if (!l->m_pVI) {
                     delete l;
                     dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
@@ -1057,20 +1069,20 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
                     return I3DERR_OUTOFMEM;
                 }
-                int ri_size = rects.size() * sizeof(RECTANGLE_INFO);
-                memset(ri, 0, ri_size);
+                int unused23 = 0;
+                memset(ri, 0, rects.size() * sizeof(RECTANGLE_INFO));
                 l->m_pRectangles = ri;
                 int num_rects = rects.size();
                 l->m_numRectangles = num_rects;
                 for (n = 0; n < rects.size(); n++) {
-                    uchar *rdata = rects[n].data;
-                    ri->data = rdata;
+                    int unused24 = 0;
+                    ri->data = rects[n].data;
                     ri->sx = rects[n].sx;
                     ri->sy = rects[n].sy;
                     ri->tex_sx = rects[n].tex_sx;
                     ri->tex_sy = rects[n].tex_sy;
-                    int tex_area = ri->tex_sx * ri->tex_sy;
-                    ri->area = tex_area;
+                    int unused25 = 0;
+                    ri->area = ri->tex_sx * ri->tex_sy;
                     ri++;
                 }
                 if (!l->SetNumFGI(ml->num_fgroups)) {
@@ -1094,8 +1106,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                         fg_rects[lists[k][j].face] = lists[k][j].rect;
                     l->AddFGindex(fg_rects, k);
                 }
-                bool processed = l->postProcess(mesh->levels[lod_index], false);
-                if (!processed) {
+                bool unused26 = !flags;
+                if (!l->postProcess(mesh->levels[lod_index], false)) {
                     delete l;
                     dbgPrintf("!! GENERIC  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
                     m_DisableSleeping = false;
