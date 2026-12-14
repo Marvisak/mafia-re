@@ -594,12 +594,15 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int sx, int sy, uchar **dst)
 // first in each, from tex_sx, as PS2 does, a failed fit ends its loop through used_size, which VC6 reads as a word
 // (size() reads a dword), and the rooms, candidates, offsets and delete loops and the shrink message read used_size
 // too (size()'s by-value result takes a register range where the original has a scratch load, and compares from a
-// register where it compares with memory).
+// register where it compares with memory). The halving loop keeps a rectangle's index, tests its size through
+// ri[index] and takes the reference inside the test: so the original adds the product to ri, where a reference taken
+// first adds ri to the product, and indexed at every use the function is too large for insert_index's assignment to
+// stay out of line.
 // The copy loop reads the texture's format through GetFormat(), the L8 case its size through the getters and the
 // end its Direct3D texture through GetDirecXTexture(), and C_list's destructor is clear() (ls3df.h): with
 // all of these the out-of-line calls are the original's, the candidates' vector deleting destructor at all six failing
 // returns in their scope and their push_back's grow inlined.
-// Not matching yet: the frame's slot order and the registers, all through.
+// Not matching yet: the frame's slot order and the registers, all through (the 32-bit copy's pitch the most).
 // FUNCTION: LS3DF 0x1005e3f0
 // FUNCTION: LS3DF11 0x1005b660
 bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *mem)
@@ -716,9 +719,10 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
             dbgPrintf("m_CreateLM() - !! NEVESLO !! => zmensuji %i LM na ctvrtinu.", m_OrderList.used_size);
             int old_area = m_Area;
             for (int k = 0; k < m_OrderList.size(); k++) {
-                RECTANGLE_INFO &r = ri[m_OrderList[k]];
+                ushort index = m_OrderList[k];
                 uchar *data;
-                if (r.tex_sx >= LM_MIN_COMPUTE_SIZE && r.tex_sy >= LM_MIN_COMPUTE_SIZE) {
+                if (ri[index].tex_sx >= LM_MIN_COMPUTE_SIZE && ri[index].tex_sy >= LM_MIN_COMPUTE_SIZE) {
+                    RECTANGLE_INFO &r = ri[index];
                     m_Area -= r.area;
                     ushort sx = max(LM_MIN_COMPUTE_SIZE, r.tex_sx >> 1);
                     ushort sy = max(LM_MIN_COMPUTE_SIZE, r.tex_sy >> 1);

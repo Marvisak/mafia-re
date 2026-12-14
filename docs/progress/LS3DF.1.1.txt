@@ -958,7 +958,7 @@
 0x1005b5a0  100.00%   LightMap::m_FillLineRGB
 0x1005b5f0  100.00%   $CRT_CPP_Initializer(68)
 0x1005b610  100.00%   LightMap::m_Resize
-0x1005b660  97.25%    LightMap::m_CreateLM
+0x1005b660  97.45%    LightMap::m_CreateLM
 0x1005cf00  100.00%   C_list<TEXBL_STRUCT>::~C_list<TEXBL_STRUCT>
 0x1005cf40  100.00%   C_list<TEXBL_STRUCT>::push_back(struct TEXBL_STRUCT const &)
 0x1005d1e0  100.00%   TEXBL_STRUCT::`vector deleting destructor'
