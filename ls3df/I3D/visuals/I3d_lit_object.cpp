@@ -255,17 +255,6 @@ struct FACE_STRUCT {
     I3D_triface face;                   // 0x08
     bool free;                          // 0x0e, in no rectangle yet
     S_vector normal;                    // 0x10, in world space
-
-    // The normal of the face p0, p1, p2: (p2 - p1) x (p0 - p1), the differences scaled up first, not normalized (the
-    // name is a guess)
-    void SetNormal(const S_vector &p0, const S_vector &p1, const S_vector &p2)
-    {
-        S_vector u = (p2 - p1) * 10000.0f;
-        S_vector v = (p0 - p1) * 10000.0f;
-        normal.x = u.y * v.z - u.z * v.y;
-        normal.y = u.z * v.x - u.x * v.z;
-        normal.z = u.x * v.y - u.y * v.x;
-    }
 };
 
 // A face in a rectangle (PS2 NEW_FACE_STRUCT; the member names are guesses)
@@ -300,6 +289,26 @@ inline void T_swap(T &a, T &b)
     b = t;
 }
 
+// The unit normal of the triangle u1, v1, w1, its edges scaled up for small faces. Construct's only: PS2 calls
+// Normalize out of line just there, a call nested in an inline function, where it inlines Construct's other five.
+inline void S_vector::GetUnitNormal(const S_vector &u1, const S_vector &v1, const S_vector &w1)
+{
+    S_vector u = (w1 - v1) * 10000.0f;
+    S_vector v = (u1 - v1) * 10000.0f;
+    x = u.y * v.z - u.z * v.y;
+    y = u.z * v.x - u.x * v.z;
+    z = u.x * v.y - u.y * v.x;
+    Normalize();
+}
+
+// H&D Deluxe's
+inline S_matrix S_matrix::operator~() const
+{
+    S_matrix rtn = *this;
+    rtn.Invert();
+    return rtn;
+}
+
 // Computes the active lighting: the lights of the object's sector and the scene's color on the faces, in lightmaps
 // of resolution texels per unit, or per vertex (the lighting's mode). cb gets CBM_PROGRESS, its second parameter
 // LOAD_PROGRESS_BEGIN, LOAD_PROGRESS_STEP with the progress, or one of Construct's own LOAD_PROGRESS_LM_*.
@@ -315,9 +324,10 @@ inline void T_swap(T &a, T &b)
 // and C2's symbol numbers (tools/c2tuples.py: they order commutative operands) need about thirty-five named locals
 // more than the code shows. The original had isx, dx and dy (its code and frame show them); which others it had
 // isn't known, so the rest are guesses, and ok, packed and the eight after the texels' loops (face_no, vdone, lvi,
-// lit_uv, info, ri_size, rdata, processed) are there for the count alone. Open: the face normal's Normalize (the
-// original sums its squares y, z, x and scales x with the reciprocal first), rect.sx stored before rect.sy, two
-// swapped loads in a list's reserve, and equal-weight slots at the frame's top (about 50 instructions).
+// lit_uv, info, ri_size, rdata, processed) are there for the count alone. Open, four places: the face normal's
+// squares (summed y, z, x in the original, z, y, x in ours and in engine 3.76), the first reserve's copy
+// (the array is the address's base), the vertex list's two reloads after its reserve, and the level loop's last
+// reloads (the index before the constant 4).
 // FUNCTION: LS3DF 0x10021bb0
 // FUNCTION: LS3DF11 0x10021650
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float resolution, uint flags,
@@ -379,7 +389,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
             int num_faces = ml->NumFaces();
             faces.reserve(num_faces);
             I3D_face_group *fg = ml->fgroups;
-            for (uint fg_index = 0; fg_index < ml->NumFGroups(); fg_index++, fg = fg->GetNextFGroup()) {
+            for (uint fg_index = 0; fg_index < ml->num_fgroups; fg_index++, fg = fg->GetNextFGroup()) {
                 if (fg->GetMaterial() && fg->GetMaterial()->GetFlags() & MATF_TWO_SIDED)
                     dbgPrintf("I3D_lit_object::Construct() - WARNING!! Obj:%s has TWO_SIDED material. LightMap can not "
                         "be correct !!", GetName());
@@ -393,8 +403,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     S_vector p0 = verts[f.face[0]].pos;
                     S_vector p1 = verts[f.face[1]].pos;
                     S_vector p2 = verts[f.face[2]].pos;
-                    f.SetNormal(p0, p1, p2);
-                    f.normal.Normalize();
+                    f.normal.GetUnitNormal(p0, p1, p2);
                     if (f.normal.Magnitude2() < 1e-16f) {
                         dbgPrintf("I3D_lit_object::Construct() - Obj:%s => ZERO normal detected !", GetName());
                         f.normal = S_vector(0.0f, 0.0f, 1.0f);
@@ -506,9 +515,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                             mat(0) = dir;
                             mat(0).Normalize();
                             mat(1) = mat(0).Cross(mat(2));
-                            S_matrix m_inv = mat;
-                            m_inv.Inverse(S_matrix(m_inv));
-                            S_matrix inv = m_inv;
+                            S_matrix inv = ~mat;
                             I3D_bbox bb;
                             int vn = group_verts.size() - 1;
                             bb.min = bb.max = verts[group_verts[vn]].pos * inv;
@@ -532,10 +539,10 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                         (int)((size.x * level.resolution + 1.0f) / (lod_index + 1))));
                     float ny = max(LM_MIN_COMPUTE_SIZE, min(LM_MAX_COMPUTE_SIZE,
                         (int)((size.y * level.resolution + 1.0f) / (lod_index + 1))));
-                    float dx = (EXPAND_LUMEL_SIZE * (lod_index + 1)) / level.resolution *
-                        (1.0f + ((size.x * level.resolution + 1.0f) / (lod_index + 1)) / nx);
-                    float dy = (EXPAND_LUMEL_SIZE * (lod_index + 1)) / level.resolution *
-                        (1.0f + ((size.y * level.resolution + 1.0f) / (lod_index + 1)) / ny);
+                    float dx = (EXPAND_LUMEL_SIZE * (lod_index + 1)) / level.resolution;
+                    dx *= 1.0f + ((size.x * level.resolution + 1.0f) / (lod_index + 1)) / nx;
+                    float dy = (EXPAND_LUMEL_SIZE * (lod_index + 1)) / level.resolution;
+                    dy *= 1.0f + ((size.y * level.resolution + 1.0f) / (lod_index + 1)) / ny;
                     best_bb.min.x -= dx;
                     best_bb.min.y -= dy;
                     best_bb.max.x += dx;
@@ -548,7 +555,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     sm(1, 1) = size.y;
                     rm = sm.RotateByMatrix(rm);
                     rm(3) = corner;
-                    rm.Inverse(S_matrix(rm));
+                    rm.Invert();
                     RECTANGLE_INFO rect;
                     memset(&rect, 0, sizeof(rect));
                     int isx = (int)((size.x * level.resolution + 1.0f) / (lod_index + 1));
@@ -578,7 +585,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     rect.sy = rect.tex_sy;
                     int sy = rect.tex_sy;
                     int sx = rect.tex_sx;
-                    int area = sx * sy;
+                    int area = rect.tex_sx * rect.tex_sy;
                     uchar *data = new uchar[area * 3];
                     rect.data = data;
                     memset(data, 0xff, area * 3);
@@ -1063,7 +1070,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     ri->area = tex_area;
                     ri++;
                 }
-                if (!l->SetNumFGI(ml->NumFGroups())) {
+                if (!l->SetNumFGI(ml->num_fgroups)) {
                     dbgPrintf("!! out of memory  I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
                     delete l;
                     m_DisableSleeping = false;
@@ -1071,7 +1078,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     return I3DERR_OUTOFMEM;
                 }
                 fg = ml->fgroups;
-                for (int k = 0; k < ml->NumFGroups(); k++, fg = fg->GetNextFGroup()) {
+                for (int k = 0; k < ml->num_fgroups; k++, fg = fg->GetNextFGroup()) {
                     ushort *fg_rects = new ushort[fg->GetNumFaces()];
                     if (!fg_rects) {
                         dbgPrintf("!! out of memory   I3D_lit_object::Construct()  this:0x%x %s", this, GetName());

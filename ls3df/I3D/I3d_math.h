@@ -335,6 +335,9 @@ struct S_vector {
         z = u.x * v.y - u.y * v.x;
     }
 
+    // GetNormal's normal from the differences scaled up, normalized (the name is a guess): the lit object's faces,
+    // defined in I3d_lit_object.cpp
+    void GetUnitNormal(const S_vector &u1, const S_vector &v1, const S_vector &w1);
     I3D_MATH_API float __stdcall CosAngleTo(const S_vector &v) const;
     I3D_MATH_API float __stdcall AngleTo(const S_vector &v) const;
     I3D_MATH_API S_vector &__stdcall operator*=(const S_matrix &m);
@@ -398,6 +401,8 @@ struct S_matrix : D3DMATRIX {
     // place, __stdcall as the exported members: the game's copy takes the matrix on the stack.
     void Zero();
     bool __stdcall Invert();
+    // The inverse (H&D Deluxe's operator): the lit object's rectangle search, defined in I3d_lit_object.cpp
+    S_matrix operator~() const;
 };
 
 // A rotation: s is the cosine of half the angle, v the axis scaled by its sine (PS2 __ct__6S_quatFfRC8S_vector). PS2's
