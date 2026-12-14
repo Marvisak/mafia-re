@@ -2958,25 +2958,26 @@ uint C_championship::GetChampionshipPos(C_opponent *opponent)
 void C_racing::LoadReplay(uint size, void *data)
 {
     // The data: the laps and the race mode, then the racers' records of 0x24 bytes (the human's first): the car's id,
-    // the driver's model (written back below) and 7 more dwords
-    // (a struct of it compiles much worse)
+    // the driver's model (written back below) and 7 more dwords, copied at a byte offset (PS2's memcpys)
     uint count = (size - 8) / 0x24 - 1;
-    uint *p = (uint *)data;
-    laps = p[0];
-    race_mode = p[1];
-    human_opponent.SetCarId(p[2]);
-    human_opponent.SetDriverModel(p[3]);
+    uint pos = 0;
+    memcpy(&laps, (uchar *)data, sizeof(laps));
+    memcpy(&race_mode, (uchar *)data + 4, sizeof(race_mode));
+    memcpy(&human_opponent.car_id, (uchar *)data + 8, sizeof(human_opponent.car_id));
+    memcpy(&human_opponent.driver_model, (uchar *)data + 0xc, sizeof(human_opponent.driver_model));
     ClearOpponents();
-    uint *s = p + 0xb;
+    pos += 0x2c;
     for (uint i = 0; i < count; i++)
     {
-        uint car = *s++;
+        uint car;
+        memcpy(&car, (uchar *)data + pos, sizeof(car));
+        pos += sizeof(car);
         C_opponent *opponent = new C_opponent(car);
         FillOpponentNameModel(opponent, -1);
         champ_opponents[i] = opponent;
         champ_opponent_count++;
-        *s = champ_opponents[i]->GetDriverModel();
-        s += 8;
+        memcpy((uchar *)data + pos, &champ_opponents[i]->driver_model, sizeof(champ_opponents[i]->driver_model));
+        pos += 0x20;
     }
 }
 

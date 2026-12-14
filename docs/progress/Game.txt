@@ -2582,7 +2582,7 @@
 0x00557180  100.00%   C_racing::GMenuGetResultsVisibility
 0x00557190  100.00%   C_championship::GetResults
 0x005571b0  100.00%   C_championship::GetChampionshipPos
-0x005571d0  96.83%    C_racing::LoadReplay
+0x005571d0  100.00%   C_racing::LoadReplay
 0x00557280  100.00%   C_racing::GetCurrentCircuitID
 0x005572b0  100.00%   C_racing::GetCurrentChampID
 0x005572e0  100.00%   GetSegmentIdFromCarIdG
