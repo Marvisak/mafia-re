@@ -2487,7 +2487,7 @@
 0x0054d970  100.00%   C_circuit::ClearGates
 0x0054d9c0  100.00%   C_circuit::ClearPaths
 0x0054da20  100.00%   C_circuit::ClearRaceCams
-0x0054da80  52.48%    C_circuit::LoadPaths
+0x0054da80  100.00%   C_circuit::LoadPaths
 0x0054db60  100.00%   C_circuit::DetermineRaceCams
 0x0054dc50  100.00%   C_circuit::SaveBestTimes
 0x0054dce0  100.00%   C_circuit::LoadBestTimes

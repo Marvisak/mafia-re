@@ -206,16 +206,17 @@ void C_circuit::LoadPaths(uint node_id, std::vector<C_web_node *> *paths)
         return;
     C_web_node *prev = NULL;
     C_web_node *node = &act_mission->GetWebPath()->GetNode(index);
+    C_web_node *current = node;
     while (node)
     {
-        paths->push_back(node);
-        C_web_node *current = node;
+        paths->push_back(current);
         for (int i = 0; i < current->NumConns(); i++)
         {
             node = &act_mission->GetWebPath()->GetNode(current->GetConn(i)->GetNode());
             if (node != prev)
             {
                 prev = current;
+                current = node;
                 break;
             }
             node = NULL;
