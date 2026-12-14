@@ -527,7 +527,7 @@
 0x100350b0  100.00%   I3D_morph::GetWeight
 0x10035130  100.00%   I3D_morph::SetMesh
 0x10035180  100.00%   I3D_morph::Duplicate
-0x100354f0  100.00%*  I3D_morph::m_AddFGroups
+0x100354f0  100.00%   I3D_morph::m_AddFGroups
 0x10036520  100.00%   $CRT_CPP_Initializer(39)
 0x10036540  100.00%   morph_buildinfo::~morph_buildinfo
 0x10036580  100.00%   MorphDef::MorphDef
