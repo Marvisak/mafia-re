@@ -4027,17 +4027,17 @@ bool C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu(C_car *car)
     ushort next = roads->GetNodes()[node & NEARNODE_INDEX].conns[0];
     if (!(next & NEARNODE_FLAG))
         next = roads->GetNodes()[node & NEARNODE_INDEX].conns[1];
-    S_vector from = roads->GetNodes()[node & NEARNODE_INDEX].pos;
-    S_vector to = roads->GetNodes()[next & NEARNODE_INDEX].pos;
+    S_vector pos[2] = { roads->GetNodes()[node & NEARNODE_INDEX].pos,
+        roads->GetNodes()[next & NEARNODE_INDEX].pos };
     S_vector dir;
-    dir = from - to;
+    dir = pos[0] - pos[1];
     S_vector cd = car->GetDir();
-    if (cd.Dot(dir) < 0.0f)
+    if (dir.Dot(cd) < 0.0f)
     {
-        dir = -dir;
         ushort tmp = node;
         node = next;
         next = tmp;
+        dir = -dir;
     }
     dir.Normalize();
     drv->SetNextNode(1);
@@ -4150,7 +4150,7 @@ bool C_traffic_car::NoTakMiTedaDajTuPleckuJaJuOdvezu(C_car *car)
         if (human)
         {
             human->Intern_FromCar(act_mission->GetScene()->GetPrimarySector());
-            if (!act_mission->GetGame()->GetShvestky()->FreeMyTempActor(human))
+            if (!act_mission->GetGame()->GetShvestky()->FreeTempEnemy((C_entity *)human))
             {
                 act_mission->GetGame()->InternTempActAdd(human);
                 act_mission->GetGame()->RemoveTemporaryActor(human);
