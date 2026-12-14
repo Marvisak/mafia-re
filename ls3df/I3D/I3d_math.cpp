@@ -1034,29 +1034,31 @@ void S_quat::Make(const S_vector &axis, float angle)
     s *= f;
 }
 
-// PS2's algorithm, each block spelled as the PC's code shows: the three fabs tests are >=, the rare case first; the
-// second GetScale goes into a new local, and the recursion's result is copied member by member; the scale's
-// reciprocals are a vector of their own (PS2 computes all three); the diagonal is assigned the scaled y row from a
-// temporary and copied into y_axis before the x row is added (PS2's order and operator+=); the constant
-// quaternions use the four-float constructor, and both acos paths assign the axis and Normalize it in place; the
-// rotated (1, 1, 0) is assigned an S_vector(...) in both branches (stores into its fields get merged with the other
-// branch's and spill its products), each component a flat sum of two matrix elements (a pair in parentheses would
-// stay a group); the cross product the last test reads is a local, as PS2 has it. The element accessors are inline
-// calls too, which keep GetScale's and row 0's constructors out of line, as in the original, and the const one's
-// asserts (I3d_math.h) leave q1 * q2 a call of S_quat::operator*: Normalize's two forced bodies here charge the
-// budget without adding source.
-// Not matching yet: the first Magnitude sums the squares with x last, the term order of the cross product's Dot test,
-// and two swapped stack slots (Magnitude's sq and the assembly helper's argument). The first follows the number of
-// the compiler's temporaries: one fewer gives the original's sum but swaps operands in the rows' Cross products,
-// and none of the natural spellings tried gives both.
+// The rotation of a matrix whose rows may be scaled. A null matrix gives the identity, and one with an axis missing
+// has it rebuilt from the other two and is tried again. Otherwise q1 turns the y axis into the y row, and q2, around
+// that row, turns q1's x + y into the matrix's.
+// PS2's algorithm, each block spelled as the PC's code shows: both degenerate exits are Identity() calls (PS2 has
+// the same four stores at each; VC6 keeps one copy); the three fabs tests are >=, the rare case first; the second
+// GetScale goes into a new local, and the recursion's result is copied member by member; the scale's reciprocals
+// are a vector of their own (PS2 computes all three); the diagonal is assigned the scaled y row from a temporary
+// and copied into y_axis before the x row is added (PS2's order and operator+=), the rows' elements read from the
+// array; the constant quaternions use the four-float constructor, and both acos paths assign the axis and
+// Normalize it in place; the rotated (1, 1, 0) is assigned an S_vector(...) in both branches (stores into its
+// fields get merged with the other branch's and spill its products), each component a flat sum of two matrix
+// elements (a pair in parentheses would stay a group); the cross product the last test reads is a local, as PS2
+// has it. The locals are declared in the order of PS2's frame: each axis before its quaternion, the second pair
+// before the rotated vector.
+// With the two Identity() calls and no inline call for the elements, GetScale's and row 0's constructors stay out
+// of line and q1 * q2 a call of S_quat::operator*, as in the original (Normalize's two forced bodies here charge
+// the budget without adding source), and the function's own temporaries are few enough for the inliner's second
+// block of variables to open where the original's does, which normal.Dot(diag)'s term order follows.
 // FUNCTION: LS3DF 0x1002eef0
 // FUNCTION: LS3DF11 0x1002e1f0
 void S_quat::Make(const S_matrix &m)
 {
     S_vector scale = m.GetScale();
     if (scale.x + scale.y + scale.z < MRG_ZERO) {
-        s = 1.0f;
-        v.x = v.y = v.z = 0.0f;
+        Identity();
         return;
     }
     if (scale.x * scale.y * scale.z < MRG_ZERO) {
@@ -1089,8 +1091,7 @@ void S_quat::Make(const S_matrix &m)
         // VC6 merges the first exit into this one, so the first test jumps here
         S_vector scale2 = mm.GetScale();
         if (scale2.x * scale2.y * scale2.z < MRG_ZERO) {
-            s = 1.0f;
-            v.x = v.y = v.z = 0.0f;
+            Identity();
             return;
         }
         S_quat q;
@@ -1099,13 +1100,14 @@ void S_quat::Make(const S_matrix &m)
         s = q.s;
         return;
     }
-    // Turn the z axis into the y row, then rotate around it to the x row. The rows are read element by element, which
+    // Turn the y axis into the y row, then rotate around it to the x row. The rows are read element by element, which
     // addresses them from m (m(1).y would go through the address GetScale already took).
     S_vector inv_scale = S_vector(1.0f / scale.x, 1.0f / scale.y, 1.0f / scale.z);
     S_vector y_axis, diag;
-    diag = S_vector(m(1, 0) * inv_scale.y, m(1, 1) * inv_scale.y, m(1, 2) * inv_scale.y);
+    diag = S_vector(m.m[1][0] * inv_scale.y, m.m[1][1] * inv_scale.y, m.m[1][2] * inv_scale.y);
     y_axis = diag;
-    diag += S_vector(m(0, 0) * inv_scale.x, m(0, 1) * inv_scale.x, m(0, 2) * inv_scale.x);
+    diag += S_vector(m.m[0][0] * inv_scale.x, m.m[0][1] * inv_scale.x, m.m[0][2] * inv_scale.x);
+    S_vector axis1;
     S_quat q1;
     if (fabs(y_axis.y) >= QUAT_ONE_LIMIT) {
         if (y_axis.y > 0.0f)
@@ -1113,11 +1115,12 @@ void S_quat::Make(const S_matrix &m)
         else
             q1 = S_quat(0.0f, 0.0f, 0.0f, 1.0f);
     } else {
-        S_vector axis;
-        axis = S_vector(y_axis.z, 0.0f, -y_axis.x);
-        axis.Normalize();
-        q1.Make(-axis, (float)acos(y_axis.y));
+        axis1 = S_vector(y_axis.z, 0.0f, -y_axis.x);
+        axis1.Normalize();
+        q1.Make(-axis1, (float)acos(y_axis.y));
     }
+    S_vector axis2;
+    S_quat q2;
     // (1, 1, 0) rotated by q1: the sum of the first two rows of its matrix
     S_vector rot;
     if (fabs(q1.s) >= 1.0)
@@ -1140,7 +1143,6 @@ void S_quat::Make(const S_matrix &m)
     S_vector d1 = rot - y_axis;
     S_vector d2 = diag - y_axis;
     float d = d1.Dot(d2);
-    S_quat q2;
     if (fabs(d) >= QUAT_ONE_LIMIT) {
         S_vector normal = y_axis.Cross(d1);
         if (normal.Dot(diag) > 0.0f)
@@ -1148,10 +1150,9 @@ void S_quat::Make(const S_matrix &m)
         else
             q2.Make(y_axis, d > 0.0f ? 0.0f : PI);
     } else {
-        S_vector axis;
-        axis = d1.Cross(d2);
-        axis.Normalize();
-        q2.Make(-axis, (float)acos(d));
+        axis2 = d1.Cross(d2);
+        axis2.Normalize();
+        q2.Make(-axis2, (float)acos(d));
     }
     *this = q1 * q2;
 }

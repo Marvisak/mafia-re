@@ -2,7 +2,6 @@
 
 #include "ls3df.h"
 
-#include <assert.h>
 #include <d3d8types.h>
 
 // The engine's math types (PS2 file I3d_math.cpp). LS3DF exports their out-of-line members one by one, __stdcall
@@ -370,15 +369,8 @@ struct S_matrix : D3DMATRIX {
         return m[r][c];
     }
 
-    // Its asserts compile to nothing (NDEBUG) but count for the inline budget: without them S_quat::Make(const S_matrix
-    // &) has budget left to inline its last product, S_quat::operator*, which the original calls (its only out-of-line
-    // caller). The condition is a guess; the non-const accessor without them keeps the earlier decisions.
     const float &operator()(int r, int c) const
     {
-        assert(r >= 0);
-        assert(r < 4);
-        assert(c >= 0);
-        assert(c < 4);
         return m[r][c];
     }
 

@@ -115,8 +115,8 @@ LS3D_RESULT I3D_billboard::Duplicate(I3D_frame *const frame)
 // The order in which the source first names the vectors' members is the original's: VC6 numbers each member it meets
 // in that order, and the numbers order the products' loads and the normalizations' sums. Around Z the rows name a.z
 // before a.x and e.y before e.x, around X e.x first; BBMODE_AXIS's assignments name d.x before d.y.
-// The elements are read as m[r][c], not through S_matrix's const accessor, whose asserts would cost the inline budget
-// and leave more of the function's calls out of line than the original's (the same code otherwise).
+// The elements are read as m[r][c]; through S_matrix's const accessor, which costs no inline budget, the function
+// compiled to the same code.
 // Equivalent, not identical: four scale products in BBMODE_SCREEN_LOCAL's inlined UpdateMatrix and the sum in e's
 // normalization around Y load their two operands the other way round. The inliner's symbol numbers order them (the
 // sum's through the slots it leaves free), and those follow the front end's: with seven more symbols anywhere after
