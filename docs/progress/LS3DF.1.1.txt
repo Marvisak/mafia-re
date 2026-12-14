@@ -67,7 +67,7 @@
 0x100092b0  100.00%   I3D_lensflare::~I3D_lensflare
 0x10009360  100.00%   I3D_lensflare::SetSpace
 0x10009370  100.00%   I3D_lensflare::Duplicate
-0x10009520  97.51%    I3D_lensflare::Draw
+0x10009520  100.00%*  I3D_lensflare::Draw
 0x1000a6c0  100.00%   setNewAlphaState
 0x1000a7d0  100.00%   setNewBlendState
 0x1000a8c0  100.00%   setNewColorOp

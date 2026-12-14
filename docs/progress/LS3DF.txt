@@ -68,7 +68,7 @@
 0x10009610  100.00%   I3D_lensflare::`scalar deleting destructor'
 0x10009630  100.00%   I3D_lensflare::~I3D_lensflare
 0x100096e0  100.00%   I3D_lensflare::Duplicate
-0x10009890  97.51%    I3D_lensflare::Draw
+0x10009890  100.00%*  I3D_lensflare::Draw
 0x1000aa30  100.00%   setNewAlphaState
 0x1000ab40  100.00%   setNewBlendState
 0x1000ac30  100.00%   setNewColorOp

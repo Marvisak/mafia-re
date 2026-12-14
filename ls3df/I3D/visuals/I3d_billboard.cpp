@@ -940,10 +940,14 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const frame)
 // enlarged and the others faded by the angle to the view direction. A glow's size is its texture's, in a SIZE (the
 // type is a guess: the original keeps the two ints together in one aggregate's place, the second spilled where the
 // first stays in a register).
-// Not matching yet, all operand and store orders: pos's squares in both normalizations and in the dot product with the
-// camera's direction come x, z, y in the original (pos's split fields need numbers in C2's next symbol arena, about
-// 14 more front-end symbols; none found); visibility before size in the loop; X's high dword stored before the half
-// width's product in both viewport transforms; the single glow's first vertex color stored right after the color.
+// pos's squares in both normalizations and in the dot product with the camera's direction come x, z, y by the numbers
+// of pos's split fields, which need 16 to 22 front-end symbols more than the code shows; the D3D texture read through
+// GetDirecXTexture() gives two of them. The others are a guess among equal sets: the collision test's scene and
+// result, the elapsed time of the check interval, the distance's square, the fade step as an if/else, the bound
+// volume, the single glow's reference, each branch's texture and viewport, the field of view, the glow count, and
+// the center and the glows' points summed from the camera's side.
+// Not matching yet, two store placements: X's high dword stored before the half width's product in both viewport
+// transforms, and the single glow's first vertex color stored right after the color.
 // FUNCTION: LS3DF 0x10009890
 // FUNCTION: LS3DF11 0x10009520
 void I3D_lensflare::Draw(bool test)
@@ -956,7 +960,8 @@ void I3D_lensflare::Draw(bool test)
     float dist;
     if (glows.size() == 1) {
         dir = pos - cam_pos;
-        dist = (float)sqrt(dir.Magnitude2());
+        float d2 = dir.Magnitude2();
+        dist = (float)sqrt(d2);
         if (dist > range) {
             visibility = 0.0f;
             return;
@@ -969,13 +974,16 @@ void I3D_lensflare::Draw(bool test)
     }
     uint time = timeGetTime();
     if (test) {
-        if (time - last_check_col_time >= test_interval) {
+        uint dtc = time - last_check_col_time;
+        if (dtc >= test_interval) {
             target_color = S_vector(1.0f, 1.0f, 1.0f);
             last_check_col_time = time;
             target_visibility = 1.0f;
-            if (pCurrentScene->TestColGeo(cam_pos, dir,
-                    COLF_NEAR_SECTOR | COLF_OMNI_SECTOR | COLF_FIRST_HIT | COLF_COLORKEY | COLF_ACCEPT_ANY, NULL, NULL,
-                    NULL, &target_color, TexelCallback, m_pParent, 0) && IsMrgZeroLess(target_color.Dot(target_color)))
+            I3D_scene *scene = pCurrentScene;
+            bool hit = scene->TestColGeo(cam_pos, dir,
+                COLF_NEAR_SECTOR | COLF_OMNI_SECTOR | COLF_FIRST_HIT | COLF_COLORKEY | COLF_ACCEPT_ANY, NULL, NULL,
+                NULL, &target_color, TexelCallback, m_pParent, 0);
+            if (hit && IsMrgZeroLess(target_color.Dot(target_color)))
                 target_visibility = 0.0f;
         }
     } else
@@ -984,8 +992,11 @@ void I3D_lensflare::Draw(bool test)
     if (m > 1.0)
         target_color *= 1.0f / m;
     if (time - last_update) {
-        float f = (IsMrgZeroLess(target_visibility) ? (time - last_update) * fade_out :
-            (time - last_update) * fade_in) * 0.001f;
+        float f;
+        if (IsMrgZeroLess(target_visibility))
+            f = (time - last_update) * fade_out * 0.001f;
+        else
+            f = (time - last_update) * fade_in * 0.001f;
         last_update = time;
         if (visibility < target_visibility)
             visibility = min(visibility + f, target_visibility);
@@ -1007,14 +1018,17 @@ void I3D_lensflare::Draw(bool test)
     if (IsMrgZeroLess(visibility))
         return;
     if (glows.size() == 1) {
-        S_vector p = GetWBoundVolume().bsphere.pos;
-        I3D_material *mat = glows[0].mat;
+        const I3D_bvolume &bv = GetWBoundVolume();
+        S_vector p = bv.bsphere.pos;
+        const GLOW_STRUCT &gl = glows[0];
+        I3D_material *mat = gl.mat;
         SIZE sz;
-        if (!mat->texture)
+        ITexture *tex = mat->texture;
+        if (!tex)
             sz.cx = sz.cy = 64;           // a glow without a texture is 64 pixels
         else {
-            sz.cx = mat->texture->GetWidth();
-            sz.cy = mat->texture->GetHeight();
+            sz.cx = tex->GetWidth();
+            sz.cy = tex->GetHeight();
         }
         float s;
         if (dist < near_dist)
@@ -1034,8 +1048,9 @@ void I3D_lensflare::Draw(bool test)
         }
         rhw = 1.0f / rhw;
         p *= vp;
-        p.x = (p.x * rhw + 1.0f) * (m_D3DViewPort8.Width * 0.5f) + m_D3DViewPort8.X;
-        p.y = (1.0f - p.y * rhw) * (m_D3DViewPort8.Height * 0.5f) + m_D3DViewPort8.Y;
+        const D3DVIEWPORT8 &port = m_D3DViewPort8;
+        p.x = (p.x * rhw + 1.0f) * (port.Width * 0.5f) + port.X;
+        p.y = (1.0f - p.y * rhw) * (port.Height * 0.5f) + port.Y;
         float x0 = p.x - w * 0.5f;
         float y0 = p.y - h * 0.5f;
         float x1 = p.x + w * 0.5f;
@@ -1076,7 +1091,7 @@ void I3D_lensflare::Draw(bool test)
         v[2].specular = 0;
         v[3].specular = 0;
         if (mat->texture)
-            m_pD3DDevice8->SetTexture(0, mat->GetTexture()->m_pD3DTexture8);
+            m_pD3DDevice8->SetTexture(0, mat->GetTexture()->GetDirecXTexture());
         else
             m_pD3DDevice8->SetTexture(0, NULL);
         SetVertexFormat(VF_TLVERTEX);
@@ -1085,18 +1100,21 @@ void I3D_lensflare::Draw(bool test)
     }
     pos.Normalize();
     S_vector cam_dir = pCurrentCamera->GetWorldDir();
-    float half_fov = pCurrentCamera->GetFOV() * 0.5f;
+    float fov = pCurrentCamera->GetFOV();
+    float half_fov = fov * 0.5f;
     float fade = (float)max(0.0, (1.0 - acos(cam_dir.Dot(pos)) / half_fov) * 0.8 + 0.2f);
-    S_vector center = cam_dir * 2.0f + cam_pos;
-    for (int i = glows.size(); i--; ) {
-        S_vector p = pos * glows[i].pos + center;
+    S_vector center = cam_pos + cam_dir * 2.0f;
+    int num = glows.size();
+    for (int i = num; i--; ) {
+        S_vector p = center + pos * glows[i].pos;
         I3D_material *mat = glows[i].mat;
         SIZE sz;
-        if (!mat->texture)
+        ITexture *tex = mat->texture;
+        if (!tex)
             sz.cx = sz.cy = 64;           // a glow without a texture is 64 pixels
         else {
-            sz.cx = mat->texture->GetWidth();
-            sz.cy = mat->texture->GetHeight();
+            sz.cx = tex->GetWidth();
+            sz.cy = tex->GetHeight();
         }
         float k = size * visibility;
         float w = sz.cx * k;
@@ -1111,8 +1129,9 @@ void I3D_lensflare::Draw(bool test)
             continue;
         rhw = 1.0f / rhw;
         p *= vp;
-        p.x = (p.x * rhw + 1.0f) * (m_D3DViewPort8.Width * 0.5f) + m_D3DViewPort8.X;
-        p.y = (1.0f - p.y * rhw) * (m_D3DViewPort8.Height * 0.5f) + m_D3DViewPort8.Y;
+        const D3DVIEWPORT8 &port = m_D3DViewPort8;
+        p.x = (p.x * rhw + 1.0f) * (port.Width * 0.5f) + port.X;
+        p.y = (1.0f - p.y * rhw) * (port.Height * 0.5f) + port.Y;
         // Halved in place: the halves stay on the FPU stack for x1 and y1 (written w * 0.5f four times, as in the
         // single glow, VC6 adds them from memory)
         w *= 0.5f;
@@ -1157,7 +1176,7 @@ void I3D_lensflare::Draw(bool test)
         v[2].specular = 0;
         v[3].specular = 0;
         if (mat->texture)
-            m_pD3DDevice8->SetTexture(0, mat->GetTexture()->m_pD3DTexture8);
+            m_pD3DDevice8->SetTexture(0, mat->GetTexture()->GetDirecXTexture());
         else
             m_pD3DDevice8->SetTexture(0, NULL);
         SetVertexFormat(VF_TLVERTEX);
