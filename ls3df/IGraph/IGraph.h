@@ -688,6 +688,12 @@ public:
         return m_pPixels;
     }
 
+    // The Direct3D texture (H&D Deluxe's image class has it under this name)
+    IDirect3DTexture8 *GetDirecXTexture() const
+    {
+        return m_pD3DTexture8;
+    }
+
 private:
     bool m_TryPresavedDXT(const char *name, const char *alpha_name, int dxt, FILETIME *time, FILETIME *alpha_time);
     bool m_TryPresaved_555_565(const char *name, FILETIME *time);

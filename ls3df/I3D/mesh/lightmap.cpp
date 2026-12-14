@@ -590,10 +590,13 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int sx, int sy, uchar **dst)
 // copies x, y and rotated to the stack before the switch), the texture is created in the if block, the candidate's
 // members are set in PS2's order (which gives the original's stores), m_AddTexture's results are a switch (PS2 tests
 // LM_ADD_NO_ROOM first, the original 0x80000001: VC6 compares by value; 0x80000001, I3DERR_NOFILE's value, is a result
-// m_AddTexture returns on neither PC nor PS2), each 3x3 branch computes its stride first, from tex_sx, as PS2 does,
-// and a failed fit ends its loop through used_size, which VC6 reads as a word (size() reads a dword).
-// The copy loop reads the texture's format through GetFormat(), and C_list's destructor is clear() (ls3df.h): with
-// both the out-of-line calls are the original's, the candidates' vector deleting destructor at all six failing
+// m_AddTexture returns on neither PC nor PS2), each copy case has one stride for both of its branches (the 3x3
+// branches compute it first, from tex_sx, as PS2 does, but the 32-bit one after u and v), a failed fit ends its
+// loop through used_size, which VC6 reads as a word (size() reads a dword), and the offsets and delete loops test
+// used_size too (the original compares with memory there).
+// The copy loop reads the texture's format through GetFormat(), the L8 case its size through the getters and the
+// end its Direct3D texture through GetDirecXTexture(), and C_list's destructor is clear() (ls3df.h): with
+// all of these the out-of-line calls are the original's, the candidates' vector deleting destructor at all six failing
 // returns in their scope and their push_back's grow inlined.
 // Not matching yet: the frame's slot order and the registers, all through.
 // FUNCTION: LS3DF 0x1005e3f0
@@ -699,13 +702,13 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                     cands.push_back(t);
             }
         }
-        for (ushort k = 0; k < cands.size(); k++) {
-            if (best && cands[k].free_area >= best->free_area) {
-                m_EraseRectList(&cands[k]);
+        for (i = 0; i < cands.size(); i++) {
+            if (best && cands[i].free_area >= best->free_area) {
+                m_EraseRectList(&cands[i]);
             } else {
                 if (best)
                     m_EraseRectList(best);
-                best = &cands[k];
+                best = &cands[i];
             }
         }
         if (!best) {
@@ -793,8 +796,9 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
         case D3DFMT_A1R5G5B5: {
             ushort *src = (ushort *)r.tex_data;
             ushort *d = (ushort *)bits + off.y * (pitch / 2) + off.x;
+            int stride;
             if (r.tex_sx == LM_SINGLE_COLOR_SIZE && r.tex_sy == LM_SINGLE_COLOR_SIZE) {
-                int stride = pitch / 2 - r.tex_sx;
+                stride = pitch / 2 - r.tex_sx;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
                 uint c = (uint)r.data;
@@ -820,7 +824,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                     d++;
                 }
             } else {
-                int stride = pitch / 2 - r.tex_sx;
+                stride = pitch / 2 - r.tex_sx;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
                 for (int y = 0; y < r.tex_sy; y++) {
@@ -834,10 +838,11 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
         case D3DFMT_X8R8G8B8: {
             uchar *src = (uchar *)r.tex_data;
             uchar *d = bits + off.y * pitch + off.x * 4;
+            int stride;
             if (r.tex_sx == LM_SINGLE_COLOR_SIZE && r.tex_sy == LM_SINGLE_COLOR_SIZE) {
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
-                int stride = pitch - r.tex_sx * 4;
+                stride = pitch - r.tex_sx * 4;
                 uint c = (uint)r.data;
                 uchar cr = c >> 16;
                 uchar cg = c >> 8;
@@ -859,7 +864,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                     d += 4;
                 }
             } else {
-                int stride = pitch - r.tex_sx * 4;
+                stride = pitch - r.tex_sx * 4;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
                 for (int y = 0; y < r.tex_sy; y++) {
@@ -874,8 +879,9 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
             uchar *d0 = bits + off.y * m_pTexture->GetWidth() + off.x;
             uchar *d1 = d0 + m_pTexture->GetWidth() * m_pTexture->GetHeight();
             uchar *d2 = d0 + m_pTexture->GetWidth() * m_pTexture->GetHeight() * 2;
+            int stride;
             if (r.tex_sx == LM_SINGLE_COLOR_SIZE && r.tex_sy == LM_SINGLE_COLOR_SIZE) {
-                int stride = best->sx - r.tex_sx;
+                stride = best->sx - r.tex_sx;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
                 uint c = (uint)r.data;
@@ -906,7 +912,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
             } else {
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
-                int stride = best->sx - r.tex_sx;
+                stride = best->sx - r.tex_sx;
                 for (int y = 0; y < r.tex_sy; y++) {
                     m_FillLineRGB(&src, &d0, &d1, &d2, r.tex_sx, 1);
                     d0 += stride;
@@ -924,7 +930,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
         pI3DDriver->m_RecomputeUsedVRAM();
         best->texture = m_pTexture;
     }
-    for (i = 0; i < best->offsets.size(); i++)
+    for (i = 0; i < best->offsets.used_size; i++)
         m_OffsetList.push_back(best->offsets[i]);
     best->offsets.clear();
 
@@ -939,7 +945,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
     }
     if (!inserted)
         GlobalRemainTexBlList.push_back(*best);
-    for (i = 0; i < m_OrderList.size(); i++) {
+    for (i = 0; i < m_OrderList.used_size; i++) {
         // Larger than a single color's 3x3, so its data and tex_data were allocated
         if (ri[m_OrderList[i]].area > LM_SINGLE_COLOR_SIZE * LM_SINGLE_COLOR_SIZE) {
             delete[] ri[m_OrderList[i]].data;
@@ -948,6 +954,6 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
             ri[m_OrderList[i]].tex_data = NULL;
         }
     }
-    m_pTexture->m_pD3DTexture8->AddDirtyRect(NULL);
+    m_pTexture->GetDirecXTexture()->AddDirtyRect(NULL);
     return true;
 }
