@@ -117,7 +117,7 @@
 0x10011d60  100.00%   I3D_scene::TestColSphere
 0x10012140  100.00%   sphTestSubtree
 0x10012500  100.00%   S_vector::Magnitude2
-0x10012520  62.22%    sphTestVisual
+0x10012520  100.00%   sphTestVisual
 0x10014970  100.00%   S_vector::SetNormalized
 0x10014aa0  100.00%   I3D_scene::TestColSphereHierarchy
 0x10014dd0  100.00%   I3D_bbox::Absorb

@@ -1074,23 +1074,29 @@ static inline bool SphereIntersect(const I3D_bsphere &bs)
 // The faces of a visual against the moving sphere, in the visual's space: a face the sphere touches at the start
 // (the point of the plane nearest to the start in the face's box, then in the face or near one of its edges) gives
 // the start, one the sphere crosses during the move the point where it reaches the plane, the nearest of them goes to
-// kolBod. A billboard's space is the one it has turned to the start in.
+// kolBod. A billboard's space is the one it has turned to the start in. A face's t is where along the move its hit
+// lies, 0 for the start; PS2 sets it to 1e16 at each face first. dir, the move's direction in the visual's space, is
+// read by nothing (PS2 computes it in both spaces, the locals in this order). PS2 reads the visual's type once.
 // The face loop counts a copy of the count (counting num, VC6 stores it before the GetFaces call, the original after).
-// A hit at the start sets best before kolBod: in the other order VC6 merges the inside case's tail with the edges'. The
-// moving half compares proj's square first (the original computes it before the edge's square), the start's half the
-// edge's square first.
-// Not matching yet (98% with stack offsets masked): the frame; inlining: the original leaves the starting half's third
-// d = p - c constructor out of line and inlines the moving half's second Dot, which two pending inline calls anywhere
-// after that d (empty inline functions as a probe) give exactly, natural source not found; and which operands VC6 keeps
-// on the FPU stack in the normal's Normalize, d0 and the start point's products. PS2 computes d0 and d1 as a.Dot(n) and
-// b.Dot(n), which gives those three as the original but then needs more inline budget (and changes the edges' Dots).
+// A hit at the start sets best before kolBod: in the other order VC6 merges the inside case's tail with the edges'.
+// Each half's three edges share their locals (dir, proj, c, dist2 and the edge's squared length len2), declared in
+// the first edge, which the original's frame and symbol count show. The moving half squares proj in place after the
+// edge's length: the original keeps the square on the FPU stack in the first edge (popped after the compare, as in
+// 3.76's moving edges) and stores it over proj in the other two, ahead of their out-of-line calls. The start half
+// squares it in the compare, after the length. PS2 compares the length first everywhere, without storing the square.
+// Guesses: the face groups' step through GetNextFGroup() at the loop's end (a pending inline call after the start
+// half's second edge, which the budget needs), and the three early returns' == NULL, while (fg != NULL) and the
+// count through GetNumFaces(): the original's source is 12 to 20 units larger than the plain forms give (6 to 10
+// ((void)0)), with no more locals, temporaries or calls, for the moving half's second Dot, which it inlines. These
+// spellings make up 12 of them; the engine elsewhere tests with if (!x), so where the original had them is unknown.
 static void sphTestVisual(I3D_visual *vis)
 {
-    S_vector lb, ld;
+    S_vector lb, dir, ld;
     float r;
     const S_matrix *mat;
     S_matrix m;
     if (vis->vis_flags & VISF_WORLD_SPACE) {
+        dir = lineDir;
         lb = lineBase;
         ld = lineDest;
         r = radiusA;
@@ -1127,44 +1133,48 @@ static void sphTestVisual(I3D_visual *vis)
             mat = &vis->GetInvMatrix();
         lb = lineBase * *mat;
         ld = lineDest * *mat;
-        // The move's direction in the visual's space, which nothing reads: the original computes it too
-        S_vector dir;
         dir.SetNormalized(ld - lb);
         r = radiusA / mat->GetUScale();
     }
     float r2 = r * r;
     I3D_mesh_object *mesh = ((I3D_object *)vis)->GetMesh();
-    if (!mesh)
+    if (mesh == NULL)
         return;
     I3D_mesh_level *level = mesh->levels[vis == pSFrame ? specLod : colLod];
-    if (!level)
+    if (level == NULL)
         return;
     const uchar *verts;
     uint stride;
-    if (vis->GetVisualType() != I3D_VISUAL_SINGLEMESH && vis->GetVisualType() != I3D_VISUAL_SINGLEMORPH) {
-        verts = (const uchar *)level->LockVertices(I3DMESHLOCK_READONLY);
-        stride = sizeof(I3D_vertex);
-    } else {
+    switch (vis->GetVisualType()) {
+    case I3D_VISUAL_SINGLEMESH:
+    case I3D_VISUAL_SINGLEMORPH:
         verts = (const uchar *)((I3D_singlemesh *)vis)->GetVertexPos(vis == pSFrame ? specLod : colLod);
         stride = sizeof(POS_NORM);
+        break;
+    default:
+        verts = (const uchar *)level->LockVertices(I3DMESHLOCK_READONLY);
+        stride = sizeof(I3D_vertex);
     }
-    if (!verts)
+    if (verts == NULL)
         return;
     float best = 1e16f;
-    for (I3D_face_group *fg = level->fgroups; fg; fg = fg->next) {
-        int num = fg->num_faces;
+    I3D_face_group *fg = level->fgroups;
+    while (fg != NULL) {
+        int num = fg->GetNumFaces();
         const I3D_triface *faces = fg->GetFaces();
         for (int i = num; i > 0; faces++, i--) {
             const S_vector &v0 = *(const S_vector *)(verts + faces->vi[0] * stride);
             const S_vector &v1 = *(const S_vector *)(verts + faces->vi[1] * stride);
             const S_vector &v2 = *(const S_vector *)(verts + faces->vi[2] * stride);
+            float t = 1e16f;
             S_vector n;
             n.GetNormal(v0, v1, v2);
             n.Normalize();
             S_vector a = lb - v0, b = ld - v0;
-            float d0 = a.x * n.x + a.y * n.y + a.z * n.z;
-            float d1 = b.x * n.x + b.y * n.y + b.z * n.z;
+            float d0 = a.Dot(n);
+            float d1 = b.Dot(n);
             if (fabs(d0) <= r) {
+                t = 0.0f;
                 // The plane's point nearest to the start
                 S_vector p;
                 if (d0 >= 0.0f)
@@ -1217,11 +1227,12 @@ static void sphTestVisual(I3D_visual *vis)
                 if (p.x >= mn.x && p.x <= mx.x && p.y >= mn.y && p.y <= mx.y && p.z >= mn.z && p.z <= mx.z) {
                     S_vector e1 = v1 - v0, e2 = v2 - v0;
                     float d11 = e1.Dot(e1), d12 = e1.Dot(e2), d22 = e2.Dot(e2);
-                    float d1w = (p - v0).Dot(e1), d2w = (p - v0).Dot(e2);
+                    float det = (float)fabs(d11 * d22 - d12 * d12);
+                    float d1w = e1.Dot(p - v0), d2w = e2.Dot(p - v0);
                     float u = d1w * d22 - d2w * d12;
                     float v = d2w * d11 - d1w * d12;
-                    if (u >= 0.0 && v >= 0.0 && u + v <= (float)fabs(d11 * d22 - d12 * d12)) {
-                        best = 0.0f;
+                    if (u >= 0.0 && v >= 0.0 && u + v <= det) {
+                        best = t;
                         kolBod = p;
                         if (colFlags & COLF_FIRST_FACE)
                             goto done;
@@ -1230,9 +1241,10 @@ static void sphTestVisual(I3D_visual *vis)
                         dir.SetNormalized(v1 - v0);
                         float proj = dir.Dot(p - v0);
                         S_vector c = v0 + dir * proj;
-                        S_vector d = p - c;
-                        if ((v1 - v0).Magnitude2() >= proj * proj && d.Magnitude2() <= r2) {
-                            best = 0.0f;
+                        float dist2 = (p - c).Magnitude2();
+                        float len2 = (v1 - v0).Magnitude2();
+                        if (len2 >= proj * proj && dist2 <= r2) {
+                            best = t;
                             kolBod = c;
                             if (colFlags & COLF_FIRST_FACE)
                                 goto done;
@@ -1240,9 +1252,10 @@ static void sphTestVisual(I3D_visual *vis)
                             dir.SetNormalized(v1 - v2);
                             proj = dir.Dot(p - v2);
                             c = v2 + dir * proj;
-                            S_vector d = p - c;
-                            if ((v1 - v2).Magnitude2() >= proj * proj && d.Magnitude2() <= r2) {
-                                best = 0.0f;
+                            dist2 = (p - c).Magnitude2();
+                            len2 = (v1 - v2).Magnitude2();
+                            if (len2 >= proj * proj && dist2 <= r2) {
+                                best = t;
                                 kolBod = c;
                                 if (colFlags & COLF_FIRST_FACE)
                                     goto done;
@@ -1250,9 +1263,10 @@ static void sphTestVisual(I3D_visual *vis)
                                 dir.SetNormalized(v2 - v0);
                                 proj = dir.Dot(p - v0);
                                 c = v0 + dir * proj;
-                                S_vector d = p - c;
-                                if ((v0 - v2).Magnitude2() >= proj * proj && d.Magnitude2() <= r2) {
-                                    best = 0.0f;
+                                dist2 = (p - c).Magnitude2();
+                                len2 = (v0 - v2).Magnitude2();
+                                if (len2 >= proj * proj && dist2 <= r2) {
+                                    best = t;
                                     kolBod = c;
                                     if (colFlags & COLF_FIRST_FACE)
                                         goto done;
@@ -1264,7 +1278,7 @@ static void sphTestVisual(I3D_visual *vis)
             }
             if (d0 > r && d1 < r) {
                 // Where the sphere reaches the plane
-                float t = (d0 - r) / (d0 - d1);
+                t = (d0 - r) / (d0 - d1);
                 S_vector p = lb * (1.0f - t) + ld * t;
                 S_vector q = p - n * r;
                 S_vector mn, mx;
@@ -1313,10 +1327,11 @@ static void sphTestVisual(I3D_visual *vis)
                 if (q.x >= mn.x && q.x <= mx.x && q.y >= mn.y && q.y <= mx.y && q.z >= mn.z && q.z <= mx.z) {
                     S_vector e1 = v1 - v0, e2 = v2 - v0;
                     float d11 = e1.Dot(e1), d12 = e1.Dot(e2), d22 = e2.Dot(e2);
-                    float d1w = (q - v0).Dot(e1), d2w = (q - v0).Dot(e2);
+                    float det = (float)fabs(d11 * d22 - d12 * d12);
+                    float d1w = e1.Dot(q - v0), d2w = e2.Dot(q - v0);
                     float u = d1w * d22 - d2w * d12;
                     float v = d2w * d11 - d1w * d12;
-                    if (u >= 0.0 && v >= 0.0 && u + v <= (float)fabs(d11 * d22 - d12 * d12)) {
+                    if (u >= 0.0 && v >= 0.0 && u + v <= det) {
                         if (best > t) {
                             best = t;
                             kolBod = q;
@@ -1328,8 +1343,10 @@ static void sphTestVisual(I3D_visual *vis)
                         dir.SetNormalized(v1 - v0);
                         float proj = dir.Dot(q - v0);
                         S_vector c = v0 + dir * proj;
-                        S_vector d = q - c;
-                        if (proj * proj <= (v1 - v0).Magnitude2() && d.Magnitude2() <= r2) {
+                        float dist2 = (q - c).Magnitude2();
+                        float len2 = (v1 - v0).Magnitude2();
+                        proj *= proj;
+                        if (len2 >= proj && dist2 <= r2) {
                             if (best > t) {
                                 best = t;
                                 kolBod = c;
@@ -1340,8 +1357,10 @@ static void sphTestVisual(I3D_visual *vis)
                             dir.SetNormalized(v1 - v2);
                             proj = dir.Dot(q - v2);
                             c = v2 + dir * proj;
-                            float dist2 = (q - c).Magnitude2();
-                            if (proj * proj <= (v1 - v2).Magnitude2() && dist2 <= r2) {
+                            dist2 = (q - c).Magnitude2();
+                            len2 = (v1 - v2).Magnitude2();
+                            proj *= proj;
+                            if (len2 >= proj && dist2 <= r2) {
                                 if (best > t) {
                                     best = t;
                                     kolBod = c;
@@ -1352,8 +1371,10 @@ static void sphTestVisual(I3D_visual *vis)
                                 dir.SetNormalized(v2 - v0);
                                 proj = dir.Dot(q - v0);
                                 c = v0 + dir * proj;
-                                float dist2 = (q - c).Magnitude2();
-                                if (proj * proj <= (v0 - v2).Magnitude2() && dist2 <= r2) {
+                                dist2 = (q - c).Magnitude2();
+                                len2 = (v0 - v2).Magnitude2();
+                                proj *= proj;
+                                if (len2 >= proj && dist2 <= r2) {
                                     if (best > t) {
                                         best = t;
                                         kolBod = c;
@@ -1367,6 +1388,7 @@ static void sphTestVisual(I3D_visual *vis)
                 }
             }
         }
+        fg = fg->GetNextFGroup();
     }
 done:
     level->UnlockVertices();
