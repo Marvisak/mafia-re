@@ -3580,7 +3580,7 @@
 0x005c9e70  86.04%    g_collision::LocalityInNonface
 0x005ca370  100.00%   S_vector::operator/
 0x005ca3a0  100.00%   g_collision::LocalityInTreeLevel
-0x005ca410  99.30%    g_collision::FindStaticCollsInLocality
+0x005ca410  100.00%   g_collision::FindStaticCollsInLocality
 0x005ca5c0  100.00%   g_collision::FindCollsByFrame
 0x005ca790  66.72%    g_collision::FindDynamicCollsInLine
 0x005caf80  100.00%   $CRT_CPP_Initializer(237)
