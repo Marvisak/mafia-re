@@ -211,6 +211,19 @@ inline bool AcceptHit(I3D_visual *vis)
     return false;
 }
 
+// COLF_FIRST_HIT's stop at a hit without a texel test: true if it ends the test. The helper and its name are a guess:
+// only the one-sided loop's test goes through it, the two-sided loop's and the mirror's are written out (CodeWarrior
+// inlines it, so PS2 can't tell; the original's surviving copies of the merged return tail need it).
+inline bool FirstHit(I3D_visual *vis)
+{
+    if (colFlags & COLF_FIRST_HIT) {
+        lpNearestObj = vis;
+        breakTests = true;
+        return true;
+    }
+    return false;
+}
+
 // The normal of the triangle v0, v1, v2, the cross product of its edges v2 - v1 and v0 - v1 scaled up for the
 // precision of a small face (the name is a guess): the two-sided faces' normal. Its vector operations are nested
 // inline decisions, as the original's are there; the one-sided faces' normal is written out.
@@ -240,10 +253,8 @@ static inline void ScaledNormal(S_vector &n, const S_vector &v0, const S_vector 
 // The two-sided groups are tested first, as PS2 tests them (VC6 lays the one-sided loop out first either way).
 // Each face test declares its edges, tvec and pvec together before computing them (qvec where it is computed), and
 // names the hit's point and the texel's point: PS2's frame has these slots, in this order, in every loop.
-// Not matching yet: three of the two-sided loop's COLF_FIRST_HIT tests jump to other copies of the merged
-// lpNearestObj/breakTests/return tail than the original's (the same three copies), and in 1.1 the order of the
-// two-sided determinant's terms (the original's z, y, x is the tree pass's order, before the global optimizer sorts
-// the sum again).
+// Not matching yet, in 1.1 only: the order of the two-sided determinant's terms (the original sums z, y, x, which
+// needs the one-sided loop's normal and its AcceptHit zero vectors numbered after the two-sided loop's vectors).
 static void testVisual(I3D_visual *vis)
 {
     S_vector dir, base;
@@ -690,11 +701,8 @@ static void testVisual(I3D_visual *vis)
                                 }
                             }
                         }
-                    } else if (colFlags & COLF_FIRST_HIT) {
-                        lpNearestObj = vis;
-                        breakTests = true;
+                    } else if (FirstHit(vis))
                         return;
-                    }
                     if (best_dist2 > hit_dist2) {
                         best_dist2 = hit_dist2;
                         if (GetNormal || lpCallbackGeo) {
