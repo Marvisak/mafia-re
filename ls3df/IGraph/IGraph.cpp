@@ -2,9 +2,9 @@
 // 0x1006bd40-0x10073398 in the original. The file defines all of IGraph's globals; the header's zero vector has its
 // $E in the middle (0x1006deb0, directly after WindowProc; see tools/autopch.py). The out-of-line copies of C_string's
 // inline functions (common/C_string.h) lie together in the original, from 0x1006fe20 to 0x10070100 after Init's
-// SortModesCallback; ours come one by one after the functions that first call them (the constructor after
-// GetMainHWND, Release after GetAppName, operator[] after ResetRenderProps) and operator+ before the $E. They are
-// /YX's deferred items, whose place waits (the engine's headers had more inline code before them).
+// SortModesCallback; ours come one by one among the functions (the constructors after SetTexture and GetChildHWND,
+// Release after SetAppNameDebug, operator[] after ResetRenderProps) and operator+ before the $E. They are /YX's
+// deferred items, whose place waits (the engine's headers had more inline code before them).
 //
 // The .bss: VC6's hash (tools/bsshash.py) puts the PS2 names at their PC addresses, so the PC's names are the PS2
 // ones where a PS2 name fits; the PC-only globals' names are guesses. The globals initialized to zero follow, in
@@ -627,7 +627,12 @@ LS3D_RESULT IGraph::CreateITexture(const char *name, const char *alpha_name, uin
         alpha = &full_alpha_name[0];
     else
         alpha = NULL;
-    LS3D_RESULT result = tex->Create(!(flags & ITC_FROM_MEMORY) ? &full_name[0] : name, alpha, flags, 0, 0, 0);
+    const char *fname;
+    if (!(flags & ITC_FROM_MEMORY))
+        fname = &full_name[0];
+    else
+        fname = name;
+    LS3D_RESULT result = tex->Create(fname, alpha, flags, 0, 0, 0);
     if (result < 0) {
         tex->Release();
         *texture = NULL;
