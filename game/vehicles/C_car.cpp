@@ -2931,10 +2931,10 @@ void C_car::Was_Collision(const void *context, const S_vector &impulse, const S_
     }
     float impact = car->GetMass() * power;
     car->collision_timer = 0;
-    if (impact > car->car_energy_params.y)
+    const S_vector &params = car->car_energy_params;
+    if (impact > params.y)
     {
-        car->car_energy = car->car_energy -
-            (impact - (car->car_absorb_pct * 0.01f) * impact) / car->car_energy_params.x * car->car_energy_params.z;
+        car->car_energy = car->car_energy - (impact - (car->car_absorb_pct * 0.01f) * impact) / params.x * params.z;
         if (car->car_energy < 0.0f)
             car->car_energy = 0.0f;
         car->car_energy_taken = true;
