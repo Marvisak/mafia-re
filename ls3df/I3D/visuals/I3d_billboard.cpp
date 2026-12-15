@@ -935,19 +935,25 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const frame)
     return I3D_OK;
 }
 
+// A projected coordinate from 0 to 2 on the viewport: half the viewport's size per unit, from its origin. The helper
+// is a guess: Draw's viewport transforms schedule as the original's only with the coordinates passed by value (a sum
+// in parentheses is one x87 copy more), and PS2 computes both half sizes first.
+static inline float ScreenCoord(float v, float half, DWORD offset)
+{
+    return v * half + offset;
+}
+
 // Draws the glows, faded by the occlusion test (made with test, every test_interval ms): a single glow on the light,
 // sized by the distance, or several along the light's direction from a point in front of the camera, the last one
 // enlarged and the others faded by the angle to the view direction. A glow's size is its texture's, in a SIZE (the
 // type is a guess: the original keeps the two ints together in one aggregate's place, the second spilled where the
 // first stays in a register).
 // pos's squares in both normalizations and in the dot product with the camera's direction come x, z, y by the numbers
-// of pos's split fields, which need 16 to 22 front-end symbols more than the code shows; the D3D texture read through
-// GetDirecXTexture() gives two of them. The others are a guess among equal sets: the collision test's scene and
-// result, the elapsed time of the check interval, the distance's square, the fade step as an if/else, the bound
-// volume, the single glow's reference, each branch's texture and viewport, the field of view, the glow count, and
-// the center and the glows' points summed from the camera's side.
-// Not matching yet, two store placements: X's high dword stored before the half width's product in both viewport
-// transforms, and the single glow's first vertex color stored right after the color.
+// of pos's split fields, which need more front-end symbols than the code shows: the D3D texture read through
+// GetDirecXTexture() gives two of them, the half sizes four. The others are a guess among equal sets: the collision
+// test's scene and result, the elapsed time of the check interval, the distance's square, the fade step as an
+// if/else, the bound volume, the single glow's reference, each branch's texture, the field of view, the glow count,
+// and the center and the glows' points summed from the camera's side.
 // FUNCTION: LS3DF 0x10009890
 // FUNCTION: LS3DF11 0x10009520
 void I3D_lensflare::Draw(bool test)
@@ -1048,9 +1054,9 @@ void I3D_lensflare::Draw(bool test)
         }
         rhw = 1.0f / rhw;
         p *= vp;
-        const D3DVIEWPORT8 &port = m_D3DViewPort8;
-        p.x = (p.x * rhw + 1.0f) * (port.Width * 0.5f) + port.X;
-        p.y = (1.0f - p.y * rhw) * (port.Height * 0.5f) + port.Y;
+        float half_x = m_D3DViewPort8.Width * 0.5f, half_y = m_D3DViewPort8.Height * 0.5f;
+        p.x = ScreenCoord(p.x * rhw + 1.0f, half_x, m_D3DViewPort8.X);
+        p.y = ScreenCoord(1.0f - p.y * rhw, half_y, m_D3DViewPort8.Y);
         float x0 = p.x - w * 0.5f;
         float y0 = p.y - h * 0.5f;
         float x1 = p.x + w * 0.5f;
@@ -1129,9 +1135,9 @@ void I3D_lensflare::Draw(bool test)
             continue;
         rhw = 1.0f / rhw;
         p *= vp;
-        const D3DVIEWPORT8 &port = m_D3DViewPort8;
-        p.x = (p.x * rhw + 1.0f) * (port.Width * 0.5f) + port.X;
-        p.y = (1.0f - p.y * rhw) * (port.Height * 0.5f) + port.Y;
+        float half_x = m_D3DViewPort8.Width * 0.5f, half_y = m_D3DViewPort8.Height * 0.5f;
+        p.x = ScreenCoord(p.x * rhw + 1.0f, half_x, m_D3DViewPort8.X);
+        p.y = ScreenCoord(1.0f - p.y * rhw, half_y, m_D3DViewPort8.Y);
         // Halved in place: the halves stay on the FPU stack for x1 and y1 (written w * 0.5f four times, as in the
         // single glow, VC6 adds them from memory)
         w *= 0.5f;
