@@ -353,7 +353,7 @@
 0x00425480  100.00%   C_car::Call_Collision
 0x004256b0  99.57%    C_car::Call_Collision1
 0x00425970  100.00%   C_car::Actor_Filter
-0x004259e0  91.42%    C_car::Was_Collision
+0x004259e0  100.00%*  C_car::Was_Collision
 0x00426290  100.00%   C_car::Deform_Vehicle_Part
 0x004262c0  100.00%   C_car::Vehicle_Repair
 0x004262f0  100.00%   C_car::Break_Glass
