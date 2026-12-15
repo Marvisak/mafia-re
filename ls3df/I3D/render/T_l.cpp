@@ -661,21 +661,10 @@ int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *
 // PS2 name and parameters, pos and normal by value on PC. PS2's (and the Xbox's, 0x2301e0) attenuates by factors,
 // doubles the lights and takes the material at the end; the shadow test is the same in all three. The cases are in the
 // original's order (its jump table's); the unused light types are listed, as their entries go to the loop's end where
-// values above 7 go to the shadow test, in the PS2 and Xbox builds too. Case 1's square is Square() (the Xbox calls it
-// in both cases), which gives the original's order of the FPU code; its range scale divides through
-// S_vector::operator/, whose reciprocal takes the stack slot the original stores it in.
-// The light is a local from the switch on (the original keeps it in esi through the shadow test, and its frame and
-// registers follow from that; as (*lp) VC6 gives lp a register instead), read again after the spot light's
-// IsMrgZeroLess, where the original reloads it from lp: no other spelling found gives that reload (a reference, the
-// local at the loop's top, the spot light's rest through (*lp)).
-// Not matching yet:
-// - Inlining: ours leaves the directional light's from sum's constructor out of line too. Two or three dead statements
-//   (if (0) x = x;) before the final sum give the original's calls; with one the final sum's operator+ stays out of
-//   line, with four -ldir's constructor is inlined too. Natural candidates (col_flags |= for the x flag, the shadow
-//   test through (*lp), Sum() written out, the frame type read directly) didn't give them.
-// - With those, only the FPU operand order differs: the spot and directional lights' Dot(normal) (the original loads
-//   normal's z and y first, as in the point light's), the shadow test's dir.Dot(col_normal), color *= filter and
-//   diff_sum += color. Swapped operands and the declarations' order and place don't change them.
+// values above 7 go to the shadow test, in the PS2 and Xbox builds too. The distances' squares are Magnitude2() (the
+// Xbox calls Square() in both cases); the point light's range scale divides through S_vector::operator/.
+// The light is a local from the switch on (the original keeps it in esi through the shadow test), read again after
+// the spot light's IsMrgZeroLess, where the original reloads it from lp.
 // FUNCTION: LS3DF 0x10066e90
 // FUNCTION: LS3DF11 0x10064170
 void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_material *mat, I3D_scene *scene,
@@ -716,12 +705,12 @@ void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_mat
             amb_sum += lt->color;
             continue;
         case I3DLIGHT_POINT: {
-            S_vector lpos = lt->w_pos;
-            S_vector d = lpos - pos;
+            S_vector lpos(lt->w_pos);
+            S_vector d(lpos - pos);
             float sq = d.Magnitude2();
             if (sq > lt->range_f_2)
                 continue;
-            float dot = d.Dot(normal);
+            float dot = normal.Dot(d);
             if (dot <= 0.0f)
                 continue;
             float dist = (float)sqrt(sq);
@@ -735,13 +724,13 @@ void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_mat
             break;
         }
         case I3DLIGHT_SPOT: {
-            S_vector ldir = -lt->w_dir;
-            S_vector lpos = lt->w_pos;
+            S_vector ldir(-lt->w_dir);
+            S_vector lpos(lt->w_pos);
             dir = lpos - pos;
-            float sq = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
+            float sq = dir.Magnitude2();
             if (sq > lt->range_f_2)
                 continue;
-            float dot = dir.Dot(normal);
+            float dot = normal.Dot(dir);
             if (dot <= 0.0f)
                 continue;
             float dist = (float)sqrt(sq);
@@ -765,8 +754,8 @@ void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_mat
             break;
         }
         case I3DLIGHT_DIRECTIONAL: {
-            S_vector ldir = lt->w_dir;
-            float dot = ldir.Dot(normal);
+            S_vector ldir(lt->w_dir);
+            float dot = normal.Dot(ldir);
             if (dot >= 0.0f)
                 continue;
             color = lt->color * -dot;
@@ -782,7 +771,7 @@ void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_mat
             continue;
         }
         if (scene && flags & I3D_LIGHT_GEO_COLLISIONS && lt->mode & I3DLIGHTMODE_SHADOW) {
-            if (IsAbsMrgZero(color.Sum()))
+            if (IsAbsMrgZero(color.x + color.y + color.z))
                 continue;
             num_rays++;
             S_vector filter(1.0f, 1.0f, 1.0f);
@@ -792,7 +781,7 @@ void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_mat
                 x > 0 ? frm : NULL, x);
             if (f && (f->GetType() != FRAME_VISUAL || ((I3D_visual *)f)->GetVisualType() != I3D_VISUAL_BILLBOARD)) {
                 dir.Normalize();
-                if (dir.Dot(col_normal) >= 0.0f)
+                if (col_normal.x * dir.x + col_normal.y * dir.y + col_normal.z * dir.z >= 0.0f)
                     num_back++;
             }
             color *= filter;
