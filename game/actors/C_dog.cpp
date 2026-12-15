@@ -190,7 +190,7 @@ void C_dog::GameInit()
     // STRING: GAME 0x63244c
     I3D_frame *notify = frame->FindChildFrame("notify", ENUMF_ALL);
     if (notify)
-        notify->SetCallback((I3D_CALLBACK *)dog_notify_callback, LS3D_CALLBACK_NOTE);
+        notify->SetCallback((I3D_CALLBACK *)dog_notify_callback, CBM_ANIMNOTE);
     enemy = NULL;
     InitSounds();
     blocked_cons.clear();
@@ -237,7 +237,7 @@ void C_dog::GameDone()
     ReleaseSounds();
     I3D_frame *notify = frame->FindChildFrame("notify", ENUMF_ALL);
     if (notify)
-        notify->SetCallback(NULL, LS3D_CALLBACK_NOTE);
+        notify->SetCallback(NULL, CBM_ANIMNOTE);
     blocked_cons.clear();
     // STRING: GAME 0x632478
     I3D_frame *f = frame->FindChildFrame("f", ENUMF_ALL);

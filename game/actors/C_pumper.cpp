@@ -352,7 +352,7 @@ void C_pumper::GameInit()
     ground_timer.Reset(rnd(100) + 100);
     I3D_frame *notify = frame->FindChildFrame("notify", ENUMF_ALL);
     if (notify)
-        notify->SetCallback((I3D_CALLBACK *)pumper_notify_callback, LS3D_CALLBACK_NOTE);
+        notify->SetCallback((I3D_CALLBACK *)pumper_notify_callback, CBM_ANIMNOTE);
     pumping = false;
     InitSounds();
     wait_timer.Reset(rnd(2000) + 2000);
@@ -383,7 +383,7 @@ void C_pumper::GameDone()
     ReleaseSounds();
     I3D_frame *notify = frame->FindChildFrame("notify", ENUMF_ALL);
     if (notify)
-        notify->SetCallback(NULL, LS3D_CALLBACK_NOTE);
+        notify->SetCallback(NULL, CBM_ANIMNOTE);
     if (cigaro_particle != -1)
         act_mission->GetEffects()->DestroyParticle(cigaro_particle);
     if (breath_particle != -1)

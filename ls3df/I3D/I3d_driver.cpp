@@ -194,11 +194,11 @@ LS3D_RESULT I3D_driver::Init(uint flags)
     renderState[RS_USEZB] = 1;
     renderState[RS_LOADMIPMAP] = 1;
     renderState[RS_DRAWVISUALS] = 1;
-    renderState[RS_UNKNOWN_32] = 1;
-    renderState[RS_UNKNOWN_26] = 1;
+    renderState[RS_DRAWTEXTURES] = 1;
+    renderState[RS_USELMAPPING] = 1;
     renderState[RS_MIPMAP] = D3DTEXF_LINEAR;
     renderState[RS_LINEARFILTER] = 1;
-    renderState[RS_UNKNOWN_1] = 1;
+    renderState[RS_LINEARFILTER_SORTED] = 1;
     renderState[RS_DITHER] = 1;
     renderState[RS_LMTRUECOLOR] = 1;
     renderState[RS_LMDITHER] = 1;
@@ -215,7 +215,7 @@ LS3D_RESULT I3D_driver::Init(uint flags)
     renderState[RS_LIFT_PROJECTOR] = I3DFloatAsInt(0.001f);
     renderState[RS_TEXTURECOMPRESS] = 1;
     renderState[RS_USESHADOWS] = 1;
-    renderState[RS_UNKNOWN_45] = 1;
+    renderState[RS_DEBUGDRAWSHADOWMESH] = 1;
     renderState[RS_SHADOW_SW] = 1;
     renderState[RS_FAST_FIND] = 1;
     renderState[RS_LOD_SCALE] = 100;

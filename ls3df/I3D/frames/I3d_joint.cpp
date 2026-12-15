@@ -12,7 +12,7 @@ I3D_joint::I3D_joint()
     m_Type = FRAME_JOINT;
     bone_matrix.Identity();
     bone_matrix(0, 0) = bone_matrix(1, 1) = bone_matrix(2, 2) = 0.01f;
-    matrix_184 = bone_matrix;
+    bone_wmatrix = bone_matrix;
     joint_flags = 0;
     index = 0;
     singlemesh = NULL;
@@ -40,7 +40,7 @@ void I3D_joint::UpdateV()
 {
     if (!(m_FrmFlags & (FRMFLAGS_UPDATE | FRMFLAGS_CHANGED)))
         return;
-    joint_flags &= ~(JOINTF_UNKNOWN_4 | JOINTF_UNKNOWN_8 | JOINTF_JMAT_VALID);
+    joint_flags &= ~(JOINTF_BONE_WMAT_VALID | JOINTF_BBOX_VALID | JOINTF_JMAT_VALID);
     if (!(m_FrmFlags & FRMFLAGS_UPDATE))
         return;
     I3D_singlemesh *sm = singlemesh;

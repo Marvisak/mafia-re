@@ -639,7 +639,7 @@ void I3D_emitor::Reset()
     p_color = UnitVector;
     p_color_end = UnitVector;
     p_omni_sector = false;
-    part_flags = PARTF_UNKNOWN_100 | PARTF_ADD;
+    part_flags = PARTF_ON | PARTF_ADD;
 }
 
 // Switched on, it starts again. The frame's SetOn written out, then a test VC6 can't fold into it.
@@ -1048,7 +1048,7 @@ I3D_part_element_base::I3D_part_element_base()
     axis_mode = BBMODE_SCREEN_LOCAL;
     sector = NULL;
     sort_group = 0xffff;                // no emitter's (they number theirs from 0, I3D_driver::next_emitor_id)
-    part_flags = PARTF_OPAQUE | PARTF_UNKNOWN_100;
+    part_flags = PARTF_OPAQUE | PARTF_ON;
 }
 
 // The mesh as the object's, without the billboard's

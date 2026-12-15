@@ -31,7 +31,7 @@ I3D_visual::~I3D_visual()
 void I3D_visual::UpdateV()
 {
     if (!(vis_flags & VISF_WORLD_SPACE) && m_FrmFlags & (FRMFLAGS_UPDATE | FRMFLAGS_CHANGED))
-        vis_flags &= ~(VISF_WBOUND_VALID | VISF_UNKNOWN_80000 | VISF_INV_MAT_VALID);
+        vis_flags &= ~(VISF_WBOUND_VALID | VISF_DEST_LIGHT_VALID | VISF_INV_MAT_VALID);
 }
 
 // Two early returns before one print: an if/else with a print in each branch gives the same code with this and world

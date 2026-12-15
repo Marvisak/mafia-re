@@ -156,8 +156,8 @@ int GetObjectLOD(I3D_object *obj, const float &dist_2)
         }
     }
 
-    if (lod != obj->cur_lod && obj->m_FrmFlags & LS3D_CALLBACK_LOD)
-        obj->m_pCallback(obj, LS3D_CALLBACK_LOD, obj->cur_lod, lod);
+    if (lod != obj->cur_lod && obj->m_FrmFlags & CBM_LODCHANGE)
+        obj->m_pCallback(obj, CBM_LODCHANGE, obj->cur_lod, lod);
     if (obj->vis_flags & VISF_TEXTURE_LOD) {
         int last = mesh->NumLODs() - 1;
         if (lod <= last) {

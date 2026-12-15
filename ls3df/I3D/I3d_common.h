@@ -103,13 +103,13 @@ enum I3D_VISUAL_TYPE {
 };
 
 // The driver's render states (PS2 type, 63 on PC; PS2's SetState takes 69, the same numbers up to 62). Every one is an
-// enumerator, as in the original most likely: with all 63, 1.1's UpdateLod and the lit object's m_AddFGroups
-// compile to the original's code, where the 34 named ones alone don't (VC6's symbol numbering decides some of the
-// allocator's ties). The names of most aren't known: the RS_UNKNOWN_ ones are placeholders, the others guesses, after
-// Insanity3D's where the meaning agrees.
+// enumerator, as in the original most likely: with all 63, 1.1's UpdateLod and the lit object's m_AddFGroups compile
+// to the original's code (VC6's symbol numbering decides some allocator ties). The names are H&D Deluxe's (its I3D2.h,
+// as Insanity3D's) where the role agrees, mostly at other numbers. "3.76:" is a role only 3.76 shows (LS3D.dll's debug
+// draws; 1.2 reads those states nowhere, Init sets four). The guesses are ours, in H&D's style.
 enum I3D_RENDERSTATE {
     RS_LINEARFILTER = 0,                // the textures' minification and magnification filter
-    RS_UNKNOWN_1 = 1,                   // 1 by default; nothing reads it
+    RS_LINEARFILTER_SORTED = 1,         // 1 by default; 3.76: the sorted face groups' filter (the name is a guess)
     RS_MIPMAP = 2,                      // the mip filter, a D3DTEXF: 0 none, 1 point, 2 linear
     RS_USEZB = 3,                       // the z-buffer
     RS_WBUFFER = 4,                     // a w-buffer where there is a z-buffer (ZBufferEnable)
@@ -118,13 +118,13 @@ enum I3D_RENDERSTATE {
     RS_DITHER = 7,
     RS_MIPMAP_BIAS = 8,                 // the textures' mipmap LOD bias
     RS_WIREFRAME = 9,
-    RS_UNKNOWN_10 = 10,
-    RS_UNKNOWN_11 = 11,
-    RS_UNKNOWN_12 = 12,
+    RS_DRAWBOUNDBOX = 10,               // 3.76: the visuals' bound boxes (objEnumProc; H&D's name, its 8)
+    RS_DRAWHRBOUNDBOX = 11,             // 3.76: the frames' hierarchy bound boxes (H&D's name, its 9)
+    RS_DRAWLINKS = 12,                  // 3.76: a line from each visual's parent (DrawLink; H&D's name, its 10)
     RS_LOADMIPMAP = 13,                 // the textures get mipmaps when they are created: those of MATF_MIPMAP materials
                                         // and the environment maps (Insanity3D's name, its number is 11)
-    RS_UNKNOWN_14 = 14,
-    RS_UNKNOWN_15 = 15,
+    RS_DRAWSECTORS = 14,                // 3.76: the sectors' faces (I3D_sector::DebugDraw; H&D's name, its 15)
+    RS_DRAWPORTALS = 15,                // 3.76: the sectors' portals (H&D's name, its 16)
     RS_TEXTUREDITHER = 16,              // the textures are dithered when converted to 16 bits (ITC_DITHER; Insanity3D's
                                         // name, its number is 17)
     RS_TEXTURETRUECOLOR = 17,           // the textures in a true color format (ITC_TRUECOLOR, as MATF_TRUECOLOR; the
@@ -138,47 +138,47 @@ enum I3D_RENDERSTATE {
     RS_TEXTURELOWDETAIL = 21,           // the textures at half their size but for MATF_FULL_SIZE materials (ITC_HALF),
                                         // and GetObjectLOD takes the next coarser level for VISF_TEXTURE_LOD visuals
                                         // (Insanity3D's name, its number is 22)
-    RS_UNKNOWN_22 = 22,
-    RS_UNKNOWN_23 = 23,
-    RS_UNKNOWN_24 = 24,
+    RS_DRAWVOLUMES = 22,                // 3.76: the volumes, with bit 2 fewer of them (H&D's name, its 23)
+    RS_DRAWLIGHTS = 23,                 // 3.76: the lights (H&D's name, its 24)
+    RS_DRAWSOUNDS = 24,                 // 3.76: the sounds (H&D's name, its 26)
     RS_TEXTURECOMPRESS = 25,            // the textures compressed but for MATF_NO_DXT materials (ITC_DXT; Insanity3D's
                                         // name, its number is 27)
-    RS_UNKNOWN_26 = 26,                 // 1 by default; nothing reads it
-    RS_UNKNOWN_27 = 27,
-    RS_UNKNOWN_28 = 28,
-    RS_UNKNOWN_29 = 29,
-    RS_UNKNOWN_30 = 30,
-    RS_UNKNOWN_31 = 31,
-    RS_UNKNOWN_32 = 32,                 // 1 by default; nothing reads it
-    RS_UNKNOWN_33 = 33,
+    RS_USELMAPPING = 26,                // 1 by default; 3.76: the lit objects' lightmaps (H&D's name, its 28)
+    RS_DRAWLMTEXTURES = 27,             // 3.76: the lightmaps' textures on the screen (H&D's name, its 29)
+    RS_DRAWCAMERAS = 28,                // 3.76: the cameras (H&D's name, its 30)
+    RS_DRAWDUMMYS = 29,                 // 3.76: the dummies (H&D's name, its 31)
+    RS_DRAWTARGETS = 30,                // 3.76: the targets (H&D's name, its 32)
+    RS_DRAWOCCLUDERS = 31,              // 3.76: the occluders (H&D's name, its 33)
+    RS_DRAWTEXTURES = 32,               // 1 by default; 3.76: off, face groups without textures (H&D's name, its 34)
+    RS_DEBUGDRAWTEXTURES = 33,          // 3.76: IGraph's textures on the screen (the name is a guess)
     RS_LMTRUECOLOR = 34,                // the lightmaps' textures in the true color format, where there is one
                                         // (Insanity3D's name, its number is 35)
     RS_LMDITHER = 35,                   // the 16-bit lightmaps dithered (Insanity3D's name, its number is 36)
-    RS_UNKNOWN_36 = 36,
-    RS_UNKNOWN_37 = 37,
+    RS_DEBUGDRAWBSP = 36,               // nothing reads it, in 3.76 either (H&D's name, its 38, for its 37's)
+    RS_DRAWJOINTS = 37,                 // 3.76: the joints (H&D's name, its 39)
     RS_LOD_INDEX = 38,                  // -1 by default; the rendering copies it to ForceLodIndex, which nothing reads
                                         // (Insanity3D's name for its forced level of detail, -1 its default too)
     RS_USE_OCCLUSION = 39,              // the occluders hide what is behind them (Insanity3D's name for its own
                                         // state 47)
-    RS_LM_AA_RATIO = 40,                // the lightmaps' samples per texel and axis (Construct; the name is a guess)
-    RS_UNKNOWN_41 = 41,
-    RS_UNKNOWN_42 = 42,
+    RS_LM_AA_RATIO = 40,                // the lightmaps' samples per texel and axis (Construct; H&D's name, its 48)
+    RS_DRAWAREAS = 41,                  // 3.76: the areas (the name is a guess)
+    RS_DEBUGMATVISUALIZE = 42,          // 3.76: a material whose faces the volumes show apart (H&D's name, its 25)
     RS_USESHADOWS = 43,                // the shadows are rendered (Insanity3D's name for its own state 13)
-    RS_UNKNOWN_44 = 44,                 // the game turns it off; nothing reads it
-    RS_UNKNOWN_45 = 45,                 // 1 by default, the game turns it off; nothing reads it
-    RS_UNKNOWN_46 = 46,                 // the game turns it off; nothing reads it
-    RS_UNKNOWN_47 = 47,                 // the game turns it off; nothing reads it
+    RS_DEBUGDRAWSHADOWS = 44,           // the game turns 44 to 47 off; 3.76: the shadows (H&D's name, its 14)
+    RS_DEBUGDRAWSHADOWMESH = 45,        // 1 by default; 3.76: the shadow's mesh (the name is a guess)
+    RS_DEBUGDRAWSHADOWTEXTURE = 46,     // 3.76: the shadow's texture on the screen (the name is a guess)
+    RS_DEBUGDRAWSHDRECS = 47,           // 3.76: the shadow on its receivers (H&D's name, its 21, which draws them)
     RS_SHADOW_SW = 48,                  // shadow textures are filtered in software
     RS_FAST_FIND = 49,                  // named frames go into the driver's fast find tree (the name is a guess)
     RS_LOD_SCALE = 50,                  // in percent
     RS_USEPROJECTORS = 51,              // the projectors are rendered (the name is a guess, after RS_USESHADOWS)
-    RS_UNKNOWN_52 = 52,
+    RS_DEBUGDRAWPROJECTORS = 52,        // 3.76: the projectors (the name is a guess)
     RS_NONORTHO_TESSELLATION = 53,      // RsNonOrthoTessellation, inverted
     RS_ZBIAS_PROJECTOR = 54,            // RsZBiasProjector
     RS_ZBIAS_SHADOW = 55,               // RsZBiasShadow
-    RS_UNKNOWN_56 = 56,
-    RS_UNKNOWN_57 = 57,
-    RS_UNKNOWN_58 = 58,
+    RS_DRAWBOUNDSPHERE = 56,            // 3.76: the visuals' bound spheres (the name is a guess)
+    RS_DRAWHRBOUNDSPHERE = 57,          // 3.76: the frames' hierarchy bound spheres (the name is a guess)
+    RS_DEBUGDRAWMIRRORS = 58,           // 3.76: the mirrors (the name is a guess)
     RS_DRAWMIRRORS = 59,                // the mirrors render what they reflect (Insanity3D's name for its own
                                         // state 12); 1 by default
     RS_LIFT_PROJECTOR = 60,             // a float, 0.001 by default: how far the projections' clipped faces are lifted
@@ -298,17 +298,17 @@ inline float I3DIntAsFloat(int i)
     FRMFLAGS_TARGET | FRMFLAGS_SHADOW | FRMFLAGS_HR_SECTORS | FRMFLAGS_HR_OCCLUDERS | FRMFLAGS_TICK | \
     FRMFLAGS_INTERPOLATOR | FRMFLAGS_FFTREE | FRMFLAGS_UPDATE | FRMFLAGS_WEATHER)
 
-// What a frame's callback is told (PS2 type; the names are guesses). SetCallback's flags are the messages to send.
+// What a frame's callback is told (PS2 type, H&D's CBM_ names at other values); SetCallback's flags are the messages.
 enum LS3D_CALLBACK_MESSAGE {
     LS3D_CALLBACK_MESSAGE_0,
     CBM_PROGRESS = 8,                   // a loader's progress (I3D_LOAD_CB_PROC; Insanity3D's name, its value is 0)
     CBM_ERROR = 0x10,                   // Insanity3D's next two, its 1 and 2: the game's scene loader ignores both, and
     CBM_LOG = 0x20,                     // no loader of LS3DF's sends them
-    LS3D_CALLBACK_NOTE = 0x200,         // an animation passed a note key: the note, its time in ms
-                                        // (I3D_interpolator::Update)
-    LS3D_CALLBACK_LOD = 0x400,          // a visual's level of detail changed: the old one, the new one (GetObjectLOD)
-    LS3D_CALLBACK_ANIM_END = 0x800,     // an animation reached an end: its index (I3D_IPolSet::Tick)
-    LS3D_CALLBACK_NOTE_STRING = 0x1000, // an animation passed a string note key: the string, its time in ms
+    CBM_ANIMNOTE = 0x200,               // an animation passed a note key: the note, its time in ms
+                                        // (I3D_interpolator::Update; H&D's name, its 3)
+    CBM_LODCHANGE = 0x400,              // a visual's level of detail changed: the old, the new (H&D's name, its 4)
+    CBM_ANIM_FINISH = 0x800,            // an animation reached an end: its index (I3D_IPolSet::Tick; H&D's name, its 2)
+    CBM_ANIMNOTE_STRING = 0x1000,       // an animation passed a string note key: the string, its time (a guessed name)
 };
 
 // LinkTo's flags: the first is Insanity3D's I3DLINK_UPDMATRIX, the same value and role

@@ -63,7 +63,7 @@ bool C_Particle::Init(ushort id, const S_vector &pos, const S_vector &dir, C_Par
     visual->Duplicate(part->GetFrame());
     // STRING: GAME 0x632588
     visual->SetName("MaraJe");
-    visual->SetPartFlags(1 << part->GetBlend() | PARTF_UNKNOWN_100);
+    visual->SetPartFlags(1 << part->GetBlend() | PARTF_ON);
     act_mission->GetScene()->SetFrameSector(visual);
     visual->SetScale(part->GetScale() + part->GetScaleSpread() * (rnd() * 2.0f - 1.0f));
     visual->SetPartTransparency((rnd() * 2.0f - 1.0f) * part->transparency_spread + part->transparency);

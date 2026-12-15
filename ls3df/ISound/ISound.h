@@ -296,24 +296,24 @@ struct TERMINATED_CHANNEL_STRUCT {
 // SYNTHETIC: LS3DF11 0x10079150
 // $E10
 
-// The stream functions the driver keeps (PC only), through which IShow plays music. Nothing in LS3DF fills the table in:
-// the driver only deletes it when it closes, and frees a library it never loads (module), presumably the one that
-// provided it. The functions are __fastcall, the engine's default; the names are guesses.
+// Creative's EAX-AC3 functions (EAXAC3.DLL; PC only), through which IShow plays music: 3.76 loads the library (module)
+// and fills the table with its EAXAC3GetFunctionTable, 1.2 only deletes them. The functions are __fastcall, the
+// engine's default; the names are the EAX-AC3 SDK's, unverified (no eaxac3.h found), which every slot used fits.
 struct ISND_STREAM_FUNCS {
-    void *unknown_00[4];
-    HRESULT(__fastcall *Init)(int unknown);                                 // 0x10
-    HRESULT(__fastcall *Close)(int unknown);                                // 0x14
-    void *unknown_18;
-    HRESULT(__fastcall *SetPan)(int stream, int unknown, int pan);          // 0x1c
-    HRESULT(__fastcall *SetVolume)(int stream, int unknown, int volume);    // 0x20
-    HRESULT(__fastcall *Open)(int unknown, int *stream, void(__stdcall *callback)(uint stream, int event),
-        const char *name, int unknown1);                                    // 0x24
+    void *Query[4];                     // QueryNumberOfDevices (3.76 counts them), QueryFile, QueryMemory, QueryNoOf...
+    HRESULT(__fastcall *OpenPlaybackDevice)(int device);                    // 0x10
+    HRESULT(__fastcall *ClosePlaybackDevice)(int device);                   // 0x14
+    void *QueryDeviceCaps;              // 0x18, 3.76 asks each device's: (device, caps, 0x10c)
+    HRESULT(__fastcall *GetPosition)(int stream, int format, int *time);    // 0x1c
+    HRESULT(__fastcall *SetFilePosition)(int stream, int format, int time); // 0x20
+    HRESULT(__fastcall *OpenStream)(int device, int *stream, void(__stdcall *callback)(uint stream, int event),
+        const char *name, int flags);                                       // 0x24
     HRESULT(__fastcall *CloseStream)(int stream);                           // 0x28
-    void *unknown_2c;
-    HRESULT(__fastcall *Play)(int stream, int loop);                        // 0x30
-    HRESULT(__fastcall *Stop)(int stream);                                  // 0x34
-    HRESULT(__fastcall *Pause)(int stream);                                 // 0x38
-    HRESULT(__fastcall *Resume)(int stream);                                // 0x3c
+    void *PreplayStream;                // 0x2c
+    HRESULT(__fastcall *PlayStream)(int stream, int loop);                  // 0x30
+    HRESULT(__fastcall *StopStream)(int stream);                            // 0x34
+    HRESULT(__fastcall *PauseStream)(int stream);                           // 0x38
+    HRESULT(__fastcall *ResumeStream)(int stream);                          // 0x3c
 };
 
 // The events of the stream callback (the name is a guess)
@@ -374,9 +374,9 @@ private:
     IKsPropertySet *eax_property_set;       // 0x10, of ds_property
     IDirectSound3DBuffer *ds_property;      // 0x14, of a small static 3D buffer, for EAX
     HMODULE module;                         // 0x18
-    int unknown_1c;                         // 0x1c
+    void *get_function_table;               // 0x1c, 3.76's EAXAC3GetFunctionTable from module
     ISND_STREAM_FUNCS *streams;             // 0x20
-    int unknown_24;                         // 0x24
+    int ac3_device;                         // 0x24, no build reads it (the name is a guess)
     IDirectSoundBuffer *lpDSP;              // 0x28, the primary buffer
     IDirectSound3DListener *ds_listener8;   // 0x2c
     uint create_flags;                      // 0x30, ISNDINIT_*
@@ -384,8 +384,8 @@ private:
     uint max_freq;                          // 0x38
     uint min_freq;                          // 0x3c
     C_list<ISND_source *> sources;          // 0x40
-    int unknown_50;                         // 0x50
-    int unknown_54;                         // 0x54
+    int num_playing;                        // 0x50, zeroed only, in 3.76 too (the name is a guess)
+    int max_playing;                        // 0x54, the same (the name is a guess)
 };
 
 // GetCaps (return I3D_OK) is folded with other functions that return 0 the same way. The original kept its copy, our

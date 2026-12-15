@@ -3,14 +3,14 @@
 #include "I3D/I3d_common.h"
 #include "I3D/frames/I3d_frame.h"
 
-// A volume's type (3.76's and Insanity3D's I3D_VOLUMETYPE; Insanity3D's types, sphere, rectangle, box, cylinder
-// and capped cylinder, end at 5, so its names aren't taken: named by value)
+// A volume's type (3.76's and Insanity3D's I3D_VOLUMETYPE). Only the constructor sets it in 1.2: the shapes are 3.76's
+// I3D_volume::DebugDraw's, which draws its 2, 3 and 7 as boxes. H&D's names by shape, at other numbers.
 enum I3D_VOLUMETYPE {
-    I3DVOLUME_UNKNOWN_0,
-    I3DVOLUME_UNKNOWN_1,
-    I3DVOLUME_UNKNOWN_4 = 4,
-    I3DVOLUME_UNKNOWN_5,
-    I3DVOLUME_UNKNOWN_6,
+    I3DVOLUME_NULL,                     // the constructor's (H&D's and Insanity3D's name, the same value)
+    I3DVOLUME_MESH,                     // the parent object's faces; UpdateV keeps it at scale 1 (the name is a guess)
+    I3DVOLUME_RECTANGLE = 4,            // flat in y at the box's middle (H&D's name for its flat one, flat in z there)
+    I3DVOLUME_SPHERE,                   // x's scale its radius (H&D's name)
+    I3DVOLUME_CYLINDER,                 // upright and endless, x's scale its radius (Insanity3D's name for a cylinder)
 };
 
 // A collision volume (PS2 I3D_volume, 0x174 bytes on PC; I3d_volume.cpp). Its world matrix is its local one, made
@@ -34,9 +34,9 @@ private:
     void SetWMatrixValid();
     void SetWMatrixFromLocal();
 
-    // The type: UpdateV keeps 1 at scale 1, 4 at y scale 1, and gives 5 and 6 x's scale on all axes
+    // The type: UpdateV keeps a mesh at scale 1, a rectangle at y scale 1, and gives the round ones x's scale
     I3D_VOLUMETYPE volume_type;         // 0x140
-    uint unknown_144;
+    uint material_id;                   // 0x144, H&D's name: its high word against 3.76's RS_DEBUGMATVISUALIZE
     uint unknown_148;
     uint unknown_14c;
     uint unknown_150;

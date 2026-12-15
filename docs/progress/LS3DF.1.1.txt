@@ -805,7 +805,7 @@
 0x100510d0  100.00%   ProcessShadows
 0x10051100  100.00%   ShadowVisual::ProcessShadow
 0x10051c30  100.00%   ShadowVisual::m_RenderFGroup
-0x10051f90  100.00%   I3D_scene::vfunc_66
+0x10051f90  100.00%   I3D_scene::SetViewportOrigin
 0x10051fa0  100.00%   I3D_frame::Tick
 0x10051fb0  100.00%   I3D_scene::Duplicate
 0x10051fc0  100.00%   I3D_singlemesh::I3D_singlemesh
@@ -1233,8 +1233,8 @@
 0x10072960  100.00%   IShow::AC3Play
 0x100729c0  100.00%   IShow::AC3Stop
 0x100729f0  100.00%   IShow::AC3Pause
-0x10072a20  100.00%   IShow::SetStreamVolume
-0x10072a50  100.00%   IShow::SetStreamPan
+0x10072a20  100.00%   IShow::AC3SetCurrentTime
+0x10072a50  100.00%   IShow::AC3GetCurrentTime
 0x10072a80  100.00%   $CRT_CPP_Initializer(101)
 0x10072aa0  100.00%   ITexture::ITexture
 0x10072ae0  100.00%   ITexture::~ITexture

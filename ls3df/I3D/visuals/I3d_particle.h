@@ -10,8 +10,8 @@
 #define PARTF_ALPHA_MASK 0x3
 #define PARTF_ADD 0x4                   // added, what the renderers do without PARTF_ALPHA_MASK, so nothing tests it
                                         // (the emitter's default, the game's blend 2)
-#define PARTF_UNKNOWN_100 0x100         // in every default (the base's constructor, the emitter's Reset, the game's
-                                        // particles and emitters); nothing tests it
+#define PARTF_ON 0x100                  // in every default (the base's constructor, the emitter's Reset, the game's
+                                        // particles and emitters, 3.76's); nothing tests it (the name is a guess)
 #define PARTF_MESH 0x200                // the particles' renderer draws the mesh, else a quad
 #define PARTF_RENDERER 0x600            // queued for the particles' renderer (VisualProc)
 

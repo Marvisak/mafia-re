@@ -148,7 +148,7 @@ LS3D_RESULT LoadImage(const char *file_name, const FILETIME *time)
                 }
                 // The file's flags word, vis_flags' low half
                 dtaRead(LoadImageHandle, &vis->vis_flags, 2);
-                vis->vis_flags &= ~(VISF_UNKNOWN_80000 | VISF_INV_MAT_VALID);
+                vis->vis_flags &= ~(VISF_DEST_LIGHT_VALID | VISF_INV_MAT_VALID);
                 frm = vis;
             } else {
                 if (type >= FRAME_LAST) {

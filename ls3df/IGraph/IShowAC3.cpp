@@ -32,10 +32,10 @@ void __stdcall AC3CallbackFn(uint stream, int event)
 LS3D_RESULT IShow::AC3Open(const char *name, uint unused)
 {
     AC3Close();
-    if (FAILED(pISndDriver->GetStreams()->Init(0)))
+    if (FAILED(pISndDriver->GetStreams()->OpenPlaybackDevice(0)))
         return I3DERR_UNSUPPORTED;
     m_StreamInit = true;
-    if (FAILED(pISndDriver->GetStreams()->Open(0, &m_Stream, AC3CallbackFn, name, 0)))
+    if (FAILED(pISndDriver->GetStreams()->OpenStream(0, &m_Stream, AC3CallbackFn, name, 0)))
         return I3DERR_NOFILE;
     // Added once. The pointer and the count are set before the size is tested: assigned after it, they take other
     // registers.
@@ -70,7 +70,7 @@ void IShow::AC3Close()
         m_Stream = -1;
     }
     if (m_StreamInit) {
-        if (SUCCEEDED(pISndDriver->GetStreams()->Close(0)))
+        if (SUCCEEDED(pISndDriver->GetStreams()->ClosePlaybackDevice(0)))
             m_StreamInit = false;
     }
 }
@@ -81,9 +81,9 @@ LS3D_RESULT IShow::AC3Play(bool loop)
 {
     if (m_StreamPaused) {
         m_StreamPaused = false;
-        if (FAILED(pISndDriver->GetStreams()->Resume(m_Stream)))
+        if (FAILED(pISndDriver->GetStreams()->ResumeStream(m_Stream)))
             return I3DERR_GENERIC;
-    } else if (FAILED(pISndDriver->GetStreams()->Play(m_Stream, loop)))
+    } else if (FAILED(pISndDriver->GetStreams()->PlayStream(m_Stream, loop)))
         return I3DERR_GENERIC;
     return I3D_OK;
 }
@@ -92,14 +92,14 @@ LS3D_RESULT IShow::AC3Play(bool loop)
 // FUNCTION: LS3DF11 0x100729c0
 LS3D_RESULT IShow::AC3Stop()
 {
-    return FAILED(pISndDriver->GetStreams()->Stop(m_Stream)) ? I3DERR_GENERIC : I3D_OK;
+    return FAILED(pISndDriver->GetStreams()->StopStream(m_Stream)) ? I3DERR_GENERIC : I3D_OK;
 }
 
 // FUNCTION: LS3DF 0x10075b60
 // FUNCTION: LS3DF11 0x100729f0
 LS3D_RESULT IShow::AC3Pause()
 {
-    if (FAILED(pISndDriver->GetStreams()->Pause(m_Stream)))
+    if (FAILED(pISndDriver->GetStreams()->PauseStream(m_Stream)))
         return I3DERR_GENERIC;
     m_StreamPaused = true;
     return I3D_OK;
@@ -107,14 +107,14 @@ LS3D_RESULT IShow::AC3Pause()
 
 // FUNCTION: LS3DF 0x10075b90
 // FUNCTION: LS3DF11 0x10072a20
-LS3D_RESULT IShow::SetStreamVolume(int volume)
+LS3D_RESULT IShow::AC3SetCurrentTime(int time)
 {
-    return FAILED(pISndDriver->GetStreams()->SetVolume(m_Stream, 0, volume)) ? I3DERR_GENERIC : I3D_OK;
+    return FAILED(pISndDriver->GetStreams()->SetFilePosition(m_Stream, 0, time)) ? I3DERR_GENERIC : I3D_OK;
 }
 
 // FUNCTION: LS3DF 0x10075bc0
 // FUNCTION: LS3DF11 0x10072a50
-LS3D_RESULT IShow::SetStreamPan(int pan)
+LS3D_RESULT IShow::AC3GetCurrentTime(int *time)
 {
-    return FAILED(pISndDriver->GetStreams()->SetPan(m_Stream, 0, pan)) ? I3DERR_GENERIC : I3D_OK;
+    return FAILED(pISndDriver->GetStreams()->GetPosition(m_Stream, 0, time)) ? I3DERR_GENERIC : I3D_OK;
 }

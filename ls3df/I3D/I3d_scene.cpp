@@ -4,7 +4,7 @@
 // build's unless noted. 1.1's SetAnimTime leaves last_time; its weather's vertex buffer has 1.1's own Lock and m_Free
 // (VBManager.h).
 // - /YX (tools/autopch.py): the header's zero vector has its $E after SetBackdropRange (0x1004a860), ours after
-//   DeleteMirror; the copies of the class's in-class functions (folded: UpdateEnvTexture, vfunc_66, Duplicate, LinkTo)
+//   DeleteMirror; the in-class functions' copies (folded: UpdateEnvTexture, SetViewportOrigin, Duplicate, LinkTo)
 //   come at the file's end, after the templates, ours after m_PrepareDummyStruct. setNewFogState's comes where the original's
 //   does, after m_RenderWeatherSystem, with render.h included before the buffer headers.
 // - .bss: the statics and their guards come where their decorated names hash to (tools/bsshash.py), which takes

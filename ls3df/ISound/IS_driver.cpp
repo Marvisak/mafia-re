@@ -34,15 +34,15 @@ ISND_driver::ISND_driver()
     eax_property_set = NULL;
     ds_property = NULL;
     module = NULL;
-    unknown_1c = 0;
+    get_function_table = 0;
     streams = NULL;
     lpDSP = NULL;
     ds_listener8 = NULL;
     volume = 0.0f;
     create_flags = 0;
     hwnd = NULL;
-    unknown_50 = 0;
-    unknown_54 = 0;
+    num_playing = 0;
+    max_playing = 0;
 }
 
 // FUNCTION: LS3DF 0x1007b6e0

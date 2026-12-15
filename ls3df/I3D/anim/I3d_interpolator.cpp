@@ -292,7 +292,7 @@ void I3D_interpolator::Update()
 
     // The note keys after the last update's time up to this one's, in keys, or past an end when the time went around.
     // Played backwards, only the latter: the tests are the forward ones.
-    if (!(frame->m_FrmFlags & (LS3D_CALLBACK_NOTE | LS3D_CALLBACK_NOTE_STRING)) || !frame->m_pCallback)
+    if (!(frame->m_FrmFlags & (CBM_ANIMNOTE | CBM_ANIMNOTE_STRING)) || !frame->m_pCallback)
         return;
     for (i = 0; i < I3D_MAX_ANIMS; i++) {
         if (!(keys[i].flags & (ANIMF_NOTE | ANIMF_NOTE_STRING)))
@@ -304,7 +304,7 @@ void I3D_interpolator::Update()
         if (t == t_last)
             continue;
         if (keys[i].flags & ANIMF_NOTE_STRING) {
-            if (!(frame->m_FrmFlags & LS3D_CALLBACK_NOTE_STRING))
+            if (!(frame->m_FrmFlags & CBM_ANIMNOTE_STRING))
                 continue;
             const ushort *times = keys[i].note;
             int n = keys[i].num_note;
@@ -314,11 +314,11 @@ void I3D_interpolator::Update()
                 if (wrap ? *times > t_last || *times <= t : *times > t_last && *times <= t) {
                     uint note = (uint)notes[j];
                     uint time = *times * ANIM_TIME_UNIT;
-                    frame->m_pCallback(frame, LS3D_CALLBACK_NOTE_STRING, note, time);
+                    frame->m_pCallback(frame, CBM_ANIMNOTE_STRING, note, time);
                 }
             }
         } else {
-            if (!(frame->m_FrmFlags & LS3D_CALLBACK_NOTE))
+            if (!(frame->m_FrmFlags & CBM_ANIMNOTE))
                 continue;
             const ushort *times = keys[i].note;
             int n = keys[i].num_note;
@@ -328,7 +328,7 @@ void I3D_interpolator::Update()
                 if (wrap ? *times > t_last || *times <= t : *times > t_last && *times <= t) {
                     uint note = notes[j];
                     uint time = *times * ANIM_TIME_UNIT;
-                    frame->m_pCallback(frame, LS3D_CALLBACK_NOTE, note, time);
+                    frame->m_pCallback(frame, CBM_ANIMNOTE, note, time);
                 }
             }
         }
@@ -412,8 +412,8 @@ void I3D_IPolSet::Tick(const int *const times)
         p = &interpolators[0];
         for (int k = interpolators.size(); k--; p++) {
             I3D_frame *frm = (*p)->frame;
-            if (frm && (frm->m_FrmFlags & LS3D_CALLBACK_ANIM_END)) {
-                frm->m_pCallback(frm, LS3D_CALLBACK_ANIM_END, i, 0);
+            if (frm && (frm->m_FrmFlags & CBM_ANIM_FINISH)) {
+                frm->m_pCallback(frm, CBM_ANIM_FINISH, i, 0);
                 break;
             }
         }
@@ -460,8 +460,8 @@ void I3D_IPolSet::Tick(int time)
         p = &interpolators[0];
         for (int k = interpolators.size(); k--; p++) {
             I3D_frame *frm = (*p)->frame;
-            if (frm && (frm->m_FrmFlags & LS3D_CALLBACK_ANIM_END)) {
-                frm->m_pCallback(frm, LS3D_CALLBACK_ANIM_END, i, 0);
+            if (frm && (frm->m_FrmFlags & CBM_ANIM_FINISH)) {
+                frm->m_pCallback(frm, CBM_ANIM_FINISH, i, 0);
                 break;
             }
         }

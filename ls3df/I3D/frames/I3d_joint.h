@@ -7,8 +7,8 @@ class I3D_singlemesh;
 
 // I3D_joint::joint_flags (names guessed)
 #define JOINTF_LOADED 0x1               // bone_matrix and index came from the file (LoadImage)
-#define JOINTF_UNKNOWN_4 0x4            // cleared with JOINTF_JMAT_VALID when the joint moves
-#define JOINTF_UNKNOWN_8 0x8
+#define JOINTF_BONE_WMAT_VALID 0x4      // bone_wmatrix is up to date: 3.76's GetBoxWorldMatrix tests it
+#define JOINTF_BBOX_VALID 0x8           // cleared when the joint moves, tested nowhere (H&D's name; a guess)
 #define JOINTF_JMAT_VALID 0x10          // joint_matrix is up to date (PS2's GetJointMatrix tests the same bit)
 
 // A bone of a single mesh (PS2 I3D_joint, 0x20c bytes on PC; I3d_joint.cpp): the single mesh's vertices follow it. The
@@ -37,7 +37,7 @@ public:
 private:
     S_matrix bone_matrix;               // 0x140, the file's; a scale of 0.01 by default
     uint index;                         // 0x180, among the single mesh's joints; loaded with bone_matrix
-    S_matrix matrix_184;                // 0x184, bone_matrix at first
+    S_matrix bone_wmatrix;              // 0x184, bone_matrix at first; in 3.76 it times the world matrix
     S_matrix joint_matrix;              // 0x1c4, the local matrices of the joint and its parents up to the single mesh
     uint joint_flags;                   // 0x204, JOINTF_*
     I3D_singlemesh *singlemesh;         // 0x208, whose joints it is in

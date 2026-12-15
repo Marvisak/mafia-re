@@ -190,7 +190,7 @@ LS3D_RESULT I3D_mirror::LinkTo(I3D_frame *frame, uint flags)
 void I3D_mirror::UpdateV()
 {
     if (m_FrmFlags & (FRMFLAGS_UPDATE | FRMFLAGS_CHANGED)) {
-        vis_flags &= ~(VISF_WBOUND_VALID | VISF_UNKNOWN_80000 | VISF_INV_MAT_VALID);
+        vis_flags &= ~(VISF_WBOUND_VALID | VISF_DEST_LIGHT_VALID | VISF_INV_MAT_VALID);
         mirror_flags &= ~MIRF_PREPARED;
         I3D_visual **p = &copies[0];
         for (int i = copies.size(); i--; p++)

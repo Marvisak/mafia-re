@@ -258,7 +258,7 @@ void I3D_projector::SetProjectorLock(I3D_LOCK lock)
 void I3D_projector::UpdateV()
 {
     if (!(vis_flags & VISF_WORLD_SPACE) && m_FrmFlags & (FRMFLAGS_UPDATE | FRMFLAGS_CHANGED)) {
-        vis_flags &= ~(VISF_WBOUND_VALID | VISF_UNKNOWN_80000 | VISF_INV_MAT_VALID);
+        vis_flags &= ~(VISF_WBOUND_VALID | VISF_DEST_LIGHT_VALID | VISF_INV_MAT_VALID);
         sector = NULL;
     }
 }

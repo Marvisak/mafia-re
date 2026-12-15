@@ -496,9 +496,9 @@ public:
 
     virtual LS3D_RESULT __stdcall AC3Stop();
     virtual LS3D_RESULT __stdcall AC3Pause();
-    // Two settings of the stream (guessed: the volume and the pan)
-    virtual LS3D_RESULT __stdcall SetStreamVolume(int volume);
-    virtual LS3D_RESULT __stdcall SetStreamPan(int pan);
+    // The stream's time (3.76's names, which call the same slots)
+    virtual LS3D_RESULT __stdcall AC3SetCurrentTime(int time);
+    virtual LS3D_RESULT __stdcall AC3GetCurrentTime(int *time);
 
     void m_FillSoundBuffer(bool first);
     void m_PrepareVerts();
@@ -508,7 +508,7 @@ private:
     IGraphBuilder *m_pGraphBuilder;     // 0x04, DirectShow
     IMediaControl *m_pMediaControl;     // 0x08
     IMediaSeeking *m_pMediaSeeking;     // 0x0c
-    int unknown_10;                     // 0x10
+    void *m_pMediaPosition;             // 0x10, no build uses it (the name is a guess: the Texture3D sample's)
     IBasicAudio *m_pBasicAudio;         // 0x14
     IMediaEvent *m_pMediaEvent;         // 0x18
 #if ENGINE_VERSION >= 395

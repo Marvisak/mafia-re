@@ -743,7 +743,7 @@
 0x1004e880  100.00%   C_list<DUMMY_STRUCT>::push_back
 0x1004e960  100.00%   VERTEX_STRUCT::VERTEX_STRUCT
 0x1004e970  100.00%   I3D_material::UpdateEnvTexture
-0x1004e980  100.00%   I3D_scene::vfunc_66
+0x1004e980  100.00%   I3D_scene::SetViewportOrigin
 0x1004e990  100.00%   I3D_scene::Duplicate
 0x1004e9a0  100.00%   I3D_scene::LinkTo
 0x1004e9b0  100.00%   S_sector_sound_properties::SetupDefaults
@@ -1239,8 +1239,8 @@
 0x10075ad0  100.00%   IShow::AC3Play
 0x10075b30  100.00%   IShow::AC3Stop
 0x10075b60  100.00%   IShow::AC3Pause
-0x10075b90  100.00%   IShow::SetStreamVolume
-0x10075bc0  100.00%   IShow::SetStreamPan
+0x10075b90  100.00%   IShow::AC3SetCurrentTime
+0x10075bc0  100.00%   IShow::AC3GetCurrentTime
 0x10075bf0  100.00%   $CRT_CPP_Initializer(101)
 0x10075c10  100.00%   ITexture::ITexture
 0x10075c50  100.00%   ITexture::~ITexture

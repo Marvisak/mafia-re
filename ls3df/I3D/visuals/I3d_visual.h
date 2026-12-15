@@ -48,7 +48,7 @@ enum SHADOW_MODE {
 #define VISF_PROXY 0x10000              // renders the face groups of the visual in m_UserData (the name is a guess)
 #define VISF_BOUND_VALID 0x20000        // vis_bound is up to date (UpdateBoundProc)
 #define VISF_WBOUND_VALID 0x40000       // vis_bound_w is up to date (UpdateWBoundProc)
-#define VISF_UNKNOWN_80000 0x80000      // cleared with VISF_WBOUND_VALID when the frame moves; nothing in LS3DF tests it
+#define VISF_DEST_LIGHT_VALID 0x80000   // cleared when the frame moves, tested nowhere, 3.76 too (H&D's name; a guess)
 #define VISF_INV_MAT_VALID 0x100000     // inv_matrix is up to date
 #define VISF_LOD_CHANGED 0x2000000      // GetObjectLOD changed a VISF_TEXTURE_LOD visual's level
 // The flags the visuals' Duplicate copies: all but VISF_COLOR_CHANGED's nibble, VISF_NO_MIRROR, VISF_PROXY and the

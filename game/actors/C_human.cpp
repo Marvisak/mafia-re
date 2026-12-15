@@ -3349,7 +3349,7 @@ void C_human::GameInit()
         shot_skeleton.Init(frame);
     I3D_frame *notify = frame->FindChildFrame("notify", ENUMF_ALL);
     if (notify)
-        notify->SetCallback(human_notify_callback, LS3D_CALLBACK_NOTE);
+        notify->SetCallback(human_notify_callback, CBM_ANIMNOTE);
     for (int i = anims.size(); i--;)
         delete[] anims[i].name;
     anims.clear();
@@ -3524,7 +3524,7 @@ void C_human::GameDone()
     }
     I3D_frame *notify = frame->FindChildFrame("notify", ENUMF_ALL);
     if (notify)
-        notify->SetCallback(NULL, LS3D_CALLBACK_NOTE);
+        notify->SetCallback(NULL, CBM_ANIMNOTE);
     if (weapon_model)
     {
         weapon_model->LinkTo(NULL, 0);
@@ -7972,7 +7972,7 @@ void C_human::_intern_ChangeModel(char *name, bool restore)
     }
     I3D_frame *notify = frame->FindChildFrame("notify", ENUMF_ALL);
     if (notify)
-        notify->SetCallback(NULL, LS3D_CALLBACK_NOTE);
+        notify->SetCallback(NULL, CBM_ANIMNOTE);
     if (left_hand_target)
     {
         left_hand_target->Release();
@@ -8041,7 +8041,7 @@ void C_human::_intern_ChangeModel(char *name, bool restore)
         shot_skeleton.Init(frame);
     notify = frame->FindChildFrame("notify", ENUMF_ALL);
     if (notify)
-        notify->SetCallback(human_notify_callback, LS3D_CALLBACK_NOTE);
+        notify->SetCallback(human_notify_callback, CBM_ANIMNOTE);
     shadow = act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
     right_hand = frame->FindChildFrame("gun1", ENUMF_ALL);
     left_hand = frame->FindChildFrame("gun2", ENUMF_ALL);

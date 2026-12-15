@@ -226,8 +226,8 @@ public:
     virtual uint __stdcall WeatherSystemGetDummyCnt();
     virtual DUMMY_STRUCT *__stdcall WeatherSystemGetDumies();
     virtual LS3D_RESULT __stdcall SetViewport(uint x, uint y, uint sx, uint sy);
-    // PC only, empty; nothing calls it
-    virtual void __stdcall vfunc_66(uint a, uint b) {}
+    // PC only, empty; nothing calls it (the name is a guess, after SetViewport)
+    virtual void __stdcall SetViewportOrigin(uint x, uint y) {}
 
     // PS2 names
     void MakeReadySectors();
@@ -459,7 +459,7 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // ?SetCallback@I3D_scene@@UAGXP6GIPAVI3D_frame@@W4LS3D_CALLBACK_MESSAGE@@II@ZI@Z
 
 // FUNCTION: LS3DF11 0x10051f90
-// ?vfunc_66@I3D_scene@@UAGXII@Z
+// ?SetViewportOrigin@I3D_scene@@UAGXII@Z
 
 // FUNCTION: LS3DF 0x1004e990
 // ?Duplicate@I3D_scene@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z

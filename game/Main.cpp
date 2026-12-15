@@ -1124,10 +1124,10 @@ static bool InitSystem(void *hinstance, bool &fatal)
     driver->SetState(RS_ZBIAS_PROJECTOR, 8);
     driver->SetState(RS_ZBIAS_SHADOW, 8);
     driver->SetState(RS_USESHADOWS, true);
-    driver->SetState(RS_UNKNOWN_44, false);
-    driver->SetState(RS_UNKNOWN_45, false);
-    driver->SetState(RS_UNKNOWN_46, false);
-    driver->SetState(RS_UNKNOWN_47, false);
+    driver->SetState(RS_DEBUGDRAWSHADOWS, false);
+    driver->SetState(RS_DEBUGDRAWSHADOWMESH, false);
+    driver->SetState(RS_DEBUGDRAWSHADOWTEXTURE, false);
+    driver->SetState(RS_DEBUGDRAWSHDRECS, false);
     driver->SetState(RS_USE_OCCLUSION, true);
     driver->SetState(RS_TEXTURETRUECOLOR, setting.texture_true_color);
     driver->SetState(RS_TEXTURELOWDETAIL, setting.texture_low_detail);

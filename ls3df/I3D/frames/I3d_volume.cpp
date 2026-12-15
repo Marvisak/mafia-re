@@ -7,8 +7,8 @@
 // FUNCTION: LS3DF 0x1005a7a0
 // FUNCTION: LS3DF11 0x10057e50
 I3D_volume::I3D_volume() :
-    volume_type(I3DVOLUME_UNKNOWN_0),
-    unknown_144(0),
+    volume_type(I3DVOLUME_NULL),
+    material_id(0),
     unknown_148(0),
     unknown_14c(0),
     unknown_150(0)
@@ -51,15 +51,15 @@ void I3D_volume::UpdateV()
 {
     if (m_FrmFlags & FRMFLAGS_UPDATE) {
         switch (volume_type) {
-        case I3DVOLUME_UNKNOWN_1:
+        case I3DVOLUME_MESH:
             SetScale(S_vector(1.0f, 1.0f, 1.0f));
             SetPos(GetWorldPos());
             break;
-        case I3DVOLUME_UNKNOWN_5:
-        case I3DVOLUME_UNKNOWN_6:
+        case I3DVOLUME_SPHERE:
+        case I3DVOLUME_CYLINDER:
             SetScale(S_vector(m_Scale.x, m_Scale.x, m_Scale.x));
             break;
-        case I3DVOLUME_UNKNOWN_4:
+        case I3DVOLUME_RECTANGLE:
             {
                 S_vector s = m_Scale;
                 s.y = 1.0f;
