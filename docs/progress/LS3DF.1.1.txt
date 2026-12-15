@@ -102,7 +102,7 @@
 0x1000da40  100.00%   $CRT_CPP_Initializer(12)
 0x1000da60  100.00%   I3D_scene::TestColGeo
 0x1000df10  100.00%   testSubtree
-0x1000e320  96.89%    testVisual
+0x1000e320  99.69%    testVisual
 0x10010dc0  100.00%   S_vector::operator*(float const &)
 0x10010df0  100.00%   S_vector::operator+
 0x10010e20  100.00%   DefaultTexelCallback

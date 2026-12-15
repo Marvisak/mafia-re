@@ -1,7 +1,7 @@
 // The collision tests (PS2 i3d_collision.cpp), at 0x1000de70-0x10015530 in the original: rays and moving spheres
 // against the visuals' faces. The tests keep their state in the file's globals (PS2's names), which the recursive walks
 // of the hierarchy (testSubtree, sphTestSubtree) and the visuals' face tests (testVisual, sphTestVisual) read. In PS2's
-// order: the first three globals' empty $Es, the header's zero vector's (0x1000dea0, due at once: the static functions
+// order: the three vector globals' empty $Es, the header's zero vector's (0x1000dea0, due at once: the static functions
 // defined before TestColGeo count as source though they come after it), the ray tests with their static helpers after
 // their first callers, TestColHierarchy's static's atexit thunk, the sphere tests' globals' empty $Es and the sphere
 // tests. The copies of the header's inline functions the linker kept follow their first callers: S_vector's
@@ -15,14 +15,6 @@
 // GLOBAL: LS3DF 0x100af82c
 // GLOBAL: LS3DF11 0x100ac94c
 static S_vector normala;                // the normal of the face hit, in the visual's space
-
-// GLOBAL: LS3DF 0x100af8a0
-// GLOBAL: LS3DF11 0x100ac9c0
-static S_vector lineBase;               // the ray's start
-
-// GLOBAL: LS3DF 0x100af8c0
-// GLOBAL: LS3DF11 0x100ac9e0
-static S_vector lineDir;                // its direction, normalized
 
 // GLOBAL: LS3DF 0x100af854
 // GLOBAL: LS3DF11 0x100ac974
@@ -101,9 +93,17 @@ static int v2;                          // the face hit's vertices
 // GLOBAL: LS3DF11 0x100ac970
 static I3D_face_group *pFGroupC;        // and its group
 
+// GLOBAL: LS3DF 0x100af8a0
+// GLOBAL: LS3DF11 0x100ac9c0
+static S_vector lineBase;               // the ray's start
+
+// GLOBAL: LS3DF 0x100af8c0
+// GLOBAL: LS3DF11 0x100ac9e0
+static S_vector lineDir;                // its direction, normalized
+
 // GLOBAL: LS3DF 0x100af8bc
 // GLOBAL: LS3DF11 0x100ac9dc
-static float lineSize;                  // the ray's length
+static float lineSize;                  // its length
 
 // GLOBAL: LS3DF 0x100af848
 // GLOBAL: LS3DF11 0x100ac968
@@ -238,9 +238,12 @@ static inline void ScaledNormal(S_vector &n, const S_vector &v0, const S_vector 
 // copy of the count: counting num itself, VC6 stores it before the GetFaces call, the original after.
 // The hit tests read the face group's material through GetMaterial, the other sites directly.
 // The two-sided groups are tested first, as PS2 tests them (VC6 lays the one-sided loop out first either way).
-// Not matching yet: a few stack slots, and the operand order of some products (dir's Cross and Dot products, the
-// squares that scale the box's distance) and what VC6 keeps on the FPU stack in others (the hit points), as in
-// sphTestVisual.
+// Each face test declares its edges, tvec and pvec together before computing them (qvec where it is computed), and
+// names the hit's point and the texel's point: PS2's frame has these slots, in this order, in every loop.
+// Not matching yet: three of the two-sided loop's COLF_FIRST_HIT tests jump to other copies of the merged
+// lpNearestObj/breakTests/return tail than the original's (the same three copies), and in 1.1 the order of the
+// two-sided determinant's terms (the original's z, y, x is the tree pass's order, before the global optimizer sorts
+// the sum again).
 static void testVisual(I3D_visual *vis)
 {
     S_vector dir, base;
@@ -300,7 +303,7 @@ static void testVisual(I3D_visual *vis)
     float d = LineBoxIntersect(base, dir, *bb, normal);
     float dist2 = d * d;
     if (vis->vis_flags & VISF_WORLD_SPACE)
-        dist2 *= dir.x * dir.x + dir.z * dir.z + dir.y * dir.y;
+        dist2 *= dir.Magnitude2();
     if (!(colFlags & COLF_INFINITE) && lineSize2 < dist2)
         return;
     if (!(colFlags & COLF_ACCEPT_ANY) && vzdalenost2 < dist2)
@@ -340,15 +343,16 @@ static void testVisual(I3D_visual *vis)
                 const S_vector &vert0 = verts[faces->vi[0]];
                 const S_vector &vert1 = verts[faces->vi[1]];
                 const S_vector &vert2 = verts[faces->vi[2]];
-                S_vector edge1 = vert1 - vert0;
-                S_vector edge2 = vert2 - vert0;
-                S_vector pvec = dir.Cross(edge2);
+                S_vector edge1, edge2, tvec, pvec;
+                edge1 = vert1 - vert0;
+                edge2 = vert2 - vert0;
+                pvec = dir.Cross(edge2);
                 float det = edge1.Dot(pvec);
                 if (det < 1e-6) {
                     faces++;
                     continue;
                 }
-                S_vector tvec = base - vert0;
+                tvec = base - vert0;
                 float u = tvec.Dot(pvec);
                 if (u < 0.0 || u > det) {
                     faces++;
@@ -367,7 +371,8 @@ static void testVisual(I3D_visual *vis)
                 }
                 float inv_det = 1.0f / det;
                 t *= inv_det;
-                S_vector hit = (base + dir * t - base).RotateByMatrix(*mat);
+                S_vector p = base + dir * t;
+                S_vector hit = (p - base).RotateByMatrix(*mat);
                 float hit_dist2 = hit.Magnitude2();
                 if (!(colFlags & COLF_INFINITE) && lineSize2 < hit_dist2) {
                     faces++;
@@ -445,16 +450,17 @@ static void testVisual(I3D_visual *vis)
                     const S_vector *vert0 = (const S_vector *)(verts + faces->vi[0] * stride);
                     const S_vector *vert1 = (const S_vector *)(verts + faces->vi[1] * stride);
                     const S_vector *vert2 = (const S_vector *)(verts + faces->vi[2] * stride);
-                    S_vector edge1 = *vert1 - *vert0;
-                    S_vector edge2 = *vert2 - *vert0;
-                    S_vector pvec = dir.Cross(edge2);
+                    S_vector edge1, edge2, tvec, pvec;
+                    edge1 = *vert1 - *vert0;
+                    edge2 = *vert2 - *vert0;
+                    pvec = dir.Cross(edge2);
                     float det = edge1.Dot(pvec);
                     if (det > -1e-6 && det < 1e-6) {
                         faces++;
                         continue;
                     }
                     float inv_det = 1.0f / det;
-                    S_vector tvec = base - *vert0;
+                    tvec = base - *vert0;
                     float u = tvec.Dot(pvec) * inv_det;
                     if (u < 0.0 || u > 1.0) {
                         faces++;
@@ -471,7 +477,8 @@ static void testVisual(I3D_visual *vis)
                         faces++;
                         continue;
                     }
-                    S_vector hit = (base + dir * t - base).RotateByMatrix(*mat);
+                    S_vector p = base + dir * t;
+                    S_vector hit = (p - base).RotateByMatrix(*mat);
                     float hit_dist2 = hit.Magnitude2();
                     if (!(colFlags & COLF_INFINITE) && lineSize2 < hit_dist2) {
                         faces++;
@@ -500,7 +507,8 @@ static void testVisual(I3D_visual *vis)
                                 S_vector uv1(uv_verts[faces->vi[1]].tex.u, uv_verts[faces->vi[1]].tex.v, 0.0f);
                                 S_vector uv2(uv_verts[faces->vi[2]].tex.u, uv_verts[faces->vi[2]].tex.v, 0.0f);
                                 S_vector dir2 = *vert2 - *vert1;
-                                S_vector dir1 = base + dir * t - *vert0;
+                                S_vector p = base + dir * t;
+                                S_vector dir1 = p - *vert0;
                                 float t1, t2;
                                 LineLineIntersect(*vert0, dir1, *vert1, dir2, t1, t2);
                                 if (!IsAbsMrgZero(t1)) {
@@ -578,15 +586,16 @@ static void testVisual(I3D_visual *vis)
                     const S_vector *vert0 = (const S_vector *)(verts + faces->vi[0] * stride);
                     const S_vector *vert1 = (const S_vector *)(verts + faces->vi[1] * stride);
                     const S_vector *vert2 = (const S_vector *)(verts + faces->vi[2] * stride);
-                    S_vector edge1 = *vert1 - *vert0;
-                    S_vector edge2 = *vert2 - *vert0;
-                    S_vector pvec = dir.Cross(edge2);
+                    S_vector edge1, edge2, tvec, pvec;
+                    edge1 = *vert1 - *vert0;
+                    edge2 = *vert2 - *vert0;
+                    pvec = dir.Cross(edge2);
                     float det = edge1.Dot(pvec);
                     if (det < 1e-6) {
                         faces++;
                         continue;
                     }
-                    S_vector tvec = base - *vert0;
+                    tvec = base - *vert0;
                     float u = tvec.Dot(pvec);
                     if (u < 0.0 || u > det) {
                         faces++;
@@ -605,7 +614,8 @@ static void testVisual(I3D_visual *vis)
                     }
                     float inv_det = 1.0f / det;
                     t *= inv_det;
-                    S_vector hit = (base + dir * t - base).RotateByMatrix(*mat);
+                    S_vector p = base + dir * t;
+                    S_vector hit = (p - base).RotateByMatrix(*mat);
                     float hit_dist2 = hit.Magnitude2();
                     if (!(colFlags & COLF_INFINITE) && lineSize2 < hit_dist2) {
                         faces++;
@@ -634,7 +644,8 @@ static void testVisual(I3D_visual *vis)
                                 S_vector uv1(uv_verts[faces->vi[1]].tex.u, uv_verts[faces->vi[1]].tex.v, 0.0f);
                                 S_vector uv2(uv_verts[faces->vi[2]].tex.u, uv_verts[faces->vi[2]].tex.v, 0.0f);
                                 S_vector dir2 = *vert2 - *vert1;
-                                S_vector dir1 = base + dir * t - *vert0;
+                                S_vector p = base + dir * t;
+                                S_vector dir1 = p - *vert0;
                                 float t1, t2;
                                 LineLineIntersect(*vert0, dir1, *vert1, dir2, t1, t2);
                                 if (!IsAbsMrgZero(t1)) {
