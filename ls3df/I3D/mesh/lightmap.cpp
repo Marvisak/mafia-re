@@ -602,7 +602,11 @@ bool LightMap::m_Resize(RECTANGLE_INFO *ri, int sx, int sy, uchar **dst)
 // end its Direct3D texture through GetDirecXTexture(), and C_list's destructor is clear() (ls3df.h): with
 // all of these the out-of-line calls are the original's, the candidates' vector deleting destructor at all six failing
 // returns in their scope and their push_back's grow inlined.
-// Not matching yet: the frame's slot order and the registers, all through (the 32-bit copy's pitch the most).
+// The largest texture's sides are clamped by ifs, not min(): the two clamps' blocks put the zero's register range
+// for the function's first half ahead of the copy loop's texture pointer, which gives the 32-bit copy's pitch its
+// register. With them the function is a few units too large for insert_index's assignment to stay out of line,
+// so single statements in the candidates' loops, the texture's creation and the last two loops have no braces: a
+// guess at where the original was shorter.
 // FUNCTION: LS3DF 0x1005e3f0
 // FUNCTION: LS3DF11 0x1005b660
 bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *mem)
@@ -675,10 +679,14 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
 
     // Else a new one, the tightest that takes them all
     C_list<TEXBL_STRUCT> cands(3);
-    int max_sy = min(m_MaxTextureHeight, LM_TEXTURE_SIZE_MAX);
-    int max_sx = min(m_MaxTextureWidth, LM_TEXTURE_SIZE_MAX);
+    int max_sy = m_MaxTextureHeight;
+    if (m_MaxTextureHeight >= LM_TEXTURE_SIZE_MAX)
+        max_sy = LM_TEXTURE_SIZE_MAX;
+    int max_sx = m_MaxTextureWidth;
+    if (m_MaxTextureWidth >= LM_TEXTURE_SIZE_MAX)
+        max_sx = LM_TEXTURE_SIZE_MAX;
     while (!best) {
-        for (int sy = LM_TEXTURE_SIZE_MIN; sy <= max_sy; sy <<= 1) {
+        for (int sy = LM_TEXTURE_SIZE_MIN; sy <= max_sy; sy <<= 1)
             for (int sx = LM_TEXTURE_SIZE_MIN; sx <= max_sx; sx <<= 1) {
                 if (m_Area > sx * sy)
                     continue;
@@ -705,16 +713,14 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                 if (!failed)
                     cands.push_back(t);
             }
-        }
-        for (i = 0; i < cands.size(); i++) {
-            if (best && cands[i].free_area >= best->free_area) {
+        for (i = 0; i < cands.size(); i++)
+            if (best && cands[i].free_area >= best->free_area)
                 m_EraseRectList(&cands[i]);
-            } else {
+            else {
                 if (best)
                     m_EraseRectList(best);
                 best = &cands[i];
             }
-        }
         if (!best) {
             dbgPrintf("m_CreateLM() - !! NEVESLO !! => zmensuji %i LM na ctvrtinu.", m_OrderList.used_size);
             int old_area = m_Area;
@@ -758,12 +764,10 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                 m_EraseRectList(best);
                 return false;
             }
-        } else {
-            if (m_pTexture->Create(NULL, NULL, ITC_MANAGED_DXT | ITC_EMPTY | ITC_COLORKEY,
-                    best->sx, best->sy, 0) < 0) {
-                m_EraseRectList(best);
-                return false;
-            }
+        } else if (m_pTexture->Create(NULL, NULL, ITC_MANAGED_DXT | ITC_EMPTY | ITC_COLORKEY,
+                best->sx, best->sy, 0) < 0) {
+            m_EraseRectList(best);
+            return false;
         }
     } else {
         m_pTexture = best->texture;
@@ -941,24 +945,22 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
 
     // The texture's room left goes back into the list
     bool inserted = false;
-    for (i = 0; i < GlobalRemainTexBlList.size(); i++) {
+    for (i = 0; i < GlobalRemainTexBlList.size(); i++)
         if (GlobalRemainTexBlList[i].free_area >= best->free_area) {
             GlobalRemainTexBlList.insert_index(i, *best);
             inserted = true;
             break;
         }
-    }
     if (!inserted)
         GlobalRemainTexBlList.push_back(*best);
-    for (i = 0; i < m_OrderList.used_size; i++) {
-        // Larger than a single color's 3x3, so its data and tex_data were allocated
+    // Larger than a single color's 3x3, so its data and tex_data were allocated
+    for (i = 0; i < m_OrderList.used_size; i++)
         if (ri[m_OrderList[i]].area > LM_SINGLE_COLOR_SIZE * LM_SINGLE_COLOR_SIZE) {
             delete[] ri[m_OrderList[i]].data;
             ri[m_OrderList[i]].data = NULL;
             delete[] (uchar *)ri[m_OrderList[i]].tex_data;
             ri[m_OrderList[i]].tex_data = NULL;
         }
-    }
     m_pTexture->GetDirecXTexture()->AddDirtyRect(NULL);
     return true;
 }
