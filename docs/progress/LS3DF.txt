@@ -1189,7 +1189,7 @@
 0x10072700  100.00%   IGraph::GetUncachedTextureCnt
 0x10072710  100.00%   IGraph::SetGammaRamp
 0x10072750  100.00%   IGraph::GetGammaRamp
-0x100727d0  99.36%    IGraph::ResizeImage
+0x100727d0  100.00%   IGraph::ResizeImage
 0x100733a0  100.00%   IShow::IShow
 0x100734c0  100.00%   IShow::~IShow
 0x10073570  100.00%   IShow::AddRef

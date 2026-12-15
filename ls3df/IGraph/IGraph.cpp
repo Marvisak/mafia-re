@@ -3372,7 +3372,8 @@ bool IGraph::GetGammaRamp(LS3DGAMMARAMP *ramp)
 
 // Scales a 24- or 32-bit image to dst_sx * dst_sy into *dst (allocated if NULL). With filter, a smaller image averages
 // the area each pixel covers (an empty area gives magenta); otherwise, and when enlarging, the nearest pixel is taken.
-// The interior of the area advances its offset twice per pixel, as the original does.
+// The interior of the area advances its offset twice per pixel, as the original does. The row below the area has an
+// offset variable of its own; which of the five offsets had their own variables is a guess among equal groupings.
 // FUNCTION: LS3DF 0x100727d0
 // FUNCTION: LS3DF11 0x1006f860
 bool IGraph::ResizeImage(int sx, int sy, uint pitch, uchar *src, int dst_sx, int dst_sy, uint dst_pitch, uchar **dst,
@@ -3424,12 +3425,12 @@ bool IGraph::ResizeImage(int sx, int sy, uint pitch, uchar *src, int dst_sx, int
                 if (wy0 > MRG_ZERO) {
                     pos = (iy0 - 1) * pitch + (ix0 - 1) * bpp;
                     if (wx0 > MRG_ZERO) {
-                        r = src[pos] * wx0 * wy0;
-                        g = src[pos + 1] * wx0 * wy0;
-                        b = src[pos + 2] * wx0 * wy0;
+                        r += src[pos] * wx0 * wy0;
+                        g += src[pos + 1] * wx0 * wy0;
+                        b += src[pos + 2] * wx0 * wy0;
                         if (bpp == 4)
-                            a = src[pos + 3] * wx0 * wy0;
-                        weight = wx0 * wy0;
+                            a += src[pos + 3] * wx0 * wy0;
+                        weight += wx0 * wy0;
                     }
                     if (cols > 0) {
                         for (i = 1; i <= cols; i++) {
@@ -3490,31 +3491,31 @@ bool IGraph::ResizeImage(int sx, int sy, uint pitch, uchar *src, int dst_sx, int
                 }
                 // the row below them
                 if (wy1 > MRG_ZERO) {
-                    pos = (iy0 + rows) * pitch + (ix0 - 1) * bpp;
+                    uint pos1 = (iy0 + rows) * pitch + (ix0 - 1) * bpp;
                     if (wx0 > MRG_ZERO) {
-                        r += src[pos] * wx0 * wy1;
-                        g += src[pos + 1] * wx0 * wy1;
-                        b += src[pos + 2] * wx0 * wy1;
+                        r += src[pos1] * wx0 * wy1;
+                        g += src[pos1 + 1] * wx0 * wy1;
+                        b += src[pos1 + 2] * wx0 * wy1;
                         if (bpp == 4)
-                            a += src[pos + 3] * wx0 * wy1;
+                            a += src[pos1 + 3] * wx0 * wy1;
                         weight += wx0 * wy1;
                     }
                     if (cols > 0) {
                         for (i = 1; i <= cols; i++) {
-                            r += src[pos + i * bpp] * wy1;
-                            g += src[pos + i * bpp + 1] * wy1;
-                            b += src[pos + i * bpp + 2] * wy1;
+                            r += src[pos1 + i * bpp] * wy1;
+                            g += src[pos1 + i * bpp + 1] * wy1;
+                            b += src[pos1 + i * bpp + 2] * wy1;
                             if (bpp == 4)
-                                a += src[pos + i * bpp + 3] * wy1;
+                                a += src[pos1 + i * bpp + 3] * wy1;
                         }
                         weight += cols * wy1;
                     }
                     if (wx1 > MRG_ZERO) {
-                        r += src[pos + (cols + 1) * bpp] * wx1 * wy1;
-                        g += src[pos + (cols + 1) * bpp + 1] * wx1 * wy1;
-                        b += src[pos + (cols + 1) * bpp + 2] * wx1 * wy1;
+                        r += src[pos1 + (cols + 1) * bpp] * wx1 * wy1;
+                        g += src[pos1 + (cols + 1) * bpp + 1] * wx1 * wy1;
+                        b += src[pos1 + (cols + 1) * bpp + 2] * wx1 * wy1;
                         if (bpp == 4)
-                            a += src[pos + (cols + 1) * bpp + 3] * wx1 * wy1;
+                            a += src[pos1 + (cols + 1) * bpp + 3] * wx1 * wy1;
                         weight += wx1 * wy1;
                     }
                 }
@@ -3524,11 +3525,10 @@ bool IGraph::ResizeImage(int sx, int sy, uint pitch, uchar *src, int dst_sx, int
                     b = 255;
                     a = 255;
                 } else {
-                    float k = 1.0f / weight;
-                    r *= k;
-                    g *= k;
-                    b *= k;
-                    a *= k;
+                    r /= weight;
+                    g /= weight;
+                    b /= weight;
+                    a /= weight;
                 }
                 d[0] = FloatToInt(r);
                 d[1] = FloatToInt(g);
