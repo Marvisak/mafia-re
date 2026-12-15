@@ -251,10 +251,11 @@ static inline void ScaledNormal(S_vector &n, const S_vector &v0, const S_vector 
 // copy of the count: counting num itself, VC6 stores it before the GetFaces call, the original after.
 // The hit tests read the face group's material through GetMaterial, the other sites directly.
 // The two-sided groups are tested first, as PS2 tests them (VC6 lays the one-sided loop out first either way).
-// Each face test declares its edges, tvec and pvec together before computing them (qvec where it is computed), and
-// names the hit's point and the texel's point: PS2's frame has these slots, in this order, in every loop.
-// Not matching yet, in 1.1 only: the order of the two-sided determinant's terms (the original sums z, y, x, which
-// needs the one-sided loop's normal and its AcceptHit zero vectors numbered after the two-sided loop's vectors).
+// The mirror's and the two-sided test declare their edges, tvec and pvec together before computing them (qvec where
+// it is computed); the one-sided test constructs them in place and declares only tvec. Each names the hit's point
+// and the texel's point: PS2's frame has these slots, in this order, in every loop. The one-sided test's bool
+// locals for the nearer hit and the normal are a guess that gives the original's count of symbols there (any two
+// such locals do; with none, 1.1's two-sided determinant sums its terms in another order).
 static void testVisual(I3D_visual *vis)
 {
     S_vector dir, base;
@@ -597,10 +598,10 @@ static void testVisual(I3D_visual *vis)
                     const S_vector *vert0 = (const S_vector *)(verts + faces->vi[0] * stride);
                     const S_vector *vert1 = (const S_vector *)(verts + faces->vi[1] * stride);
                     const S_vector *vert2 = (const S_vector *)(verts + faces->vi[2] * stride);
-                    S_vector edge1, edge2, tvec, pvec;
-                    edge1 = *vert1 - *vert0;
-                    edge2 = *vert2 - *vert0;
-                    pvec = dir.Cross(edge2);
+                    S_vector edge1 = *vert1 - *vert0;
+                    S_vector edge2 = *vert2 - *vert0;
+                    S_vector tvec;
+                    S_vector pvec = dir.Cross(edge2);
                     float det = edge1.Dot(pvec);
                     if (det < 1e-6) {
                         faces++;
@@ -703,9 +704,11 @@ static void testVisual(I3D_visual *vis)
                         }
                     } else if (FirstHit(vis))
                         return;
-                    if (best_dist2 > hit_dist2) {
+                    bool nearer = best_dist2 > hit_dist2;
+                    if (nearer) {
                         best_dist2 = hit_dist2;
-                        if (GetNormal || lpCallbackGeo) {
+                        bool want_normal = GetNormal || lpCallbackGeo;
+                        if (want_normal) {
                             // The edges scaled up, for the precision of a small face's normal
                             S_vector a = (*vert2 - *vert1) * 10000.0f;
                             S_vector b = (*vert0 - *vert1) * 10000.0f;
