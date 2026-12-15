@@ -224,10 +224,10 @@ LS3D_RESULT ITexture::Reload()
 // The formats are tested before they are assigned, the TrueColor one in an if/else: an assignment in a condition
 // stores format in each branch, where the original keeps it in esi and the zero of dxt and dxt_format in ecx (cmp esi,
 // ecx).
-// Open: the mipmap filter's source pointers, and with them the frame (ours is 4 bytes smaller). The original walks the
-// upper pixels from their byte 1 and the lower from byte 2, reads byte 1 of the lower pixels through the upper ones
-// (plus the rows' difference, and pitch for the right one), and reads the first byte of three pixels at their use,
-// still as 16-bit values; ours walks the upper pixels from bytes 3 and 2.
+// Open: in the mipmap filter five loads and two stores take their strength-reduced pointer and offset the other way
+// round as base and index, and the y loop's end reloads two registers in another order. The original's optimizer
+// had handed out 160 to 224 more temporaries before the filter's pointers (an arena what-if there gives its
+// orders, in both engines); the reloads are the allocator's range ids.
 // FUNCTION: LS3DF 0x10075f50
 // FUNCTION: LS3DF11 0x10072de0
 LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flags, ushort sx, ushort sy,
@@ -372,7 +372,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
                     slash = cp;
             }
             m_pAlphaName = slash + 1 ? slash + 1 : cp;
-            pOptBMPPtr = new uchar[SrcOptBMPInfo.biHeight * SrcOptBMPInfo.biXPelsPerMeter];
+            pOptBMPPtr = new uchar[SrcOptBMPInfo.biXPelsPerMeter * SrcOptBMPInfo.biHeight];
             if (!pOptBMPPtr) {
                 delete[] pSrcBMPPtr;
                 delete[] pSrcOptBMPPtr;
@@ -760,23 +760,25 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
                 int dx = 0, dy = 0;
                 for (int y = 0; y < (int)level_sy - 1; y += 2) {
                     for (int x = 0; x < (int)level_sx - 1; x += 2) {
-                        int i00 = y * pitch + x * 4, i01 = i00 + 4;
-                        int i10 = (y + 1) * pitch + x * 4, i11 = (y + 1) * pitch + (x + 1) * 4;
-                        int d = dy * half_pitch + dx * 4;
-                        // All sixteen bytes are read before the stores, as 16-bit values, the lower left pixel first
-                        // (PS2's order)
-                        ushort c10_0 = level_src[i10], c10_1 = level_src[i10 + 1], c10_2 = level_src[i10 + 2],
-                            c10_3 = level_src[i10 + 3];
-                        ushort c00_0 = level_src[i00], c00_1 = level_src[i00 + 1], c00_2 = level_src[i00 + 2],
-                            c00_3 = level_src[i00 + 3];
-                        ushort c01_0 = level_src[i01], c01_1 = level_src[i01 + 1], c01_2 = level_src[i01 + 2],
-                            c01_3 = level_src[i01 + 3];
-                        ushort c11_0 = level_src[i11], c11_1 = level_src[i11 + 1], c11_2 = level_src[i11 + 2],
-                            c11_3 = level_src[i11 + 3];
-                        level_dst[d] = (c11_0 >> 3) + (c00_0 >> 3) + (c10_0 * 3 >> 3) + (c01_0 * 3 >> 3);
-                        level_dst[d + 1] = (c11_1 >> 3) + (c00_1 >> 3) + (c10_1 * 3 >> 3) + (c01_1 * 3 >> 3);
-                        level_dst[d + 2] = (c11_2 >> 3) + (c00_2 >> 3) + (c10_2 * 3 >> 3) + (c01_2 * 3 >> 3);
-                        level_dst[d + 3] = (c11_3 >> 3) + (c00_3 >> 3) + (c10_3 * 3 >> 3) + (c01_3 * 3 >> 3);
+                        // All sixteen bytes are read before the stores, as 16-bit values, down the left column and then
+                        // the right; one index serves each pixel in turn and then the destination
+                        int i = y * pitch + x * 4;
+                        ushort c00_0 = level_src[i], c00_1 = level_src[i + 1], c00_2 = level_src[i + 2],
+                            c00_3 = level_src[i + 3];
+                        i = (y + 1) * pitch + x * 4;
+                        ushort c10_0 = level_src[i], c10_1 = level_src[i + 1], c10_2 = level_src[i + 2],
+                            c10_3 = level_src[i + 3];
+                        i = y * pitch + (x + 1) * 4;
+                        ushort c01_0 = level_src[i], c01_1 = level_src[i + 1], c01_2 = level_src[i + 2],
+                            c01_3 = level_src[i + 3];
+                        i = (y + 1) * pitch + (x + 1) * 4;
+                        ushort c11_0 = level_src[i], c11_1 = level_src[i + 1], c11_2 = level_src[i + 2],
+                            c11_3 = level_src[i + 3];
+                        i = dy * half_pitch + dx * 4;
+                        level_dst[i] = (c11_0 >> 3) + (c00_0 >> 3) + (c10_0 * 3 >> 3) + (c01_0 * 3 >> 3);
+                        level_dst[i + 1] = (c11_1 >> 3) + (c00_1 >> 3) + (c10_1 * 3 >> 3) + (c01_1 * 3 >> 3);
+                        level_dst[i + 2] = (c11_2 >> 3) + (c00_2 >> 3) + (c10_2 * 3 >> 3) + (c01_2 * 3 >> 3);
+                        level_dst[i + 3] = (c11_3 >> 3) + (c00_3 >> 3) + (c10_3 * 3 >> 3) + (c01_3 * 3 >> 3);
                         dx++;
                     }
                     dy++;
@@ -788,7 +790,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
                     level_sx = 1;
                 if (!level_sy)
                     level_sy = 1;
-                pitch = half_pitch;
+                pitch >>= 1;
                 if (dxt_texture) {
                     IDirect3DSurface8 *dxt_surface;
                     if (FAILED(dxt_texture->GetSurfaceLevel(level, &dxt_surface))) {
