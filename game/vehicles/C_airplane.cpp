@@ -536,7 +536,7 @@ void C_airplane::Start(uint node_id, float new_speed)
     C_web_node *next = NULL;
     SetActState(ACTSTATE_ACTIVE);
     start_node_id = node_id;
-    int index = act_mission->web_path->FindNodeID(node_id);
+    int index = act_mission->GetWebPath()->FindNodeID(start_node_id);
     if (index == -1)
         return;
     speed = new_speed;

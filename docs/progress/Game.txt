@@ -154,7 +154,7 @@
 0x0040ba70  100.00%   C_airplane::Vrtule
 0x0040bc10  100.00%   C_airplane::AI
 0x0040bec0  98.31%    C_airplane::Update
-0x0040c610  96.80%    C_airplane::Start
+0x0040c610  100.00%   C_airplane::Start
 0x0040c7f0  100.00%   C_airplane::Start2
 0x0040c810  100.00%   C_airplane::InitVrtule
 0x0040c880  100.00%   C_airplane::Hit
