@@ -7,6 +7,9 @@ The numbers count each binary's own functions and leave the CRT out, as reccmp's
 - Progress (the bar, and the number next to the binary's name): the scores summed over every function
   of the original, so a function without source counts as 0.
 
+Percentages are rounded to two decimals, but never up to 100.00%: that is kept for a whole score, so anything with
+a difference left shows 99.99% at most.
+
 The score list (docs/progress/<name>.txt, next to the card) has a line for every function and vtable reccmp knows,
 by the original's address: reccmp's score, `100.00%*` for equivalent code, `stub` for a STUB marker, `missing` where
 no function of ours matched. Committed with the cards, it shows each change's effect function by function:
@@ -162,16 +165,22 @@ def nolib_report(target, comparison: Compare) -> ReccmpStatusReport:
     return report
 
 
+def percent(value: float) -> str:
+    """The fraction as a percentage with two decimals; 100.00% only for a whole 1."""
+    text = f"{value:.2%}"
+    return "99.99%" if value < 1 and text == "100.00%" else text
+
+
 def card(name: str, implemented: int, matched: float, total: int) -> str:
     progress = matched / total
     return CARD.format(
-        label=escape(f"{name}: {progress:.2%} decompiled"),
+        label=escape(f"{name}: {percent(progress)} decompiled"),
         name=escape(name),
-        progress=f"{progress:.2%}",
+        progress=percent(progress),
         bar_width=BAR_WIDTH,
         bar=progress * BAR_WIDTH,
-        implemented=f"{implemented / total:.2%} ({implemented:,} / {total:,})",
-        accuracy=f"{matched / implemented:.2%}" if implemented else "—",
+        implemented=f"{percent(implemented / total)} ({implemented:,} / {total:,})",
+        accuracy=percent(matched / implemented) if implemented else "—",
     )
 
 
@@ -188,7 +197,7 @@ def status(entity: ReccmpComparedEntity) -> str:
         return "100.00%"
     if entity.is_effective_match:
         return "100.00%*"
-    return f"{entity.accuracy:.2%}"
+    return percent(entity.accuracy)
 
 
 def rank(text: str) -> tuple[int, float]:
@@ -278,7 +287,7 @@ def main() -> None:
                 target.card_path.write_text(card(target.binary, implemented, matched, total), encoding="utf-8",
                                             newline="\n")
             written.append(target.card_path.relative_to(REPO).as_posix())
-        print(f"{target.binary:22} {implemented:5} / {total:5} implemented, progress {matched / total:7.2%}"
+        print(f"{target.binary:22} {implemented:5} / {total:5} implemented, progress {percent(matched / total):>7}"
               + ("" if args.check else f"  -> {', '.join(written + [target.list_path.relative_to(REPO).as_posix()])}"))
 
         if report is None:
