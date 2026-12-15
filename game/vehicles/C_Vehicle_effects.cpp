@@ -210,7 +210,8 @@ bool C_Vehicle::PrepareDeformZone()
     }
     for (i = 0; i < deform_zones.size(); i++)
     {
-        S_DEFORM_ZONE zone = deform_zones[i];
+        S_DEFORM_ZONE zone;
+        memcpy(&zone, &deform_zones[i], sizeof(zone));
         zone.mesh = driver->CreateMesh();
         if (!zone.mesh)
             return false;
