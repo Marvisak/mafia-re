@@ -585,7 +585,7 @@
 0x1003b1c0  100.00%   I3D_particle_element_render::`scalar deleting destructor'
 0x1003b1e0  100.00%   I3D_particle_element_render::~I3D_particle_element_render
 0x1003b290  100.00%   I3D_particle_element_render::m_AddFGroups
-0x1003b630  100.00%*  I3D_particle_element_render::m_RenderFGroup
+0x1003b630  100.00%   I3D_particle_element_render::m_RenderFGroup
 0x1003c140  100.00%   I3D_emitor::I3D_emitor
 0x1003c1f0  100.00%   I3D_emitor::`scalar deleting destructor'
 0x1003c210  100.00%   I3D_emitor::~I3D_emitor

@@ -5,7 +5,8 @@
 // in-class functions. PS2's file has an emitter of another design (PS2's I3D_emitor draws its own elements, the Xbox
 // build's too), so the PC's names are guesses but I3D_emitor, SetParam, GetParam, Reset and KillElements.
 // 1.1's code is 1.2's but for the buffers' locking (VBManager.h, IBManager.h). The renderer's m_RenderFGroup (the
-// zero-initialized locals first, the quad indices with counters of their own) and the particles' m_AddFGroups
+// zero-initialized locals first, one index pointer for the meshes and the quads, the quad indices with counters of
+// their own) and the particles' m_AddFGroups
 // (ProcessVertices in each clip branch, lv first) are spelled as 1.1's original shows them, which gives 1.2's too.
 // The particles' m_AddFGroups inlines VBManager.h's 1.2 lock and unlock, whose spellings (guesses) reach its code.
 //
@@ -171,6 +172,7 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
     // Declared first, their zero gets esi from the function's start
     ushort num_verts = 0;
     LVERTEX *verts = NULL;
+    ushort *indices;
     int num_faces = 0;
     int first = h->first;
     uint num = h->num;
@@ -185,7 +187,7 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
                 !cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_SOFTWAREPROCESSING, PART_RENDER_INDICES, mesh_ib))
             return;
         verts = (LVERTEX *)mesh_vb.buffer->m_Lock(mesh_vb.base, BUFFER_LOCK_FLAGS);
-        ushort *indices = (ushort *)mesh_ib.buffer->Lock(mesh_ib.base, BUFFER_LOCK_FLAGS);
+        indices = (ushort *)mesh_ib.buffer->Lock(mesh_ib.base, BUFFER_LOCK_FLAGS);
         for (int i = first; i >= last; i--) {
             I3D_part_element_base *part = (I3D_part_element_base *)AddPrtEHlpStruct.visuals[AddPrtEHlpStruct.sort[i]].vis;
             I3D_mesh_level *level = part->GetMesh()->levels[0];
@@ -243,7 +245,7 @@ void I3D_particle_element_render::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         if (!quad_ib.ib) {
             if (!cIBMan.m_Alloc(D3DUSAGE_SOFTWAREPROCESSING, PART_RENDER_INDICES, quad_ib))
                 return;
-            ushort *indices = (ushort *)quad_ib.buffer->Lock(quad_ib.base, BUFFER_LOCK_FLAGS);
+            indices = (ushort *)quad_ib.buffer->Lock(quad_ib.base, BUFFER_LOCK_FLAGS);
             // The vertex and the index with counters of their own (the original's loop walks the indices from the
             // third, its count in a stack slot)
             ushort base = 0;
