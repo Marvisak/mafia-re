@@ -217,6 +217,12 @@ LS3D_RESULT ITexture::Reload()
     return I3DERR_UNSUPPORTED;
 }
 
+// The 16-bit formats, which have presaved files of their own (m_TryPresaved_555_565)
+static inline bool Is16Bit(D3DFORMAT f)
+{
+    return f == D3DFMT_R5G6B5 || f == D3DFMT_X1R5G5B5 || f == D3DFMT_A1R5G5B5;
+}
+
 // Creates the texture from an image file (or one in memory, ITC_FROM_MEMORY), with the alpha from another image if
 // given, or an empty one (ITC_EMPTY). sx and sy override the image's size, levels the number of mipmap levels.
 // SrcBMPPitchAdder is unsigned, and the 16-bit case halves it after taking its source pointer: the original stores it
@@ -224,10 +230,13 @@ LS3D_RESULT ITexture::Reload()
 // The formats are tested before they are assigned, the TrueColor one in an if/else: an assignment in a condition
 // stores format in each branch, where the original keeps it in esi and the zero of dxt and dxt_format in ecx (cmp esi,
 // ecx).
-// Open: in the mipmap filter five loads and two stores take their strength-reduced pointer and offset the other way
-// round as base and index, and the y loop's end reloads two registers in another order. The original's optimizer
-// had handed out 160 to 224 more temporaries before the filter's pointers (an arena what-if there gives its
-// orders, in both engines); the reloads are the allocator's range ids.
+// Is16Bit at both tests, the color key's palette entry through e, the header through bmih and the final size read
+// through the getters (CreateTexture and the resize) are one set of several equal ones that give the mipmap
+// filter's strength-reduced pointers the original's temporary numbers, and so its base and index orders (a
+// guess among them).
+// Open: the y loop's end reloads two registers in another order. They are the allocator's range ids at its
+// 4th rebuild: one more range freed before it (or one fewer created ahead of level_src) gives the original's
+// order in both engines, which no natural respelling found has.
 // FUNCTION: LS3DF 0x10075f50
 // FUNCTION: LS3DF11 0x10072de0
 LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flags, ushort sx, ushort sy,
@@ -262,25 +271,31 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
                 slash = cp;
         }
         m_pName = slash + 1 ? slash + 1 : cp;
-        if (!AddTextureToTextureManager(this, name, m_Flags))
-            return I3DERR_GENERIC;
-        m_Init = true;
-        m_CachedTextureList.push_back(this);
-        return I3D_OK;
+        if (AddTextureToTextureManager(this, name, m_Flags)) {
+            m_Init = true;
+#if ENGINE_VERSION >= 395
+            m_CachedTextureList.push_back(this);
+#else
+            m_UncachedTextureList.push_back(this);
+#endif
+            return I3D_OK;
+        }
+        return I3DERR_GENERIC;
     }
 
     if (flags & ITC_FROM_MEMORY) {
         m_Flags = flags | ITC_UNCACHED;
         if (!name)
             return I3DERR_INVALIDPARAMS;
+        BITMAPINFOHEADER *bmih = (BITMAPINFOHEADER *)name;
         if (sx > 0)
             m_Width = sx;
         else
-            m_Width = (ushort)((BITMAPINFOHEADER *)name)->biWidth;
+            m_Width = (ushort)bmih->biWidth;
         if (sy > 0)
             m_Height = sy;
         else
-            m_Height = (ushort)((BITMAPINFOHEADER *)name)->biHeight;
+            m_Height = (ushort)bmih->biHeight;
         ushort w = m_Width, h = m_Height;
         if (m_Flags & ITC_HALF) {
             w >>= 1;
@@ -468,7 +483,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
     }
     m_Format = format;
     ushort num_levels = !(m_Flags & ITC_MIPMAP) ? 1 : levels;
-    m_pD3DDevice8->CreateTexture(m_Width, m_Height, num_levels, 0, format, D3DPOOL_MANAGED, &m_pD3DTexture8);
+    m_pD3DDevice8->CreateTexture(GetWidth(), GetHeight(), num_levels, 0, format, D3DPOOL_MANAGED, &m_pD3DTexture8);
     m_Levels = (ushort)m_pD3DTexture8->GetLevelCount();
 
     if (!(m_Flags & (ITC_EMPTY | ITC_KEEP_PIXELS | ITC_FROM_MEMORY))) {
@@ -477,8 +492,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
             presaved = m_TryPresavedDXT(name, NULL, PRESAVED_DXT1, &SrcBMPLastWriteTime, NULL);
         else if (dxt > PRESAVED_DXT1)
             presaved = m_TryPresavedDXT(name, m_pAlphaName, dxt, &SrcBMPLastWriteTime, &SrcOptBMPLastWriteTime);
-        else if (m_Format == D3DFMT_R5G6B5 || m_Format == D3DFMT_X1R5G5B5 ||
-                m_Format == D3DFMT_A1R5G5B5)
+        else if (Is16Bit(m_Format))
             presaved = m_TryPresaved_555_565(name, &SrcBMPLastWriteTime);
         if (presaved) {
             m_Init = true;
@@ -505,21 +519,22 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
         switch (SrcBMPInfo.biBitCount) {
         case 8: {
             // The color key is palette entry 0's color in the texture's format
+            const uchar *e = pSrcBMPPal;
             switch (format) {
             case D3DFMT_R5G6B5:
-                m_ColorKey = pSrcBMPPal[0] >> 3 | pSrcBMPPal[2] >> 3 << 11 | pSrcBMPPal[1] >> 2 << 5;
+                m_ColorKey = e[0] >> 3 | e[2] >> 3 << 11 | e[1] >> 2 << 5;
                 break;
             case D3DFMT_A8R8G8B8:
-                m_ColorKey = pSrcBMPPal[0] | pSrcBMPPal[2] << 16 | pSrcBMPPal[1] << 8;
+                m_ColorKey = e[0] | e[2] << 16 | e[1] << 8;
                 break;
             case D3DFMT_A4R4G4B4:
             case D3DFMT_DXT3:
-                m_ColorKey = pSrcBMPPal[0] >> 4 | pSrcBMPPal[2] >> 4 << 8 | pSrcBMPPal[1] >> 4 << 4;
+                m_ColorKey = e[0] >> 4 | e[2] >> 4 << 8 | e[1] >> 4 << 4;
                 break;
             case D3DFMT_X1R5G5B5:
             case D3DFMT_A1R5G5B5:
             case D3DFMT_DXT1:
-                m_ColorKey = pSrcBMPPal[0] >> 3 | pSrcBMPPal[2] >> 3 << 10 | pSrcBMPPal[1] >> 3 << 5;
+                m_ColorKey = e[0] >> 3 | e[2] >> 3 << 10 | e[1] >> 3 << 5;
                 break;
             }
             uchar *opt = NULL;
@@ -672,10 +687,10 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
     }
 
     if (!(m_Flags & ITC_EMPTY)) {
-        if (m_Width != SrcBMPInfo.biWidth || m_Height != SrcBMPInfo.biHeight) {
+        if (GetWidth() != SrcBMPInfo.biWidth || GetHeight() != SrcBMPInfo.biHeight) {
             uchar *resized = NULL;
             pGlobalIGraph->ResizeImage(SrcBMPInfo.biWidth, SrcBMPInfo.biHeight, SrcBMPInfo.biWidth * 4, m_pPixels,
-                m_Width, m_Height, m_Width * 4, &resized, 4, 1);
+                GetWidth(), GetHeight(), GetWidth() * 4, &resized, 4, 1);
             delete[] m_pPixels;
             m_pPixels = resized;
         }
@@ -911,8 +926,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
         }
         dtaClose(handle);
     }
-    if (!(m_Flags & ITC_FROM_MEMORY) && (m_Format == D3DFMT_R5G6B5 || m_Format == D3DFMT_X1R5G5B5 ||
-            m_Format == D3DFMT_A1R5G5B5)) {
+    if (!(m_Flags & ITC_FROM_MEMORY) && Is16Bit(m_Format)) {
         char file[256];
         memset(file, 0, 255);
         int len = strlen(name) - 4;
