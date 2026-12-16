@@ -76,4 +76,4 @@ private:
 // ?LoadImage@I3D_area@@EAEXXZ
 
 // FUNCTION: LS3DF11 0x10005cd0
-// ?LoadImage@I3D_sound@@UAEXXZ
+// ?LoadImage@I3D_area@@EAEXXZ

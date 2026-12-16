@@ -6,6 +6,9 @@
 // tools/autopch.py): the first four are render_state.h's, in this order, and SetVertexFormat comes after LoadImage
 // only with IGraph.h's inline code between I3D.h and render.h, which is why IGraph.h is included second.
 // Patch 1.1's (0x10005da0-0x1000ac60) differs only in the buffers' locks.
+#include "I3D/visuals/I3d_billboard.h"
+#include "I3D/frames/I3d_camera.h"
+#include "I3D/render/render_state.h"
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
 #include "I3D/render/render.h"

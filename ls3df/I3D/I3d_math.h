@@ -567,6 +567,27 @@ struct I3D_triface {
 static S_vector ZeroSVector(0.0f, 0.0f, 0.0f);
 #endif
 
+// Whether |f| is below MRG_ZERO, compared as integers through a pushed temporary (ls3df.h has the game's copy). The
+// engine's is defined behind the zero vector: its body in front moves the interpolator's and the math file's $Es.
+#ifdef LS3DF_ENGINE
+#pragma warning(push)
+#pragma warning(disable: 4035)
+inline bool IsAbsMrgZero(float f)
+{
+    __asm {
+        fld f
+        push eax
+        fabs
+        fstp dword ptr [esp]
+        pop edx
+        xor eax, eax
+        cmp edx, MRG_ZERO_BITMASK
+        setl al
+    }
+}
+#pragma warning(pop)
+#endif
+
 // PS2 has a copy in every file that uses it (a local IdentityMatrix in .data, after the zero vector); here it is
 // constant data, which an S_matrix can't be (no initializer list with a base class), so the D3DMATRIX.
 // Every object of the original that includes the header has a copy, first in its .rdata (58; clipper.cpp's at

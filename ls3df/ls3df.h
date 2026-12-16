@@ -48,12 +48,11 @@ enum LS3D_RESULT {
 #define MRG_ZERO 1e-8f
 #define MRG_ZERO_BITMASK 0x322bcc77
 
-// Whether |f| is below MRG_ZERO, compared as integers. The engine's float helpers are inline assembly: every use
-// stores the argument for the fld, takes the bits through a pushed temporary and tests the result in al, which no C++
-// spelling reproduces. The result is returned in al (warning C4035). The Xbox build has both helpers out of line with
-// these instructions (0x20e830, 0x20e840): its compiler doesn't inline functions that contain assembly.
+// The float helpers are inline assembly (no C++ spelling gives their code; the Xbox build has both out of line at
+// 0x20e830, 0x20e840), the result in al (C4035). The engine's IsAbsMrgZero follows I3d_math.h's zero vector.
 #pragma warning(push)
 #pragma warning(disable: 4035)
+#ifndef LS3DF_ENGINE
 inline bool IsAbsMrgZero(float f)
 {
     __asm {
@@ -67,6 +66,7 @@ inline bool IsAbsMrgZero(float f)
         setl al
     }
 }
+#endif
 
 // Whether f is below MRG_ZERO, the same way without fabs
 inline bool IsMrgZeroLess(float f)
