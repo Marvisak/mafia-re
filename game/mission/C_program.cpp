@@ -4810,7 +4810,8 @@ void C_program::Process(uint time)
             if (actors[i]->GetType() == p[2] && actors[i]->GetFrame() && actors[i]->GetActFlags() != ACTF_CUTSCENE_RECORDED &&
                 actors[i] != actor)
             {
-                float dist = (actors[i]->GetFrame()->GetWorldPos() - pos).Magnitude2();
+                S_vector d = actors[i]->GetFrame()->GetWorldPos() - pos;
+                float dist = d.Magnitude2();
                 if (dist < best)
                 {
                     actor_regs[p[1]] = actors[i];

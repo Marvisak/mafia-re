@@ -205,16 +205,20 @@ def hidden_refs(ins, reload_mode="edges", debug=False):
     return extra
 
 def c2sort(a, key):
+    # C2.DLL's sort (0x1076fc94), K&R's qsort: the middle element (lo + hi) / 2 swapped to lo as the pivot, every
+    # element that sorts before it (key smaller) moved left, the pivot put back, the left part recursed and the
+    # right part looped
     a = list(a)
     def qs(lo, hi):
-        if hi - lo + 1 < 2: return
-        p = (lo + hi + 1) // 2
-        a[p], a[lo] = a[lo], a[p]; pv = key(a[lo]); store = lo
-        for i in range(lo + 1, hi + 1):
-            if key(a[i]) < pv:
-                store += 1; a[i], a[store] = a[store], a[i]
-        a[store], a[lo] = a[lo], a[store]
-        qs(lo, store - 2); qs(store + 1, hi)
+        while lo < hi:
+            p = (lo + hi) // 2
+            a[p], a[lo] = a[lo], a[p]; pv = key(a[lo]); store = lo
+            for i in range(lo + 1, hi + 1):
+                if key(a[i]) < pv:
+                    store += 1; a[i], a[store] = a[store], a[i]
+            a[store], a[lo] = a[lo], a[store]
+            qs(lo, store - 1)
+            lo = store + 1
     qs(0, len(a) - 1)
     return a
 
