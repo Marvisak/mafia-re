@@ -4,10 +4,26 @@
 #ifdef LS3DF_ENGINE
 #include <C_string.h>
 #endif
+// A float's bits as an int, for the render states that hold floats (Insanity3D's I3DFloatAsInt). The local is an
+// int the float is stored into: a store through another type is no definition for C2's stack layout, which decides
+// the local's slot wherever this is inlined. By reference: the lit object's Construct calls the copy with ecx.
+// FUNCTION: LS3DF 0x100268b0
+// FUNCTION: LS3DF11 0x10026350
+static inline int I3DFloatAsInt(const float &f)
+{
+    int t; *(float *)&t = f;
+    return t;
+}
+
 #include "I3D/I3d_math.h"
 #include "I3D/render/RADIX_S.h"
 #include <assert.h>
 #include <d3d8.h>
+#ifdef LS3DF_ENGINE
+#include <mmsystem.h>
+// The time in ms the progress is reported by (PS2 reads g_MSCount1; the name is a guess)
+inline uint GetMSCount() { return timeGetTime(); }
+#endif
 // The 3D engine (PS2 I3d_*.cpp).
 // windows.h's DrawText macro would rename the driver's DrawText
 #undef DrawText
@@ -243,17 +259,6 @@ struct I3D_bsphere {
 struct I3D_text_coor {
     float u, v;
 };
-
-// A float's bits as an int, for the render states that hold floats (Insanity3D's I3DFloatAsInt). The local is an
-// int the float is stored into: a store through another type is no definition for C2's stack layout, which decides
-// the local's slot wherever this is inlined. By reference: the lit object's Construct calls the copy with ecx.
-// FUNCTION: LS3DF 0x100268b0
-// FUNCTION: LS3DF11 0x10026350
-static inline int I3DFloatAsInt(const float &f)
-{
-    int t; *(float *)&t = f;
-    return t;
-}
 
 // The other way (Insanity3D's I3DIntAsFloat), for the parameters that pass floats as their bits
 inline float I3DIntAsFloat(int i)

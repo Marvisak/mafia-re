@@ -608,9 +608,9 @@ inline const S_matrix &I3DGetIdentityMatrix() { return IdentityMatrix; }
 #endif
 
 // The lit objects' (Construct). Defined after the zero vector, as inline code before it moves the files' $Es (see
-// ZeroSVector). Magnitude too, though the original's copy comes before Dot's and the lit object file's $E: defined
-// in the class, it moves the driver's $E past DrawTriangles. The order is H&D Deluxe's, as S_vector's (the game's
-// copies: operator*(float) before operator+=, the component product before operator+, operator- before Magnitude).
+// ZeroSVector). Magnitude too, though the lit object file's copy comes before Dot's and the $E: in the class, with
+// Square out of it, it gets there, but the game's copies want operator- before it, as H&D Deluxe's class has. The
+// order is H&D's (the game's copies: operator*(float) before operator+=, the component product before operator+).
 inline S_vector2::S_vector2() {}
 
 inline S_vector2::S_vector2(float x1, float y1) : x(x1), y(y1) {}

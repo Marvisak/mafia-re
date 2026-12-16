@@ -7,15 +7,15 @@
 // into. Construct computes them from the scene's lights, Load reads them from a scene file.
 //
 // The buffer managers' headers come first: I3D_frame::GetName's copy then comes after Load, as in the original.
-// Not matching yet, beyond the functions' own notes: the original calls more header inline functions out of line at
-// Construct's end (see there), so its file has their copies, which ours inlines: I3DFloatAsInt (0x100268b0, before
-// S_vector2's), the timeGetTime wrapper (0x10026920, after the $E), the face group's and the material's accessors
-// (0x1002acc0-0x1002acf0) and C_list<VERTEX_STRUCT>'s push_back and operator[] (0x1002ad50, 0x1002add0).
-// S_vector2::Magnitude's copy comes after the $E in ours, where the original has it before Dot's: defined before the
-// zero vector, as the original's must have been, it moves the driver's $E past DrawTriangles (see I3d_math.h).
-// GetGeoMatrix comes after m_RenderFGroup, and the render state helpers in render.h's order; the original has
-// setNewCullState and setNewColorOp1 right before ~litLod, and GetGeoMatrix at the end (the original's headers had
-// more inline code before them, see tools/autopch.py).
+// After Construct come I3DFloatAsInt (defined in front of the math header, I3d_common.h), S_vector2's Dot, the $E and
+// the timeGetTime wrapper (I3d_common.h's, behind the math header), all called out of line at Construct's end.
+// Not matching yet, beyond the functions' own notes: S_vector2::Magnitude's copy comes after the $E in ours, where the
+// original has it before Dot's: in the class (H&D Deluxe's order) it gets there, but the game's base blocks' file then
+// has it before S_vector2's operator-, which H&D's class defines first too (see I3d_math.h). The material's, the face
+// group's and the visual's accessors come at the original's end (0x1002acc0-0x1002ad00, in that header order), beyond
+// all the file's own code: their headers came after render_state.h's helpers there, some 43 KB of inline code later
+// than ours, which come after Load and m_AddFGroups. C_list<VERTEX_STRUCT>'s push_back and operator[] (0x1002ad50,
+// 0x1002add0) follow them.
 // Patch 1.1's file (0x100210a0-0x1002a0d0) has 1.2's code; only the buffers' inline functions differ (VBManager.h,
 // IBManager.h: the locks, Unlock, m_Free). Its copy of the material's alpha accessor (0x10029b00) comes right after
 // litLod::Create, where 1.2's is with the face group's at the end, and its linker kept this file's copy of the grow
@@ -230,11 +230,6 @@ uint I3D_lit_object::GetRectInfoFlags(int lod_index, int index, int flags)
 void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_material *mat, I3D_scene *scene,
     uint flags, bool *inside, I3D_frame *frm, int x);
 
-// The time in ms the progress is reported by (PS2 reads g_MSCount1; the name is a guess)
-inline uint GetMSCount()
-{
-    return timeGetTime();
-}
 
 // A level's vertex for the lighting, in world space (PS2 VERTEX_STRUCT, 0x2c bytes on PC; the member names are
 // guesses)

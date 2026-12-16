@@ -199,7 +199,7 @@ inline const S_lit_level &I3D_lit_object::GetLevel(const int &index) const
 // TEMPLATE: LS3DF11 0x1002a0c0
 // C_list<VERTEX_STRUCT>::operator[]
 
-// The lit object file's timeGetTime wrapper
+// I3d_common.h's timeGetTime wrapper, the lit object file's copy
 // FUNCTION: LS3DF 0x10026920
 // FUNCTION: LS3DF11 0x100263c0
 // GetMSCount
