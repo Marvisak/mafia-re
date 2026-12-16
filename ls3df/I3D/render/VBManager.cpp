@@ -1,7 +1,11 @@
 // The vertex buffers (PS2 VBManager.cpp, __FILE__ C:\MyProjects\engine8\I3D\VBManager.cpp), at 0x10068880-0x10069e00
 // in the original, then the multisets' out-of-line functions up to 0x1006ad40. The same code as IBManager.cpp, which
 // it was probably copied from or to. The header's zero vector (0x101c5008) has its $E at 0x10069de0, among the
-// multisets' functions (ours comes earlier among them: see tools/autopch.py).
+// multisets' functions: in 1.2 windows.h whole and <set> come first (see tools/autopch.py), which 1.1 lacks.
+#if !defined(ENGINE_VERSION) || ENGINE_VERSION >= 395  // 1.2 (ls3df.h, included below, sets its default)
+#include <windows.h>
+#include <set>
+#endif
 #include "I3D/render/VBManager.h"
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
@@ -55,7 +59,7 @@ C_VBuffer::~C_VBuffer()
         delete *p;
     }
     std::multiset<VBBlock *, VBBlock_Less<VBBlock *> >::iterator it;
-    for (it = free_blocks.begin(); it != free_blocks.end(); it++)
+    for (it = free_blocks.begin(); it != free_blocks.end(); ++it)
         delete *it;
 #else
     // Both loops with ++, the free blocks' as a for: it++ or the while inline _Inc's _Min and leave the inlined

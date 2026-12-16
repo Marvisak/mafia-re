@@ -59,7 +59,7 @@ C_IBuffer::~C_IBuffer()
         delete *p;
     }
     std::multiset<IBBlock *, IBBlock_Less<IBBlock *> >::iterator it;
-    for (it = free_blocks.begin(); it != free_blocks.end(); it++)
+    for (it = free_blocks.begin(); it != free_blocks.end(); ++it)
         delete *it;
     if (data) {
         ib->Unlock();
