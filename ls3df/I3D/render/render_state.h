@@ -173,7 +173,7 @@ extern uint ZBufferEnable;
 // same, 0.5 or 1.0 there)
 extern float Float128;
 void LightingSetSector(I3D_sector *sector);
-bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uchar *src, uint src_stride,
+bool LightingProcess(void *dst, uint dst_stride, I3D_mesh_level *level, const void *src, uint src_stride,
     I3D_object *obj, const S_matrix &m, uint mode, bool force, lod *rec);
 void TransparencyProcess(uchar *dst, uint dst_stride, I3D_mesh_level *level, I3D_object *obj, lod *rec);
 struct POS_NORM;
@@ -189,14 +189,14 @@ void FogProcess(uchar *dst, float *src, uint stride, uint count, I3D_light *ligh
 void SwapBytes(uchar *a, uchar *b, uint stride, ushort *faces, uint num_faces, int restore);
 int __stdcall TexelCallback(const S_vector &pos, float f, I3D_frame *frm, void *color, void *context);
 
-// T&l.cpp's $E5, TempLightList's constructor loop: its only reference points inside the array, so reccmp can pair it only
-// by name. The eighth $E5 in link order, after clipper.cpp's and the frame, landscape, model, portal, target and lightmap
-// files'.
+// T&l.cpp's $E5, TempLights' constructor loop: its only reference points inside the array, so reccmp can pair it only
+// by name. The eighth $E5 in link order, after clipper.cpp's and the frame, landscape, model, portal, target and
+// lightmap files'.
 // SYNTHETIC: LS3DF 0x10065a10
 // SYNTHETIC: LS3DF11 0x10062cf0
 // $E5
 
-// And the destructor PrepareLights registers for its static color (S_color's, empty)
+// And the destructor LightingProcess registers for its static color (S_color's, empty)
 // SYNTHETIC: LS3DF 0x10066b40
 // SYNTHETIC: LS3DF11 0x10063e20
 // $E11

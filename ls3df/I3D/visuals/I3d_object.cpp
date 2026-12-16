@@ -588,7 +588,7 @@ uchar *I3D_object::LockVertices(int index, uint flags)
 // Pinned by the bytes: ProcessVertices in both clip branches, FogProcess in each branch of the stride (the original
 // pushes 0x28 and 0x20 in two arms; the copies' references to num_verts give its stack slots), the distance written out
 // (Square() and Dot() sum x, z, y; the original z, y, x) and the loop reading the material through GetMaterial(), as
-// the morph's does (else the alpha Lock's push_back inlines and the four PrepareLights calls stay unmerged).
+// the morph's does (else the alpha Lock's push_back inlines and the four LightingProcess calls stay unmerged).
 // FUNCTION: LS3DF 0x10038020
 // FUNCTION: LS3DF11 0x10036830
 void I3D_object::m_AddFGroups()
@@ -734,17 +734,17 @@ void I3D_object::m_AddFGroups()
             lv = l->vb.buffer->m_Lock(base, BUFFER_LOCK_FLAGS);
         if (m_HardwareCaps & HWCAPS_HWTL) {
             if (level->GetFlags() & MESHF_ENVMAP)
-                PrepareLights((uchar *)&((LVERTEX2 *)lv)->color, sizeof(LVERTEX2), level, (const uchar *)verts,
+                LightingProcess((uchar *)&((LVERTEX2 *)lv)->color, sizeof(LVERTEX2), level, (const uchar *)verts,
                     sizeof(I3D_vertex), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
             else
-                PrepareLights((uchar *)&((LVERTEX *)lv)->color, sizeof(LVERTEX), level, (const uchar *)verts,
+                LightingProcess((uchar *)&((LVERTEX *)lv)->color, sizeof(LVERTEX), level, (const uchar *)verts,
                     sizeof(I3D_vertex), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
         } else {
             if (level->GetFlags() & MESHF_ENVMAP)
-                PrepareLights((uchar *)&((TLVERTEX2 *)lv)->color, sizeof(TLVERTEX2), level, (const uchar *)verts,
+                LightingProcess((uchar *)&((TLVERTEX2 *)lv)->color, sizeof(TLVERTEX2), level, (const uchar *)verts,
                     sizeof(I3D_vertex), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
             else
-                PrepareLights((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, (const uchar *)verts,
+                LightingProcess((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, (const uchar *)verts,
                     sizeof(I3D_vertex), this, GetInvMatrix(), I3DLIGHTMODE_VERTEX, moved, l);
         }
     }
@@ -853,12 +853,12 @@ void I3D_object::m_AddFGroups()
     }
 }
 
-// Renders a face group m_AddFGroups queued: the material's states, its texture and environment map (in one pass, or
-// in two where the hardware can't blend them, without HWCAPS_SINGLEPASS), and a fog pass that renders the
-// fog color over the face group with the vertices' fog in their alpha (SwapBytes)
-// The cull mode goes through render.h's setNewCullState, the multipass's last setNewColorOp is written out and the fog pass
-// calls SwapBytes in each branch of the stride (the original pushes 0x28 and 0x20 in two arms), as in
-// I3D_billboard's. The out-of-line calls, and with them the registers, need the render-state helpers' asserts.
+// Renders a face group m_AddFGroups queued: the material's states, its texture and environment map (in one pass, or in
+// two where the hardware can't blend them, without HWCAPS_SINGLEPASS), and a fog pass that renders the fog color over
+// the face group with the vertices' fog in their alpha (SwapBytes) The cull mode goes through render.h's
+// setNewCullState, the multipass's last setNewColorOp is written out and the fog pass calls SwapBytes in each branch of
+// the stride (the original pushes 0x28 and 0x20 in two arms), as in I3D_billboard's. The out-of-line calls, and with
+// them the registers, need the render-state helpers' asserts.
 // FUNCTION: LS3DF 0x10039280
 // FUNCTION: LS3DF11 0x100377c0
 void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)

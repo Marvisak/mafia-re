@@ -23,24 +23,24 @@ class litLod : public lod {
     // The lit object builds it, draws it and loads it
     friend class I3D_lit_object;
 public:
-    litLod()
-    {
-        m_numLVertices = 0;
-        m_pUV = NULL;
-        m_pLitUV = NULL;
-        unknown_3c = NULL;
-        update_count = 0;
-        m_pLM = NULL;
-        m_numPIndex = 0;
-        m_pPIndex = NULL;
-        m_pRectangles = NULL;
-        m_numRectangles = 0;
-        memset(&m_IB, 0, sizeof(m_IB));
-        m_pVI = NULL;
-        memset(&m_PosVB, 0, sizeof(m_PosVB));
-        m_MemSize = 0;
-        dirty = true;
-    }
+    // Defined inline in I3d_lit_object.cpp, before the destructor (3.76 has its out-of-line copy there)
+    litLod();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     ~litLod();
 
     // Gives the lod its vertex buffer from the level's vertices: colored per vertex (flags bit 0), or the lit
@@ -180,7 +180,7 @@ inline const S_lit_level &I3D_lit_object::GetLevel(const int &index) const
 // SYNTHETIC: LS3DF11 0x10021110
 // I3D_lit_object::`scalar deleting destructor'
 
-// The destructor m_AddFGroups registers for its static list of PrepareLights' colors (0x101b42f8, in a block, so not
+// The destructor m_AddFGroups registers for its static list of LightingProcess' colors (0x101b42f8, in a block, so not
 // in the PDB), by name (see the scene's)
 // SYNTHETIC: LS3DF 0x10028d20
 // SYNTHETIC: LS3DF11 0x100283b0

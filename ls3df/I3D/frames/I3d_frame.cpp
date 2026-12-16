@@ -896,8 +896,8 @@ void I3D_frame::UpdateWMatrixProc()
 
 #pragma auto_inline(on)
 
-// Inline: Update inlines it, the recursion needs the copy. Our copy comes after Update, the original's before it, which
-// no spelling gave (plain: no longer inlined; __forceinline, an inline Update, inline_recursion): open
+// Inline: Update inlines it, the recursion needs the copy. Our copy comes after Update, the original's before it: a
+// function compiled before UpdateWMatrixProc named it in its IL (C2's rule), which neither 1.2 nor 3.76 shows: open
 // FUNCTION: LS3DF 0x1001c9a0
 // FUNCTION: LS3DF11 0x1001c4c0
 inline void I3D_frame::UpdateChildren()

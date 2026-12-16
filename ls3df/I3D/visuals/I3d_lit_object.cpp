@@ -1785,7 +1785,7 @@ void I3D_lit_object::m_AddFGroups()
         }
         lm_uid = 0;
     } else {
-        // Lightmaps: the lit vertices, lit by the dynamic lights (PrepareLights' colors of the level's vertices),
+        // Lightmaps: the lit vertices, lit by the dynamic lights (LightingProcess' colors of the level's vertices),
         // transformed from their positions' buffer without hardware T&L
         if (!IsAbsMrgZero(mesh->u_ofs - l->u_ofs) || !IsAbsMrgZero(mesh->v_ofs - l->v_ofs))
             l->UpdateUV(LODC_TEX2, num_verts, l->m_pUV, sizeof(I3D_text_coor), mesh->u_ofs, mesh->v_ofs);
@@ -1800,7 +1800,7 @@ void I3D_lit_object::m_AddFGroups()
             static C_list<uint> colors;
             colors.reserve(level->num_vertices);
             lods[cur_lod] = lit.lods[cur_lod];
-            if (PrepareLights((uchar *)&colors[0], sizeof(uint), level, (const uchar *)verts, sizeof(I3D_vertex),
+            if (LightingProcess((uchar *)&colors[0], sizeof(uint), level, (const uchar *)verts, sizeof(I3D_vertex),
                     this, GetInvMatrix(), I3DLIGHTMODE_DYNAMIC_LM, moved, NULL)) {
                 if (m_HardwareCaps & HWCAPS_HWTL) {
                     LVERTEX2 *v = (LVERTEX2 *)lv;
@@ -2155,6 +2155,25 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
         if (reset & RESET_ADDRESSV)
             m_pD3DDevice8->SetTextureStageState(1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
     }
+}
+
+inline litLod::litLod()
+{
+    m_numLVertices = 0;
+    m_pUV = NULL;
+    m_pLitUV = NULL;
+    unknown_3c = NULL;
+    update_count = 0;
+    m_pLM = NULL;
+    m_numPIndex = 0;
+    m_pPIndex = NULL;
+    m_pRectangles = NULL;
+    m_numRectangles = 0;
+    memset(&m_IB, 0, sizeof(m_IB));
+    m_pVI = NULL;
+    memset(&m_PosVB, 0, sizeof(m_PosVB));
+    m_MemSize = 0;
+    dirty = true;
 }
 
 // FUNCTION: LS3DF 0x10029f80

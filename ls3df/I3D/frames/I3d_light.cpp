@@ -36,7 +36,7 @@ I3D_light::I3D_light()
         cone_scale = 1.0f / d;
     else
         cone_scale = 0.0f;
-    // PrepareLights adds it to the key of the lights it lit with
+    // LightingProcess adds it to the key of the lights it lit with
     m_UpdateCount = rand();
     cone_radius = far_range / (2.0f * sin((PI - cone_out * .5f) * .5f));
     bsphere.radius = cone_radius * m_WorldScale;

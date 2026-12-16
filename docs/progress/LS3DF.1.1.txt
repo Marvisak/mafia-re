@@ -310,7 +310,7 @@
 0x10021330  100.00%   I3D_lit_object::GetRectInfos
 0x10021360  100.00%   I3D_lit_object::UpdateLMFromRectInfos
 0x10021600  100.00%   I3D_lit_object::GetRectInfoFlags
-0x10021650  100.00%*  I3D_lit_object::Construct
+0x10021650  100.00%   I3D_lit_object::Construct
 0x10026350  100.00%   I3DFloatAsInt
 0x10026360  100.00%   S_vector2::Magnitude
 0x10026380  100.00%   S_vector2::Dot
@@ -1007,7 +1007,7 @@
 0x10062cf0  100.00%   $CRT_CPP_Initializer(80)
 0x10062d10  100.00%   $CRT_CPP_Initializer(81)
 0x10062d40  100.00%   LightingSetSector
-0x10062d50  100.00%   PrepareLights
+0x10062d50  100.00%   LightingProcess
 0x10063e20  100.00%   $E11
 0x10063e30  100.00%   TransparencyProcess
 0x10063ec0  100.00%   TexelCallback

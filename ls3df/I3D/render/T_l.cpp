@@ -1,19 +1,19 @@
 // The lighting (PS2 T&l.cpp; the & would split the build's link command, which runs through cmd.exe), at
-// 0x10065a10-0x10068880 in the original. PS2 picks up to 8 of the current sector's lights for an object and the hardware
-// lights it; the PC lights the vertices itself, PrepareLights picking the lights and an assembly loop lighting each
-// vertex. After the lighting come the lightmaps' VertexLightingProcess (0x10066e90), the header's zero vector's $E
-// (0x10067d00) and the vertex helpers the objects and billboards render with. Names are the PS2 build's unless noted.
-// Not matching yet: the copy of I3D_dummy::GetInvMatrix (a /YX deferred item) comes after FogProcess, one function
-// before the original's at the file's end (0x10068840): the original's headers had more inline code before it.
+// 0x10065a10-0x10068880 in the original. PS2 picks up to 8 of the current sector's lights for an object and the
+// hardware lights it; the PC lights the vertices itself, LightingProcess picking the lights and an assembly loop
+// lighting each vertex. After the lighting come the lightmaps' VertexLightingProcess (0x10066e90), the header's zero
+// vector's $E (0x10067d00) and the vertex helpers the objects and billboards render with. Names are the PS2 build's
+// unless noted. Not matching yet: the copy of I3D_dummy::GetInvMatrix (a /YX deferred item) comes after FogProcess, one
+// function before the original's at the file's end (0x10068840): the original's headers had more inline code before it.
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
 
 #include <math.h>
 
 // A vector with a fourth float, which the constructors clear (the assembly steps through vectors by 16 bytes; PS2 has
-// the name, __ct__9S_vector4Fv). 16-byte aligned: GlobalAmbientEmissive and TempLightList are, and PrepareLights, which uses
-// GlobalAmbientEmissive's inlined members, has the Processor Pack's aligned frame (no ebx: as a plain struct ours gave ebx the
-// object and edi the matrix where the original reloads it).
+// the name, __ct__9S_vector4Fv). 16-byte aligned: GlobalAmbientEmissive and TempLights are, and LightingProcess, which
+// uses GlobalAmbientEmissive's inlined members, has the Processor Pack's aligned frame (no ebx: as a plain struct ours
+// gave ebx the object and edi the matrix where the original reloads it).
 struct __declspec(align(16)) S_vector4 : public S_vector {
     float w;
 
@@ -33,7 +33,7 @@ struct __declspec(align(16)) S_vector4 : public S_vector {
     }
 };
 
-// One of the lights PrepareLights picked, in the object's space (PS2 TempLightList's entries have the light and the
+// One of the lights LightingProcess picked, in the object's space (PS2's TempLightList's entries have the light and the
 // energy only)
 struct S_temp_light {
     S_vector4 pos;                      // 0x00
@@ -47,9 +47,6 @@ struct S_temp_light {
     float energy;                       // 0x44, how much the light matters: its color over its distance
 };
 
-// The file's .bss isn't laid out yet: the original has the light array after TempColor's guard, the guard after
-// AlphaDWord (788; ours $S10 at 363) and 12 bytes nothing references at 0x101c4d64 (bucket 705..787), which no name
-// shows. TempLightList (PS2's, bucket 286) has its $E (0x10065a10) annotated by name in render_state.h.
 // GLOBAL: LS3DF 0x101c4d20
 // GLOBAL: LS3DF11 0x101c1e30
 int TempLightIndex;
@@ -73,19 +70,19 @@ float Float05 = 0.5f;
 // GLOBAL: LS3DF11 0x100a65e4
 float Float1 = 1.0f;
 
-// The lights PrepareLights keeps for an object, the strongest (the name is a guess)
+// The lights LightingProcess keeps for an object, the strongest (the name is a guess)
 #define MAX_TEMP_LIGHTS 8
-
+// The name is a guess: its bucket (1016) is above the guard's (PS2's TempLightList is a smaller array)
 // GLOBAL: LS3DF 0x101c4d80
 // GLOBAL: LS3DF11 0x101c1e90
-S_temp_light TempLightList[MAX_TEMP_LIGHTS];
+S_temp_light TempLights[MAX_TEMP_LIGHTS];
 
 // The ambient lights' sum (the name is a guess)
 // GLOBAL: LS3DF 0x101c4d30
 // GLOBAL: LS3DF11 0x101c1e40
 S_vector4 GlobalAmbientEmissive(0.0f, 0.0f, 0.0f);
 
-// The type of PrepareLights' static color: it has a destructor, empty, which the static's first use registers with
+// The type of LightingProcess' static color: it has a destructor, empty, which the static's first use registers with
 // atexit (the name is a guess)
 struct S_color : public S_vector {
     ~S_color() {}
@@ -98,7 +95,7 @@ struct S_color : public S_vector {
     }
 };
 
-// PrepareLights' static color: VC6 puts a function's static into the PDB under its plain name
+// LightingProcess' static color: VC6 puts a function's static into the PDB under its plain name
 // GLOBAL: LS3DF 0x101c4d50
 // GLOBAL: LS3DF11 0x101c1e60
 // TempColor
@@ -116,12 +113,18 @@ float TempLightEnergy;
 // GLOBAL: LS3DF11 0x101c1e70
 I3D_light *pTempLight;
 
+// 12 bytes nothing references, between pTempLight and AlphaDWord in 3.76 too; the name is a guess (bucket 705..787,
+// no constructor)
+// GLOBAL: LS3DF 0x101c4d64
+// GLOBAL: LS3DF11 0x101c1e74
+float TempLightVector[3];
+
 // The vertex colors' alpha, in the top byte (the name is a guess)
 // GLOBAL: LS3DF 0x101c4d70
 // GLOBAL: LS3DF11 0x101c1e80
 uint AlphaDWord;
 
-// The guard of PrepareLights' static TempColor, as our PDB names it
+// The guard of LightingProcess' static TempColor, as our PDB names it
 // GLOBAL: LS3DF 0x101c4d74
 // GLOBAL: LS3DF11 0x101c1e84
 // $S10
@@ -141,20 +144,20 @@ void LightingSetSector(I3D_sector *sector)
     pCurrentSector = sector;
 }
 
-// A slot of TempLightList for pTempLight, by TempLightEnergy: the next free one, or the first weaker light's, or -1
+// A slot of TempLights for pTempLight, by TempLightEnergy: the next free one, or the first weaker light's, or -1
 static inline int GetTempLightIndex()
 {
     if (GlobalLightCount < MAX_TEMP_LIGHTS)
         return ++GlobalLightCount - 1;
     for (uint i = 0; i < GlobalLightCount; i++) {
-        if (TempLightList[i].energy < TempLightEnergy)
+        if (TempLights[i].energy < TempLightEnergy)
             return i;
     }
     return -1;
 }
 
-// The color of the vertex at pCurrentVert (its position, then its normal) from GlobalAmbientEmissive and TempLightList, with
-// AlphaDWord's alpha, scaled by Float128. Assembly; the color is left in eax.
+// The color of the vertex at pCurrentVert (its position, then its normal) from GlobalAmbientEmissive and TempLights,
+// with AlphaDWord's alpha, scaled by Float128. Assembly; the color is left in eax.
 #pragma warning(push)
 #pragma warning(disable: 4035)
 static inline uint LightVertex()
@@ -162,7 +165,7 @@ static inline uint LightVertex()
     float t;
     __asm {
         mov ecx, GlobalLightCount
-        lea esi, TempLightList
+        lea esi, TempLights
         mov edi, pCurrentVert
         fld dword ptr GlobalAmbientEmissive
         fld dword ptr GlobalAmbientEmissive + 4
@@ -394,8 +397,8 @@ red_ok:
 // Lights a mesh level's vertices for an object: picks up to 8 of the current sector's lights of the mode (with their
 // position and direction in the object's space, m being the object's inverse world matrix), and writes each vertex's
 // color, or the average of them all for VISF_AVERAGE_LIGHT, unless the lights are the ones rec was lit by. Returns
-// whether it wrote the colors. Its first half is PS2's PrepareLights, which reads the list's size first and increments
-// the light count before it returns it less one, as here.
+// whether it wrote the colors (3.76's name). Its first half is PS2's PrepareLights, which reads the list's size first
+// and increments the light count before it returns it less one, as here.
 // The unused light types are listed: the original's jump table covers all eight. The vertex loops walk a copy of dst
 // made before the branch, which takes mode's stack slot as in the original (and the assembly's t dst's). The clamps
 // store 0xff first. The spot light's square is written out (Square() squares x first, the original z). The key's loop
@@ -405,7 +408,7 @@ red_ok:
 // through the copy and the read through the light copy first).
 // FUNCTION: LS3DF 0x10065a70
 // FUNCTION: LS3DF11 0x10062d50
-bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uchar *src, uint src_stride,
+bool LightingProcess(void *dst, uint dst_stride, I3D_mesh_level *level, const void *src, uint src_stride,
     I3D_object *obj, const S_matrix &m, uint mode, bool force, lod *rec)
 {
     if (!level || !level->fgroups)
@@ -455,21 +458,21 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
                     (float)sqrt(dist_2);
                 TempLightIndex = GetTempLightIndex();
                 if (TempLightIndex >= 0) {
-                    TempLightList[TempLightIndex].light = pTempLight;
-                    TempLightList[TempLightIndex].energy = TempLightEnergy;
-                    TempLightList[TempLightIndex].dir = -pTempLight->w_dir.RotateByMatrix(m);
-                    TempLightList[TempLightIndex].dir.Normalize();
-                    TempLightList[TempLightIndex].pos = pTempLight->w_pos * m;
-                    TempLightList[TempLightIndex].range_n = scale * pTempLight->range_n;
-                    TempLightList[TempLightIndex].range_f = scale * pTempLight->range_f;
-                    TempLightList[TempLightIndex].range_delta = TempLightList[TempLightIndex].range_f -
-                        TempLightList[TempLightIndex].range_n;
-                    if (TempLightList[TempLightIndex].range_delta > 0.0f)
-                        TempLightList[TempLightIndex].range_delta = 1.0f / TempLightList[TempLightIndex].range_delta;
-                    TempLightList[TempLightIndex].color = S_vector(TempColor.x * pTempLight->color.x,
+                    TempLights[TempLightIndex].light = pTempLight;
+                    TempLights[TempLightIndex].energy = TempLightEnergy;
+                    TempLights[TempLightIndex].dir = -pTempLight->w_dir.RotateByMatrix(m);
+                    TempLights[TempLightIndex].dir.Normalize();
+                    TempLights[TempLightIndex].pos = pTempLight->w_pos * m;
+                    TempLights[TempLightIndex].range_n = scale * pTempLight->range_n;
+                    TempLights[TempLightIndex].range_f = scale * pTempLight->range_f;
+                    TempLights[TempLightIndex].range_delta = TempLights[TempLightIndex].range_f -
+                        TempLights[TempLightIndex].range_n;
+                    if (TempLights[TempLightIndex].range_delta > 0.0f)
+                        TempLights[TempLightIndex].range_delta = 1.0f / TempLights[TempLightIndex].range_delta;
+                    TempLights[TempLightIndex].color = S_vector(TempColor.x * pTempLight->color.x,
                         TempColor.y * pTempLight->color.y, TempColor.z * pTempLight->color.z);
-                    TempLightList[TempLightIndex].range_f_2 = TempLightList[TempLightIndex].range_f *
-                        TempLightList[TempLightIndex].range_f;
+                    TempLights[TempLightIndex].range_f_2 = TempLights[TempLightIndex].range_f *
+                        TempLights[TempLightIndex].range_f;
                 }
             }
             break;
@@ -485,19 +488,19 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
                     (float)sqrt(dist_2);
                 TempLightIndex = GetTempLightIndex();
                 if (TempLightIndex >= 0) {
-                    TempLightList[TempLightIndex].light = pTempLight;
-                    TempLightList[TempLightIndex].energy = TempLightEnergy;
-                    TempLightList[TempLightIndex].pos = pTempLight->w_pos * m;
-                    TempLightList[TempLightIndex].range_n = scale * pTempLight->range_n;
-                    TempLightList[TempLightIndex].range_f = scale * pTempLight->range_f;
-                    TempLightList[TempLightIndex].range_delta = TempLightList[TempLightIndex].range_f -
-                        TempLightList[TempLightIndex].range_n;
-                    if (TempLightList[TempLightIndex].range_delta > 0.0f)
-                        TempLightList[TempLightIndex].range_delta = 1.0f / TempLightList[TempLightIndex].range_delta;
-                    TempLightList[TempLightIndex].color = S_vector(TempColor.x * pTempLight->color.x,
+                    TempLights[TempLightIndex].light = pTempLight;
+                    TempLights[TempLightIndex].energy = TempLightEnergy;
+                    TempLights[TempLightIndex].pos = pTempLight->w_pos * m;
+                    TempLights[TempLightIndex].range_n = scale * pTempLight->range_n;
+                    TempLights[TempLightIndex].range_f = scale * pTempLight->range_f;
+                    TempLights[TempLightIndex].range_delta = TempLights[TempLightIndex].range_f -
+                        TempLights[TempLightIndex].range_n;
+                    if (TempLights[TempLightIndex].range_delta > 0.0f)
+                        TempLights[TempLightIndex].range_delta = 1.0f / TempLights[TempLightIndex].range_delta;
+                    TempLights[TempLightIndex].color = S_vector(TempColor.x * pTempLight->color.x,
                         TempColor.y * pTempLight->color.y, TempColor.z * pTempLight->color.z);
-                    TempLightList[TempLightIndex].range_f_2 = TempLightList[TempLightIndex].range_f *
-                        TempLightList[TempLightIndex].range_f;
+                    TempLights[TempLightIndex].range_f_2 = TempLights[TempLightIndex].range_f *
+                        TempLights[TempLightIndex].range_f;
                 }
             }
             break;
@@ -511,11 +514,11 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
             TempLightEnergy = pTempLight->color.x + pTempLight->color.y + pTempLight->color.z;
             TempLightIndex = GetTempLightIndex();
             if (TempLightIndex >= 0) {
-                TempLightList[TempLightIndex].light = pTempLight;
-                TempLightList[TempLightIndex].energy = TempLightEnergy;
-                TempLightList[TempLightIndex].dir = -pTempLight->w_dir.RotateByMatrix(m);
-                TempLightList[TempLightIndex].dir.Normalize();
-                TempLightList[TempLightIndex].color = S_vector(TempColor.x * pTempLight->color.x,
+                TempLights[TempLightIndex].light = pTempLight;
+                TempLights[TempLightIndex].energy = TempLightEnergy;
+                TempLights[TempLightIndex].dir = -pTempLight->w_dir.RotateByMatrix(m);
+                TempLights[TempLightIndex].dir.Normalize();
+                TempLights[TempLightIndex].color = S_vector(TempColor.x * pTempLight->color.x,
                     TempColor.y * pTempLight->color.y, TempColor.z * pTempLight->color.z);
             }
             break;
@@ -524,7 +527,7 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
 
     if (GlobalLightCount > 0) {
         for (uint j = GlobalLightCount; j--; )
-            key += TempLightList[j].light->m_UpdateCount;
+            key += TempLights[j].light->m_UpdateCount;
         key *= GlobalLightCount;
     }
     uint *cached = obj->vis_flags & VISF_TEXTURE_LOD ? &obj->lods[0]->light_key : &obj->lods[obj->cur_lod]->light_key;
@@ -542,8 +545,8 @@ bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uch
         GlobalAmbientEmissive += mat->emissive;
     }
 
-    uchar *p = dst;
-    pCurrentVert = src;
+    uchar *p = (uchar *)dst;
+    pCurrentVert = (const uchar *)src;
     if (obj->vis_flags & VISF_AVERAGE_LIGHT) {
         uint r = 0, g = 0, b = 0;
         for (uint n = level->num_vertices; n; n--) {

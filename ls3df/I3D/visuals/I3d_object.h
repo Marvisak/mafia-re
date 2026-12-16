@@ -33,13 +33,13 @@ public:
 
     uint lights_changed;                // 0x04, the sector's lights_changed when it was lit, -1
     uint update_count;                  // 0x08, the object's update_count then, -1
-    uint light_key;                     // 0x0c, PrepareLights' key of the lights it was lit by, -1
+    uint light_key;                     // 0x0c, LightingProcess' key of the lights it was lit by, -1
     COMPLETE_VB_STRUCT vb;              // 0x10
     float u_ofs, v_ofs;                 // 0x1c, SetUV's
     float env_u_ofs, env_v_ofs;         // 0x24, the mesh's when its environment map was computed
     bool dirty;                         // 0x2c, to update (I3D_object::UpdateVertices)
     bool alpha_dirty;                   // 0x2d, the alpha changed (SetTransparency; the name is a guess)
-    uchar alpha;                        // 0x2e, of the colors PrepareLights wrote, 0xff
+    uchar alpha;                        // 0x2e, of the colors LightingProcess wrote, 0xff
 };
 
 // SYNTHETIC: LS3DF 0x10036cb0

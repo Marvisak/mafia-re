@@ -17,7 +17,7 @@ enum I3D_LIGHTTYPE {
                                         // does, but never gives their direction (Insanity3D's name for the value)
 };
 
-// I3D_light::mode: what the light lights (Insanity3D's names; PrepareLights is given the first, the lightmaps' code
+// I3D_light::mode: what the light lights (Insanity3D's names; LightingProcess is given the first, the lightmaps' code
 // tests the second)
 #define I3DLIGHTMODE_VERTEX 0x1
 #define I3DLIGHTMODE_LIGHTMAP 0x2
@@ -46,7 +46,7 @@ class I3D_light : public I3D_frame {
     friend class I3D_scene;
     friend class I3D_sector;
     friend class I3D_shadow;
-    friend bool PrepareLights(uchar *dst, uint dst_stride, I3D_mesh_level *level, const uchar *src, uint src_stride,
+    friend bool LightingProcess(void *dst, uint dst_stride, I3D_mesh_level *level, const void *src, uint src_stride,
         I3D_object *obj, const S_matrix &m, uint mode, bool force, lod *rec);
     friend void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_material *mat,
         I3D_scene *scene, uint flags, bool *inside, I3D_frame *frm, int x);
