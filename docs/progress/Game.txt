@@ -153,7 +153,7 @@
 0x0040b9e0  100.00%   S_vector::operator*=(float const &)
 0x0040ba70  100.00%   C_airplane::Vrtule
 0x0040bc10  100.00%   C_airplane::AI
-0x0040bec0  98.31%    C_airplane::Update
+0x0040bec0  100.00%   C_airplane::Update
 0x0040c610  96.80%    C_airplane::Start
 0x0040c7f0  100.00%   C_airplane::Start2
 0x0040c810  100.00%   C_airplane::InitVrtule
@@ -1220,7 +1220,7 @@
 0x00486920  100.00%   C_railway::SaveData
 0x00486a20  100.00%   C_railway::LoadData
 0x00486c30  100.00%   C_railway::CreateBackVector
-0x00486db0  94.95%    C_railway::CreateForwardVector
+0x00486db0  100.00%   C_railway::CreateForwardVector
 0x00487120  63.42%    C_railway::IsSemaPoint
 0x00487510  100.00%   C_railway::MustStop
 0x004877a0  97.60%    C_railway::FindBackPos

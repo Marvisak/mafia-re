@@ -1148,7 +1148,7 @@ void C_railway::CreateForwardVector(uint index, float dist)
             if (!(node->GetConn(i)->flags & WEBF_ONEWAY))
             {
                 forward_nodes.push_back(node->GetConn(i)->node);
-                node = &GetCheckpoints()->GetNode(node->GetConn(i)->node);
+                node = &GetCheckpoints()->GetNode(node->GetConn(i)->GetNode());
                 break;
             }
         }
