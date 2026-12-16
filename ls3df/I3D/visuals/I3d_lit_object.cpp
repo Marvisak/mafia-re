@@ -6,25 +6,25 @@
 // colors per vertex, or lightmaps, rectangles of texels packed into a texture (lightmap.cpp) that the lit vertices map
 // into. Construct computes them from the scene's lights, Load reads them from a scene file.
 //
+// The buffer managers' headers come first: I3D_frame::GetName's copy then comes after Load, as in the original.
 // Not matching yet, beyond the functions' own notes: the original calls more header inline functions out of line at
 // Construct's end (see there), so its file has their copies, which ours inlines: I3DFloatAsInt (0x100268b0, before
-// S_vector2's), the timeGetTime wrapper (0x10026920, after the $E), I3D_frame::GetName (0x10027570, after Load), the
-// face group's and the material's accessors (0x1002acc0-0x1002acf0) and C_list<VERTEX_STRUCT>'s push_back and
-// operator[] (0x1002ad50, 0x1002add0). S_vector2::Magnitude's copy comes after the $E in ours, where the original has
-// it before Dot's: defined before the zero vector, as the original's must have been, it moves the driver's $E past
-// DrawTriangles (see I3d_math.h). litLod's scalar deleting destructor comes right after the $E in ours, GetGeoMatrix
-// after m_RenderFGroup, and the render state helpers in render.h's order; the original has setNewCullState, setNewColorOp1
-// and litLod's right before ~litLod, and GetGeoMatrix at the end (the original's headers had more inline code
-// before them, see tools/autopch.py).
+// S_vector2's), the timeGetTime wrapper (0x10026920, after the $E), the face group's and the material's accessors
+// (0x1002acc0-0x1002acf0) and C_list<VERTEX_STRUCT>'s push_back and operator[] (0x1002ad50, 0x1002add0).
+// S_vector2::Magnitude's copy comes after the $E in ours, where the original has it before Dot's: defined before the
+// zero vector, as the original's must have been, it moves the driver's $E past DrawTriangles (see I3d_math.h).
+// GetGeoMatrix comes after m_RenderFGroup, and the render state helpers in render.h's order; the original has
+// setNewCullState and setNewColorOp1 right before ~litLod, and GetGeoMatrix at the end (the original's headers had
+// more inline code before them, see tools/autopch.py).
 // Patch 1.1's file (0x100210a0-0x1002a0d0) has 1.2's code; only the buffers' inline functions differ (VBManager.h,
 // IBManager.h: the locks, Unlock, m_Free). Its copy of the material's alpha accessor (0x10029b00) comes right after
 // litLod::Create, where 1.2's is with the face group's at the end, and its linker kept this file's copy of the grow
 // size 2 list constructor (0x1002a020, IGraph.h).
+#include "I3D/render/VBManager.h"
+#include "I3D/render/IBManager.h"
 #include "I3D/I3D.h"
 #include "I3D/mesh/lightmap.h"
 #include "I3D/render/render.h"
-#include "I3D/render/VBManager.h"
-#include "I3D/render/IBManager.h"
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
 
