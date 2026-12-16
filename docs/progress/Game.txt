@@ -1679,7 +1679,7 @@
 0x004d34a0  100.00%   $E57(3)
 0x004d34b0  96.11%    C_Vehicle::Slaif
 0x004d4c90  100.00%   C_Vehicle::SlaifEnd
-0x004d4d30  97.96%    C_Vehicle::PrepareDeformZone
+0x004d4d30  100.00%   C_Vehicle::PrepareDeformZone
 0x004d5150  100.00%   C_Vehicle::InitDeformGlassTexture
 0x004d51f0  100.00%   C_Vehicle::InitDeform
 0x004d54e0  100.00%*  C_Vehicle::InitDamage
@@ -1771,7 +1771,7 @@
 0x004f1cf0  94.67%    C_wagon::SaveGameSave
 0x004f1eb0  100.00%   C_wagon::SaveGameLoad
 0x004f22d0  100.00%   C_wagon::CreateBackVector
-0x004f24c0  97.71%    C_wagon::CreateForwardVector
+0x004f24c0  100.00%   C_wagon::CreateForwardVector
 0x004f28c0  100.00%   C_railway::IsStopPoint
 0x004f28f0  100.00%   C_wagon::MustStop
 0x004f2b50  95.59%    C_wagon::FindBackPos

@@ -228,7 +228,7 @@ void C_wagon::CreateForwardVector(uint index, float dist)
     uint n = forward_nodes.size();
     if (n)
     {
-        S_vector prev = GetCheckpoints()[forward_nodes[0]].GetPos();
+        S_vector prev = act_mission->web_path->nodes[forward_nodes[0]].GetPos();
         for (uint i = 1; i < n; i++)
         {
             S_vector cur = GetCheckpoints()[forward_nodes[i]].GetPos();
@@ -257,7 +257,7 @@ void C_wagon::CreateForwardVector(uint index, float dist)
                         continue;
                     found_next = true;
                     forward_nodes.push_back(node->GetConn(i)->GetNode());
-                    node = &GetCheckpoints()[node->GetConn(i)->GetNode()];
+                    node = &act_mission->web_path->nodes[node->GetConn(i)->GetNode()];
                     break;
                 }
             }
