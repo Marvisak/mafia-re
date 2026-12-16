@@ -234,9 +234,12 @@ static inline bool Is16Bit(D3DFORMAT f)
 // through the getters (CreateTexture and the resize) are one set of several equal ones that give the mipmap
 // filter's strength-reduced pointers the original's temporary numbers, and so its base and index orders (a
 // guess among them).
-// Open: the y loop's end reloads two registers in another order. They are the allocator's range ids at its
-// 4th rebuild: one more range freed before it (or one fewer created ahead of level_src) gives the original's
-// order in both engines, which no natural respelling found has.
+// The 8-bit alpha loop reads its pixel into c and indexes the palette with it, as the 8-bit conversion does: C2
+// folds c's load into its use and frees its live range, and the reloads at the mipmap filter's y loop end come
+// in the order of the ids the allocator hands out after that. They also need the y loop's counter numbered
+// behind level: the conversion cases' row counters declared in their fors (as the alpha loops' are), the pitch
+// from level_sx and the first level buffer's size from the members give that in both engines, one set of
+// several equal ones (a guess among them).
 // FUNCTION: LS3DF 0x10075f50
 // FUNCTION: LS3DF11 0x10072de0
 LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flags, ushort sx, ushort sy,
@@ -247,7 +250,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
     uchar *pSrcBMPPal = NULL;
     uint SrcBMPPitchAdder = 0;
     void *pSrcOptBMPPtr = NULL;
-    void *pSrcOptBMPPal = NULL;
+    uchar *pSrcOptBMPPal = NULL;
     int SrcOptBMPPitchAdder = 0;
     FILETIME SrcOptBMPLastWriteTime;
     SrcOptBMPLastWriteTime.dwHighDateTime = 0;
@@ -374,7 +377,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
         if (alpha_name) {
             m_AlphaFileName = alpha_name;
             if (!LoadImage(alpha_name, SrcBMPInfo.biWidth, SrcBMPInfo.biHeight, m_Flags, &pSrcOptBMPPtr,
-                    &pSrcOptBMPPal, &SrcOptBMPInfo, false, &SrcOptBMPLastWriteTime,
+                    (void **)&pSrcOptBMPPal, &SrcOptBMPInfo, false, &SrcOptBMPLastWriteTime,
                     DTA_INVALID_HANDLE)) {
                 delete[] pSrcBMPPal;
                 delete[] pSrcBMPPtr;
@@ -411,8 +414,9 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
                 uchar *src = (uchar *)pSrcOptBMPPtr, *dst = pOptBMPPtr;
                 for (int i = SrcOptBMPInfo.biHeight - 1; i >= 0; i--) {
                     for (int j = 0; j < SrcOptBMPInfo.biWidth; j++) {
-                        uchar *c = (uchar *)pSrcOptBMPPal + *src * 4;
-                        *dst++ = (c[2] * 77 + c[1] * 154 + c[0] * 25) >> 8;
+                        uchar c = *src;
+                        *dst++ = (pSrcOptBMPPal[c * 4 + 2] * 77 + pSrcOptBMPPal[c * 4 + 1] * 154 +
+                            pSrcOptBMPPal[c * 4] * 25) >> 8;
                         src++;
                     }
                 }
@@ -540,10 +544,9 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
             uchar *opt = NULL;
             if (pOptBMPPtr)
                 opt = pOptBMPPtr + (SrcOptBMPInfo.biHeight - 1) * SrcOptBMPInfo.biWidth;
-            int i = SrcBMPInfo.biHeight - 1;
-            uchar *src = (uchar *)pSrcBMPPtr + i * SrcBMPInfo.biXPelsPerMeter;
+            uchar *src = (uchar *)pSrcBMPPtr + (SrcBMPInfo.biHeight - 1) * SrcBMPInfo.biXPelsPerMeter;
             uchar *dst = m_pPixels;
-            for (; i >= 0; i--) {
+            for (int i = SrcBMPInfo.biHeight - 1; i >= 0; i--) {
                 for (int j = 0; j < SrcBMPInfo.biWidth; j++) {
                     uchar c = *src;
                     if (opt)
@@ -589,11 +592,10 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
             uchar *opt = NULL;
             if (pOptBMPPtr)
                 opt = pOptBMPPtr + (SrcOptBMPInfo.biHeight - 1) * SrcOptBMPInfo.biXPelsPerMeter;
-            int i = SrcBMPInfo.biHeight - 1;
-            ushort *src = (ushort *)((uchar *)pSrcBMPPtr + i * SrcBMPInfo.biXPelsPerMeter);
+            ushort *src = (ushort *)((uchar *)pSrcBMPPtr + (SrcBMPInfo.biHeight - 1) * SrcBMPInfo.biXPelsPerMeter);
             SrcBMPPitchAdder >>= 1;
             uchar *dst = m_pPixels;
-            for (; i >= 0; i--) {
+            for (int i = SrcBMPInfo.biHeight - 1; i >= 0; i--) {
                 for (int j = 0; j < SrcBMPInfo.biWidth; j++) {
                     ushort c = *src;
                     uchar r = (c & 0x7c00) >> 7, g = (c & 0x3e0) >> 2, b = *src << 3;
@@ -620,10 +622,9 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
             uchar *opt = NULL;
             if (pOptBMPPtr)
                 opt = pOptBMPPtr + (SrcOptBMPInfo.biHeight - 1) * SrcOptBMPInfo.biXPelsPerMeter;
-            int i = SrcBMPInfo.biHeight - 1;
-            uchar *src = (uchar *)pSrcBMPPtr + i * SrcBMPInfo.biXPelsPerMeter;
+            uchar *src = (uchar *)pSrcBMPPtr + (SrcBMPInfo.biHeight - 1) * SrcBMPInfo.biXPelsPerMeter;
             uchar *dst = m_pPixels;
-            for (; i >= 0; i--) {
+            for (int i = SrcBMPInfo.biHeight - 1; i >= 0; i--) {
                 for (int j = 0; j < SrcBMPInfo.biWidth; j++) {
                     uchar r = src[2], g = src[1], b = src[0];
                     if (opt)
@@ -647,10 +648,9 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
             uchar *opt = NULL;
             if (pOptBMPPtr)
                 opt = pOptBMPPtr + (SrcOptBMPInfo.biHeight - 1) * SrcOptBMPInfo.biXPelsPerMeter;
-            int i = SrcBMPInfo.biHeight - 1;
-            uchar *src = (uchar *)pSrcBMPPtr + i * SrcBMPInfo.biXPelsPerMeter;
+            uchar *src = (uchar *)pSrcBMPPtr + (SrcBMPInfo.biHeight - 1) * SrcBMPInfo.biXPelsPerMeter;
             uchar *dst = m_pPixels;
-            for (; i >= 0; i--) {
+            for (int i = SrcBMPInfo.biHeight - 1; i >= 0; i--) {
                 for (int j = 0; j < SrcBMPInfo.biWidth; j++) {
                     uchar r = src[2], g = src[1], b = src[0];
                     if (m_Flags & ITC_ALPHA)
@@ -710,10 +710,10 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
 
     // The levels: the first from the image, each further one a quarter of the one before, filtered from it
     uint level_sy = m_Height, level_sx = m_Width;
-    uint pitch = m_Width * 4;
+    uint pitch = level_sx * 4;
     uchar *level_src = NULL, *level_dst = NULL;
     if (!(m_Flags & ITC_EMPTY) && m_Levels > 1) {
-        level_src = new uchar[level_sx * level_sy * 4];
+        level_src = new uchar[m_Width * m_Height * 4];
         if (!level_src)
             return I3DERR_GENERIC;
         memcpy(level_src, m_pPixels, m_Width * m_Height * 4);
