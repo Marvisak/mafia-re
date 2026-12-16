@@ -32,6 +32,18 @@ I3D_VOLUMETYPE I3D_volume::GetVolumeType() const
     return volume_type;
 }
 
+// Makes a dummy named "vol..." a volume's place: its name set, then updated, and the dummy returned as the volume
+// (3.76's, which only the 3.76 loader called; the linker drops it from the PC build. The 3.76 symbol is a static
+// member taking the dummy and the name)
+I3D_volume *I3D_volume::CreateAutoVolume(I3D_dummy *dummy, char *name)
+{
+    if (strnicmp(name, "vol", 3))
+        return NULL;
+    dummy->SetName(name);
+    dummy->Update();
+    return (I3D_volume *)dummy;
+}
+
 inline void I3D_volume::SetWMatrixValid()
 {
     m_FrmFlags |= FRMFLAGS_WMAT_VALID;

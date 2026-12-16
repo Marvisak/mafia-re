@@ -578,6 +578,14 @@ def main() -> None:
                 for m in re.finditer(rf"//\s*(?:FUNCTION|TEMPLATE|SYNTHETIC|STUB):\s*{args.target}\s+0x[0-9a-fA-F]+\s*\n"
                                      r"(?://\s*[A-Z]+:.*\n)*//\s*(\?\S+)", text.replace("\r\n", "\n")):
                     claimed_names.add(m.group(1))
+    # A name claims its whole folded group: our map lists every name of the copy at its address, and the target's
+    # marker names one of them (foldfix keeps it the one our PDB keeps), the library's function maybe another
+    ours_at = defaultdict(set)
+    for addr, name, _ in symbols:
+        ours_at[addr].add(name)
+    for addr, names in ours_at.items():
+        if names & claimed_names:
+            claimed_names |= names
     skipped = [(addr, name) for addr, name in functions if addr in claimed or name in claimed_names]
     functions = [(addr, name) for addr, name in functions if addr not in claimed and name not in claimed_names]
     if args.library:

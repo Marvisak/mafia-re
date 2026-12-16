@@ -595,8 +595,8 @@ static long tell_func(void *datasource)
     return dtaSeek(*(int *)datasource, 0, SEEK_CUR);
 }
 
+// (1.1's marker is by name, in ISound/ISound.h)
 // FUNCTION: LS3DF 0x100740e0
-// FUNCTION: LS3DF11 0x10078260 FOLDED
 bool IShow::IsInit()
 {
     return m_Init;
@@ -1125,8 +1125,9 @@ IEnumPins *pEnumPins = NULL;
 // Keeps a reference to the graph's AVI Splitter in pAVISplitter, if it has one: DirectShow's documented filter
 // enumeration (its EnumFilters example, pEnum and pFilter its names), inlined into m_CreateCTextureRenderer. An
 // inline function of its own with the graph as a parameter: the EnumFilters call's vtable load comes ahead of pEnum's
-// store only where the graph pointer comes from outside pEnum's scope. The name is a guess.
-static inline void FindAVISplitter(IFilterGraph *pGraph)
+// store only where the graph pointer comes from outside pEnum's scope. Not static: its out-of-line copy, which the
+// linker drops, puts the "AVI Splitter" literal ahead of m_CreateCTextureRenderer's. The name is a guess.
+void FindAVISplitter(IFilterGraph *pGraph)
 {
     IEnumFilters *pEnum = NULL;
     pGraph->EnumFilters(&pEnum);

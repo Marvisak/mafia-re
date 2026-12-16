@@ -263,7 +263,7 @@ private:
 // copy; which one our linker keeps changes with the link, so the marker is by the name our PDB keeps (tools/foldfix.py
 // updates it).
 // FUNCTION: LS3DF 0x1007b180
-// ?SetEnvAlpha@I3D_material@@UAG?AW4LS3D_RESULT@@M@Z
+// ?SetDistanceFactor@ISND_3Dlistener@@UAG?AW4LS3D_RESULT@@M@Z
 
 // FUNCTION: LS3DF11 0x1002a480
 // ?SetEnvAlpha@I3D_material@@UAG?AW4LS3D_RESULT@@M@Z
@@ -401,3 +401,9 @@ extern int MaxHWChannels;
 
 // Restarts the terminated sounds that have a hardware channel again (IS_sound.cpp)
 void UpdateAllTerminatedBuffs();
+
+// IShow::IsInit is folded with ISND_3Dsound::Is3DInit (both return a bool member). 1.1's original kept the copy at
+// 0x10078260, among the sound files', our build whichever its link sorts first, so the 1.1 marker is by the name our
+// PDB keeps (tools/foldfix.py updates it).
+// FUNCTION: LS3DF11 0x10078260
+// ?Is3DInit@ISND_3Dsound@@UBG_NXZ

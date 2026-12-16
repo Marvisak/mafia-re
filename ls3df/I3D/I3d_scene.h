@@ -364,9 +364,11 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // SYNTHETIC: LS3DF11 0x10011860
 // $E27
 
-// SYNTHETIC: LS3DF 0x100188a0
 // SYNTHETIC: LS3DF11 0x100183c0
-// $E27
+// $E29
+
+// SYNTHETIC: LS3DF 0x100188a0
+// $E29
 
 // SYNTHETIC: LS3DF 0x10011d50
 // SYNTHETIC: LS3DF11 0x10011870
@@ -450,22 +452,22 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // I3d_occluder.cpp and since I3d_particle.cpp, UpdateTexture's in render.cpp), and SetDir's and SetName's are scene
 // functions of their shape or the shadow visual's (its SetCallback and Duplicate).
 // FUNCTION: LS3DF 0x1004e970
-// ?Update@I3D_scene@@UAGXXZ
+// ?OnReceiveFirstSample@CBaseRenderer@@UAEXPAUIMediaSample@@@Z
 
 // FUNCTION: LS3DF11 0x100726d0
-// ?m_RenderFGroup@I3D_visual@@UAEXPAURENDER_FG_HELP_STRUCT@@@Z
+// ?UpdateTexture@I3D_material@@UAGXXZ
 
 // FUNCTION: LS3DF 0x1004e980
-// ?SetCallback@I3D_scene@@UAGXP6GIPAVI3D_frame@@W4LS3D_CALLBACK_MESSAGE@@II@ZI@Z
+// ?SetCallback@ShadowVisual@@EAGXP6GIPAVI3D_frame@@W4LS3D_CALLBACK_MESSAGE@@II@ZI@Z
 
 // FUNCTION: LS3DF11 0x10051f90
-// ?SetViewportOrigin@I3D_scene@@UAGXII@Z
+// ?SetDir@I3D_scene@@UAGXABUS_vector@@M@Z
 
 // FUNCTION: LS3DF 0x1004e990
-// ?Duplicate@I3D_scene@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z
+// ?Duplicate@ShadowVisual@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z
 
 // FUNCTION: LS3DF11 0x10051fb0
-// ?SetName@ShadowVisual@@EAG?AW4LS3D_RESULT@@PBD@Z
+// ?SetName@I3D_scene@@UAG?AW4LS3D_RESULT@@PBD@Z
 
 // FUNCTION: LS3DF 0x1004e9a0
 // FUNCTION: LS3DF11 0x1004c800

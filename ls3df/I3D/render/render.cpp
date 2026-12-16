@@ -2,9 +2,9 @@
 // with the scene's sound environment and the areas' sounds, which the PC updates there too. Names are the PS2 build's
 // unless noted. The radix sort before it, which PS2 has at the start of this file's code, is a file of its own on PC
 // (RADIX_S.cpp).
-// Open: the zero vector's $E comes right after Render, the original's after NextFFrameProc (0x100658d0). 70 to 89 more
-// small inline functions before the vector in the headers put it there (tools/autopch.py); 30 or 40 leave it after
-// Render, 50 and 60 put it after VisualProc.
+// windows.h whole comes first (ls3df.h includes it lean): its inline code ahead of the zero vector puts the vector's $E
+// after NextFFrameProc (0x100658d0), as in the original (tools/autopch.py).
+#include <windows.h>
 #include "I3D/I3D.h"
 #include "I3D/render/IBManager.h"
 #include "I3D/render/render.h"

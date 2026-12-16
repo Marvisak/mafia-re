@@ -20,6 +20,11 @@
 #define QUAT_ONE_LIMIT (1.0 - MRG_ZERO)
 #define DELTA 0.0001
 
+// Nothing references it (3.76's public)
+// GLOBAL: LS3DF 0x100a7cd8
+// GLOBAL: LS3DF11 0x100a4cd8
+float two = 2.0f;
+
 // FUNCTION: LS3DF 0x1002cda0
 // FUNCTION: LS3DF11 0x1002c0a0
 float __cdecl RandFloat()

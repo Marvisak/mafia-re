@@ -129,6 +129,11 @@ if (MSVC_VERSION EQUAL 1200)
     # /YX - automatic precompiled headers, the default of a VC6 DLL project. They decide where the engine header's zero
     #       vector's $E and the out-of-line copies of the headers' inline functions go (see tools/autopch.py).
     set_target_properties(${engine} PROPERTIES CXX_COMPILER_LAUNCHER "${MAFIA_PYTHON};${CMAKE_SOURCE_DIR}/tools/autopch.py")
+    # I3d_particle.cpp used the precompiled header of a file with the same include lines (the source itself stands for
+    # it): only a compile that uses an existing header puts its in-class SetOn and the zero vector's $E in the
+    # original's order, in both engines.
+    set_property(SOURCE I3D/visuals/I3d_particle.cpp APPEND PROPERTY COMPILE_OPTIONS
+        "-autopch-header-of=${CMAKE_CURRENT_SOURCE_DIR}/I3D/visuals/I3d_particle.cpp")
     # Except clipper2.cpp, which used clipper.cpp's precompiled header (/Yu): the original's object has no $E for the
     # zero vector, and the vector isn't in its .bss. clipper.cpp creates it (/Yc), which gives its own object the
     # layout /YX does.
@@ -151,10 +156,17 @@ if (MSVC_VERSION EQUAL 1200)
     # import OLEAUT32. The base classes come before winmm: the hint/name entries list the imports in the order LINK
     # pulls them, and the original has the base classes' timeSetEvent, timeKillEvent, timeBeginPeriod and
     # timeEndPeriod right after the engine's timeGetTime (after winmm, LINK pulls them last). Each DLL's IAT order is
-    # then the qsort of the msvcrt.dll LINK runs on, as IJoy's: VC6's, which Windows 2000's msvcrt.dll has, gives the
-    # original's whole import table in both builds, the current one doesn't.
-    target_link_libraries(${engine} PRIVATE kernel32 user32 gdi32 ole32 oleaut32 d3d8 dxerr8 dinput8 dxguid ${s3tc}
-        ${eaxguid} dsound strmbase winmm strmiids vorbisfile)
+    # then the qsort of the msvcrt.dll LINK runs on, as IJoy's, and so is the copy that survives of each group of
+    # identical COMDATs LINK folds (the engine's functions, the CRT's exception filters, the base classes' vtables):
+    # VC6's, which Windows 2000's msvcrt.dll has, gives the original's import table, filters and vtables in both
+    # builds, the current one doesn't. So both link with the copy of LINK.EXE that imports VC6's qsort (VC6Q, the
+    # top-level CMakeLists.txt). uuid comes after oleaut32, as in VC6's default project libraries: the Rich header lists
+    # the tools in reverse order of first use, and the original's has uuid.lib's three GUID objects (no tool id)
+    # between d3d8's import objects and ole32's; searched only as the default library the OLE headers ask for, after
+    # LIBCMT, uuid puts them second.
+    set_target_properties(${engine} PROPERTIES LINKER_TYPE VC6Q)
+    target_link_libraries(${engine} PRIVATE kernel32 user32 gdi32 ole32 oleaut32 uuid d3d8 dxerr8 dinput8 dxguid
+        ${s3tc} ${eaxguid} dsound strmbase winmm strmiids vorbisfile)
     # The original's link time (2003-06-24; 1.1's 2003-02-04), in the PE header and the export directory
     if (LS3DF_1_1)
         postlink(${engine} --timestamp 0x3e3ff12d)
@@ -197,11 +209,16 @@ if (LS3DF_1_1)
     return()
 endif()
 
-# The import libraries of binkw32.dll and vorbisfile.dll, which nobody has, from DLLs of stubs with their exports
+# The import libraries of binkw32.dll and vorbisfile.dll, which nobody has, from DLLs of stubs with their exports.
+# The original's binkw32.lib was made by VS.NET 2002's LIB: the Rich header has its import descriptor and null thunk
+# as Implib700 9466, first among the tools (the last library searched), and vorbisfile.lib's as LINK 6.00 8447's,
+# which ours are. Both make the same objects, so binkw32.lib's get that tool's id (tools/compid.py).
 foreach(dll binkw32 vorbisfile)
     add_library(${dll} SHARED imports/${dll}.c)
     target_link_options(${dll} PRIVATE /NOENTRY /NODEFAULTLIB)
 endforeach()
+add_custom_command(TARGET binkw32 POST_BUILD
+    COMMAND "${MAFIA_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/compid.py" "$<TARGET_LINKER_FILE:binkw32>" 001924fa VERBATIM)
 
 # DirectShow's base classes, which IShow.cpp's texture renderer derives from: the DirectX 8.1 SDK's
 # samples\Multimedia\DirectShow\BaseClasses, unchanged, built as its own project builds its release STRMBASE.lib. The

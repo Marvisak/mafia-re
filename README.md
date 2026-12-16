@@ -19,9 +19,9 @@ scores of all of them. [`docs/progress/`](docs/progress) lists the score of ever
 | Binary | State |
 | --- | --- |
 | `rw_data.dll` | Done. The build is identical to the original. |
-| `IJoy.dll` | Done. Linked on Windows 2000, the build is identical to the original. On current Windows only the order of the imports differs, because the linker sorts them with the system's `msvcrt.dll`. |
-| `setup.exe` | Done. The builds are identical to the 1.2 setup, the 1.0 setup, Steam's 2010 rebuild and Steam's language versions. The Russian and Czech versions are identical when linked on Windows 2000. |
-| `LS3DF.dll` | Every source file is written, for 1.2 and for patch 1.1. Nearly all functions compile to the original's instructions. Most of the rest differ in register allocation or in what the compiler inlines. |
+| `IJoy.dll` | Done. The build is identical to the original. |
+| `setup.exe` | Done. The builds are identical to the 1.2 setup, the 1.0 setup, Steam's 2010 rebuild and Steam's language versions. |
+| `LS3DF.dll` | Every source file is written, for 1.2 and for patch 1.1, and every function compiles to the original's instructions. What is left is the order of some functions and data within the files. |
 | `Game.exe` | Every source file is written ([docs/game-files.md](docs/game-files.md)), and nearly all functions compile to the original's instructions. Most of the rest differ in register allocation or in what the compiler inlines. The rebuilt executable gets through the main menu, plays the intro cutscene and enters the game. No unprotected copy of the 1.2 executable survives, so the build is compared with a copy reconstructed from the retail files. |
 
 ## Versions

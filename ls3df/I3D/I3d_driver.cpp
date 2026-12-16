@@ -37,17 +37,17 @@ void AtExitClipper();
 // GLOBAL: LS3DF11 0x100a39d8
 uint ZBufferEnable = D3DZB_TRUE;
 
-// The shadow texture rasterizer's buffer (PC only, names guessed)
-static uchar shadow_mem[0x10000];
-
+// GLOBAL: LS3DF 0x100afc68
+// GLOBAL: LS3DF11 0x100acd88
+uchar ABuffer[0x10000]; // the shadow rasterizer's buffer, pABuffer what it reads (3.76's names: the .bss place)
 // GLOBAL: LS3DF 0x100a69dc
 // GLOBAL: LS3DF11 0x100a39dc
-uchar *shadow_buffer = shadow_mem;
+uchar *pABuffer = ABuffer;
 
-// Nothing references it (PC only)
+// DrawLink's lines, from each corner to the origin (the name is a guess, after VolumeBallIndx)
 // GLOBAL: LS3DF 0x100a69e0
 // GLOBAL: LS3DF11 0x100a39e0
-int unknown_100a69e0[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+static ushort LinkIndx[16] = {1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0};
 
 // DrawSphere's lines: the three circles of VolumeBall
 // GLOBAL: LS3DF 0x100a6a00
@@ -91,10 +91,10 @@ int RsZBiasShadow;
 // GLOBAL: LS3DF11 0x100bcd90
 int RsZBiasProjector;
 
-// RS_LOD_SCALE / 100 (PC only, the name is a guess; Insanity3D's driver keeps it as lod_scale)
+// RS_LOD_SCALE / 100, which nothing reads (3.76's name, whose icon draws read it; the original's .bss place)
 // GLOBAL: LS3DF 0x100afb70
 // GLOBAL: LS3DF11 0x100acc90
-float LODScale;
+float RSIconSize;
 
 // The fast find tree's root and the parent FindFrameFast_ came from
 // GLOBAL: LS3DF 0x100bfc68
@@ -219,7 +219,7 @@ LS3D_RESULT I3D_driver::Init(uint flags)
     renderState[RS_SHADOW_SW] = 1;
     renderState[RS_FAST_FIND] = 1;
     renderState[RS_LOD_SCALE] = 100;
-    LODScale = 1.0f;
+    RSIconSize = 1.0f;
     renderState[RS_USEPROJECTORS] = 1;
     renderState[RS_NONORTHO_TESSELLATION] = 50;
     RsNonOrthoTessellation = 0.02f;
@@ -362,7 +362,7 @@ LS3D_RESULT I3D_driver::SetState(I3D_RENDERSTATE state, int value)
             return I3D_OK;
         break;
     case RS_LOD_SCALE:
-        LODScale = value * .01f;
+        RSIconSize = value * .01f;
         break;
     case RS_NONORTHO_TESSELLATION:
         RsNonOrthoTessellation = 1.0f / value;
@@ -539,7 +539,7 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
             jz done
             mov edi, eax
             imul edi, 0x100
-            add edi, shadow_buffer
+            add edi, pABuffer
             shl eax, 1
             add esi, eax
             xor ecx, ecx
@@ -567,7 +567,7 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
 }
 
 // Renders a shadow's triangles (verts: x, y pairs, inside box) into its texture's alpha: through the 16-bit
-// rasterizer, or with RS_SHADOW_SW at twice the size into shadow_buffer, then averaged down 2x2 into 4-bit alpha
+// rasterizer, or with RS_SHADOW_SW at twice the size into ABuffer, then averaged down 2x2 into 4-bit alpha
 // FUNCTION: LS3DF 0x10016310
 // FUNCTION: LS3DF11 0x10015e30
 LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, I3D_triface *faces, uint num_faces,
@@ -581,7 +581,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
         ushort sx = texture->m_Width, sy = texture->m_Height;
         sy = sy * 2 - 1;
         __asm {
-            mov edi, shadow_buffer
+            mov edi, pABuffer
             xor ecx, ecx
             mov cx, sy
             inc ecx
@@ -626,7 +626,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
         int skip = 0x200 - (side << 1);
         __asm {
             mov edi, dst
-            mov esi, shadow_buffer
+            mov esi, pABuffer
             mov ecx, side
             align 16
         row:
@@ -690,6 +690,31 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
     texture->Unlock();
     texture->AddDirtyRect(NULL);
     return I3D_OK;
+}
+
+// The line from each corner of a bound box to its frame's origin: 3.76's debug draw, which nothing calls in 1.2. The
+// linker drops it, but its corners and their guard stay in .bss where the original has them (after the zero vector
+// and after points); the body follows 3.76's
+void I3D_driver::DrawLink(const I3D_bbox &bbox, const S_matrix &matrix)
+{
+    static S_vector corners[9];
+    if (bbox.min.x > bbox.max.x)
+        return;
+    S_vector *v = &corners[1];
+    for (int i = 0; i < 2; i++) {
+        for (int j = 0; j < 2; j++) {
+            v->x = i ? bbox.min.x : bbox.max.x;
+            v->y = j ? bbox.min.y : bbox.max.y;
+            v->z = bbox.min.z;
+            v[1].x = i ? bbox.min.x : bbox.max.x;
+            v[1].y = j ? bbox.min.y : bbox.max.y;
+            v[1].z = bbox.max.z;
+            v += 2;
+        }
+    }
+    for (v = &corners[1]; v < &corners[9]; v++)
+        *v *= matrix;
+    DrawLines(corners, 9, LinkIndx, 16, S_vector(1.0f, 0.8f, 0.8f), sizeof(S_vector), 0x28);
 }
 
 // FUNCTION: LS3DF 0x10016600

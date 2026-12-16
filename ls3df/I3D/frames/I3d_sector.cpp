@@ -2,10 +2,6 @@
 // I3D_sector in PS2's order, without PS2's SetBBox, Clear and CheckPointDepth. The header's zero vector has its $E at
 // the end (0x10050890), after it come SetGroupBits (an in-class function the vtable needs) and C_list::exist. Names are
 // the PS2 build's unless noted.
-// Open: the original's .data has two 4-byte items of this file that nothing references and ours lacks: an int 1 after
-// SetName's buffer (0x100a8720, before UpdateCHPlanesW's message), and a zero among Duplicate's messages (0x100a883c,
-// where a "" first used between its first two messages would go: a function's literals come in reverse order of
-// first use).
 #include "I3D/I3D.h"
 #include "rw_data.h"
 #include <mmsystem.h>
@@ -172,6 +168,11 @@ LS3D_RESULT I3D_sector::SetName(const char *new_name)
     strncpy(name + 7, new_name, 54);    // after the 7 characters of "sector "
     return I3D_frame::SetName(name);
 }
+
+// Nothing references it: an int 1 right after SetName's buffer, in 3.76's .data too
+// GLOBAL: LS3DF 0x100a8720
+// GLOBAL: LS3DF11 0x100a5888
+int unknown_100a8720 = 1;
 
 // Moves the sector from its scene's ring of sectors into the other scene's, with its occluder and portals
 // FUNCTION: LS3DF 0x1004f260

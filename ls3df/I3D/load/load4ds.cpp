@@ -4,15 +4,15 @@
 // - No precompiled header: the zero vector's $E is the file's first function (0x10060c40), before the target list's
 //   (0x10060c60), as in .CRT$XCU. #pragma hdrstop before the includes leaves the file without one (see I3d_area.cpp).
 // - The file's .bss is its globals' and the zero vector's in VC6's hash order (ImageErrFlg, ShadowInfo, the vector,
-//   LoadImageHandle, ImageFileName, LoadTargetList). Open: a dword nothing references at 0x101c3c00, between
-//   LoadImageHandle and ImageFileName, a global with external linkage (VC6 gives an unreferenced static none) whose
-//   name hashes between theirs.
+//   LoadImageHandle, SaveImageFile, ImageFileName, LoadTargetList), SaveImageFile 3.76's file for saving an image, which
+//   nothing in 1.2 references.
 #pragma hdrstop
 #include "I3D/I3D.h"
 #include "I3D/mesh/I3d_anim_material.h"
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
 
+#include <stdio.h>
 #include <string.h>
 
 // The 4ds loader's state, which the frames' LoadImage functions read from and set: the error, the file and its name
@@ -23,6 +23,10 @@ LS3D_RESULT ImageErrFlg;
 // GLOBAL: LS3DF 0x101c3bfc
 // GLOBAL: LS3DF11 0x101c0d0c
 int LoadImageHandle;
+
+// GLOBAL: LS3DF 0x101c3c00
+// GLOBAL: LS3DF11 0x101c0d10
+FILE *SaveImageFile;
 
 // GLOBAL: LS3DF 0x101c3c04
 // GLOBAL: LS3DF11 0x101c0d14

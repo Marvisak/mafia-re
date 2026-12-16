@@ -8,8 +8,8 @@
 // Two of the class's functions are folded with other files' copies, which the original kept: SetEnvAlpha with
 // ISND_3Dlistener::SetDistanceFactor, the in-class UpdateTexture and UpdateEnvTexture with the scene file's Update.
 // Open: our IsCkey and IsAnim come between vector::size and erase, the original's after std::copy.
-#include "I3D/mesh/I3d_anim_material.h"
 #include "I3D/I3D.h"
+#include "I3D/mesh/I3d_anim_material.h"
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
 #include <stdio.h>

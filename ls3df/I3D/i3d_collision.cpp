@@ -1010,10 +1010,11 @@ I3D_frame *I3D_scene::TestColHierarchy(const S_vector &from, const S_vector &dir
     cbContext = NULL;
     lpCallbackGeo = cb;
     cbResult = COLL_ACCEPT;
-    if (flags & COLF_COLORKEY)
+    if (flags & COLF_COLORKEY) {
         lpCallbackGeoTex = DefaultTexelCallback;
-    else
+    } else {
         lpCallbackGeoTex = NULL;
+    }
     colFlags = flags;
     pThisScene = this;
     if (flags & COLF_EXCLUDE_SUBTREE) {

@@ -284,13 +284,13 @@
 // ?JoinFilterGraph@CBaseVideoRenderer@@UAGJPAUIFilterGraph@@PBG@Z
 
 // LIBRARY: LS3DF11 0x10086000
-// ?QueryInterface@CBaseFilter@@W3AGJABU_GUID@@PAPAX@Z
+// ?QueryInterface@CBaseInputPin@@W3AGJABU_GUID@@PAPAX@Z
 
 // LIBRARY: LS3DF11 0x10086010
 // ?AddRef@CBaseFilter@@W3AGKXZ
 
 // LIBRARY: LS3DF11 0x10086020
-// ?Release@CBaseInputPin@@W3AGKXZ
+// ?Release@CBaseFilter@@W3AGKXZ
 
 // LIBRARY: LS3DF11 0x10086030
 // ?QueryInterface@CBaseInputPin@@WIM@AGJABU_GUID@@PAPAX@Z
@@ -489,6 +489,9 @@
 
 // LIBRARY: LS3DF11 0x10087c50
 // ?GetMediaTypeVersion@CBasePin@@UAEJXZ
+
+// LIBRARY: LS3DF11 0x10087c60
+// ?Run@CBasePin@@UAEJ_J@Z
 
 // LIBRARY: LS3DF11 0x10087c70
 // ?SetSink@CBasePin@@UAGJPAUIQualityControl@@@Z

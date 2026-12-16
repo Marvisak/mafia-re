@@ -44,16 +44,15 @@ if (MSVC_VERSION EQUAL 1200)
     # gives this target its own linker (CMake 3.29, hence the minimum: an older CMake ignores it and links with SP5's),
     # and /LIBPATH comes before the preset's LIB, so LINK takes the release's LIBC.LIB over SP5's. The release's
     # LINK.EXE loads the MSPDB60.DLL next to it, whatever PATH says, so the PDB build's /DEBUG link works too.
-    set(CMAKE_CXX_USING_LINKER_VC6RTM "${CMAKE_SOURCE_DIR}/3rdparty/msvc600/VC98/Bin/LINK.EXE")
-    set_target_properties(ijoy PROPERTIES LINKER_TYPE VC6RTM)
+    # LINK sorts the IAT by DLL name with the qsort of the msvcrt.dll it runs on, which doesn't keep equal entries in
+    # order, so each DLL's slots depend on that qsort. The original was linked with VC6's, which Windows 2000's
+    # msvcrt.dll has; later versions put the user imports and some of the CRT's at other slots, which moves every
+    # reference to an import slot. So it links with the copy of the release's LINK.EXE that imports VC6's qsort
+    # (VC6RTMQ, the top-level CMakeLists.txt), which has the release's MSPDB60.DLL next to it.
+    set_target_properties(ijoy PROPERTIES LINKER_TYPE VC6RTMQ)
     target_link_directories(ijoy PRIVATE ${CMAKE_SOURCE_DIR}/3rdparty/msvc600/VC98/Lib)
     # kernel32 first gives the original's hint/name entries, which list the imports in the order LINK pulls them (the
-    # Rich header is the same either way). The IAT doesn't match on current Windows: LINK sorts it by DLL name with the
-    # qsort of the msvcrt.dll it runs on, which doesn't keep equal entries in order, so each DLL's slots depend on that
-    # qsort. The original was linked with VC6's, which Windows 2000's msvcrt.dll has; later versions put the user
-    # imports and some of the CRT's at other slots, which moves every reference to an import slot. Linked on Windows
-    # 2000, or by a LINK.EXE given VC6's qsort, the whole import table matches. rw_data's and setup's originals were
-    # linked with the newer qsort and match on current Windows.
+    # Rich header is the same either way).
     target_link_libraries(ijoy PRIVATE kernel32 user32 dinput dxguid)
     # No /DEBUG (the original has no debug directory) and no /RELEASE (its checksum is 0).
     # The original's link time (2002-07-17), in the PE header and the export directory

@@ -46,6 +46,28 @@ if (MSVC_VERSION EQUAL 1200)
     set(CMAKE_JOB_POOL_LINK vc6_link)
 endif()
 
+# LINK sorts each DLL's import slots and the function COMDATs it folds with the qsort of the msvcrt.dll it runs on,
+# which keeps equal entries in no fixed order: the import order and the copy of each folded group that survives are
+# that qsort's. LS3DF's, IJoy's and the Russian and Czech setups' originals were linked with VC6's, which Windows
+# 2000's msvcrt.dll has and current Windows doesn't; the other originals with the one current Windows has. So those
+# targets link with a copy of their LINK.EXE that imports VC6's qsort from a shim (tools/linkq.py), made here into the
+# build tree: the linker types VC6Q (SP5's LINK) and VC6RTMQ (VC6 RTM's, IJoy's).
+function(vc6_qsort_linker type link)
+    set(out "${CMAKE_BINARY_DIR}/linkq/${type}")
+    set(tool "${CMAKE_SOURCE_DIR}/tools/linkq.py")
+    if (NOT EXISTS "${out}/LINK.EXE" OR "${tool}" IS_NEWER_THAN "${out}/LINK.EXE")
+        execute_process(COMMAND "${MAFIA_PYTHON}" "${tool}" "${link}" "${out}" COMMAND_ERROR_IS_FATAL ANY)
+    endif()
+    foreach(lang C CXX)
+        set(CMAKE_${lang}_USING_LINKER_${type} "${out}/LINK.EXE" PARENT_SCOPE)
+    endforeach()
+endfunction()
+if (MSVC_VERSION EQUAL 1200)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/linkq.py")
+    vc6_qsort_linker(VC6Q "${CMAKE_LINKER}")
+    vc6_qsort_linker(VC6RTMQ "${CMAKE_SOURCE_DIR}/3rdparty/msvc600/VC98/Bin/LINK.EXE")
+endif()
+
 # Visual C++ 2008 builds only Steam's 2010 setup.exe
 if (NOT MSVC_VERSION EQUAL 1500)
     add_subdirectory(rw_data)

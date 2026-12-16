@@ -488,7 +488,7 @@ struct S_plane {
 // ??0S_plane@@QAE@XZ
 
 // FUNCTION: LS3DF11 0x1004c7f0
-// ??0S_plane@@QAE@XZ
+// ??0S_vector@@QAE@XZ
 
 LS3D_EXPORT float __cdecl RandFloat();
 I3D_MATH_API S_matrix __stdcall RotateXMatrix(float angle);

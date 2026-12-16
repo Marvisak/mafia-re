@@ -65,7 +65,7 @@ struct TLVERTEX2 {
 // ?Tick@I3D_frame@@UAGXH@Z
 
 // FUNCTION: LS3DF11 0x10051fa0
-// ?_Destroy@?$vector@PAVITexture@@V?$allocator@PAVITexture@@@std@@@std@@IAEXPAPAVITexture@@0@Z
+// ?Tick@I3D_frame@@UAGXH@Z
 
 // The 3D driver (PS2 I3d_driver.cpp), 0x5c bytes, created by Globals.cpp's BreBre. Its virtual functions are in
 // PS2's order; the PC lacks PS2's DeleteReleasedObjects, SetLightness, SetTransparency, GetHRBbox and GetHRBboxEx,
@@ -137,12 +137,12 @@ public:
 
 private:
     // PC only: a material whose texture is one of LS3DF's bitmaps (Insanity3D's GetIcon), and the shadow textures'
-    // rasterizer (names guessed), which fills a texture with the shadow's triangles, projected onto the box (x, y, -,
-    // x2, y2)
+    // rasterizer (names guessed), filling a texture with the shadow's triangles projected on the box (x, y, -, x2, y2)
     I3D_material *m_GetSysIconFromRes(int res_id);
     void m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint num_faces, ushort *dst, uint pitch);
     void m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, uint num_faces);
 public:
+    void DrawLink(const I3D_bbox &bbox, const S_matrix &matrix);
     LS3D_RESULT m_CreateShadowTexture(S_vector2 *verts, uint num_verts, I3D_triface *faces, uint num_faces,
         ITexture *const texture, const I3D_bbox &box);
 
@@ -179,33 +179,9 @@ private:
 };
 
 // A base class function whose folded copy our map lists under an engine object is left out of library_strmbase.h by
-// crtannotate and gets a marker here. Which object our map lists a folded copy under changes with the link
-// (CBaseRenderer::OnStopStreaming's (0x10088960), folded with CBaseFilter::GetSetupData, was IShow.cpp's until
-// I3d_interpolator.cpp, again from I3d_area.cpp to I3d_animation.cpp, from I3d_material.cpp to I3d_sound.cpp, from
-// I3d_morph.cpp to I3d_singlemorph.cpp and from i3d_collision.cpp to I3d_shadow.cpp; CBaseRenderer::OnRenderEnd's
-// (0x10087ec0), folded with I3D_driver::m_RecomputeUsedVRAM, the driver's until I3d_model.cpp, from I3d_target.cpp to
-// I3d_area.cpp, from I3d_material.cpp to I3d_mirror.cpp, from I3d_singlemorph.cpp to i3d_collision.cpp and in
-// I3d_shadow.cpp, and with I3D_land_patch::m_RenderFGroup I3d_landscape.cpp's in that file, from I3d_morph.cpp to
-// I3d_singlemesh.cpp and from I3d_projector.cpp to render.cpp; CBasePin::EndOfStream's I3d_visual.cpp's until then;
-// CBasePin::CompleteConnect's (0x10087520), folded with I3D_void_interface::NumLevels and NumRegions, I3d_visual.cpp's
-// from I3d_sector.cpp to I3d_area.cpp, again from clipping.cpp's CheckClipFaces, a function the linker drops, to
-// I3d_pose.cpp, from I3d_morph.cpp to I3d_shadow.cpp and since I3d_particle.cpp; OnRenderEnd's again from
-// I3d_portal.cpp to I3d_particle.cpp, OnStopStreaming's in I3d_portal.cpp only, and both again from lightmap.cpp to
-// Load5ds.cpp, where CompleteConnect's went back to the base classes; with I3d_lit_object.cpp all three are the base
-// classes' again), so after a new file or function rerun crtannotate and move such markers here or back. With the
-// material's setters all three are engine objects' again, and so is 1.1's copy of CBasePin::Run's group
-// (0x10087c60); the names are the ones our PDB keeps (tools/foldfix.py).
-// LIBRARY: LS3DF 0x10087520
-// ?NumLevels@I3D_void_interface@@UBGHXZ
-
-// LIBRARY: LS3DF 0x10087ec0
-// ?m_RenderFGroup@I3D_land_patch@@UAEXPAURENDER_FG_HELP_STRUCT@@@Z
-
-// LIBRARY: LS3DF 0x10088960
-// ?GetSetupData@CBaseFilter@@UAEPAU_AMOVIESETUP_FILTER@@XZ
-
-// LIBRARY: LS3DF11 0x10087c60
-// ?Run@CBasePin@@UAEJ_J@Z
+// crtannotate and needs a marker here. Which copy of a folded group survives is LINK's qsort over every live function,
+// so it moves with any change: after a link that moves one, rerun crtannotate and move such markers here or back (none
+// now: every base class group's copy is the base classes').
 
 // The function-local statics of I3d_driver.cpp: VC6 puts a function's static into the PDB as a module-level symbol
 // with its plain name, where reccmp doesn't look for one, so by-name markers match them. FrameType2StringFunc's

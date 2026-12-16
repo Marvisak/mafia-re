@@ -113,6 +113,11 @@ D3DFORMAT m_AlphaTexturePixelFormat;
 // GLOBAL: LS3DF11 0x101c2568
 int m_MouseMode;                        // MOUSEMODE_*
 
+// Nothing reads it in 1.2 (3.76's name)
+// GLOBAL: LS3DF 0x101c5470
+// GLOBAL: LS3DF11 0x101c2570
+uint m_TickCountFromInit;
+
 // GLOBAL: LS3DF 0x101c546c
 // GLOBAL: LS3DF11 0x101c256c
 static uint m_KBLastChar;
@@ -134,13 +139,14 @@ IDirect3D8 *m_pD3D8;
 // GLOBAL: LS3DF11 0x101c2580
 VERTEX_FORMAT m_CurrVertexFormat;
 
-// GLOBAL: LS3DF 0x101c5488
-// GLOBAL: LS3DF11 0x101c2588
-uchar m_OldKeyboardData[IGRAPH_NUM_KEYS];
-
+// Declared before m_OldKeyboardData, which shares its .bss bucket (3.76's order)
 // GLOBAL: LS3DF 0x101c5588
 // GLOBAL: LS3DF11 0x101c2688
 uint m_MaxTextureHeight;
+
+// GLOBAL: LS3DF 0x101c5488
+// GLOBAL: LS3DF11 0x101c2588
+uchar m_OldKeyboardData[IGRAPH_NUM_KEYS];
 
 // GLOBAL: LS3DF 0x101c558c
 // GLOBAL: LS3DF11 0x101c268c
@@ -239,6 +245,11 @@ static uint m_KBLastChar1;
 // GLOBAL: LS3DF 0x101c5944
 // GLOBAL: LS3DF11 0x101c2a44
 D3DCULL m_CullMode;
+
+// Nothing reads it in 1.2 (3.76's name)
+// GLOBAL: LS3DF 0x101c5948
+// GLOBAL: LS3DF11 0x101c2a48
+uint m_CurrFogColorH;
 
 // GLOBAL: LS3DF 0x101c595c
 // GLOBAL: LS3DF11 0x101c2a5c

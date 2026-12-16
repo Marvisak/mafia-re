@@ -23,7 +23,7 @@
 // ?_JumpToContinuation@@YGXPAXPAUEHRegistrationNode@@@Z
 
 // LIBRARY: IJOY 0x10006c39
-// ?_CallMemberFunction0@@YGXPAX0@Z
+// ?_CallMemberFunction1@@YGXPAX00@Z
 
 // LIBRARY: IJOY 0x10006c40
 // ?_CallMemberFunction2@@YGXPAX00H@Z

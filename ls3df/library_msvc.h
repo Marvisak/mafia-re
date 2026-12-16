@@ -941,7 +941,7 @@
 // __strcmpi
 
 // LIBRARY: LS3DF 0x10098900 SYMBOL
-// __strnicmp
+// _strnicmp
 
 // LIBRARY: LS3DF 0x10098a01 SYMBOL
 // __chsize_lk

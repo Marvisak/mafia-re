@@ -29,7 +29,8 @@ agree with each other, so the original's include lines differed from file to fil
 
 In the VC6 IDE a file used the previous file's header when its include lines and switches matched, which isn't known
 for each file. This compiler launcher makes every source create its own: it adds /YX with a precompiled header next
-to the object and deletes that file before and after the compile, so that a rebuild doesn't use an old one.
+to the object and deletes that file before and after the compile, so that a rebuild doesn't use an old one. It
+starts CL through tools/vc6run.py, which keeps the compile from depending on where Windows puts its memory.
 
 Where an object shows that its file used another's header, the source names that file:
 
@@ -63,8 +64,9 @@ then the source with /Yu and the same header; both use the /Fp file next to the 
 """
 import hashlib
 import os
-import subprocess
 import sys
+
+import vc6run
 
 USES = "-autopch-header-of="
 YU = "-autopch-yu="
@@ -80,7 +82,7 @@ if obj is None or any(a[:3] in ("/Yc", "-Yc", "/Yu", "-Yu") for a in args):
     made = next((a[3:] for a in args if a[:3] in ("/Fp", "-Fp")), None)
     if made and any(a[:3] in ("/Yc", "-Yc") for a in args) and os.path.exists(made):
         os.remove(made)
-    sys.exit(subprocess.call([compiler] + args))
+    sys.exit(vc6run.call([compiler] + args))
 pch = obj + ".pch"
 if os.path.exists(pch):
     os.remove(pch)
@@ -91,17 +93,17 @@ if yu_header:
     scratch = obj + ".creator.obj"
     first = [a for a in args[:-1] if not a.startswith(("/Fo", "-Fo"))] + ["/Fo" + scratch, "/Yc" + yu_header,
              "/Fp" + pch, creator or args[-1]]
-    result = subprocess.call([compiler] + first)
+    result = vc6run.call([compiler] + first)
     if os.path.exists(scratch):
         os.remove(scratch)
     if result or not os.path.exists(pch):
         sys.exit(result or f"autopch: {creator or args[-1]} left no precompiled header")
-    result = subprocess.call([compiler] + args + ["/Yu" + yu_header, "/Fp" + pch])
+    result = vc6run.call([compiler] + args + ["/Yu" + yu_header, "/Fp" + pch])
 elif creator:
     # The creator's compile, for its header alone: the command line's last argument is the source
     scratch = obj + ".creator.obj"
     first = [a for a in args[:-1] if not a.startswith(("/Fo", "-Fo"))] + ["/Fo" + scratch, creator]
-    result = subprocess.call([compiler] + first + ["/YX", "/Fp" + pch])
+    result = vc6run.call([compiler] + first + ["/YX", "/Fp" + pch])
     if os.path.exists(scratch):
         os.remove(scratch)
     if result or not os.path.exists(pch):
@@ -109,7 +111,7 @@ elif creator:
     with open(pch, "rb") as f:
         made = hashlib.sha1(f.read()).digest()
 if not yu_header:
-    result = subprocess.call([compiler] + args + ["/YX", "/Fp" + pch])
+    result = vc6run.call([compiler] + args + ["/YX", "/Fp" + pch])
 if made is not None and not result:
     with open(pch, "rb") as f:
         if hashlib.sha1(f.read()).digest() != made:

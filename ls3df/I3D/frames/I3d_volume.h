@@ -26,7 +26,7 @@ class I3D_volume : public I3D_frame {
 
 public:
     virtual void UpdateV();
-    // PS2 name
+    static I3D_volume *CreateAutoVolume(I3D_dummy *dummy, char *name); // 3.76's; GetVolumeType is PS2's name
     virtual I3D_VOLUMETYPE __stdcall GetVolumeType() const;
 
 private:

@@ -25,6 +25,12 @@ I3D_frame *lastDestroyedFrame;
 // GLOBAL: LS3DF11 0x100bd14c
 int OFFD_NumFrames;
 
+// 3.76's debug draw flag (its name; the frames' DebugDraw there), which nothing in 1.2 reads: the 4 bytes after
+// OFFD_NumFrames in the original's .bss
+// GLOBAL: LS3DF 0x100c0030
+// GLOBAL: LS3DF11 0x100bd150
+bool FDDBackdrop;
+
 // FUNCTION: LS3DF 0x1001a7f0
 // FUNCTION: LS3DF11 0x1001a310
 I3D_frame::I3D_frame()
@@ -284,7 +290,7 @@ void I3D_frame::RemoveFromFFTree()
 // FUNCTION: LS3DF11 0x1001b020
 void I3D_frame::AddToFFTree()
 {
-    static int addcounter;
+    static int addcounter = 0;
     addcounter++;
     if (!pFFRoot) {
         pFFRoot = this;
@@ -926,7 +932,7 @@ void I3D_frame::Update()
         ((I3D_visual *)this)->vis_flags &= ~VISF_WBOUND_VALID;
     m_FrmFlags &= ~(FRMFLAGS_UPDATE | FRMFLAGS_CHANGED);
     if (UpdateTargetList.size()) {
-        static bool updating;
+        static bool updating = false;
         if (!updating) {
             updating = true;
             I3D_target **target = &UpdateTargetList[0];
