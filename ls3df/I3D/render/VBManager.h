@@ -36,13 +36,13 @@ template <class T> struct C_VBuffer_Less {
     bool operator()(const T &b1, const T &b2) const;
 };
 
-// The vertex buffers (PS2 name)
+// The vertex buffers (PS2 name). 1.2 declares them before the buffers' class, 1.1 after it (below): the multisets'
+// out-of-line functions come in the order of the classes' declarations, the class declared first ahead at each level.
+#if ENGINE_VERSION >= 395
 class C_VBManager {
     // A buffer lists itself in locked_buffers while it is locked
     friend class C_VBuffer;
-#if ENGINE_VERSION >= 395
     C_list<C_VBuffer *> locked_buffers;
-#endif
     std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> > buffers;
 
 public:
@@ -55,11 +55,10 @@ public:
     void m_FreeAllUnusedVBuffers(C_VBuffer *buffer);
     void m_FreeAllVBuffers();
     void m_FreeAllVRAMVBuffers();
-#if ENGINE_VERSION >= 395
     // The locked buffers' count, by reference (the name is a guess): C_VBuffer::m_Lock reads the next index through it
     const int &NumLockedBuffers() const { return locked_buffers.used_size; }
-#endif
 };
+#endif
 
 // One vertex buffer, 0x4c bytes (PS2 name; 1.1's 0x40). It stays locked, in C_VBManager's list, until
 // C_VBManager::m_UnlockAllVBuffers.
@@ -97,6 +96,24 @@ public:
     uchar *m_Lock(int index, uint lock_flags);
     void m_Unlock();
 };
+
+#if ENGINE_VERSION < 395
+class C_VBManager {
+    friend class C_VBuffer;
+    std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> > buffers;
+
+public:
+    C_VBManager();
+    ~C_VBManager();
+    bool m_Alloc(uint fvf, uint usage, uint stride, uint count, COMPLETE_VB_STRUCT &vb, VERTEX_FORMAT format,
+        bool exclusive);
+    void m_Free(COMPLETE_VB_STRUCT &vb);
+    void m_UnlockAllVBuffers();
+    void m_FreeAllUnusedVBuffers(C_VBuffer *buffer);
+    void m_FreeAllVBuffers();
+    void m_FreeAllVRAMVBuffers();
+};
+#endif
 
 template <class T> inline bool C_VBuffer_Less<T>::operator()(const T &b1, const T &b2) const
 {
@@ -276,7 +293,7 @@ inline void C_VBManager::m_Free(COMPLETE_VB_STRUCT &vb)
 // ?_Init@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@IAEXXZ
 
 // TEMPLATE: LS3DF11 0x10066ba0
-// ??1?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@QAE@XZ
+// ??1?$list@PAUIBBlock@@V?$allocator@PAUIBBlock@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x10066bf0
 // ?erase@?$list@PAUIBBlock@@V?$allocator@PAUIBBlock@@@std@@@std@@QAE?AViterator@12@V312@@Z

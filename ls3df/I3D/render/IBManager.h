@@ -38,13 +38,12 @@ template <class T> struct C_IBuffer_Less {
     bool operator()(const T &b1, const T &b2) const;
 };
 
-// The index buffers (PS2 name)
+// The index buffers (PS2 name). 1.2 declares them before the buffers' class, 1.1 after it (below), as VBManager.h's.
+#if ENGINE_VERSION >= 395
 class C_IBManager {
     // A buffer lists itself in locked_buffers while it is locked
     friend class C_IBuffer;
-#if ENGINE_VERSION >= 395
     C_list<C_IBuffer *> locked_buffers;
-#endif
     std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> > buffers;
 
 public:
@@ -57,6 +56,7 @@ public:
     void m_FreeAllIBuffers();
     void m_FreeAllVRAMIBuffers();
 };
+#endif
 
 // One index buffer of 16-bit indices, 0x40 bytes (PS2 name; 1.1's 0x34). It stays locked, in C_IBManager's list,
 // until C_IBManager::m_UnlockAllIBuffers.
@@ -101,6 +101,23 @@ private:
     void m_RemoveLocked();
 #endif
 };
+
+#if ENGINE_VERSION < 395
+class C_IBManager {
+    friend class C_IBuffer;
+    std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> > buffers;
+
+public:
+    C_IBManager();
+    ~C_IBManager();
+    bool m_Alloc(uint usage, uint count, COMPLETE_IB_STRUCT &ib);
+    void m_Free(COMPLETE_IB_STRUCT &ib);
+    void m_UnlockAllIBuffers();
+    void m_FreeAllUnusedIBuffers();
+    void m_FreeAllIBuffers();
+    void m_FreeAllVRAMIBuffers();
+};
+#endif
 
 template <class T> inline bool C_IBuffer_Less<T>::operator()(const T &b1, const T &b2) const
 {
@@ -216,7 +233,7 @@ inline void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
 // ?begin@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAE?AViterator@12@XZ
 
 // TEMPLATE: LS3DF11 0x10066c50
-// ?begin@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAE?AViterator@12@XZ
+// ?begin@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAE?AViterator@12@XZ
 
 // TEMPLATE: LS3DF 0x1005bb90
 // TEMPLATE: LS3DF11 0x10059550
@@ -290,7 +307,7 @@ inline void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
 // ??0?$pair@Viterator@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@std@@_N@std@@QAE@ABViterator@?$4371011c
 
 // TEMPLATE: LS3DF11 0x1005a190
-// ??0?$pair@Viterator@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@_N@std@@QAE@ABViterator@?$5d00e82c
+// ??0?$pair@Viterator@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@std@@_N@std@@QAE@ABViterator@?$4371011c
 
 // TEMPLATE: LS3DF 0x1005cf20
 // ?_Buynode@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@std@@IAEPAU_Node@12@PAU312@W4_Redbl@12@@Z

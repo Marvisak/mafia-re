@@ -301,7 +301,7 @@ void C_IBManager::m_UnlockAllIBuffers()
     locked_buffers.reset();
 #else
     std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
-    for (it = buffers.begin(); it != buffers.end(); it++)
+    for (it = buffers.begin(); it != buffers.end(); ++it)
         (*it)->Unlock();
 #endif
 }
@@ -313,7 +313,11 @@ void C_IBManager::m_FreeAllUnusedIBuffers()
 {
     std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
 restart:
+#if ENGINE_VERSION >= 395
     for (it = buffers.begin(); it != buffers.end(); it++) {
+#else
+    for (it = buffers.begin(); it != buffers.end(); ++it) {
+#endif
         if ((*it)->num_free == (*it)->num_indices) {
             delete *it;
             buffers.erase(it);
@@ -328,7 +332,11 @@ void C_IBManager::m_FreeAllIBuffers()
 {
     std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
 restart:
+#if ENGINE_VERSION >= 395
     for (it = buffers.begin(); it != buffers.end(); it++) {
+#else
+    for (it = buffers.begin(); it != buffers.end(); ++it) {
+#endif
         if ((*it)->used_blocks.size() || (*it)->free_blocks.size() != 1)
             dbgPrintf("C_IBManager::m_FreeAllIBManager() - WARNING! Releasing unreleased IndexBuffer !!! Some of meshes "
                 "are still unreleased ?!");
@@ -345,7 +353,11 @@ void C_IBManager::m_FreeAllVRAMIBuffers()
 {
     std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
 restart:
+#if ENGINE_VERSION >= 395
     for (it = buffers.begin(); it != buffers.end(); it++) {
+#else
+    for (it = buffers.begin(); it != buffers.end(); ++it) {
+#endif
         if ((*it)->pool == D3DPOOL_DEFAULT) {
             delete *it;
             buffers.erase(it);

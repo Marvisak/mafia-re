@@ -760,7 +760,7 @@ DWORD WINAPI RenderThreadProc(void *param);
 // ??1?$C_list@PAVI3D_visual@@@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x1004e760
-// ??1?$C_list@PAVI3D_visual@@@@QAE@XZ
+// ??1?$C_list@UVERTEX_STRUCT@@@@QAE@XZ
 
 // The destructors ITexture.cpp's thunks register for m_ManagedTextureList and for m_CreatedTextureList, through the vector
 // destructor iterator (by name: I3d_scene.h has how the names pair)

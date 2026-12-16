@@ -295,7 +295,7 @@ void C_VBManager::m_UnlockAllVBuffers()
     locked_buffers.reset();
 #else
     std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it;
-    for (it = buffers.begin(); it != buffers.end(); it++)
+    for (it = buffers.begin(); it != buffers.end(); ++it)
         (*it)->m_Unlock();
 #endif
 }
@@ -308,7 +308,11 @@ void C_VBManager::m_FreeAllUnusedVBuffers(C_VBuffer *buffer)
     std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it, it1;
     if (buffer) {
         if (buffer->num_free == buffer->num_vertices) {
+#if ENGINE_VERSION >= 395
             for (it1 = buffers.begin(); it1 != buffers.end(); it1++) {
+#else
+            for (it1 = buffers.begin(); it1 != buffers.end(); ++it1) {
+#endif
                 if (*it1 == buffer) {
                     buffers.erase(it1);
                     break;
@@ -318,7 +322,11 @@ void C_VBManager::m_FreeAllUnusedVBuffers(C_VBuffer *buffer)
         }
     } else {
     restart:
+#if ENGINE_VERSION >= 395
         for (it = buffers.begin(); it != buffers.end(); it++) {
+#else
+        for (it = buffers.begin(); it != buffers.end(); ++it) {
+#endif
             if ((*it)->num_free == (*it)->num_vertices) {
                 delete *it;
                 buffers.erase(it);
@@ -334,7 +342,11 @@ void C_VBManager::m_FreeAllVBuffers()
 {
     std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it;
 restart:
+#if ENGINE_VERSION >= 395
     for (it = buffers.begin(); it != buffers.end(); it++) {
+#else
+    for (it = buffers.begin(); it != buffers.end(); ++it) {
+#endif
         if ((*it)->used_blocks.size() || (*it)->free_blocks.size() != 1)
             dbgPrintf("C_VBManager::m_FreeAllVBManager() - WARNING! Releasing unreleased VertexBuffer !!! Some of meshes "
                 "are still unreleased ?!");
@@ -351,7 +363,11 @@ void C_VBManager::m_FreeAllVRAMVBuffers()
 {
     std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it;
 restart:
+#if ENGINE_VERSION >= 395
     for (it = buffers.begin(); it != buffers.end(); it++) {
+#else
+    for (it = buffers.begin(); it != buffers.end(); ++it) {
+#endif
         if ((*it)->pool == D3DPOOL_DEFAULT) {
             delete *it;
             buffers.erase(it);
