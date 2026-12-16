@@ -2545,17 +2545,24 @@ int C_program::DecodeInstruction(char *line, int &len)
         // STRING: GAME 0x632868
         {"VECT_ROTATE_2D ", CMD_VECT_ROTATE_2D}
     };
+    int result = -1;
     for (int i = 0; i < NUM_COMMANDS; i++)
     {
         int name_len = strlen(commands[i].name);
         int line_len = strlen(line);
-        if (line_len < name_len - (line[line_len - 1] == ' ' ? 0 : 1))
+        int no_space = 1;
+        if (line[line_len - 1] == ' ')
+            no_space = 0;
+        if (line_len < name_len - no_space)
             continue;
         len = Min(name_len, line_len);
         if (!_strnicmp(line, commands[i].name, len))
-            return commands[i].command;
+        {
+            result = commands[i].command;
+            break;
+        }
     }
-    return -1;
+    return result;
 }
 
 // A line is a command, its name and its parameters; leading spaces, empty lines and comments are skipped
