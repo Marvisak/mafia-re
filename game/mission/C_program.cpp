@@ -3749,7 +3749,7 @@ void C_program::Process(uint time)
     case CMD_LOADCOLLTREE:
     {
         // A collision file of the mission's folder
-        char name[100];
+        char name[128];
         // STRING: GAME 0x6343d8
         sprintf(name, "missions\\%s\\%s", act_mission->GetMissionName(), (char *)instructions[cur_command].params);
         gifCollision.LoadCollision(name, false);
@@ -6046,8 +6046,8 @@ void C_program::Process(uint time)
             break;
         if (p[2] < 0 || num_float_regs <= p[2])
             break;
-        float_regs[p[2]] = actor_regs[p[0]]->GetWorldDir().AngleTo(
-            actor_regs[p[1]]->GetWorldPos() - actor_regs[p[0]]->GetWorldPos());
+        S_vector to = actor_regs[p[1]]->GetWorldPos() - actor_regs[p[0]]->GetWorldPos();
+        float_regs[p[2]] = actor_regs[p[0]]->GetWorldDir().AngleTo(to);
         float_regs[p[2]] *= 180.0f / PI;
     }
         NextCommand(NULL);
