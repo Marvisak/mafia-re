@@ -903,7 +903,7 @@
 0x00461bd0  100.00%   C_program::DecodeIf
 0x00461c70  100.00%   C_program::DecodeParams
 0x00463960  100.00%   C_program::DecodeInstruction
-0x0046c770  93.96%    C_program::Compile
+0x0046c770  100.00%   C_program::Compile
 0x0046ca70  100.00%   C_program::DecompileCommand
 0x0046ca80  100.00%   C_program::GetFloatReg
 0x0046caa0  100.00%   C_program::GetFrameReg

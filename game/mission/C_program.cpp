@@ -2565,7 +2565,8 @@ int C_program::DecodeInstruction(char *line, int &len)
     return result;
 }
 
-// A line is a command, its name and its parameters; leading spaces, empty lines and comments are skipped
+// The text a character at a time, each line compiled at its end: a command, its name and its parameters; leading
+// spaces, empty lines and comments are skipped
 // FUNCTION: GAME 0x46c770
 int C_program::Compile(char *src, bool one_line, int *err_pos, int *err_len)
 {
@@ -2577,48 +2578,19 @@ int C_program::Compile(char *src, bool one_line, int *err_pos, int *err_len)
     char *p = src;
     for (;;)
     {
-        // The line's end; the plain `while (c && c != '\r' ...)` forms compile otherwise
-        char c;
-        while (true)
+        char c = *p;
+        if (c == '\r' || c == '\n' || !c)
         {
-            c = *p;
-            if (c == '\r' || c == '\n')
-                break;
-            if (!c)
-                break;
-            p++;
-        }
-        bool last = !c;
-        *p = 0;
-        while (*line == ' ')
-            line++;
-        // STRING: GAME 0x634378
-        if (strncmp(line, "//", 2))
-        {
-            int len;
-            int command = DecodeInstruction(line, len);
-            if (command == -1)
+            bool last = !c;
+            *p = 0;
+            while (*line == ' ')
+                line++;
+            // STRING: GAME 0x634378
+            if (strncmp(line, "//", 2))
             {
-                errors++;
-                if (err_pos && err_len)
-                {
-                    *err_pos = line - src;
-                    *err_len = p - line;
-                }
-                if (one_line)
-                    break;
-            }
-            else
-            {
-                S_instruction ins;
-                memset(&ins, 0, sizeof(ins));
-                ins.command = command;
-                char *params = line + len;
-                while (*params == ' ')
-                    params++;
-                if (DecodeParams(params, ins))
-                    instructions.push_back(ins);
-                else
+                int len;
+                int command = DecodeInstruction(line, len);
+                if (command == -1)
                 {
                     errors++;
                     if (err_pos && err_len)
@@ -2629,19 +2601,43 @@ int C_program::Compile(char *src, bool one_line, int *err_pos, int *err_len)
                     if (one_line)
                         break;
                 }
+                else
+                {
+                    S_instruction ins;
+                    memset(&ins, 0, sizeof(ins));
+                    ins.command = command;
+                    char *params = line + len;
+                    while (*params == ' ')
+                        params++;
+                    if (DecodeParams(params, ins))
+                        instructions.push_back(ins);
+                    else
+                    {
+                        errors++;
+                        if (err_pos && err_len)
+                        {
+                            *err_pos = line - src;
+                            *err_len = p - line;
+                        }
+                        if (one_line)
+                            break;
+                    }
+                }
             }
-        }
-        if (last)
-            break;
-        while (*p < ' ')
-        {
-            p++;
+            if (last)
+                break;
+            while (*p < ' ')
+            {
+                p++;
+                if (!*p)
+                    break;
+            }
             if (!*p)
                 break;
+            line = p;
         }
-        if (!*p)
-            break;
-        line = p;
+        else
+            p++;
     }
     return errors;
 }
