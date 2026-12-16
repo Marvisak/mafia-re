@@ -296,7 +296,7 @@ inline void C_VBManager::m_Free(COMPLETE_VB_STRUCT &vb)
 // ??1?$list@PAUIBBlock@@V?$allocator@PAUIBBlock@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x10066bf0
-// ?erase@?$list@PAUIBBlock@@V?$allocator@PAUIBBlock@@@std@@@std@@QAE?AViterator@12@V312@@Z
+// ?erase@?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@QAE?AViterator@12@V312@@Z
 
 // TEMPLATE: LS3DF11 0x100670c0
 // ?_Buynode@?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@IAEPAU_Node@12@PAU312@0@Z

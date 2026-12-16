@@ -1,14 +1,18 @@
 // The graphics interface (PS2 IGraph.cpp): the window, Direct3D 8, DirectInput 8 and the timer, at
 // 0x1006bd40-0x10073398 in the original. The file defines all of IGraph's globals; the header's zero vector has its
 // $E in the middle (0x1006deb0, directly after WindowProc; see tools/autopch.py). The out-of-line copies of C_string's
-// inline functions (common/C_string.h) lie together in the original, from 0x1006fe20 to 0x10070100 after Init's
-// SortModesCallback; ours come one by one among the functions (the constructors after SetTexture and GetChildHWND,
-// Release after SetAppNameDebug, operator[] after ResetRenderProps) and operator+ before the $E. They are /YX's
-// deferred items, whose place waits (the engine's headers had more inline code before them).
+// inline functions (common/C_string.h) lie together, from 0x1006fe20 to 0x10070100, after Init and its
+// SortModesCallback (defined at PS2's place, before Init, so that it follows Init). <vector> comes first, as H&D
+// Deluxe's IGraph.cpp includes it without using it: its inline code ahead of the headers puts the copies there.
+//
+// Not matching yet: the zero vector's $E comes after Close in ours. The string's copies need that much more inline code
+// before them, the $E none: the original's file most likely included the string after the math header, as H&D's
+// IGraph files include it after their own headers, where the engine's other files have it before.
 //
 // The .bss: VC6's hash (tools/bsshash.py) puts the PS2 names at their PC addresses, so the PC's names are the PS2
 // ones where a PS2 name fits; the PC-only globals' names are guesses. The globals initialized to zero follow, in
 // declaration order (from m_Sleeping at 0x101c59ac).
+#include <vector>
 #include "IGraph/IGraph.h"
 #include "I3D/I3D.h"
 #include "I3D/render/IBManager.h"
@@ -1451,6 +1455,25 @@ const char *IGraph::GetFormatName(D3DFORMAT format) const
     return "UNSUPPORTED_FORMAT";
 }
 
+// qsort's comparison of the display modes: by width, then height, then format descending
+// FUNCTION: LS3DF 0x1006fdc0
+// FUNCTION: LS3DF11 0x1006ce50
+static int __cdecl SortModesCallback(const void *a, const void *b)
+{
+    const D3DDISPLAYMODE *m1 = (const D3DDISPLAYMODE *)a, *m2 = (const D3DDISPLAYMODE *)b;
+    if (m1->Width < m2->Width)
+        return -1;
+    if (m1->Width > m2->Width)
+        return 1;
+    if (m1->Height < m2->Height)
+        return -1;
+    if (m1->Height > m2->Height)
+        return 1;
+    if ((int)m1->Format > (int)m2->Format)
+        return -1;
+    return (int)m1->Format < (int)m2->Format;
+}
+
 // A float's bits, for SetRenderState
 static DWORD F2DW(float f)
 {
@@ -2124,25 +2147,6 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
     Present();
     m_InitIsOK = true;
     return I3D_OK;
-}
-
-// qsort's comparison of the display modes: by width, then height, then format descending
-// FUNCTION: LS3DF 0x1006fdc0
-// FUNCTION: LS3DF11 0x1006ce50
-static int __cdecl SortModesCallback(const void *a, const void *b)
-{
-    const D3DDISPLAYMODE *m1 = (const D3DDISPLAYMODE *)a, *m2 = (const D3DDISPLAYMODE *)b;
-    if (m1->Width < m2->Width)
-        return -1;
-    if (m1->Width > m2->Width)
-        return 1;
-    if (m1->Height < m2->Height)
-        return -1;
-    if (m1->Height > m2->Height)
-        return 1;
-    if ((int)m1->Format > (int)m2->Format)
-        return -1;
-    return (int)m1->Format < (int)m2->Format;
 }
 
 // FUNCTION: LS3DF 0x10070180
