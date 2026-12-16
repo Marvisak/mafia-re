@@ -1659,6 +1659,7 @@ void C_player::Can_UseCar(C_car *car, int seat)
         NewScream(rnd(3) + VOICE_CANT_STEAL);
         return;
     }
+    {
     bool b1, b2, b3, b4;
     if (!car->GetSeatProperty(seat, b1, b2, b3, b4))
         return;
@@ -1684,6 +1685,7 @@ void C_player::Can_UseCar(C_car *car, int seat)
         frame->SetPos(pos);
         frame->SetDir(dir, 0.0f);
         frame->Update();
+    }
     }
     C_traffic_generator::VyfunOdTeMasiny(car);
     action_state = HUMAN_ACTION_STEAL;

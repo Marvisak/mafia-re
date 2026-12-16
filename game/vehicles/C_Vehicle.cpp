@@ -5791,7 +5791,8 @@ bool C_Vehicle::PrepareBodyColls(std::vector<S_COLBODY_HEAD> *heads, const S_mat
             I3D_frame *parent = (*heads)[i].frame->GetParent();
             (*heads)[i].pos *= parent->GetMatrix();
             (*heads)[i].pos *= *to_local;
-            (*heads)[i].bbox.max += (*heads)[i].pos;
+            S_vector &pp = (*heads)[i].pos;
+            (*heads)[i].bbox.max += pp;
             (*heads)[i].bbox.min += (*heads)[i].pos;
             (*heads)[i].frame->LinkTo(NULL, 0);
             model->DeleteFrame((*heads)[i].frame);

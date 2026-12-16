@@ -1639,7 +1639,7 @@
 0x004d1410  100.00%   S_COLBODY_HEAD::~S_COLBODY_HEAD
 0x004d1490  100.00%   EnumColSphere
 0x004d1520  100.00%   CbEnumCollsActiveSphere
-0x004d17f0  100.00%*  C_Vehicle::PrepareBodyColls
+0x004d17f0  100.00%   C_Vehicle::PrepareBodyColls
 0x004d1a80  89.31%    CbEnumDeform
 0x004d1ed0  100.00%   C_Vehicle::SetCallbackACI
 0x004d1ee0  100.00%   C_Vehicle::SetCallbackCC
@@ -3010,7 +3010,7 @@
 0x00595390  100.00%   C_player::ShootDeAimed
 0x00595440  100.00%   C_player::SetSniperMode
 0x00595570  100.00%   C_player::_intern_ChangeModel
-0x005955f0  98.04%    C_player::Can_UseCar
+0x005955f0  100.00%   C_player::Can_UseCar
 0x00595c30  100.00%   C_player::SetCarDamage
 0x00595c60  100.00%   C_player::InvalidateCarDamage
 0x00595cb0  100.00%   C_player::AddAlphaObject
