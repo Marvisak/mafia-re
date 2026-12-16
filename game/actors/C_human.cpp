@@ -9683,8 +9683,7 @@ void C_human::FreeHand()
     std::vector<I3D_frame *> models;
     AddHandModels(frame->FindChildFrame("r_hand", ENUMF_ALL), models);
     AddHandModels(frame->FindChildFrame("l_hand", ENUMF_ALL), models);
-    int i;
-    for (i = models.size(); i--; )
+    for (int i = models.size(); i--; )
     {
         act_mission->GetGame()->AddFramePlacement(models[i]);
         models[i]->LinkTo(act_mission->GetScene()->GetPrimarySector(), 1);

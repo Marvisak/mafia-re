@@ -1103,8 +1103,6 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     I3D_frame *frm;
     S_vector d;
     uint i;
-    uint j;
-    uint k;
     ai_actor_evading ev;
     if (depth > 8)
         return;
@@ -1317,7 +1315,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             blocked.node = nodes[node_index - 1].web_node;
             blocked.blocked_node = nodes[node_index].web_node;
             C_web_node *wn = &act_mission->web_path->nodes[blocked.node];
-            for (j = 0; j < wn->NumConns(); j++) {
+            for (uint j = 0; j < wn->NumConns(); j++) {
                 if (wn->GetConn(j)->GetNode() == blocked.blocked_node) {
                     blocked.conn = j;
                     blocked.time = act_mission->GetGame()->GetGameTime() + delay;
@@ -1341,7 +1339,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             goto have_sel;
         }
         if (oa && oa->GetType() == ACTOR_CAR) {
-            for (k = 0; k < evading.size(); k++) {
+            for (uint k = 0; k < evading.size(); k++) {
                 C_actor *other = evading[k].actor;
                 if (other->GetType() != ACTOR_CAR)
                     continue;
@@ -2017,8 +2015,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
         }
     }
     if (owner) {
-        uint k;
-        for (k = 0; k < evading.size(); k++) {
+        for (uint k = 0; k < evading.size(); k++) {
             if (evading[k].actor == owner)
                 goto chosen;
         }
@@ -2614,16 +2611,14 @@ bool ai_path::mustEvade(C_actor *act, S_vector2 &a, S_vector2 &b)
 // FUNCTION: GAME 0x503090
 void ai_path::GetSegments(uint index, bool find)
 {
-    uint i;
     special = NULL;
-    for (i = 0; i < AIManager.GetSegments().NumSegments(); i++)
+    for (uint i = 0; i < AIManager.GetSegments().NumSegments(); i++)
     {
         check_seg *seg = AIManager.GetSegments().GetSegment(i);
         uint n = seg->NumIndexes();
         if (n && seg->existIndex(index, 0, n - 1))
         {
-            uint j;
-            for (j = 0; j < seg->NumSpecials(); j++)
+            for (uint j = 0; j < seg->NumSpecials(); j++)
             {
                 uint type;
                 void *data;

@@ -500,8 +500,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                     group_verts.used_size = 0;
                     int unused2 = 0;
                     group_verts.reserve(group.size() * 3);
-                    int j;
-                    for (j = group.size(); j--; ) {
+                    for (int j = group.size(); j--; ) {
                         I3D_triface &fc = faces[group[j]].face;
                         for (int k = 0; k < 3; k++) {
                             if (!group_verts.exist(fc[k]))
@@ -858,7 +857,8 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                         uint filled;
                         do {
                             filled = 0;
-                            for (int y = 0; y < h; y++) {
+                            int y;
+                            for (y = 0; y < h; y++) {
                                 for (int x = 0; x < w; x++) {
                                     uchar r, g, b;
                                     if (!x || x == sx + 1 || !y || y == sy + 1) {

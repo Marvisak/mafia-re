@@ -139,7 +139,7 @@ void CleanUpVertices(std::vector<S_vector> &verts, std::vector<I3D_triface> &fac
 void CopyMesh(std::vector<S_vector> &verts, std::vector<I3D_triface> &faces, S_vector **out_verts, uint *num_out_verts,
               ushort **out_faces, uint *num_out_faces)
 {
-    int i, j;
+    int i;
 
     *out_verts = (S_vector *)new char[verts.size() * sizeof(S_vector)];
     if (!*out_verts)
@@ -154,7 +154,7 @@ void CopyMesh(std::vector<S_vector> &verts, std::vector<I3D_triface> &faces, S_v
     *num_out_faces = faces.size();
     ushort *face = *out_faces;
     for (i = 0; i < (int)faces.size(); i++) {
-        for (j = 2; j >= 0; j--)
+        for (int j = 2; j >= 0; j--)
             *face++ = faces[i][j];
     }
 }
@@ -172,7 +172,6 @@ void MatchingNearVertices(ushort num_verts, S_vector *verts, uint num_faces, ush
                           S_vector **out_verts, uint *out_num_faces, ushort **out_faces)
 {
     int i;
-    uint k;
     XSBTree<MNV_POINT> tree(num_verts);
     MNV_POINT *points = (MNV_POINT *)new char[num_verts * sizeof(MNV_POINT)];
     MNV_MAP *map = (MNV_MAP *)new char[num_verts * sizeof(MNV_MAP)];
@@ -233,7 +232,7 @@ void MatchingNearVertices(ushort num_verts, S_vector *verts, uint num_faces, ush
             }
 
             if (num_faces && faces) {
-                for (k = 0; k < num_faces * 3; k++) {
+                for (uint k = 0; k < num_faces * 3; k++) {
                     MNV_MAP *m = &map[faces[k]];
                     faces[k] = m->first != 0xffff ? map[m->first].second : m->second;
                 }

@@ -899,8 +899,7 @@ bool C_Vehicle::Engine(float dt, float force_f, float force_r)
         turn_radius = step_distance / angle;
     if (turn_radius > 0.0f && turn_radius < min_turn_radius) {
         bool blocked = false;
-        int i;
-        for (i = num_wheels; i--; ) {
+        for (int i = num_wheels; i--; ) {
             if ((wheels[i]->flags & WHEELF_SKIDDING) || (wheels[i]->flags & WHEELF_SPINNING)) {
                 blocked = true;
                 break;

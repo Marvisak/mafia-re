@@ -1996,8 +1996,7 @@ void C_traffic_car::AI(uint time)
             C_driver *drv = elem->driver;
             if (drv->flags & DRIVER_FLAGS_PARKED)
             {
-                int n;
-                for (n = drv->lock_crosses.size(); n;)
+                for (int n = drv->lock_crosses.size(); n;)
                     ClearBlocking(i, --n);
                 elems[i]->driver->lock_crosses.clear();
                 elems[i]->car->SetMainLights(false);
@@ -2081,8 +2080,7 @@ void C_traffic_car::AI(uint time)
             elems[i]->car->axis = elems[i]->driver->car_axis | car_flags;
             // 0x4b2e00: two cars that stop for each other
             {
-                int n;
-                for (n = v_elems.size(); n--;)
+                for (int n = v_elems.size(); n--;)
                 {
                     if (elems[i]->frame != v_elems[n]->frame && elems[i]->driver->lane_blocker == v_elems[n]->car &&
                         elems[i]->car == v_elems[n]->driver->lane_blocker)

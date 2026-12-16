@@ -597,8 +597,7 @@ void C_traffic_generator::GameInit()
     num_active = 0;
     num_elements = 0;
     t_horn = 0;
-    int n;
-    for (n = 0; n < num_models; n++)
+    for (int n = 0; n < num_models; n++)
         num_elements += model_counts[n];
     int police = 0;
     if (num_elements)
@@ -1108,8 +1107,7 @@ void C_traffic_generator::GeneratePassengerForTaxi()
     S_vector pos = car->GetFrame()->GetWorldPos();
     S_vector dir = car->GetFrame()->GetWorldDir();
     int found = -1;
-    int i;
-    for (i = array.size(); i--;)
+    for (int i = array.size(); i--;)
     {
         if (!IS_POLICE_KIND(array[i]->GetModelTypeChar(2)) && array[i]->GetModelTypeChar(2) != TRAFFIC_KIND_MAFIOSO &&
             array[i]->IsActive() && !array[i]->IsDead() && !array[i]->IsFleeing() && array[i]->GetGenerator() &&

@@ -922,9 +922,8 @@ void C_Vehicle::CrashTyreSnd(bool on)
 void C_Vehicle::SkidSnd(float time)
 {
     float max = 0.0f;
-    int i;
 
-    for (i = num_wheels; i--;) {
+    for (int i = num_wheels; i--;) {
         S_wheel *w = wheels[i];
         if (!(w->flags & WHEELF_COLLISION))
             continue;

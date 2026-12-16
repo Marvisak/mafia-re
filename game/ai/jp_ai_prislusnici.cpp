@@ -64,8 +64,7 @@ void ai_police_action::HosiKoncime(C_actor *actor, bool except_actor)
 // FUNCTION: GAME 0x538da0
 void ai_police_action::EventVsem(C_actor *actor, uint event, void *data)
 {
-    uint i;
-    for (i = 0; i < members.size(); i++) {
+    for (uint i = 0; i < members.size(); i++) {
         C_entity *entity = (C_entity *)members[i];
         if (entity != actor)
             entity->Event(actor, event, data);
@@ -757,8 +756,7 @@ void ai_police_action::Tick(uint time)
 // FUNCTION: GAME 0x53b240
 uint ai_police_action::KolikatejSemSefe(C_actor *actor)
 {
-    uint i;
-    for (i = 0; i < members.size(); i++) {
+    for (uint i = 0; i < members.size(); i++) {
         if (members[i] == actor)
             return i;
     }
@@ -771,7 +769,7 @@ uint ai_police_action::KolikatejSemSefe(C_actor *actor)
 // FUNCTION: GAME 0x53b270
 void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
 {
-    int i, j;
+    int i;
     uint game_time = act_mission->GetGame()->GetGameTime();
     switch (state) {
     case POLICEACT_KILL_CAR:
@@ -913,7 +911,7 @@ void ai_police_action::PanoveCekamVasNaWCSesynchronizujemSiCas(uint time)
         }
         break;
     case POLICEACT_ENDED:
-        for (j = 0; j < members.size(); j++) {
+        for (int j = 0; j < members.size(); j++) {
             C_entity *e = (C_entity *)members[j];
             bool b = false;
             if (suspect->GetType() == ACTOR_PLAYER || suspect->GetType() == ACTOR_ENTITY) {

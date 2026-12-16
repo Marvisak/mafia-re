@@ -2632,8 +2632,7 @@ bool C_racing::TestBestLap(C_opponent *opponent, uint time)
         mafiaIndicators.RaceSetBestTime(current_circuit->GetBestTimes()[0]->GetTime());
         return true;
     }
-    std::vector<C_best_time *>::iterator it;
-    for (it = times.begin(); it != times.end(); it++)
+    for (std::vector<C_best_time *>::iterator it = times.begin(); it != times.end(); it++)
     {
         if (time < (*it)->GetTime())
         {
@@ -2679,8 +2678,7 @@ bool C_racing::TestBestRace(C_opponent *opponent)
         opponent->SetBestRaceRecord(best);
         return true;
     }
-    std::vector<C_best_time *>::iterator it;
-    for (it = times.begin(); it != times.end(); it++)
+    for (std::vector<C_best_time *>::iterator it = times.begin(); it != times.end(); it++)
     {
         if (race_time < (*it)->GetTime())
         {

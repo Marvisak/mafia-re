@@ -490,8 +490,7 @@ void ai_groups::InvalidateActor(C_actor *act)
     }
     if (empty_group != -1)
         groups.erase(&groups[empty_group]);
-    int k;
-    for (k = free_actors.size() - 1; k >= 0; k--)
+    for (int k = free_actors.size() - 1; k >= 0; k--)
     {
         if (free_actors[k] == act)
             free_actors.erase(&free_actors[k]);
@@ -1005,7 +1004,6 @@ void ai_follow_manager::Invalidate(C_actor *act)
 void ai_follow_manager::Event(uint event, C_actor *actor)
 {
     uint i;
-    uint j;
     switch (event)
     {
     case 2:
@@ -1019,7 +1017,7 @@ void ai_follow_manager::Event(uint event, C_actor *actor)
             {
             case FOLLOWSTATE_DRIVE:
             case FOLLOWSTATE_STOP:
-                for (j = 0; j < g.followers.size(); j++)
+                for (uint j = 0; j < g.followers.size(); j++)
                 {
                     if (actor == g.followers[j])
                     {

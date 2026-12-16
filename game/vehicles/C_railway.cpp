@@ -613,8 +613,7 @@ void S_rail_human::DoPanic(uint time)
 // FUNCTION: GAME 0x4845f0
 void C_railway::trafficAI(uint time)
 {
-    uint i;
-    for (i = 0; i < persons.size(); i++)
+    for (uint i = 0; i < persons.size(); i++)
     {
         S_rail_human *p = persons[i];
         switch (p->state)
@@ -1841,9 +1840,7 @@ inline void C_railway::InRangeActivate()
 void C_railway::Update(uint time)
 {
     I3D_bvolume bvol;
-    uint i;
     int w;
-    int s;
     bool visible = visibility == RAILVIS_SHOWN || visibility == RAILVIS_TO_SHOW;
     if (visibility == RAILVIS_TO_SHOW)
         InRangeActivate();
@@ -1922,7 +1919,7 @@ void C_railway::Update(uint time)
     }
     if (visible)
     {
-        for (s = 0; s < 3; s++)
+        for (int s = 0; s < 3; s++)
         {
             if (sounds[s] && sounds[s]->IsPlaying(false))
                 sounds[s]->Update();
@@ -1953,7 +1950,7 @@ void C_railway::Update(uint time)
             inv_matrices->Invert();
             gifCollision.DynUpdate(colls);
         }
-        for (i = 0; i < persons.size(); i++)
+        for (uint i = 0; i < persons.size(); i++)
         {
             for (uint j = 0; j < person_colls.size(); j++)
             {
@@ -2026,7 +2023,7 @@ void C_railway::Update(uint time)
 // FUNCTION: GAME 0x48a390
 void C_railway::GameInit()
 {
-    int i, k;
+    int i;
     collided = false;
     salina_v_kine = false;
     C_actor::GameInit();
@@ -2427,7 +2424,7 @@ void C_railway::GameInit()
             S_road_crossing *crossing = &act_mission->GetRoads()->crossings[(ushort)i];
             if (!crossing->semaphore)
                 continue;
-            for (k = 0; k < 4; k++)
+            for (int k = 0; k < 4; k++)
             {
                 ushort cn = crossing->conns[k];
                 if (cn == NEARNODE_NONE)
@@ -2621,8 +2618,6 @@ bool C_railway::Collision(C_actor *act, const S_vector &hit_pos, const S_vector 
     float mass, I3D_frame *frm)
 {
     int i;
-    uint u;
-    uint k;
     int index = -1;
     for (i = 0; i <= num_wagons; i++)
     {
@@ -2634,11 +2629,11 @@ bool C_railway::Collision(C_actor *act, const S_vector &hit_pos, const S_vector 
     }
     if (index == -1)
     {
-        for (u = 0; u < persons.size(); u++)
+        for (uint u = 0; u < persons.size(); u++)
         {
             if (persons[u]->frame_model == frm)
             {
-                for (k = 0; k < person_colls.size(); k++)
+                for (uint k = 0; k < person_colls.size(); k++)
                 {
                     if (person_colls[k]->frame == frame)
                     {
@@ -2692,7 +2687,6 @@ bool C_railway::IsPossibleColl(C_actor *act, S_vector act_pos, S_vector act_move
     C_actor **coll)
 {
     uint u;
-    uint k;
     S_vector c;
     S_vector p;
     S_vector move = this->dir * drive_speed * 6.0f;
@@ -2735,7 +2729,7 @@ bool C_railway::IsPossibleColl(C_actor *act, S_vector act_pos, S_vector act_move
             uint num_wagon_spheres = (uint)(wagon_length * .3333f);
             c = wagon_dirs[u] * (wagon_length * 0.5f - 1.5f) + wagon_pos[u];
             float wagon_best = 1.1f;
-            for (k = 0; k < num_wagon_spheres - 1; k++)
+            for (uint k = 0; k < num_wagon_spheres - 1; k++)
             {
                 p = c - wagon_dirs[u] * (((float)(k * 2) + 1.0f) * 1.5f);
                 float t_sphere = gifCollision.TestSphereSphere(act_pos, act_move, radius, p, move, 1.5f);
@@ -3152,7 +3146,6 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
 {
     bool hit = false;
     uint i, j, k;
-    int w;
     switch (type)
     {
     case HIT_EXPLOSION:
@@ -3197,7 +3190,7 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
         if (player && (C_railway *)player->car == this && act != player)
             player->GetFrame()->SetOn(true);
         int wagon = -1;
-        for (w = 0; w <= num_wagons; w++)
+        for (int w = 0; w <= num_wagons; w++)
         {
             if (colls[w].frame == frm)
             {

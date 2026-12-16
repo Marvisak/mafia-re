@@ -1356,8 +1356,7 @@ bool G_Inventory::SelectByID(uint id, std::vector<S_GameItem> *dropped)
 {
     if (right_hand.id == id)
         return true;
-    int i;
-    for (i = 0; i < INVENTORY_POCKETS; i++)
+    for (int i = 0; i < INVENTORY_POCKETS; i++)
         if (pockets[i].id == id)
             return Select(i, INVENTORY_POCKET, dropped);
     if (big_weapon.id == id)
@@ -1401,8 +1400,7 @@ bool G_Inventory::HaveSomeWeapon(bool in_hand, uint flags)
     if (right_hand.id < numOfGameItems && gameItemTable[right_hand.id].flags & flags)
         return true;
     if (!in_hand) {
-        int i;
-        for (i = 0; i < INVENTORY_POCKETS; i++)
+        for (int i = 0; i < INVENTORY_POCKETS; i++)
             if (pockets[i].id < numOfGameItems && gameItemTable[pockets[i].id].flags & flags)
                 return true;
         if (big_weapon.id < numOfGameItems && gameItemTable[big_weapon.id].flags & flags)
@@ -1421,8 +1419,7 @@ uint G_Inventory::HaveItems(std::vector<S_GameItem> *list, uint flags)
     list->clear();
     if (right_hand.id && gameItemTable[right_hand.id].flags & flags)
         list->push_back(right_hand);
-    int i;
-    for (i = 0; i < INVENTORY_POCKETS; i++)
+    for (int i = 0; i < INVENTORY_POCKETS; i++)
         if (pockets[i].id && gameItemTable[pockets[i].id].flags & flags)
             list->push_back(pockets[i]);
     if (big_weapon.id && gameItemTable[big_weapon.id].flags & flags)
@@ -1514,8 +1511,7 @@ bool G_Inventory::IsIn(uint id, bool in_hand)
     if (right_hand.id == id)
         return true;
     if (!in_hand) {
-        int i;
-        for (i = 0; i < INVENTORY_POCKETS; i++)
+        for (int i = 0; i < INVENTORY_POCKETS; i++)
             if (pockets[i].id == id)
                 return true;
         if (big_weapon.id == id)
@@ -1809,8 +1805,7 @@ bool G_Inventory::Remove(S_GameItem *item, std::vector<S_GameItem> *dropped)
         right_hand.id = 0;
         return true;
     }
-    int i;
-    for (i = 0; i < INVENTORY_POCKETS; i++)
+    for (int i = 0; i < INVENTORY_POCKETS; i++)
         if (pockets[i].id == item->id) {
             if (dropped)
                 dropped->push_back(pockets[i]);
@@ -1825,8 +1820,7 @@ bool G_Inventory::Remove(S_GameItem *item, std::vector<S_GameItem> *dropped)
         big_weapon.id = 0;
         return true;
     }
-    uint j;
-    for (j = 0; j < num_items; j++)
+    for (uint j = 0; j < num_items; j++)
         if (items[j].id == item->id) {
             if (dropped)
                 dropped->push_back(items[j]);

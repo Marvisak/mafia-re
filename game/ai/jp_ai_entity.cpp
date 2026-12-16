@@ -6463,10 +6463,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 // The officer holsters (PS2 the same); the offset turns by 0.196 until the line from the target is
                 // free, at most 32 times (PS2 starts the hit at 666 and tests it before the count)
                 Do_Holster();
-                uint i;
                 tDynamicCollObject *hit = (tDynamicCollObject *)666;
                 offset = diff * 1.5692892f;
-                for (i = 0; hit && i < 32; i++)
+                for (uint i = 0; hit && i < 32; i++)
                 {
                     v_2c = other + offset;
                     hit = gifCollision.TestLineHDynamic(other + S_vector(0.0f, 0.75f, 0.0f), v_2c - other, NULL, NULL,
@@ -6482,10 +6481,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             }
             case POLICEACTION_MODE_ARREST:
             {
-                uint i;
                 tDynamicCollObject *hit = (tDynamicCollObject *)666;
                 offset = diff * 1.16636f;
-                for (i = 0; hit && i < 32; i++)
+                for (uint i = 0; hit && i < 32; i++)
                 {
                     v_2c = other + offset;
                     hit = gifCollision.TestLineHDynamic(other + S_vector(0.0f, 0.75f, 0.0f), v_2c - other, NULL, NULL,
@@ -11151,10 +11149,9 @@ void C_entity::Process(uint time)
     {
         ushort *p = (ushort *)instructions[cur_command].params;
         int node = act_mission->GetWebPath()->FindNodeID(*p);
-        uint i, j;
-        for (i = 0; i < act_mission->GetWebPath()->num_nodes; i++)
+        for (uint i = 0; i < act_mission->GetWebPath()->num_nodes; i++)
         {
-            for (j = 0; j < act_mission->GetWebPath()->nodes[i].num_conns; j++)
+            for (uint j = 0; j < act_mission->GetWebPath()->nodes[i].num_conns; j++)
             {
                 if (act_mission->GetWebPath()->nodes[i].GetConn(j)->node == node)
                     act_mission->GetWebPath()->nodes[i].GetConn(j)->flags |= WEBF_BLOCKED;
@@ -13475,8 +13472,7 @@ void C_entity::WeaponChoose()
     uint state;
     if (id == 0 && weapon_state != 3) {
         if (inv->HaveItems(&items, ITEMF_WEAPON)) {
-            uint i;
-            for (i = 0; i < items.size(); i++) {
+            for (uint i = 0; i < items.size(); i++) {
                 id = items[i].id;
                 if (inv->GetAmmoByID(id, &spare) || spare) {
                     inv->SelectByID(id, &dropped);
@@ -13643,8 +13639,7 @@ bool C_entity::WeaponChoose(uint id)
         return true;
     if (!inventory.HaveItems(&items, ITEMF_WEAPON | ITEMF_MELEE))
         return false;
-    uint i;
-    for (i = 0; i < items.size(); i++) {
+    for (uint i = 0; i < items.size(); i++) {
         uint item_id = items[i].id;
         if (item_id == id) {
             inventory.SelectByID(item_id, &dropped);
@@ -13831,8 +13826,7 @@ bool C_entity::CanSafeShoot(C_actor *act, bool ignore_rel3, bool ignore_rel2)
         cos_limit = (float)cos(WeaponGetRozptyl() * 0.0008f / PI + 0.17f);
     else
         cos_limit = 0.0f;
-    uint i;
-    for (i = 0; i < AIVISLOGS_ENTRIES; i++) {
+    for (uint i = 0; i < AIVISLOGS_ENTRIES; i++) {
         C_actor *other = vis_logs.GetEntry(i).actor;
         if (other && other != act) {
             switch (other->GetType()) {
@@ -13898,8 +13892,7 @@ ai_blob *C_entity::TraceHuman(C_human *human, ai_blob *unused)
 {
     S_vector pos = frame->GetWorldPos();
     S_vector dir;
-    uint i;
-    for (i = 0; i < 16; i++) {
+    for (uint i = 0; i < 16; i++) {
         ai_blob *blob = human->GetBlobLog().GetBlob(i);
         if (blob) {
             dir = blob->pos - pos;

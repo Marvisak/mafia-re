@@ -1099,8 +1099,7 @@ void C_Vehicle::InitLights()
         lamps.push_back(l);
     }
     frames.clear();
-    int k;
-    for (k = lamps.size(); k--;)
+    for (int k = lamps.size(); k--;)
     {
         lamps[k].deform_zone = -1;
         int j;
@@ -1476,7 +1475,7 @@ void C_Vehicle::Deactivate(uint flags)
 // FUNCTION: GAME 0x4c3420
 void C_Vehicle::Reset1()
 {
-    int i, j;
+    int j;
     model_frame->Update();
     model_matrix = inv_model_matrix = model_frame->GetMatrix();
     // not Invert(): that compiles differently here
@@ -1494,7 +1493,7 @@ void C_Vehicle::Reset1()
     scene->SetFrameSectorPos(model_frame, world_pos);
     angular_velocity *= model_rot_matrix;
     velocity *= model_rot_matrix;
-    for (i = 0; i < num_wheels; i++)
+    for (int i = 0; i < num_wheels; i++)
     {
         S_wheel *w = wheels[i];
         const S_vector &p = w->frame->GetWorldPos();
@@ -2063,7 +2062,6 @@ void C_Vehicle::GameInit()
 // FUNCTION: GAME 0x4c55a0
 void C_Vehicle::GameDone()
 {
-    int i, j;
     SetDynamicCollsOn(false, false);
     special_colls.clear();
     special_coll_ptrs.clear();
@@ -2079,12 +2077,12 @@ void C_Vehicle::GameDone()
         }
         w->frame->SetOn(true);
     }
-    for (i = 0; i < num_wheels; i++)
+    for (int i = 0; i < num_wheels; i++)
     {
         SlaifEnd(i);
         wheels[i]->parent->SetPos(wheels[i]->pos);
         wheels[i]->parent->Update();
-        for (j = wheels[i]->slaifs.size(); j--;)
+        for (int j = wheels[i]->slaifs.size(); j--;)
         {
             wheels[i]->slaifs[j].model_1->Release();
             wheels[i]->slaifs[j].model_2->Release();
@@ -2199,7 +2197,7 @@ S_vector C_Vehicle::GetWheelCamPos(int wheel, const S_vector &offset)
 bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
 {
     bool force = flags & INITCARF_FORCE;
-    int i, j, k;
+    int i, k;
 
     unknown_2c4 = S_vector(init->unknown_610, init->unknown_614, init->unknown_618);
     unknown_2d0 = init->unknown_61c;
@@ -2374,7 +2372,7 @@ bool C_Vehicle::InitCar(S_CARINIT *init, uint flags)
     drive_wheel_circumference = 0.01f;
     for (i = 0; i < num_axles; i++)
     {
-        for (j = 2 * i; j < 2 * i + 2; j++)
+        for (int j = 2 * i; j < 2 * i + 2; j++)
         {
             if (init->spring_stiffness[i] <= 0)
             {
@@ -5119,10 +5117,10 @@ uint C_Vehicle::GetVehicleStateSize()
 {
     uint lamps_size = sizeof(S_VEHICLE_STATE_LAMP) * lamps.size();
     uint zones_size = sizeof(S_VEHICLE_STATE_ZONE) * deform_zones.size();
-    uint z, v;
+    uint v;
     I3D_mesh_level *a, *b;
     I3D_vertex *va, *vb;
-    for (z = deform_zones.size(); z--;)
+    for (uint z = deform_zones.size(); z--;)
     {
         uint count = 0;
         a = deform_zones_orig[z].mesh->GetLOD(0);
@@ -5169,7 +5167,7 @@ uint C_Vehicle::GetVehicleStateSize()
 bool C_Vehicle::SaveVehicleState(void *buf)
 {
     S_VEHICLE_STATE *state = (S_VEHICLE_STATE *)buf;
-    int i, z;
+    int i;
     uint v;
     uint *code;
     I3D_mesh_level *a, *b;
@@ -5274,7 +5272,7 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     state->num_zones = deform_zones.size();
     uint zones_size = sizeof(S_VEHICLE_STATE_ZONE) * state->num_zones;
     S_VEHICLE_STATE_ZONE *zone = (S_VEHICLE_STATE_ZONE *)((uchar *)(state + 1) + lamps_size);
-    for (z = 0; z < (int)state->num_zones; z++)
+    for (int z = 0; z < (int)state->num_zones; z++)
     {
         zone->code = CodeIndexDan(z);
         zone->flags = deform_zones[z].flags;

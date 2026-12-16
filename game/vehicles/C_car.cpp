@@ -4206,13 +4206,12 @@ void C_car::GetNavigationPoints(float margin, S_vector &p1, S_vector &p2, S_vect
 // FUNCTION: GAME 0x429a80
 void C_car::ChangeState()
 {
-    int i;
     if (act_state == ACTSTATE_NONE)
     {
         sounds_on = false;
         EnableSounds(false);
         DeactivateCar(0);
-        for (i = v_seats.size(); i--;)
+        for (int i = v_seats.size(); i--;)
         {
             if (v_seats[i].occupied)
             {

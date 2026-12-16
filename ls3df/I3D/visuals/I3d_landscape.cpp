@@ -440,9 +440,8 @@ void I3D_landscape::m_Reset()
 // FUNCTION: LS3DF11 0x1001fb40
 void I3D_landscape::m_Tessellate()
 {
-    int nCount;
     I3D_land_patch *patch = &m_Patches[0][0];
-    for (nCount = 0; nCount < NUM_PATCHES_PER_SIDE * NUM_PATCHES_PER_SIDE; nCount++, patch++) {
+    for (int nCount = 0; nCount < NUM_PATCHES_PER_SIDE * NUM_PATCHES_PER_SIDE; nCount++, patch++) {
         if (RenderNumber == patch->m_RenderNumber)
             patch->m_Tessellate();
     }
@@ -463,9 +462,8 @@ void I3D_landscape::m_Render()
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
 
-    int nCount;
     I3D_land_patch *patch = &m_Patches[0][0];
-    for (nCount = 0; nCount < NUM_PATCHES_PER_SIDE * NUM_PATCHES_PER_SIDE; nCount++, patch++) {
+    for (int nCount = 0; nCount < NUM_PATCHES_PER_SIDE * NUM_PATCHES_PER_SIDE; nCount++, patch++) {
         if (RenderNumber == patch->m_RenderNumber)
             patch->m_Render();
     }

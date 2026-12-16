@@ -821,7 +821,6 @@ void C_wagon::GameInit()
 // FUNCTION: GAME 0x4f5bc0
 void C_wagon::GameDone()
 {
-    int i;
     back_nodes.clear();
     forward_nodes.clear();
     if (sound)
@@ -833,7 +832,7 @@ void C_wagon::GameDone()
     }
     if (wagon_frames)
     {
-        for (i = 0; i < num_wagons; i++)
+        for (int i = 0; i < num_wagons; i++)
         {
             if (wagon_frames[i])
             {

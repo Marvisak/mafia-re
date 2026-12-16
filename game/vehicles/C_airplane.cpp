@@ -173,7 +173,8 @@ void C_airplane::GameInit()
     GetEnginesPos(((I3D_bsphere &)coll_engine_left->bsphere).pos, ((I3D_bsphere &)coll_engine_right->bsphere).pos, unused);
     gifCollision.DynInsert(coll_engine_left);
     gifCollision.DynInsert(coll_engine_right);
-    for (int i = 0; i < AIRPLANE_PARTS; i++)
+    int i;
+    for (i = 0; i < AIRPLANE_PARTS; i++)
     {
         // STRING: GAME 0x632274
         sprintf(name, "Dummy0%i", i + 1);
