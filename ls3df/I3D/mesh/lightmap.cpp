@@ -14,6 +14,7 @@
 #include "IGraph/IGraph.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 // IGraph.cpp's texture formats
@@ -62,6 +63,23 @@ void FreeTexBlList(int *mem)
         }
     }
     GlobalRemainTexBlList.clear();
+}
+
+// Debug draws of 3.76's (target/LS3D.dll, __fastcall): fill a rectangle of a texture, and each of a texture's free
+// rectangles with a random color. 1.2 keeps no caller of either, and the linker drops them.
+void __fastcall FillRect(RECT *rc, ITexture *texture, DWORD color)
+{
+    texture->Fill(rc, color, 0);
+}
+
+void __fastcall DrawFreeAreas(TEXBL_STRUCT *tb, ITexture *texture)
+{
+    for (RECT_STRUCT *r = tb->first; r; r = r->next) {
+        RECT rc = r->rc;
+        rc.right += rc.left;
+        rc.bottom += rc.top;
+        FillRect(&rc, texture, rand() * rand());
+    }
 }
 
 // Converts a rectangle's texels to the lightmaps' texture format: copied as RGB for the 24 and 32-bit formats and L8

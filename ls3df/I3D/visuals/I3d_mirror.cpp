@@ -11,6 +11,9 @@
 // <new> declares operator delete throw(), so VC6 sets no EH state before the copies' list's destructor in the mirror's
 #include <new>
 
+// I3d_driver.cpp's
+extern C_list<LVERTEX> LVertList;
+
 // The planes of the view box (the cube from -1 to 1) that a visual's corner is inside of: the visual's box reaches
 // into the view box when each has a corner inside
 #define INBOX_XMAX 0x01                 // x < 1

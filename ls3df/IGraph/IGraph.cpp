@@ -84,10 +84,10 @@ HWND m_ChildHWnd;
 // GLOBAL: LS3DF11 0x101c250c
 D3DFORMAT m_DXTTexturePixelFormat;
 
-// The index buffer's next free index (PC only)
+// The index buffer's next free index (PC only; the name is a guess: bucket 253..274)
 // GLOBAL: LS3DF 0x101c5410
 // GLOBAL: LS3DF11 0x101c2510
-int m_IBPos;
+int m_CurrIndexPosition;
 
 // GLOBAL: LS3DF 0x101c5434
 // GLOBAL: LS3DF11 0x101c2534
@@ -215,10 +215,10 @@ D3DFORMAT m_DXTAlphaTexturePixelFormat;
 // GLOBAL: LS3DF11 0x101c2804
 uint m_CurrAlphaState;
 
-// The name of a key, from GetKeyName (PC only)
+// The name of a key, from GetKeyName (PC only; the name is a guess: bucket 759..784)
 // GLOBAL: LS3DF 0x101c5718
 // GLOBAL: LS3DF11 0x101c2818
-DIPROPSTRING m_KeyName;
+DIPROPSTRING m_KeyNameDesc;
 
 // GLOBAL: LS3DF 0x101c5930
 // GLOBAL: LS3DF11 0x101c2a30
@@ -276,10 +276,10 @@ uint m_ProblemFlags;
 // GLOBAL: LS3DF11 0x101c2a74
 D3DTEXTUREOP m_CurrAlphaOp;
 
-// The vertex buffer's next free vertex (PC only)
+// The vertex buffer's next free vertex (PC only; the name is a guess: bucket 918..975)
 // GLOBAL: LS3DF 0x101c5978
 // GLOBAL: LS3DF11 0x101c2a78
-int m_VBPos;
+int m_CurrVertexPos;
 
 // GLOBAL: LS3DF 0x101c597c
 // GLOBAL: LS3DF11 0x101c2a7c
@@ -549,8 +549,8 @@ IGraph::IGraph()
     m_MousePos.x = 0;
     m_MouseMode = MOUSEMODE_NONE;
     m_LeftHandedMouse = false;
-    m_VBPos = 0;
-    m_IBPos = 0;
+    m_CurrVertexPos = 0;
+    m_CurrIndexPosition = 0;
     memset(&m_GlobalComplIBStr, 0, sizeof(m_GlobalComplIBStr));
     m_AlphaRefValue = 0x20;
     m_CachedTextureList.reserve(0x1000);
@@ -1205,21 +1205,21 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, uint num_verts
         if (m_HardwareCaps & HWCAPS_HWTL) {
             // LVERTEXs, 16-bit indices
             BYTE *vb_data, *ib_data;
-            if (m_VBPos + num_verts < IGRAPH_VB_SIZE)
-                m_GlobalComplVBStr.vb->Lock((m_VBPos + m_GlobalComplVBStr.base) * sizeof(LVERTEX), num_verts * sizeof(LVERTEX), &vb_data,
+            if (m_CurrVertexPos + num_verts < IGRAPH_VB_SIZE)
+                m_GlobalComplVBStr.vb->Lock((m_CurrVertexPos + m_GlobalComplVBStr.base) * sizeof(LVERTEX), num_verts * sizeof(LVERTEX), &vb_data,
                     D3DLOCK_NOOVERWRITE);
             else {
                 m_GlobalComplVBStr.vb->Lock(m_GlobalComplVBStr.base * sizeof(LVERTEX), num_verts * sizeof(LVERTEX), &vb_data, D3DLOCK_DISCARD);
-                m_VBPos = 0;
+                m_CurrVertexPos = 0;
             }
             memcpy(vb_data, verts, num_verts * sizeof(LVERTEX));
             m_GlobalComplVBStr.vb->Unlock();
-            if (m_IBPos + num_prims * 3 < IGRAPH_IB_SIZE)
-                m_GlobalComplIBStr.ib->Lock((m_GlobalComplIBStr.base + m_IBPos) * sizeof(ushort), num_prims * 3 * sizeof(ushort), &ib_data,
+            if (m_CurrIndexPosition + num_prims * 3 < IGRAPH_IB_SIZE)
+                m_GlobalComplIBStr.ib->Lock((m_GlobalComplIBStr.base + m_CurrIndexPosition) * sizeof(ushort), num_prims * 3 * sizeof(ushort), &ib_data,
                     D3DLOCK_NOOVERWRITE);
             else {
                 m_GlobalComplIBStr.ib->Lock(m_GlobalComplIBStr.base * sizeof(ushort), num_prims * 3 * sizeof(ushort), &ib_data, D3DLOCK_DISCARD);
-                m_IBPos = 0;
+                m_CurrIndexPosition = 0;
             }
             memcpy(ib_data, indices, num_prims * 3 * sizeof(ushort));
             m_GlobalComplIBStr.ib->Unlock();
@@ -1228,12 +1228,12 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, uint num_verts
                 m_pD3DDevice8->SetVertexShader(m_LVertexVS);
             }
             m_pD3DDevice8->SetStreamSource(0, m_GlobalComplVBStr.vb, sizeof(LVERTEX));
-            m_pD3DDevice8->SetIndices(m_GlobalComplIBStr.ib, m_GlobalComplVBStr.base + m_VBPos);
-            m_pD3DDevice8->DrawIndexedPrimitive(d3d_type, 0, num_verts, m_GlobalComplIBStr.base + m_IBPos, num_prims);
-            if (m_VBPos + num_verts < IGRAPH_VB_SIZE)
-                m_VBPos += num_verts;
-            if (m_IBPos + num_prims * 3 < IGRAPH_IB_SIZE)
-                m_IBPos += num_prims * 3;
+            m_pD3DDevice8->SetIndices(m_GlobalComplIBStr.ib, m_GlobalComplVBStr.base + m_CurrVertexPos);
+            m_pD3DDevice8->DrawIndexedPrimitive(d3d_type, 0, num_verts, m_GlobalComplIBStr.base + m_CurrIndexPosition, num_prims);
+            if (m_CurrVertexPos + num_verts < IGRAPH_VB_SIZE)
+                m_CurrVertexPos += num_verts;
+            if (m_CurrIndexPosition + num_prims * 3 < IGRAPH_IB_SIZE)
+                m_CurrIndexPosition += num_prims * 3;
             return I3D_OK;
         }
         if (m_CurrVertexFormat) {
@@ -2985,12 +2985,12 @@ const char *IGraph::GetKeyName(int key)
 {
     if (!m_pDIKeyboard8)
         return NULL;
-    memset(&m_KeyName, 0, sizeof(m_KeyName));
-    m_KeyName.diph.dwSize = sizeof(m_KeyName);
-    m_KeyName.diph.dwHeaderSize = sizeof(m_KeyName.diph);
-    m_KeyName.diph.dwObj = key;
-    m_KeyName.diph.dwHow = DIPH_BYOFFSET;
-    return m_pDIKeyboard8->GetProperty(DIPROP_KEYNAME, &m_KeyName.diph) ? NULL : (const char *)m_KeyName.wsz;
+    memset(&m_KeyNameDesc, 0, sizeof(m_KeyNameDesc));
+    m_KeyNameDesc.diph.dwSize = sizeof(m_KeyNameDesc);
+    m_KeyNameDesc.diph.dwHeaderSize = sizeof(m_KeyNameDesc.diph);
+    m_KeyNameDesc.diph.dwObj = key;
+    m_KeyNameDesc.diph.dwHow = DIPH_BYOFFSET;
+    return m_pDIKeyboard8->GetProperty(DIPROP_KEYNAME, &m_KeyNameDesc.diph) ? NULL : (const char *)m_KeyNameDesc.wsz;
 }
 
 // MOUSEMODE_*. Switching from the cursor to relative movement waits for the buttons to be released.
@@ -3210,6 +3210,11 @@ char m_LastMapDir[256] = {0};
 // GLOBAL: LS3DF 0x101c5ad8
 // GLOBAL: LS3DF11 0x101c2bd8
 bool m_LastMapDirOK = false;
+// 0x108 unreferenced bytes after it, with no name anywhere; the name and the type are guesses (a zero-initialized object
+// of 0x108 bytes in 8-byte alignment)
+// GLOBAL: LS3DF 0x101c5ae0
+// GLOBAL: LS3DF11 0x101c2be0
+char unknown_101c5ae0[0x108] = {0};
 
 // Finds a map file: as named if the name has a path, else in the directory the last one was found in, else in the
 // maps directories, the last added first. Returns the full name, or an empty string. (PC only, name guessed)

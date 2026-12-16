@@ -284,13 +284,13 @@
 // ?JoinFilterGraph@CBaseVideoRenderer@@UAGJPAUIFilterGraph@@PBG@Z
 
 // LIBRARY: LS3DF11 0x10086000
-// ?QueryInterface@CBaseInputPin@@W3AGJABU_GUID@@PAPAX@Z
+// ?QueryInterface@CBaseFilter@@W3AGJABU_GUID@@PAPAX@Z
 
 // LIBRARY: LS3DF11 0x10086010
 // ?AddRef@CBaseFilter@@W3AGKXZ
 
 // LIBRARY: LS3DF11 0x10086020
-// ?Release@CBaseFilter@@W3AGKXZ
+// ?Release@CBaseInputPin@@W3AGKXZ
 
 // LIBRARY: LS3DF11 0x10086030
 // ?QueryInterface@CBaseInputPin@@WIM@AGJABU_GUID@@PAPAX@Z

@@ -51,7 +51,7 @@ struct TLVERTEX2 {
 // I3D files written later (0x10041700; 1.1's after BuildAllVBuffers, 0x10062c10, and 1.1 has no list of vertex
 // buffers)
 // TEMPLATE: LS3DF 0x10041700
-// ?push_back@?$C_list@PAVI3D_area@@@@QAEXABQAVI3D_area@@@Z
+// ?push_back@?$C_list@PAVC_IBuffer@@@@QAEXABQAVC_IBuffer@@@Z
 
 // TEMPLATE: LS3DF11 0x10062c10
 // ?push_back@?$C_list@PAVI3D_area@@@@QAEXABQAVI3D_area@@@Z
@@ -190,14 +190,14 @@ private:
 // m_CreateShadowTexture's list of the points in texture coordinates, its guard and the destructor its first call
 // registers with atexit. VC6 numbers the last two per file (after the zero vector's three numbers and one for
 // <vector>'s template static, through I3D/mesh/I3d_anim_material.h), so the names hold only while no other file has
-// them. Open: both hash by the function's decorated name (tools/bsshash.py), and the 3.76 engine's name
-// (target/LS3D.dll) with these parameters puts the list in bucket 7, where the original has it between TLVertList
-// (550) and OFFD_ListSize (616), as the name RenderShadowTexture did; 3.76's own parameters give 23, protected 290,
-// private 848. So 1.2's function had another name or signature. The guard's place in the original's .bss, between
-// IconMaterialList (748) and driverTickTime (853), is $S23, $S26, $S32 or $S36 under this name; ours, $S24, is 249.
+// them. The list's name is a guess: the name decides its place in .bss (tools/bsshash.py hashes the decorated name),
+// and the original has it between TLVertList (550) and the guard of DrawLink's corners (603), a bucket `points` (23)
+// doesn't reach; 3.76 has the function with these parameters too, but no symbol for its statics, and PS2 has no such
+// function. The guard's place, between IconMaterialList (748) and driverTickTime (853), is $S24's here, as the
+// original's.
 // GLOBAL: LS3DF 0x100bfc88
 // GLOBAL: LS3DF11 0x100bcda8
-// points
+// point_list
 
 // GLOBAL: LS3DF 0x100bffc0
 // GLOBAL: LS3DF11 0x100bd0e0
@@ -232,7 +232,7 @@ private:
 
 // GLOBAL: LS3DF 0x100bffa8
 // GLOBAL: LS3DF11 0x100bd0c8
-// si
+// ch
 
 // GLOBAL: LS3DF 0x100bffc8
 // GLOBAL: LS3DF11 0x100bd0e8

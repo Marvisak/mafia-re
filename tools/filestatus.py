@@ -26,7 +26,8 @@ static, a function without a marker) are counted apart as `pointers`: they depen
 the file. A file whose only differences are pointers and folded copies `waits` for the rest of the binary.
 
 It builds the vc6 and vc6-pdb presets first (filediff compares the byte-exact build, reccmp reads the PDB's), unless
---no-build. Run it from the repository root:
+--no-build; --exact-build and --pdb-build name other presets (a private pair of trees). Run it from the repository
+root:
 
     .venv/Scripts/python tools/filestatus.py GAME                 # every file, in link order
     .venv/Scripts/python tools/filestatus.py GAME --open --sort size
@@ -387,20 +388,24 @@ def main() -> None:
     parser.add_argument("--open", action="store_true", help="list only the files not matched")
     parser.add_argument("--sort", choices=("order", "size"), default="order", help="the table's order")
     parser.add_argument("--no-build", action="store_true", help="use the builds as they are")
+    parser.add_argument("--pdb-build", default="vc6-pdb", metavar="PRESET",
+                        help="the PDB build's preset, whose tree is build/<PRESET> (default vc6-pdb)")
+    parser.add_argument("--exact-build", default="vc6", metavar="PRESET",
+                        help="the byte-exact build's preset, whose tree is build/<PRESET> (default vc6)")
     args = parser.parse_args()
 
     if not args.no_build:
-        for preset in ("vc6", "vc6-pdb"):
+        for preset in (args.exact_build, args.pdb_build):
             subprocess.run(["cmake", "--build", "--preset", preset], cwd=REPO, check=True,
                            stdout=subprocess.DEVNULL)
 
     logging.basicConfig(level=logging.CRITICAL)
     files = read_map(REPO / MAPS[args.target])
-    pdb_build = REPO / "build" / "vc6-pdb"
+    pdb_build = REPO / "build" / args.pdb_build
     target = RecCmpProject.from_directory(pdb_build).get(args.target)
     pdb_path = Path(target.recompiled_path)
     orig = filediff.PE(Path(target.original_path))
-    ours = filediff.PE(Path(str(pdb_path).replace("vc6-pdb", "vc6")))
+    ours = filediff.PE(REPO / "build" / args.exact_build / pdb_path.relative_to(pdb_build.resolve()))
     missing_data = assess(files, Compare.from_target(target), target, pdb_path, orig, ours)
 
     states = Counter(f.state() for f in files)

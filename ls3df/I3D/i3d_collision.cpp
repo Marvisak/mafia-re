@@ -9,6 +9,7 @@
 // would be out of address order here are in I3d_scene.h, by name. Names are the PS2 build's unless noted. The texel
 // test of testVisual inlines C_VBuffer::m_Lock (VBManager.h).
 #include "I3D/I3D.h"
+#include "I3D/render/IBManager.h"
 #include "I3D/render/VBManager.h"
 #include "IGraph/IGraph.h"
 
@@ -991,10 +992,8 @@ I3D_frame *I3D_scene::TestColGeo1(const S_vector &from, const S_vector &dir, uin
 // The ray against root's hierarchy only; the face hit goes to col. GetNormal points at a static of its own (PS2's
 // retNormal, whose guard PS2 names init$2610), as nothing reads the normal it gets. The third branch's stores are in
 // TestColGeo's order: in PS2's, VC6 gives the normal's square another parameter's stack slot.
-// Not matching yet: retNormal and its guard, which VC6 hashes by their decorated names, come elsewhere in .bss. The
-// original's put retNormal first and the guard right after breakTests (tools/bsshash.py), which no block number of
-// ours fits with the guard's $S17 and these parameter types: the original's function had more blocks before the
-// static, or other numbers before the guard.
+// retNormal's guard is right after breakTests in the original's .bss, which its name's number gives only where the
+// file's counter is 22 here: IBManager.h's multisets take four numbers more than VBManager.h's alone.
 // FUNCTION: LS3DF 0x100118e0
 // FUNCTION: LS3DF11 0x10011400
 I3D_frame *I3D_scene::TestColHierarchy(const S_vector &from, const S_vector &dir, I3D_frame *root, I3D_COLLISION &col,
@@ -1052,6 +1051,16 @@ I3D_frame *I3D_scene::TestColHierarchy(const S_vector &from, const S_vector &dir
     }
     return lpNearestObj;
 }
+
+// Entries of this file's initializers in the CRT's table, by name: reccmp pairs the n-th annotation of a name with our
+// n-th symbol of that name by address, and these come before the driver's and the scene's guards of the same names
+// GLOBAL: LS3DF 0x100a6034
+// GLOBAL: LS3DF11 0x100a3034
+// $S26
+
+// GLOBAL: LS3DF 0x100a6038
+// GLOBAL: LS3DF11 0x100a3038
+// $S29
 
 // The box of the sphere's move
 // GLOBAL: LS3DF 0x100af858

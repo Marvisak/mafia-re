@@ -10,7 +10,8 @@ mitigation policy), the compiler gave the original's code in each of 48 compiles
 engines and the game the same as before.
 
 `call(argv)` runs a command like `subprocess.call`: a VC6 CL.EXE that way, anything else as it is. The compiler
-launchers (`autopch.py`, `clswap.py`) start CL through it.
+launchers (`autopch.py`, `clswap.py`) start CL through it. A launcher that is itself debugged (`c2trace.py` and the
+tools built on it) starts CL plainly, so that debugger sees the compiler.
 """
 
 import ctypes
@@ -150,7 +151,9 @@ def call(argv: list[str]) -> int:
     """subprocess.call for a compiler launcher: CL.EXE as a debuggee with ASLR off, anything else as it is."""
     sys.stdout.flush()
     sys.stderr.flush()
-    if is_compiler(argv[0]):
+    # Under a debugger already (tools/c2trace.py's, which follows the launcher's children), CL stays its debuggee: a
+    # process has one debugger, and that one gives CL the debug heap too
+    if is_compiler(argv[0]) and not kernel32.IsDebuggerPresent():
         return debuggee(argv)
     return subprocess.call(argv)
 

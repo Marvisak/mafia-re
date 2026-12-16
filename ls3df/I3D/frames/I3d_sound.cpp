@@ -5,9 +5,7 @@
 //
 // The sound driver's header comes before the engine's: the file's last two functions are the out-of-line copies of
 // ISND_source::GetFileName and I3D_sound::SetOn(bool), the deferred items of the precompiled header that never came
-// due, in header order. IGraph.h, which nothing here needs, comes first: without its inline functions GetFileName's
-// copy comes due after Duplicate.
-#include "IGraph/IGraph.h"
+// due, in header order. The file used a precompiled header made from these include lines (ls3df/CMakeLists.txt).
 #include "ISound/ISound.h"
 #include "I3D/I3D.h"
 

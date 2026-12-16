@@ -757,10 +757,10 @@ DWORD WINAPI RenderThreadProc(void *param);
 // (another list's, not known yet). The marker names the decorated symbol our PDB keeps for the copy, which changes
 // with the link (tools/foldfix.py re-points it).
 // TEMPLATE: LS3DF 0x10034350
-// ??1?$C_list@G@@QAE@XZ
+// ??1?$C_list@PAVI3D_visual@@@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x1004e760
-// ??1?$C_list@PAVI3D_scene@@@@QAE@XZ
+// ??1?$C_list@PAVI3D_visual@@@@QAE@XZ
 
 // The destructors ITexture.cpp's thunks register for m_ManagedTextureList and for m_CreatedTextureList, through the vector
 // destructor iterator (by name: I3d_scene.h has how the names pair)
@@ -772,7 +772,7 @@ DWORD WINAPI RenderThreadProc(void *param);
 // SYNTHETIC: LS3DF11 0x10077460
 // $E10
 
-// 1.1 has IShow.cpp's CreateRegions before CopyFrameToAllTextures, out of the file's order
+// 1.1's CreateRegions, which IShow.cpp defines before CopyFrameToAllTextures for 1.1
 // FUNCTION: LS3DF11 0x100707c0
 // CreateRegions
 

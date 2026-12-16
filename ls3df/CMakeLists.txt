@@ -134,6 +134,10 @@ if (MSVC_VERSION EQUAL 1200)
     # original's order, in both engines.
     set_property(SOURCE I3D/visuals/I3d_particle.cpp APPEND PROPERTY COMPILE_OPTIONS
         "-autopch-header-of=${CMAKE_CURRENT_SOURCE_DIR}/I3D/visuals/I3d_particle.cpp")
+    # I3d_sound.cpp likewise: compiled as using such a header, its zero vector's $E comes before Duplicate and
+    # m_SetState, and GetFileName's copy before SetOn's, as in both originals.
+    set_property(SOURCE I3D/frames/I3d_sound.cpp APPEND PROPERTY COMPILE_OPTIONS
+        "-autopch-header-of=${CMAKE_CURRENT_SOURCE_DIR}/I3D/frames/I3d_sound.cpp")
     # Except clipper2.cpp, which used clipper.cpp's precompiled header (/Yu): the original's object has no $E for the
     # zero vector, and the vector isn't in its .bss. clipper.cpp creates it (/Yc), which gives its own object the
     # layout /YX does.

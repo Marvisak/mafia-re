@@ -3,12 +3,12 @@
 // Both builds list it in one group with IGraph.cpp, IShow.cpp and ITexture.cpp, hence the IGraph folder. The PC adds
 // GetEngineVersion, dbgPrintf1 and the log file. The file ends with the header's zero vector's $E (see
 // tools/autopch.py).
-// The original's .bss (0x101c5048-0x101c529f): log_name, str, UnitVector, ZeroVector, PerformanceFrequencyMHz16, UnitBBox, the
-// header's zero vector, 0x60 bytes nothing references, v, v's guard, 1 byte nothing references, StaticInstance, then
-// the zero-initialized globals. The unreferenced bytes look like another function's static S_vector[8] and its guard,
-// a function /OPT:REF dropped. VC6's hash (tools/bsshash.py) orders by name: log_name and PerformanceFrequencyMHz16 (PC only)
-// and that function are still to be named, and v's decorated name depends on BBoxVertices' return type. The other
-// names are PS2's, the two function statics' included (str$674, v$795 next to UnitBBox in PS2's .bss).
+// The original's .bss (0x101c5048-0x101c529f): log_file_name, str, UnitVector, ZeroVector, PerformanceFrequencyMHz16,
+// UnitBBox, the header's zero vector, 0x60 bytes nothing references, v, v's guard, 1 byte nothing references,
+// StaticInstance, then the zero-initialized globals. The unreferenced bytes are the static buffer and guard of 3.76's
+// second BBoxVertices, a function /OPT:REF dropped (end of the file). VC6's hash (tools/bsshash.py) orders by name;
+// v's decorated name depends on BBoxVertices' return type. The names are PS2's, the two function statics' included
+// (str$674, v$795 next to UnitBBox in PS2's .bss), but for the guesses marked as such.
 #include "ls3df.h"
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
@@ -18,10 +18,11 @@
 #include <stdlib.h>
 #include <time.h>
 
-// The log file, log.txt in the executable's folder, set by the first function that writes to it
+// The log file, log.txt in the executable's folder, set by the first function that writes to it (the name is a guess:
+// bucket 0..62)
 // GLOBAL: LS3DF 0x101c5048
 // GLOBAL: LS3DF11 0x101c2148
-static char log_name[256];
+static char log_file_name[256];
 
 // QueryPerformanceFrequency's ticks per 16 microseconds (BreBre sets it, nothing reads it)
 // GLOBAL: LS3DF 0x101c51a0
@@ -186,15 +187,15 @@ const char *__cdecl I3DGetResultMessage(LS3D_RESULT result)
 // The command line's folder, without the quote that starts a quoted one, and log.txt. It is inlined everywhere.
 static void InitLogName()
 {
-    if (log_name[0])
+    if (log_file_name[0])
         return;
     char dir[248];
-    _splitpath(GetCommandLineA(), log_name, dir, NULL, NULL);
+    _splitpath(GetCommandLineA(), log_file_name, dir, NULL, NULL);
     if (dir[0] == '"')
-        strcat(log_name, dir + 1);
+        strcat(log_file_name, dir + 1);
     else
-        strcat(log_name, dir);
-    strcat(log_name, "log.txt");
+        strcat(log_file_name, dir);
+    strcat(log_file_name, "log.txt");
 }
 
 // Starts a new log with the date. BreBre's constructor inlines it though it is defined further down (/Ob2), so
@@ -202,7 +203,7 @@ static void InitLogName()
 void dbgClear()
 {
     InitLogName();
-    FILE *f = fopen(log_name, "wt");
+    FILE *f = fopen(log_file_name, "wt");
     if (!f)
         return;
     char date[16], time[16];
@@ -219,7 +220,7 @@ int __cdecl dbgPrintf(const char *format, ...)
     if (disableLog)
         return 0;
     InitLogName();
-    FILE *f = fopen(log_name, "at");
+    FILE *f = fopen(log_file_name, "at");
     if (!f)
         return -1;
     int n = vfprintf(f, format, (va_list)(&format + 1));
@@ -236,7 +237,7 @@ int __cdecl dbgPrintf1(const char *format, ...)
     if (disableLog)
         return 0;
     InitLogName();
-    FILE *f = fopen(log_name, "at");
+    FILE *f = fopen(log_file_name, "at");
     if (!f)
         return -1;
     int n = vfprintf(f, format, (va_list)(&format + 1));
@@ -251,7 +252,7 @@ void dbgPrintGuid(const void *guid)
     if (disableLog || !guid)
         return;
     InitLogName();
-    FILE *f = fopen(log_name, "at");
+    FILE *f = fopen(log_file_name, "at");
     if (!f)
         return;
     const GUID &g = *(const GUID *)guid;
@@ -303,3 +304,15 @@ void ErrorHandler(LS3D_RESULT result, E_SEVERITY severity, const char *message)
     if (severity >= ERR_FATAL)
         exit(-1);
 }
+
+// 3.76 has a second BBoxVertices, taking a pointer (the same code, with a static buffer and guard of its own), which
+// nothing calls. 1.2 keeps nothing of it but its buffer's 0x60 bytes and its guard byte: the function written out
+// would also keep its atexit helper. They stand here as plain data; both names are guesses (the buffer's bucket
+// 276..591, the guard's 694..920).
+// GLOBAL: LS3DF 0x101c51d0
+// GLOBAL: LS3DF11 0x101c22d0
+char v2[0x60];
+
+// GLOBAL: LS3DF 0x101c5291
+// GLOBAL: LS3DF11 0x101c2391
+char v2_done;

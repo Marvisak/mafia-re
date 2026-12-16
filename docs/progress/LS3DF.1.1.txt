@@ -108,7 +108,7 @@
 0x10010e20  100.00%   DefaultTexelCallback
 0x10010f50  100.00%   I3D_scene::TestColGeo1
 0x10011400  100.00%   I3D_scene::TestColHierarchy
-0x10011830  100.00%   $E19(1)
+0x10011830  100.00%   $E23
 0x10011840  100.00%   $CRT_CPP_Initializer(13)
 0x10011850  100.00%   $CRT_CPP_Initializer(14)
 0x10011860  100.00%   $CRT_CPP_Initializer(15)
@@ -677,7 +677,7 @@
 0x10046950  100.00%   $CRT_CPP_Initializer(48)
 0x10046980  100.00%   $E14(3)
 0x100469a0  100.00%   $CRT_CPP_Initializer(49)
-0x100469d0  100.00%   $E19(2)
+0x100469d0  100.00%   $E19(1)
 0x100469f0  100.00%   $CRT_CPP_Initializer(50)
 0x10046a00  100.00%   I3D_scene::I3D_scene
 0x10046df0  100.00%   $E27
@@ -774,7 +774,7 @@
 0x1004ea10  100.00%   I3D_shadow::~I3D_shadow
 0x1004eae0  100.00%   I3D_shadow::Duplicate
 0x1004ebb0  100.00%   $CRT_CPP_Initializer(54)
-0x1004ebe0  100.00%   $E19(3)
+0x1004ebe0  100.00%   $E19(2)
 0x1004ec00  100.00%   I3D_shadow::SetTo
 0x1004f0e0  100.00%   FindParts
 0x1004f250  100.00%   I3D_shadow::LinkTo
@@ -985,7 +985,7 @@
 0x1005ef40  100.00%   $CRT_CPP_Initializer(75)
 0x1005ef70  100.00%   $E14(5)
 0x1005ef90  100.00%   $CRT_CPP_Initializer(76)
-0x1005efc0  100.00%   $E19(4)
+0x1005efc0  100.00%   $E19(3)
 0x1005efe0  100.00%   $CRT_CPP_Initializer(77)
 0x1005f000  100.00%   $E24(1)
 0x1005f010  100.00%   ADD_FG_HELP_STRUCT::~ADD_FG_HELP_STRUCT
@@ -1081,7 +1081,7 @@
 0x10068dd0  100.00%   $CRT_CPP_Initializer(90)
 0x10068e00  100.00%   $E14(6)
 0x10068e20  100.00%   $CRT_CPP_Initializer(91)
-0x10068e40  100.00%   $E19(5)
+0x10068e40  100.00%   $E19(4)
 0x10068e70  100.00%   $CRT_CPP_Initializer(92)
 0x10068ea0  100.00%   $E24(2)
 0x10068ec0  100.00%   $CRT_CPP_Initializer(93)

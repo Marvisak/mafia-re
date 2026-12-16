@@ -67,6 +67,11 @@ ushort VolumeBallIndx[96] = {
 // GLOBAL: LS3DF11 0x100bcdc0
 int renderState[RS_LAST];
 
+// 3.76's public, which nothing reads or writes in 1.2; the original's one byte before I3DIsInit
+// GLOBAL: LS3DF 0x100c0008
+// GLOBAL: LS3DF11 0x100bd128
+uchar PixelFormatSearchFlags = 0;
+
 // GLOBAL: LS3DF 0x100c0009
 // GLOBAL: LS3DF11 0x100bd129
 bool I3DIsInit = false;
@@ -90,6 +95,11 @@ int RsZBiasShadow;
 // GLOBAL: LS3DF 0x100bfc70
 // GLOBAL: LS3DF11 0x100bcd90
 int RsZBiasProjector;
+
+// 4 unreferenced bytes after RsZBiasProjector; the name is a guess (bucket 464..550, the render states' scales)
+// GLOBAL: LS3DF 0x100bfc74
+// GLOBAL: LS3DF11 0x100bcd94
+float RsEnvMapScale;
 
 // RS_LOD_SCALE / 100, which nothing reads (3.76's name, whose icon draws read it; the original's .bss place)
 // GLOBAL: LS3DF 0x100afb70
@@ -573,8 +583,8 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
 LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, I3D_triface *faces, uint num_faces,
     ITexture *const texture, const I3D_bbox &box)
 {
-    static C_list<int> points;
-    points.reserve(num_verts * 2);
+    static C_list<int> point_list;
+    point_list.reserve(num_verts * 2);
     uint pitch;
     if (renderState[RS_SHADOW_SW]) {
         // Twice the texture's size, less one: the last pixel's coordinate
@@ -594,7 +604,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
         float scale_y = sy / (box.max.y - box.min.y);
         __asm {
             mov ecx, num_verts
-            mov edi, dword ptr points
+            mov edi, dword ptr point_list
             mov ebx, box
             mov esi, verts
             fld dword ptr [ebx]
@@ -618,7 +628,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
             fcompp
             fcompp
         }
-        m_DrawFilledTrianglesSW_BYTE(&points[0], faces, num_faces);
+        m_DrawFilledTrianglesSW_BYTE(&point_list[0], faces, num_faces);
         uchar *dst = (uchar *)texture->Lock(NULL, pitch, 0);
         int side = texture->m_Width;
         // Each texel sums 2 x 2 bytes of the 256 x 256 buffer: after a row of side texels (2 * side bytes), on to the
@@ -660,7 +670,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
         float scale_y = (texture->m_Height - 1) / (box.max.y - box.min.y);
         __asm {
             mov ecx, num_verts
-            mov edi, dword ptr points
+            mov edi, dword ptr point_list
             mov ebx, box
             mov esi, verts
             fld dword ptr [ebx]
@@ -685,16 +695,25 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
             fcompp
         }
         ushort *dst = (ushort *)texture->Lock(NULL, pitch, 0);
-        m_DrawFilledTrianglesSW(&points[0], faces, num_faces, dst, pitch);
+        m_DrawFilledTrianglesSW(&point_list[0], faces, num_faces, dst, pitch);
     }
     texture->Unlock();
     texture->AddDirtyRect(NULL);
     return I3D_OK;
 }
 
+// DrawLink's corners and their guard, by name (the function's statics stay in .bss, as it is dropped)
+// GLOBAL: LS3DF 0x100afbb8
+// GLOBAL: LS3DF11 0x100accd8
+// corners
+
+// GLOBAL: LS3DF 0x100bfc98
+// GLOBAL: LS3DF11 0x100bcdb8
+// $S26
+
 // The line from each corner of a bound box to its frame's origin: 3.76's debug draw, which nothing calls in 1.2. The
 // linker drops it, but its corners and their guard stay in .bss where the original has them (after the zero vector
-// and after points); the body follows 3.76's
+// and after point_list); the body follows 3.76's
 void I3D_driver::DrawLink(const I3D_bbox &bbox, const S_matrix &matrix)
 {
     static S_vector corners[9];
@@ -1593,11 +1612,12 @@ const char *I3D_driver::VisualType2String(I3D_VISUAL_TYPE type) const
     CASE_NAME(I3D_VISUAL_SHADOW)
     CASE_NAME(I3D_VISUAL_MIRROR)
     }
-    static char si[5];
+    // The name is a guess (bucket 683..748, where the original's 8 bytes between poly and IconMaterialList are)
+    static char ch[5];
     static char str[64];
-    *(uint *)si = type;
-    si[4] = 0;
-    sprintf(str, "Unknown type:0x%x  %s", type, si);
+    *(uint *)ch = type;
+    ch[4] = 0;
+    sprintf(str, "Unknown type:0x%x  %s", type, ch);
     return str;
 }
 

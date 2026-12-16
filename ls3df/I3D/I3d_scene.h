@@ -338,31 +338,31 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // is at the scene's, below). The second $E27 is the driver's last initializer thunk, annotated for that pairing.
 // SYNTHETIC: LS3DF 0x1000de70
 // SYNTHETIC: LS3DF11 0x1000da10
-// $E10
+// $E14
 
 // SYNTHETIC: LS3DF 0x1000de80
 // SYNTHETIC: LS3DF11 0x1000da20
-// $E13
+// $E17
 
 // SYNTHETIC: LS3DF 0x1000de90
 // SYNTHETIC: LS3DF11 0x1000da30
-// $E16
+// $E20
 
 // SYNTHETIC: LS3DF 0x10011d10
 // SYNTHETIC: LS3DF11 0x10011830
-// $E19
+// $E23
 
 // SYNTHETIC: LS3DF 0x10011d20
 // SYNTHETIC: LS3DF11 0x10011840
-// $E21
+// $E25
 
 // SYNTHETIC: LS3DF 0x10011d30
 // SYNTHETIC: LS3DF11 0x10011850
-// $E24
+// $E28
 
 // SYNTHETIC: LS3DF 0x10011d40
 // SYNTHETIC: LS3DF11 0x10011860
-// $E27
+// $E31
 
 // SYNTHETIC: LS3DF11 0x100183c0
 // $E29
@@ -372,7 +372,7 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 
 // SYNTHETIC: LS3DF 0x10011d50
 // SYNTHETIC: LS3DF11 0x10011870
-// $E30
+// $E34
 
 // The collision file's functions whose markers would be out of address order there: its static helpers are defined
 // before their callers, as PS2 has them (the zero vector's $E comes due before TestColGeo only so), and VC6 emits each
@@ -455,19 +455,19 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // ?OnReceiveFirstSample@CBaseRenderer@@UAEXPAUIMediaSample@@@Z
 
 // FUNCTION: LS3DF11 0x100726d0
-// ?UpdateTexture@I3D_material@@UAGXXZ
+// ?OnReceiveFirstSample@CBaseRenderer@@UAEXPAUIMediaSample@@@Z
 
 // FUNCTION: LS3DF 0x1004e980
 // ?SetCallback@ShadowVisual@@EAGXP6GIPAVI3D_frame@@W4LS3D_CALLBACK_MESSAGE@@II@ZI@Z
 
 // FUNCTION: LS3DF11 0x10051f90
-// ?SetDir@I3D_scene@@UAGXABUS_vector@@M@Z
+// ?SetCallback@ShadowVisual@@EAGXP6GIPAVI3D_frame@@W4LS3D_CALLBACK_MESSAGE@@II@ZI@Z
 
 // FUNCTION: LS3DF 0x1004e990
 // ?Duplicate@ShadowVisual@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z
 
 // FUNCTION: LS3DF11 0x10051fb0
-// ?SetName@I3D_scene@@UAG?AW4LS3D_RESULT@@PBD@Z
+// ?Duplicate@ShadowVisual@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z
 
 // FUNCTION: LS3DF 0x1004e9a0
 // FUNCTION: LS3DF11 0x1004c800

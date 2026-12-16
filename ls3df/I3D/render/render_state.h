@@ -145,13 +145,13 @@ inline void setNewAlphaOp(uint op)
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ALPHAOP, op);
 }
 
-// I3d_driver.cpp's globals (PS2 names)
-
-// The values the driver set last, by I3D_RENDERSTATE
+// I3d_driver.cpp's globals (PS2 names): the values the driver set last, by I3D_RENDERSTATE
 extern int renderState[RS_LAST];
-
-// The draws' vertices (the mirrors' too)
-extern C_list<LVERTEX> LVertList;
+#ifdef LS3DF_ENGINE
+extern C_list<TLVERTEX> TLVertList; // the draws' vertices (the mirrors' file declares LVertList itself)
+#else
+extern C_list<LVERTEX> LVertList;   // the draws' vertices (the mirrors' too)
+#endif
 
 // I3D_driver::DrawTriangles' flags, which the mirrors' Draw takes too: the transparency is the low byte (Insanity3D's
 // name for its mask, spelling included; the other names are guesses)

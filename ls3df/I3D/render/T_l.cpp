@@ -47,9 +47,9 @@ struct S_temp_light {
     float energy;                       // 0x44, how much the light matters: its color over its distance
 };
 
-// The file's .bss isn't laid out yet: the original has TempLightList (PS2 name, bucket 286) after pTempLight (704),
-// and two 12-byte objects nothing references at 0x101c4d24 and 0x101c4d64. TempLightList's $E (0x10065a10) is annotated
-// by name in render_state.h.
+// The file's .bss isn't laid out yet: the original has the light array after TempColor's guard, the guard after
+// AlphaDWord (788; ours $S10 at 363) and 12 bytes nothing references at 0x101c4d64 (bucket 705..787), which no name
+// shows. TempLightList (PS2's, bucket 286) has its $E (0x10065a10) annotated by name in render_state.h.
 // GLOBAL: LS3DF 0x101c4d20
 // GLOBAL: LS3DF11 0x101c1e30
 int TempLightIndex;

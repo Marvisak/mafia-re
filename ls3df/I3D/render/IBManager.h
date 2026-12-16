@@ -216,7 +216,7 @@ inline void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
 // ?begin@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAE?AViterator@12@XZ
 
 // TEMPLATE: LS3DF11 0x10066c50
-// ?begin@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAE?AViterator@12@XZ
+// ?begin@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAE?AViterator@12@XZ
 
 // TEMPLATE: LS3DF 0x1005bb90
 // TEMPLATE: LS3DF11 0x10059550
@@ -290,10 +290,10 @@ inline void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
 // ??0?$pair@Viterator@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@std@@_N@std@@QAE@ABViterator@?$4371011c
 
 // TEMPLATE: LS3DF11 0x1005a190
-// ??0?$pair@Viterator@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@std@@_N@std@@QAE@ABViterator@?$4371011c
+// ??0?$pair@Viterator@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@_N@std@@QAE@ABViterator@?$5d00e82c
 
 // TEMPLATE: LS3DF 0x1005cf20
-// ?_Buynode@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@IAEPAU_Node@12@PAU312@W4_Redbl@12@@Z
+// ?_Buynode@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@std@@IAEPAU_Node@12@PAU312@W4_Redbl@12@@Z
 
 // TEMPLATE: LS3DF 0x1005cf40
 // TEMPLATE: LS3DF11 0x1005a210

@@ -276,10 +276,10 @@ inline void C_VBManager::m_Free(COMPLETE_VB_STRUCT &vb)
 // ?_Init@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@IAEXXZ
 
 // TEMPLATE: LS3DF11 0x10066ba0
-// ??1?$list@PAUIBBlock@@V?$allocator@PAUIBBlock@@@std@@@std@@QAE@XZ
+// ??1?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x10066bf0
 // ?erase@?$list@PAUIBBlock@@V?$allocator@PAUIBBlock@@@std@@@std@@QAE?AViterator@12@V312@@Z
 
 // TEMPLATE: LS3DF11 0x100670c0
-// ?_Buynode@?$list@PAUIBBlock@@V?$allocator@PAUIBBlock@@@std@@@std@@IAEPAU_Node@12@PAU312@0@Z
+// ?_Buynode@?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@IAEPAU_Node@12@PAU312@0@Z

@@ -352,6 +352,56 @@ void IShow::m_FillSoundBuffer(bool first)
 }
 #endif
 
+#if ENGINE_VERSION < 395
+// Splits a movie of the given size into textures no larger than the card allows, each cleared to black, and returns
+// their format (name guessed; the texture renderer calls it too). Patch 1.1 defines it before CopyFrameToAllTextures
+// (its marker is IGraph.h's, by name).
+D3DFORMAT CreateRegions(int width, int height, IShow *show)
+{
+    int y = 0;
+    int rows_left = height;
+    while (rows_left > 0) {
+        int sy;
+        if (rows_left > (int)m_MaxTextureHeight)
+            sy = m_MaxTextureHeight;
+        else
+            sy = rows_left;
+        rows_left -= sy;
+        int x = 0;
+        int w = width;
+        while (w > 0) {
+            int sx = w > (int)m_MaxTextureWidth ? m_MaxTextureWidth : w;
+            w -= sx;
+            REGION_STRUCT region;
+            region.x = x;
+            region.y = y;
+            region.sx = sx;
+            region.sy = sy;
+            ITexture *texture = pGlobalIGraph->CreateITexture();
+            region.texture = texture;
+            texture->Create(NULL, NULL, show->m_Flags & ISHOW_TRUECOLOR | ITC_EMPTY, sx, sy, 0);
+            switch (texture->GetFormat()) {
+            case D3DFMT_A8R8G8B8:
+            case D3DFMT_X8R8G8B8:
+                texture->Fill(NULL, 0xff000000, 0);
+                break;
+            case D3DFMT_X1R5G5B5:
+            case D3DFMT_A1R5G5B5:
+                texture->Fill(NULL, 0x8000, 0);
+                break;
+            case D3DFMT_R5G6B5:
+                texture->Fill(NULL, 0, 0);
+                break;
+            }
+            show->m_RegionList.push_back(region);
+            x += sx;
+        }
+        y += sy;
+    }
+    return show->m_RegionList[0].texture->GetFormat();
+}
+#endif
+
 // Copies the Bink video's frame into the regions' textures
 // FUNCTION: LS3DF 0x100738a0
 // FUNCTION: LS3DF11 0x100709b0
@@ -385,6 +435,7 @@ void CopyFrameToAllTextures(IShow *show)
     }
 }
 
+#if ENGINE_VERSION >= 395
 // Splits a movie of the given size into textures no larger than the card allows, each cleared to black, and returns
 // their format (name guessed; the texture renderer calls it too)
 // FUNCTION: LS3DF 0x100739b0
@@ -432,6 +483,7 @@ D3DFORMAT CreateRegions(int width, int height, IShow *show)
     }
     return show->m_RegionList[0].texture->GetFormat();
 }
+#endif
 
 // FUNCTION: LS3DF 0x10073ba0
 // FUNCTION: LS3DF11 0x10070ac0
