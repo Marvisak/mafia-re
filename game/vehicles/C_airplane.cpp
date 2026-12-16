@@ -513,15 +513,15 @@ void C_airplane::Update(uint time)
         C_actor *a = act_mission->GetGame()->GetActiveActors()[i];
         if (a->GetType() == ACTOR_HUMAN || a->GetType() == ACTOR_ENTITY || a->GetType() == ACTOR_PLAYER)
         {
-            S_vector engine_left, engine_right, front_pos;
-            GetEnginesPos(engine_left, engine_right, front_pos);
+            S_vector l_engine, r_engine, nose; // the names are guesses, which give the original's stack slots
+            GetEnginesPos(l_engine, r_engine, nose);
             // The position is taken again for each distance: one local gives other code
             S_vector p1 = a->GetPos();
-            float d_left = (engine_left - S_vector(p1.x, p1.y + 1.5f, p1.z)).Magnitude();
+            float d_left = (l_engine - S_vector(p1.x, p1.y + 1.5f, p1.z)).Magnitude();
             S_vector p2 = a->GetPos();
-            float d_right = (engine_right - S_vector(p2.x, p2.y + 1.5f, p2.z)).Magnitude();
+            float d_right = (r_engine - S_vector(p2.x, p2.y + 1.5f, p2.z)).Magnitude();
             S_vector p3 = a->GetPos();
-            float d_front = (front_pos - S_vector(p3.x, p3.y + 1.5f, p3.z)).Magnitude();
+            float d_front = (nose - S_vector(p3.x, p3.y + 1.5f, p3.z)).Magnitude();
             if (d_left < 1.6f || d_right < 1.6f || d_front < 1.6f)
                 a->Hit(HIT_AIRPLANE, pos, a->GetPos() - pos, pos, 100.0f, this, 0, frame);
         }
