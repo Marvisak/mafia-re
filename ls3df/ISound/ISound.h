@@ -2,14 +2,14 @@
 
 #include "ls3df.h"
 #include "I3D/I3d_math.h"
-
 #include <mmsystem.h>
 #include <dsound.h>
-
+#ifdef LS3DF_ENGINE
+#include <C_string.h>
+#endif
 // The sound interfaces (PS2 files IS_3Dlistener.cpp, IS_3Dsound.cpp, IS_driver.cpp, IS_sound.cpp, IS_source.cpp).
 // The virtual functions the game calls are __stdcall. Member names are guesses unless noted; Insanity3D's ISound2
 // (the same lineage's later sound library, published with source) gives the ones noted as its own.
-
 // From the DirectX 8.1 SDK: dxguid.lib's GUIDs
 // GLOBAL: LS3DF 0x100a182c
 // GLOBAL: LS3DF11 0x1009e82c

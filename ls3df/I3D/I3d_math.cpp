@@ -3,8 +3,8 @@
 // GetScale2, CosAngleTo and S_quat::GetDir, has S_matrix::RotateByMatrix earlier, and other SetDir and SetDir3
 // algorithms. Make4X4 comes right after Mult4X4, which inlines it.
 // The header's zero vector (PS2 ZeroSVector) has its dynamic initializer between S_vector::RotateByMatrix and
-// RotateByNormMatrix (0x1002ea90), and the copy of S_vector::Cross comes after the last SetRot. Ours come after
-// RotateByNormMatrix and after SetDir3: see tools/autopch.py.
+// RotateByNormMatrix (0x1002ea90), and the copy of S_vector::Cross comes after the last SetRot: the string (C_string.h)
+// in front of the math header puts both there, the one header whose inline code fits (a guess; nothing here uses it).
 // The matrix products are hand-written assembly: Make, Make4X4, S_matrix::RotateByMatrix and the vector-by-matrix
 // products. The Xbox build has the same instructions, out of line where VC6 inlines them. Their tells: the inline
 // assembler encodes a local's address with a 32-bit displacement (lea esi, r), and a block that reads this or a
@@ -12,6 +12,7 @@
 // Parameter and local names are Insanity3D's where its code is the same (m1, m2, rtn, acos_val). The quaternion code
 // is Nick Bobic's (Gamasutra, July 1998), with its names: QuatToMatrix's x2, xx, wx and 1.0 - (yy + zz) in SetRot3,
 // RotationMatrix, GetDir and Make, QuatSlerp's to1, cosom, omega, sinom, scale0, scale1 and DELTA in Slerp.
+#include <C_string.h>
 #include "I3D/I3d_math.h"
 
 #include <stdlib.h>

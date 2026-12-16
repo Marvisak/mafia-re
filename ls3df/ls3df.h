@@ -326,9 +326,9 @@ public:
 // TEMPLATE: LS3DF11 0x1004e730
 // ?exist@?$C_list@PAVI3D_sound@@@@QBE_NABQAVI3D_sound@@@Z
 
-#ifdef LS3DF_ENGINE
-#include <C_string.h>
-#else
+// The game's string; the engine's files include theirs (C_string.h) themselves, the I3D files before the math header
+// (I3D/I3d_common.h), IGraph's and the sound's after it
+#ifndef LS3DF_ENGINE
 #include <C_str.h>
 #define C_string C_str
 #endif

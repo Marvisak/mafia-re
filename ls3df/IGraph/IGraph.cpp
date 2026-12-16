@@ -2,17 +2,20 @@
 // 0x1006bd40-0x10073398 in the original. The file defines all of IGraph's globals; the header's zero vector has its
 // $E in the middle (0x1006deb0, directly after WindowProc; see tools/autopch.py). The out-of-line copies of C_string's
 // inline functions (common/C_string.h) lie together, from 0x1006fe20 to 0x10070100, after Init and its
-// SortModesCallback (defined at PS2's place, before Init, so that it follows Init). <vector> comes first, as H&D
-// Deluxe's IGraph.cpp includes it without using it: its inline code ahead of the headers puts the copies there.
-//
-// Not matching yet: the zero vector's $E comes after Close in ours. The string's copies need that much more inline code
-// before them, the $E none: the original's file most likely included the string after the math header, as H&D's
-// IGraph files include it after their own headers, where the engine's other files have it before.
+// SortModesCallback (defined at PS2's place, before Init, so that it follows Init). Both places need the string's
+// inline code behind the math header (through IGraph.h, as H&D Deluxe's IGraph files include it after their own
+// headers; the engine's other files have it in front, I3D/I3d_common.h), <algorithm> between them, and <windows.h>
+// whole and <new> in front, which put the $E after WindowProc. H&D's IGraph.cpp starts with <windows.h> whole (its
+// all.h) and includes <algorithm>; <new> is the one header whose weight fits (a guess). Not in IGraph.h: its other
+// files' destructors show no <new>, which every STL header brings.
 //
 // The .bss: VC6's hash (tools/bsshash.py) puts the PS2 names at their PC addresses, so the PC's names are the PS2
 // ones where a PS2 name fits; the PC-only globals' names are guesses. The globals initialized to zero follow, in
 // declaration order (from m_Sleeping at 0x101c59ac).
-#include <vector>
+#include <windows.h>
+#include <new>
+#include "I3D/I3d_math.h"
+#include <algorithm>
 #include "IGraph/IGraph.h"
 #include "I3D/I3D.h"
 #include "I3D/render/IBManager.h"

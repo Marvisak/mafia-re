@@ -1,14 +1,14 @@
 #pragma once
 
 #include "ls3df.h"
+#ifdef LS3DF_ENGINE
+#include <C_string.h>
+#endif
 #include "I3D/I3d_math.h"
 #include "I3D/render/RADIX_S.h"
-
 #include <assert.h>
 #include <d3d8.h>
-
 // The 3D engine (PS2 I3d_*.cpp).
-
 // windows.h's DrawText macro would rename the driver's DrawText
 #undef DrawText
 #undef LoadImage
