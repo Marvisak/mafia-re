@@ -126,7 +126,8 @@ int GM_Carcyclopedia::OnTick(uint time)
         if (zoom > 1.0f)
             zoom = 1.0f;
         // dir is assigned, so the sum is copied into it from a temporary (initialized, it is built in place)
-        S_vector pos = autosalon->GetWorldPos() * zoom + autosalon2->GetWorldPos() * (1.0f - zoom), dir;
+        float &z = zoom;
+        S_vector pos = autosalon->GetWorldPos() * z + autosalon2->GetWorldPos() * (1.0f - z), dir;
         dir = autosalon->GetWorldDir() * zoom + autosalon2->GetWorldDir() * (1.0f - zoom);
         act_mission->GetScene()->GetActiveCamera()->SetPos(pos);
         act_mission->GetScene()->GetActiveCamera()->SetDir(dir, 0.0f);

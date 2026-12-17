@@ -950,7 +950,8 @@ void C_Vehicle::SkidSnd(float time)
             float b = skid_spin_speed + speed;
             if (a > b) {
                 float t;
-                if (skid_spin_range + speed < a)
+                float &sp = speed;
+                if (sp + skid_spin_range < a)
                     t = 1.0f;
                 else
                     t = (a - b) / skid_spin_range;

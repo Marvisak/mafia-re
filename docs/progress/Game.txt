@@ -513,7 +513,7 @@
 0x004365b0  100.00%   C_dog::AI_walk_run
 0x00436920  100.00%   C_dog::AI_turn
 0x00436cc0  100.00%   C_dog::ChooseAction
-0x00437070  100.00%*  C_dog::Update
+0x00437070  100.00%   C_dog::Update
 0x004375b0  100.00%   C_dog::SetAnim
 0x004376b0  90.96%    C_dog::TestCollision
 0x00437950  100.00%   C_dog::ChooseNextCheckPoint
@@ -1230,7 +1230,7 @@
 0x0048a390  76.72%    C_railway::GameInit
 0x0048cfa0  100.00%   C_railway::GameDone
 0x0048d530  100.00%   C_railway::Collision
-0x0048d890  100.00%*  C_railway::IsPossibleColl
+0x0048d890  100.00%   C_railway::IsPossibleColl
 0x0048dfd0  98.67%    C_railway::FillCurve
 0x0048e780  67.49%    C_railway::PreduceMovement
 0x0048f860  100.00%*  C_railway::Place
@@ -1394,7 +1394,7 @@
 0x004a1c30  100.00%   C_sledovacka::RemoveCar
 0x004a1da0  44.05%    C_sledovacka::RecompilePath
 0x004a28c0  100.00%*  C_sledovacka::PreparePath
-0x004a2a80  100.00%*  C_sledovacka::TickDriver
+0x004a2a80  100.00%   C_sledovacka::TickDriver
 0x004a3e70  81.60%    C_sledovacka::Tick
 0x004a8670  100.00%   C_sledovacka::ActionStatus
 0x004a86d0  100.00%   C_sledovacka::SetActionStatus
@@ -1725,7 +1725,7 @@
 0x004ebe40  100.00%   C_Vehicle::EngineFreq
 0x004ecde0  100.00%   C_Vehicle::EnvironmentalSnd
 0x004ed160  100.00%   C_Vehicle::CrashTyreSnd
-0x004ed4f0  100.00%*  C_Vehicle::SkidSnd
+0x004ed4f0  100.00%   C_Vehicle::SkidSnd
 0x004ed810  100.00%   C_Vehicle::GearSnd
 0x004ed910  100.00%   C_Vehicle::HandBrake
 0x004ed9b0  100.00%   C_Vehicle::EngineSndNFS
@@ -3620,7 +3620,7 @@
 0x005d7670  100.00%   $E26(4)
 0x005d7680  100.00%   GM_Carcyclopedia::OnCreate
 0x005d7ae0  100.00%   GM_Carcyclopedia::OnClose
-0x005d7b10  100.00%*  GM_Carcyclopedia::OnTick
+0x005d7b10  100.00%   GM_Carcyclopedia::OnTick
 0x005d80c0  100.00%   GM_Carcyclopedia::OnKey
 0x005d8400  100.00%   GM_Carcyclopedia::OnClick
 0x005d8450  100.00%   GM_Carcyclopedia::OnMouse

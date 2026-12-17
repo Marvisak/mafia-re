@@ -2721,7 +2721,9 @@ bool C_railway::IsPossibleColl(C_actor *act, S_vector act_pos, S_vector act_move
     }
     for (u = 0; u < num_wagons; u++)
     {
-        move = wagon_dirs[u] * drive_speed;
+        S_vector &wd = wagon_dirs[u];
+        float &ds = drive_speed;
+        move = wd * ds;
         float t_wagon =
             gifCollision.TestSphereSphere(act_pos, act_move, radius, wagon_pos[u], move, wagon_length * 0.5f);
         if (t_wagon < 1.0f && t_wagon >= 0.0f)
