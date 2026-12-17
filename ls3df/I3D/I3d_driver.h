@@ -2,7 +2,7 @@
 
 #include "I3D/I3d_common.h"
 #include "I3D/anim/I3d_pose.h"
-#include "I3D/mesh/I3d_mesh.h"
+class I3D_mesh_level; class I3D_mesh_object; class I3D_face_group; class I3D_material; class I3D_anim_material;
 
 // An untransformed vertex with a color, as DrawLines and DrawTriangles pass them (PS2 LVERTEX, D3DFVF_XYZ |
 // D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1 without the specular color)

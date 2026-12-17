@@ -4,20 +4,22 @@
 // build's unless noted. 1.1's SetAnimTime leaves last_time; its weather's vertex buffer has 1.1's own Lock and m_Free
 // (VBManager.h).
 // - /YX (tools/autopch.py): the header's zero vector has its $E after SetBackdropRange (0x1004a860), ours after
-//   DeleteMirror; the in-class functions' copies (folded: UpdateEnvTexture, SetViewportOrigin, Duplicate, LinkTo)
-//   come at the file's end, after the templates, ours after m_PrepareDummyStruct. setNewFogState's comes where the original's
-//   does, after m_RenderWeatherSystem, with render.h included before the buffer headers.
+//   DeleteMirror. The buffer headers, render.h, IGraph.h and the sound's come first, then <vector> and <algorithm>
+//   and I3D.h, as the lit object's: setNewFogState's copy then comes after m_RenderWeatherSystem, and the in-class
+//   functions' copies (SetCallback, LinkTo; folded UpdateEnvTexture, SetViewportOrigin, Duplicate) after the templates.
 // - .bss: the statics and their guards come where their decorated names hash to (tools/bsshash.py), which takes
 //   the constructor, m_UpdateSoundProperties and m_UpdateWeatherSystem private (as H&D's scene has its constructor
 //   and UpdateSoundProperties), the number the buffer headers' <list> gives the guards, and last_time in the
 //   function's 13th block (m_UpdateSoundProperties' comment).
-#include "I3D/I3D.h"
-#include "I3D/render/render.h"
 #include "I3D/render/IBManager.h"
 #include "I3D/render/VBManager.h"
+#include "I3D/render/render.h"
 #include "IGraph/IGraph.h"
 #include "ISound/ISound.h"
 #include "ISound/eax.h"
+#include <vector>
+#include <algorithm>
+#include "I3D/I3D.h"
 #include <mmsystem.h>
 
 // The point the transformations give, with 1 / w (PS2 name)

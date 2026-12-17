@@ -1,7 +1,7 @@
 #pragma once
 
 #include "I3D/I3d_common.h"
-#include "I3D/visuals/I3d_object.h"
+class I3D_object; class I3D_mesh_level; class lod; struct I3D_vertex;
 #include "I3D/I3d_driver.h"
 
 // IGraph.cpp's render states, which the I3D code sets through the helpers below
