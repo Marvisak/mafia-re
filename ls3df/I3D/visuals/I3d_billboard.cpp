@@ -3,14 +3,14 @@
 // Names are the PS2 build's unless noted.
 // The copies of the render state helpers the linker kept follow the lens flare's Draw: setNewAlphaState, setNewBlendState,
 // setNewColorOp, setNewAlphaOp, then the lens flare's LoadImage and SetVertexFormat. That order is the headers' (/YX, see
-// tools/autopch.py): the first four are render_state.h's, in this order, and SetVertexFormat comes after LoadImage
-// only with IGraph.h's inline code between I3D.h and render.h, which is why IGraph.h is included second.
+// tools/autopch.py): the first four are render_state.h's, in this order, and come after Draw with IGraph.h's inline
+// code in front of render_state.h, and SetVertexFormat after LoadImage with it in front of render.h.
 // Patch 1.1's (0x10005da0-0x1000ac60) differs only in the buffers' locks.
 #include "I3D/visuals/I3d_billboard.h"
 #include "I3D/frames/I3d_camera.h"
+#include "IGraph/IGraph.h"
 #include "I3D/render/render_state.h"
 #include "I3D/I3D.h"
-#include "IGraph/IGraph.h"
 #include "I3D/render/render.h"
 #include "I3D/render/VBManager.h"
 #include "rw_data.h"

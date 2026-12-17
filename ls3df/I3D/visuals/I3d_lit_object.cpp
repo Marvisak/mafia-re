@@ -6,27 +6,32 @@
 // colors per vertex, or lightmaps, rectangles of texels packed into a texture (lightmap.cpp) that the lit vertices map
 // into. Construct computes them from the scene's lights, Load reads them from a scene file.
 //
-// The buffer managers' headers come first: I3D_frame::GetName's copy then comes after Load, as in the original.
+// The includes: the buffer managers' headers first (I3D_frame::GetName's copy then comes after Load, as in the
+// original), the frame's, the driver's and the render headers, IGraph.h and rw_data.h, then <vector> and <algorithm>
+// (H&D Deluxe's engine files include both first, through their all.h) and I3D.h for the rest. The material's accessor
+// (in its class, I3D.h having its header near the end) and the face group's and visual's (at I3D.h's end, behind
+// every class) then lie beyond all the file's own code, as the original's (0x1002acc0-0x1002ad00, in that order).
 // After Construct come I3DFloatAsInt (defined in front of the math header, I3d_common.h), S_vector2's Dot, the $E and
 // the timeGetTime wrapper (I3d_common.h's, behind the math header), all called out of line at Construct's end.
 // Not matching yet, beyond the functions' own notes: S_vector2::Magnitude's copy comes after the $E in ours, where the
-// original has it before Dot's: in the class (H&D Deluxe's order) it gets there, but the game's base blocks' file then
-// has it before S_vector2's operator-, which H&D's class defines first too (see I3d_math.h). The material's, the face
-// group's and the visual's accessors come at the original's end (0x1002acc0-0x1002ad00, in that header order), beyond
-// all the file's own code: their headers came after render_state.h's helpers there, some 43 KB of inline code later
-// than ours, which come after Load and m_AddFGroups. C_list<VERTEX_STRUCT>'s push_back and operator[] (0x1002ad50,
-// 0x1002add0) follow them.
+// original has it before Dot's (see I3d_math.h). C_list<VERTEX_STRUCT>'s push_back and operator[] (0x1002ad50,
+// 0x1002add0) follow the accessors.
 // Patch 1.1's file (0x100210a0-0x1002a0d0) has 1.2's code; only the buffers' inline functions differ (VBManager.h,
 // IBManager.h: the locks, Unlock, m_Free). Its copy of the material's alpha accessor (0x10029b00) comes right after
 // litLod::Create, where 1.2's is with the face group's at the end, and its linker kept this file's copy of the grow
 // size 2 list constructor (0x1002a020, IGraph.h).
 #include "I3D/render/VBManager.h"
 #include "I3D/render/IBManager.h"
-#include "I3D/I3D.h"
-#include "I3D/mesh/lightmap.h"
+#include "I3D/frames/I3d_frame.h"
+#include "I3D/I3d_driver.h"
+#include "I3D/render/render_state.h"
 #include "I3D/render/render.h"
+#include "I3D/mesh/lightmap.h"
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
+#include <vector>
+#include <algorithm>
+#include "I3D/I3D.h"
 
 #include <string.h>
 #include <mmsystem.h>
@@ -336,26 +341,28 @@ inline S_matrix S_matrix::operator~() const
 // FACE_STRUCT::SetFree and group_verts.used_size = 0 are for C2's symbols too: a member set through an inline
 // function is a field the optimizer numbers, one the source names is the front end's, and the vertex list's two
 // reloads after its reserve come in those numbers' order.
-// The declarations nothing refers to (unreferenced1 to unreferenced23) stand for names the original declared
+// The declarations nothing refers to (unreferenced1 to unreferenced38) stand for names the original declared
 // before the function's first two messages. The front end numbers every name it declares; C2 frees the
 // constants it won't keep in a register in the order of those numbers' low six bits (the messages' among them),
 // the parameters' live ranges take the freed ids, and the level loop's last two instructions (the index's copy
-// before the constant 4) follow from them. The first message's number has to be 9 to 16 higher than without
-// them, the second's 21 to 28, in both engines; what was declared there isn't known.
+// before the constant 4) follow from them. Behind <vector> and <algorithm> the first message's number has to be
+// about 24 to 30 higher than without them, the second's 36 to 42, in both engines; what was declared isn't known.
 // FUNCTION: LS3DF 0x10021bb0
 // FUNCTION: LS3DF11 0x10021650
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float resolution, uint flags,
     I3D_LOAD_CB_PROC *cb, void *context)
 {
     int unreferenced1, unreferenced2, unreferenced3, unreferenced4, unreferenced5, unreferenced6, unreferenced7;
-    int unreferenced8, unreferenced9, unreferenced10, unreferenced11, unreferenced12, unreferenced13;
+    int unreferenced8, unreferenced9, unreferenced10, unreferenced11, unreferenced12, unreferenced13, unreferenced14;
+    int unreferenced15, unreferenced16, unreferenced17, unreferenced18, unreferenced19, unreferenced20, unreferenced21;
+    int unreferenced22, unreferenced23, unreferenced24, unreferenced25, unreferenced26, unreferenced27, unreferenced28;
     Destruct(0);
     if (!mesh) {
         dbgPrintf("!! no mesh   I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
         return I3DERR_INVALIDPARAMS;
     }
-    int unreferenced14, unreferenced15, unreferenced16, unreferenced17, unreferenced18, unreferenced19;
-    int unreferenced20, unreferenced21, unreferenced22, unreferenced23;
+    int unreferenced29, unreferenced30, unreferenced31, unreferenced32, unreferenced33, unreferenced34, unreferenced35;
+    int unreferenced36, unreferenced37, unreferenced38;
     m_DisableSleeping = true;
     if (cb)
         cb(CBM_PROGRESS, I3DFloatAsInt(0.0f), LOAD_PROGRESS_BEGIN, context);

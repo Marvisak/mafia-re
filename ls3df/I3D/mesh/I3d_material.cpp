@@ -7,11 +7,11 @@
 // time against a frame delay in its own way; the 4ds data and the texture flags LoadImage makes are the same.
 // Two of the class's functions are folded with other files' copies, which the original kept: SetEnvAlpha with
 // ISND_3Dlistener::SetDistanceFactor, the in-class UpdateTexture and UpdateEnvTexture with the scene file's Update.
-// Open: our IsCkey and IsAnim come between vector::size and erase, the original's after std::copy.
+// rw_data.h comes first: with it in front of the material's header, IsCkey and IsAnim come after std::copy.
+#include "rw_data.h"
 #include "I3D/I3D.h"
 #include "I3D/mesh/I3d_anim_material.h"
 #include "IGraph/IGraph.h"
-#include "rw_data.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

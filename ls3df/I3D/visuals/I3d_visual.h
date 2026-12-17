@@ -146,16 +146,16 @@ public:
         return inv_matrix;
     }
 
-    // The matrix the vertices are rendered with: the world matrix, identity in world space (the name is a guess). The
-    // copy is the lit object file's.
-    // FUNCTION: LS3DF 0x1002ad00
-    // FUNCTION: LS3DF11 0x10029fd0
-    const S_matrix &GetGeoMatrix()
-    {
-        if (vis_flags & VISF_WORLD_SPACE)
-            return IdentityMatrix;
-        return GetMatrix();
-    }
+    // The matrix the vertices are rendered with: the world matrix, identity in world space (the name is a guess).
+    // Defined at I3D.h's end, behind every class, with the face group's accessors: the lit object file's copies of
+    // the five come after all of that file's own code, which their offsets in its precompiled header reach only
+    // there (tools/autopch.py); the material's alpha accessor comes before them, in its class.
+    const S_matrix &GetGeoMatrix();
+    // (These lines keep the game's line records below where they were.)
+
+
+
+
 #endif
 
     S_matrix inv_matrix;                // 0x144, the inverse of the world matrix (identity in world space)

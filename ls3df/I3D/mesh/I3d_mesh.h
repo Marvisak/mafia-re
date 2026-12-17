@@ -61,30 +61,30 @@ public:
     I3D_face_group *next;               // 0x0c, the level's next one
     COMPLETE_IB_STRUCT ib;              // 0x10
 
-    // The members by reference (the names are guesses)
-    // FUNCTION: GAME 0x47ad40
-    // FUNCTION: LS3DF 0x1002acd0
-    // FUNCTION: LS3DF11 0x10029fa0
+#ifdef LS3DF_ENGINE // the members by reference (the names are guesses), the engine's defined at I3D.h's end
+    I3D_material *const &GetMaterial() const;
+    const int &GetNumFaces() const; I3D_face_group *const &GetNextFGroup() const;
+#else
     I3D_material *const &GetMaterial() const
     {
         return material;
     }
 
-    // FUNCTION: LS3DF 0x1002ace0
-    // FUNCTION: LS3DF11 0x10029fb0
+    // The game's copy of GetMaterial is annotated in I3D.h. The game's view has the bodies in the class, on these
+    // lines (their line records), where the engine's come behind every class: see I3D.h.
     const int &GetNumFaces() const
     {
         return num_faces;
     }
 
-    // FUNCTION: LS3DF 0x1002acf0
-    // FUNCTION: LS3DF11 0x10029fc0
+
+
     I3D_face_group *const &GetNextFGroup() const
     {
         return next;
     }
+#endif
 };
-
 // SYNTHETIC: LS3DF 0x10030960
 // SYNTHETIC: LS3DF11 0x1002fb70
 // I3D_face_group::`scalar deleting destructor'
