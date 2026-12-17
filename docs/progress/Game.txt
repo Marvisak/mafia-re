@@ -923,7 +923,7 @@
 0x0046cf70  100.00%   C_program::SaveGameSave
 0x0046d100  100.00%   C_program::SaveGameLoad
 0x0046d380  100.00%   C_program::FindActorLater
-0x0046d3b0  87.24%    C_program::Process
+0x0046d3b0  88.15%    C_program::Process
 0x0047a070  100.00%   G_IndicatorsClass::SetFlags
 0x0047a080  100.00%   G_IndicatorsClass::AddFlags
 0x0047a0a0  100.00%   G_IndicatorsClass::RemoveFlags
@@ -969,7 +969,6 @@
 0x0047ad10  100.00%   I3D_frame::GetParent
 0x0047ad20  100.00%   I3D_frame::NumChildren
 0x0047ad30  100.00%   I3D_animation_set::SetOptions
-0x0047ad40  100.00%   I3D_face_group::GetMaterial
 0x0047ad50  100.00%   I3D_mesh_level::NumFGroups
 0x0047ad60  100.00%   I3D_mesh_object::NumLODs
 0x0047ad70  100.00%   I3D_visual::GetVisualType
