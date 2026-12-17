@@ -739,7 +739,8 @@ void C_Vehicle::UpdateAxis()
             S_vector p = middle_axles[i].pos;
             p.x = -p.x;
             S_vector a = p + wheels[w + 1]->frame->GetPos() * wheels[w + 1]->parent->GetLocalMatrix();
-            S_vector b = wheels[w]->frame->GetPos() * wheels[w]->parent->GetLocalMatrix() + middle_axles[i].pos;
+            S_vector b;
+            b = wheels[w]->frame->GetPos() * wheels[w]->parent->GetLocalMatrix() + middle_axles[i].pos;
             S_vector s = b - a;
             S_vector d = wheels[w]->parent->GetPos() - wheels[w + 1]->parent->GetPos();
             middle_axles[i].frame->SetPos(a);

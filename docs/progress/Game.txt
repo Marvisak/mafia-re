@@ -329,7 +329,7 @@
 0x0041e9b0  100.00%   C_car::SetTrafficCar
 0x0041e9c0  100.00%   C_car::GetLevelsCount
 0x0041e9f0  100.00%   C_car::GetActualLevel
-0x0041ea00  100.00%*  C_car::SetActualLevel
+0x0041ea00  100.00%   C_car::SetActualLevel
 0x0041eb00  100.00%*  C_car::InitFFEffects
 0x0041eca0  100.00%   C_car::DoneFFEffects
 0x0041ed00  100.00%*  C_car::GameInit
@@ -1687,7 +1687,7 @@
 0x004d6580  100.00%   C_Vehicle::SwitchSpecialProjectorTexture
 0x004d6670  100.00%   C_Vehicle::DeformGlass
 0x004d6720  100.00%   C_Vehicle::DamageVehicle
-0x004d6840  100.00%*  C_Vehicle::UpdateAxis
+0x004d6840  100.00%   C_Vehicle::UpdateAxis
 0x004d7750  100.00%   C_Vehicle::DoDoors
 0x004d7a80  100.00%   C_Vehicle::OpenWindow
 0x004d7ad0  100.00%   C_Vehicle::DoWindows
