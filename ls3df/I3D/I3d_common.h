@@ -9,11 +9,11 @@
 // the local's slot wherever this is inlined. By reference: the lit object's Construct calls the copy with ecx.
 // FUNCTION: LS3DF 0x100268b0
 // FUNCTION: LS3DF11 0x10026350
-static inline int I3DFloatAsInt(const float &f)
-{
-    int t; *(float *)&t = f;
-    return t;
-}
+static inline int I3DFloatAsInt(const float &f) { int t; *(float *)&t = f; return t; }
+// On one line: its line records are inline code in front of the math header, of which the interpolator's
+// zero vector leaves few bytes to spare (the engine's S_vector2::Magnitude in its class takes the rest).
+
+
 
 #include "I3D/I3d_math.h"
 #include "I3D/render/RADIX_S.h"

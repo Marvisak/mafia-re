@@ -15,11 +15,11 @@ struct S_quat;
 
 struct S_vector2 {
     float x, y;
-
     S_vector2();
     S_vector2(float x, float y);
-
-    // The lit object file's copy; the game's is the base blocks' file's
+#ifdef LS3DF_ENGINE // in the class, before Dot, as the lit object file's copies come (marked by name at the end)
+    float Magnitude() const { return (float)sqrt(x * x + y * y); }
+#endif // Dot: the lit object file's copy; the game's is the base blocks' file's
     // FUNCTION: LS3DF 0x100268e0
     // FUNCTION: LS3DF11 0x10026380
     // FUNCTION: GAME 0x4032f0
@@ -27,15 +27,16 @@ struct S_vector2 {
     {
         return x * v.x + y * v.y;
     }
-
+#ifndef LS3DF_ENGINE // the game's Square in the class, the engine's behind the zero vector (the files' $Es)
     // FUNCTION: GAME 0x51ac60
     float Square() const
     {
         return x * x + y * y;
     }
-
     float Magnitude() const;
-
+#else
+    float Square() const;
+#endif
     S_vector2 operator+(const S_vector2 &v) const;
     S_vector2 operator-(const S_vector2 &v) const;
     // Member by member (the game's HUD)
@@ -54,7 +55,6 @@ struct S_vector2 {
     void Normalize();
     // The distance to the line through p along dir, positive on its left (Insanity3D's name)
     float DistanceToLine(const S_vector2 &p, const S_vector2 &dir) const;
-
     I3D_MATH_API float __stdcall AngleTo(const S_vector2 &v) const;
 };
 
@@ -588,14 +588,14 @@ inline bool IsAbsMrgZero(float f)
 #pragma warning(pop)
 #endif
 
-// PS2 has a copy in every file that uses it (a local IdentityMatrix in .data, after the zero vector); here it is
-// constant data, which an S_matrix can't be (no initializer list with a base class), so the D3DMATRIX.
-// Every object of the original that includes the header has a copy, first in its .rdata (58; clipper.cpp's at
-// 0x1009b2c0), though only 12 read theirs. VC6 puts one into an object only where the source references it, inline
-// functions nobody calls included, so the header has one every file sees: I3DGetIdentityMatrix (Insanity3D's name,
-// which has it out of line), never called. After the zero vector: its body before it would move the files' $Es (the
-// driver's one function late, tools/autopch.py). Every file's copy is annotated at the end of this header. Game.exe has
-// 5 copies (0x625388 to 0x625f30): its files have one only where their code reads it, so the accessor is the engine's.
+#ifdef LS3DF_ENGINE // the engine's S_vector2::Square, behind the zero vector (the game's is in the class)
+inline float S_vector2::Square() const { return x * x + y * y; }
+#endif
+// PS2 has a copy in every file that uses it (a local IdentityMatrix in .data, after the zero vector); here constant
+// data, the D3DMATRIX (an S_matrix has no initializer list). Every object of the original that includes the header
+// has a copy, first in its .rdata (58), though only 12 read theirs: VC6 emits one only where the source references it,
+// uncalled inline functions included, so the engine has an accessor nobody calls, I3DGetIdentityMatrix (Insanity3D's
+// name), after the zero vector (before it, it moved the files' $Es). Game.exe has 5 copies, where its code reads one.
 static const D3DMATRIX IdentityMatrixData = {
     1.0f, 0.0f, 0.0f, 0.0f,
     0.0f, 1.0f, 0.0f, 0.0f,
@@ -655,14 +655,14 @@ inline S_vector2 S_vector2::operator-(const S_vector2 &v) const
     return S_vector2(x - v.x, y - v.y);
 }
 
-// FUNCTION: LS3DF 0x100268c0
-// FUNCTION: LS3DF11 0x10026360
+#ifndef LS3DF_ENGINE // the game's (the engine's is in the class)
+
 // FUNCTION: GAME 0x402550
 inline float S_vector2::Magnitude() const
 {
     return (float)sqrt(x * x + y * y);
 }
-
+#endif
 inline void S_vector2::Normalize()
 {
     float len = Magnitude();
@@ -1361,3 +1361,8 @@ inline const T &Max(const T &a, const T &b)
 // GLOBAL: LS3DF 0x101c5230
 // GLOBAL: LS3DF11 0x101c2330
 // v
+
+// S_vector2::Magnitude, in the class in the engine's view
+// FUNCTION: LS3DF 0x100268c0
+// FUNCTION: LS3DF11 0x10026360
+// ?Magnitude@S_vector2@@QBEMXZ
