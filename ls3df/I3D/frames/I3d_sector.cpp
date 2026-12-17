@@ -1,6 +1,6 @@
 // The sectors (PS2 I3d_sector.cpp), at 0x1004e9b0-0x100508b0 in the original: the sound properties' functions, then
 // I3D_sector in PS2's order, without PS2's SetBBox, Clear and CheckPointDepth. The header's zero vector has its $E at
-// the end (0x10050890), after it come SetGroupBits (an in-class function the vtable needs) and C_list::exist. Names are
+// the end (0x10050890), after it come SetGroupBits (defined last, at PS2's place) and C_list::exist. Names are
 // the PS2 build's unless noted.
 #include "I3D/I3D.h"
 #include "rw_data.h"
@@ -604,4 +604,12 @@ void I3D_sector::LoadImage()
             portals.push_back(p);
         }
     }
+}
+
+// FUNCTION: LS3DF 0x100508b0
+// FUNCTION: LS3DF11 0x1004e710
+void I3D_sector::SetGroupBits(uint bits)
+{
+    group_bits = bits;
+    lights_changed++;
 }

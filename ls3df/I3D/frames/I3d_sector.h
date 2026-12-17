@@ -117,15 +117,15 @@ public:
     // Whether the point is inside the sector: its world box and its hull
     virtual bool __stdcall CheckPoint(const S_vector &pos);
 
-    // PS2 name. Out of line after the file's marker, for the vtable.
-    // FUNCTION: LS3DF 0x100508b0
-    // FUNCTION: LS3DF11 0x1004e710
+#ifdef LS3DF_ENGINE // PS2 name: the engine's is defined behind LoadImage (I3d_sector.cpp), where PS2 has it
+    virtual void __stdcall SetGroupBits(uint bits);
+#else
     virtual void __stdcall SetGroupBits(uint bits)
     {
         group_bits = bits;
         lights_changed++;
     }
-
+#endif
 private:
     // PS2 names
     void UpdateCHPlanesW();

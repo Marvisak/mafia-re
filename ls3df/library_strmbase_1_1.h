@@ -149,7 +149,7 @@
 // ??0CRendererInputPin@@QAE@PAVCBaseRenderer@@PAJPBG@Z
 
 // LIBRARY: LS3DF11 0x10084d30
-// ?QueryInterface@CBaseInputPin@@UAGJABU_GUID@@PAPAX@Z
+// ?QueryInterface@CBaseFilter@@UAGJABU_GUID@@PAPAX@Z
 
 // LIBRARY: LS3DF11 0x10084d50
 // ??_GCRendererInputPin@@UAEPAXI@Z
