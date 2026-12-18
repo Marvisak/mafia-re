@@ -1865,9 +1865,9 @@
 0x004fd330  100.00%   ai_wayfind::hasCornerVisHide
 0x004fd630  100.00%   ai_path::Destroy
 0x004fd6c0  45.28%    ai_path::GetSpecNodeA
-0x004feb80  44.59%    ai_path::GetSpecNodeB
-0x004ffdd0  42.03%    ai_path::GetSpecNodeC
-0x005010a0  52.81%    ai_path::UpdateSpec
+0x004feb80  45.33%    ai_path::GetSpecNodeB
+0x004ffdd0  42.25%    ai_path::GetSpecNodeC
+0x005010a0  80.00%    ai_path::UpdateSpec
 0x005019d0  100.00%   ai_path::GetNextNormalWaypoint
 0x00501c60  100.00%   ai_path::GetNormalWaypoint
 0x00501ef0  100.00%   ai_path::GetNextSpecWaypoint

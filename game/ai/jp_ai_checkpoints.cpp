@@ -12,10 +12,17 @@
 // Open:
 // - The inline budget: the original still keeps more calls out of line than ours (S_vector's constructors in loops,
 //   the failure paths' clear() as erase, push_back's insert(P, x), its own size() and _Ucopy copies) in
-//   GetOptimalPath, FindEndCheckpoint, FindWayFORWARD_V3 (3 or 4 inline calls after its first blocked loop),
-//   GetSpecNodeA/B/C, UpdateSpec and fxForward2FuncV1.
-// - Frames: GetSpecNodeA/B/C, UpdateSpec and GetOptimalPath have larger ones than the original (the original goes
-//   through memory temporaries where ours keeps the x87 stack, and the reverse), GetLR and ComputeNearestPoint smaller.
+//   GetOptimalPath, FindEndCheckpoint, FindWayFORWARD_V3 (3 or 4 inline calls after its first blocked loop) and
+//   fxForward2FuncV1. GetSpecNodeA and C inline more than the original early (the line tests' S_vector constructors)
+//   and less at the end (the last push_back's insert copies): C's decisions are the original's with the same inline
+//   calls and an own source some 250 to 330 units larger, A's need more pending calls after its line tests too.
+// - GetSpecNodeA/B/C: the original adds the line tests' lift vector's zero x and z from memory (ours folds them),
+//   squares a door's dx before its dz, and divides by a shoulder's width that is no single literal: 0x3e75c290, which
+//   .6f * .4f, .3f * .8f, 1.2f * .2f or 1.0f - .76f fold to (.24f gives 0x3e75c28f).
+// - Frames: GetSpecNodeA/B/C and GetOptimalPath have other sizes than the original (the original goes through memory
+//   temporaries where ours keeps the x87 stack, and the reverse), GetLR and ComputeNearestPoint smaller. UpdateSpec's
+//   is 0x1c larger: its A block's plane and a 12-byte temporary have slots of their own, where the original's share
+//   the B block's plane and side.
 // - Tick's human and its temporaries in each other's registers; the Normalize sums' term order in GetPathNode.
 // - The tables' .bss: the original's is in their definition order, ours in VC6's hash order.
 
@@ -1658,11 +1665,12 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                                 if (evading[i].side == AIEVADE_LEFT) {
                                     idx = imax;
                                     e.side = AIEVADE_LEFT;
+                                    evading.push_back(e);
                                 } else {
                                     idx = imin;
                                     e.side = AIEVADE_RIGHT;
+                                    evading.push_back(e);
                                 }
-                                evading.push_back(e);
                                 goto have_idx;
                             }
                         }
@@ -1862,7 +1870,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
         }
         hit -= from;
         hit2 -= from;
-        if (hit2.Magnitude2() > hit.Magnitude2()) {
+        if (hit.Magnitude2() < hit2.Magnitude2()) {
             owner = obj->owner;
             if (owner)
                 ok = owner->GetBoundPoints2D(points, obj->frame);
@@ -2051,7 +2059,9 @@ chosen:
 
 // The special part of the path's update: finds the special nodes around what is in the way from pos to the normal way
 // point the walker heads for (GetSpecNodeA, B or C, by the way point), unless the delay since the last search isn't over
-// and force is false; UPDATESPEC_*, which Tick and Update act on
+// and force is false; UPDATESPEC_*, which Tick and Update act on. In PS2's order: the first way point's search (B)
+// before the others' (A), and the wait last. The A block reads the previous and current web nodes' positions and
+// widths and uses none of them, as PS2's does.
 // FUNCTION: GAME 0x5010a0
 int ai_path::UpdateSpec(S_vector pos, bool force, C_actor *act)
 {
@@ -2063,44 +2073,72 @@ int ai_path::UpdateSpec(S_vector pos, bool force, C_actor *act)
         specnodes.clear();
         return UPDATESPEC_NORMAL;
     }
-    if (!force && search_time > act_mission->game->GetGameTime())
-        return UPDATESPEC_WAIT;
-    specnodes.clear();
-    spec_index = -1;
-    if (nodes.size() == 1)
+    if (force || search_time <= act_mission->GetGame()->GetGameTime())
     {
-        spec_found = false;
-        S_vector dir = nodes[0].pos - pos;
-        GetSpecNodeC(pos, dir, act, 0, NULL);
-        search_time = act_mission->game->GetGameTime() + 1000;
-        if (obstacle && obstacle->GetType() == ACTOR_DOOR && act->GetType() == ACTOR_ENTITY)
+        specnodes.clear();
+        spec_index = -1;
+        if (nodes.size() == 1)
         {
-            search_time = act_mission->game->GetGameTime() + 200;
-            if (((C_door *)obstacle)->state == C_door::STATE_CLOSED)
-                ((C_door *)obstacle)->SetState(C_door::STATE_OPENING, act, true, true);
-            obstacle = NULL;
+            spec_found = false;
+            S_vector dir = nodes[0].pos - pos;
+            GetSpecNodeC(pos, dir, act, 0, NULL);
+            search_time = act_mission->GetGame()->GetGameTime() + 1000;
+            if (obstacle && obstacle->GetType() == ACTOR_DOOR && act->GetType() == ACTOR_ENTITY)
+            {
+                search_time = act_mission->GetGame()->GetGameTime() + 200;
+                if (((C_door *)obstacle)->state == C_door::STATE_CLOSED)
+                    ((C_door *)obstacle)->SetState(C_door::STATE_OPENING, act, true, true);
+                obstacle = NULL;
+            }
+            if (state == AIPATH_BLOCKED)
+                return UPDATESPEC_END;
+            if (specnodes.size())
+                return UPDATESPEC_SPECIAL;
+            return UPDATESPEC_NORMAL;
         }
-        if (state == AIPATH_BLOCKED)
-            return UPDATESPEC_END;
-        if (specnodes.size())
-            return UPDATESPEC_SPECIAL;
-        return UPDATESPEC_NORMAL;
-    }
-    if (node_index && nodes[node_index].web_node != -1)
-    {
+        if (!node_index || nodes[node_index].web_node == -1)
+        {
+            spec_found = false;
+            S_vector dir = nodes[node_index].pos - pos;
+            S_vector side = dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
+            S_vector normal;
+            normal = dir.Cross(side);
+            normal.Normalize();
+            S_plane plane(normal, -normal.Dot(pos));
+            GetSpecNodeB(pos, dir, plane, act, 0, NULL);
+            search_time = act_mission->GetGame()->GetGameTime() + 1000;
+            if (obstacle && obstacle->GetType() == ACTOR_DOOR && act->GetType() == ACTOR_ENTITY)
+            {
+                search_time = act_mission->GetGame()->GetGameTime() + 200;
+                if (((C_door *)obstacle)->state == C_door::STATE_CLOSED)
+                    ((C_door *)obstacle)->SetState(C_door::STATE_OPENING, act, true, true);
+                obstacle = NULL;
+            }
+            if (state == AIPATH_BLOCKED)
+                return UPDATESPEC_END;
+            if (specnodes.size())
+                return UPDATESPEC_SPECIAL;
+            return UPDATESPEC_NORMAL;
+        }
+        C_web_node *prev = &act_mission->web_path->nodes[nodes[node_index - 1].web_node];
+        S_vector prev_pos = prev->pos;
+        float prev_width = (float)prev->GetWidth() * .01f;
+        C_web_node *cur = &act_mission->web_path->nodes[nodes[node_index].web_node];
+        S_vector cur_pos = cur->pos;
+        float cur_width = (float)cur->GetWidth() * .01f;
         gifCollision.DynSetNextCollOwner(NULL, NULL);
-        spec_found = false;
         S_vector dir = nodes[node_index].pos - pos;
         S_vector side = dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
         S_vector normal;
         normal = dir.Cross(side);
         normal.Normalize();
         S_plane plane(normal, -normal.Dot(pos));
+        spec_found = false;
         GetSpecNodeA(pos, dir, plane, act, colls, 0, NULL);
-        search_time = act_mission->game->GetGameTime() + 1000;
+        search_time = act_mission->GetGame()->GetGameTime() + 1000;
         if (obstacle && obstacle->GetType() == ACTOR_DOOR && act->GetType() == ACTOR_ENTITY)
         {
-            search_time = act_mission->game->GetGameTime() + 200;
+            search_time = act_mission->GetGame()->GetGameTime() + 200;
             if (((C_door *)obstacle)->state == C_door::STATE_CLOSED)
                 ((C_door *)obstacle)->SetState(C_door::STATE_OPENING, act, true, true);
             obstacle = NULL;
@@ -2108,33 +2146,13 @@ int ai_path::UpdateSpec(S_vector pos, bool force, C_actor *act)
         if (state == AIPATH_BLOCKED)
             return UPDATESPEC_END;
         gifCollision.DynSetNextCollOwner(NULL, NULL);
-        search_time = act_mission->game->GetGameTime() + 1000;
+        search_time = act_mission->GetGame()->GetGameTime() + 1000;
         if (specnodes.size())
             return UPDATESPEC_SPECIAL;
         obstacle = NULL;
         return UPDATESPEC_NORMAL;
     }
-    spec_found = false;
-    S_vector dir = nodes[node_index].pos - pos;
-    S_vector side = dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
-    S_vector normal;
-    normal = dir.Cross(side);
-    normal.Normalize();
-    S_plane plane(normal, -normal.Dot(pos));
-    GetSpecNodeB(pos, dir, plane, act, 0, NULL);
-    search_time = act_mission->game->GetGameTime() + 1000;
-    if (obstacle && obstacle->GetType() == ACTOR_DOOR && act->GetType() == ACTOR_ENTITY)
-    {
-        search_time = act_mission->game->GetGameTime() + 200;
-        if (((C_door *)obstacle)->state == C_door::STATE_CLOSED)
-            ((C_door *)obstacle)->SetState(C_door::STATE_OPENING, act, true, true);
-        obstacle = NULL;
-    }
-    if (state == AIPATH_BLOCKED)
-        return UPDATESPEC_END;
-    if (specnodes.size())
-        return UPDATESPEC_SPECIAL;
-    return UPDATESPEC_NORMAL;
+    return UPDATESPEC_WAIT;
 }
 
 // The way point indexed at each use (PS2 reads it again after every store); the corners' reach is stored and squared
