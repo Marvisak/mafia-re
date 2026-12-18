@@ -544,8 +544,10 @@ bool C_web_path::FindPathCompFunc(uint from, uint to, std::vector<uint> *path, t
                         next->push_back(nodes[(*cur)[i]].conns[j].node);
                     pathfind[nodes[(*cur)[i]].conns[j].node].distance = distance;
                     pathfind[nodes[(*cur)[i]].conns[j].node].from = (*cur)[i];
-                    if (to == nodes[(*cur)[i]].conns[j].node)
+                    if (nodes[(*cur)[i]].conns[j].node == to) {
                         best = distance;
+                        break;
+                    }
                 }
             }
         }

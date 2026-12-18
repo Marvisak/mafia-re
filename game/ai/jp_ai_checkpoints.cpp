@@ -398,7 +398,7 @@ ai_path *ai_wayfind::GetOptimalPath()
             C_web_node *next = i == path_nodes.size() - 1 ? NULL : &act_mission->GetWebPath()->GetNode(path_nodes[i + 1]);
             ai_path_node pn;
             GetPathNode(prev, cur, next, &pn);
-            pn.type = path_nodes[i];
+            pn.web_node = path_nodes[i];
             path->GetNodes().push_back(pn);
         }
         if (end_miss)
@@ -484,16 +484,16 @@ ai_path *ai_wayfind::GetOptimalPath()
                 C_web_node *next = i == path_nodes.size() - 1 ? NULL : &act_mission->GetWebPath()->GetNode(path_nodes[i + 1]);
                 ai_path_node pn;
                 GetPathNode(prev, cur, next, &pn);
-                pn.type = path_nodes[i];
+                pn.web_node = path_nodes[i];
                 path->GetNodes().push_back(pn);
             }
         }
-        if (end_ok)
+        else if (end_ok)
         {
             ai_path_node pn;
             GetPathNode(&act_mission->GetWebPath()->GetNode(path_nodes[0]),
                 act_mission->GetWebPath()->GetNode(path_nodes[0]).GetPos(), S_vector(1.0f, 0.0f, 0.0f), &pn);
-            pn.type = path_nodes[0];
+            pn.web_node = path_nodes[0];
             path->GetNodes().push_back(pn);
         }
         if (end_miss)
@@ -1123,7 +1123,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     }
     S_vector side = to.Cross(UP);
     float len = side.Magnitude();
-    if (len <= .001f)
+    if (len < .001f)
         return;
     side *= .24f / len;
     tDynamicCollObject *obj;
@@ -2016,7 +2016,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                 S_vector2 dmax = t - points[max_idx];
                 S_vector2 dmin = t - points[min_idx];
                 if (depth == 0) {
-                    if (dmax.Magnitude() - dmin.Magnitude() <= 0.0f)
+                    if (dmax.Magnitude() - dmin.Magnitude() < 0.0f)
                         idx = max_idx;
                 }
             }

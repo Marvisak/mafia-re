@@ -1852,7 +1852,7 @@
 0x004f9300  78.62%    ai_wayfind::GetPathNode(class C_web_node *, class C_web_node *, class C_web_node *, struct ai_path_node *)
 0x004f9950  97.30%    ai_wayfind::GetPathNode(class C_web_node *, struct S_vector const &, struct S_vector const &, struct ai_path_node *)
 0x004f9bb0  100.00%   S_vector::operator/=
-0x004f9be0  75.07%    ai_wayfind::GetOptimalPath
+0x004f9be0  75.57%    ai_wayfind::GetOptimalPath
 0x004fb220  62.45%    ai_wayfind::FindStartCheckpoint
 0x004fb6e0  64.37%    ai_wayfind::FindEndCheckpoint
 0x004fbae0  100.00%   ai_wayfind::GetPosition
@@ -1864,9 +1864,9 @@
 0x004fcfd0  83.01%    ai_wayfind::FindWaySEARCH
 0x004fd330  100.00%   ai_wayfind::hasCornerVisHide
 0x004fd630  100.00%   ai_path::Destroy
-0x004fd6c0  45.28%    ai_path::GetSpecNodeA
+0x004fd6c0  45.35%    ai_path::GetSpecNodeA
 0x004feb80  45.33%    ai_path::GetSpecNodeB
-0x004ffdd0  42.25%    ai_path::GetSpecNodeC
+0x004ffdd0  42.33%    ai_path::GetSpecNodeC
 0x005010a0  80.00%    ai_path::UpdateSpec
 0x005019d0  100.00%   ai_path::GetNextNormalWaypoint
 0x00501c60  100.00%   ai_path::GetNormalWaypoint
@@ -2462,7 +2462,7 @@
 0x0054af60  100.00%   C_web_path::FindNodeID
 0x0054afa0  96.37%    C_web_path::FindPath_FastByRoads
 0x0054b540  100.00%*  C_web_path::FindPath
-0x0054bb00  72.14%    C_web_path::FindPathCompFunc(unsigned int, unsigned int, class std::vector<unsigned int, class std::allocator<unsigned int>> *, float (__fastcall *)(unsigned short, unsigned short, unsigned char), unsigned short)
+0x0054bb00  100.00%   C_web_path::FindPathCompFunc(unsigned int, unsigned int, class std::vector<unsigned int, class std::allocator<unsigned int>> *, float (__fastcall *)(unsigned short, unsigned short, unsigned char), unsigned short)
 0x0054c050  100.00%   C_web_path::FindPathCompFunc(unsigned int, int (__fastcall *)(unsigned short), class std::vector<unsigned int, class std::allocator<unsigned int>> *, float (__fastcall *)(unsigned short, unsigned short, unsigned char), unsigned short)
 0x0054c5a0  100.00%   C_web_path::FindSelectedLine
 0x0054c620  92.81%    C_web_path::IncludeNode
