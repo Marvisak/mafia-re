@@ -4410,6 +4410,7 @@ void C_program::Process(uint time)
             if (!actor_regs[reg] || actor_regs[reg]->GetType() != ACTOR_CAR)
                 break;
             car = (C_car *)actor_regs[reg];
+            mafiaLoadSave.RemoveCar(car->GetModelName(), car->GetActualLevel());
         }
         else
         {
@@ -4417,8 +4418,8 @@ void C_program::Process(uint time)
             if (!player || !player->GetCar() || player->GetCar()->GetType() != ACTOR_CAR)
                 break;
             car = player->GetCar();
+            mafiaLoadSave.RemoveCar(car->GetModelName(), car->GetActualLevel());
         }
-        mafiaLoadSave.RemoveCar(car->GetModelName(), car->GetActualLevel());
     }
         NextCommand(NULL);
         return;
@@ -4559,7 +4560,7 @@ void C_program::Process(uint time)
             value = float_regs[s->value_reg];
         C_human *human = (C_human *)actor_regs[s->reg];
         bool dead = human->properties[HUMAN_PROPERTY_ENERGY] < .01f;
-        human->properties[s->property] = value * .01f * human->max_properties[s->property];
+        human->properties[s->property] = (value * .01f) * human->max_properties[s->property];
         // Out of energy now: the human dies of a hit
         if (!dead && human->properties[HUMAN_PROPERTY_ENERGY] < .01f)
         {
@@ -6156,32 +6157,32 @@ void C_program::Process(uint time)
         const char *s = strrchr(name, '\\');
         if (s)
             name = s + 1;
-        if (model_cache.Open(model, name, 0, NULL, NULL, NULL) != I3D_OK)
+        if (model_cache.Open(model, name, 0, NULL, NULL, NULL) == I3D_OK)
         {
-            model->Release();
-            break;
-        }
-        const char *frm_name = frm->GetName();
-        char *new_name = new char[strlen(frm_name) + 2];
-        strcpy(new_name, frm_name);
-        // STRING: GAME 0x6343a4
-        strcat(new_name, "D");
-        model->SetName(new_name);
-        model->LinkTo(frm->GetParent(), 0);
-        model->SetPos(frm->GetPos());
-        model->SetRot(frm->GetRot());
-        model->Update();
-        C_actor *act = act_mission->CreateActor(p[2] ? ACTOR_ACTOR : actor_regs[p[0]]->GetType());
-        if (act)
-        {
-            if (act->Init(model))
+            const char *frm_name = frm->GetName();
+            char *new_name = new char[strlen(frm_name) + 2];
+            strcpy(new_name, frm_name);
+            // STRING: GAME 0x6343a4
+            strcat(new_name, "D");
+            model->SetName(new_name);
+            model->LinkTo(frm->GetParent(), 0);
+            model->SetPos(frm->GetPos());
+            model->SetRot(frm->GetRot());
+            model->Update();
+            C_actor *act = act_mission->CreateActor(p[2] ? ACTOR_ACTOR : actor_regs[p[0]]->GetType());
+            if (act)
             {
-                act->SetOwnFrame(true);
-                act_mission->GetGame()->AddTemporaryActor(act);
-                actor_regs[p[1]] = act;
+                if (act->Init(model))
+                {
+                    act->SetOwnFrame(true);
+                    act_mission->GetGame()->AddTemporaryActor(act);
+                    actor_regs[p[1]] = act;
+                }
+                else
+                    act->Release();
             }
             else
-                act->Release();
+                model->Release();
         }
         else
             model->Release();
@@ -6458,7 +6459,8 @@ void C_program::Process(uint time)
         int r = *(int *)instructions[cur_command].params;
         if (r < 0 || r >= num_float_regs)
             break;
-        float_regs[r] = (float)cos(float_regs[r] * (PI / 180.0f));
+        float angle = float_regs[r];
+        float_regs[r] = (float)cos(angle * (PI / 180.0f));
     }
         NextCommand(NULL);
         return;
@@ -6467,7 +6469,8 @@ void C_program::Process(uint time)
         int r = *(int *)instructions[cur_command].params;
         if (r < 0 || r >= num_float_regs)
             break;
-        float_regs[r] = (float)sin(float_regs[r] * (PI / 180.0f));
+        float angle = float_regs[r];
+        float_regs[r] = (float)sin(angle * (PI / 180.0f));
     }
         NextCommand(NULL);
         return;
