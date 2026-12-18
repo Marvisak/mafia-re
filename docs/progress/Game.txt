@@ -1681,7 +1681,7 @@
 0x004d4d30  100.00%   C_Vehicle::PrepareDeformZone
 0x004d5150  100.00%   C_Vehicle::InitDeformGlassTexture
 0x004d51f0  100.00%   C_Vehicle::InitDeform
-0x004d54e0  100.00%*  C_Vehicle::InitDamage
+0x004d54e0  100.00%  C_Vehicle::InitDamage
 0x004d5610  96.90%    C_Vehicle::Deform
 0x004d6580  100.00%   C_Vehicle::SwitchSpecialProjectorTexture
 0x004d6670  100.00%   C_Vehicle::DeformGlass
@@ -2457,7 +2457,7 @@
 0x0054a790  100.00%   C_web_path::ControlNodeConn
 0x0054a8c0  100.00%   C_web_path::LoadNodes
 0x0054ab40  100.00%   C_web_path::MergeNodes
-0x0054ade0  100.00%*  C_web_path::RecompileDistance
+0x0054ade0  100.00%   C_web_path::RecompileDistance
 0x0054af10  100.00%   C_web_path::ReleaseSelect
 0x0054af60  100.00%   C_web_path::FindNodeID
 0x0054afa0  96.37%    C_web_path::FindPath_FastByRoads

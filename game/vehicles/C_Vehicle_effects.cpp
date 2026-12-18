@@ -326,7 +326,7 @@ void C_Vehicle::InitDamage()
     for (int j = lamps.size(); j--;)
     {
         lamps[j].energy = lamp_max_energy;
-        lamps[j].flags &= ~LIGHTF_BROKEN;
+        lamps[j].flags = lamps[j].flags & ~LIGHTF_BROKEN;
     }
     for (int k = light_projectors.size(); k--;)
     {

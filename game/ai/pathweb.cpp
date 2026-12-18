@@ -299,7 +299,8 @@ void C_web_path::RecompileDistance(uint node)
         uint other = nodes[node].GetConns()[i].GetNode();
         S_vector from = nodes[node].GetPos();
         S_vector to = nodes[other].GetPos();
-        float distance = (to - from).Magnitude();
+        S_vector d = to - from;
+        float distance = d.Magnitude();
         nodes[node].GetConns()[i].SetDistance(distance);
         ushort back = nodes[other].FindConnIdx(node);
         if (back != -1) // always true for a ushort, as the original's
