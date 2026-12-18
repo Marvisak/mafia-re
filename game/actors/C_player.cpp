@@ -1659,31 +1659,33 @@ void C_player::Can_UseCar(C_car *car, int seat)
         NewScream(rnd(3) + VOICE_CANT_STEAL);
         return;
     }
-    bool b1, b2, b3, b4;
-    if (!car->GetSeatProperty(seat, b1, b2, b3, b4))
-        return;
-    int id = GetAnimIDForUseCar(b1, b2, b3, b4, false, car->GetSeats().size() && !car->GetSeats()[0].door);
-    S_vector p, d;
-    if (car->GetPlacementFromTCK(seat, id, p, d))
     {
-        d.Normalize();
-        dir = d;
-        pos = p;
-        pos.y += _get_delta_nodyn_y_(pos);
-        // Short of the car's body along the way to the seat's place
-        p.y += 1.0f;
-        d *= 2.0f;
-        I3D_COLLISION col;
-        if (act_mission->GetScene()->TestColHierarchy(p, d, car->GetFrame(), col, 0, NULL, 0, NULL) && col.dist > .5f)
+        bool b1, b2, b3, b4;
+        if (!car->GetSeatProperty(seat, b1, b2, b3, b4))
+            return;
+        int id = GetAnimIDForUseCar(b1, b2, b3, b4, false, car->GetSeats().size() && !car->GetSeats()[0].door);
+        S_vector p, d;
+        if (car->GetPlacementFromTCK(seat, id, p, d))
         {
-            float f = col.dist - .5f;
             d.Normalize();
-            pos += d * f;
+            dir = d;
+            pos = p;
             pos.y += _get_delta_nodyn_y_(pos);
+            // Short of the car's body along the way to the seat's place
+            p.y += 1.0f;
+            d *= 2.0f;
+            I3D_COLLISION col;
+            if (act_mission->GetScene()->TestColHierarchy(p, d, car->GetFrame(), col, 0, NULL, 0, NULL) && col.dist > .5f)
+            {
+                float f = col.dist - .5f;
+                d.Normalize();
+                pos += d * f;
+                pos.y += _get_delta_nodyn_y_(pos);
+            }
+            frame->SetPos(pos);
+            frame->SetDir(dir, 0.0f);
+            frame->Update();
         }
-        frame->SetPos(pos);
-        frame->SetDir(dir, 0.0f);
-        frame->Update();
     }
     C_traffic_generator::VyfunOdTeMasiny(car);
     action_state = HUMAN_ACTION_STEAL;
