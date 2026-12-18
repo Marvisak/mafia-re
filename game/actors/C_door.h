@@ -128,15 +128,15 @@ private:
 public:
     // The frame turned to the door's angle about its axis, and the collision moved with it (the name is ours: AI,
     // SetOpenAngle, SaveGameLoad and GameInit share the code, and the inline calls after it in each caller leave
-    // its calls out of line in part, as the original's). Open: the original copies the frame's matrix into a
-    // temporary of its own for the inverse (the matrix to it, it to inv_matrix, inv_matrix back to it), ours uses m.
+    // its calls out of line in part, as the original's). The world matrix goes into a local of its own for the
+    // inverse, through Invert(); the translation is cleared through D3DMATRIX's members, which AI's budget needs.
     void TurnFrame()
     {
         S_vector axis(0.0f, 1.0f, 0.0f);
         if (reverse)
             axis *= -1.0f;
         S_matrix m = frame->GetMatrix();
-        m(3, 0) = m(3, 1) = m(3, 2) = 0.0f;
+        m._41 = m._42 = m._43 = 0.0f;
         axis *= m;
         S_quat q;
         q.Make(axis, angle);
@@ -145,9 +145,9 @@ public:
         frame->Update();
         if (!(door_flags & DOORF_NO_COLL))
         {
-            m = frame->GetMatrix();
-            inv_matrix = m;
-            inv_matrix.Inverse(S_matrix(inv_matrix));
+            S_matrix m2 = frame->GetMatrix();
+            inv_matrix = m2;
+            inv_matrix.Invert();
             I3D_bvolume bvol;
             frame->GetHRBoundVolume(bvol);
             ((I3D_bsphere &)coll.bsphere).pos = bvol.bsphere.pos * frame->GetMatrix();

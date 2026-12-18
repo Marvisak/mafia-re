@@ -146,8 +146,8 @@ void C_door::SetState(E_state state, C_actor *actor, bool unknown1, bool to_mast
 }
 
 // The moving door turns on by the time: it opens or closes, and when it gets there it is at rest, the using object
-// offering the opposite action; the frame turns and the collision follows. Open: the original's CLOSING case
-// inlines TurnFrame's axis constructor and calls its operator*= (-1.0f) out of line, ours the reverse.
+// offering the opposite action; the frame turns and the collision follows. TurnFrame's second copy (CLOSING) gets
+// what the first left: its axis constructor inlined, its operator*= (-1.0f) and the rest out of line.
 // FUNCTION: GAME 0x4399c0
 void C_door::AI(uint time)
 {
