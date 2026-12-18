@@ -144,7 +144,7 @@
 0x00409500  100.00%   C_airplane::`scalar deleting destructor'
 0x00409520  100.00%   C_airplane::~C_airplane
 0x00409580  100.00%   C_airplane::SaveData
-0x004097c0  79.25%    C_airplane::LoadData
+0x004097c0  100.00%   C_airplane::LoadData
 0x00409a40  100.00%   C_airplane::DuplicateFrom
 0x00409b00  86.21%    C_airplane::GameInit
 0x0040a800  100.00%   C_airplane::GameDone
@@ -3260,7 +3260,7 @@
 0x005ae390  100.00%   C_game::GetFilmMusic
 0x005ae3d0  100.00%   C_game::StreamDestroyAll
 0x005ae430  100.00%   C_game::ClearFrameFromFireHole
-0x005ae480  72.71%    C_game::LoadDiffData
+0x005ae480  73.12%    C_game::LoadDiffData
 0x005af840  100.00%   NewFrameActor
 0x005af860  100.00%   C_game::ClearDiffData
 0x005afca0  100.00%   C_game::S_hlp::cbFreeFramePlacement

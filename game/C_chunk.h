@@ -5,7 +5,7 @@
 // range, and PS2's stack of open chunks is an array of 256 with the file's size first; the PC's is a vector.
 // LoadPatchFile shows which methods are inline on PC: all but OpenFile (C_chunk.cpp), the destructor included, which
 // its budget leaves out of line, as the fourth Read and the second and third Read's size(). Read has PS2's statements,
-// the stack test as a block of its own and the read's test written out, which cost the budget the original spent.
+// the stack test as a block of its own, the read's test written out and H&D's assert, which cost the original's budget.
 // Read, Descend and Close end in a return false their success skips, so their copies send every failure to one block
 // after the normal exit. The original kept the copies of Descend and Read at the start of the range at 0x404ce0, of
 // the destructor and Close (0x411d40) after OpenFile (docs/game-files.md); the methods are in address order here.
@@ -14,6 +14,7 @@
 
 #include "I3D/I3d_math.h"
 #include "rw_data.h"
+#include <assert.h>
 
 // The stack's allocator (the name is ours): std::allocator with allocate and deallocate virtual, so the vector calls
 // them through the vtable (0x6233dc). The empty base sits at +4, over the vector's first pointer: the implicit copy
@@ -108,6 +109,7 @@ public:
     // FUNCTION: GAME 0x404d80
     bool Read(void *buffer, int len)
     {
+        assert(!IsWrite());
         if (!IsOpen())
             return false;
         if (!IsWrite())
