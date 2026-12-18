@@ -272,8 +272,8 @@
 0x00415bd0  100.00%   C_dyn_object::TransposeRot
 0x00415c60  100.00%   C_dyn_object::Orthonormalize
 0x004160e0  70.44%    C_dyn_object::IntegrateStep
-0x00416360  97.44%    C_dyn_object::ApplyContact
-0x00416590  93.69%    C_dyn_object::AddContact
+0x00416360  100.00%   C_dyn_object::ApplyContact
+0x00416590  100.00%   C_dyn_object::AddContact
 0x004166f0  100.00%   C_dyn_object::RemoveContact
 0x00416760  100.00%   $CRT_CPP_Initializer(18)
 0x00416770  100.00%   $CRT_CPP_Initializer(19)

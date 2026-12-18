@@ -370,7 +370,7 @@ bool C_dyn_object::ApplyContact(int part, const S_vector *normal, const S_vector
     float j;
     {
         S_vector t = rel.Cross(*normal);
-        j = num / ((t * p.inv_matrix).Cross(rel).Dot(*normal) + inv_mass);
+        j = (num / ((t * p.inv_matrix).Cross(rel).Dot(*normal) + inv_mass));
     }
     {
         S_vector imp = *normal * j;
@@ -392,7 +392,10 @@ int C_dyn_object::AddContact(const S_vector &pos, float time, C_actor *act)
     int free_index = -1;
     int index = ring_start;
     for (int n = ring_count; n != 0; n--) {
-        if ((ring_pos[index] - pos).Dot(ring_pos[index] - pos) < 0.0001 && fabs(ring_time[index] - time) < 0.01)
+        S_vector d1, d2;
+        d1 = ring_pos[index] - pos;
+        d2 = ring_pos[index] - pos;
+        if (d1.Dot(d2) < 0.0001 && fabs(ring_time[index] - time) < 0.01)
             return index;
         const S_vector &p = ring_pos[index];
         if (p.x == 0.0f && p.y == 0.0f && p.z == 0.0f)
