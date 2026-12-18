@@ -19,7 +19,7 @@
 0x00402550  100.00%   S_vector2::Magnitude
 0x00402570  100.00%   S_vector2::DistanceToLine
 0x004025d0  100.00%   C_cache_base_block::ActivateBlock
-0x00402a50  100.00%*  C_cache_base_block::DeactivateBlock
+0x00402a50  100.00%   C_cache_base_block::DeactivateBlock
 0x00402b60  100.00%   TransparentModel
 0x00402cb0  100.00%   C_cache_base_block::FindModel
 0x00402cf0  100.00%   C_cache_base_block::DestroyFrame

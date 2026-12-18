@@ -8,8 +8,7 @@
 // copies; PS2's AssociateBaseBlocks, GetNumModelVisual, IsModelOnlyObject, ShowObject, HideObject and ClearUnusedModels
 // have no PC counterpart. The copies of the inline functions the file calls out of line and of its templates follow
 // (m_cache.h, ls3df/I3D/I3d_math.h, common/C_str.h).
-// Open: Open (see its comment); DeactivateBlock's own copy adds the inlined HideModel's set and copy offsets the other
-// way round, where VisibleAllFrames' copy of it has the original's (c2's range ids); the precompiled header (below).
+// Open: Open (see its comment); the precompiled header (below).
 
 // The original was compiled with a precompiled header: C_str's copies follow IsBlockInRange, not OpenModel, their
 // first caller (and the chunks' Descend and Read at 0x404ce0, which Open calls, are most likely this file's copies
@@ -389,12 +388,13 @@ inline void C_cache_base_block::DeactivateBlock(uint index)
 {
     blocks[index].frame->SetOn(false);
     blocks[index].active = false;
-    for (int i = blocks[index].visuals.size(); i--;)
+    int i;
+    for (i = blocks[index].visuals.size(); i--;)
         blocks[index].visuals[i]->SetOn(false);
-    for (int j = blocks[index].models.size(); j--;)
+    for (i = blocks[index].models.size(); i--;)
     {
-        if (blocks[index].models[j].visible)
-            HideModel(blocks[index].models[j].model, blocks[index].models[j].instance);
+        if (blocks[index].models[i].visible)
+            HideModel(blocks[index].models[i].model, blocks[index].models[i].instance);
     }
 }
 
