@@ -918,7 +918,8 @@ void C_sledovacka::TickDriver(int index, uint time)
     // Back while the line from 1 m above the car to it is blocked
     while (k > n)
     {
-        S_vector d = elements[index].driver->path[k].pos[elements[index].driver->path[k].cur_lane] -
+        int kk = k;
+        S_vector d = elements[index].driver->path[kk].pos[elements[index].driver->path[kk].cur_lane] -
             (elements[index].car->GetAIPos(true) + S_vector(0.0f, 1.0f, 0.0f));
         if (!gifCollision.TestLineV(elements[index].car->GetAIPos(true) + S_vector(0.0f, 1.0f, 0.0f), d, NULL, NULL,
             COLF_ALL, 0))

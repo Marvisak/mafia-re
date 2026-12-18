@@ -864,8 +864,9 @@ void C_dog::Update(uint time)
     }
     ground(time);
     frame->SetPos(pos);
-    S_vector side = ground_normal.Cross(move_dir);
-    dir = side.Cross(ground_normal);
+    S_vector &gn = ground_normal;
+    S_vector side = gn.Cross(move_dir);
+    dir = side.Cross(gn);
     frame->SetDir(dir, 0.0f);
     move_dir = frame->GetDir();
     frame->Update();
