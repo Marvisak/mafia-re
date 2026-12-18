@@ -3344,39 +3344,41 @@ void C_program::Process(uint time)
             if (frm->GetType() == FRAME_SOUND)
             {
                 ((I3D_sound *)frm)->SetOn(on, true);
-                break;
             }
-            C_actor **frm_actor = GetFrameActor(frm);
-            bool set = true;
-            if (on && frm_actor && *frm_actor && (*frm_actor)->GetType() == ACTOR_CAR &&
-                *frm_actor == act_mission->GetGame()->GetPlayer()->GetCar() &&
-                act_mission->GetGame()->GetCamera().GetMode() == CAMERA_C_CHASE)
-                set = false;
-            if (set)
+            else
             {
-                act_mission->GetGame()->AddFramePlacement(frm);
-                frm->SetOn(on);
-            }
-            if (!on)
-                act_mission->GetGame()->ClearProjectorsForFrame(frm);
-            if (frm_actor && *frm_actor)
-            {
-                switch ((*frm_actor)->GetType())
+                C_actor **frm_actor = GetFrameActor(frm);
+                bool set = true;
+                if (on && frm_actor && *frm_actor && (*frm_actor)->GetType() == ACTOR_CAR &&
+                    *frm_actor == act_mission->GetGame()->GetPlayer()->GetCar() &&
+                    act_mission->GetGame()->GetCamera().GetMode() == CAMERA_C_CHASE)
+                    set = false;
+                if (set)
                 {
-                case ACTOR_PLAYER:
-                case ACTOR_ENTITY:
-                    if (on)
+                    act_mission->GetGame()->AddFramePlacement(frm);
+                    frm->SetOn(on);
+                }
+                if (!on)
+                    act_mission->GetGame()->ClearProjectorsForFrame(frm);
+                if (frm_actor && *frm_actor)
+                {
+                    switch ((*frm_actor)->GetType())
                     {
-                        if (!((C_human *)*frm_actor)->car)
-                            ((C_human *)*frm_actor)->shadow = act_mission->GetGame()->AddFrameForShadow(
-                                (*frm_actor)->GetFrame(), SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
+                    case ACTOR_PLAYER:
+                    case ACTOR_ENTITY:
+                        if (on)
+                        {
+                            if (!((C_human *)*frm_actor)->car)
+                                ((C_human *)*frm_actor)->shadow = act_mission->GetGame()->AddFrameForShadow(
+                                    (*frm_actor)->GetFrame(), SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
+                        }
+                        else
+                            act_mission->GetGame()->DelFrameForShadow((*frm_actor)->GetFrame(), SHADOW_TYPE_HUMAN);
+                        break;
+                    case ACTOR_CAR:
+                        (*frm_actor)->Tick(1);
+                        break;
                     }
-                    else
-                        act_mission->GetGame()->DelFrameForShadow((*frm_actor)->GetFrame(), SHADOW_TYPE_HUMAN);
-                    break;
-                case ACTOR_CAR:
-                    (*frm_actor)->Tick(1);
-                    break;
                 }
             }
         }
@@ -3400,31 +3402,33 @@ void C_program::Process(uint time)
             if (frm->GetType() == FRAME_SOUND)
             {
                 ((I3D_sound *)frm)->SetOn(on, true);
-                break;
             }
-            act_mission->GetGame()->AddFramePlacement(frm);
-            frm->SetOn(on);
-            C_actor **frm_actor = GetFrameActor(frm);
-            if (!on)
-                act_mission->GetGame()->ClearProjectorsForFrame(frm);
-            if (frm_actor && *frm_actor)
+            else
             {
-                switch ((*frm_actor)->GetType())
+                act_mission->GetGame()->AddFramePlacement(frm);
+                frm->SetOn(on);
+                C_actor **frm_actor = GetFrameActor(frm);
+                if (!on)
+                    act_mission->GetGame()->ClearProjectorsForFrame(frm);
+                if (frm_actor && *frm_actor)
                 {
-                case ACTOR_PLAYER:
-                case ACTOR_ENTITY:
-                    if (on)
+                    switch ((*frm_actor)->GetType())
                     {
-                        if (!((C_human *)*frm_actor)->car)
-                            ((C_human *)*frm_actor)->shadow = act_mission->GetGame()->AddFrameForShadow(
-                                (*frm_actor)->GetFrame(), SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
+                    case ACTOR_PLAYER:
+                    case ACTOR_ENTITY:
+                        if (on)
+                        {
+                            if (!((C_human *)*frm_actor)->car)
+                                ((C_human *)*frm_actor)->shadow = act_mission->GetGame()->AddFrameForShadow(
+                                    (*frm_actor)->GetFrame(), SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
+                        }
+                        else
+                            act_mission->GetGame()->DelFrameForShadow((*frm_actor)->GetFrame(), SHADOW_TYPE_HUMAN);
+                        break;
+                    case ACTOR_CAR:
+                        (*frm_actor)->Tick(1);
+                        break;
                     }
-                    else
-                        act_mission->GetGame()->DelFrameForShadow((*frm_actor)->GetFrame(), SHADOW_TYPE_HUMAN);
-                    break;
-                case ACTOR_CAR:
-                    (*frm_actor)->Tick(1);
-                    break;
                 }
             }
         }
@@ -3797,45 +3801,47 @@ void C_program::Process(uint time)
         strcpy(NewMission_ENTRY, m->name2);
         act_mission->KeepMissionNumber();
         NewMissionSpeed = m->value;
-        if (!strlen(NewMission_ENTRY))
-            break;
-        C_human *player = act_mission->GetGame()->GetPlayer();
-        if (player)
+        if (strlen(NewMission_ENTRY))
         {
-            if (player->GetCar())
+            C_human *player = act_mission->GetGame()->GetPlayer();
+            if (player)
             {
-                NewMissionActors[0] = player->GetCar();
-                NewMissionActors[1] = player;
+                if (player->GetCar())
+                {
+                    NewMissionActors[0] = player->GetCar();
+                    NewMissionActors[1] = player;
+                }
+                else
+                {
+                    NewMissionActors[0] = player;
+                    NewMissionActors[1] = NULL;
+                }
             }
-            else
+            for (int i = 0; i < 2; i++)
             {
-                NewMissionActors[0] = player;
-                NewMissionActors[1] = NULL;
+                if (NewMissionActors[i])
+                    act_mission->UnloadActor(NewMissionActors[i]);
+            }
+            if (NewMissionActors[0])
+            {
+                NewMission_ROT[0] = S_vector(0.0f, 0.0f, 1.0f);
+                NewMission_ROT[1] = S_vector(0.0f, 1.0f, 0.0f);
+                S_matrix mat;
+                mat = NewMissionActors[0]->GetFrame()->GetMatrix();
+                mat(3, 0) = mat(3, 1) = mat(3, 2) = 0.0f;
+                NewMission_ROT[0] *= mat;
+                NewMission_ROT[1] *= mat;
+                mat = actor->GetFrame()->GetMatrix();
+                mat(3, 0) = mat(3, 1) = mat(3, 2) = 0.0f;
+                mat.Invert();
+                NewMission_ROT[0] *= mat;
+                NewMission_ROT[1] *= mat;
+                mat = actor->GetFrame()->GetMatrix();
+                mat.Invert();
+                NewMission_POS = NewMissionActors[0]->GetFrame()->GetWorldPos();
+                NewMission_POS *= mat;
             }
         }
-        for (int i = 0; i < 2; i++)
-        {
-            if (NewMissionActors[i])
-                act_mission->UnloadActor(NewMissionActors[i]);
-        }
-        if (!NewMissionActors[0])
-            break;
-        NewMission_ROT[0] = S_vector(0.0f, 0.0f, 1.0f);
-        NewMission_ROT[1] = S_vector(0.0f, 1.0f, 0.0f);
-        S_matrix mat;
-        mat = NewMissionActors[0]->GetFrame()->GetMatrix();
-        mat(3, 0) = mat(3, 1) = mat(3, 2) = 0.0f;
-        NewMission_ROT[0] *= mat;
-        NewMission_ROT[1] *= mat;
-        mat = actor->GetFrame()->GetMatrix();
-        mat(3, 0) = mat(3, 1) = mat(3, 2) = 0.0f;
-        mat.Invert();
-        NewMission_ROT[0] *= mat;
-        NewMission_ROT[1] *= mat;
-        mat = actor->GetFrame()->GetMatrix();
-        mat.Invert();
-        NewMission_POS = NewMissionActors[0]->GetFrame()->GetWorldPos();
-        NewMission_POS *= mat;
     }
         NextCommand(NULL);
         return;
@@ -3843,43 +3849,50 @@ void C_program::Process(uint time)
     {
         // Turning the swing off needs no frame
         S_float_int_params *p = (S_float_int_params *)instructions[cur_command].params;
-        if ((p->value2 < 0 || num_frame_regs <= p->value2) && p->value1)
-            break;
-        float swing = p->value * .01f;
-        act_mission->GetGame()->GetCamera().SetSwing(p->value1 != 0, swing, frame_regs[p->value2]);
+        if ((p->value2 >= 0 && num_frame_regs > p->value2) || !p->value1)
+        {
+            float swing = p->value * .01f;
+            act_mission->GetGame()->GetCamera().SetSwing(p->value1 != 0, swing, frame_regs[p->value2]);
+        }
         NextCommand(NULL);
         return;
     }
     case CMD_AIRPLANE_START:
     {
         S_float_int_params *p = (S_float_int_params *)instructions[cur_command].params;
-        if (p->value1 < 0 || num_actor_regs <= p->value1)
-            break;
-        if (!actor_regs[p->value1] || actor_regs[p->value1]->GetType() != ACTOR_AIRPLANE)
-            break;
-        // The speed in km/h, in m/s
-        ((C_airplane *)actor_regs[p->value1])->Start(p->value2, p->value / 3.6f);
+        if (p->value1 >= 0 && num_actor_regs > p->value1)
+        {
+            if (actor_regs[p->value1] && actor_regs[p->value1]->GetType() == ACTOR_AIRPLANE)
+            {
+                // The speed in km/h, in m/s
+                ((C_airplane *)actor_regs[p->value1])->Start(p->value2, p->value / 3.6f);
+            }
+        }
         NextCommand(NULL);
         return;
     }
     case CMD_GETACTORSDIST:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[2] < 0 || num_float_regs <= p[2])
-            break;
-        float_regs[p[2]] = 0.0f;
-        if (p[0] < 0 || num_actor_regs <= p[0] || !actor_regs[p[0]])
-            break;
-        if (p[1] < 0 || num_actor_regs <= p[1] || !actor_regs[p[1]])
-            break;
-        S_vector diff = actor_regs[p[0]]->GetFrame()->GetWorldPos() - actor_regs[p[1]]->GetFrame()->GetWorldPos();
-        float_regs[p[2]] = diff.Magnitude();
-        // The fourth parameter: negative, at least 0.1, where the second actor is dead
-        if (p[3] && actor_regs[p[1]]->GetDead())
+        if (p[2] >= 0 && num_float_regs > p[2])
         {
-            if (float_regs[p[2]] < .1f)
-                float_regs[p[2]] = .1f;
-            float_regs[p[2]] *= -1.0f;  // a product: the original has the constant -1.0f
+            float_regs[p[2]] = 0.0f;
+            if (p[0] >= 0 && num_actor_regs > p[0] && actor_regs[p[0]])
+            {
+                if (p[1] >= 0 && num_actor_regs > p[1] && actor_regs[p[1]])
+                {
+                    S_vector diff = actor_regs[p[0]]->GetFrame()->GetWorldPos() -
+                        actor_regs[p[1]]->GetFrame()->GetWorldPos();
+                    float_regs[p[2]] = diff.Magnitude();
+                    // The fourth parameter: negative, at least 0.1, where the second actor is dead
+                    if (p[3] && actor_regs[p[1]]->GetDead())
+                    {
+                        if (float_regs[p[2]] < .1f)
+                            float_regs[p[2]] = .1f;
+                        float_regs[p[2]] *= -1.0f;  // a product: the original has the constant -1.0f
+                    }
+                }
+            }
         }
         NextCommand(NULL);
         return;
@@ -3887,127 +3900,147 @@ void C_program::Process(uint time)
     case CMD_GETCARDAMAGE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = 0.0f;
-        if (num_actor_regs <= p[0] || p[0] < 0)
-            break;
-        if (!actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        float_regs[p[1]] = ((C_car *)actor_regs[p[0]])->ShowCarEnergy();
+        if (num_float_regs > p[1] && p[1] >= 0)
+        {
+            float_regs[p[1]] = 0.0f;
+            if (num_actor_regs > p[0] && p[0] >= 0)
+            {
+                if (actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_CAR)
+                    float_regs[p[1]] = ((C_car *)actor_regs[p[0]])->ShowCarEnergy();
+            }
+        }
         NextCommand(NULL);
         return;
     }
     case CMD_HUMAN_ADDWEAPON:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_ENTITY && actor_regs[p[0]]->GetType() != ACTOR_PLAYER)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        S_GameItem item;
-        item.id = (ushort)p[1];
-        item.ammo_loaded = p[2];
-        item.ammo_spare = p[3];
-        human->inventory.Insert(&item, false);
-        human->ChangeWeaponModel();
-        if (human->GetType() == ACTOR_ENTITY)
-            ((C_entity *)human)->WeaponChoose(human->inventory.GetItemInRightHand(NULL));
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_ENTITY || actor_regs[p[0]]->GetType() == ACTOR_PLAYER)
+            {
+                C_human *human = (C_human *)actor_regs[p[0]];
+                S_GameItem item;
+                item.id = (ushort)p[1];
+                item.ammo_loaded = p[2];
+                item.ammo_spare = p[3];
+                human->inventory.Insert(&item, false);
+                human->ChangeWeaponModel();
+                if (human->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)human)->WeaponChoose(human->inventory.GetItemInRightHand(NULL));
+            }
+        }
         NextCommand(NULL);
         return;
     }
     case CMD_HUMAN_CANADDWEAPON:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_ENTITY && actor_regs[p[0]]->GetType() != ACTOR_PLAYER)
-            break;
-        if (num_float_regs <= p[2] || p[2] < 0)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        if (human->inventory.HaveSpaceFor(p[1], true))
-            float_regs[p[2]] = 1.0f;
-        else
-            float_regs[p[2]] = 0.0f;
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_ENTITY || actor_regs[p[0]]->GetType() == ACTOR_PLAYER)
+            {
+                if (num_float_regs > p[2] && p[2] >= 0)
+                {
+                    C_human *human = (C_human *)actor_regs[p[0]];
+                    if (human->inventory.HaveSpaceFor(p[1], true))
+                        float_regs[p[2]] = 1.0f;
+                    else
+                        float_regs[p[2]] = 0.0f;
+                }
+            }
+        }
         NextCommand(NULL);
         return;
     }
     case CMD_HUMAN_DELWEAPON:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_ENTITY && actor_regs[p[0]]->GetType() != ACTOR_PLAYER)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        S_GameItem item;
-        item.id = (ushort)p[1];
-        human->inventory.Remove(&item, NULL);
-        human->ChangeWeaponModel();
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_ENTITY || actor_regs[p[0]]->GetType() == ACTOR_PLAYER)
+            {
+                C_human *human = (C_human *)actor_regs[p[0]];
+                S_GameItem item;
+                item.id = (ushort)p[1];
+                human->inventory.Remove(&item, NULL);
+                human->ChangeWeaponModel();
+            }
+        }
         NextCommand(NULL);
         return;
     }
     case CMD_HUMAN_ACTIVATEWEAPON:
     {
-        int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_ENTITY && actor_regs[p[0]]->GetType() != ACTOR_PLAYER)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        // What the selection drops out of the inventory
-        std::vector<S_GameItem> dropped;
-        human->inventory.SelectByID(p[1], &dropped);
-        human->ChangeWeaponModel();
-        if (dropped.size())
-            human->DropOutItems(dropped);
-        if (human->GetType() == ACTOR_ENTITY)
-            ((C_entity *)human)->WeaponChoose(p[1]);
+        S_instruction &ins = instructions[cur_command];
+        int *p = (int *)ins.params;
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_ENTITY || actor_regs[p[0]]->GetType() == ACTOR_PLAYER)
+            {
+                C_human *human = (C_human *)actor_regs[p[0]];
+                // What the selection drops out of the inventory
+                std::vector<S_GameItem> dropped;
+                human->inventory.SelectByID(p[1], &dropped);
+                human->ChangeWeaponModel();
+                if (dropped.size())
+                    human->DropOutItems(dropped);
+                if (human->GetType() == ACTOR_ENTITY)
+                    ((C_entity *)human)->WeaponChoose(p[1]);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_ANYWEAPONINHAND:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_ENTITY && actor_regs[p[0]]->GetType() != ACTOR_PLAYER)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        float_regs[p[1]] = (float)(human->inventory.HaveSomeWeapon(true, ITEMF_WEAPON) != 0);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_ENTITY || actor_regs[p[0]]->GetType() == ACTOR_PLAYER)
+            {
+                if (num_float_regs > p[1] && p[1] >= 0)
+                {
+                    C_human *human = (C_human *)actor_regs[p[0]];
+                    float_regs[p[1]] = (float)(human->inventory.HaveSomeWeapon(true, ITEMF_WEAPON) != 0);
+                }
+            }
+        }
         NextCommand(NULL);
         return;
     }
     case CMD_HUMAN_ANYWEAPONININVENTORY:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_ENTITY && actor_regs[p[0]]->GetType() != ACTOR_PLAYER)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        float_regs[p[1]] = (float)(human->inventory.HaveSomeWeapon(false, ITEMF_WEAPON) != 0);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_ENTITY || actor_regs[p[0]]->GetType() == ACTOR_PLAYER)
+            {
+                if (num_float_regs > p[1] && p[1] >= 0)
+                {
+                    C_human *human = (C_human *)actor_regs[p[0]];
+                    float_regs[p[1]] = (float)(human->inventory.HaveSomeWeapon(false, ITEMF_WEAPON) != 0);
+                }
+            }
+        }
         NextCommand(NULL);
         return;
     }
     case CMD_HUMAN_ISWEAPON:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[1] < 0 || num_float_regs <= p[1])
-            break;
-        float_regs[p[1]] = 0.0f;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_ENTITY && actor_regs[p[0]]->GetType() != ACTOR_PLAYER)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        float_regs[p[1]] = (float)(human->inventory.IsIn(p[2], false) != 0);
+        if (p[1] >= 0 && num_float_regs > p[1])
+        {
+            float_regs[p[1]] = 0.0f;
+            if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+            {
+                if (actor_regs[p[0]]->GetType() == ACTOR_ENTITY || actor_regs[p[0]]->GetType() == ACTOR_PLAYER)
+                {
+                    C_human *human = (C_human *)actor_regs[p[0]];
+                    float_regs[p[1]] = (float)(human->inventory.IsIn(p[2], false) != 0);
+                }
+            }
+        }
         NextCommand(NULL);
         return;
     }
@@ -4015,10 +4048,11 @@ void C_program::Process(uint time)
     {
         // Loaded once, so that the model cache keeps it
         I3D_model *mod = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-        if (!mod)
-            break;
-        model_cache.Open(mod, (char *)instructions[cur_command].params, 0, NULL, NULL, NULL);
-        mod->Release();
+        if (mod)
+        {
+            model_cache.Open(mod, (char *)instructions[cur_command].params, 0, NULL, NULL, NULL);
+            mod->Release();
+        }
         NextCommand(NULL);
         return;
     }
@@ -4056,52 +4090,60 @@ void C_program::Process(uint time)
     {
         // The event of an AI human's or a detector's script; where it can't begin now, the label
         S_event_params *p = (S_event_params *)instructions[cur_command].params;
-        if (num_actor_regs <= p->value1 || p->value1 < 0 || !actor_regs[p->value1])
-            break;
-        bool ok = true;
-        if (actor_regs[p->value1]->GetType() == ACTOR_ENTITY)
-            ok = ((C_entity *)actor_regs[p->value1])->SetEvent(p->value2);
-        else if (actor_regs[p->value1]->GetType() == ACTOR_DETECTOR)
-            ok = ((C_detector *)actor_regs[p->value1])->SetEvent(p->value2);
-        if (ok)
-            break;
-        NextCommand(p->name);
-        return;
+        if (num_actor_regs > p->value1 && p->value1 >= 0 && actor_regs[p->value1])
+        {
+            bool ok = true;
+            if (actor_regs[p->value1]->GetType() == ACTOR_ENTITY)
+                ok = ((C_entity *)actor_regs[p->value1])->SetEvent(p->value2);
+            else if (actor_regs[p->value1]->GetType() == ACTOR_DETECTOR)
+                ok = ((C_detector *)actor_regs[p->value1])->SetEvent(p->value2);
+            if (!ok)
+            {
+                NextCommand(p->name);
+                return;
+            }
+        }
     }
+        NextCommand(NULL);
+        return;
     case CMD_EVENT_USE_CB:
-        if (!gosub_stack.size())
-            break;
-        if (*(int *)instructions[cur_command].params)
-            gosub_stack.back() |= GOSUB_EVENT_TIME;
-        else
-            gosub_stack.back() &= ~GOSUB_EVENT_TIME;
+        if (gosub_stack.size())
+        {
+            if (*(int *)instructions[cur_command].params)
+                gosub_stack.back() |= GOSUB_EVENT_TIME;
+            else
+                gosub_stack.back() &= ~GOSUB_EVENT_TIME;
+        }
         NextCommand(NULL);
         return;
     case CMD_ENEMY_CHANGEANIM:
     {
         // The script's own actor
-        if (actor->GetType() != ACTOR_ENTITY)
-            break;
-        S_enemy_changeanim_params *p = (S_enemy_changeanim_params *)instructions[cur_command].params;
-        if (strlen(p->anim2))
-            ((C_human *)actor)->ChangeAnim(p->anim1, p->anim2);
-        else
-            ((C_human *)actor)->ChangeAnim(p->anim1, NULL);
+        if (actor->GetType() == ACTOR_ENTITY)
+        {
+            S_enemy_changeanim_params *p = (S_enemy_changeanim_params *)instructions[cur_command].params;
+            if (strlen(p->anim2))
+                ((C_human *)actor)->ChangeAnim(p->anim1, p->anim2);
+            else
+                ((C_human *)actor)->ChangeAnim(p->anim1, NULL);
+        }
         NextCommand(NULL);
         return;
     }
     case CMD_HUMAN_CHANGEANIM:
     {
         S_changeanim_params *p = (S_changeanim_params *)instructions[cur_command].params;
-        if (num_actor_regs <= p->reg || p->reg < 0 || !actor_regs[p->reg])
-            break;
-        if (actor_regs[p->reg]->GetType() != ACTOR_PLAYER && actor_regs[p->reg]->GetType() != ACTOR_ENTITY)
-            break;
-        C_human *human = (C_human *)actor_regs[p->reg];
-        if (strlen(p->anim2))
-            human->ChangeAnim(p->anim1, p->anim2);
-        else
-            human->ChangeAnim(p->anim1, NULL);
+        if (num_actor_regs > p->reg && p->reg >= 0 && actor_regs[p->reg])
+        {
+            if (actor_regs[p->reg]->GetType() == ACTOR_PLAYER || actor_regs[p->reg]->GetType() == ACTOR_ENTITY)
+            {
+                C_human *human = (C_human *)actor_regs[p->reg];
+                if (strlen(p->anim2))
+                    human->ChangeAnim(p->anim1, p->anim2);
+                else
+                    human->ChangeAnim(p->anim1, NULL);
+            }
+        }
         NextCommand(NULL);
         return;
     }
@@ -4109,25 +4151,27 @@ void C_program::Process(uint time)
     {
         // The p[1] humans from the register p[0]: each has to be one
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] + p[1] - 1 || p[0] < 0)
-            break;
-        bool ok = true;
-        for (int i = 0; i < p[1]; i++)
+        if (num_actor_regs > p[0] + p[1] - 1 && p[0] >= 0)
         {
-            if (!actor_regs[p[0] + i] ||
-                actor_regs[p[0] + i]->GetType() != ACTOR_ENTITY && actor_regs[p[0] + i]->GetType() != ACTOR_PLAYER)
+            bool ok = true;
+            for (int i = 0; i < p[1]; i++)
             {
-                ok = false;
-                break;
+                if (!actor_regs[p[0] + i] ||
+                    actor_regs[p[0] + i]->GetType() != ACTOR_ENTITY && actor_regs[p[0] + i]->GetType() != ACTOR_PLAYER)
+                {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok)
+            {
+                act_mission->GetGame()->GetCamera().DialogStart((C_human **)&actor_regs[p[0]], p[1]);
+                mafiaIndicators.RemoveFlags(INDF_MAP);
+                mafiaIndicators.RemoveFlags(INDF_CROSSHAIR);
+                if (act_mission->GetGame()->GetPlayer())
+                    act_mission->GetGame()->GetPlayer()->SetIdleAnims(false);
             }
         }
-        if (!ok)
-            break;
-        act_mission->GetGame()->GetCamera().DialogStart((C_human **)&actor_regs[p[0]], p[1]);
-        mafiaIndicators.RemoveFlags(INDF_MAP);
-        mafiaIndicators.RemoveFlags(INDF_CROSSHAIR);
-        if (act_mission->GetGame()->GetPlayer())
-            act_mission->GetGame()->GetPlayer()->SetIdleAnims(false);
         NextCommand(NULL);
         return;
     }
@@ -4144,19 +4188,24 @@ void C_program::Process(uint time)
     {
         // From the first human to the second, in a dialog only
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs || p[1] < 0 || p[1] >= num_actor_regs)
-            break;
-        if (!actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (!actor_regs[p[1]])
-            break;
-        if (actor_regs[p[1]]->GetType() != ACTOR_PLAYER && actor_regs[p[1]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (!act_mission->GetGame()->GetCamera().IsInDialog())
-            break;
-        act_mission->GetGame()->GetCamera().DialogLook((C_human *)actor_regs[p[0]], (C_human *)actor_regs[p[1]]);
+        if (p[0] >= 0 && p[0] < num_actor_regs && p[1] >= 0 && p[1] < num_actor_regs)
+        {
+            if (actor_regs[p[0]])
+            {
+                if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+                {
+                    if (actor_regs[p[1]])
+                    {
+                        if (actor_regs[p[1]]->GetType() == ACTOR_PLAYER || actor_regs[p[1]]->GetType() == ACTOR_ENTITY)
+                        {
+                            if (act_mission->GetGame()->GetCamera().IsInDialog())
+                                act_mission->GetGame()->GetCamera().DialogLook((C_human *)actor_regs[p[0]],
+                                    (C_human *)actor_regs[p[1]]);
+                        }
+                    }
+                }
+            }
+        }
         NextCommand(NULL);
         return;
     }
@@ -4168,29 +4217,33 @@ void C_program::Process(uint time)
     {
         // The human looks at the other's frame (p[2]) or its point 1.7 above it; without the other it stops
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs)
-            break;
-        if (p[1] >= 0 && p[1] < num_actor_regs)
+        if (p[0] >= 0 && p[0] < num_actor_regs)
         {
-            if (!actor_regs[p[0]])
-                break;
-            if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-                break;
-            if (!actor_regs[p[1]])
-                break;
-            if (p[2])
-                ((C_human *)actor_regs[p[0]])->SetLookFrame(actor_regs[p[1]]->GetFrame());
+            if (p[1] >= 0 && p[1] < num_actor_regs)
+            {
+                if (actor_regs[p[0]])
+                {
+                    if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+                    {
+                        if (actor_regs[p[1]])
+                        {
+                            if (p[2])
+                                ((C_human *)actor_regs[p[0]])->SetLookFrame(actor_regs[p[1]]->GetFrame());
+                            else
+                                ((C_human *)actor_regs[p[0]])->PoseSetPoseNormal(
+                                    actor_regs[p[1]]->GetFrame()->GetWorldPos() + S_vector(0.0f, 1.7f, 0.0f));
+                        }
+                    }
+                }
+            }
             else
-                ((C_human *)actor_regs[p[0]])->PoseSetPoseNormal(actor_regs[p[1]]->GetFrame()->GetWorldPos() +
-                    S_vector(0.0f, 1.7f, 0.0f));
-        }
-        else
-        {
-            if (!actor_regs[p[0]])
-                break;
-            if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-                break;
-            ((C_human *)actor_regs[p[0]])->PoseNullRotate();
+            {
+                if (actor_regs[p[0]])
+                {
+                    if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+                        ((C_human *)actor_regs[p[0]])->PoseNullRotate();
+                }
+            }
         }
         NextCommand(NULL);
         return;
@@ -4199,28 +4252,32 @@ void C_program::Process(uint time)
     {
         // The same with a frame; its else is LOOKTOACTOR's, merged
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs)
-            break;
-        if (p[1] >= 0 && p[1] < num_frame_regs)
+        if (p[0] >= 0 && p[0] < num_actor_regs)
         {
-            if (!actor_regs[p[0]])
-                break;
-            if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-                break;
-            if (!frame_regs[p[1]])
-                break;
-            if (p[2])
-                ((C_human *)actor_regs[p[0]])->SetLookFrame(frame_regs[p[1]]);
+            if (p[1] >= 0 && p[1] < num_frame_regs)
+            {
+                if (actor_regs[p[0]])
+                {
+                    if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+                    {
+                        if (frame_regs[p[1]])
+                        {
+                            if (p[2])
+                                ((C_human *)actor_regs[p[0]])->SetLookFrame(frame_regs[p[1]]);
+                            else
+                                ((C_human *)actor_regs[p[0]])->PoseSetPoseNormal(frame_regs[p[1]]->GetWorldPos());
+                        }
+                    }
+                }
+            }
             else
-                ((C_human *)actor_regs[p[0]])->PoseSetPoseNormal(frame_regs[p[1]]->GetWorldPos());
-        }
-        else
-        {
-            if (!actor_regs[p[0]])
-                break;
-            if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-                break;
-            ((C_human *)actor_regs[p[0]])->PoseNullRotate();
+            {
+                if (actor_regs[p[0]])
+                {
+                    if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+                        ((C_human *)actor_regs[p[0]])->PoseNullRotate();
+                }
+            }
         }
         NextCommand(NULL);
         return;
@@ -4228,9 +4285,8 @@ void C_program::Process(uint time)
     case CMD_GETMISSIONNUMBER:
     {
         int reg = *(int *)instructions[cur_command].params;
-        if (reg < 0 || reg >= num_float_regs)
-            break;
-        float_regs[reg] = (float)act_mission->GetMissionNumber();
+        if (reg >= 0 && reg < num_float_regs)
+            float_regs[reg] = (float)act_mission->GetMissionNumber();
         NextCommand(NULL);
         return;
     }
@@ -4251,25 +4307,29 @@ void C_program::Process(uint time)
     {
         // The model into the human's right or (p[2]) left hand: where it is (p[3]) or at the hand's origin
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (p[1] < 0 || p[1] >= num_frame_regs)
-            break;
-        if (!frame_regs[p[1]] || frame_regs[p[1]]->GetType() != FRAME_MODEL)
-            break;
-        act_mission->GetGame()->AddFramePlacement(frame_regs[p[1]]);
-        C_human *human = (C_human *)actor_regs[p[0]];
-        I3D_frame *hand = p[2] ? human->left_hand : human->right_hand;
-        if (p[3])
-            frame_regs[p[1]]->LinkTo(hand, I3DLINK_UPDMATRIX);
-        else
+        if (p[0] >= 0 && p[0] < num_actor_regs && actor_regs[p[0]])
         {
-            frame_regs[p[1]]->LinkTo(hand, 0);
-            frame_regs[p[1]]->SetPos(0.0f, 0.0f, 0.0f);
-            frame_regs[p[1]]->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
-            frame_regs[p[1]]->Update();
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                if (p[1] >= 0 && p[1] < num_frame_regs)
+                {
+                    if (frame_regs[p[1]] && frame_regs[p[1]]->GetType() == FRAME_MODEL)
+                    {
+                        act_mission->GetGame()->AddFramePlacement(frame_regs[p[1]]);
+                        C_human *human = (C_human *)actor_regs[p[0]];
+                        I3D_frame *hand = p[2] ? human->left_hand : human->right_hand;
+                        if (p[3])
+                            frame_regs[p[1]]->LinkTo(hand, I3DLINK_UPDMATRIX);
+                        else
+                        {
+                            frame_regs[p[1]]->LinkTo(hand, 0);
+                            frame_regs[p[1]]->SetPos(0.0f, 0.0f, 0.0f);
+                            frame_regs[p[1]]->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
+                            frame_regs[p[1]]->Update();
+                        }
+                    }
+                }
+            }
         }
         NextCommand(NULL);
         return;
@@ -4279,60 +4339,67 @@ void C_program::Process(uint time)
         // The model in the human's hand becomes a weapon on the ground, the item p[2] to p[4]; with an item a copy of
         // it, the model unlinked and hidden
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (p[1] < 0 || p[1] >= num_frame_regs)
-            break;
-        if (!frame_regs[p[1]] || frame_regs[p[1]]->GetType() != FRAME_MODEL)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        if (frame_regs[p[1]]->GetParent() != human->right_hand && frame_regs[p[1]]->GetParent() != human->left_hand)
-            break;
-        bool duplicate = p[2] > 0;
-        I3D_frame *frm = frame_regs[p[1]];
-        I3D_frame *weapon = duplicate ? driver->CreateFrame(FRAME_MODEL) : frm;
-        if (!weapon)
-            break;
-        if (duplicate)
+        if (p[0] >= 0 && p[0] < num_actor_regs && actor_regs[p[0]])
         {
-            weapon->Duplicate(frm);
-            weapon->SetPos(frm->GetPos());
-            weapon->SetRot(frm->GetRot());
-            weapon->SetScale(frm->GetScale());
-            weapon->LinkTo(frm->GetParent(), 0);
-            weapon->Update();
-        }
-        weapon->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
-        act_mission->GetScene()->SetFrameSector(weapon);
-        C_drop_in_weapon *drop = new C_drop_in_weapon;
-        if (drop->Init(weapon))
-        {
-            S_THING_BOX box;
-            box.weight = 10.0f;
-            box.friction = .45f;
-            box.velocity = S_vector(0.0f, -.11f, 0.0f);
-            drop->InitBox(&box);
-            drop->item.id = (ushort)p[2];
-            drop->item.ammo_loaded = p[3];
-            drop->item.ammo_spare = p[4];
-            drop->item.using_object = NULL;
-            act_mission->GetGame()->AddTemporaryActor(drop);
-        }
-        else
-        {
-            drop->Release();
-            if (duplicate)
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
             {
-                weapon->LinkTo(NULL, 0);
-                weapon->Release();
+                if (p[1] >= 0 && p[1] < num_frame_regs)
+                {
+                    if (frame_regs[p[1]] && frame_regs[p[1]]->GetType() == FRAME_MODEL)
+                    {
+                        C_human *human = (C_human *)actor_regs[p[0]];
+                        if (frame_regs[p[1]]->GetParent() == human->right_hand ||
+                            frame_regs[p[1]]->GetParent() == human->left_hand)
+                        {
+                            bool duplicate = p[2] > 0;
+                            I3D_frame *frm = frame_regs[p[1]];
+                            I3D_frame *weapon = duplicate ? driver->CreateFrame(FRAME_MODEL) : frm;
+                            if (weapon)
+                            {
+                                if (duplicate)
+                                {
+                                    weapon->Duplicate(frm);
+                                    weapon->SetPos(frm->GetPos());
+                                    weapon->SetRot(frm->GetRot());
+                                    weapon->SetScale(frm->GetScale());
+                                    weapon->LinkTo(frm->GetParent(), 0);
+                                    weapon->Update();
+                                }
+                                weapon->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
+                                act_mission->GetScene()->SetFrameSector(weapon);
+                                C_drop_in_weapon *drop = new C_drop_in_weapon;
+                                if (drop->Init(weapon))
+                                {
+                                    S_THING_BOX box;
+                                    box.weight = 10.0f;
+                                    box.friction = .45f;
+                                    box.velocity = S_vector(0.0f, -.11f, 0.0f);
+                                    drop->InitBox(&box);
+                                    drop->item.id = (ushort)p[2];
+                                    drop->item.ammo_loaded = p[3];
+                                    drop->item.ammo_spare = p[4];
+                                    drop->item.using_object = NULL;
+                                    act_mission->GetGame()->AddTemporaryActor(drop);
+                                }
+                                else
+                                {
+                                    drop->Release();
+                                    if (duplicate)
+                                    {
+                                        weapon->LinkTo(NULL, 0);
+                                        weapon->Release();
+                                    }
+                                }
+                                if (duplicate)
+                                {
+                                    frm->LinkTo(NULL, 0);
+                                    frm->SetOn(false);
+                                }
+                            }
+                        }
+                    }
+                }
             }
-        }
-        if (duplicate)
-        {
-            frm->LinkTo(NULL, 0);
-            frm->SetOn(false);
         }
         NextCommand(NULL);
         return;
@@ -4341,46 +4408,50 @@ void C_program::Process(uint time)
     {
         // A copy of the model as an object the player can pick up, the item p[1] to p[3]; the model hidden
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs)
-            break;
-        if (!frame_regs[p[0]] || frame_regs[p[0]]->GetType() != FRAME_MODEL)
-            break;
-        if (p[1] <= 0)
-            break;
-        I3D_frame *weapon = driver->CreateFrame(FRAME_MODEL);
-        if (!weapon)
-            break;
-        I3D_frame *frm = frame_regs[p[0]];
-        weapon->Duplicate(frm);
-        weapon->SetPos(frm->GetPos());
-        weapon->SetRot(frm->GetRot());
-        weapon->SetScale(frm->GetScale());
-        weapon->LinkTo(frm->GetParent(), 0);
-        weapon->Update();
-        weapon->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
-        act_mission->GetScene()->SetFrameSector(weapon);
-        C_using_object::S_using_object *obj = new C_using_object::S_using_object;
-        obj->pos = weapon->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f);
-        obj->radius_sq = .5f;
-        obj->matrix = NULL;
-        obj->flags = USINGF_DELETE | USINGF_FRAME;
-        obj->frame = weapon;
-        obj->actor = NULL;
-        obj->scripted = true;
-        // The sector the copy is in
-        for (obj->sector = weapon->GetParent(); obj->sector; obj->sector = obj->sector->GetParent())
+        if (p[0] >= 0 && p[0] < num_frame_regs)
         {
-            if (obj->sector->GetType() == FRAME_SECTOR)
-                break;
+            if (frame_regs[p[0]] && frame_regs[p[0]]->GetType() == FRAME_MODEL)
+            {
+                if (p[1] > 0)
+                {
+                    I3D_frame *weapon = driver->CreateFrame(FRAME_MODEL);
+                    if (weapon)
+                    {
+                        I3D_frame *frm = frame_regs[p[0]];
+                        weapon->Duplicate(frm);
+                        weapon->SetPos(frm->GetPos());
+                        weapon->SetRot(frm->GetRot());
+                        weapon->SetScale(frm->GetScale());
+                        weapon->LinkTo(frm->GetParent(), 0);
+                        weapon->Update();
+                        weapon->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
+                        act_mission->GetScene()->SetFrameSector(weapon);
+                        C_using_object::S_using_object *obj = new C_using_object::S_using_object;
+                        obj->pos = weapon->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f);
+                        obj->radius_sq = .5f;
+                        obj->matrix = NULL;
+                        obj->flags = USINGF_DELETE | USINGF_FRAME;
+                        obj->frame = weapon;
+                        obj->actor = NULL;
+                        obj->scripted = true;
+                        // The sector the copy is in
+                        for (obj->sector = weapon->GetParent(); obj->sector; obj->sector = obj->sector->GetParent())
+                        {
+                            if (obj->sector->GetType() == FRAME_SECTOR)
+                                break;
+                        }
+                        obj->item.id = (ushort)p[1];
+                        obj->item.ammo_loaded = p[2];
+                        obj->item.ammo_spare = p[3];
+                        obj->item.using_object = obj;
+                        act_mission->GetGame()->GetUsingObject().AddObject(obj);
+                        act_mission->GetGame()->AddFramePlacement(frame_regs[p[0]]);
+                        frame_regs[p[0]]->SetOn(false);
+                        frame_regs[p[0]]->LinkTo(NULL, 0);
+                    }
+                }
+            }
         }
-        obj->item.id = (ushort)p[1];
-        obj->item.ammo_loaded = p[2];
-        obj->item.ammo_spare = p[3];
-        obj->item.using_object = obj;
-        act_mission->GetGame()->GetUsingObject().AddObject(obj);
-        act_mission->GetGame()->AddFramePlacement(frame_regs[p[0]]);
-        frame_regs[p[0]]->SetOn(false);
-        frame_regs[p[0]]->LinkTo(NULL, 0);
         NextCommand(NULL);
         return;
     }
@@ -4407,18 +4478,20 @@ void C_program::Process(uint time)
         C_car *car;
         if (reg >= 0 && reg < num_actor_regs)
         {
-            if (!actor_regs[reg] || actor_regs[reg]->GetType() != ACTOR_CAR)
-                break;
-            car = (C_car *)actor_regs[reg];
-            mafiaLoadSave.RemoveCar(car->GetModelName(), car->GetActualLevel());
+            if (actor_regs[reg] && actor_regs[reg]->GetType() == ACTOR_CAR)
+            {
+                car = (C_car *)actor_regs[reg];
+                mafiaLoadSave.RemoveCar(car->GetModelName(), car->GetActualLevel());
+            }
         }
         else
         {
             C_human *player = act_mission->GetGame()->GetPlayer();
-            if (!player || !player->GetCar() || player->GetCar()->GetType() != ACTOR_CAR)
-                break;
-            car = player->GetCar();
-            mafiaLoadSave.RemoveCar(car->GetModelName(), car->GetActualLevel());
+            if (player && player->GetCar() && player->GetCar()->GetType() == ACTOR_CAR)
+            {
+                car = player->GetCar();
+                mafiaLoadSave.RemoveCar(car->GetModelName(), car->GetActualLevel());
+            }
         }
     }
         NextCommand(NULL);
@@ -4454,25 +4527,26 @@ void C_program::Process(uint time)
     case CMD_PERSON_PLAYANIM:
     {
         S_playanim_params *a = (S_playanim_params *)instructions[cur_command].params;
-        if (a->reg < 0 || num_actor_regs <= a->reg || !actor_regs[a->reg])
-            break;
-        if (actor_regs[a->reg]->GetType() != ACTOR_PLAYER && actor_regs[a->reg]->GetType() != ACTOR_ENTITY)
-            break;
-        int result = ((C_human *)actor_regs[a->reg])->Do_PlayAnim(a->anim, a->simple, a->load_track);
-        if (a->result_reg < 0 || num_float_regs <= a->result_reg)
-            break;
-        float_regs[a->result_reg] = (float)result;
+        if (a->reg >= 0 && num_actor_regs > a->reg && actor_regs[a->reg])
+        {
+            if (actor_regs[a->reg]->GetType() == ACTOR_PLAYER || actor_regs[a->reg]->GetType() == ACTOR_ENTITY)
+            {
+                int result = ((C_human *)actor_regs[a->reg])->Do_PlayAnim(a->anim, a->simple, a->load_track);
+                if (a->result_reg >= 0 && num_float_regs > a->result_reg)
+                    float_regs[a->result_reg] = (float)result;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_PERSON_STOPANIM:
     {
         int reg = *(int *)instructions[cur_command].params;
-        if (reg < 0 || reg >= num_actor_regs || !actor_regs[reg])
-            break;
-        if (actor_regs[reg]->GetType() != ACTOR_PLAYER && actor_regs[reg]->GetType() != ACTOR_ENTITY)
-            break;
-        ((C_human *)actor_regs[reg])->Do_StopAnim();
+        if (reg >= 0 && reg < num_actor_regs && actor_regs[reg])
+        {
+            if (actor_regs[reg]->GetType() == ACTOR_PLAYER || actor_regs[reg]->GetType() == ACTOR_ENTITY)
+                ((C_human *)actor_regs[reg])->Do_StopAnim();
+        }
     }
         NextCommand(NULL);
         return;
@@ -4489,23 +4563,24 @@ void C_program::Process(uint time)
     {
         int *p = (int *)instructions[cur_command].params;
         // The register's bound is one too high, as PS2's
-        if (num_actor_regs <= p[0] - 1 || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        std::vector<S_GameItem> items;
-        ((C_human *)actor_regs[p[0]])->inventory.SetCanHaveBigWeapon(p[1] != 0, &items);
-        if (items.size())
-            ((C_human *)actor_regs[p[0]])->DropOutItems(items);
+        if (num_actor_regs > p[0] - 1 && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                std::vector<S_GameItem> items;
+                ((C_human *)actor_regs[p[0]])->inventory.SetCanHaveBigWeapon(p[1] != 0, &items);
+                if (items.size())
+                    ((C_human *)actor_regs[p[0]])->DropOutItems(items);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_ENEMY_FORCESCRIPT:
     {
         int reg = *(int *)instructions[cur_command].params;
-        if (reg < 0 || reg >= num_actor_regs || !actor_regs[reg] || actor_regs[reg]->GetType() != ACTOR_ENTITY)
-            break;
-        ((C_entity *)actor_regs[reg])->ForceScript(false);
+        if (reg >= 0 && reg < num_actor_regs && actor_regs[reg] && actor_regs[reg]->GetType() == ACTOR_ENTITY)
+            ((C_entity *)actor_regs[reg])->ForceScript(false);
     }
         NextCommand(NULL);
         return;
@@ -4532,62 +4607,67 @@ void C_program::Process(uint time)
     case CMD_HUMAN_GETPROPERTY:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        if (human->max_properties[p[2]] == 0.0f)
-            float_regs[p[1]] = 0.0f;
-        else
-            float_regs[p[1]] = human->properties[p[2]] / human->max_properties[p[2]] * 100.0f;
-        if (p[2] == HUMAN_PROPERTY_ENERGY && !human->GetAlive())
-            float_regs[p[1]] = 0.0f;
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                if (num_float_regs > p[1] && p[1] >= 0)
+                {
+                    C_human *human = (C_human *)actor_regs[p[0]];
+                    if (human->max_properties[p[2]] == 0.0f)
+                        float_regs[p[1]] = 0.0f;
+                    else
+                        float_regs[p[1]] = human->properties[p[2]] / human->max_properties[p[2]] * 100.0f;
+                    if (p[2] == HUMAN_PROPERTY_ENERGY && !human->GetAlive())
+                        float_regs[p[1]] = 0.0f;
+                }
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_SETPROPERTY:
     {
         S_setproperty_params *s = (S_setproperty_params *)instructions[cur_command].params;
-        if (num_actor_regs <= s->reg || s->reg < 0 || !actor_regs[s->reg])
-            break;
-        if (actor_regs[s->reg]->GetType() != ACTOR_PLAYER && actor_regs[s->reg]->GetType() != ACTOR_ENTITY)
-            break;
-        float value = s->value;
-        if (num_float_regs > s->value_reg && s->value_reg >= 0)
-            value = float_regs[s->value_reg];
-        C_human *human = (C_human *)actor_regs[s->reg];
-        bool dead = human->properties[HUMAN_PROPERTY_ENERGY] < .01f;
-        human->properties[s->property] = (value * .01f) * human->max_properties[s->property];
-        // Out of energy now: the human dies of a hit
-        if (!dead && human->properties[HUMAN_PROPERTY_ENERGY] < .01f)
+        if (num_actor_regs > s->reg && s->reg >= 0 && actor_regs[s->reg])
         {
-            S_vector pos = human->GetFrame()->GetWorldPos();
-            S_vector dir = human->GetFrame()->GetWorldDir();
-            S_vector back = -dir;
-            human->properties[HUMAN_PROPERTY_ENERGY] = 1.0f;
-            if (human->car && human->car->GetType() == ACTOR_CAR)
-                human->Hit(HIT_IN_CAR, back, pos, dir, 10.0f, NULL, HIT_PART_BODY, NULL);
-            else
-                human->Hit(HIT_LANDING, back, pos, dir, 10.0f, NULL, HIT_PART_BODY, NULL);
-        }
-        if (human == act_mission->GetGame()->GetPlayer())
-        {
-            int lives = (int)(human->properties[HUMAN_PROPERTY_ENERGY] /
-                human->max_properties[HUMAN_PROPERTY_ENERGY] * 100.0f);
-            if (!human->GetDead())
-                lives = Max(lives, 1);
-            mafiaIndicators.PlayerSetLives(lives);
-        }
-        else if (human->wingman > -1)
-        {
-            int lives = (int)(human->properties[HUMAN_PROPERTY_ENERGY] /
-                human->max_properties[HUMAN_PROPERTY_ENERGY] * 100.0f);
-            if (!human->GetDead())
-                lives = Max(lives, 1);
-            mafiaIndicators.PlayerSetWingmanLives(human->wingman, lives);
+            if (actor_regs[s->reg]->GetType() == ACTOR_PLAYER || actor_regs[s->reg]->GetType() == ACTOR_ENTITY)
+            {
+                float value = s->value;
+                if (num_float_regs > s->value_reg && s->value_reg >= 0)
+                    value = float_regs[s->value_reg];
+                C_human *human = (C_human *)actor_regs[s->reg];
+                bool dead = human->properties[HUMAN_PROPERTY_ENERGY] < .01f;
+                human->properties[s->property] = (value * .01f) * human->max_properties[s->property];
+                // Out of energy now: the human dies of a hit
+                if (!dead && human->properties[HUMAN_PROPERTY_ENERGY] < .01f)
+                {
+                    S_vector pos = human->GetFrame()->GetWorldPos();
+                    S_vector dir = human->GetFrame()->GetWorldDir();
+                    S_vector back = -dir;
+                    human->properties[HUMAN_PROPERTY_ENERGY] = 1.0f;
+                    if (human->car && human->car->GetType() == ACTOR_CAR)
+                        human->Hit(HIT_IN_CAR, back, pos, dir, 10.0f, NULL, HIT_PART_BODY, NULL);
+                    else
+                        human->Hit(HIT_LANDING, back, pos, dir, 10.0f, NULL, HIT_PART_BODY, NULL);
+                }
+                if (human == act_mission->GetGame()->GetPlayer())
+                {
+                    int lives = (int)(human->properties[HUMAN_PROPERTY_ENERGY] /
+                        human->max_properties[HUMAN_PROPERTY_ENERGY] * 100.0f);
+                    if (!human->GetDead())
+                        lives = Max(lives, 1);
+                    mafiaIndicators.PlayerSetLives(lives);
+                }
+                else if (human->wingman > -1)
+                {
+                    int lives = (int)(human->properties[HUMAN_PROPERTY_ENERGY] /
+                        human->max_properties[HUMAN_PROPERTY_ENERGY] * 100.0f);
+                    if (!human->GetDead())
+                        lives = Max(lives, 1);
+                    mafiaIndicators.PlayerSetWingmanLives(human->wingman, lives);
+                }
+            }
         }
     }
         NextCommand(NULL);
@@ -4595,41 +4675,45 @@ void C_program::Process(uint time)
     case CMD_DISABLECOLLS:
     {
         int reg = *(int *)instructions[cur_command].params;
-        if (reg < 0 || reg >= num_frame_regs || !frame_regs[reg])
-            break;
-        std::vector<g_collision_header *> colls;
-        uint num = gifCollision.FindCollsByFrame(frame_regs[reg], colls);
-        for (uint i = 0; i < num; i++)
-            colls[i]->flags |= COLLHF_DISABLED;
+        if (reg >= 0 && reg < num_frame_regs && frame_regs[reg])
+        {
+            std::vector<g_collision_header *> colls;
+            uint num = gifCollision.FindCollsByFrame(frame_regs[reg], colls);
+            for (uint i = 0; i < num; i++)
+                colls[i]->flags |= COLLHF_DISABLED;
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_GETOWNER:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || num_actor_regs <= p[1] || p[1] < 0)
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        actor_regs[p[1]] = human->GetCar();
-        if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR && human->action_state != HUMAN_ACTION_CAR &&
-            human->seat > -1)
-            actor_regs[p[1]] = NULL;
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && num_actor_regs > p[1] && p[1] >= 0)
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                C_human *human = (C_human *)actor_regs[p[0]];
+                actor_regs[p[1]] = human->GetCar();
+                if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR &&
+                    human->action_state != HUMAN_ACTION_CAR && human->seat > -1)
+                    actor_regs[p[1]] = NULL;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_FORCE_SETTOCAR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || num_actor_regs <= p[0] || !actor_regs[p[0]] || p[1] < 0 || num_actor_regs <= p[1] ||
-            !actor_regs[p[1]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (actor_regs[p[1]]->GetType() != ACTOR_CAR)
-            break;
-        ((C_human *)actor_regs[p[0]])->Intern_UseCar((C_car *)actor_regs[p[1]], p[2]);
+        if (p[0] >= 0 && num_actor_regs > p[0] && actor_regs[p[0]] && p[1] >= 0 && num_actor_regs > p[1] &&
+            actor_regs[p[1]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                if (actor_regs[p[1]]->GetType() == ACTOR_CAR)
+                    ((C_human *)actor_regs[p[0]])->Intern_UseCar((C_car *)actor_regs[p[1]], p[2]);
+            }
+        }
     }
         NextCommand(NULL);
         return;
@@ -4644,96 +4728,106 @@ void C_program::Process(uint time)
     case CMD_ACTOR_SETDIR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (num_frame_regs <= p[1] || p[1] < 0 || !frame_regs[p[1]])
-            break;
-        if (!actor_regs[p[0]]->GetFrame())
-            break;
-        S_vector dir = frame_regs[p[1]]->GetWorldPos() - actor_regs[p[0]]->GetFrame()->GetWorldPos();
-        dir.Normalize();
-        actor_regs[p[0]]->SetDir(dir);
-        actor_regs[p[0]]->GetFrame()->SetDir(actor_regs[p[0]]->GetDir(), 0.0f);
-        actor_regs[p[0]]->GetFrame()->Update();
-        if (actor_regs[p[0]]->GetType() == ACTOR_CAR)
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
         {
-            C_car *car = (C_car *)actor_regs[p[0]];
-            car->Deactivate(0);
-            car->ResetCar();
+            if (num_frame_regs > p[1] && p[1] >= 0 && frame_regs[p[1]])
+            {
+                if (actor_regs[p[0]]->GetFrame())
+                {
+                    S_vector dir = frame_regs[p[1]]->GetWorldPos() - actor_regs[p[0]]->GetFrame()->GetWorldPos();
+                    dir.Normalize();
+                    actor_regs[p[0]]->SetDir(dir);
+                    actor_regs[p[0]]->GetFrame()->SetDir(actor_regs[p[0]]->GetDir(), 0.0f);
+                    actor_regs[p[0]]->GetFrame()->Update();
+                    if (actor_regs[p[0]]->GetType() == ACTOR_CAR)
+                    {
+                        C_car *car = (C_car *)actor_regs[p[0]];
+                        car->Deactivate(0);
+                        car->ResetCar();
+                    }
+                    if (actor_regs[p[0]]->GetFrame())
+                        act_mission->GetScene()->SetFrameSectorPos(actor_regs[p[0]]->GetFrame(),
+                            actor_regs[p[0]]->GetFrame()->GetWorldPos() + S_vector(0.0f, .5f, 0.0f));
+                }
+            }
         }
-        if (actor_regs[p[0]]->GetFrame())
-            act_mission->GetScene()->SetFrameSectorPos(actor_regs[p[0]]->GetFrame(),
-                actor_regs[p[0]]->GetFrame()->GetWorldPos() + S_vector(0.0f, .5f, 0.0f));
     }
         NextCommand(NULL);
         return;
     case CMD_ACTOR_SETPOS:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (num_frame_regs <= p[1] || p[1] < 0 || !frame_regs[p[1]])
-            break;
-        if (!actor_regs[p[0]]->GetFrame())
-            break;
-        actor_regs[p[0]]->SetPos(frame_regs[p[1]]->GetWorldPos());
-        actor_regs[p[0]]->GetFrame()->SetPos(actor_regs[p[0]]->GetPos());
-        actor_regs[p[0]]->GetFrame()->Update();
-        if (actor_regs[p[0]]->GetFrame())
-            act_mission->GetScene()->SetFrameSector(actor_regs[p[0]]->GetFrame());
-        if (actor_regs[p[0]]->GetType() == ACTOR_CAR)
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
         {
-            C_car *car = (C_car *)actor_regs[p[0]];
-            car->Deactivate(0);
-            car->ResetCar();
+            if (num_frame_regs > p[1] && p[1] >= 0 && frame_regs[p[1]])
+            {
+                if (actor_regs[p[0]]->GetFrame())
+                {
+                    actor_regs[p[0]]->SetPos(frame_regs[p[1]]->GetWorldPos());
+                    actor_regs[p[0]]->GetFrame()->SetPos(actor_regs[p[0]]->GetPos());
+                    actor_regs[p[0]]->GetFrame()->Update();
+                    if (actor_regs[p[0]]->GetFrame())
+                        act_mission->GetScene()->SetFrameSector(actor_regs[p[0]]->GetFrame());
+                    if (actor_regs[p[0]]->GetType() == ACTOR_CAR)
+                    {
+                        C_car *car = (C_car *)actor_regs[p[0]];
+                        car->Deactivate(0);
+                        car->ResetCar();
+                    }
+                    // VC6 merges this statement with ACTOR_SETPLACEMENT's last one
+                    if (actor_regs[p[0]]->GetFrame())
+                        act_mission->GetScene()->SetFrameSectorPos(actor_regs[p[0]]->GetFrame(),
+                            actor_regs[p[0]]->GetFrame()->GetWorldPos() + S_vector(0.0f, .5f, 0.0f));
+                }
+            }
         }
-        // VC6 merges this statement with ACTOR_SETPLACEMENT's last one
-        if (actor_regs[p[0]]->GetFrame())
-            act_mission->GetScene()->SetFrameSectorPos(actor_regs[p[0]]->GetFrame(),
-                actor_regs[p[0]]->GetFrame()->GetWorldPos() + S_vector(0.0f, .5f, 0.0f));
     }
         NextCommand(NULL);
         return;
     case CMD_ACTOR_SETPLACEMENT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (num_frame_regs <= p[1] || p[1] < 0 || !frame_regs[p[1]])
-            break;
-        // A human in a car gets out of it there
-        if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
         {
-            C_human *human = (C_human *)actor_regs[p[0]];
-            if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR)
+            if (num_frame_regs > p[1] && p[1] >= 0 && frame_regs[p[1]])
             {
-                human->Intern_FromCar(frame_regs[p[1]]);
-                break;
+                // A human in a car gets out of it there
+                if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+                {
+                    C_human *human = (C_human *)actor_regs[p[0]];
+                    if (human->GetCar() && human->GetCar()->GetType() == ACTOR_CAR)
+                    {
+                        human->Intern_FromCar(frame_regs[p[1]]);
+                        NextCommand(NULL);
+                        return;
+                    }
+                }
+                if (actor_regs[p[0]]->GetFrame())
+                {
+                    actor_regs[p[0]]->SetPos(frame_regs[p[1]]->GetWorldPos());
+                    actor_regs[p[0]]->SetDir(frame_regs[p[1]]->GetWorldDir());
+                    actor_regs[p[0]]->GetFrame()->SetPos(actor_regs[p[0]]->GetPos());
+                    actor_regs[p[0]]->GetFrame()->SetDir(actor_regs[p[0]]->GetDir(), 0.0f);
+                    actor_regs[p[0]]->GetFrame()->Update();
+                    if (actor_regs[p[0]]->GetFrame())
+                        act_mission->GetScene()->SetFrameSector(actor_regs[p[0]]->GetFrame());
+                    if (actor_regs[p[0]]->GetType() == ACTOR_CAR)
+                    {
+                        C_car *car = (C_car *)actor_regs[p[0]];
+                        car->Deactivate(0);
+                        car->ResetCar();
+                    }
+                    if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+                    {
+                        ((C_human *)actor_regs[p[0]])->track_test = 0;
+                        ((C_human *)actor_regs[p[0]])->anim_machine.Reset();
+                    }
+                    if (actor_regs[p[0]]->GetFrame())
+                        act_mission->GetScene()->SetFrameSectorPos(actor_regs[p[0]]->GetFrame(),
+                            actor_regs[p[0]]->GetFrame()->GetWorldPos() + S_vector(0.0f, .5f, 0.0f));
+                }
             }
         }
-        if (!actor_regs[p[0]]->GetFrame())
-            break;
-        actor_regs[p[0]]->SetPos(frame_regs[p[1]]->GetWorldPos());
-        actor_regs[p[0]]->SetDir(frame_regs[p[1]]->GetWorldDir());
-        actor_regs[p[0]]->GetFrame()->SetPos(actor_regs[p[0]]->GetPos());
-        actor_regs[p[0]]->GetFrame()->SetDir(actor_regs[p[0]]->GetDir(), 0.0f);
-        actor_regs[p[0]]->GetFrame()->Update();
-        if (actor_regs[p[0]]->GetFrame())
-            act_mission->GetScene()->SetFrameSector(actor_regs[p[0]]->GetFrame());
-        if (actor_regs[p[0]]->GetType() == ACTOR_CAR)
-        {
-            C_car *car = (C_car *)actor_regs[p[0]];
-            car->Deactivate(0);
-            car->ResetCar();
-        }
-        if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
-        {
-            ((C_human *)actor_regs[p[0]])->track_test = 0;
-            ((C_human *)actor_regs[p[0]])->anim_machine.Reset();
-        }
-        if (actor_regs[p[0]]->GetFrame())
-            act_mission->GetScene()->SetFrameSectorPos(actor_regs[p[0]]->GetFrame(),
-                actor_regs[p[0]]->GetFrame()->GetWorldPos() + S_vector(0.0f, .5f, 0.0f));
     }
         NextCommand(NULL);
         return;
@@ -4775,50 +4869,53 @@ void C_program::Process(uint time)
     {
         int *p = (int *)instructions[cur_command].params;
         // Only this effect with the particles off
-        if (act_mission->GetOptions().GetParticles() < OPTION_MEDIUM && p[1] != EFFECT_DYMOVNICE)
-            break;
-        if (num_frame_regs <= p[0] || p[0] < 0 || !frame_regs[p[0]])
-            break;
-        int particle = act_mission->GetEffects()->CreateParticle(p[1], S_vector(0.0f, 0.0f, 0.0f),
-            S_vector(0.0f, 0.0f, 1.0f), 0, frame_regs[p[0]]);
-        if (cutscene.IsPlaying())
-            act_mission->GetGame()->AddCutsceneParticle(particle);
-        if (num_float_regs > p[2] && p[2] >= 0)
-            float_regs[p[2]] = (float)particle;
+        if (act_mission->GetOptions().GetParticles() >= OPTION_MEDIUM || p[1] == EFFECT_DYMOVNICE)
+        {
+            if (num_frame_regs > p[0] && p[0] >= 0 && frame_regs[p[0]])
+            {
+                int particle = act_mission->GetEffects()->CreateParticle(p[1], S_vector(0.0f, 0.0f, 0.0f),
+                    S_vector(0.0f, 0.0f, 1.0f), 0, frame_regs[p[0]]);
+                if (cutscene.IsPlaying())
+                    act_mission->GetGame()->AddCutsceneParticle(particle);
+                if (num_float_regs > p[2] && p[2] >= 0)
+                    float_regs[p[2]] = (float)particle;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_STOPPARTICLE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_float_regs <= p[0] || p[0] < 0)
-            break;
-        act_mission->GetEffects()->DestroyParticle((int)float_regs[p[0]]);
+        if (num_float_regs > p[0] && p[0] >= 0)
+            act_mission->GetEffects()->DestroyParticle((int)float_regs[p[0]]);
     }
         NextCommand(NULL);
         return;
     case CMD_FINDNEARACTOR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || num_actor_regs <= p[0] || !actor_regs[p[0]] || !actor_regs[p[0]]->GetFrame())
-            break;
-        if (p[1] < 0 || num_actor_regs <= p[1])
-            break;
-        float best = FLT_MAX;
-        actor_regs[p[1]] = NULL;
-        S_vector pos = actor_regs[p[0]]->GetFrame()->GetWorldPos();
-        std::vector<C_actor *> &actors = C_actor::GetGlobalActors();
-        for (int i = actors.size(); i--;)
+        if (p[0] >= 0 && num_actor_regs > p[0] && actor_regs[p[0]] && actor_regs[p[0]]->GetFrame())
         {
-            if (actors[i]->GetType() == p[2] && actors[i]->GetFrame() && actors[i]->GetActFlags() != ACTF_CUTSCENE_RECORDED &&
-                actors[i] != actor)
+            if (p[1] >= 0 && num_actor_regs > p[1])
             {
-                S_vector d = actors[i]->GetFrame()->GetWorldPos() - pos;
-                float dist = d.Magnitude2();
-                if (dist < best)
+                float best = FLT_MAX;
+                actor_regs[p[1]] = NULL;
+                S_vector pos = actor_regs[p[0]]->GetFrame()->GetWorldPos();
+                std::vector<C_actor *> &actors = C_actor::GetGlobalActors();
+                for (int i = actors.size(); i--;)
                 {
-                    actor_regs[p[1]] = actors[i];
-                    best = dist;
+                    if (actors[i]->GetType() == p[2] && actors[i]->GetFrame() &&
+                        actors[i]->GetActFlags() != ACTF_CUTSCENE_RECORDED && actors[i] != actor)
+                    {
+                        S_vector d = actors[i]->GetFrame()->GetWorldPos() - pos;
+                        float dist = d.Magnitude2();
+                        if (dist < best)
+                        {
+                            actor_regs[p[1]] = actors[i];
+                            best = dist;
+                        }
+                    }
                 }
             }
         }
@@ -4857,7 +4954,8 @@ void C_program::Process(uint time)
                 }
             }
             mafiaIndicators.FadeInOut(false, 0, 0);
-            break;
+            NextCommand(NULL);
+            return;
         }
         mafiaIndicators.FadeInOut(true, 1000, 0);
         S_event_params *e = (S_event_params *)instructions[cur_command].params;
@@ -5942,23 +6040,24 @@ void C_program::Process(uint time)
     case CMD_CREATE_PHYSICALOBJECT:
     {
         S_fade_params *p = (S_fade_params *)instructions[cur_command].params;
-        if (num_frame_regs <= p->value1 || p->value1 < 0 || !frame_regs[p->value1])
-            break;
-        C_public_physics *phys = new C_public_physics;
-        if (phys->Init(frame_regs[p->value1]))
+        if (num_frame_regs > p->value1 && p->value1 >= 0 && frame_regs[p->value1])
         {
-            S_THING_BOX box;
-            box.weight = Max(p->value4, 1.0f);
-            box.friction = .45f;
-            box.velocity = S_vector(0.0f, -p->value3, 0.0f);
-            phys->InitBox(&box);
-            act_mission->GetGame()->AddTemporaryActor(phys);
-            if (p->value2)
-                phys->ExternalImpuls(S_vector(0.0f, box.weight * .01f, 0.0f),
-                    S_vector(rnd() * 2.0f - 1.0f, rnd() * 2.0f - 1.0f, rnd() * 2.0f - 1.0f));
+            C_public_physics *phys = new C_public_physics;
+            if (phys->Init(frame_regs[p->value1]))
+            {
+                S_THING_BOX box;
+                box.weight = Max(p->value4, 1.0f);
+                box.friction = .45f;
+                box.velocity = S_vector(0.0f, -p->value3, 0.0f);
+                phys->InitBox(&box);
+                act_mission->GetGame()->AddTemporaryActor(phys);
+                if (p->value2)
+                    phys->ExternalImpuls(S_vector(0.0f, box.weight * .01f, 0.0f),
+                        S_vector(rnd() * 2.0f - 1.0f, rnd() * 2.0f - 1.0f, rnd() * 2.0f - 1.0f));
+            }
+            else
+                phys->Release();
         }
-        else
-            phys->Release();
     }
         NextCommand(NULL);
         return;
@@ -6001,18 +6100,16 @@ void C_program::Process(uint time)
     case CMD_GETTICKTIME:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_float_regs)
-            break;
-        float_regs[p[0]] = (float)time;
+        if (p[0] >= 0 && p[0] < num_float_regs)
+            float_regs[p[0]] = (float)time;
     }
         NextCommand(NULL);
         return;
     case CMD_GETGAMETIME:
     {
         int reg = *(int *)instructions[cur_command].params;
-        if (reg < 0 || reg >= num_float_regs)
-            break;
-        float_regs[reg] = (float)(uint)act_mission->GetGame()->GetGameTime();
+        if (reg >= 0 && reg < num_float_regs)
+            float_regs[reg] = (float)(uint)act_mission->GetGame()->GetGameTime();
     }
         NextCommand(NULL);
         return;
@@ -6035,24 +6132,25 @@ void C_program::Process(uint time)
     case CMD_GETACTIVEPLAYER:
     {
         int reg = *(int *)instructions[cur_command].params;
-        if (reg < 0 || reg >= num_actor_regs)
-            break;
-        actor_regs[reg] = act_mission->GetGame()->GetPlayer();
+        if (reg >= 0 && reg < num_actor_regs)
+            actor_regs[reg] = act_mission->GetGame()->GetPlayer();
     }
         NextCommand(NULL);
         return;
     case CMD_GETANGLEACTORTOACTOR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || num_actor_regs <= p[0] || !actor_regs[p[0]])
-            break;
-        if (p[1] < 0 || num_actor_regs <= p[1] || !actor_regs[p[1]])
-            break;
-        if (p[2] >= 0 && num_float_regs > p[2])
+        if (p[0] >= 0 && num_actor_regs > p[0] && actor_regs[p[0]])
         {
-            S_vector to = actor_regs[p[1]]->GetWorldPos() - actor_regs[p[0]]->GetWorldPos();
-            float_regs[p[2]] = actor_regs[p[0]]->GetWorldDir().AngleTo(to);
-            float_regs[p[2]] *= 180.0f / PI;
+            if (p[1] >= 0 && num_actor_regs > p[1] && actor_regs[p[1]])
+            {
+                if (p[2] >= 0 && num_float_regs > p[2])
+                {
+                    S_vector to = actor_regs[p[1]]->GetWorldPos() - actor_regs[p[0]]->GetWorldPos();
+                    float_regs[p[2]] = actor_regs[p[0]]->GetWorldDir().AngleTo(to);
+                    float_regs[p[2]] *= 180.0f / PI;
+                }
+            }
         }
     }
         NextCommand(NULL);
@@ -6060,10 +6158,11 @@ void C_program::Process(uint time)
     case CMD_POLICEMANAGER_FORCEARREST:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
-            act_mission->GetGame()->GetShvestky()->ForceArrest((C_human *)actor_regs[p[0]], p[1] != 0, p[2] != 0);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+                act_mission->GetGame()->GetShvestky()->ForceArrest((C_human *)actor_regs[p[0]], p[1] != 0, p[2] != 0);
+        }
     }
         NextCommand(NULL);
         return;
@@ -6080,54 +6179,60 @@ void C_program::Process(uint time)
     {
         // In km/h
         S_int_float_params *p = (S_int_float_params *)instructions[cur_command].params;
-        if (num_actor_regs <= p->value1 || p->value1 < 0 || !actor_regs[p->value1])
-            break;
-        if (actor_regs[p->value1]->GetType() != ACTOR_CAR)
-            break;
-        C_car *car = (C_car *)actor_regs[p->value1];
-        car->Deactivate(0);
-        car->Reset(p->value2 / 3.6f, true);
-        if (act_mission->GetGame()->GetCamera().GetCar() == car)
-            act_mission->GetGame()->GetCamera().SetCar(car);
+        if (num_actor_regs > p->value1 && p->value1 >= 0 && actor_regs[p->value1])
+        {
+            if (actor_regs[p->value1]->GetType() == ACTOR_CAR)
+            {
+                C_car *car = (C_car *)actor_regs[p->value1];
+                car->Deactivate(0);
+                car->Reset(p->value2 / 3.6f, true);
+                if (act_mission->GetGame()->GetCamera().GetCar() == car)
+                    act_mission->GetGame()->GetCamera().SetCar(car);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_GET_PM_FIRETIME:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = 0.0f;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        float_regs[p[1]] = (float)act_mission->GetGame()->GetShvestky()->GetFireTime((C_human *)actor_regs[p[0]]);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (num_float_regs > p[1] && p[1] >= 0)
+            {
+                float_regs[p[1]] = 0.0f;
+                if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+                    float_regs[p[1]] =
+                        (float)act_mission->GetGame()->GetShvestky()->GetFireTime((C_human *)actor_regs[p[0]]);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_GET_PM_NUMPREDATORS:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = 0.0f;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        float_regs[p[1]] =
-            (float)act_mission->GetGame()->GetShvestky()->PocetNasranych((C_human *)actor_regs[p[0]]);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (num_float_regs > p[1] && p[1] >= 0)
+            {
+                float_regs[p[1]] = 0.0f;
+                if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+                    float_regs[p[1]] =
+                        (float)act_mission->GetGame()->GetShvestky()->PocetNasranych((C_human *)actor_regs[p[0]]);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_SHOWCARDAMAGE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() == ACTOR_CAR)
-            ((C_car *)actor_regs[p[0]])->SetShowDamage(p[1] != 0);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_CAR)
+                ((C_car *)actor_regs[p[0]])->SetShowDamage(p[1] != 0);
+        }
     }
         NextCommand(NULL);
         return;
@@ -6142,83 +6247,88 @@ void C_program::Process(uint time)
     {
         // A copy of a model actor's model, from the cache, its name ending in D; a plain actor with the third
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (num_actor_regs <= p[1] || p[1] < 0)
-            break;
-        actor_regs[p[1]] = NULL;
-        I3D_frame *frm = actor_regs[p[0]]->GetFrame();
-        if (!frm)
-            break;
-        if (frm->GetType() != FRAME_MODEL)
-            break;
-        I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-        const char *name = ((I3D_model *)frm)->GetFileName();
-        const char *s = strrchr(name, '\\');
-        if (s)
-            name = s + 1;
-        if (model_cache.Open(model, name, 0, NULL, NULL, NULL) == I3D_OK)
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
         {
-            const char *frm_name = frm->GetName();
-            char *new_name = new char[strlen(frm_name) + 2];
-            strcpy(new_name, frm_name);
-            // STRING: GAME 0x6343a4
-            strcat(new_name, "D");
-            model->SetName(new_name);
-            model->LinkTo(frm->GetParent(), 0);
-            model->SetPos(frm->GetPos());
-            model->SetRot(frm->GetRot());
-            model->Update();
-            C_actor *act = act_mission->CreateActor(p[2] ? ACTOR_ACTOR : actor_regs[p[0]]->GetType());
-            if (act)
+            if (num_actor_regs > p[1] && p[1] >= 0)
             {
-                if (act->Init(model))
+                actor_regs[p[1]] = NULL;
+                I3D_frame *frm = actor_regs[p[0]]->GetFrame();
+                if (frm)
                 {
-                    act->SetOwnFrame(true);
-                    act_mission->GetGame()->AddTemporaryActor(act);
-                    actor_regs[p[1]] = act;
+                    if (frm->GetType() == FRAME_MODEL)
+                    {
+                        I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+                        const char *name = ((I3D_model *)frm)->GetFileName();
+                        const char *s = strrchr(name, '\\');
+                        if (s)
+                            name = s + 1;
+                        if (model_cache.Open(model, name, 0, NULL, NULL, NULL) == I3D_OK)
+                        {
+                            const char *frm_name = frm->GetName();
+                            char *new_name = new char[strlen(frm_name) + 2];
+                            strcpy(new_name, frm_name);
+                            // STRING: GAME 0x6343a4
+                            strcat(new_name, "D");
+                            model->SetName(new_name);
+                            model->LinkTo(frm->GetParent(), 0);
+                            model->SetPos(frm->GetPos());
+                            model->SetRot(frm->GetRot());
+                            model->Update();
+                            C_actor *act = act_mission->CreateActor(p[2] ? ACTOR_ACTOR : actor_regs[p[0]]->GetType());
+                            if (act)
+                            {
+                                if (act->Init(model))
+                                {
+                                    act->SetOwnFrame(true);
+                                    act_mission->GetGame()->AddTemporaryActor(act);
+                                    actor_regs[p[1]] = act;
+                                }
+                                else
+                                    act->Release();
+                            }
+                            else
+                                model->Release();
+                        }
+                        else
+                            model->Release();
+                    }
                 }
-                else
-                    act->Release();
             }
-            else
-                model->Release();
         }
-        else
-            model->Release();
     }
         NextCommand(NULL);
         return;
     case CMD_ACTOR_DELETE:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_actor_regs || !actor_regs[i])
-            break;
-        act_mission->GetGame()->RemoveTemporaryActor(actor_regs[i]);
+        if (i >= 0 && i < num_actor_regs && actor_regs[i])
+            act_mission->GetGame()->RemoveTemporaryActor(actor_regs[i]);
     }
         NextCommand(NULL);
         return;
     case CMD_CAR_FORCESTOP:
     {
         int reg = *(int *)instructions[cur_command].params;
-        if (reg < 0 || reg >= num_actor_regs || !actor_regs[reg])
-            break;
-        if (actor_regs[reg]->GetType() != ACTOR_CAR)
-            break;
-        C_car *car = (C_car *)actor_regs[reg];
-        car->Deactivate(0);
-        car->Reset(0.0f, true);
+        if (reg >= 0 && reg < num_actor_regs && actor_regs[reg])
+        {
+            if (actor_regs[reg]->GetType() == ACTOR_CAR)
+            {
+                C_car *car = (C_car *)actor_regs[reg];
+                car->Deactivate(0);
+                car->Reset(0.0f, true);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_RESET:
     {
         int reg = *(int *)instructions[cur_command].params;
-        if (reg < 0 || reg >= num_actor_regs || !actor_regs[reg])
-            break;
-        if (actor_regs[reg]->GetType() != ACTOR_PLAYER && actor_regs[reg]->GetType() != ACTOR_ENTITY)
-            break;
-        ((C_human *)actor_regs[reg])->ResetActions();
+        if (reg >= 0 && reg < num_actor_regs && actor_regs[reg])
+        {
+            if (actor_regs[reg]->GetType() == ACTOR_PLAYER || actor_regs[reg]->GetType() == ACTOR_ENTITY)
+                ((C_human *)actor_regs[reg])->ResetActions();
+        }
     }
         NextCommand(NULL);
         return;
@@ -6226,44 +6336,49 @@ void C_program::Process(uint time)
     {
         // Whether the human carries a box, and the box's index, -1 without one
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        float_regs[p[1]] = human->box ? 1.0f : 0.0f;
-        if (num_float_regs <= p[2] || p[2] < 0)
-            break;
-        if (human->box)
-            float_regs[p[2]] = (float)human->box_index;
-        else
-            float_regs[p[2]] = -1.0f;
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                if (num_float_regs > p[1] && p[1] >= 0)
+                {
+                    C_human *human = (C_human *)actor_regs[p[0]];
+                    float_regs[p[1]] = human->box ? 1.0f : 0.0f;
+                    if (num_float_regs > p[2] && p[2] >= 0)
+                    {
+                        if (human->box)
+                            float_regs[p[2]] = (float)human->box_index;
+                        else
+                            float_regs[p[2]] = -1.0f;
+                    }
+                }
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_HAVEBODY:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = ((C_human *)actor_regs[p[0]])->dead_body ? 1.0f : 0.0f;
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                if (num_float_regs > p[1] && p[1] >= 0)
+                    float_regs[p[1]] = ((C_human *)actor_regs[p[0]])->dead_body ? 1.0f : 0.0f;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_STOPTALK:
     {
         int reg = *(int *)instructions[cur_command].params;
-        if (reg < 0 || reg >= num_actor_regs || !actor_regs[reg])
-            break;
-        if (actor_regs[reg]->GetType() != ACTOR_PLAYER && actor_regs[reg]->GetType() != ACTOR_ENTITY)
-            break;
-        act_mission->GetGame()->DeathHumanTalk((C_human *)actor_regs[reg]);
+        if (reg >= 0 && reg < num_actor_regs && actor_regs[reg])
+        {
+            if (actor_regs[reg]->GetType() == ACTOR_PLAYER || actor_regs[reg]->GetType() == ACTOR_ENTITY)
+                act_mission->GetGame()->DeathHumanTalk((C_human *)actor_regs[reg]);
+        }
     }
         NextCommand(NULL);
         return;
@@ -6279,18 +6394,20 @@ void C_program::Process(uint time)
     {
         // A register of another actor's script: a script object's or an AI human's (both derive from C_program)
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] >= num_actor_regs || !actor_regs[p[1]])
-            break;
-        switch (actor_regs[p[1]]->GetType())
+        if (p[0] >= 0 && p[0] < num_float_regs)
         {
-        case ACTOR_DETECTOR:
-            float_regs[p[0]] = ((C_detector *)actor_regs[p[1]])->GetFloatReg(p[2]);
-            break;
-        case ACTOR_ENTITY:
-            float_regs[p[0]] = ((C_entity *)actor_regs[p[1]])->GetFloatReg(p[2]);
-            break;
+            if (p[1] >= 0 && p[1] < num_actor_regs && actor_regs[p[1]])
+            {
+                switch (actor_regs[p[1]]->GetType())
+                {
+                case ACTOR_DETECTOR:
+                    float_regs[p[0]] = ((C_detector *)actor_regs[p[1]])->GetFloatReg(p[2]);
+                    break;
+                case ACTOR_ENTITY:
+                    float_regs[p[0]] = ((C_entity *)actor_regs[p[1]])->GetFloatReg(p[2]);
+                    break;
+                }
+            }
         }
     }
         NextCommand(NULL);
@@ -6298,18 +6415,20 @@ void C_program::Process(uint time)
     case CMD_GET_REMOTE_FRAME:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs)
-            break;
-        if (p[1] < 0 || p[1] >= num_actor_regs || !actor_regs[p[1]])
-            break;
-        switch (actor_regs[p[1]]->GetType())
+        if (p[0] >= 0 && p[0] < num_frame_regs)
         {
-        case ACTOR_DETECTOR:
-            frame_regs[p[0]] = ((C_detector *)actor_regs[p[1]])->GetFrameReg(p[2]);
-            break;
-        case ACTOR_ENTITY:
-            frame_regs[p[0]] = ((C_entity *)actor_regs[p[1]])->GetFrameReg(p[2]);
-            break;
+            if (p[1] >= 0 && p[1] < num_actor_regs && actor_regs[p[1]])
+            {
+                switch (actor_regs[p[1]]->GetType())
+                {
+                case ACTOR_DETECTOR:
+                    frame_regs[p[0]] = ((C_detector *)actor_regs[p[1]])->GetFrameReg(p[2]);
+                    break;
+                case ACTOR_ENTITY:
+                    frame_regs[p[0]] = ((C_entity *)actor_regs[p[1]])->GetFrameReg(p[2]);
+                    break;
+                }
+            }
         }
     }
         NextCommand(NULL);
@@ -6317,18 +6436,20 @@ void C_program::Process(uint time)
     case CMD_GET_REMOTE_ACTOR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs)
-            break;
-        if (p[1] < 0 || p[1] >= num_actor_regs || !actor_regs[p[1]])
-            break;
-        switch (actor_regs[p[1]]->GetType())
+        if (p[0] >= 0 && p[0] < num_actor_regs)
         {
-        case ACTOR_DETECTOR:
-            actor_regs[p[0]] = ((C_detector *)actor_regs[p[1]])->GetActorReg(p[2]);
-            break;
-        case ACTOR_ENTITY:
-            actor_regs[p[0]] = ((C_entity *)actor_regs[p[1]])->GetActorReg(p[2]);
-            break;
+            if (p[1] >= 0 && p[1] < num_actor_regs && actor_regs[p[1]])
+            {
+                switch (actor_regs[p[1]]->GetType())
+                {
+                case ACTOR_DETECTOR:
+                    actor_regs[p[0]] = ((C_detector *)actor_regs[p[1]])->GetActorReg(p[2]);
+                    break;
+                case ACTOR_ENTITY:
+                    actor_regs[p[0]] = ((C_entity *)actor_regs[p[1]])->GetActorReg(p[2]);
+                    break;
+                }
+            }
         }
     }
         NextCommand(NULL);
@@ -6336,18 +6457,20 @@ void C_program::Process(uint time)
     case CMD_SET_REMOTE_FLOAT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] >= num_actor_regs || !actor_regs[p[1]])
-            break;
-        switch (actor_regs[p[1]]->GetType())
+        if (p[0] >= 0 && p[0] < num_float_regs)
         {
-        case ACTOR_DETECTOR:
-            ((C_detector *)actor_regs[p[1]])->SetFloatReg(p[2], float_regs[p[0]]);
-            break;
-        case ACTOR_ENTITY:
-            ((C_entity *)actor_regs[p[1]])->SetFloatReg(p[2], float_regs[p[0]]);
-            break;
+            if (p[1] >= 0 && p[1] < num_actor_regs && actor_regs[p[1]])
+            {
+                switch (actor_regs[p[1]]->GetType())
+                {
+                case ACTOR_DETECTOR:
+                    ((C_detector *)actor_regs[p[1]])->SetFloatReg(p[2], float_regs[p[0]]);
+                    break;
+                case ACTOR_ENTITY:
+                    ((C_entity *)actor_regs[p[1]])->SetFloatReg(p[2], float_regs[p[0]]);
+                    break;
+                }
+            }
         }
     }
         NextCommand(NULL);
@@ -6355,18 +6478,20 @@ void C_program::Process(uint time)
     case CMD_SET_REMOTE_FRAME:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs)
-            break;
-        if (p[1] < 0 || p[1] >= num_actor_regs || !actor_regs[p[1]])
-            break;
-        switch (actor_regs[p[1]]->GetType())
+        if (p[0] >= 0 && p[0] < num_frame_regs)
         {
-        case ACTOR_DETECTOR:
-            ((C_detector *)actor_regs[p[1]])->SetFrameReg(p[2], frame_regs[p[0]]);
-            break;
-        case ACTOR_ENTITY:
-            ((C_entity *)actor_regs[p[1]])->SetFrameReg(p[2], frame_regs[p[0]]);
-            break;
+            if (p[1] >= 0 && p[1] < num_actor_regs && actor_regs[p[1]])
+            {
+                switch (actor_regs[p[1]]->GetType())
+                {
+                case ACTOR_DETECTOR:
+                    ((C_detector *)actor_regs[p[1]])->SetFrameReg(p[2], frame_regs[p[0]]);
+                    break;
+                case ACTOR_ENTITY:
+                    ((C_entity *)actor_regs[p[1]])->SetFrameReg(p[2], frame_regs[p[0]]);
+                    break;
+                }
+            }
         }
     }
         NextCommand(NULL);
@@ -6374,18 +6499,20 @@ void C_program::Process(uint time)
     case CMD_SET_REMOTE_ACTOR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs)
-            break;
-        if (p[1] < 0 || p[1] >= num_actor_regs || !actor_regs[p[1]])
-            break;
-        switch (actor_regs[p[1]]->GetType())
+        if (p[0] >= 0 && p[0] < num_actor_regs)
         {
-        case ACTOR_DETECTOR:
-            ((C_detector *)actor_regs[p[1]])->SetActorReg(p[2], actor_regs[p[0]]);
-            break;
-        case ACTOR_ENTITY:
-            ((C_entity *)actor_regs[p[1]])->SetActorReg(p[2], actor_regs[p[0]]);
-            break;
+            if (p[1] >= 0 && p[1] < num_actor_regs && actor_regs[p[1]])
+            {
+                switch (actor_regs[p[1]]->GetType())
+                {
+                case ACTOR_DETECTOR:
+                    ((C_detector *)actor_regs[p[1]])->SetActorReg(p[2], actor_regs[p[0]]);
+                    break;
+                case ACTOR_ENTITY:
+                    ((C_entity *)actor_regs[p[1]])->SetActorReg(p[2], actor_regs[p[0]]);
+                    break;
+                }
+            }
         }
     }
         NextCommand(NULL);
@@ -6393,11 +6520,11 @@ void C_program::Process(uint time)
     case CMD_GETACTORFRAME:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (num_frame_regs <= p[1] || p[1] < 0)
-            break;
-        frame_regs[p[1]] = actor_regs[p[0]]->GetFrame();
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (num_frame_regs > p[1] && p[1] >= 0)
+                frame_regs[p[1]] = actor_regs[p[0]]->GetFrame();
+        }
     }
         NextCommand(NULL);
         return;
@@ -6431,18 +6558,22 @@ void C_program::Process(uint time)
     {
         // VC6 shares the else with CAR_INWATER's, and that case's 1 with this one's
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        if (!act_mission->GetGame()->GetPlayer())
-            break;
-        if (act_mission->GetGame()->GetPlayer()->stealing_car == actor_regs[p[0]])
-            float_regs[p[1]] = 1.0f;
-        else
-            float_regs[p[1]] = 0.0f;
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_CAR)
+            {
+                if (num_float_regs > p[1] && p[1] >= 0)
+                {
+                    if (act_mission->GetGame()->GetPlayer())
+                    {
+                        if (act_mission->GetGame()->GetPlayer()->stealing_car == actor_regs[p[0]])
+                            float_regs[p[1]] = 1.0f;
+                        else
+                            float_regs[p[1]] = 0.0f;
+                    }
+                }
+            }
+        }
     }
         NextCommand(NULL);
         return;
@@ -6457,56 +6588,54 @@ void C_program::Process(uint time)
     {
         // In degrees, as the arc functions' results
         int r = *(int *)instructions[cur_command].params;
-        if (r < 0 || r >= num_float_regs)
-            break;
-        float angle = float_regs[r];
-        float_regs[r] = (float)cos(angle * (PI / 180.0f));
+        if (r >= 0 && r < num_float_regs)
+        {
+            float angle = float_regs[r];
+            float_regs[r] = (float)cos(angle * (PI / 180.0f));
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_MATH_SIN:
     {
         int r = *(int *)instructions[cur_command].params;
-        if (r < 0 || r >= num_float_regs)
-            break;
-        float angle = float_regs[r];
-        float_regs[r] = (float)sin(angle * (PI / 180.0f));
+        if (r >= 0 && r < num_float_regs)
+        {
+            float angle = float_regs[r];
+            float_regs[r] = (float)sin(angle * (PI / 180.0f));
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_MATH_ACOS:
     {
         int r = *(int *)instructions[cur_command].params;
-        if (r < 0 || r >= num_float_regs)
-            break;
-        float_regs[r] = (float)acos(float_regs[r]) * (180.0f / PI);
+        if (r >= 0 && r < num_float_regs)
+            float_regs[r] = (float)acos(float_regs[r]) * (180.0f / PI);
     }
         NextCommand(NULL);
         return;
     case CMD_MATH_ASIN:
     {
         int r = *(int *)instructions[cur_command].params;
-        if (r < 0 || r >= num_float_regs)
-            break;
-        float_regs[r] = (float)asin(float_regs[r]) * (180.0f / PI);
+        if (r >= 0 && r < num_float_regs)
+            float_regs[r] = (float)asin(float_regs[r]) * (180.0f / PI);
     }
         NextCommand(NULL);
         return;
     case CMD_MATH_ATAN:
     {
         int r = *(int *)instructions[cur_command].params;
-        if (r < 0 || r >= num_float_regs)
-            break;
-        float_regs[r] = (float)atan(float_regs[r]) * (180.0f / PI);
+        if (r >= 0 && r < num_float_regs)
+            float_regs[r] = (float)atan(float_regs[r]) * (180.0f / PI);
     }
         NextCommand(NULL);
         return;
     case CMD_MATH_ABS:
     {
         int r = *(int *)instructions[cur_command].params;
-        if (r < 0 || r >= num_float_regs)
-            break;
-        float_regs[r] = (float)fabs(float_regs[r]);
+        if (r >= 0 && r < num_float_regs)
+            float_regs[r] = (float)fabs(float_regs[r]);
     }
         NextCommand(NULL);
         return;
@@ -6514,41 +6643,47 @@ void C_program::Process(uint time)
     {
         // Into three float registers from the second parameter on
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        S_vector dir = frame_regs[p[0]]->GetDir();
-        float_regs[p[1]] = dir.x;
-        float_regs[p[1] + 1] = dir.y;
-        float_regs[p[1] + 2] = dir.z;
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                S_vector dir = frame_regs[p[0]]->GetDir();
+                float_regs[p[1]] = dir.x;
+                float_regs[p[1] + 1] = dir.y;
+                float_regs[p[1] + 2] = dir.z;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_SETDIR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        S_vector dir(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
-        frame_regs[p[0]]->SetDir(dir, 0.0f);
-        frame_regs[p[0]]->Update();
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                S_vector dir(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
+                frame_regs[p[0]]->SetDir(dir, 0.0f);
+                frame_regs[p[0]]->Update();
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETPOS:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        S_vector pos = frame_regs[p[0]]->GetPos();
-        float_regs[p[1]] = pos.x;
-        float_regs[p[1] + 1] = pos.y;
-        float_regs[p[1] + 2] = pos.z;
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                S_vector pos = frame_regs[p[0]]->GetPos();
+                float_regs[p[1]] = pos.x;
+                float_regs[p[1] + 1] = pos.y;
+                float_regs[p[1] + 2] = pos.z;
+            }
+        }
     }
         NextCommand(NULL);
         return;
@@ -6556,102 +6691,115 @@ void C_program::Process(uint time)
     {
         // A frame at the top of the hierarchy or in a sector gets the sector of its new position
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        S_vector pos(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
-        frame_regs[p[0]]->SetPos(pos);
-        frame_regs[p[0]]->Update();
-        if (frame_regs[p[0]]->GetParent())
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
         {
-            if (frame_regs[p[0]]->GetParent()->GetType() == FRAME_SECTOR)
-                act_mission->GetScene()->SetFrameSector(frame_regs[p[0]]);
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                S_vector pos(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
+                frame_regs[p[0]]->SetPos(pos);
+                frame_regs[p[0]]->Update();
+                if (frame_regs[p[0]]->GetParent())
+                {
+                    if (frame_regs[p[0]]->GetParent()->GetType() == FRAME_SECTOR)
+                        act_mission->GetScene()->SetFrameSector(frame_regs[p[0]]);
+                }
+                else
+                    act_mission->GetScene()->SetFrameSector(frame_regs[p[0]]);
+            }
         }
-        else
-            act_mission->GetScene()->SetFrameSector(frame_regs[p[0]]);
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETSCALE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        S_vector scale = frame_regs[p[0]]->GetScale();
-        float_regs[p[1]] = scale.x;
-        float_regs[p[1] + 1] = scale.y;
-        float_regs[p[1] + 2] = scale.z;
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                S_vector scale = frame_regs[p[0]]->GetScale();
+                float_regs[p[1]] = scale.x;
+                float_regs[p[1] + 1] = scale.y;
+                float_regs[p[1] + 2] = scale.z;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_SETSCALE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        S_vector s(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
-        frame_regs[p[0]]->SetScale(s);
-        frame_regs[p[0]]->Update();
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                S_vector s(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
+                frame_regs[p[0]]->SetScale(s);
+                frame_regs[p[0]]->Update();
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_VECT_COPY:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        float_regs[p[0]] = float_regs[p[1]];
-        float_regs[p[0] + 1] = float_regs[p[1] + 1];
-        float_regs[p[0] + 2] = float_regs[p[1] + 2];
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                float_regs[p[0]] = float_regs[p[1]];
+                float_regs[p[0] + 1] = float_regs[p[1] + 1];
+                float_regs[p[0] + 2] = float_regs[p[1] + 2];
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_VECT_MUL_VECT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        float_regs[p[0]] *= float_regs[p[1]];
-        float_regs[p[0] + 1] *= float_regs[p[1] + 1];
-        float_regs[p[0] + 2] *= float_regs[p[1] + 2];
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                float_regs[p[0]] *= float_regs[p[1]];
+                float_regs[p[0] + 1] *= float_regs[p[1] + 1];
+                float_regs[p[0] + 2] *= float_regs[p[1] + 2];
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_VECT_MUL_QUAT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 3 >= num_float_regs)
-            break;
-        // A reference: the original takes the vector's address before the rotation's matrix is made
-        S_vector &v = *(S_vector *)&float_regs[p[0]];
-        S_matrix m = ((S_quat *)&float_regs[p[1]])->RotationMatrix();
-        v *= m;
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 3 < num_float_regs)
+            {
+                // A reference: the original takes the vector's address before the rotation's matrix is made
+                S_vector &v = *(S_vector *)&float_regs[p[0]];
+                S_matrix m = ((S_quat *)&float_regs[p[1]])->RotationMatrix();
+                v *= m;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_VECT_MUL_MATRIX:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs)
-            break;
-        if (p[1] >= 0 && p[1] + 15 < num_float_regs)
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs)
         {
-            S_vector v(float_regs[p[0]], float_regs[p[0] + 1], float_regs[p[0] + 2]);
-            v *= *(S_matrix *)&float_regs[p[1]];
-            float_regs[p[0]] = v.x;
-            float_regs[p[0] + 1] = v.y;
-            float_regs[p[0] + 2] = v.z;
+            if (p[1] >= 0 && p[1] + 15 < num_float_regs)
+            {
+                S_vector v(float_regs[p[0]], float_regs[p[0] + 1], float_regs[p[0] + 2]);
+                v *= *(S_matrix *)&float_regs[p[1]];
+                float_regs[p[0]] = v.x;
+                float_regs[p[0] + 1] = v.y;
+                float_regs[p[0] + 2] = v.z;
+            }
         }
     }
         NextCommand(NULL);
@@ -6659,54 +6807,61 @@ void C_program::Process(uint time)
     case CMD_VECT_ADD_VECT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        float_regs[p[0]] += float_regs[p[1]];
-        float_regs[p[0] + 1] += float_regs[p[1] + 1];
-        float_regs[p[0] + 2] += float_regs[p[1] + 2];
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                float_regs[p[0]] += float_regs[p[1]];
+                float_regs[p[0] + 1] += float_regs[p[1] + 1];
+                float_regs[p[0] + 2] += float_regs[p[1] + 2];
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_VECT_SUB_VECT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        float_regs[p[0]] -= float_regs[p[1]];
-        float_regs[p[0] + 1] -= float_regs[p[1] + 1];
-        float_regs[p[0] + 2] -= float_regs[p[1] + 2];
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                float_regs[p[0]] -= float_regs[p[1]];
+                float_regs[p[0] + 1] -= float_regs[p[1] + 1];
+                float_regs[p[0] + 2] -= float_regs[p[1] + 2];
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_VECT_CROSS:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        S_vector v1(float_regs[p[0]], float_regs[p[0] + 1], float_regs[p[0] + 2]);
-        S_vector v2(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
-        S_vector v = v1.Cross(v2);
-        float_regs[p[0]] = v.x;
-        float_regs[p[0] + 1] = v.y;
-        float_regs[p[0] + 2] = v.z;
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                S_vector v1(float_regs[p[0]], float_regs[p[0] + 1], float_regs[p[0] + 2]);
+                S_vector v2(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
+                S_vector v = v1.Cross(v2);
+                float_regs[p[0]] = v.x;
+                float_regs[p[0] + 1] = v.y;
+                float_regs[p[0] + 2] = v.z;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_VECT_MAGNITUDE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs)
-            break;
-        if (p[1] >= 0 && p[1] < num_float_regs)
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs)
         {
-            S_vector v(float_regs[p[0]], float_regs[p[0] + 1], float_regs[p[0] + 2]);
-            float_regs[p[1]] = v.Magnitude();
+            if (p[1] >= 0 && p[1] < num_float_regs)
+            {
+                S_vector v(float_regs[p[0]], float_regs[p[0] + 1], float_regs[p[0] + 2]);
+                float_regs[p[1]] = v.Magnitude();
+            }
         }
     }
         NextCommand(NULL);
@@ -6714,15 +6869,18 @@ void C_program::Process(uint time)
     case CMD_VECT_ANGLETO:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        if (p[2] < 0 || p[2] >= num_float_regs)
-            break;
-        S_vector v1(float_regs[p[0]], float_regs[p[0] + 1], float_regs[p[0] + 2]);
-        S_vector v2(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
-        float_regs[p[2]] = v1.AngleTo(v2);
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                if (p[2] >= 0 && p[2] < num_float_regs)
+                {
+                    S_vector v1(float_regs[p[0]], float_regs[p[0] + 1], float_regs[p[0] + 2]);
+                    S_vector v2(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
+                    float_regs[p[2]] = v1.AngleTo(v2);
+                }
+            }
+        }
     }
         NextCommand(NULL);
         return;
@@ -6730,57 +6888,66 @@ void C_program::Process(uint time)
     {
         // The register in a local: the original doesn't read it again after the stores
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i + 2 >= num_float_regs)
-            break;
-        S_vector v(float_regs[i], float_regs[i + 1], float_regs[i + 2]);
-        // __forceinline, the one call Process inlines
-        v.Normalize();
-        float_regs[i] = v.x;
-        float_regs[i + 1] = v.y;
-        float_regs[i + 2] = v.z;
+        if (i >= 0 && i + 2 < num_float_regs)
+        {
+            S_vector v(float_regs[i], float_regs[i + 1], float_regs[i + 2]);
+            // __forceinline, the one call Process inlines
+            v.Normalize();
+            // Unused, a stand-in (which statement the original had, nothing shows): it names v.y and v.z before v.x,
+            // the order of the normalization's sum, and is two symbols more before CMD_HUMAN_THROWGRENADE, the order
+            // of that case's last product
+            float y = v.y, z = v.z;
+            float_regs[i] = v.x;
+            float_regs[i + 1] = v.y;
+            float_regs[i + 2] = v.z;
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_VECT_INVERSE:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i + 2 >= num_float_regs)
-            break;
-        float_regs[i] = -float_regs[i];
-        float_regs[i + 1] = -float_regs[i + 1];
-        float_regs[i + 2] = -float_regs[i + 2];
+        if (i >= 0 && i + 2 < num_float_regs)
+        {
+            float_regs[i] = -float_regs[i];
+            float_regs[i + 1] = -float_regs[i + 1];
+            float_regs[i + 2] = -float_regs[i + 2];
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_VECT_SET:
     {
         S_vector_params *p = (S_vector_params *)instructions[cur_command].params;
-        if (p->reg < 0 || p->reg + 2 >= num_float_regs)
-            break;
-        float_regs[p->reg] = p->x;
-        float_regs[p->reg + 1] = p->y;
-        float_regs[p->reg + 2] = p->z;
+        if (p->reg >= 0 && p->reg + 2 < num_float_regs)
+        {
+            float_regs[p->reg] = p->x;
+            float_regs[p->reg + 1] = p->y;
+            float_regs[p->reg + 2] = p->z;
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_VECT_MUL_SCL:
     {
         S_reg_operand_params *p = (S_reg_operand_params *)instructions[cur_command].params;
-        if (p->reg < 0 || p->reg + 2 >= num_float_regs)
-            break;
-        if (p->value_reg == -1)
+        if (p->reg >= 0 && p->reg + 2 < num_float_regs)
         {
-            float_regs[p->reg] *= p->value;
-            float_regs[p->reg + 1] *= p->value;
-            float_regs[p->reg + 2] *= p->value;
-        }
-        else
-        {
-            if (p->value_reg < 0 || p->value_reg >= num_float_regs)
-                break;
-            float_regs[p->reg] *= float_regs[p->value_reg];
-            float_regs[p->reg + 1] *= float_regs[p->value_reg];
-            float_regs[p->reg + 2] *= float_regs[p->value_reg];
+            if (p->value_reg == -1)
+            {
+                float_regs[p->reg] *= p->value;
+                float_regs[p->reg + 1] *= p->value;
+                float_regs[p->reg + 2] *= p->value;
+            }
+            else
+            {
+                if (p->value_reg >= 0 && p->value_reg < num_float_regs)
+                {
+                    float_regs[p->reg] *= float_regs[p->value_reg];
+                    float_regs[p->reg + 1] *= float_regs[p->value_reg];
+                    float_regs[p->reg + 2] *= float_regs[p->value_reg];
+                }
+            }
         }
     }
         NextCommand(NULL);
@@ -6789,16 +6956,17 @@ void C_program::Process(uint time)
     {
         // The angle's register isn't checked
         S_reg_operand_params *p = (S_reg_operand_params *)instructions[cur_command].params;
-        if (p->reg < 0 || p->reg + 2 >= num_float_regs)
-            break;
-        S_vector v(float_regs[p->reg], float_regs[p->reg + 1], float_regs[p->reg + 2]);
-        if (p->value_reg == -1)
-            RotateDirNoNorm(v, p->value);
-        else
-            RotateDirNoNorm(v, float_regs[p->value_reg]);
-        float_regs[p->reg] = v.x;
-        float_regs[p->reg + 1] = v.y;
-        float_regs[p->reg + 2] = v.z;
+        if (p->reg >= 0 && p->reg + 2 < num_float_regs)
+        {
+            S_vector v(float_regs[p->reg], float_regs[p->reg + 1], float_regs[p->reg + 2]);
+            if (p->value_reg == -1)
+                RotateDirNoNorm(v, p->value);
+            else
+                RotateDirNoNorm(v, float_regs[p->value_reg]);
+            float_regs[p->reg] = v.x;
+            float_regs[p->reg + 1] = v.y;
+            float_regs[p->reg + 2] = v.z;
+        }
     }
         NextCommand(NULL);
         return;
@@ -6807,31 +6975,36 @@ void C_program::Process(uint time)
         // flt[p[0]] 1 for a hit, the line from flt[p[1]] along flt[p[2]], the hit's position and normal into
         // flt[p[3]] and flt[p[4]]
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        if (p[2] < 0 || p[2] + 2 >= num_float_regs)
-            break;
-        if (p[3] < 0 || p[3] + 2 >= num_float_regs)
-            break;
-        if (p[4] < 0 || p[4] + 2 >= num_float_regs)
-            break;
-        S_vector from(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
-        S_vector dir(float_regs[p[2]], float_regs[p[2] + 1], float_regs[p[2] + 2]);
-        S_vector pos, normal;
-        if (gifCollision.TestLineV(from, dir, &pos, &normal, DYNCOLLF_UPPER, 0))
+        if (p[0] >= 0 && p[0] < num_float_regs)
         {
-            float_regs[p[0]] = 1.0f;
-            float_regs[p[3]] = pos.x;
-            float_regs[p[3] + 1] = pos.y;
-            float_regs[p[3] + 2] = pos.z;
-            float_regs[p[4]] = normal.x;
-            float_regs[p[4] + 1] = normal.y;
-            float_regs[p[4] + 2] = normal.z;
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                if (p[2] >= 0 && p[2] + 2 < num_float_regs)
+                {
+                    if (p[3] >= 0 && p[3] + 2 < num_float_regs)
+                    {
+                        if (p[4] >= 0 && p[4] + 2 < num_float_regs)
+                        {
+                            S_vector from(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
+                            S_vector dir(float_regs[p[2]], float_regs[p[2] + 1], float_regs[p[2] + 2]);
+                            S_vector pos, normal;
+                            if (gifCollision.TestLineV(from, dir, &pos, &normal, DYNCOLLF_UPPER, 0))
+                            {
+                                float_regs[p[0]] = 1.0f;
+                                float_regs[p[3]] = pos.x;
+                                float_regs[p[3] + 1] = pos.y;
+                                float_regs[p[3] + 2] = pos.z;
+                                float_regs[p[4]] = normal.x;
+                                float_regs[p[4] + 1] = normal.y;
+                                float_regs[p[4] + 2] = normal.z;
+                            }
+                            else
+                                float_regs[p[0]] = 0.0f;
+                        }
+                    }
+                }
+            }
         }
-        else
-            float_regs[p[0]] = 0.0f;
     }
         NextCommand(NULL);
         return;
@@ -6839,101 +7012,114 @@ void C_program::Process(uint time)
     {
         // Whether the police have seen the player lately. The else's store is tail-merged with a later case's.
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_float_regs)
-            break;
-        if (act_mission->GetGame()->GetPlayer())
-            float_regs[i] = AIManager.police.PanoveMateOciNaZmrdoviNeboCumitePoBabach(
-                act_mission->GetGame()->GetPlayer()) ? 1.0f : 0.0f;
-        else
-            float_regs[i] = 0.0f;
+        if (i >= 0 && i < num_float_regs)
+        {
+            if (act_mission->GetGame()->GetPlayer())
+                float_regs[i] = AIManager.police.PanoveMateOciNaZmrdoviNeboCumitePoBabach(
+                    act_mission->GetGame()->GetPlayer()) ? 1.0f : 0.0f;
+            else
+                float_regs[i] = 0.0f;
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_MATRIX_COPY:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 15 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 15 >= num_float_regs)
-            break;
-        for (int i = 16; i--;)
-            float_regs[p[0] + i] = float_regs[p[1] + i];
+        if (p[0] >= 0 && p[0] + 15 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 15 < num_float_regs)
+            {
+                for (int i = 16; i--;)
+                    float_regs[p[0] + i] = float_regs[p[1] + i];
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_MATRIX_MUL:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 15 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 15 >= num_float_regs)
-            break;
-        *(S_matrix *)&float_regs[p[0]] *= *(S_matrix *)&float_regs[p[1]];
+        if (p[0] >= 0 && p[0] + 15 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 15 < num_float_regs)
+                *(S_matrix *)&float_regs[p[0]] *= *(S_matrix *)&float_regs[p[1]];
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_QUAT_COPY:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 3 >= num_float_regs)
-            break;
-        for (int i = 4; i--;)
-            float_regs[p[0] + i] = float_regs[p[1] + i];
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 3 < num_float_regs)
+            {
+                for (int i = 4; i--;)
+                    float_regs[p[0] + i] = float_regs[p[1] + i];
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_QUAT_GETROTMATRIX:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 15 >= num_float_regs)
-            break;
-        // The destination's address is taken before the call
-        S_quat &q = *(S_quat *)&float_regs[p[0]];
-        S_matrix &m = *(S_matrix *)&float_regs[p[1]];
-        m = q.RotationMatrix();
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 15 < num_float_regs)
+            {
+                // The destination's address is taken before the call
+                S_quat &q = *(S_quat *)&float_regs[p[0]];
+                S_matrix &m = *(S_matrix *)&float_regs[p[1]];
+                m = q.RotationMatrix();
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_QUAT_ADD:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 3 >= num_float_regs)
-            break;
-        S_quat &q = *(S_quat *)&float_regs[p[0]];
-        S_quat &r = *(S_quat *)&float_regs[p[1]];
-        q = q + r;
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 3 < num_float_regs)
+            {
+                S_quat &q = *(S_quat *)&float_regs[p[0]];
+                S_quat &r = *(S_quat *)&float_regs[p[1]];
+                q = q + r;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_QUAT_SUB:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 3 >= num_float_regs)
-            break;
-        S_quat &q = *(S_quat *)&float_regs[p[0]];
-        S_quat &r = *(S_quat *)&float_regs[p[1]];
-        q = q - r;
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 3 < num_float_regs)
+            {
+                S_quat &q = *(S_quat *)&float_regs[p[0]];
+                S_quat &r = *(S_quat *)&float_regs[p[1]];
+                q = q - r;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_QUAT_MUL_QUAT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 3 >= num_float_regs)
-            break;
-        S_quat &q = *(S_quat *)&float_regs[p[0]];
-        S_quat &r = *(S_quat *)&float_regs[p[1]];
-        q *= r;
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 3 < num_float_regs)
+            {
+                S_quat &q = *(S_quat *)&float_regs[p[0]];
+                S_quat &r = *(S_quat *)&float_regs[p[1]];
+                q *= r;
+            }
+        }
     }
         NextCommand(NULL);
         return;
@@ -6941,30 +7127,32 @@ void C_program::Process(uint time)
     {
         // The rotated quaternion is thrown away, as the original's
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 15 >= num_float_regs)
-            break;
-        ((S_quat *)&float_regs[p[0]])->RotateByMatrix(*(S_matrix *)&float_regs[p[1]]);
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 15 < num_float_regs)
+                ((S_quat *)&float_regs[p[0]])->RotateByMatrix(*(S_matrix *)&float_regs[p[1]]);
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_QUAT_MUL_SCL:
     {
         S_reg_operand_params *p = (S_reg_operand_params *)instructions[cur_command].params;
-        if (p->reg < 0 || p->reg + 3 >= num_float_regs)
-            break;
-        if (p->value_reg == -1)
+        if (p->reg >= 0 && p->reg + 3 < num_float_regs)
         {
-            S_quat &q = *(S_quat *)&float_regs[p->reg];
-            q = q * p->value;
-        }
-        else
-        {
-            if (p->value_reg < 0 || p->value_reg >= num_float_regs)
-                break;
-            S_quat &q = *(S_quat *)&float_regs[p->reg];
-            q = q * float_regs[p->value_reg];
+            if (p->value_reg == -1)
+            {
+                S_quat &q = *(S_quat *)&float_regs[p->reg];
+                q = q * p->value;
+            }
+            else
+            {
+                if (p->value_reg >= 0 && p->value_reg < num_float_regs)
+                {
+                    S_quat &q = *(S_quat *)&float_regs[p->reg];
+                    q = q * float_regs[p->value_reg];
+                }
+            }
         }
     }
         NextCommand(NULL);
@@ -6972,27 +7160,24 @@ void C_program::Process(uint time)
     case CMD_MATRIX_ZERO:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i + 15 >= num_float_regs)
-            break;
-        ((S_matrix *)&float_regs[i])->Zero();
+        if (i >= 0 && i + 15 < num_float_regs)
+            ((S_matrix *)&float_regs[i])->Zero();
     }
         NextCommand(NULL);
         return;
     case CMD_MATRIX_IDENTITY:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i + 15 >= num_float_regs)
-            break;
-        ((S_matrix *)&float_regs[i])->Identity();
+        if (i >= 0 && i + 15 < num_float_regs)
+            ((S_matrix *)&float_regs[i])->Identity();
     }
         NextCommand(NULL);
         return;
     case CMD_MATRIX_INVERSE:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i + 15 >= num_float_regs)
-            break;
-        ((S_matrix *)&float_regs[i])->Invert();
+        if (i >= 0 && i + 15 < num_float_regs)
+            ((S_matrix *)&float_regs[i])->Invert();
     }
         NextCommand(NULL);
         return;
@@ -7000,45 +7185,47 @@ void C_program::Process(uint time)
     {
         // The quaternion negated
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i + 3 >= num_float_regs)
-            break;
-        S_quat &q = *(S_quat *)&float_regs[i];
-        q = q * -1.0f;
+        if (i >= 0 && i + 3 < num_float_regs)
+        {
+            S_quat &q = *(S_quat *)&float_regs[i];
+            q = q * -1.0f;
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_QUAT_NORMALIZE:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i + 3 >= num_float_regs)
-            break;
-        ((S_quat *)&float_regs[i])->Normalize();
+        if (i >= 0 && i + 3 < num_float_regs)
+            ((S_quat *)&float_regs[i])->Normalize();
     }
         NextCommand(NULL);
         return;
     case CMD_QUAT_MAKE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        if (p[2] < 0 || p[2] >= num_float_regs)
-            break;
-        ((S_quat *)&float_regs[p[0]])->Make(*(S_vector *)&float_regs[p[1]], float_regs[p[2]]);
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                if (p[2] >= 0 && p[2] < num_float_regs)
+                    ((S_quat *)&float_regs[p[0]])->Make(*(S_vector *)&float_regs[p[1]], float_regs[p[2]]);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_QUAT_SETDIR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        if (p[2] < 0 || p[2] >= num_float_regs)
-            break;
-        ((S_quat *)&float_regs[p[0]])->SetDir(*(S_vector *)&float_regs[p[1]], float_regs[p[2]]);
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                if (p[2] >= 0 && p[2] < num_float_regs)
+                    ((S_quat *)&float_regs[p[0]])->SetDir(*(S_vector *)&float_regs[p[1]], float_regs[p[2]]);
+            }
+        }
     }
         NextCommand(NULL);
         return;
@@ -7046,28 +7233,32 @@ void C_program::Process(uint time)
     {
         // The axis and the angle
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        if (p[2] < 0 || p[2] >= num_float_regs)
-            break;
-        ((S_quat *)&float_regs[p[0]])->Inverse(*(S_vector *)&float_regs[p[1]], float_regs[p[2]]);
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+            {
+                if (p[2] >= 0 && p[2] < num_float_regs)
+                    ((S_quat *)&float_regs[p[0]])->Inverse(*(S_vector *)&float_regs[p[1]], float_regs[p[2]]);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_QUAT_DOT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 3 >= num_float_regs)
-            break;
-        if (p[2] < 0 || p[2] >= num_float_regs)
-            break;
-        S_quat &a = *(S_quat *)&float_regs[p[0]];
-        S_quat &b = *(S_quat *)&float_regs[p[1]];
-        float_regs[p[2]] = a.Dot(b);
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 3 < num_float_regs)
+            {
+                if (p[2] >= 0 && p[2] < num_float_regs)
+                {
+                    S_quat &a = *(S_quat *)&float_regs[p[0]];
+                    S_quat &b = *(S_quat *)&float_regs[p[1]];
+                    float_regs[p[2]] = a.Dot(b);
+                }
+            }
+        }
     }
         NextCommand(NULL);
         return;
@@ -7075,107 +7266,113 @@ void C_program::Process(uint time)
     {
         // As the original's: the third register tested from above first, the fourth only from above
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 3 >= num_float_regs)
-            break;
-        if (p[1] < 0 || p[1] + 3 >= num_float_regs)
-            break;
-        if (p[2] + 3 >= num_float_regs || p[2] < 0)
-            break;
-        if (p[3] >= num_float_regs)
-            break;
-        S_quat &q = *(S_quat *)&float_regs[p[0]];
-        S_quat &q1 = *(S_quat *)&float_regs[p[1]];
-        S_quat &q2 = *(S_quat *)&float_regs[p[2]];
-        q = q1.Slerp(q2, float_regs[p[3]], false);
+        if (p[0] >= 0 && p[0] + 3 < num_float_regs)
+        {
+            if (p[1] >= 0 && p[1] + 3 < num_float_regs)
+            {
+                if (p[2] + 3 < num_float_regs && p[2] >= 0)
+                {
+                    if (p[3] < num_float_regs)
+                    {
+                        S_quat &q = *(S_quat *)&float_regs[p[0]];
+                        S_quat &q1 = *(S_quat *)&float_regs[p[1]];
+                        S_quat &q2 = *(S_quat *)&float_regs[p[2]];
+                        q = q1.Slerp(q2, float_regs[p[3]], false);
+                    }
+                }
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETROT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 3 >= num_float_regs)
-            break;
-        *(S_quat *)&float_regs[p[1]] = frame_regs[p[0]]->GetRot();
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 3 < num_float_regs)
+                *(S_quat *)&float_regs[p[1]] = frame_regs[p[0]]->GetRot();
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_SETROT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 3 >= num_float_regs)
-            break;
-        frame_regs[p[0]]->SetRot(*(S_quat *)&float_regs[p[1]]);
-        frame_regs[p[0]]->Update();
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 3 < num_float_regs)
+            {
+                frame_regs[p[0]]->SetRot(*(S_quat *)&float_regs[p[1]]);
+                frame_regs[p[0]]->Update();
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETWORLDDIR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        *(S_vector *)&float_regs[p[1]] = frame_regs[p[0]]->GetWorldDir();
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+                *(S_vector *)&float_regs[p[1]] = frame_regs[p[0]]->GetWorldDir();
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETWORLDPOS:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        *(S_vector *)&float_regs[p[1]] = frame_regs[p[0]]->GetWorldPos();
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+                *(S_vector *)&float_regs[p[1]] = frame_regs[p[0]]->GetWorldPos();
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETWORLDSCALE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs)
-            break;
-        *(S_vector *)&float_regs[p[1]] = frame_regs[p[0]]->GetWorldScale();
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs)
+                *(S_vector *)&float_regs[p[1]] = frame_regs[p[0]]->GetWorldScale();
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETWORLDROT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 3 >= num_float_regs)
-            break;
-        *(S_quat *)&float_regs[p[1]] = frame_regs[p[0]]->GetWorldRot();
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 3 < num_float_regs)
+                *(S_quat *)&float_regs[p[1]] = frame_regs[p[0]]->GetWorldRot();
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETLOCALMATRIX:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 15 >= num_float_regs)
-            break;
-        *(S_matrix *)&float_regs[p[1]] = frame_regs[p[0]]->GetLocalMatrix();
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 15 < num_float_regs)
+                *(S_matrix *)&float_regs[p[1]] = frame_regs[p[0]]->GetLocalMatrix();
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETWORLDMATRIX:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (p[1] < 0 || p[1] + 15 >= num_float_regs)
-            break;
-        *(S_matrix *)&float_regs[p[1]] = frame_regs[p[0]]->GetMatrix();
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (p[1] >= 0 && p[1] + 15 < num_float_regs)
+                *(S_matrix *)&float_regs[p[1]] = frame_regs[p[0]]->GetMatrix();
+        }
     }
         NextCommand(NULL);
         return;
@@ -7183,44 +7380,49 @@ void C_program::Process(uint time)
     {
         // The control isn't checked from above
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || num_float_regs <= p[0])
-            break;
-        if (p[1] < 0)
-            break;
-        float *values;
-        controls.GetValues(values, 0);
-        float_regs[p[0]] = values[p[1]];
+        if (p[0] >= 0 && num_float_regs > p[0])
+        {
+            if (p[1] >= 0)
+            {
+                float *values;
+                controls.GetValues(values, 0);
+                float_regs[p[0]] = values[p[1]];
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_CTRL_READEX:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || num_float_regs <= p[0] || p[1] < 0)
-            break;
-        float *list;
-        controls.GetValues(list, CONTROLS_PRESSED);
-        float_regs[p[0]] = list[p[1]];
+        if (p[0] >= 0 && num_float_regs > p[0] && p[1] >= 0)
+        {
+            float *list;
+            controls.GetValues(list, CONTROLS_PRESSED);
+            float_regs[p[0]] = list[p[1]];
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_GETFRAMEFROMACTOR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || p[1] < 0 || p[1] >= num_actor_regs)
-            break;
-        if (actor_regs[p[1]])
-            frame_regs[p[0]] = actor_regs[p[1]]->GetFrame();
+        if (p[0] >= 0 && p[0] < num_frame_regs && p[1] >= 0 && p[1] < num_actor_regs)
+        {
+            if (actor_regs[p[1]])
+                frame_regs[p[0]] = actor_regs[p[1]]->GetFrame();
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_ACTORUPDATEPLACEMENT:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_actor_regs || !actor_regs[i] || !actor_regs[i]->GetFrame())
-            break;
-        actor_regs[i]->SetPos(actor_regs[i]->GetFrame()->GetPos());
-        actor_regs[i]->SetDir(actor_regs[i]->GetFrame()->GetDir());
+        if (i >= 0 && i < num_actor_regs && actor_regs[i] && actor_regs[i]->GetFrame())
+        {
+            actor_regs[i]->SetPos(actor_regs[i]->GetFrame()->GetPos());
+            actor_regs[i]->SetDir(actor_regs[i]->GetFrame()->GetDir());
+        }
     }
         NextCommand(NULL);
         return;
@@ -7231,41 +7433,43 @@ void C_program::Process(uint time)
     case CMD_CAR_INVISIBLE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        C_car *car = (C_car *)actor_regs[p[0]];
-        car->SetDynamicCollsOff(p[1] != 0);
-        car->invisible = p[1] != 0;
-        car->SetEnterProtect(p[1] != 0);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_CAR)
+        {
+            C_car *car = (C_car *)actor_regs[p[0]];
+            car->SetDynamicCollsOff(p[1] != 0);
+            car->invisible = p[1] != 0;
+            car->SetEnterProtect(p[1] != 0);
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_CAR_SWITCHSHOWENERGY:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        ((C_car *)actor_regs[p[0]])->SetShowEnergy(p[1]);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_CAR)
+            ((C_car *)actor_regs[p[0]])->SetShowEnergy(p[1]);
     }
         NextCommand(NULL);
         return;
     case CMD_POLICEITCHFORPLAYER:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_float_regs)
-            break;
-        if (act_mission->GetGame()->GetPlayer())
+        if (i >= 0 && i < num_float_regs)
         {
-            bool itch;
-            if (act_mission->GetGame()->GetShvestky()->PocetNasranychZivych(act_mission->GetGame()->GetPlayer()) <= 0)
-                itch = AIManager.police.PanoveHrajeteSiNaPoldy();
+            if (act_mission->GetGame()->GetPlayer())
+            {
+                bool itch;
+                if (act_mission->GetGame()->GetShvestky()->PocetNasranychZivych(
+                    act_mission->GetGame()->GetPlayer()) <= 0)
+                    itch = AIManager.police.PanoveHrajeteSiNaPoldy();
+                else
+                    itch = !act_mission->GetGame()->GetShvestky()->NeviDoKterePiceVlezl(
+                        act_mission->GetGame()->GetPlayer());
+                float_regs[i] = itch ? 1.0f : 0.0f;
+            }
             else
-                itch = !act_mission->GetGame()->GetShvestky()->NeviDoKterePiceVlezl(
-                    act_mission->GetGame()->GetPlayer());
-            float_regs[i] = itch ? 1.0f : 0.0f;
+                float_regs[i] = 0.0f;
         }
-        else
-            float_regs[i] = 0.0f;
     }
         NextCommand(NULL);
         return;
@@ -7276,15 +7480,16 @@ void C_program::Process(uint time)
     case CMD_DESTROY_PHYSICALOBJECT:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_frame_regs || !frame_regs[i])
-            break;
-        std::vector<C_actor *> &actors = C_actor::GetGlobalActors();
-        for (int n = actors.size(); n--; )
+        if (i >= 0 && i < num_frame_regs && frame_regs[i])
         {
-            if (actors[n]->GetType() == ACTOR_PUBLIC_PHYSICS && actors[n]->GetFrame() == frame_regs[i])
+            std::vector<C_actor *> &actors = C_actor::GetGlobalActors();
+            for (int n = actors.size(); n--; )
             {
-                act_mission->GetGame()->RemoveTemporaryActor(actors[n]);
-                break;
+                if (actors[n]->GetType() == ACTOR_PUBLIC_PHYSICS && actors[n]->GetFrame() == frame_regs[i])
+                {
+                    act_mission->GetGame()->RemoveTemporaryActor(actors[n]);
+                    break;
+                }
             }
         }
     }
@@ -7293,18 +7498,16 @@ void C_program::Process(uint time)
     case CMD_SETNULLACTOR:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_actor_regs)
-            break;
-        actor_regs[i] = NULL;
+        if (i >= 0 && i < num_actor_regs)
+            actor_regs[i] = NULL;
     }
         NextCommand(NULL);
         return;
     case CMD_SETNULLFRAME:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_frame_regs)
-            break;
-        frame_regs[i] = NULL;
+        if (i >= 0 && i < num_frame_regs)
+            frame_regs[i] = NULL;
     }
         NextCommand(NULL);
         return;
@@ -7318,26 +7521,28 @@ void C_program::Process(uint time)
     case CMD_COMPAREACTORS:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs || p[1] < 0 || p[1] >= num_actor_regs || p[2] < 0 ||
-            p[2] >= num_float_regs)
-            break;
-        if (actor_regs[p[0]] == actor_regs[p[1]])
-            float_regs[p[2]] = 1.0f;
-        else
-            float_regs[p[2]] = 0.0f;
+        if (p[0] >= 0 && p[0] < num_actor_regs && p[1] >= 0 && p[1] < num_actor_regs && p[2] >= 0 &&
+            p[2] < num_float_regs)
+        {
+            if (actor_regs[p[0]] == actor_regs[p[1]])
+                float_regs[p[2]] = 1.0f;
+            else
+                float_regs[p[2]] = 0.0f;
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_COMPAREFRAMES:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || p[1] < 0 || p[1] >= num_frame_regs || p[2] < 0 ||
-            p[2] >= num_float_regs)
-            break;
-        if (frame_regs[p[0]] == frame_regs[p[1]])
-            float_regs[p[2]] = 1.0f;
-        else
-            float_regs[p[2]] = 0.0f;
+        if (p[0] >= 0 && p[0] < num_frame_regs && p[1] >= 0 && p[1] < num_frame_regs && p[2] >= 0 &&
+            p[2] < num_float_regs)
+        {
+            if (frame_regs[p[0]] == frame_regs[p[1]])
+                float_regs[p[2]] = 1.0f;
+            else
+                float_regs[p[2]] = 0.0f;
+        }
     }
         NextCommand(NULL);
         return;
@@ -7351,28 +7556,25 @@ void C_program::Process(uint time)
     case CMD_FRAMEISTELEPHONE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_frame_regs <= p[0] || p[0] < 0 || num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = act_mission->GetGame()->IsTelephoneExist(frame_regs[p[0]]) ? 1.0f : 0.0f;
+        if (num_frame_regs > p[0] && p[0] >= 0 && num_float_regs > p[1] && p[1] >= 0)
+            float_regs[p[1]] = act_mission->GetGame()->IsTelephoneExist(frame_regs[p[0]]) ? 1.0f : 0.0f;
     }
         NextCommand(NULL);
         return;
     case CMD_CAR_CALM:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (num_actor_regs <= i || i < 0 || !actor_regs[i] || actor_regs[i]->GetType() != ACTOR_CAR ||
-            !((C_car *)actor_regs[i])->IsCarUsable(1))
-            break;
-        ((C_car *)actor_regs[i])->CalmVehicle(20);
+        if (num_actor_regs > i && i >= 0 && actor_regs[i] && actor_regs[i]->GetType() == ACTOR_CAR &&
+            ((C_car *)actor_regs[i])->IsCarUsable(1))
+            ((C_car *)actor_regs[i])->CalmVehicle(20);
     }
         NextCommand(NULL);
         return;
     case CMD_BRIDGE_SHUTDOWN:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_BRIDGE)
-            break;
-        ((C_bridge *)actor_regs[p[0]])->ShutDown(p[1] != 0);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_BRIDGE)
+            ((C_bridge *)actor_regs[p[0]])->ShutDown(p[1] != 0);
     }
         NextCommand(NULL);
         return;
@@ -7396,115 +7598,122 @@ void C_program::Process(uint time)
     case CMD_GETACTIVECAMERA:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_frame_regs)
-            break;
-        frame_regs[i] = act_mission->GetScene()->GetActiveCamera();
+        if (i >= 0 && i < num_frame_regs)
+            frame_regs[i] = act_mission->GetScene()->GetActiveCamera();
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETPARENT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_frame_regs <= p[1] || p[1] < 0)
-            break;
-        frame_regs[p[1]] = NULL;
-        if (num_frame_regs <= p[0] || p[0] < 0 || !frame_regs[p[0]])
-            break;
-        frame_regs[p[1]] = frame_regs[p[0]]->GetParent();
+        if (num_frame_regs > p[1] && p[1] >= 0)
+        {
+            frame_regs[p[1]] = NULL;
+            if (num_frame_regs > p[0] && p[0] >= 0 && frame_regs[p[0]])
+                frame_regs[p[1]] = frame_regs[p[0]]->GetParent();
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_ISPOINTINSECTOR:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs || p[1] < 0 || p[1] >= num_frame_regs || p[2] < 0 ||
-            p[2] >= num_float_regs)
-            break;
-        if (!frame_regs[p[1]] || frame_regs[p[1]]->GetType() != FRAME_SECTOR)
-            break;
-        I3D_sector *obj = (I3D_sector *)frame_regs[p[1]];
-        S_vector &pt = *(S_vector *)&float_regs[p[0]];
-        if (obj->CheckPoint(pt))
-            float_regs[p[2]] = 1.0f;
-        else
-            float_regs[p[2]] = 0.0f;
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs && p[1] >= 0 && p[1] < num_frame_regs && p[2] >= 0 &&
+            p[2] < num_float_regs)
+        {
+            if (frame_regs[p[1]] && frame_regs[p[1]]->GetType() == FRAME_SECTOR)
+            {
+                I3D_sector *obj = (I3D_sector *)frame_regs[p[1]];
+                S_vector &pt = *(S_vector *)&float_regs[p[0]];
+                if (obj->CheckPoint(pt))
+                    float_regs[p[2]] = 1.0f;
+                else
+                    float_regs[p[2]] = 0.0f;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_ISPOINTINAREA:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs || p[1] < 0 || p[1] >= num_frame_regs || p[2] < 0 ||
-            p[2] >= num_float_regs)
-            break;
-        if (!frame_regs[p[1]] || frame_regs[p[1]]->GetType() != FRAME_AREA)
-            break;
-        I3D_area *obj = (I3D_area *)frame_regs[p[1]];
-        S_vector &pt = *(S_vector *)&float_regs[p[0]];
-        if (obj->CheckPoint(pt))
-            float_regs[p[2]] = 1.0f;
-        else
-            float_regs[p[2]] = 0.0f;
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs && p[1] >= 0 && p[1] < num_frame_regs && p[2] >= 0 &&
+            p[2] < num_float_regs)
+        {
+            if (frame_regs[p[1]] && frame_regs[p[1]]->GetType() == FRAME_AREA)
+            {
+                I3D_area *obj = (I3D_area *)frame_regs[p[1]];
+                S_vector &pt = *(S_vector *)&float_regs[p[0]];
+                if (obj->CheckPoint(pt))
+                    float_regs[p[2]] = 1.0f;
+                else
+                    float_regs[p[2]] = 0.0f;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_SOUND_GETVOLUME:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_float_regs <= p[1] || p[1] < 0 || num_frame_regs <= p[0] || p[0] < 0 || !frame_regs[p[0]] ||
-            frame_regs[p[0]]->GetType() != FRAME_SOUND)
-            break;
-        float_regs[p[1]] = ((I3D_sound *)frame_regs[p[0]])->GetVolume();
+        if (num_float_regs > p[1] && p[1] >= 0 && num_frame_regs > p[0] && p[0] >= 0 && frame_regs[p[0]] &&
+            frame_regs[p[0]]->GetType() == FRAME_SOUND)
+            float_regs[p[1]] = ((I3D_sound *)frame_regs[p[0]])->GetVolume();
     }
         NextCommand(NULL);
         return;
     case CMD_SOUND_SETVOLUME:
     {
         S_reg_operand_params *s = (S_reg_operand_params *)instructions[cur_command].params;
-        if (s->reg < 0 || s->reg >= num_frame_regs || !frame_regs[s->reg] ||
-            frame_regs[s->reg]->GetType() != FRAME_SOUND)
-            break;
-        I3D_sound *snd = (I3D_sound *)frame_regs[s->reg];
-        float vol = 0.0f;
-        if (s->value_reg == -1)
-            vol = s->value;
-        else if (s->value_reg >= 0 && s->value_reg < num_float_regs)
-            vol = float_regs[s->value_reg];
-        if (vol < 0.0f)
-            vol = 0.0f;
-        else if (vol > 1.0f)
-            vol = 1.0f;
-        snd->SetVolume(vol);
+        if (s->reg >= 0 && s->reg < num_frame_regs && frame_regs[s->reg] &&
+            frame_regs[s->reg]->GetType() == FRAME_SOUND)
+        {
+            I3D_sound *snd = (I3D_sound *)frame_regs[s->reg];
+            float vol = 0.0f;
+            if (s->value_reg == -1)
+                vol = s->value;
+            else if (s->value_reg >= 0 && s->value_reg < num_float_regs)
+                vol = float_regs[s->value_reg];
+            if (vol < 0.0f)
+                vol = 0.0f;
+            else if (vol > 1.0f)
+                vol = 1.0f;
+            snd->SetVolume(vol);
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_RACING_CHANGE_MODEL:
     {
-        if (!CRacing)
-            break;
-        int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_ENTITY && actor_regs[p[0]]->GetType() != ACTOR_PLAYER)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        for (int n = CRacing->GetRacerCount(); n--; )
+        if (CRacing)
         {
-            if (CRacing->GetOpponents()[n]->GetId() == p[1])
+            int *p = (int *)instructions[cur_command].params;
+            if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
             {
-                human->_intern_ChangeModel(mafiaCarDatabase.GetPlayerModel(CRacing->GetOpponents()[n]->driver_model),
-                    false);
-                break;
+                if (actor_regs[p[0]]->GetType() == ACTOR_ENTITY || actor_regs[p[0]]->GetType() == ACTOR_PLAYER)
+                {
+                    C_human *human = (C_human *)actor_regs[p[0]];
+                    for (int n = CRacing->GetRacerCount(); n--; )
+                    {
+                        if (CRacing->GetOpponents()[n]->GetId() == p[1])
+                        {
+                            human->_intern_ChangeModel(
+                                mafiaCarDatabase.GetPlayerModel(CRacing->GetOpponents()[n]->driver_model), false);
+                            break;
+                        }
+                    }
+                }
             }
         }
     }
         NextCommand(NULL);
         return;
     case CMD_CITYCACHING_TICK:
-        if (!base_cache.IsOpen())
-            break;
-        base_cache.Tick(CITYCACHING_TICK_TIME);
-        act_mission->FinishTimeTransparentObjects();
+        if (base_cache.IsOpen())
+        {
+            base_cache.Tick(CITYCACHING_TICK_TIME);
+            act_mission->FinishTimeTransparentObjects();
+        }
         NextCommand(NULL);
         return;
     case CMD_ACTORLIGHTNESSON:
@@ -7514,165 +7723,172 @@ void C_program::Process(uint time)
     case CMD_CAR_LOCK:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        C_car *car = (C_car *)actor_regs[p[0]];
-        car->Lock(p[1] != 0);
-        if (p[1] && actor->GetType() == ACTOR_ENTITY)
-            ((C_entity *)actor)->locked_car = car;
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_CAR)
+        {
+            C_car *car = (C_car *)actor_regs[p[0]];
+            car->Lock(p[1] != 0);
+            if (p[1] && actor->GetType() == ACTOR_ENTITY)
+                ((C_entity *)actor)->locked_car = car;
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_CAR_LOCK_ALL:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        C_car *car = (C_car *)actor_regs[p[0]];
-        car->LockVehicle(p[1] != 0);
-        if (p[1] && actor->GetType() == ACTOR_ENTITY)
-            ((C_entity *)actor)->locked_vehicle = car;
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_CAR)
+        {
+            C_car *car = (C_car *)actor_regs[p[0]];
+            car->LockVehicle(p[1] != 0);
+            if (p[1] && actor->GetType() == ACTOR_ENTITY)
+                ((C_entity *)actor)->locked_vehicle = car;
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_SETFILMMUSIC:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (num_float_regs <= i || i < 0)
-            break;
-        act_mission->GetGame()->SetFilmMusic((int)float_regs[i]);
+        if (num_float_regs > i && i >= 0)
+            act_mission->GetGame()->SetFilmMusic((int)float_regs[i]);
     }
         NextCommand(NULL);
         return;
     case CMD_GETFILMMUSIC:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_float_regs <= p[0] || p[0] < 0)
-            break;
-        float_regs[p[0]] = (float)act_mission->GetGame()->GetFilmMusic(p[1]);
+        if (num_float_regs > p[0] && p[0] >= 0)
+            float_regs[p[0]] = (float)act_mission->GetGame()->GetFilmMusic(p[1]);
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_GETSEATIDX:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || num_float_regs <= p[1] || p[1] < 0)
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        if (human->GetCar())
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && num_float_regs > p[1] && p[1] >= 0)
         {
-            if (human->GetCar()->GetType() == ACTOR_CAR)
-                float_regs[p[1]] = (float)human->seat;
-            else
-                float_regs[p[1]] = -1.0f;
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                C_human *human = (C_human *)actor_regs[p[0]];
+                if (human->GetCar())
+                {
+                    if (human->GetCar()->GetType() == ACTOR_CAR)
+                        float_regs[p[1]] = (float)human->seat;
+                    else
+                        float_regs[p[1]] = -1.0f;
+                }
+                else
+                    float_regs[p[1]] = -1.0f;
+            }
         }
-        else
-            float_regs[p[1]] = -1.0f;
     }
         NextCommand(NULL);
         return;
     case CMD_PM_SHOWSYMBOL:
-        if (act_mission->GetGame()->GetShvestky()->GetActive())
-            break;
-        switch (*(int *)instructions[cur_command].params)
+        if (!act_mission->GetGame()->GetShvestky()->GetActive())
         {
-        case 1:
-            mafiaIndicators.AddFlags(INDF_SYMBOL);
-            mafiaIndicators.SetSymbol(1, 1.0f);
-            break;
-        case 2:
-            mafiaIndicators.AddFlags(INDF_SYMBOL);
-            mafiaIndicators.SetSymbol(2, 1.0f);
-            break;
-        case 3:
-            mafiaIndicators.AddFlags(INDF_SYMBOL);
-            mafiaIndicators.SetSymbol(3, 1.0f);
-            break;
-        case 4:
-            mafiaIndicators.AddFlags(INDF_SYMBOL);
-            mafiaIndicators.SetSymbol(4, 1.0f);
-            break;
-        case 5:
-            mafiaIndicators.AddFlags(INDF_SYMBOL);
-            mafiaIndicators.SetSymbol(1, .4f);
-            break;
-        case 6:
-            mafiaIndicators.AddFlags(INDF_SYMBOL);
-            mafiaIndicators.SetSymbol(2, .4f);
-            break;
-        case 7:
-            mafiaIndicators.AddFlags(INDF_SYMBOL);
-            mafiaIndicators.SetSymbol(3, .4f);
-            break;
-        case 8:
-            mafiaIndicators.AddFlags(INDF_SYMBOL);
-            mafiaIndicators.SetSymbol(4, .4f);
-            break;
-        default:
-            mafiaIndicators.RemoveFlags(INDF_SYMBOL);
-            break;
+            switch (*(int *)instructions[cur_command].params)
+            {
+            case 1:
+                mafiaIndicators.AddFlags(INDF_SYMBOL);
+                mafiaIndicators.SetSymbol(1, 1.0f);
+                break;
+            case 2:
+                mafiaIndicators.AddFlags(INDF_SYMBOL);
+                mafiaIndicators.SetSymbol(2, 1.0f);
+                break;
+            case 3:
+                mafiaIndicators.AddFlags(INDF_SYMBOL);
+                mafiaIndicators.SetSymbol(3, 1.0f);
+                break;
+            case 4:
+                mafiaIndicators.AddFlags(INDF_SYMBOL);
+                mafiaIndicators.SetSymbol(4, 1.0f);
+                break;
+            case 5:
+                mafiaIndicators.AddFlags(INDF_SYMBOL);
+                mafiaIndicators.SetSymbol(1, .4f);
+                break;
+            case 6:
+                mafiaIndicators.AddFlags(INDF_SYMBOL);
+                mafiaIndicators.SetSymbol(2, .4f);
+                break;
+            case 7:
+                mafiaIndicators.AddFlags(INDF_SYMBOL);
+                mafiaIndicators.SetSymbol(3, .4f);
+                break;
+            case 8:
+                mafiaIndicators.AddFlags(INDF_SYMBOL);
+                mafiaIndicators.SetSymbol(4, .4f);
+                break;
+            default:
+                mafiaIndicators.RemoveFlags(INDF_SYMBOL);
+                break;
+            }
         }
         NextCommand(NULL);
         return;
     case CMD_PM_SHOWPROGRESS:
-        if (act_mission->GetGame()->GetShvestky()->GetActive())
-            break;
-        if (*(int *)instructions[cur_command].params)
-            mafiaIndicators.AddFlags(INDF_PROGRESS);
-        else
-            mafiaIndicators.RemoveFlags(INDF_PROGRESS);
+        if (!act_mission->GetGame()->GetShvestky()->GetActive())
+        {
+            if (*(int *)instructions[cur_command].params)
+                mafiaIndicators.AddFlags(INDF_PROGRESS);
+            else
+                mafiaIndicators.RemoveFlags(INDF_PROGRESS);
+        }
         NextCommand(NULL);
         return;
     case CMD_PM_SETPROGRESS:
     {
-        if (act_mission->GetGame()->GetShvestky()->GetActive())
-            break;
-        int *p = (int *)instructions[cur_command].params;
-        if (num_float_regs <= p[0] || p[0] < 0)
-            break;
-        float progress = float_regs[p[0]];
-        if (progress < 0.0f)
-            progress = 0.0f;
-        else if (progress > 1.0f)
-            progress = 1.0f;
-        mafiaIndicators.SetProgress(progress);
+        if (!act_mission->GetGame()->GetShvestky()->GetActive())
+        {
+            int *p = (int *)instructions[cur_command].params;
+            if (num_float_regs > p[0] && p[0] >= 0)
+            {
+                float progress = float_regs[p[0]];
+                if (progress < 0.0f)
+                    progress = 0.0f;
+                else if (progress > 1.0f)
+                    progress = 1.0f;
+                mafiaIndicators.SetProgress(progress);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_ENTERTOTRUCK:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs || !actor_regs[p[0]] || p[1] < 0 || p[1] >= num_actor_regs ||
-            !actor_regs[p[1]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (actor_regs[p[1]]->GetType() != ACTOR_CAR || actor_regs[p[1]]->GetSubtype() != ACTORSUB_CAR_EX)
-            break;
-        C_human *human = (C_human *)actor_regs[p[0]];
-        C_car_ex *car = (C_car_ex *)actor_regs[p[1]];
-        if (car->CanUseTruck())
-            human->_intern_UseCarTruck(car, p[2] != 0);
+        if (p[0] >= 0 && p[0] < num_actor_regs && actor_regs[p[0]] && p[1] >= 0 && p[1] < num_actor_regs &&
+            actor_regs[p[1]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                if (actor_regs[p[1]]->GetType() == ACTOR_CAR && actor_regs[p[1]]->GetSubtype() == ACTORSUB_CAR_EX)
+                {
+                    C_human *human = (C_human *)actor_regs[p[0]];
+                    C_car_ex *car = (C_car_ex *)actor_regs[p[1]];
+                    if (car->CanUseTruck())
+                        human->_intern_UseCarTruck(car, p[2] != 0);
+                }
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FLOATREG_PUSH:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_float_regs)
-            break;
-        act_mission->GetGame()->FloatStackPush(float_regs[i]);
+        if (i >= 0 && i < num_float_regs)
+            act_mission->GetGame()->FloatStackPush(float_regs[i]);
     }
         NextCommand(NULL);
         return;
     case CMD_FLOATREG_POP:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_float_regs)
-            break;
-        act_mission->GetGame()->FloatStackPop(&float_regs[i]);
+        if (i >= 0 && i < num_float_regs)
+            act_mission->GetGame()->FloatStackPop(&float_regs[i]);
     }
         NextCommand(NULL);
         return;
@@ -7687,37 +7903,40 @@ void C_program::Process(uint time)
     case CMD_SETNPCKILLEVENT:
     {
         S_event_params *e = (S_event_params *)instructions[cur_command].params;
-        if (num_actor_regs <= e->value1 || e->value1 < 0 || !actor_regs[e->value1])
-            break;
-        if (actor_regs[e->value1]->GetType() == ACTOR_ENTITY)
-            act_mission->GetGame()->AddNPCKillEvent((C_entity *)actor_regs[e->value1], e->value2, e->name);
-        else if (actor_regs[e->value1]->GetType() == ACTOR_DETECTOR)
-            act_mission->GetGame()->AddNPCKillEvent((C_detector *)actor_regs[e->value1], e->value2, e->name);
+        if (num_actor_regs > e->value1 && e->value1 >= 0 && actor_regs[e->value1])
+        {
+            if (actor_regs[e->value1]->GetType() == ACTOR_ENTITY)
+                act_mission->GetGame()->AddNPCKillEvent((C_entity *)actor_regs[e->value1], e->value2, e->name);
+            else if (actor_regs[e->value1]->GetType() == ACTOR_DETECTOR)
+                act_mission->GetGame()->AddNPCKillEvent((C_detector *)actor_regs[e->value1], e->value2, e->name);
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_STREAM_SETPOS:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_float_regs <= p[0] || p[0] < 0 || num_float_regs <= p[1] || p[1] < 0)
-            break;
-        IShow *show = act_mission->GetGame()->GetIShow((int)float_regs[p[0]]);
-        if (show)
-            show->SetCurrentPos((int)float_regs[p[1]]);
+        if (num_float_regs > p[0] && p[0] >= 0 && num_float_regs > p[1] && p[1] >= 0)
+        {
+            IShow *show = act_mission->GetGame()->GetIShow((int)float_regs[p[0]]);
+            if (show)
+                show->SetCurrentPos((int)float_regs[p[1]]);
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_STREAM_GETPOS:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_float_regs <= p[0] || p[0] < 0 || num_float_regs <= p[1] || p[1] < 0)
-            break;
-        IShow *show = act_mission->GetGame()->GetIShow((int)float_regs[p[0]]);
-        if (show)
+        if (num_float_regs > p[0] && p[0] >= 0 && num_float_regs > p[1] && p[1] >= 0)
         {
-            uint pos;
-            show->GetCurrentPos(&pos);
-            float_regs[p[1]] = (float)pos;
+            IShow *show = act_mission->GetGame()->GetIShow((int)float_regs[p[0]]);
+            if (show)
+            {
+                uint pos;
+                show->GetCurrentPos(&pos);
+                float_regs[p[1]] = (float)pos;
+            }
         }
     }
         NextCommand(NULL);
@@ -7725,39 +7944,41 @@ void C_program::Process(uint time)
     case CMD_CAR_GETSEATCOUNT:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || num_float_regs <= p[1] || p[1] < 0 ||
-            actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        C_car *car = (C_car *)actor_regs[p[0]];
-        float_regs[p[1]] = (float)car->GetNumSeats();
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && num_float_regs > p[1] && p[1] >= 0 &&
+            actor_regs[p[0]]->GetType() == ACTOR_CAR)
+        {
+            C_car *car = (C_car *)actor_regs[p[0]];
+            float_regs[p[1]] = (float)car->GetNumSeats();
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_SETALPHA:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_frame_regs <= p[0] || p[0] < 0 || !frame_regs[p[0]] || num_float_regs <= p[1] || p[1] < 0 ||
-            frame_regs[p[0]]->GetType() != FRAME_VISUAL)
-            break;
-        I3D_object *obj = (I3D_object *)frame_regs[p[0]];
-        switch (obj->GetVisualType())
+        if (num_frame_regs > p[0] && p[0] >= 0 && frame_regs[p[0]] && num_float_regs > p[1] && p[1] >= 0 &&
+            frame_regs[p[0]]->GetType() == FRAME_VISUAL)
         {
-        case I3D_VISUAL_OBJECT:
-        case I3D_VISUAL_LIT_OBJECT:
-        case I3D_VISUAL_BILLBOARD:
-        case I3D_VISUAL_SINGLEMESH:
-        case I3D_VISUAL_LENSF:
-        case I3D_VISUAL_MORPH:
-        case I3D_VISUAL_SINGLEMORPH:
-        {
-            float alpha = float_regs[p[1]];
-            if (alpha < 0.0f)
-                alpha = 0.0f;
-            else if (alpha > 1.0f)
-                alpha = 1.0f;
-            obj->SetTransparency(alpha);
-        }
-            break;
+            I3D_object *obj = (I3D_object *)frame_regs[p[0]];
+            switch (obj->GetVisualType())
+            {
+            case I3D_VISUAL_OBJECT:
+            case I3D_VISUAL_LIT_OBJECT:
+            case I3D_VISUAL_BILLBOARD:
+            case I3D_VISUAL_SINGLEMESH:
+            case I3D_VISUAL_LENSF:
+            case I3D_VISUAL_MORPH:
+            case I3D_VISUAL_SINGLEMORPH:
+            {
+                float alpha = float_regs[p[1]];
+                if (alpha < 0.0f)
+                    alpha = 0.0f;
+                else if (alpha > 1.0f)
+                    alpha = 1.0f;
+                obj->SetTransparency(alpha);
+            }
+                break;
+            }
         }
     }
         NextCommand(NULL);
@@ -7765,34 +7986,35 @@ void C_program::Process(uint time)
     case CMD_HUMAN_THROWGRENADE:
     {
         S_grenade_params *g = (S_grenade_params *)instructions[cur_command].params;
-        if (num_actor_regs <= g->reg || g->reg < 0 || !actor_regs[g->reg])
-            break;
-        if (actor_regs[g->reg]->GetType() != ACTOR_PLAYER && actor_regs[g->reg]->GetType() != ACTOR_ENTITY)
-            break;
-        S_vector dir = actor_regs[g->reg]->GetFrame()->GetWorldDir();
-        dir.y = 0.0f;
-        dir.Normalize();
-        S_vector axis(dir.z, 0.0f, -dir.x);
-        dir *= g->value2;
-        S_quat q;
-        // 45, not -45, below -45, as the original has it
-        float angle = g->value1;
-        if (angle < -45.0f)
-            angle = 45.0f;
-        else if (angle > 80.0f)
-            angle = 80.0f;
-        q.Make(axis, angle * (PI / 180.0f));
-        dir *= q.RotationMatrix();
-        ((C_human *)actor_regs[g->reg])->Do_ThrowGrenade(dir);
+        if (num_actor_regs > g->reg && g->reg >= 0 && actor_regs[g->reg])
+        {
+            if (actor_regs[g->reg]->GetType() == ACTOR_PLAYER || actor_regs[g->reg]->GetType() == ACTOR_ENTITY)
+            {
+                S_vector dir = actor_regs[g->reg]->GetFrame()->GetWorldDir();
+                dir.y = 0.0f;
+                dir.Normalize();
+                S_vector axis(dir.z, 0.0f, -dir.x);
+                dir *= g->value2;
+                S_quat q;
+                // 45, not -45, below -45, as the original has it
+                float angle = g->value1;
+                if (angle < -45.0f)
+                    angle = 45.0f;
+                else if (angle > 80.0f)
+                    angle = 80.0f;
+                q.Make(axis, angle * (PI / 180.0f));
+                dir *= q.RotationMatrix();
+                ((C_human *)actor_regs[g->reg])->Do_ThrowGrenade(dir);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_CAR_UNBREAKABLE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        ((C_car *)actor_regs[p[0]])->SetUnbreakable(p[1] ? CARF_UNBREAKABLE : 0);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_CAR)
+            ((C_car *)actor_regs[p[0]])->SetUnbreakable(p[1] ? CARF_UNBREAKABLE : 0);
     }
         NextCommand(NULL);
         return;
@@ -7800,15 +8022,16 @@ void C_program::Process(uint time)
     {
         // The impulse's vectors are three float registers each: the second parameter's is the second vector
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs || !actor_regs[p[0]] ||
-            actor_regs[p[0]]->GetType() != ACTOR_BOX_NEW)
-            break;
-        if (p[1] < 0 || p[1] + 2 >= num_float_regs || p[2] < 0 || p[2] + 2 >= num_float_regs)
-            break;
-        C_PhThing *thing = (C_PhThing *)actor_regs[p[0]];
-        S_vector v1(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
-        S_vector v2(float_regs[p[2]], float_regs[p[2] + 1], float_regs[p[2] + 2]);
-        thing->ExternalImpuls(v2, v1);
+        if (p[0] >= 0 && p[0] < num_actor_regs && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_BOX_NEW)
+        {
+            if (p[1] >= 0 && p[1] + 2 < num_float_regs && p[2] >= 0 && p[2] + 2 < num_float_regs)
+            {
+                C_PhThing *thing = (C_PhThing *)actor_regs[p[0]];
+                S_vector v1(float_regs[p[1]], float_regs[p[1] + 1], float_regs[p[1] + 2]);
+                S_vector v2(float_regs[p[2]], float_regs[p[2] + 1], float_regs[p[2] + 2]);
+                thing->ExternalImpuls(v2, v1);
+            }
+        }
     }
         NextCommand(NULL);
         return;
@@ -7827,18 +8050,16 @@ void C_program::Process(uint time)
     {
         // Neither version: 0
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_float_regs)
-            break;
-        float_regs[p[0]] = 0.0f;
+        if (p[0] >= 0 && p[0] < num_float_regs)
+            float_regs[p[0]] = 0.0f;
     }
         NextCommand(NULL);
         return;
     case CMD_GARAGE_NEZAHAZUJ:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_actor_regs || !actor_regs[i] || actor_regs[i]->GetType() != ACTOR_CAR)
-            break;
-        mafiaLoadSave.CarCantGetOut((C_car *)actor_regs[i]);
+        if (i >= 0 && i < num_actor_regs && actor_regs[i] && actor_regs[i]->GetType() == ACTOR_CAR)
+            mafiaLoadSave.CarCantGetOut((C_car *)actor_regs[i]);
     }
         NextCommand(NULL);
         return;
@@ -7846,31 +8067,32 @@ void C_program::Process(uint time)
     {
         // A Thunderbird at a place of the city for the developers, put into the game as a temporary actor
         I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-        if (!model)
-            break;
-        // STRING: GAME 0x634398
-        model->SetName("cheat_car");
-        // STRING: GAME 0x634384
-        if (model_cache.Open(model, "thunderbird00.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+        if (model)
         {
-            C_car *car = new C_car;
-            if (car)
+            // STRING: GAME 0x634398
+            model->SetName("cheat_car");
+            // STRING: GAME 0x634384
+            if (model_cache.Open(model, "thunderbird00.i3d", 0, NULL, NULL, NULL) == I3D_OK)
             {
-                model->SetPos(-841.0f, -6.5f, -637.0f);
-                model->SetDir(S_vector(1.0f, 0.0f, 0.0f), 0.0f);
-                model->Update();
-                act_mission->GetScene()->SetFrameSector(model);
-                if (car->Init(model))
+                C_car *car = new C_car;
+                if (car)
                 {
-                    car->GameInit();
-                    car->SetTemporary(true);
-                    act_mission->GetGame()->InternTempActAdd(car);
-                    car->CalmVehicle(100);
-                    car->SetNotSaved(true);
+                    model->SetPos(-841.0f, -6.5f, -637.0f);
+                    model->SetDir(S_vector(1.0f, 0.0f, 0.0f), 0.0f);
+                    model->Update();
+                    act_mission->GetScene()->SetFrameSector(model);
+                    if (car->Init(model))
+                    {
+                        car->GameInit();
+                        car->SetTemporary(true);
+                        act_mission->GetGame()->InternTempActAdd(car);
+                        car->CalmVehicle(100);
+                        car->SetNotSaved(true);
+                    }
                 }
             }
+            model->Release();
         }
-        model->Release();
     }
         NextCommand(NULL);
         return;
@@ -7878,12 +8100,12 @@ void C_program::Process(uint time)
     {
         // The register's test lets an index out of range through to the actor's test, as PS2's
         S_float_int_params *s = (S_float_int_params *)instructions[cur_command].params;
-        if ((s->value1 < 0 || num_actor_regs <= s->value1) && !actor_regs[s->value1])
-            break;
-        if (actor_regs[s->value1]->GetType() != ACTOR_PLAYER && actor_regs[s->value1]->GetType() != ACTOR_ENTITY)
-            break;
-        act_mission->GetGame()->GetShvestky()->DalsiChalpiDoPartie((C_human *)actor_regs[s->value1],
-            s->value2 ? POLICEACT_KILL_CAR : POLICEACT_ARREST_CAR, s->value);
+        if ((s->value1 >= 0 && num_actor_regs > s->value1) || actor_regs[s->value1])
+        {
+            if (actor_regs[s->value1]->GetType() == ACTOR_PLAYER || actor_regs[s->value1]->GetType() == ACTOR_ENTITY)
+                act_mission->GetGame()->GetShvestky()->DalsiChalpiDoPartie((C_human *)actor_regs[s->value1],
+                    s->value2 ? POLICEACT_KILL_CAR : POLICEACT_ARREST_CAR, s->value);
+        }
     }
         NextCommand(NULL);
         return;
@@ -7895,9 +8117,8 @@ void C_program::Process(uint time)
     {
         // In degrees
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_float_regs)
-            break;
-        float_regs[i] = act_mission->GetScene()->GetActiveCamera()->GetFOV() * (180.0f / PI);
+        if (i >= 0 && i < num_float_regs)
+            float_regs[i] = act_mission->GetScene()->GetActiveCamera()->GetFOV() * (180.0f / PI);
     }
         NextCommand(NULL);
         return;
@@ -7916,11 +8137,11 @@ void C_program::Process(uint time)
     case CMD_DOOR_GETSTATE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_DOOR)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = (float)((C_door *)actor_regs[p[0]])->GetState();
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_DOOR)
+        {
+            if (num_float_regs > p[1] && p[1] >= 0)
+                float_regs[p[1]] = (float)((C_door *)actor_regs[p[0]])->GetState();
+        }
     }
         NextCommand(NULL);
         return;
@@ -7928,11 +8149,11 @@ void C_program::Process(uint time)
     {
         // The actor has to be a door, as PS2's (the original's mistake, the car's command after the door's)
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_DOOR)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = (float)((C_car *)actor_regs[p[0]])->GetLevelsCount();
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_DOOR)
+        {
+            if (num_float_regs > p[1] && p[1] >= 0)
+                float_regs[p[1]] = (float)((C_car *)actor_regs[p[0]])->GetLevelsCount();
+        }
     }
         NextCommand(NULL);
         return;
@@ -7940,27 +8161,27 @@ void C_program::Process(uint time)
     {
         // A door again, as PS2's
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_DOOR)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = (float)((C_car *)actor_regs[p[0]])->GetActualLevel();
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_DOOR)
+        {
+            if (num_float_regs > p[1] && p[1] >= 0)
+                float_regs[p[1]] = (float)((C_car *)actor_regs[p[0]])->GetActualLevel();
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_CAR_SETACTLEVEL:
     {
         S_reg_operand_params *s = (S_reg_operand_params *)instructions[cur_command].params;
-        if (s->reg < 0 || s->reg >= num_actor_regs || !actor_regs[s->reg] ||
-            actor_regs[s->reg]->GetType() != ACTOR_CAR)
-            break;
-        C_car *car = (C_car *)actor_regs[s->reg];
-        int level = 0;
-        if (s->value_reg == -1)
-            level = (int)s->value;
-        else if (s->value_reg >= 0 && s->value_reg < num_float_regs)
-            level = (int)float_regs[s->value_reg];
-        car->SetActualLevel(level);
+        if (s->reg >= 0 && s->reg < num_actor_regs && actor_regs[s->reg] && actor_regs[s->reg]->GetType() == ACTOR_CAR)
+        {
+            C_car *car = (C_car *)actor_regs[s->reg];
+            int level = 0;
+            if (s->value_reg == -1)
+                level = (int)s->value;
+            else if (s->value_reg >= 0 && s->value_reg < num_float_regs)
+                level = (int)float_regs[s->value_reg];
+            car->SetActualLevel(level);
+        }
     }
         NextCommand(NULL);
         return;
@@ -7974,9 +8195,8 @@ void C_program::Process(uint time)
     case CMD_FREERIDE_SCOREGET:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_float_regs)
-            break;
-        float_regs[i] = (float)act_mission->GetGame()->GetScore();
+        if (i >= 0 && i < num_float_regs)
+            float_regs[i] = (float)act_mission->GetGame()->GetScore();
     }
         NextCommand(NULL);
         return;
@@ -8016,20 +8236,21 @@ void C_program::Process(uint time)
     {
         // A copy of the entity's model goes back to the pedestrians, the entity out of the game
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_actor_regs || !actor_regs[i] || actor_regs[i]->GetType() != ACTOR_ENTITY)
-            break;
-        I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-        if (model)
+        if (i >= 0 && i < num_actor_regs && actor_regs[i] && actor_regs[i]->GetType() == ACTOR_ENTITY)
         {
-            model->Duplicate(actor_regs[i]->GetFrame());
-            model->SetPos(actor_regs[i]->GetFrame()->GetPos());
-            model->SetRot(actor_regs[i]->GetFrame()->GetRot());
-            model->Update();
-            model->LinkTo(actor_regs[i]->GetFrame()->GetParent(), 0);
-            C_traffic_generator::AddFreePerson(model, NULL, false);
+            I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+            if (model)
+            {
+                model->Duplicate(actor_regs[i]->GetFrame());
+                model->SetPos(actor_regs[i]->GetFrame()->GetPos());
+                model->SetRot(actor_regs[i]->GetFrame()->GetRot());
+                model->Update();
+                model->LinkTo(actor_regs[i]->GetFrame()->GetParent(), 0);
+                C_traffic_generator::AddFreePerson(model, NULL, false);
+            }
+            act_mission->GetGame()->GetShvestky()->DelDoRiciActor(actor_regs[i]);
+            act_mission->GetGame()->RemoveTemporaryActor(actor_regs[i]);
         }
-        act_mission->GetGame()->GetShvestky()->DelDoRiciActor(actor_regs[i]);
-        act_mission->GetGame()->RemoveTemporaryActor(actor_regs[i]);
     }
         NextCommand(NULL);
         return;
@@ -8037,27 +8258,28 @@ void C_program::Process(uint time)
     {
         // 0 without the clock
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_float_regs)
-            break;
-        if (mafiaIndicators.IsShown(INDF_TIMER))
+        if (i >= 0 && i < num_float_regs)
         {
-            uint interval;
-            mafiaIndicators.TimerGetInterval(&interval);
-            float_regs[i] = (float)interval;
+            if (mafiaIndicators.IsShown(INDF_TIMER))
+            {
+                uint interval;
+                mafiaIndicators.TimerGetInterval(&interval);
+                float_regs[i] = (float)interval;
+            }
+            else
+                float_regs[i] = 0.0f;
         }
-        else
-            float_regs[i] = 0.0f;
     }
         NextCommand(NULL);
         return;
     case CMD_TIMER_SETINTERVAL:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_float_regs)
-            break;
-        if (!mafiaIndicators.IsShown(INDF_TIMER))
-            break;
-        mafiaIndicators.TimerSetInterval((int)float_regs[i]);
+        if (i >= 0 && i < num_float_regs)
+        {
+            if (mafiaIndicators.IsShown(INDF_TIMER))
+                mafiaIndicators.TimerSetInterval((int)float_regs[i]);
+        }
     }
         NextCommand(NULL);
         return;
@@ -8065,23 +8287,25 @@ void C_program::Process(uint time)
     {
         // Stays on the command until the human is ready
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_actor_regs || !actor_regs[i])
-            break;
-        if (actor_regs[i]->GetType() != ACTOR_PLAYER && actor_regs[i]->GetType() != ACTOR_ENTITY)
-            break;
-        if (!((C_human *)actor_regs[i])->IsReady())
-            return;
+        if (i >= 0 && i < num_actor_regs && actor_regs[i])
+        {
+            if (actor_regs[i]->GetType() == ACTOR_PLAYER || actor_regs[i]->GetType() == ACTOR_ENTITY)
+            {
+                if (!((C_human *)actor_regs[i])->IsReady())
+                    return;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_GETNUMCHILDREN:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_frame_regs <= p[0] || p[0] < 0 || !frame_regs[p[0]])
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = (float)frame_regs[p[0]]->NumChildren();
+        if (num_frame_regs > p[0] && p[0] >= 0 && frame_regs[p[0]])
+        {
+            if (num_float_regs > p[1] && p[1] >= 0)
+                float_regs[p[1]] = (float)frame_regs[p[0]]->NumChildren();
+        }
     }
         NextCommand(NULL);
         return;
@@ -8089,37 +8313,37 @@ void C_program::Process(uint time)
     {
         // The register holds NULL unless the child exists
         S_reg_operand_params *s = (S_reg_operand_params *)instructions[cur_command].params;
-        if (s->reg < 0 || s->reg >= num_frame_regs)
-            break;
-        I3D_frame *frm = frame_regs[s->reg];
-        if (!frm)
-            break;
-        frame_regs[s->reg] = NULL;
-        int i = -1;
-        if (s->value_reg == -1)
-            i = (int)s->value;
-        else if (s->value_reg >= 0 && s->value_reg < num_float_regs)
-            i = (int)float_regs[s->value_reg];
-        if (i >= 0 && i < frm->NumChildren())
-            frame_regs[s->reg] = frm->GetChild(i);
+        if (s->reg >= 0 && s->reg < num_frame_regs)
+        {
+            I3D_frame *frm = frame_regs[s->reg];
+            if (frm)
+            {
+                frame_regs[s->reg] = NULL;
+                int i = -1;
+                if (s->value_reg == -1)
+                    i = (int)s->value;
+                else if (s->value_reg >= 0 && s->value_reg < num_float_regs)
+                    i = (int)float_regs[s->value_reg];
+                if (i >= 0 && i < frm->NumChildren())
+                    frame_regs[s->reg] = frm->GetChild(i);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_ACTOR_ADDDORICI:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_actor_regs || !actor_regs[i])
-            break;
-        act_mission->GetGame()->GetShvestky()->AddDoRiciActor(actor_regs[i]);
+        if (i >= 0 && i < num_actor_regs && actor_regs[i])
+            act_mission->GetGame()->GetShvestky()->AddDoRiciActor(actor_regs[i]);
     }
         NextCommand(NULL);
         return;
     case CMD_CAR_REPAIR:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_actor_regs || !actor_regs[i] || actor_regs[i]->GetType() != ACTOR_CAR)
-            break;
-        ((C_car *)actor_regs[i])->_RepairPosition(true);
+        if (i >= 0 && i < num_actor_regs && actor_regs[i] && actor_regs[i]->GetType() == ACTOR_CAR)
+            ((C_car *)actor_regs[i])->_RepairPosition(true);
     }
         NextCommand(NULL);
         return;
@@ -8165,11 +8389,11 @@ void C_program::Process(uint time)
     case CMD_GETCARLINENUMFROMTABLE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = (float)mafiaCarDatabase.GetIdxByModel(((C_car *)actor_regs[p[0]])->GetModelName());
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_CAR)
+        {
+            if (num_float_regs > p[1] && p[1] >= 0)
+                float_regs[p[1]] = (float)mafiaCarDatabase.GetIdxByModel(((C_car *)actor_regs[p[0]])->GetModelName());
+        }
     }
         NextCommand(NULL);
         return;
@@ -8177,27 +8401,29 @@ void C_program::Process(uint time)
     {
         // 1 while the entity's base job is the hostile one
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]] ||
-            actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = 0.0f;
-        C_entity *e = (C_entity *)actor_regs[p[0]];
-        ai_action *job = e->action_manager.GetBaseJob();
-        if (job && job->type == AIACTION_NORMALFIGHT &&
-            ((ai_normal_fight_params *)job->params)->state == NORMALFIGHT_STATE_WATCH)
-            float_regs[p[1]] = 1.0f;
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+        {
+            if (num_float_regs > p[1] && p[1] >= 0)
+            {
+                float_regs[p[1]] = 0.0f;
+                C_entity *e = (C_entity *)actor_regs[p[0]];
+                ai_action *job = e->action_manager.GetBaseJob();
+                if (job && job->type == AIACTION_NORMALFIGHT &&
+                    ((ai_normal_fight_params *)job->params)->state == NORMALFIGHT_STATE_WATCH)
+                    float_regs[p[1]] = 1.0f;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_SHUTUP:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_actor_regs <= p[0] || p[0] < 0 || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() == ACTOR_ENTITY || actor_regs[p[0]]->GetType() == ACTOR_PLAYER)
-            ((C_human *)actor_regs[p[0]])->SetShutUp(p[1] != 0);
+        if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_ENTITY || actor_regs[p[0]]->GetType() == ACTOR_PLAYER)
+                ((C_human *)actor_regs[p[0]])->SetShutUp(p[1] != 0);
+        }
     }
         NextCommand(NULL);
         return;
@@ -8208,67 +8434,69 @@ void C_program::Process(uint time)
         // the members without a car or not alive until none is left, 2 frees the members, that car and the
         // group's cars. The first two steps stay on the command. The register's test is unsigned, as PS2's.
         int *p = (int *)instructions[cur_command].params;
-        if ((uint)p[0] >= (uint)num_float_regs)
-            break;
-        ai_group *g = AIManager.groups.GetGroup((uint)float_regs[p[0]]);
-        if (!g)
-            break;
-        switch (p[1])
+        if ((uint)p[0] < (uint)num_float_regs)
         {
-        case 0:
+            ai_group *g = AIManager.groups.GetGroup((uint)float_regs[p[0]]);
+            if (g)
             {
-                for (int i = g->members.size() - 1; i >= 0; i--)
+                switch (p[1])
                 {
-                    // A local: the element's operator[] comes before the constants' pushes
-                    C_entity *e = g->members[i].entity;
-                    uint index;
-                    ai_fight_followship *party = AIManager.fight.GetParty(e, NULL, &index);
-                    if (party && party->type == FIGHTPARTY_IN_CAR)
+                case 0:
                     {
-                        p[2] = (int)party->car;
-                        act_mission->GetGame()->GetSledovacka()->SetActionStatus(party->car,
-                            C_sledovacka::STATUS_FAILED);
+                        for (int i = g->members.size() - 1; i >= 0; i--)
+                        {
+                            // A local: the element's operator[] comes before the constants' pushes
+                            C_entity *e = g->members[i].entity;
+                            uint index;
+                            ai_fight_followship *party = AIManager.fight.GetParty(e, NULL, &index);
+                            if (party && party->type == FIGHTPARTY_IN_CAR)
+                            {
+                                p[2] = (int)party->car;
+                                act_mission->GetGame()->GetSledovacka()->SetActionStatus(party->car,
+                                    C_sledovacka::STATUS_FAILED);
+                            }
+                        }
+                        p[1] = 1;
                     }
-                }
-                p[1] = 1;
-            }
-            return;
-        case 1:
-            {
-                int count = g->members.size();
-                for (int i = g->members.size() - 1; i >= 0; i--)
-                {
-                    C_entity *e = g->members[i].entity;
-                    if (!e->GetCar() || !e->GetAlive())
+                    return;
+                case 1:
                     {
-                        e->SetNoStateSwitch(true);
-                        count--;
+                        int count = g->members.size();
+                        for (int i = g->members.size() - 1; i >= 0; i--)
+                        {
+                            C_entity *e = g->members[i].entity;
+                            if (!e->GetCar() || !e->GetAlive())
+                            {
+                                e->SetNoStateSwitch(true);
+                                count--;
+                            }
+                        }
+                        if (!count)
+                            p[1] = 2;
                     }
+                    return;
+                case 2:
+                    {
+                        int i;
+                        for (i = g->members.size() - 1; i >= 0; i--)
+                        {
+                            C_entity *e = g->members[i].entity;
+                            e->GetLogs()->Clear();
+                            e->GetSensors()->Init(e);
+                            e->GetVisLogs()->Init(e);
+                            e->action_manager.Clear(false);
+                            e->SetNoStateSwitch(false);
+                            AIManager.fight.LeaveParty(e, NULL);
+                            AIManager.groups.AddFreeActor(e);
+                        }
+                        if (p[2])
+                            AIManager.groups.AddFreeActor((C_actor *)p[2]);
+                        for (i = g->cars.size() - 1; i >= 0; i--)
+                            AIManager.groups.AddFreeActor(g->cars[i]);
+                    }
+                    break;
                 }
-                if (!count)
-                    p[1] = 2;
             }
-            return;
-        case 2:
-            {
-                int i;
-                for (i = g->members.size() - 1; i >= 0; i--)
-                {
-                    C_entity *e = g->members[i].entity;
-                    e->GetLogs()->Clear();
-                    e->GetSensors()->Init(e);
-                    e->GetVisLogs()->Init(e);
-                    e->action_manager.Clear(false);
-                    e->SetNoStateSwitch(false);
-                    AIManager.fight.LeaveParty(e, NULL);
-                    AIManager.groups.AddFreeActor(e);
-                }
-                if (p[2])
-                    AIManager.groups.AddFreeActor((C_actor *)p[2]);
-                for (i = g->cars.size() - 1; i >= 0; i--)
-                    AIManager.groups.AddFreeActor(g->cars[i]);
-            }
-            break;
         }
     }
         NextCommand(NULL);
@@ -8276,9 +8504,8 @@ void C_program::Process(uint time)
     case CMD_PUMPER_CANWORK:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = (float)C_pumper::ScriptCanPump(p[0]);
+        if (num_float_regs > p[1] && p[1] >= 0)
+            float_regs[p[1]] = (float)C_pumper::ScriptCanPump(p[0]);
     }
         NextCommand(NULL);
         return;
@@ -8286,33 +8513,35 @@ void C_program::Process(uint time)
     {
         // Protects a seat of the car against getting in (or lifts it)
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        C_car *car = (C_car *)actor_regs[p[0]];
-        int seat = p[1];
-        if (car->GetNumSeats() > seat && seat >= 0)
-            car->SetEnterProtect1(seat, p[2] != 0);
+        if (p[0] >= 0 && p[0] < num_actor_regs && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_CAR)
+        {
+            C_car *car = (C_car *)actor_regs[p[0]];
+            int seat = p[1];
+            if (car->GetNumSeats() > seat && seat >= 0)
+                car->SetEnterProtect1(seat, p[2] != 0);
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_INVENTORY_CLEAR:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_actor_regs || !actor_regs[i])
-            break;
-        if (actor_regs[i]->GetType() != ACTOR_PLAYER && actor_regs[i]->GetType() != ACTOR_ENTITY)
-            break;
-        ((C_human *)actor_regs[i])->inventory.Clear();
-        ((C_human *)actor_regs[i])->ChangeWeaponModel();
+        if (i >= 0 && i < num_actor_regs && actor_regs[i])
+        {
+            if (actor_regs[i]->GetType() == ACTOR_PLAYER || actor_regs[i]->GetType() == ACTOR_ENTITY)
+            {
+                ((C_human *)actor_regs[i])->inventory.Clear();
+                ((C_human *)actor_regs[i])->ChangeWeaponModel();
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_GETLASTSAVENUM:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_float_regs)
-            break;
-        float_regs[i] = (float)mafiaLoadSave.SaveGameGetSelectedNumber();
+        if (i >= 0 && i < num_float_regs)
+            float_regs[i] = (float)mafiaLoadSave.SaveGameGetSelectedNumber();
     }
         NextCommand(NULL);
         return;
@@ -8324,12 +8553,12 @@ void C_program::Process(uint time)
     {
         // The boxes put on the car (PS2 C_game::BoxPlacementPoPiciNaZkurvenemAute; the name is Czech slang)
         int *p = (int *)instructions[cur_command].params;
-        if (p[1] < 0 || p[1] >= num_float_regs)
-            break;
-        if (p[0] < 0 || p[0] >= num_actor_regs || !actor_regs[p[0]] || actor_regs[p[0]]->GetType() != ACTOR_CAR)
-            break;
-        float_regs[p[1]] = (float)act_mission->GetGame()->BoxPlacementPoPiciNaZkurvenemAute(
-            (C_car *)actor_regs[p[0]], p[2]);
+        if (p[1] >= 0 && p[1] < num_float_regs)
+        {
+            if (p[0] >= 0 && p[0] < num_actor_regs && actor_regs[p[0]] && actor_regs[p[0]]->GetType() == ACTOR_CAR)
+                float_regs[p[1]] = (float)act_mission->GetGame()->BoxPlacementPoPiciNaZkurvenemAute(
+                    (C_car *)actor_regs[p[0]], p[2]);
+        }
     }
         NextCommand(NULL);
         return;
@@ -8338,72 +8567,75 @@ void C_program::Process(uint time)
         // The angle between the x and z of two vectors of three float registers; the result's register is tested
         // against 0 only, the second vector's again in its place (as PS2's)
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] + 2 >= num_float_regs || p[1] < 0 || p[1] + 2 >= num_float_regs || p[2] < 0 ||
-            p[1] >= num_float_regs)
-            break;
-        S_vector2 a(float_regs[p[0]], float_regs[p[0] + 2]);
-        S_vector2 b(float_regs[p[1]], float_regs[p[1] + 2]);
-        float_regs[p[2]] = AngleTo2(a, b);
+        if (p[0] >= 0 && p[0] + 2 < num_float_regs && p[1] >= 0 && p[1] + 2 < num_float_regs && p[2] >= 0 &&
+            p[1] < num_float_regs)
+        {
+            S_vector2 a(float_regs[p[0]], float_regs[p[0] + 2]);
+            S_vector2 b(float_regs[p[1]], float_regs[p[1] + 2]);
+            float_regs[p[2]] = AngleTo2(a, b);
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_GETACTANIMID:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = (float)((C_human *)actor_regs[p[0]])->anim_id;
+        if (p[0] >= 0 && p[0] < num_actor_regs && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                if (num_float_regs > p[1] && p[1] >= 0)
+                    float_regs[p[1]] = (float)((C_human *)actor_regs[p[0]])->anim_id;
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_CAR_SETAXIS:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_actor_regs || !actor_regs[i] || actor_regs[i]->GetType() != ACTOR_CAR)
-            break;
-        ((C_car *)actor_regs[i])->SetAxis(VEHDETAIL_AXLES);
+        if (i >= 0 && i < num_actor_regs && actor_regs[i] && actor_regs[i]->GetType() == ACTOR_CAR)
+            ((C_car *)actor_regs[i])->SetAxis(VEHDETAIL_AXLES);
     }
         NextCommand(NULL);
         return;
     case CMD_FRM_ISON:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_frame_regs || !frame_regs[p[0]])
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = frame_regs[p[0]]->IsOn() ? 1.0f : 0.0f;
+        if (p[0] >= 0 && p[0] < num_frame_regs && frame_regs[p[0]])
+        {
+            if (num_float_regs > p[1] && p[1] >= 0)
+                float_regs[p[1]] = frame_regs[p[0]]->IsOn() ? 1.0f : 0.0f;
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_HUMAN_GETITEMINRHAND:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = (float)((C_human *)actor_regs[p[0]])->inventory.GetItemInRightHand(NULL);
+        if (p[0] >= 0 && p[0] < num_actor_regs && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                if (num_float_regs > p[1] && p[1] >= 0)
+                    float_regs[p[1]] = (float)((C_human *)actor_regs[p[0]])->inventory.GetItemInRightHand(NULL);
+            }
+        }
     }
         NextCommand(NULL);
         return;
     case CMD_GET_PM_HUMANSTATE:
     {
         int *p = (int *)instructions[cur_command].params;
-        if (p[0] < 0 || p[0] >= num_actor_regs || !actor_regs[p[0]])
-            break;
-        if (actor_regs[p[0]]->GetType() != ACTOR_PLAYER && actor_regs[p[0]]->GetType() != ACTOR_ENTITY)
-            break;
-        if (num_float_regs <= p[1] || p[1] < 0)
-            break;
-        float_regs[p[1]] = (float)act_mission->GetGame()->GetShvestky()->JakPicusNaTomJest(
-            (C_human *)actor_regs[p[0]]);
+        if (p[0] >= 0 && p[0] < num_actor_regs && actor_regs[p[0]])
+        {
+            if (actor_regs[p[0]]->GetType() == ACTOR_PLAYER || actor_regs[p[0]]->GetType() == ACTOR_ENTITY)
+            {
+                if (num_float_regs > p[1] && p[1] >= 0)
+                    float_regs[p[1]] = (float)act_mission->GetGame()->GetShvestky()->JakPicusNaTomJest(
+                        (C_human *)actor_regs[p[0]]);
+            }
+        }
     }
         NextCommand(NULL);
         return;
@@ -8414,9 +8646,8 @@ void C_program::Process(uint time)
     case CMD_ISVALIDTAXIPASSENGER:
     {
         int i = *(int *)instructions[cur_command].params;
-        if (i < 0 || i >= num_float_regs)
-            break;
-        float_regs[i] = act_mission->GetGame()->IsValidTaxiPassenger() ? 1.0f : 0.0f;
+        if (i >= 0 && i < num_float_regs)
+            float_regs[i] = act_mission->GetGame()->IsValidTaxiPassenger() ? 1.0f : 0.0f;
     }
         NextCommand(NULL);
         return;
