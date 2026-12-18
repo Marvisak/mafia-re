@@ -292,7 +292,7 @@ public:
 // std::vector<C_animations_machine_de_luxe::S_track,std::allocator<C_animations_machine_de_luxe::S_track> >::size
 
 // TEMPLATE: GAME 0x410bd0
-// std::vector<int,C_chunk_allocator<int> >::vector<int,C_chunk_allocator<int> >
+// std::vector<unsigned int,C_chunk_allocator<int> >::vector<unsigned int,C_chunk_allocator<int> >
 
 // TEMPLATE: GAME 0x410c70
 // ?insert@?$vector@US_track@C_animations_machine_de_luxe@@V?$allocator@US_track@C_animations_machine_de_luxe@@@std@@@std@@QAEPAUS_track@C_animations_machine_de_luxe@@PAU34@ABU34@@Z

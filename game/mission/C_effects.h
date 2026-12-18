@@ -468,7 +468,7 @@ public:
 
 // The stack's pop_back, which the inlined Descend calls out of line in the parts' Load
 // TEMPLATE: GAME 0x44be40
-// std::vector<int,C_chunk_allocator<int> >::erase
+// std::vector<unsigned int,C_chunk_allocator<int> >::erase
 
 // The destructor of a vector whose elements have none, which the linker folded for every such vector; the original
 // kept this file's copy. C_mission's destructor calls it out of line for its models.

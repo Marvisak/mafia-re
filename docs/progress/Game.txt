@@ -37,7 +37,7 @@
 0x004036c0  100.00%   std::vector<S_cache_base_block,std::allocator<S_cache_base_block> >::size
 0x004036f0  100.00%   std::vector<S_cache_model_set,std::allocator<S_cache_model_set> >::~vector<S_cache_model_set,std::allocator<S_cache_model_set> >
 0x00403730  100.00%   C_I3D_cache<I3D_model>::S_itm::S_itm
-0x00403740  93.17%    std::vector<int,C_chunk_allocator<int> >::insert(int *, int const &)
+0x00403740  100.00%   std::vector<unsigned int,C_chunk_allocator<int> >::insert(int *, unsigned int const &)
 0x004038e0  100.00%   std::vector<S_cache_model_one,std::allocator<S_cache_model_one> >::erase
 0x00403920  100.00%   std::vector<S_cache_base_block,std::allocator<S_cache_base_block> >::insert
 0x00403b20  100.00%   std::vector<S_cache_base_block,std::allocator<S_cache_base_block> >::_Destroy
@@ -204,7 +204,7 @@
 0x004104f0  87.06%    C_I3D_cache<I3D_animation_set>::Create
 0x00410910  100.00%   std::vector<S_vector,std::allocator<S_vector> >::resize
 0x00410ba0  100.00%   std::vector<C_animations_machine_de_luxe::S_track,std::allocator<C_animations_machine_de_luxe::S_track> >::size
-0x00410bd0  100.00%   std::vector<int,C_chunk_allocator<int> >::vector<int,C_chunk_allocator<int> >
+0x00410bd0  100.00%   std::vector<unsigned int,C_chunk_allocator<int> >::vector<unsigned int,C_chunk_allocator<int> >
 0x00410c00  100.00%   C_chunk_allocator<int>::allocate
 0x00410c20  100.00%   C_chunk_allocator<int>::deallocate
 0x00410c30  100.00%   C_I3D_cache<I3D_model>::S_itm::~S_itm
@@ -735,11 +735,11 @@
 0x0044a3a0  44.92%    C_effects::CreateSParticle
 0x0044ad30  95.25%    C_effects::LoadStaticParticles
 0x0044b170  100.00%   C_str::operator[]
-0x0044b1f0  100.00%   std::vector<int,C_chunk_allocator<int> >::~vector<int,C_chunk_allocator<int> >
+0x0044b1f0  100.00%   std::vector<unsigned int,C_chunk_allocator<int> >::~vector<unsigned int,C_chunk_allocator<int> >
 0x0044b220  100.00%   std::vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >::~vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >
 0x0044b240  100.00%   C_chunk_allocator<int>::C_chunk_allocator<int>
 0x0044b270  100.00%   std::vector<I3D_frame *,std::allocator<I3D_frame *> >::erase
-0x0044b2a0  100.00%   std::vector<int,C_chunk_allocator<int> >::insert(int *, unsigned int, int const &)
+0x0044b2a0  100.00%   std::vector<unsigned int,C_chunk_allocator<int> >::insert(int *, unsigned int, unsigned int const &)
 0x0044b4a0  100.00%   $CRT_CPP_Initializer(49)
 0x0044b4c0  100.00%   $E39(1)
 0x0044b4d0  83.43%    C_chunk::RAscend
@@ -747,7 +747,7 @@
 0x0044b6d0  100.00%   C_chunk::ReadString
 0x0044b820  100.00%   C_effect_part::C_effect_part
 0x0044b8e0  100.00%   C_effect_part::Load
-0x0044be40  100.00%   std::vector<int,C_chunk_allocator<int> >::erase
+0x0044be40  100.00%   std::vector<unsigned int,C_chunk_allocator<int> >::erase
 0x0044be70  100.00%   C_effect_item::C_effect_item
 0x0044be90  100.00%   C_effect_subpart::`scalar deleting destructor'
 0x0044beb0  100.00%   C_effect_subpart::~C_effect_subpart
@@ -1656,7 +1656,7 @@
 0x004d1fa0  100.00%   std::vector<S_COLBODY_EMITOR,std::allocator<S_COLBODY_EMITOR> >::size
 0x004d1fd0  100.00%   std::vector<S_COLBODY_HEAD,std::allocator<S_COLBODY_HEAD> >::~vector<S_COLBODY_HEAD,std::allocator<S_COLBODY_HEAD> >
 0x004d2010  100.00%   std::vector<S_SRFC,std::allocator<S_SRFC> >::size
-0x004d2040  100.00%   std::vector<int,C_chunk_allocator<int> >::_Destroy
+0x004d2040  100.00%   std::vector<unsigned int,C_chunk_allocator<int> >::_Destroy
 0x004d2050  100.00%   std::vector<S_COLBODY_HEAD,std::allocator<S_COLBODY_HEAD> >::insert
 0x004d23e0  100.00%   std::vector<S_DOOR,std::allocator<S_DOOR> >::insert
 0x004d26e0  100.00%   std::vector<tDynamicCollObject,std::allocator<tDynamicCollObject> >::insert
@@ -2711,7 +2711,7 @@
 0x00562780  48.22%    C_Break_plain_glass::CutMesh
 0x00563610  97.01%    C_Break_plain_glass::PrepareObject
 0x00563b40  100.00%   std::vector<float,std::allocator<float> >::operator=
-0x00563cc0  100.00%   std::vector<int,C_chunk_allocator<int> >::_Ucopy
+0x00563cc0  100.00%   std::vector<unsigned int,C_chunk_allocator<int> >::_Ucopy
 0x00563cf0  100.00%   std::vector<S_LIGHT,std::allocator<S_LIGHT> >::insert
 0x00563e90  100.00%   std::vector<S_LIGHT,std::allocator<S_LIGHT> >::size
 0x00563eb0  100.00%   std::vector<I3D_triface,std::allocator<I3D_triface> >::insert(struct I3D_triface *, struct I3D_triface const &)
@@ -3182,7 +3182,7 @@
 0x0059e630  100.00%   std::vector<S_cutscene_actor,std::allocator<S_cutscene_actor> >::_Ufill
 0x0059e660  100.00%   std::vector<S_cutscene_rec_actor,std::allocator<S_cutscene_rec_actor> >::_Ucopy
 0x0059e6a0  100.00%   std::vector<S_cutscene_rec_actor,std::allocator<S_cutscene_rec_actor> >::_Ufill
-0x0059e6d0  100.00%   std::vector<int,C_chunk_allocator<int> >::_Ufill
+0x0059e6d0  100.00%   std::vector<unsigned int,C_chunk_allocator<int> >::_Ufill
 0x0059e700  100.00%   std::vector<S_cutscene_placement,std::allocator<S_cutscene_placement> >::size
 0x0059e730  100.00%   std::vector<S_cutscene_placement,std::allocator<S_cutscene_placement> >::_Ucopy
 0x0059e770  100.00%   std::vector<S_cutscene_placement,std::allocator<S_cutscene_placement> >::_Ufill

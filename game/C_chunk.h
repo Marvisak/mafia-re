@@ -42,7 +42,7 @@ struct S_chunk_header {
 
 class C_chunk {
 private:
-    std::vector<int, C_chunk_allocator<int> > stack;  // 0x0, the file positions where the open chunks end
+    std::vector<uint, C_chunk_allocator<int> > stack; // 0x0, the file positions where the open chunks end
     bool open;                          // 0x10
     int handle;                         // 0x14
     bool write;                         // 0x18
@@ -238,12 +238,12 @@ public:
 };
 
 // The stack's out-of-line functions: push_back's insert(P, x), which the parts' Load calls, and the insert(P, n, x)
-// it calls, which RAscend's copies call where they inline the first. The original kept insert(P, x) from the range at
-// 0x401030, ours is C_effects.cpp's, which inlines _Destroy (see RAscend), and the original copies the value into a
-// stack slot for the element's construction (the dead parameter's, passed to _Construct): the allocator's construct
-// by value or by placement new, and m_cache.cpp's copy with a precompiled header, don't give it
+// it calls, which RAscend's copies call where they inline the first. insert(P, x) (m_cache.cpp's copy) copies the value
+// into a stack slot for the element's construction (the dead parameter's, passed to _Construct): the vector's elements
+// aren't the allocator's int, so its construct converts them, where the lists' copies (_Ucopy) pass the allocator's
+// own type through. Any other 4-byte element type gives that; uint is a guess
 // TEMPLATE: GAME 0x403740
-// ?insert@?$vector@HV?$C_chunk_allocator@H@@@std@@QAEPAHPAHABH@Z
+// ?insert@?$vector@IV?$C_chunk_allocator@H@@@std@@QAEPAHPAHABI@Z
 
 // VTABLE: GAME 0x6233dc
 // class C_chunk_allocator<int>
@@ -255,13 +255,13 @@ public:
 // C_chunk_allocator<int>::deallocate
 
 // TEMPLATE: GAME 0x44b1f0
-// std::vector<int,C_chunk_allocator<int> >::~vector<int,C_chunk_allocator<int> >
+// std::vector<unsigned int,C_chunk_allocator<int> >::~vector<unsigned int,C_chunk_allocator<int> >
 
 // SYNTHETIC: GAME 0x44b240
 // C_chunk_allocator<int>::C_chunk_allocator<int>
 
 // TEMPLATE: GAME 0x44b2a0
-// ?insert@?$vector@HV?$C_chunk_allocator@H@@@std@@QAEXPAHIABH@Z
+// ?insert@?$vector@IV?$C_chunk_allocator@H@@@std@@QAEXPAHIABI@Z
 
 // TEMPLATE: GAME 0x598390
 // ?size@?$vector@PAVC_actor@@V?$allocator@PAVC_actor@@@std@@@std@@QBEIXZ
