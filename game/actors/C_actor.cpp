@@ -1539,7 +1539,8 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
 // y is used: written (min.y + max.y) * .5f, VC6 inlines more of the last push_back (its size() and the second _Ucopy)
 // than the original. The upright points go through a local assigned from a temporary, the others straight into
 // push_back (PS2 copies the same ones twice). Open: the original schedules the matrix copy's setup before the centre's
-// product, ours after it.
+// product, ours after it: its product waits for the sum's latency, which no copy into a variable lies between (the y
+// written out gives that schedule, with more of the last push_back inlined).
 // FUNCTION: GAME 0x4075a0
 bool C_actor::GetBoundPoints2D(std::vector<S_vector2> &points, I3D_frame *frm)
 {
@@ -1876,6 +1877,7 @@ void UnlinkAllFrameChild(I3D_frame *frm)
 // FUNCTION: GAME 0x42cc20
 S_quat C_actor::GetRecordRot(int time)
 {
+    S_quat rot;
     if (!records->first_block)
         return S_quat(0.0f, 0.0f, 0.0f, 0.0f);
     S_actor_record *rec = (S_actor_record *)(records->first_block + RECORDS_BLOCK_HEADER);
@@ -1896,7 +1898,7 @@ S_quat C_actor::GetRecordRot(int time)
     {
         float len = (float)(next->time - prev->time);
         float f = (time - prev->time) / len;
-        S_quat rot = prev->rot;
+        rot = prev->rot;
         rot = rot.Slerp(next->rot, f, true);
         return rot;
     }

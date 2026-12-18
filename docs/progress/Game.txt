@@ -395,7 +395,7 @@
 0x0042c7b0  100.00%   C_car::AddToCutscene
 0x0042c7d0  100.00%   C_car::PlaceAtTime
 0x0042cad0  100.00%   C_car::GetRecordPos
-0x0042cc20  100.00%*  C_actor::GetRecordRot
+0x0042cc20  100.00%   C_actor::GetRecordRot
 0x0042cd80  100.00%   CbEnumRoof
 0x0042cfc0  100.00%   std::vector<S_CARINIT_CAR,std::allocator<S_CARINIT_CAR> >::size
 0x0042cff0  100.00%   std::vector<S_AXLE,std::allocator<S_AXLE> >::insert
