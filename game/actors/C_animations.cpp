@@ -4,20 +4,20 @@
 // headers' first copies (the anim cache's Create and its items' helpers, the vectors' templates).
 // The tracks' destructor (0x40dfb0, registered by 0x40dfa0) tests and sets a guard byte (0x63d2d4) of its own, as
 // C_actor's static members' do. Open: nothing names the atexit registration the initializer jumps to; the anim
-// cache's Create (0x4104f0) is as far off as the other caches' (game/I3D_cache.h);
-// the tracks' fill and copy_backward call the keys' size and capacity in the other order (the assignment inlined in
-// them, as S_track::operator= notes).
+// cache's Create (0x4104f0) is as far off as the other caches' (game/I3D_cache.h).
 
+// The caches' and the pedestrians' headers first: the tracks' fill and copy_backward (S_track's assignment inlined)
+// call the keys' capacity and size in the order of their names' numbers, counting what came before S_track.
+#include "I3D_cache.h"
+#include "ai/C_person_traffic.h"
 #include "actors/C_animations.h"
 
 #include <stdio.h>
 #include <string.h>
 
 #include "C_chunk.h"
-#include "I3D_cache.h"
 #include "actors/C_actor.h"
 #include "actors/C_human.h"
-#include "ai/C_person_traffic.h"
 
 // GLOBAL: GAME 0x63d2d8
 std::vector<C_animations_machine_de_luxe::S_track> C_animations_machine_de_luxe::tracks;
