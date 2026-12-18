@@ -927,7 +927,7 @@ int C_car::GetActualLevel()
 // FUNCTION: GAME 0x41ea00
 bool C_car::SetActualLevel(int level)
 {
-    if (level >= v_levels.size())
+    if (v_levels.size() <= level)
         return false;
     DeleteSoundsFromSectors();
     v_levels[level].init.moment_at_idle = moment_peak - 1.0f;
@@ -938,7 +938,8 @@ bool C_car::SetActualLevel(int level)
     }
     AddSoundsToSectors();
     float keep = car_energy;
-    memcpy(&car_energy_params, &v_levels[level].tuning, sizeof(v_levels[level].tuning));
+    S_CARINIT_CAR::S_tuning &t = v_levels[level].tuning;
+    memcpy(&car_energy_params, &t, sizeof(t));
     car_energy = keep;
     first_gear_accel = gear_ratios[1] * moment_peak / (mass * drive_wheel_radius);
     actual_level = level;
