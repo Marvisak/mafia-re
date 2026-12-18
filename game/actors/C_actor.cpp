@@ -989,18 +989,18 @@ void C_actor::ResetPlacement()
 // Takes the actor into the game, at the mission's start (C_game::Init): the frame's placement saved for GameDone, the
 // frame given its pointer to the actor unless it has one, the position and direction taken from it. As PS2's but for
 // the types left in their place (PS2 leaves only ACTOR_ACTOR). The frame goes through a local where the original keeps
-// it across calls (the user data's new, Make, UpdateWMatrixProc), as PS2's does. Open: the inlined GetDir's
-// normalization sums the squares as y, z, x where the original's sums z, x, y (the out-of-line copy at 0x47a890 has
-// ours), with the same instructions otherwise.
+// it across calls (the user data's new, Make, UpdateWMatrixProc), as PS2's does. The inlined GetDir's normalization
+// sums its squares z, x, y only with eight symbols more than the direct reads give: which reads went through the
+// accessors is a guess among equal sets (the first eight frame reads through GetFrame() fit too).
 // FUNCTION: GAME 0x405fa0
 void C_actor::GameInit()
 {
     act_state = ACTSTATE_ACTIVE;
-    not_saved = type == ACTOR_ACTOR;
-    if (frame)
+    not_saved = GetType() == ACTOR_ACTOR;
+    if (GetFrame())
     {
         // A car anywhere but in a sector goes into the primary sector, a metre higher
-        if (type == ACTOR_CAR && frame->GetParent() && frame->GetParent()->GetType() != FRAME_SECTOR)
+        if (GetType() == ACTOR_CAR && frame->GetParent() && frame->GetParent()->GetType() != FRAME_SECTOR)
         {
             frame->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
             act_mission->GetScene()->SetFrameSectorPos(frame, frame->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
@@ -1027,13 +1027,13 @@ void C_actor::GameInit()
         saved_parent = frm->GetParent();
         // The actors but the plain ones and the shots: one in a sector is put in the sector of its position, a model
         // under another frame is linked to the sector above it
-        if (type != ACTOR_ACTOR && type != ACTOR_ACTOR_SHOT && frm->GetParent() &&
+        if (GetType() != ACTOR_ACTOR && GetType() != ACTOR_ACTOR_SHOT && frm->GetParent() &&
             frm->GetParent()->GetType() == FRAME_SECTOR)
         {
             I3D_scene *scene = act_mission->GetScene();
             scene->SetFrameSectorPos(frm, frm->GetWorldPos());
         }
-        if (type != ACTOR_ACTOR && type != ACTOR_ACTOR_SHOT && frame->GetType() == FRAME_MODEL)
+        if (GetType() != ACTOR_ACTOR && GetType() != ACTOR_ACTOR_SHOT && frame->GetType() == FRAME_MODEL)
         {
             I3D_frame *sector = frame->GetParent();
             while (sector && sector->GetType() != FRAME_SECTOR)
@@ -1055,7 +1055,7 @@ void C_actor::GameInit()
     dead = false;
     alive = true;
     rendered = false;
-    if (type == ACTOR_ACTOR && frame)
+    if (GetType() == ACTOR_ACTOR && frame)
     {
         DebustizeFrame(frame);
         NoShadowFrame(frame);

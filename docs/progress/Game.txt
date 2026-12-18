@@ -90,7 +90,7 @@
 0x00405dd0  100.00%   C_actor::Init
 0x00405e60  100.00%   C_actor::InternalPlacementReset
 0x00405ee0  100.00%   C_actor::ResetPlacement
-0x00405fa0  100.00%*  C_actor::GameInit
+0x00405fa0  100.00%   C_actor::GameInit
 0x004063e0  100.00%   C_actor::GameDone
 0x004064f0  100.00%   C_actor::Tick
 0x00406590  100.00%   C_actor::Actor_SaveGameGetSize
