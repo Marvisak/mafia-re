@@ -68,6 +68,29 @@ if (MSVC_VERSION EQUAL 1200)
     vc6_qsort_linker(VC6RTMQ "${CMAKE_SOURCE_DIR}/3rdparty/msvc600/VC98/Bin/LINK.EXE")
 endif()
 
+# Which copy of a group of identical functions that qsort leaves first also depends on the functions the linker
+# drops, which are in no file. Where a target's source has every function it can be shown to have had and the
+# copies still differ, a table has the copies the original's linker kept (tools/foldlink.py), and the target links
+# through a second copy of the VC6Q linker that applies it: fold_table(<target> <table>). MAFIA_FOLD_TABLES=OFF
+# links such targets as the others.
+option(MAFIA_FOLD_TABLES "Keep the folded functions' copies the originals kept, by table" ON)
+function(fold_table target table)
+    if (NOT MSVC_VERSION EQUAL 1200 OR NOT MAFIA_FOLD_TABLES)
+        return()
+    endif()
+    set(out "${CMAKE_BINARY_DIR}/linkq/VC6QF")
+    set(tool "${CMAKE_SOURCE_DIR}/tools/foldlink.py")
+    if (NOT EXISTS "${out}/LINK.EXE" OR "${tool}" IS_NEWER_THAN "${out}/LINK.EXE"
+            OR "${CMAKE_SOURCE_DIR}/tools/foldsort.c" IS_NEWER_THAN "${out}/LINK.EXE")
+        execute_process(COMMAND "${MAFIA_PYTHON}" "${tool}" --make-shim "${CMAKE_BINARY_DIR}/linkq/VC6Q" "${out}"
+            COMMAND_ERROR_IS_FATAL ANY)
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${tool}" "${CMAKE_SOURCE_DIR}/tools/foldsort.c")
+    set_property(TARGET ${target} PROPERTY CXX_LINKER_LAUNCHER "${MAFIA_PYTHON}" "${tool}" --shim "${out}"
+        --table "${table}" --)
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${table}")
+endfunction()
+
 # Visual C++ 2008 builds only Steam's 2010 setup.exe
 if (NOT MSVC_VERSION EQUAL 1500)
     add_subdirectory(rw_data)

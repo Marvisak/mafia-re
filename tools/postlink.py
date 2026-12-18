@@ -16,6 +16,10 @@ from the source, so the byte-exact builds set the original's after the link:
   length, which changes the file size and the debug directory entry's SizeOfData; a record inside a
   section (VS2008 puts it in .rdata) must keep its length, so link with a path of the same length
   (VS2008's /PDBALTPATH).
+- --reloc-size sets the .reloc section's VirtualSize. VC6 LINK writes its estimate there, made before it drops
+  unreferenced functions: a constant and two bytes for each DIR32 relocation of everything it loaded. So the
+  field counts the relocations of functions that are in no file, and where those can't all be known it takes the
+  original's value.
 - --checksum recomputes the PE checksum (/RELEASE) once everything else is written.
 
 The PDB keeps the linker's values, so a debugger no longer pairs the patched file with it. reccmp
@@ -46,6 +50,8 @@ class PE:
             header = self.optional + optional_size + 40 * i
             virtual_size, rva, raw_size, raw = struct.unpack_from("<IIII", data, header + 8)
             self.sections.append((rva, max(virtual_size, raw_size), raw))
+            if bytes(data[header:header + 8]).rstrip(b"\0") == b".reloc":
+                self.reloc_header = header
 
     def offset(self, rva: int) -> int:
         for start, size, raw in self.sections:
@@ -132,6 +138,11 @@ def patch(path: Path, args: argparse.Namespace) -> None:
             sys.exit(f"{path}: the CodeView record is inside a section and would change length "
                      f"({size:#x} -> {len(new_record):#x}); link with a path of the same length")
 
+    if args.reloc_size is not None:
+        if not hasattr(pe, "reloc_header"):
+            sys.exit(f"{path}: no .reloc section")
+        struct.pack_into("<I", data, pe.reloc_header + 8, args.reloc_size)
+
     if args.checksum:
         field = pe.optional + 64
         struct.pack_into("<I", data, field, checksum(bytes(data), field))
@@ -151,6 +162,7 @@ def main() -> None:
     parser.add_argument("--codeview-guid", help="RSDS record: the PDB's GUID, 32 hex digits in file order")
     parser.add_argument("--codeview-age", type=number, help="the PDB's age")
     parser.add_argument("--codeview-path", help="the PDB's path")
+    parser.add_argument("--reloc-size", type=number, help="the .reloc section's VirtualSize")
     parser.add_argument("--checksum", action="store_true", help="recompute the PE checksum")
     args = parser.parse_args()
     patch(args.file, args)

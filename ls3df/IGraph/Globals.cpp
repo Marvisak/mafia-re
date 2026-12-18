@@ -89,6 +89,12 @@ public:
 // GLOBAL: LS3DF11 0x101c2392
 static BreBre StaticInstance;
 
+// Nothing calls it: the linker drops its copy.
+int Main(void *)
+{
+    return 0;
+}
+
 // FUNCTION: LS3DF 0x1006b6d0
 // FUNCTION: LS3DF11 0x10068760
 int __cdecl GetEngineVersion()
@@ -245,6 +251,19 @@ int __cdecl dbgPrintf1(const char *format, ...)
     return n;
 }
 
+// Logs the text and shows it in a message box, then exits with exit_app. Nothing calls it: the linker drops its copy.
+void dbgExit(const char *text, bool exit_app)
+{
+    if (text) {
+        dbgPrintf(text);
+        MessageBoxA(NULL, text, "Error...", MB_OK);
+    } else {
+        MessageBoxA(NULL, "Error...", "Debug Exit", MB_OK);
+    }
+    if (exit_app)
+        exit(1);
+}
+
 // FUNCTION: LS3DF 0x1006ba70
 // FUNCTION: LS3DF11 0x10068b00
 void dbgPrintGuid(const void *guid)
@@ -286,6 +305,27 @@ S_vector *BBoxVertices(const I3D_bbox &bbox)
     return v;
 }
 
+// The same for a box given by pointer (3.76's second BBoxVertices). Nothing calls it and the linker drops its copy;
+// its static buffer and guard stay in .bss.
+S_vector *BBoxVertices(const I3D_bbox *bbox)
+{
+    static S_vector v[8];
+    S_vector *p = v;
+    for (int i = 0; i < 2; i++) {
+        for (int j = 0; j < 2; j++) {
+            p->x = i ? bbox->min.x : bbox->max.x;
+            p->y = j ? bbox->min.y : bbox->max.y;
+            p->z = bbox->min.z;
+            p++;
+            p->x = i ? bbox->min.x : bbox->max.x;
+            p->y = j ? bbox->min.y : bbox->max.y;
+            p->z = bbox->max.z;
+            p++;
+        }
+    }
+    return v;
+}
+
 // GLOBAL: LS3DF 0x101c5188
 // GLOBAL: LS3DF11 0x101c2288
 S_vector UnitVector(1.0f, 1.0f, 1.0f);
@@ -305,14 +345,3 @@ void ErrorHandler(LS3D_RESULT result, E_SEVERITY severity, const char *message)
         exit(-1);
 }
 
-// 3.76 has a second BBoxVertices, taking a pointer (the same code, with a static buffer and guard of its own), which
-// nothing calls. 1.2 keeps nothing of it but its buffer's 0x60 bytes and its guard byte: the function written out
-// would also keep its atexit helper. They stand here as plain data; both names are guesses (the buffer's bucket
-// 276..591, the guard's 694..920).
-// GLOBAL: LS3DF 0x101c51d0
-// GLOBAL: LS3DF11 0x101c22d0
-char v2[0x60];
-
-// GLOBAL: LS3DF 0x101c5291
-// GLOBAL: LS3DF11 0x101c2391
-char v2_done;

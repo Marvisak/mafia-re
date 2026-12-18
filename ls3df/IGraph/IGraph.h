@@ -585,9 +585,9 @@ private:
 // in-class void functions (renbase.cpp's, with I3D_visual::m_AddFGroups), which our 1.2 link keeps from this file.
 // By name: the names our PDB keeps for the groups' copies (tools/foldfix.py).
 // LIBRARY: LS3DF11 0x100726c0
-// ?OnStopStreaming@CBaseRenderer@@UAEJXZ
+// ?GetSetupData@CBaseFilter@@UAEPAU_AMOVIESETUP_FILTER@@XZ
 // LIBRARY: LS3DF11 0x100726e0
-// ?OnWaitEnd@CBaseRenderer@@UAEXXZ
+// ?PrepareRender@CBaseRenderer@@UAEXXZ
 // LIBRARY: LS3DF 0x10088970
 // ?OnWaitEnd@CBaseRenderer@@UAEXXZ
 
@@ -760,7 +760,7 @@ DWORD WINAPI RenderThreadProc(void *param);
 // ??1?$C_list@PAVI3D_frame@@@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x1004e760
-// ??1?$C_list@UVERTEX_STRUCT@@@@QAE@XZ
+// ??1?$C_list@US_plane@@@@QAE@XZ
 
 // The destructors ITexture.cpp's thunks register for m_ManagedTextureList and for m_CreatedTextureList, through the vector
 // destructor iterator (by name: I3d_scene.h has how the names pair)

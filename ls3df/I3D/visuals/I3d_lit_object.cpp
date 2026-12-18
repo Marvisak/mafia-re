@@ -341,28 +341,27 @@ inline S_matrix S_matrix::operator~() const
 // FACE_STRUCT::SetFree and group_verts.used_size = 0 are for C2's symbols too: a member set through an inline
 // function is a field the optimizer numbers, one the source names is the front end's, and the vertex list's two
 // reloads after its reserve come in those numbers' order.
-// The declarations nothing refers to (unreferenced1 to unreferenced38) stand for names the original declared
+// The declarations nothing refers to (unreferenced1 to unreferenced18) stand for names the original declared
 // before the function's first two messages. The front end numbers every name it declares; C2 frees the
 // constants it won't keep in a register in the order of those numbers' low six bits (the messages' among them),
 // the parameters' live ranges take the freed ids, and the level loop's last two instructions (the index's copy
 // before the constant 4) follow from them. Behind <vector> and <algorithm> the first message's number has to be
-// about 24 to 30 higher than without them, the second's 36 to 42, in both engines; what was declared isn't known.
+// 12 to 16 higher than without them and the second's 7 to 10 more, in both engines; what was declared isn't known
+// (the engine's member functions that the linker drops, declared since, took 20 of the 38 there were).
 // FUNCTION: LS3DF 0x10021bb0
 // FUNCTION: LS3DF11 0x10021650
 LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float resolution, uint flags,
     I3D_LOAD_CB_PROC *cb, void *context)
 {
     int unreferenced1, unreferenced2, unreferenced3, unreferenced4, unreferenced5, unreferenced6, unreferenced7;
-    int unreferenced8, unreferenced9, unreferenced10, unreferenced11, unreferenced12, unreferenced13, unreferenced14;
-    int unreferenced15, unreferenced16, unreferenced17, unreferenced18, unreferenced19, unreferenced20, unreferenced21;
-    int unreferenced22, unreferenced23, unreferenced24, unreferenced25, unreferenced26, unreferenced27, unreferenced28;
+    int unreferenced8;
     Destruct(0);
     if (!mesh) {
         dbgPrintf("!! no mesh   I3D_lit_object::Construct()  this:0x%x %s", this, GetName());
         return I3DERR_INVALIDPARAMS;
     }
-    int unreferenced29, unreferenced30, unreferenced31, unreferenced32, unreferenced33, unreferenced34, unreferenced35;
-    int unreferenced36, unreferenced37, unreferenced38;
+    int unreferenced9, unreferenced10, unreferenced11, unreferenced12, unreferenced13, unreferenced14, unreferenced15;
+    int unreferenced16, unreferenced17, unreferenced18;
     m_DisableSleeping = true;
     if (cb)
         cb(CBM_PROGRESS, I3DFloatAsInt(0.0f), LOAD_PROGRESS_BEGIN, context);
@@ -2159,7 +2158,7 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
     }
 }
 
-inline litLod::litLod()
+litLod::litLod()
 {
     m_numLVertices = 0;
     m_pUV = NULL;
@@ -2289,6 +2288,17 @@ bool litLod::Create(I3D_mesh_level *level, I3D_mesh_object *mesh, uint flags)
             sizeof(I3D_text_coor), m_pUV, sizeof(I3D_text_coor), mesh->u_ofs, mesh->v_ofs);
     }
     return true;
+}
+
+ushort litLod::m_GetLVertex(ushort &vertex, ushort &rect)
+{
+    VERTEX_INFO *vi = m_pVI;
+    for (int i = 0; i < m_numLVertices; i++, vi++) {
+        if (vi->vertex == vertex && vi->rect == rect)
+            return i;
+    }
+    dbgPrintf("!! vertex not found GetLVertex() vertex:%d rectangle:%d", vertex, rect);
+    return 0;
 }
 
 // FUNCTION: LS3DF 0x1002a790

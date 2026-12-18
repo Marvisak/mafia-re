@@ -29,6 +29,7 @@ public:
     MorphDef(int lods, int regs);
     ~MorphDef();
     int Release();
+    void SetBBox(const I3D_bbox &bbox);
     int NumLods() const;                // the three inline in I3d_morph.cpp, which alone reads them
     int NumRegions() const;
     morph_region *GetRegions() const;
@@ -47,6 +48,7 @@ struct morph_buildinfo {
     I3D_mesh_level *unknown_00[8];
     I3D_mesh_level *unknown_20[16];
 
+    morph_buildinfo();
     ~morph_buildinfo();
 };
 
@@ -114,7 +116,11 @@ protected:
 public:
     // Empty: the vertices stay in local space. The linker folded it with the billboard's (0x10005e30).
     virtual void __stdcall SetSpace(bool world);
+private:
+    virtual void __stdcall UpdateBoundProc();
+public:
     virtual void m_AddFGroups();
+    void UpdateLod(void *pos, uint stride, int lod);
     virtual void __stdcall SetMesh(I3D_mesh_object *const m, bool keep_lods);
     virtual int __stdcall NumLevels() const;
     virtual int __stdcall NumRegions() const;

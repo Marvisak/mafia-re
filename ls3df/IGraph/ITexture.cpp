@@ -8,11 +8,16 @@
 #include "IGraph/IGraph.h"
 #include "S3TC/s3_intrf.h"
 #include "rw_data.h"
+#include "I3D/I3d_driver.h"
+#include "I3D/frames/I3d_camera.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 
 // windows.h's macro for LoadImageA/W
 #undef LoadImage
+
+extern I3D_camera *pCurrentCamera;
 
 // IGraph.cpp
 extern CRITICAL_SECTION m_TextureManagerCriticalSection;
@@ -2098,6 +2103,18 @@ int m_CurrentAllocatedVRAM[NUM_TEXTURE_POOLS] = {0};
 
 void UnloadManagedTextures();
 
+// Shows the texture manager's pools (the textures and kilobytes of each), the load queue and the camera's height as a
+// line of the screen's text, y pixels down. Nothing calls it: the linker drops its copy.
+void DebugTextureManager(int y)
+{
+    char text[0xfc];
+    sprintf(text, "[%i:%iKB][%i:%iKB][%i:%iKB],RCnt:%i,Alt:%.1f", m_CreatedTextureList[0].size(),
+        m_CurrentAllocatedVRAM[0] / 1024, m_CreatedTextureList[1].size(), m_CurrentAllocatedVRAM[1] / 1024,
+        m_CreatedTextureList[2].size(), m_CurrentAllocatedVRAM[2] / 1024, m_CurrentRingCnt,
+        pCurrentCamera ? pCurrentCamera->m_LocalMatrix(3, 1) : 0.0f);
+    pI3DDriver->DrawText2D(42, y + 32, text, 0, 0.75f);
+}
+
 // FUNCTION: LS3DF 0x1007a610
 // FUNCTION: LS3DF11 0x10077480
 void ReleaseAllManagedTextures()
@@ -2347,6 +2364,18 @@ bool DeleteTextureFromTextureManager(ITexture *texture)
     texture->m_Flags &= ~(ITC_QUEUED | ITC_LOADED);
     LeaveCriticalSection(&m_TextureManagerCriticalSection);
     return true;
+}
+
+// Takes every pool texture from its owner without clearing the owners' flags. Nothing calls it: the linker drops its
+// copy.
+void CloseTextureManager()
+{
+    EnterCriticalSection(&m_TextureManagerCriticalSection);
+    for (int i = 0; i < NUM_TEXTURE_POOLS; i++) {
+        for (int j = m_CreatedTextureList[i].size(); j--; )
+            m_CreatedTextureList[i][j].texture = NULL;
+    }
+    LeaveCriticalSection(&m_TextureManagerCriticalSection);
 }
 
 // Takes the pools' textures from their owners (I3D code calls it)

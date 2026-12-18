@@ -64,7 +64,7 @@ private:
 // I3d_projector.cpp, from I3d_occluder.cpp to I3d_particle.cpp and since I3d_lit_object.cpp, the billboard's from
 // Load.cpp to lightmap.cpp, so the marker is by the name our PDB keeps (tools/foldfix.py updates it).
 // FUNCTION: LS3DF 0x10005e30
-// ?SetSpace@I3D_lensflare@@UAGX_N@Z
+// ?SetSpace@I3D_billboard@@UAGX_N@Z
 
 // FUNCTION: LS3DF11 0x10009360
 // ?SetSpace@I3D_lensflare@@UAGX_N@Z

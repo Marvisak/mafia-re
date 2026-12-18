@@ -3,13 +3,18 @@
 // (0x10033b50-0x10033bef). The header's zero vector has its $E at the end (0x10034330). Names are the PS2 build's
 // unless noted. 1.1 prints its errors with dbgPrintf (out of memory, a frame or target not found, a failed
 // duplicate), where 1.2 is silent, and its SetAnimTime leaves last_time.
-#include "I3D/I3D.h"
+// The buffer headers, render.h and IGraph.h come first, then <vector> and <algorithm> and I3D.h, as the scene's and
+// the lit object's: the frame list's destructor copy then comes after the zero vector's $E, and <new>, which they
+// bring, declares operator delete throw(), so VC6 sets no EH state before that destructor in the model's.
+#include "I3D/render/IBManager.h"
+#include "I3D/render/VBManager.h"
+#include "I3D/render/render.h"
 #include "IGraph/IGraph.h"
+#include <vector>
+#include <algorithm>
+#include "I3D/I3D.h"
 
 #include <string.h>
-// <new> declares operator delete throw(), so VC6 sets no EH state before the frame list's destructor in the model's
-// (as IGraph.cpp's)
-#include <new>
 
 // FUNCTION: LS3DF 0x10033410
 // FUNCTION: LS3DF11 0x100323e0

@@ -93,6 +93,8 @@ protected:
 
 // Drops the vertices no face uses (each takes the place of the last one) and copies the vertices and the faces, as
 // CopyMesh
+// Drops the vertices no face uses (each takes the place of the last one) and copies the vertices and the faces, as
+// CopyMesh
 void CleanUpVertices(std::vector<S_vector> &verts, std::vector<I3D_triface> &faces, S_vector **out_verts,
                      uint *num_out_verts, ushort **out_faces, uint *num_out_faces)
 {
@@ -100,9 +102,9 @@ void CleanUpVertices(std::vector<S_vector> &verts, std::vector<I3D_triface> &fac
     std::vector<bool> used(verts.size(), false);
     std::vector<ushort> remap(verts.size());
 
-    for (i = faces.size() - 1; i >= 0; i--) {
-        for (j = 2; j >= 0; j--)
-            used[faces[i][j]] = true;
+    for (i = faces.size(); i--;) {
+        for (j = 3; j; j--)
+            used[faces[i][j - 1]] = true;
     }
 
     int num = verts.size();
@@ -121,41 +123,52 @@ void CleanUpVertices(std::vector<S_vector> &verts, std::vector<I3D_triface> &fac
     if (!*out_verts)
         return;
     *num_out_verts = num;
-    for (i = 0; i < num; i++)
-        (*out_verts)[i] = verts[i];
+    S_vector *dst = *out_verts;
+    const S_vector *src = verts.begin();
+    uint k;
+    for (k = num; k; k--)
+        *dst++ = *src++;
 
     *out_faces = (ushort *)new char[faces.size() * sizeof(I3D_triface)];
     if (!*out_faces)
         return;
     *num_out_faces = faces.size();
     ushort *face = *out_faces;
-    for (i = 0; i < (int)faces.size(); i++) {
-        for (j = 2; j >= 0; j--)
-            *face++ = remap[faces[i][j]];
+    const I3D_triface *f = faces.begin();
+    for (k = faces.size(); k; k--, f++) {
+        for (j = 3; j--;)
+            *face++ = remap[(*f)[j]];
     }
 }
 
+// Copies the vertices and the faces, each face with its vertices in the opposite order
 // Copies the vertices and the faces, each face with its vertices in the opposite order
 void CopyMesh(std::vector<S_vector> &verts, std::vector<I3D_triface> &faces, S_vector **out_verts, uint *num_out_verts,
               ushort **out_faces, uint *num_out_faces)
 {
     int i;
 
-    *out_verts = (S_vector *)new char[verts.size() * sizeof(S_vector)];
+    uint nv = verts.size();
+    *out_verts = (S_vector *)new char[nv * sizeof(S_vector)];
     if (!*out_verts)
         return;
-    *num_out_verts = verts.size();
-    for (i = 0; i < (int)verts.size(); i++)
-        (*out_verts)[i] = verts[i];
+    *num_out_verts = nv;
+    S_vector *dst = *out_verts;
+    const S_vector *src = verts.begin();
+    uint k;
+    for (k = nv; k; k--)
+        *dst++ = *src++;
 
     *out_faces = (ushort *)new char[faces.size() * sizeof(I3D_triface)];
     if (!*out_faces)
         return;
     *num_out_faces = faces.size();
     ushort *face = *out_faces;
-    for (i = 0; i < (int)faces.size(); i++) {
-        for (int j = 2; j >= 0; j--)
-            *face++ = faces[i][j];
+    uint nf = faces.size();
+    const I3D_triface *f = faces.begin();
+    for (k = nf; k; k--, f++) {
+        for (int j = 3; j; j--)
+            *face++ = (*f)[j - 1];
     }
 }
 
@@ -179,19 +192,20 @@ void MatchingNearVertices(ushort num_verts, S_vector *verts, uint num_faces, ush
     if (!tree.ok || !map) {
         dbgPrintf(" !! Out of memory !!  MatchingNearVertices() [1]");
     } else {
+        MNV_POINT p;
+        p.done = false;
         for (i = 0; i < num_verts; i++) {
-            MNV_POINT p;
             p.x = verts[i].x;
             p.y = verts[i].y;
             p.z = verts[i].z;
             p.index = i;
-            p.done = false;
             tree.Add(p);
         }
         tree.Cpy2List(points);
 
-        for (i = 0; i < num_verts; i++)
-            map[i].first = 0xffff;
+        MNV_MAP *m = map;
+        for (uint n = num_verts; n; n--, m++)
+            m->first = 0xffff;
 
         int num_left = num_verts;
         MNV_POINT *end = points + num_verts;
@@ -205,7 +219,7 @@ void MatchingNearVertices(ushort num_verts, S_vector *verts, uint num_faces, ush
                 for (MNV_POINT *c = a + 1; c < b; c++) {
                     if (!c->done && fabs(a->x - c->x) < 0.001 && fabs(a->y - c->y) < 0.001 &&
                         fabs(a->z - c->z) < 0.001) {
-                        map[c->index].first = a->index;
+                        map[points[c - points].index].first = points[a - points].index;
                         c->done = true;
                         num_left--;
                     }
@@ -238,24 +252,24 @@ void MatchingNearVertices(ushort num_verts, S_vector *verts, uint num_faces, ush
                 }
             }
 
-            for (i = 0; i < (int)(num_faces * 3); i += 3) {
-                if (faces[i] == faces[i + 1] || faces[i + 1] == faces[i + 2] || faces[i] == faces[i + 2]) {
+            int f;
+            for (f = 0; f < (int)(num_faces * 3); f += 3) {
+                if (faces[f] == faces[f + 1] || faces[f + 1] == faces[f + 2] || faces[f] == faces[f + 2]) {
                     uint last = num_faces * 3 - 3;
-                    faces[i] = faces[last];
-                    faces[i + 1] = faces[last + 1];
-                    faces[i + 2] = faces[last + 2];
+                    faces[f] = faces[last];
+                    faces[f + 1] = faces[last + 1];
+                    faces[f + 2] = faces[last + 2];
                     num_faces--;
-                    i -= 3;
+                    f -= 3;
                 }
             }
 
-            ushort *new_faces = (ushort *)new char[num_faces * sizeof(I3D_triface)];
-            *out_faces = new_faces;
-            if (!new_faces) {
-                dbgPrintf(" !! Out of memory !!  MatchingNearVertices() [3]");
-            } else {
+            *out_faces = (ushort *)new char[num_faces * sizeof(I3D_triface)];
+            if (*out_faces) {
                 *out_num_faces = num_faces;
                 memmove(*out_faces, faces, num_faces * sizeof(I3D_triface));
+            } else {
+                dbgPrintf(" !! Out of memory !!  MatchingNearVertices() [3]");
             }
         }
     }
@@ -269,43 +283,38 @@ void MatchingNearVertices(ushort num_verts, S_vector *verts, uint num_faces, ush
 template<class T>
 T *XSBTree<T>::Add_r(_NODE *n)
 {
-    while (true) {
-        if (tmp.x == n->data.x) {
-            _NODE *p = n;
-            while (p->next != n)
-                p = p->next;
-            p->next = free;
-            free->data = tmp;
-            free->left = root;
-            free->right = NULL;
-            free->next = n;
-            free++;
-            return &n->data;
-        }
-        if (tmp.x < n->data.x) {
-            if (!n->left) {
-                n->left = free;
-                free->data = tmp;
-                free->left = NULL;
-                free->right = NULL;
-                free->next = free;
-                free++;
-                return NULL;
-            }
-            n = n->left;
-        } else {
-            if (!n->right) {
-                n->right = free;
-                free->data = tmp;
-                free->left = NULL;
-                free->right = NULL;
-                free->next = free;
-                free++;
-                return NULL;
-            }
-            n = n->right;
-        }
+    if (tmp.x == n->data.x) {
+        _NODE *p = n;
+        while (p->next != n)
+            p = p->next;
+        p->next = free;
+        free->data = tmp;
+        free->left = root;
+        free->right = NULL;
+        free->next = n;
+        free++;
+        return &n->data;
     }
+    if (tmp.x < n->data.x) {
+        if (n->left)
+            return Add_r(n->left);
+        n->left = free;
+        free->data = tmp;
+        free->left = NULL;
+        free->right = NULL;
+        free->next = free;
+        free++;
+        return NULL;
+    }
+    if (n->right)
+        return Add_r(n->right);
+    n->right = free;
+    free->data = tmp;
+    free->left = NULL;
+    free->right = NULL;
+    free->next = free;
+    free++;
+    return NULL;
 }
 
 template<class T>

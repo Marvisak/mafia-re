@@ -55,6 +55,7 @@ public:
     void m_FreeAllUnusedVBuffers(C_VBuffer *buffer);
     void m_FreeAllVBuffers();
     void m_FreeAllVRAMVBuffers();
+    void m_DebugStatus2LOG();
     // The locked buffers' count, by reference (the name is a guess): C_VBuffer::m_Lock reads the next index through it
     const int &NumLockedBuffers() const { return locked_buffers.used_size; }
 };
@@ -112,6 +113,7 @@ public:
     void m_FreeAllUnusedVBuffers(C_VBuffer *buffer);
     void m_FreeAllVBuffers();
     void m_FreeAllVRAMVBuffers();
+    void m_DebugStatus2LOG();
 };
 #endif
 
@@ -293,7 +295,7 @@ inline void C_VBManager::m_Free(COMPLETE_VB_STRUCT &vb)
 // ?_Init@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@IAEXXZ
 
 // TEMPLATE: LS3DF11 0x10066ba0
-// ??1?$list@PAUIBBlock@@V?$allocator@PAUIBBlock@@@std@@@std@@QAE@XZ
+// ??1?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: LS3DF11 0x10066bf0
 // ?erase@?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@QAE?AViterator@12@V312@@Z

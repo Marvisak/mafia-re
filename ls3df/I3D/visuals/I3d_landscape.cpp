@@ -59,6 +59,18 @@ LVERTEX2 *gLandVerts = NULL;
 // GLOBAL: LS3DF11 0x101b1408
 int gNumLandVerts = 0;
 
+// How much a height takes of the texture of a height band: 1 at the band, down to 0 at 64 units from it. Nothing
+// calls it (3.76 has it uncalled too); the linker drops its copy.
+float TexFactor(int h1, int h2)
+{
+    float percent = (64 - abs(h1 - h2)) / 64.0f;
+    if (percent < 0.0f)
+        percent = 0.0f;
+    else if (percent > 1.0f)
+        percent = 1.0f;
+    return percent;
+}
+
 // FUNCTION: LS3DF 0x1001ef70
 // FUNCTION: LS3DF11 0x1001ea90
 I3D_land_patch::I3D_land_patch()
@@ -81,8 +93,8 @@ void I3D_land_patch::m_Split(TRI_TREE_NODE *tri)
         return;
     if (tri->BaseNeighbor && tri->BaseNeighbor->BaseNeighbor != tri)
         m_Split(tri->BaseNeighbor);
-    tri->LeftChild = I3D_landscape::AllocateTri();
-    tri->RightChild = I3D_landscape::AllocateTri();
+    tri->LeftChild = I3D_landscape::m_AllocateTri();
+    tri->RightChild = I3D_landscape::m_AllocateTri();
     if (!tri->LeftChild)
         return;
 
@@ -325,8 +337,8 @@ int m_NextTriNode;
 // GLOBAL: LS3DF11 0x100bd1b0
 TRI_TREE_NODE m_TriTreePool[POOL_SIZE];
 
-// Inlined into Split, its only caller
-TRI_TREE_NODE *I3D_landscape::AllocateTri()
+// Inlined into Split, its only caller (3.76's name; the linker drops its copy)
+TRI_TREE_NODE *I3D_landscape::m_AllocateTri()
 {
     if (m_NextTriNode >= POOL_SIZE)
         return NULL;

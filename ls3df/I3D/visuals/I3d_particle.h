@@ -33,6 +33,7 @@ protected:
 
 public:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
+    virtual void __stdcall SetSpace(bool world);
     virtual void m_AddFGroups();
     virtual void m_RenderFGroup(RENDER_FG_HELP_STRUCT *help);
     // The sector it is lit by, else the rendering's

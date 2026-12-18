@@ -59,10 +59,170 @@ int clip_vert_count;
 // GLOBAL: LS3DF11 0x100ac4e8
 ushort clip_poly_buf1[512];
 
-// The face, by its normal in clip space, is turned away from the projector (the name is a guess)
-bool IsTurnedAway(const S_vector &n)
+// An older entry point of the clipper's: the vertices of a mesh (a byte stride apart) into clip space (the unit box or
+// the frustum), then its faces through the two clippings and the result vertices, with the messages of ClipFacegroups.
+// Nothing calls it: the linker drops its copy.
+bool ClipThisMesh(const char *verts, int num_verts, int stride, I3D_triface *faces, int num_faces, bool blend)
 {
-    return n.z > 0.0f;
+    if (!ReserveClipArrays(num_verts, num_faces))
+        return false;
+    clip_fg_blend = blend;
+    clip_two_sided = clip_backfaces;
+    clip_vert_end = clip_verts;
+    int i;
+    if (clip_is_ortho) {
+        for (i = num_verts; i; i--) {
+            clip_vert_end->pos = *(const S_vector *)verts;
+            if (clip_vert_end->pos.x < -1.0f)
+                clip_vert_end->clip = CLIP_LEFT;
+            else if (clip_vert_end->pos.x > 1.0f)
+                clip_vert_end->clip = CLIP_RIGHT;
+            else
+                clip_vert_end->clip = 0;
+            if (clip_vert_end->pos.y < -1.0f)
+                clip_vert_end->clip |= CLIP_BOTTOM;
+            else if (clip_vert_end->pos.y > 1.0f)
+                clip_vert_end->clip |= CLIP_TOP;
+            if (clip_vert_end->pos.z < 0.0f)
+                clip_vert_end->clip |= CLIP_NEAR;
+            else if (clip_vert_end->pos.z > 1.0f)
+                clip_vert_end->clip |= CLIP_FAR;
+            clip_vert_end->index = -1;
+            clip_vert_end++;
+            verts += stride;
+        }
+    } else {
+        for (i = num_verts; i; i--) {
+            clip_vert_end->pos = *(const S_vector *)verts;
+            if (clip_vert_end->pos.z < 0.0f) {
+                float z = -clip_vert_end->pos.z;
+                clip_vert_end->clip = CLIP_NEAR;
+                if (fabs(clip_vert_end->pos.x) > z) {
+                    if (clip_vert_end->pos.x < 0.0f)
+                        clip_vert_end->clip |= CLIP_LEFT;
+                    else
+                        clip_vert_end->clip |= CLIP_RIGHT;
+                }
+                if (fabs(clip_vert_end->pos.y) > z) {
+                    if (clip_vert_end->pos.y < 0.0f)
+                        clip_vert_end->clip |= CLIP_BOTTOM;
+                    else
+                        clip_vert_end->clip |= CLIP_TOP;
+                }
+            } else {
+                if (clip_vert_end->pos.z > 1.0f)
+                    clip_vert_end->clip = CLIP_FAR;
+                else
+                    clip_vert_end->clip = 0;
+                if (fabs(clip_vert_end->pos.x) > clip_vert_end->pos.z) {
+                    if (clip_vert_end->pos.x < 0.0f)
+                        clip_vert_end->clip |= CLIP_LEFT;
+                    else
+                        clip_vert_end->clip |= CLIP_RIGHT;
+                }
+                if (fabs(clip_vert_end->pos.y) > clip_vert_end->pos.z) {
+                    if (clip_vert_end->pos.y < 0.0f)
+                        clip_vert_end->clip |= CLIP_BOTTOM;
+                    else
+                        clip_vert_end->clip |= CLIP_TOP;
+                }
+            }
+            clip_vert_end->index = -1;
+            clip_vert_end++;
+            verts += stride;
+        }
+    }
+    clip_vert_end = clip_verts + num_verts;
+    clip_next_face = clip_faces + ClippedFaceNum;
+    clip_next_face_t = pClippedFacesA + ClippedFaceNumA;
+    clip_vert_count = num_verts;
+    clip_added_faces = 0;
+    clip_added_transp = 0;
+    if (clip_is_ortho)
+        ClipFacesOrtho(faces, num_faces);
+    else if (!ClipFacesPersp(faces, num_faces))
+        return false;
+    if (!clip_added_faces && !clip_added_transp)
+        return false;
+    if (ClippedFaceNum > clip_vertices_size) {
+        dbgPrintf("!! Too many faces of projector/shadow (clipping.cpp)");
+        return false;
+    }
+    if (clip_vert_count > clip_vertices_size) {
+        dbgPrintf("!! Too many vertices of projector/shadow (clipping.cpp)");
+        return false;
+    }
+    short index = ClippedVertNum;
+    if (clip_added_faces) {
+        ushort *p = clip_faces[ClippedFaceNum].vi;
+        ClippedFaceNum += clip_added_faces;
+        if (ClippedFaceNum > clip_faces_alloc) {
+            dbgPrintf("!! Too many faces of projector/shadow (clipping.cpp)");
+            return false;
+        }
+        for (i = clip_added_faces * 3; i; i--, p++) {
+            S_clip_vertex *v = &clip_verts[*p];
+            if (v->index < 0) {
+                v->index = index;
+                *p = index;
+                index++;
+            } else
+                *p = v->index;
+        }
+    }
+    if (clip_added_transp) {
+        ushort *p = pClippedFacesA[ClippedFaceNumA].vi;
+        ClippedFaceNumA += clip_added_transp;
+        if (ClippedFaceNum > clip_faces_alloc) {
+            dbgPrintf("!! Too many faces of projector/shadow (clipping.cpp)");
+            return false;
+        }
+        for (i = clip_added_transp * 3; i; i--, p++) {
+            S_clip_vertex *v = &clip_verts[*p];
+            if (v->index < 0) {
+                v->index = index;
+                *p = index;
+                index++;
+                ClippedVertAPos += v->pos;
+            } else
+                *p = v->index;
+        }
+    }
+    int num = index;
+    if (num > CLIP_MAX_VERTICES) {
+        dbgPrintf("!! Too many result vertices:%d  ClipThisMesh()  clipper.cpp", num);
+        ClippedFaceNum -= clip_added_faces;
+        ClippedFaceNumA -= clip_added_transp;
+        return false;
+    }
+    if (clip_result_alloc < num) {
+        if (num < CLIP_MIN_VERTICES)
+            num = CLIP_MIN_VERTICES;
+        S_vector *result = new S_vector[num];
+        if (!result) {
+            dbgPrintf("!! Out of memory  ClipThisMesh()  result vertices:%d  clipper.cpp", num);
+            return false;
+        }
+        if (ClippedVertNum)
+            memcpy(result, pClippedVerts, ClippedVertNum * sizeof(S_vector));
+        delete[] pClippedVerts;
+        clip_result_alloc = num;
+        pClippedVerts = result;
+    }
+    int n = 0;
+    S_clip_vertex *v = clip_verts;
+    for (i = clip_vert_count; i; i--, v++) {
+        if (v->index >= 0) {
+            pClippedVerts[v->index] = v->pos;
+            n++;
+        }
+    }
+    ClippedVertNum += n;
+    if (ClippedVertNum > clip_result_alloc) {
+        dbgPrintf("!! Too many vertices of projector/shadow (clipping.cpp)");
+        return false;
+    }
+    return true;
 }
 
 // The faces of an orthogonal volume, in the unit box
@@ -86,7 +246,7 @@ void ClipFacesOrtho(const I3D_triface *faces, int num_faces)
         if (!clip_two_sided) {
             S_vector n;
             n.GetNormal(v0->pos, v1->pos, v2->pos);
-            if (IsTurnedAway(n)) {
+            if (n.z > 0.0f) {
                 if (IsMrgZeroLess(clip_rev_factor))
                     continue;
                 float x = clip_ratio_x * n.x, y = clip_ratio_y * n.y;
@@ -507,7 +667,7 @@ bool ClipFacesPersp(const I3D_triface *faces, int num_faces)
         if (!clip_two_sided) {
             S_vector n;
             n.GetNormal(v0->pos, v1->pos, v2->pos);
-            if (IsTurnedAway(n)) {
+            if (n.z > 0.0f) {
                 if (IsMrgZeroLess(clip_rev_factor))
                     continue;
                 float x = clip_ratio_x * n.x, y = clip_ratio_y * n.y;

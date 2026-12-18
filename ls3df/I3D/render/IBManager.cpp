@@ -2,10 +2,15 @@
 // in the original, then the multisets' out-of-line functions up to 0x1005d010. PS2 has C_IBuffer's constructor,
 // destructor and m_Init and C_IBManager's functions; the PC's C_IBuffer also shares its buffer out (m_Alloc, m_Free).
 // The header's zero vector (0x101b50ec) has its $E at 0x1005c740, among the multisets' functions: the standard headers
-// come first, windows.h whole (see tools/autopch.py).
+// come first, windows.h whole (see tools/autopch.py). 1.1's $E comes later, between the block tree's _Insert and
+// _Min: its file had more in front, which <vector> gives exactly (<queue> or <limits> would too; which it was isn't
+// known, 1.1's buffers being the ones that use the standard containers).
 #include <windows.h>
 #include <set>
 #include <list>
+#if defined(ENGINE_VERSION) && ENGINE_VERSION < 395  // 1.1 (ls3df.h, included below, sets 1.2's default)
+#include <vector>
+#endif
 #include "I3D/render/IBManager.h"
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
@@ -363,5 +368,35 @@ restart:
             buffers.erase(it);
             goto restart;
         }
+    }
+}
+
+// Lists the buffers with their blocks in the log. Nothing calls it: the linker drops its copy.
+void C_IBManager::m_DebugStatus2LOG()
+{
+    if (!buffers.size())
+        return;
+    dbgPrintf("\nINDEX BUFFER MANAGER LOG...");
+    int i = 0;
+    for (std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it = buffers.begin(); it != buffers.end();
+#if ENGINE_VERSION >= 395
+            i++, it++) {
+#else
+            i++, ++it) {
+#endif
+        dbgPrintf("Index Buffer %i, FreeSize:%lu / %lu", i, (*it)->num_free, (*it)->num_indices);
+        dbgPrintf("ALLOCATED BLOCKS:");
+#if ENGINE_VERSION >= 395
+        for (int j = 0; j < (*it)->used_blocks.size(); j++)
+            dbgPrintf("                Start Index:%lu, Size: %lu", (*it)->used_blocks[j]->index,
+                (*it)->used_blocks[j]->size);
+#else
+        for (std::list<IBBlock *>::iterator u = (*it)->used_blocks.begin(); u != (*it)->used_blocks.end(); ++u)
+            dbgPrintf("                Start Index:%lu, Size: %lu", (*u)->index, (*u)->size);
+#endif
+        dbgPrintf("FREE BLOCKS [SORTED]:");
+        for (std::multiset<IBBlock *, IBBlock_Less<IBBlock *> >::iterator f = (*it)->free_blocks.begin();
+                f != (*it)->free_blocks.end(); ++f)
+            dbgPrintf("                Start Index:%lu, Size: %lu", (*f)->index, (*f)->size);
     }
 }

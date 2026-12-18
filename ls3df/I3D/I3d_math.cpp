@@ -26,6 +26,34 @@
 // GLOBAL: LS3DF11 0x100a4cd8
 float two = 2.0f;
 
+// Reinterpret a bool's storage as a dword (the upper bytes are whatever the stack holds). Nothing calls it: the linker
+// drops its copy.
+uint __cdecl Bool2DWord(bool b)
+{
+    bool t = b;
+    return *(uint *)&t;
+}
+
+// Reads a dword's low byte as a bool. Nothing calls it: the linker drops its copy.
+bool __cdecl DWord2Bool(uint d)
+{
+    return *(bool *)&d;
+}
+
+// A float's bits as a dword. Nothing calls it: the linker drops its copy.
+uint __cdecl Float2DWord(float f)
+{
+    float t = f;
+    return *(uint *)&t;
+}
+
+// A dword's bits as a float. Nothing calls it: the linker drops its copy.
+float __cdecl DWord2Float(uint d)
+{
+    uint t = d;
+    return *(float *)&t;
+}
+
 // FUNCTION: LS3DF 0x1002cda0
 // FUNCTION: LS3DF11 0x1002c0a0
 float __cdecl RandFloat()
@@ -254,6 +282,25 @@ bool S_matrix::Inverse(const S_matrix &mat)
     return true;
 }
 
+// FUNCTION: LS3DF 0x1002d220
+// FUNCTION: LS3DF11 0x1002c520
+S_matrix &S_matrix::operator*=(const S_matrix &mat)
+{
+    S_matrix tmp;
+    tmp.Make(*this, mat);
+    *this = tmp;
+    return *this;
+}
+
+// FUNCTION: LS3DF 0x1002d3a0
+// FUNCTION: LS3DF11 0x1002c6a0
+S_matrix S_matrix::operator*(const S_matrix &mat) const
+{
+    S_matrix rtn;
+    rtn.Make(*this, mat);
+    return rtn;
+}
+
 // this = a * b for affine matrices (Insanity3D's name, next to Make4X4). The PC inlines it into operator*= and
 // operator*, so /OPT:REF drops it; the Xbox build keeps it out of line (0x20f590), as its compiler doesn't inline
 // assembly.
@@ -380,25 +427,6 @@ S_matrix &S_matrix::Make(const S_matrix &m1, const S_matrix &m2)
         fstp dword ptr [edi + 0x38]
     }
     return *this;
-}
-
-// FUNCTION: LS3DF 0x1002d220
-// FUNCTION: LS3DF11 0x1002c520
-S_matrix &S_matrix::operator*=(const S_matrix &mat)
-{
-    S_matrix tmp;
-    tmp.Make(*this, mat);
-    *this = tmp;
-    return *this;
-}
-
-// FUNCTION: LS3DF 0x1002d3a0
-// FUNCTION: LS3DF11 0x1002c6a0
-S_matrix S_matrix::operator*(const S_matrix &mat) const
-{
-    S_matrix rtn;
-    rtn.Make(*this, mat);
-    return rtn;
 }
 
 // FUNCTION: LS3DF 0x1002d520
@@ -1315,4 +1343,40 @@ bool __stdcall LineLineIntersect(const S_vector &p1, const S_vector &dir1, const
     u1 = (d_1_2 * d_2_3 - dir3.Dot(dir1) * d_2_2) / denom;
     u2 = (u1 * d_1_2 + d_2_3) / d_2_2;
     return true;
+}
+
+// The rotation that takes the first axis (x1, y1, z1) onto the second (x2, y2, z2), GLU's quaternion extension. Nothing
+// calls it: the linker drops its copy.
+void __stdcall gluQuatSetFromAx_EXT(float x1, float y1, float z1, float x2, float y2, float z2, S_quat *q)
+{
+    float dot = x1 * x2 + y1 * y2 + z1 * z2;
+    if (dot > 0.99999f) {
+        q->s = q->v.x = q->v.y = q->v.z = 0.0f;
+        return;
+    }
+    if (dot < -0.99999f) {
+        float cx = 0.0f;
+        float cy = x1;
+        float cz = -y1;
+        if ((float)sqrt(cz * cz + cy * cy) < 0.000001f) {
+            cx = -z1;
+            cy = 0.0f;
+            cz = x1;
+        }
+        float f = (float)(1.0 / sqrt(cz * cz + cy * cy + cx * cx));
+        q->s = 0.0f;
+        q->v.x = cx * f;
+        q->v.y = f * cy;
+        q->v.z = f * cz;
+        return;
+    }
+    float cx = y1 * z2 - z1 * y2;
+    float cy = z1 * x2 - x1 * z2;
+    float cz = x1 * y2 - y1 * x2;
+    float f = (float)(1.0 / sqrt(cz * cz + cy * cy + cx * cx));
+    float s2 = (float)sqrt((1.0f - dot) * 0.5f);
+    q->v.x = f * cx * s2;
+    q->v.y = f * cy * s2;
+    q->v.z = f * cz * s2;
+    q->s = (float)sqrt((dot + 1.0f) * 0.5f);
 }

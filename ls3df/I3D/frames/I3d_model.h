@@ -72,10 +72,14 @@ inline const char *I3D_model::GetFileName() const
 // I3D_model::`scalar deleting destructor'
 
 // The destructors the model file's thunks register for DuplTargetList and DuplShadowList (by name: see the scene's)
-// SYNTHETIC: LS3DF 0x10033b80
 // SYNTHETIC: LS3DF11 0x10032b90
-// $E5
+// $E14
+
+// SYNTHETIC: LS3DF 0x10033b80
+// $E14
+
+// SYNTHETIC: LS3DF11 0x10032be0
+// $E19
 
 // SYNTHETIC: LS3DF 0x10033bd0
-// SYNTHETIC: LS3DF11 0x10032be0
-// $E10
+// $E19

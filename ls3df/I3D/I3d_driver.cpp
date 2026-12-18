@@ -716,24 +716,25 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
 // and after point_list); the body follows 3.76's
 void I3D_driver::DrawLink(const I3D_bbox &bbox, const S_matrix &matrix)
 {
-    static S_vector corners[9];
-    if (bbox.min.x > bbox.max.x)
-        return;
-    S_vector *v = &corners[1];
-    for (int i = 0; i < 2; i++) {
-        for (int j = 0; j < 2; j++) {
-            v->x = i ? bbox.min.x : bbox.max.x;
-            v->y = j ? bbox.min.y : bbox.max.y;
-            v->z = bbox.min.z;
-            v[1].x = i ? bbox.min.x : bbox.max.x;
-            v[1].y = j ? bbox.min.y : bbox.max.y;
-            v[1].z = bbox.max.z;
-            v += 2;
+    static S_vector corners[9] = { S_vector(0.0f, 0.0f, 0.0f) };
+    if (bbox.min.x <= bbox.max.x) {
+        S_vector *v = &corners[1];
+        for (int i = 0; i < 2; i++) {
+            for (int j = 0; j < 2; j++) {
+                v->x = i ? bbox.min.x : bbox.max.x;
+                v->y = j ? bbox.min.y : bbox.max.y;
+                v->z = bbox.min.z;
+                v++;
+                v->x = i ? bbox.min.x : bbox.max.x;
+                v->y = j ? bbox.min.y : bbox.max.y;
+                v->z = bbox.max.z;
+                v++;
+            }
         }
+        for (int k = 1; k < 9; k++)
+            corners[k] *= matrix;
+        DrawLines(corners, 9, LinkIndx, 16, S_vector(1.0f, 0.8f, 0.8f), sizeof(S_vector), 0x28);
     }
-    for (v = &corners[1]; v < &corners[9]; v++)
-        *v *= matrix;
-    DrawLines(corners, 9, LinkIndx, 16, S_vector(1.0f, 0.8f, 0.8f), sizeof(S_vector), 0x28);
 }
 
 // FUNCTION: LS3DF 0x10016600

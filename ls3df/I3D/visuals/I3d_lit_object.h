@@ -51,16 +51,7 @@ public:
     bool postProcess(I3D_mesh_level *level, bool loaded);
 
     // The lit vertex of the vertex in the rectangle (PS2 name, inlined)
-    int m_GetLVertex(ushort &vertex, ushort &rect)
-    {
-        VERTEX_INFO *vi = m_pVI;
-        for (int i = 0; i < m_numLVertices; i++, vi++) {
-            if (vi->vertex == vertex && vi->rect == rect)
-                return i;
-        }
-        dbgPrintf("!! vertex not found GetLVertex() vertex:%d rectangle:%d", vertex, rect);
-        return 0;
-    }
+    ushort m_GetLVertex(ushort &vertex, ushort &rect);
 
     // The face group's faces' rectangles (PS2 name, inlined)
     void AddFGindex(ushort *indices, int index)

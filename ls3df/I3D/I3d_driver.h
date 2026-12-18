@@ -65,7 +65,7 @@ struct TLVERTEX2 {
 // ?Tick@I3D_frame@@UAGXH@Z
 
 // FUNCTION: LS3DF11 0x10051fa0
-// ?Tick@I3D_frame@@UAGXH@Z
+// ?SetOn@ShadowVisual@@EAGX_N@Z
 
 // The 3D driver (PS2 I3d_driver.cpp), 0x5c bytes, created by Globals.cpp's BreBre. Its virtual functions are in
 // PS2's order; the PC lacks PS2's DeleteReleasedObjects, SetLightness, SetTransparency, GetHRBbox and GetHRBboxEx,
@@ -155,6 +155,7 @@ private:
     LS3D_RESULT initRender();
     void closeRender();
     void m_DrawAllSortedFG();
+    void m_RebuildAllBuffers();
 
     // The fast find tree's rebuild (PS2 name)
     void OFFD_RebuildBranchOfFFTree_(I3D_frame **branch, int first, int num);

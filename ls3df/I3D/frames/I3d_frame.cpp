@@ -636,8 +636,9 @@ I3D_frame *I3D_frame::GetChild(int index) const
     return NULL;
 }
 
-// EnumSubtree's own upper-casing: the CRT's toupper there costs the function its bytes (GetChildFrame calls toupper)
-static int I3Dtoupper(int c)
+// EnumSubtree's own upper-casing: the CRT's toupper there costs the function its bytes (GetChildFrame calls toupper).
+// An external function (3.76's name): EnumSubtree inlines it and the linker drops its copy.
+int I3Dtoupper(int c)
 {
     return c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c;
 }
@@ -896,17 +897,25 @@ void I3D_frame::UpdateWMatrixProc()
 
 #pragma auto_inline(on)
 
-// Inline: Update inlines it, the recursion needs the copy. Our copy comes after Update, the original's before it: a
-// function compiled before UpdateWMatrixProc named it in its IL (C2's rule), which neither 1.2 nor 3.76 shows: open
+// A visual that isn't kept in world space has its world bound volume to compute again (the helper is a guess: the
+// two functions below share the statement, and UpdateChildren's source has to be this much shorter)
+static inline void DiscardVisualWBound(I3D_frame *frm)
+{
+    if (frm->m_Type == FRAME_VISUAL && !(((I3D_visual *)frm)->vis_flags & VISF_WORLD_SPACE))
+        ((I3D_visual *)frm)->vis_flags &= ~VISF_WBOUND_VALID;
+}
+
+// Updates the subtree: counts the change, marks the children changed and passes their changes up. A plain function,
+// as 3.76 has it, short enough for VC6 to inline it into Update by itself (an own size of 174 or less; with the
+// visual's test written out it is 187 and stays a call): so its copy comes first and the recursion calls it.
 // FUNCTION: LS3DF 0x1001c9a0
 // FUNCTION: LS3DF11 0x1001c4c0
-inline void I3D_frame::UpdateChildren()
+void I3D_frame::UpdateChildren()
 {
     uint changed = m_FrmFlags & (FRMFLAGS_UPDATE | FRMFLAGS_CHANGED);
     if (changed) {
         m_UpdateCount++;
-        if (m_Type == FRAME_VISUAL && !(((I3D_visual *)this)->vis_flags & VISF_WORLD_SPACE))
-            ((I3D_visual *)this)->vis_flags &= ~VISF_WBOUND_VALID;
+        DiscardVisualWBound(this);
     }
     for (I3D_frame *frm = m_pChild; frm; frm = frm->m_pNext) {
         if (changed)
@@ -927,9 +936,8 @@ void I3D_frame::Update()
     UpdateChildren();
     UpdateV();
     DiscardHRBoundVol();
-    if (m_FrmFlags & (FRMFLAGS_UPDATE | FRMFLAGS_CHANGED) && m_Type == FRAME_VISUAL &&
-        !(((I3D_visual *)this)->vis_flags & VISF_WORLD_SPACE))
-        ((I3D_visual *)this)->vis_flags &= ~VISF_WBOUND_VALID;
+    if (m_FrmFlags & (FRMFLAGS_UPDATE | FRMFLAGS_CHANGED))
+        DiscardVisualWBound(this);
     m_FrmFlags &= ~(FRMFLAGS_UPDATE | FRMFLAGS_CHANGED);
     if (UpdateTargetList.size()) {
         static bool updating = false;

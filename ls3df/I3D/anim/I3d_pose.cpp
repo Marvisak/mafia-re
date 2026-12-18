@@ -150,6 +150,15 @@ I3D_pose_set::~I3D_pose_set()
         (*p)->Release();
 }
 
+// Releases every pose of the set. Nothing calls it; the linker drops its copy.
+void I3D_pose_set::ReleasePoses()
+{
+    int i = poses.size();
+    I3D_pose **p = &poses[0];
+    while (i--)
+        (*p++)->Release();
+}
+
 // FUNCTION: LS3DF 0x10045c40
 // FUNCTION: LS3DF11 0x10043cc0
 int I3D_pose_set::Release()

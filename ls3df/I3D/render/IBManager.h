@@ -55,6 +55,7 @@ public:
     void m_FreeAllUnusedIBuffers();
     void m_FreeAllIBuffers();
     void m_FreeAllVRAMIBuffers();
+    void m_DebugStatus2LOG();
 };
 #endif
 
@@ -116,6 +117,7 @@ public:
     void m_FreeAllUnusedIBuffers();
     void m_FreeAllIBuffers();
     void m_FreeAllVRAMIBuffers();
+    void m_DebugStatus2LOG();
 };
 #endif
 
@@ -133,9 +135,11 @@ extern C_IBManager cIBMan;
 // SYNTHETIC: LS3DF11 0x10015050
 // $E12
 
-// SYNTHETIC: LS3DF 0x10033ba0
 // SYNTHETIC: LS3DF11 0x10032bb0
-// $E12
+// $E21
+
+// SYNTHETIC: LS3DF 0x10033ba0
+// $E21
 
 // SYNTHETIC: LS3DF 0x1005aad0
 // SYNTHETIC: LS3DF11 0x10058180
@@ -230,10 +234,10 @@ inline void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
 // ?reserve@?$C_list@PAUIBBlock@@@@QAEXH@Z
 
 // TEMPLATE: LS3DF 0x1005bb80
-// ?begin@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAE?AViterator@12@XZ
+// ?begin@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@std@@QAE?AViterator@12@XZ
 
 // TEMPLATE: LS3DF11 0x10066c50
-// ?begin@?$_Tree@PAVC_VBuffer@@PAV1@U_Kfn@?$multiset@PAVC_VBuffer@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@std@@@std@@U?$C_VBuffer_Less@PAVC_VBuffer@@@@V?$allocator@PAVC_VBuffer@@@4@@std@@QAE?AViterator@12@XZ
+// ?begin@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAE?AViterator@12@XZ
 
 // TEMPLATE: LS3DF 0x1005bb90
 // TEMPLATE: LS3DF11 0x10059550
@@ -321,10 +325,10 @@ inline void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
 // ?_Dec@const_iterator@?$_Tree@PAUIBBlock@@PAU1@U_Kfn@?$multiset@PAUIBBlock@@U?$IBBlock_Less@PAUIBBlock@@@@V?$allocator@PAUIBBlock@@@std@@@std@@U?$IBBlock_Less@PAUIBBlock@@@@V?$allocator@PAUIBBlock@@@4@@std@@QAEXXZ
 
 // TEMPLATE: LS3DF 0x1005d000
-// ?_Construct@std@@YIXPAPAUVBBlock@@ABQAU2@@Z
+// ?_Construct@std@@YIXPAPAUIBBlock@@ABQAU2@@Z
 
 // TEMPLATE: LS3DF11 0x1005a270
-// ?_Construct@std@@YIXPAPAVC_VBuffer@@ABQAV2@@Z
+// ?_Construct@std@@YIXPAPAVC_IBuffer@@ABQAV2@@Z
 
 // The trees' empty node and its reference count, after cIBMan in .bss
 // GLOBAL: LS3DF 0x101b5118

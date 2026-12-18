@@ -1,0 +1,35 @@
+# The copy of each group of identical functions that the linker of LS3DF.dll kept (tools/foldlink.py), by the
+# group's address in the original. Which copy LINK keeps depends on every function its inputs had, the ones it
+# dropped included, and those can't all be known: so the original's choices are recorded here.
+?Tick@I3D_frame@@UAGXH@Z    # 0x10005240
+?LoadImage@I3D_area@@EAEXXZ    # 0x10005ce0
+?fast_pop@?$C_list@PAVI3D_sound@@@@QAE_NABQAVI3D_sound@@@Z    # 0x10005d20
+?SetSpace@I3D_billboard@@UAGX_N@Z    # 0x10005e30
+??1?$C_list@PAVI3D_frame@@@@QAE@XZ    # 0x10034350
+?push_back@?$C_list@PAVC_IBuffer@@@@QAEXABQAVC_IBuffer@@@Z    # 0x10041700
+??0S_plane@@QAE@XZ    # 0x1004e960
+?Update@I3D_scene@@UAGXXZ    # 0x1004e970
+?SetCallback@I3D_scene@@UAGXP6GIPAVI3D_frame@@W4LS3D_CALLBACK_MESSAGE@@II@ZI@Z    # 0x1004e980
+?Duplicate@I3D_scene@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z    # 0x1004e990
+?UpdateBoundProc@I3D_visual@@EAGXXZ    # 0x1005a4f0
+?begin@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@std@@QAE?AViterator@12@XZ    # 0x1005bb80
+?_Buynode@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@std@@IAEPAU_Node@12@PAU312@W4_Redbl@12@@Z    # 0x1005cf20
+?_Construct@std@@YIXPAPAUIBBlock@@ABQAU2@@Z    # 0x1005d000
+?reserve@?$C_list@US_vector@@@@QAEXH@Z    # 0x10061790
+??0?$C_list@UCREATED_TEXTURE@@@@QAE@XZ    # 0x1007b040
+?SetDistanceFactor@ISND_3Dlistener@@UAG?AW4LS3D_RESULT@@M@Z    # 0x1007b180
+?GetCaps@ISND_driver@@UBG?AW4LS3D_RESULT@@QAI@Z    # 0x1007b950
+?SetMediaType@CBaseRenderer@@UAEJPBVCMediaType@@@Z    # 0x10087520
+?OnRenderStart@CBaseRenderer@@UAEXPAUIMediaSample@@@Z    # 0x10087ec0
+?QueryInterface@CBaseFilter@@UAGJABU_GUID@@PAPAX@Z    # 0x10087f20
+?AddRef@CBaseInputPin@@UAGKXZ    # 0x10088290
+?Release@CBaseInputPin@@UAGKXZ    # 0x100882a0
+?OnWaitEnd@CBaseVideoRenderer@@UAEXXZ    # 0x10088540
+?OnStartStreaming@CBaseRenderer@@UAEJXZ    # 0x10088960
+?OnWaitEnd@CBaseRenderer@@UAEXXZ    # 0x10088970
+?QueryInterface@CBaseInputPin@@W3AGJABU_GUID@@PAPAX@Z    # 0x10089210
+?AddRef@CBaseInputPin@@W3AGKXZ    # 0x10089220
+?Release@CBaseInputPin@@W3AGKXZ    # 0x10089230
+?GetAllocatorRequirements@CBaseInputPin@@UAGJPAU_AllocatorProperties@@@Z    # 0x1008b440
+?_CallMemberFunction1@@YGXPAX00@Z    # 0x1008d57b
+?ArrayUnwindFilter@@YAHPAU_EXCEPTION_POINTERS@@@Z > ?FrameUnwindFilter@@YAHPAU_EXCEPTION_POINTERS@@@Z

@@ -450,6 +450,20 @@ LS3D_RESULT I3D_morph::Duplicate(I3D_frame *const frame)
     return I3D_OK;
 }
 
+// The visual's own, overridden with the same body (3.76 and PS2 have it too). The linker folds the two: 1.2 keeps
+// the visual's copy, 1.1 this one (0x100344f0); both annotated by name in I3d_visual.h.
+void I3D_morph::UpdateBoundProc()
+{
+    vis_flags |= VISF_BOUND_VALID;
+}
+
+// Moves a lod's vertices by the weights into the buffer at pos. Nothing calls it (m_AddFGroups calls UpdateMorphLod);
+// the linker drops its copy.
+void I3D_morph::UpdateLod(void *pos, uint stride, int lod)
+{
+    UpdateMorphLod(pos, stride, lod, mesh);
+}
+
 // I3D_object::m_AddFGroups without the lods that follow the textures loaded (VISF_TEXTURE_LOD): the vertices are
 // summed into the lod's when the weights changed, which lights it again. As there, ProcessVertices is in both clipping
 // branches, FogProcess in both branches of the stride and the help struct's clip assigned first; lv is declared before
@@ -673,6 +687,13 @@ void I3D_morph::m_AddFGroups()
     }
 }
 
+// Clears the buffers' pointers. Nothing creates one; the linker drops its copy.
+morph_buildinfo::morph_buildinfo()
+{
+    memset(unknown_00, 0, sizeof(unknown_00));
+    memset(unknown_20, 0, sizeof(unknown_20));
+}
+
 // PC only. After the marker: the morph's file defines it after m_AddFGroups, and Clear inlines it all the same.
 // FUNCTION: LS3DF 0x10036540
 // FUNCTION: LS3DF11 0x100352a0
@@ -734,6 +755,15 @@ int MorphDef::Release()
         return 0;
     }
     return m_RefCount;
+}
+
+// Sets the morph's bound volume from a box. Nothing calls it; the linker drops its copy.
+void MorphDef::SetBBox(const I3D_bbox &bbox)
+{
+    m_BVolume.bbox = bbox;
+    S_vector half = (m_BVolume.bbox.max - m_BVolume.bbox.min) * 0.5f;
+    m_BVolume.bsphere.pos = m_BVolume.bbox.min + half;
+    m_BVolume.bsphere.radius = (float)sqrt(half.Magnitude2());
 }
 
 // FUNCTION: LS3DF 0x10036710

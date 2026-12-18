@@ -1488,6 +1488,23 @@ static DWORD F2DW(float f)
 #define DX_ERROR(hr, line) dbgPrintf("!! Error detected: %s, File: %s, Line: %i !!", DXGetErrorString8(hr), \
     "C:\\MyProjects\\engine8\\IGraph\\IGraph.cpp", line)
 
+// The DirectX 8 SDK sample's checks (PS2 names), external functions: Init inlines them and the linker drops their
+// copies.
+BOOL IsDepthFormatOk(D3DFORMAT depth_format, D3DFORMAT adapter_format, D3DFORMAT back_buffer_format)
+{
+    if (FAILED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format,
+            D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_SURFACE, depth_format)))
+        return FALSE;
+    return SUCCEEDED(m_pD3D8->CheckDepthStencilMatch(m_InitDesc.adapter, m_D3DDevType, adapter_format,
+        back_buffer_format, depth_format));
+}
+
+BOOL IsTextureFormatOk(D3DFORMAT texture_format, D3DFORMAT adapter_format)
+{
+    return SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format, 0,
+        D3DRTYPE_TEXTURE, texture_format));
+}
+
 // Frees what a lost device has to give up, resets the device (unless only the shaders and states are wanted again)
 // and creates IGraph's vertex shaders and the default render states again
 // FUNCTION: LS3DF 0x1006e1a0
@@ -1605,22 +1622,6 @@ LS3D_RESULT IGraph::SetViewPort(LS3D_VIEWPORT *viewport)
 LS3D_VIEWPORT *IGraph::GetViewPort()
 {
     return (LS3D_VIEWPORT *)&m_D3DViewPort8;
-}
-
-// The DirectX 8 SDK sample's checks (PS2 names). PS2 has them out of line; the PC inlines them into Init.
-static BOOL IsDepthFormatOk(D3DFORMAT depth_format, D3DFORMAT adapter_format, D3DFORMAT back_buffer_format)
-{
-    if (FAILED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format,
-            D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_SURFACE, depth_format)))
-        return FALSE;
-    return SUCCEEDED(m_pD3D8->CheckDepthStencilMatch(m_InitDesc.adapter, m_D3DDevType, adapter_format,
-        back_buffer_format, depth_format));
-}
-
-static BOOL IsTextureFormatOk(D3DFORMAT texture_format, D3DFORMAT adapter_format)
-{
-    return SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format, 0,
-        D3DRTYPE_TEXTURE, texture_format));
 }
 
 // The PCI vendor ids Init knows cards of
@@ -2340,13 +2341,14 @@ LS3D_RESULT IGraph::GetImageInfo(const char *name, ushort &sx, ushort &sy, uchar
     return I3D_OK;
 }
 
-// The RLA file's numbers are big-endian (PC only, names guessed)
-static short Swap16(short x)
+// The RLA file's numbers are big-endian (PC only, 3.76's names). External functions: SaveShot inlines them and the
+// linker drops their copies.
+short ShortL2BEndian(short x)
 {
     return ((x & 0xff) << 8) | ((x >> 8) & 0xff);
 }
 
-static uint Swap32(int x)
+int IntL2BEndian(int x)
 {
     return ((uint)x >> 24) | ((x >> 8) & 0xff00) | ((x & 0xff00) << 8) | (x << 24);
 }
@@ -2520,13 +2522,13 @@ bool IGraph::SaveShot(const char *name, RECT *rect, uint flags, void *z_buffer)
         }
         S_rla_header header;
         memset(&header, 0, sizeof(header));
-        header.frame = Swap16(1);
-        header.num_chan = Swap16(3);
-        header.chan_bits = Swap16(8);
-        header.revision = Swap16(-2);         // 0xfffe, the RLA format's current revision
-        header.window.right = Swap16(sx - 1);
+        header.frame = ShortL2BEndian(1);
+        header.num_chan = ShortL2BEndian(3);
+        header.chan_bits = ShortL2BEndian(8);
+        header.revision = ShortL2BEndian(-2);         // 0xfffe, the RLA format's current revision
+        header.window.right = ShortL2BEndian(sx - 1);
         header.active_window.right = header.window.right;
-        header.window.top = Swap16(sy - 1);
+        header.window.top = ShortL2BEndian(sy - 1);
         header.active_window.top = header.window.top;
         strcpy(header.gamma, "2.2");
         strcpy(header.red_pri, "0.670 0.330");
@@ -2565,7 +2567,7 @@ bool IGraph::SaveShot(const char *name, RECT *rect, uint flags, void *z_buffer)
             dbgPrintf("!!IGraph::SaveShot() - WARNING! Converting poor quality 16bit frame buffer to 32bit RLA !");
         }
         for (int y = 0; y < sy; y++) {
-            offsets[y] = Swap32(ftell(f));
+            offsets[y] = IntL2BEndian(ftell(f));
             int x;
             switch (desc.Format) {
             case D3DFMT_X1R5G5B5:
@@ -2592,15 +2594,15 @@ bool IGraph::SaveShot(const char *name, RECT *rect, uint flags, void *z_buffer)
             short len;
             short len_be;
             len = RLE8Encode(pixels, rle, sx, 0xff0000, 16);
-            len_be = Swap16(len);
+            len_be = ShortL2BEndian(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
             len = RLE8Encode(pixels, rle, sx, 0xff00, 8);
-            len_be = Swap16(len);
+            len_be = ShortL2BEndian(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
             len = RLE8Encode(pixels, rle, sx, 0xff, 0);
-            len_be = Swap16(len);
+            len_be = ShortL2BEndian(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
             for (x = 0; x < sx; x++) {
@@ -2610,19 +2612,19 @@ bool IGraph::SaveShot(const char *name, RECT *rect, uint flags, void *z_buffer)
                 z[x] = d * 10000.0f;
             }
             len = RLE8Encode((uint *)z, rle, sx, 0xff000000, 24);
-            len_be = Swap16(len);
+            len_be = ShortL2BEndian(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
             len = RLE8Encode((uint *)z, rle, sx, 0xff0000, 16);
-            len_be = Swap16(len);
+            len_be = ShortL2BEndian(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
             len = RLE8Encode((uint *)z, rle, sx, 0xff00, 8);
-            len_be = Swap16(len);
+            len_be = ShortL2BEndian(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
             len = RLE8Encode((uint *)z, rle, sx, 0xff, 0);
-            len_be = Swap16(len);
+            len_be = ShortL2BEndian(len);
             fwrite(&len_be, 2, 1, f);
             fwrite(rle, len, 1, f);
             locked.pBits = (BYTE *)locked.pBits - locked.Pitch;
@@ -3303,6 +3305,28 @@ LS3D_RESULT m_AddNameToList(C_list<char *> *list, const char *name, bool recursi
         } while (FindNextFile(h, &fd));
         FindClose(h);
     }
+    return I3D_OK;
+}
+
+// Removes every name of the list that contains the text. Nothing calls it: the linker drops its copy.
+LS3D_RESULT m_DeleteNameList(C_list<char *> *list, const char *text)
+{
+    for (int i = list->size(); i; ) {
+        char *name = (*list)[--i];
+        if (strstr(name, text)) {
+            delete[] name;
+            list->erase(i);
+        }
+    }
+    return I3D_OK;
+}
+
+// Frees the names of the list and the list. Nothing calls it: the linker drops its copy.
+LS3D_RESULT m_ClearNameList(C_list<char *> *list)
+{
+    for (int i = list->size(); i; )
+        delete[] (*list)[--i];
+    list->clear();
     return I3D_OK;
 }
 

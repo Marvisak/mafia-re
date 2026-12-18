@@ -3,14 +3,17 @@
 // functions of the weather's structures, and of the scene's inline functions, the linker kept. Names are the PS2
 // build's unless noted. 1.1's SetAnimTime leaves last_time; its weather's vertex buffer has 1.1's own Lock and m_Free
 // (VBManager.h).
-// - /YX (tools/autopch.py): the header's zero vector has its $E after SetBackdropRange (0x1004a860), ours after
-//   DeleteMirror. The buffer headers, render.h, IGraph.h and the sound's come first, then <vector> and <algorithm>
-//   and I3D.h, as the lit object's: setNewFogState's copy then comes after m_RenderWeatherSystem, and the in-class
-//   functions' copies (SetCallback, LinkTo; folded UpdateEnvTexture, SetViewportOrigin, Duplicate) after the templates.
+// - /YX (tools/autopch.py): the header's zero vector has its $E after SetBackdropRange (0x1004a860), which it takes
+//   with rw_data.h in front of the math header (the file uses nothing of it: of the headers tried, only its class's
+//   in-class destructor has the weight). The buffer headers, render.h, IGraph.h and the sound's follow, then
+//   <vector> and <algorithm> and I3D.h, as the lit object's: setNewFogState's copy then comes after
+//   m_RenderWeatherSystem, and the in-class functions' copies (SetCallback, LinkTo; folded UpdateEnvTexture,
+//   SetViewportOrigin, Duplicate) after the templates.
 // - .bss: the statics and their guards come where their decorated names hash to (tools/bsshash.py), which takes
 //   the constructor, m_UpdateSoundProperties and m_UpdateWeatherSystem private (as H&D's scene has its constructor
 //   and UpdateSoundProperties), the number the buffer headers' <list> gives the guards, and last_time in the
 //   function's 13th block (m_UpdateSoundProperties' comment).
+#include "rw_data.h"
 #include "I3D/render/IBManager.h"
 #include "I3D/render/VBManager.h"
 #include "I3D/render/render.h"
@@ -208,6 +211,21 @@ I3D_scene::~I3D_scene()
         }
     }
     pI3DDriver->scenes.fast_pop(this);
+}
+
+// Deletes the animation set and releases the frames the scene owns. Close inlines it; the linker drops its copy.
+void I3D_scene::m_freeOwnedFrames()
+{
+    delete ipol_set;
+    ipol_set = NULL;
+    I3D_frame **p = &owned_frames[0];
+    for (int k = owned_frames.size(); k--; p++) {
+        (*p)->m_pOwner = NULL;
+        (*p)->Release();
+    }
+    owned_frames.reset();
+    if (current_camera)
+        current_camera->sector = NULL;
 }
 
 // FUNCTION: LS3DF 0x10049120
@@ -593,16 +611,7 @@ void I3D_scene::Close()
     lensflares.clear();
     pI3DDriver->sectors.clear();
     tick_frames.clear();
-    delete ipol_set;
-    ipol_set = NULL;
-    I3D_frame **p = &owned_frames[0];
-    for (int k = owned_frames.size(); k--; p++) {
-        (*p)->m_pOwner = NULL;
-        (*p)->Release();
-    }
-    owned_frames.reset();
-    if (current_camera)
-        current_camera->sector = NULL;
+    m_freeOwnedFrames();
     pCurrentCamera = NULL;
     primary_sector->fog_light = NULL;
     backdrop_sector->fog_light = NULL;
@@ -745,6 +754,94 @@ void I3D_scene::SetViewProjMatrix(const S_matrix &m)
     for (int i = 0; i < 4; i++) {
         m_view_proj_screen.m[i][0] = m.m[i][0] * viewport_size_half[0];
         m_view_proj_screen.m[i][1] = m.m[i][1] * viewport_size_half[1];
+    }
+}
+
+// Sets the world's matrix in screen space, the world matrix times the view, projection and viewport's matrix (a copy
+// of that one without a world matrix). Nothing calls it; the linker drops its copy.
+void I3D_scene::SetWorldMatrix(const S_matrix *world)
+{
+    if (!world)
+        m_world_view_proj_screen = m_view_proj_screen;
+    else
+        m_world_view_proj_screen.Make4X4(*world, m_view_proj_screen);
+}
+
+// Transforms the points by SetWorldMatrix's matrix into the viewport, each with its 1 / w, without clipping (3.76's
+// name). Nothing calls it; the linker drops its copy.
+void I3D_scene::TransformVertsNonClipped(const S_vector *src, uint src_stride, uint num, S_vector4 *dst,
+    uint dst_stride) const
+{
+    __asm {
+        push ecx
+        mov edi, this
+        lea eax, [edi]this.viewport_center
+        lea ebx, [edi]this.m_world_view_proj_screen
+        fld dword ptr [eax]
+        fld dword ptr [eax + 4]
+        mov ecx, num
+        mov esi, src
+        mov edi, dst
+        push eax
+        mov eax, dst_stride
+        align 16
+    l:
+        fld dword ptr [esi]
+        fmul dword ptr [ebx + 0x0c]
+        fadd dword ptr [ebx + 0x3c]
+        fld dword ptr [esi + 4]
+        fmul dword ptr [ebx + 0x1c]
+        faddp st(1), st
+        fld dword ptr [esi + 8]
+        fmul dword ptr [ebx + 0x2c]
+        faddp st(1), st
+        fst dword ptr [edi + 0x0c]
+        fld1
+        fdivrp st(1), st
+        fst dword ptr [edi + 0x0c]
+        fld dword ptr [esi]
+        fmul dword ptr [ebx]
+        fld dword ptr [esi + 4]
+        fmul dword ptr [ebx + 0x10]
+        faddp st(1), st
+        fld dword ptr [esi + 8]
+        fmul dword ptr [ebx + 0x20]
+        faddp st(1), st
+        fadd dword ptr [ebx + 0x30]
+        fmul st, st(1)
+        fadd st, st(3)
+        fstp dword ptr [edi]
+        fld dword ptr [esi]
+        fmul dword ptr [ebx + 4]
+        fld dword ptr [esi + 4]
+        fmul dword ptr [ebx + 0x14]
+        faddp st(1), st
+        fld dword ptr [esi + 8]
+        fmul dword ptr [ebx + 0x24]
+        faddp st(1), st
+        fadd dword ptr [ebx + 0x34]
+        fmul st, st(1)
+        fadd st, st(2)
+        fstp dword ptr [edi + 4]
+        fld dword ptr [esi]
+        fmul dword ptr [ebx + 8]
+        fld dword ptr [esi + 4]
+        fmul dword ptr [ebx + 0x18]
+        faddp st(1), st
+        fld dword ptr [esi + 8]
+        fmul dword ptr [ebx + 0x28]
+        faddp st(1), st
+        add esi, src_stride
+        fadd dword ptr [ebx + 0x38]
+        fmulp st(1), st
+        fstp dword ptr [edi + 8]
+        add edi, eax
+        dec ecx
+        jne l
+        fstp dword ptr [esp]
+        fstp dword ptr [esp]
+        pop eax
+        pop ecx
     }
 }
 

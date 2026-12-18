@@ -492,9 +492,9 @@
 0x10032ad0  100.00%   I3D_model::SetName(void)
 0x10032b40  100.00%   I3D_model::SetName(char const *)
 0x10032b60  100.00%   $CRT_CPP_Initializer(36)
-0x10032b90  100.00%   $E5(2)
+0x10032b90  100.00%   $E14(2)
 0x10032bb0  100.00%   $CRT_CPP_Initializer(37)
-0x10032be0  100.00%   $E10(2)
+0x10032be0  100.00%   $E19(1)
 0x10032c00  100.00%   duplicateChildren
 0x10032e50  100.00%   I3D_model::DuplicateHierarchy
 0x10033050  100.00%   I3D_model::Duplicate
@@ -528,7 +528,7 @@
 0x100340b0  100.00%   I3D_morph::GetWeight
 0x10034130  100.00%   I3D_morph::SetMesh
 0x10034180  100.00%   I3D_morph::Duplicate
-0x100344f0  100.00%   I3D_visual::UpdateBoundProc
+0x100344f0  100.00%   I3D_morph::UpdateBoundProc
 0x10034510  100.00%   I3D_morph::m_AddFGroups
 0x10035280  100.00%   $CRT_CPP_Initializer(39)
 0x100352a0  100.00%   morph_buildinfo::~morph_buildinfo
@@ -664,7 +664,7 @@
 0x10044530  100.00%   I3D_projector::UpdateV
 0x10044560  100.00%   I3D_projector::AddToRenderList
 0x100447c0  100.00%   $CRT_CPP_Initializer(46)
-0x100447f0  100.00%   $E14(2)
+0x100447f0  100.00%   $E14(3)
 0x10044810  100.00%   I3D_projector::m_AddFGroups
 0x100449c0  100.00%   ProcessProjectors
 0x100449f0  100.00%   I3D_projector::ProcessRecList
@@ -675,9 +675,9 @@
 0x10046540  100.00%   I3D_projector::m_RenderFGroup
 0x100468b0  100.00%   I3D_projector::LoadImage
 0x10046950  100.00%   $CRT_CPP_Initializer(48)
-0x10046980  100.00%   $E14(3)
+0x10046980  100.00%   $E14(4)
 0x100469a0  100.00%   $CRT_CPP_Initializer(49)
-0x100469d0  100.00%   $E19(1)
+0x100469d0  100.00%   $E19(2)
 0x100469f0  100.00%   $CRT_CPP_Initializer(50)
 0x10046a00  100.00%   I3D_scene::I3D_scene
 0x10046df0  100.00%   $E27
@@ -768,13 +768,13 @@
 0x1004e730  100.00%   C_list<I3D_sound *>::exist
 0x1004e760  100.00%   C_list<I3D_sound *>::~C_list<I3D_sound *>
 0x1004e780  100.00%   $CRT_CPP_Initializer(53)
-0x1004e7b0  100.00%   $E14(4)
+0x1004e7b0  100.00%   $E14(5)
 0x1004e7d0  100.00%   I3D_shadow::I3D_shadow
 0x1004e9f0  100.00%   I3D_shadow::`scalar deleting destructor'
 0x1004ea10  100.00%   I3D_shadow::~I3D_shadow
 0x1004eae0  100.00%   I3D_shadow::Duplicate
 0x1004ebb0  100.00%   $CRT_CPP_Initializer(54)
-0x1004ebe0  100.00%   $E19(2)
+0x1004ebe0  100.00%   $E19(3)
 0x1004ec00  100.00%   I3D_shadow::SetTo
 0x1004f0e0  100.00%   FindParts
 0x1004f250  100.00%   I3D_shadow::LinkTo
@@ -871,7 +871,7 @@
 0x10056a30  100.00%   ISND_source::GetFileName
 0x10056ae0  100.00%   I3D_sound::SetOn(bool)
 0x10056b00  100.00%   $CRT_CPP_Initializer(60)
-0x10056b30  100.00%   $E5(3)
+0x10056b30  100.00%   $E5(2)
 0x10056b50  100.00%   I3D_target::I3D_target
 0x10056c50  100.00%   I3D_target::`scalar deleting destructor'
 0x10056c70  100.00%   I3D_target::~I3D_target
@@ -901,6 +901,7 @@
 0x10057b90  100.00%   I3D_visual::GetProjectorMode
 0x10057bb0  100.00%   I3D_visual::UpdateWBoundProc
 0x10057dd0  100.00%   I3D_visual::SetBoundVolume
+0x10057e00  100.00%   CBaseRenderer::SetMediaType
 0x10057e10  100.00%   I3D_void_interface::SetWeight
 0x10057e20  100.00%   I3D_void_interface::GetWeight
 0x10057e30  100.00%   $CRT_CPP_Initializer(63)
@@ -911,7 +912,7 @@
 0x10057f10  100.00%   I3D_volume::UpdateV
 0x10058160  100.00%   $CRT_CPP_Initializer(64)
 0x10058180  100.00%   $CRT_CPP_Initializer(65)
-0x100581a0  100.00%   $E10(3)
+0x100581a0  100.00%   $E10(2)
 0x100581b0  100.00%   std::multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >::~multiset<IBBlock *,IBBlock_Less<IBBlock *>,std::allocator<IBBlock *> >
 0x100582a0  100.00%   C_IBuffer::~C_IBuffer
 0x100584a0  100.00%   C_IBuffer::m_Init
@@ -945,7 +946,7 @@
 0x1005a210  100.00%   std::_Tree<C_IBuffer *,C_IBuffer *,std::multiset<C_IBuffer *,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::_Kfn,C_IBuffer_Less<C_IBuffer *>,std::allocator<C_IBuffer *> >::const_iterator::_Dec
 0x1005a270  100.00%   std::_Construct
 0x1005a280  100.00%   $CRT_CPP_Initializer(67)
-0x1005a2b0  100.00%   $E5(4)
+0x1005a2b0  100.00%   $E5(3)
 0x1005a300  100.00%   LightMap::m_ConvertRGB
 0x1005a790  100.00%   LightMap::LightMap
 0x1005a7c0  100.00%   LightMap::~LightMap
@@ -983,9 +984,9 @@
 0x1005ec00  100.00%   $CRT_CPP_Initializer(74)
 0x1005ec20  100.00%   RadixSort32
 0x1005ef40  100.00%   $CRT_CPP_Initializer(75)
-0x1005ef70  100.00%   $E14(5)
+0x1005ef70  100.00%   $E14(6)
 0x1005ef90  100.00%   $CRT_CPP_Initializer(76)
-0x1005efc0  100.00%   $E19(3)
+0x1005efc0  100.00%   $E19(4)
 0x1005efe0  100.00%   $CRT_CPP_Initializer(77)
 0x1005f000  100.00%   $E24(1)
 0x1005f010  100.00%   ADD_FG_HELP_STRUCT::~ADD_FG_HELP_STRUCT
@@ -1020,7 +1021,7 @@
 0x10065a40  100.00%   SwapBytes
 0x10065b20  100.00%   I3D_dummy::GetInvMatrix
 0x10065b60  100.00%   $CRT_CPP_Initializer(83)
-0x10065b80  100.00%   $E10(4)
+0x10065b80  100.00%   $E10(3)
 0x10065b90  100.00%   std::multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >::~multiset<VBBlock *,VBBlock_Less<VBBlock *>,std::allocator<VBBlock *> >
 0x10065c80  100.00%   C_VBuffer::~C_VBuffer
 0x10065e80  100.00%   C_VBuffer::m_Init
@@ -1061,7 +1062,7 @@
 0x10068440  100.00%   GetCPUSpeed
 0x100684c0  100.00%   $CRT_CPP_Initializer(85)
 0x100684e0  100.00%   BreBre::BreBre
-0x100686f0  100.00%   $E5(5)
+0x100686f0  100.00%   $E5(4)
 0x10068760  100.00%   GetEngineVersion
 0x10068770  100.00%   TEV
 0x100687d0  100.00%   GetIGraph
@@ -1079,9 +1080,9 @@
 0x10068d70  100.00%   ErrorHandler
 0x10068db0  100.00%   $CRT_CPP_Initializer(89)
 0x10068dd0  100.00%   $CRT_CPP_Initializer(90)
-0x10068e00  100.00%   $E14(6)
+0x10068e00  100.00%   $E14(7)
 0x10068e20  100.00%   $CRT_CPP_Initializer(91)
-0x10068e40  100.00%   $E19(4)
+0x10068e40  100.00%   $E19(5)
 0x10068e70  100.00%   $CRT_CPP_Initializer(92)
 0x10068ea0  100.00%   $E24(2)
 0x10068ec0  100.00%   $CRT_CPP_Initializer(93)
@@ -1226,7 +1227,7 @@
 0x100726a0  100.00%   IShow::AC3IsPlaying
 0x100726d0  100.00%   I3D_material::UpdateEnvTexture
 0x10072720  100.00%   $CRT_CPP_Initializer(100)
-0x10072750  100.00%   $E5(6)
+0x10072750  100.00%   $E5(5)
 0x10072770  100.00%   AC3CallbackFn
 0x100727b0  100.00%   IShow::AC3Open
 0x100728b0  100.00%   IShow::AC3Close
@@ -1259,9 +1260,9 @@
 0x10076730  100.00%   ITexture::m_Convert
 0x100771f0  100.00%   CompressTexture
 0x100773e0  100.00%   $CRT_CPP_Initializer(103)
-0x10077410  100.00%   $E5(7)
+0x10077410  100.00%   $E5(6)
 0x10077430  100.00%   $CRT_CPP_Initializer(104)
-0x10077460  100.00%   $E10(5)
+0x10077460  100.00%   $E10(4)
 0x10077480  100.00%   ReleaseAllManagedTextures
 0x10077580  100.00%   RestoreManagedTextures
 0x10077780  100.00%   ITexture::IsAvailable
@@ -1318,9 +1319,9 @@
 0x10079070  100.00%   ISND_driver::Init(struct ISND_INIT *)
 0x100790b0  100.00%   $CRT_CPP_Initializer(107)
 0x100790d0  100.00%   $CRT_CPP_Initializer(108)
-0x10079100  100.00%   $E5(8)
+0x10079100  100.00%   $E5(7)
 0x10079120  100.00%   $CRT_CPP_Initializer(109)
-0x10079150  100.00%   $E10(6)
+0x10079150  100.00%   $E10(5)
 0x10079170  100.00%   UpdateAllTerminatedBuffs
 0x10079500  100.00%   TraceDSErrors
 0x10079710  100.00%   ISND_sound::ISND_sound

@@ -1178,8 +1178,8 @@ IEnumPins *pEnumPins = NULL;
 // enumeration (its EnumFilters example, pEnum and pFilter its names), inlined into m_CreateCTextureRenderer. An
 // inline function of its own with the graph as a parameter: the EnumFilters call's vtable load comes ahead of pEnum's
 // store only where the graph pointer comes from outside pEnum's scope. Not static: its out-of-line copy, which the
-// linker drops, puts the "AVI Splitter" literal ahead of m_CreateCTextureRenderer's. The name is a guess.
-void FindAVISplitter(IFilterGraph *pGraph)
+// linker drops, puts the "AVI Splitter" literal ahead of m_CreateCTextureRenderer's. The name is 3.76's.
+void EnumFilters(IFilterGraph *pGraph)
 {
     IEnumFilters *pEnum = NULL;
     pGraph->EnumFilters(&pEnum);
@@ -1257,7 +1257,7 @@ HRESULT IShow::m_CreateCTextureRenderer(WCHAR *name)
     pFSrc->Release();
 
     // The connection brings in the AVI Splitter between the two
-    FindAVISplitter(m_pGraphBuilder);
+    EnumFilters(m_pGraphBuilder);
 
     if (pAVISplitter) {
         // Its first pin with an audio type goes to the sound renderer

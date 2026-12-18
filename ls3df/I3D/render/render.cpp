@@ -820,6 +820,11 @@ void NextFFrameProc(I3D_frame *frm)
     }
 }
 
+// Empty here; nothing calls it, so the linker drops its copy.
+void I3D_driver::m_RebuildAllBuffers()
+{
+}
+
 // Builds every visual's vertex buffers by queueing their face groups, those of meshes for each level (PS2's second
 // pass, which frees memory, isn't on PC)
 // FUNCTION: LS3DF 0x100658f0

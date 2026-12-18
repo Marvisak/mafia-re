@@ -51,7 +51,8 @@ So most of C++ features everybody is used to and comfortable with are off the ta
    cmake --preset vc6-pdb && cmake --build --preset vc6-pdb      # the same code with PDBs, for reccmp
    cmake --preset vs2008 && cmake --build --preset vs2008        # Steam's 2010 setup.exe, Visual C++ 2008 SP1
    ```
-   The linker stamps its output with the time of the link and the path of the PDB. The `vc6` and `vs2008` builds then write the originals' values into it (`tools/postlink.py`), so a finished binary can come out identical to the original; their PDBs no longer pair with them in a debugger. The `vc6-pdb` build keeps the linker's.
+   The linker stamps its output with the time of the link and the path of the PDB. The `vc6` and `vs2008` builds then write the originals' values into it (`tools/postlink.py`), so a finished binary can come out identical to the original; their PDBs no longer pair with them in a debugger. The `vc6-pdb` build keeps the linker's.
+   LS3DF's two builds also link through `tools/foldlink.py`. Where the linker folds identical functions, the copy it keeps depends on every function its inputs had, the ones it dropped included, and those are in no file: so `ls3df/folds.txt` and `ls3df/folds_1_1.txt` name the copy the original's linker kept of each group, and `postlink.py` writes the original's `.reloc` size, which counts the dropped functions' relocations. `-DMAFIA_FOLD_TABLES=OFF` links without them.
 5. Compare with the original. The reccmp targets are `RWDATA`, `SETUP`, `SETUP10`, `SETUPCZ`, `SETUPPL`, `IJOY`, `LS3DF`, `LS3DF11` and `GAME` (run from `build/vc6-pdb`) and `SETUPSTEAM`, Steam's 2010 `setup.exe` (run from `build/vs2008`); funcdiff and filediff take the same names with `--target`:
    ```bash
    cd build/vc6-pdb

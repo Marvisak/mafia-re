@@ -167,15 +167,28 @@ if (MSVC_VERSION EQUAL 1200)
     # top-level CMakeLists.txt). uuid comes after oleaut32, as in VC6's default project libraries: the Rich header lists
     # the tools in reverse order of first use, and the original's has uuid.lib's three GUID objects (no tool id)
     # between d3d8's import objects and ole32's; searched only as the default library the OLE headers ask for, after
-    # LIBCMT, uuid puts them second.
+    # LIBCMT, uuid puts them second. strmiids comes before the base classes: its one object has every DirectShow
+    # GUID, the engine's and the base classes', and the original has them in front of the base classes' vtables.
     set_target_properties(${engine} PROPERTIES LINKER_TYPE VC6Q)
     target_link_libraries(${engine} PRIVATE kernel32 user32 gdi32 ole32 oleaut32 uuid d3d8 dxerr8 dinput8 dxguid
-        ${s3tc} ${eaxguid} dsound strmbase winmm strmiids vorbisfile)
-    # The original's link time (2003-06-24; 1.1's 2003-02-04), in the PE header and the export directory
+        ${s3tc} ${eaxguid} dsound strmiids strmbase winmm vorbisfile)
+    # The original's link time (2003-06-24; 1.1's 2003-02-04), in the PE header and the export directory, and two
+    # things that follow from functions the original's linker dropped, which the source can't all have: the copy
+    # it kept of each group of identical functions (folds.txt, folds_1_1.txt; the top-level CMakeLists.txt) and
+    # .reloc's VirtualSize, its count of the relocations of everything it loaded (ours has one more).
     if (LS3DF_1_1)
-        postlink(${engine} --timestamp 0x3e3ff12d)
+        fold_table(${engine} ${CMAKE_CURRENT_SOURCE_DIR}/folds_1_1.txt)
+        set(reloc_size 0xd084)
+        set(timestamp 0x3e3ff12d)
     else()
-        postlink(${engine} --timestamp 0x3ef851b2)
+        fold_table(${engine} ${CMAKE_CURRENT_SOURCE_DIR}/folds.txt)
+        set(reloc_size 0xd74e)
+        set(timestamp 0x3ef851b2)
+    endif()
+    if (MAFIA_FOLD_TABLES)
+        postlink(${engine} --timestamp ${timestamp} --reloc-size ${reloc_size})
+    else()
+        postlink(${engine} --timestamp ${timestamp})
     endif()
 else()
     # dxerr8.lib uses the CRT's old swprintf
@@ -194,10 +207,10 @@ target_sources(${engine} PRIVATE res/ls3df.rc)
 file(GLOB ls3df_bitmaps CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/res/*.bmp")
 set_property(SOURCE res/ls3df.rc APPEND PROPERTY OBJECT_DEPENDS ${ls3df_bitmaps})
 
-# rw_data.lib, which rw_data.h names, is our rw_data target's import library, and binkw32.lib, which IShow.cpp names, the
-# binkw32 target's
-add_dependencies(${engine} rw_data binkw32)
-target_link_directories(${engine} PRIVATE $<TARGET_LINKER_FILE_DIR:rw_data> $<TARGET_LINKER_FILE_DIR:binkw32>)
+# rw_data.lib, which rw_data.h names, is the import library of a later rw_data.dll than the game's (the rw_data_engine
+# target below), and binkw32.lib, which IShow.cpp names, the binkw32 target's
+add_dependencies(${engine} rw_data_engine binkw32)
+target_link_directories(${engine} PRIVATE $<TARGET_LINKER_FILE_DIR:rw_data_engine> $<TARGET_LINKER_FILE_DIR:binkw32>)
 
 vc6_header_dependencies(${engine})
 
@@ -223,6 +236,14 @@ foreach(dll binkw32 vorbisfile)
 endforeach()
 add_custom_command(TARGET binkw32 POST_BUILD
     COMMAND "${MAFIA_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/compid.py" "$<TARGET_LINKER_FILE:binkw32>" 001924fa VERBATIM)
+
+# The engine's rw_data.lib: its imports' hints are those of an rw_data.dll with 18 exports (imports/rw_data.c), not
+# of the game's. The stub DLL has rw_data.dll's name, in a folder of its own.
+add_library(rw_data_engine SHARED imports/rw_data.c)
+set_target_properties(rw_data_engine PROPERTIES OUTPUT_NAME rw_data
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/rw_data_engine
+    ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/rw_data_engine)
+target_link_options(rw_data_engine PRIVATE /NOENTRY /NODEFAULTLIB)
 
 # DirectShow's base classes, which IShow.cpp's texture renderer derives from: the DirectX 8.1 SDK's
 # samples\Multimedia\DirectShow\BaseClasses, unchanged, built as its own project builds its release STRMBASE.lib. The

@@ -21,6 +21,16 @@ I3D_face_group::I3D_face_group()
     memset(&ib, 0, sizeof(ib));
 }
 
+// Frees the material, the index buffer and the rest of the chain. Release's delete reaches it through the scalar
+// deleting destructor, and the linker drops this copy.
+I3D_face_group::~I3D_face_group()
+{
+    if (material)
+        material->Release();
+    cIBMan.m_Free(ib);
+    delete next;
+}
+
 // FUNCTION: LS3DF 0x10030580
 // FUNCTION: LS3DF11 0x1002f880
 void I3D_face_group::SetMaterial(I3D_material *const mat)
@@ -114,16 +124,6 @@ LS3D_RESULT I3D_face_group::DetachMaterial()
         material = mat;
     }
     return I3D_OK;
-}
-
-// Inline, so that the object has no copy of its own: the original's code is only in the scalar deleting destructor
-// that deleting the next face group needs
-inline I3D_face_group::~I3D_face_group()
-{
-    if (material)
-        material->Release();
-    cIBMan.m_Free(ib);
-    delete next;
 }
 
 // FUNCTION: LS3DF 0x10030900
@@ -377,6 +377,23 @@ void I3D_mesh_level::AddFGroup(I3D_face_group *const fg, bool last)
     }
 }
 
+// Moves the level's vertices and bound box by an offset. Nothing calls it: the linker drops its copy.
+void I3D_mesh_level::Shift(const S_vector &offset)
+{
+    if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f) {
+        int n = num_vertices;
+        if (n > 0) {
+            I3D_vertex *v = LockVertices(0);
+            for (int i = n; i; i--) {
+                v->pos += offset;
+                v++;
+            }
+        }
+        bbox.min += offset;
+        bbox.max += offset;
+    }
+}
+
 // FUNCTION: LS3DF 0x10031320
 // FUNCTION: LS3DF11 0x100302f0
 I3D_mesh_object::I3D_mesh_object()
@@ -555,4 +572,24 @@ LS3D_RESULT I3D_mesh_object::GetStats(I3D_stats_mesh &stats) const
     stats.num_faces = faces;
     stats.face_bytes = faces * sizeof(I3D_triface);
     return I3D_OK;
+}
+
+// Moves every level and the bound volume by an offset. Nothing calls it: the linker drops its copy.
+void I3D_mesh_object::Shift(const S_vector &offset)
+{
+    if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f) {
+        for (uint i = 0; i < num_lods; i++) {
+            if (levels[i])
+                levels[i]->Shift(offset);
+        }
+        bvol.bbox.min.x += offset.x;
+        bvol.bbox.min.y += offset.y;
+        bvol.bbox.min.z += offset.z;
+        bvol.bbox.max.x += offset.x;
+        bvol.bbox.max.y += offset.y;
+        bvol.bbox.max.z += offset.z;
+        bvol.bsphere.pos.x += offset.x;
+        bvol.bsphere.pos.y += offset.y;
+        bvol.bsphere.pos.z += offset.z;
+    }
 }

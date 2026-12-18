@@ -21,7 +21,7 @@ scores of all of them. [`docs/progress/`](docs/progress) lists the score of ever
 | `rw_data.dll` | Done. The build is identical to the original. |
 | `IJoy.dll` | Done. The build is identical to the original. |
 | `setup.exe` | Done. The builds are identical to the 1.2 setup, the 1.0 setup, Steam's 2010 rebuild and Steam's language versions. |
-| `LS3DF.dll` | Every source file is written, for 1.2 and for patch 1.1, and every function compiles to the original's instructions. What is left is the order of some functions and data within the files. |
+| `LS3DF.dll` | The builds are identical to the 1.2 engine and to patch 1.1's. Two things are taken from the originals, not from the source: which copy of identical functions the linker keeps and the size it reserves for relocations, which both depend on functions the original linker dropped ([CONTRIBUTING.md](CONTRIBUTING.md)). |
 | `Game.exe` | Every source file is written ([docs/game-files.md](docs/game-files.md)), and nearly all functions compile to the original's instructions. Most of the rest differ in register allocation or in what the compiler inlines. The rebuilt executable gets through the main menu, plays the intro cutscene and enters the game. No unprotected copy of the 1.2 executable survives, so the build is compared with a copy reconstructed from the retail files. |
 
 ## Versions

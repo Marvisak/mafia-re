@@ -1078,6 +1078,11 @@ LS3D_RESULT I3D_part_element_base::Duplicate(I3D_frame *const frame)
     return I3D_OK;
 }
 
+// Empty, as the billboard's it overrides: the vertices stay in local space. The linker folds it with that one.
+void I3D_part_element_base::SetSpace(bool world)
+{
+}
+
 // Like the billboard's, with the color written into the lod's vertices where it changed and no lighting or
 // environment map: the matrix turned to the camera only with billboard set, the lod's sector the particle's own if it
 // has one, and transparent unless PARTF_OPAQUE and not faded. The face groups are walked through their GetNext and

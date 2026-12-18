@@ -863,7 +863,7 @@ S_vector *BBoxVertices(const I3D_bbox &bbox);
 
 // SYNTHETIC: LS3DF 0x1006bcc0
 // SYNTHETIC: LS3DF11 0x10068d50
-// $E18
+// $E20
 
 // The smaller and the larger of two values, through references (PS2 Min<T>, which the sort lists' Sort calls): the
 // clamps of S_vector::AngleTo and the sectors' SetSoundData take the addresses of their bounds. After the zero vector,
@@ -1358,9 +1358,18 @@ inline const T &Max(const T &a, const T &b)
 // GLOBAL: LS3DF11 0x101c2248
 // str
 
+// The two BBoxVertices' buffers, the pointer overload's first, and that one's guard
+// GLOBAL: LS3DF 0x101c51d0
+// GLOBAL: LS3DF11 0x101c22d0
+// v
+
 // GLOBAL: LS3DF 0x101c5230
 // GLOBAL: LS3DF11 0x101c2330
 // v
+
+// GLOBAL: LS3DF 0x101c5291
+// GLOBAL: LS3DF11 0x101c2391
+// $S14
 
 // S_vector2::Magnitude, in the class in the engine's view
 // FUNCTION: LS3DF 0x100268c0

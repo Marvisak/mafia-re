@@ -5,8 +5,9 @@
 // the 3.76 engine's object's (RADIX_S.OBJ, target/LS3D.dll, at the same place in the link); H&D Deluxe's Insanity
 // engine has an earlier relative of it as RadixSort.cpp.
 // The loops are inline assembly, the Xbox build's out of line but for the indices' loop, which its compiler inlines
-// as VC6 does: MakeCountIndicies is inline, the other helpers are plain functions VC6 inlines (/Ob2). Names are the
-// PS2 build's but the helpers without a PS2 counterpart (H&D's).
+// as VC6 does: the two count helpers are static, as H&D's are (no copies), the four passes plain functions VC6
+// inlines (/Ob2), whose copies the linker drops. Names are the PS2 build's but the helpers without a PS2
+// counterpart (H&D's).
 #include "ls3df.h"
 #include "I3D/render/RADIX_S.h"
 #include <algorithm>
@@ -37,8 +38,9 @@ sort_entry_32 *GlobalStorage = NULL;
 // GLOBAL: LS3DF11 0x101c1d44
 uint GlobalStorageSize = 0;
 
-// Counts each byte value of the keys, from the last entry down
-void MakeCountsOfBytes(const sort_entry_32 *se, int num)
+// Counts each byte value of the keys, from the last entry down (static, as H&D Deluxe's RadixSort.cpp has it and
+// MakeCountIndicies: 3.76 has no copy of either)
+static void MakeCountsOfBytes(const sort_entry_32 *se, int num)
 {
     __asm {
         push ecx
@@ -66,7 +68,7 @@ void MakeCountsOfBytes(const sort_entry_32 *se, int num)
 }
 
 // Makes each value's first index from a byte's counts, clearing the counts
-inline void MakeCountIndicies(uint *indx, uint *count)
+static void MakeCountIndicies(uint *indx, uint *count)
 {
     __asm {
         mov eax, indx

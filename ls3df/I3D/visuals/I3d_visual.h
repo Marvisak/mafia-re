@@ -5,7 +5,7 @@
 
 // The weights of a visual's levels and regions (PS2 I3D_void_interface; the parameters' names are the morph's
 // messages'). The visuals derive from it, the morphs implement it. Its functions are I3d_visual.cpp's; NumLevels' and
-// NumRegions' (return 0) are folded with a DirectShow base class function (0x10087520), so they have no markers.
+// NumRegions' (return 0) are folded with a DirectShow base class function (0x10087520; 1.1 keeps their copy, below).
 // VTABLE: LS3DF 0x1009d108
 // VTABLE: LS3DF11 0x1009a108
 class I3D_void_interface {
@@ -167,9 +167,14 @@ public:
                                         // every visual; the objects' and the particles' rendering use it)
 };
 
-// 1.1's copy of UpdateBoundProc is I3d_morph.cpp's object's, out of I3d_visual.cpp's order
+// FUNCTION: LS3DF 0x1005a4f0
+// ?UpdateBoundProc@I3D_visual@@EAGXXZ
+
 // FUNCTION: LS3DF11 0x100344f0
-// I3D_visual::UpdateBoundProc
+// ?UpdateBoundProc@I3D_morph@@EAGXXZ
+
+// FUNCTION: LS3DF11 0x10057e00
+// ?NumRegions@I3D_void_interface@@UBGHXZ
 
 // SYNTHETIC: LS3DF 0x1005a350
 // SYNTHETIC: LS3DF11 0x10057a10

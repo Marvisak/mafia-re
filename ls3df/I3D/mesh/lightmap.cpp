@@ -6,12 +6,12 @@
 // while it has room: each texture's free room is a list of free rectangles, sorted by area, which m_AddTexture takes
 // the first fitting one of and splits.
 //
-// Not matching yet: the zero vector's $E comes after m_CreateLM in ours. An unused function of 25 to 55 statements
-// before m_FillLineRGB puts it at the original's place (tools/autopch.py), so the original's source up to there was
-// that much longer; PS2's FreeTexBlList is in it already.
+// /YX (tools/autopch.py): the zero vector's $E comes before m_Resize with d3d8.h in front of the math header (behind
+// lightmap.h's lean windows.h) and the string behind it, so IGraph.h comes before I3D.h.
 #include "I3D/mesh/lightmap.h"
-#include "I3D/I3D.h"
+#include <d3d8.h>
 #include "IGraph/IGraph.h"
+#include "I3D/I3D.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -74,11 +74,13 @@ void __fastcall FillRect(RECT *rc, ITexture *texture, DWORD color)
 
 void __fastcall DrawFreeAreas(TEXBL_STRUCT *tb, ITexture *texture)
 {
-    for (RECT_STRUCT *r = tb->first; r; r = r->next) {
+    RECT_STRUCT *r = tb->first;
+    while (r) {
         RECT rc = r->rc;
         rc.right += rc.left;
         rc.bottom += rc.top;
         FillRect(&rc, texture, rand() * rand());
+        r = r->next;
     }
 }
 

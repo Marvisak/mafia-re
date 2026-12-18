@@ -31,6 +31,17 @@ static uint MakeColor(float a, const S_vector &color)
         FloatToInt(color.z * 255.0f);
 }
 
+// The mirrors' set-up and its end, both empty. Nothing calls them (3.76 has them uncalled too); the linker drops
+// their copies.
+LS3D_RESULT InitMirror()
+{
+    return I3D_OK;
+}
+
+void CloseMirror()
+{
+}
+
 // FUNCTION: LS3DF 0x10031820
 // FUNCTION: LS3DF11 0x100307f0
 I3D_mirror::I3D_mirror()

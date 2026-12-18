@@ -1,0 +1,38 @@
+# The copy of each group of identical functions that the linker of patch 1.1's LS3DF.dll kept (tools/foldlink.py), by the
+# group's address in the original. Which copy LINK keeps depends on every function its inputs had, the ones it
+# dropped included, and those can't all be known: so the original's choices are recorded here.
+?LoadImage@I3D_area@@EAEXXZ    # 0x10005cd0
+?fast_pop@?$C_list@PAVI3D_sound@@@@QAE_NABQAVI3D_sound@@@Z    # 0x10005d10
+?SetSpace@I3D_lensflare@@UAGX_N@Z    # 0x10009360
+?m_RenderFGroup@I3D_land_patch@@UAEXPAURENDER_FG_HELP_STRUCT@@@Z    # 0x1001f6d0
+??0?$C_list@UVERTEX_STRUCT@@@@QAE@XZ    # 0x1002a020
+?SetEnvAlpha@I3D_material@@UAG?AW4LS3D_RESULT@@M@Z    # 0x1002a480
+?UpdateBoundProc@I3D_morph@@EAGXXZ    # 0x100344f0
+??0S_plane@@QAE@XZ    # 0x1004c7f0
+??1?$C_list@US_plane@@@@QAE@XZ    # 0x1004e760
+?SetCallback@ShadowVisual@@EAGXP6GIPAVI3D_frame@@W4LS3D_CALLBACK_MESSAGE@@II@ZI@Z    # 0x10051f90
+?SetOn@ShadowVisual@@EAGX_N@Z    # 0x10051fa0
+?Duplicate@ShadowVisual@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z    # 0x10051fb0
+?NumRegions@I3D_void_interface@@UBGHXZ    # 0x10057e00
+??0?$pair@Viterator@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@std@@_N@std@@QAE@ABViterator@?$_Tree@PAVC_IBuffer@@PAV1@U_Kfn@?$multiset@PAVC_IBuffer@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@std@@@std@@U?$C_IBuffer_Less@PAVC_IBuffer@@@@V?$allocator@PAVC_IBuffer@@@4@@1@AB_N@Z    # 0x1005a190
+?_Construct@std@@YIXPAPAVC_IBuffer@@ABQAV2@@Z    # 0x1005a270
+?reserve@?$C_list@UOFFSET_STRUCT@@@@QAEXH@Z    # 0x1005d600
+??1?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@QAE@XZ    # 0x10066ba0
+?erase@?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@QAE?AViterator@12@V312@@Z    # 0x10066bf0
+?begin@?$_Tree@PAUVBBlock@@PAU1@U_Kfn@?$multiset@PAUVBBlock@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@std@@@std@@U?$VBBlock_Less@PAUVBBlock@@@@V?$allocator@PAUVBBlock@@@4@@std@@QAE?AViterator@12@XZ    # 0x10066c50
+?_Buynode@?$list@PAUVBBlock@@V?$allocator@PAUVBBlock@@@std@@@std@@IAEPAU_Node@12@PAU312@0@Z    # 0x100670c0
+?GetSetupData@CBaseFilter@@UAEPAU_AMOVIESETUP_FILTER@@XZ    # 0x100726c0
+?OnReceiveFirstSample@CBaseRenderer@@UAEXPAUIMediaSample@@@Z    # 0x100726d0
+?PrepareRender@CBaseRenderer@@UAEXXZ    # 0x100726e0
+?Is3DInit@ISND_3Dsound@@UBG_NXZ    # 0x10078260
+?QueryInterface@CBaseFilter@@UAGJABU_GUID@@PAPAX@Z    # 0x10084d30
+?AddRef@CBaseFilter@@UAGKXZ    # 0x10084d70
+?Release@CBaseFilter@@UAGKXZ    # 0x10084d90
+?OnWaitEnd@CBaseVideoRenderer@@UAEXXZ    # 0x10085350
+?QueryInterface@CBaseFilter@@W3AGJABU_GUID@@PAPAX@Z    # 0x10086000
+?AddRef@CBaseFilter@@W3AGKXZ    # 0x10086010
+?Release@CBaseFilter@@W3AGKXZ    # 0x10086020
+?Run@CBasePin@@UAEJ_J@Z    # 0x10087c60
+?GetAllocatorRequirements@CBaseInputPin@@UAGJPAU_AllocatorProperties@@@Z    # 0x10088240
+?_CallMemberFunction1@@YGXPAX00@Z    # 0x1008a37b
+?ArrayUnwindFilter@@YAHPAU_EXCEPTION_POINTERS@@@Z > ?FrameUnwindFilter@@YAHPAU_EXCEPTION_POINTERS@@@Z

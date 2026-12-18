@@ -375,3 +375,34 @@ restart:
         }
     }
 }
+
+// Lists the buffers with their blocks in the log. Nothing calls it: the linker drops its copy.
+void C_VBManager::m_DebugStatus2LOG()
+{
+    if (!buffers.size())
+        return;
+    dbgPrintf("\nVERTEX BUFFER MANAGER LOG...");
+    int i = 0;
+    for (std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it = buffers.begin(); it != buffers.end();
+#if ENGINE_VERSION >= 395
+            i++, it++) {
+#else
+            i++, ++it) {
+#endif
+        dbgPrintf("Vertex Buffer %i, Stride: %lu, FreeSize:%lu / %lu", i, (*it)->stride, (*it)->num_free,
+            (*it)->num_vertices);
+        dbgPrintf("ALLOCATED BLOCKS:");
+#if ENGINE_VERSION >= 395
+        for (int j = 0; j < (*it)->used_blocks.size(); j++)
+            dbgPrintf("                Start Index:%lu, Size: %lu", (*it)->used_blocks[j]->index,
+                (*it)->used_blocks[j]->size);
+#else
+        for (std::list<VBBlock *>::iterator u = (*it)->used_blocks.begin(); u != (*it)->used_blocks.end(); ++u)
+            dbgPrintf("                Start Index:%lu, Size: %lu", (*u)->index, (*u)->size);
+#endif
+        dbgPrintf("FREE BLOCKS [SORTED]:");
+        for (std::multiset<VBBlock *, VBBlock_Less<VBBlock *> >::iterator f = (*it)->free_blocks.begin();
+                f != (*it)->free_blocks.end(); ++f)
+            dbgPrintf("                Start Index:%lu, Size: %lu", (*f)->index, (*f)->size);
+    }
+}

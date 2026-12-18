@@ -103,7 +103,8 @@ SHADOW_MODE I3D_visual::GetProjectorMode() const
     return vis_flags & VISF_PROJECTOR ? SHADOW_MODE_1 : SHADOW_MODE_0;
 }
 
-// FUNCTION: LS3DF 0x1005a4f0
+// The linker folds it with I3D_morph's identical override: 1.2's kept this copy, 1.1's the morph's (0x100344f0), so
+// both are annotated by name (I3d_visual.h)
 void I3D_visual::UpdateBoundProc()
 {
     vis_flags |= VISF_BOUND_VALID;

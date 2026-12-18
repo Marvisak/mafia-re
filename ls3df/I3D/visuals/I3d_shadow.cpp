@@ -307,6 +307,20 @@ void I3D_shadow::DeleteFromAnyShadow(I3D_frame *frame)
     }
 }
 
+// Lets go of the frames the shadow follows and frees their list. Nothing calls it (SetTo and Close have the same
+// statements written out; 3.76 has it uncalled too); the linker drops its copy.
+void I3D_shadow::ClearFollowList()
+{
+    S_shadow_frame *sf = frames;
+    for (int i = num_frames; i--; sf++) {
+        if (sf->frame)
+            sf->frame->m_FrmFlags &= ~FRMFLAGS_SHADOW;
+    }
+    delete[] frames;
+    frames = NULL;
+    num_frames = 0;
+}
+
 // Releases the geometry and the texture. The world space vertices' pointer stays (the original's too). The definition
 // is released through its inline Release, which decrements the count in a register and tests that.
 // FUNCTION: LS3DF 0x100514e0

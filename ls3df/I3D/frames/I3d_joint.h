@@ -31,10 +31,16 @@ private:
     virtual void LoadImage();
 
 public:
+    // Sets the box (nothing calls it)
+    void SetJointBox(const I3D_bbox &box, const S_matrix &mat);
+
     // joint_matrix, made again if the joint moved (PS2 name; defined after the single meshes' classes)
     const S_matrix &GetJointMatrix();
 
 private:
+    // The box's matrix in the world (nothing calls it)
+    const S_matrix &GetBoxWorldMatrix();
+
     S_matrix bone_matrix;               // 0x140, the file's; a scale of 0.01 by default
     uint index;                         // 0x180, among the single mesh's joints; loaded with bone_matrix
     S_matrix bone_wmatrix;              // 0x184, bone_matrix at first; in 3.76 it times the world matrix

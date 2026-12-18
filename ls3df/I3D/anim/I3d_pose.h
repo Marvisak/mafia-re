@@ -92,6 +92,8 @@ public:
     virtual const char *__stdcall GetPoseLink(int index) const;
 
 private:
+    void ReleasePoses();
+
     int ref;                            // 0x04
     C_list<I3D_pose *> poses;           // 0x08
 };

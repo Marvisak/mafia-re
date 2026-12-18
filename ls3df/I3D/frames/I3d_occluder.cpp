@@ -2,8 +2,8 @@
 // constructor, then the occlusion: UOL_EnumProc and OCCL_UpdateOcclLists, the header's zero vector's $E (0x1003c050,
 // where ours comes too), ProcessOccluders with the static CullOcclsEachOther and POIS_EnumProc after it,
 // OCCL_PrepareSector2 and LoadImage, then XSBTree's out-of-line functions. Names are PS2's unless noted.
-// - TestVertListW and ProcessOccludersInSector (global on PS2) have no copy of their own on PC, so both are declared
-//   inline; a copy of the second before ProcessOccluders would also bring the statics it calls up to it.
+// - TestVertListW and ProcessOccludersInSector (external functions in 3.76, global on PS2) are inlined at their
+//   callers; the linker drops their copies, which lie between UpdateShadow and UOL_EnumProc.
 #include "I3D/I3D.h"
 #include "I3D/frames/XSBTree.h"
 #include "rw_data.h"
@@ -417,7 +417,7 @@ void I3D_occluder::UpdateShadow()
 
 // Whether the volume hides all the points (world space). depth_plane's normal is Dot's object, the points' the side
 // planes' argument: the order VC6 then gives the products in the first copy of PrepareSector2's.
-inline bool I3D_occluder::TestVertListW(int num, S_vector *v)
+bool I3D_occluder::TestVertListW(int num, S_vector *v)
 {
     for (; num--; v++) {
         if (depth_plane.normal.Dot(*v) + depth_plane.d < .01)
@@ -540,7 +540,7 @@ static void POIS_EnumProc(I3D_sector *sct)
 }
 
 // The occluders made of a hull the sector's flag turns off, then the rest hide the sector's visuals
-inline void ProcessOccludersInSector(I3D_sector *sct)
+void ProcessOccludersInSector(I3D_sector *sct)
 {
     for (I3D_occluder *o = sct->occluders; o; o = o->next_in_sector) {
         if (o->sector && (o->sector->sct_flags & SCTF_OCCLUDER_OFF))

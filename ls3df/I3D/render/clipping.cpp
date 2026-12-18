@@ -24,16 +24,6 @@
 
 static bool ClipFacegroups(I3D_face_group *fg);
 
-// The opaque faces still fit their block (ClipFacegroups, after it has added them)
-bool CheckClipFaces()
-{
-    if (ClippedFaceNum > clip_faces_alloc) {
-        dbgPrintf("!! Too many faces of projector/shadow (clipping.cpp)");
-        return false;
-    }
-    return true;
-}
-
 // A mesh's vertices into clip space through m and the volume's matrix, then its face groups
 // FUNCTION: LS3DF 0x10003b40
 // FUNCTION: LS3DF11 0x10003b40
@@ -149,8 +139,10 @@ static bool ClipFacegroups(I3D_face_group *fg)
     if (clip_added_faces) {
         ushort *p = clip_faces[ClippedFaceNum].vi;
         ClippedFaceNum += clip_added_faces;
-        if (!CheckClipFaces())
+        if (ClippedFaceNum > clip_faces_alloc) {
+            dbgPrintf("!! Too many faces of projector/shadow (clipping.cpp)");
             return false;
+        }
         for (i = clip_added_faces * 3; i; i--, p++) {
             S_clip_vertex *v = &clip_verts[*p];
             if (v->index < 0) {

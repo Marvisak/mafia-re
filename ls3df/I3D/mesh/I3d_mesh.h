@@ -40,8 +40,8 @@ class I3D_face_group {
     friend class I3D_driver;
     friend class I3D_mesh_level;
     I3D_face_group();
-public:
     ~I3D_face_group();
+public:
 
     virtual void __stdcall SetMaterial(I3D_material *const mat);
     // A copy of the faces, NULL to free them (PC only, the name is a guess)
@@ -118,6 +118,9 @@ class I3D_mesh_level {
 public:
     ~I3D_mesh_level();
 
+    // Moves the vertices and the bound box (nothing calls it)
+    void Shift(const S_vector &offset);
+
     virtual int __stdcall Release();
     // I3DMESHLOCK_*
     virtual I3D_vertex *__stdcall LockVertices(uint flags);
@@ -191,6 +194,9 @@ public:
     {
         ref++;
     }
+
+    // Moves the levels and the bound volume (nothing calls it)
+    void Shift(const S_vector &offset);
 
     // The name is ours; defined behind the class, where the game's copy is
     const uint &NumLODs() const;

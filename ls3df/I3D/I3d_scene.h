@@ -150,11 +150,11 @@ public:
     virtual void __stdcall SetOn(bool on) {}
     virtual LS3D_RESULT __stdcall SetName(const char *new_name) { return I3D_OK; }
 private:
+    // Duplicate before LinkTo, as 3.76 has their copies (the order shows only in which folded copy the linker keeps)
+    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame) { return I3D_OK; }
     virtual LS3D_RESULT __stdcall LinkTo(I3D_frame *frame, uint flags) { return I3DERR_UNSUPPORTED; }
 public:
     virtual LS3D_RESULT __stdcall EnumFrames(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const;
-private:
-    virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame) { return I3D_OK; }
 
 public:
     // PS2 names
@@ -232,7 +232,10 @@ public:
     // PS2 names
     void MakeReadySectors();
     void SetViewProjMatrix(const S_matrix &m);
+    void SetWorldMatrix(const S_matrix *world);
+    void TransformVertsNonClipped(const S_vector *src, uint src_stride, uint num, S_vector4 *dst, uint dst_stride) const;
 private:
+    void m_freeOwnedFrames();
     void m_UpdateSoundProperties(I3D_sector *sector, I3D_sector *prev_sector, float blend);
     void m_UpdateWeatherSystem();
     void m_RenderWeatherSystem();
@@ -263,7 +266,7 @@ public:
     I3D_camera *current_camera;         // 0x17c, SetActiveCamera's (Insanity3D's name)
     float viewport_center[2];           // 0x180, Insanity3D's names
     S_matrix m_view_proj_screen;        // 0x188, the camera's view and projection scaled to the viewport
-    uchar unknown_1c8[0x40];
+    S_matrix m_world_view_proj_screen;  // 0x1c8, SetWorldMatrix's
     float viewport_size_half[2];        // 0x208, its height's negative
     I3D_sector *primary_sector;         // 0x210, the sector outside all others (Insanity3D's name; LS3DF names it
                                         // "Primary sector" too)
@@ -364,11 +367,9 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // SYNTHETIC: LS3DF11 0x10011860
 // $E31
 
-// SYNTHETIC: LS3DF11 0x100183c0
-// $E29
-
 // SYNTHETIC: LS3DF 0x100188a0
-// $E29
+// SYNTHETIC: LS3DF11 0x100183c0
+// $E30
 
 // SYNTHETIC: LS3DF 0x10011d50
 // SYNTHETIC: LS3DF11 0x10011870
@@ -452,7 +453,7 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // I3d_occluder.cpp and since I3d_particle.cpp, UpdateTexture's in render.cpp), and SetDir's and SetName's are scene
 // functions of their shape or the shadow visual's (its SetCallback and Duplicate).
 // FUNCTION: LS3DF 0x1004e970
-// ?OnReceiveFirstSample@CBaseRenderer@@UAEXPAUIMediaSample@@@Z
+// ?Update@I3D_scene@@UAGXXZ
 
 // FUNCTION: LS3DF11 0x100726d0
 // ?OnReceiveFirstSample@CBaseRenderer@@UAEXPAUIMediaSample@@@Z
@@ -461,10 +462,10 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // ?SetCallback@I3D_scene@@UAGXP6GIPAVI3D_frame@@W4LS3D_CALLBACK_MESSAGE@@II@ZI@Z
 
 // FUNCTION: LS3DF11 0x10051f90
-// ?SetCallback@I3D_scene@@UAGXP6GIPAVI3D_frame@@W4LS3D_CALLBACK_MESSAGE@@II@ZI@Z
+// ?SetCallback@ShadowVisual@@EAGXP6GIPAVI3D_frame@@W4LS3D_CALLBACK_MESSAGE@@II@ZI@Z
 
 // FUNCTION: LS3DF 0x1004e990
-// ?Duplicate@ShadowVisual@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z
+// ?Duplicate@I3D_scene@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z
 
 // FUNCTION: LS3DF11 0x10051fb0
 // ?Duplicate@ShadowVisual@@EAG?AW4LS3D_RESULT@@QAVI3D_frame@@@Z

@@ -110,6 +110,7 @@ public:
 
     // PS2 names
     void SetTo(I3D_frame *const frame);
+    void ClearFollowList();
     static void DeleteFromAnyShadow(I3D_frame *frame);
 
     // What the rendering calls for each shadow of the scene before it queues the visuals (render.cpp), and its steps
