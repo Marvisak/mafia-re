@@ -166,7 +166,7 @@ inline const S_matrix &I3D_joint::GetJointMatrix()
         joint_flags |= JOINTF_JMAT_VALID;
         joint_matrix = GetLocalMatrix();
         for (I3D_frame *frm = m_pParent; frm; frm = frm->m_pParent) {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             switch (frm->GetType()) {
 #else
             switch (frm->m_Type) {

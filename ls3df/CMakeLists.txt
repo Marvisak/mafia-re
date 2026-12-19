@@ -2,10 +2,15 @@ cmake_minimum_required(VERSION 3.25)
 
 project(ls3df)
 
-# The engine of patch 1.2 (ENGINE_VERSION 395, ls3df.h) as target ls3df. The top-level CMakeLists.txt adds this
-# directory a second time with LS3DF_1_1 set, for patch 1.1's (393) as target ls3df_1_1: the sources keep 1.1's
-# differences behind ENGINE_VERSION. Both have the same objects, libraries, imports and Rich header.
-if (LS3DF_1_1)
+# The engine of patch 1.2 (V3.95.1, ENGINE_VERSION 3951, ls3df.h) as target ls3df. The top-level CMakeLists.txt adds
+# this directory a second time with LS3DF_1_1 set, for patch 1.1's (V3.93.4, 3934) as target ls3df_1_1: the sources
+# keep 1.1's differences behind ENGINE_VERSION. Both have the same objects, libraries, imports and Rich header. A third
+# time with LS3DF_3_93_2 set too, for the engine V3.93.2 (3932; target/LS3DF.3.93.2.dll, 2003-01-22) as target
+# ls3df_3_93_2: 1.1's code two weeks earlier but for its version line and load4ds.cpp under /YX, with an earlier
+# rw_data.lib (imports/rw_data.c) and its link time.
+if (LS3DF_3_93_2)
+    set(engine ls3df_3_93_2)
+elseif (LS3DF_1_1)
     set(engine ls3df_1_1)
 else()
     set(engine ls3df)
@@ -172,14 +177,19 @@ if (MSVC_VERSION EQUAL 1200)
     set_target_properties(${engine} PROPERTIES LINKER_TYPE VC6Q)
     target_link_libraries(${engine} PRIVATE kernel32 user32 gdi32 ole32 oleaut32 uuid d3d8 dxerr8 dinput8 dxguid
         ${s3tc} ${eaxguid} dsound strmiids strmbase winmm vorbisfile)
-    # The original's link time (2003-06-24; 1.1's 2003-02-04), in the PE header and the export directory, and two
-    # things that follow from functions the original's linker dropped, which the source can't all have: the copy
-    # it kept of each group of identical functions (folds.txt, folds_1_1.txt; the top-level CMakeLists.txt) and
-    # .reloc's VirtualSize, its count of the relocations of everything it loaded (ours has one more).
+    # The original's link time (2003-06-24; 1.1's 2003-02-04, V3.93.2's 2003-01-22), in the PE header and the export
+    # directory, and two things that follow from functions the original's linker dropped, which the source can't all
+    # have: the copy it kept of each group of identical functions (folds.txt, folds_1_1.txt; the top-level
+    # CMakeLists.txt) and .reloc's VirtualSize, its count of the relocations of everything it loaded (ours has one
+    # more). V3.93.2 has 1.1's: its code is 1.1's, load4ds.cpp's functions 0x20 bytes lower.
     if (LS3DF_1_1)
         fold_table(${engine} ${CMAKE_CURRENT_SOURCE_DIR}/folds_1_1.txt)
         set(reloc_size 0xd084)
-        set(timestamp 0x3e3ff12d)
+        if (LS3DF_3_93_2)
+            set(timestamp 0x3e2e8c34)
+        else()
+            set(timestamp 0x3e3ff12d)
+        endif()
     else()
         fold_table(${engine} ${CMAKE_CURRENT_SOURCE_DIR}/folds.txt)
         set(reloc_size 0xd74e)
@@ -196,8 +206,11 @@ else()
         strmiids strmbase vorbisfile legacy_stdio_definitions)
 endif()
 
-if (LS3DF_1_1)
-    target_compile_definitions(${engine} PRIVATE ENGINE_VERSION=393)
+# The engine's version (ls3df.h, whose default is 1.2's)
+if (LS3DF_3_93_2)
+    target_compile_definitions(${engine} PRIVATE ENGINE_VERSION=3932)
+elseif (LS3DF_1_1)
+    target_compile_definitions(${engine} PRIVATE ENGINE_VERSION=3934)
 endif()
 
 # The resources, the same in both versions: the scene's icons, the driver's font and the window's menu. Added here,
@@ -208,9 +221,14 @@ file(GLOB ls3df_bitmaps CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/res/*.bmp
 set_property(SOURCE res/ls3df.rc APPEND PROPERTY OBJECT_DEPENDS ${ls3df_bitmaps})
 
 # rw_data.lib, which rw_data.h names, is the import library of a later rw_data.dll than the game's (the rw_data_engine
-# target below), and binkw32.lib, which IShow.cpp names, the binkw32 target's
-add_dependencies(${engine} rw_data_engine binkw32)
-target_link_directories(${engine} PRIVATE $<TARGET_LINKER_FILE_DIR:rw_data_engine> $<TARGET_LINKER_FILE_DIR:binkw32>)
+# target below; V3.93.2's rw_data_engine_3_93_2), and binkw32.lib, which IShow.cpp names, the binkw32 target's
+if (LS3DF_3_93_2)
+    set(rw_data_lib rw_data_engine_3_93_2)
+else()
+    set(rw_data_lib rw_data_engine)
+endif()
+add_dependencies(${engine} ${rw_data_lib} binkw32)
+target_link_directories(${engine} PRIVATE $<TARGET_LINKER_FILE_DIR:${rw_data_lib}> $<TARGET_LINKER_FILE_DIR:binkw32>)
 
 vc6_header_dependencies(${engine})
 
@@ -238,12 +256,15 @@ add_custom_command(TARGET binkw32 POST_BUILD
     COMMAND "${MAFIA_PYTHON}" "${CMAKE_SOURCE_DIR}/tools/compid.py" "$<TARGET_LINKER_FILE:binkw32>" 001924fa VERBATIM)
 
 # The engine's rw_data.lib: its imports' hints are those of an rw_data.dll with 18 exports (imports/rw_data.c), not
-# of the game's. The stub DLL has rw_data.dll's name, in a folder of its own.
-add_library(rw_data_engine SHARED imports/rw_data.c)
-set_target_properties(rw_data_engine PROPERTIES OUTPUT_NAME rw_data
-    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/rw_data_engine
-    ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/rw_data_engine)
-target_link_options(rw_data_engine PRIVATE /NOENTRY /NODEFAULTLIB)
+# of the game's, and V3.93.2's of one with 17. Each stub DLL has rw_data.dll's name, in a folder of its own.
+foreach(lib rw_data_engine rw_data_engine_3_93_2)
+    add_library(${lib} SHARED imports/rw_data.c)
+    set_target_properties(${lib} PROPERTIES OUTPUT_NAME rw_data
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${lib}
+        ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${lib})
+    target_link_options(${lib} PRIVATE /NOENTRY /NODEFAULTLIB)
+endforeach()
+target_compile_definitions(rw_data_engine_3_93_2 PRIVATE ENGINE_VERSION=3932)
 
 # DirectShow's base classes, which IShow.cpp's texture renderer derives from: the DirectX 8.1 SDK's
 # samples\Multimedia\DirectShow\BaseClasses, unchanged, built as its own project builds its release STRMBASE.lib. The

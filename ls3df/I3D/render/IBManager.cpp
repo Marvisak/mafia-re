@@ -8,7 +8,7 @@
 #include <windows.h>
 #include <set>
 #include <list>
-#if defined(ENGINE_VERSION) && ENGINE_VERSION < 395  // 1.1 (ls3df.h, included below, sets 1.2's default)
+#if defined(ENGINE_VERSION) && ENGINE_VERSION < 3950  // 1.1 (ls3df.h, included below, sets 1.2's default)
 #include <vector>
 #endif
 #include "I3D/render/IBManager.h"
@@ -36,7 +36,7 @@ C_IBManager cIBMan;
 C_IBuffer::C_IBuffer()
 {
     data = NULL;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     flags = 0;
 #endif
     usage = 0;
@@ -44,7 +44,7 @@ C_IBuffer::C_IBuffer()
     num_indices = 0;
     num_free = 0;
     pool = D3DPOOL_MANAGED;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     lock_index = -1;
     used_blocks.SetGrowSize(256);
     used_blocks.reserve(256);
@@ -57,7 +57,7 @@ C_IBuffer::C_IBuffer()
 // FUNCTION: LS3DF11 0x100582a0
 C_IBuffer::~C_IBuffer()
 {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     IBBlock **p = &used_blocks[0];
     for (int i = used_blocks.size(); i--; p++) {
         memset((*p)->owner, 0, sizeof(COMPLETE_IB_STRUCT));
@@ -116,7 +116,7 @@ bool C_IBuffer::m_Init(uint usage, uint count)
             pool = D3DPOOL_MANAGED;
             hr = m_pD3DDevice8->CreateIndexBuffer(num_indices * sizeof(ushort), this->usage, D3DFMT_INDEX16, pool, &ib);
             if (FAILED(hr)) {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
                 DX_ERROR(hr, 129);
                 ib = NULL;
                 ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
@@ -131,7 +131,7 @@ bool C_IBuffer::m_Init(uint usage, uint count)
     }
     free_blocks.insert(new IBBlock(NULL, 0, num_indices));
     pI3DDriver->m_RecomputeUsedVRAM();
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     ib->Lock(0, 0, &data, this->usage & D3DUSAGE_DYNAMIC ? D3DLOCK_DISCARD : 0);
     lock_index = cIBMan.locked_buffers.size();
     cIBMan.locked_buffers.push_back(this);
@@ -171,7 +171,7 @@ int C_IBuffer::m_Alloc(uint count, COMPLETE_IB_STRUCT *owner)
 // FUNCTION: LS3DF11 0x10058810
 bool C_IBuffer::m_Free(uint index)
 {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     IBBlock **p = &used_blocks[0];
     for (int i = 0; i < used_blocks.size(); i++, p++) {
         IBBlock *block = *p;
@@ -226,7 +226,7 @@ bool C_IBuffer::m_Free(uint index)
 // FUNCTION: LS3DF11 0x100589c0
 C_IBManager::C_IBManager()
 {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     locked_buffers.reserve(256);
     locked_buffers.SetGrowSize(256);
 #endif
@@ -249,7 +249,7 @@ C_IBManager::~C_IBManager()
 bool C_IBManager::m_Alloc(uint usage, uint count, COMPLETE_IB_STRUCT &ib)
 {
     std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     for (it = buffers.begin(); it != buffers.end(); it++) {
 #else
     // ++it in 1.1, it++ in 1.2: each gives its original's inlining (the other does neither)
@@ -278,7 +278,7 @@ bool C_IBManager::m_Alloc(uint usage, uint count, COMPLETE_IB_STRUCT &ib)
     return true;
 }
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // 1.1's is inline (IBManager.h)
 // FUNCTION: LS3DF 0x1005b940
 void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
@@ -292,7 +292,7 @@ void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
 // FUNCTION: LS3DF11 0x10058f30
 void C_IBManager::m_UnlockAllIBuffers()
 {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     C_IBuffer **p = &locked_buffers[0];
     for (int i = locked_buffers.size(); i--; p++) {
         (*p)->ib->Unlock();
@@ -318,7 +318,7 @@ void C_IBManager::m_FreeAllUnusedIBuffers()
 {
     std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
 restart:
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     for (it = buffers.begin(); it != buffers.end(); it++) {
 #else
     for (it = buffers.begin(); it != buffers.end(); ++it) {
@@ -337,7 +337,7 @@ void C_IBManager::m_FreeAllIBuffers()
 {
     std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
 restart:
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     for (it = buffers.begin(); it != buffers.end(); it++) {
 #else
     for (it = buffers.begin(); it != buffers.end(); ++it) {
@@ -358,7 +358,7 @@ void C_IBManager::m_FreeAllVRAMIBuffers()
 {
     std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it;
 restart:
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     for (it = buffers.begin(); it != buffers.end(); it++) {
 #else
     for (it = buffers.begin(); it != buffers.end(); ++it) {
@@ -379,14 +379,14 @@ void C_IBManager::m_DebugStatus2LOG()
     dbgPrintf("\nINDEX BUFFER MANAGER LOG...");
     int i = 0;
     for (std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> >::iterator it = buffers.begin(); it != buffers.end();
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             i++, it++) {
 #else
             i++, ++it) {
 #endif
         dbgPrintf("Index Buffer %i, FreeSize:%lu / %lu", i, (*it)->num_free, (*it)->num_indices);
         dbgPrintf("ALLOCATED BLOCKS:");
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         for (int j = 0; j < (*it)->used_blocks.size(); j++)
             dbgPrintf("                Start Index:%lu, Size: %lu", (*it)->used_blocks[j]->index,
                 (*it)->used_blocks[j]->size);

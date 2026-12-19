@@ -38,7 +38,7 @@ template <class T> struct C_VBuffer_Less {
 
 // The vertex buffers (PS2 name). 1.2 declares them before the buffers' class, 1.1 after it (below): the multisets'
 // out-of-line functions come in the order of the classes' declarations, the class declared first ahead at each level.
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 class C_VBManager {
     // A buffer lists itself in locked_buffers while it is locked
     friend class C_VBuffer;
@@ -66,7 +66,7 @@ public:
 class C_VBuffer {
 public:
     uchar *data;                        // the locked buffer, NULL if unlocked
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     uint flags;                         // the D3DLOCK_* flags it is locked with
 #endif
     uint fvf;                           // D3DFVF_*
@@ -76,14 +76,14 @@ public:
     uint stride;                        // the size of a vertex
     IDirect3DVertexBuffer8 *vb;
     std::multiset<VBBlock *, VBBlock_Less<VBBlock *> > free_blocks;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     C_list<VBBlock *> used_blocks;
 #else
     std::list<VBBlock *> used_blocks;
 #endif
     uint num_vertices;                  // the buffer's size
     uint num_free;                      // the vertices in free blocks
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     int lock_index;                     // its place in C_VBManager's list of locked buffers, -1 if unlocked
 #endif
 
@@ -98,7 +98,7 @@ public:
     void m_Unlock();
 };
 
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
 class C_VBManager {
     friend class C_VBuffer;
     std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> > buffers;
@@ -130,7 +130,7 @@ extern C_VBManager cVBMan;
 // SYNTHETIC: LS3DF11 0x10065b80
 // $E10
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // A buffer locked read-only is locked again for writing
 // FUNCTION: LS3DF 0x1000af80
 inline uchar *C_VBuffer::m_Lock(int index, uint lock_flags)
@@ -173,7 +173,7 @@ inline void C_VBuffer::m_Unlock()
     if (data) {
         vb->Unlock();
         data = NULL;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         C_list<C_VBuffer *> &l = cVBMan.locked_buffers;
         l.back()->lock_index = lock_index;
         l.erase(lock_index);
@@ -182,7 +182,7 @@ inline void C_VBuffer::m_Unlock()
     }
 }
 
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
 // Inline in 1.1: the scene's destructor and the meshes call C_VBuffer::m_Free themselves
 inline void C_VBManager::m_Free(COMPLETE_VB_STRUCT &vb)
 {

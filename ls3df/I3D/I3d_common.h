@@ -72,7 +72,7 @@ struct COMPLETE_VB_STRUCT {
 
 // The flags the engine's locks of its vertex and index buffers pass where they need none: 1.1's callers pass
 // D3DLOCK_NOSYSLOCK (its out-of-line C_VBuffer::m_Lock takes the flags from them), 1.2's nothing
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 #define BUFFER_LOCK_FLAGS 0
 #else
 #define BUFFER_LOCK_FLAGS D3DLOCK_NOSYSLOCK

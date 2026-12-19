@@ -39,7 +39,7 @@ template <class T> struct C_IBuffer_Less {
 };
 
 // The index buffers (PS2 name). 1.2 declares them before the buffers' class, 1.1 after it (below), as VBManager.h's.
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 class C_IBManager {
     // A buffer lists itself in locked_buffers while it is locked
     friend class C_IBuffer;
@@ -66,21 +66,21 @@ class C_IBuffer {
     friend class C_IBManager;
     friend struct C_IBuffer_Less<C_IBuffer *>;
     uchar *data;                        // the locked buffer, NULL if unlocked
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     uint flags;                         // the D3DLOCK_* flags it is locked with
 #endif
     uint usage;                         // D3DUSAGE_*
     D3DPOOL pool;
     IDirect3DIndexBuffer8 *ib;
     std::multiset<IBBlock *, IBBlock_Less<IBBlock *> > free_blocks;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     C_list<IBBlock *> used_blocks;
 #else
     std::list<IBBlock *> used_blocks;
 #endif
     uint num_indices;                   // the buffer's size
     uint num_free;                      // the indices in free blocks
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     int lock_index;                     // its place in C_IBManager's list of locked buffers, -1 if unlocked
 #endif
 
@@ -96,14 +96,14 @@ public:
     void Unlock();
 
 private:
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     // Takes the buffer out of the manager's list of locked buffers, for the destructor: Unlock() has the
     // statements itself (the name is a guess)
     void m_RemoveLocked();
 #endif
 };
 
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
 class C_IBManager {
     friend class C_IBuffer;
     std::multiset<C_IBuffer *, C_IBuffer_Less<C_IBuffer *> > buffers;
@@ -149,7 +149,7 @@ extern C_IBManager cIBMan;
 // SYNTHETIC: LS3DF11 0x100581a0
 // $E10
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // A buffer locked read-only is locked again for writing
 inline uchar *C_IBuffer::Lock(int index, uint lock_flags)
 {
@@ -177,7 +177,7 @@ inline uchar *C_IBuffer::Lock(int index, uint lock_flags)
 }
 #endif
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // The list's last buffer takes its place
 inline void C_IBuffer::m_RemoveLocked()
 {
@@ -192,14 +192,14 @@ inline void C_IBuffer::Unlock()
 {
     if (data) {
         ib->Unlock();
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         if (!(flags & D3DLOCK_READONLY)) {
             ib->Lock(0, 0, &data, 0);
             ib->Unlock();
         }
 #endif
         data = NULL;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         cIBMan.locked_buffers.back()->lock_index = lock_index;
         cIBMan.locked_buffers.erase(lock_index);
         lock_index = -1;
@@ -207,7 +207,7 @@ inline void C_IBuffer::Unlock()
     }
 }
 
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
 // Inline in 1.1: the meshes call C_IBuffer::m_Free themselves
 inline void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
 {

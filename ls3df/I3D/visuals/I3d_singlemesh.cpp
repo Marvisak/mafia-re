@@ -414,7 +414,7 @@ void I3D_singlemesh::UpdateLod(int lod_index)
                 (const I3D_vertex *)level->vb.buffer->m_Lock(level->vb.base + first, BUFFER_LOCK_FLAGS);
             POS_NORM *dst =
                 (POS_NORM *)l->vb_skin.buffer->m_Lock(l->vb_skin.base + first, BUFFER_LOCK_FLAGS);
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             while (num_rigid--)
                 *dst++ = *(const POS_NORM *)src++;
 #else
@@ -424,7 +424,7 @@ void I3D_singlemesh::UpdateLod(int lod_index)
         }
     }
     if (vis_flags & VISF_PROXY) {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         ((I3D_singlemesh *)GetData())->UpdateLod(lod_index);
 #else
         I3D_singlemesh *sm = (I3D_singlemesh *)m_UserData;
@@ -439,7 +439,7 @@ void I3D_singlemesh::UpdateLod(int lod_index)
     __declspec(align(16)) S_matrix m, mn, m2, mn2;
     for (int i = num_joints; i; i--, jp++, info++) {
         if (info->m_vertNum || info->num_verts) {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             m = info->matrix * (*jp)->GetJointMatrix();
 #else
             I3D_joint *joint = *jp;
@@ -458,7 +458,7 @@ void I3D_singlemesh::UpdateLod(int lod_index)
                 m2.Identity();
                 mn2.Identity();
             } else {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
                 m2 = joints[info->blend_joint - 1]->GetJointMatrix();
 #else
                 I3D_joint *blend = joints[info->blend_joint - 1];

@@ -1,8 +1,7 @@
 // The engine's globals and its plain C exports, at 0x1006b430-0x1006bd3e in the original. The PS2 build names the
 // file (__sinit_Globals.cpp): its functions TEV to ErrorHandler come right before IGraph.cpp's there, as they do here.
 // Both builds list it in one group with IGraph.cpp, IShow.cpp and ITexture.cpp, hence the IGraph folder. The PC adds
-// GetEngineVersion, dbgPrintf1 and the log file. The file ends with the header's zero vector's $E (see
-// tools/autopch.py).
+// GetEngineVersion, dbgPrintf1 and the log file. The file ends with the header's zero vector's $E (tools/autopch.py).
 // The original's .bss (0x101c5048-0x101c529f): log_file_name, str, UnitVector, ZeroVector, PerformanceFrequencyMHz16,
 // UnitBBox, the header's zero vector, 0x60 bytes nothing references, v, v's guard, 1 byte nothing references,
 // StaticInstance, then the zero-initialized globals. The unreferenced bytes are the static buffer and guard of 3.76's
@@ -18,8 +17,7 @@
 #include <stdlib.h>
 #include <time.h>
 
-// The log file, log.txt in the executable's folder, set by the first function that writes to it (the name is a guess:
-// bucket 0..62)
+// The log file, log.txt beside the executable, set by the first function to write (the name is a guess: bucket 0..62)
 // GLOBAL: LS3DF 0x101c5048
 // GLOBAL: LS3DF11 0x101c2148
 static char log_file_name[256];
@@ -60,10 +58,12 @@ public:
     BreBre()
     {
         dbgClear();
-#if ENGINE_VERSION >= 395
-        dbgPrintf("LS3D Engine V3.95.1\t\t\t%s    GetVer:%d\n", "Jun 24 2003", ENGINE_VERSION);
+#if ENGINE_VERSION >= 3950
+        dbgPrintf("LS3D Engine V3.95.1\t\t\t%s    GetVer:%d\n", "Jun 24 2003", ENGINE_VERSION / 10);
+#elif ENGINE_VERSION >= 3934
+        dbgPrintf("LS3D Engine V3.93.4\t\t\t%s    GetVer:%d\n", "Feb  4 2003", ENGINE_VERSION / 10);
 #else
-        dbgPrintf("LS3D Engine V3.93.4\t\t\t%s    GetVer:%d\n", "Feb  4 2003", ENGINE_VERSION);
+        dbgPrintf("LS3D Engine V3.93.2\t\t\t%s    GetVer:%d\n", "Jan 22 2003", ENGINE_VERSION / 10);
 #endif
         QueryPerformanceFrequency((LARGE_INTEGER *)&PerformanceFrequencyMHz16);
         PerformanceFrequencyMHz16 = (PerformanceFrequencyMHz16 << 4) / 1000000;      // `* 16` compiles to other code
@@ -99,17 +99,17 @@ int Main(void *)
 // FUNCTION: LS3DF11 0x10068760
 int __cdecl GetEngineVersion()
 {
-    return ENGINE_VERSION;
+    return ENGINE_VERSION / 10;
 }
 
 // FUNCTION: LS3DF 0x1006b6e0
 // FUNCTION: LS3DF11 0x10068770
 bool __cdecl TEV(const char *title, int engine_version)
 {
-    if (engine_version == ENGINE_VERSION)
+    if (engine_version == ENGINE_VERSION / 10)
         return true;
     char text[128];
-    sprintf(text, "Bad version - engine:%d  client:%d", ENGINE_VERSION, engine_version);
+    sprintf(text, "Bad version - engine:%d  client:%d", ENGINE_VERSION / 10, engine_version);
     MessageBoxA(NULL, text, title, MB_SYSTEMMODAL | MB_ICONSTOP);
     return false;
 }

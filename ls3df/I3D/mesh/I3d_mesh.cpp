@@ -226,7 +226,7 @@ I3D_vertex *I3D_mesh_level::CreateVertexMesh(int num)
     return (I3D_vertex *)vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS);
 }
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // The original sets the read-only flag into a variable it never initialised (it lives in the dead this slot)
 // FUNCTION: LS3DF 0x10030e80
 I3D_vertex *I3D_mesh_level::LockVertices(uint flags)
@@ -256,7 +256,7 @@ I3D_vertex *I3D_mesh_level::LockVertices(uint flags)
 // FUNCTION: LS3DF11 0x1002ffa0
 void I3D_mesh_level::UnlockVertices()
 {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     if (vb.vb)
 #endif
         vb.buffer->m_Unlock();

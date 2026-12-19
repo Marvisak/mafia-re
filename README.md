@@ -21,7 +21,7 @@ scores of all of them. [`docs/progress/`](docs/progress) lists the score of ever
 | `rw_data.dll` | Done. The build is identical to the original. |
 | `IJoy.dll` | Done. The build is identical to the original. |
 | `setup.exe` | Done. The builds are identical to the 1.2 setup, the 1.0 setup, Steam's 2010 rebuild and Steam's language versions. |
-| `LS3DF.dll` | The builds are identical to the 1.2 engine and to patch 1.1's. Two things are taken from the originals, not from the source: which copy of identical functions the linker keeps and the size it reserves for relocations, which both depend on functions the original linker dropped ([CONTRIBUTING.md](CONTRIBUTING.md)). |
+| `LS3DF.dll` | The builds are identical to the 1.2 engine, to patch 1.1's and to an earlier build of 1.1's (V3.93.2). Two things are taken from the originals, not from the source: which copy of identical functions the linker keeps and the size it reserves for relocations, which both depend on functions the original linker dropped ([CONTRIBUTING.md](CONTRIBUTING.md)). |
 | `Game.exe` | Every source file is written ([docs/game-files.md](docs/game-files.md)), and nearly all functions compile to the original's instructions. Most of the rest differ in register allocation or in what the compiler inlines. The rebuilt executable gets through the main menu, plays the intro cutscene and enters the game. No unprotected copy of the 1.2 executable survives, so the build is compared with a copy reconstructed from the retail files. |
 
 ## Versions
@@ -30,6 +30,7 @@ scores of all of them. [`docs/progress/`](docs/progress) lists the score of ever
 | --- | --- |
 | 1.2 (2003) | Every binary. |
 | Patch 1.1 (2003) | `LS3DF.dll`, with its differences behind `ENGINE_VERSION`. Its `Game.exe` survives only inside SafeDisc. |
+| Engine V3.93.2 (2003) | `LS3DF.dll`, patch 1.1's code built two weeks earlier, also behind `ENGINE_VERSION`. |
 | 1.0 (2002) | `setup.exe`, with its differences behind `SETUP_DATE`. Its `Game.exe` and `LS3DF.dll` aren't started. |
 | Steam (2010) | `setup.exe`, with Steam's changes behind `SETUP_STEAM`, and the setups of Steam's language versions. |
 

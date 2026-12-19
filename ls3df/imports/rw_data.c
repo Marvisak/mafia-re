@@ -5,6 +5,11 @@
 // engine have. So six more names sorted among the twelve: two before dtaClose, and one each between dtaClose and
 // dtaDelete, dtaDelete and dtaGetTime, dtaOpen and dtaOpenWrite, dtaSeek and dtaWrite. What they were isn't known:
 // the six stubs named "unknown" only sort where a name has to. LINK makes the library from these stubs.
+//
+// The engine V3.93.2 (2003-01-22) was linked with an earlier library: its dtaWrite has hint 16, its seven other imports
+// 1.1's hints, so that DLL lacked one of the two names between dtaSeek and dtaWrite. dtaSetDtaFirstForce is the game's
+// DLL's, of July 2002, so the missing one was most likely the unknown one (ENGINE_VERSION 3932: rw_data_engine_3_93_2).
+// rw_data.dll itself shipped unchanged with every one of these engines.
 
 #define STUB0(name) __declspec(dllexport) void __stdcall name(void) {}
 #define STUB1(name) __declspec(dllexport) void __stdcall name(int a1) {}
@@ -27,5 +32,7 @@ STUB2(dtaOpenWrite)
 STUB3(dtaRead)
 STUB3(dtaSeek)
 STUB0(dtaSetDtaFirstForce)
+#if !defined(ENGINE_VERSION) || ENGINE_VERSION >= 3934
 STUB0(dtaTunknown)
+#endif
 STUB3(dtaWrite)

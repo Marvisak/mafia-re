@@ -469,7 +469,7 @@ public:
 
     virtual int __stdcall GetRegionCnt();
     virtual REGION_STRUCT *__stdcall GetRegions();
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     virtual LS3D_RESULT __stdcall ProcessBinkFrame();
 #endif
     virtual LS3D_RESULT __stdcall RenderCurrentFrame();
@@ -511,7 +511,7 @@ private:
     void *m_pMediaPosition;             // 0x10, no build uses it (the name is a guess: the Texture3D sample's)
     IBasicAudio *m_pBasicAudio;         // 0x14
     IMediaEvent *m_pMediaEvent;         // 0x18
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     BINK *m_pBink;                      // 0x1c
 #endif
     // In 1.1 the members from here to m_DecodedFrameNum are 4 lower, m_pBink comes after them
@@ -523,7 +523,7 @@ private:
     C_list<REGION_STRUCT> m_RegionList; // 0x40
     CTextureRenderer *m_pTextureRenderer; // 0x50, DirectShow's AVI files
     int m_DecodedFrameNum;              // 0x54, counted by the renderer
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
     BINK *m_pBink;                      // 0x54
 #endif
     int m_Stream;                       // 0x58, the sound driver's stream, -1 if none
@@ -538,7 +538,7 @@ private:
     int m_NotifyCount;                  // 0x74, notifications since the buffer was filled from its start
     int m_WritePos;                     // 0x78, how far the buffer is filled (1.1 only clears it)
     int m_BufferSize;                   // 0x7c
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     bool m_Filling;                     // 0x80, m_FillSoundBuffer runs (not in 1.1: the next two 4 lower, 0x88 bytes)
 #endif
     OggVorbis_File *m_pVorbisFile;      // 0x84

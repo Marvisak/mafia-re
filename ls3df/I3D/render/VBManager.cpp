@@ -2,7 +2,7 @@
 // in the original, then the multisets' out-of-line functions up to 0x1006ad40. The same code as IBManager.cpp, which
 // it was probably copied from or to. The header's zero vector (0x101c5008) has its $E at 0x10069de0, among the
 // multisets' functions: in 1.2 windows.h whole and <set> come first (see tools/autopch.py), which 1.1 lacks.
-#if !defined(ENGINE_VERSION) || ENGINE_VERSION >= 395  // 1.2 (ls3df.h, included below, sets its default)
+#if !defined(ENGINE_VERSION) || ENGINE_VERSION >= 3950  // 1.2 (ls3df.h, included below, sets its default)
 #include <windows.h>
 #include <set>
 #endif
@@ -30,7 +30,7 @@ C_VBManager cVBMan;
 C_VBuffer::C_VBuffer()
 {
     data = NULL;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     flags = 0;
 #endif
     fvf = 0;
@@ -40,7 +40,7 @@ C_VBuffer::C_VBuffer()
     num_free = num_vertices;
     pool = D3DPOOL_MANAGED;
     vertex_format = VF_LVERTEX;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     lock_index = -1;
     used_blocks.SetGrowSize(256);
     used_blocks.reserve(256);
@@ -52,7 +52,7 @@ C_VBuffer::C_VBuffer()
 // FUNCTION: LS3DF11 0x10065c80
 C_VBuffer::~C_VBuffer()
 {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     VBBlock **p = &used_blocks[0];
     for (int i = used_blocks.size(); i--; p++) {
         memset((*p)->owner, 0, sizeof(COMPLETE_VB_STRUCT));
@@ -106,7 +106,7 @@ bool C_VBuffer::m_Init(uint fvf, uint usage, uint stride, uint count, VERTEX_FOR
             pool = D3DPOOL_MANAGED;
             hr = m_pD3DDevice8->CreateVertexBuffer(num_vertices * stride, this->usage, this->fvf, pool, &vb);
             if (FAILED(hr)) {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
                 dbgPrintf("!! Error detected: %s, File: %s, Line: %i !!, Bytes allocated: %i", DXGetErrorString8(hr),
                     "C:\\MyProjects\\engine8\\I3D\\VBManager.cpp", 134, num_vertices * stride);
                 vb = NULL;
@@ -123,7 +123,7 @@ bool C_VBuffer::m_Init(uint fvf, uint usage, uint stride, uint count, VERTEX_FOR
     }
     pI3DDriver->m_RecomputeUsedVRAM();
     free_blocks.insert(new VBBlock(NULL, 0, num_vertices));
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     vb->Lock(0, 0, &data, this->usage & D3DUSAGE_DYNAMIC ? D3DLOCK_DISCARD : 0);
     lock_index = cVBMan.locked_buffers.size();
     cVBMan.locked_buffers.push_back(this);
@@ -164,7 +164,7 @@ int C_VBuffer::m_Alloc(uint count, COMPLETE_VB_STRUCT *owner)
 // FUNCTION: LS3DF11 0x10066220
 bool C_VBuffer::m_Free(uint index)
 {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     VBBlock **p = &used_blocks[0];
     for (int i = 0; i < used_blocks.size(); i++, p++) {
         VBBlock *block = *p;
@@ -220,7 +220,7 @@ bool C_VBuffer::m_Free(uint index)
 // FUNCTION: LS3DF11 0x100663e0
 C_VBManager::C_VBManager()
 {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     locked_buffers.reserve(256);
     locked_buffers.SetGrowSize(256);
 #endif
@@ -271,7 +271,7 @@ bool C_VBManager::m_Alloc(uint fvf, uint usage, uint stride, uint count, COMPLET
     return true;
 }
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // 1.1's is inline (VBManager.h)
 // FUNCTION: LS3DF 0x100697c0
 void C_VBManager::m_Free(COMPLETE_VB_STRUCT &vb)
@@ -285,7 +285,7 @@ void C_VBManager::m_Free(COMPLETE_VB_STRUCT &vb)
 // FUNCTION: LS3DF11 0x10066980
 void C_VBManager::m_UnlockAllVBuffers()
 {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     C_VBuffer **p = &locked_buffers[0];
     for (int i = locked_buffers.size(); i--; p++) {
         (*p)->vb->Unlock();
@@ -308,7 +308,7 @@ void C_VBManager::m_FreeAllUnusedVBuffers(C_VBuffer *buffer)
     std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it, it1;
     if (buffer) {
         if (buffer->num_free == buffer->num_vertices) {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             for (it1 = buffers.begin(); it1 != buffers.end(); it1++) {
 #else
             for (it1 = buffers.begin(); it1 != buffers.end(); ++it1) {
@@ -322,7 +322,7 @@ void C_VBManager::m_FreeAllUnusedVBuffers(C_VBuffer *buffer)
         }
     } else {
     restart:
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         for (it = buffers.begin(); it != buffers.end(); it++) {
 #else
         for (it = buffers.begin(); it != buffers.end(); ++it) {
@@ -342,7 +342,7 @@ void C_VBManager::m_FreeAllVBuffers()
 {
     std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it;
 restart:
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     for (it = buffers.begin(); it != buffers.end(); it++) {
 #else
     for (it = buffers.begin(); it != buffers.end(); ++it) {
@@ -363,7 +363,7 @@ void C_VBManager::m_FreeAllVRAMVBuffers()
 {
     std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it;
 restart:
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     for (it = buffers.begin(); it != buffers.end(); it++) {
 #else
     for (it = buffers.begin(); it != buffers.end(); ++it) {
@@ -384,7 +384,7 @@ void C_VBManager::m_DebugStatus2LOG()
     dbgPrintf("\nVERTEX BUFFER MANAGER LOG...");
     int i = 0;
     for (std::multiset<C_VBuffer *, C_VBuffer_Less<C_VBuffer *> >::iterator it = buffers.begin(); it != buffers.end();
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             i++, it++) {
 #else
             i++, ++it) {
@@ -392,7 +392,7 @@ void C_VBManager::m_DebugStatus2LOG()
         dbgPrintf("Vertex Buffer %i, Stride: %lu, FreeSize:%lu / %lu", i, (*it)->stride, (*it)->num_free,
             (*it)->num_vertices);
         dbgPrintf("ALLOCATED BLOCKS:");
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         for (int j = 0; j < (*it)->used_blocks.size(); j++)
             dbgPrintf("                Start Index:%lu, Size: %lu", (*it)->used_blocks[j]->index,
                 (*it)->used_blocks[j]->size);

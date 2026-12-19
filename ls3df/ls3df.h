@@ -8,10 +8,10 @@
 #include <new.h>
 #include <types.h>
 
-// What GetEngineVersion returns and TEV checks the game's version against: 395 in patch 1.2's engine, 393 in patch
-// 1.1's, which the ls3df_1_1 target defines (ls3df/CMakeLists.txt). The sources keep 1.1's differences behind it.
+// The engine's version: 3951 (V3.95.1, patch 1.2's), 3934 (V3.93.4, 1.1's) or 3932 (V3.93.2), which the sources'
+// differences test; GetEngineVersion returns ENGINE_VERSION / 10 (395, 393), TEV checks the game's against that.
 #ifndef ENGINE_VERSION
-#define ENGINE_VERSION 395
+#define ENGINE_VERSION 3951
 #endif
 
 // The result of most engine functions (PS2 name). The values' names are guesses from I3DGetResultMessage's texts, and

@@ -80,7 +80,7 @@ public:
     D3DFORMAT m_TextureFormat;          // 0x174, the regions' textures', from CreateRegions
 };
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // The Ogg Vorbis sound buffer: 11 notifications, one every 0xc000 bytes
 #define OGG_NOTIFY_COUNT 11
 #define OGG_NOTIFY_SIZE 0xc000
@@ -102,7 +102,7 @@ static int seek_func(void *datasource, ogg_int64_t offset, int whence);
 static int close_func(void *datasource);
 static long tell_func(void *datasource);
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // FUNCTION: LS3DF 0x100733a0
 IShow::IShow() : m_RegionList(1)
 {
@@ -213,7 +213,7 @@ int IShow::Release()
     return m_RefCount;
 }
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // Decodes the Ogg file into the sound buffer: all of it at the start, else from where it was filled up to the play
 // position, wrapping around at the end. Past the file's end the buffer is filled with silence.
 // play is declared at the top with the other address-taken locals: declared in its block, it takes the dead
@@ -352,7 +352,7 @@ void IShow::m_FillSoundBuffer(bool first)
 }
 #endif
 
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
 // Splits a movie of the given size into textures no larger than the card allows, each cleared to black, and returns
 // their format (name guessed; the texture renderer calls it too). Patch 1.1 defines it before CopyFrameToAllTextures
 // (its marker is IGraph.h's, by name).
@@ -435,7 +435,7 @@ void CopyFrameToAllTextures(IShow *show)
     }
 }
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // Splits a movie of the given size into textures no larger than the card allows, each cleared to black, and returns
 // their format (name guessed; the texture renderer calls it too)
 // FUNCTION: LS3DF 0x100739b0
@@ -549,7 +549,7 @@ LS3D_RESULT IShow::Open(const char *name, uint open_flags)
             memset(&desc, 0, sizeof(desc));
             m_BufferSize = OGG_BUFFER_SIZE;
             desc.dwSize = sizeof(desc);
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             desc.dwFlags = DSBCAPS_CTRLPOSITIONNOTIFY | DSBCAPS_GETCURRENTPOSITION2 | DSBCAPS_CTRLVOLUME;
 #else
             // 1.1's buffer is in software and never asks for the play position
@@ -577,7 +577,7 @@ LS3D_RESULT IShow::Open(const char *name, uint open_flags)
             m_Flags |= ISHOW_FILLED;
             m_pDSBuffer8->SetCurrentPosition(0);
             m_NotifyCount = 0;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             m_WritePos = 0;
 #endif
             m_Thread = CreateThread(NULL, 0, OggThreadProc, this, 0, &m_ThreadID);
@@ -681,7 +681,7 @@ void IShow::Close()
         delete m_pVorbisFile;
         m_pVorbisFile = NULL;
     }
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     m_DecodedFrameNum = 0;
 #endif
     m_Init = false;
@@ -727,7 +727,7 @@ LS3D_RESULT IShow::Stop()
         return I3DERR_NOTINITIALIZED;
     if (m_pBink) {
         m_Flags &= ~(ISHOW_PLAYING | ISHOW_PAUSED);
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         SetCurrentPos(0);
 #endif
         return I3D_OK;
@@ -737,13 +737,13 @@ LS3D_RESULT IShow::Stop()
         m_pDSBuffer8->SetCurrentPosition(0);
         m_Flags &= ~(ISHOW_EOF | ISHOW_PLAYING | ISHOW_PAUSED | ISHOW_FILLED);
         m_NotifyCount = 0;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         m_WritePos = 0;
 #endif
         return I3D_OK;
     }
     m_pMediaControl->Stop();
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     SetCurrentPos(0);
 #endif
     m_DecodedFrameNum = 0;
@@ -846,7 +846,7 @@ LS3D_RESULT IShow::GetRect(RECT *rc)
     return I3D_OK;
 }
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // FUNCTION: LS3DF 0x10074680
 LS3D_RESULT IShow::GetVideoRect(RECT *rc)
 {
@@ -1010,7 +1010,7 @@ REGION_STRUCT *IShow::GetRegions()
     return &m_RegionList[0];
 }
 
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 // Decodes the Bink video's next frame into the textures when it is time for it (not in 1.1)
 // FUNCTION: LS3DF 0x10074b10
 LS3D_RESULT IShow::ProcessBinkFrame()

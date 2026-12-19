@@ -657,7 +657,7 @@ int main(HINSTANCE hInstance)
     if (GetLastError() == ERROR_ALREADY_EXISTS)
         return 0;
     // STRING: GAME 0x637b38
-    if (!TEV("Main program", ENGINE_VERSION))
+    if (!TEV("Main program", ENGINE_VERSION / 10))
         return 0;
     if (!WaitForCD())
         return 0;

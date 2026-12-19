@@ -68,7 +68,7 @@ LS3D_RESULT I3D_model::Open(const char *name, uint flags, I3D_LOAD_CB_PROC *cb, 
         return r;
     int *ref = (int *)new char[strlen(name) + 1 + sizeof(int)];
     if (!ref) {
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
         dbgPrintf("!! Out of memory  I3D_model::Open()");
 #endif
         ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
@@ -102,7 +102,7 @@ LS3D_RESULT I3D_model::DeleteFrame(I3D_frame *frame)
             frame->Release();
         return I3D_OK;
     }
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
     dbgPrintf("!! frame not found in the list  pFrame:0x%x  %s   I3D_model::DeleteFrame()", frame, frame->GetName());
 #endif
     return I3DERR_OBJECTNOTFOUND;
@@ -115,7 +115,7 @@ LS3D_RESULT I3D_model::SetAnimation(I3D_animation_set *set, uint index, float bl
     if (!ipol_set) {
         ipol_set = new I3D_IPolSet(this);
         if (!ipol_set) {
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
             dbgPrintf("!! Out of memory  I3D_model::SetAnimation()");
 #endif
             ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
@@ -198,7 +198,7 @@ LS3D_RESULT I3D_model::SetAnimTime(uint index, int time)
     if (!ips)
         return I3DERR_OBJECTNOTFOUND;
     ips->anims[index].time = time;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     ips->anims[index].last_time = time;
 #endif
     ips->changed = true;
@@ -320,14 +320,14 @@ LS3D_RESULT duplicateChildren(I3D_frame *dst, I3D_frame *src)
         else
             continue;
         if (!dup) {
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
             dbgPrintf("!! Out of memory  I3D_model::Duplicate()");
 #endif
             return I3DERR_OUTOFMEM;
         }
         LS3D_RESULT r = dup->Duplicate(frm);
         if (r < 0) {
-#if ENGINE_VERSION < 395
+#if ENGINE_VERSION < 3950
             dbgPrintf("!! Error duplicating frame:0x%x %s  I3D_model::Duplicate()", frm, frm->GetName());
 #endif
             return r;
@@ -390,7 +390,7 @@ LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *const model)
                 break;
             }
         }
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         if (frm)
             ((I3D_target *)frm)->AddToTarget(ti->frame);
 #else
@@ -479,7 +479,7 @@ LS3D_RESULT I3D_model::SetPose(I3D_pose_set *const set)
     if (!ipol_set) {
         ipol_set = new I3D_IPolSet(this);
         if (!ipol_set) {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
 #else
             dbgPrintf("!! Out of memory  I3D_model::SetPose()");
@@ -497,7 +497,7 @@ LS3D_RESULT I3D_model::SetPose(I3D_frame *const frame, I3D_pose *pose)
     if (!ipol_set) {
         ipol_set = new I3D_IPolSet(this);
         if (!ipol_set) {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
 #else
             dbgPrintf("!! Out of memory  I3D_model::SetPose()");
@@ -515,7 +515,7 @@ LS3D_RESULT I3D_model::SetPose(const char *frame_name, I3D_pose *pose)
     if (!ipol_set) {
         ipol_set = new I3D_IPolSet(this);
         if (!ipol_set) {
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
 #else
             dbgPrintf("!! Out of memory  I3D_model::SetPose()");

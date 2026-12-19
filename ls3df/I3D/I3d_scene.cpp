@@ -1060,7 +1060,7 @@ LS3D_RESULT I3D_scene::SetAnimTime(uint index, int time)
     if (!ips)
         return I3DERR_OBJECTNOTFOUND;
     ips->anims[index].time = time;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
     ips->anims[index].last_time = time;
 #endif
     ips->changed = true;

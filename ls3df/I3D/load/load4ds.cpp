@@ -1,12 +1,12 @@
-// The 4ds loader (PS2 load4ds.cpp), at 0x10060c40-0x10061800 in the original: the header's zero vector's $E, the target
-// list's, then LoadImage, LoadMeshImage, the PC's LoadShadowImage and C_list<S_vector>::reserve, out of line for it.
-// Names are the PS2 build's unless noted.
-// - No precompiled header: the zero vector's $E is the file's first function (0x10060c40), before the target list's
-//   (0x10060c60), as in .CRT$XCU. #pragma hdrstop before the includes leaves the file without one (see I3d_area.cpp).
-// - The file's .bss is its globals' and the zero vector's in VC6's hash order (ImageErrFlg, ShadowInfo, the vector,
-//   LoadImageHandle, SaveImageFile, ImageFileName, LoadTargetList), SaveImageFile 3.76's file for saving an image, which
-//   nothing in 1.2 references.
+// The 4ds loader (PS2 load4ds.cpp; names PS2's unless noted), at 0x10060c40-0x10061800 in the original: the header's
+// zero vector's $E, the target list's, then LoadImage, LoadMeshImage, the PC's LoadShadowImage and, out of line for
+// it, C_list<S_vector>::reserve. No precompiled header (#pragma hdrstop first, see I3d_area.cpp): the zero vector's
+// $E comes first (0x10060c40), before the target list's (0x10060c60), as in .CRT$XCU; V3.93.2's /YX put it last.
+// The .bss: the globals and the vector in VC6's hash order (ImageErrFlg, ShadowInfo, the vector, LoadImageHandle,
+// SaveImageFile, ImageFileName, LoadTargetList), SaveImageFile 3.76's file for saving an image, nothing in 1.2 reads.
+#if !defined(ENGINE_VERSION) || ENGINE_VERSION >= 3934  // 1.1 and 1.2 (ls3df.h, included below, sets 1.2's default)
 #pragma hdrstop
+#endif
 #include "I3D/I3D.h"
 #include "I3D/mesh/I3d_anim_material.h"
 #include "IGraph/IGraph.h"

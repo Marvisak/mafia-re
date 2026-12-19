@@ -91,7 +91,7 @@ static const short TEXCurrentVersion = 1;
 #define PRESAVED_DXT3 3                 // DXT3: the alpha image or the image's own alpha
 
 // The flags of every surface lock: 1.1 locks with D3DLOCK_NOSYSLOCK too
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
 #define LOCK_FLAGS 0
 #else
 #define LOCK_FLAGS D3DLOCK_NOSYSLOCK
@@ -281,7 +281,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
         m_pName = slash + 1 ? slash + 1 : cp;
         if (AddTextureToTextureManager(this, name, m_Flags)) {
             m_Init = true;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
             m_CachedTextureList.push_back(this);
 #else
             m_UncachedTextureList.push_back(this);
@@ -338,7 +338,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
             m_Width = sx;
         if (sy > 0)
             m_Height = sy;
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         if (!(m_Flags & ITC_ANYSIZE)) {
 #else
         {
@@ -367,7 +367,7 @@ LS3D_RESULT ITexture::Create(const char *name, const char *alpha_name, uint flag
             w >>= 1;
             h >>= 1;
         }
-#if ENGINE_VERSION >= 395
+#if ENGINE_VERSION >= 3950
         if (!(m_Flags & ITC_ANYSIZE))
 #endif
             TEXTURE_SIZE(w, h);
