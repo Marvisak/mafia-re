@@ -4402,7 +4402,7 @@
 0x00606020  100.00%   G_LoadSaveClass::SaveGameLoadHeader
 0x00606150  100.00%   G_LoadSaveClass::SaveGameLoad
 0x00606d80  100.00%   G_LoadSaveClass::_SaveProc
-0x00606ea0  89.24%    G_LoadSaveClass::SaveGameSave
+0x00606ea0  100.00%   G_LoadSaveClass::SaveGameSave
 0x006072e0  100.00%   G_LoadSaveClass::GetScreenShotIdx
 0x006072f0  100.00%   G_LoadSaveClass::SaveGameFromScript
 0x00607360  100.00%   G_LoadSaveClass::LanguageSelect

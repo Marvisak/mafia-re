@@ -804,12 +804,11 @@ void G_LoadSaveClass::SaveGameSave(bool full)
         savegame.mission_name_id = mission_name_id;
         stream.WriteAdr(&savegame, sizeof(savegame));
         info.number = savegame.number;
-        // The game's members are read directly here, as the original does
         if (act_mission->GetGame()->GetPlayer() && act_mission->GetGame()->IsInitialized())
         {
             info.health = (int)(act_mission->GetGame()->GetPlayer()->GetProperty(HUMAN_PROPERTY_ENERGY) /
                 act_mission->GetGame()->GetPlayer()->GetMaxProperty(HUMAN_PROPERTY_ENERGY) * 100.0f);
-            if (!act_mission->game->player->GetDead() && info.health < 1)
+            if (!act_mission->GetGame()->GetPlayer()->GetDead() && info.health < 1)
                 info.health = 1;
         }
         else
@@ -817,12 +816,13 @@ void G_LoadSaveClass::SaveGameSave(bool full)
         info.play_time = mafiaIndicators.GetPlayTime();
         SYSTEMTIME st;
         GetLocalTime(&st);
-        info.time = st.wHour << 16 | st.wMinute << 8 | st.wSecond;
+        uint second = st.wSecond;
+        info.time = st.wHour << 16 | st.wMinute << 8 | second;
         info.date = st.wYear << 16 | st.wMonth << 8 | st.wDay;
         info.steal_cars = steal_cars;
         stream.WriteAdr(&info, sizeof(info));
         uint size = act_mission->GetGame()->SaveGameGetSize(full);
-        strncpy(game_head.mission, act_mission->mission_name, sizeof(game_head.mission));
+        strncpy(game_head.mission, act_mission->GetMissionName(), sizeof(game_head.mission));
         game_head.mission[sizeof(game_head.mission) - 1] = 0;
         for (int i = 0; i < MAX_GARAGE_CARS; i++)
         {
@@ -854,8 +854,8 @@ void G_LoadSaveClass::SaveGameSave(bool full)
             AIManager.GetFollow().Save(&buf);
             stream.Write();
         }
-        C_game *game = act_mission->GetGame();
-        if (full || game->GetCarriedActors().size())
+        C_game *game;
+        if (full || (game = act_mission->GetGame(), act_mission->GetGame()->GetCarriedActors().size()))
         {
             std::vector<C_actor *> *actors = full ? &C_actor::global_actors : &game->GetCarriedActors();
             G_SaveGame_ActorHead head;
