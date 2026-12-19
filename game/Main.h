@@ -60,10 +60,10 @@ extern bool _is_intro_;
 // ?_Construct@std@@YIXPAPAVI3D_frame@@ABQAV2@@Z
 
 // TEMPLATE: GAME 0x4d2040
-// ?_Destroy@?$vector@US_con_register@@V?$allocator@US_con_register@@@std@@@std@@IAEXPAUS_con_register@@0@Z
+// ?_Destroy@?$vector@Uai_character_log@@V?$allocator@Uai_character_log@@@std@@@std@@IAEXPAUai_character_log@@0@Z
 
 // TEMPLATE: GAME 0x563cc0
-// ?_Ucopy@?$vector@HV?$allocator@H@std@@@std@@IAEPAHPBH0PAH@Z
+// ?_Ucopy@?$vector@PAVC_blood@@V?$allocator@PAVC_blood@@@std@@@std@@IAEPAPAVC_blood@@PBQAV3@0PAPAV3@@Z
 
 // TEMPLATE: GAME 0x59e6d0
-// ?_Ufill@?$vector@PAVC_crash_obj@@V?$allocator@PAVC_crash_obj@@@std@@@std@@IAEXPAPAVC_crash_obj@@IABQAV3@@Z
+// ?_Ufill@?$vector@PAVC_program@@V?$allocator@PAVC_program@@@std@@@std@@IAEXPAPAVC_program@@IABQAV3@@Z

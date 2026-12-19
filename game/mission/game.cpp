@@ -1547,10 +1547,10 @@ void C_game::DoneIntern()
     }
     for (i = 0; i < NUM_SHOOT_SOUNDS; i++)
     {
-        if (shoot_sounds[i])
+        if (GetShootSounds()[i])
         {
-            shoot_sounds[i]->Release();
-            shoot_sounds[i] = NULL;
+            GetShootSounds()[i]->Release();
+            GetShootSounds()[i] = NULL;
         }
     }
     for (i = 0; i < NUM_SHOOT_LIGHTS; i++)

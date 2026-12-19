@@ -308,7 +308,7 @@ public:
 // ?erase@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEPAUai_path_node@@PAU3@0@Z
 
 // TEMPLATE: GAME 0x504fd0
-// ?erase@?$vector@US_road_node@@V?$allocator@US_road_node@@@std@@@std@@QAEPAUS_road_node@@PAU3@0@Z
+// ?erase@?$vector@Uai_path_specnode@@V?$allocator@Uai_path_specnode@@@std@@@std@@QAEPAUai_path_specnode@@PAU3@0@Z
 
 // TEMPLATE: GAME 0x505070
 // ?insert@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEXPAUai_path_node@@IABU3@@Z
@@ -317,7 +317,7 @@ public:
 // ?_Ucopy@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@IAEPAUai_path_node@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x4d29e0
-// ?_Ufill@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@IAEXPAUai_path_node@@IABU3@@Z
+// ?_Ufill@?$vector@US_COLBODY_EMITOR@@V?$allocator@US_COLBODY_EMITOR@@@std@@@std@@IAEXPAUS_COLBODY_EMITOR@@IABU3@@Z
 
 // TEMPLATE: GAME 0x5053b0
 // ?_Construct@std@@YIXPAUai_path_node@@ABU2@@Z
