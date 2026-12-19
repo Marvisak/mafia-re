@@ -3218,7 +3218,7 @@
 0x005a3c60  100.00%   C_game::Done
 0x005a4d20  100.00%   C_game::DoneIntern
 0x005a5070  100.00%   C_game::ChangeActState
-0x005a51c0  82.32%    C_game::Tick
+0x005a51c0  82.37%    C_game::Tick
 0x005a6d60  100.00%   C_game::DoubleKiss
 0x005a77c0  100.00%   C_game::AddTemporaryActor
 0x005a79a0  100.00%   C_game::RemoveTemporaryActor
@@ -3328,7 +3328,7 @@
 0x005b5b40  100.00%   C_game::AddShootLight
 0x005b5c80  100.00%   C_game::UseLightCacheSystem
 0x005b5cd0  100.00%   C_game::S_hlp::cbLight
-0x005b5d40  95.96%    C_game::RecomputeLightCache
+0x005b5d40  100.00%   C_game::RecomputeLightCache
 0x005b5e90  100.00%   C_game::CreateIShow
 0x005b6110  100.00%   C_game::OpenIShow
 0x005b62c0  100.00%   C_game::DestroyIShow
@@ -3386,7 +3386,7 @@
 0x005ba0e0  100.00%   compare_car_snd
 0x005ba110  77.15%    C_game::TickCarSoundManager
 0x005ba310  100.00%   C_game::ItemBlurDone
-0x005ba390  100.00%*  C_game::ItemBlurTick
+0x005ba390  100.00%   C_game::ItemBlurTick
 0x005baa40  100.00%   C_game::ItemBlurDelItem
 0x005bab20  100.00%   C_game::RecPrepareHumans
 0x005bab80  100.00%   C_game::InterCity_GameInit

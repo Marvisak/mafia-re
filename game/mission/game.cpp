@@ -1692,7 +1692,9 @@ inline void C_game::LightCacheTick(uint time)
     {
         S_vector dir = light_cache[i]->GetWorldPos() - pos;
         I3D_light *lt = light_cache[i];
-        float r = (lt->far_range + range + 15.0f) * (lt->far_range + range + 15.0f);
+        float f = lt->far_range;
+        f += range + 15.0f;
+        float r = f * f;
         if (r > dir.Magnitude2())
             lt->SetOn(true);
         else
@@ -7213,7 +7215,7 @@ void C_game::ItemBlurTick(uint time)
 {
     if (time < 1)
         return;
-    float dt = time * .001f;
+    float dt = (time * .001f);
     S_vector cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
     S_matrix m = act_mission->GetScene()->GetActiveCamera()->GetMatrix();
     S_matrix inv = m;
