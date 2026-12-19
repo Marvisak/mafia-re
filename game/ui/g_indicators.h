@@ -568,6 +568,11 @@ public:
     {
         return play_time;
     }
+    // By value: ResolutionChanged's texture coordinates of the small display read it through it
+    float GetDisplayColumn() const
+    {
+        return display_column;
+    }
 };
 
 extern G_IndicatorsClass mafiaIndicators;

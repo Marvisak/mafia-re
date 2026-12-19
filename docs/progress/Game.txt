@@ -4352,7 +4352,7 @@
 0x005fafc0  100.00%   G_IndicatorsClass::RaceFlashText
 0x005fb010  100.00%   G_IndicatorsClass::BonusSetCount
 0x005fb060  50.60%    G_IndicatorsClass::DrawAll
-0x00601520  95.70%    G_IndicatorsClass::ResolutionChanged
+0x00601520  97.10%    G_IndicatorsClass::ResolutionChanged
 0x006025f0  100.00%   SetRectVertices
 0x006026d0  100.00%   SetDiamondVertices
 0x006027b0  94.40%    G_IndicatorsClass::Tick

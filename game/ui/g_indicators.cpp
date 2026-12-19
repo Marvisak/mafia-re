@@ -4016,8 +4016,8 @@ void G_IndicatorsClass::ResolutionChanged()
     S_vector2 pos, size;
     pos = tachometr_pos + S_vector2(78.0f, 63.0f) * hud_scale;
     size = tachometr_pos + S_vector2(103.0f, 77.0f) * hud_scale - pos;
-    SetRectVertices(pos, size, (display_column + 22.0f) / 256.0f, 199 / 256.0f, (display_column + 43.0f - 2.0f) / 256.0f,
-        210 / 256.0f, 0x70ffffff, &_VtxTachometrCiselnik[48]);
+    SetRectVertices(pos, size, (GetDisplayColumn() + 22.0f) / 256.0f, 199 / 256.0f,
+        (GetDisplayColumn() + 43.0f - 2.0f) / 256.0f, 210 / 256.0f, 0x70ffffff, &_VtxTachometrCiselnik[48]);
     // Its row of five digits
     SetRectVertices(tachometr_pos + S_vector2(62.0f, 104.0f) * hud_scale, hud_scale * 12.0f, 1 / 256.0f, 1 / 256.0f,
         180 / 256.0f, 180 / 256.0f, 0x70ffffff, &_VtxTachometrCiselnik[36]);
