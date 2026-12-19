@@ -129,7 +129,7 @@ public:
     {
         if (!rep)
             return operator=(cp);
-        int len = rep->size, len1 = strlen(cp);
+        uint len = rep->Size(), len1 = strlen(cp);
         C_rep *new_rep = new (len + len1) C_rep(rep->data, cp, len, len1);
         rep->Release();
         rep = new_rep;
@@ -147,13 +147,13 @@ public:
         return ret;
     }
 
-    // A character to change: the buffer is made the string's own first. The length for new is an accessor's value,
-    // which the unwinding keeps for the delete (IGraph::CreateITexture); rep->size would be read again there.
+    // A character to change: the buffer is made the string's own first, its length read through Size() for new and
+    // the copy alike, as H&D's MakeUniqueCopy. Open: OpenBin's copy (past the inline cap) passes rep->size to the copy.
     // FUNCTION: GAME 0x44b170
     char &operator[](int pos)
     {
         if (rep->ref != 1) {
-            C_rep *new_rep = new (rep->Size()) C_rep(rep->data, rep->size);
+            C_rep *new_rep = new (rep->Size()) C_rep(rep->data, rep->Size());
             rep->Release();
             rep = new_rep;
         }

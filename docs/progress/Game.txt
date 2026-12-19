@@ -733,7 +733,7 @@
 0x0044a2f0  100.00%   C_effects::ClearEmitters
 0x0044a350  100.00%   C_effects::Clear
 0x0044a3a0  44.92%    C_effects::CreateSParticle
-0x0044ad30  95.25%    C_effects::LoadStaticParticles
+0x0044ad30  96.89%    C_effects::LoadStaticParticles
 0x0044b170  100.00%   C_str::operator[]
 0x0044b1f0  100.00%   std::vector<unsigned int,C_chunk_allocator<int> >::~vector<unsigned int,C_chunk_allocator<int> >
 0x0044b220  100.00%   std::vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >::~vector<S_cache_model_inbb,std::allocator<S_cache_model_inbb> >
@@ -2349,7 +2349,7 @@
 0x005409d0  100.00%   C_mission::Open
 0x00540fd0  100.00%   __SceneErrFnc
 0x00540ff0  100.00%   cbSectorBitFill
-0x00541030  72.18%    C_mission::OpenBin
+0x00541030  72.07%    C_mission::OpenBin
 0x00545250  100.00%   S_tshift_elem::Init
 0x00545280  100.00%   C_tshift::Add
 0x005454c0  100.00%   C_str::C_rep::operator new
@@ -2745,7 +2745,7 @@
 0x005663d0  100.00%   WaitForCD
 0x00566410  100.00%   FileExists
 0x00566440  100.00%   CheckCD
-0x005665a0  100.00%*  C_I3D_cache<I3D_model>::AddDir
+0x005665a0  100.00%   C_I3D_cache<I3D_model>::AddDir
 0x00566780  100.00%   C_str::C_rep::C_rep(char const *, char const *, int, int)
 0x005667e0  100.00%   C_I3D_cache<I3D_sound>::AddDir
 0x00566990  100.00%   C_I3D_cache<I3D_animation_set>::AddDir
@@ -3485,7 +3485,7 @@
 0x005bfec0  100.00%   InitErrorMessageBox
 0x005c0080  100.00%*  CloseSystem
 0x005c0290  100.00%   C_I3D_cache<I3D_model>::Create
-0x005c06a0  100.00%*  C_I3D_cache<I3D_model>::DelDir
+0x005c06a0  100.00%   C_I3D_cache<I3D_model>::DelDir
 0x005c08b0  100.00%   C_str::operator=(class C_str const &)
 0x005c08f0  100.00%   C_I3D_cache<I3D_animation_set>::NumDirs
 0x005c0910  100.00%   C_I3D_cache<I3D_animation_set>::GetDir
@@ -3493,14 +3493,14 @@
 0x005c0c30  100.00%   C_I3D_cache_base<I3D_model>::~C_I3D_cache_base<I3D_model>
 0x005c0c40  100.00%   C_I3D_cache<I3D_sound>::Create
 0x005c1050  100.00%   C_I3D_cache<I3D_animation_set>::Clear
-0x005c10e0  100.00%*  C_I3D_cache<I3D_sound>::DelDir
+0x005c10e0  100.00%   C_I3D_cache<I3D_sound>::DelDir
 0x005c12f0  100.00%   C_I3D_cache<I3D_animation_set>::ClearDirs
-0x005c1360  98.51%    C_I3D_cache<I3D_sound>::MakeRelative
+0x005c1360  100.00%   C_I3D_cache<I3D_sound>::MakeRelative
 0x005c1650  100.00%   C_I3D_cache_base<I3D_sound>::~C_I3D_cache_base<I3D_sound>
 0x005c1660  100.00%   C_I3D_cache<I3D_animation_set>::SetCacheSize
 0x005c1670  81.86%    C_I3D_cache<I3D_animation_set>::Open
-0x005c1aa0  100.00%*  C_I3D_cache<I3D_animation_set>::DelDir
-0x005c1cb0  98.51%    C_I3D_cache<I3D_animation_set>::MakeRelative
+0x005c1aa0  100.00%   C_I3D_cache<I3D_animation_set>::DelDir
+0x005c1cb0  100.00%   C_I3D_cache<I3D_animation_set>::MakeRelative
 0x005c1fa0  100.00%   C_I3D_cache_base<I3D_animation_set>::~C_I3D_cache_base<I3D_animation_set>
 0x005c1fb0  100.00%   C_I3D_cache<I3D_model>::`scalar deleting destructor'
 0x005c1fd0  100.00%   C_I3D_cache<I3D_model>::~C_I3D_cache<I3D_model>

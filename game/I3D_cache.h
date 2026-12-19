@@ -151,9 +151,6 @@ private:
 // Adds a folder the cache finds its files in, ending it in a backslash, after removing it if it is there already. The
 // name goes through C_fstr, so it is formatted (PS2 copies it with strcpy). The original's three copies are at the end of
 // Winstuff.cpp's object, though InitSystem is their only caller (Winstuff.cpp).
-// Open: the model cache's copy, the first, adds the inlined operator+='s lengths as [esi + edi + 9], ours as [edi + esi
-// + 9]; the other two are the original's. uint len = rep->Size() in operator+= (ls3df.h) gives all three, but moves
-// LS3DF (I3d_driver.cpp's deferred $E2, IGraph.cpp) and lowers IGraph::CreateITexture.
 template<class T>
 void C_I3D_cache<T>::AddDir(const char *dir)
 {
@@ -170,8 +167,6 @@ void C_I3D_cache<T>::AddDir(const char *dir)
 // do: the string's destructor releases the buffer through the buffer's own operator delete (common/C_str.h), one
 // inline call more than a plain delete[], which leaves too little of the budget there to inline the destructor. The
 // same chain, nested deeper, leaves ClearDirs calling that operator delete out of line.
-// Open: the three copies add the inlined operator+='s lengths as [edi + esi + 9] where the original has [esi + edi +
-// 9], as AddDir's model copy does (see AddDir).
 template<class T>
 void C_I3D_cache<T>::DelDir(const char *dir)
 {
