@@ -2481,7 +2481,7 @@
 0x0054d320  100.00%   C_best_time::C_best_time
 0x0054d350  100.00%   C_circuit::C_circuit
 0x0054d430  100.00%   C_circuit::~C_circuit
-0x0054d5b0  77.59%    C_circuit::LoadGatesFromScene
+0x0054d5b0  100.00%   C_circuit::LoadGatesFromScene
 0x0054d950  100.00%   C_circuit::GetFirstGate
 0x0054d970  100.00%   C_circuit::ClearGates
 0x0054d9c0  100.00%   C_circuit::ClearPaths

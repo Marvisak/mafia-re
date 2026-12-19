@@ -114,18 +114,19 @@ inline C_racing_gate::C_racing_gate(C_web_node *node, C_web_node *side_node, boo
 void C_circuit::LoadGatesFromScene()
 {
     C_racing_gate *prev_gate = NULL;
+    int first = act_mission->GetWebPath()->FindNodeID(CIRCUIT_FIRST_GATE_NODE);
+    C_web_node *node = &act_mission->GetWebPath()->GetNode(first);
     C_web_node *prev_node = NULL;
-    C_web_node *node = &act_mission->web_path->nodes[act_mission->GetWebPath()->FindNodeID(CIRCUIT_FIRST_GATE_NODE)];
     while (node)
     {
         C_web_node *side_node = NULL;
         C_web_node *next_node = NULL;
         for (int i = 0; i < node->num_conns; i++)
         {
-            ushort id = node->GetConn(i)->GetNode();
-            if (&act_mission->web_path->nodes[id] == prev_node)
+            C_web_connection *conn = node->GetConn(i);
+            if (&act_mission->GetWebPath()->GetNode(conn->node) == prev_node)
                 continue;
-            C_web_node *conn_node = &act_mission->web_path->nodes[id];
+            C_web_node *conn_node = &act_mission->GetWebPath()->GetNode(conn->node);
             if (conn_node->GetFlags() & WEBF_STOP)
             {
                 bool add = true;
@@ -150,9 +151,9 @@ void C_circuit::LoadGatesFromScene()
             prev_gate->SetNext(gate);
             gate->SetPrev(prev_gate);
         }
+        prev_gate = gate;
         gate->SetNumber(gates.size());
         gates.push_back(gate);
-        prev_gate = gate;
         prev_node = node;
         node = next_node;
     }
