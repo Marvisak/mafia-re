@@ -10122,14 +10122,9 @@ void C_entity::Process(uint time)
                 path->GetNextNormalWaypoint(GetFrame()->GetPos(), false);
             }
             script_flags &= ~ESCRIPTF_STOPPED;
-            NextCommand(NULL);
-            break;
         }
-        else
-        {
-            NextCommand(NULL);
-            break;
-        }
+        NextCommand(NULL);
+        break;
     }
     case CMD_ENTITY_MOVE_TO_CAR:
     {
