@@ -181,7 +181,7 @@ public:
 // The elements' _Ufill, which the insert(P, x) at 0x4a9cb0 calls, and the copy constructor of the traffic cars'
 // elements' pointers (folded with other pointer vectors', the original kept a later file's copy)
 // TEMPLATE: GAME 0x4aa220
-// ?_Ufill@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@IAEXPAUS_ELEMENT@C_sledovacka@@IABU34@@Z
+// ?_Ufill@?$vector@US_cache_model_inbb@@V?$allocator@US_cache_model_inbb@@@std@@@std@@IAEXPAUS_cache_model_inbb@@IABU3@@Z
 
 // TEMPLATE: GAME 0x538070
 // ??0?$vector@PAUS_ELEMENT@C_traffic_car@@V?$allocator@PAUS_ELEMENT@C_traffic_car@@@std@@@std@@QAE@ABV01@@Z
@@ -193,7 +193,7 @@ public:
 // ?insert@?$vector@US_cache_model_inbb@@V?$allocator@US_cache_model_inbb@@@std@@@std@@QAEPAUS_cache_model_inbb@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x4a9f10
-// ?insert@?$vector@US_FLASH@@V?$allocator@US_FLASH@@@std@@@std@@QAEXPAUS_FLASH@@IABU3@@Z
+// ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEXPAUS_ELEMENT@C_sledovacka@@IABU34@@Z
 
 // TEMPLATE: GAME 0x4a9750
 // ?insert@?$vector@GV?$allocator@G@std@@@std@@QAEPAGPAGABG@Z

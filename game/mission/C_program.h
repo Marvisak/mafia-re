@@ -889,19 +889,19 @@ void UnloadPatchFiles();
 // The changes' push_back calls insert out of line, and insert its helpers; the linker folded _Ucopy, _Construct and
 // _Ufill with those of every other 16-byte type, whose earlier files' copies the original kept
 // TEMPLATE: GAME 0x47be20
-// ?size@?$vector@US_frame_actor_buffer@C_mission@@V?$allocator@US_frame_actor_buffer@C_mission@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x47be40
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@UG_MISubtitleStruct@@V?$allocator@UG_MISubtitleStruct@@@std@@@std@@IAEPAUG_MISubtitleStruct@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@Uraildummy@@V?$allocator@Uraildummy@@@std@@@std@@IAEPAUraildummy@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bca00
 // ?_Construct@std@@YIXPAUai_seg_stat@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@IAEXPAUblocked_con@@IABU3@@Z
+// ?_Ufill@?$vector@Ugcol_CurveSphereStruct@g_collision@@V?$allocator@Ugcol_CurveSphereStruct@g_collision@@@std@@@std@@IAEXPAUgcol_CurveSphereStruct@g_collision@@IABU34@@Z
 
 // The guard change_progs' destructor tests and sets (0x63d774), as our PDB names it. A .CRT$XCU entry has the name too,
 // Main.cpp's (0x62e260), and reccmp pairs globals of one name in address order, so both are annotated: the names hold

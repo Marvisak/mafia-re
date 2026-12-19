@@ -1261,14 +1261,13 @@ bool C_game::Done()
         {
             if (actors[i]->from_mission)
             {
-                if (actors[i]->type == ACTOR_CAR)
+                if (actors[i]->GetType() != ACTOR_CAR)
                 {
-                    if (actors[i]->act_state == ACTSTATE_NONE)
-                        actors[i]->GameDone();
-                    else if (!act_mission->FrmActBuff_StoreActiveActor(actors[i]))
-                        actors[i]->GameDone();
+                    actors[i]->GameDone();
                 }
-                else
+                else if (actors[i]->GetActState() == ACTSTATE_NONE)
+                    actors[i]->GameDone();
+                else if (!act_mission->FrmActBuff_StoreActiveActor(actors[i]))
                     actors[i]->GameDone();
             }
             else

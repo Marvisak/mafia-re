@@ -500,7 +500,7 @@ public:
 // (foldfix): DuplicateFrom's empty ret 4 of the out-of-line kind, GetActorSpeed, GetMaterialID's return of 0,
 // IsPossibleColl's, Collision's and Hit's returns of false
 // SYNTHETIC: GAME 0x4ab130
-// ?NetDirect@C_wagon@@UAEXI@Z
+// ?DuplicateFrom@C_actor@@UAEXPAV1@@Z
 
 // SYNTHETIC: GAME 0x4091f0
 // ?GetActorSpeed@C_actor@@UAEXAAUS_vector@@@Z
@@ -532,7 +532,7 @@ public:
 // GetActFlags's and GetFrameActor's copies, folded with g_indicators.cpp's vectors' begin and end: by name, after the
 // copy our linker keeps (foldfix)
 // FUNCTION: GAME 0x604d80
-// ?Size@C_rep@C_str@@QBEHXZ
+// ?begin@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEPAUS_LIGHT@@XZ
 
 // FUNCTION: GAME 0x604d90
 // ?end@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@QAEPAUG_MIIntroSubtitles@@XZ
