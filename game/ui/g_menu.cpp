@@ -1600,19 +1600,19 @@ S_vector GM_Menu::tc_speedCamera, GM_Menu::tc_speedTarget;
 // GLOBAL: GAME 0x6bd830
 S_vector GM_Menu::circlePos;
 
-// PS2's is the same switch, its cases in this order. Open: the order of two squares in the sum of an inlined vector
-// length (x87 loads), the only difference left.
+// PS2's is the same switch, its cases in this order. Each case declares its own frame (a guess: the code needs one
+// local more than one frame for both, which a pointer to the table's entry or a count local gives as well).
 // FUNCTION: GAME 0x5ebe80
 void GM_Menu::SetCameraTargetID(uint id)
 {
-    I3D_frame *frame;
     lastKameraTargetID = id;
     switch (id)
     {
     case MENUCAM_START:
+    {
         tc_frame = act_mission->GetScene()->GetActiveCamera();
         // STRING: GAME 0x638638
-        frame = act_mission->GetScene()->FindFrame("camera_start", ENUMF_CAMERA);
+        I3D_frame *frame = act_mission->GetScene()->FindFrame("camera_start", ENUMF_CAMERA);
         if (frame)
         {
             tc_actCamera = frame->GetWorldPos();
@@ -1642,6 +1642,7 @@ void GM_Menu::SetCameraTargetID(uint id)
         circleTime = 0.0f;
         circleScale = 0.0f;
         break;
+    }
     case MENUCAM_NONE:
         tc_frame = act_mission->GetScene()->GetActiveCamera();
         if (tc_frame)
@@ -1663,7 +1664,7 @@ void GM_Menu::SetCameraTargetID(uint id)
         for (uint i = 0; i < sizeof(_GM_MainMenuTargets) / sizeof(*_GM_MainMenuTargets); i++)
             if (_GM_MainMenuTargets[i].id == id)
             {
-                frame = act_mission->GetScene()->FindFrame(_GM_MainMenuTargets[i].name, ENUMF_ALL);
+                I3D_frame *frame = act_mission->GetScene()->FindFrame(_GM_MainMenuTargets[i].name, ENUMF_ALL);
                 if (frame)
                 {
                     tc_destCamera = frame->GetWorldPos();

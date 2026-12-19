@@ -4195,7 +4195,7 @@
 0x005ebe50  100.00%   $CRT_CPP_Initializer(335)
 0x005ebe60  100.00%   $CRT_CPP_Initializer(336)
 0x005ebe70  100.00%   $CRT_CPP_Initializer(337)
-0x005ebe80  100.00%*  GM_Menu::SetCameraTargetID
+0x005ebe80  100.00%   GM_Menu::SetCameraTargetID
 0x005ec8a0  100.00%   GM_Menu::TickCamera
 0x005ece40  100.00%   $CRT_CPP_Initializer(338)
 0x005ece60  100.00%   $E68(4)
