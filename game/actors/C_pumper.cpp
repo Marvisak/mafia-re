@@ -554,7 +554,7 @@ void C_pumper::AI(uint time)
         colls[1]->bbox = bvol.bbox;
         colls[1]->matrix = (S_matrix *)&frame->GetMatrix();
         colls[1]->inv_matrix = &inv_matrix;
-        S_vector half = (bvol.bbox.max - bvol.bbox.min) * 0.5f;
+        S_vector half = 0.5f * (bvol.bbox.max - bvol.bbox.min);
         ((I3D_bsphere &)colls[0]->bsphere).pos = bvol.bbox.min + half;
         ((I3D_bsphere &)colls[1]->bsphere).pos = pos;
         gifCollision.DynInsert(colls[0]);
