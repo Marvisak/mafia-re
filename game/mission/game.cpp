@@ -3211,7 +3211,7 @@ void C_game::NewExplosion(C_actor *actor, S_vector &pos, float range, float powe
                 S_vector dir = colls[j]->frame->GetWorldPos() - pos;
                 dir.Normalize();
                 dir *= 2.0f;
-                colls[j]->flags |= COLLHF_DISABLED;
+                colls[j]->flags = colls[j]->flags | COLLHF_DISABLED;
                 glass.BreakGlass(colls[j]->frame, &dir, "lustr1.wav", true);
             }
         }
@@ -3226,7 +3226,8 @@ void C_game::NewExplosion(C_actor *actor, S_vector &pos, float range, float powe
                 S_vector dir = colls[j]->frame->GetWorldPos() - pos;
                 dir.Normalize();
                 dir *= 5.0f;
-                float f = 1.0f - (pos - colls[j]->frame->GetWorldPos()).Magnitude() / r;
+                S_vector d = pos - colls[j]->frame->GetWorldPos();
+                float f = 1.0f - d.Magnitude() / r;
                 if (f < 0.0f)
                     f = 0.0f;
                 f *= power;

@@ -954,13 +954,13 @@ void C_car::InitFFEffects()
     S_condition condition[2];
     ff_tires = ff_manager.CreateEffect(FF_FRICTION, 0.0f, 0, 1.0f, 10, false);
     memset(condition, 0, sizeof(condition));
-    condition[0].pos_coeff = 0.0f;
     condition[0].neg_coeff = 0.0f;
+    condition[0].pos_coeff = 0.0f;
     ff_manager.SetCondition(ff_tires, &condition[0], &condition[1]);
     ff_steering = ff_manager.CreateEffect(FF_SPRING, 0.0f, 0, 1.0f, 300, false);
     memset(condition, 0, sizeof(condition));
-    condition[0].pos_coeff = 0.0f;
     condition[0].neg_coeff = 0.0f;
+    condition[0].pos_coeff = 0.0f;
     ff_manager.SetCondition(ff_steering, &condition[0], &condition[1]);
     ff_impact = ff_manager.CreateEffect(FF_SQUARE, PI / 2, 300000, 1.0f, 201, false);
     ff_manager.SetPeriodicForce(ff_impact, 1.0f, 0.0f, 0, 90000);
