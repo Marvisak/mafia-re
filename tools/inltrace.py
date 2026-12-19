@@ -167,10 +167,13 @@ def main():
     work = Path(tempfile.mkdtemp(prefix="inltrace"))
     traced = []
 
+    # with a function, a call site's breakpoints are set only while a function it names inlines
+    gated, gate = ({BP_TRY, BP_RES}, lambda: trace.active) if function else ((), None)
+
     def run(cmd, env=None, cwd=None, **_):
         # variants.compile_object builds the temporary copy and the command line; the compile runs under the debugger
         with open(work / "cl.txt", "w+") as output:
-            traced.append(c2trace.debug(cmd, str(cwd), env, breakpoints, is_c2, output))
+            traced.append(c2trace.debug(cmd, str(cwd), env, breakpoints, is_c2, output, gated, gate))
             output.seek(0)
             return types.SimpleNamespace(returncode=0, stdout=output.read(), stderr="")
 

@@ -29,6 +29,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import reccmpcache  # noqa: F401  (keeps reccmp's inputs between runs)
 from reccmp.compare import Compare
 from reccmp.compare.asm.const import JUMP_MNEMONICS
 from reccmp.project.detect import RecCmpProject

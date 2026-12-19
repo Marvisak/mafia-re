@@ -31,6 +31,7 @@ import re
 from pathlib import Path
 
 import pydemumble
+import reccmpcache  # noqa: F401  (keeps reccmp's inputs between runs)
 from reccmp.compare import Compare
 from reccmp.project.detect import RecCmpProject
 

@@ -32,6 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import funcdiff  # noqa: E402
 import variants  # noqa: E402
+import reccmpcache  # noqa: F401, E402  (keeps reccmp's inputs between runs)
 from reccmp.compare import Compare  # noqa: E402
 from reccmp.project.detect import RecCmpProject  # noqa: E402
 from reccmp.types import ImageId  # noqa: E402

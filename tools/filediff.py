@@ -26,6 +26,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import reccmpcache  # noqa: F401  (keeps reccmp's inputs between runs)
 from reccmp.compare import Compare
 from reccmp.cvdump import Cvdump
 from reccmp.project.detect import RecCmpProject

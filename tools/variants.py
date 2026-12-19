@@ -66,10 +66,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import capstone
-from reccmp.compare import Compare
-from reccmp.project.detect import RecCmpProject
-from reccmp.types import ImageId
+# reccmp and Capstone are imported where they are used: the tools that only take this module's command lines
+# (c2trace.py, inltrace.py, c2tuples.py) start a second sooner without them
 
 REPO = Path(__file__).resolve().parent.parent
 BUILD = REPO / "build" / "vc6"
@@ -79,10 +77,10 @@ IMAGE_REL_I386_DIR32 = 0x6
 IMAGE_REL_I386_REL32 = 0x14
 SENTINEL = 0x7E000000           # written into relocated fields of our code before disassembly
 ADDR_RE = re.compile(r"0x7e[0-9a-f]{6}")
-MD = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 # externals the CRT defines as absolute symbols: an EH frame's fs:[0] is a relocation to __except_list (exsup.asm)
 CRT_ABSOLUTE = {"__except_list": 0}
 INCLUDE_RE = re.compile(r"\s[-/]I\s*(\S+)")
+VC6DEPS_RE = re.compile(r"^\S+\s+\S*[/\\]vc6deps\.py\s+", re.I)
 QUOTED_INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)
 HEADER_SUFFIXES = {".h", ".hpp", ".hxx", ".inl"}
 
@@ -145,7 +143,9 @@ def compile_command(source: Path, target_dir: Path) -> str:
     r = subprocess.run([str(ninja), "-C", str(BUILD), "-t", "commands", "-s", obj], capture_output=True, text=True)
     if r.returncode:
         sys.exit(r.stdout + r.stderr)
-    return r.stdout.strip().splitlines()[-1]
+    # The first launcher, tools/vc6deps.py, only writes the object's depfile for Ninja: a Python start and a scan
+    # of the include lines that a scratch compile doesn't need
+    return VC6DEPS_RE.sub("", r.stdout.strip().splitlines()[-1], count=1)
 
 
 def include_dirs(cmd: str) -> list[Path]:
@@ -219,9 +219,21 @@ def cut_rets(insns, rets):
     return insns[(pos[a - 1] + 1 if a else 0):pos[b - 1] + 1]
 
 
+@functools.cache
+def disassembler():
+    import capstone
+    return capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+
+
+def __getattr__(name):
+    if name == "MD":            # the module's disassembler, made on first use
+        return disassembler()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def disasm(code: bytes, start: int, calls=None):
     insns, names = [], []
-    for i in MD.disasm(code, start):
+    for i in disassembler().disasm(code, start):
         insns.append((i.mnemonic, i.op_str))
         if i.mnemonic == "call" and calls is not None:
             names.append(next((short_name(n) for off, n in calls.items() if i.address - start < off < i.address
@@ -350,6 +362,10 @@ def main():
     exec(Path(args.spec).read_text(), spec)
     source = (REPO / spec["SOURCE"]).resolve()
 
+    import reccmpcache  # noqa: F401  (keeps reccmp's inputs between runs)
+    from reccmp.compare import Compare
+    from reccmp.project.detect import RecCmpProject
+    from reccmp.types import ImageId
     logging.basicConfig(level=logging.ERROR)
     pdb_build = Path(args.pdb_build).resolve()
     target = RecCmpProject.from_directory(pdb_build).get(spec["TARGET"])

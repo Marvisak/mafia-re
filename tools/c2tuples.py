@@ -70,6 +70,7 @@ class Dumper:
         self.function = function
         self.dumps = {}                 # phase -> (name, [tuple lines], {symbol address: (number, name, size)})
         self.slots, self.tracing = [], False
+        self.current = False            # whether the function C2 works on is one this dumps, from its first phase
 
     def first_pass(self, ctx, mem):
         self.tracing = self.function in (mem.cstr(mem.u32(mem.u32(ctx.Esi) + 0x18)) or "?")
@@ -109,6 +110,8 @@ class Dumper:
     def dump(self, phase, ctx, mem):
         func = ctx.Esi
         name = mem.cstr(mem.u32(mem.u32(func) + 0x18)) or "?"
+        if phase == "read":
+            self.current = self.function in name
         if self.function not in name:
             return
         lines, symbols = [], {}
@@ -183,10 +186,14 @@ def main():
                             SLOT_FREED: lambda ctx, mem: dumper.slot("freed", ctx.Ebp)})
     env = variants.preset_env("vc6")
     state = {}
+    # C2's driver takes each function through the phases in order, `read` first (the first pass, with the slots, comes
+    # between `read` and `optimized`): every breakpoint but `read`'s is set only while the function is one to dump
+    gated = set(breakpoints) - {PHASES["read"]}
 
     def compile_under_debugger(cmd, cwd):
         with open(work / "cl.txt", "w+") as output:
-            state["traced"] = c2trace.debug(cmd, str(cwd), env, breakpoints, is_c2, output)
+            state["traced"] = c2trace.debug(cmd, str(cwd), env, breakpoints, is_c2, output, gated,
+                                            lambda: dumper.current)
             output.seek(0)
             state["log"] = output.read()
 

@@ -66,6 +66,10 @@ return address. Unnamed ranges are compiler temporaries, shown by their frame of
     .venv/Scripts/python tools/c2trace.py rw_data/rw_data.cpp dtaRead --vars file,compressed_block_size
     .venv/Scripts/python tools/c2trace.py rw_data/rw_data.cpp dtaRead --edited my.cpp  # an edited copy instead
 
+A breakpoint stops the compile twice each time C2 reaches it, so with a function the tool sets its breakpoints but the
+function start's only while C2 compiles a function whose name contains it: such a run takes about as long as the
+compile, the list of every function several times as long.
+
 With --vars only the passes that create or free those variables' ranges are shown, and only their ids: the history
 that decides their relative order. --regs prints instead the ranges the colouring kept, with the register each got,
 their priority and their weights; --colouring the colouring's decisions in the order it makes them, each with the
@@ -230,10 +234,14 @@ def handle_path(h):
     return buf.value
 
 
-def debug(cmdline, cwd, env, breakpoints, dll_matches, output):
+def debug(cmdline, cwd, env, breakpoints, dll_matches, output, gated=(), gate=None):
     """Run cmdline with its child processes under the debugger, without a console, their output going to the open
     file output. breakpoints maps addresses at C2_BASE to callbacks (context, memory); they are set in every process
-    that loads a DLL for which dll_matches(path) holds. Returns whether one did."""
+    that loads a DLL for which dll_matches(path) holds. Returns whether one did.
+
+    The breakpoints at the addresses in gated are set only while gate() holds, which the debugger asks after each
+    callback. A breakpoint costs two trips through the debugger each time C2 reaches it, so the tools gate those C2
+    reaches in every function's work (a live range created) on the function they trace being compiled."""
     si, pi = STARTUPINFO(), PROCESS_INFORMATION()
     si.cb = ctypes.sizeof(si)
     si.dwFlags = STARTF_USESTDHANDLES
@@ -246,7 +254,15 @@ def debug(cmdline, cwd, env, breakpoints, dll_matches, output):
                               ctypes.byref(si), ctypes.byref(pi)):
         raise OSError(ctypes.get_last_error(), "CreateProcess failed: " + cmdline)
     memories, threads, armed, pending = {}, {pi.dwThreadId: pi.hThread}, {}, {}
+    gated = set(gated)
+    is_open = gate is None or bool(gate())
+    sleeping = {}           # (pid, address) -> its process's memory, for each gated breakpoint
     traced = False
+
+    def wanted(pid, a):
+        """Whether the breakpoint at a holds its int3: always, or while the gate is open."""
+        return (pid, a) not in sleeping or is_open
+
     ev = DEBUG_EVENT()
     while True:
         k32.WaitForDebugEvent(ctypes.byref(ev), 0xFFFFFFFF)
@@ -271,7 +287,10 @@ def debug(cmdline, cwd, env, breakpoints, dll_matches, output):
                 for addr, callback in breakpoints.items():
                     a = addr - C2_BASE + info.lpBaseOfDll
                     armed[(pid, a)] = (mem.read(a, 1), callback)
-                    mem.write(a, b"\xcc")
+                    if addr in gated:
+                        sleeping[(pid, a)] = mem
+                    if wanted(pid, a):
+                        mem.write(a, b"\xcc")
         elif code == EXCEPTION_EV:
             rec = ev.u.Exception.ExceptionRecord
             addr = rec.ExceptionAddress or 0
@@ -287,14 +306,24 @@ def debug(cmdline, cwd, env, breakpoints, dll_matches, output):
                     ctx.EFlags |= 0x100
                     k32.Wow64SetThreadContext(threads[tid], ctypes.byref(ctx))
                     pending[tid] = (pid, addr)
+                    if gate is not None and bool(gate()) != is_open:
+                        is_open = not is_open
+                        stepping = set(pending.values())    # their int3 goes back after the step
+                        for (p, a), mem in sleeping.items():
+                            if (p, a) not in stepping:
+                                mem.write(a, b"\xcc" if is_open else armed[(p, a)][0])
             elif rec.ExceptionCode in SINGLE_STEPS and tid in pending:
                 p, a = pending.pop(tid)
-                memories[p].write(a, b"\xcc")
+                if wanted(p, a):
+                    memories[p].write(a, b"\xcc")
             else:
                 status = DBG_EXCEPTION_NOT_HANDLED
-        elif code == EXIT_PROCESS_EV and pid == pi.dwProcessId:
-            k32.ContinueDebugEvent(pid, tid, DBG_CONTINUE)
-            break
+        elif code == EXIT_PROCESS_EV:
+            for key in [k for k in sleeping if k[0] == pid]:
+                del sleeping[key]
+            if pid == pi.dwProcessId:
+                k32.ContinueDebugEvent(pid, tid, DBG_CONTINUE)
+                break
         k32.ContinueDebugEvent(pid, tid, status)
     k32.CloseHandle(pi.hProcess)
     k32.CloseHandle(pi.hThread)
@@ -516,6 +545,7 @@ def score(obj: Path, target: str, address: str, decorated: str, show: bool = Fal
     diff too)."""
     import difflib
     import logging
+    import reccmpcache  # noqa: F401  (keeps reccmp's inputs between runs)
     from funcdiff import find_match
     from reccmp.compare import Compare
     from reccmp.project.detect import RecCmpProject
@@ -628,8 +658,11 @@ def main():
     if args.x87:
         breakpoints[BP_X87_FILTER] = trace.on_x87_filter
         breakpoints[BP_X87_CANDIDATE] = trace.on_x87_candidate
+    # with a function, every breakpoint but the function's start is set only while a function it names is compiled
+    gated = set(breakpoints) - {BP_RESET} if args.function else set()
+    gate = (lambda: bool(trace.functions) and args.function in trace.functions[-1][0]) if args.function else None
     with open(work / "cl.txt", "w+") as output:
-        traced = debug(cmd, str(variants.BUILD), variants.preset_env("vc6"), breakpoints, is_c2, output)
+        traced = debug(cmd, str(variants.BUILD), variants.preset_env("vc6"), breakpoints, is_c2, output, gated, gate)
         output.seek(0)
         log = output.read()
     compiled = (work / "trace.obj").exists()

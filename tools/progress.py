@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import reccmpcache  # noqa: F401  (keeps reccmp's inputs between runs)
 from reccmp.compare import Compare
 from reccmp.compare.report import ReccmpComparedEntity, ReccmpStatusReport, report_function_accuracy
 from reccmp.project.detect import RecCmpProject
