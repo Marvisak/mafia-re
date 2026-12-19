@@ -3,7 +3,7 @@
 // globals in the order of their initializers, SetWBuffer, cbScene, InternMissionInit, GameLoopSingle, main, InitSystem,
 // InitErrorMessageBox and CloseSystem, the PC's InitJoy, CloseJoy, GraphErrorHandler and RacingInMainMenu, and the
 // caches' functions the original has here (game/I3D_cache.h).
-// Open: InitSystem's registers from the fatal store on and in the version check's failure, CloseSystem's ebx restore.
+// Open: CloseSystem's ebx restore.
 // The engine's IGraph.h brings LS3DF's I3d_math.h, whose static zero vector gives this file a dynamic initializer
 // the original's files don't have (docs/game-files.md). The .bss names: PS2's isound, driver and the caches' don't give
 // the original's order (driver, isound, igraph, setting), so at least those had other names on the PC.
@@ -946,8 +946,7 @@ end:
 // False after a message box if something is missing. Once it got that far, fatal is set if the profiles can't be set
 // up; main reads it also after a failure, when it isn't set.
 // The version check and the language are blocks of their own: the language's buffer shares the version's stack slots.
-// Open: from the fatal store on, the code generator's registers are one step on in the rotation from the original's
-// (edx and cl for its ecx and al), and so are those of the version check's failure, which VC6 generates last.
+// fatal is tested before the end, both ways returning true, as PS2 reads it back there; VC6 merges the two returns.
 // FUNCTION: GAME 0x5bf5a0
 static bool InitSystem(void *hinstance, bool &fatal)
 {
@@ -1203,6 +1202,8 @@ static bool InitSystem(void *hinstance, bool &fatal)
     // STRING: GAME 0x637bb0
     PlayLogo("logo2", 704.0f, 400.0f);
     fatal = !mafiaLoadSave.Init();
+    if (fatal)
+        return true;
     return true;
 }
 

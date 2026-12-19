@@ -3481,7 +3481,7 @@
 0x005bebe0  100.00%   main
 0x005bf510  100.00%   GM_Carcyclopedia::OnBeforeCreate
 0x005bf520  100.00%   S_settings::S_settings
-0x005bf5a0  97.94%    InitSystem
+0x005bf5a0  100.00%   InitSystem
 0x005bfec0  100.00%   InitErrorMessageBox
 0x005c0080  100.00%*  CloseSystem
 0x005c0290  100.00%   C_I3D_cache<I3D_model>::Create
