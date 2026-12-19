@@ -330,7 +330,7 @@
 0x0041e9c0  100.00%   C_car::GetLevelsCount
 0x0041e9f0  100.00%   C_car::GetActualLevel
 0x0041ea00  100.00%   C_car::SetActualLevel
-0x0041eb00  100.00%*  C_car::InitFFEffects
+0x0041eb00  100.00%   C_car::InitFFEffects
 0x0041eca0  100.00%   C_car::DoneFFEffects
 0x0041ed00  100.00%*  C_car::GameInit
 0x0041f5e0  100.00%   C_car::GameDone
@@ -3231,7 +3231,7 @@
 0x005a8470  100.00%   C_game::SetTrafficVisible
 0x005a84a0  100.00%   C_game::NewShoot
 0x005a8e70  80.89%    C_game::TickShoot
-0x005aae10  100.00%*  C_game::NewExplosion
+0x005aae10  100.00%   C_game::NewExplosion
 0x005ab680  100.00%   _explosion
 0x005ab8f0  100.00%   C_game::NewSmokeTrail
 0x005abb90  100.00%   C_game::NewSmallFires
