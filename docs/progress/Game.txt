@@ -3390,7 +3390,7 @@
 0x005baa40  100.00%   C_game::ItemBlurDelItem
 0x005bab20  100.00%   C_game::RecPrepareHumans
 0x005bab80  100.00%   C_game::InterCity_GameInit
-0x005bb570  93.91%    AddInterCityBox
+0x005bb570  100.00%   AddInterCityBox
 0x005bbb20  100.00%   C_game::InterCity_GameDoneInGameDone
 0x005bbbf0  100.00%   std::vector<S_DEFORM_ZONE,std::allocator<S_DEFORM_ZONE> >::size
 0x005bbc20  100.00%   std::vector<C_game::S_item_blur,std::allocator<C_game::S_item_blur> >::clear

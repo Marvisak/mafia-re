@@ -7359,7 +7359,7 @@ static void AddInterCityBox(tDynamicCollObject **colls, S_matrix *matrices, S_ma
     matrices[*n] = m;
     colls[*n]->matrix = &matrices[*n];
     inv_matrices[*n] = m;
-    inv_matrices[*n].Inverse(S_matrix(inv_matrices[*n]));
+    inv_matrices[*n].Invert();
     colls[*n]->inv_matrix = &inv_matrices[*n];
     colls[*n]->frame = NULL;
     colls[*n]->owner = NULL;
