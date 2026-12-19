@@ -1424,7 +1424,6 @@ public:
     }
     // While the left button is down over it: left of the bar the value goes down by one, right of it up, where the
     // button was just pressed; over the bar it takes the nearest value to the mouse's place
-    // Open: the clamp of the decrement, which the original gives its own copy of the ending
     virtual uint Mouse(int x, int y, int z, uint buttons, uint time)
     {
         float mouse_x = (float)x;
@@ -1441,8 +1440,9 @@ public:
                         if (--value < min_value)
                             value = min_value;
                         ForceUpdate();
-                        return id;
                     }
+                    else
+                        return 0;
                 }
                 else if (pos > width)
                 {
@@ -1451,16 +1451,17 @@ public:
                         if (++value > max_value)
                             value = max_value;
                         ForceUpdate();
-                        return id;
                     }
+                    else
+                        return 0;
                 }
                 else
                 {
                     float f = pos / width * (max_value - min_value) + min_value;
                     value = (int)(f >= 0.0f ? f + .5f : f - .5f);
                     ForceUpdate();
-                    return id;
                 }
+                return id;
             }
         }
         return 0;

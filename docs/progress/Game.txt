@@ -3807,7 +3807,7 @@
 0x005dbf10  100.00%   GM_SliderInteger::GetType
 0x005dbf20  100.00%   GM_SliderInteger::SetDword
 0x005dbf30  100.00%   GM_SliderInteger::Draw
-0x005dc170  91.84%    GM_SliderInteger::Mouse
+0x005dc170  100.00%   GM_SliderInteger::Mouse
 0x005dc290  100.00%   GM_SliderInteger::Key
 0x005dc300  100.00%   G_Factory<GM_SliderInteger>::MakeDup
 0x005dc370  100.00%   G_Factory<GM_NetPlayer>::Make
