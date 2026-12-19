@@ -266,4 +266,4 @@ public:
 // ?insert@?$vector@IV?$C_chunk_allocator@H@@@std@@QAEXPAHIABI@Z
 
 // TEMPLATE: GAME 0x598390
-// ?size@?$vector@PAVC_actor@@V?$allocator@PAVC_actor@@@std@@@std@@QBEIXZ
+// ?size@?$vector@PAVI3D_frame@@V?$allocator@PAVI3D_frame@@@std@@@std@@QBEIXZ

@@ -250,7 +250,8 @@ void C_dog::GameDone()
 }
 
 // The dog's head off: its model is made again in front of the dog's "f" frame, which is scaled to nothing, and thrown
-// as a dropped weapon along the hit's direction
+// as a dropped weapon along the hit's direction. Open: the inlined cache Open keeps its 1 in ebx where ours keeps the
+// EH states' -1, and the inlined GetDir's normalization sums z before y where ours sums y first.
 // FUNCTION: GAME 0x434cd0
 void C_dog::LoseHead(const S_vector &hit_dir)
 {
@@ -261,7 +262,11 @@ void C_dog::LoseHead(const S_vector &hit_dir)
     I3D_frame *f = frame->FindChildFrame("f", ENUMF_ALL);
     if (f)
     {
-        f->SetScale(S_vector(.01f, .01f, .01f));
+        S_vector scale;
+        scale.x = .01f;
+        scale.y = .01f;
+        scale.z = .01f;
+        f->SetScale(scale);
         f->Update();
     }
     head->SetPos(f->GetWorldPos());
@@ -1285,7 +1290,6 @@ void C_dog::ReturnFromAttackAI()
     ChooseAction(DOG_STATE_RANDOM, 4);
 }
 
-// Open: the copy of the player's position for the second UpdatePath is scheduled otherwise (loads together)
 // FUNCTION: GAME 0x438480
 bool C_dog::TestEnemy()
 {
@@ -1299,7 +1303,7 @@ bool C_dog::TestEnemy()
         if (d.Magnitude() < 5.0f)
         {
             enemy = player;
-            if (UpdatePath(player->GetPos()))
+            if (UpdatePath(enemy->GetPos()))
             {
                 if (anim_machine.IsExtOn())
                     anim_machine.DelExtendedAnim(4.0f);
@@ -1324,7 +1328,7 @@ bool C_dog::TestEnemy()
             else
             {
                 enemy = player;
-                if (UpdatePath(player->GetPos()))
+                if (UpdatePath(enemy->GetPos()))
                 {
                     ChooseAction(DOG_STATE_CHASE, 0);
                     return true;
