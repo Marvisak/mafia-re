@@ -57,6 +57,7 @@ void C_ShotSkeleton::Init(I3D_frame *frm)
 // The five vectors are declared together and assigned, as the original builds each in a temporary and copies it:
 // initialized where they are used, the function differs.
 // A failed t >= best continues (and eax, 0x100; je), where t < best around the stores tests ah, 5.
+// dist's local is a guess among equal ones: the reciprocal, the bias or the squared t in a local give the same code.
 // FUNCTION: GAME 0x5d6fe0
 int C_ShotSkeleton::TestCollision(const S_vector &from, const S_vector &dir, float dist2)
 {
@@ -87,7 +88,8 @@ int C_ShotSkeleton::TestCollision(const S_vector &from, const S_vector &dir, flo
         float den = normal.Dot(dir);
         if (fabs(den) < MRG_ZERO)
             continue;
-        float t = (normal.Dot(from) + d) * (-1.0f / den);
+        float dist = normal.Dot(from) + d;
+        float t = dist * (-1.0f / den);
         t += i * .01f;
         t *= t;
         if (t >= best)

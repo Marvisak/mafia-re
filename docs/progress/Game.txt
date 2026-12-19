@@ -3614,7 +3614,7 @@
 0x005d6f50  100.00%   $CRT_CPP_Initializer(240)
 0x005d6f70  100.00%   $E19(8)
 0x005d6f80  100.00%   C_ShotSkeleton::Init
-0x005d6fe0  99.04%    C_ShotSkeleton::TestCollision
+0x005d6fe0  100.00%   C_ShotSkeleton::TestCollision
 0x005d7650  100.00%   $CRT_CPP_Initializer(241)
 0x005d7670  100.00%   $E26(4)
 0x005d7680  100.00%   GM_Carcyclopedia::OnCreate
