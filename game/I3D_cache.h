@@ -218,14 +218,14 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 // The errors that end the search are a switch, as Insanity3D's Open has them: the original's copies send both to the
 // caller's test of the result, where an if chain lets VC6 thread one of them past it and a return per case both
 // (OpenModel, CreateCrashActors, HulaaaaaMuf, CreatePodium, CarExplosion, C_pumper::GameInit, SaveGameLoad).
-// Open: the original's has more source than the switch, about the if chain's: four to six ((void)0) anywhere in it give
-// CreateCrashActors, C_opponent::GameInit, C_pumper::GameInit, C_racing::CreatePodium and C_game::NewGrenade their
-// original out-of-line calls (three do for the first three, eight are too many for two), as four asserts compiled out
-// do. HulaaaaaMuf takes three at most, but its own budget is off before Open (an S_vector constructed out of line).
-// Insanity3D's Open has two asserts (the cached item isn't the caller's object, the new one exists), and the game is
-// built with NDEBUG now, as the engine, so asserts would compile out here. Not it: Insanity3D's success block and
+// Open: no source added to Open fits its callers (((void)0) pads in it): C_opponent::GameInit gets worse from three,
+// C_pumper::GameInit from six, the model cache's own copy from ten, OpenModel from twelve, and C_racing::CreatePodium
+// gains only from thirteen. So the callers' gaps are their own: CreateCrashActors' was its scene call, the scene's
+// inline SetFrameSector. HulaaaaaMuf's own budget is off before Open (an S_vector constructed out of line).
+// Insanity3D's Open has two asserts (the cached item isn't the caller's object, the new one exists), H&D's one (the
+// new one); the game is built with NDEBUG, so they would compile out. Not it: Insanity3D's success block and
 // aggregate context, the unused parameter ((void)reserved moves other decisions), a default case, casts, the match
-// loop's and flags' locals, the scene's accessor in CreateCrashActors. CarExplosion's difference isn't the budget.
+// loop's and flags' locals. CarExplosion's difference isn't the budget.
 template<class T>
 LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
     void *reserved)
@@ -460,7 +460,7 @@ extern C_I3D_anim_cache anim_cache;
 // ??4S_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAEAAU01@ABU01@@Z
 
 // SYNTHETIC: GAME 0x410c30
-// ??1S_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAE@XZ
+// ??1S_itm@?$C_I3D_cache@VI3D_model@@@@QAE@XZ
 
 // The scalar deleting destructor through which the anim cache's Create and Open destroy the erased items (with 0; see
 // Open's comment): C_animations.cpp's copy
@@ -471,14 +471,14 @@ extern C_I3D_anim_cache anim_cache;
 // ?_Destroy@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@IAEXPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@0@Z
 
 // TEMPLATE: GAME 0x409260
-// ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU23@00@Z
+// ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU23@00@Z
 
 // The items' insert's helpers, C_actor.cpp's copies too: copy_backward and the copy constructor's _Construct
 // TEMPLATE: GAME 0x4092c0
-// ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU23@00@Z
+// ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x409320
-// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_model@@@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@ABU23@@Z
 
 // The items' erase, which C_mission::UnInit's inlined Clear calls out of line (CloseSystem's inlines it); the original
 // kept Mission.cpp's copy.
@@ -532,7 +532,7 @@ extern C_I3D_anim_cache anim_cache;
 
 // The loader's callback, the three caches' folded into one
 // TEMPLATE: GAME 0x410c50
-// ?LoadCallback@?$C_I3D_cache@VI3D_model@@@@CGXW4LS3D_CALLBACK_MESSAGE@@IIPAX@Z
+// ?LoadCallback@?$C_I3D_cache@VI3D_sound@@@@CGXW4LS3D_CALLBACK_MESSAGE@@IIPAX@Z
 
 // The model cache's items' helpers that LoadParticles' inlined Open calls (vehicles/C_car.cpp), folded with the other
 // caches': the default constructor, size, erase of one item and push_back's insert(P, x)
@@ -540,10 +540,10 @@ extern C_I3D_anim_cache anim_cache;
 // ??0S_itm@?$C_I3D_cache@VI3D_model@@@@QAE@XZ
 
 // TEMPLATE: GAME 0x47bbb0
-// ?size@?$vector@US_BRIDGE@C_traffic_car@@V?$allocator@US_BRIDGE@C_traffic_car@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_posscoll_frame@C_actor@@V?$allocator@US_posscoll_frame@C_actor@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x481890
-// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU34@@Z
+// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU34@@Z
 
 // TEMPLATE: GAME 0x410e80
 // ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU34@ABU34@@Z
@@ -573,7 +573,7 @@ extern C_I3D_anim_cache anim_cache;
 // ?GetDir@?$C_I3D_cache@VI3D_animation_set@@@@UBEPBDH@Z
 
 // TEMPLATE: GAME 0x5c12f0
-// ?ClearDirs@?$C_I3D_cache@VI3D_animation_set@@@@UAEXXZ
+// ?ClearDirs@?$C_I3D_cache@VI3D_sound@@@@UAEXXZ
 
 // TEMPLATE: GAME 0x5c1660
 // ?SetCacheSize@?$C_I3D_cache@VI3D_model@@@@UAEXH@Z
@@ -602,7 +602,7 @@ extern C_I3D_anim_cache anim_cache;
 // ??1?$vector@VC_str@@V?$allocator@VC_str@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: GAME 0x5c24b0
-// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAE@XZ
+// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAE@XZ
 
 // The abstract base's vtables, which the caches' constructors store first, and its scalar deleting destructors
 // VTABLE: GAME 0x625c90

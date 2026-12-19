@@ -46,6 +46,9 @@ bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power
 {
     struct S_hlp
     {
+        // The visual's work is a block of its own (the original puts obj in root's dead slot). The zero velocity comes
+        // first, where PS2 has the other order, and Init's result goes into a local: both only order the FPU code
+        // and the squares' sum as the original does (guesses among equal spellings)
         // FUNCTION: GAME 0x4311d0
         static void CreateActor(I3D_frame *frm, I3D_model *model, S_vector &dir, I3D_frame *root, bool is_root,
             char *name, uchar number, float power, bool physics, std::vector<C_crash_obj *> &objs)
@@ -57,44 +60,46 @@ bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power
                 d *= 0.6f;
             for (int i = frm->NumChildren(); i != 0;)
                 CreateActor(frm->GetChild(--i), model, d, root, is_root, name, number, power, physics, objs);
-            if (frm->GetType() != FRAME_VISUAL)
-                return;
-            frm->m_RefCount++;
-            model->DeleteFrame(frm);
-            frm->LinkTo(act_mission->GetScene()->GetPrimarySector(), 1);
-            I3D_scene *scene = act_mission->GetScene();
-            scene->SetFrameSectorPos(frm, frm->GetWorldPos());
-            frm->Update();
-            C_crash_obj *obj = new C_crash_obj;
-            if (obj->Init(frm))
+            if (frm->GetType() == FRAME_VISUAL)
             {
-                obj->has_physics &= physics;
-                S_THING_BOX box;
-                float weight = obj->piece_weight;
-                box.weight = weight;
-                box.friction = 0.45f;
-                if (is_root && obj->has_physics)
+                frm->m_RefCount++;
+                model->DeleteFrame(frm);
+                frm->LinkTo(act_mission->GetScene()->GetPrimarySector(), 1);
+                I3D_scene *scene = act_mission->GetScene();
+                scene->SetFrameSectorPos(frm, frm->GetWorldPos());
+                frm->Update();
+                C_crash_obj *obj = new C_crash_obj;
+                bool ok = obj->Init(frm);
+                if (ok)
                 {
-                    box.velocity = dir;
-                    box.velocity.Normalize();
-                    float f = power * 0.5f;
-                    box.velocity *= f;
-                    box.velocity /= obj->piece_weight;
+                    obj->has_physics &= physics;
+                    S_THING_BOX box;
+                    float weight = obj->piece_weight;
+                    box.weight = weight;
+                    box.friction = 0.45f;
+                    if (!is_root || !obj->has_physics)
+                        box.velocity = S_vector(0.0f, 0.0f, 0.0f);
+                    else
+                    {
+                        box.velocity = dir;
+                        box.velocity.Normalize();
+                        float f = power * 0.5f;
+                        box.velocity *= f;
+                        box.velocity /= obj->piece_weight;
+                    }
+                    obj->InitBox(&box);
+                    obj->SetModelFileName(name);
+                    obj->crash_number = number;
+                    act_mission->GetGame()->AddTemporaryActor(obj);
+                    obj->health -= 2.0f;
+                    objs.insert(objs.end(), obj);
                 }
                 else
-                    box.velocity = S_vector(0.0f, 0.0f, 0.0f);
-                obj->InitBox(&box);
-                obj->SetModelFileName(name);
-                obj->crash_number = number;
-                act_mission->GetGame()->AddTemporaryActor(obj);
-                obj->health -= 2.0f;
-                objs.insert(objs.end(), obj);
-            }
-            else
-            {
-                obj->Release();
-                frm->LinkTo(NULL, 0);
-                frm->Release();
+                {
+                    obj->Release();
+                    frm->LinkTo(NULL, 0);
+                    frm->Release();
+                }
             }
         }
     };
@@ -111,7 +116,7 @@ bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power
     model->SetScale(frm->GetWorldScale());
     model->Update();
     model->LinkTo(NULL, 0);
-    act_mission->GetScene()->SetFrameSectorPos(model, model->GetWorldPos());
+    act_mission->GetScene()->SetFrameSector(model);
     char buf[32];
     strcpy(buf, name);
     char *dot = strrchr(buf, '.');
