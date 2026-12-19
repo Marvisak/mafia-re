@@ -869,7 +869,7 @@ void UnloadPatchFiles();
 // ?pop_back@?$vector@GV?$allocator@G@std@@@std@@QAEXXZ
 
 // TEMPLATE: GAME 0x47be10
-// ??A?$vector@US_sound_light_sector@@V?$allocator@US_sound_light_sector@@@std@@@std@@QAEAAUS_sound_light_sector@@I@Z
+// ??A?$vector@Uai_group_member@@V?$allocator@Uai_group_member@@@std@@@std@@QAEAAUai_group_member@@I@Z
 
 // TEMPLATE: GAME 0x47c230
 // ?_Ucopy@?$vector@GV?$allocator@G@std@@@std@@IAEPAGPBG0PAG@Z
@@ -889,19 +889,19 @@ void UnloadPatchFiles();
 // The changes' push_back calls insert out of line, and insert its helpers; the linker folded _Ucopy, _Construct and
 // _Ufill with those of every other 16-byte type, whose earlier files' copies the original kept
 // TEMPLATE: GAME 0x47be20
-// ?size@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_i_show_fade@C_game@@V?$allocator@US_i_show_fade@C_game@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x47be40
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@IAEPAUblocked_con@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@Ugcol_CurveSphereStruct@g_collision@@V?$allocator@Ugcol_CurveSphereStruct@g_collision@@@std@@@std@@IAEPAUgcol_CurveSphereStruct@g_collision@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bca00
-// ?_Construct@std@@YIXPAUai_seg_stat@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_GameItem@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@US_prog_change@C_program@@V?$allocator@US_prog_change@C_program@@@std@@@std@@IAEXPAUS_prog_change@C_program@@IABU34@@Z
+// ?_Ufill@?$vector@UG_MISubtitleStruct@@V?$allocator@UG_MISubtitleStruct@@@std@@@std@@IAEXPAUG_MISubtitleStruct@@IABU3@@Z
 
 // The guard change_progs' destructor tests and sets (0x63d774), as our PDB names it. A .CRT$XCU entry has the name too,
 // Main.cpp's (0x62e260), and reccmp pairs globals of one name in address order, so both are annotated: the names hold

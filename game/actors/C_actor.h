@@ -494,13 +494,13 @@ public:
 
 // GetProgram's folded group (0x409220, which c_clock's vtable shares), named after the copy our linker keeps (foldfix)
 // SYNTHETIC: GAME 0x409220
-// ?GetProgram@C_actor@@UAEPAV?$vector@US_instruction@C_program@@V?$allocator@US_instruction@C_program@@@std@@@std@@XZ
+// ?SaveGameGetSize@C_clock@@UAEHXZ
 
 // The other base functions the linker folded with others of the same code, by name after the copies our linker keeps
 // (foldfix): DuplicateFrom's empty ret 4 of the out-of-line kind, GetActorSpeed, GetMaterialID's return of 0,
 // IsPossibleColl's, Collision's and Hit's returns of false
 // SYNTHETIC: GAME 0x4ab130
-// ?DuplicateFrom@C_actor@@UAEXPAV1@@Z
+// ?AI@C_actor_shot@@UAEXI@Z
 
 // SYNTHETIC: GAME 0x4091f0
 // ?GetActorSpeed@C_actor@@UAEXAAUS_vector@@@Z
@@ -515,19 +515,19 @@ public:
 // ?Collision@C_actor@@UAE_NPAV1@ABUS_vector@@11MPAVI3D_frame@@@Z
 
 // SYNTHETIC: GAME 0x4bd260
-// ?Hit@C_wagon@@UAE_NHABUS_vector@@00MPAVC_actor@@IPAVI3D_frame@@@Z
+// ?Hit@C_actor@@UAE_NHABUS_vector@@00MPAV1@IPAVI3D_frame@@@Z
 
 // The derived classes' constant overrides the linker folded the same way: returns of true (one argument) of the
 // out-of-line kind and of the in-class kind (C_actor's SaveData and LoadData among them), and of 0 (out of line,
 // none)
 // SYNTHETIC: GAME 0x4aa440
-// ?LoadData@C_wagon@@UAE_NPAVC_chunk@@@Z
+// ?SaveGameSave@C_actor_shot@@UAE_NPAPAX@Z
 
 // SYNTHETIC: GAME 0x4aa490
-// ?LoadData@C_smoke_trail@@UAE_NPAVC_chunk@@@Z
+// ?PlaceAtTime@C_actor_shot@@UAE_NH@Z
 
 // SYNTHETIC: GAME 0x4aa430
-// ?SaveGameGetSize@C_smoke_trail@@UAEHXZ
+// ?SaveGameGetSize@C_actor_shot@@UAEHXZ
 
 // GetActFlags's and GetFrameActor's copies, folded with g_indicators.cpp's vectors' begin and end: by name, after the
 // copy our linker keeps (foldfix)
@@ -535,7 +535,7 @@ public:
 // ?begin@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEPAUS_LIGHT@@XZ
 
 // FUNCTION: GAME 0x604d90
-// ?end@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@QAEPAUG_MIIntroSubtitles@@XZ
+// ?GetFrameActor@@YIPAPAVC_actor@@PAVI3D_frame@@@Z
 
 // A frame's actor (the names are ours): the frame's user data is the address of a pointer to it, allocated for it.
 // PS2 inlines both.

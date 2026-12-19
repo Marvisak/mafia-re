@@ -334,7 +334,7 @@ public:
 // ?_Ucopy@?$vector@Uai_group_event@@V?$allocator@Uai_group_event@@@std@@@std@@IAEPAUai_group_event@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x537090
-// ?_Ufill@?$vector@UG_CameraDialog@@V?$allocator@UG_CameraDialog@@@std@@@std@@IAEXPAUG_CameraDialog@@IABU3@@Z
+// ?_Ufill@?$vector@Uai_fight_member@@V?$allocator@Uai_fight_member@@@std@@@std@@IAEXPAUai_fight_member@@IABU3@@Z
 
 // The parties' insert(P, x)'s helpers (above)
 // TEMPLATE: GAME 0x5370c0
@@ -353,7 +353,7 @@ public:
 // ?copy_backward@std@@YIPAUai_fight_followship@@PAU2@00@Z
 
 // TEMPLATE: GAME 0x537910
-// ?_Construct@std@@YIXPAUai_group_event@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_i_show@C_game@@ABU23@@Z
 
 // The groups' and the following groups' insert(P, n, x), which NewGroup's and AddFollower's push_backs call
 // TEMPLATE: GAME 0x5366c0
@@ -405,4 +405,4 @@ public:
 
 // A copy of 4-byte elements, folded with every other one: the original kept a later file's copy
 // TEMPLATE: GAME 0x564750
-// ?copy@std@@YIPAPAVI3D_frame@@PBQAV2@0PAPAV2@@Z
+// ?copy@std@@YIPAPAUS_box_dest@C_game@@PAPAU23@00@Z

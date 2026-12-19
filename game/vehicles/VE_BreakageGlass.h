@@ -105,7 +105,7 @@ private:
 // ?insert@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEPAUS_LIGHT@@PAU3@ABU3@@Z
 
 // TEMPLATE: GAME 0x563e90
-// ?size@?$vector@US_box_placement_temp@C_game@@V?$allocator@US_box_placement_temp@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QBEIXZ
 
 // The faces' insert(P, x), which push_back calls out of line; CutMesh's own calls inline it, leaving its insert(P, 1, x)
 // out of line
