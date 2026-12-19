@@ -572,7 +572,8 @@ void C_dog::AI(uint time)
 // Follows the path (PS2 name), a step of the dog's AI: 1 where the path has ended or a new way round a blocked one is
 // found, 2 where there is none, else 0. A closed door at the special point blocks the connection before it for three
 // seconds; AI_walk_run walks to each way point, and a blocked path is rebuilt by UnblockPath once its blocked way is
-// among the dog's.
+// among the dog's. Open: the last push_back inlines all three of insert's size() calls in the original, which needs
+// 110 to 151 units less spent before the SPECIAL case's push_back (more own source flips the earlier push_backs).
 // FUNCTION: GAME 0x435e60
 int C_dog::SolvePath(uint time)
 {
@@ -583,8 +584,8 @@ int C_dog::SolvePath(uint time)
     case AIPATH_NORMAL:
         if (path->GetSpecial())
         {
-            if (!path->GetSpecial()->actor)
-                path->GetSpecial()->actor = act_mission->FindActorByName(path->GetSpecial()->name);
+            if (!path->special->actor)
+                path->special->actor = act_mission->FindActorByName(path->special->name);
             if (((C_door *)path->GetSpecial()->actor)->GetState() != C_door::STATE_OPEN && path->GetNodeIndex() > 0)
             {
                 int from = path->GetNodes()[path->GetNodeIndex() - 1].web_node;
@@ -608,7 +609,7 @@ int C_dog::SolvePath(uint time)
                 }
             }
         }
-        if (path->isLastNormalWaypoint() || !((pos - path->GetTarget()).Magnitude2() < path->GetReachSq()))
+        if (path->isLastNormalWaypoint() || !((pos - path->target).Magnitude2() < path->GetReachSq()))
         {
             if (!AI_walk_run(time, path->GetTarget()))
                 return 0;
@@ -975,7 +976,9 @@ void C_dog::SetAnim(float start)
 
 // Moves the dog by the vector where the way is free (PS2 name): a sphere test from a step ahead of its middle (.3
 // along the move's direction on the ground, .55 up) along the move and a step more. Where the sphere hits, the move
-// becomes the way to the hit, or a small push off the surface where that is nothing. False for no hit.
+// becomes the way to the hit, or a small push off the surface where that is nothing. False for no hit. Open: the
+// original calls the last product's S_vector constructor out of line, 107 to 153 units more spent before it; PS2's
+// lift is a local (0, 1, 0) * .55f, which gives that, but ours then keeps a 12-byte slot nothing uses.
 // FUNCTION: GAME 0x4376b0
 bool C_dog::TestCollision(S_vector &move)
 {
@@ -1159,6 +1162,8 @@ uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message
     return 0;
 }
 
+// Open: the original builds the track's position x first through the FPU, ours z first (the constructor's
+// arguments), written member by member it copies x and z with integer moves; PS2 adds (0, .3, 0) to the position
 // FUNCTION: GAME 0x437fc0
 void C_dog::BloodStep(uint note)
 {
