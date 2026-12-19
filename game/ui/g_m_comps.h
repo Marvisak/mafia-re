@@ -1669,8 +1669,6 @@ private:
 
 // A check box (PS2's), 'chck': its bool, a box with an "X" in it while set, and its text right of it; black, grey while
 // disabled. Space, the Enters and the mouse's left button released over it toggle it. It can be activated.
-// Open: Draw, whose active and inactive branches the original keeps as two copies of the same code (PS2's active one
-// underlines the text), where ours merges them.
 // VTABLE: GAME 0x626c00
 class GM_CheckBox : public GM_Component
 {
@@ -1688,20 +1686,18 @@ public:
     virtual uint GetType() { return 'chck'; }
     virtual void Draw(uint draw_flags)
     {
-        float box = sy * .8f;
-        float box_x = x + sy * .1f;
         if (flags & COMPF_ENABLED)
         {
             if (flags & COMPF_ACTIVE)
             {
-                Rectangle(box_x, y, box, box, 0xff000000);
+                Rectangle(x + sy * .1f, y, sy * .8f, sy * .8f, 0xff000000);
                 if (checked)
                     mafiaIndicators.OutText("X", x, y, sy, sy * .8f, 0xff000000, OUTTEXT_CENTER, 0, NULL);
                 mafiaIndicators.OutText((char *)text, x + sy, y, sx, sy, 0xff000000, 0, 1, NULL);
             }
             else
             {
-                Rectangle(box_x, y, box, box, 0xff000000);
+                Rectangle(x + sy * .1f, y, sy * .8f, sy * .8f, 0xff000000);
                 if (checked)
                     mafiaIndicators.OutText("X", x, y, sy, sy * .8f, 0xff000000, OUTTEXT_CENTER, 0, NULL);
                 mafiaIndicators.OutText((char *)text, x + sy, y, sx, sy, 0xff000000, 0, 1, NULL);
@@ -1709,7 +1705,7 @@ public:
         }
         else
         {
-            Rectangle(box_x, y, box, box, 0xff707070);
+            Rectangle(x + sy * .1f, y, sy * .8f, sy * .8f, 0xff707070);
             if (checked)
                 mafiaIndicators.OutText("X", x, y, sy, sy * .8f, 0xff707070, OUTTEXT_CENTER, 0, NULL);
             mafiaIndicators.OutText((char *)text, x + sy, y, sx, sy, 0xff707070, 0, 1, NULL);
@@ -2024,7 +2020,7 @@ private:
 // ?AfterMove@GM_Component@@UAEXI@Z
 
 // FUNCTION: GAME 0x5d9260
-// ?IsOverClientArea@GM_Component@@UAE_NMM@Z
+// ?IsOverActive@GM_Component@@UAE_NMM@Z
 
 // FUNCTION: GAME 0x5d92c0
 // ?SetText@GM_Component@@UAEXPAE@Z
@@ -2103,7 +2099,7 @@ private:
 // ?Key@GM_WindowScroll@@UAEIII@Z
 
 // FUNCTION: GAME 0x5d9f60
-// ??1GM_ButtonSelect@@UAE@XZ
+// ??1GM_UpUp@@UAE@XZ
 
 // FUNCTION: GAME 0x5da080
 // ?GetType@GM_StaticText@@UAEIXZ
@@ -2127,7 +2123,7 @@ private:
 // ?SetDword@GM_StaticTextNum@@UAEXI@Z
 
 // FUNCTION: GAME 0x5da3f0
-// ?Draw@GM_StaticTextNum@@UAEXI@Z
+// ?Draw@GM_StaticTextTime@@UAEXI@Z
 
 // FUNCTION: GAME 0x5da560
 // ?GetType@GM_StaticTextTime@@UAEIXZ
@@ -2178,7 +2174,7 @@ private:
 // ?GetType@GM_MenuItem@@UAEIXZ
 
 // FUNCTION: GAME 0x5dadc0
-// ?Draw@GM_MenuItem@@UAEXI@Z
+// ?Draw@GM_MenuItemMem@@UAEXI@Z
 
 // FUNCTION: GAME 0x5dae60
 // ?Mouse@GM_MenuItem@@UAEIHHHII@Z
@@ -2336,7 +2332,7 @@ private:
 
 // The original kept the copy of the yes or no selection ('bslb'), which draws the same, after its factory's Make
 // FUNCTION: GAME 0x5dd040
-// ?Draw@GM_ButtonSelectBool@@UAEXI@Z
+// ?Draw@GM_ButtonSelect@@UAEXI@Z
 
 // FUNCTION: GAME 0x5dd0d0
 // ?Mouse@GM_ButtonSelectBool@@UAEIHHHII@Z

@@ -3827,7 +3827,7 @@
 0x005dc9d0  100.00%   G_Factory<GM_TextEdit>::MakeDup
 0x005dca60  100.00%   G_Factory<GM_CheckBox>::Make
 0x005dcae0  100.00%   GM_CheckBox::GetType
-0x005dcaf0  60.61%    GM_CheckBox::Draw
+0x005dcaf0  100.00%   GM_CheckBox::Draw
 0x005dccc0  100.00%   GM_CheckBox::SetBool
 0x005dccd0  100.00%   GM_CheckBox::GetBool
 0x005dcce0  100.00%   GM_CheckBox::Key
