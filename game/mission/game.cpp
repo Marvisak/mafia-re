@@ -6705,7 +6705,8 @@ void C_game::ScratchAdd(C_car *car, I3D_frame *frm, uint part_type, const S_vect
     ((I3D_projector *)scratches[idx].frame)->SetMode(PROJECTOR_MODE_BLEND);
     ((I3D_projector *)scratches[idx].frame)->SetOrthogonal(true);
     ((I3D_projector *)scratches[idx].frame)->SetTexture(track_textures[TRACK_TEXTURE_SCRATCH]);
-    ((I3D_projector *)scratches[idx].frame)->SetAlpha(min(5, scratches[idx].hits) * .1f + .3f);
+    float alpha = min(5, scratches[idx].hits);
+    ((I3D_projector *)scratches[idx].frame)->SetAlpha(alpha * .1f + .3f);
     float light = act_mission->GetScene()->GetLightness(pos, NULL, 0, NULL);
     S_vector color(light, light, light);
     ((I3D_projector *)scratches[idx].frame)->SetColor(color);

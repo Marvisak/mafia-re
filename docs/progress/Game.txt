@@ -3363,7 +3363,7 @@
 0x005b8430  100.00%   C_game::PauseAllSounds
 0x005b8540  100.00%   C_game::S_hlp::cbPauseSounds
 0x005b85f0  100.00%   C_game::PlayAllSounds
-0x005b8780  100.00%*  C_game::ScratchAdd
+0x005b8780  100.00%   C_game::ScratchAdd
 0x005b8bb0  100.00%   C_game::ScratchRecompile
 0x005b8c20  100.00%   C_game::ScratchDeleteFromCar
 0x005b8c60  100.00%   C_game::ScratchGetFreeIdx
