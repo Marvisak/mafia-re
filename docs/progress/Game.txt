@@ -1128,7 +1128,7 @@
 0x0047e6e0  100.00%   C_pumper::GameDone
 0x0047e940  100.00%   C_pumper::Collision
 0x0047e9c0  100.00%   C_pumper::Hit
-0x0047ea30  99.62%    C_pumper::AI
+0x0047ea30  100.00%   C_pumper::AI
 0x0047f170  100.00%   C_pumper::AI_walk
 0x0047f3e0  100.00%   C_pumper::AI_turn
 0x0047f560  100.00%   C_pumper::Update
