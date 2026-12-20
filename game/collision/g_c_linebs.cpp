@@ -95,9 +95,10 @@ void g_collision::LocalityInTreeLevel(tCollTreeLevel *cell, const S_vector &pos,
 }
 
 // The level's static volumes within radius of pos (PS2's): the cells the bounds cover whose volumes reach the lower
-// bound, each through LocalityInTreeLevel, with the material range shifted into the flags' high byte. The original
-// passes the lower bound for both bounds. The cell comes through the level's inline GetCell: the original's clear()
-// calls _Destroy out of line, which takes an inline call after it.
+// bound, each through LocalityInTreeLevel, with the material range shifted into the flags' high byte. VC6 passes the
+// lower bound for both bounds, its x never stored, where PS2 passes both: C2 compiles it so with the bounds declared
+// before they are assigned. The cell comes through the level's inline GetCell: the original's clear() calls _Destroy
+// out of line, which takes an inline call after it.
 // FUNCTION: GAME 0x5ca410
 void g_collision::FindStaticCollsInLocality(const S_vector &pos, float radius, uint mat_min, uint mat_max,
     std::vector<g_collision_header *> &colls)
@@ -131,7 +132,7 @@ void g_collision::FindStaticCollsInLocality(const S_vector &pos, float radius, u
             {
                 tCollTreeLevel *cell = level->GetCell(x, z);
                 if (cell->max_y >= v_min.y)
-                    LocalityInTreeLevel(cell, pos, v_min, v_min, radius, mat_min, mat_max, colls);
+                    LocalityInTreeLevel(cell, pos, v_min, v_max, radius, mat_min, mat_max, colls);
             }
         }
     }
