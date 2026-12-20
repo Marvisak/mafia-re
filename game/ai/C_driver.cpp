@@ -1070,7 +1070,8 @@ void C_driver::PathCorrection()
 // FUNCTION: GAME 0x4408b0
 void C_driver::PrejezdZPruhuDoPruhuAParkovani()
 {
-    S_vector to_car = car_pos - path[next_node].pos[path[next_node].cur_lane];
+    S_vector to_car;
+    to_car = car_pos - path[next_node].pos[path[next_node].cur_lane];
     S_vector step = path[prev_node].pos[path[next_node].cur_lane] - path[next_node].pos[path[next_node].cur_lane];
     lane_blocker = NULL;
     if (path[next_node].cur_lane != path[prev_node].cur_lane && (path[next_node].road_node & NEARNODE_FLAG) &&

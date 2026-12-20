@@ -579,7 +579,7 @@
 0x0043fc20  100.00%   C_driver::LastRouteInBrakePath
 0x0043fd40  100.00%   C_driver::MinV
 0x0043ff30  87.71%    C_driver::PathCorrection
-0x004408b0  100.00%*  C_driver::PrejezdZPruhuDoPruhuAParkovani
+0x004408b0  100.00%   C_driver::PrejezdZPruhuDoPruhuAParkovani
 0x00440f50  100.00%   C_driver::PredvidaciKoulePripPrejezduMeziPruhy
 0x00441420  79.49%    C_driver::PredvidaciKolize
 0x00442300  100.00%*  C_driver::SnizRychlostVzatacce
@@ -1232,7 +1232,7 @@
 0x0048d890  100.00%   C_railway::IsPossibleColl
 0x0048dfd0  98.67%    C_railway::FillCurve
 0x0048e780  67.49%    C_railway::PreduceMovement
-0x0048f860  100.00%*  C_railway::Place
+0x0048f860  100.00%   C_railway::Place
 0x00490140  76.32%    C_railway::Collide
 0x00490b40  63.27%    C_railway::Hit
 0x004914c0  92.02%    C_railway::GetSafeSpeed

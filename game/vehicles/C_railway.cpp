@@ -2982,7 +2982,8 @@ void C_railway::Place(int time)
         }
         else
         {
-            for (uint i = node->num_conns; i--; )
+            uint i;
+            for (i = node->num_conns; i--; )
             {
                 C_web_connection *c = node->GetConn(i);
                 if (!(c->flags & WEBF_ONEWAY))
@@ -2994,8 +2995,9 @@ void C_railway::Place(int time)
         }
         while (back_nodes.size() > 2)
         {
-            S_vector back = front - GetCheckpoints()->nodes[back_nodes.back()].GetPos();
-            if (!(back.Magnitude() > back_dist))
+            S_vector back;
+            back = front - GetCheckpoints()->nodes[back_nodes.back()].GetPos();
+            if (!(back_dist < back.Magnitude()))
                 break;
             back_nodes.pop_back();
         }
