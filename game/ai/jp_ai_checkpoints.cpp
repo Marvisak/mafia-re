@@ -2494,7 +2494,7 @@ void ai_path::Update(C_actor *act)
         {
             S_vector dir, from;
             dir = act->GetFrame()->GetWorldDir();
-            from = pos - dir * 0.2f;
+            from = pos - 0.2f * dir;
             gifCollision.DynSetNextCollOwnerMult(entity->GetColls(), entity->NumColls(), 0);
             entity->SetMoveColl((g_collision_header *)gifCollision.TestSphereB(from, dir, 0.2f, NULL, NULL,
                 DYNCOLLF_UPPER, 0));

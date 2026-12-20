@@ -1876,7 +1876,7 @@
 0x00502310  100.00%*  ai_path::isInConnection(struct S_vector const &, struct S_vector const &, struct S_vector2 const &, float, float)
 0x00502680  100.00%   ai_path::isInCheckpoint
 0x005026c0  78.74%    ai_path::Tick
-0x005029f0  99.39%    ai_path::Update
+0x005029f0  100.00%   ai_path::Update
 0x00503010  100.00%   ai_path::GetDestination
 0x00503060  100.00%   ai_path::DelayTest
 0x00503080  100.00%   ai_path::mustEvade
