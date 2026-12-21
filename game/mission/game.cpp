@@ -3450,8 +3450,11 @@ void C_game::NewCartidge(I3D_frame *&frm, S_vector &dir, bool shell, bool drop)
 // grenade 5 s after the throw and the cheat Magnum's shot at its first hit, exploding, the incendiary 5 s after the
 // throw and the Molotov cocktail at its first hit, setting a fire. The grenade, NULL if it fails. It reaches the game
 // through act_mission, as the actors do. The ifs nest to one return: the failed Init's grenade is NULL there.
-// Open: the original calls the inlined Open's C_str conversion out of line, and its registers differ (the type in ebp,
-// reloaded after the Open; the name in its dead parameter's slot).
+// Open: the original's budget at the cache's Open is 39 to 85 units below ours (20 to 42 units less own size, or an
+// inline call charged before it): it calls Open's first items.size() and the name's conversion out of line. A probe
+// charged there gives its code. Not setters for the fuse, the impact and the explosion, which PS2 would inline too:
+// one for the explosion's three members is 42 or more, charged twice, and the Molotov cocktail's SetFire then goes
+// out of line with the incendiary's.
 // FUNCTION: GAME 0x5ac580
 C_grenade *C_game::NewGrenade(int type, S_vector &pos, S_vector &dir, bool thrown, I3D_frame *frm)
 {
@@ -3461,13 +3464,17 @@ C_grenade *C_game::NewGrenade(int type, S_vector &pos, S_vector &dir, bool throw
         switch (type)
         {
         case NEWGRENADE_GRENADE:
-        case NEWGRENADE_SHOT:
             // STRING: GAME 0x637774
             name = "2grenade.i3d";
             break;
+        case NEWGRENADE_SHOT:
+            name = "2grenade.i3d";
+            break;
         case NEWGRENADE_INCENDIARY:
-        case NEWGRENADE_MOLOTOV:
             // STRING: GAME 0x637768
+            name = "2mol.i3d";
+            break;
+        case NEWGRENADE_MOLOTOV:
             name = "2mol.i3d";
             break;
         default:

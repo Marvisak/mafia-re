@@ -3237,7 +3237,7 @@
 0x005abb90  100.00%   C_game::NewSmallFires
 0x005abe10  100.00%   C_game::NewFire
 0x005abfb0  100.00%   C_game::NewCartidge
-0x005ac580  50.74%    C_game::NewGrenade
+0x005ac580  96.07%    C_game::NewGrenade
 0x005aca70  100.00%   C_game::Play3DSound(class I3D_frame *, char const *, enum I3D_SOUNDTYPE, struct S_vector, float, float, float, bool, float, bool)
 0x005acc00  100.00%   C_game::Stop3DSound
 0x005accb0  100.00%   C_game::Play3DSound(class I3D_sound *)
