@@ -1404,7 +1404,8 @@ void C_driver::Zatoc()
         float limit = 0.7f;
         if (fabs(loc.y) > 1.5)
             limit = 0.6f;
-        if (car->GetModelDir().AngleTo(car->GetWheels()[2]->ground_velocity) > limit)
+        S_wheel *wh = car->GetWheels()[2];
+        if (car->GetModelDir().AngleTo(wh->ground_velocity) > limit)
         {
             to_target = car->GetVelocityRef();
             brake = 0.0f;
@@ -1414,8 +1415,7 @@ void C_driver::Zatoc()
     }
     if (to_target.Magnitude() > 0.2f)
     {
-        S_vector t = up.Cross(to_target);
-        steer_dir = t.Cross(up);
+        steer_dir = up.Cross(to_target).Cross(up);
         steer = steer_dir.AngleTo(forward);
         if (steer > car->GetSteerMax())
         {

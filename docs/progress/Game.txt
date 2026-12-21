@@ -584,7 +584,7 @@
 0x00441420  79.49%    C_driver::PredvidaciKolize
 0x00442300  100.00%*  C_driver::SnizRychlostVzatacce
 0x004426c0  100.00%   C_driver::UtekloPraseZase
-0x004428c0  100.00%*  C_driver::Zatoc
+0x004428c0  100.00%   C_driver::Zatoc
 0x00442e30  100.00%   C_driver::DoLights
 0x004430e0  100.00%   C_driver::DoSounds
 0x004431a0  100.00%   std::vector<S_car_node,std::allocator<S_car_node> >::size
