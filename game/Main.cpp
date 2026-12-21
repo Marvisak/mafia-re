@@ -314,7 +314,7 @@ void InternMissionInit()
     do
     {
         found = false;
-        for (i = actors.size(); i--;)
+        for (int i = actors.size(); i--;)
         {
             if (actors[i]->GetType() == ACTOR_PLAYER)
             {
