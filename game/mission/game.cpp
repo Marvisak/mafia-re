@@ -3394,53 +3394,53 @@ void C_game::NewCartidge(I3D_frame *&frm, S_vector &dir, bool shell, bool drop)
         return;
     if (shell)
     {
-        C_cartridge *&cartridge = shotgun_shells[num_shotgun_shells];
-        if (!cartridge)
-            return;
-        AddTemporaryActor(cartridge);
-        shotgun_shells[num_shotgun_shells]->SetShotgunShell(shell);
-        shotgun_shells[num_shotgun_shells]->ref++;
-        shotgun_shells[num_shotgun_shells]->SetPos(frm->GetWorldPos());
-        shotgun_shells[num_shotgun_shells]->SetDir(dir);
-        S_vector v;
-        if (drop)
-            v = dir;
-        else
-            v = frm->GetWorldDir();
-        S_vector r;
-        r.x = rnd();
-        r.y = rnd();
-        r.z = rnd();
-        v += r * .3f;
-        v *= 3.0f;
-        shotgun_shells[num_shotgun_shells]->AbsoluteImpulse(v);
-        if (++num_shotgun_shells >= MAX_SHOTGUN_SHELLS)
-            num_shotgun_shells = 0;
+        if (shotgun_shells[num_shotgun_shells])
+        {
+            AddTemporaryActor(shotgun_shells[num_shotgun_shells]);
+            shotgun_shells[num_shotgun_shells]->SetShotgunShell(shell);
+            shotgun_shells[num_shotgun_shells]->ref++;
+            shotgun_shells[num_shotgun_shells]->SetPos(frm->GetWorldPos());
+            shotgun_shells[num_shotgun_shells]->SetDir(dir);
+            S_vector v;
+            if (drop)
+                v = dir;
+            else
+                v = frm->GetWorldDir();
+            S_vector r;
+            r.x = rnd();
+            r.y = rnd();
+            r.z = rnd();
+            v += r * .3f;
+            v *= 3.0f;
+            shotgun_shells[num_shotgun_shells]->AbsoluteImpulse(v);
+            if (++num_shotgun_shells >= MAX_SHOTGUN_SHELLS)
+                num_shotgun_shells = 0;
+        }
     }
     else
     {
-        C_cartridge *&cartridge = cartridges[num_cartridges];
-        if (!cartridge)
-            return;
-        AddTemporaryActor(cartridge);
-        cartridges[num_cartridges]->SetShotgunShell(shell);
-        cartridges[num_cartridges]->ref++;
-        cartridges[num_cartridges]->SetPos(frm->GetWorldPos());
-        cartridges[num_cartridges]->SetDir(dir);
-        S_vector v;
-        if (drop)
-            v = dir;
-        else
-            v = frm->GetWorldDir();
-        S_vector r;
-        r.x = rnd();
-        r.y = rnd();
-        r.z = rnd();
-        v += r * .3f;
-        v *= 3.0f;
-        cartridges[num_cartridges]->AbsoluteImpulse(v);
-        if (++num_cartridges >= MAX_CARTRIDGES)
-            num_cartridges = 0;
+        if (cartridges[num_cartridges])
+        {
+            AddTemporaryActor(cartridges[num_cartridges]);
+            cartridges[num_cartridges]->SetShotgunShell(shell);
+            cartridges[num_cartridges]->ref++;
+            cartridges[num_cartridges]->SetPos(frm->GetWorldPos());
+            cartridges[num_cartridges]->SetDir(dir);
+            S_vector v;
+            if (drop)
+                v = dir;
+            else
+                v = frm->GetWorldDir();
+            S_vector r;
+            r.x = rnd();
+            r.y = rnd();
+            r.z = rnd();
+            v += r * .3f;
+            v *= 3.0f;
+            cartridges[num_cartridges]->AbsoluteImpulse(v);
+            if (++num_cartridges >= MAX_CARTRIDGES)
+                num_cartridges = 0;
+        }
     }
 }
 
