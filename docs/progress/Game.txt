@@ -3473,7 +3473,7 @@
 0x005bd5f0  100.00%   InitJoy
 0x005bd870  100.00%   CloseJoy
 0x005bd8d0  100.00%   cbScene
-0x005bd910  100.00%*  InternMissionInit
+0x005bd910  100.00%   InternMissionInit
 0x005be750  100.00%   GameLoopSingle
 0x005beaf0  100.00%   GM_GameMenu::OnBeforeCreate
 0x005beb00  100.00%   GraphErrorHandler
