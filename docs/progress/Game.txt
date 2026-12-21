@@ -2992,7 +2992,7 @@
 0x0058f2f0  100.00%   C_player::SaveGameSave
 0x0058f380  100.00%   C_player::SaveGameLoad
 0x0058f4a0  100.00%   C_player::Death
-0x0058f4b0  94.42%    C_player::AI_walk
+0x0058f4b0  100.00%   C_player::AI_walk
 0x005917f0  92.11%    C_player::AI_drive
 0x00592b70  100.00%   C_player::AI_car_fire
 0x005937b0  100.00%   C_player::AI

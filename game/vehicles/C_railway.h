@@ -618,7 +618,7 @@ public:
 // ?size@?$vector@US_rail_light@@V?$allocator@US_rail_light@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x498c70
-// ?erase@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEPAUS_LIGHT@@PAU3@0@Z
+// ?erase@?$vector@Urentry@@V?$allocator@Urentry@@@std@@@std@@QAEPAUrentry@@PAU3@0@Z
 
 // TEMPLATE: GAME 0x498fb0
 // ?_Ucopy@?$vector@US_rail_light@@V?$allocator@US_rail_light@@@std@@@std@@IAEPAUS_rail_light@@PBU3@0PAU3@@Z

@@ -4,7 +4,7 @@
 // into or stealing a car (Can_UseCar), the sniper mode, the fade (SetAlpha and the alpha objects), the car damage,
 // the controls' lock and the HUD's weapon name and aim. PS2's FireMagnetism, FireDriveFindTarget,
 // FindNearestEnemyToTurn, ZkurvenaPrebijeciFunkceAdvanced, the GoToCar_* functions and NetDirect have no PC copy.
-// Open: AI_walk's stack slots, AI_drive's square order in its normalizations and the horn's compare.
+// Open: AI_drive's square order in its normalizations and the horn's compare.
 
 #include "actors/C_player.h"
 
@@ -238,6 +238,8 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
     if (!walk && move_ratio < .5f)
         walk = true;
 
+    S_profile_settings &settings = mafiaLoadSave.GetSettings();
+
     // The side roll: a side key alone pressed, let go and pressed again within 200 ms
     bool idle = !forward && !backward && !left && !right;
     bool side = !forward && !backward && (left && !right || !left && right);
@@ -254,7 +256,7 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
         else
             side_step_left = left;
     }
-    if (mafiaLoadSave.GetSettings().side_roll)
+    if (settings.side_roll)
     {
         switch (side_step_state)
         {
@@ -317,10 +319,10 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
     Do_Breath();
 
     // The mouse: up and down the tilt, sideways the turn
-    float y = mafiaLoadSave.GetSettings().aiming_sensitivity_y * values[CTRL_AIM + CTRL_SECONDARY];
-    if (mafiaLoadSave.GetSettings().mouse_inverted)
+    float y = settings.aiming_sensitivity_y * values[CTRL_AIM + CTRL_SECONDARY];
+    if (settings.mouse_inverted)
         y *= -1.0f;
-    if (act_mission->GetGame()->GetCamera().GetMode() == CAMERA_CP_SNIPER)
+    if (act_mission->GetGame()->GetCamera().mode == CAMERA_CP_SNIPER)
         y *= .05f;
     tilt += y;
     if (tilt > .85f)
@@ -328,7 +330,7 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
     else if (tilt < .1f)
         tilt = .1f;
     float dt = time * .001f;
-    float x = mafiaLoadSave.GetSettings().aiming_sensitivity_x * values[CTRL_AIM] * 5.0f;
+    float x = settings.aiming_sensitivity_x * values[CTRL_AIM] * 5.0f;
     if (act_mission->GetGame()->GetCamera().GetMode() == CAMERA_CP_SNIPER)
         x *= .05f;
     bool turning = anim_id == ANIM_LEFT1 || anim_id == ANIM_RIGHT1;
@@ -349,7 +351,7 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
         turn_last = x;
     }
     float turn = turn_pending;
-    float max = mafiaLoadSave.GetSettings().aiming_speed_x * dt * 40.0f;
+    float max = settings.aiming_speed_x * dt * 40.0f;
     if (fabs(turn) > max)
         turn = turn > 0.0f ? max : -max;
     turn_pending -= turn;
@@ -539,8 +541,7 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
                         {
                             S_vector n = dir;
                             n.Normalize();
-                            n *= col.dist;
-                            hit_pos = from + n;
+                            hit_pos = from + n * col.dist;
                             break;
                         }
                         float rest = dir.Magnitude() - (hit_pos - from).Magnitude() - .5f;
@@ -585,7 +586,8 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
                     mafiaIndicators.AddFlags(INDF_THIEF);
                     if (t > 300)
                         t = 300;
-                    mafiaIndicators.ThiefIndicatorSetValue(t / 300.0f);
+                    float f = t / 300.0f;
+                    mafiaIndicators.ThiefIndicatorSetValue(f);
                 }
             }
             break;
