@@ -1354,10 +1354,11 @@ bool g_collision::SphereInTreeLevel(tCollTreeLevel *cell, tCSphereParam &p)
     bool hit = false;
     int i = cell->num_volumes;
     g_volume_triface **vols = cell->volumes;
+    tCSphereParam &pr = p;
     for (; i > 0; i--)
     {
         g_volume_triface *f = *vols++;
-        if (f->flags & p.flags2)
+        if (f->flags & pr.flags2)
             continue;
         if (f->flags & (VOLF_NONFACE | VOLF_DISABLED))
         {
