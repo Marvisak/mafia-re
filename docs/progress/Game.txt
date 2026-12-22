@@ -1563,7 +1563,7 @@
 0x004bd8b0  100.00%   $E48(1)
 0x004bd8f0  100.00%   C_Vehicle::C_Vehicle
 0x004bde30  88.28%    C_Vehicle::Init
-0x004bfa50  100.00%*  C_Vehicle::InitRest
+0x004bfa50  100.00%  C_Vehicle::InitRest
 0x004c0f70  100.00%   C_Vehicle::InitAxis
 0x004c1420  100.00%   C_Vehicle::InitLights
 0x004c1ec0  100.00%   C_Vehicle::~C_Vehicle
