@@ -3589,7 +3589,7 @@
 0x005cc470  86.04%    g_collision::SphereInFace
 0x005cd040  85.84%    g_collision::SphereInAABox
 0x005d15a0  84.90%    g_collision::SphereInNonface
-0x005d3870  100.00%*  g_collision::SphereInTreeLevel
+0x005d3870  100.00%  g_collision::SphereInTreeLevel
 0x005d39a0  100.00%   g_collision::_TestSphereB
 0x005d4570  100.00%   g_collision::_TestSphereSlide
 0x005d4a00  100.00%   g_collision::TestCurveCurve
