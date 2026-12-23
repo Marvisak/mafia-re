@@ -1490,7 +1490,7 @@
 0x004b5270  100.00%   C_traffic_car::Update
 0x004b54a0  84.56%    C_traffic_car::GameInit
 0x004b8000  100.00%   C_traffic_car::S_ELEMENT::S_ELEMENT
-0x004b8010  100.00%*  C_traffic_car::GameDone
+0x004b8010  100.00%   C_traffic_car::GameDone
 0x004b8480  100.00%   C_traffic_car::Corovacka
 0x004b8540  100.00%   C_traffic_car::GetParkingCars
 0x004b8550  100.00%   C_traffic_car::ChodDoRici
