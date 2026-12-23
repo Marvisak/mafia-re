@@ -13554,7 +13554,7 @@ void ai_action_manager::NextJob()
             modifiers.erase(modifiers.begin() + i--);
         }
         DestroyAction(jobs[n - 1]);
-        jobs.erase(jobs.begin() + (n - 1));
+        jobs.erase(&jobs[n - 1]);
         for (i = 0; i < n - 1; i++)
             jobs[i]->time = 0;
     }

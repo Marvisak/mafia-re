@@ -8426,19 +8426,19 @@ void C_human::_intern_ThrowMeFromCar()
     C_car *c = car;
     if (!c || c->GetType() != ACTOR_CAR)
         return;
-    if (seat == -1)
+    if (GetSeat() == -1)
         return;
     bool b1, b2, b3, b4;
-    if (!c->GetSeatProperty(seat, b1, b2, b3, b4))
+    if (!c->GetSeatProperty(GetSeat(), b1, b2, b3, b4))
         return;
     action_state = HUMAN_ACTION_STAND;
-    if (!seat) {
+    if (!GetSeat()) {
         c->SetPower(0.0f, true);
         c->SetBrake(0.0f);
         if (act_mission->GetGame()->GetShvestky()->GetActive())
             act_mission->GetGame()->GetShvestky()->DriveCar(this, NULL);
     }
-    c->SetOwner(NULL, seat, 0.0f);
+    c->SetOwner(NULL, GetSeat(), 0.0f);
     c->SetDoorLockTime(2500);
     using_car = c;
     car = NULL;
@@ -8451,7 +8451,7 @@ void C_human::_intern_ThrowMeFromCar()
     frame->SetPos(pos);
     frame->SetDir(dir, 0.0f);
     frame->Update();
-    frame->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
+    GetFrame()->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
     if (base_frame)
         act_mission->GetScene()->SetFrameSectorPos(frame, base_frame->GetWorldPos());
     anim_id = 0;
@@ -8464,7 +8464,7 @@ void C_human::_intern_ThrowMeFromCar()
             next_anim_id = b2 ? ANIM_VYHOZ_FRONT_L : ANIM_VYHOZ_BACK_L;
     } else {
         act_mission->GetGame()->AddDeadHumanForTick(this);
-        c->SetOwner(NULL, seat, 0.0f);
+        c->SetOwner(NULL, GetSeat(), 0.0f);
         car = NULL;
         if (b1)
             next_anim_id = b2 ? ANIM_VYHOZ_MRT_FRONT_R : ANIM_VYHOZ_MRT_BACK_R;
