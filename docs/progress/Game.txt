@@ -2046,7 +2046,7 @@
 0x00527590  100.00%   ai_action_manager::DeriveJob
 0x005275e0  100.00%   ai_action_manager::GetJobA(void)
 0x00527600  100.00%   ai_action_manager::GetBaseJob
-0x00527640  100.00%*  ai_action_manager::NextJob
+0x00527640  100.00%   ai_action_manager::NextJob
 0x00527900  100.00%   ai_action_manager::NextModifier
 0x00527980  100.00%   ai_action_manager::NextIdle
 0x00527a00  100.00%   ai_action_manager::hasIdle
@@ -2928,7 +2928,7 @@
 0x00587cf0  100.00%   C_human::Do_ShockStumble
 0x00587d30  100.00%   C_human::cbCollTester
 0x00587d70  81.07%    C_human::Do_ThrowCocotFromCar
-0x00588b40  100.00%*  C_human::_intern_ThrowMeFromCar
+0x00588b40  100.00%   C_human::_intern_ThrowMeFromCar
 0x00589140  100.00%   C_human::Do_FuckingBox
 0x00589680  100.00%   C_human::Do_FuckingBoxCancel
 0x00589c20  100.00%   C_human::Do_DeadBody
