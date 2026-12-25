@@ -2932,7 +2932,10 @@ void C_game::TickShoot(uint time)
             gifCollision.DynSetNextCollOwnerMult(&colls[0], colls.size(), NULL);
         tDynamicCollObject *hit = gifCollision.TestLineHDynamic(old_pos, delta, &hit_pos, &hit_normal, DYNCOLLF_LOWER);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
-        S_vector diff = new_pos - shoots[i].pos;
+        S_vector diff;
+        diff.x = new_pos.x - shoots[i].pos.x;
+        diff.y = new_pos.y - shoots[i].pos.y;
+        diff.z = new_pos.z - shoots[i].pos.z;
         bool end = diff.Magnitude2() + 1.0f > len2;
         if (!hit && !end)
         {

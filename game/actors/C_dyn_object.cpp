@@ -1397,7 +1397,8 @@ void C_dyn_object::AI(uint time)
                 S_dyn_part &part = parts[next_part];
                 for (int i = 0; i < num_hits; i++)
                 {
-                    S_vector rel = hit_pos[i] - part.pose.pos;
+                    S_vector rel;
+                    rel = hit_pos[i] - part.pose.pos;
                     vel[i] = part.rot_velocity_local.Cross(rel) + part.velocity;
                 }
                 for (int j = 0; j < num_hits; j++)

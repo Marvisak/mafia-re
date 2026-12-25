@@ -1972,8 +1972,8 @@ void C_opponent::TickObjizdecka(uint time)
                     driver->next_node = 0;
                 if (driver->next_node == -1)
                     driver->next_node = driver->path.size() - 1;
-                ojed_skipped = 0;
                 ojed_route = driver->next_node;
+                ojed_skipped = 0;
                 ojed_test_node = driver->next_node;
                 Ojed(driver->blocking_car);
                 // (GetPos here compares worse than the plain copies)
@@ -2011,8 +2011,8 @@ void C_opponent::TickObjizdecka(uint time)
         {
             S_vector a = car->GetPos();
             S_vector b = ojed_car->GetPos();
-            S_vector d = b - a;
-            if (d.Magnitude2() > 16.0f && !ojed_steps && ojed_car->GetSpeed() * 1.2f > car->speed)
+            S_vector d(b.x - a.x, b.y - a.y, b.z - a.z);
+            if (d.Magnitude2() > 16.0f && !ojed_steps && car->GetSpeed() < ojed_car->GetSpeed() * 1.2f)
             {
                 EndOjed();
                 return;

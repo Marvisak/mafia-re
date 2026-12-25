@@ -2037,7 +2037,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                     if (other->GetType() == ACTOR_CAR) {
                         S_vector pa = owner->GetFrame()->GetWorldPos();
                         S_vector pb = other->GetFrame()->GetWorldPos();
-                        S_vector d = pb - pa;
+                        S_vector d(pb.x - pa.x, pb.y - pa.y, pb.z - pa.z);
                         if (d.Magnitude() - ((I3D_bsphere &)((C_car *)owner)->GetDynColl().bsphere).radius -
                             ((I3D_bsphere &)((C_car *)other)->GetDynColl().bsphere).radius < 0.0f)
                         {
@@ -2958,7 +2958,8 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
                 pnode->left.z = cross.y;
                 S_vector d;
                 d.SetNormalized(pnode->left - pnode->right);
-                S_vector half = d * 0.5f;
+                S_vector half;
+                half = d * 0.5f;
                 pnode->pos = S_vector(pnode->left.x - half.x, pnode->left.y - half.y,
                     pnode->left.z - half.z);
                 return;
@@ -2966,7 +2967,8 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
         } else {
             S_vector2 p2(b->x - d2.y * width2, d2.x * width2 + b->z);
             S_vector2 p1(a->x - d1.y * width1, d1.x * width1 + a->z);
-            S_vector2 dir2 = S_vector2(c->x - d2.y * width3, d2.x * width3 + c->z) - p2;
+            S_vector2 dir2;
+            dir2 = S_vector2(c->x - d2.y * width3, d2.x * width3 + c->z) - p2;
             S_vector2 dir1 = S_vector2(b->x - d1.y * width2, d1.x * width2 + b->z) - p1;
             float l1 = (float)sqrt(dir1.x * dir1.x + dir1.y * dir1.y);
             if (l1 > MRG_ZERO) {

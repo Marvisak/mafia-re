@@ -1467,7 +1467,10 @@ void C_entity::AI(uint time)
                     ai_car_params *p = (ai_car_params *)job->params;
                     if (p->car == party->car)
                     {
-                        S_vector d = p->pos - party->car_place;
+                        S_vector d;
+                        d.x = p->pos.x - party->car_place.x;
+                        d.y = p->pos.y - party->car_place.y;
+                        d.z = p->pos.z - party->car_place.z;
                         if (d.Magnitude2() < 0.1f)
                             break;
                     }

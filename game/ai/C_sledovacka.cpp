@@ -559,7 +559,8 @@ bool C_sledovacka::RecompilePath(int index)
             S_vector p = road_net->GetPos(path[ends[k]].road_node);
             pts[k] = S_vector2(p.x, p.z);
         }
-        S_vector2 dir = pts[1] - pts[0];
+        S_vector2 dir;
+        dir = pts[1] - pts[0];
         S_vector2 n(dir.y, -dir.x);
         float len = n.Magnitude();
         if (len > MRG_ZERO)
@@ -1733,7 +1734,8 @@ void C_sledovacka::Tick(uint time)
                                     S_vector dir;
                                     dir = e.car->GetModelRight() * -5.0f;
                                     S_vector from = e.car->world_pos;
-                                    S_vector hit = from + dir;
+                                    S_vector hit;
+                                    hit = from + dir;
                                     gifCollision.TestLineH(from, dir, &hit, NULL, CHASE_COLL_FLAGS, 0);
                                     if ((from - hit).Magnitude2() > 16.0f)
                                     {

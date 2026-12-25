@@ -2633,7 +2633,10 @@ void C_human::Update(uint time)
         switch (track_test) {
         case 1:
             {
-            S_vector d = pos - track_test_pos;
+            S_vector d;
+            d.x = pos.x - track_test_pos.x;
+            d.y = pos.y - track_test_pos.y;
+            d.z = pos.z - track_test_pos.z;
             S_vector to;
             int hit;
             if (car)
@@ -7497,8 +7500,7 @@ void C_human::Shooting()
         // The cheat's Magnum fires grenades
         if (inventory.GetItemInRightHand(NULL) == GAMEITEM_SW_MAGNUM &&
             act_mission->GetGame()->GetCheats() & GAMEF_GRENADE_GUN) {
-            S_vector d;
-            d = throw_dir - shot_frame->GetWorldPos();
+            S_vector d = throw_dir - shot_frame->GetWorldPos();
             d.Normalize();
             S_vector pos;
             pos = d + shot_frame->GetWorldPos();

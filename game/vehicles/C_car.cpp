@@ -2313,7 +2313,7 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         I3D_frame *fr = frm;
         if (!fr)
         {
-            S_vector d = v2 - v1;
+            S_vector d(v2.x - v1.x, v2.y - v1.y, v2.z - v1.z);
             I3D_COLLISION col;
             memset(&col, 0, sizeof(col));
             fr = C_Vehicle::scene->TestColHierarchy(d, v1, model_frame, col, 0, NULL, 0, NULL);
@@ -2997,7 +2997,7 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
     int material = hdr->material;
     if (material == MAT_CRASH)
     {
-        if (car->GetSpeed() > 0.1f && (hdr->flags & (COLLHF_DYNAMIC | COLLHF_NONFACE)))
+        if (car->speed > 0.1f && (hdr->flags & (COLLHF_DYNAMIC | COLLHF_NONFACE)))
         {
             // The original materialises the negated velocity through S_vector's constructor out of line
             // (0x4263a5 call 0x402a30); the pragma keeps that one construction out of line.
@@ -4398,8 +4398,10 @@ void C_car::PrepareCarToShow(I3D_model *model)
         p->SetPos(p->GetPos().x, p->GetPos().y - 0.13f, p->GetPos().z);
     }
 
-    S_vector shift = model->GetMatrix()(1) * 0.13f;
-    S_vector pos = shift + model->GetWorldPos();
+    S_vector shift;
+    shift = model->GetMatrix()(1) * 0.13f;
+    S_vector pos;
+    pos = shift + model->GetWorldPos();
     model->SetWorldPos(pos);
     model->Update();
 

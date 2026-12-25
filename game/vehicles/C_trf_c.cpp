@@ -793,7 +793,8 @@ bool C_traffic_car::ActivateElems(bool update, int index)
             elems[slot]->driver->path[k - 1].cur_lane = lane0;
         S_vector p0 = elems[slot]->driver->path[0].pos[lane0];
         S_vector p1 = elems[slot]->driver->path[1].pos[lane0];
-        S_vector dir = p1 - p0;
+        S_vector dir = p1;
+        dir -= p0;
         S_vector pos;
         if (index < 0)
         {
@@ -838,8 +839,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
             bool blocked = t > len;
             if (!blocked)
             {
-                S_vector rest = pos - p1;
-                float rest_len = rest.Magnitude();
+                float rest_len = (pos - p1).Magnitude();
                 if (pa.z + 3.0f > total + rest_len)
                     blocked = true;
                 else
@@ -3174,7 +3174,8 @@ void C_traffic_car::GameInit()
             if (all[n2]->GetType() != ACTOR_BRIDGE)
                 continue;
             ushort node = roads->GetNearNode(all[n2]->GetWorldPos()) & NEARNODE_INDEX;
-            S_vector d0 = roads->crossings[roads->nodes[node].cross0].pos - all[n2]->GetWorldPos();
+            S_vector d0 = roads->crossings[roads->nodes[node].cross0].pos;
+            d0 -= all[n2]->GetWorldPos();
             S_vector d1 = roads->crossings[roads->nodes[node].cross1].pos - all[n2]->GetWorldPos();
             S_BRIDGE bridge;
             bridge.bridge = all[n2];

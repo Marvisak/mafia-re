@@ -40,7 +40,7 @@ bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move
             float dz;
             float cross;
             float u;
-            float hx;
+            volatile float hx;
 
             p = pos;
             d = move;
@@ -55,17 +55,17 @@ bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move
                 return true;
             // Keep the crossing parameter on the x87 stack until both coordinates
             // are computed. The original spills X and keeps Z for the second test.
-            double t = ((p.z - npos.z) * dx - (p.x - npos.x) * dz) / cross;
-            if (!((float)t > 0.0f))
+            float t = ((p.z - npos.z) * dx - (p.x - npos.x) * dz) / cross;
+            if (!(t > 0.0f))
                 return true;
             if (!(t < 1.0f))
                 return true;
-            hx = (float)(d.x * t + p.x);
-            t = d.z * t + p.z;
+            hx = d.x * t + p.x;
+            float hz = d.z * t + p.z;
             if (dx != 0.0f)
                 u = (hx - npos.x) / dx;
             else if (dz != 0.0f)
-                u = (float)((t - npos.z) / dz);
+                u = (hz - npos.z) / dz;
             else
                 return true;
             if (!(u > -0.2f))
@@ -73,7 +73,7 @@ bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move
             if (!(u < 1.2f))
                 return true;
             current_segment.GetPos(point_index).x = hx;
-            current_segment.GetPos(point_index).z = (float)t;
+            current_segment.GetPos(point_index).z = hz;
             current_segment.SetWidth(point_index, speed);
         }
         if (++point_index != current_segment.GetCount())

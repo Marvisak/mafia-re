@@ -1769,19 +1769,19 @@ bool C_recorder::LoadTCK(const char *name, S_cutscene_tck *tck)
 bool C_recorder::HasTCK(int id)
 {
     char path[1048];
-    const char *name = GetAnimFileName(id);
     S_cutscene_tck tck;
-    if (name)
+    const char *name = GetAnimFileName(id);
+    if (!name)
+        return false;
+
+    sprintf(path, "%s", name);
+    char *dot = strchr(path, '.');
+    if (dot)
     {
-        sprintf(path, "%s", name);
-        char *dot = strchr(path, '.');
-        if (dot)
-        {
-            *dot = 0;
-            strcat(path, ".tck");
-            if (LoadTCK(path, &tck))
-                return true;
-        }
+        *dot = 0;
+        strcat(path, ".tck");
+        if (LoadTCK(path, &tck))
+            return true;
     }
     return false;
 }

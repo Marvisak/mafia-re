@@ -1995,7 +1995,8 @@ void ai_fight_manager::Tick()
                         {
                             pos = party.car->GetFrame()->GetWorldPos();
                             pos2 = target->GetFrame()->GetWorldPos();
-                            S_vector d = pos2 - pos;
+                            S_vector d;
+                            d = pos2 - pos;
                             if (d.Magnitude2() < 25.0f * 25.0f)
                                 act_mission->GetGame()->GetSledovacka()->RemoveCar(party.car);
                             if (party.car->GetSpeed() < 0.5f)

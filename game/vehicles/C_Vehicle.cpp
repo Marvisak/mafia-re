@@ -4360,12 +4360,11 @@ void C_Vehicle::DoCollisionStatic(const S_vector &pos, const S_vector &normal, c
         d *= inv_inertia;
         d *= model_rot_matrix;
         float denom = d.Cross(r).Dot(n);
-        float inv_mass = 1.0f / mass;
-        denom += inv_mass;
+        denom += 1.0f / mass;
         if (fabs(denom) < 1e-6f)
             denom = 1e-6f;
         S_vector f = S_vector(n * (bounce / denom)); // the copy through the temporary is the original's
-        velocity += f * inv_mass;
+        velocity += f * (1.0f / mass);
         d = r.Cross(f);
         d *= inv_model_rot_matrix;
         d *= inv_inertia;
@@ -5325,7 +5324,8 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         code = (uint *)(zone + 1) + zone->num_lod0;
         for (v = b->num_vertices; v--;)
         {
-            S_vector d = vb[v].pos - va[v].pos;
+            S_vector d = vb[v].pos;
+            d -= va[v].pos;
             if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
             {
                 // Mixed donor 89837a24 C_Vehicle.cpp:7580-7592: the original stores the packed delta through a
