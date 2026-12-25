@@ -974,11 +974,11 @@ void G_Camera::Tick(uint time)
                     sumY += weight * filteringBuffer[i][1];
                     sumTime += filteringBuffer[i][2];
                     sumWeight += weight;
-                    weight *= (float)pow(mafiaLoadSave.settings.mouse_filter_base,
-                        mafiaLoadSave.settings.mouse_filter_rate * sumTime * 100.0f);
+                    weight *= (float)pow(mafiaLoadSave.GetSettings().mouse_filter_base,
+                        mafiaLoadSave.GetSettings().mouse_filter_rate * sumTime * 100.0f);
                 }
-                cameraDirRot += (sumX / sumWeight) * mafiaLoadSave.settings.aiming_sensitivity_x * 0.02f;
-                cameraDirUpDown += (sumY / sumWeight) * mafiaLoadSave.settings.aiming_sensitivity_y * 0.007f;
+                cameraDirRot += (sumX / sumWeight) * mafiaLoadSave.GetSettings().aiming_sensitivity_x * 0.02f;
+                cameraDirUpDown += (sumY / sumWeight) * mafiaLoadSave.GetSettings().aiming_sensitivity_y * 0.007f;
                 if (cameraDirRot > 2 * PI)
                     cameraDirRot -= 2 * PI;
                 if (cameraDirRot < 0.0f)
@@ -1179,10 +1179,10 @@ void G_Camera::Begin()
             flags = cameraParams[i].flags;
             inside_view = (flags & CAMPF_INSIDE_VIEW) != 0;
             next_mode = cameraParams[i].next;
-            if (car && car->GetFrame())
+            if (car && car->frame)
             {
-                car->GetFrame()->SetOn(!(flags & CAMPF_HIDE_CAR));
-                car->SetHiddenByCamera((flags & CAMPF_HIDE_CAR) != 0);
+                car->frame->SetOn(!(flags & CAMPF_HIDE_CAR));
+                car->hidden_by_camera = (flags & CAMPF_HIDE_CAR) != 0;
             }
             if (!(flags & CAMPF_EYES))
             {

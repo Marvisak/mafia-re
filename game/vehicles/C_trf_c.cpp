@@ -1736,8 +1736,8 @@ void C_traffic_car::AI(uint time)
     float range = 3600.0f;
     if (spawn_enabled)
     {
-        cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
-        cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
+        cam_pos = act_mission->scene->GetActiveCamera()->GetWorldPos();
+        cam_dir = act_mission->scene->GetActiveCamera()->GetWorldDir();
         spawn_timer += time;
         if (spawn_timer >= 350)
         {
@@ -1789,8 +1789,8 @@ void C_traffic_car::AI(uint time)
         return;
     if (!spawn_enabled)
     {
-        cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
-        cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
+        cam_pos = act_mission->scene->GetActiveCamera()->GetWorldPos();
+        cam_dir = act_mission->scene->GetActiveCamera()->GetWorldDir();
     }
     S_vector player_pos(0.0f, 0.0f, 0.0f);
     if (!player)
@@ -1954,7 +1954,7 @@ void C_traffic_car::AI(uint time)
                     C_actor::DebustizeFrame(human);
                     C_human::HideLegs(human, false);
                     elems[i]->driver_model->SetOn(false);
-                    human->LinkTo(act_mission->GetScene()->GetPrimarySector(), 1);
+                    human->LinkTo(act_mission->scene->GetPrimarySector(), 1);
                     human->SetOn(true);
                     elems[i]->anims.Init(human);
                     bool s1, s2, s3, s4;

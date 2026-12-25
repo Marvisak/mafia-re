@@ -123,7 +123,8 @@ public:
     {
         return timed;
     }
-    uint GetPassTime() const
+    // VC6 must read the gate time again when comparing two racers (DoGates).
+    uint GetPassTime() const volatile
     {
         return pass_time;
     }

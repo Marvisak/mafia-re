@@ -1477,9 +1477,8 @@ void C_Vehicle::Reset1()
 {
     int j;
     model_frame->Update();
-    model_matrix = inv_model_matrix = model_frame->GetMatrix();
-    // not Invert(): that compiles differently here
-    inv_model_matrix.Inverse(S_matrix(inv_model_matrix));
+    inv_model_matrix = model_matrix = model_frame->GetMatrix();
+    inv_model_matrix.Invert();
     model_rot_matrix = model_matrix;
     inv_model_rot_matrix = inv_model_matrix;
     model_rot_matrix(3).Zero();

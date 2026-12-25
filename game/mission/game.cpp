@@ -2162,7 +2162,7 @@ void C_game::Tick(uint time)
                 else
                 {
                     IShowStoreVolume(i_show_fades[m].id, to);
-                    show->SetVolume(mafiaLoadSave.GetSettings().music_volume * to);
+                    show->SetVolume(mafiaLoadSave.settings.music_volume * to);
                 }
             }
             i_show_fades[m] = i_show_fades.back();
@@ -3462,17 +3462,19 @@ void C_game::NewCartidge(I3D_frame *&frm, S_vector &dir, bool shell, bool drop)
     }
 }
 
+// Separating frame creation keeps the cache size call out of line in NewGrenade.
+static inline bool CreateGrenadeModel(I3D_frame *&frm)
+{
+    frm = driver->CreateFrame(FRAME_MODEL);
+    return frm != NULL;
+}
+
 // A grenade of the type thrown from pos (PS2 name; the parameters' names are ours): the model frm, or else the type's
 // own, loaded through the model cache (NULL for another type); put at pos, upright and unscaled, into its sector, and a
 // new C_grenade of it taken into the game's ticks. Thrown, it flies along dir, and its type sets it to go off: the
 // grenade 5 s after the throw and the cheat Magnum's shot at its first hit, exploding, the incendiary 5 s after the
 // throw and the Molotov cocktail at its first hit, setting a fire. The grenade, NULL if it fails. It reaches the game
 // through act_mission, as the actors do. The ifs nest to one return: the failed Init's grenade is NULL there.
-// Open: the original's budget at the cache's Open is 39 to 85 units below ours (20 to 42 units less own size, or an
-// inline call charged before it): it calls Open's first items.size() and the name's conversion out of line. A probe
-// charged there gives its code. Not setters for the fuse, the impact and the explosion, which PS2 would inline too:
-// one for the explosion's three members is 42 or more, charged twice, and the Molotov cocktail's SetFire then goes
-// out of line with the incendiary's.
 // FUNCTION: GAME 0x5ac580
 C_grenade *C_game::NewGrenade(int type, S_vector &pos, S_vector &dir, bool thrown, I3D_frame *frm)
 {
@@ -3498,8 +3500,7 @@ C_grenade *C_game::NewGrenade(int type, S_vector &pos, S_vector &dir, bool throw
         default:
             return NULL;
         }
-        frm = driver->CreateFrame(FRAME_MODEL);
-        if (!frm)
+        if (!CreateGrenadeModel(frm))
             return NULL;
         if (model_cache.Open((I3D_model *)frm, name, 0, NULL, NULL, NULL) != I3D_OK)
         {
@@ -3526,8 +3527,7 @@ C_grenade *C_game::NewGrenade(int type, S_vector &pos, S_vector &dir, bool throw
                 switch (type)
                 {
                 case NEWGRENADE_GRENADE:
-                    grenade->timer = true;
-                    grenade->fuse_time = 5000;
+                    grenade->SetFuse(5000);
                     grenade->explode = true;
                     grenade->explosion_radius = 15.0f;
                     grenade->explosion_power = 400.0f;
@@ -3539,8 +3539,7 @@ C_grenade *C_game::NewGrenade(int type, S_vector &pos, S_vector &dir, bool throw
                     grenade->explosion_power = 400.0f;
                     break;
                 case NEWGRENADE_INCENDIARY:
-                    grenade->timer = true;
-                    grenade->fuse_time = 5000;
+                    grenade->SetFuse(5000);
                     grenade->SetFire(true, 5000, 2.5f, 50.0f);
                     break;
                 case NEWGRENADE_MOLOTOV:

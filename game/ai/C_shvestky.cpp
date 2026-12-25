@@ -107,7 +107,9 @@ void C_shvestky::GameDone()
     {
         for (j = C_actor::global_actors.size(); j--;)
         {
-            if (C_actor::global_actors[j]->GetType() == ACTOR_TRAFFIC_CAR)
+            // The original reloads the actor pointer for the call after testing its type.
+            C_actor *volatile &entry = C_actor::global_actors[j];
+            if (entry->type == ACTOR_TRAFFIC_CAR)
                 ((C_traffic_car *)C_actor::global_actors[j])->VypraskeeeKaaaru(road_block_cars[i].car);
         }
         if (road_block_cars[i].car)
@@ -2107,10 +2109,16 @@ bool C_shvestky::DalsiChalpiDoPartie(C_human *human, uint mode, float range)
     if (!car)
         return false;
     std::vector<C_actor *> policemen;
-    if (C_actor *first = GetTempEnemy())
-        policemen.push_back(first);
-    if (C_actor *second = GetTempEnemy())
-        policemen.push_back(second);
+    if (C_actor *officer0 = GetTempEnemy())
+    {
+        C_actor *member = officer0;
+        policemen.push_back(member);
+    }
+    if (C_actor *officer1 = GetTempEnemy())
+    {
+        C_actor *member = officer1;
+        policemen.push_back(member);
+    }
     for (uint j = 0; j < policemen.size(); j++)
     {
         S_vector zero(0.0f, 0.0f, 0.0f);

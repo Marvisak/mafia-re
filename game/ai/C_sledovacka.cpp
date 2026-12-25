@@ -502,6 +502,8 @@ static const int phase_colors[10] = {
 // lanes); a crossing's positions moved to where the lanes from the nodes before and after it meet; the semaphores'
 // phases of the nodes before a crossing with a semaphore (a bridge's own, or C_game's two by the road's direction);
 // and each position's distance from the previous node's. Always true.
+// Keep the original frame pointer. The extra eight-byte stack alignment remains open.
+#pragma optimize("y", off)
 // FUNCTION: GAME 0x4a1da0
 bool C_sledovacka::RecompilePath(int index)
 {
@@ -686,6 +688,7 @@ bool C_sledovacka::RecompilePath(int index)
     }
     return true;
 }
+#pragma optimize("", on)
 
 // Each node's road from the first one on (PS2 name), the road's lanes towards the next node: the first node's
 // crossing found past the road nodes at the path's start, then each node's lanes those of its crossing's road towards

@@ -366,7 +366,7 @@ void C_door::GameInit()
     {
         if (linked)
         {
-            using_object.pos = (frame->GetWorldPos() + linked->frame->GetWorldPos()) * .5f;
+            using_object.pos = (frame->GetWorldPos() + linked->GetFrame()->GetWorldPos()) * .5f;
             using_object.radius_sq = edge.Magnitude() + .15f > .75f ? edge.Magnitude() + .15f : .75f;
         }
         else

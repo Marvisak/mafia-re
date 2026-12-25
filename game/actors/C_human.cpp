@@ -2614,7 +2614,10 @@ void C_human::Update(uint time)
             bleed_count--;
             bleed_time = rnd(2000) + 500;
             S_vector p = frame->GetWorldPos() + S_vector(0.0f, .5f, 0.0f);
-            S_vector d(0.0f, -1.0f, .01f);
+            S_vector d;
+            d.x = 0.0f;
+            d.y = -1.0f;
+            d.z = .01f;
             if (act_mission->GetOptions().game_effects >= OPTION_HIGH)
                 act_mission->GetGame()->GetBloodManager().AddBlood(p, d, .5f, 0, false);
         }

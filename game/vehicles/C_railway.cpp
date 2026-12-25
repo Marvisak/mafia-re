@@ -3594,11 +3594,6 @@ void C_railway::Enumerate()
     doors.Init();
     model->EnumFrames(cbEnumDummies, (uint)&dummies, ENUMF_VISUAL | ENUMF_DUMMY, NULL);
     SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
     dummy_colls.clear();
     while (dummies.size())
     {
@@ -3751,7 +3746,9 @@ void C_railway::Enumerate()
     }
     for (int w = 0; w < num_wagons; w++)
     {
-        wagon_frames[w]->EnumFrames(cbEnumDummiesVagons, (uint)&dummies, ENUMF_VISUAL | ENUMF_DUMMY, NULL);
+        I3D_frame *wagon = wagon_frames[w];
+        dummies.clear();
+        wagon->EnumFrames(cbEnumDummiesVagons, (uint)&dummies, ENUMF_VISUAL | ENUMF_DUMMY, NULL);
         while (dummies.size())
         {
             if (dummies[0].type != RDUMMY_GLASS)

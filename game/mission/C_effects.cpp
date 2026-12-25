@@ -352,9 +352,9 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
     C_effect *e = effects[effect];
     if (!e)
         return;
-    if (!e->GetParts().size())
+    if (!e->parts.size())
         return;
-    if (!e->GetModel().Size())
+    if (!e->model.Size())
         return;
     I3D_model *mod = (I3D_model *)I3DGetDriver()->CreateFrame(FRAME_MODEL);
     if (model_cache.Open(mod, &e->model[0], 0, NULL, NULL, NULL) < I3D_OK)
@@ -370,14 +370,14 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
     }
     else
         emitter = new C_ParticleEmitter;
-    emitter->Init(frm, m(3), m(1), e->local_pos, e->local_dir, e->GetOffset(), e->GetOffsetSpread());
-    for (uint i = 0; i < e->GetParts().size(); i++)
+    emitter->Init(frm, m(3), m(1), e->local_pos, e->local_dir, e->offset, e->offset_spread);
+    for (uint i = 0; i < e->parts.size(); i++)
     {
-        C_effect_part *part = e->GetParts()[i];
-        if (part->GetFrame().Size() > 0)
+        C_effect_part *part = e->parts[i];
+        if (part->frame.Size() > 0)
         {
             I3D_frame *f = mod->FindChildFrame(&part->frame[0], ENUMF_VISUAL);
-            if (part->GetSubparts().size() && f)
+            if (part->subparts.size() && f)
             {
                 act_mission->GetScene()->AddFrame(f);
                 C_ParticleType *type;
@@ -388,7 +388,7 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
                 }
                 else
                     type = new C_ParticleType;
-                type->Init(frm, f, part->GetOffset(), part->GetOffsetSpread(), part->burst, part->rate,
+                type->Init(frm, f, part->offset, part->offset_spread, part->burst, part->rate,
                     part->rate_fall, (int)part->fall_delay, (int)part->repeats, (int)part->restart_delay);
                 type->flags = part->flags;
                 type->scale = part->scale;
@@ -414,7 +414,7 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
                     subpart->scale = sub->scale;
                     subpart->scale_range = sub->scale_range;
                     subpart->SetTransparency(sub->transparency, sub->transparency_range);
-                    subpart->SetMotion(sub->speed_change, sub->GetSpeedChangeRange(), sub->gravity);
+                    subpart->SetMotion(sub->speed_change, sub->speed_change_range, sub->gravity);
                     type->subparts.push_back(subpart);
                 }
                 emitter->types.push_back(type);

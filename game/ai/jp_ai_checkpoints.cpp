@@ -587,7 +587,7 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
     if (use_blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             blocked_con &bc = (*blocked_cons)[i];
-            if (bc.time < act_mission->GetGame()->GetGameTime())
+            if (bc.time < act_mission->GetGame()->game_time)
                 blocked_cons->erase(blocked_cons->begin() + i);
             else {
                 act_mission->GetWebPath()->GetNode(bc.blocked_node).flags |= WEBF_BLOCKED;
@@ -1693,8 +1693,8 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                     for (i = 0; i < evading.size(); i++) {
                         C_actor *other = evading[i].actor;
                         if (other->type == ACTOR_CAR) {
-                            S_vector pa = hit_actor->GetFrame()->GetWorldPos();
-                            S_vector pb = other->GetFrame()->GetWorldPos();
+                            const S_vector &pa = hit_actor->GetFrame()->GetWorldPos();
+                            const S_vector &pb = other->GetFrame()->GetWorldPos();
                             float dist = (pb - pa).Magnitude();
                             if (dist - ((I3D_bsphere &)((C_car *)hit_actor)->GetDynColl().bsphere).radius -
                                 ((I3D_bsphere &)((C_car *)other)->GetDynColl().bsphere).radius < 0.0f)
@@ -1843,7 +1843,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                 blocked.node = nodes[node_index].web_node;
                 blocked.blocked_node = nodes[node_index].web_node;
                 blocked.conn = BLOCKED_CON_NODE;
-                blocked.time = act_mission->GetGame()->GetGameTime() + 30000;
+                blocked.time = act_mission->GetGame()->game_time + 30000;
                 return;
             }
         }
@@ -1872,7 +1872,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                 blocked.node = nodes[node_index].web_node;
                 blocked.blocked_node = nodes[node_index].web_node;
                 blocked.conn = BLOCKED_CON_NODE;
-                blocked.time = act_mission->GetGame()->GetGameTime() + 30000;
+                blocked.time = act_mission->GetGame()->game_time + 30000;
                 return;
             }
         }
@@ -2004,7 +2004,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
             blocked.node = nodes[0].web_node;
             blocked.blocked_node = nodes[0].web_node;
             blocked.conn = BLOCKED_CON_NODE;
-            blocked.time = act_mission->GetGame()->GetGameTime() + delay;
+            blocked.time = act_mission->GetGame()->game_time + delay;
             return;
         }
     } else if (min_blocked) {
@@ -2017,7 +2017,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
         }
         if (i < evading.size()) {
             ai_actor_evading &e = evading[i];
-            if (e.time == act_mission->GetGame()->GetGameTime() && e.depth < depth)
+            if (e.time == act_mission->GetGame()->game_time && e.depth < depth)
                 e.side = e.side == AIEVADE_LEFT ? AIEVADE_RIGHT : AIEVADE_LEFT;
             idx = evading[i].side == AIEVADE_LEFT ? max_idx : min_idx;
         } else {
@@ -2033,7 +2033,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                             ((I3D_bsphere &)((C_car *)other)->GetDynColl().bsphere).radius < 0.0f)
                         {
                             ai_actor_evading e;
-                            e.time = act_mission->game->GetGameTime();
+                            e.time = act_mission->game->game_time;
                             e.depth = depth;
                             if (evading[j].side == AIEVADE_LEFT) {
                                 e.side = AIEVADE_LEFT;
@@ -2069,7 +2069,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
         }
         {
             ai_actor_evading e;
-            e.time = act_mission->game->GetGameTime();
+            e.time = act_mission->game->game_time;
             e.depth = depth;
             e.side = idx != max_idx ? AIEVADE_RIGHT : AIEVADE_LEFT;
             e.actor = owner;

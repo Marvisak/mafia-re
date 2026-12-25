@@ -1162,8 +1162,13 @@ uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message
     return 0;
 }
 
-// Open: the original builds the track's position x first through the FPU, ours z first (the constructor's
-// arguments), written member by member it copies x and z with integer moves; PS2 adds (0, .3, 0) to the position
+// The paw print stores X, Y and Z through the FPU in that order. Passing the
+// components by value keeps VC6 from copying X and Z through integer registers.
+static inline void SetPawComponent(float &component, float value)
+{
+    component = value;
+}
+
 // FUNCTION: GAME 0x437fc0
 void C_dog::BloodStep(uint note)
 {
@@ -1194,8 +1199,11 @@ void C_dog::BloodStep(uint note)
     if (!foot)
         return;
     const S_vector &foot_pos = foot->GetWorldPos();
-    S_vector track_pos(foot_pos.x, foot_pos.y + .3f, foot_pos.z);
+    S_vector track_pos;
+    SetPawComponent(track_pos.x, foot_pos.x);
+    SetPawComponent(track_pos.y, foot_pos.y + .3f);
     S_vector normal(0.0f, -1.0f, 0.0f);
+    SetPawComponent(track_pos.z, foot_pos.z);
     S_vector dir = frame->GetWorldDir();
     S_vector size(.05f, .05f, .5f);
     float alpha = (float)(track_steps + 2) / track_steps_max;

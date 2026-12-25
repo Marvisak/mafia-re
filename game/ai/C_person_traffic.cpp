@@ -244,13 +244,12 @@ bool C_don_ocas::Hit(int type, const S_vector &v1, const S_vector &v2, const S_v
                 (*(volatile ushort *)&((C_human *)act)->GetInventory().GetRightHand().id == GAMEITEM_BASEBALL_BAT ||
                     *(volatile ushort *)&((C_human *)act)->GetInventory().GetRightHand().id == GAMEITEM_KNIFE))
             {
-                S_vector dir = e->GetFrame()->GetWorldDir();
-                float angle = dir.AngleTo(act->GetWorldDir());
-                // The original evaluates the frame's world position (0x44cf02) before act's (0x44cf0e), then reads
-                // the row; bind the frame's position first.
+                S_vector dir;
+                // Keep both direction temporaries alive through AngleTo, as in the original.
+                float angle = (dir = e->GetFrame()->GetWorldDir()).AngleTo(act->GetWorldDir());
+                // The original evaluates the frame position before the actor position.
                 const S_vector &fpos = e->GetFrame()->GetWorldPos();
-                S_vector apos = act->GetWorldPos();
-                S_vector diff = fpos - apos;
+                S_vector diff = fpos - act->GetWorldPos();
                 dir = e->GetFrame()->GetWorldDir();
                 float angle_to = dir.AngleTo(diff);
                 if (angle < PI * .4f && angle_to < PI * .3f)

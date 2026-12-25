@@ -1387,7 +1387,7 @@ void G_IndicatorsClass::ConsoleAddTextByID(uint id, uint color)
 // FUNCTION: GAME 0x5f9e10
 void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
 {
-    if (mafiaLoadSave.GetSettings().blood_level < .9f)
+    if (mafiaLoadSave.settings.blood_level < .9f)
         return;
     if (crew_quads >= MAX_CREW_QUADS)
         return;
@@ -1398,8 +1398,11 @@ void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
     crew_times[crew_quads] = 5.0f;
     int n = crew_quads * 6;
     // the quad's two edges from its first corner
-    float bx = sin(angle);
-    float by = cos(angle);
+    float sn, cs;
+    sn = sin(angle);
+    cs = cos(angle);
+    float bx = sn;
+    float by = cs;
     float ax = by;
     float ay = -bx;
     bx *= size;
@@ -1433,8 +1436,9 @@ void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
     vert->color = 0xffffffff;
     vert->u = 0.0f;
     vert->v = 1.0f;
-    vert = &_VtxCrew[n++];
-    vert->x = x + (ax + bx);
+    const int fourth = n++;
+    _VtxCrew[fourth].x = x + (ax + bx);
+    vert = &_VtxCrew[fourth];
     vert->y = y + (ay + by);
     vert->z = 0.0f;
     vert->rhw = 1.0f;

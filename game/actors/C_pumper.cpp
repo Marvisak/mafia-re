@@ -980,8 +980,7 @@ bool C_pumper::Start(C_car *car)
 
 // Whether the attendant can serve the car, PUMPER_*: 0 for a car whose fuel cap isn't within six metres of the pump's
 // frame; PUMPER_BUSY, with a text on the HUD, while the police or a chase are after the player, or where the car isn't
-// parked by the pump (within four metres of it, standing still, facing its way within 45 degrees). Open: p and q in
-// each other's stack slots, two adds that are leas in the original.
+// parked by the pump (within four metres of it, standing still, facing its way within 45 degrees).
 // FUNCTION: GAME 0x4805d0
 int C_pumper::CanPump(C_car *car)
 {
@@ -1004,19 +1003,15 @@ int C_pumper::CanPump(C_car *car)
         return PUMPER_BUSY;
     }
     S_vector car_pos = car->GetPos();
-    bool flash = false;
-    if (!((p - car_pos).Magnitude() <= PUMPER_CAR_RANGE))
-        flash = true;
-    else if (!(car->GetSpeed() <= PUMPER_CAR_SPEED))
-        return PUMPER_BUSY;
-    else if (!(car->GetDir().AngleTo(pump_frame->GetDir()) <= PUMPER_CAR_ANGLE))
-        flash = true;
-    if (flash)
-    {
-        mafiaIndicators.RaceFlashText(textDatabase.GetText(PUMPER_TEXT_PARK), 4.0f);
-        return PUMPER_BUSY;
+    if ((p - car_pos).Magnitude() <= PUMPER_CAR_RANGE) {
+        if (car->GetSpeed() <= PUMPER_CAR_SPEED) {
+            if (car->GetDir().AngleTo(pump_frame->GetDir()) <= PUMPER_CAR_ANGLE)
+                return PUMPER_CAN_PUMP;
+        } else
+            return PUMPER_BUSY;
     }
-    return PUMPER_CAN_PUMP;
+    mafiaIndicators.RaceFlashText(textDatabase.GetText(PUMPER_TEXT_PARK), 4.0f);
+    return PUMPER_BUSY;
 }
 
 // The notes of the attendant's animations, which the model's "notify" frame gets (PS2 name): the fuel's and the
