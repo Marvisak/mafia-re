@@ -968,7 +968,7 @@ void C_opponent::CreateDriverPath(bool at_start)
         else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)(start_lane_length + 500) > total)
         {
             float k = (total - (float)(uint)start_lane_length) / 500.0f;
-            S_vector mid = pa[i]->pos + (pb[i]->GetPos() - pa[i]->GetPos()) * track_pos;
+            S_vector mid = (pb[i]->GetPos() - pa[i]->GetPos()) * track_pos + pa[i]->pos;
             node.pos[0] = (cur_pos - mid) * k + mid;
             node.pos[0].y = cur_pos.y;
             total += (node.pos[0] - last_pos).Magnitude2();

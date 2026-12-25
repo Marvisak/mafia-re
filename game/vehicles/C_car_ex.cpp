@@ -355,7 +355,7 @@ void C_car_ex::Update(uint time)
             float step = (ratio * .02f + .04f) * dt;
             for (int k = claps.size(); k--;)
             {
-                claps[k].phase += step;
+                claps[k].phase = claps[k].phase + step;
                 if (claps[k].phase > 6.283185f)
                     claps[k].phase -= 6.283185f;
                 switch (claps[k].rotate)

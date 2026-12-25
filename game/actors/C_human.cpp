@@ -515,7 +515,8 @@ bool C_human::PlaceAtTime(int time)
             C_actor *act = (C_actor *)cutscene.GetAnimValue(id);
             if (!act)
             {
-                for (uint i = 0; i < act_mission->GetActors().size(); i++)
+                for (uint i = 0; i < (act_mission->GetActors().begin() == NULL ? 0U :
+                        act_mission->GetActors().end() - act_mission->GetActors().begin()); i++)
                 {
                     if (!strcmp(act_mission->GetActors()[i]->GetFrame()->GetName(), name))
                     {
@@ -2427,7 +2428,7 @@ void C_human::Update(uint time)
             } else {
                 last_velocity = velocity;
                 if (velocity_ramp < 1.0f) {
-                    velocity_ramp += time * .004f;
+                    velocity_ramp = velocity_ramp + (time * .004f);
                     if (velocity_ramp > 1.0f)
                         velocity_ramp = 1.0f;
                     velocity *= velocity_ramp;

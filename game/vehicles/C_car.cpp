@@ -4351,7 +4351,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
         w--;
         if (!isalpha(wheels[w]->GetName()[strlen(name) + 3]))
             return;
-        I3D_frame *parent = wheels[w]->m_pParent;
+        I3D_frame *const &parent = wheels[w]->m_pParent;
         strcpy(buf, name);
         // STRING: GAME 0x6323e0
         strcat(buf, ".DWHR");

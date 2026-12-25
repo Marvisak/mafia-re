@@ -599,7 +599,8 @@ void DabingTick(uint time)
             w4 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[3] * (1.0f / 255);
             w3 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[4] * (1.0f / 255);
             w5 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[5] * (1.0f / 255);
-            float fade = dabingChanel[i].fade_time * (1.0f / DABING_FADE_TIME);
+            float fade = dabingChanel[i].fade_time;
+            fade *= (1.0f / DABING_FADE_TIME);
             w1 *= fade;
             w0 *= fade;
             dabingChanel[i].weight[0] = w0;

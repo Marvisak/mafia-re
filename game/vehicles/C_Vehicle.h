@@ -2160,13 +2160,13 @@ public:
 // ?insert@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QAEXPAUS_SRFC@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e140
-// ?size@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@QBEIXZ
+// ?size@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2010
 // ?size@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
-// ?_Ufill@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEXPAUS_shoot@@IABU3@@Z
+// ?_Ufill@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEXPAUS_SRFC@@IABU3@@Z
 
 // The vector helpers and the implicit S_COLBODY_HEAD functions whose original copies end this file's range (0x4d1410
 // on): the body collisions', the path nodes', the lights' (its copy is in the railways' range), the doors', the dynamic
@@ -2184,7 +2184,7 @@ public:
 // ?insert@?$vector@US_COLBODY_HEAD@@V?$allocator@US_COLBODY_HEAD@@@std@@@std@@QAEXPAUS_COLBODY_HEAD@@IABU3@@Z
 
 // TEMPLATE: GAME 0x498cc0
-// ?insert@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@QAEXPAUI3D_vertex@@IABU3@@Z
+// ?insert@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEXPAUS_LIGHT@@IABU3@@Z
 
 // TEMPLATE: GAME 0x4d23e0
 // ?insert@?$vector@US_DOOR@@V?$allocator@US_DOOR@@@std@@@std@@QAEXPAUS_DOOR@@IABU3@@Z
@@ -2230,7 +2230,7 @@ public:
 // ??A?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@QAEAAUS_LPROJECTOR@@I@Z
 
 // TEMPLATE: GAME 0x5490d0
-// ?_Construct@std@@YIXPAUG_MIIntroSubtitles@@ABU2@@Z
+// ?_Construct@std@@YIXPAUai_ghost_actor@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
 // ?_Ucopy@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEPAUS_seagull@@PBU3@0PAU3@@Z
@@ -2239,7 +2239,7 @@ public:
 // ?_Ucopy@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@IAEPAUS_DEBRIS@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
-// ?_Ufill@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@IAEXPAUS_VEH_PARTICLE@@IABU3@@Z
+// ?_Ufill@?$vector@US_tshift_elem@@V?$allocator@US_tshift_elem@@@std@@@std@@IAEXPAUS_tshift_elem@@IABU3@@Z
 
 // The guard the destructors of C_Vehicle.cpp's static vectors test and set (0x63d9c0), a bit each, as our PDB names it.
 // Four .CRT$XCU entries have the name too, C_effects.cpp's (0x62e08c), C_cutscene_records.cpp's (0x62e288),

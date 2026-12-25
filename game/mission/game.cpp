@@ -565,7 +565,7 @@ bool C_game::Init()
 
     // The actors' GameInit, the loading bar moving from 0.1 to 0.7 over them, twenty times at most
     float step = 0.0f;
-    if (actors.size())
+    if (actors.begin() != actors.end())
         step = .6f / actors.size();
     int every = actors.size() > 20 ? actors.size() / 20 : actors.size();
     int count = 0;

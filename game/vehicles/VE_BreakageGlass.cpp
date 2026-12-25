@@ -49,7 +49,7 @@ bool PrepareGlassSingleObject(S_DICE &dice)
         if (parents.size())
         {
             int k;
-            for (k = parents.size(); k--;)
+            for (k = parents.begin() == NULL ? 0 : parents.end() - parents.begin(); k--;)
             {
                 if (dice.objs[i].frame->GetParent() == parents[k])
                     break;
@@ -61,7 +61,7 @@ bool PrepareGlassSingleObject(S_DICE &dice)
             parents.push_back(dice.objs[i].frame->GetParent());
     }
     I3D_material *mat = ((I3D_object *)dice.objs[0].frame)->GetMesh()->GetLOD(0)->fgroups->material;
-    for (int p = parents.size(); p--;)
+    for (int p = parents.begin() == NULL ? 0 : parents.end() - parents.begin(); p--;)
     {
         I3D_frame *obj = driver->CreateVisual(I3D_VISUAL_OBJECT);
         if (!obj)
@@ -275,7 +275,8 @@ void C_Break_plain_glass::Tick(uint time)
     else if (time > 83)
         time = 83;
     float t = time * .001f;
-    for (int i = dices.size(); i--;)
+    // Spell out the VC6 size check so the pane copy below also inlines its frame count.
+    for (int i = dices.begin() == NULL ? 0 : dices.end() - dices.begin(); i--;)
     {
         S_DICE &dice = dices[i];
         int dead = 0;
@@ -371,7 +372,8 @@ void C_Break_plain_glass::Tick(uint time)
                 pool_last = 0;
             if (pool[pool_last].frames.size())
             {
-                for (int k = pool[pool_last].frames.size(); k--;)
+                int k = pool[pool_last].frames.size();
+                while (k--)
                 {
                     pool[pool_last].frames[k]->LinkTo(NULL, 0);
                     pool[pool_last].frames[k]->Release();

@@ -845,7 +845,7 @@ public:
 // DecompileCommand's folded group: the empty ret 8 of the out-of-line kind (C_web_path::DebugFindPath's and
 // C_seagull's vfunc_38 too), named after the copy our linker keeps (foldfix)
 // SYNTHETIC: GAME 0x46ca70
-// ?DebugFindPath@C_web_path@@UAEXGG@Z
+// ?DecompileCommand@C_program@@UAEXHPAD@Z
 
 // Loads one of the patch's script files, patch\a1.bin to a4.bin, into C_program::change_progs (PC only, the name is
 // ours)
@@ -869,7 +869,7 @@ void UnloadPatchFiles();
 // ?pop_back@?$vector@GV?$allocator@G@std@@@std@@QAEXXZ
 
 // TEMPLATE: GAME 0x47be10
-// ??A?$vector@Uai_group_member@@V?$allocator@Uai_group_member@@@std@@@std@@QAEAAUai_group_member@@I@Z
+// ??A?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEAAUS_itm@?$C_I3D_cache@VI3D_model@@@@I@Z
 
 // TEMPLATE: GAME 0x47c230
 // ?_Ucopy@?$vector@GV?$allocator@G@std@@@std@@IAEPAGPBG0PAG@Z
@@ -895,13 +895,13 @@ void UnloadPatchFiles();
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@US_frame_actor_buffer@C_mission@@V?$allocator@US_frame_actor_buffer@C_mission@@@std@@@std@@IAEPAUS_frame_actor_buffer@C_mission@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@Ugcol_CurveSphereStruct@g_collision@@V?$allocator@Ugcol_CurveSphereStruct@g_collision@@@std@@@std@@IAEPAUgcol_CurveSphereStruct@g_collision@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bca00
-// ?_Construct@std@@YIXPAUS_GameItem@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_driver_man@C_game@@ABU23@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@US_prog_change@C_program@@V?$allocator@US_prog_change@C_program@@@std@@@std@@IAEXPAUS_prog_change@C_program@@IABU34@@Z
+// ?_Ufill@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@IAEXPAUblocked_con@@IABU3@@Z
 
 // The guard change_progs' destructor tests and sets (0x63d774), as our PDB names it. A .CRT$XCU entry has the name too,
 // Main.cpp's (0x62e260), and reccmp pairs globals of one name in address order, so both are annotated: the names hold

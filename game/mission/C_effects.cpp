@@ -178,7 +178,7 @@ int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &
                 type->dir_spread = part->dir_spread;
                 for (uint j = 0; j < part->subparts.size(); j++)
                 {
-                    C_effect_subpart *sub = part->subparts[j];
+                    C_effect_subpart *const &sub = part->subparts[j];
                     S_particle_subpart *subpart;
                     if (particle_subparts.size())
                     {
@@ -400,7 +400,7 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
                 type->dir_spread = part->dir_spread;
                 for (uint j = 0; j < part->subparts.size(); j++)
                 {
-                    C_effect_subpart *sub = part->subparts[j];
+                    C_effect_subpart *const &sub = part->subparts[j];
                     S_particle_subpart *subpart;
                     if (particle_subparts.size())
                     {

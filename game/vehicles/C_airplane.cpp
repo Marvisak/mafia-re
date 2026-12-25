@@ -355,7 +355,7 @@ void C_airplane::AI_fly(uint time)
         pos2 = prev_node->GetPos() + (node->GetPos() - prev_node->GetPos()) * blend;
         S_vector seg = node->GetPos() - prev_node->GetPos();
         seg.Normalize();
-        pos2 += seg * speed * (float)time * 0.001f;
+        pos2 = pos2 + (seg * speed * (float)time * 0.001f);
         float next_blend = (pos2 - prev_node->GetPos()).MagnitudeStepwise() /
             (node->GetPos() - prev_node->GetPos()).MagnitudeStepwise();
         turn_progress = next_blend;

@@ -2402,7 +2402,7 @@ void C_traffic_car::LockCrossing(int index, int i)
     C_driver *driver = elems[index]->driver;
     int num_lanes = 0;
     S_car_node *node = &driver->GetPath()[i];
-    ushort cross = node->road_node;
+    const ushort &cross = node->road_node;
     S_road_crossing *crossing = &roads->GetCrossings()[cross];
     S_LOCKCROSS lock;
     int lanes[4];

@@ -2898,7 +2898,7 @@ bool C_railway::PreduceMovement()
     float best = FLT_MAX;
     C_game *game = act_mission->GetGame();
     int i;
-    for (i = game->active_actors.size(); i--;)
+    for (i = game->active_actors.begin() == NULL ? 0U : game->active_actors.end() - game->active_actors.begin(); i--;)
     {
         if (game->active_actors[i]->GetType() != ACTOR_CAR)
             continue;

@@ -1796,7 +1796,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                 else
                     r = model_up * (w->radius + w->bump.z) + r;
                 r = from + r;
-                w->roll_travel += r - w->world_pos;
+                w->roll_travel = w->roll_travel + (r - w->world_pos);
                 w->rest_travel += r - w->world_pos;
                 w->world_pos = r;
             }

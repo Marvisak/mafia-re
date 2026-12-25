@@ -252,7 +252,8 @@ void C_dyn_object::CalcForces(int part)
             S_vector n;
             memcpy(&n, &fr, sizeof(n));
             n.Normalize();
-            float f = -gravity.y * mass;
+            float f = -gravity.y;
+            f *= mass;
             fr = n * (f * friction);
             S_vector c;
             c = v.Cross(d);
@@ -263,7 +264,8 @@ void C_dyn_object::CalcForces(int part)
             fr += t * (0.01f / half_size.x * side_friction * f);
         } else {
             v.Normalize();
-            float f = -gravity.y * mass;
+            float f = -gravity.y;
+            f *= mass;
             fr = v * (f * friction);
         }
         p.force -= fr;

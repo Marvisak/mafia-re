@@ -1428,7 +1428,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         }
     }
     if (oa) {
-        for (i = 0; i < evading.size(); i++) {
+        for (i = 0; i < (evading.begin() == NULL ? 0U : evading.end() - evading.begin()); i++) {
             if (evading[i].actor == oa)
                 goto have_sel;
         }
