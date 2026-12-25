@@ -462,7 +462,8 @@ bool C_dyn_object::LineVsBox(const S_vector &from, const S_vector &to, S_vector 
         goto fail;
 
     {
-    S_matrix m = frame->GetMatrix();
+    S_matrix m;
+    m = frame->GetMatrix();
     S_vector scale = frame->GetScale();
 
     SpendInlineBudget(0);
@@ -867,6 +868,9 @@ int C_dyn_object::ResolveContacts(int part)
     return hit_state;
 }
 
+// VC6 inlines the part and pose constructors but leaves one empty vector constructor
+// call per part in the loop, folded with S_vector2::S_vector2 at 0x401c60.
+#pragma inline_depth(3)
 // FUNCTION: GAME 0x418930
 C_dyn_object::C_dyn_object()
 {
@@ -874,11 +878,7 @@ C_dyn_object::C_dyn_object()
     type = ACTOR_DYN_OBJECT;
 }
 
-// The part's constructor, empty and out of line (the folded 0x401c60, which the object's constructor calls for each of
-// the three parts): defined after it, VC6 inlines it where it has seen the body first
-S_dyn_part::S_dyn_part()
-{
-}
+#pragma inline_depth()
 
 // FUNCTION: GAME 0x4189d0
 bool C_dyn_object::Init(I3D_frame *frm)

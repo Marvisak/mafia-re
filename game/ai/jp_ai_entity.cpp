@@ -9861,7 +9861,8 @@ void C_entity::Process(uint time)
                     int node = act_mission->GetWebPath()->FindNodeID(id);
                     if (node != -1)
                     {
-                        S_vector pos = act_mission->GetWebPath()->nodes[node].GetPos();
+                        S_vector pos;
+                        pos = act_mission->GetWebPath()->nodes[node].GetPos();
                         // unused (PS2 computes it too)
                         my_pos = GetFrame()->GetWorldPos();
                         uint run = p->run != 0; // the compare, not the bool, gives the original's code

@@ -2170,7 +2170,8 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
             S_vector stop = pos;
             pos = em->start_pos + col_resp.normal * -em->radius;
             S_vector r = pos - world_pos;
-            S_vector pvel = velocity - angular_velocity.Cross(r);
+            S_vector pvel;
+            pvel = velocity - angular_velocity.Cross(r);
             if (pvel.Dot(col_resp.normal) < 0.0f)
             {
                 deform = true;

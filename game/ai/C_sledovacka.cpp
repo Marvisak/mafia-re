@@ -1725,7 +1725,8 @@ void C_sledovacka::Tick(uint time)
                                     S_vector p1, p2, p3, p4;
                                     ((C_car *)e.chased)->GetNavigationPoints(e.car->GetVehicleSize(false).x + 0.15f,
                                         p1, p2, p3, p4);
-                                    S_vector dir = e.car->GetModelRight() * -5.0f;
+                                    S_vector dir;
+                                    dir = e.car->GetModelRight() * -5.0f;
                                     S_vector from = e.car->world_pos;
                                     S_vector hit = from + dir;
                                     gifCollision.TestLineH(from, dir, &hit, NULL, CHASE_COLL_FLAGS, 0);

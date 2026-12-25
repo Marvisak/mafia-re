@@ -619,7 +619,8 @@ void G_Camera::Tick(uint time)
                 oldPos = pos;
                 dir.Normalize();
                 dir *= p[CAMV_C_DISTANCE] * 10.0f;
-                S_vector side(car->GetDir().z, 0.0f, -car->GetDir().x);
+                S_vector side;
+                side = S_vector(car->GetDir().z, 0.0f, -car->GetDir().x);
                 side.Normalize();
                 look = dir * (1.0f - fabs(s));
                 look += side * p[CAMV_C_SIDE] * 10.0f * s;
@@ -831,7 +832,8 @@ void G_Camera::Tick(uint time)
                 if (kl2 > 2 * PI)
                     kl2 -= 2 * PI;
                 look = player->GetDir();
-                S_vector pos = player->GetPos() + S_vector(0.0f, EYE_HEIGHT - poklesVDrepu, 0.0f);
+                S_vector pos;
+                pos = player->GetPos() + S_vector(0.0f, EYE_HEIGHT - poklesVDrepu, 0.0f);
                 float amp = 0.0015f * (1.0 - poklesVDrepu * 0.5) * (1.0f + recoil * 2.0f);
                 look.x += look.z * amp * (float)sin(kl2);
                 look.z += look.x * amp * (float)sin(kl2);

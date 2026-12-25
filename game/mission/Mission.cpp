@@ -13,7 +13,11 @@
 // The engine's headers first (behind windows.h whole): under /YX two more of their copies then come in the
 // original's order among the file's.
 #include <windows.h>
+// Limit recursive inlining to the engine includes. This inlines more of the vector
+// cleanup in ~C_game while keeping the map's recursive _Erase out of line.
+#pragma inline_recursion(on)
 #include "I3D/I3D.h"
+#pragma inline_recursion(off)
 #include "mission/Mission.h"
 #include "mission/game.h"
 #include "mission/tshift.h"

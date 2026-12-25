@@ -266,7 +266,8 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                 case DYNCOLL_SPHERE:
                 case DYNCOLL_SPHERE_OUTSIDE:
                 {
-                    S_vector d = DYNCOLL_BSPHERE(obj).pos - p.from;
+                    S_vector d;
+                    d = DYNCOLL_BSPHERE(obj).pos - p.from;
                     float b = d.Dot(p.dir);
                     float r = DYNCOLL_BSPHERE(obj).radius;
                     float disc = b * b - (d.y * d.y + d.z * d.z + d.x * d.x - r * r) * p.dir_sq;

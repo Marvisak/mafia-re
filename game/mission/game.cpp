@@ -544,7 +544,8 @@ bool C_game::Init()
     if (player && cam)
     {
         I3D_frame *frm = player->GetFrame();
-        S_vector pos = frm->GetPos();
+        S_vector pos;
+        pos = frm->GetPos();
         S_vector dir = frm->GetDir();
         cam->SetDir(dir, 0.0f);
         cam->SetPos(pos - dir * 2.0f + S_vector(0.0f, 2.0f, 0.0f));
@@ -1983,7 +1984,8 @@ void C_game::Tick(uint time)
     if (player)
         frm = player->GetFrame();
     S_vector pos = frm->GetWorldPos();
-    S_vector d = pos - player_pos;
+    S_vector d;
+    d = pos - player_pos;
     player_speed = d.Magnitude();
     if (time > 0)
         player_speed = 1000.0f / time * player_speed;
@@ -2241,7 +2243,8 @@ void C_game::Tick(uint time)
             S_track_projector &h = track_projectors[p];
             if (h.in_collision && h.growing)
             {
-                S_vector scale = h.frame->GetScale();
+                S_vector scale;
+                scale = h.frame->GetScale();
                 bool grown = false;
                 scale.x /= h.scale;
                 scale.y /= h.scale;
@@ -5394,9 +5397,12 @@ I3D_frame *C_game::BoxPlacementGetEnemyDest(C_human *human, int id)
         S_vector pos = boxes[i]->frame->GetWorldPos();
         float h = 10.0f - pos.y;
         S_vector d = pos - human->GetFrame()->GetWorldPos();
-        float dist = d.Magnitude2();
+        float x2 = d.x * d.x;
+        float z2 = d.z * d.z;
+        float y2 = d.y * d.y;
+        float dist = z2 + y2 + x2;
         dist += h * h;
-        dist += d.Magnitude2();
+        dist += z2 + y2 + x2;
         if (dist < best)
         {
             best = dist;

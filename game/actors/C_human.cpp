@@ -4,6 +4,7 @@
 // three static helpers come after their first callers, where VC6 puts a static function it doesn't inline.
 
 #define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include "actors/C_human.h"
 
 #include "I3D_cache.h"
@@ -2035,7 +2036,7 @@ void C_human::AI(uint time)
                 if (coll->material == MAT_CRASH) {
                     if (weapon->kind == WEAPON_KIND_BAT) {
                         S_vector crash_dir = d;
-                        crash_dir.Normalize();
+                        crash_dir.NormalizeWithFactor();
                         crash_dir *= 2.0f;
                         float f = 5.0f;
                         switch (inv->GetRightHand().id) {
@@ -2061,7 +2062,7 @@ void C_human::AI(uint time)
                     if (weapon->kind != WEAPON_KIND_KNIFE) {
                         coll->flags |= COLLHF_DISABLED;
                         S_vector glass_dir = d;
-                        glass_dir.Normalize();
+                        glass_dir.NormalizeWithFactor();
                         glass_dir *= .3f;
                         act_mission->GetGame()->GetGlass().BreakGlass(coll->frame, &glass_dir, "lustr1.wav", true);
                     }
@@ -6752,7 +6753,8 @@ bool C_human::Do_ClimbInCarLR()
         S_vector mix;
         C_animations_machine_de_luxe::GetMixingPointOfTCK(buff, mix);
         float len = (float)fabs(mix.x);
-        S_vector d = c->GetVSeats()[seat].pos - c->GetVSeats()[other].pos;
+        S_vector d;
+        d = c->GetVSeats()[seat].pos - c->GetVSeats()[other].pos;
         if (len > .1f)
             climb_scale = (float)fabs(d.x) / len;
         else
@@ -7293,8 +7295,10 @@ C_human *C_human::Can_SpecialStroke()
         if (!actors[i]->act_state &&
             (actors[i]->type == ACTOR_ENTITY || actors[i]->type == ACTOR_PLAYER))
         {
+            if (actors[i] == this)
+                continue;
             C_human *human = (C_human *)actors[i];
-            if (human != this && !human->crouching && human->IsReady() &&
+            if (!human->crouching && human->IsReady() &&
                 properties[HUMAN_PROPERTY_STRENGTH] * 10.0f < human->properties[HUMAN_PROPERTY_ENERGY])
             {
                 S_vector d = human->frame->GetWorldPos();
@@ -7487,9 +7491,11 @@ void C_human::Shooting()
         // The cheat's Magnum fires grenades
         if (inventory.GetItemInRightHand(NULL) == GAMEITEM_SW_MAGNUM &&
             act_mission->GetGame()->GetCheats() & GAMEF_GRENADE_GUN) {
-            S_vector d = throw_dir - shot_frame->GetWorldPos();
+            S_vector d;
+            d = throw_dir - shot_frame->GetWorldPos();
             d.Normalize();
-            S_vector pos = d + shot_frame->GetWorldPos();
+            S_vector pos;
+            pos = d + shot_frame->GetWorldPos();
             d *= 50.0f;
             act_mission->GetGame()->NewGrenade(NEWGRENADE_SHOT, pos, d, true, NULL);
             fire_action = inventory.GetWeaponInRightHand()->fire;
@@ -7507,10 +7513,13 @@ void C_human::Shooting()
             act_mission->GetGame()->GetShvestky()->Firing(this);
         last_fire_time = act_mission->GetGame()->GetGameTime();
         S_item_def *weapon = inventory.GetWeaponInRightHand();
-        S_vector n = d;
+        S_vector n;
+        n = d;
         n.Normalize();
-        S_vector up(n.z, n.y, -n.x);
-        S_vector side = n.Cross(up);
+        S_vector up;
+        up = S_vector(n.z, n.y, -n.x);
+        S_vector side;
+        side = n.Cross(up);
         up = side.Cross(n);
         float a = rnd() * (PI * 2.0f);
         float acc = weapon->accuracy;
@@ -7519,7 +7528,8 @@ void C_human::Shooting()
         float r = rnd() * (1.0f - acc * properties[HUMAN_PROPERTY_SHOOTING]);
         float c = (float)cos(a);
         float s = (float)sin(a);
-        S_vector shot_dir = n + side * s * r + up * c * r;
+        S_vector shot_dir;
+        shot_dir = n + side * s * r + up * c * r;
         shot_dir.Normalize();
         shot_dir *= weapon->range;
         // The player in the railway's vehicle shoots from the camera
@@ -7528,7 +7538,8 @@ void C_human::Shooting()
             from = act_mission->GetScene()->GetActiveCamera();
         else
             from = shot_frame;
-        S_vector from_pos = from->GetWorldPos();
+        S_vector from_pos;
+        from_pos = from->GetWorldPos();
         // In the railway's vehicle the shot hits its wagon first
         C_railway *rail = (C_railway *)car;
         int count = (weapon->flags & ITEMF_CLOSE_RANGE) ? 10 : 1;

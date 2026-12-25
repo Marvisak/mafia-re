@@ -662,13 +662,15 @@ bool C_driver::Tick(uint time)
                             DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0);
                         if (hit)
                         {
-                            S_vector from2 = wp + side * 3.0f;
+                            S_vector from2;
+                            from2 = wp + side * 3.0f;
                             hit = gifCollision.TestSphereB(from2, forward * 2.0f, probe_radius, &pos, &nrm,
                                 DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0);
                         }
                         if (!hit)
                         {
-                            S_vector from(d.x, d.y + 4.0f, d.z);
+                            S_vector from;
+                            from = S_vector(d.x, d.y + 4.0f, d.z);
                             S_vector down(0.0f, -10.0f, 0.0f);
                             if (gifCollision.TestLineV(from, down, &pos, &nrm, COLF_ALL, 0))
                                 d = S_vector(pos.x, pos.y + 0.3f, pos.z);
@@ -1306,7 +1308,8 @@ void C_driver::PredvidaciKolize(float time)
             blocking_car->GetActorSpeed(vel);
             vel *= 6.0f;
         }
-        S_vector bpos = blocking_car->pos;
+        S_vector bpos;
+        bpos = blocking_car->pos;
         float best = 1000.0f;
         if (curve.size() >= 2)
         {
@@ -1314,7 +1317,8 @@ void C_driver::PredvidaciKolize(float time)
             while (a1 < curve.end())
             {
                 float dt = a1->t - a->t;
-                S_vector seg = a1->pos - a->pos;
+                S_vector seg;
+                seg = a1->pos - a->pos;
                 float t = TestSphereSphereInline(bpos + vel * a->t, vel * dt, 0.9f, a->pos, seg, 0.9f) * dt + a->t;
                 if (t >= 0.0f)
                 {

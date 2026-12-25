@@ -845,7 +845,7 @@ public:
 // DecompileCommand's folded group: the empty ret 8 of the out-of-line kind (C_web_path::DebugFindPath's and
 // C_seagull's vfunc_38 too), named after the copy our linker keeps (foldfix)
 // SYNTHETIC: GAME 0x46ca70
-// ?vfunc_38@C_seagull@@UAEXHH@Z
+// ?DebugFindPath@C_web_path@@UAEXGG@Z
 
 // Loads one of the patch's script files, patch\a1.bin to a4.bin, into C_program::change_progs (PC only, the name is
 // ours)
@@ -869,7 +869,7 @@ void UnloadPatchFiles();
 // ?pop_back@?$vector@GV?$allocator@G@std@@@std@@QAEXXZ
 
 // TEMPLATE: GAME 0x47be10
-// ??A?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEAAUS_itm@?$C_I3D_cache@VI3D_model@@@@I@Z
+// ??A?$vector@Uai_group_member@@V?$allocator@Uai_group_member@@@std@@@std@@QAEAAUai_group_member@@I@Z
 
 // TEMPLATE: GAME 0x47c230
 // ?_Ucopy@?$vector@GV?$allocator@G@std@@@std@@IAEPAGPBG0PAG@Z
@@ -889,19 +889,19 @@ void UnloadPatchFiles();
 // The changes' push_back calls insert out of line, and insert its helpers; the linker folded _Ucopy, _Construct and
 // _Ufill with those of every other 16-byte type, whose earlier files' copies the original kept
 // TEMPLATE: GAME 0x47be20
-// ?size@?$vector@US_i_show_fade@C_game@@V?$allocator@US_i_show_fade@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x47be40
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@Ugcol_CurveSphereStruct@g_collision@@V?$allocator@Ugcol_CurveSphereStruct@g_collision@@@std@@@std@@IAEPAUgcol_CurveSphereStruct@g_collision@@PBU34@0PAU34@@Z
+// ?_Ucopy@?$vector@US_GameItem@@V?$allocator@US_GameItem@@@std@@@std@@IAEPAUS_GameItem@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bca00
-// ?_Construct@std@@YIXPAUS_driver_man@C_game@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_GameItem@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@IAEXPAUS_driver_man@C_game@@IABU34@@Z
+// ?_Ufill@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@IAEXPAUblocked_con@@IABU3@@Z
 
 // The guard change_progs' destructor tests and sets (0x63d774), as our PDB names it. A .CRT$XCU entry has the name too,
 // Main.cpp's (0x62e260), and reccmp pairs globals of one name in address order, so both are annotated: the names hold

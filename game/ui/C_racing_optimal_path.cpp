@@ -93,8 +93,10 @@ void C_racing::CreateSegments()
         uint n = 0;
         for (uint i = 0; i < current_circuit->GetLeftPath().size(); i++)
         {
-            S_vector a = current_circuit->GetLeftPath()[i]->GetPos();
-            S_vector b = current_circuit->GetRightPath()[i]->GetPos();
+            S_vector a;
+            a = current_circuit->GetLeftPath()[i]->GetPos();
+            S_vector b;
+            b = current_circuit->GetRightPath()[i]->GetPos();
             S_vector d = b - a;
             S_vector h = d * 0.5f;
             seg->SetPos(n, current_circuit->GetLeftPath()[i]->GetPos() + h);

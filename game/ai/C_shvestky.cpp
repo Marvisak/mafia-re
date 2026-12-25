@@ -1637,7 +1637,8 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                     S_vector pos = act_mission->GetRoads()->GetNodes()[game->GetRoadBlocks()[index].node].pos;
                     pos += side * (road.lane[l].width * 0.5f + offset);
                     pos += dir * along;
-                    S_vector d = side * (float)(rnd(2) ? 1 : -1);
+                    S_vector d;
+                    d = side * (float)(rnd(2) ? 1 : -1);
                     RotateDir(d, rnd() - 0.5f);
                     C_car *car = CreateCar(pos, d, false);
                     if (car)

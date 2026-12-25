@@ -1433,8 +1433,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         evading.push_back(ev);
     }
 have_sel:
-    S_vector w;
-    w = S_vector(pts[sel].x, 0.0f, pts[sel].y);
+    S_vector w = S_vector(pts[sel].x, 0.0f, pts[sel].y);
     w.y = -((w.x * plane.normal.x + w.z * plane.normal.z + plane.d) / plane.normal.y);
     S_vector dv = w - from;
     obstacle = oa;
@@ -1743,8 +1742,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
             }
         have_idx:
 
-            S_vector corner;
-            corner = S_vector(points[idx].x, 0.0f, points[idx].y);
+            S_vector corner = S_vector(points[idx].x, 0.0f, points[idx].y);
             corner.y = -((corner.z * plane.normal.z + corner.x * plane.normal.x + plane.d) / plane.normal.y);
             obstacle = hit_actor;
             obstacle_corner = idx;

@@ -52,8 +52,7 @@ void C_Vehicle::Slaif(int wheel)
     if (w->slaifs[cur].laying)
     {
         S_vector prev = w->slaif_pos;
-        S_vector dir;
-        dir = w->ground_normal * .05f + w->contact_pos - prev;
+        S_vector dir = w->ground_normal * .05f + w->contact_pos - prev;
         float dist = dir.Magnitude();
         if (dist < .05f)
             return;

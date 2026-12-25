@@ -539,7 +539,8 @@ void C_wagon::AI(uint time)
             }
             while (back_nodes.size() > 2)
             {
-                S_vector back = front_pos - act_mission->GetWebPath()->GetNodes()[back_nodes.back()].GetPos();
+                S_vector back;
+                back = front_pos - act_mission->GetWebPath()->GetNodes()[back_nodes.back()].GetPos();
                 if (!(back.Magnitude() > back_dist))
                     break;
                 S_vector back2 = front_pos -

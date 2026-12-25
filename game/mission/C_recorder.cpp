@@ -1768,9 +1768,9 @@ bool C_recorder::LoadTCK(const char *name, S_cutscene_tck *tck)
 // FUNCTION: GAME 0x59c170
 bool C_recorder::HasTCK(int id)
 {
-    S_cutscene_tck tck;
     char path[1048];
     const char *name = GetAnimFileName(id);
+    S_cutscene_tck tck;
     if (name)
     {
         sprintf(path, "%s", name);

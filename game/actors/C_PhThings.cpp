@@ -572,7 +572,8 @@ void C_PhThing::MoveBox(float time)
     S_vector old_dir_y = dir_y;
     S_vector old_dir_x = dir_x;
     S_vector old_center = center;
-    S_vector move = velocity * time;
+    S_vector move;
+    move = velocity * time;
     MoveCount(time, move);
 
     S_matrix wm = frame->GetMatrix();

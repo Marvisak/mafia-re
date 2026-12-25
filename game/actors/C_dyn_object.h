@@ -27,7 +27,6 @@ struct S_dyn_pose
 // 0x401c60, which the object's constructor calls for each of the three.
 struct S_dyn_part
 {
-    S_dyn_part();
     S_dyn_pose pose;                    // 0x0
     S_vector velocity;                  // 0x4c
     S_vector rot_velocity;              // 0x58, in the world's axes

@@ -321,7 +321,8 @@ void ai_police_action::Tick(uint time)
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
-                    S_vector officer_pos = officer->GetFrame()->GetWorldPos();
+                    S_vector officer_pos;
+                    officer_pos = officer->GetFrame()->GetWorldPos();
                     float dist2 = (officer_pos - human_pos).Magnitude2();
                     if (dist2 > 20.0f * 20.0f || must_enter)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
@@ -381,7 +382,8 @@ void ai_police_action::Tick(uint time)
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
-                    S_vector officer_pos = officer->GetFrame()->GetWorldPos();
+                    S_vector officer_pos;
+                    officer_pos = officer->GetFrame()->GetWorldPos();
                     float dist2 = (officer_pos - human_pos).Magnitude2();
                     if (dist2 > 200.0f * 200.0f)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
@@ -443,7 +445,8 @@ void ai_police_action::Tick(uint time)
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
-                    S_vector member_pos = member->GetFrame()->GetWorldPos();
+                    S_vector member_pos;
+                    member_pos = member->GetFrame()->GetWorldPos();
                     S_vector d = member_pos - human_pos;
                     if (d.y * d.y + d.z * d.z + d.x * d.x > 200.0f * 200.0f)
                         member->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
@@ -482,7 +485,8 @@ void ai_police_action::Tick(uint time)
                 }
             }
             if (elapsed > 5000) {
-                S_vector human_pos = suspect->GetFrame()->GetWorldPos();
+                S_vector human_pos;
+                human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_actor *member = members[i];
                     S_vector member_pos = member->GetFrame()->GetWorldPos();
@@ -526,7 +530,8 @@ void ai_police_action::Tick(uint time)
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
                     S_vector member_pos = member->GetFrame()->GetWorldPos();
-                    S_vector d = member_pos - human_pos;
+                    S_vector d;
+                    d = member_pos - human_pos;
                     if (d.y * d.y + d.z * d.z + d.x * d.x > 20.0f * 20.0f || must_enter)
                         member->Event(NULL, ENTITY_EVENT_POLICE_LEAVE, NULL);
                 }
@@ -578,7 +583,8 @@ void ai_police_action::Tick(uint time)
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_actor *member = members[i];
-                    S_vector member_pos = member->GetFrame()->GetWorldPos();
+                    S_vector member_pos;
+                    member_pos = member->GetFrame()->GetWorldPos();
                     S_vector diff = member_pos - human_pos;
                     if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x > 20.0f * 20.0f || must_enter)
                         ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_LEAVE, NULL);
@@ -619,7 +625,8 @@ void ai_police_action::Tick(uint time)
         case POLICEACT_SUB_FOOT:
         {
             S_vector car_pos = car->GetFrame()->GetWorldPos();
-            S_vector human_pos = human->GetFrame()->GetWorldPos();
+            S_vector human_pos;
+            human_pos = human->GetFrame()->GetWorldPos();
             S_vector car_d = human_pos - car_pos;
             float dist = car_d.Magnitude2();
             float speed;

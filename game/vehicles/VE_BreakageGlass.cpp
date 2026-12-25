@@ -3,6 +3,7 @@
 // breaking (BreakGlass cuts the mesh into pieces and makes each an object); the mesh vectors' out-of-line templates
 // last (annotated by name in VE_BreakageGlass.h).
 
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #include "vehicles/VE_BreakageGlass.h"
 
 #include "actors/C_actor.h"
@@ -408,8 +409,10 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
         frm->SetOn(false);
         memset(&dice, 0, sizeof(dice));
         S_matrix m = frm->GetMatrix();
-        S_vector pos = m(3);
-        S_vector ground = pos - S_vector(0.0f, -10000.0f, 0.0f);
+        S_vector pos;
+        pos = m(3);
+        S_vector ground;
+        ground = pos - S_vector(0.0f, -10000.0f, 0.0f);
         S_vector normal(0.0f, 1.0f, 0.0f);
         S_vector down(0.0f, -500.0f, 0.0f);
         gifCollision.TestLineV(pos, down, &ground, &normal, SHARD_COLL_FLAGS, 0);
@@ -514,7 +517,7 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
             S_vector c = (*verts)[face.vi[2]].pos;
             float l1 = (a - b).Magnitude();
             float l2 = (b - c).Magnitude();
-            float l3 = (c - a).Magnitude();
+            float l3 = (c - a).MagnitudeStepwise();
             if (l2 + l3 + l1 > .7f)
             {
                 int longest = 2;

@@ -3,6 +3,7 @@
 // for PrepareNextDir and ClearBlocking, which come after AI. Both are inline: ActivateElems inlines PrepareNextDir,
 // DeactivateElem ClearBlocking, and AI calls their copies.
 
+#define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include "vehicles/C_trf_c.h"
 #include "actors/C_animations.h"
 #include "actors/C_bridge.h"
@@ -798,7 +799,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
         {
             // A new car: a place along the first stretch of the path in sight of the camera, and not in anything
             S_vector back = dir;
-            back.Normalize();
+            back.NormalizeWithFactor();
             S_vector pa = elems[slot]->car->ai_point_front;
             S_vector pb = elems[slot]->car->ai_point_back;
             back = back * -pa.z;

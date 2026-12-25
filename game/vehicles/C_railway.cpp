@@ -11,6 +11,7 @@
 
 // The engine's math first: FindBackPos is the original's code only when the vector operators' copies are compiled
 // before it (under /YX they then come due in the file's middle, not at its end).
+#define GAME_S_VECTOR_NORMALIZE_YZX
 #include "I3D/I3d_math.h"
 #include "vehicles/C_railway.h"
 
@@ -1375,6 +1376,19 @@ inline void C_railway::CheckDistance(S_vector &pos)
     }
 }
 
+// The wagon distance check accumulates the squared components in Z, X, Y order.
+static __forceinline float RailLength(const S_vector &v)
+{
+    float sq = v.z * v.z;
+    sq += v.x * v.x;
+    sq += v.y * v.y;
+    if (IsMrgZeroLess(sq))
+        return 0.0f;
+    if (fabs(sq - 1.0f) < MRG_ZERO)
+        return 1.0f;
+    return (float)sqrt(sq);
+}
+
 // The tram's or train's brain: the state machine of its stops (rlw_state). It drives to the speed it wants (what
 // GetSafeSpeed allows), slows down for a stop or a signal, waits for its passengers, lets the doors work, starts the
 // sounds and keeps the entries the player can board by
@@ -1383,6 +1397,7 @@ void C_railway::AI(uint time)
 {
     if (salina_v_kine)
         return;
+    uint stop_type;
     rlw_flags = 0;
     // A copy for CheckDistance's reference (PS2 copies the camera's position to the stack too)
     S_vector cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
@@ -1423,7 +1438,7 @@ void C_railway::AI(uint time)
                 for (uint wi = 0; wi < num_wagons; wi++)
                 {
                     S_vector pp2 = act_mission->GetGame()->GetPlayer()->GetPos();
-                    if ((wagon_frames[wi]->GetPos() - pp2).MagnitudeStepwise() < dist)
+                    if (RailLength(wagon_frames[wi]->GetPos() - pp2) < dist)
                         index = wi;
                 }
             }
@@ -1558,7 +1573,6 @@ void C_railway::AI(uint time)
         }
         if (traffic)
         {
-            uint stop_type;
             float dist = MustStop(&stop_type);
             switch (stop_type)
             {
@@ -1734,7 +1748,6 @@ void C_railway::AI(uint time)
             S_vector velocity = frame->GetDir() * drive_speed;
             sounds[RAILSND_ENGINE]->SetVolume(drive_speed / max_speed);
         }
-        uint stop_type;
         float dist = MustStop(&stop_type);
         if (dist > 0 && stop_type == WEBF_STOP)
         {
@@ -2196,7 +2209,7 @@ void C_railway::GameInit()
         inv_matrices[0].Invert();
         I3D_bbox box = ((I3D_dummy *)coll_frame)->bbox;
         S_vector ext = (box.max - box.min) * coll_frame->GetWorldScale();
-        float radius = ext.Magnitude() * .5f;
+        float radius = ext.MagnitudeStepwise() * .5f;
         box.min *= coll_frame->GetWorldScale();
         box.max *= coll_frame->GetWorldScale();
         ((I3D_bsphere &)colls[0].bsphere).radius = radius;
@@ -2355,7 +2368,7 @@ void C_railway::GameInit()
         C_actor *act = act_mission->GetActors()[a];
         if (act->type == ACTOR_TRAFFIC_GENERATOR)
         {
-            if ((act->GetPos() - pos).Magnitude() < 1000000.0f)
+            if ((act->GetPos() - pos).MagnitudeStepwise() < 1000000.0f)
                 gen = act;
         }
     }
@@ -2462,7 +2475,7 @@ void C_railway::GameInit()
                 C_web_node *best = start;
                 S_vector dv;
                 dv = rn->pos - start->GetPos();
-                float best_len = dv.Magnitude();
+                float best_len = dv.MagnitudeStepwise();
                 // Along the rail: each node's first connection that isn't the closed side of a one-way, round to the
                 // start again
                 C_web_node *cur = NULL;
@@ -2481,7 +2494,7 @@ void C_railway::GameInit()
                     cur->flags |= WEBF_SEMA_SEARCHED;
                     S_vector dc;
                     dc = rn->pos - cur->GetPos();
-                    float len = dc.Magnitude();
+                    float len = dc.MagnitudeStepwise();
                     if (best_len > len)
                     {
                         best_len = len;
@@ -2889,7 +2902,8 @@ bool C_railway::PreduceMovement()
             continue;
         C_car *car = (C_car *)game->active_actors[i];
         S_vector vel6 = car->GetVelocityRef() * 6.0f;
-        S_vector car_dir = car->GetVelocityRef();
+        S_vector car_dir;
+        car_dir = car->GetVelocityRef();
         float radius = 0.9f;
         if (car->GetVelocityRef().Magnitude() < 0.1f)
         {
@@ -2936,7 +2950,7 @@ bool C_railway::PreduceMovement()
         else
             car_pos = car->GetAIPos(false);
         float car_reach = car->GetSpeed() * 6.0f + 0.1f;
-        float dist = (GetDir() * 0.2f + front_pos - car_pos).Magnitude();
+        float dist = (GetDir() * 0.2f + front_pos - car_pos).MagnitudeStepwise();
         if ((dist < car_reach + margin || dist < 4.0f) && dist < reach)
         {
             float meet = TestMovingCurve(car_pos, vel6, radius, curve);
@@ -3391,7 +3405,8 @@ float C_railway::GetSafeSpeed(float &cos_turn)
         len = d.Magnitude();
         dist += len;
     }
-    S_vector extra = d * ((limit - dist + len) / len);
+    S_vector extra;
+    extra = d * ((limit - dist + len) / len);
     S_vector a, b;
     float acc, f;
     switch (n)
@@ -4150,7 +4165,7 @@ bool C_railway::GetOuterEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
         S_vector d;
         d = entries.entries[best].inner_pos * m;
         d -= *pos;
-        d.Normalize();
+        d.NormalizeStepwiseYZX();
         *dir = d;
         // The original has a single success epilogue (0x49575d/0x495763); both arms fall through to the final return.
     }
@@ -4173,7 +4188,7 @@ bool C_railway::GetOuterEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
         S_vector d;
         d = entries.entries[best].inner_pos * m;
         d -= *pos;
-        d.Normalize();
+        d.NormalizeStepwiseYZX();
         *dir = d;
     }
     return true;

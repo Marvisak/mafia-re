@@ -5,6 +5,7 @@
 
 // The engine's math first: the original has the vector operators' copies behind NextNode and AI_fly (under /YX they
 // came due there), and GetEnginesPos, compiled after them, knows them. Our usual order leaves them for the file's end.
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #include "I3D/I3d_math.h"
 #include "vehicles/C_airplane.h"
 
@@ -144,9 +145,8 @@ void C_airplane::GameInit()
     char name[100];
     C_actor::GameInit();
     rot_from = rot = rot_init = frame->GetRot();
-    S_vector dir = frame->GetDir();
     S_quat q;
-    q.Make(dir, -0.24f);
+    q.Make(frame->GetDir(), -0.24f);
     rot_pitch = q;
     rot_to = rot_from;
     show_vrt = true;
@@ -313,7 +313,8 @@ void C_airplane::NextNode()
     }
     if (after)
     {
-        S_vector node_pos = node->GetPos();
+        S_vector node_pos;
+        node_pos = node->GetPos();
         S_vector after_pos = after->GetPos();
         S_vector prev_pos = prev_node->GetPos();
         node_pos.y = 0.0f;
@@ -351,8 +352,8 @@ void C_airplane::AI_fly(uint time)
         S_vector seg = node->GetPos() - prev_node->GetPos();
         seg.Normalize();
         pos2 += seg * speed * (float)time * 0.001f;
-        float next_blend = (pos2 - prev_node->GetPos()).Magnitude() /
-            (node->GetPos() - prev_node->GetPos()).Magnitude();
+        float next_blend = (pos2 - prev_node->GetPos()).MagnitudeStepwise() /
+            (node->GetPos() - prev_node->GetPos()).MagnitudeStepwise();
         turn_progress = next_blend;
 
         C_web_node *next = NULL;
@@ -364,7 +365,8 @@ void C_airplane::AI_fly(uint time)
         }
         if (next)
         {
-            S_vector next_pos = next->GetPos();
+            S_vector next_pos;
+            next_pos = next->GetPos();
             S_vector node_pos = node->GetPos();
             dir = node_pos + (next_pos - node_pos) * next_blend - pos;
         }

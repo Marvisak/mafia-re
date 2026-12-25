@@ -818,7 +818,8 @@ void C_opponent::Recover()
                 S_vector2 hit_b;
                 hit_b.Intersection(y, z - y, p1, p2 - p1);
                 S_vector pos((hit_b.x - hit.x) * 0.5f + hit.x, car->GetPos().y, (hit_b.y - hit.y) * 0.5f + hit.y);
-                S_vector dir(r.x - q.x, car->GetDir().y, r.y - q.y);
+                S_vector dir;
+                dir = S_vector(r.x - q.x, car->GetDir().y, r.y - q.y);
                 DoRecover(pos, dir);
                 if (driver)
                     driver->SetNextNode(i);
@@ -3662,6 +3663,19 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
 // GLOBAL: GAME 0x558f0e
 // C_racing_TestniPredvidaciKolize_unknown_558f0e
 
+// Both path lengths in FillDriverCurve accumulate the squares in Z, Y, X order.
+static inline float CurveLength(const S_vector &v)
+{
+    float sq = v.z * v.z;
+    sq += v.y * v.y;
+    sq += v.x * v.x;
+    if (IsMrgZeroLess(sq))
+        return 0.0f;
+    if (fabs(sq - 1.0f) < MRG_ZERO)
+        return 1.0f;
+    return (float)sqrt(sq);
+}
+
 // The curve of spheres of the car's way in the next seconds: its front or rear (an AI position moved by its direction,
 // margin out) at time 0, then each node of the driver's path it reaches within its speed's distance at the share of
 // that distance, and the end of it, which goes on in the direction of the last stretch, or of the velocity for a car
@@ -3689,8 +3703,9 @@ void C_racing::FillDriverCurve(C_car *car, C_driver *driver, std::vector<g_colli
         uint idx = driver->GetNextNode();
         float rem = reach;
         S_vector np = driver->GetPath()[idx].pos[0];
-        S_vector d = np - pt.pos;
-        float dist = d.Magnitude();
+        S_vector d;
+        d = np - pt.pos;
+        float dist = CurveLength(d);
         while (dist < rem)
         {
             rem -= dist;
@@ -3702,7 +3717,7 @@ void C_racing::FillDriverCurve(C_car *car, C_driver *driver, std::vector<g_colli
                 idx = 0;
             np = driver->GetPath()[idx].pos[0];
             d = np - pt.pos;
-            dist = d.Magnitude();
+            dist = CurveLength(d);
         }
         d = np - pt.pos;
         d.Normalize();
@@ -3713,7 +3728,8 @@ void C_racing::FillDriverCurve(C_car *car, C_driver *driver, std::vector<g_colli
     }
     else
     {
-        S_vector v = car->GetVelocityRef();
+        S_vector v;
+        v = car->GetVelocityRef();
         v.Normalize();
         v *= (float)fabs(reach + 0.1f);
         pt.pos += v;

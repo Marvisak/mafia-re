@@ -3123,7 +3123,8 @@ void G_IndicatorsClass::DrawAll()
             if (radar_player_car)
                 m(3) = radar_player_car->GetWorldPos();
             m.Inverse(S_matrix(m));
-            S_vector center(pos.x + size.x * .5, 0.0f, pos.y + size.y * .5);
+            S_vector center;
+            center = S_vector(pos.x + size.x * .5, 0.0f, pos.y + size.y * .5);
             igraph->SetTexture(NULL);
             igraph->SetState(DXS_ZFUNC, ZFUNC_LESS_EQUAL);
             S_matrix mat;

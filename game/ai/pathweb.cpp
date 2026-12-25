@@ -73,10 +73,9 @@ C_web_path::~C_web_path()
 // FUNCTION: GAME 0x54a220
 void C_web_path::Resize(uint num)
 {
-    if (max_nodes < num) {
-        do
+    if (num > max_nodes) {
+        while (max_nodes < num)
             max_nodes += grow_size;
-        while (max_nodes < num);
         C_web_node *n = new C_web_node[max_nodes];
         for (uint i = 0; i < num_nodes; i++) {
             n[i].Resize(nodes[i].NumConns());
