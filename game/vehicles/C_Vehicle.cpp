@@ -5324,8 +5324,7 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         code = (uint *)(zone + 1) + zone->num_lod0;
         for (v = b->num_vertices; v--;)
         {
-            S_vector d = vb[v].pos;
-            d -= va[v].pos;
+            S_vector d = vb[v].pos - va[v].pos;
             if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
             {
                 // Mixed donor 89837a24 C_Vehicle.cpp:7580-7592: the original stores the packed delta through a
