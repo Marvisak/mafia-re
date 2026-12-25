@@ -1715,7 +1715,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                                 if (evading[i].side == AIEVADE_LEFT) {
                                     idx = imax;
                                     e.side = AIEVADE_LEFT;
-                                    evading.push_back(e);
+                                    evading.insert(evading.end(), e);
                                 } else {
                                     idx = imin;
                                     e.side = AIEVADE_RIGHT;
@@ -2047,12 +2047,12 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                             if (evading[j].side == AIEVADE_LEFT) {
                                 e.side = AIEVADE_LEFT;
                                 e.actor = owner;
-                                evading.push_back(e);
+                                evading.insert(evading.end(), e);
                                 idx = max_idx;
                             } else {
                                 e.side = AIEVADE_RIGHT;
                                 e.actor = owner;
-                                evading.push_back(e);
+                                evading.insert(evading.end(), e);
                                 idx = min_idx;
                             }
                             goto chosen;
@@ -2082,7 +2082,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
             e.depth = depth;
             e.side = idx != max_idx ? AIEVADE_RIGHT : AIEVADE_LEFT;
             e.actor = owner;
-            evading.push_back(e);
+            evading.insert(evading.end(), e);
         }
     }
 chosen:
@@ -2102,7 +2102,7 @@ chosen:
     sn.unknown_c = 1;
     sn.actor = owner;
     sn.coll = obj;
-    specnodes.push_back(sn);
+    specnodes.insert(specnodes.end(), sn);
     spec_found = true;
 }
 // GetSpecNodeC's body ends at its `ret 0x24` 0x501094; the row's window ran on through the aligner's nine `nop`s at

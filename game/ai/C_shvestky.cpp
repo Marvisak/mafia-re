@@ -788,7 +788,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
     temp_cars.clear();
     int fast_find = driver->GetState(RS_FAST_FIND);
     driver->SetState(RS_FAST_FIND, 0);
-    bridge_nodes.clear();
+    bridge_nodes.resize(0);
     C_roads *roads = act_mission->GetRoads();
     std::vector<C_actor *> &actors = act_mission->GetActors();
     for (int i = actors.size(); i--;)

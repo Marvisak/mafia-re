@@ -319,7 +319,7 @@ void C_rail_generator::GameInit()
                 person->new_animation_number = RANIM_SED;
             person->anim_container->Init((I3D_model *)person->frame_model);
             person->SetAnim(500);
-            actor_persons.push_back(person);
+            actor_persons.insert(actor_persons.end(), person);
         }
         break;
     }

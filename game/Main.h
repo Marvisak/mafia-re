@@ -60,10 +60,10 @@ extern bool _is_intro_;
 // ?_Construct@std@@YIXPAPAVC_racing_osegment@@ABQAV2@@Z
 
 // TEMPLATE: GAME 0x4d2040
-// ?_Destroy@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@IAEXPAUS_DEBRIS@@0@Z
+// ?_Destroy@?$vector@UI3D_triface@@V?$allocator@UI3D_triface@@@std@@@std@@IAEXPAUI3D_triface@@0@Z
 
 // TEMPLATE: GAME 0x563cc0
-// ?_Ucopy@?$vector@PAVC_Joy@@V?$allocator@PAVC_Joy@@@std@@@std@@IAEPAPAVC_Joy@@PBQAV3@0PAPAV3@@Z
+// ?_Ucopy@?$vector@PAVC_car@@V?$allocator@PAVC_car@@@std@@@std@@IAEPAPAVC_car@@PBQAV3@0PAPAV3@@Z
 
 // TEMPLATE: GAME 0x59e6d0
-// ?_Ufill@?$vector@PAVC_Joy@@V?$allocator@PAVC_Joy@@@std@@@std@@IAEXPAPAVC_Joy@@IABQAV3@@Z
+// ?_Ufill@?$vector@PAVC_car@@V?$allocator@PAVC_car@@@std@@@std@@IAEXPAPAVC_car@@IABQAV3@@Z

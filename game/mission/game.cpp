@@ -4215,7 +4215,7 @@ void C_game::LoadDiffData(const char *name)
                             act->GameInit();
                             active_actors.push_back(act);
                             act_mission->AddActor(act, true);
-                            diff_actors.push_back(act);
+                            diff_actors.insert(diff_actors.end(), act);
                             act->not_saved = true;
                         }
                     }

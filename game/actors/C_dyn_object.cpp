@@ -532,8 +532,9 @@ fail:
 }
 
 // FUNCTION: GAME 0x416e20
-int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vector &half_a, const S_vector &half_b)
+int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vector &half_a, const S_vector &input_half_b)
 {
+    const S_vector &half_b = input_half_b;
     S_matrix absR;
     absR.Identity();
     absR.m[0][0] = fabs(rot.m[0][0]);

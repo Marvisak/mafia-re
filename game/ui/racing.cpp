@@ -2560,9 +2560,9 @@ void C_racing::Tick(uint time)
     }
     if (!human_opponent.IsFinished())
     {
-        C_car *car = human_opponent.GetCar();
-        float speed = car->GetSpeed();
-        TickSegments(time, car->GetPos(), prev_car_pos - car->GetPos(), speed);
+        float speed = human_opponent.GetCar()->GetSpeed();
+        S_vector movement = prev_car_pos - human_opponent.GetCar()->GetPos();
+        TickSegments(time, human_opponent.GetCar()->GetPos(), movement, speed);
     }
     // the original's loop: without it the function compiles worse (PS2 has no such code)
     for (i = 0; i < opponent_count; i++)

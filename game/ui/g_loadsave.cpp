@@ -3,6 +3,7 @@
 // controls and options, G_Inventory's functions (PS2 g_inventory.cpp), the garage (PS2 g_garage.cpp's
 // G_GarageClass, in G_LoadSaveClass here), the replay, the credits and the free ride's setup.
 
+#define GAME_S_VECTOR_ROW_LENGTH
 #include "ui/g_loadsave.h"
 #include "ui/g_indicators.h"
 #include "ui/g_m_func.h"
@@ -1638,6 +1639,16 @@ fail_pockets:
     return true;
 }
 
+// 0x60909e loads the table pointer before scaling the index. Keep this read local to InsertNew.
+static inline uint GetHandFlags(uint id)
+{
+    if (id < numOfGameItems) {
+        const volatile S_item_def *table = gameItemTable;
+        return table[id].flags & ITEMF_NOT_IN_HAND;
+    }
+    return 0;
+}
+
 // A weapon of the same kind already there takes the new one's ammunition, the big weapon going into the hand for it
 // first; what finds no place goes into dropped, the hand's item where the new one takes the hand
 // FUNCTION: GAME 0x608e20
@@ -1651,7 +1662,7 @@ bool G_Inventory::InsertNew(S_GameItem *item, std::vector<S_GameItem> *dropped)
                     return true;
                 }
                 if (!InsertFree(&right_hand))
-                    dropped->push_back(right_hand);
+                    dropped->insert(dropped->end(), right_hand);
                 right_hand = *item;
                 return true;
             }
@@ -1672,7 +1683,7 @@ bool G_Inventory::InsertNew(S_GameItem *item, std::vector<S_GameItem> *dropped)
                         S_GameItem big = big_weapon;
                         big_weapon.id = 0;
                         if (!InsertFree(&right_hand))
-                            dropped->push_back(right_hand);
+                            dropped->insert(dropped->end(), right_hand);
                         right_hand = big;
                     } else
                         return DobijNaboje(&pockets[slot], item);
@@ -1685,7 +1696,7 @@ bool G_Inventory::InsertNew(S_GameItem *item, std::vector<S_GameItem> *dropped)
             }
             if (GetItemFlags(item, ITEMF_BIG)) {
                 if (!InsertFree(&right_hand))
-                    dropped->push_back(right_hand);
+                    dropped->insert(dropped->end(), right_hand);
                 right_hand = *item;
                 return true;
             }
@@ -1695,12 +1706,12 @@ bool G_Inventory::InsertNew(S_GameItem *item, std::vector<S_GameItem> *dropped)
             if (right_hand.id || !CanBeInHand(item)) {
                 if (InsertFree(item))
                     return true;
-                if (!GetItemFlags(item, ITEMF_NOT_IN_HAND)) {
-                    dropped->push_back(*item);
+                if (!GetHandFlags(item->id)) {
+                    dropped->insert(dropped->end(), *item);
                     return true;
                 }
                 if (!InsertFree(&right_hand))
-                    dropped->push_back(right_hand);
+                    dropped->insert(dropped->end(), right_hand);
             }
             right_hand = *item;
         }
@@ -2999,6 +3010,14 @@ void G_LoadSaveClass::ReleaseCars()
 {
 }
 
+// The first garage placement adds the squares of X and Z before Y at 0x60bc93.
+static inline S_vector GetGarageDirection(I3D_frame *frame)
+{
+    S_vector dir = frame->GetMatrix()(2);
+    dir.NormalizeZXY();
+    return dir;
+}
+
 // The garage's cars into the mission's garage (PS2 G_GarageClass::GameInit; the garage is in this class on PC), in a
 // mission that has its region, oblast_garaze_a: each car on the next of the parking places park00 to park24, its back
 // on the place, named g_car_<slot>. The car is the actor the mission kept of the car's model, else a new one; the
@@ -3043,7 +3062,7 @@ void G_LoadSaveClass::GarageGameInit()
             I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             model_cache.Open(model, model_name, 0, NULL, NULL, NULL);
             model->LinkTo(act_mission->GetScene()->primary_sector, 0);
-            S_vector offset = park_frame->GetWorldDir() * model->GetHRBoundVolume().bbox.max.z;
+            S_vector offset = GetGarageDirection(park_frame) * model->GetHRBoundVolume().bbox.max.z;
             model->SetPos(park_frame->GetWorldPos() + offset);
             model->SetDir(park_frame->GetWorldDir(), 0.0f);
             char car_name[32];
@@ -3059,17 +3078,15 @@ void G_LoadSaveClass::GarageGameInit()
                 car->SetActualLevel(level);
                 car->GameInit();
                 car->CalmVehicle(40);
-                // The cast passes car itself, not a converted copy of it
-                act_mission->game->inactive_actors.push_back((C_actor *&)car);
+                std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
+                // Pass a reference to the original pointer on the stack.
+                inactive.insert(inactive.end(), (C_actor *&)car);
                 garage[i].actor = car;
                 mafiaIndicators.RadarAddCar(car, 0xffc0c0c0);
-                model->Release();
             }
             else
-            {
                 delete car;
-                model->Release();
-            }
+            model->Release();
         }
         else
         {
@@ -3173,7 +3190,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
                 item.car = garage[i].car & ~CAR_LEVEL_MASK;
                 item.actor = garage[i].actor;
                 item.slot = i;
-                items.push_back(item);
+                items.insert(items.end(), item);
             }
             continue;
         }

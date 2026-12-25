@@ -549,8 +549,9 @@ bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unu
 // corner as a point. True where a hit nearer than p's went into p (pos, normal and dist_sq; the caller sets hit). The
 // min faces of x and y take t from the face's coordinate, the others through the normal (PS2's the same).
 // FUNCTION: GAME 0x5cd040
-bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphereParam &p)
+bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphereParam &input_p)
 {
+    tCSphereParam &p = input_p;
     SpendInlineBudget(0);
     {
         S_vector to = p.from + p.dir;

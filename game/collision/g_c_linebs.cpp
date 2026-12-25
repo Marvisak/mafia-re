@@ -277,12 +277,12 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                         break;
                     if (t >= p.t)
                         break;
-                    colls.push_back((g_collision_header *)obj);
+                    colls.insert(colls.end(), (g_collision_header *)obj);
                     break;
                 }
                 case DYNCOLL_AABB:
                     if (LineInAABox(obj->bbox.min, obj->bbox.max, p))
-                        colls.push_back((g_collision_header *)obj);
+                        colls.insert(colls.end(), (g_collision_header *)obj);
                     break;
                 case DYNCOLL_OBB:
                 {
@@ -291,7 +291,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                     lp.to *= *obj->inv_matrix;
                     lp.dir = lp.to - lp.from;
                     if (LineInAABox(obj->bbox.min, obj->bbox.max, lp))
-                        colls.push_back((g_collision_header *)obj);
+                        colls.insert(colls.end(), (g_collision_header *)obj);
                     break;
                 }
                 }

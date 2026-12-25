@@ -1185,7 +1185,7 @@ void C_sledovacka::Tick(uint time)
             {
                 while (e.driver->next_node > 4)
                 {
-                    e.driver->path.erase(e.driver->path.begin());
+                    e.driver->path.erase(e.driver->path.begin(), e.driver->path.begin() + 1);
                     e.driver->next_node--;
                     e.limit2 -= 1.0f;
                 }

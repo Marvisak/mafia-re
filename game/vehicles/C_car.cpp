@@ -426,7 +426,7 @@ bool C_car::LoadParticles()
     if (numOfGameParticles < 1) {
         S_VEH_PARTICLE p;
         memset(&p, 0, sizeof(p));
-        particles.push_back(p);
+        particles.insert(particles.end(), p);
     } else {
         for (uint i = 0; i < numOfGameParticles; i++) {
             S_VEH_PARTICLE p;
@@ -503,7 +503,7 @@ bool C_car::LoadParticles()
                     p.emitor = NULL;
                 }
             }
-            particles.push_back(p);
+            particles.insert(particles.end(), p);
         }
     }
     C_Vehicle::SetParticles(&particles);
@@ -3004,7 +3004,7 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
 #pragma inline_depth(0)
             S_vector dir(-car->velocity.x, -car->velocity.y, -car->velocity.z);
 #pragma inline_depth()
-            dir.Normalize();
+            dir.NormalizeStepwise();
             S_vector pos = point + dir * 3.0f;
             S_vector vel = car->velocity;
             CreateCrashModel(hdr->frame, pos, vel, 2.0f);
@@ -4387,7 +4387,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
                 }
             }
         }
-        sorted.push_back(wheels[idx]);
+        sorted.insert(sorted.end(), wheels[idx]);
         wheels.erase(wheels.begin() + idx);
         left = !left;
     }

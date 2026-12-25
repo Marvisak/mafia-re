@@ -700,8 +700,9 @@ float C_Vehicle::MotorForce(float dt, float throttle)
     if (throttle < idle_throttle)
         throttle = idle_throttle;
     vehicle_flags &= ~VEHF_GEAR_HOLD;
+    float moment;
     if (engine_on) {
-        float moment = ComputeMoment(rotations, throttle * motor_power_factor);
+        moment = ComputeMoment(rotations, throttle * motor_power_factor);
         float t = 0.0f;
         if (moment > load_moment_min) { // the inner test repeats the outer one (the original's code)
             if (moment > load_moment_min)
@@ -709,13 +710,14 @@ float C_Vehicle::MotorForce(float dt, float throttle)
             else
                 t = (moment - load_moment_min) / (load_moment_max - load_moment_min);
         }
+        // Repeat the products on assignment so VC6 reloads each rounded step after the comparison.
         float step = dt * load_rise_rate;
         if (t > engine_load + step)
-            engine_load += step;
+            engine_load += dt * load_rise_rate;
         else {
             step = dt * load_fall_rate;
             if (t < engine_load - step)
-                engine_load -= step;
+                engine_load -= dt * load_fall_rate;
             else
                 engine_load = t;
         }
@@ -732,17 +734,18 @@ float C_Vehicle::MotorForce(float dt, float throttle)
             if (clutch_engagement > 0.9f && gear && speed < 0.5f)
                 vehicle_flags |= VEHF_GEAR_HOLD;
         }
-        return moment;
+    } else {
+        moment = 0.0f;
+        float z = velocity.z;
+        float y = velocity.y;
+        float x = velocity.x;
+        float sq = x * x + y * y + z * z;
+        if (IsMrgZeroLess(sq) || (!(fabs(sq - 1.0f) < MRG_ZERO) && (float)sqrt(sq) < 0.5f)) {
+            if (gear != 0)
+                vehicle_flags |= VEHF_GEAR_HOLD;
+        }
     }
-    float z = velocity.z;
-    float y = velocity.y;
-    float x = velocity.x;
-    float sq = x * x + y * y + z * z;
-    if (IsMrgZeroLess(sq) || (!(fabs(sq - 1.0f) < MRG_ZERO) && (float)sqrt(sq) < 0.5f)) {
-        if (gear != 0)
-            vehicle_flags |= VEHF_GEAR_HOLD;
-    }
-    return 0.0f;
+    return moment;
 }
 
 // The moment the engine gives at rot revolutions and the throttle (PS2 ComputeMoment: a curve through the points
@@ -943,7 +946,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float in
     float downforce_rear = input_downforce_rear;
     float max_force = 0.0f;
     S_vector max_dir(0.0f, 0.0f, 0.0f);
-    S_vector down = -model_up;
+    S_vector down;
+    down = -model_up;
     step_index++;
     S_vector force(0.0f, 0.0f, 0.0f);
     S_vector torque(0.0f, 0.0f, 0.0f);

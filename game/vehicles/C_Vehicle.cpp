@@ -5415,8 +5415,9 @@ bool C_Vehicle::SaveVehicleState(void *buf)
 // Reads back what SaveVehicleState wrote: the placement and the motion, the state by value, then the doors', the
 // deform zones', the seats' and the wheels' records, each with a count in the header (PS2 name)
 // FUNCTION: GAME 0x4cfab0
-bool C_Vehicle::LoadVehicleState(void *buf)
+bool C_Vehicle::LoadVehicleState(void *input_buf)
 {
+    void *buf = input_buf;
     VC6_LIMIT_INLINING(1);
     S_VEHICLE_STATE *s = (S_VEHICLE_STATE *)buf;
     if (s->version != VEHICLE_STATE_VERSION)
