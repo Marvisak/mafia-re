@@ -1352,7 +1352,9 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                 if (frm && frm->GetType() == FRAME_MODEL)
                                 {
                                     chunk.ReadString(name);
+#pragma inline_depth(0)
                                     if (!name[0])
+#pragma inline_depth()
                                     {
                                         frm->m_RefCount++;
                                         scene->DeleteFrame(frm);

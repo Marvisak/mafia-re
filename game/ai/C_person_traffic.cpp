@@ -4,9 +4,7 @@
 // vectors' destructors (0x44c560, 0x44c5e0) test and set a guard byte they share (0x63d760), a bit each, as
 // C_actor.cpp's do.
 
-// IsPossibleColl's inlined Normalize keeps x2 on the x87 stack (original 0x44c711-0x44c729): see
-// S_vector::NormalizeStepwiseYZX.
-#define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_S_VECTOR_COLLISION_ZYX
 
 // The engine's math first: under /YX the vector operators' copies then come due among the file's functions, as the
 // original's do, and the functions behind them are compiled knowing them (TryGoToAssHole, RailwayInStation).
@@ -112,7 +110,7 @@ bool C_don_ocas::IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float 
         if (!e->IsActive() || !e->GetFrame() || e->IsDead())
             continue;
         S_vector move = e->GetDir();
-        move.NormalizeStepwiseYZX();
+        move.NormalizeZYX();
         switch (e->GetAnim())
         {
         case ANIM_RUN1:
@@ -137,14 +135,14 @@ bool C_don_ocas::IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float 
         S_vector b(move.x - dir.x, move.y - dir.y, move.z - dir.z);
 #pragma inline_depth()
         float r = radius + 1.2f;
-        float c = a.Magnitude2();
+        float c = a.Magnitude2ZYX();
         float r2 = r * r;
         float t;
         if (c <= r2)
             t = 0.0f;
         else
         {
-            float aa = b.Magnitude2();
+            float aa = b.Magnitude2ZYX();
             if (aa <= 0.0f)
                 t = -1.0f;
             else

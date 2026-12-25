@@ -284,7 +284,7 @@ void C_human::PlayStep(int time)
         {
             float f = (float)(cutscene.scaled_time - rec->time) / (next->time - rec->time);
             pos = rec->pos * (1.0f - f) + next->pos * f;
-            rot = rec->rot;
+            memcpy(&rot, &rec->rot, sizeof(rot));
             rot = rot.Slerp(next->rot, f, true);
         }
         else
@@ -7501,7 +7501,9 @@ void C_human::Shooting()
             d.Normalize();
             S_vector pos;
             pos = d + shot_frame->GetWorldPos();
+#pragma inline_depth(0)
             d *= 50.0f;
+#pragma inline_depth()
             act_mission->GetGame()->NewGrenade(NEWGRENADE_SHOT, pos, d, true, NULL);
             fire_action = inventory.GetWeaponInRightHand()->fire;
             fire_step = 0;

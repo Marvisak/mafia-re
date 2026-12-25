@@ -2170,6 +2170,15 @@ void C_Vehicle::UpdateStrips(float time)
     }
 }
 
+// UpdateMotorParticles inlines the scale but calls the vector constructor
+// for the end color at 0x4dd964. Leave the start color on the ordinary path.
+static __forceinline S_vector ScaleSmokeEndColor(const S_vector &v, const float &f)
+{
+#pragma inline_depth(0)
+    return S_vector(v.x * f, v.y * f, v.z * f);
+#pragma inline_depth()
+}
+
 // The engine's smoke: the emitter of the particle table's entry smoke_particle (or heavy_smoke_particle, where the
 // table is longer)
 // is lifted to the SMOKE_MOTOR dummy and given the velocity of that point; it runs once its emit time has passed. False
@@ -2197,7 +2206,7 @@ bool C_Vehicle::UpdateMotorParticles(uint time)
             S_vector *color_end = (S_vector *)v_particle[index].emitor->GetParam(PP_COLOR_END);
             S_vector c = *color * lightness;
             v_particle[index].emitor->SetParam(PP_COLOR, (uint)&c);
-            c = S_vector(color_end->x * lightness, color_end->y * lightness, color_end->z * lightness);
+            c = ScaleSmokeEndColor(*color_end, lightness);
             v_particle[index].emitor->SetParam(PP_COLOR_END, (uint)&c);
             v_particle[index].emitor->SetParam(PP_MAX_PARTICLES,
                 smoke_timer / v_particle[index].emitor->GetParam(PP_EMIT_TIME));

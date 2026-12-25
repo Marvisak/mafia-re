@@ -2387,7 +2387,8 @@ void G_IndicatorsClass::DrawAll()
                 verts[1].z = 0.0f;
                 verts[1].rhw = 1.0f;
                 verts[1].color = 0xffffffff;
-                verts[1].u = (float)(progress * .95 + .03) * 127.0f / 128.0f;
+                verts[1].u = (float)(progress * .95 + .03) * 127.0f;
+                verts[1].u /= 128.0f;
                 verts[1].v = 222 / 256.0f;
                 verts[2].x = x;
                 verts[2].y = y + h;
@@ -2401,7 +2402,8 @@ void G_IndicatorsClass::DrawAll()
                 verts[3].z = 0.0f;
                 verts[3].rhw = 1.0f;
                 verts[3].color = 0xffffffff;
-                verts[3].u = (float)(progress * .95 + .03) * 127.0f / 128.0f;
+                verts[3].u = (float)(progress * .95 + .03) * 127.0f;
+                verts[3].u /= 128.0f;
                 verts[3].v = 238 / 256.0f;
                 igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
             }
@@ -4247,7 +4249,7 @@ static inline void SetIntervalVertices(const S_vector2 &center, const S_vector2 
             color -= 0x2a000000;
         else
             color = 0xff0000;
-        end -= DEGREES(30);
+        end -= 0.5235f; // Both timer arcs use this rounded step at 0x602a86 and 0x602cf5.
         n++;
     }
     S_vector2 p;

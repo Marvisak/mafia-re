@@ -383,7 +383,9 @@ void C_airplane::AI_fly(uint time)
 
     gifCollision.DynSetNextCollOwnerMult(&coll_engine_left, 6, NULL);
     S_vector from = pos + S_vector(0.0f, 0.3f, 4.4f) * frame->GetRot().RotationMatrix();
+#pragma inline_depth(0)
     S_vector hit_pos, hit_normal;
+#pragma inline_depth()
     tDynamicCollObject *obj;
     g_collision_header *hit = (g_collision_header *)gifCollision.TestSphereB(from, disp, 2.7f, &hit_pos, &hit_normal,
         0, COLF_ALL);
@@ -750,20 +752,17 @@ void C_airplane::GetEnginesPos(S_vector &engine_left, S_vector &engine_right, S_
     nose = (pos + up * 0.7f) + dir * 7.5f;
 }
 
+// The third local point is centered between the engines. Only GetEnginesPos
+// uses the higher, farther forward nose position in world space.
 // FUNCTION: GAME 0x40d3a0
 void C_airplane::GetEnginesPosLocal(S_vector &engine_left, S_vector &engine_right, S_vector &nose)
 {
-    VC6_LIMIT_INLINING(1);
     S_vector side(1.0f, 0.0f, 0.0f);
     S_vector up(0.0f, 1.0f, 0.0f);
     S_vector dir(0.0f, 0.0f, 1.0f);
-    // The origin once for each engine position: one local gives other code
-    S_vector p0(0.0f, 0.0f, 0.0f);
-    S_vector p1(0.0f, 0.0f, 0.0f);
-    S_vector p2(0.0f, 0.0f, 0.0f);
-    engine_left = (p0 + (-side) * 2.9f) + dir * 4.0f;
-    engine_right = (p1 + side * 2.9f) + dir * 4.0f;
-    nose = (p2 + up * 0.7f) + dir * 7.5f;
+    engine_left = ((-side) * 2.9f + up * 0.0f) + dir * 4.0f;
+    engine_right = (side * 2.9f + up * 0.0f) + dir * 4.0f;
+    nose = (side * 0.0f + up * 0.0f) + dir * 4.0f;
 }
 
 // FUNCTION: GAME 0x40d5c0

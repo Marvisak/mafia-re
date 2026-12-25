@@ -2829,7 +2829,7 @@ void C_seagull::AI(uint time)
             {
                 g->target += g->dir * g->turn_time;
                 float best = 1000.0f;
-                g->dir = g->next_dir;
+                memcpy(&g->dir, &g->next_dir, sizeof(g->dir));
                 g->target += g->dir * (t - g->turn_time);
                 for (int i = 2; i < 6; i++)
                 {

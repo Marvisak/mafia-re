@@ -855,7 +855,9 @@ bool C_game::Init()
                         // STRING: GAME 0x63719c
                         obj->SetName("dUra_fiRe");
                         obj->LinkTo(NULL, 0);
+#pragma inline_depth(0)
                         hole_models.push_back(obj);
+#pragma inline_depth()
                     }
                 }
             }
@@ -4042,7 +4044,9 @@ void C_game::LoadDiffData(const char *name)
                 ck.Read(&pos, sizeof(pos));
                 ck.Read(&vec, sizeof(vec));
                 ck.Read(&rot, sizeof(rot));
+#pragma inline_depth(0)
                 ck.Read(&len, sizeof(len));
+#pragma inline_depth()
                 ck.Read(buf, len);
                 buf[len] = 0;
                 bool created = true;

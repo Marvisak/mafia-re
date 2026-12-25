@@ -1741,7 +1741,9 @@ void C_sledovacka::Tick(uint time)
                                         p3 *= e.chased->GetFrame()->GetMatrix();
                                         dir = p1 - p3;
                                         dir.Normalize();
+#pragma inline_depth(0)
                                         float speed = e.car->GetSpeed();
+#pragma inline_depth()
                                         dir *= speed * e.car->GetSpeed() * 0.04f;
                                         if (!gifCollision.TestLineH(p3, dir, &hit, NULL, CHASE_COLL_FLAGS, 0))
                                             e.flags |= (SLEDF_LEFT_SIDE | SLEDF_TO_SIDE);

@@ -1,10 +1,12 @@
 // The wagons (PS2 C_wagon.cpp), file 47 of docs/game-files.md: 0x4f1b50-0x4f5dbc, in PS2's order: the elevated
 // railway's scripted train, a rail vehicle of its own whose path functions are C_railway's twins (IsStopPoint folded
 // with C_railway's copy). GameInit's frame walker (S_hlp::cbEnumFrame) follows GameInit, its local struct's.
-// Open: Update's S_quat product (its nested Dot and Cross inlined the other way round), GameInit's and AI's registers
+// Open: Update's S_quat product (one pair of factors loaded in reverse order), GameInit's and AI's registers
 // and frames, FindBackPos's operator*(float) and CreateForwardVector's load order (the budget), RecompileNewPath's
 // registers.
 
+// The wheel rotation at 0x4f4c56 accumulates the vector product in Z, X, Y order.
+#define GAME_WAGON_WHEEL_ROTATION
 #include "vehicles/C_wagon.h"
 
 #include <math.h>
@@ -681,7 +683,7 @@ void C_wagon::Update(uint time)
     for (int i = wheel_frames.size(); i--;)
     {
         S_quat rot = wheel_frames[i]->GetRot();     // a copy turned in place, as PS2 has it
-        rot *= q;
+        rot.MultiplyZXY(q);
         wheel_frames[i]->SetRot(rot);
         wheel_frames[i]->Update();
     }

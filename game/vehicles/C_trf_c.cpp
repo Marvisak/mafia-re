@@ -1246,7 +1246,7 @@ inline bool C_traffic_car::CheckCameraDistance(int index, const S_vector &pos)
     float angle = cam_dir.AngleTo(d);
     float factor;
     if (angle < 1.571f)
-        factor = (1.0 - sin(angle)) * 0.3 + 0.7;
+        factor = (1.0 - sin(angle)) * 0.3f + 0.7f;
     else
         factor = 0.7f;
     // The negated compare is the original's (its x87 test)

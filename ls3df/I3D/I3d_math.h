@@ -259,6 +259,85 @@ struct S_vector {
         z *= sq;
     }
 
+#ifdef GAME_S_VECTOR_ROW_LENGTH
+    // S_RailSeats::Init at 0x482e84 accumulates Z and X before adding Y.
+    // Using the same expression for both lets VC6 reuse the squared length.
+    float MagnitudeZXY() const
+    {
+        float sq = z * z + x * x;
+        sq += y * y;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+
+    __forceinline void NormalizeZXY()
+    {
+        float sq = z * z + x * x;
+        sq += y * y;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
+#ifdef GAME_WAGON_WHEEL_ROTATION
+    float DotZXY(const S_vector &v) const
+    {
+        float sq = z * v.z;
+        sq += x * v.x;
+        sq += y * v.y;
+        return sq;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_COLLISION_ZYX
+    // IsPossibleColl starts with the Z component at 0x44c711.
+    float Magnitude2ZYX() const
+    {
+        float sq = z * z;
+        sq += y * y;
+        sq += x * x;
+        return sq;
+    }
+
+    __forceinline void NormalizeZYX()
+    {
+        float sq = z * z;
+        sq += y * y;
+        sq += x * x;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        y = sq * y;
+        z = sq * z;
+        x = sq * x;
+    }
+#endif
+
 #ifdef GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
     // Hit and isInConnection keep the reciprocal in a separate local. VC6 then
     // uses the original x87 evaluation order without changing GetOptimalPath.
@@ -571,6 +650,9 @@ struct S_quat {
     S_quat operator+(const S_quat &q) const;
     S_quat operator-(const S_quat &q) const;
     S_quat &operator*=(const S_quat &q);
+#ifdef GAME_WAGON_WHEEL_ROTATION
+    S_quat &MultiplyZXY(const S_quat &q);
+#endif
     S_quat operator*(float f) const;
     // q by value
     float Dot(S_quat q) const;
@@ -854,6 +936,16 @@ inline S_quat &S_quat::operator*=(const S_quat &q)
     v = q.v * s1 + v * q.s + v.Cross(q.v);
     return *this;
 }
+
+#ifdef GAME_WAGON_WHEEL_ROTATION
+inline S_quat &S_quat::MultiplyZXY(const S_quat &q)
+{
+    float s1 = s;
+    s = s * q.s - v.DotZXY(q.v);
+    v = q.v * s1 + v * q.s + v.Cross(q.v);
+    return *this;
+}
+#endif
 
 // FUNCTION: GAME 0x47a640
 inline S_quat S_quat::operator*(float f) const

@@ -1167,7 +1167,9 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         torque = force.Cross(pos_1 - world_pos);
         S_vector pos_2;
         pos_2 = downforce_rear_pos * model_matrix;
+#pragma inline_depth(0)
         S_vector push_2 = down * downforce_rear;
+#pragma inline_depth()
         force += push_2;
         torque += push_2.Cross(pos_2 - world_pos);
     }

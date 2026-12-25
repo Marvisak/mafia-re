@@ -17,8 +17,7 @@
 //   and less at the end (the last push_back's insert copies): C's decisions are the original's with the same inline
 //   calls and an own source some 250 to 330 units larger, A's need more pending calls after its line tests too.
 // - GetSpecNodeA/B/C: the original adds the line tests' lift vector's zero x and z from memory (ours folds them),
-//   squares a door's dx before its dz, and divides by a shoulder's width that is no single literal: 0x3e75c290, which
-//   .6f * .4f, .3f * .8f, 1.2f * .2f or 1.0f - .76f fold to (.24f gives 0x3e75c28f).
+//   and squares a door's dx before its dz.
 // - Frames: GetSpecNodeA/B/C and GetOptimalPath have other sizes than the original (the original goes through memory
 //   temporaries where ours keeps the x87 stack, and the reverse), GetLR and ComputeNearestPoint smaller. UpdateSpec's
 //   is 0x1c larger: its A block's plane and a 12-byte temporary have slots of their own, where the original's share
@@ -1142,6 +1141,10 @@ void ai_path::Destroy()
     node_index = -1;
 }
 
+// The three shoulder checks divide the same width by the segment length.
+// 0x4fd817, 0x4fece0 and 0x4fff30 use 0x3e75c290, one float above 0.24f.
+#define SPEC_NODE_SHOULDER_WIDTH 0.24000001f
+
 // The special nodes around an actor or object in the way (version A, the one with the collision list), PS2's name;
 // the obstacle's bounding points are taken in each of its three cases (the nearer hit, the farther, the only one), as
 // PS2 and GetSpecNodeC have them
@@ -1170,7 +1173,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     float len = side.Magnitude();
     if (len < .001f)
         return;
-    side *= .24f / len;
+    side *= SPEC_NODE_SHOULDER_WIDTH / len;
     tDynamicCollObject *obj;
     tDynamicCollObject *obj2;
     S_vector hit1;
@@ -1483,7 +1486,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
     float len = right.Magnitude();
     if (len < 0.001f)
         return;
-    right *= 0.24f / len;
+    right *= SPEC_NODE_SHOULDER_WIDTH / len;
 
     tDynamicCollObject *obj;
     tDynamicCollObject *obj2;
@@ -1617,7 +1620,9 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
             ok = hit_actor->GetBoundPoints2D(points, obj2->frame);
         else
             ok = GetBoundPoints2D(points, obj2->frame);
+#pragma inline_depth(0)
         hit_y = obj2->frame->GetWorldPos().y;
+#pragma inline_depth()
     }
     if (ok) {
         S_vector2 from2d = S_vector2(from.x, from.z);
@@ -1791,7 +1796,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
     float len = right.Magnitude();
     if (len < 0.001f)
         return;
-    right *= 0.24f / len;
+    right *= SPEC_NODE_SHOULDER_WIDTH / len;
 
     tDynamicCollObject *obj;
     tDynamicCollObject *obj2;

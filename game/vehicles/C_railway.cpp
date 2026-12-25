@@ -11,6 +11,7 @@
 
 // The engine's math first: FindBackPos is the original's code only when the vector operators' copies are compiled
 // before it (under /YX they then come due in the file's middle, not at its end).
+#define GAME_S_VECTOR_ROW_LENGTH
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #include "I3D/I3d_math.h"
 #include "vehicles/C_railway.h"
@@ -249,8 +250,8 @@ void S_RailSeats::Init(void *tram)
     {
         S_vector d = rows[i].end - rows[i].start;
         S_vector n = d;
-        float len = d.Magnitude();
-        n.Normalize();
+        float len = d.MagnitudeZXY();
+        n.NormalizeZXY();
         uint wagon = i / rows_per_wagon;
         S_vector up(0.0f, 1.0f, 0.0f);
         S_vector across = n.Cross(up);

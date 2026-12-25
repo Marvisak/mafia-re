@@ -342,9 +342,10 @@ void C_pumper::GameInit()
     colls[1]->bbox = bv.bbox;
     colls[1]->matrix = (S_matrix *)&frame->GetMatrix();
     colls[1]->inv_matrix = &inv_matrix;
-    S_vector half;
-    half = bv.bbox.max - bv.bbox.min;
-    half *= .5f;
+    S_vector half = bv.bbox.max - bv.bbox.min;
+    half.x *= .5f;
+    half.y *= .5f;
+    half.z *= .5f;
     ((I3D_bsphere &)colls[0]->bsphere).pos = half + bv.bbox.min;
     ((I3D_bsphere &)colls[1]->bsphere).pos = pos;
     gifCollision.DynInsert(colls[0]);

@@ -4,6 +4,8 @@
 
 #include "ai/road_web.h"
 
+#include <string.h>
+
 #include "C_chunk.h"
 #include "actors/C_actor.h"
 #include "ai/C_driver.h"
@@ -973,7 +975,7 @@ void C_roads::SortNodesByX()
             }
         }
         S_road_node *tmp = new S_road_node;
-        *tmp = nodes[i];
+        memcpy(tmp, &nodes[i], sizeof(*tmp));
         nodes[i] = nodes[min];
         nodes[min] = *tmp;
         delete tmp;
