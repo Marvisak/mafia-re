@@ -300,6 +300,19 @@ struct S_vector {
             return 1.0f;
         return (float)sqrt(sq);
     }
+
+    // GetSafeSpeed loads the first segment in X, Y, Z order at 0x49155b.
+    __forceinline float MagnitudeXYZ() const
+    {
+        float sq = x * x;
+        sq += y * y;
+        sq += z * z;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
 #endif
 
 #ifdef GAME_S_VECTOR_NORMALIZE_STEPWISE

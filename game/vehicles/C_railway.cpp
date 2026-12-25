@@ -3389,17 +3389,20 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
 // FUNCTION: GAME 0x4914c0
 float C_railway::GetSafeSpeed(float &cos_turn)
 {
+    // Leave the later vector constructors out of line, as in the original.
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
     S_vector pos = front_pos;
     float limit = brake_dist + 4.0f;
-    S_vector p = GetCheckpoints()->nodes[back_nodes[0]].GetPos();
+    S_vector p = GetCheckpoints()->GetNode(back_nodes[0]).GetPos();
     S_vector d = p - pos;
-    float dist = d.Magnitude();
+    float dist = d.MagnitudeXYZ();
     float len = dist;
     int n = 0;
     while (dist < limit)
     {
         pos = p;
-        p = GetCheckpoints()->nodes[forward_nodes[n++]].GetPos();
+        p = GetCheckpoints()->GetNode(forward_nodes[n++]).GetPos();
         p.y += 0.5f;
         d = p - pos;
         len = d.Magnitude();
@@ -3414,24 +3417,25 @@ float C_railway::GetSafeSpeed(float &cos_turn)
     case 0:
         return max_speed;
     case 1:
-        a = GetCheckpoints()->nodes[back_nodes[0]].GetPos() - front_pos;
+        a = GetCheckpoints()->GetNode(back_nodes[0]).GetPos() - front_pos;
         a.Normalize();
         b = extra;
         b.Normalize();
         acc = a.Dot(b);
         if (acc > 0.9865)
             acc = max_speed;
-        else if (metro)
-            acc = acc * 15.0f;
         else
-            acc = acc * 10.0f;
+        {
+            float speed = metro ? 15.0f : 10.0f;
+            acc *= speed;
+        }
         if (acc < 5.0f)
             return 5.0f;
         return acc;
     case 2:
-        a = GetCheckpoints()->nodes[back_nodes[0]].GetPos() - front_pos;
+        a = GetCheckpoints()->GetNode(back_nodes[0]).GetPos() - front_pos;
         a.Normalize();
-        b = GetCheckpoints()->nodes[forward_nodes[0]].GetPos() - GetCheckpoints()->nodes[back_nodes[0]].GetPos();
+        b = GetCheckpoints()->GetNode(forward_nodes[0]).GetPos() - GetCheckpoints()->GetNode(back_nodes[0]).GetPos();
         b.Normalize();
         f = a.Dot(b);
         a = extra;
@@ -3440,29 +3444,30 @@ float C_railway::GetSafeSpeed(float &cos_turn)
         acc = cos_turn * f;
         if (acc > 0.9865)
             acc = max_speed;
-        else if (metro)
-            acc = acc * 15.0f;
         else
-            acc = acc * 10.0f;
+        {
+            float speed = metro ? 15.0f : 10.0f;
+            acc *= speed;
+        }
         if (acc < 5.0f)
             return 5.0f;
         return acc;
     default:
-        a = GetCheckpoints()->nodes[back_nodes[0]].GetPos() - front_pos;
+        a = GetCheckpoints()->GetNode(back_nodes[0]).GetPos() - front_pos;
         a.Normalize();
-        b = GetCheckpoints()->nodes[forward_nodes[0]].GetPos() - GetCheckpoints()->nodes[back_nodes[0]].GetPos();
+        b = GetCheckpoints()->GetNode(forward_nodes[0]).GetPos() - GetCheckpoints()->GetNode(back_nodes[0]).GetPos();
         b.Normalize();
         f = a.Dot(b);
-        a = GetCheckpoints()->nodes[forward_nodes[1]].GetPos() - GetCheckpoints()->nodes[forward_nodes[0]].GetPos();
+        a = GetCheckpoints()->GetNode(forward_nodes[1]).GetPos() - GetCheckpoints()->GetNode(forward_nodes[0]).GetPos();
         a.Normalize();
         cos_turn = a.Dot(b);
         acc = cos_turn * f;
         for (int i = 0; i < n - 2; i++)
         {
-            a = GetCheckpoints()->nodes[forward_nodes[i + 1]].GetPos() -
-                GetCheckpoints()->nodes[forward_nodes[i]].GetPos();
-            b = GetCheckpoints()->nodes[forward_nodes[i + 2]].GetPos() -
-                GetCheckpoints()->nodes[forward_nodes[i + 1]].GetPos();
+            a = GetCheckpoints()->GetNode(forward_nodes[i + 1]).GetPos() -
+                GetCheckpoints()->GetNode(forward_nodes[i]).GetPos();
+            b = GetCheckpoints()->GetNode(forward_nodes[i + 2]).GetPos() -
+                GetCheckpoints()->GetNode(forward_nodes[i + 1]).GetPos();
             a.Normalize();
             b.Normalize();
             cos_turn = a.Dot(b);
@@ -3470,10 +3475,11 @@ float C_railway::GetSafeSpeed(float &cos_turn)
         }
         if (acc > 0.9865)
             acc = max_speed;
-        else if (metro)
-            acc = acc * 15.0f;
         else
-            acc = acc * 10.0f;
+        {
+            float speed = metro ? 15.0f : 10.0f;
+            acc *= speed;
+        }
         if (acc < 5.0f)
             return 5.0f;
         return acc;
@@ -3483,7 +3489,7 @@ float C_railway::GetSafeSpeed(float &cos_turn)
 // GetSafeSpeed's original row 0x4914c0-0x4928e0 has two epilogues (`ret 0x4` at 0x4928c7 and 0x4928da); the last
 // one ends at 0x4928dd and the three bytes 0x4928dd-0x4928df are the aligner's 0x90 fill before AddPerson at
 // 0x4928e0. No branch or call in the row (1357 instructions, highest target 0x4928d0) targets the fill, and the
-// accepted build's compiled copy is 0x1430 bytes at 0x4907c0 against the 0x1420-byte original row, so min(orig,
+// earlier build's compiled copy was 0x1430 bytes at 0x4907c0 against the 0x1420-byte original row, so min(orig,
 // recomp) kept the three only-original nops. Donor de7efb780 game/vehicles/C_railway.cpp:6230 records the same
 // tail but measured it inert in its own (shorter) build; annotation only, no body, call or codegen change.
 // GLOBAL: GAME 0x4928dd

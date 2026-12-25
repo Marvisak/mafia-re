@@ -8,6 +8,7 @@
 #include "collision/g_c_glob.h"
 
 #include "actors/C_human.h"
+#include "vc6_inlining.h"
 
 // Where a line meets the plane: VE_BreakageGlass.cpp's (Insanity3D's Intersection with its IntersectionPosition
 // written in), which TestPanak2 and TestPanak2InVehicle inline for the plane each sphere hit, the line from where the
@@ -197,6 +198,7 @@ int g_collision::TestPanak2(tgcPanak2 *p)
 // FUNCTION: GAME 0x5d6430
 int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, tgcPanak2 *p)
 {
+    VC6_LIMIT_INLINING(3);
     int hit = 0;
     int i = 4;
     int which = 4;

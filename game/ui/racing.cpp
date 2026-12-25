@@ -33,6 +33,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "vc6_inlining.h"
 
 // Texts of tables\textdb_<language>.def that the race flashes
 #define RACING_TEXT_DNF 0x21b
@@ -3079,6 +3080,7 @@ void C_racing::SetDamage(bool damage)
 // FUNCTION: GAME 0x5574e0
 void C_racing::CreatePodium()
 {
+    VC6_LIMIT_INLINING(1);
     int place;
     for (place = 1; place <= PODIUM_PLACES; place++)
     {

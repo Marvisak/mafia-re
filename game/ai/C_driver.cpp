@@ -13,6 +13,7 @@
 #include "vehicles/C_car.h"
 
 #include <math.h>
+#include "vc6_inlining.h"
 
 // PS2's, which the chases' AddCarHunt, AddCarMoveTo and SaveGameLoad, the traffic and the races call through new: the
 // members' defaults, by value as VC6 groups them (PS2's constructor sets them in its own order)
@@ -163,6 +164,7 @@ static const int semaphore_colors[10] = {
 // FUNCTION: GAME 0x43c4f0
 bool C_driver::Tick(uint time)
 {
+    VC6_LIMIT_INLINING(6);
     car->steer_to_point = false;
     num_nodes = path.size();
     if (num_nodes < 1 || next_node >= num_nodes || !car)

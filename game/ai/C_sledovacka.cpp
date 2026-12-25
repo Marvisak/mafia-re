@@ -22,6 +22,7 @@
 #include "ui/g_indicators.h"
 #include "vehicles/C_car.h"
 #include "vehicles/C_trf_c.h"
+#include "vc6_inlining.h"
 
 // The moving objects the chases' lines ahead leave out (the name is ours)
 #define CHASE_COLL_FLAGS (DYNCOLLF_UPPER | DYNCOLLF_HUMAN | DYNCOLLF_BOTTLE | DYNCOLLF_PHTHING)
@@ -953,6 +954,7 @@ void C_sledovacka::TickDriver(int index, uint time)
 // FUNCTION: GAME 0x4a3e70
 void C_sledovacka::Tick(uint time)
 {
+    VC6_LIMIT_INLINING(10);
     if (time > 83)
         time = 83;
     int i;

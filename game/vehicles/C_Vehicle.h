@@ -2148,13 +2148,13 @@ public:
 // the parts of it the inlined copies call. The size, copy, fill and construct helpers have a copy for each element
 // size, so the linker folded them with other vectors' of that size; the original kept other files' copies of most.
 // TEMPLATE: GAME 0x42d1f0
-// ?insert@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@QAEXPAUS_shadow_item@C_game@@IABU34@@Z
+// ?insert@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@QAEXPAUS_VEH_PARTICLE@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d510
 // ?insert@?$vector@US_VEH_MATERIAL@@V?$allocator@US_VEH_MATERIAL@@@std@@@std@@QAEXPAUS_VEH_MATERIAL@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d800
-// ?insert@?$vector@US_TYRE@@V?$allocator@US_TYRE@@@std@@@std@@QAEXPAUS_TYRE@@IABU3@@Z
+// ?insert@?$vector@US_npc_kill_event@C_game@@V?$allocator@US_npc_kill_event@C_game@@@std@@@std@@QAEXPAUS_npc_kill_event@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x42de10
 // ?insert@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QAEXPAUS_SRFC@@IABU3@@Z
@@ -2166,7 +2166,7 @@ public:
 // ?size@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2aa0
-// ?_Ufill@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@IAEXPAUS_SRFC@@IABU3@@Z
+// ?_Ufill@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEXPAUS_seagull@@IABU3@@Z
 
 // The vector helpers and the implicit S_COLBODY_HEAD functions whose original copies end this file's range (0x4d1410
 // on): the body collisions', the path nodes', the lights' (its copy is in the railways' range), the doors', the dynamic
@@ -2236,10 +2236,10 @@ public:
 // ?_Ucopy@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEPAUS_seagull@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@IAEPAUS_DEBRIS@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@IAEPAUS_VEH_PARTICLE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
-// ?_Ufill@?$vector@US_tshift_elem@@V?$allocator@US_tshift_elem@@@std@@@std@@IAEXPAUS_tshift_elem@@IABU3@@Z
+// ?_Ufill@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@IAEXPAUG_MIIntroSubtitles@@IABU3@@Z
 
 // The guard the destructors of C_Vehicle.cpp's static vectors test and set (0x63d9c0), a bit each, as our PDB names it.
 // Four .CRT$XCU entries have the name too, C_effects.cpp's (0x62e08c), C_cutscene_records.cpp's (0x62e288),

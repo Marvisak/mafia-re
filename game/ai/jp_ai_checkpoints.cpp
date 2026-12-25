@@ -46,6 +46,7 @@
 #include "mission/Mission.h"
 #include "mission/game.h"
 #include "vehicles/C_car.h"
+#include "vc6_inlining.h"
 
 // The collisions hasCornerVisHide's line to the target takes into account (a mask; jp_ai_entity.h's WATCH_COLL_FLAGS
 // for its watch is the same; the name is a guess)
@@ -747,9 +748,10 @@ bool ai_wayfind::FindWaySHORTEST(S_vector &from, S_vector &to, uint mode, bool u
         path_nodes.clear();
     if (use_blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
-            if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
-                act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
-                    (*blocked_cons)[i].conn)->flags &= ~WEBF_BLOCKED;
+            if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE) {
+                C_web_node &node = act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node);
+                node.GetConn((*blocked_cons)[i].conn)->flags &= ~WEBF_BLOCKED;
+            }
         }
     }
     return found;
@@ -1147,6 +1149,7 @@ void ai_path::Destroy()
 void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *act,
     std::vector<g_collision_header *> &colls, uint depth, C_actor *act2)
 {
+    VC6_LIMIT_INLINING(5);
     std::vector<S_vector2> pts;
     C_door *door;
     I3D_frame *frm;

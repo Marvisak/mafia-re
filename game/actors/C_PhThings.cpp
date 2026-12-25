@@ -8,6 +8,7 @@
 #include "g_material.h"
 #include "tools.h"
 #include "rw_data.h"
+#include "vc6_inlining.h"
 
 // The longest tick AI and Update take, in ms (the names are ours)
 #define PHTHING_MAX_TICK 83
@@ -341,6 +342,7 @@ void C_PhThing::ChangeState()
 // FUNCTION: GAME 0x45ade0
 void C_PhThing::MoveWheel(float time)
 {
+    VC6_LIMIT_INLINING(1);
     S_vector torque, force;
     torque.Zero();
     force.Zero();

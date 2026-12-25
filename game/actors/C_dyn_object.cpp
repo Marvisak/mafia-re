@@ -458,6 +458,8 @@ static inline void SpendInlineBudget(int n)
 // FUNCTION: GAME 0x4167a0
 bool C_dyn_object::LineVsBox(const S_vector &from, const S_vector &to, S_vector &hit, S_vector &normal)
 {
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
     if (is_cylinder)
         goto fail;
 

@@ -62,6 +62,7 @@
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
 #include "ISound/ISound.h"
+#include "vc6_inlining.h"
 
 // The sound table's sound of a shot whizzing past the camera, which delayed_sounds play (the name is a guess)
 #define SOUND_SHOT_WHIZZ 0xbf
@@ -5055,6 +5056,7 @@ void C_game::CharacterStackPop(C_human *human)
 // FUNCTION: GAME 0x5b2a00
 void C_game::BoxPlacementAdd(I3D_frame *frm, int id)
 {
+    VC6_LIMIT_INLINING(2);
     for (int i = boxes.size(); i--; )
         if (boxes[i]->frame == frm)
         {
@@ -5090,7 +5092,8 @@ void C_game::BoxPlacementAdd(I3D_frame *frm, int id)
     I3D_bvolume vol = frm->GetHRBoundVolume();
     box->coll.bbox = vol.bbox;
     S_vector scale = frm->GetWorldScale();
-    ((I3D_bsphere &)box->coll.bsphere).radius = Max(scale.x, Max(scale.y, scale.z)) * vol.bsphere.radius;
+    float largest = Max(scale.x, Max(scale.y, scale.z));
+    ((I3D_bsphere &)box->coll.bsphere).radius = largest * vol.bsphere.radius;
     ((I3D_bsphere &)box->coll.bsphere).pos = vol.bsphere.pos * frm->GetMatrix();
     box->coll.flags = DYNCOLLF_BOX;
     box->coll.matrix = (S_matrix *)&frm->GetMatrix();

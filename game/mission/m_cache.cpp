@@ -134,8 +134,8 @@ int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
     chunk->Read(&version, sizeof(version));
     if (version != CACHE_VERSION)
         return CACHE_OPEN_BAD_VERSION;
-    char *name = NULL;
     int name_size = 0;
+    char *name = NULL;
     while (chunk->Size())
     {
         chunk->RAscend(type);

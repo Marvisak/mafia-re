@@ -40,6 +40,7 @@
 #include "mission/C_recorder.h"
 #include "actors/C_door.h"
 #include "vehicles/C_turnout.h"
+#include "vc6_inlining.h"
 
 // Adds the human to the cutscene, with the sizes of its three kinds of records (C_actor's: 0x5c, 0, 0)
 // FUNCTION: GAME 0x56b180
@@ -5109,6 +5110,7 @@ void C_human::Movement(uint time)
 // FUNCTION: GAME 0x57b660
 void C_human::MovementIntern(uint time)
 {
+    VC6_LIMIT_INLINING(1);
     // The donor's frame device (attempt de7efb78, C_human.cpp cycle 814): the original's frame is larger.
     volatile char frame_pad[0x2];
     frame_pad[0] = 0;

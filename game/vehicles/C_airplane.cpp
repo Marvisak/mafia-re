@@ -21,6 +21,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "vc6_inlining.h"
 
 // FUNCTION: GAME 0x409390
 C_airplane::C_airplane()
@@ -142,6 +143,7 @@ void C_airplane::DuplicateFrom(C_actor *act)
 // FUNCTION: GAME 0x409b00
 void C_airplane::GameInit()
 {
+    VC6_LIMIT_INLINING(1);
     char name[100];
     C_actor::GameInit();
     rot_from = rot = rot_init = frame->GetRot();
@@ -751,6 +753,7 @@ void C_airplane::GetEnginesPos(S_vector &engine_left, S_vector &engine_right, S_
 // FUNCTION: GAME 0x40d3a0
 void C_airplane::GetEnginesPosLocal(S_vector &engine_left, S_vector &engine_right, S_vector &nose)
 {
+    VC6_LIMIT_INLINING(1);
     S_vector side(1.0f, 0.0f, 0.0f);
     S_vector up(0.0f, 1.0f, 0.0f);
     S_vector dir(0.0f, 0.0f, 1.0f);

@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "IGraph/IGraph.h"
+#include "vc6_inlining.h"
 
 // A float's bits for the emitters' parameters, which take them in a dword (the name is ours). Not I3DFloatAsInt, whose
 // address-taken local gets a slot for each call in these frames, where the original's calls share one
@@ -32,6 +33,7 @@ static inline uint FloatBits(float value)
 // FUNCTION: GAME 0x4d34b0
 void C_Vehicle::Slaif(int wheel)
 {
+    VC6_LIMIT_INLINING(2);
     S_wheel *w = wheels[wheel];
     if (!(w->flags & WHEELF_COLLISION) || !v_materials[s_material_conv_tbl[w->material]].has_slaifs ||
         !w->ground_coll || (w->ground_coll->flags & COLLHF_MOVING))

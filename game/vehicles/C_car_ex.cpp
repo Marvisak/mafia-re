@@ -10,6 +10,7 @@
 #include "mission/Mission.h"
 
 #include <math.h>
+#include "vc6_inlining.h"
 
 // FUNCTION: GAME 0x42e240
 C_car_ex::C_car_ex()
@@ -275,6 +276,7 @@ void C_car_ex::DCDelPerson(C_human *human)
 // FUNCTION: GAME 0x42f390
 void C_car_ex::Update(uint time)
 {
+    VC6_LIMIT_INLINING(4);
     // A truck that is about to blow up throws everyone off its back
     if (persons.size() && !dead && explosion_pending && !record_playing && !temporary &&
         explosion_time + time > (uint)explosion_delay)

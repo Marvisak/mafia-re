@@ -5,6 +5,7 @@
 // callbacks and the SetCallback* setters.
 
 #include "vehicles/C_Vehicle.h"
+#include "vc6_inlining.h"
 
 #include "I3D_cache.h"
 #include "IGraph/IGraph.h"
@@ -166,6 +167,7 @@ C_Vehicle::C_Vehicle()
 // FUNCTION: GAME 0x4bde30
 bool C_Vehicle::Init(I3D_frame *frm)
 {
+    VC6_LIMIT_INLINING(6);
     int i;
     int j;
     char buf[0x80];
@@ -4448,14 +4450,21 @@ inline void C_Vehicle::ComputeMass(int num_seats, int num_ballast)
     inv_inertia.z = 1.0f / (1.0f / empty_inv_inertia.z + inertia);
 }
 
+static inline bool SetPassengerMass(std::vector<S_vehicle_seat> &seats, int index, int count, float mass)
+{
+    if (index >= count)
+        return false;
+    seats[index].mass = mass;
+    return true;
+}
+
 // Sets a seat's mass and works the vehicle's centre of mass and its moments out again
 // FUNCTION: GAME 0x4cc6e0
 void C_Vehicle::SetSeatMass(int seat, float mass)
 {
     int num_seats = seats.size();
-    if (seat < num_seats)
+    if (SetPassengerMass(seats, seat, num_seats, mass))
     {
-        seats[seat].mass = mass;
         ComputeMass(num_seats, ballasts.size());
         wake_request = true;
     }
@@ -5409,6 +5418,7 @@ bool C_Vehicle::SaveVehicleState(void *buf)
 // FUNCTION: GAME 0x4cfab0
 bool C_Vehicle::LoadVehicleState(void *buf)
 {
+    VC6_LIMIT_INLINING(1);
     S_VEHICLE_STATE *s = (S_VEHICLE_STATE *)buf;
     if (s->version != VEHICLE_STATE_VERSION)
         return false;

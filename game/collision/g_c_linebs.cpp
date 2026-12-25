@@ -5,17 +5,19 @@
 // between FindCollsByFrame and FindDynamicCollsInLine; nothing calls them on the PC, so the linker dropped them.
 
 #include "collision/g_c_glob.h"
+#include "vc6_inlining.h"
 
 // A volume that isn't a face, near pos (PS2's): an oriented box, a box with an oriented box in it and an axis-aligned
 // box, each by the sphere around it, its half diagonal widened by radius, which has to reach pos; the volume then goes
 // into colls unless it is there already. min and max are the caller's bounds, which it doesn't read. The cases come in
 // the order the inline budget gives: the axis-aligned box last, where the original calls operator/, Magnitude, the
-// difference and Square out of line. Open: ours inlines them (a little more budget than the original's), and the
-// oriented box's sum loads max.x before min.x in the original.
+// difference and Square out of line. The sums for the oriented and axis-aligned centers still load the X
+// components in the opposite order from the original.
 // FUNCTION: GAME 0x5c9e70
 void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, const S_vector &min,
     const S_vector &max, float radius, std::vector<g_collision_header *> &colls)
 {
+    VC6_LIMIT_INLINING(2);
     switch (vol->flags & VOLF_TYPE)
     {
     case VOLTYPE_OBB:
@@ -56,10 +58,7 @@ void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, 
     {
         g_volume_aabb *box = (g_volume_aabb *)vol;
         S_vector half = (box->bbox.max - box->bbox.min) / 2.0f;
-        // The original names the sum before halving it, which puts the center in the slot it uses
-        // (attempt/mafia-re cycle 752 measured 93.53 with this form alone).
-        S_vector sum = box->bbox.min + box->bbox.max;
-        S_vector center = sum / 2.0f;
+        S_vector center = (box->bbox.min + box->bbox.max) / 2.0f;
         float r = half.Magnitude() + radius;
         if ((pos - center).Magnitude2() > r * r)
             break;
