@@ -715,8 +715,9 @@ void C_PhThing::MoveBox(float time)
 // Turns the thing by its rotation velocity over the time, about its own axes one after the other, and moves it by move:
 // its position is turned about the centre too where it has one, and the frame follows
 // FUNCTION: GAME 0x45ddb0
-void C_PhThing::MoveCount(float time, const S_vector &move)
+void C_PhThing::MoveCount(float input_time, const S_vector &move)
 {
+    float time = input_time;
     S_vector w = rot_velocity * time;
     S_matrix m = inv_matrix;
     m(3).Zero();

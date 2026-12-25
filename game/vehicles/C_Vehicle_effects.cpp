@@ -2091,7 +2091,8 @@ void C_Vehicle::UpdateStrips(float time)
             }
             else if (strips_r[i].kind & STRIPF_BACK)
             {
-                a = strips_r[i].frame->GetPos();
+                S_vector strip_pos = strips_r[i].frame->GetPos();
+                a = strip_pos;
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_r[i].number];
                 float d5 = -(w->radius + w->compression);

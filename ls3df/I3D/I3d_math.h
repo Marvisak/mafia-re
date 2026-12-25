@@ -392,6 +392,19 @@ struct S_vector {
             return 1.0f;
         return (float)sqrt(sq);
     }
+
+    // FillCurve squares the segment components in Z, Y, X order at 0x48e53a.
+    float MagnitudeZYX() const
+    {
+        float sq = z * z;
+        sq += y * y;
+        sq += x * x;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
 #endif
 
 #ifdef GAME_S_VECTOR_NORMALIZE_STEPWISE

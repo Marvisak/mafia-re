@@ -223,7 +223,8 @@ void C_airplane::GameInit()
         if (frm)
         {
             vrt.push_back(frm);
-            propeller_axis = frm->GetDir();
+            S_vector axis = frm->GetDir();
+            propeller_axis = axis;
         }
         // STRING: GAME 0x632260
         sprintf(name, "on_vrt%i", i + 1);
@@ -231,7 +232,8 @@ void C_airplane::GameInit()
         if (frm)
         {
             on_vrt.push_back(frm);
-            propeller_axis = frm->GetDir();
+            S_vector axis = frm->GetDir();
+            propeller_axis = axis;
         }
     }
     InitVrtule();

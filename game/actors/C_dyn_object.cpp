@@ -123,22 +123,24 @@ bool C_dyn_object::ContactActor(int part, const S_vector *normal, const S_vector
 {
     char frame_pad[4];
     frame_pad[0] = 0;
+    const S_vector &n = *normal;
     S_dyn_part &mine = parts[part];
     S_vector arm = *point - mine.pose.pos;
     S_vector rel;
-    float f = (*vel - rel).Dot(*normal);
+    S_vector delta = *vel - rel;
+    float f = delta.Dot(n);
     S_vector t;
     S_matrix m;
-    t = (arm.Cross(*normal) * mine.inv_matrix).Cross(arm)
-        + (arm.Cross(*normal) * m).Cross(arm);
-    float g = f / (t.Dot(*normal) + 1.0f / f + inv_mass);
-    S_vector impulse = *normal * g;
+    t = (arm.Cross(n) * mine.inv_matrix).Cross(arm)
+        + (arm.Cross(n) * m).Cross(arm);
+    float g = f / (t.Dot(n) + 1.0f / f + inv_mass);
+    S_vector impulse = n * g;
     impulse.Magnitude();
     S_vector imp = impulse * -(1.0f + restitution);
     mine.velocity += imp * inv_mass;
     mine.rot_velocity += arm.Cross(imp);
     mine.rot_velocity_local = mine.rot_velocity * mine.inv_matrix;
-    other->Collision(this, *point, impulse, *normal, mass, NULL);
+    other->Collision(this, *point, impulse, n, mass, NULL);
     return true;
 }
 
@@ -927,7 +929,7 @@ static inline float BoxInertia(float a, float b, float mass)
 // The mass and the inertia from the density and the frame's box, a box's or a cylinder's (is_cylinder, which nothing
 // sets), the weight at least a tenth
 // FUNCTION: GAME 0x418ab0
-void C_dyn_object::InitMass()
+int C_dyn_object::InitMass()
 {
     if (density <= 0.0f)
         density = 1.0f;
@@ -940,40 +942,60 @@ void C_dyn_object::InitMass()
     I3D_bvolume bv;
     frame->GetHRBoundVolume(bv);
     S_vector scale = frame->GetScale();
-    half_size.x = (bv.bbox.max.x - bv.bbox.min.x) * scale.x * .5f;
+    // VC6 keeps X on the x87 stack for mass and radius, while Y and Z are rounded to floats.
+    float extent_x = (bv.bbox.max.x - bv.bbox.min.x) * scale.x * .5f;
+    half_size.x = extent_x;
     half_size.y = (bv.bbox.max.y - bv.bbox.min.y) * scale.y * .5f;
     half_size.z = (bv.bbox.max.z - bv.bbox.min.z) * scale.z * .5f;
     float m;
     if (is_cylinder)
     {
-        half_size.x = half_size.z = half_size.x + (half_size.z - half_size.x) * .5f;
+        float radius = (float)(extent_x + (half_size.z - extent_x) * .5f);
+        half_size.z = half_size.x = radius;
         m = half_size.y * half_size.x * half_size.x * density * (2.0f * PI);
         if (m < .1f)
             m = .1f;
         inv_mass = 1.0f / m;
         mass = m;
-        float t = 3.0f * (half_size.x * half_size.x);
+        // The original stores the radial term as a float at 0x418c39 before adding it to the height term.
+        volatile float t = 3.0f * (half_size.x * half_size.x);
         inv_inertia.x = 12.0f / ((half_size.y * half_size.y * 4.0f + t) * m);
         inv_inertia.y = 4.0f / ((half_size.x * half_size.x + 1.0f / 3.0f) * m);
-        inv_inertia.z = 12.0f / ((half_size.y * half_size.y * 4.0f + t) * m);
-        inertia.x = (half_size.y * half_size.y * 4.0f + t) * m * (1.0f / 12.0f);
+        // Reload the stored half height for each axis, as at 0x418c73, 0x418c94 and 0x418cc1.
+        const volatile float &height = half_size.y;
+        float y = height;
+        inv_inertia.z = 12.0f / ((y * y * 4.0f + t) * m);
+        y = height;
+        inertia.x = (y * y * 4.0f + t) * m * (1.0f / 12.0f);
         inertia.y = (half_size.x * half_size.x + 1.0f / 3.0f) * m * .25f;
-        inertia.z = (half_size.y * half_size.y * 4.0f + t) * m * (1.0f / 12.0f);
+        y = height;
+        inertia.z = (y * y * 4.0f + t) * m * (1.0f / 12.0f);
     }
     else
     {
-        m = half_size.z * half_size.y * half_size.x * density * 8.0f;
+        m = (float)(half_size.z * half_size.y * extent_x * density * 8.0f);
         if (m < .1f)
             m = .1f;
         inv_mass = 1.0f / m;
         mass = m;
-        inv_inertia.x = BoxInvInertia(half_size.z, half_size.y, m);
-        inv_inertia.y = BoxInvInertia(half_size.z, half_size.x, m);
-        inv_inertia.z = BoxInvInertia(half_size.y, half_size.x, m);
-        inertia.x = BoxInertia(half_size.z, half_size.y, m);
-        inertia.y = BoxInertia(half_size.z, half_size.x, m);
-        inertia.z = BoxInertia(half_size.y, half_size.x, m);
+        inv_inertia.x = 3.0f / ((half_size.z * half_size.z + half_size.y * half_size.y) * m);
+        // The remaining axes use the stored dimensions. Load Y before X for both Z moments.
+        const volatile S_vector &dims = half_size;
+        inv_inertia.y = BoxInvInertia(dims.x, dims.z, m);
+        float y0 = dims.y;
+        float x0 = dims.x;
+        float xy = y0 * y0;
+        xy += x0 * x0;
+        inv_inertia.z = 3.0f / (xy * m);
+        inertia.x = BoxInertia(dims.y, dims.z, m);
+        inertia.y = BoxInertia(dims.x, dims.z, m);
+        float y1 = dims.y;
+        float x1 = dims.x;
+        float sq = y1 * y1;
+        sq += x1 * x1;
+        inertia.z = (1.0f / 3.0f) * (sq * m);
     }
+    return 1;
 }
 
 // FUNCTION: GAME 0x418e00

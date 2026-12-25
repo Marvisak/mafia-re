@@ -273,7 +273,7 @@ void ai_police_action::Tick(uint time)
             }
             if (game_time - last_seen > 30000) {
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
-                S_vector car_pos = car->GetFrame()->GetWorldPos();
+                const S_vector &car_pos = car->GetFrame()->GetWorldPos();
                 S_vector d = car_pos - human_pos;
                 float dist2 = d.x * d.x + d.y * d.y + d.z * d.z;
                 if (dist2 > 150.0f * 150.0f) {

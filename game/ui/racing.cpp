@@ -2622,9 +2622,9 @@ void C_racing::FlushText(char *text, uint text_id, uint time)
 
 // The lap's time among the circuit's best times; open: the time and this (the new times) swap ebx and ebp
 // FUNCTION: GAME 0x556640
-bool C_racing::TestBestLap(C_opponent *opponent, uint time)
+bool C_racing::TestBestLap(C_opponent *opponent, uint now)
 {
-    time -= opponent->GetLapStartTime();
+    uint time = now - opponent->GetLapStartTime();
     if (time < opponent->GetBestLapTime() || !opponent->GetBestLapTime())
         opponent->SetBestLapTime(time);
     char *text = NULL;

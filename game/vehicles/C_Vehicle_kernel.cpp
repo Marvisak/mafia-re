@@ -937,9 +937,10 @@ bool C_Vehicle::Engine(float dt, float force_f, float force_r)
 // towards a target, the wheels' collisions and the engine's revolutions. The tyre's curve is written out at each use,
 // not through a reference.
 // FUNCTION: GAME 0x4e2090
-bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float downforce_rear, float force_f,
+bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float input_downforce_rear, float force_f,
                      float force_r)
 {
+    float downforce_rear = input_downforce_rear;
     float max_force = 0.0f;
     S_vector max_dir(0.0f, 0.0f, 0.0f);
     S_vector down = -model_up;

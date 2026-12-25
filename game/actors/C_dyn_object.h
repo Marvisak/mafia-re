@@ -131,7 +131,7 @@ public:
     int ResolveContacts(int part);
     // The mass, the inertia and the damping from the frame's box and density (the density, the damping and the other
     // factors from Init)
-    void InitMass();
+    int InitMass();
     // The frame's place copied into the frame by a part's pose, and the rotation by its directions
     void PlaceFrame(S_dyn_pose &pose);
     // A matrix's elements within a thousand

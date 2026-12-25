@@ -2857,7 +2857,7 @@ neck_done:
                     {
                         if (act_mission->web_path->nodes[node].flags & WEBF_CROSSING)
                         {
-                            target = act_mission->web_path->nodes[prev_node].pos;
+                            target = act_mission->web_path->nodes[prev_node].GetPos();
                             int old_node = node;
                             node = prev_node;
                             prev_node = old_node;
@@ -3362,7 +3362,7 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
 // collision, its usable object and its shadow added; the head of a dog and an umbrella, the latter in the rain, are
 // models of its own.
 // FUNCTION: GAME 0x4577f0
-bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
+bool C_traffic_element::Activate(bool forced, float input_near_dist, float far_dist)
 {
     // The donor's measured frame device (attempt/mafia-re cycle 857): the 0x6 pad exists only while stored.
     volatile char frame_pad[0x6];
@@ -3376,7 +3376,7 @@ bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
         speed = 0.0f;
     float r = speed / 30.0f;
     float k = r * 0.3f + 1.0f;
-    near_dist *= k;
+    float near_dist = input_near_dist * k;
     far_dist *= k;
     float tt = (30.0f - speed) / 30.0f;
     angle = tt * angle * PI;

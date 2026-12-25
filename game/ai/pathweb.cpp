@@ -690,8 +690,9 @@ void C_web_path::FindSelectedLine(uint &node1, uint &node2)
 
 // Inserts a new node in the middle of the connection between the two, which the connection's flags go to both halves of
 // FUNCTION: GAME 0x54c620
-void C_web_path::IncludeNode(uint node1, uint node2)
+void C_web_path::IncludeNode(uint input_node1, uint node2)
 {
+    uint node1 = input_node1;
     ushort conn = 0;
     S_vector half = (nodes[node1].pos - nodes[node2].pos) * .5f;
     S_vector mid = half + nodes[node2].GetPos();

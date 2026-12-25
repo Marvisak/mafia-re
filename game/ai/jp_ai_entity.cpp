@@ -1173,7 +1173,8 @@ void C_entity::AI(uint time)
     I3D_frame *head = neck;
     if (!head)
         head = frame;
-    head_pos = head->GetWorldPos();
+    S_vector world_pos = head->GetWorldPos();
+    head_pos = world_pos;
     if (ai_state >= ENTITY_STATE_STOPPED)
         Do_Breath();
     if (ai_state >= ENTITY_STATE_BLOCKED)

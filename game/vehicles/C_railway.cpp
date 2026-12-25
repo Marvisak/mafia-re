@@ -1303,7 +1303,8 @@ S_vector C_railway::FindBackPos(S_vector pos, float dist, int *index)
         float delta = len_b - len_a;
         if (delta < MRG_ZERO)
         {
-            result = GetCheckpoints()->nodes[back_nodes[i]].pos;
+            const S_vector &node_pos = GetCheckpoints()->nodes[back_nodes[i]].GetPos();
+            result = node_pos;
         }
         else
         {
@@ -2808,7 +2809,7 @@ void C_railway::FillCurve(std::vector<g_collision::gcol_CurveSphereStruct> *curv
     curve->push_back(pt);
     S_vector d, diff;                   // diff declared in the loop leaves the loop's GetPos constructor out of line
     float rem = reach;
-    S_vector cur = GetCheckpoints()->nodes[back_nodes[0]].GetPos();
+    S_vector cur = GetCheckpoints()->GetNodes()[back_nodes[0]].GetPos();
     float len = (cur - pt.pos).Magnitude();
     if (len > rem)
     {
@@ -2836,7 +2837,7 @@ void C_railway::FillCurve(std::vector<g_collision::gcol_CurveSphereStruct> *curv
         i++;
         cur = GetCheckpoints()->nodes[forward_nodes[i]].GetPos();
         diff = cur - pt.pos;
-        len = diff.Magnitude();
+        len = diff.MagnitudeZYX();
     }
     d = cur - pt.pos;
     d.Normalize();
@@ -5124,7 +5125,7 @@ void C_railway::NetDirect(uint time)
 // $E87
 
 // SYNTHETIC: GAME 0x499060
-// $E108
+// $E109
 
 // SYNTHETIC: GAME 0x499080
-// $E107
+// $E108

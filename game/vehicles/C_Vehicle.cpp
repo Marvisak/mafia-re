@@ -6020,6 +6020,9 @@ void C_Vehicle::SetCallbackVR(VEH_CALLBACK_VR cb)
 // SYNTHETIC: GAME 0x4bd830
 // $E43
 
+// SYNTHETIC: GAME 0x4bd880
+// $E47
+
 // SYNTHETIC: GAME 0x4bd8a0
 // $E49
 

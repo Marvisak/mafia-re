@@ -4157,7 +4157,7 @@ void C_game::LoadDiffData(const char *name)
                     break;
                 }
                 }
-                diff_frames.push_back(frm);
+                diff_frames.insert(diff_frames.end(), frm);
                 act_mission->GetScene()->AddFrame(frm);
                 if (created)
                     frm->Release();

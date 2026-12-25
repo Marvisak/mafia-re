@@ -314,7 +314,7 @@ S_vector C_wagon::FindBackPos(S_vector pos, float dist, int *index)
     S_vector d;
     for (; i <= size; i++)
     {
-        d = act_mission->web_path->nodes[back_nodes[i]].GetPos() - pos;
+        d = act_mission->GetWebPath()->nodes[back_nodes[i]].GetPos() - pos;
         if (d.Magnitude() > dist + 0.001f)
             break;
     }
@@ -328,28 +328,22 @@ S_vector C_wagon::FindBackPos(S_vector pos, float dist, int *index)
     }
     else
     {
-        S_vector a = act_mission->web_path->nodes[back_nodes[i - 1]].GetPos() - pos;
-        S_vector b = act_mission->web_path->nodes[back_nodes[i]].GetPos() - pos;
-        S_vector c = act_mission->web_path->nodes[back_nodes[i]].GetPos() -
-                     act_mission->web_path->nodes[back_nodes[i - 1]].GetPos();
+        S_vector a = act_mission->GetWebPath()->nodes[back_nodes[i - 1]].GetPos() - pos;
+        S_vector b = act_mission->GetWebPath()->nodes[back_nodes[i]].GetPos() - pos;
+        S_vector c = act_mission->GetWebPath()->nodes[back_nodes[i]].GetPos() -
+                     act_mission->GetWebPath()->nodes[back_nodes[i - 1]].GetPos();
         float len_a = a.Magnitude();
         float len_b = b.Magnitude();
         float delta = len_b - len_a;
         if (delta < MRG_ZERO)
         {
-            result = act_mission->web_path->nodes[back_nodes[i]].GetPos();
+            const S_vector &node_pos = act_mission->GetWebPath()->nodes[back_nodes[i]].GetPos();
+            result = node_pos;
         }
         else
         {
-            // The original calls the vector constructor, GetPos and operator+ out of line here.
             float scale = (dist - len_a) / delta;
-#pragma inline_depth(0)
-            S_vector v(c.x * scale, c.y * scale, c.z * scale);
-#pragma inline_depth()
-            uint previous_node_index = back_nodes[i - 1];
-#pragma inline_depth(0)
-            result = act_mission->web_path->nodes[previous_node_index].GetPos() + v;
-#pragma inline_depth()
+            result = act_mission->GetWebPath()->nodes[back_nodes[i - 1]].GetPos() + c * scale;
             *index = i;
         }
     }
@@ -892,7 +886,7 @@ void C_wagon::RecompileNewPath()
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4f5d90
-// $E46
+// $E47
 
 // SYNTHETIC: GAME 0x4f5db0
-// $E45
+// $E46
