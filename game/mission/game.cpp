@@ -2903,7 +2903,7 @@ void C_game::TickShoot(uint time)
         if (move)
         {
             len2 = shoots[i].dir.Magnitude2();
-            S_vector dir = shoots[i].dir;
+            S_vector dir(shoots[i].dir.x, shoots[i].dir.y, shoots[i].dir.z);
             dir.Normalize();
             float step = time * .3;
             new_pos = shoots[i].curr_pos + dir * step;

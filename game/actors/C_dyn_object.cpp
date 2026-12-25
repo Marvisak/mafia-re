@@ -247,7 +247,8 @@ void C_dyn_object::CalcForces(int part)
         if (axis) {
             d.Normalize();
             fr = d * v.Dot(d);
-            S_vector n = fr;
+            S_vector n;
+            memcpy(&n, &fr, sizeof(n));
             n.Normalize();
             float f = -gravity.y * mass;
             fr = n * (f * friction);

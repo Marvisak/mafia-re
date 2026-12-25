@@ -701,7 +701,7 @@ void G_Camera::Tick(uint time)
         case CAMERA_C_IN:
             {
                 dir = S_vector(sin(look_around * PI), -0.03f, cos(look_around * PI));
-                S_vector sum = car->GetWheels()[0]->tyre_force;
+                S_vector sum(car->GetWheels()[0]->tyre_force);
                 for (int i = car->GetNumWheels() - 1; i > 0; i--)
                     sum += car->GetWheels()[i]->tyre_force;
                 sum = sum.RotateByMatrix(car->GetInvModelMatrix(false));

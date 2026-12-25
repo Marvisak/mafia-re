@@ -6629,7 +6629,8 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
         return;
     const S_vector &ai_front = c->GetAIPos(true);
     const S_vector &ai_back = c->GetAIPos(false);
-    S_vector wpos = c->GetWorldPos();
+    S_vector wpos;
+    wpos = c->GetWorldPos();
     dir = c->GetWorldDir();
     d = ai_front - wpos;
     float len = d.Magnitude();

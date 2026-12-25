@@ -1561,10 +1561,8 @@ void ai_fight_followship::ComputePosition()
 // FUNCTION: GAME 0x534980
 bool ai_fight_followship::mustCarHunt()
 {
-    // The original draws this=esi and tc=edi around the entry type test (0x534984 mov esi,ecx; the car load at
-    // 0x53499b feeds the ACTOR_RAILWAY/ACTOR_CAR switch); taking the car above the test as a pure read reproduces
-    // that draw. The donor's simpler railway return is not taken: it compiles 32 bytes longer and relayouts the
-    // GAME link (measured on the preserved probe).
+    // Reading the car here keeps this in ESI and the car in EDI. The original
+    // loads the car just after the type check at 0x53499b.
     C_human *t = target;
     C_car *tc = t->GetCar();
     if (t->GetType() != ACTOR_PLAYER && t->GetType() != ACTOR_ENTITY)
@@ -1579,21 +1577,15 @@ bool ai_fight_followship::mustCarHunt()
         case ACTOR_RAILWAY:
             {
                 S_vector p = tc->GetFrame()->GetWorldPos();
-                float dx = pos.x - p.x;
-                float dy = pos.y - p.y;
-                float dz = pos.z - p.z;
-                if (dx * dx + dy * dy + dz * dz > 10.0f * 10.0f)
-                    return true;
-                return false;
+                S_vector delta = pos - p;
+                return delta.Magnitude2() > 10.0f * 10.0f;
             }
         case ACTOR_CAR:
             if (tc->GetSpeed() > 2.0f)
             {
                 S_vector p = tc->GetFrame()->GetWorldPos();
-                float dx = pos.x - p.x;
-                float dy = pos.y - p.y;
-                float dz = pos.z - p.z;
-                if (dx * dx + dy * dy + dz * dz > max_dist_sq)
+                S_vector delta = pos - p;
+                if (delta.Magnitude2() > max_dist_sq)
                     return true;
             }
             frame = tc->GetFrame();

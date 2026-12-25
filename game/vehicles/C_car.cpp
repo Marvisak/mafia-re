@@ -1844,21 +1844,19 @@ void C_car::UpdateFromRecord(uint time)
     SetSteer(steer);
     record_state >>= CAR_REC_GEAR_SHIFT - CAR_REC_STEER_SHIFT;
     SetGear((record_state & 0xff) - 1);
+    int n = num_wheels;
     uchar bits = record_broken_wheels;
-    int i = num_wheels;
-    if (i > CAR_REC_MAX_WHEELS)
-        i = CAR_REC_MAX_WHEELS;
-    while (i--)
+    int count = n > CAR_REC_MAX_WHEELS ? CAR_REC_MAX_WHEELS : n;
+    for (int i = count; i--; )
     {
-        uint f = wheels[i]->flags;
-        if (bits & (1 << i))
-            f |= WHEELF_RECORDED_SKID | WHEELF_SKIDDING;
+        if (bits & (uchar)(1 << (uchar)i))
+            wheels[i]->flags |= WHEELF_RECORDED_SKID | WHEELF_SKIDDING;
         else
-            f &= ~(WHEELF_RECORDED_SKID | WHEELF_SKIDDING);
-        wheels[i]->flags = f;
+            wheels[i]->flags &= ~(WHEELF_RECORDED_SKID | WHEELF_SKIDDING);
         wheels[i]->slip_sin = 0.0f;
     }
-    S_vector g = -model_up;
+    S_vector g;
+    g = -model_up;
     DoWheelsCollision(dt, g, false);
 }
 
@@ -2481,7 +2479,7 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         S_vector m = v1;
         m.Normalize();
         m *= f * 20.0f;
-        S_vector pos = v2;
+        S_vector pos(v2.x, v2.y, v2.z);
         ExternalImpuls(m, pos, 1, S_vector(1.0f, 0.0f, 1.0f));
         if ((detail_flags & VEHDETAIL_DAMAGE) && !car_energy_taken)
         {
@@ -3130,7 +3128,7 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
         S_vector dir = -car->velocity;
         dir.Normalize();
         S_vector from = point + dir * 3.0f;
-        S_vector pos = point;
+        S_vector pos(point.x, point.y, point.z);
         S_vector vel = car->velocity;
         act_mission->GetGame()->DestroyControlSignal((uint *)other, pos, from, vel, car->GetOwner(0));
         return NULL;
@@ -4778,17 +4776,14 @@ int C_car::RecordKey(int time)
     {
         uint flags = wheels[i]->flags;
         if ((flags & WHEELF_SKIDDING) && (flags & WHEELF_COLLISION))
-            broken |= 1 << i;
+            broken |= 1 << (uchar)i;
     }
     uchar steering = (uchar)(int)(steer / steer_max_slow * 127.0f);
     int revs = 0;
     if (engine_on)
         revs = (int)(rotations / max_rotations * 65535.0f);
-    // The two tail stores are independent, so the record is identical either way. The donor (attempt/mafia-re
-    // C_car::RecordKey 0x42c010) writes the broken-wheels byte first; for the original 0x42c1e1-0x42c219 tail that
-    // order measures 0.8851 against the state-first 0.8391 (matching lane, selected row only).
-    rec->broken_wheels = broken;
     rec->state = (gear + 1) << CAR_REC_GEAR_SHIFT | steering << CAR_REC_STEER_SHIFT | revs & 0xffff;
+    rec->broken_wheels = broken;
     return rec->type;
 }
 

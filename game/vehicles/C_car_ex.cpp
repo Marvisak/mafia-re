@@ -283,7 +283,8 @@ void C_car_ex::Update(uint time)
     {
         while (persons.size())
         {
-            S_vector v = frame->GetWorldDir();
+            S_vector v;
+            v = frame->GetWorldDir();
             float nx = -v.x;
             v.x = v.z;
             v.z = nx;

@@ -19,7 +19,7 @@
 // - GetSpecNodeA/B/C: the original adds the line tests' lift vector's zero x and z from memory (ours folds them),
 //   and squares a door's dx before its dz.
 // - Frames: GetSpecNodeA/B/C and GetOptimalPath have other sizes than the original (the original goes through memory
-//   temporaries where ours keeps the x87 stack, and the reverse), GetLR and ComputeNearestPoint smaller. UpdateSpec's
+//   temporaries where ours keeps the x87 stack, and the reverse), GetLR smaller. UpdateSpec's
 //   is 0x1c larger: its A block's plane and a 12-byte temporary have slots of their own, where the original's share
 //   the B block's plane and side.
 // - Tick's human and its temporaries in each other's registers; the Normalize sums' term order in GetPathNode.
@@ -1339,7 +1339,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     bool blk_min = false;
     C_web_node *prev = &act_mission->web_path->nodes[nodes[node_index - 1].web_node];
     C_web_node *cur = &act_mission->web_path->nodes[nodes[node_index].web_node];
-    S_vector prev_pos = prev->pos;
+    S_vector prev_pos;
+    memcpy(&prev_pos, &prev->pos, sizeof(prev_pos));
     S_vector cur_pos = cur->pos;
     if (!isInConnection(prev_pos, cur_pos, pts[max_i], (float)prev->GetWidth() * .01f,
             (float)cur->GetWidth() * .01f)) {
@@ -3022,8 +3023,9 @@ void ai_wayfind::ComputeNearestPoint(S_vector *out, S_vector *from, S_vector *to
 {
     float px = from->x, pz = from->z;
     S_vector2 d, n, b;
-    d.x = to->x - px;
-    d.y = to->z - pz;
+    S_vector2 end(to->x, to->z);
+    d.x = end.x - px;
+    d.y = end.y - pz;
     b.x = pos->x;
     b.y = pos->z;
     float len = (float)sqrt(d.x * d.x + d.y * d.y);

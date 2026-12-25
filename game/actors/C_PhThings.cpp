@@ -569,7 +569,8 @@ void C_PhThing::MoveBox(float time)
     test_all_points = !test_all_points;
     velocity += gravity_force * t;
 
-    S_vector old_pos = pos;
+    S_vector old_pos;
+    memcpy(&old_pos, &pos, sizeof(old_pos));
     S_vector old_dir = dir;
     S_vector old_dir_y = dir_y;
     S_vector old_dir_x = dir_x;

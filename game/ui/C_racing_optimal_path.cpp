@@ -39,40 +39,41 @@ bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move
             float dx;
             float dz;
             float cross;
-            float t;
             float u;
-            S_vector hit;
+            float hx;
 
             p = pos;
             d = move;
             node = current_circuit->GetLeftPath()[index];
             node2 = current_circuit->GetRightPath()[index];
-            S_vector npos(node->pos.x, node->pos.y, node->pos.z);
-            S_vector seg = node2->pos - node->pos;
+            S_vector npos = node->GetPos();
+            S_vector seg = node2->GetPos() - node->GetPos();
             dx = seg.x;
             dz = seg.z;
             cross = d.x * dz - d.z * dx;
             if (IsAbsMrgZero(cross))
                 return true;
-            t = ((p.z - npos.z) * dx - (p.x - npos.x) * dz) / cross;
-            if (!(t > 0.0f))
+            // Keep the crossing parameter on the x87 stack until both coordinates
+            // are computed. The original spills X and keeps Z for the second test.
+            double t = ((p.z - npos.z) * dx - (p.x - npos.x) * dz) / cross;
+            if (!((float)t > 0.0f))
                 return true;
             if (!(t < 1.0f))
                 return true;
-            hit.x = d.x * t + p.x;
-            hit.z = d.z * t + p.z;
+            hx = (float)(d.x * t + p.x);
+            t = d.z * t + p.z;
             if (dx != 0.0f)
-                u = (hit.x - npos.x) / dx;
+                u = (hx - npos.x) / dx;
             else if (dz != 0.0f)
-                u = (hit.z - npos.z) / dz;
+                u = (float)((t - npos.z) / dz);
             else
                 return true;
             if (!(u > -0.2f))
                 return true;
             if (!(u < 1.2f))
                 return true;
-            current_segment.GetPos(point_index).x = hit.x;
-            current_segment.GetPos(point_index).z = hit.z;
+            current_segment.GetPos(point_index).x = hx;
+            current_segment.GetPos(point_index).z = (float)t;
             current_segment.SetWidth(point_index, speed);
         }
         if (++point_index != current_segment.GetCount())
