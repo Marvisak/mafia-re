@@ -156,7 +156,8 @@ void C_roads::RecompileDistances()
             float dist = (crossings[i].pos - nodes[idx].pos).Magnitude();
             while (true)
             {
-                if (cur & NEARNODE_FLAG)
+                const bool &near_node = (cur & NEARNODE_FLAG) != 0;
+                if (near_node)
                 {
                     nodes[idx].cross0 = i;
                     path.push_back(idx);
@@ -1026,7 +1027,7 @@ void C_roads::DestroyAllOffPaths()
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x55cf10
-// $E25
+// $E26
 
 // SYNTHETIC: GAME 0x55cf30
-// $E24
+// $E25

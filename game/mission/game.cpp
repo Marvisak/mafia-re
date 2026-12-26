@@ -1918,7 +1918,8 @@ void C_game::Tick(uint time)
     // The mission failed, or the player dead: once the screen has faded out, the failure's menu
     if (!CRacing)
     {
-        if (game_failed && mafiaIndicators.FadeInOutGetState())
+        const bool &show_failure = game_failed && mafiaIndicators.FadeInOutGetState();
+        if (show_failure)
         {
             if (mafiaIndicators.FadeInOutIsDark())
             {
@@ -6503,7 +6504,8 @@ void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_v
         int count = models.size();
         for (int j = count; j--;)
         {
-            if (!models.begin()[j].visible)
+            const bool &hidden = !models.begin()[j].visible;
+            if (hidden)
                 continue;
             // The original walks the signal IDs with a descending address and a separate count.
             std::vector<ushort>::const_iterator signal = signals.end();
@@ -7532,7 +7534,7 @@ void C_game::InterCity_GameDoneInGameDone()
 // $E109
 
 // SYNTHETIC: GAME 0x5bcbe0
-// $E123
+// $E125
 
 // SYNTHETIC: GAME 0x5bcc00
-// $E122
+// $E124

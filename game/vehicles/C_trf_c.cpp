@@ -2403,7 +2403,7 @@ void C_traffic_car::LockCrossing(int index, int i)
     int num_lanes = 0;
     S_car_node *node = &driver->GetPath()[i];
     const ushort &cross = node->road_node;
-    S_road_crossing *crossing = &roads->GetCrossings()[cross];
+    S_road_crossing *const &crossing = &roads->GetCrossings()[cross];
     S_LOCKCROSS lock;
     int lanes[4];
     int j;
@@ -2823,7 +2823,8 @@ void C_traffic_car::GameInit()
         else
             total += names[n].weight;
     }
-    if (total == 0.0f)
+    const bool &no_weight = total == 0.0f;
+    if (no_weight)
         return;
     num_elems = (int)(data_num_elems * elems_coefff);
     if (elems_coefff > 0.05f && !num_elems)
@@ -4336,7 +4337,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E109
+// $E111
 
 // SYNTHETIC: GAME 0x4bc350
-// $E108
+// $E110

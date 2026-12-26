@@ -133,7 +133,8 @@ int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &
     if (!e || !e->GetParts().size() || !e->GetModel().Size())
         return -1;
     I3D_model *mod = (I3D_model *)I3DGetDriver()->CreateFrame(FRAME_MODEL);
-    if (model_cache.Open(mod, &e->model[0], 0, NULL, NULL, NULL) < I3D_OK)
+    const bool &load_failed = model_cache.Open(mod, &e->model[0], 0, NULL, NULL, NULL) < I3D_OK;
+    if (load_failed)
     {
         mod->Release();
         return -1;
@@ -533,7 +534,7 @@ end:
 // $E30
 
 // SYNTHETIC: GAME 0x44b4a0
-// $E40
+// $E41
 
 // SYNTHETIC: GAME 0x44b4c0
-// $E39
+// $E40

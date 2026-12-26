@@ -277,8 +277,7 @@ void C_dyn_object::CalcForces(int part)
             ratio = 0.1f;
         else if (ratio > 10.0f)
             ratio = 10.0f;
-        float s = ratio * angular_drag * friction * -30.0f;
-        p.torque += p.rot_velocity_local * inertia * s;
+        p.torque += p.rot_velocity_local * inertia * (ratio * angular_drag * friction * -30.0f);
     }
 }
 
@@ -556,7 +555,8 @@ int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vec
     if (!ok)
         return false;
     ok &= fabs(dist.y) <= absR.m[1][1] * half_b.y + absR.m[1][2] * half_b.z + absR.m[1][0] * half_b.x + half_a.y;
-    if (!ok)
+    const bool &missed = !ok;
+    if (missed)
         return false;
     ok &= fabs(dist.z) <= absR.m[2][2] * half_b.z + absR.m[2][1] * half_b.y + absR.m[2][0] * half_b.x + half_a.z;
     if (!ok)
@@ -1742,13 +1742,13 @@ void C_dyn_object::PlayRecord(int time)
 // $E24
 
 // SYNTHETIC: GAME 0x41bb20
-// $E35
+// $E36
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E34
+// $E35
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its

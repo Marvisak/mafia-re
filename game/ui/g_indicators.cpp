@@ -1948,7 +1948,8 @@ void G_IndicatorsClass::DrawAll()
     driver->SetState(RS_USEZB, 0);
     // SetOverlayTexture's picture over the HUD's screen, a few pixels past its edges: drawn as it is with the fade over
     // it, or in the fade's colour
-    if (overlay_fade > 0.0f || overlay_opaque)
+    const bool draw_overlay = overlay_fade > 0.0f || overlay_opaque;
+    if (draw_overlay)
     {
         if (overlay_opaque)
         {

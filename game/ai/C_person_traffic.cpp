@@ -3378,8 +3378,7 @@ bool C_traffic_element::Activate(bool forced, float input_near_dist, float far_d
     float k = r * 0.3f + 1.0f;
     float near_dist = input_near_dist * k;
     far_dist *= k;
-    float tt = (30.0f - speed) / 30.0f;
-    angle = tt * angle * PI;
+    angle = ((30.0f - speed) / 30.0f) * angle * PI;
     angle = (rnd(2) == 0 ? 1.0f : -1.0f) * angle;
     dir = -act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
     dir.y = 0.0f;

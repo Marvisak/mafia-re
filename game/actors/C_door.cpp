@@ -214,7 +214,8 @@ void C_door::GameInit()
     for (int i = frame->NumChildren(); i--;)
     {
         C_actor **p = GetFrameActor(frame->GetChild(i));
-        if (p && *p && (*p)->GetType() == ACTOR_DOOR)
+        const bool &is_door = p && *p && (*p)->GetType() == ACTOR_DOOR;
+        if (is_door)
         {
             door_flags |= DOORF_IN_GAMEINIT;
             (*p)->GameInit();
@@ -617,7 +618,7 @@ void C_door::ChangeState()
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x43bd60
-// $E25
+// $E26
 
 // SYNTHETIC: GAME 0x43bd80
-// $E24
+// $E25

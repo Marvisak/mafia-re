@@ -734,7 +734,8 @@ void C_PhThing::MoveCount(float input_time, const S_vector &input_move)
     S_matrix rm = acc.RotationMatrix();
     dir *= rm;
     dir_y *= rm;
-    if (has_center_offset)
+    const int &use_offset = has_center_offset;
+    if (use_offset)
     {
         S_matrix m1, m2;
         m1.Identity();
@@ -1156,7 +1157,7 @@ void C_PhThing::NetDirect(uint time)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4609f0
-// $E25
+// $E26
 
 // SYNTHETIC: GAME 0x460a10
-// $E24
+// $E25

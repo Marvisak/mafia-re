@@ -229,7 +229,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
     {
         for (int x = x0; x < x1; x++)
         {
-            tDynamicPolicko *cell = dyn_grid->cells[x + z * dyn_grid->width];
+            tDynamicPolicko *const &cell = dyn_grid->cells[x + z * dyn_grid->width];
             if (!cell)
                 continue;
             for (uint i = 0; i < cell->objects.size(); i++)

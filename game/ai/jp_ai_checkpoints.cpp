@@ -154,7 +154,7 @@ int fxForward2EndFuncV1(ushort node)
 float fxForward2FuncV1(ushort from, ushort to, uchar conn)
 {
     C_web_node *nodes = act_mission->GetWebPath()->nodes;
-    C_web_node *a = &nodes[from];
+    C_web_node *const &a = &nodes[from];
     C_web_node *b = &nodes[to];
     int first = AIManager.wayfind.target_node;
     int last = AIManager.wayfind.target_node2;
@@ -228,7 +228,8 @@ void ai_wayfind::GetPathNode(C_web_node *prev, C_web_node *node, C_web_node *nex
 {
     if (!prev)
         prev = node;
-    if (!next)
+    const int &no_next = !next;
+    if (no_next)
         next = node;
     if (prev == node) {
         pnode->dir = next->GetPos() - node->GetPos();
@@ -1320,7 +1321,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         float len = d.Magnitude();
         if (len <= .3f)
             continue;
-        S_vector2 dn = d / len;
+        S_vector2 dn;
+        dn = d / len;
         float ang = AngleTo2(ndir, dn);
         if (ang <= min_ang) {
             min_ang = ang;
@@ -1485,7 +1487,8 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
     S_vector right;
     right = to.Cross(UP);
     float len = right.Magnitude();
-    if (len < 0.001f)
+    const bool &short_segment = len < 0.001f;
+    if (short_segment)
         return;
     right *= SPEC_NODE_SHOULDER_WIDTH / len;
 
@@ -3201,7 +3204,7 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
 // $E45
 
 // SYNTHETIC: GAME 0x5053d0
-// $E45
+// $E48
 
 // SYNTHETIC: GAME 0x5053f0
-// $E44
+// $E47
