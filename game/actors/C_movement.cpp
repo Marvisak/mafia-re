@@ -1,6 +1,8 @@
 // The humans' movement towards a place (PS2 C_movement.cpp; the PC's file is the one at 0x446030-0x446f1c,
 // docs/game-files.md), which the AI's entities call: the turn to a place, then the walk to it.
 
+#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_I3D_FRAME_WORLD_DIR_XYZ
 #include "actors/C_movement.h"
 
 #include "vehicles/C_car.h"
@@ -61,9 +63,9 @@ bool HumanLookTo(C_human *human, const S_vector &pos, uint time, bool step, bool
 // runs. A run_limit above 20 stops the run; snap takes the place loosely (within 2) and puts the human on it where it
 // arrives; straight skips the steps near the place (the names are guesses, PS2's are lost)
 // Adopted from the attempt donor's MovementGoTo (the same original function; attempt 0.8374 against this source's
-// 0.6459). The donor's measured expression, slot and branch shapes are kept; only its names are adapted to upstream
-// (MovementTurnTo is HumanLookTo; the donor's walk/turning are this header's snap/straight). No header, layout or
-// call-site change. Original 0x446470-0x446ee7: `sub esp,0x4c`, `ret 0x14`, 826 instructions, 10 HumanLookTo calls,
+// 0.6459). MovementTurnTo is HumanLookTo and the donor's walk/turning are this header's snap/straight. Keep the
+// world direction's XYZ sum and compare the turn time first at the final approach.
+// Original 0x446470-0x446ee7: `sub esp,0x4c`, `ret 0x14`, 826 instructions, 10 HumanLookTo calls,
 // 2 AngleTo2, 5 RotateDir, 1 Do_Breath and the twelve Go_* sites; the 6 nops at 0x446eea-0x446eef are outside the body.
 // FUNCTION: GAME 0x446470
 bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_limit, bool snap, bool straight)
@@ -72,8 +74,7 @@ bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_li
     if (human->car != NULL)
         return true;
     S_vector wpos = human->frame->GetMatrix()(3);
-    S_vector wdir = human->frame->GetMatrix()(2);
-    wdir.Normalize();
+    S_vector wdir = human->frame->GetWorldDirXYZ();
     S_vector dir = wdir;
     S_vector diff = pos - wpos;
     float dist2 = diff.x * diff.x + diff.z * diff.z;
@@ -213,7 +214,7 @@ go_tail: ;
     }
     float d = (float)sqrt(close);
     float turn_time = angle / (human->properties[HUMAN_PROPERTY_SPEED] * 3.0f + 0.0001f);
-    if (d / ((human->properties[HUMAN_PROPERTY_SPEED] + 0.0001f) * (run ? 5.2f : 1.9f)) < turn_time) {
+    if (turn_time > d / ((human->properties[HUMAN_PROPERTY_SPEED] + 0.0001f) * (run ? 5.2f : 1.9f))) {
         human->velocity_ramp = 0.0f;
         human->last_velocity.Zero();
         human->velocity.Zero();

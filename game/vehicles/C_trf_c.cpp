@@ -918,7 +918,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                             S_vector bridge_pos = v_bridges[k].bridge->GetWorldPos();
                             S_vector to_bridge = bridge_pos - elems[slot]->driver->path[0].pos[0];
                             S_vector along = elems[slot]->driver->path[1].pos[0] -
-                                elems[slot]->driver->path[0].pos[0];
+                                elems[slot]->driver->path.begin()[0].pos[0];
                             if (to_bridge.Dot(along) < 0.0f)
                             {
                                 if (elems[slot]->external)
@@ -3080,7 +3080,7 @@ void C_traffic_car::GameInit()
                 {
                     pools[i][j].passenger_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                     if (num_models)
-                        model_name = models[rand() % num_models];
+                        model_name = models.begin()[rand() % num_models];
                     else
                         model_name = "czena06.i3d";
                     if (model_cache.Open(pools[i][j].passenger_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
@@ -3625,9 +3625,9 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
 {
     for (int i = v_elems.size(); i--;)
     {
-        if (v_elems[i]->car != act1)
+        if (v_elems.begin()[i]->car != act1)
             continue;
-        if (v_elems[i]->car->IsDriverKilled())
+        if (v_elems.begin()[i]->car->IsDriverKilled())
             return;
         C_car *car = new C_car;
         if (car)
@@ -3636,7 +3636,7 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
             if (model)
             {
                 char model_file[128];
-                sprintf(model_file, "%s0%d.i3d", v_elems[i]->car->GetModelName(), v_elems[i]->car->GetColor());
+                sprintf(model_file, "%s0%d.i3d", v_elems.begin()[i]->car->GetModelName(), v_elems.begin()[i]->car->GetColor());
                 if (model_cache.Open(model, model_file, 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     char car_name[128];
@@ -3651,22 +3651,22 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
                     }
                     model->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
                     car->DeactivateCar(0);
-                    model->SetPos(v_elems[i]->frame->GetWorldPos());
-                    model->SetRot(v_elems[i]->frame->GetWorldRot());
+                    model->SetPos(v_elems.begin()[i]->frame->GetWorldPos());
+                    model->SetRot(v_elems.begin()[i]->frame->GetWorldRot());
                     act_mission->GetGame()->AddTemporaryActor(car);
                     car->not_saved = true;
                     car->temporary = true;
                     car->Reset(0.0f, true);
                     float fuel = car->tank_size;
                     car->SetFuel(fuel);
-                    car->SetVelocity(v_elems[i]->car->velocity);
-                    car->SetAngularVelocity(v_elems[i]->car->angular_velocity);
+                    car->SetVelocity(v_elems.begin()[i]->car->velocity);
+                    car->SetAngularVelocity(v_elems.begin()[i]->car->angular_velocity);
                     car->reset_at_rest = false;
                     car->SetEngineOn(true, true);
                     car->mafia_car = true;
-                    v_elems[i]->taken_over = true;
-                    v_elems[i]->car->SetDynamicCollsOff(true);
-                    v_elems[i]->car->SetMainLights(false);
+                    v_elems.begin()[i]->taken_over = true;
+                    v_elems.begin()[i]->car->SetDynamicCollsOff(true);
+                    v_elems.begin()[i]->car->SetMainLights(false);
                     S_MAFIAN mafian;
                     mafian.car = car;
                     S_GameItem item;
@@ -3678,7 +3678,7 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
                         attacker = act2;
                     float damage = 1000.0f;
                     I3D_model *human_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-                    human_model->Duplicate(v_elems[i]->driver_model);
+                    human_model->Duplicate(v_elems.begin()[i]->driver_model);
                     // STRING: GAME 0x634ab0
                     human_model->SetName("mafian0");
                     human_model->SetOn(true);
@@ -3739,10 +3739,10 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
                     mafian.human1 = human;
                     human->score_bonus = true;
                     human->Event(attacker, ENTITY_EVENT_UNDER_ATTACK, &damage);
-                    if (v_elems[i]->passenger_model)
+                    if (v_elems.begin()[i]->passenger_model)
                     {
                         human_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-                        human_model->Duplicate(v_elems[i]->passenger_model);
+                        human_model->Duplicate(v_elems.begin()[i]->passenger_model);
                         // STRING: GAME 0x634aa8
                         human_model->SetName("mafian1");
                         human_model->SetOn(true);

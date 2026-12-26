@@ -3,6 +3,8 @@
 // walk of the model's frames for the flaps, the exhaust parts and the collisions, GameDone, the people on the back
 // and Update; the vectors' out-of-line templates last (annotated by name in C_car_ex.h).
 
+#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_I3D_FRAME_WORLD_DIR_XYZ
 #include "vehicles/C_car_ex.h"
 
 #include "actors/C_human.h"
@@ -315,8 +317,7 @@ void C_car_ex::Update(uint time)
             float spd = speed;
             S_vector v = velocity;
             if (spd < .1f)
-                v = frame->GetWorldDir();
-            float nx = -v.x;
+                v = frame->GetWorldDirXYZ();         float nx = -v.x;
             v.x = v.z;
             v.z = nx;
             if (rnd(2) == 0)

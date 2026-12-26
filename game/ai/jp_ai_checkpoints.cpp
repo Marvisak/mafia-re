@@ -29,7 +29,7 @@
 // original's do, and the functions behind them are compiled knowing them (FindEndCheckpoint). windows.h whole in
 // front of it: lean, its AddJob macro is missing and ai_action_manager::AddJob gets another name than its
 // definition's.
-#define GAME_S_VECTOR_NORMALIZE_PATH_END
+#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include <windows.h>
 #include "I3D/I3d_math.h"
@@ -251,7 +251,7 @@ void ai_wayfind::GetPathNode(C_web_node *prev, C_web_node *node, C_web_node *nex
     }
     if (next == node) {
         pnode->dir = node->GetPos() - prev->GetPos();
-        pnode->dir.NormalizePathEnd();
+        pnode->dir.NormalizeSavedXYZ();
         S_vector side;
         side = pnode->dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
         side *= node->GetWidth() * 0.01f;

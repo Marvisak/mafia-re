@@ -239,6 +239,22 @@ public:
         return dir;
     }
 
+#ifdef GAME_I3D_FRAME_GETDIR_ZYX
+    // LoseHead squares Z before Y when the local matrix is valid (0x435052).
+    S_vector GetDirZYX()
+    {
+        if (!(m_FrmFlags & FRMFLAGS_MAT_VALID)) {
+            m_FrmFlags |= FRMFLAGS_MAT_VALID;
+            m_Rot.Normalize();
+            m_LocalMatrix.SetRot3(m_Rot);
+            return m_LocalMatrix(2);
+        }
+        S_vector dir = m_LocalMatrix(2);
+        dir.NormalizeZYX();
+        return dir;
+    }
+#endif
+
 #ifdef GAME_I3D_FRAME_GETDIR_STEPWISE
     // The same body with the local z axis normalized by the stepwise sum, in the order S_rail_human::MoveTo's
     // inlined expansion has (original 0x4836c4-0x4836ec): x2 (0x14), then y2 (0x18), then z2 (0x1c). The single
@@ -267,6 +283,16 @@ public:
         dir.Normalize();
         return dir;
     }
+
+#ifdef GAME_I3D_FRAME_WORLD_DIR_XYZ
+    // The truck's throw direction (0x42f74b) and the head axis in C_entity::AI (0x50818d) sum X, Y, Z.
+    S_vector GetWorldDirXYZ()
+    {
+        S_vector dir = GetMatrix()(2);
+        dir.NormalizeSavedXYZ();
+        return dir;
+    }
+#endif
 
 #ifdef GAME_I3D_FRAME_WORLD_DIR_YZX
     // DoLights first sums the squared Y and Z components, then adds X (0x4d8092).

@@ -208,6 +208,15 @@ struct S_vector {
         return x * v.x + y * v.y + z * v.z;
     }
 
+#ifdef GAME_S_VECTOR_DOT_ODOMETER
+    // Saving X first makes VC6 load velocity X before wheel X at 0x4e0c09.
+    float DotOdometer(const S_vector &v) const
+    {
+        float dx = x;
+        return dx * v.x + y * v.y + z * v.z;
+    }
+#endif
+
     // The out-of-line copy the linker kept is in collision code
     // FUNCTION: LS3DF 0x10012500
     // FUNCTION: LS3DF11 0x10012020
@@ -258,6 +267,31 @@ struct S_vector {
         y *= sq;
         z *= sq;
     }
+
+#ifdef GAME_S_VECTOR_NORMALIZE_CORNER
+    // Slaif sums Y, Z, X separately and keeps the reciprocal through all three products (0x4d39c3).
+    __forceinline void NormalizeCorner()
+    {
+        float sq = y * y;
+        sq += z * z;
+        sq += x * x;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        double factor = 1.0f / (float)sqrt(sq);
+        x *= factor;
+        y *= factor;
+        z *= factor;
+    }
+#endif
 
 #ifdef GAME_S_VECTOR_ROW_LENGTH
     // S_RailSeats::Init at 0x482e84 accumulates Z and X before adding Y.
@@ -339,10 +373,10 @@ struct S_vector {
     }
 #endif
 
-#ifdef GAME_S_VECTOR_NORMALIZE_PATH_END
+#ifdef GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
     // At the last node GetPathNode loads Z, Y, X and accumulates the squared length in X, Y, Z order
     // (0x4f9665). Keep the component reads separate so VC6 preserves both orders on the x87 stack.
-    __forceinline void NormalizePathEnd()
+    __forceinline void NormalizeSavedXYZ()
     {
         float dz = z;
         float dy = y;

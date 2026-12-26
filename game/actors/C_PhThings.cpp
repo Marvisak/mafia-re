@@ -1,6 +1,7 @@
 // The physical things (PS2 C_PhThings.cpp; the PC's file is the one at 0x459e90-0x460a1c, docs/game-files.md): boxes
 // and wheels the physics moves, which the public physics, C_box_new, C_crash_obj and C_drop_in_weapon derive from.
 
+#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
 #include "actors/C_PhThings.h"
 
 #include "mission/Mission.h"
@@ -755,7 +756,7 @@ void C_PhThing::MoveCount(float input_time, const S_vector &input_move)
     u = dir.Cross(dir_x);
     dir_y = u;
     dir_x.Normalize();
-    dir_y.Normalize();
+    dir_y.NormalizeSavedXYZ();
     dir.Normalize();
     pos += move;
     frame->SetPos(pos);
@@ -811,13 +812,14 @@ void C_PhThing::CollisionCount(S_vector &vel, S_vector &rot_vel, S_vector &norma
     a *= rot_matrix;
     // The original sums both dots y, z, x (0x45e685-0x45e69b and 0x45e6c5-0x45e733), and keeps 1/weight in the
     // local after e for the impulse's linear term; a.Cross(r) is its own named temporary (frame 0x60).
-    float vn = rel.y * normal.y + rel.z * normal.z + rel.x * normal.x;
+    float vn = (rel.y * normal.y + rel.z * normal.z) + rel.x * normal.x;
     if (vn < 0.0f)
     {
         float e = (-bounce) * vn;   // the parentheses keep the negation: -bounce * vn gives other code
         S_vector cr = a.Cross(r);
         float invweight = 1.0f / weight;
-        float d = cr.y * normal.y + cr.z * normal.z + cr.x * normal.x + invweight;
+        float d = (cr.y * normal.y + cr.z * normal.z) + cr.x * normal.x;
+        d += invweight;
         if (fabs(d) < 1e-6f)
             d = 1e-6f;
         float j = e / d;
@@ -836,9 +838,9 @@ void C_PhThing::CollisionCount(S_vector &vel, S_vector &rot_vel, S_vector &norma
             hit_point = point;
         }
         tang = rel;
-        tang.Normalize();
+        tang.NormalizeSavedXYZ();
         tang = tang.Cross(normal).Cross(normal);
-        tang.Normalize();
+        tang.NormalizeSavedXYZ();
         float fr = mag * friction * sin(rel.AngleTo(normal));
         float cap = gravity * friction * weight * 3.0f;
         if (fr > cap)

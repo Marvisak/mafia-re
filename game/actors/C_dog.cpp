@@ -5,6 +5,8 @@
 // blocked ways' vector, 0x438f00, folded with other 16-byte elements') and the initializers of the file's end
 // (0x439210, 0x439230). ai_path's destructor copy the dog's delete calls is the next file's first function (0x439240).
 
+#define GAME_S_VECTOR_COLLISION_ZYX
+#define GAME_I3D_FRAME_GETDIR_ZYX
 #include "actors/C_dog.h"
 
 #include "actors/C_animations.h"
@@ -251,7 +253,7 @@ void C_dog::GameDone()
 
 // The dog's head off: its model is made again in front of the dog's "f" frame, which is scaled to nothing, and thrown
 // as a dropped weapon along the hit's direction. Open: the inlined cache Open keeps its 1 in ebx where ours keeps the
-// EH states' -1, and the inlined GetDir's normalization sums z before y where ours sums y first.
+// EH states' -1.
 // FUNCTION: GAME 0x434cd0
 void C_dog::LoseHead(const S_vector &hit_dir)
 {
@@ -270,7 +272,7 @@ void C_dog::LoseHead(const S_vector &hit_dir)
         f->Update();
     }
     head->SetPos(f->GetWorldPos());
-    head->SetDir(f->GetDir(), 0.0f);
+    head->SetDir(f->GetDirZYX(), 0.0f);
     head->LinkTo(NULL, 0);
     head->Update();
     act_mission->GetScene()->SetFrameSector(head);

@@ -2,6 +2,8 @@
 // senses, what the entity has seen, C_entity itself (its AI, its jobs' ticks, its script, its events), the jobs, the
 // weapons, the saved game's parts, the fight modes, the talk and the ghost, in PS2's order.
 
+#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_I3D_FRAME_WORLD_DIR_XYZ
 #include "ai/jp_ai_entity.h"
 
 #include "C_chunk.h"
@@ -1168,11 +1170,10 @@ void C_entity::AI(uint time)
     if (!alive)
         return;
     // The head's direction and place, from the head's frame or else the entity's own
-    head_dir = neck ? neck->GetWorldDir() : S_vector(0.0f, 0.0f, 1.0f);
-    I3D_frame *head = neck;
-    if (!head)
-        head = frame;
-    S_vector world_pos = head->GetWorldPos();
+    head_dir = neck ? neck->GetWorldDirXYZ() : S_vector(0.0f, 0.0f, 1.0f);
+    I3D_frame *head = neck ? neck : frame;
+    S_vector world_pos;
+    world_pos = head->GetWorldPos();
     head_pos = world_pos;
     if (ai_state >= ENTITY_STATE_STOPPED)
         Do_Breath();

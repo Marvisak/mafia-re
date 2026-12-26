@@ -650,7 +650,7 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
         car->SetTrafficCar(false);
         if (car->Init(car_model))
         {
-            I3D_frame *frm = car->frame;
+            I3D_frame *const &frm = static_cast<I3D_frame *>(car->frame);
             float back = -car->GetAiPointFront().z;
             frm->SetPos(frm->GetPos() + frm->GetDir() * back);
             frm->Update();

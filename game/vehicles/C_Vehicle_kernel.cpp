@@ -2,6 +2,7 @@
 // docs/game-files.md, whose functions are PS2's from Tick to BodyCollision, in PS2's order). The wheels are
 // S_wheel's, the engine's curve and clutch are the vehicle's own members.
 
+#define GAME_S_VECTOR_DOT_ODOMETER
 #include "vehicles/C_Vehicle.h"
 
 #include <math.h>
@@ -512,7 +513,7 @@ int C_Vehicle::Update(uint time)
         lightness = scene->GetLightness(world_pos, NULL, 0, NULL);
     }
     if (num_wheels > 0)
-        odometer += velocity_dir.Dot(wheels[0]->roll_dir) * step_distance;
+        odometer += velocity_dir.DotOdometer(wheels[0]->roll_dir) * step_distance;
     DoDoors(dt);
     DoWindows(dt);
     if (detail_flags & VEHDETAIL_SLAIF) {
@@ -546,7 +547,8 @@ int C_Vehicle::Update(uint time)
             S_wheel *w = wheels[i];
             if (!(w->flags & WHEELF_DROPPED_OUT)) {
                 if (bump_factor != 0.0f) {
-                    float limit = w->bump.y + w->bump.x;
+                    float limit = w->bump.y;
+                    limit += w->bump.x;
                     if (own_bumps) {
                         if (w->bump_distance > limit) {
                             w->bump.z = 0.0f;
@@ -579,16 +581,16 @@ int C_Vehicle::Update(uint time)
                                     w->bump.z = w->bump_height;
                             }
                             w->bump_distance = 0.0f;
-                            int mi = s_material_conv_tbl[w->material];
-                            w->bump.x = ((rand() % 100) * 0.01f) *
-                                    (v_materials[mi].bump_flat_max - v_materials[mi].bump_flat_min) +
-                                             v_materials[mi].bump_flat_min;
-                            int mi2 = s_material_conv_tbl[w->material];
-                            w->bump.y = ((rand() % 100) * 0.01f) *
-                                    (v_materials[mi2].bump_len_max - v_materials[mi2].bump_len_min) +
-                                             v_materials[mi2].bump_len_min;
+                            w->bump.x = v_materials[s_material_conv_tbl[w->material]].bump_flat_min +
+                                    (v_materials[s_material_conv_tbl[w->material]].bump_flat_max -
+                                     v_materials[s_material_conv_tbl[w->material]].bump_flat_min) *
+                                    ((rand() % 100) * 0.01f);
+                            w->bump.y = v_materials[s_material_conv_tbl[w->material]].bump_len_min +
+                                    (v_materials[s_material_conv_tbl[w->material]].bump_len_max -
+                                     v_materials[s_material_conv_tbl[w->material]].bump_len_min) *
+                                    ((rand() % 100) * 0.01f);
                             w->bump_height = ((rand() % 200 - 100) * 0.01f) *
-                                    v_materials[s_material_conv_tbl[w->material]].bump_height_max;
+                                    v_materials.begin()[s_material_conv_tbl[w->material]].bump_height_max;
                             float half = v_materials[s_material_conv_tbl[w->material]].bump_height_max * 0.5f;
                             if (fabs(w->bump_height) < half) {
                                 if (w->bump_height > 0.0f)
@@ -677,7 +679,8 @@ int C_Vehicle::Update(uint time)
         if (!(brake_value > 0.9f && power_forward_applied > 0.0f))
             skip_gear = true;
     }
-    if (!skip_gear && (!(detail_flags & VEHDETAIL_DAMAGE) || gearbox_energy > 0.0f)) {
+    if (!skip_gear && (((detail_flags & VEHDETAIL_DAMAGE) && gearbox_energy > 0.0f) ||
+            !(detail_flags & VEHDETAIL_DAMAGE))) {
         if (engine_on && auto_gearing && gear && (drive_wheel_grounded || has_strips) && wanted_gear > 0) {
             float r = speed / drive_wheel_circumference * gear_ratios[gear];
             if (num_gears > 1 && r < downshift_rotations[2])

@@ -5,6 +5,8 @@
 
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_I3D_FRAME_WORLD_DIR_YZX
+#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_S_VECTOR_NORMALIZE_CORNER
 #include "vehicles/C_Vehicle.h"
 
 #include <stdlib.h>
@@ -29,13 +31,12 @@ static inline uint FloatBits(float value)
 }
 
 // A wheel's skid marks (PS2 name): extends the mark being laid, and starts the next of the wheel's slaifs once it is
-// 0.3 long. Each branch places the join piece itself, as PS2 has it (VC6 merges the two ends). Open: the original
-// calls both constructors of the start branch's slaif_pos out of line, which a dead body of about 8 units before it
-// (or 4 empty inline calls after it) gives
+// 0.3 long. Each branch places the join piece itself, as PS2 has it (VC6 merges the two ends).
+// In the start branch VC6 calls both constructors of slaif_pos out of line.
 // FUNCTION: GAME 0x4d34b0
 void C_Vehicle::Slaif(int wheel)
 {
-    VC6_LIMIT_INLINING(2);
+    VC6_LIMIT_INLINING(4);
     S_wheel *w = wheels[wheel];
     if (!(w->flags & WHEELF_COLLISION) || !v_materials[s_material_conv_tbl[w->material]].has_slaifs ||
         !w->ground_coll || (w->ground_coll->flags & COLLHF_MOVING))
@@ -56,7 +57,8 @@ void C_Vehicle::Slaif(int wheel)
     if (w->slaifs[cur].laying)
     {
         S_vector prev = w->slaif_pos;
-        S_vector dir = w->ground_normal * .05f + w->contact_pos - prev;
+        S_vector dir;
+        dir = w->ground_normal * .05f + w->contact_pos - prev;
         float dist = dir.Magnitude();
         if (dist < .05f)
             return;
@@ -79,7 +81,7 @@ void C_Vehicle::Slaif(int wheel)
             S_vector a;
             a = w->slaif_corner_left - w->slaif_corner_right;
             float len = a.Magnitude();
-            a.Normalize();
+            a.NormalizeCorner();
             float half;
             float h;
             if (a.Dot(dir) < 0.0f)
@@ -156,7 +158,7 @@ void C_Vehicle::Slaif(int wheel)
         w->slaifs[next].laying = true;
         w->slaifs[next].starting = false;
         w->slaif_heading = w->ground_velocity;
-        w->slaif_heading.Normalize();
+        w->slaif_heading.NormalizeSavedXYZ();
         Slaif(wheel);
     }
     else
@@ -168,7 +170,7 @@ void C_Vehicle::Slaif(int wheel)
         w->slaifs[cur].model_1->Update();
         w->slaifs[cur].starting = true;
         w->slaif_heading = w->ground_velocity;
-        w->slaif_heading.Normalize();
+        w->slaif_heading.NormalizeSavedXYZ();
     }
 }
 

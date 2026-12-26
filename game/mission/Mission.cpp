@@ -1041,7 +1041,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                 {
                                     I3D_light *light = (I3D_light *)frm;
                                     while (light->sectors.size())
-                                        light->sectors[0]->DeleteLight(light);
+                                        light->sectors.begin()[0]->DeleteLight(light);
                                     while (chunk.Size())
                                     {
                                         if (!chunk.RAscend(type))
