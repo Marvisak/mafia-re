@@ -782,7 +782,7 @@ void C_opponent::Recover()
         S_vector2 p1 = S_vector2(d1.x, d1.z) * (1.0f - gate_progress) + a;
         C_web_node *n1 = cur_gate->GetSideNode();
         S_vector2 b(n1->GetPos().x, n1->GetPos().z);
-        S_vector d2 = cur_gate->GetPrev()->GetSideNode()->GetPos() - n1->GetPos();
+        const S_vector &d2 = cur_gate->GetPrev()->GetSideNode()->GetPos() - n1->GetPos();
         S_vector2 p2 = S_vector2(d2.x, d2.z) * (1.0f - gate_progress) + b;
 
         C_web_node *prev = CRacing->GetCurrentCircuit()->GetLeftPath()[0];
@@ -3820,7 +3820,7 @@ bool C_champ_circuit::LoadBestTimes(int stream)
 // $E74
 
 // SYNTHETIC: GAME 0x559950
-// $E78
+// $E79
 
 // SYNTHETIC: GAME 0x559970
-// $E77
+// $E78

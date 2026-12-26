@@ -1155,7 +1155,8 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
             cand[n] = roads->GetCrossings()[c].pos - pos;
             n++;
         }
-        if ((c = roads->GetCrossings()[cur].lanes[1].cross) != NEARNODE_NONE)
+        const bool &has_second_crossing = (c = roads->GetCrossings()[cur].lanes[1].cross) != NEARNODE_NONE;
+        if (has_second_crossing)
         {
             cand_cross[n] = c;
             cand[n] = roads->GetCrossings()[c].pos - pos;
@@ -3173,7 +3174,8 @@ void C_traffic_car::GameInit()
         std::vector<C_actor *> &all = act_mission->GetActors();
         for (int n2 = all.size(); n2--;)
         {
-            if (all[n2]->GetType() != ACTOR_BRIDGE)
+            const bool &skip_non_bridge = all[n2]->GetType() != ACTOR_BRIDGE;
+            if (skip_non_bridge)
                 continue;
             ushort node = roads->GetNearNode(all[n2]->GetWorldPos()) & NEARNODE_INDEX;
             S_vector d0 = roads->crossings[roads->nodes[node].cross0].pos;
@@ -4338,7 +4340,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E113
+// $E115
 
 // SYNTHETIC: GAME 0x4bc350
-// $E112
+// $E114

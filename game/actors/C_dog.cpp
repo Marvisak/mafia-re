@@ -639,7 +639,7 @@ int C_dog::SolvePath(uint time)
         path->GetNextSpecWaypoint(pos);
         if (path->GetState() != AIPATH_END)
             return 0;
-        switch (path->UpdateSpec(move_dir * .5f + pos, true, this))
+        switch (path->UpdateSpec(S_vector(move_dir.x * .5f, move_dir.y * .5f, move_dir.z * .5f) + pos, true, this))
         {
         case AIPATH_NORMAL:
             path->GetNormalWaypoint(pos);

@@ -292,6 +292,7 @@ void C_airplane::GameDone()
 // FUNCTION: GAME 0x40a8e0
 void C_airplane::NextNode()
 {
+    VC6_LIMIT_INLINING(3);
     turn_progress = 0.0f;
     C_web_node *next = NULL;
     int i;
@@ -319,8 +320,8 @@ void C_airplane::NextNode()
     {
         S_vector node_pos;
         node_pos = node->GetPos();
-        S_vector after_pos = after->GetPos();
-        S_vector prev_pos = prev_node->GetPos();
+        S_vector after_pos = S_vector(after->pos.x, after->pos.y, after->pos.z);
+        S_vector prev_pos = S_vector(prev_node->pos.x, prev_node->pos.y, prev_node->pos.z);
         node_pos.y = 0.0f;
         prev_pos.y = 0.0f;
         after_pos.y = 0.0f;

@@ -552,14 +552,14 @@ int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vec
     absR.m[2][2] = fabs(rot.m[2][2]);
     int ok = 1;
     ok &= fabs(dist.x) <= absR.m[0][1] * half_b.y + absR.m[0][2] * half_b.z + absR.m[0][0] * half_b.x + half_a.x;
-    if (!ok)
+    const bool &missed_x = !ok;
+    if (missed_x)
         return false;
     ok &= fabs(rot.m[0][0] * dist.x + dist.z * rot.m[2][0] + dist.y * rot.m[1][0]) <= absR.m[1][0] * half_a.y + absR.m[2][0] * half_a.z + absR.m[0][0] * half_a.x + half_b.x;
     if (!ok)
         return false;
     ok &= fabs(dist.y) <= absR.m[1][1] * half_b.y + absR.m[1][2] * half_b.z + absR.m[1][0] * half_b.x + half_a.y;
-    const bool &missed = !ok;
-    if (missed)
+    if (!ok)
         return false;
     ok &= fabs(dist.z) <= absR.m[2][2] * half_b.z + absR.m[2][1] * half_b.y + absR.m[2][0] * half_b.x + half_a.z;
     if (!ok)

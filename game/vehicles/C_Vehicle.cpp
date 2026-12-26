@@ -5557,7 +5557,8 @@ bool C_Vehicle::LoadVehicleState(void *input_buf)
     int num_zones = s->num_zones;
     uchar *zp = (uchar *)(s + 1) + lamps_size;
     int zones_size = num_zones * sizeof(S_VEHICLE_STATE_ZONE);
-    if (num_zones > deform_zones.size())
+    const bool &too_many_zones = num_zones > deform_zones.size();
+    if (too_many_zones)
         num_zones = deform_zones.size();
     for (i = 0; i < num_zones; i++)
     {
@@ -6032,7 +6033,7 @@ void C_Vehicle::SetCallbackVR(VEH_CALLBACK_VR cb)
 // $E48
 
 // SYNTHETIC: GAME 0x4d3480
-// $E60
+// $E61
 
 // SYNTHETIC: GAME 0x4d34a0
-// $E59
+// $E60
