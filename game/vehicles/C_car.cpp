@@ -1815,7 +1815,8 @@ void C_car::Update(uint time)
         }
     }
     prev_pos = pos;
-    if (replaced_by_wreck)
+    const int &wrecked = replaced_by_wreck != 0;
+    if (wrecked)
         SetActState(ACTSTATE_NONE);
     collided = false;
 }
@@ -5009,7 +5010,7 @@ static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x42e210
-// $E64
+// $E65
 
 // SYNTHETIC: GAME 0x42e230
-// $E63
+// $E64

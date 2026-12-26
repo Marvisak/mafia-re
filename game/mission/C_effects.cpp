@@ -378,7 +378,8 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
         if (part->frame.Size() > 0)
         {
             I3D_frame *f = mod->FindChildFrame(&part->frame[0], ENUMF_VISUAL);
-            if (part->subparts.size() && f)
+            const int &has_subparts = part->subparts.size() && f;
+            if (has_subparts)
             {
                 act_mission->GetScene()->AddFrame(f);
                 C_ParticleType *type;
@@ -534,7 +535,7 @@ end:
 // $E30
 
 // SYNTHETIC: GAME 0x44b4a0
-// $E41
+// $E42
 
 // SYNTHETIC: GAME 0x44b4c0
-// $E40
+// $E41

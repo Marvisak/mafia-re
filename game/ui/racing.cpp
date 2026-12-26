@@ -937,7 +937,8 @@ void C_opponent::CreateDriverPath(bool at_start)
         float cur_width = seg->GetWidth(j);
         S_vector cur_pos = seg->GetPos(j);
         j++;
-        if (j == seg->GetCount() - 1)
+        const int &last_point = j == seg->GetCount() - 1;
+        if (last_point)
         {
             seg_i++;
             j = 0;
@@ -2273,7 +2274,8 @@ void C_opponent::Ojed(C_car *other)
         }
         else if (angle1 > PI * 3 / 4 && angle1 < PI * 5 / 4)
         {
-            if (angle2 < PI / 4 || angle2 > PI * 7 / 4)
+            const int &facing_forward = angle2 < PI / 4 || angle2 > PI * 7 / 4;
+            if (facing_forward)
             {
                 EndOjed();
                 return;
@@ -2784,7 +2786,8 @@ bool C_racing::EndRace()
                                         champs[j + 1]->SetLockState(ER_LOCK_OPEN);
                                     if (champs[j + 1]->GetCircuits().size())
                                     {
-                                        if (champs[j + 1]->GetCircuits()[0]->GetLockState())
+                                        const int &locked = champs[j + 1]->GetCircuits()[0]->GetLockState() != 0;
+                                        if (locked)
                                             champs[j + 1]->GetCircuits()[0]->SetLockState(ER_LOCK_OPEN);
                                     }
                                 }
@@ -3816,7 +3819,7 @@ bool C_champ_circuit::LoadBestTimes(int stream)
 // $E74
 
 // SYNTHETIC: GAME 0x559950
-// $E74
+// $E77
 
 // SYNTHETIC: GAME 0x559970
-// $E73
+// $E76

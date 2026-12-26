@@ -240,13 +240,15 @@ void C_dyn_object::CalcForces(int part)
     if (in_contact) {
         S_vector v = p.velocity;
         S_vector fr;
-        S_vector d;
+        const S_vector *axis_dir;
         bool axis = false;
         if (is_cylinder) {
-            d = frame->GetMatrix()(1);
-            axis = contact_index == -1 || fabs(d.AngleTo(ring_pos[contact_index]) - PI / 2) <= PI / 10.0;
+            axis_dir = &frame->GetMatrix()(1);
+            axis = contact_index == -1 || fabs(axis_dir->AngleTo(ring_pos[contact_index]) - PI / 2) <= PI / 10.0;
         }
         if (axis) {
+            // Normalize a copy so VC6 keeps d.x in x87 precision across both cross products.
+            S_vector d = *axis_dir;
             d.Normalize();
             fr = d * v.Dot(d);
             S_vector n;
@@ -260,7 +262,8 @@ void C_dyn_object::CalcForces(int part)
             S_vector e = c.Cross(d);
             S_vector n2 = e;
             n2.Normalize();
-            S_vector t = n2 * v.Dot(n2);
+            S_vector t;
+            t = n2 * v.Dot(n2);
             fr += t * (0.01f / half_size.x * side_friction * f);
         } else {
             v.Normalize();

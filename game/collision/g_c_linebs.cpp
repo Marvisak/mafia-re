@@ -270,7 +270,8 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                     float b = d.Dot(p.dir);
                     float r = DYNCOLL_BSPHERE(obj).radius;
                     float disc = b * b - (d.y * d.y + d.z * d.z + d.x * d.x - r * r) * p.dir_sq;
-                    if (disc < 0.0f)
+                    const int &misses_sphere = disc < 0.0f;
+                    if (misses_sphere)
                         break;
                     float t = (b - sqrt(disc)) / p.dir_sq;
                     if (t < 0.0f)
@@ -304,7 +305,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x5caf80
-// $E20
+// $E21
 
 // SYNTHETIC: GAME 0x5cafa0
-// $E19
+// $E20

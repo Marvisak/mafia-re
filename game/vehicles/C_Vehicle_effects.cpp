@@ -361,7 +361,8 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float radius, f
                     deform_zones[lamps[i].deform_zone].type == DEFZONE_LIGHT)
                     continue;
                 I3D_frame *frm = lamps[i].frame;
-                if ((frm->GetWorldPos() - pos).Magnitude2() < radius * radius)
+                const int &in_radius = (frm->GetWorldPos() - pos).Magnitude2() < radius * radius;
+                if (in_radius)
                 {
                     lamps[i].energy -= light_damage;
                     if (lamps[i].energy < lamp_break_energy)
@@ -2556,7 +2557,7 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4df970
-// $E30
+// $E31
 
 // SYNTHETIC: GAME 0x4df990
-// $E29
+// $E30

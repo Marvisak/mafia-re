@@ -1148,7 +1148,8 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
         ushort cand_cross[4];
         int n = 0;
         ushort c;
-        if ((c = roads->GetCrossings()[cur].lanes[0].cross) != NEARNODE_NONE)
+        const int &found_crossing = (c = roads->GetCrossings()[cur].lanes[0].cross) != NEARNODE_NONE;
+        if (found_crossing)
         {
             cand_cross[n] = c;
             cand[n] = roads->GetCrossings()[c].pos - pos;
@@ -3194,7 +3195,7 @@ void C_traffic_car::GameInit()
             // STRING: GAME 0x634a1c
             if (!strncmp("Corle auto", C_actor::GetGlobalActors()[n3]->GetFrame()->GetName(), 10))
             {
-                int v = atoi(C_actor::GetGlobalActors()[n3]->GetFrame()->GetName() + 10);
+                const int &v = atoi(C_actor::GetGlobalActors()[n3]->GetFrame()->GetName() + 10);
                 if (v > cores_count)
                     cores_count = v + 1;
             }
@@ -4337,7 +4338,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E111
+// $E113
 
 // SYNTHETIC: GAME 0x4bc350
-// $E110
+// $E112

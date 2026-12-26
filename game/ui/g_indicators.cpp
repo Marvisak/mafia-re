@@ -2055,7 +2055,8 @@ void G_IndicatorsClass::DrawAll()
         igraph->SetTexture(NULL);
         igraph->DrawPrimitiveList(PT_TRIANGLELIST, 4, _VtxWideScreen, LS3D_STREAM_TLVERTEX);
     }
-    if (show_flags & INDF_CREW && crew_quads)
+    const int &show_crew = show_flags & INDF_CREW && crew_quads;
+    if (show_crew)
     {
         igraph->SetTexture(textureCrew);
         igraph->DrawPrimitiveList(PT_TRIANGLELIST, crew_quads * 2, _VtxCrew, LS3D_STREAM_TLVERTEX);
@@ -5027,7 +5028,7 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E37
 
 // SYNTHETIC: GAME 0x604e30
-// $E49
+// $E50
 
 // SYNTHETIC: GAME 0x005d8830
 // $E48
@@ -5039,4 +5040,4 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E48
 
 // SYNTHETIC: GAME 0x604e50
-// $E48
+// $E49

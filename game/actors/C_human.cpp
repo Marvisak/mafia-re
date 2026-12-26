@@ -6694,7 +6694,8 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
     if (act_mission->GetGame()->player == this)
         mafiaIndicators.show_flags &= ~(INDF_TACHOMETR | INDF_SPEED_LIMITER | INDF_CAR_DAMAGE | INDF_MAP);
     c->SetOwner(NULL, seat, 0.0f);
-    if (act_mission->GetGame()->initialized) {
+    const int &initialized = act_mission->GetGame()->initialized != 0;
+    if (initialized) {
         ActivateColls(HUMAN_COLLS_ALL);
         shadow = act_mission->GetGame()->AddFrameForShadow(GetFrame(), SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
     }
@@ -10292,10 +10293,10 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
 // $E79
 
 // SYNTHETIC: GAME 0x58e320
-// $E79
+// $E80
 
 // SYNTHETIC: GAME 0x0044c5a0
 // $E78
 
 // SYNTHETIC: GAME 0x58e340
-// $E78
+// $E79

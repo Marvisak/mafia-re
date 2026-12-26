@@ -2945,7 +2945,8 @@ walk:
     else
     {
         // Not active or without a model: out of the collisions
-        if (in_coll)
+        const int &colliding = in_coll != 0;
+        if (colliding)
         {
             gifCollision.DynErase(&coll);
             in_coll = false;
@@ -4116,7 +4117,7 @@ void C_traffic_element::CreateMafianos(int type, const S_vector &hit_pos, uint p
 // $E91
 
 // SYNTHETIC: GAME 0x459e60
-// $E91
+// $E92
 
 // SYNTHETIC: GAME 0x459e80
-// $E90
+// $E91

@@ -475,7 +475,8 @@ bool C_Vehicle::Init(I3D_frame *frm)
     centre_coll_settings.type = DYNCOLL_OBB;
     centre_coll_settings.on = true;
     // the original's slip: i, the wheels' count, is a byte offset into frames, the special collisions' list
-    if (callback_special_coll)
+    const int &has_callback = callback_special_coll != 0;
+    if (has_callback)
         callback_special_coll(callback_context, *(I3D_frame **)((char *)frames.begin() + i), &centre_coll_settings, -1);
     I3D_bbox bbox = ((I3D_dummy *)centre)->bbox;
     box_min = bbox.min * centre->GetLocalMatrix();
@@ -1963,7 +1964,7 @@ void C_Vehicle::GameInit()
         for (i = num_wheels; i--;)
         {
             const char *prop = wheels[i]->parent->GetProperty();
-            uint len = strlen(prop);
+            const uint &len = strlen(prop);
             if (len > 2)
             {
                 uint n = 0;
@@ -6031,7 +6032,7 @@ void C_Vehicle::SetCallbackVR(VEH_CALLBACK_VR cb)
 // $E48
 
 // SYNTHETIC: GAME 0x4d3480
-// $E58
+// $E60
 
 // SYNTHETIC: GAME 0x4d34a0
-// $E57
+// $E59
