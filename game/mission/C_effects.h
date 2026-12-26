@@ -479,7 +479,7 @@ public:
 // which the readers call: folded with those of every other vector of pointers, whose later files' copies the original
 // kept
 // TEMPLATE: GAME 0x4824c0
-// ?insert@?$vector@PAVC_best_time@@V?$allocator@PAVC_best_time@@@std@@@std@@QAEPAPAVC_best_time@@PAPAV3@ABQAV3@@Z
+// ?insert@?$vector@PAVC_actor@@V?$allocator@PAVC_actor@@@std@@@std@@QAEPAPAVC_actor@@PAPAV3@ABQAV3@@Z
 
 // TEMPLATE: GAME 0x5479c0
 // ??0?$vector@US_COLBODY_HEAD@@V?$allocator@US_COLBODY_HEAD@@@std@@@std@@QAE@ABV?$allocator@US_COLBODY_HEAD@@@1@@Z

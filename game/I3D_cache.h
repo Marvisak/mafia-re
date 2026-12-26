@@ -543,10 +543,10 @@ extern C_I3D_anim_cache anim_cache;
 // ?size@?$vector@US_cache_model_one@@V?$allocator@US_cache_model_one@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x481890
-// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU34@@Z
+// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@@Z
 
 // TEMPLATE: GAME 0x410e80
-// ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@ABU34@@Z
+// ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU34@ABU34@@Z
 
 // The items' vector's _Ufill, which its insert calls; the original's first copy is C_animations.cpp's
 // TEMPLATE: GAME 0x4110f0
@@ -563,7 +563,7 @@ extern C_I3D_anim_cache anim_cache;
 // ?Create@?$C_I3D_cache@VI3D_animation_set@@@@UAE?AW4LS3D_RESULT@@PBDPAPAVI3D_animation_set@@P6IX0PAX@Z2@Z
 
 // TEMPLATE: GAME 0x5c1050
-// ?Clear@?$C_I3D_cache@VI3D_model@@@@UAEXXZ
+// ?Clear@?$C_I3D_cache@VI3D_sound@@@@UAEXXZ
 
 // The folders' functions, the three caches' folded but MakeRelative's
 // TEMPLATE: GAME 0x5c08f0
@@ -573,7 +573,7 @@ extern C_I3D_anim_cache anim_cache;
 // ?GetDir@?$C_I3D_cache@VI3D_model@@@@UBEPBDH@Z
 
 // TEMPLATE: GAME 0x5c12f0
-// ?ClearDirs@?$C_I3D_cache@VI3D_animation_set@@@@UAEXXZ
+// ?ClearDirs@?$C_I3D_cache@VI3D_model@@@@UAEXXZ
 
 // TEMPLATE: GAME 0x5c1660
 // ?SetCacheSize@?$C_I3D_cache@VI3D_model@@@@UAEXH@Z

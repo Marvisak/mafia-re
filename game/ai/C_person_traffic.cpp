@@ -99,7 +99,7 @@ void C_don_ocas::GameInit()
 // Whether the actor at pos moving by dir runs into a pedestrian, a sphere of radius + 1.2 around his chest moving
 // by his direction by his animation's speed (the parameters' names are ours): the part of the move where they first
 // meet into dist, for the last pedestrian that does. The pedestrian is indexed at each use and the centre and the
-// test spelled as PS2's. Open: the original calls the S_vector constructor of `d - dir` out of line (its budget).
+// test spelled as PS2's. Keep the constructor for the relative movement out of line.
 // FUNCTION: GAME 0x44c6a0
 bool C_don_ocas::IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float radius, float &dist, C_actor **coll)
 {

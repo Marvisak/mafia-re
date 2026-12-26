@@ -252,9 +252,8 @@ void C_human::PlayRecord(int time)
 // Plays the records for a step of the time (the first step after PlayRecord is cutscene_step's): the frame placed
 // between the current record and the next by the cutscene's time, the two channels' blend moved, the .tck's offset
 // and direction added, the model ticked; the frame's sector by its "base" frame
-// The three dead budget units at the body head and the volatile read of cutscene_step are the donor's measured
-// devices (mixed 89837a24 C_human.cpp:253-321): they reproduce the original's inliner allocation and keep the
-// step's load at its test, after rec/records are read. The helper is dead at n = 0.
+// Keep the three budget units for VC6. Reading the current record before the model
+// lets the compiler load cutscene_step once and reuse it for the positive case.
 static inline void SpendInlineBudget(int n);
 // FUNCTION: GAME 0x56b8d0
 void C_human::PlayStep(int time)
@@ -263,12 +262,11 @@ void C_human::PlayStep(int time)
     SpendInlineBudget(0);
     SpendInlineBudget(0);
     S_cutscene_anim *a = NULL;
-    I3D_model *model = (I3D_model *)frame;
     S_human_record *rec = (S_human_record *)records->cur;
+    I3D_model *model = (I3D_model *)frame;
     S_human_record *next = (S_human_record *)records->next;
     int dt;
-    // The original reads cutscene_step at this test; the volatile read keeps VC6's load here instead of hoisting it.
-    if (*(volatile int *)&cutscene_step > 0)
+    if (cutscene_step > 0)
     {
         dt = cutscene_step;
         cutscene_step = -1;

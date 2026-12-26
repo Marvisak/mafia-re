@@ -331,10 +331,11 @@ struct S_vector {
                 y = y < 0.0f ? -1.0f : 1.0f;
             return;
         }
-        sq = 1.0f / (float)sqrt(sq);
-        y = sq * y;
-        z = sq * z;
-        x = sq * x;
+        // VC6 keeps the reciprocal on the x87 stack while scaling X, then Y and Z.
+        double factor = 1.0f / (float)sqrt(sq);
+        x = factor * x;
+        y = factor * y;
+        z = factor * z;
     }
 #endif
 

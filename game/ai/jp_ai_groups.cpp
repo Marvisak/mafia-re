@@ -2190,6 +2190,23 @@ void ai_fight_manager::Invalidate(C_actor *act)
     }
 }
 
+// Instantiate the parties' insert alongside the fight manager that uses it.
+// This keeps VC6's member cleanup inline in fill and copy_backward. Taking
+// the address selects the out-of-line overload at 0x536490. The constant
+// pointer below keeps it through /OPT:REF without adding a CRT initializer.
+typedef std::vector<ai_fight_followship> S_followship_vector;
+
+extern "C" void __cdecl ai_followship_force_536490(S_followship_vector *parties, ai_fight_followship *where,
+                                                   const ai_fight_followship *value)
+{
+    ai_fight_followship *(S_followship_vector::*insert)(ai_fight_followship *, const ai_fight_followship &)
+        = &S_followship_vector::insert;
+    (parties->*insert)(where, *value);
+}
+
+void (__cdecl *g_keep_ai_followship_force_536490)(S_followship_vector *, ai_fight_followship *,
+                                                  const ai_fight_followship *) = &ai_followship_force_536490;
+
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x538550

@@ -318,7 +318,7 @@ public:
 // What the fights' Tick calls out of line: the parties' insert(P, x) (its push_back's, with insert(P, 1, x) inlined
 // in it, which calls the helpers below out of line), _Destroy (its erase's) and implicit operator= (the erase's
 // copy).
-// Open: ours inlines the push_back's insert(P, x), so it has none of those helpers
+// The out-of-line insert and its helpers are instantiated at the end of jp_ai_groups.cpp.
 // TEMPLATE: GAME 0x536490
 // ?insert@?$vector@Uai_fight_followship@@V?$allocator@Uai_fight_followship@@@std@@@std@@QAEPAUai_fight_followship@@PAU3@ABU3@@Z
 
