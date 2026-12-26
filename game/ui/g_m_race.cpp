@@ -1584,37 +1584,35 @@ int GM_ChampionshipResults::OnCreate()
     }
     if (times.size())
     {
-        uint place_id = CHAMPRESULTS_TIME_PLACE, name_id = CHAMPRESULTS_TIME_NAME, time_id = CHAMPRESULTS_TIME;
+        uint row = 0;
         uint time_rank = 1;
         std::vector<C_best_time *>::iterator it = times.begin();
-        SetDword(place_id, time_rank++);
-        SetDword(time_id, (*it)->GetTime());
+        SetDword(CHAMPRESULTS_TIME_PLACE + row, time_rank++);
+        SetDword(CHAMPRESULTS_TIME + row, (*it)->GetTime());
         sprintf(text, "%s", (*it)->GetName());
-        SetText(name_id, (uchar *)text);
+        SetText(CHAMPRESULTS_TIME_NAME + row, (uchar *)text);
         if (*it == record)
         {
-            time_place = place_id;
-            time_name = name_id;
-            time_time = time_id;
+            time_place = CHAMPRESULTS_TIME_PLACE + row;
+            time_name = CHAMPRESULTS_TIME_NAME + row;
+            time_time = CHAMPRESULTS_TIME + row;
         }
         uint i = 1;
-        for (it++; it < times.end() && i < CRacing->NumOpponents(); it++, i++)
+        for (it++; it < times.end() && i < CRacing->NumOpponents(); i++, it++)
         {
-            PridejComponentPod(place_id, place_id + 1, 0, 0, 0, 0);
-            PridejComponentPod(name_id, name_id + 1, 0, 0, 0, 0);
-            PridejComponentPod(time_id, time_id + 1, 0, 0, 0, 0);
-            place_id++;
-            SetDword(place_id, time_rank++);
-            name_id++;
-            time_id++;
-            SetDword(time_id, (*it)->GetTime());
+            PridejComponentPod(CHAMPRESULTS_TIME_PLACE + row, CHAMPRESULTS_TIME_PLACE + row + 1, 0, 0, 0, 0);
+            PridejComponentPod(CHAMPRESULTS_TIME_NAME + row, CHAMPRESULTS_TIME_NAME + row + 1, 0, 0, 0, 0);
+            PridejComponentPod(CHAMPRESULTS_TIME + row, CHAMPRESULTS_TIME + row + 1, 0, 0, 0, 0);
+            row++;
+            SetDword(CHAMPRESULTS_TIME_PLACE + row, time_rank++);
+            SetDword(CHAMPRESULTS_TIME + row, (*it)->GetTime());
             sprintf(text, "%s", (*it)->GetName());
-            SetText(name_id, (uchar *)text);
+            SetText(CHAMPRESULTS_TIME_NAME + row, (uchar *)text);
             if (*it == record)
             {
-                time_place = place_id;
-                time_name = name_id;
-                time_time = time_id;
+                time_place = CHAMPRESULTS_TIME_PLACE + row;
+                time_name = CHAMPRESULTS_TIME_NAME + row;
+                time_time = CHAMPRESULTS_TIME + row;
             }
         }
         if (time_place)
@@ -1635,19 +1633,16 @@ int GM_ChampionshipResults::OnCreate()
     }
     if (CRacing->NumOpponents())
     {
-        uint place_id = CHAMPRESULTS_STANDING_PLACE, name_id = CHAMPRESULTS_STANDING_NAME;
-        uint time_id = CHAMPRESULTS_STANDING_POINTS;
+        uint row = 0;
         uint standing_rank = 1;
-        SetDword(place_id, standing_rank++);
+        SetDword(CHAMPRESULTS_STANDING_PLACE, standing_rank++);
         for (uint i = 1; i < CRacing->NumOpponents(); i++)
         {
-            PridejComponentPod(place_id, place_id + 1, 0, 0, 0, 0);
-            PridejComponentPod(name_id, name_id + 1, 0, 0, 0, 0);
-            PridejComponentPod(time_id, time_id + 1, 0, 0, 0, 0);
-            place_id++;
-            name_id++;
-            time_id++;
-            SetDword(place_id, standing_rank++);
+            PridejComponentPod(CHAMPRESULTS_STANDING_PLACE + row, CHAMPRESULTS_STANDING_PLACE + row + 1, 0, 0, 0, 0);
+            PridejComponentPod(CHAMPRESULTS_STANDING_NAME + row, CHAMPRESULTS_STANDING_NAME + row + 1, 0, 0, 0, 0);
+            PridejComponentPod(CHAMPRESULTS_STANDING_POINTS + row, CHAMPRESULTS_STANDING_POINTS + row + 1, 0, 0, 0, 0);
+            row++;
+            SetDword(CHAMPRESULTS_STANDING_PLACE + row, standing_rank++);
         }
     }
     else

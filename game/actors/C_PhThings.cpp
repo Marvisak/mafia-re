@@ -735,7 +735,8 @@ void C_PhThing::MoveCount(float input_time, const S_vector &input_move)
     dir *= rm;
     dir_y *= rm;
     const int &use_offset = has_center_offset;
-    if (use_offset)
+    bool rotate_about_center = use_offset != 0;
+    if (rotate_about_center)
     {
         S_matrix m1, m2;
         m1.Identity();

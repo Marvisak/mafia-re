@@ -2065,7 +2065,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
     bool can_fire;          // 0x4f
     bool b_6b;              // 0x6b
 
-    if (!(*flags & ACTIONSF_FORCED) && !IsReady())
+    bool wait_for_ready = !(*flags & ACTIONSF_FORCED) && !IsReady();
+    if (wait_for_ready)
         return ACTIONRES_BUSY;
 
     switch (action->type)
@@ -9999,7 +10000,7 @@ void C_entity::Process(uint time)
         }
         if ((uint)p->reg < (uint)num_actor_regs && actor_regs[p->reg])
         {
-            int t = actor_regs[p->reg]->GetType();
+            const int &t = actor_regs[p->reg]->GetType();
             if (t >= ACTOR_PLAYER && t <= ACTOR_HUMAN || t == ACTOR_ENTITY)
             {
                 command_state = DabingGetFreeChanel();
@@ -17030,7 +17031,7 @@ void C_entity::AddBlockedCon(blocked_con *con)
 // $E69
 
 // SYNTHETIC: GAME 0x530360
-// $E70
+// $E71
 
 // SYNTHETIC: GAME 0x005bce00
 // $E68
@@ -17039,7 +17040,7 @@ void C_entity::AddBlockedCon(blocked_con *con)
 // $E68
 
 // SYNTHETIC: GAME 0x530380
-// $E69
+// $E70
 
 // Event's body and switch table end at 0x524647; the eight bytes 0x524648-0x52464f are the aligner's 0x90 fill
 // inside the original row's extent before the next entity at 0x524650, and no branch of the body (0x5240a0-0x524647,

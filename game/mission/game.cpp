@@ -3825,30 +3825,31 @@ bool C_game::DelFrameForShadow(I3D_frame *frm, E_shadow_type type)
 // FUNCTION: GAME 0x5ad900
 I3DENUMRET __stdcall C_game::S_hlp::cbFindSemaphores(I3D_frame *frm, uint user)
 {
-    volatile char frame_pad[0x20];
-    frame_pad[0] = 0;
-    if (frm->GetType() != FRAME_MODEL)
-        return I3DENUMRET_OK;
-    const char *name = ((I3D_model *)frm)->GetFileName();
-    const char *file = strrchr(name, '\\');
-    file = file ? file + 1 : name;
-    // STRING: GAME 0x637798
-    if (_stricmp(file, "semafor.i3d"))
-        return I3DENUMRET_OK;
-    S_semaphore s;
-    // STRING: GAME 0x637794
-    s.red = frm->FindChildFrame("RED", ENUMF_ALL);
-    // STRING: GAME 0x63778c
-    s.orange = frm->FindChildFrame("ORANGE", ENUMF_ALL);
-    // STRING: GAME 0x637784
-    s.green = frm->FindChildFrame("GREEN", ENUMF_ALL);
-    S_vector dir = frm->GetWorldDir();
-    // The original's `fcompp; and eax,0x4100; jne` needs the mirrored predicate with its operands in this order.
-    if (fabs(dir.z) < fabs(dir.x))
-        s.phase = &act_mission->GetGame()->semaphore_phase_x;
-    else
-        s.phase = &act_mission->GetGame()->semaphore_phase_z;
-    ((std::vector<S_semaphore> *)user)->push_back(s);
+    if (frm->GetType() == FRAME_MODEL)
+    {
+        const char *name = ((I3D_model *)frm)->GetFileName();
+        const char *file = strrchr(name, '\\');
+        file = file ? file + 1 : name;
+        // STRING: GAME 0x637798
+        if (_stricmp(file, "semafor.i3d"))
+            return I3DENUMRET_OK;
+        S_semaphore s;
+        // STRING: GAME 0x637794
+        s.red = frm->FindChildFrame("RED", ENUMF_ALL);
+        // STRING: GAME 0x63778c
+        s.orange = frm->FindChildFrame("ORANGE", ENUMF_ALL);
+        // STRING: GAME 0x637784
+        s.green = frm->FindChildFrame("GREEN", ENUMF_ALL);
+        S_vector world = frm->GetWorldDir();
+        float horizontal = fabs(world.x);
+        S_vector dir = world;
+        // Keep X in the x87 stack while VC6 reloads Z from the local direction copy.
+        if (fabs((const volatile float &)dir.z) < horizontal)
+            s.phase = &act_mission->GetGame()->semaphore_phase_x;
+        else
+            s.phase = &act_mission->GetGame()->semaphore_phase_z;
+        ((std::vector<S_semaphore> *)user)->push_back(s);
+    }
     return I3DENUMRET_OK;
 }
 

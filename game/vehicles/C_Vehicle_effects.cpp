@@ -2031,7 +2031,8 @@ void C_Vehicle::UpdateStrips(float time)
         S_vector a;
         if (strips_l[i].kind & STRIPF_DYNAMIC)
         {
-            if (strips_l[i].kind & STRIPF_FRONT)
+            bool front_strip = (strips_l[i].kind & STRIPF_FRONT) != 0;
+            if (front_strip)
             {
                 a = strips_l[i].frame->GetPos();
                 a.x = 0.0f;

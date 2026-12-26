@@ -1785,7 +1785,8 @@ end:;
 void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth, C_actor *act2)
 {
     std::vector<S_vector2> points;
-    if (depth > 8)
+    bool too_deep = depth > 8;
+    if (too_deep)
         return;
     switch (act->GetType()) {
     case ACTOR_ENTITY:
