@@ -720,9 +720,9 @@ public:
     // is in Mission.cpp's range. The stacks emptied, then the members destroyed: the vectors from 0x3688 to 0x2d68 with
     // their ~vector inlined and _Destroy called (an empty ret 8), those from 0x2adc down with ~vector called, as the
     // original. Mission.cpp enables recursive inlining for the engine headers to match 0x2ee4's cleanup.
-    // Open: the original also inlines _Destroy (nothing left of it) in 0x2afc's and 0x2aec's,
-    // and stores no EH state before the out-of-line ~vector calls; the members' types and Mission.cpp's other
-    // functions move both.
+    // Mission.cpp includes I3D_cache.h before this header so VC6 inlines
+    // cleanup at 0x2afc and 0x2aec. The remaining difference is the original's
+    // exception state store at 0x547eb0 before destroying using_object.
     // FUNCTION: GAME 0x547a60
     ~C_game()
     {
@@ -1312,7 +1312,7 @@ public:
 // ??1?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAE@XZ
 
 // SYNTHETIC: GAME 0x402090
-// ??1S_RoadBlock@C_game@@QAE@XZ
+// ??1S_cache_model_set@@QAE@XZ
 
 // The vectors' functions Tick calls out of line (folded groups: the names are those of the copies our linker keeps)
 // TEMPLATE: GAME 0x5470c0
@@ -1350,7 +1350,7 @@ public:
 // ?erase@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEPAUS_i_show@C_game@@PAU34@0@Z
 
 // TEMPLATE: GAME 0x5bc0f0
-// ?insert@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEXPAUS_i_show@C_game@@IABU34@@Z
+// ?insert@?$vector@US_stop_sounds@C_game@@V?$allocator@US_stop_sounds@C_game@@@std@@@std@@QAEXPAUS_stop_sounds@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x5bc3f0
 // ?insert@?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAEXPAUS_RoadBlock@C_game@@IABU34@@Z
@@ -1359,7 +1359,7 @@ public:
 // ?_Ucopy@?$vector@US_frame_placement@C_game@@V?$allocator@US_frame_placement@C_game@@@std@@@std@@IAEPAUS_frame_placement@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bc740
-// ?_Ucopy@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@IAEPAUI3D_vertex@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_box_placement_temp@C_game@@V?$allocator@US_box_placement_temp@C_game@@@std@@@std@@IAEPAUS_box_placement_temp@C_game@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bc840
 // ?copy@std@@YIPAUS_frame_placement@C_game@@PAU23@00@Z
@@ -1378,7 +1378,7 @@ public:
 // ?_Construct@std@@YIXPAUS_RoadBlock@C_game@@ABU23@@Z
 
 // TEMPLATE: GAME 0x5bc9e0
-// ?_Construct@std@@YIXPAUS_seagull@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_shoot@@ABU2@@Z
 
 // The frame and box placements' _Ufill, out of line (the original kept copies at the end of C_Vehicle.cpp's range)
 // TEMPLATE: GAME 0x4d2a40

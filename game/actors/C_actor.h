@@ -500,13 +500,13 @@ public:
 // (foldfix): DuplicateFrom's empty ret 4 of the out-of-line kind, GetActorSpeed, GetMaterialID's return of 0,
 // IsPossibleColl's, Collision's and Hit's returns of false
 // SYNTHETIC: GAME 0x4ab130
-// ?NetDirect@C_wagon@@UAEXI@Z
+// ?Update@C_seagull@@UAEXI@Z
 
 // SYNTHETIC: GAME 0x4091f0
 // ?GetActorSpeed@C_actor@@UAEXAAUS_vector@@@Z
 
 // SYNTHETIC: GAME 0x409210
-// ?OnTick@GM_Menu@@UAEHI@Z
+// ?GetMaterialID@C_actor@@UAEHPAVI3D_frame@@@Z
 
 // SYNTHETIC: GAME 0x407590
 // ?IsPossibleColl@C_actor@@UAE_NPAV1@US_vector@@1MAAMPAPAV1@@Z
@@ -515,13 +515,13 @@ public:
 // ?Collision@C_actor@@UAE_NPAV1@ABUS_vector@@11MPAVI3D_frame@@@Z
 
 // SYNTHETIC: GAME 0x4bd260
-// ?Hit@C_wagon@@UAE_NHABUS_vector@@00MPAVC_actor@@IPAVI3D_frame@@@Z
+// ?Hit@C_actor@@UAE_NHABUS_vector@@00MPAV1@IPAVI3D_frame@@@Z
 
 // The derived classes' constant overrides the linker folded the same way: returns of true (one argument) of the
 // out-of-line kind and of the in-class kind (C_actor's SaveData and LoadData among them), and of 0 (out of line,
 // none)
 // SYNTHETIC: GAME 0x4aa440
-// ?SaveData@C_wagon@@UAE_NPAVC_chunk@@@Z
+// ?SaveData@C_seagull@@UAE_NPAVC_chunk@@@Z
 
 // SYNTHETIC: GAME 0x4aa490
 // ?SaveGameSave@C_seagull@@UAE_NPAPAX@Z
@@ -535,7 +535,7 @@ public:
 // ?begin@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@QAEPAUS_LIGHT@@XZ
 
 // FUNCTION: GAME 0x604d90
-// ?GetFrameActor@@YIPAPAVC_actor@@PAVI3D_frame@@@Z
+// ?end@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@QAEPAUG_MIIntroSubtitles@@XZ
 
 // A frame's actor (the names are ours): the frame's user data is the address of a pointer to it, allocated for it.
 // PS2 inlines both.

@@ -19,6 +19,7 @@
 #include "I3D/I3D.h"
 #pragma inline_recursion(off)
 #include "mission/Mission.h"
+#include "I3D_cache.h"
 #include "mission/game.h"
 #include "mission/tshift.h"
 #include "ai/pathweb.h"
@@ -59,7 +60,6 @@
 #include "ui/Load_progress.h"
 #include "C_chunk.h"
 #include "C_fstr.h"
-#include "I3D_cache.h"
 #include "Winstuff.h"
 
 #include <string.h>

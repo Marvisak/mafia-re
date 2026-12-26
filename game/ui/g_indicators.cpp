@@ -3409,7 +3409,7 @@ void G_IndicatorsClass::DrawAll()
                 pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
             }
             // The world's x and z on the map texture, 0 to 1
-            pos *= S_vector(.00022986f, 0.0f, -.00050728f);
+            pos = pos * S_vector(.00022986f, 0.0f, -.00050728f);
             pos += S_vector(.7346424f, 0.0f, .470246f);
             dir.y = 0.0f;
             dir.Normalize();

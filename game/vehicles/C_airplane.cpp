@@ -351,7 +351,7 @@ void C_airplane::AI_fly(uint time)
 
     if (prev_node)
     {
-        float blend = turn_progress;
+        const float &blend = turn_progress;
         pos2 = prev_node->GetPos() + (node->GetPos() - prev_node->GetPos()) * blend;
         S_vector seg = node->GetPos() - prev_node->GetPos();
         seg.Normalize();

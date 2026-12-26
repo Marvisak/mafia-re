@@ -161,7 +161,7 @@ void cbEnumProp(I3D_frame *frm, C_car_ex *car)
             dc.coll->bbox.max = S_vector(bb.max.x * scale.x, bb.max.y * scale.y, bb.max.z * scale.z);
             bb.min *= scale;
             bb.max *= scale;
-            float r = bb.min.Magnitude2() > bb.max.Magnitude2() ? bb.min.Magnitude() : bb.max.Magnitude();
+            const float &r = bb.min.Magnitude2() > bb.max.Magnitude2() ? bb.min.Magnitude() : bb.max.Magnitude();
             ((I3D_bsphere &)dc.coll->bsphere).pos = frm->GetPos();
             ((I3D_bsphere &)dc.coll->bsphere).radius = r;
             dc.coll->flags = 0;
@@ -402,7 +402,7 @@ void C_car_ex::Update(uint time)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4307a0
-// $E41
+// $E42
 
 // SYNTHETIC: GAME 0x4307c0
-// $E40
+// $E41

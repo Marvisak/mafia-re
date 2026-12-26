@@ -586,7 +586,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
     if (p.dir_n.x >= 0.0f) {
         normal = S_vector(1.0f, 0.0f, 0.0f);
         S_vector nf;
-        float d = (p.from - min).Dot(normal);
+        const float &d = (p.from - min).Dot(normal);
         if (d <= 0.0f && d > -p.radius) {
             nf = normal.Cross(p.from);
             float n0 = normal.Dot(min.Cross(S_vector(min.x, min.y, max.z)));
@@ -1801,7 +1801,7 @@ int g_collision::TestSphereInVehicle(std::vector<tDynamicCollObject *> *colls, c
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x5d58d0
-// $E24
+// $E25
 
 // SYNTHETIC: GAME 0x5d58f0
-// $E23
+// $E24

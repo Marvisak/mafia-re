@@ -4340,24 +4340,3 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 
 // SYNTHETIC: GAME 0x4bc350
 // $E108
-
-// Original cache-item scalar deleting helper (0x4118e0): destroy, optionally free, return this.
-struct S_itm_deleting_dtor_mirror
-{
-    C_I3D_cache<I3D_model>::S_itm item;
-
-    void *DeletingDtor(unsigned flags);
-};
-
-// FUNCTION: GAME 0x4118e0
-void *S_itm_deleting_dtor_mirror::DeletingDtor(unsigned flags)
-{
-    item.~S_itm();
-    if (flags & 1)
-        ::operator delete(this);
-    return this;
-}
-
-// Keep the helper in the link without exporting it or adding a CRT initializer.
-void *(S_itm_deleting_dtor_mirror::*g_cache_item_deleting_dtor)(unsigned) =
-    &S_itm_deleting_dtor_mirror::DeletingDtor;

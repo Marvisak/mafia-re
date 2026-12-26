@@ -9,6 +9,7 @@
 // the original's order (driver, isound, igraph, setting), so at least those had other names on the PC.
 
 #define GAME_CACHE_DERIVED_DTORS
+#define GAME_ANIMATION_CACHE_EXTERN_COPY
 #include "Main.h"
 #include "mission/Mission.h"
 #include "mission/game.h"

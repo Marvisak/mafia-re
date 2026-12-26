@@ -21,7 +21,8 @@ C_web_node::~C_web_node()
 // FUNCTION: GAME 0x549fc0
 void C_web_node::Resize(volatile ushort num)
 {
-    if (max_conns < num) {
+    bool grow = max_conns < num;
+    if (grow) {
         max_conns = (uchar)num;
         C_web_connection *c = new C_web_connection[max_conns];
         for (uint i = 0; i < num_conns; i++)

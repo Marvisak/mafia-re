@@ -900,7 +900,8 @@ void C_Vehicle::DoLights(float time)
                 else
                     lights |= VLIGHT_FLASH;
             }
-            if (lights & VLIGHT_FLASH)
+            bool flashing = (lights & VLIGHT_FLASH) != 0;
+            if (flashing)
             {
                 lights &= ~VLIGHT_LIGHT_R;
                 lights |= VLIGHT_LIGHT_L;
@@ -2056,7 +2057,7 @@ void C_Vehicle::UpdateStrips(float time)
             else
             {
                 S_wheel *w = wheels[strips_l[i].number];
-                float d2 = -(w->radius + w->compression);
+                const float &d2 = -(w->radius + w->compression);
                 a = S_vector(w->pos.x, d2 + w->pos.y, w->pos.z);
                 a.x = 0.0f;
                 w = wheels[strips_l[i].number + 2];
@@ -2555,7 +2556,7 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4df970
-// $E29
+// $E30
 
 // SYNTHETIC: GAME 0x4df990
-// $E28
+// $E29

@@ -567,7 +567,7 @@ bool C_game::Init()
     float step = 0.0f;
     if (actors.begin() != actors.end())
         step = .6f / actors.size();
-    int every = actors.size() > 20 ? actors.size() / 20 : actors.size();
+    const int &every = actors.size() > 20 ? actors.size() / 20 : actors.size();
     int count = 0;
     if (intern_load)
     {
@@ -7532,7 +7532,7 @@ void C_game::InterCity_GameDoneInGameDone()
 // $E109
 
 // SYNTHETIC: GAME 0x5bcbe0
-// $E122
+// $E123
 
 // SYNTHETIC: GAME 0x5bcc00
-// $E121
+// $E122

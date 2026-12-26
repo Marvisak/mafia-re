@@ -25,6 +25,13 @@
 
 #include "I3D_cache.h"
 
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// Emit the out-of-line animation cache copy alongside the model and sound copies.
+namespace std {
+template AnimationCacheItem *copy(const AnimationCacheItem *, const AnimationCacheItem *, AnimationCacheItem *);
+}
+#endif
+
 #include "mission/Mission.h"
 #include "mission/game.h"
 #include "mission/C_recorder.h"

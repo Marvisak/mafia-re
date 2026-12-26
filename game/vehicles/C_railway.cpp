@@ -2894,7 +2894,7 @@ bool C_railway::PreduceMovement()
         reach = 4.0f;
     std::vector<g_collision::gcol_CurveSphereStruct> curve;
     FillCurve(&curve);
-    float margin = drive_speed * 6.0f + 0.2f;
+    const float &margin = drive_speed * 6.0f + 0.2f;
     float best = FLT_MAX;
     C_game *game = act_mission->GetGame();
     int i;
@@ -5125,7 +5125,7 @@ void C_railway::NetDirect(uint time)
 // $E87
 
 // SYNTHETIC: GAME 0x499060
-// $E109
+// $E110
 
 // SYNTHETIC: GAME 0x499080
-// $E108
+// $E109

@@ -676,7 +676,7 @@ int C_dyn_object::FindContacts(int part)
             for (int n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
                 if (ring_pos[idx] == S_vector(0.0f, 0.0f, 0.0f))
                     continue;
-                float dist = ring_pos[idx].Dot(world_corners[i]) + ring_time[idx];
+                const float &dist = ring_pos[idx].Dot(world_corners[i]) + ring_time[idx];
                 if (dist < -0.001f) {
                     float dist_prev = ring_pos[idx].Dot(prev_world_corners[i]) + ring_time[idx];
                     if (dist_prev < -0.001f) {
@@ -1742,13 +1742,13 @@ void C_dyn_object::PlayRecord(int time)
 // $E24
 
 // SYNTHETIC: GAME 0x41bb20
-// $E34
+// $E35
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E33
+// $E34
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its

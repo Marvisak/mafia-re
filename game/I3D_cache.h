@@ -200,11 +200,8 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 // them, C_traffic_car::HulaaaaaMuf and C_railway::GameInit further, whose other differences still move their
 // registers (the original builds Match's temporary from a register in some copies and pushes the name first in
 // others, which is the code generator's choice of register, not the source's).
-// Open: the model and the sound caches' copies match; the anim cache's still differs in registers and in which later
-// calls it inlines (its second erase copies through S_itm's assignment and calls _Destroy, the original calls
-// std::copy and destroys through ??_G). No one budget level gives that pair: three statements spent before the
-// erase, or an inline call after it, put the copy out of line, but _Destroy stays out too; the anim set's own
-// AddRef() and a getter for its count change nothing.
+// Animation cache eviction uses the out-of-line copy in C_actor.cpp, leaving room for VC6 to inline the
+// destruction of the last item. The range erase in Clear still uses the ordinary mutable iterators.
 // Open: where Open or Create is inlined, the original keeps an unwind state for Match's C_str temporary in some objects
 // and not in others: Match declared throw() drops it everywhere, which gives C_car::CarExplosion (67 -> 93%) but costs
 // C_mission::OpenBin, C_rail_generator::GameInit and C_player::AI_walk (11 to 16 points each). So it is per object,
@@ -455,30 +452,51 @@ extern C_I3D_model_cache model_cache;
 extern C_I3D_sound_cache sound_cache;
 extern C_I3D_anim_cache anim_cache;
 
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// Use a const input range for single-item eviction so its copy can be
+// instantiated separately from the range erase used by Clear.
+typedef C_I3D_cache<I3D_animation_set>::S_itm AnimationCacheItem;
+namespace std {
+#if defined(GAME_ANIMATION_CACHE_EXTERN_COPY)
+extern template AnimationCacheItem *copy(const AnimationCacheItem *, const AnimationCacheItem *, AnimationCacheItem *);
+#endif
+
+template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(AnimationCacheItem *where)
+{
+    std::copy(static_cast<const AnimationCacheItem *>(where + 1), static_cast<const AnimationCacheItem *>(end()),
+        where);
+    _Destroy(_Last - 1, _Last);
+    --_Last;
+    return where;
+}
+}
+#endif
+
 // The items' helpers, which CloseSystem's inlined Clear calls. The linker folded the three caches' copies of each; the
 // original kept the first file's (Main.cpp's for the assignment).
 // SYNTHETIC: GAME 0x5c2540
-// ??4S_itm@?$C_I3D_cache@VI3D_model@@@@QAEAAU01@ABU01@@Z
+// ??4S_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAEAAU01@ABU01@@Z
 
 // SYNTHETIC: GAME 0x410c30
-// ??1S_itm@?$C_I3D_cache@VI3D_sound@@@@QAE@XZ
+// ??1S_itm@?$C_I3D_cache@VI3D_model@@@@QAE@XZ
 
 // The scalar deleting destructor through which the anim cache's Create and Open destroy the erased items (with 0; see
 // Open's comment): C_animations.cpp's copy
-// 0x4118e0 is annotated at its explicit scalar-deleting helper in C_trf_c.cpp.
+// SYNTHETIC: GAME 0x4118e0
+// ??_GS_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAEPAXI@Z
 
 // TEMPLATE: GAME 0x409230
-// ?_Destroy@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@IAEXPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@0@Z
+// ?_Destroy@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@IAEXPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@0@Z
 
 // TEMPLATE: GAME 0x409260
-// ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU23@00@Z
+// ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU23@00@Z
 
 // The items' insert's helpers, C_actor.cpp's copies too: copy_backward and the copy constructor's _Construct
 // TEMPLATE: GAME 0x4092c0
-// ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU23@00@Z
+// ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x409320
-// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_model@@@@ABU23@@Z
 
 // The items' erase, which C_mission::UnInit's inlined Clear calls out of line (CloseSystem's inlines it); the original
 // kept Mission.cpp's copy.
@@ -537,16 +555,16 @@ extern C_I3D_anim_cache anim_cache;
 // The model cache's items' helpers that LoadParticles' inlined Open calls (vehicles/C_car.cpp), folded with the other
 // caches': the default constructor, size, erase of one item and push_back's insert(P, x)
 // SYNTHETIC: GAME 0x403730
-// ??0S_itm@?$C_I3D_cache@VI3D_sound@@@@QAE@XZ
+// ??0S_itm@?$C_I3D_cache@VI3D_model@@@@QAE@XZ
 
 // TEMPLATE: GAME 0x47bbb0
-// ?size@?$vector@US_cache_model_one@@V?$allocator@US_cache_model_one@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_BRIDGE@C_sledovacka@@V?$allocator@US_BRIDGE@C_sledovacka@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x481890
-// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@@Z
+// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU34@@Z
 
 // TEMPLATE: GAME 0x410e80
-// ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU34@ABU34@@Z
+// ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@ABU34@@Z
 
 // The items' vector's _Ufill, which its insert calls; the original's first copy is C_animations.cpp's
 // TEMPLATE: GAME 0x4110f0
@@ -567,10 +585,10 @@ extern C_I3D_anim_cache anim_cache;
 
 // The folders' functions, the three caches' folded but MakeRelative's
 // TEMPLATE: GAME 0x5c08f0
-// ?NumDirs@?$C_I3D_cache@VI3D_model@@@@UBEHXZ
+// ?NumDirs@?$C_I3D_cache@VI3D_sound@@@@UBEHXZ
 
 // TEMPLATE: GAME 0x5c0910
-// ?GetDir@?$C_I3D_cache@VI3D_model@@@@UBEPBDH@Z
+// ?GetDir@?$C_I3D_cache@VI3D_sound@@@@UBEPBDH@Z
 
 // TEMPLATE: GAME 0x5c12f0
 // ?ClearDirs@?$C_I3D_cache@VI3D_model@@@@UAEXXZ
