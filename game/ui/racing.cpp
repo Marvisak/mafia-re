@@ -2092,9 +2092,17 @@ void C_opponent::ObjzTestNodeValid(S_car_node &node, uint index)
     S_vector2 start(a1.x, a1.z);
     S_vector2 dir(a2.x - a1.x, a2.z - a1.z);
     S_vector2 hit;
-    if (PrusecikUsecek(pos, rel, start, dir, hit, -0.1f, 1.1f, 0.0f, 1.0f) ||
-        PrusecikUsecek(pos, rel, S_vector2(b1.x, b1.z), S_vector2(b2.x - b1.x, b2.z - b1.z), hit, -0.1f, 1.1f, 0.0f, 1.0f))
+    if (PrusecikUsecek(pos, rel, start, dir, hit, -0.1f, 1.1f, 0.0f, 1.0f))
         ojed_flags |= ojed_state;
+    else
+    {
+        start.x = b1.x;
+        start.y = b1.z;
+        dir.x = b2.x - b1.x;
+        dir.y = b2.z - b1.z;
+        if (PrusecikUsecek(pos, rel, start, dir, hit, -0.1f, 1.1f, 0.0f, 1.0f))
+            ojed_flags |= ojed_state;
+    }
 }
 
 // FUNCTION: GAME 0x554050

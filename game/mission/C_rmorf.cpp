@@ -117,8 +117,6 @@ C_rmorf randomMorfTickableModule;
 // most regions of any. PS2 reads the header through memmove, most likely because a set after another's names needn't
 // start on a word. The dwords are read through a pointer of their own: stepping data itself swaps the list's and the
 // data's registers.
-// Open: the original steps that pointer by 4 twice, then once by 0x10 to the names and reads the last three values
-// below it (add ebx, 0x10; mov edx, [ebx - 0xc]); ours steps by 4 six times.
 // FUNCTION: GAME 0x4990d0
 char *RMRF_S_SETREF::LoadRAWSet(RMRF_S_SETREF **list, char *data)
 {
@@ -136,7 +134,8 @@ char *RMRF_S_SETREF::LoadRAWSet(RMRF_S_SETREF **list, char *data)
     p += 0x10;
     s->period_rand = *(uint *)(p - 0xc);
     s->count_base = *(uint *)(p - 8);
-    s->count_rand = *(uint *)(p - 4);
+    uint &count_rand = s->count_rand;
+    count_rand = *(uint *)(p - 4);
     if (s->count >= 1)
     {
         s->data = new I3D_visual *[s->count];

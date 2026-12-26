@@ -1351,7 +1351,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         if (gifCollision.TestLineHStatic(from, dv, NULL, NULL, 0))
             blk_max = true;
     }
-    S_vector prev_pos2 = prev->pos;
+    const S_vector &prev_pos2 = S_vector(prev->pos);
     S_vector cur_pos2 = cur->pos;
     if (!isInConnection(prev_pos2, cur_pos2, pts[min_i], (float)prev->GetWidth() * .01f,
             (float)cur->GetWidth() * .01f)) {
@@ -3204,7 +3204,7 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
 // $E45
 
 // SYNTHETIC: GAME 0x5053d0
-// $E48
+// $E49
 
 // SYNTHETIC: GAME 0x5053f0
-// $E47
+// $E48

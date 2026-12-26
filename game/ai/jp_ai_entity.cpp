@@ -12145,7 +12145,8 @@ void C_entity::Event(C_actor *act, uint id, void *data)
     case ENTITY_EVENT_POLICE_NOCAR:
         if (ai_state == ENTITY_STATE_POLICE) {
             ai_police_action *action = AIManager.GetPolice().CoVlastneRobimPlukovniku(this);
-            if (action && action->car)
+            const bool &has_action = action != NULL;
+            if (has_action && action->car)
                 ai_substate = ENTITY_SUB_POLICE_RIDE;
             else
                 Event(this, ENTITY_EVENT_POLICE_LEAVE, NULL);
@@ -17029,7 +17030,7 @@ void C_entity::AddBlockedCon(blocked_con *con)
 // $E69
 
 // SYNTHETIC: GAME 0x530360
-// $E69
+// $E70
 
 // SYNTHETIC: GAME 0x005bce00
 // $E68
@@ -17038,7 +17039,7 @@ void C_entity::AddBlockedCon(blocked_con *con)
 // $E68
 
 // SYNTHETIC: GAME 0x530380
-// $E68
+// $E69
 
 // Event's body and switch table end at 0x524647; the eight bytes 0x524648-0x52464f are the aligner's 0x90 fill
 // inside the original row's extent before the next entity at 0x524650, and no branch of the body (0x5240a0-0x524647,

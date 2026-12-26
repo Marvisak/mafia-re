@@ -583,7 +583,8 @@ bool C_sledovacka::RecompilePath(int index)
                 no_lanes = false;
                 break;
             }
-            if (lanes->lane[k].type == LANE_INNER)
+            const bool &is_inner_lane = lanes->lane[k].type == LANE_INNER;
+            if (is_inner_lane)
                 no_lanes = false;
         }
         if (no_lanes)
@@ -2413,10 +2414,10 @@ bool C_sledovacka::SaveGameLoad(void **buf)
 // $E56
 
 // SYNTHETIC: GAME 0x4aa280
-// $E56
+// $E57
 
 // SYNTHETIC: GAME 0x0041bb50
 // $E55
 
 // SYNTHETIC: GAME 0x4aa2a0
-// $E55
+// $E56

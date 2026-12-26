@@ -4303,6 +4303,9 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4aa4b0
+// $E70
+
 // SYNTHETIC: GAME 0x4aa4d0
 // $E73
 
