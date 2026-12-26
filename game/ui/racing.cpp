@@ -1815,13 +1815,16 @@ void C_racing::ActivateRacers()
         opponents[i]->SetPosition(i + 1);
     act_mission->GetGame()->SetHuman(human_opponent.GetHuman());
     C_game *game = act_mission->GetGame();
-    game->SetPlayer(game->camera_human = human_opponent.GetHuman());
-    game->GetCamera().SetPlayer(human_opponent.GetHuman());
+    C_human *player = human_opponent.GetHuman();
+    game->SetPlayer(game->camera_human = player);
+    game->GetCamera().SetPlayer(player);
     act_mission->GetGame()->GetCamera().SetCar(human_opponent.GetCar());
     human_opponent.GetCar()->RefreshActivePlayer();
     act_mission->GetGame()->GetCamera().SetModeChanged();
-    mafiaIndicators.RaceSetBestTime(current_circuit &&
-        current_circuit->GetBestTimes().size() > 0 ? current_circuit->GetBestTimes()[0]->GetTime() : 0);
+    if (current_circuit && current_circuit->GetBestTimes().size() > 0)
+        mafiaIndicators.RaceSetBestTime(current_circuit->GetBestTimes()[0]->GetTime());
+    else
+        mafiaIndicators.RaceSetBestTime(0);
     mafiaIndicators.RaceSetLaps(human_opponent.GetLap() + 1, laps);
     mafiaIndicators.RaceSetPosition(human_opponent.GetPosition(), opponent_count);
     mafiaIndicators.RaceSetTime(race_time);
@@ -1839,15 +1842,15 @@ void C_racing::ActivateRacers()
         mafiaIndicators.RadarSetLeftEdge(&CRacing->GetCurrentCircuit()->GetLeftPath());
         mafiaIndicators.RadarSetRightEdge(&CRacing->GetCurrentCircuit()->GetRightPath());
     }
-    mafiaIndicators.show_flags |= INDF_TACHOMETR | INDF_PLAYER | INDF_RADAR | INDF_RACE;
-    mafiaIndicators.show_flags &= ~INDF_CROSSHAIR;
-    if (CRacing->damage)
+    mafiaIndicators.AddFlags(INDF_TACHOMETR | INDF_PLAYER | INDF_RADAR | INDF_RACE);
+    mafiaIndicators.RemoveFlags(INDF_CROSSHAIR);
+    if (CRacing->IsDamage())
     {
-        mafiaIndicators.show_flags |= INDF_CAR_DAMAGE;
+        mafiaIndicators.AddFlags(INDF_CAR_DAMAGE);
         mafiaIndicators.SetCarDamage(0.0f);
     }
     else
-        mafiaIndicators.show_flags &= ~INDF_CAR_DAMAGE;
+        mafiaIndicators.RemoveFlags(INDF_CAR_DAMAGE);
 }
 
 // FUNCTION: GAME 0x553240

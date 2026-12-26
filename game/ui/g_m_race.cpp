@@ -822,8 +822,8 @@ int GM_SingleRaceSecond::OnCreate()
     uint i = 0;
     uint id_number = SINGLERACESECOND_COMPETITORS;
     SetDword(SINGLERACESECOND_COMPETITORS, 1);
-    const char *own_name = CRacing->GetHumanOpponent().GetName();
-    sprintf(text, "%s/%s", own_name, mafiaCarDatabase.GetCarName(CRacing->GetHumanOpponent().GetCarId()));
+    C_opponent &driver = CRacing->GetHumanOpponent();
+    sprintf(text, "%s/%s", driver.GetName(), mafiaCarDatabase.GetCarName(driver.GetCarId()));
     SetText(SINGLERACESECOND_COMPETITOR_NAMES, (uchar *)text);
     while (i < CRacing->GetOpponentCount())
     {
@@ -846,7 +846,10 @@ int GM_SingleRaceSecond::OnCreate()
     SetString(SINGLERACESECOND_PICTURE, (uchar *)picture);
     SetText(SINGLERACESECOND_CIRCUIT, (uchar *)CRacing->GetCurrentCircuit()->GetName());
     SetText(SINGLERACESECOND_CAR, (uchar *)mafiaCarDatabase.GetCarName(car));
-    SetTextID(SINGLERACESECOND_DAMAGE, CRacing->IsDamage() ? TEXT_DAMAGE_ON : TEXT_DAMAGE_OFF);
+    if (CRacing->IsDamage())
+        SetTextID(SINGLERACESECOND_DAMAGE, TEXT_DAMAGE_ON);
+    else
+        SetTextID(SINGLERACESECOND_DAMAGE, TEXT_DAMAGE_OFF);
     return 0;
 }
 

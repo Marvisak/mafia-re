@@ -1190,7 +1190,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         obj2 = gifCollision.TestLineHDynamic(from - side + S_vector(0.0f, .75f, 0.0f), to, &hit2, NULL, DYNCOLLF_UPPER);
         if (obj2 && obj2->owner && obj2->owner == act2)
             obj2 = NULL;
-        if (!obj && !obj2) {
+        const bool &upper_path_clear = !obj && !obj2;
+        if (upper_path_clear) {
             obj = gifCollision.TestLineHDynamic(from + side + S_vector(0.0f, .25f, 0.0f), to, &hit1, NULL,
                 DYNCOLLF_UPPER);
             if (obj && obj->owner && obj->owner == act2)
@@ -3204,7 +3205,7 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
 // $E45
 
 // SYNTHETIC: GAME 0x5053d0
-// $E49
+// $E50
 
 // SYNTHETIC: GAME 0x5053f0
-// $E48
+// $E49

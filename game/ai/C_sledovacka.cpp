@@ -1159,7 +1159,10 @@ void C_sledovacka::Tick(uint time)
             {
                 if (e.car->GetWheel(n)->flags & WHEELF_DROPPED_OUT)
                 {
-                    e.status = near_target ? STATUS_DONE : STATUS_FAILED;
+                    if (near_target)
+                        e.status = STATUS_DONE;
+                    else
+                        e.status = STATUS_FAILED;
                     break;
                 }
             }

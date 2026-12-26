@@ -1017,7 +1017,8 @@ C_dyn_object::~C_dyn_object()
 // FUNCTION: GAME 0x418e60
 I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, uint user)
 {
-    if (frm->GetType() == FRAME_DUMMY)
+    const bool &is_dummy = frm->GetType() == FRAME_DUMMY;
+    if (is_dummy)
     {
         const char *name = frm->GetProperty();
         // STRING: GAME 0x6322b4
@@ -1745,13 +1746,13 @@ void C_dyn_object::PlayRecord(int time)
 // $E24
 
 // SYNTHETIC: GAME 0x41bb20
-// $E36
+// $E37
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E35
+// $E36
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its

@@ -1149,7 +1149,8 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
         int n = 0;
         ushort c;
         const int &found_crossing = (c = roads->GetCrossings()[cur].lanes[0].cross) != NEARNODE_NONE;
-        if (found_crossing)
+        const bool &has_first_crossing = found_crossing != 0;
+        if (has_first_crossing)
         {
             cand_cross[n] = c;
             cand[n] = roads->GetCrossings()[c].pos - pos;
@@ -4343,7 +4344,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E115
+// $E116
 
 // SYNTHETIC: GAME 0x4bc350
-// $E114
+// $E115
