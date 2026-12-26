@@ -128,6 +128,11 @@ public:
     {
         return pass_time;
     }
+    // DoGates displays the value it just stored for the first racer.
+    uint &PassTime()
+    {
+        return pass_time;
+    }
     void SetPassTime(uint value)
     {
         pass_time = value;

@@ -17,6 +17,7 @@
 
 #include "I3D/I3D.h"
 #include "I3D_cache.h"
+#include "vc6_inlining.h"
 
 // The effects.bin chunks (the names are ours): the file's, whose other type the messages call another version, and an
 // effect's at a frame
@@ -443,9 +444,8 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
 
 // The mission's effects.bin: the effects started at frames of the scene, each with its matrix (PS2's reads two
 // versions of its own file). An effect's frame name is read with one Descend more than its chunks need. The counter is
-// read as in Mission_Start, in a block of its own: its slots go to later locals. The error in the effects' chunks skips
-// the end's Descend and Close, and shares the end's destructors, the chunk's out of line.
-// Open: the inner Size() is inlined, which the original calls.
+// read as in Mission_Start, in a block of its own: its slots go to later locals. The early errors inline the chunk
+// destructor. The last two exits destroy the frame name first and call the chunk destructor out of line.
 // FUNCTION: GAME 0x44ad30
 void C_effects::LoadStaticParticles()
 {
@@ -474,6 +474,7 @@ void C_effects::LoadStaticParticles()
         chunk.Close();
         return;
     }
+    VC6_LIMIT_INLINING(1);
     C_str frame_name;
     S_matrix m;
     int effect;
@@ -485,7 +486,7 @@ void C_effects::LoadStaticParticles()
             // STRING: GAME 0x6325a4
             dbgPrintf("Effects.bin - Error: error in chunks..");
             chunk.Close();
-            goto end;
+            return;
         }
         chunk.Read(&m, sizeof(m));
         chunk.Read(&effect, sizeof(effect));
@@ -504,8 +505,6 @@ void C_effects::LoadStaticParticles()
     }
     chunk.Descend();
     chunk.Close();
-end:
-    ;
 }
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's

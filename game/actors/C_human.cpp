@@ -1533,6 +1533,7 @@ bool C_human::SaveGameSave(void **buf)
 // The player's camera and the frame first, as they were before the load; then the struct (the animation's id into
 // next_anim_id), the frame placed, the car got into again or the human put beside the one he was getting into, the
 // inventory, the wingman's HUD, the death of a human loaded without energy, the collisions and the stolen cars
+// The jump at 0x570445 reads the four wingman cases at 0x570560, after the return and two alignment bytes.
 // FUNCTION: GAME 0x56fd30
 bool C_human::SaveGameLoad(void **buf)
 {
@@ -1644,10 +1645,9 @@ bool C_human::SaveGameLoad(void **buf)
         car = NULL;
     if (using_car && using_car->GetType() == ACTOR_CAR)
     {
-        C_car *c = using_car;
         if (vehicle_action == HUMAN_VEHICLE_CAR_IN)
         {
-            car = c;
+            car = using_car;
             using_car = NULL;
             car->LockVehicle(false);
             car->OpenDoor(seat, 0.0f, true);
@@ -1659,12 +1659,13 @@ bool C_human::SaveGameLoad(void **buf)
         }
         else
         {
+            C_car *const exit_car = using_car;
             vehicle_action = 0;
             using_car = NULL;
             car = NULL;
             S_vector side(1.0f, 0.0f, 0.0f);
-            side *= c->GetFrame()->GetRot().RotationMatrix();
-            if (c->IsSeatLeft(seat))
+            side *= exit_car->GetFrame()->GetRot().RotationMatrix();
+            if (exit_car->IsSeatLeft(seat))
                 side *= -1.0f;
             pos += side;
             frame->SetPos(pos);
@@ -1708,14 +1709,6 @@ bool C_human::SaveGameLoad(void **buf)
         mafiaLoadSave.CarIsStolen(using_car);
     return true;
 }
-
-// TAIL BOUNDARY (attempt/mafia-re de7efb780, game/actors/C_human.cpp:10631-10635 CYCLE 866):
-// C_human::SaveGameLoad has no original symbol size; its `ret $4` ends at 0x57055e, where the
-// 0x8b 0xff aligner and the wingman switch's own dword table begin. Nothing in the body branches
-// there, so the original row's trailing table bytes are not part of the function. Annotation only;
-// no body, call or codegen change.
-// GLOBAL: GAME 0x57055e
-// C_human_SaveGameLoad_unknown_57055e
 
 // PS2's, without its fake shadow; the collisions go off for good (PS2 passes false)
 // FUNCTION: GAME 0x570570

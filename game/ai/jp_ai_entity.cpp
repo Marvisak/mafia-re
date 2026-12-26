@@ -1102,8 +1102,7 @@ bool C_entity::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
             }
             Event(owner, ENTITY_EVENT_ATTACKED, &damage);
             if (faction == ENTITY_FACTION_POLICE) {
-                int number = police_action_id;
-                ai_police_action *action = AIManager.GetPolice().MamCisloDejAkci(number);
+                ai_police_action *action = AIManager.GetPolice().MamCisloDejAkci(police_action_id);
                 if (action && action->suspect == owner) {
                     AIManager.GetPolice().PanoveKokotPremistujePrdel(owner, NULL, true);
                     if (f > 27.3f) {
@@ -1557,10 +1556,8 @@ void C_entity::AI(uint time)
             job = action_manager.GetBaseJob();
             if (job && job->type == AIACTION_SEARCH)
                 break;
-            {
-                float range = ai_state_param > 0.0f ? ai_state_param : 100.0f;
-                action_manager.NewJob(action_manager.NewSearch(this, range, ENTITY_AI_WEBF, 0));
-            }
+            action_manager.NewJob(action_manager.NewSearch(
+                this, ai_state_param > 0.0f ? ai_state_param : 100.0f, ENTITY_AI_WEBF, 0));
             break;
         case ENTITY_SUB_HOSTILE_HOSTILE:
             job = action_manager.GetBaseJob();

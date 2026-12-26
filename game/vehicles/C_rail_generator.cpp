@@ -93,6 +93,7 @@ inline C_web_path *C_rail_generator::GetCheckpoints()
 // FUNCTION: GAME 0x596860
 void C_rail_generator::GameInit()
 {
+    uint k;
     uint i, m;
     for (i = 0; i < num_vehicles; i++)
     {
@@ -192,7 +193,7 @@ void C_rail_generator::GameInit()
             track->nodes.push_back(cur);
             if (cur->flags == WEBF_STOP)
             {
-                for (uint k = 0; k < nodes.size(); k++)
+                for (k = 0; k < nodes.size(); k++)
                 {
                     if (nodes[k] == cur)
                     {

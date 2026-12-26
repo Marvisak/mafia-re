@@ -707,7 +707,8 @@ void C_web_path::IncludeNode(uint input_node1, uint node2)
         nodes[node2].DeleteConn(idx2);
         S_vector pos1 = nodes[node1].GetPos();
         S_vector pos2 = nodes[node2].GetPos();
-        S_vector pos3 = nodes[num_nodes - 1].GetPos();
+        C_web_node *const &end = nodes + num_nodes;
+        S_vector pos3 = end[-1].GetPos();
         nodes[node1].AddConn(num_nodes - 1, pos1, pos3, flags1);
         nodes[num_nodes - 1].AddConn(node1, pos1, pos3, flags2);
         nodes[node2].AddConn(num_nodes - 1, pos2, pos3, flags2);
@@ -961,7 +962,7 @@ bool C_web_path::FindPathCompFuncJIPO(uint from, t_web_end_func end, std::vector
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x54d2f0
-// $E24
+// $E25
 
 // SYNTHETIC: GAME 0x54d310
-// $E23
+// $E24

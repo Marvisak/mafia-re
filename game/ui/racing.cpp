@@ -3354,8 +3354,7 @@ void C_racing::DoGates(C_opponent *opponent)
     {
         if (opponent->GetGate()->GetPassTime() == 0)
         {
-            uint lap = race_time - opponent->GetLapStartTime();
-            opponent->GetGate()->SetPassTime(lap);
+            const uint lap = (opponent->GetGate()->PassTime() = race_time - opponent->GetLapStartTime());
             if (opponent == &human_opponent && !opponent->IsFinished())
             {
                 sprintf(text, "%s %d:%02d:%03d", textDatabase.GetText(RACING_TEXT_CHECKPOINT), lap / 1000 / 60, lap / 1000 % 60, lap % 1000);

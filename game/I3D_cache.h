@@ -550,7 +550,7 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 
 // The loader's callback, the three caches' folded into one
 // TEMPLATE: GAME 0x410c50
-// ?LoadCallback@?$C_I3D_cache@VI3D_sound@@@@CGXW4LS3D_CALLBACK_MESSAGE@@IIPAX@Z
+// ?LoadCallback@?$C_I3D_cache@VI3D_animation_set@@@@CGXW4LS3D_CALLBACK_MESSAGE@@IIPAX@Z
 
 // The model cache's items' helpers that LoadParticles' inlined Open calls (vehicles/C_car.cpp), folded with the other
 // caches': the default constructor, size, erase of one item and push_back's insert(P, x)
@@ -558,7 +558,7 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 // ??0S_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAE@XZ
 
 // TEMPLATE: GAME 0x47bbb0
-// ?size@?$vector@US_invisible_actor@C_game@@V?$allocator@US_invisible_actor@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_car_snd@@V?$allocator@US_car_snd@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x481890
 // ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU34@@Z
@@ -588,7 +588,7 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 // ?NumDirs@?$C_I3D_cache@VI3D_model@@@@UBEHXZ
 
 // TEMPLATE: GAME 0x5c0910
-// ?GetDir@?$C_I3D_cache@VI3D_model@@@@UBEPBDH@Z
+// ?GetDir@?$C_I3D_cache@VI3D_sound@@@@UBEPBDH@Z
 
 // TEMPLATE: GAME 0x5c12f0
 // ?ClearDirs@?$C_I3D_cache@VI3D_animation_set@@@@UAEXXZ

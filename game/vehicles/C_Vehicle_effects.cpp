@@ -3,6 +3,8 @@
 // deformation and the damage, the axles, the doors, the windows, the lights, the strips, the wheels' turning and the
 // particles.
 
+#define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_I3D_FRAME_WORLD_DIR_YZX
 #include "vehicles/C_Vehicle.h"
 
 #include <stdlib.h>
@@ -901,7 +903,8 @@ void C_Vehicle::DoLights(float time)
                 else
                     lights |= VLIGHT_FLASH;
             }
-            bool flashing = (lights & VLIGHT_FLASH) != 0;
+            // VC6 tests the full mask at 0x4d7d49 when the result is an int.
+            int flashing = (lights & VLIGHT_FLASH) != 0;
             if (flashing)
             {
                 lights &= ~VLIGHT_LIGHT_R;
@@ -981,7 +984,7 @@ void C_Vehicle::DoLights(float time)
                                     lamps[i].projector->SetPos(
                                         light_projectors[lamps[i].projector_index].frame->GetWorldPos());
                                     lamps[i].projector->SetDir(
-                                        light_projectors[lamps[i].projector_index].frame->GetWorldDir(), 0.0f);
+                                        light_projectors[lamps[i].projector_index].frame->GetWorldDirYZX(), 0.0f);
                                 }
                                 else
                                 {
@@ -1193,11 +1196,13 @@ void C_Vehicle::DoLights(float time)
                                         lamps[i].projector_light->LinkTo(model_sector, 0);
                                     if (lamps[i].flags & LIGHTF_SPECIAL_PROJECTOR)
                                     {
-                                        light_projectors[lamps[i].projector_index].flags |= LPROJF_PLACED;
+                                        // Keep these lookups inline. With operator[] VC6 changes the two rear-left
+                                        // direction sums at 0x4d98f8 and 0x4d9b3b, changing their rounded results.
+                                        light_projectors.begin()[lamps[i].projector_index].flags |= LPROJF_PLACED;
                                         lamps[i].projector_light->SetPos(
-                                            light_projectors[lamps[i].projector_index].frame->GetWorldPos());
+                                            light_projectors.begin()[lamps[i].projector_index].frame->GetWorldPos());
                                         lamps[i].projector_light->SetDir(
-                                            light_projectors[lamps[i].projector_index].frame->GetWorldDir(), 0.0f);
+                                            light_projectors.begin()[lamps[i].projector_index].frame->GetWorldDir(), 0.0f);
                                     }
                                     else
                                     {

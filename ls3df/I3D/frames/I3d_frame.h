@@ -268,6 +268,16 @@ public:
         return dir;
     }
 
+#ifdef GAME_I3D_FRAME_WORLD_DIR_YZX
+    // DoLights first sums the squared Y and Z components, then adds X (0x4d8092).
+    S_vector GetWorldDirYZX()
+    {
+        S_vector dir = GetMatrix()(2);
+        dir.NormalizeStepwiseYZX();
+        return dir;
+    }
+#endif
+
     // Insanity3D's name
     // FUNCTION: GAME 0x47abb0
     const S_matrix &GetLocalMatrix()

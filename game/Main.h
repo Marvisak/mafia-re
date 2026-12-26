@@ -60,7 +60,7 @@ extern bool _is_intro_;
 // ?_Construct@std@@YIXPAPAVC_racing_osegment@@ABQAV2@@Z
 
 // TEMPLATE: GAME 0x4d2040
-// ?_Destroy@?$vector@US_DEFORM_ZONE@@V?$allocator@US_DEFORM_ZONE@@@std@@@std@@IAEXPAUS_DEFORM_ZONE@@0@Z
+// ?_Destroy@?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@IAEXPAUS_LPROJECTOR@@0@Z
 
 // TEMPLATE: GAME 0x563cc0
 // ?_Ucopy@?$vector@IV?$C_chunk_allocator@H@@@std@@IAEPAHPBH0PAH@Z
