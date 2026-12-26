@@ -96,25 +96,26 @@ bool PrepareGlassSingleObject(S_DICE &dice)
         I3D_vertex *verts = new I3D_vertex[count * 3];
         if (!verts)
             return false;
+        int n;
         I3D_vertex *v = verts;
-        for (int c = 0; c < dice.num_objs; c++)
+        for (n = 0; n < dice.num_objs; n++)
         {
-            if (dice.objs[c].frame->GetParent() == parents[p])
+            if (dice.objs[n].frame->GetParent() == parents[p])
             {
-                I3D_vertex *src = ((I3D_object *)dice.objs[c].frame)->GetMesh()->GetLOD(0)->LockVertices(0);
+                I3D_vertex *src = ((I3D_object *)dice.objs[n].frame)->GetMesh()->GetLOD(0)->LockVertices(0);
                 v[0] = src[0];
                 v[1] = src[1];
                 v[2] = src[2];
-                ((I3D_object *)dice.objs[c].frame)->GetMesh()->GetLOD(0)->UnlockVertices();
+                ((I3D_object *)dice.objs[n].frame)->GetMesh()->GetLOD(0)->UnlockVertices();
                 v += 3;
             }
         }
         v = verts;
-        for (int t = 0; t < dice.num_objs; t++)
+        for (n = 0; n < dice.num_objs; n++)
         {
-            if (dice.objs[t].frame->GetParent() == parents[p])
+            if (dice.objs[n].frame->GetParent() == parents[p])
             {
-                S_matrix m = dice.objs[t].frame->GetMatrix();
+                S_matrix m = dice.objs[n].frame->GetMatrix();
                 v[0].pos *= m;
                 v[1].pos *= m;
                 v[2].pos *= m;

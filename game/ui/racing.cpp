@@ -3096,8 +3096,7 @@ void C_racing::SetDamage(bool damage)
 void C_racing::CreatePodium()
 {
     VC6_LIMIT_INLINING(1);
-    int place;
-    for (place = 1; place <= PODIUM_PLACES; place++)
+    for (int place = 1; place - 1 < PODIUM_PLACES; place++)
     {
         for (uint i = 0; i < opponent_count; i++)
         {
@@ -3139,44 +3138,44 @@ void C_racing::CreatePodium()
             break;
         }
     }
-    for (place = 1; place <= PODIUM_PLACES; place++)
+    for (int car_place = 1; car_place + 2 < PODIUM_PLACES * 2; car_place++)
     {
         for (uint i = 0; i < opponent_count; i++)
         {
-            if (opponents[i]->GetId() != place)
+            if (opponents[i]->GetId() != car_place)
                 continue;
-            podium_frames[place + 2] = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+            podium_frames[car_place + 2] = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             const char *name = opponents[i]->car_model->GetFileName();
             const char *file = strrchr(name, '\\');
             if (file)
                 file++;
-            if (model_cache.Open(podium_frames[place + 2], file, 0, NULL, NULL, NULL) == I3D_OK)
+            if (model_cache.Open(podium_frames[car_place + 2], file, 0, NULL, NULL, NULL) == I3D_OK)
             {
                 C_car *car = new C_car;
                 C_actor **holder = new C_actor *;
                 *holder = car;
-                SetFrameActor(podium_frames[place + 2], holder);
+                SetFrameActor(podium_frames[car_place + 2], holder);
                 char buf[0x100];
                 // STRING: GAME 0x636520
-                sprintf(buf, "FMVcar0%i", place);
-                podium_frames[place + 2]->SetName(buf);
-                if (car->Init(podium_frames[place + 2]))
+                sprintf(buf, "FMVcar0%i", car_place);
+                podium_frames[car_place + 2]->SetName(buf);
+                if (car->Init(podium_frames[car_place + 2]))
                 {
                     act_mission->GetGame()->AddTemporaryActor(car);
                     act_mission->AddActor(car, true);
-                    podium_actors[place + 2] = car;
+                    podium_actors[car_place + 2] = car;
                 }
                 else
                 {
                     car->Release();
-                    podium_frames[place + 2]->Release();
-                    podium_frames[place + 2] = NULL;
+                    podium_frames[car_place + 2]->Release();
+                    podium_frames[car_place + 2] = NULL;
                 }
             }
             else
             {
-                podium_frames[place + 2]->Release();
-                podium_frames[place + 2] = NULL;
+                podium_frames[car_place + 2]->Release();
+                podium_frames[car_place + 2] = NULL;
             }
             break;
         }
