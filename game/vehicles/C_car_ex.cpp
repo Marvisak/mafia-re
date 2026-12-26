@@ -3,6 +3,7 @@
 // walk of the model's frames for the flaps, the exhaust parts and the collisions, GameDone, the people on the back
 // and Update; the vectors' out-of-line templates last (annotated by name in C_car_ex.h).
 
+#define GAME_S_VECTOR_LENGTH_XZY
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
 #define GAME_I3D_FRAME_WORLD_DIR_XYZ
 #include "vehicles/C_car_ex.h"
@@ -163,7 +164,8 @@ void cbEnumProp(I3D_frame *frm, C_car_ex *car)
             dc.coll->bbox.max = S_vector(bb.max.x * scale.x, bb.max.y * scale.y, bb.max.z * scale.z);
             bb.min *= scale;
             bb.max *= scale;
-            const float &r = bb.min.Magnitude2() > bb.max.Magnitude2() ? bb.min.Magnitude() : bb.max.Magnitude();
+            const float &r = bb.min.Magnitude2XZY() > bb.max.Magnitude2XZY() ?
+                bb.min.MagnitudeXZY() : bb.max.MagnitudeXZY();
             ((I3D_bsphere &)dc.coll->bsphere).pos = frm->GetPos();
             ((I3D_bsphere &)dc.coll->bsphere).radius = r;
             dc.coll->flags = 0;

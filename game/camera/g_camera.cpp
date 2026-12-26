@@ -1680,6 +1680,10 @@ void G_Camera::SetSniperMode(bool on)
 // SYNTHETIC: GAME 0x5ecee0
 // $E45
 
+// Calls the vector constructor at 0x5ecf00 and jumps to the atexit helper below.
+// SYNTHETIC: GAME 0x5ecef0
+// $E51
+
 // SYNTHETIC: GAME 0x5ecf20
 // $E50
 

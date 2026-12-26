@@ -3175,19 +3175,20 @@ void C_traffic_car::GameInit()
         std::vector<C_actor *> &all = act_mission->GetActors();
         for (int n2 = all.size(); n2--;)
         {
-            const bool &skip_non_bridge = all[n2]->GetType() != ACTOR_BRIDGE;
-            if (skip_non_bridge)
+            C_actor *const &actor = all[n2];
+            if (actor->GetType() != ACTOR_BRIDGE)
                 continue;
+            S_BRIDGE bridge;
+            bridge.bridge = actor;
             ushort node = roads->GetNearNode(all[n2]->GetWorldPos()) & NEARNODE_INDEX;
             S_vector d0 = roads->crossings[roads->nodes[node].cross0].pos;
             d0 -= all[n2]->GetWorldPos();
             S_vector d1 = roads->crossings[roads->nodes[node].cross1].pos - all[n2]->GetWorldPos();
-            S_BRIDGE bridge;
-            bridge.bridge = all[n2];
-            if (d0.x * d0.x + d0.z * d0.z + d0.y * d0.y < d1.x * d1.x + d1.z * d1.z + d1.y * d1.y)
-                bridge.node = roads->nodes[node].cross0;
+            // Group X with Z before adding Y (0x4b7e4d). The nearer crossing can change on a tie.
+            if ((d0.x * d0.x + d0.z * d0.z) + d0.y * d0.y < (d1.x * d1.x + d1.z * d1.z) + d1.y * d1.y)
+                bridge.node = roads->nodes[node & NEARNODE_INDEX].cross0;
             else
-                bridge.node = roads->nodes[node].cross1;
+                bridge.node = roads->nodes[node & NEARNODE_INDEX].cross1;
             v_bridges.push_back(bridge);
         }
     }
@@ -4344,7 +4345,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E117
+// $E116
 
 // SYNTHETIC: GAME 0x4bc350
-// $E116
+// $E115

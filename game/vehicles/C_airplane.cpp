@@ -5,7 +5,7 @@
 
 // The engine's math first: the original has the vector operators' copies behind NextNode and AI_fly (under /YX they
 // came due there), and GetEnginesPos, compiled after them, knows them. Our usual order leaves them for the file's end.
-#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
+#define GAME_S_VECTOR_LENGTH_XZY
 #include "I3D/I3d_math.h"
 #include "vehicles/C_airplane.h"
 
@@ -357,8 +357,8 @@ void C_airplane::AI_fly(uint time)
         S_vector seg = node->GetPos() - prev_node->GetPos();
         seg.Normalize();
         pos2 = pos2 + (seg * speed * (float)time * 0.001f);
-        float next_blend = (pos2 - prev_node->GetPos()).MagnitudeStepwise() /
-            (node->GetPos() - prev_node->GetPos()).MagnitudeStepwise();
+        float next_blend = (pos2 - prev_node->GetPos()).MagnitudeXZY() /
+            (node->GetPos() - prev_node->GetPos()).MagnitudeXZY();
         turn_progress = next_blend;
 
         C_web_node *next = NULL;

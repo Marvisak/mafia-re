@@ -1930,7 +1930,7 @@ bool C_car::CarExplosion(uint unused)
                         int i = num_wheels;
                         while (i--)
                         {
-                            const int &wheel_attached = !(wheels[i]->flags & WHEELF_DROPPED_OUT);
+                            int wheel_attached = !(wheels[i]->flags & WHEELF_DROPPED_OUT);
                             if (wheel_attached)
                             {
                                 S_vector dir = wheels[i]->world_pos - world_pos;
@@ -4524,7 +4524,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
             }
             else
             {
-                S_vector c = d.Cross(S_vector(0.0f, 0.0f, -1.0f));
+                const S_vector &c = d.Cross(S_vector(0.0f, 0.0f, -1.0f));
                 I3D_frame *wf = sorted[k]->GetParent();
                 wf->SetDir1(wf->GetDir(), c);
             }

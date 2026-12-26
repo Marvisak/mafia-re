@@ -2384,14 +2384,15 @@ void G_IndicatorsClass::DrawAll()
                 verts[0].color = 0xffffffff;
                 verts[0].u = 0.0f;
                 verts[0].v = 222 / 256.0f;
-                float fill_fraction = progress * .95 + .03;
+                // VC6 keeps the right edge in the FPU and reloads the rounded fraction for the texture.
+                const float &fill_fraction = (float)(progress * .95 + .03);
                 const float right = x + fill_fraction * screen_scale.x * 128.0f;
                 verts[1].x = right;
                 verts[1].y = y;
                 verts[1].z = 0.0f;
                 verts[1].rhw = 1.0f;
                 verts[1].color = 0xffffffff;
-                verts[1].u = fill_fraction * 127.0f;
+                verts[1].u = (float)(progress * .95 + .03) * 127.0f;
                 verts[1].u /= 128.0f;
                 verts[1].v = 222 / 256.0f;
                 verts[2].x = x;
@@ -2406,7 +2407,7 @@ void G_IndicatorsClass::DrawAll()
                 verts[3].z = 0.0f;
                 verts[3].rhw = 1.0f;
                 verts[3].color = 0xffffffff;
-                verts[3].u = fill_fraction * 127.0f;
+                verts[3].u = (float)(progress * .95 + .03) * 127.0f;
                 verts[3].u /= 128.0f;
                 verts[3].v = 238 / 256.0f;
                 igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
@@ -5031,7 +5032,7 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E37
 
 // SYNTHETIC: GAME 0x604e30
-// $E50
+// $E51
 
 // SYNTHETIC: GAME 0x005d8830
 // $E48
@@ -5043,4 +5044,4 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E48
 
 // SYNTHETIC: GAME 0x604e50
-// $E49
+// $E50

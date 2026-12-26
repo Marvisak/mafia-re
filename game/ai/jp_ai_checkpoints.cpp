@@ -12,8 +12,8 @@
 // Open:
 // - The inline budget: the original still keeps more calls out of line than ours (S_vector's constructors in loops,
 //   the failure paths' clear() as erase, push_back's insert(P, x), its own size() and _Ucopy copies) in
-//   GetOptimalPath, FindEndCheckpoint, FindWayFORWARD_V3 (3 or 4 inline calls after its first blocked loop) and
-//   fxForward2FuncV1. GetSpecNodeA and C inline more than the original early (the line tests' S_vector constructors)
+//   GetOptimalPath, FindEndCheckpoint, FindWayFORWARD_V3 (3 or 4 inline calls after its first blocked loop).
+//   GetSpecNodeA and C inline more than the original early (the line tests' S_vector constructors)
 //   and less at the end (the last push_back's insert copies): C's decisions are the original's with the same inline
 //   calls and an own source some 250 to 330 units larger, A's need more pending calls after its line tests too.
 // - GetSpecNodeA/B/C: the original adds the line tests' lift vector's zero x and z from memory (ours folds them),
@@ -29,6 +29,7 @@
 // original's do, and the functions behind them are compiled knowing them (FindEndCheckpoint). windows.h whole in
 // front of it: lean, its AddJob macro is missing and ai_action_manager::AddJob gets another name than its
 // definition's.
+#define GAME_S_VECTOR_CHECKPOINT_LENGTH
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include <windows.h>
@@ -148,9 +149,8 @@ int fxForward2EndFuncV1(ushort node)
     return 0;
 }
 
-// PS2's branch order, and one vector for the three cases (PS2 keeps it in one slot; the original's copy into it in the
-// first case stays, /= takes its address). Open: the original calls the GetPos and found_pos constructors out of line
-// too (a->GetPos() written out there starves the rest)
+// One shared vector for the three cases. The last connection uses fresh endpoint positions.
+// At 0x4f8faa the distance check adds X and Z first. Rounding can change the selected route.
 // FUNCTION: GAME 0x4f8dc0
 float fxForward2FuncV1(ushort from, ushort to, uchar conn)
 {
@@ -159,16 +159,17 @@ float fxForward2FuncV1(ushort from, ushort to, uchar conn)
     C_web_node *b = &nodes[to];
     int first = AIManager.wayfind.target_node;
     int last = AIManager.wayfind.target_node2;
-    S_vector d = b->GetPos();
-    d -= AIManager.wayfind.to;
-    float sq = d.Magnitude2();
     float result;
     S_vector diff;
+    S_vector d = b->GetPos();
+    d -= AIManager.wayfind.to;
+    const float &sq = d.Magnitude2();
     if (to == last && first != last && from != first)
     {
         AIManager.wayfind.forward_state = 2;
-        diff = b->GetPos() - AIManager.wayfind.to;
-        result = diff.Magnitude() + a->GetConn(conn)->distance - (float)sqrt(sq);
+        S_vector dest = b->GetPos();
+        diff = dest - AIManager.wayfind.to;
+        result = diff.MagnitudeYZX() + a->GetConn(conn)->distance - (float)sqrt(sq);
     }
     else if (to == first || to == last)
     {
@@ -178,12 +179,11 @@ float fxForward2FuncV1(ushort from, ushort to, uchar conn)
     }
     else
     {
-        S_vector pa = a->GetPos();
-        diff = pa - AIManager.wayfind.to;
+        diff = a->GetPos() - AIManager.wayfind.to;
         AIManager.wayfind.forward_state = 0;
-        if (diff.Magnitude2() < sq)
+        if ((diff.x * diff.x + diff.z * diff.z + diff.y * diff.y) < sq)
         {
-            AIManager.wayfind.found_pos = a->pos;
+            AIManager.wayfind.found_pos = a->GetPos();
             AIManager.wayfind.forward_state = 1;
             return 666666.0f;
         }
@@ -192,11 +192,11 @@ float fxForward2FuncV1(ushort from, ushort to, uchar conn)
             AIManager.wayfind.forward_state = 2;
             return a->GetConn(conn)->distance;
         }
-        S_vector pb = b->GetPos();
-        diff = pb - pa;
+        diff = b->GetPos() - a->GetPos();
         diff /= a->GetConn(conn)->distance;
         float t = 2.0f - diff.Dot(AIManager.wayfind.dir);
-        return a->GetConn(conn)->distance * (t * t);
+        float distance = a->GetConn(conn)->distance;
+        return distance * (t * t);
     }
     if (result < 0.0f)
         result = 0.0f;
@@ -2063,7 +2063,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
                     if (other->GetType() == ACTOR_CAR) {
                         S_vector pa = owner->GetFrame()->GetWorldPos();
                         S_vector pb = other->GetFrame()->GetWorldPos();
-                        S_vector d(pb.x - pa.x, pb.y - pa.y, pb.z - pa.z);
+                        S_vector d = pb - pa;
                         if (d.Magnitude() - ((I3D_bsphere &)((C_car *)owner)->GetDynColl().bsphere).radius -
                             ((I3D_bsphere &)((C_car *)other)->GetDynColl().bsphere).radius < 0.0f)
                         {
@@ -3227,7 +3227,7 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
 // $E45
 
 // SYNTHETIC: GAME 0x5053d0
-// $E50
+// $E51
 
 // SYNTHETIC: GAME 0x5053f0
-// $E49
+// $E50

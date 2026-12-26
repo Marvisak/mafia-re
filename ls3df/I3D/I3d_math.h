@@ -239,6 +239,54 @@ struct S_vector {
         return (float)sqrt(sq);
     }
 
+#ifdef GAME_S_VECTOR_CHECKPOINT_LENGTH
+    // fxForward2FuncV1 adds Y and Z first for the length at 0x4f8e97.
+    float MagnitudeYZX() const
+    {
+        float sq = y * y;
+        sq += z * z;
+        sq += x * x;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_LENGTH_XZY
+    // The ~DCC collision bounds compare the two squared lengths with Z before Y (0x42eb6b).
+    float Magnitude2XZY() const
+    {
+        float sq = x * x + z * z;
+        sq += y * y;
+        return sq;
+    }
+
+    // The same order for the selected radius and the two segments of AI_fly (0x40b1d8, 0x40b2aa).
+    __forceinline float MagnitudeXZY() const
+    {
+        float sq = x * x + z * z;
+        sq += y * y;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_FACE_LENGTH
+    // The first four box faces add X, Z and Y separately before testing the closest hit.
+    float FaceDistanceSq() const
+    {
+        float sq = x * x;
+        sq += z * z;
+        sq += y * y;
+        return sq;
+    }
+#endif
+
     // PS2 Normalize__8S_vectorFv. A null vector becomes the unit vector along its first non-zero axis. The sum is
     // written out, as in Magnitude.
     // __forceinline: the original inlines it where a plain inline function of any spelling gets too little budget:

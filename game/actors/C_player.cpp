@@ -4,8 +4,10 @@
 // into or stealing a car (Can_UseCar), the sniper mode, the fade (SetAlpha and the alpha objects), the car damage,
 // the controls' lock and the HUD's weapon name and aim. PS2's FireMagnetism, FireDriveFindTarget,
 // FindNearestEnemyToTurn, ZkurvenaPrebijeciFunkceAdvanced, the GoToCar_* functions and NetDirect have no PC copy.
-// Open: AI_drive's square order in its normalizations and the horn's compare.
+// Open: AI_drive's gear and horn register choices and the first camera-axis load order.
 
+#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_I3D_FRAME_WORLD_DIR_XYZ
 #include "actors/C_player.h"
 
 #include "actors/C_detector.h"
@@ -722,7 +724,9 @@ void C_player::AI_drive(uint time, float *values, float *pressed)
         c->SetGear(c->GetGear() - 1);
     if (horn)
     {
-        if (values[CTRL_HORN] == 0.0f && values[CTRL_HORN + CTRL_SECONDARY] == 0.0f)
+        // Both checks reload the input pointer (0x591d62 and 0x591d80).
+        float *const volatile &buttons = values;
+        if (buttons[CTRL_HORN] == 0.0f && buttons[CTRL_HORN + CTRL_SECONDARY] == 0.0f)
         {
             horn = false;
             c->SetHorn(false);
@@ -816,10 +820,9 @@ void C_player::AI_drive(uint time, float *values, float *pressed)
             {
                 I3D_camera *cam = act_mission->GetScene()->GetActiveCamera();
                 S_vector pos = cam->GetWorldPos();
-                // Normalized again: the original's second normalization squares the source's members and puts the
-                // reciprocal into sq's slot, SetNormalized's shape
-                S_vector dir;
-                dir.SetNormalized(cam->GetWorldDir());
+                // The original normalizes the camera axis, copies the result, then normalizes it again.
+                S_vector dir = cam->GetWorldDirXYZ();
+                dir.Normalize();
                 dir *= 100.0f;
                 // The line goes on past an actor's collision whose faces it misses (a do-while: VC6 doesn't rotate
                 // it, the original jumps back to the test; the other loop forms rotate or lay the miss out inline)

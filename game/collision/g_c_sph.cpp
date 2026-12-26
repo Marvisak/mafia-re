@@ -12,22 +12,12 @@
 
 #pragma hdrstop
 
+#define GAME_S_VECTOR_FACE_LENGTH
 #include "collision/g_c_glob.h"
 
 #include <float.h>
 
 #include "actors/C_scatter.h"
-
-// The original keeps SphereInAABox's first face-plane store order and the later inline decisions below. This dead
-// guarded inline (every call passes constant 0) spends the inliner's budget for the shape; the guard folds away, so no
-// instruction survives at n = 0.
-static inline void SpendInlineBudget(int n)
-{
-    if (n)
-    {
-        S_vector(0.0f, 0.0f, 0.0f).Magnitude2();
-    }
-}
 
 // SphereInNonface's oriented box, a rectangle at y = 0 in its own space (the names are ours): its edges, a bit each,
 // the one at the lower z (its corners MIN_MIN to MAX_MIN), the higher x, the higher z and the lower x, which the move
@@ -549,12 +539,10 @@ bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unu
 // corner as a point. True where a hit nearer than p's went into p (pos, normal and dist_sq; the caller sets hit). The
 // min faces of x and y take t from the face's coordinate, the others through the normal (PS2's the same).
 // FUNCTION: GAME 0x5cd040
-bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphereParam &input_p)
+bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphereParam &p)
 {
-    tCSphereParam &p = input_p;
-    SpendInlineBudget(0);
     {
-        S_vector to = p.from + p.dir;
+        const S_vector &to = p.from + p.dir;
         S_vector from = p.from;
         S_vector lo = min - S_vector(p.radius, p.radius, p.radius);
         S_vector hi = max + S_vector(p.radius, p.radius, p.radius);
@@ -586,7 +574,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
     if (p.dir_n.x >= 0.0f) {
         normal = S_vector(1.0f, 0.0f, 0.0f);
         S_vector nf;
-        const float &d = (p.from - min).Dot(normal);
+        float d = (p.from - min).Dot(normal);
         if (d <= 0.0f && d > -p.radius) {
             nf = normal.Cross(p.from);
             float n0 = normal.Dot(min.Cross(S_vector(min.x, min.y, max.z)));
@@ -627,7 +615,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
                 if (t >= 0.0f) {
                     pos = p.from + p.dir * t;
                     v = pos - p.from;
-                    float sq = v.Dot(v);
+                    float sq = v.FaceDistanceSq();
                     if (sq < p.dist_sq) {
                         p.dist_sq = sq;
                         p.pos = pos;
@@ -683,7 +671,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
                 pos = p.from + p.dir * t;
                 if (t >= 0.0f) {
                     v = pos - p.from;
-                    float sq = v.Dot(v);
+                    float sq = v.FaceDistanceSq();
                     if (sq < p.dist_sq) {
                         p.dist_sq = sq;
                         p.pos = pos;
@@ -739,7 +727,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
                     if (t >= 0.0f) {
                         pos = p.from + p.dir * t;
                         v = pos - p.from;
-                        float sq = v.Dot(v);
+                        float sq = v.FaceDistanceSq();
                         if (sq < p.dist_sq) {
                             p.dist_sq = sq;
                             p.pos = pos;
@@ -797,7 +785,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
                     pos = p.from + p.dir * t;
                     if (t >= 0.0f) {
                         v = pos - p.from;
-                        float sq = v.Dot(v);
+                        float sq = v.FaceDistanceSq();
                         if (sq < p.dist_sq) {
                             p.dist_sq = sq;
                             p.pos = pos;
@@ -809,10 +797,10 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
             }
         }
     }
+    S_vector nf;
     if (p.dir_n.z >= 0.0f) {
         if (mask & AABOX_SHARED_MIN_Z) {
             normal = S_vector(0.0f, 0.0f, 1.0f);
-            S_vector nf;
             float d = (p.from - min).Dot(normal);
             if (d <= 0.0f && d > -p.radius) {
                 nf = normal.Cross(p.from);
@@ -870,7 +858,6 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
     } else {
         if (mask & AABOX_SHARED_MAX_Z) {
             normal = S_vector(0.0f, 0.0f, -1.0f);
-            S_vector nf;
             float d = (p.from - max).Dot(normal);
             if (d <= 0.0f && d > -p.radius) {
                 nf = normal.Cross(p.from);

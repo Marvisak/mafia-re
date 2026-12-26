@@ -3376,7 +3376,8 @@ bool C_traffic_element::Activate(bool forced, float input_near_dist, float far_d
         speed = 30.0f;
     else if (speed < 5.0f)
         speed = 0.0f;
-    float r = speed / 30.0f;
+    float r = speed;
+    r /= 30.0f;
     float k = r * 0.3f + 1.0f;
     float near_dist = input_near_dist * k;
     far_dist *= k;
