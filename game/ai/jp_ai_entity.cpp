@@ -2,6 +2,8 @@
 // senses, what the entity has seen, C_entity itself (its AI, its jobs' ticks, its script, its events), the jobs, the
 // weapons, the saved game's parts, the fight modes, the talk and the ghost, in PS2's order.
 
+#define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_I3D_FRAME_WORLD_DIR_YZX
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
 #define GAME_I3D_FRAME_WORLD_DIR_XYZ
 #include "ai/jp_ai_entity.h"
@@ -1167,6 +1169,7 @@ static inline void SensesTick(C_entity *e)
 // FUNCTION: GAME 0x508150
 void C_entity::AI(uint time)
 {
+    int first;
     if (!alive)
         return;
     // The head's direction and place, from the head's frame or else the entity's own
@@ -1736,7 +1739,7 @@ void C_entity::AI(uint time)
                         act->flags &= ~POLICEACT_F_CHECK_ODD_SEAT;
                     else
                         act->flags &= ~POLICEACT_F_CHECK_EVEN_SEAT;
-                    int first = seat;
+                    first = seat;
                     if (!Can_EnterToCar(act->car, seat, false))
                     {
                         if (seat & 1)
@@ -1874,7 +1877,7 @@ void C_entity::AI(uint time)
                         act->flags &= ~POLICEACT_F_CHECK_ODD_SEAT;
                     else
                         act->flags &= ~POLICEACT_F_CHECK_EVEN_SEAT;
-                    int first = seat;
+                    first = seat;
                     if (!Can_EnterToCar(act->car, seat, false))
                     {
                         if (seat & 1)
@@ -2046,6 +2049,7 @@ static const float CORNERFIGHT_TABLE[5][8] = {
 // FUNCTION: GAME 0x50a2c0
 uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
 {
+    float dist;
     // The function-scope S_vectors, in the order the prologue constructs them (frame offsets 0x14, 0x38, 0x2c, 0x20,
     // 0x84, 0x6c; the names are by their role in the cases)
     S_vector pos;           // 0x14, the entity's own position
@@ -3367,7 +3371,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         pos = GetFrame()->GetWorldPos();
         other = params->door->GetFrame()->GetWorldPos();
         diff = other - pos;
-        float dist = diff.Magnitude2();
+        dist = diff.Magnitude2();
         if (dist > 9.0f)
             return ACTIONRES_DONE;
         if (dist < 2.0f)
@@ -4366,7 +4370,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     1000.0f)) {
                 pos = p->info.pos - GetFrame()->GetWorldPos();
                 pos.y = 0.0f;
-                float dist = pos.Magnitude();
+                dist = pos.Magnitude();
                 if (dist > 1.0f) {
                     p->state = CORNERFIGHT_STATE_ESCAPE;
                     GetFightModes()->PrefferMode(2, -10.0f);
@@ -4401,7 +4405,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             }
             other = p->info.pos - GetFrame()->GetWorldPos();
             other.y = 0.0f;
-            float dist = other.Magnitude();
+            dist = other.Magnitude();
             if (dist > 1.5f) {
                 p->state = CORNERFIGHT_STATE_TAKEPOS;
                 return ACTIONRES_BUSY;
@@ -4427,7 +4431,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             }
             pos = p->info.pos - GetFrame()->GetWorldPos();
             pos.y = 0.0f;
-            float dist = pos.Magnitude();
+            dist = pos.Magnitude();
             if (dist < 0.35f) {
                 p->state = CORNERFIGHT_STATE_FACE;
                 return ACTIONRES_BUSY;
@@ -7064,7 +7068,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                             if (!(speed < 0.7f))
                             {
                                 float reach = speed * 1.8f;
-                                float dist = rel.Magnitude();
+                                dist = rel.Magnitude();
                                 if (!(dist > reach))
                                 {
                                     float angle = rel.AngleTo(((C_car *)act)->GetVelocityRef());
@@ -7108,7 +7112,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                                     if (!(speed < 0.7f))
                                     {
                                         float reach = speed * 1.8f;
-                                        float dist = rel.Magnitude();
+                                        dist = rel.Magnitude();
                                         if (!(dist > reach))
                                         {
                                             float angle = rel.AngleTo(car->GetVelocityRef());
@@ -7288,7 +7292,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             other = p->car->GetFrame()->GetWorldPos();
             delta = GetFrame()->GetWorldPos();
             other -= delta;
-            float dist = other.Magnitude();
+            dist = other.Magnitude();
             other /= dist;
             if (other.Dot(v_2c) > 0.866f)
             {
@@ -10787,7 +10791,7 @@ void C_entity::Process(uint time)
         {
             // unused (PS2 computes it too, and calls rnd)
             S_vector dir;
-            dir = GetFrame()->GetWorldDir();
+            dir = GetFrame()->GetWorldDirYZX();
             rnd(2);
             if (!action_manager.hasAction(AIACTION_HOSTILECOVERAGE, NULL, false))
             {

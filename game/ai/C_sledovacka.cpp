@@ -1447,8 +1447,8 @@ void C_sledovacka::Tick(uint time)
                     }
                     if (e.flags & SLEDF_ROBERTEK)
                     {
-                        bool found1 = false;
                         bool found2 = false;
+                        bool found1 = false;
                         bool found3 = false;
                         for (int j = elements.size(); j--;)
                         {

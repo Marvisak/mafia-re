@@ -695,8 +695,10 @@ void C_web_path::IncludeNode(uint input_node1, uint node2)
 {
     uint node1 = input_node1;
     ushort conn = 0;
-    S_vector half = (nodes[node1].pos - nodes[node2].pos) * .5f;
-    S_vector mid = half + nodes[node2].GetPos();
+    const S_vector &start = nodes[node1].pos;
+    const S_vector &finish = nodes[node2].pos;
+    S_vector half = (start - finish) * .5f;
+    S_vector mid = half + S_vector(finish.x, finish.y, finish.z);
     if (LegalConnect(node1, node2, conn)) {
         AddNode(mid.x, mid.y, mid.z, conn);
         uint idx1 = nodes[node1].FindConnIdx(node2);

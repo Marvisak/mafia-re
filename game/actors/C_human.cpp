@@ -3,6 +3,7 @@
 // (0x56efd0), then PS2's functions in PS2's order (PS2's Hit* helpers and SetWaitAnim are inline). RecompileDeathPos's
 // three static helpers come after their first callers, where VC6 puts a static function it doesn't inline.
 
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #define GAME_S_VECTOR_COLLISION_ZYX
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
@@ -7523,7 +7524,7 @@ void C_human::Shooting()
         S_item_def *weapon = inventory.GetWeaponInRightHand();
         S_vector n;
         n = d;
-        n.Normalize();
+        n.NormalizeStepwise();
         S_vector up;
         up = S_vector(n.z, n.y, -n.x);
         S_vector side;
@@ -7538,7 +7539,7 @@ void C_human::Shooting()
         float s = (float)sin(a);
         S_vector shot_dir;
         shot_dir = n + side * s * r + up * c * r;
-        shot_dir.Normalize();
+        shot_dir.NormalizeStepwise();
         shot_dir *= weapon->range;
         // The player in the railway's vehicle shoots from the camera
         I3D_frame *from;

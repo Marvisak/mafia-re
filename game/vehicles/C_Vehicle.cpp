@@ -4,6 +4,8 @@
 // forces and collisions, the seats' masses, the doors, the dynamic collisions, the saved state, the frame enumerations'
 // callbacks and the SetCallback* setters.
 
+#define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_I3D_FRAME_GETDIR_YZX
 #include "vehicles/C_Vehicle.h"
 #include "vc6_inlining.h"
 
@@ -352,7 +354,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
             S_matrix mat = ballast[i]->GetParent()->GetLocalMatrix();
             b.pos = ballast[i]->GetPos() * mat;
             mat._41 = mat._42 = mat._43 = 0.0f;
-            b.dir = ballast[i]->GetDir() * mat;
+            b.dir = ballast[i]->GetDirYZX() * mat;
             ballasts.push_back(b);
             ballast[i]->LinkTo(NULL, 0);
             model_frame->DeleteFrame(ballast[i]);
@@ -5419,6 +5421,7 @@ bool C_Vehicle::SaveVehicleState(void *buf)
 // FUNCTION: GAME 0x4cfab0
 bool C_Vehicle::LoadVehicleState(void *input_buf)
 {
+    uint idx;
     void *buf = input_buf;
     VC6_LIMIT_INLINING(1);
     S_VEHICLE_STATE *s = (S_VEHICLE_STATE *)buf;
@@ -5584,7 +5587,7 @@ bool C_Vehicle::LoadVehicleState(void *input_buf)
                 verts = level->LockVertices(0);
                 while (n--)
                 {
-                    uint idx = delta[n] >> 18;
+                    idx = delta[n] >> 18;
                     verts[idx].pos.x = orig_verts[idx].pos.x + VEHICLE_STATE_DELTA(delta[n] >> 12) * 0.02f;
                     verts[idx].pos.y = orig_verts[idx].pos.y + VEHICLE_STATE_DELTA(delta[n] >> 6) * 0.02f;
                     verts[idx].pos.z = orig_verts[idx].pos.z + VEHICLE_STATE_DELTA(delta[n]) * 0.02f;
@@ -5605,7 +5608,7 @@ bool C_Vehicle::LoadVehicleState(void *input_buf)
                 verts = level->LockVertices(0);
                 while (n--)
                 {
-                    uint idx = delta1[n] >> 18;
+                    idx = delta1[n] >> 18;
                     verts[idx].pos.x = orig_verts[idx].pos.x + VEHICLE_STATE_DELTA(delta1[n] >> 12) * 0.02f;
                     verts[idx].pos.y = orig_verts[idx].pos.y + VEHICLE_STATE_DELTA(delta1[n] >> 6) * 0.02f;
                     verts[idx].pos.z = orig_verts[idx].pos.z + VEHICLE_STATE_DELTA(delta1[n]) * 0.02f;

@@ -2887,6 +2887,7 @@ inline float TestMovingCurve(const S_vector &pos, const S_vector &vel, float rad
 // FUNCTION: GAME 0x48e780
 bool C_railway::PreduceMovement()
 {
+    float meet;
     if (metro)
         return false;
     if (collided)
@@ -2926,10 +2927,10 @@ bool C_railway::PreduceMovement()
         if (car->GetVelocityRef().Magnitude() < 0.1f)
             car_pos = car->GetPos();
         float car_reach = car->GetSpeed() * 6.0f + 0.1f;
-        float dist = (GetDir() * 0.2f + front_pos - car_pos).Magnitude();
+        const float &dist = (GetDir() * 0.2f + front_pos - car_pos).Magnitude();
         if ((dist < car_reach + margin || dist < 4.0f) && dist < reach)
         {
-            float meet = TestMovingCurve(car_pos, vel6, radius, curve);
+            meet = TestMovingCurve(car_pos, vel6, radius, curve);
             if (meet != FLT_MAX && meet >= 0.0f && meet < 1.0f && meet < best)
                 best = meet;
         }
@@ -2957,10 +2958,10 @@ bool C_railway::PreduceMovement()
         else
             car_pos = car->GetAIPos(false);
         float car_reach = car->GetSpeed() * 6.0f + 0.1f;
-        float dist = (GetDir() * 0.2f + front_pos - car_pos).MagnitudeStepwise();
+        const float &dist = (GetDir() * 0.2f + front_pos - car_pos).MagnitudeZYX();
         if ((dist < car_reach + margin || dist < 4.0f) && dist < reach)
         {
-            float meet = TestMovingCurve(car_pos, vel6, radius, curve);
+            meet = TestMovingCurve(car_pos, vel6, radius, curve);
             if (meet != FLT_MAX && meet >= 0.0f && meet < 1.0f && meet < best)
                 best = meet;
         }
@@ -2971,7 +2972,7 @@ bool C_railway::PreduceMovement()
         float dist = (GetDir() * 0.2f + front_pos - e->GetPos()).Magnitude();
         if ((dist < margin + 1.0f || dist < 4.0f) && dist < reach)
         {
-            float meet = TestMovingCurve(e->GetPos(), e->dir, 0.4f, curve);
+            meet = TestMovingCurve(e->GetPos(), e->dir, 0.4f, curve);
             if (meet != FLT_MAX && meet >= 0.0f && meet < 1.0f && meet < best)
                 best = meet;
         }
@@ -2984,10 +2985,10 @@ bool C_railway::PreduceMovement()
         C_car *car = (C_car *)game->inactive_actors[i];
         S_vector car_pos = car->GetPos();
         float car_reach = car->GetSpeed() * 6.0f + 0.1f;
-        float dist = (GetDir() * 0.2f + front_pos - car_pos).Magnitude();
+        const float &dist = (GetDir() * 0.2f + front_pos - car_pos).Magnitude();
         if ((dist < car_reach + margin || dist < 4.0f) && dist < reach)
         {
-            float meet = gifCollision.TestSphereCurve(car_pos, car->GetDir() * 0.1f, 1.5f, &curve, 1.0f);
+            meet = gifCollision.TestSphereCurve(car_pos, car->GetDir() * 0.1f, 1.5f, &curve, 1.0f);
             if (meet != FLT_MAX && meet >= 0.0f && meet < 1.0f && meet < best)
                 best = meet;
         }
@@ -5141,7 +5142,7 @@ void C_railway::NetDirect(uint time)
 // $E87
 
 // SYNTHETIC: GAME 0x499060
-// $E111
+// $E114
 
 // SYNTHETIC: GAME 0x499080
-// $E110
+// $E113

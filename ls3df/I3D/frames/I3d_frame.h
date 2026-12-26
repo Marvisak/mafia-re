@@ -255,6 +255,22 @@ public:
     }
 #endif
 
+#ifdef GAME_I3D_FRAME_GETDIR_YZX
+    // The ballast direction in C_Vehicle::Init adds the squared Y and Z components first (0x4beb98).
+    S_vector GetDirYZX()
+    {
+        if (!(m_FrmFlags & FRMFLAGS_MAT_VALID)) {
+            m_FrmFlags |= FRMFLAGS_MAT_VALID;
+            m_Rot.Normalize();
+            m_LocalMatrix.SetRot3(m_Rot);
+            return m_LocalMatrix(2);
+        }
+        S_vector dir = m_LocalMatrix(2);
+        dir.NormalizeStepwiseYZX();
+        return dir;
+    }
+#endif
+
 #ifdef GAME_I3D_FRAME_GETDIR_STEPWISE
     // The same body with the local z axis normalized by the stepwise sum, in the order S_rail_human::MoveTo's
     // inlined expansion has (original 0x4836c4-0x4836ec): x2 (0x14), then y2 (0x18), then z2 (0x1c). The single

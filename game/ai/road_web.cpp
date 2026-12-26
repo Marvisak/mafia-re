@@ -2,6 +2,7 @@
 // constructor, docs/game-files.md): the crossings and the nodes between them, read from the mission's road.bin, and
 // the paths the traffic and the chases drive along them.
 
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #include "ai/road_web.h"
 
 #include <string.h>
@@ -151,8 +152,8 @@ void C_roads::RecompileDistances()
                 continue;
             std::vector<int> path;
             ushort cur = crossings[i].conns[j];
-            ushort prev = i;
             ushort last = NEARNODE_NONE;
+            ushort prev = i;
             int idx = cur & NEARNODE_INDEX;
             float dist = (crossings[i].pos - nodes[idx].pos).Magnitude();
             while (true)
@@ -172,7 +173,8 @@ void C_roads::RecompileDistances()
                 if (next & NEARNODE_FLAG)
                 {
                     idx = next & NEARNODE_INDEX;
-                    dist += (nodes[idx].pos - nodes[cur & NEARNODE_INDEX].pos).Magnitude();
+                    // The segment between two nodes adds Z and Y before X (0x55a8e5).
+                    dist += (nodes[idx].pos - nodes[cur & NEARNODE_INDEX].pos).MagnitudeZYX();
                     cur = next;
                     continue;
                 }

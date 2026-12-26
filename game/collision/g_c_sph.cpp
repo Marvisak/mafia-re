@@ -1024,6 +1024,7 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
 // FUNCTION: GAME 0x5d15a0
 bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
 {
+    float dot;
     switch (vol->flags & VOLF_TYPE)
     {
     case VOLTYPE_CYLINDER:
@@ -1038,7 +1039,7 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             return false;
         float inv = 1.0f / len;
         d *= inv;
-        float dot = a.Dot(d);
+        dot = a.Dot(d);
         if (dot <= 0.0f)
             return false;
         float r = cyl->radius + p.radius;
@@ -1278,7 +1279,7 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
                 break;
             }
             S_vector d = corner - sp.from;
-            float dot = d.Dot(sp.dir_n);
+            dot = d.Dot(sp.dir_n);
             if (dot <= 0.0f)
                 return false;
             float disc = sp.radius * sp.radius - (d.Dot(d) - dot * dot);
@@ -1300,7 +1301,7 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
     {
         g_volume_sphere *sph = (g_volume_sphere *)vol;
         S_vector a = sph->pos - p.from;
-        float dot = a.Dot(p.dir_n);
+        dot = a.Dot(p.dir_n);
         if (dot <= 0.0f)
             return false;
         float r = sph->radius + p.radius;

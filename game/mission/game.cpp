@@ -1988,8 +1988,7 @@ void C_game::Tick(uint time)
     if (player)
         frm = player->GetFrame();
     S_vector pos = frm->GetWorldPos();
-    S_vector d;
-    d = pos - player_pos;
+    S_vector d = pos - player_pos;
     player_speed = d.Magnitude();
     if (time > 0)
         player_speed = 1000.0f / time * player_speed;

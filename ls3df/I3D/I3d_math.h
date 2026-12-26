@@ -255,7 +255,7 @@ struct S_vector {
 #endif
 
 #ifdef GAME_S_VECTOR_LENGTH_XZY
-    // The ~DCC collision bounds compare the two squared lengths with Z before Y (0x42eb6b).
+    // Truck bounds and the checkpoint width test add X and Z first (0x42eb6b and 0x4fb98e).
     float Magnitude2XZY() const
     {
         float sq = x * x + z * z;
@@ -543,7 +543,7 @@ struct S_vector {
         return (float)sqrt(sq);
     }
 
-    // FillCurve squares the segment components in Z, Y, X order at 0x48e53a.
+    // FillCurve and PreduceMovement square the components in Z, Y, X order (0x48e53a and 0x48f02d).
     float MagnitudeZYX() const
     {
         float sq = z * z;

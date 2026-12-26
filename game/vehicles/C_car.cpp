@@ -1869,6 +1869,7 @@ void C_car::UpdateFromRecord(uint time)
 // FUNCTION: GAME 0x421d60
 bool C_car::CarExplosion(uint unused)
 {
+    int i;
     S_vector pos = world_pos;
     SetIndicatorAuto(false);
     SetBrakeLightAuto(false);
@@ -1927,7 +1928,7 @@ bool C_car::CarExplosion(uint unused)
                     wreck->SetNotSaved(true);
                     if (!net_direct)
                     {
-                        int i = num_wheels;
+                        i = num_wheels;
                         while (i--)
                         {
                             int wheel_attached = !(wheels[i]->flags & WHEELF_DROPPED_OUT);
@@ -2004,7 +2005,7 @@ bool C_car::CarExplosion(uint unused)
     }
     else
         car = this;
-    int i = v_seats.size();
+    i = v_seats.size();
     while (i--)
     {
         C_human *human = v_seats[i].owner;

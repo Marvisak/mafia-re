@@ -74,6 +74,7 @@ void ai_police_action::EventVsem(C_actor *actor, uint event, void *data)
 // FUNCTION: GAME 0x538df0
 void ai_police_action::Tick(uint time)
 {
+    S_vector officer_pos;
     C_human *human = suspect;
     int vole;
     int i;
@@ -296,7 +297,7 @@ void ai_police_action::Tick(uint time)
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
                     if (officer->GetAiSubstate() == ENTITY_SUB_POLICE_ACTION) {
-                        S_vector officer_pos = officer->GetFrame()->GetWorldPos();
+                        officer_pos = officer->GetFrame()->GetWorldPos();
                         S_vector d = officer_pos - human_pos;
                         float dist2 = d.x * d.x + d.y * d.y + d.z * d.z;
                         if (dist2 > 20.0f * 20.0f || must_enter) {
@@ -321,7 +322,6 @@ void ai_police_action::Tick(uint time)
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
-                    S_vector officer_pos;
                     officer_pos = officer->GetFrame()->GetWorldPos();
                     float dist2 = (officer_pos - human_pos).Magnitude2();
                     if (dist2 > 20.0f * 20.0f || must_enter)
@@ -332,7 +332,7 @@ void ai_police_action::Tick(uint time)
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
-                    S_vector officer_pos = officer->GetFrame()->GetWorldPos();
+                    officer_pos = officer->GetFrame()->GetWorldPos();
                     float dist2 = (officer_pos - human_pos).Magnitude2();
                     if (dist2 > 200.0f * 200.0f)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
@@ -372,7 +372,7 @@ void ai_police_action::Tick(uint time)
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
-                    S_vector officer_pos = officer->GetFrame()->GetWorldPos();
+                    officer_pos = officer->GetFrame()->GetWorldPos();
                     float dist2 = (officer_pos - human_pos).Magnitude2();
                     if (dist2 > 20.0f * 20.0f || must_enter)
                         officer->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);
@@ -382,7 +382,6 @@ void ai_police_action::Tick(uint time)
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *officer = (C_entity *)members[i];
-                    S_vector officer_pos;
                     officer_pos = officer->GetFrame()->GetWorldPos();
                     float dist2 = (officer_pos - human_pos).Magnitude2();
                     if (dist2 > 200.0f * 200.0f)
