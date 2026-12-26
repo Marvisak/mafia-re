@@ -2384,12 +2384,14 @@ void G_IndicatorsClass::DrawAll()
                 verts[0].color = 0xffffffff;
                 verts[0].u = 0.0f;
                 verts[0].v = 222 / 256.0f;
-                verts[1].x = x + (float)(progress * .95 + .03) * screen_scale.x * 128.0f;
+                float fill_fraction = progress * .95 + .03;
+                const float right = x + fill_fraction * screen_scale.x * 128.0f;
+                verts[1].x = right;
                 verts[1].y = y;
                 verts[1].z = 0.0f;
                 verts[1].rhw = 1.0f;
                 verts[1].color = 0xffffffff;
-                verts[1].u = (float)(progress * .95 + .03) * 127.0f;
+                verts[1].u = fill_fraction * 127.0f;
                 verts[1].u /= 128.0f;
                 verts[1].v = 222 / 256.0f;
                 verts[2].x = x;
@@ -2399,12 +2401,12 @@ void G_IndicatorsClass::DrawAll()
                 verts[2].color = 0xffffffff;
                 verts[2].u = 0.0f;
                 verts[2].v = 238 / 256.0f;
-                verts[3].x = x + (float)(progress * .95 + .03) * screen_scale.x * 128.0f;
+                verts[3].x = right;
                 verts[3].y = y + h;
                 verts[3].z = 0.0f;
                 verts[3].rhw = 1.0f;
                 verts[3].color = 0xffffffff;
-                verts[3].u = (float)(progress * .95 + .03) * 127.0f;
+                verts[3].u = fill_fraction * 127.0f;
                 verts[3].u /= 128.0f;
                 verts[3].v = 238 / 256.0f;
                 igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
@@ -4119,7 +4121,8 @@ void G_IndicatorsClass::ResolutionChanged()
     _SpocitejRafiku2(&tachometrDefPalivo, &tachometr_fuel, tachometr_pos, &_VtxTachometrRafiky[12]);
     // The clock
     timer_pos = S_vector2(-106.0f, 20.0f) * hud_scale;
-    timer_pos.x += pravyOkraj.x;
+    const float right_x = pravyOkraj.x;
+    timer_pos.x += right_x;
     SetRectVertices(timer_pos, S_vector2(86.0f, 105.0f) * hud_scale, 1 / 256.0f, 1 / 256.0f, 90 / 256.0f, 112 / 256.0f,
         0xffffffff, &_VtxTimerCifernik[0]);
     _SpocitejRafiku2(&timerDefHours, &timer_hours, timer_pos, &_VtxTimerCifernik[6]);

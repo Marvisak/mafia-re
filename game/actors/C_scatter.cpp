@@ -96,31 +96,31 @@ void C_scatter::GameInit()
             continue;
 
         obj.frame = vis[i];
-        vis[i]->m_RefCount++;
+        obj.frame->m_RefCount++;
         obj.dir = S_vector(0.0f, 0.0f, 0.0f);
         obj.last_dir = S_vector(0.0f, 0.0f, 0.0f);
         obj.force = S_vector(0.0f, 0.0f, 0.0f);
-        std::vector<S_scatter_object>::iterator e = objects.end();
+        std::vector<S_scatter_object> &instances = objects;
+        std::vector<S_scatter_object>::iterator e = instances.end();
 #pragma inline_depth(0)
-        objects.insert(e, 1, obj);
+        instances.insert(e, 1, obj);
 #pragma inline_depth()
 
         for (uint k = 1; k < counts[i]; k++)
         {
-            I3D_visual *volatile copy = driver->CreateVisual(I3D_VISUAL_OBJECT);
-            obj.frame = copy;
-            copy->Duplicate(vis[i]);
-            copy->LinkTo(frame, 0);
-            std::vector<S_scatter_object>::iterator e2 = objects.end();
+            obj.frame = driver->CreateVisual(I3D_VISUAL_OBJECT);
+            obj.frame->Duplicate(vis[i]);
+            obj.frame->LinkTo(frame, 0);
+            std::vector<S_scatter_object>::iterator e2 = instances.end();
 #pragma inline_depth(0)
-            objects.insert(e2, 1, obj);
+            instances.insert(e2, 1, obj);
 #pragma inline_depth()
         }
     }
 
     for (std::vector<S_scatter_object>::iterator it = objects.begin(); it < objects.end(); it++)
     {
-        S_vector pos(0.0f, 0.0f, 0.0f);
+        S_vector pos;
         S_scatter_object *o = &*it;
         float angle = rand() * (2.0f * PI / 32767.0f);
         float radius = (float)sqrt(rand() * (1.0f / 32767.0f)) * this->radius;

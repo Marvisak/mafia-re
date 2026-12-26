@@ -335,7 +335,8 @@ void C_human::PlayStep(int time)
         {
             key = tck_time / tck.key_time;
             f = (float)(tck_time % tck.key_time) / tck.key_time;
-            offset.x = (tck.positions[key + 1].x - tck.positions[key].x) * f + tck.positions[key].x;
+            const float next_x = tck.positions[key + 1].x;
+            offset.x = (next_x - tck.positions[key].x) * f + tck.positions[key].x;
             offset.y = (tck.positions[key + 1].y - tck.positions[key].y) * f + tck.positions[key].y;
             offset.z = (tck.positions[key + 1].z - tck.positions[key].z) * f + tck.positions[key].z;
         }
@@ -347,7 +348,8 @@ void C_human::PlayStep(int time)
             else
             {
                 dir.x = (tck.directions[key + 1].x - tck.directions[key].x) * f + tck.directions[key].x;
-                dir.y = (tck.directions[key + 1].y - tck.directions[key].y) * f + tck.directions[key].y;
+                const float next_y = tck.directions[key + 1].y;
+                dir.y = (next_y - tck.directions[key].y) * f + tck.directions[key].y;
                 dir.z = (tck.directions[key + 1].z - tck.directions[key].z) * f + tck.directions[key].z;
             }
         }
@@ -664,7 +666,8 @@ S_vector C_human::GetRecordPos(int time)
                         float f = (float)rest / tck.key_time;
                         offset.x = (tck.positions[key + 1].x - tck.positions[key].x) * f + tck.positions[key].x;
                         offset.y = (tck.positions[key + 1].y - tck.positions[key].y) * f + tck.positions[key].y;
-                        offset.z = (tck.positions[key + 1].z - tck.positions[key].z) * f + tck.positions[key].z;
+                        const float next_z = tck.positions[key + 1].z;
+                        offset.z = (next_z - tck.positions[key].z) * f + tck.positions[key].z;
                     }
                 }
                 if (blended)

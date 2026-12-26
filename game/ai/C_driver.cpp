@@ -3,6 +3,7 @@
 
 // The engine's math first: under /YX the vector operators' copies then come due among the file's functions, as the
 // original's do, and the functions behind them are compiled knowing them (PredvidaciKolize).
+#define GAME_S_VECTOR_NORMALIZE_SAVED_X
 #include "I3D/I3d_math.h"
 #include "ai/C_driver.h"
 #include "ai/road_web.h"
@@ -1035,7 +1036,10 @@ void C_driver::PathCorrection()
         {
             do
             {
-                acc += (path[i + 1].pos[path[i + 1].cur_lane] - path[i].pos[path[i].cur_lane]).Magnitude();
+                const uchar current_lane = path[i].cur_lane;
+                const uchar next_lane = path[i + 1].cur_lane;
+                S_vector delta = path[i + 1].pos[next_lane] - path[i].pos[current_lane];
+                acc += delta.Magnitude();
                 if (acc >= 10.0f)
                     break;
             } while (++i < num_nodes - 1);
@@ -1066,7 +1070,7 @@ void C_driver::PathCorrection()
         dir = v;
         if (dist > 11.0f && v.Magnitude2() > dist * dist)
         {
-            dir.Normalize();
+            dir.NormalizeWithSavedX();
             target_pos = dir * (dist - 6.0f) + target_pos;
         }
     }

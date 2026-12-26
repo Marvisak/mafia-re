@@ -3080,7 +3080,9 @@ void C_game::TickShoot(uint time)
                             S_vector d = delta;
                             d.Normalize();
                             S_vector pos = old_pos + d * col.dist;
-                            pos += col.normal * .02f;
+                            const float normal_y = col.normal.y;
+                            const float normal_z = col.normal.z;
+                            pos += S_vector(col.normal.x * .02f, normal_y * .02f, normal_z * .02f);
                             holes[num_holes]->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
                             holes[num_holes]->SetPos(pos);
                             holes[num_holes]->SetDir(col.normal, 0.0f);

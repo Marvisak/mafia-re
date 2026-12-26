@@ -380,6 +380,32 @@ struct S_vector {
     }
 #endif
 
+#ifdef GAME_S_VECTOR_NORMALIZE_SAVED_X
+    // Save X before computing the reciprocal. VC6 keeps X on the x87 stack in
+    // FillDriverCurve (0x559563) and reloads the rounded factor for the first
+    // multiply in the final branch of PathCorrection (0x44087a).
+    __forceinline void NormalizeWithSavedX()
+    {
+        float sq = x * x + y * y + z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        double vx = x;
+        float f = 1.0f / (float)sqrt(sq);
+        x = vx * f;
+        y *= f;
+        z *= f;
+    }
+#endif
+
 #ifdef GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
     // Hit and isInConnection keep the reciprocal in a separate local. VC6 then
     // uses the original x87 evaluation order without changing GetOptimalPath.

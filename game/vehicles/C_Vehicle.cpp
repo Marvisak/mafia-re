@@ -1748,7 +1748,8 @@ void C_Vehicle::GameInit()
     ((I3D_bsphere &)dyn_coll.bsphere).pos = model_frame->GetWorldPos();
     ((I3D_bsphere &)dyn_coll.bsphere).radius = radius;
     dyn_coll.bbox.min = S_vector(box_min.x + 0.1f, box_min.y + 0.1f, box_min.z + 0.1f);
-    dyn_coll.bbox.max = S_vector(box_max.x - 0.1f, box_max.y - 0.1f, box_max.z - 0.1f);
+    const float max_x = box_max.x;
+    dyn_coll.bbox.max = S_vector(max_x - 0.1f, box_max.y - 0.1f, box_max.z - 0.1f);
     model_matrix = model_frame->GetMatrix();
     dyn_coll.matrix = &model_matrix;
     inv_model_matrix = model_matrix;

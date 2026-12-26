@@ -100,8 +100,10 @@ bool C_dyn_object::ContactDyn(int part, const S_vector *normal, const S_vector *
     S_vector rel = *point - mine.pose.pos;
     S_vector dv = *vel - their_vel;
     float j = dv.Dot(*normal);
-    S_vector da = (their_rel.Cross(*normal) * theirs.inv_matrix).Cross(their_rel);
-    S_vector db = (rel.Cross(*normal) * mine.inv_matrix).Cross(rel);
+    S_vector their_torque = their_rel.Cross(*normal);
+    S_vector da = (their_torque * theirs.inv_matrix).Cross(their_rel);
+    S_vector torque = rel.Cross(*normal);
+    S_vector db = (torque * mine.inv_matrix).Cross(rel);
     S_vector sum = da + db;
     j = j / (normal->Dot(sum) + other->inv_mass + inv_mass);
     S_vector impulse = *normal * j;
@@ -1019,8 +1021,7 @@ C_dyn_object::~C_dyn_object()
 // FUNCTION: GAME 0x418e60
 I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, uint user)
 {
-    const bool &is_dummy = frm->GetType() == FRAME_DUMMY;
-    if (is_dummy)
+    if (frm->GetType() == FRAME_DUMMY)
     {
         const char *name = frm->GetProperty();
         // STRING: GAME 0x6322b4
@@ -1099,7 +1100,8 @@ I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, uint user)
                 ((I3D_bsphere &)obj->coll.bsphere).pos = frm->GetWorldPos();
                 obj->coll.bbox = ((I3D_dummy *)frm)->bbox;
                 float size = (obj->coll.bbox.max.x - obj->coll.bbox.min.x) * frm->GetWorldScale().x;
-                size = Max(size, (obj->coll.bbox.max.y - obj->coll.bbox.min.y) * frm->GetWorldScale().y);
+                const float max_y = obj->coll.bbox.max.y;
+                size = Max(size, (max_y - obj->coll.bbox.min.y) * frm->GetWorldScale().y);
                 ((I3D_bsphere &)obj->coll.bsphere).radius =
                     Max(size, (obj->coll.bbox.max.z - obj->coll.bbox.min.z) * frm->GetWorldScale().z) * .5;
                 obj->matrix = frm->GetMatrix();
@@ -1748,13 +1750,13 @@ void C_dyn_object::PlayRecord(int time)
 // $E25
 
 // SYNTHETIC: GAME 0x41bb20
-// $E38
+// $E37
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E37
+// $E36
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its

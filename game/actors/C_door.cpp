@@ -343,7 +343,8 @@ void C_door::GameInit()
     float reach = fabs(bvol.bbox.min.x);
     leaf_end = S_vector(bvol.bbox.min.x - .4f, 0.0f, 0.0f);
     edge = S_vector(bvol.bbox.min.x, 0.0f, 0.0f);
-    float t = fabs(bvol.bbox.max.x);
+    const float max_x = bvol.bbox.max.x;
+    float t = fabs(max_x);
     if (t > reach)
     {
         reach = t;

@@ -1400,7 +1400,9 @@ uint ai_fight_followship::CountFreeSeats(C_car *car)
         if (!car->GetPlacementFromTCK1(i, pos, dir, false))
             return 0;
         S_vector neg;
-        neg = dir * -1.0f;
+        const float dir_y = dir.y;
+        const float dir_z = dir.z;
+        neg = S_vector(dir.x * -1.0f, dir_y * -1.0f, dir_z * -1.0f);
         if (gifCollision.TestLineH(pos, neg, NULL, NULL,
             DYNCOLLF_UPPER | DYNCOLLF_HUMAN | DYNCOLLF_BOTTLE | DYNCOLLF_SEAGULL |
             DYNCOLLF_DOG_PUMPER, 0))

@@ -967,7 +967,12 @@ bool C_PhThing::Collision(C_actor *act, const S_vector &point, const S_vector &v
     velocity += impuls * inv_weight;
     S_vector torque = rel.Cross(impuls);
     torque *= inv_rot_matrix;
-    torque *= inv_inertia;
+    const float local_x = torque.x;
+    const float local_y = torque.y;
+    const float local_z = torque.z;
+    torque.x = local_x * inv_inertia.x;
+    torque.y = local_y * inv_inertia.y;
+    torque.z = local_z * inv_inertia.z;
     torque *= rot_matrix;
     rot_velocity -= torque;
     float speed = vel.Magnitude();

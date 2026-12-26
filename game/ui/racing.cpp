@@ -7,6 +7,7 @@
 // menus' name functions (0x5564d0, 0x556f30, 0x556f40, 0x556f50, g_m_func.h's in-class copies, after the functions
 // that construct the menus) and the file's end (0x559950, 0x559970). C_racing's segments are C_racing_optimal_path.cpp's.
 
+#define GAME_S_VECTOR_NORMALIZE_SAVED_X
 #include "ui/racing.h"
 
 #include "actors/C_actor.h"
@@ -3746,7 +3747,7 @@ void C_racing::FillDriverCurve(C_car *car, C_driver *driver, std::vector<g_colli
     {
         S_vector v;
         v = car->GetVelocityRef();
-        v.Normalize();
+        v.NormalizeWithSavedX();
         v *= (float)fabs(reach + 0.1f);
         pt.pos += v;
         pt.t = 1.0f;
@@ -3754,12 +3755,7 @@ void C_racing::FillDriverCurve(C_car *car, C_driver *driver, std::vector<g_colli
     }
 }
 
-// C_racing::FillDriverCurve's tail: its last `ret 0x14` ends at 0x5595e6, and the ten bytes 0x5595e6-0x5595ef are
-// the aligner's 0x90 fill inside the original row's extent (no branch or call target in the body reaches 0x5595e6 or
-// later; the next original row, C_championship::SaveBestTimes, starts at 0x5595f0), so the scored window can end at
-// the function's own ret. Our compiled copy is 0x6fc bytes (PDB S_GPROC32) against the 0x6e0-byte original row, so
-// min(orig_max, recomp) keeps the fill; the donor (attempt de7efb780, same 0.6256306761 body) records no boundary
-// here. Annotation only; no body, call or codegen change.
+// FillDriverCurve returns at 0x5595e3. Ten alignment bytes separate its return from SaveBestTimes.
 // GLOBAL: GAME 0x5595e6
 // C_racing_FillDriverCurve_unknown_5595e6
 
