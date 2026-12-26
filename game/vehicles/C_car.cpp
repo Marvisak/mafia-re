@@ -2760,33 +2760,34 @@ void C_car::Call_Collision1(const void *context, const void *other, const S_vect
     if (coll->flags & COLLHF_DYNAMIC)
         owned = coll;
     C_actor *act = owned->owner;
-    if (!act)
-        return;
-    S_vector vel;
-    switch (act->GetType())
+    if (act)
     {
-    case ACTOR_PLAYER:
-    case ACTOR_DON_OCAS:
-    case ACTOR_ENTITY:
-    {
-        S_vector n = -v2;
-        n.Normalize();
-        if (car->GetSpeed() < 2.0f)
+        S_vector vel;
+        switch (act->GetType())
         {
-            if (!(fabs(car->model_dir.x * v3.x + car->model_dir.y * v3.y + car->model_dir.z * v3.z) > 0.7f))
-                return;
+        case ACTOR_PLAYER:
+        case ACTOR_DON_OCAS:
+        case ACTOR_ENTITY:
+        {
+            S_vector n = -v2;
+            n.Normalize();
+            if (car->GetSpeed() < 2.0f)
+            {
+                if (!(fabs(car->model_dir.x * v3.x + car->model_dir.y * v3.y + car->model_dir.z * v3.z) > 0.7f))
+                    return;
+            }
+            act->Collision(car, v1, v2, n, car->GetMass(), owned->frame);
+            break;
         }
-        act->Collision(car, v1, v2, n, car->GetMass(), owned->frame);
-        break;
-    }
-    case ACTOR_RAILWAY:
-    {
-        act->GetActorSpeed(vel);
-        vel = car->velocity - vel;
-        vel *= cos(car->velocity.AngleTo(v3));
-        act->Collision(car, v1, vel, v3, car->GetMass(), owned->frame);
-        break;
-    }
+        case ACTOR_RAILWAY:
+        {
+            act->GetActorSpeed(vel);
+            vel = car->velocity - vel;
+            vel *= cos(car->velocity.AngleTo(v3));
+            act->Collision(car, v1, vel, v3, car->GetMass(), owned->frame);
+            break;
+        }
+        }
     }
 }
 

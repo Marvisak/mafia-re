@@ -658,9 +658,10 @@ static int hits_corner_idx[DYN_MAX_HIT_LIST];
 // of a plane at the last step (prev_world_corners) and is behind it now has crossed it (hit_state 0): its plane and
 // corner go into the lists above, and hit_time takes the earliest fraction of the step. One lying against a plane
 // and moving into it is a contact (hit_state 1): hit_contact and hit_pos get the ring's index and the point, one per
-// corner. One that was behind the plane already (an object's plane, by BoxesOverlap) and not far (.4) gives hit_state
+// box corner. One that was behind the plane already (an object's plane, by BoxesOverlap) and not far (.4) gives hit_state
 // 3 and its way out in push_offset; hit_state is 2 for none. A cylinder (is_cylinder) takes the point of its surface
-// nearest the plane for the first two corners (the ends of the axis), not the corners themselves. Returns hit_state.
+// nearest the plane at each end of its axis. Each end can contribute several contacts, one per plane, up to
+// DYN_MAX_HITS in total. Returns hit_state.
 // FUNCTION: GAME 0x417860
 int C_dyn_object::FindContacts(int part)
 {
@@ -671,10 +672,10 @@ int C_dyn_object::FindContacts(int part)
     num_hits = 0;
     hits_n = 0;
     int last_corner = -1;
-    int i = 0;
+    int i;
     S_dyn_part *p = &parts[part];
     if (!is_cylinder) {
-        for (; i < DYN_NUM_CORNERS; i++) {
+        for (i = 0; i < DYN_NUM_CORNERS; i++) {
             int idx = ring_start;
             for (int n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
                 if (ring_pos[idx] == S_vector(0.0f, 0.0f, 0.0f))
@@ -727,7 +728,7 @@ int C_dyn_object::FindContacts(int part)
     } else {
         bool transposed = false;
         S_matrix rot;
-        for (; i < 2; i++) {
+        for (i = 0; i < 2; i++) {
             int idx = ring_start;
             for (int n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
                 if (ring_pos[idx] == S_vector(0.0f, 0.0f, 0.0f))
@@ -792,9 +793,8 @@ int C_dyn_object::FindContacts(int part)
                         v = v.Cross(rel_hit) + p->velocity;
                         if (v.x * ring_pos[idx].x + v.y * ring_pos[idx].y + v.z * ring_pos[idx].z < 0.0f) {
                             hit_state = 1;
-                            if (last_corner != i && num_hits < DYN_MAX_HITS) {
+                            if (num_hits < DYN_MAX_HITS) {
                                 hit_contact[num_hits] = idx;
-                                last_corner = i;
                                 hit_pos[num_hits] = point;
                                 num_hits++;
                             }

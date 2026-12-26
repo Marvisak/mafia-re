@@ -2499,7 +2499,7 @@ neck_done:
                 }
                 if (near_car && machine->track == -1 && machine->prev_track == -1 && !anim_once)
                 {
-                    S_vector cd = near_car->GetVelocity();
+                    const S_vector &cd = near_car->GetVelocity();
                     float ca = dir.AngleTo(cd);
                     if (ca < PI / 4)
                         anim_next = ANIM_USKOK_LEFT_BACK;
@@ -4117,7 +4117,7 @@ void C_traffic_element::CreateMafianos(int type, const S_vector &hit_pos, uint p
 // $E91
 
 // SYNTHETIC: GAME 0x459e60
-// $E92
+// $E93
 
 // SYNTHETIC: GAME 0x459e80
-// $E91
+// $E92

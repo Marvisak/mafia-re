@@ -2094,7 +2094,7 @@ void C_Vehicle::UpdateStrips(float time)
             }
             else if (strips_r[i].kind & STRIPF_BACK)
             {
-                S_vector strip_pos = strips_r[i].frame->GetPos();
+                const S_vector &strip_pos = strips_r[i].frame->GetPos();
                 a = strip_pos;
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_r[i].number];
