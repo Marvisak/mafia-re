@@ -621,7 +621,7 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
         track_pos = t;
     else
         track_pos = 0.5f;
-    bool human_car = is_player;
+    const bool &human_car = static_cast<bool>(is_player);
     car_model = (I3D_model *)::driver->CreateFrame(FRAME_MODEL);
     uint car_index, level, variant;
     char model_name[0x20];

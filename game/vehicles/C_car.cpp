@@ -4398,7 +4398,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
     for (uint s = n; s;)
     {
         s--;
-        I3D_frame *p = sorted[s]->GetParent();
+        I3D_frame *const &p = sorted[s]->GetParent();
         p->SetPos(p->GetPos().x, p->GetPos().y - 0.13f, p->GetPos().z);
     }
 

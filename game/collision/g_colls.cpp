@@ -5,6 +5,7 @@
 // test of the file at 0x5cafb0). Written whole; the file's last function is the std::ctype<unsigned short>::id
 // initializer every game file ends with (0x5d6e20, <string> through Main.h).
 
+#define GAME_S_VECTOR_HEAD_PLANE
 #include "collision/g_c_glob.h"
 
 #include "actors/C_human.h"
@@ -91,8 +92,8 @@ bool g_collision::TestDBox(const I3D_bbox &bbox, const S_matrix &m0, const S_mat
 // normal away from it, a fifth of it where the sphere started inside the plane. The passes end with one that hits
 // nothing. The collision hit last (0 for none), each pass's into p->hits, the legs' sphere's end into p->pos_out.
 // `which` starts at 4 (PS2's), so VC6 drops the loop's first test. Each case has a plane and a target of its own at
-// function scope: the original's frame has an area for each, where locals of the case blocks would share one. Open: the
-// inline budget, about one statement short (the final sum's constructor in case 1, case 3's operator-, legs' +=).
+// function scope: the original's frame has an area for each, where locals of the case blocks would share one.
+// The head plane has its own dot product order, which affects the next pass near a plane.
 // FUNCTION: GAME 0x5d59c0
 int g_collision::TestPanak2(tgcPanak2 *p)
 {
@@ -162,7 +163,7 @@ int g_collision::TestPanak2(tgcPanak2 *p)
         case 3:
             move = pos2 - head;
             pl2.normal = n2;
-            pl2.d = -n2.Dot(pos2);
+            pl2.d = -n2.DotHeadPlane(pos2);
             if (!pl2.Intersection(head + dir, n2, to2))
                 to2 = head + dir;
             {

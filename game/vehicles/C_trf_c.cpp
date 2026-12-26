@@ -2404,7 +2404,7 @@ void C_traffic_car::LockCrossing(int index, int i)
 {
     C_driver *driver = elems[index]->driver;
     int num_lanes = 0;
-    S_car_node *node = &driver->GetPath()[i];
+    S_car_node *const &node = &driver->GetPath()[i];
     const ushort &cross = node->road_node;
     S_road_crossing *const &crossing = &roads->GetCrossings()[cross];
     S_LOCKCROSS lock;
@@ -4344,7 +4344,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E116
+// $E117
 
 // SYNTHETIC: GAME 0x4bc350
-// $E115
+// $E116

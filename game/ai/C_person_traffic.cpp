@@ -2077,7 +2077,7 @@ void C_traffic_element::Tick(uint time)
                         float dz = cp.z - fp.z;
                         if (dy2 * dy2 + dz * dz + dx * dx < 900.0f)
                         {
-                            I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
+                            I3D_sound *const &sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
                             if (sound)
                             {
                                 sound->SetPos(hit_pos);
@@ -4118,7 +4118,7 @@ void C_traffic_element::CreateMafianos(int type, const S_vector &hit_pos, uint p
 // $E91
 
 // SYNTHETIC: GAME 0x459e60
-// $E93
+// $E94
 
 // SYNTHETIC: GAME 0x459e80
-// $E92
+// $E93

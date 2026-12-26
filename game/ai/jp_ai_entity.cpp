@@ -1075,7 +1075,7 @@ bool C_entity::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
                 ai_police_action *action = AIManager.GetPolice().MamCisloDejAkci(number);
                 if (action && action->suspect == act) {
                     AIManager.GetPolice().PanoveKokotPremistujePrdel(act, NULL, true);
-                    C_actor *target = action->suspect;
+                    C_actor *const &target = action->suspect;
                     AIManager.GetPolice().PlukovnikuRadsiHoSejmemNebudemSeSrat(target);
                     return true;
                 }
@@ -17031,7 +17031,7 @@ void C_entity::AddBlockedCon(blocked_con *con)
 // $E69
 
 // SYNTHETIC: GAME 0x530360
-// $E71
+// $E72
 
 // SYNTHETIC: GAME 0x005bce00
 // $E68
@@ -17040,7 +17040,7 @@ void C_entity::AddBlockedCon(blocked_con *con)
 // $E68
 
 // SYNTHETIC: GAME 0x530380
-// $E70
+// $E71
 
 // Event's body and switch table end at 0x524647; the eight bytes 0x524648-0x52464f are the aligner's 0x90 fill
 // inside the original row's extent before the next entity at 0x524650, and no branch of the body (0x5240a0-0x524647,

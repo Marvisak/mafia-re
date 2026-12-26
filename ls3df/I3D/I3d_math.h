@@ -368,6 +368,18 @@ struct S_vector {
     }
 #endif
 
+#ifdef GAME_S_VECTOR_HEAD_PLANE
+    // TestPanak2 adds the X and Z products before Y (0x5d610d). The second
+    // local for point.x makes VC6 load that product first on the x87 stack.
+    float DotHeadPlane(const S_vector &point) const
+    {
+        float nz = z;
+        float point_x = point.x;
+        float px = point_x;
+        return px * x + nz * point.z + y * point.y;
+    }
+#endif
+
 #ifdef GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
     // Hit and isInConnection keep the reciprocal in a separate local. VC6 then
     // uses the original x87 evaluation order without changing GetOptimalPath.

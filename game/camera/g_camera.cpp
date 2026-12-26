@@ -1160,10 +1160,8 @@ void G_Camera::WantPos(const S_vector &target, const S_vector &pos, const S_vect
 
 // PS2's cases in PS2's order, two of them (C Over, C In) as PS2's; "C Chase" places the camera between the first two
 // wheels where PS2's in-cockpit case does, without PS2's test, and the death camera links the camera to the scene
-// without PS2's test for a wall behind it. The two cases on another frame are each written out, as PS2 has them.
-// Open: the original shares the LinkTo of the cases on another frame with the default's (the case loads link and
-// jumps into it), where ours schedules the camera's load first and keeps them apart; the sniper's and the death
-// camera's scratch registers come one later in the rotation (eax for edx), and "C Chase"'s sum adds x the other way.
+// without PS2's test for a wall behind it. The railway and truck views share a parent frame. The death camera
+// falls through to the scene link after saving its position and direction.
 // FUNCTION: GAME 0x5f2ea0
 void G_Camera::Begin()
 {
@@ -1228,21 +1226,18 @@ void G_Camera::Begin()
         }
         break;
     case CAMERA_C_RAILWAY_IN:
-        camera->LinkTo(link, I3DLINK_UPDMATRIX);
-        break;
     case CAMERA_P_BEHIND_TRUCK:
         camera->LinkTo(link, I3DLINK_UPDMATRIX);
         break;
     case CAMERA_CP_SNIPER:
-        mafiaIndicators.show_flags &= ~INDF_CROSSHAIR;
-        mafiaIndicators.show_flags |= INDF_SNIPER;
+        mafiaIndicators.RemoveFlags(INDF_CROSSHAIR);
+        mafiaIndicators.AddFlags(INDF_SNIPER);
         break;
     case CAMERA_DEATH:
         cameraInDeath = camera->GetWorldPos();
         interpInDeath = -1.0f;
         destInDeath = cameraInDeath + camera->GetWorldDir();
-        camera->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
-        break;
+        // fall through
     default:
         camera->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
     }

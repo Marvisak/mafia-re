@@ -1328,7 +1328,6 @@ bool C_pumper::SaveGameSave(void **buf)
 
 // The actor's, then the attendant's state (the buffer isn't stepped over, as in SaveGameSave). The cigarettes' third
 // and fourth switch the first and second (the original's slip, kept), and the state puts the car and the camera back.
-// Open: the smoke's CreateParticle loads act_mission before the arguments in the original.
 // FUNCTION: GAME 0x4813e0
 bool C_pumper::SaveGameLoad(void **buf)
 {
@@ -1405,8 +1404,8 @@ bool C_pumper::SaveGameLoad(void **buf)
     {
         S_vector particle_dir(0.0f, 1.0f, 0.0f);
         S_vector particle_pos(0.0f, 0.0f, 0.0f);
-        cigaro_particle = act_mission->effects->CreateParticle(PUMPER_PARTICLE_CIGARO, particle_pos, particle_dir, 0,
-            cigaro);
+        cigaro_particle = act_mission->GetEffects()->CreateParticle(PUMPER_PARTICLE_CIGARO, particle_pos, particle_dir,
+            0, GetCigaro());
         break;
     }
     case PUMPER_STATE_PANIC:

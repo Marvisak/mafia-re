@@ -2153,7 +2153,7 @@ void C_game::Tick(uint time)
             IShow *show = GetIShow(i_show_fades[m].id);
             if (show)
             {
-                float to = i_show_fades[m].to;
+                const float &to = static_cast<float>(i_show_fades[m].to);
                 if (to < .005f && to < i_show_fades[m].from)
                 {
                     show->Stop();

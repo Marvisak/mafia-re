@@ -344,12 +344,12 @@ void C_dyn_object::Orthonormalize(S_matrix &m)
 // FUNCTION: GAME 0x4160e0
 void C_dyn_object::IntegrateStep(float dt)
 {
-    S_dyn_part &cur = parts[cur_part];
+    S_dyn_part *const &cur = &parts[cur_part];
     S_dyn_part &next = parts[next_part];
-    next.pose.pos = cur.pose.pos + cur.velocity * dt;
-    RotateMatrix(&next.pose.matrix, &cur.pose.matrix, &cur.rot_velocity_local, dt);
-    next.velocity = cur.force * (dt * inv_mass) + cur.velocity;
-    next.rot_velocity = cur.torque * dt + cur.rot_velocity;
+    next.pose.pos = cur->pose.pos + cur->velocity * dt;
+    RotateMatrix(&next.pose.matrix, &cur->pose.matrix, &cur->rot_velocity_local, dt);
+    next.velocity = cur->force * (dt * inv_mass) + cur->velocity;
+    next.rot_velocity = cur->torque * dt + cur->rot_velocity;
     step_count++;
     if (step_count % 3 == 0)
         ClampMatrix(&next.pose.matrix);
@@ -756,7 +756,7 @@ int C_dyn_object::FindContacts(int part)
                         point_prev = prev_world_corners[i];
                     float dist_prev = point_prev.Dot(ring_pos[idx]) + ring_time[idx];
                     if (dist_prev < -0.001f) {
-                        C_actor *other = ring_actor[idx];
+                        C_actor *const &other = ring_actor[idx];
                         if (other && (other->GetType() == ACTOR_DYN_OBJECT || other->GetType() == ACTOR_CAR)) {
                             if (!BoxesOverlap((C_dyn_object *)other))
                                 continue;
@@ -1727,7 +1727,7 @@ void C_dyn_object::PlayRecord(int time)
 // $E22
 
 // SYNTHETIC: GAME 0x416760
-// $E22
+// $E23
 
 // SYNTHETIC: GAME 0x004f85b0
 // $E21
@@ -1739,22 +1739,22 @@ void C_dyn_object::PlayRecord(int time)
 // $E21
 
 // SYNTHETIC: GAME 0x416770
-// $E21
+// $E22
 
 // SYNTHETIC: GAME 0x416780
-// $E25
+// $E26
 
 // SYNTHETIC: GAME 0x416790
-// $E24
+// $E25
 
 // SYNTHETIC: GAME 0x41bb20
-// $E37
+// $E38
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E36
+// $E37
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its
