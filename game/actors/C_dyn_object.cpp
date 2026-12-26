@@ -672,12 +672,13 @@ int C_dyn_object::FindContacts(int part)
     num_hits = 0;
     hits_n = 0;
     int last_corner = -1;
+    int n;
     int i;
     S_dyn_part *p = &parts[part];
     if (!is_cylinder) {
         for (i = 0; i < DYN_NUM_CORNERS; i++) {
             int idx = ring_start;
-            for (int n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
+            for (n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
                 if (ring_pos[idx] == S_vector(0.0f, 0.0f, 0.0f))
                     continue;
                 const float &dist = ring_pos[idx].Dot(world_corners[i]) + ring_time[idx];
@@ -730,7 +731,7 @@ int C_dyn_object::FindContacts(int part)
         S_matrix rot;
         for (i = 0; i < 2; i++) {
             int idx = ring_start;
-            for (int n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
+            for (n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
                 if (ring_pos[idx] == S_vector(0.0f, 0.0f, 0.0f))
                     continue;
                 S_vector point = world_corners[i] - ring_pos[idx] * half_size.x;
@@ -781,6 +782,7 @@ int C_dyn_object::FindContacts(int part)
                         hit_time = t;
                 } else if (dist < 0.001f) {
                     if (hit_state != 0) {
+                        const S_vector &plane = ring_pos[idx];
                         S_vector rel_hit = point - p->pose.pos;
                         S_vector v = p->rot_velocity_local;
                         if (!transposed) {
@@ -791,7 +793,7 @@ int C_dyn_object::FindContacts(int part)
                         v.y = 0.0f;
                         v = v.RotateByMatrix(p->pose.matrix);
                         v = v.Cross(rel_hit) + p->velocity;
-                        if (v.x * ring_pos[idx].x + v.y * ring_pos[idx].y + v.z * ring_pos[idx].z < 0.0f) {
+                        if (v.x * plane.x + v.y * plane.y + v.z * plane.z < 0.0f) {
                             hit_state = 1;
                             if (num_hits < DYN_MAX_HITS) {
                                 hit_contact[num_hits] = idx;

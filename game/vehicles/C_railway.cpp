@@ -2234,8 +2234,7 @@ void C_railway::GameInit()
         I3D_bvolume bvol;
         wagon_frames[i - 1]->GetHRBoundVolume(bvol);
         colls[i].bbox = bvol.bbox;
-        S_vector ext;
-        ext = wagon_frames[i - 1]->GetWorldScale();
+        S_vector ext = wagon_frames[i - 1]->GetWorldScale();
         float mx = Max(ext.x, Max(ext.y, ext.z));
         ((I3D_bsphere &)colls[i].bsphere).radius = mx * bvol.bsphere.radius;
         ((I3D_bsphere &)colls[i].bsphere).pos = bvol.bsphere.pos * frame->GetMatrix();
