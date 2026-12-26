@@ -146,7 +146,8 @@ void C_roads::RecompileDistances()
     {
         for (j = ROAD_CROSSING_CONNS; j--; )
         {
-            if (crossings[i].conns[j] == NEARNODE_NONE || crossings[i].lanes[j].cross == NEARNODE_NONE)
+            const int &no_connection = crossings[i].conns[j] == NEARNODE_NONE;
+            if (no_connection || crossings[i].lanes[j].cross == NEARNODE_NONE)
                 continue;
             std::vector<int> path;
             ushort cur = crossings[i].conns[j];
@@ -1027,7 +1028,7 @@ void C_roads::DestroyAllOffPaths()
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x55cf10
-// $E26
+// $E27
 
 // SYNTHETIC: GAME 0x55cf30
-// $E25
+// $E26

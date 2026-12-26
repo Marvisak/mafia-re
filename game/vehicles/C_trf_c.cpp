@@ -2028,7 +2028,7 @@ void C_traffic_car::AI(uint time)
                     roads->crossings[elems[i]->driver->road_crossing].lanes[elems[i]->driver->road_conn].count--;
                 int k = 0;
                 C_driver *drv = elems[i]->driver;
-                ushort from = drv->path[drv->next_node - 2].road_node;
+                const ushort &from = drv->path[drv->next_node - 2].road_node;
                 ushort to = drv->path[drv->next_node - 1].road_node;
                 for (k = 0; k < 4; k++)
                 {
@@ -2145,7 +2145,7 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
     std::vector<S_car_node> &path0 = elems[index]->driver->GetPath();
     C_roads *roads = act_mission->GetRoads();
     ushort cross = path0[path0.size() - 1].road_node;
-    ushort prev = path0[path0.size() - 2].road_node;
+    const ushort &prev = path0[path0.size() - 2].road_node;
     ushort prev_idx;
     ushort conn_idx[4];
     ushort order[3];

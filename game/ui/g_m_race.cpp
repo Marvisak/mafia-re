@@ -972,7 +972,8 @@ int GM_SingleRaceResults::OnCreate()
             else
                 sprintf(text, "%s", (*it)->GetName());
             SetText(id_name, (uchar *)text);
-            if (*it == record)
+            const int &same_record = *it == record;
+            if (same_record)
             {
                 record_number = id_number;
                 record_name = id_name;
@@ -1857,7 +1858,7 @@ int GM_BonusCar::OnClick(uint id)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x5e8490
-// $E49
+// $E50
 
 // SYNTHETIC: GAME 0x5e84b0
-// $E48
+// $E49

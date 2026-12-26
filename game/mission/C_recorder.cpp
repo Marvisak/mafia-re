@@ -1001,7 +1001,8 @@ bool C_recorder::RecLoadFull(const char *name)
     {
         S_cutscene_file_actor &e = entries[i];
         // STRING: GAME 0x636148
-        if (!strcmp(e.frame_name, "<none>"))
+        const int &unnamed_frame = !strcmp(e.frame_name, "<none>");
+        if (unnamed_frame)
         {
             C_cutscene_records *rec = new C_cutscene_records;
             rec->SetEnded(e.ended);
@@ -2899,13 +2900,13 @@ void C_seagull::AI(uint time)
 // $E21
 
 // SYNTHETIC: GAME 0x59ce60
-// $E28
+// $E29
 
 // SYNTHETIC: GAME 0x59ce70
-// $E27
+// $E28
 
 // SYNTHETIC: GAME 0x5a0730
-// $E38
+// $E39
 
 // SYNTHETIC: GAME 0x5a0750
-// $E37
+// $E38

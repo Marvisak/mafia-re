@@ -1338,7 +1338,7 @@ void C_car::Update(uint time)
                       VEHDETAIL_WHEEL_RAYS | VEHDETAIL_PROJECTOR_LIGHTS | VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM);
     // what is near the camera is what is worth working on
     S_vector camera_pos = C_Vehicle::scene->GetActiveCamera()->GetWorldPos();
-    float dist = (pos - camera_pos).Magnitude2();
+    const float &dist = (pos - camera_pos).Magnitude2();
     detail_flags |= VEHDETAIL_DOWNFORCE;
     detail_flags |= VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM;
     if (dist < 600.0f)
@@ -1929,7 +1929,8 @@ bool C_car::CarExplosion(uint unused)
                         int i = num_wheels;
                         while (i--)
                         {
-                            if (!(wheels[i]->flags & WHEELF_DROPPED_OUT))
+                            const int &wheel_attached = !(wheels[i]->flags & WHEELF_DROPPED_OUT);
+                            if (wheel_attached)
                             {
                                 S_vector dir = wheels[i]->world_pos - world_pos;
                                 dir.Normalize();
@@ -4367,7 +4368,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
         }
     }
 
-    int n = wheels.size();
+    const int &n = wheels.size();
     int half = n / 2;
     std::vector<I3D_frame *> sorted;
     bool left = true;
@@ -5010,7 +5011,7 @@ static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x42e210
-// $E65
+// $E68
 
 // SYNTHETIC: GAME 0x42e230
-// $E64
+// $E67

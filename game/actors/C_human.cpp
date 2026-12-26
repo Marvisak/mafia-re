@@ -637,7 +637,8 @@ S_vector C_human::GetRecordPos(int time)
             if (timed)
                 anim_start = (int)((float)a->anim_set->GetEndTime() * (timed->anim_pos & HUMAN_REC_ANIM_POS_MASK) *
                     .01f);
-            if ((flags & HUMAN_REC_ANIM_TCK) && a->tck.length > 0)
+            const int &has_animation = (flags & HUMAN_REC_ANIM_TCK) != 0;
+            if (has_animation && a->tck.length > 0)
                 tck_on = true;
             else
                 tck_on = false;
@@ -10293,10 +10294,10 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
 // $E79
 
 // SYNTHETIC: GAME 0x58e320
-// $E80
+// $E81
 
 // SYNTHETIC: GAME 0x0044c5a0
 // $E78
 
 // SYNTHETIC: GAME 0x58e340
-// $E79
+// $E80

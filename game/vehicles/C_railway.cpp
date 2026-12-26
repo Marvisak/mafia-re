@@ -38,6 +38,7 @@
 #include "vehicles/C_car.h"
 #include "vehicles/C_trf_c.h"
 #include "vehicles/VE_BreakageGlass.h"
+#include "vc6_inlining.h"
 
 // The original leaves vector<int,C_chunk_allocator<int> >::_Destroy out of line at Enumerate's dummies.erase sites.
 // This dead guarded inline (every call passes constant 0) spends the inliner's budget so that call declines; the
@@ -4847,20 +4848,23 @@ void C_railway::SetRLWState(uint state)
     rlw_state = state;
 }
 
+// Construct the two copies of a.pos explicitly so VC6 inlines the position reads and
+// leaves the distance and second direction constructors out of line.
 // While the vehicle is near the first node behind it and the way bends there by a small angle, the third sound plays.
 // The velocity along the frame's direction is computed and not used (PS2 the same; without it the code changes).
 // FUNCTION: GAME 0x497cc0
 void C_railway::DoBrousicka()
 {
+    VC6_LIMIT_INLINING(1);
     if (back_nodes.size() > 1 && forward_nodes.size())
     {
         C_web_node &a = GetCheckpoints()->GetNode(back_nodes[0]);
-        if ((frame->GetPos() - a.GetPos()).Magnitude2() < 5.0f * 5.0f)
+        if ((frame->GetPos() - S_vector(a.pos.x, a.pos.y, a.pos.z)).Magnitude2() < 5.0f * 5.0f)
         {
             // PS2 takes both nodes before the first difference
             C_web_node &b = GetCheckpoints()->GetNode(back_nodes[1]);
             C_web_node &f = GetCheckpoints()->GetNode(forward_nodes[0]);
-            S_vector v1 = a.GetPos() - b.GetPos();
+            S_vector v1 = S_vector(a.pos.x, a.pos.y, a.pos.z) - b.GetPos();
             S_vector v2 = f.GetPos() - a.GetPos();
             float angle = v1.AngleTo(v2);
             if (angle > .17f && angle < PI / 2 - .17f && sounds[RAILSND_BROUSICKA])

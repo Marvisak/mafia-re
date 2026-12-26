@@ -607,7 +607,7 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
     // STRING: GAME 0x636358
     sprintf(start_name, "start%i", index);
     start_frame = act_mission->GetScene()->GetPrimarySector()->FindChildFrame(start_name, ENUMF_ALL);
-    float ax = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.x;
+    const float &ax = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.x;
     float az = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.z;
     C_web_node *b = CRacing->GetCurrentCircuit()->GetRightPath()[0];
     S_vector2 d(b->pos.x - ax, b->pos.z - az);
@@ -2354,7 +2354,8 @@ void C_opponent::Ojed(C_car *other)
     while (dist2 < reach2 || to_node.Dot(car->GetVelocityRef()) < 0.0f)
     {
         driver->next_node++;
-        if (driver->next_node == driver->path.size())
+        const bool &at_end = driver->next_node == driver->path.size();
+        if (at_end)
             driver->next_node = 0;
         dist2 = (driver->path[driver->next_node].pos[0] - car->GetAIPos(true)).Magnitude2();
         to_node = driver->path[driver->next_node].pos[0] - car->GetAIPos(true);
@@ -3819,7 +3820,7 @@ bool C_champ_circuit::LoadBestTimes(int stream)
 // $E74
 
 // SYNTHETIC: GAME 0x559950
-// $E77
+// $E78
 
 // SYNTHETIC: GAME 0x559970
-// $E76
+// $E77
