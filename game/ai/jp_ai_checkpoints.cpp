@@ -22,13 +22,14 @@
 //   temporaries where ours keeps the x87 stack, and the reverse), GetLR smaller. UpdateSpec's
 //   is 0x1c larger: its A block's plane and a 12-byte temporary have slots of their own, where the original's share
 //   the B block's plane and side.
-// - Tick's human and its temporaries in each other's registers; the Normalize sums' term order in GetPathNode.
+// - Tick's human and its temporaries in each other's registers.
 // - The tables' .bss: the original's is in their definition order, ours in VC6's hash order.
 
 // The engine's math first: under /YX the vector operators' copies then come due among the file's functions, as the
 // original's do, and the functions behind them are compiled knowing them (FindEndCheckpoint). windows.h whole in
 // front of it: lean, its AddJob macro is missing and ai_action_manager::AddJob gets another name than its
 // definition's.
+#define GAME_S_VECTOR_NORMALIZE_PATH_END
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include <windows.h>
 #include "I3D/I3d_math.h"
@@ -228,8 +229,9 @@ void ai_wayfind::GetPathNode(C_web_node *prev, C_web_node *node, C_web_node *nex
 {
     if (!prev)
         prev = node;
-    const int &no_next = !next;
-    if (no_next)
+    // Binding the converted pointer lets VC6 keep the null check and the vector temporaries in a 0x24-byte frame.
+    const C_web_node *const &after = static_cast<const C_web_node *>(next);
+    if (!after)
         next = node;
     if (prev == node) {
         pnode->dir = next->GetPos() - node->GetPos();
@@ -249,13 +251,17 @@ void ai_wayfind::GetPathNode(C_web_node *prev, C_web_node *node, C_web_node *nex
     }
     if (next == node) {
         pnode->dir = node->GetPos() - prev->GetPos();
-        pnode->dir.Normalize();
+        pnode->dir.NormalizePathEnd();
         S_vector side;
         side = pnode->dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
         side *= node->GetWidth() * 0.01f;
         pnode->pos = node->GetPos();
-        pnode->left = pnode->pos + side;
-        pnode->right = pnode->pos - side;
+        S_vector sum;
+        sum = pnode->pos + side;
+        pnode->left = sum;
+        S_vector dif;
+        dif = pnode->pos - side;
+        pnode->right = dif;
         pnode->type = AIPATHNODE_STRAIGHT;
         return;
     }

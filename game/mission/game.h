@@ -1322,7 +1322,7 @@ public:
 // std::vector<C_game::S_sound_play,std::allocator<C_game::S_sound_play> >::erase
 
 // TEMPLATE: GAME 0x5bc900
-// ?copy@std@@YIPAUblocked_con@@PAU2@00@Z
+// ?copy@std@@YIPAUS_driver_man@C_game@@PAU23@00@Z
 
 // The templates and compiler-generated functions after the file's last function, in the original's order (folded
 // groups: the names are those of the copies our linker keeps). The original's 0x5bcbc0 is S_RoadBlock's scalar
@@ -1378,7 +1378,7 @@ public:
 // ?_Construct@std@@YIXPAUS_RoadBlock@C_game@@ABU23@@Z
 
 // TEMPLATE: GAME 0x5bc9e0
-// ?_Construct@std@@YIXPAUS_shoot@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_seagull@@ABU2@@Z
 
 // The frame and box placements' _Ufill, out of line (the original kept copies at the end of C_Vehicle.cpp's range)
 // TEMPLATE: GAME 0x4d2a40

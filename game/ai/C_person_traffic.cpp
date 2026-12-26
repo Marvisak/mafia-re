@@ -2011,6 +2011,7 @@ inline void C_traffic_element::EndOfAnim()
 // FUNCTION: GAME 0x452cd0
 void C_traffic_element::Tick(uint time)
 {
+    int actor_index;
     // The mission's game, scene and web are read as its members here, not through GetGame() and the others: the
     // original's code is worse with the accessors. The shared locals: time in ms and in seconds (set where the pedestrian is alive and not falling), the step the
     // walk takes (a speed of the walk, the scale and the time), and the vector to the point it walks to
@@ -2455,9 +2456,9 @@ neck_done:
             // angle to the car's way and a scream
             {
                 C_car *near_car = NULL;
-                for (int i = act_mission->game->GetActiveActors().size(); i--;)
+                for (actor_index = act_mission->game->GetActiveActors().size(); actor_index--;)
                 {
-                    C_actor *a = act_mission->game->GetActiveActors()[i];
+                    C_actor *a = act_mission->game->GetActiveActors()[actor_index];
                     if (a->type == ACTOR_CAR)
                     {
                         float range =
@@ -2697,9 +2698,9 @@ neck_done:
                     {
                         // The player and the entities (a detour round them, the neck turned to them) and the
                         // railways in the way (back to the last node), the actors from the last; then the cars
-                        for (int i = C_actor::global_actors.size(); i--;)
+                        for (actor_index = C_actor::global_actors.size(); actor_index--;)
                         {
-                            C_actor *a = C_actor::global_actors[i];
+                            C_actor *a = C_actor::global_actors[actor_index];
                             if (a->act_state != ACTSTATE_ACTIVE)
                                 continue;
                             if (a->type == ACTOR_PLAYER || a->type == ACTOR_ENTITY)

@@ -1204,10 +1204,6 @@ bool C_railway::IsStopPoint(uint index)
 // FUNCTION: GAME 0x487120
 bool C_railway::IsSemaPoint(uint index)
 {
-    // The original's frame is 0x3c bytes; the guard byte both keeps one more local slot alive and shifts the
-    // inlined GetDir temporaries (adopted from attempt/mafia-re game/vehicles/C_railway.cpp, original 0x487120).
-    volatile char frame_pad[0x1];
-    frame_pad[0] = 0;
     C_web_node *node = &act_mission->GetWebPath()->nodes[index];
     if (!(node->flags & WEBF_SEMAPHORE))
         return false;
@@ -1215,9 +1211,12 @@ bool C_railway::IsSemaPoint(uint index)
     {
         if (semaphores[i]->node != node)
             continue;
-        float dz = fabs(frame->GetDir().z);
-        float dx = fabs(frame->GetDir().x);
-        if (dx > dz)
+        S_vector zdir = frame->GetDir();
+        float x = frame->GetDir().x;
+        S_vector2 heading(x, zdir.z);
+        // Keep X on the x87 stack while VC6 reloads Z from the projected heading.
+        float dx = fabs(heading.x);
+        if (fabs((const volatile float &)heading.y) < dx)
             semaphore_phase = &act_mission->GetGame()->semaphore_phase_x;
         else
             semaphore_phase = &act_mission->GetGame()->semaphore_phase_z;
@@ -2206,16 +2205,21 @@ void C_railway::GameInit()
     {
         // The dummy's matrix without its scale, which goes into the box
         coll_matrix = coll_frame->GetMatrix();
-        coll_matrix(0) /= coll_frame->GetWorldScale().x;
-        coll_matrix(1) /= coll_frame->GetWorldScale().y;
-        coll_matrix(2) /= coll_frame->GetWorldScale().z;
+        S_vector scale = coll_frame->GetWorldScale();
+        coll_matrix(0) /= scale.x;
+        scale = coll_frame->GetWorldScale();
+        coll_matrix(1) /= scale.y;
+        scale = coll_frame->GetWorldScale();
+        coll_matrix(2) /= scale.z;
         inv_matrices[0] = coll_matrix;
         inv_matrices[0].Invert();
         I3D_bbox box = ((I3D_dummy *)coll_frame)->bbox;
         S_vector ext = (box.max - box.min) * coll_frame->GetWorldScale();
         float radius = ext.MagnitudeStepwise() * .5f;
-        box.min *= coll_frame->GetWorldScale();
-        box.max *= coll_frame->GetWorldScale();
+        const S_vector scale_min = coll_frame->GetWorldScale();
+        box.min *= scale_min;
+        const S_vector scale_max = coll_frame->GetWorldScale();
+        box.max *= scale_max;
         ((I3D_bsphere &)colls[0].bsphere).radius = radius;
         colls[0].bbox = box;
         ((I3D_bsphere &)colls[0].bsphere).pos = coll_frame->GetWorldPos();
@@ -4747,7 +4751,12 @@ bool C_railway::SaveGameLoad(void **buf)
     }
     if (rlw_state == RLW_SIGNAL_SLOW)
     {
-        if (fabs(GetFrame()->GetDir().z) < fabs(GetFrame()->GetDir().x))
+        S_vector zdir = GetFrame()->GetDir();
+        float x = GetFrame()->GetDir().x;
+        S_vector2 heading(x, zdir.z);
+        // Keep X on the x87 stack while VC6 reloads Z from the projected heading.
+        float dx = fabs(heading.x);
+        if (fabs((const volatile float &)heading.y) < dx)
             semaphore_phase = &act_mission->GetGame()->semaphore_phase_x;
         else
             semaphore_phase = &act_mission->GetGame()->semaphore_phase_z;

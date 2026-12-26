@@ -93,9 +93,6 @@ inline C_web_path *C_rail_generator::GetCheckpoints()
 // FUNCTION: GAME 0x596860
 void C_rail_generator::GameInit()
 {
-    // The donor's frame device (attempt de7efb78 C_rail_generator.cpp).
-    volatile char frame_pad[0xc];
-    frame_pad[0] = 0;
     uint i, m;
     for (i = 0; i < num_vehicles; i++)
     {
@@ -217,9 +214,10 @@ void C_rail_generator::GameInit()
             delete track;
     }
     // The semaphores: the nodes of a tram's track nearest the road crossings with a light
-    for (uint t = 0; t < rail_tracks.size(); t++)
+    uint j;
+    for (j = 0; j < rail_tracks.size(); j++)
     {
-        if (rail_tracks[t]->metro)
+        if (rail_tracks[j]->metro)
             continue;
         for (int c = 0; c < (int)act_mission->GetRoads()->crossings.size(); c++)
         {
@@ -231,14 +229,14 @@ void C_rail_generator::GameInit()
                 ushort cn = crossing->conns[k];
                 if (cn == NEARNODE_NONE)
                     continue;
-                if (!rail_tracks[t]->nodes.size())
+                if (!rail_tracks[j]->nodes.size())
                     continue;
                 S_road_node *rn = &act_mission->GetRoads()->nodes[cn & NEARNODE_INDEX];
-                C_web_node *best = rail_tracks[t]->nodes[0];
+                C_web_node *best = rail_tracks[j]->nodes[0];
                 float best_len = (rn->pos - best->GetPos()).Magnitude2();
-                for (uint n = 0; n < rail_tracks[t]->nodes.size(); n++)
+                for (uint n = 0; n < rail_tracks[j]->nodes.size(); n++)
                 {
-                    C_web_node *cur = rail_tracks[t]->nodes[n];
+                    C_web_node *cur = rail_tracks[j]->nodes[n];
                     const S_vector delta = rn->pos - cur->GetPos();
                     float len = delta.z * delta.z;
                     len += delta.y * delta.y;
@@ -268,7 +266,7 @@ void C_rail_generator::GameInit()
         if (gen->GetType() != ACTOR_TRAFFIC_GENERATOR)
             continue;
         gen->no_range = true;
-        for (uint p = 0; p < max_person_count; p++)
+        for (j = 0; j < max_person_count; j++)
         {
             const char *model_name = gen->models[rnd(gen->num_models)];
             I3D_model *mdl = act_mission->FrmActBuff_GetModel(model_name);

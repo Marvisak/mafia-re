@@ -339,6 +339,35 @@ struct S_vector {
     }
 #endif
 
+#ifdef GAME_S_VECTOR_NORMALIZE_PATH_END
+    // At the last node GetPathNode loads Z, Y, X and accumulates the squared length in X, Y, Z order
+    // (0x4f9665). Keep the component reads separate so VC6 preserves both orders on the x87 stack.
+    __forceinline void NormalizePathEnd()
+    {
+        float dz = z;
+        float dy = y;
+        float dx = x;
+        float sq = dx * dx;
+        sq += dy * dy;
+        sq += dz * dz;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
 #ifdef GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
     // Hit and isInConnection keep the reciprocal in a separate local. VC6 then
     // uses the original x87 evaluation order without changing GetOptimalPath.

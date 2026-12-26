@@ -1016,103 +1016,106 @@ int C_pumper::CanPump(C_car *car)
 }
 
 // The notes of the attendant's animations, which the model's "notify" frame gets (PS2 name): the fuel's and the
-// cigarette's sounds, the cigarettes' models and smoke, the smoker's breath. Open: the original shares one return
-// (pop esi, xor eax, eax) and saves esi after the first test.
+// cigarette's sounds, the cigarettes' models and smoke, the smoker's breath.
 // FUNCTION: GAME 0x4809c0
 uint __stdcall pumper_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, uint param1, uint param2)
 {
     if (!frm)
         return 0;
     C_actor **p = GetFrameActor(frm->GetParent());
-    if (!p || !*p)
-        return 0;
-    C_pumper *pumper = (C_pumper *)*p;
-    if (pumper->GetType() != ACTOR_PUMPER)
-        return 0;
-    // The effects through the mission's accessor, as the original (its inlining)
-    switch (param1)
+    if (p && *p)
     {
-    case PUMPER_NOTE_START_FUEL:
-        pumper->StartPumpFuel();
-        break;
-    case PUMPER_NOTE_END_FUEL:
-        pumper->EndPumpFuel();
-        break;
-    case PUMPER_NOTE_SOUND_2:
-        pumper->PlaySound(2, true);
-        break;
-    case PUMPER_NOTE_SOUND_4:
-        pumper->PlaySound(4, true);
-        break;
-    case PUMPER_NOTE_SOUND_1:
-        pumper->PlaySound(1, true);
-        break;
-    case PUMPER_NOTE_SOUND_5:
-        pumper->PlaySound(5, true);
-        break;
-    case PUMPER_NOTE_STEP_R:
-    case PUMPER_NOTE_STEP_L:
-        pumper->PlaySound(0, true);
-        break;
-    case PUMPER_NOTE_CIGARO_BOX_ON:
-        if (pumper->GetCigaroBox())
-            pumper->GetCigaroBox()->SetOn(true);
-        break;
-    case PUMPER_NOTE_CIGARO_ON:
-        if (pumper->GetCigaro())
-            pumper->GetCigaro()->SetOn(true);
-        break;
-    case PUMPER_NOTE_SMOKE:
-        if (pumper->GetCigaro())
-            pumper->SetCigaroParticle(act_mission->GetEffects()->CreateParticle(PUMPER_PARTICLE_CIGARO,
-                S_vector(0.0f, 0.0f, -.1f), S_vector(0.0f, 1.0f, 0.0f), 0, pumper->GetCigaro()));
-        if (pumper->GetXcigaro())
-            pumper->SetXcigaroParticle(act_mission->GetEffects()->CreateParticle(PUMPER_PARTICLE_XCIGARO,
-                S_vector(0.0f, 0.0f, -.1f), S_vector(0.0f, 1.0f, 0.0f), 0, pumper->GetXcigaro()));
-        pumper->GetParticleTimer().Reset(1000);
-        break;
-    case PUMPER_NOTE_CIGARO_BOX_OFF:
-        if (pumper->GetCigaroBox())
-            pumper->GetCigaroBox()->SetOn(false);
-        break;
-    case PUMPER_NOTE_CIGARO_OFF:
-        if (pumper->GetCigaro())
-            pumper->GetCigaro()->SetOn(false);
-        if (pumper->GetCigaroParticle() != -1)
-            act_mission->GetEffects()->DestroyParticle(pumper->GetCigaroParticle());
-        break;
-    case PUMPER_NOTE_BREATH:
-    {
-        I3D_frame *neck = pumper->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
-        pumper->SetBreathParticle(act_mission->GetEffects()->CreateParticle(PUMPER_PARTICLE_BREATH,
-            S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 1.0f), 0, neck));
-        pumper->GetParticleTimer().Reset(6500);
-        break;
-    }
-    case PUMPER_NOTE_CIGARO_BOX_TO_X:
-        if (pumper->GetCigaroBox())
-            pumper->GetCigaroBox()->SetOn(false);
-        if (pumper->GetXcigaroBox())
-            pumper->GetXcigaroBox()->SetOn(true);
-        break;
-    case PUMPER_NOTE_X_TO_CIGARO_BOX:
-        if (pumper->GetXcigaroBox())
-            pumper->GetXcigaroBox()->SetOn(false);
-        if (pumper->GetCigaroBox())
-            pumper->GetCigaroBox()->SetOn(true);
-        break;
-    case PUMPER_NOTE_CIGARO_TO_X:
-        if (pumper->GetCigaro())
-            pumper->GetCigaro()->SetOn(false);
-        if (pumper->GetXcigaro())
-            pumper->GetXcigaro()->SetOn(true);
-        break;
-    case PUMPER_NOTE_X_TO_CIGARO:
-        if (pumper->GetXcigaro())
-            pumper->GetXcigaro()->SetOn(false);
-        if (pumper->GetCigaro())
-            pumper->GetCigaro()->SetOn(true);
-        break;
+        C_pumper *pumper = (C_pumper *)*p;
+        if (pumper->GetType() == ACTOR_PUMPER)
+        {
+            // The effects through the mission's accessor, as the original (its inlining)
+            switch (param1)
+            {
+            case PUMPER_NOTE_START_FUEL:
+                pumper->StartPumpFuel();
+                break;
+            case PUMPER_NOTE_END_FUEL:
+                pumper->EndPumpFuel();
+                break;
+            case PUMPER_NOTE_SOUND_2:
+                pumper->PlaySound(2, true);
+                break;
+            case PUMPER_NOTE_SOUND_4:
+                pumper->PlaySound(4, true);
+                break;
+            case PUMPER_NOTE_SOUND_1:
+                pumper->PlaySound(1, true);
+                break;
+            case PUMPER_NOTE_SOUND_5:
+                pumper->PlaySound(5, true);
+                break;
+            case PUMPER_NOTE_STEP_R:
+            case PUMPER_NOTE_STEP_L:
+                pumper->PlaySound(0, true);
+                break;
+            case PUMPER_NOTE_CIGARO_BOX_ON:
+                if (pumper->GetCigaroBox())
+                    pumper->GetCigaroBox()->SetOn(true);
+                break;
+            case PUMPER_NOTE_CIGARO_ON:
+                if (pumper->GetCigaro())
+                    pumper->GetCigaro()->SetOn(true);
+                break;
+            case PUMPER_NOTE_SMOKE:
+                if (pumper->GetCigaro())
+                    pumper->SetCigaroParticle(act_mission->GetEffects()->CreateParticle(PUMPER_PARTICLE_CIGARO,
+                        S_vector(0.0f, 0.0f, -.1f), S_vector(0.0f, 1.0f, 0.0f), 0, pumper->GetCigaro()));
+                if (pumper->GetXcigaro())
+                    pumper->SetXcigaroParticle(act_mission->GetEffects()->CreateParticle(PUMPER_PARTICLE_XCIGARO,
+                        S_vector(0.0f, 0.0f, -.1f), S_vector(0.0f, 1.0f, 0.0f), 0, pumper->GetXcigaro()));
+                pumper->GetParticleTimer().Reset(1000);
+                break;
+            case PUMPER_NOTE_CIGARO_BOX_OFF:
+                if (pumper->GetCigaroBox())
+                    pumper->GetCigaroBox()->SetOn(false);
+                break;
+            case PUMPER_NOTE_CIGARO_OFF:
+                if (pumper->GetCigaro())
+                {
+                    pumper->GetCigaro()->SetOn(false);
+                    if (pumper->GetCigaroParticle() != -1)
+                        act_mission->GetEffects()->DestroyParticle(pumper->GetCigaroParticle());
+                }
+                break;
+            case PUMPER_NOTE_BREATH:
+            {
+                I3D_frame *neck = pumper->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
+                pumper->SetBreathParticle(act_mission->GetEffects()->CreateParticle(PUMPER_PARTICLE_BREATH,
+                    S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 1.0f), 0, neck));
+                pumper->GetParticleTimer().Reset(6500);
+                break;
+            }
+            case PUMPER_NOTE_CIGARO_BOX_TO_X:
+                if (pumper->GetCigaroBox())
+                    pumper->GetCigaroBox()->SetOn(false);
+                if (pumper->GetXcigaroBox())
+                    pumper->GetXcigaroBox()->SetOn(true);
+                break;
+            case PUMPER_NOTE_X_TO_CIGARO_BOX:
+                if (pumper->GetXcigaroBox())
+                    pumper->GetXcigaroBox()->SetOn(false);
+                if (pumper->GetCigaroBox())
+                    pumper->GetCigaroBox()->SetOn(true);
+                break;
+            case PUMPER_NOTE_CIGARO_TO_X:
+                if (pumper->GetCigaro())
+                    pumper->GetCigaro()->SetOn(false);
+                if (pumper->GetXcigaro())
+                    pumper->GetXcigaro()->SetOn(true);
+                break;
+            case PUMPER_NOTE_X_TO_CIGARO:
+                if (pumper->GetXcigaro())
+                    pumper->GetXcigaro()->SetOn(false);
+                if (pumper->GetCigaro())
+                    pumper->GetCigaro()->SetOn(true);
+                break;
+            }
+        }
     }
     return 0;
 }

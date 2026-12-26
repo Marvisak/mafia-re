@@ -3,6 +3,7 @@
 // (0x56efd0), then PS2's functions in PS2's order (PS2's Hit* helpers and SetWaitAnim are inline). RecompileDeathPos's
 // three static helpers come after their first callers, where VC6 puts a static function it doesn't inline.
 
+#define GAME_S_VECTOR_COLLISION_ZYX
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include "actors/C_human.h"
@@ -806,8 +807,6 @@ extern bool do_snd_car_door;
 // assigned, as on PS2: read through human, VC6 keeps it in eax across the switch for NOTE_CAR_SIT's test and every
 // register after it changes. The track's vectors and their call are the foot's block: after an early exit instead,
 // they share stack slots with the other notes' temporaries and the track's position is built in another order.
-// Open: the step reads the game's time twice (ours reuses the first load), and the camera's distance squares z, y,
-// x (ours x, y, z)
 // FUNCTION: GAME 0x56d130
 uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, uint param1, uint param2)
 {
@@ -824,7 +823,9 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
             {
                 // A step's sound, at most every 300 ms, louder the faster he goes
                 C_game *game = act_mission->GetGame();
-                if (game->GetGameTime() - human->GetStepTime() <= 300)
+                // The callback reads the clock again when it records the step.
+                uint now = (const volatile int &)game->game_time;
+                if (now - human->GetStepTime() <= 300)
                     break;
                 human->SetStepTime(game->GetGameTime());
                 float volume = human->GetVelocity().Magnitude() / human->GetProperty(HUMAN_PROPERTY_SPEED) / 2.4f;
@@ -836,7 +837,7 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
                     (human->GetType() == ACTOR_PLAYER ? OPTION_MEDIUM : OPTION_HIGH) &&
                     human->GetStepSound() && materialList[human->GetGroundMaterial()].step_sound &&
                     (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() -
-                    human->GetFrame()->GetWorldPos()).Magnitude2() < 625.0f) {
+                    human->GetFrame()->GetWorldPos()).Magnitude2ZYX() < 625.0f) {
                     if (!human->GetStepSound()->IsPlaying(false))
                         human->GetStepSound()->SetOn(false);
                     if (sound_table.ConstructSound(human->step_sound,
