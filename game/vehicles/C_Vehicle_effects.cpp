@@ -360,7 +360,11 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float radius, f
     {
         if ((flags & DEFORMF_FORCE) || lamp_min_force < force)
         {
-            float light_damage = (force - lamp_absorb_pct * .01f * force) / lamp_full_force * lamp_max_energy;
+            // Scale the absorption percentage before applying the impact force (0x4d5656).
+            float absorbed = lamp_absorb_pct;
+            absorbed *= .01f;
+            absorbed *= force;
+            float light_damage = (force - absorbed) / lamp_full_force * lamp_max_energy;
             for (i = lamps.size(); i--;)
             {
                 if (lamps[i].flags & LIGHTF_BROKEN)
@@ -396,7 +400,9 @@ void C_Vehicle::Deform(const S_vector &pos, const S_vector &dir, float radius, f
         if (!(flags & DEFORMF_FORCE) && !(deform_zones[i].min_force < force))
             continue;
         amount = force - (deform_zones[i].absorb_pct * .01f) * force;
-        float ratio = amount / deform_zones[i].full_force;
+        // The original rounds amount to float before dividing at 0x4d5881.
+        const float full_force = deform_zones[i].full_force;
+        float ratio = amount / full_force;
         if (ratio > 1.0f)
             ratio = 1.0f;
         I3D_mesh_level *orig_level = deform_zones_orig[i].mesh->GetLOD(0);

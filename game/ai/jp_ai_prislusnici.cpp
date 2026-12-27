@@ -7,8 +7,7 @@
 //
 // Open:
 // - Tick: the registers the head leaves live across the switch (the suspect in ecx, his car in eax), which the cases
-//   reuse and ours reload; the head's store to member_walks, which the original has too; std::copy in the members'
-//   erase, which the original calls out of line; the frame.
+//   reuse and ours reload, the call to std::copy during member removal, and the frame.
 // - PanoveKokotPremistujePrdel: a frame 4 bytes smaller than the original's, and its zero register.
 // The sums of squares are written out where Square() compiles other code.
 
@@ -118,7 +117,7 @@ void ai_police_action::Tick(uint time)
     if (car) {
         int outside = members.size();
         int owner_in = 0;
-        int member_walks = 0;           // never read, as the original's
+        volatile int member_walks = 0;  // Written at 0x538ffd, never read.
         for (i = members.size() - 1; i >= 0; i--) {
             C_entity *member = (C_entity *)members[i];
             if (member->GetAiSubstate() == ENTITY_SUB_POLICE_RIDE && member->GetCar() == car) {

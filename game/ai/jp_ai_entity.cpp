@@ -9845,6 +9845,7 @@ void C_entity::DecompileCommand(int i, char *s)
 // FUNCTION: GAME 0x51fda0
 void C_entity::Process(uint time)
 {
+    VC6_LIMIT_INLINING(1);
     if (cur_command >= instructions.size())
     {
         ai_priority = 0.0f;
@@ -9963,7 +9964,7 @@ void C_entity::Process(uint time)
             pos = actor_regs[p[0]]->GetFrame()->GetWorldPos();
             look_pos = pos;
             int t = actor_regs[p[0]]->GetType();
-            if (t >= ACTOR_PLAYER && t <= ACTOR_HUMAN || t == ACTOR_ENTITY)
+            if (t >= ACTOR_PLAYER && (t <= ACTOR_HUMAN || t == ACTOR_ENTITY))
             {
                 look_pos += S_vector(0.0f, 1.5f, 0.0f);
             }
@@ -10010,7 +10011,7 @@ void C_entity::Process(uint time)
         if ((uint)p->reg < (uint)num_actor_regs && actor_regs[p->reg])
         {
             const int &t = actor_regs[p->reg]->GetType();
-            if (t >= ACTOR_PLAYER && t <= ACTOR_HUMAN || t == ACTOR_ENTITY)
+            if (t >= ACTOR_PLAYER && (t <= ACTOR_HUMAN || t == ACTOR_ENTITY))
             {
                 command_state = DabingGetFreeChanel();
                 DabingSetHuman(command_state, (C_human *)actor_regs[p->reg]);
@@ -11329,7 +11330,7 @@ void C_entity::Process(uint time)
     case CMD_ENTITY_ARREST_PLAYER:
     {
         std::vector<C_actor *> arrest;
-        arrest.push_back(this);
+        arrest.insert(arrest.end(), this);
         AIManager.police.MamProVasAkciHosi(act_mission->GetGame()->GetPlayer(), POLICEACT_ARREST_CAR, arrest, true, NULL);
         ai_flags |= ENTITYF_NOSTATESWITCH;
         mafiaIndicators.AddFlags(INDF_SYMBOL);

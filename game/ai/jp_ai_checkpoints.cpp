@@ -2450,8 +2450,10 @@ bool ai_path::isInCheckpoint(const S_vector &pos, const S_vector2 &dir, float ra
 }
 
 // FUNCTION: GAME 0x5026c0
-void ai_path::Tick(uint time, C_human *human, bool run, bool turning)
+void ai_path::Tick(uint time, C_human *volatile actor, bool run, bool turning)
 {
+    // The PC loads the walker once into edi at 0x5026c7, before fetching its frame.
+    C_human *human = actor;
     S_vector pos = human->GetFrame()->GetWorldPos();
     S_vector dir = human->GetFrame()->GetWorldDir();  // unread; PS2 computes it too
     if (walk_only)
@@ -2488,8 +2490,8 @@ void ai_path::Tick(uint time, C_human *human, bool run, bool turning)
         {
             if (spec_index >= 0)
             {
-                uint now = act_mission->GetGame()->GetGameTime();
                 ai_path_specnode *node = &specnodes[spec_index];
+                uint now = act_mission->GetGame()->GetGameTime();
                 C_actor *act = node->actor;
                 if (act)
                 {

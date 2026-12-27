@@ -34,7 +34,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "vc6_inlining.h"
 
 // Texts of tables\textdb_<language>.def that the race flashes
 #define RACING_TEXT_DNF 0x21b
@@ -3102,87 +3101,88 @@ void C_racing::SetDamage(bool damage)
 // FUNCTION: GAME 0x5574e0
 void C_racing::CreatePodium()
 {
-    VC6_LIMIT_INLINING(1);
-    for (int place = 1; place - 1 < PODIUM_PLACES; place++)
+    uint i;
+    int slot, place;
+    for (slot = 0, place = 1; slot < PODIUM_PLACES; slot++, place++)
     {
-        for (uint i = 0; i < opponent_count; i++)
+        for (i = 0; i < opponent_count; i++)
         {
             if (opponents[i]->GetId() != place)
                 continue;
-            podium_frames[place - 1] = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+            podium_frames[slot] = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             const char *name = opponents[i]->GetHumanModel()->GetFileName();
             const char *file = strrchr(name, '\\');
             if (file)
                 file++;
-            if (model_cache.Open(podium_frames[place - 1], file, 0, NULL, NULL, NULL) == I3D_OK)
+            if (model_cache.Open(podium_frames[slot], file, 0, NULL, NULL, NULL) == I3D_OK)
             {
                 C_human *human = new C_human;
                 C_actor **holder = new C_actor *;
                 *holder = human;
-                SetFrameActor(podium_frames[place - 1], holder);
+                SetFrameActor(podium_frames[slot], holder);
                 char buf[0x100];
                 // STRING: GAME 0x63652c
                 sprintf(buf, "FMVZavod0%i", place);
-                podium_frames[place - 1]->SetName(buf);
-                if (human->Init(podium_frames[place - 1]))
+                podium_frames[slot]->SetName(buf);
+                if (human->Init(podium_frames[slot]))
                 {
                     act_mission->GetGame()->AddTemporaryActor(human);
                     act_mission->AddActor(human, true);
-                    podium_actors[place - 1] = human;
+                    podium_actors[slot] = human;
                 }
                 else
                 {
                     human->Release();
-                    podium_frames[place - 1]->Release();
-                    podium_frames[place - 1] = NULL;
+                    podium_frames[slot]->Release();
+                    podium_frames[slot] = NULL;
                 }
             }
             else
             {
-                podium_frames[place - 1]->Release();
-                podium_frames[place - 1] = NULL;
+                podium_frames[slot]->Release();
+                podium_frames[slot] = NULL;
             }
             break;
         }
     }
-    for (int car_place = 1; car_place + 2 < PODIUM_PLACES * 2; car_place++)
+    for (slot = PODIUM_PLACES, place = 1; slot < PODIUM_PLACES * 2; slot++, place++)
     {
-        for (uint i = 0; i < opponent_count; i++)
+        for (i = 0; i < opponent_count; i++)
         {
-            if (opponents[i]->GetId() != car_place)
+            if (opponents[i]->GetId() != place)
                 continue;
-            podium_frames[car_place + 2] = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+            podium_frames[slot] = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             const char *name = opponents[i]->car_model->GetFileName();
             const char *file = strrchr(name, '\\');
             if (file)
                 file++;
-            if (model_cache.Open(podium_frames[car_place + 2], file, 0, NULL, NULL, NULL) == I3D_OK)
+            if (model_cache.Open(podium_frames[slot], file, 0, NULL, NULL, NULL) == I3D_OK)
             {
                 C_car *car = new C_car;
                 C_actor **holder = new C_actor *;
                 *holder = car;
-                SetFrameActor(podium_frames[car_place + 2], holder);
+                SetFrameActor(podium_frames[slot], holder);
                 char buf[0x100];
                 // STRING: GAME 0x636520
-                sprintf(buf, "FMVcar0%i", car_place);
-                podium_frames[car_place + 2]->SetName(buf);
-                if (car->Init(podium_frames[car_place + 2]))
+                sprintf(buf, "FMVcar0%i", place);
+                podium_frames[slot]->SetName(buf);
+                if (car->Init(podium_frames[slot]))
                 {
                     act_mission->GetGame()->AddTemporaryActor(car);
                     act_mission->AddActor(car, true);
-                    podium_actors[car_place + 2] = car;
+                    podium_actors[slot] = car;
                 }
                 else
                 {
                     car->Release();
-                    podium_frames[car_place + 2]->Release();
-                    podium_frames[car_place + 2] = NULL;
+                    podium_frames[slot]->Release();
+                    podium_frames[slot] = NULL;
                 }
             }
             else
             {
-                podium_frames[car_place + 2]->Release();
-                podium_frames[car_place + 2] = NULL;
+                podium_frames[slot]->Release();
+                podium_frames[slot] = NULL;
             }
             break;
         }

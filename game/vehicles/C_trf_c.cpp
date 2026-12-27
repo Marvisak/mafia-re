@@ -495,10 +495,10 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
         if (!(*path)[i].fixed && i < path->size() - 2)
         {
             S_vector2 v[5];
-            S_vector p = elems[slot]->driver->path[i - 1].pos[elems[slot]->driver->path[i - 1].cur_lane];
+            S_vector p = (*path)[i - 1].pos[(*path)[i - 1].cur_lane];
             v[0] = S_vector2(p.x, p.z);
             v[1] = S_vector2(elems[slot]->driver->end_dir.x, elems[slot]->driver->end_dir.y);
-            for (k = 0; k < elems[slot]->driver->path[i + 1].num_lanes; k++)
+            for (k = 0; k < (*path)[i + 1].num_lanes; k++)
             {
                 p = elems[slot]->driver->path[i + 1].pos[k];
                 v[2] = S_vector2(p.x, p.z);
@@ -526,6 +526,7 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
                 }
             }
             (*path)[i].fixed = true;
+            break;  // 0x4acd39 marks just the first eligible crossing.
         }
     }
     elems[slot]->driver->end_dir = end_dir;
@@ -1275,13 +1276,13 @@ inline bool C_traffic_car::CheckCameraDistance(int index, const S_vector &pos)
 // last crossing's semaphore and the distances, as C_sledovacka::RecompilePath does for the chases (the name is ours).
 // A function of its own, as the original's AI calls size(), the S_vector and S_vector2 operators and Magnitude out of
 // line in it. Not the same helper as ActivateElems' SetupLanes (see there).
-static inline void RecompilePath(C_driver *drv)
+inline void C_traffic_car::RecompilePath(int slot)
 {
-    int lane = drv->GetEndLane();
-    std::vector<S_car_node> *path = &drv->path;
+    int lane = elems[slot]->driver->GetEndLane();
+    std::vector<S_car_node> *path = &elems[slot]->driver->path;
     if (path)
     {
-        C_roads *roads = act_mission->GetRoads();
+        C_roads *network = act_mission->GetRoads();
         bool found = false;
         int n;
         for (n = 0; n < path->size(); n++)
@@ -1292,14 +1293,14 @@ static inline void RecompilePath(C_driver *drv)
             else if (!found)
                 continue;
             if (rn & NEARNODE_FLAG)
-                (*path)[n].speed = roads->nodes[rn & NEARNODE_INDEX].speed;
+                (*path)[n].speed = network->nodes[rn & NEARNODE_INDEX].speed;
             else
-                (*path)[n].speed = roads->crossings[rn].speed;
+                (*path)[n].speed = network->crossings[rn].speed;
             if ((*path)[n].road_node & NEARNODE_FLAG)
                 (*path)[n].reach_radius = 1.5f;
             else
                 (*path)[n].reach_radius = 3.5f;
-            (*path)[n].pos[0] = roads->GetPos((*path)[n].road_node);
+            (*path)[n].pos[0] = network->GetPos((*path)[n].road_node);
             (*path)[n].pos[1] = (*path)[n].pos[0];
             (*path)[n].pos[2] = (*path)[n].pos[0];
             (*path)[n].pos[3] = (*path)[n].pos[0];
@@ -1321,7 +1322,7 @@ static inline void RecompilePath(C_driver *drv)
             if (n > 0 && !((*path)[n - 1].road_node & NEARNODE_FLAG))
             {
                 ushort to = (*path)[n].road_node;
-                S_road_crossing &cross = roads->crossings[(*path)[n - 1].road_node];
+                S_road_crossing &cross = network->crossings[(*path)[n - 1].road_node];
                 int k;
                 for (k = 0; k < 4; k++)
                 {
@@ -1359,16 +1360,16 @@ static inline void RecompilePath(C_driver *drv)
             {
                 ushort prev = (*path)[n - 1].road_node & NEARNODE_INDEX;
                 ushort nb =
-                    roads->nodes[prev].conns[0] == (*path)[n].road_node ?
-                    roads->nodes[prev].conns[1] : roads->nodes[prev].conns[0];
-                S_vector d = roads->nodes[prev].pos - roads->nodes[nb & NEARNODE_INDEX].pos;
+                    network->nodes[prev].conns[0] == (*path)[n].road_node ?
+                    network->nodes[prev].conns[1] : network->nodes[prev].conns[0];
+                S_vector d = network->nodes[prev].pos - network->nodes[nb & NEARNODE_INDEX].pos;
                 heading = S_vector2(d.x, d.z);
             }
             S_vector2 pts[2];
             int k;
             for (k = 0; k < 2; k++)
             {
-                S_vector p = roads->GetPos((*path)[ends[k]].road_node);
+                S_vector p = network->GetPos((*path)[ends[k]].road_node);
                 pts[k] = S_vector2(p.x, p.z);
             }
             S_vector2 dir = pts[1] - pts[0];
@@ -1402,12 +1403,13 @@ static inline void RecompilePath(C_driver *drv)
             if (!(*path)[n].fixed && n < path->size() - 2)
             {
                 S_vector2 v[5];
-                S_vector p = (*path)[n - 1].pos[(*path)[n - 1].cur_lane];
+                S_vector p =
+                    elems[slot]->driver->path[n - 1].pos[elems[slot]->driver->path[n - 1].cur_lane];
                 v[0] = S_vector2(p.x, p.z);
-                v[1] = S_vector2(drv->GetEndDir().x, drv->end_dir.y);
-                for (int k = 0; k < (*path)[n + 1].num_lanes; k++)
+                v[1] = S_vector2(elems[slot]->driver->end_dir.x, elems[slot]->driver->end_dir.y);
+                for (int k = 0; k < elems[slot]->driver->path[n + 1].num_lanes; k++)
                 {
-                    p = (*path)[n + 1].pos[k];
+                    p = elems[slot]->driver->path[n + 1].pos[k];
                     v[2] = S_vector2(p.x, p.z);
                     p = (*path)[n + 1].pos[k] - (*path)[n + 2].pos[k];
                     v[3] = S_vector2(p.x, p.z);
@@ -1433,15 +1435,16 @@ static inline void RecompilePath(C_driver *drv)
                     }
                 }
                 (*path)[n].fixed = true;
+                break;  // 0x4b2ba1 marks just the first eligible crossing.
             }
         }
-        drv->end_dir = heading;
+        elems[slot]->driver->end_dir = heading;
         int j = path->size();
         if (j > 1)
         {
             j -= 2;
             if ((*path)[j].road_node & NEARNODE_FLAG &&
-                roads->crossings[(*path)[j + 1].road_node].semaphore)
+                network->crossings[(*path)[j + 1].road_node].semaphore)
             {
                 int b;
                 for (b = C_traffic_car::v_bridges.size(); b--;)
@@ -2101,7 +2104,7 @@ void C_traffic_car::AI(uint time)
                     act_mission->GetRoads()->NPC_FindPathToNextCross1(last_node, elems[i]->driver->end_conn,
                         &elems[i]->driver->path))
                 {
-                    RecompilePath(elems[i]->driver);
+                    RecompilePath(i);
                     PrepareNextDir(i, true);
                 }
                 else
@@ -2150,22 +2153,22 @@ void C_traffic_car::AI(uint time)
 // FUNCTION: GAME 0x4b30b0
 inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
 {
-    // The donor's measured frame device (attempt de7efb78, CYCLE 1431b): the original's frame is 0x74
-    // at 0x4b30b0 against this body's 0x6c; a volatile head pad sizes the frame to the original's.
-    volatile char frame_pad[0x18];
-    frame_pad[0] = 0;
     std::vector<S_car_node> &path0 = elems[index]->driver->GetPath();
     C_roads *roads = act_mission->GetRoads();
     ushort cross = path0[path0.size() - 1].road_node;
-    const ushort &prev = path0[path0.size() - 2].road_node;
+    ushort prev = path0[path0.size() - 2].road_node;
     ushort prev_idx;
-    ushort conn_idx[4];
-    ushort order[3];
-    ushort ins;
-    float angle[4];
     S_vector2 dir;
     S_vector2 v;
     float ratio[4];
+    // A crossing has four connections. Keep the candidate indices, order and angles together.
+    struct S_turn_choices
+    {
+        ushort conn_idx[4];
+        ushort order[4];
+        float angle[4];
+        int insert_at;
+    } turns;
     S_road_node *pn = &roads->GetNodes()[prev & NEARNODE_INDEX];
     dir = S_vector2(roads->GetCrossings()[cross].pos.x - pn->pos.x, roads->GetCrossings()[cross].pos.z - pn->pos.z);
     int n = 0;
@@ -2182,13 +2185,13 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
             }
             if (count)
             {
-                conn_idx[n] = i;
+                turns.conn_idx[n] = i;
                 v = S_vector2(
                     roads->GetNodes()[roads->GetCrossings()[cross].conns[i] & NEARNODE_INDEX].pos.x -
                         roads->GetCrossings()[cross].pos.x,
                     roads->GetNodes()[roads->GetCrossings()[cross].conns[i] & NEARNODE_INDEX].pos.z -
                         roads->GetCrossings()[cross].pos.z);
-                angle[n] = AngleTo2(v, dir);
+                turns.angle[n] = AngleTo2(v, dir);
                 int used = roads->GetCrossings()[cross].lanes[i].count + 1;
                 int capacity = roads->GetCrossings()[cross].lanes[i].capacity;
                 if (used > capacity)
@@ -2200,16 +2203,16 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
                     int j;
                     for (j = n; j--;)
                     {
-                        if (ratio[order[j]] <= ratio[n])
+                        if (ratio[turns.order[j]] <= ratio[n])
                             break;
                     }
-                    ins = j + 1;
-                    for (int k = n; k > ins; k--)
-                        order[k] = order[k - 1];
-                    order[ins] = n;
+                    turns.insert_at = j + 1;
+                    for (int k = n; k > turns.insert_at; k--)
+                        turns.order[k] = turns.order[k - 1];
+                    turns.order[turns.insert_at] = n;
                 }
                 else
-                    order[0] = 0;
+                    turns.order[0] = 0;
                 n++;
             }
         }
@@ -2243,15 +2246,15 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
     int z;
     for (z = 0; z < n; z++)
     {
-        if (ratio[order[z]] > 0.0f)
+        if (ratio[turns.order[z]] > 0.0f)
             break;
     }
     int choice;
     if (z == 0)
-        choice = order[0];
+        choice = turns.order[0];
     else
-        choice = order[rand() % z];
-    ushort conn = conn_idx[choice];
+        choice = turns.order[rand() % z];
+    ushort conn = turns.conn_idx[choice];
     int count = 0;
     elems[index]->driver->end_conn = conn;
     int lane = elems[index]->driver->path[elems[index]->driver->GetPath().size() - 1].cur_lane;
@@ -2269,9 +2272,9 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
         {
             if (j != choice)
             {
-                if (angle[choice] <= angle[j])
+                if (turns.angle[choice] <= turns.angle[j])
                     score--;
-                if (angle[choice] >= angle[j])
+                if (turns.angle[choice] >= turns.angle[j])
                     score++;
             }
         }
@@ -2279,10 +2282,10 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
     else if (n == 2)
     {
         int other = 1 - choice;
-        if (fabs(angle[choice]) > fabs(angle[other]))
-            score = angle[choice] > angle[other] ? 1 : -1;
-        else if (fabs(fabs(angle[choice]) - fabs(angle[other])) < 0.35f)
-            score = angle[choice] > 0.0f ? 1 : -1;
+        if (fabs(turns.angle[choice]) > fabs(turns.angle[other]))
+            score = turns.angle[choice] > turns.angle[other] ? 1 : -1;
+        else if (fabs(fabs(turns.angle[choice]) - fabs(turns.angle[other])) < 0.35f)
+            score = turns.angle[choice] > 0.0f ? 1 : -1;
     }
     if (score > 0)
     {
