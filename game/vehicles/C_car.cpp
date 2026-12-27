@@ -180,21 +180,23 @@ bool C_car::Init(I3D_frame *frm)
             ai_point_front.Zero();
             ai_point_back.Zero();
 
-            I3D_frame *ai1 = NULL;
-            I3D_frame *ai0 = NULL;
+            // The two marker slots are adjacent (0x41bedd and 0x41bf18). Keeping
+            // them together also places the right and front seat flags at +0x12 and +0x13.
+            I3D_frame *ai_frames[2];
+            ai_frames[0] = ai_frames[1] = NULL;
             // STRING: GAME 0x632340
-            model_frame->EnumFrames(CbEnumObj1, (uint)&ai0, ENUMF_DUMMY, "AI00");
-            if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai0) {
+            model_frame->EnumFrames(CbEnumObj1, (uint)&ai_frames[0], ENUMF_DUMMY, "AI00");
+            if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai_frames[0]) {
                 // STRING: GAME 0x632338
-                model_frame->EnumFrames(CbEnumObj1, (uint)&ai1, ENUMF_DUMMY, "AI01");
-                if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai1) {
-                    if (ai0 && ai1) {
-                        ai_point_front = ai0->GetPos() * body_frame->GetLocalMatrix();
-                        ai_point_back = ai1->GetPos() * body_frame->GetLocalMatrix();
-                        ai0->LinkTo(NULL, 0);
-                        ((I3D_model *)model_frame)->DeleteFrame(ai0);
-                        ai1->LinkTo(NULL, 0);
-                        ((I3D_model *)model_frame)->DeleteFrame(ai1);
+                model_frame->EnumFrames(CbEnumObj1, (uint)&ai_frames[1], ENUMF_DUMMY, "AI01");
+                if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai_frames[1]) {
+                    if (ai_frames[0] && ai_frames[1]) {
+                        ai_point_front = ai_frames[0]->GetPos() * body_frame->GetLocalMatrix();
+                        ai_point_back = ai_frames[1]->GetPos() * body_frame->GetLocalMatrix();
+                        ai_frames[0]->LinkTo(NULL, 0);
+                        ((I3D_model *)model_frame)->DeleteFrame(ai_frames[0]);
+                        ai_frames[1]->LinkTo(NULL, 0);
+                        ((I3D_model *)model_frame)->DeleteFrame(ai_frames[1]);
                     }
 
                     S_INPOINT seat;
@@ -230,9 +232,9 @@ bool C_car::Init(I3D_frame *frm)
                     if (i) {
                         do {
                             i--;
-                            bool b1, b2, b3, b4;
-                            if (GetSeatProperty(i, b1, b2, b3, b4)) {
-                                int id = C_human::GetAnimIDForUseCar(b1, b2, b3, b4, false,
+                            bool right, front, big, door_open;
+                            if (GetSeatProperty(i, right, front, big, door_open)) {
+                                int id = C_human::GetAnimIDForUseCar(right, front, big, door_open, false,
                                     seats.size() && !seats[0].door);
                                 GetPlacementFromTCK(i | CAR_SEAT_LOCAL, id, v_seats[i].place_a, v_seats[i].place_b);
                             }

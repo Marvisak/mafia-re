@@ -1631,10 +1631,6 @@ C_traffic_element::~C_traffic_element()
 // FUNCTION: GAME 0x451400
 bool C_traffic_element::ObejdiTuPicovinu(C_actor *act, I3D_frame *frm)
 {
-    // The original's frame is 0x64 against ours 0x4c; the stored volatile pad is the frame-layout device that
-    // grows it to the original's size (not a decoded local).
-    volatile char frame_pad[0x20];
-    frame_pad[0] = 0;
     if (num_way > -1)
     {
         if (!target_human)
@@ -1653,10 +1649,11 @@ bool C_traffic_element::ObejdiTuPicovinu(C_actor *act, I3D_frame *frm)
             fwd *= 2.0f;
             side *= 1.5f;
             const S_vector &node_pos = act_mission->GetWebPath()->GetNodes()[prev_node].pos;
-            S_vector2 np(node_pos.x, node_pos.z);
+            float nx = node_pos.x, nz = node_pos.z;
             S_vector2 left(pos.x + side.x, pos.z + side.z);
             S_vector2 right(pos.x - side.x, pos.z - side.z);
-            S_vector2 to_target(target.x - np.x, target.z - np.y);
+            S_vector2 to_target(target.x - nx, target.z - nz);
+            S_vector2 np(nx, nz);
             float dl = (float)fabs(left.DistanceToLine(np, to_target));
             float dr = (float)fabs(right.DistanceToLine(np, to_target));
             if (dr < dl)
@@ -1667,10 +1664,9 @@ bool C_traffic_element::ObejdiTuPicovinu(C_actor *act, I3D_frame *frm)
             detour = true;
             for (int i = num_way; i--;)
             {
-                S_vector down(0.0f, -3.0f, 0.0f);
-                S_vector from = way[i] + S_vector(0.0f, 1.0f, 0.0f);
                 S_vector hit;
-                if (gifCollision.TestLineV(from, down, &hit, NULL, 0, 0))
+                if (gifCollision.TestLineV(way[i] + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -3.0f, 0.0f),
+                    &hit, NULL, 0, 0))
                 {
                     way[i] = hit;
                     way[i].y += 0.05f;

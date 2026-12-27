@@ -1,7 +1,7 @@
 // The objects of dynamic parts (PC only, the file's name is ours, after the class; the PC's file is the one at
 // 0x413d90-0x41bb4c, docs/game-files.md): a rigid body of three parts (a box or a sphere from the model's dummy frames
 // dynA, dynB and dynS) with its own physics, AI's sub-steps and its contacts' ring. The constructor (0x418930) follows
-// its first functions, which C_railway::Collide and C_car::Actor_Col_Info call. Written whole, in the PC's order.
+// its first functions, which C_railway::Collide and C_car::Actor_Col_Info call. Only TestOBB is out of the PC order.
 
 // The engine's math first: the original has the vector operators' copies among the file's functions (behind
 // CalcForces, BoxesOverlap), where under /YX they come due only with the math header at the stream's front.
@@ -229,6 +229,92 @@ bool C_dyn_object::Hit(int type, const S_vector &v1, const S_vector &v2, const S
     return true;
 }
 
+// Defining TestOBB here keeps VC6's stack layout for both CalcForces and IntegrateStep.
+// The original file has it just before BoxesOverlap.
+// FUNCTION: GAME 0x416e20
+int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vector &input_half_a, const S_vector &input_half_b)
+{
+    // The references and the choice of matrix accessor affect VC6's order of additions.
+    // Reassociating the projected radii changes the result for nearly touching boxes.
+    const S_vector &half_a = input_half_a;
+    const S_vector &half_b = input_half_b;
+    S_matrix absR;
+    absR.Identity();
+    absR(0, 0) = fabs(rot.m[0][0]);
+    absR(0, 1) = fabs(rot.m[0][1]);
+    absR(0, 2) = fabs(rot.m[0][2]);
+    absR(1, 0) = fabs(rot.m[1][0]);
+    absR(1, 1) = fabs(rot.m[1][1]);
+    absR(1, 2) = fabs(rot.m[1][2]);
+    absR(2, 0) = fabs(rot.m[2][0]);
+    absR(2, 1) = fabs(rot.m[2][1]);
+    absR(2, 2) = fabs(rot.m[2][2]);
+    int ok = 1;
+    const float &bx = half_b.x;
+    const float &by = half_b.y;
+
+    // The six face normals.
+    ok &= fabs(dist.x) <= absR(0, 1) * by + absR(0, 2) * half_b.z + absR(0, 0) * bx + half_a.x;
+    if (!ok)
+        return false;
+    ok &= fabs(rot.m[0][0] * dist.x + dist.z * rot.m[2][0] + dist.y * rot.m[1][0]) <=
+          absR(1, 0) * half_a.y + absR(2, 0) * half_a.z + absR(0, 0) * half_a.x + bx;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.y) <= absR(1, 1) * by + absR(1, 2) * half_b.z + absR(1, 0) * bx + half_a.y;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.z) <= absR(2, 2) * half_b.z + absR(2, 1) * by + absR(2, 0) * bx + half_a.z;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.z * rot.m[2][1] + dist.y * rot.m[1][1] + dist.x * rot.m[0][1]) <=
+          absR(1, 1) * half_a.y + absR(2, 1) * half_a.z + absR(0, 1) * half_a.x + by;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.z * rot.m[2][2] + dist.y * rot.m[1][2] + dist.x * rot.m[0][2]) <=
+          absR(2, 2) * half_a.z + absR(1, 2) * half_a.y + absR(0, 2) * half_a.x + half_b.z;
+    if (!ok)
+        return false;
+
+    // The nine cross products, grouped by the first box's X, Y and Z axes.
+    ok &= fabs(dist.z * rot.m[1][0] - dist.y * rot.m[2][0]) <=
+          absR.m[2][0] * half_a.y + absR.m[0][2] * by + absR.m[0][1] * half_b.z + absR(1, 0) * half_a.z;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.z * rot.m[1][1] - dist.y * rot.m[2][1]) <=
+          absR.m[0][2] * bx + absR.m[0][0] * half_b.z + absR.m[2][1] * half_a.y + absR(1, 1) * half_a.z;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.z * rot.m[1][2] - dist.y * rot.m[2][2]) <=
+          absR.m[0][1] * bx + absR.m[0][0] * by + absR.m[1][2] * half_a.z + absR(2, 2) * half_a.y;
+    if (!ok)
+        return false;
+
+    ok &= fabs(dist.x * rot.m[2][0] - dist.z * rot.m[0][0]) <=
+          absR(1, 1) * half_b.z + absR(1, 2) * by + absR(0, 0) * half_a.z + absR(2, 0) * half_a.x;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.x * rot.m[2][1] - dist.z * rot.m[0][1]) <=
+          absR(1, 0) * half_b.z + absR(0, 1) * half_a.z + absR(2, 1) * half_a.x + absR(1, 2) * bx;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.x * rot.m[2][2] - dist.z * rot.m[0][2]) <=
+          absR(1, 0) * by + absR(0, 2) * half_a.z + absR(2, 2) * half_a.x + absR(1, 1) * bx;
+    if (!ok)
+        return false;
+
+    ok &= fabs(dist.y * rot.m[0][0] - dist.x * rot.m[1][0]) <=
+          absR(2, 2) * by + absR(2, 1) * half_b.z + absR(0, 0) * half_a.y + absR(1, 0) * half_a.x;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.y * rot.m[0][1] - dist.x * rot.m[1][1]) <=
+          absR(0, 1) * half_a.y + absR(2, 0) * half_b.z + absR(1, 1) * half_a.x + absR(2, 2) * bx;
+    if (!ok)
+        return false;
+    return ok & (fabs(dist.y * rot.m[0][2] - dist.x * rot.m[1][2]) <=
+          absR(0, 2) * half_a.y + absR(2, 0) * by + absR(1, 2) * half_a.x + absR(2, 1) * bx);
+}
+
 // The forces on a part: the sums AddForce collected, the weight and the damping; for an object in contact (in_contact)
 // also the friction against its motion and the torques of the support points
 // FUNCTION: GAME 0x414ff0
@@ -244,47 +330,52 @@ void C_dyn_object::CalcForces(int part)
     if (in_contact) {
         S_vector v = p.velocity;
         S_vector fr;
-        const S_vector *axis_dir;
-        bool axis = false;
         if (is_cylinder) {
-            axis_dir = &frame->GetMatrix()(1);
-            axis = contact_index == -1 || fabs(axis_dir->AngleTo(ring_pos[contact_index]) - PI / 2) <= PI / 10.0;
+            S_vector d;
+            // The angle test and the friction projection use the same local axis.
+            d = frame->GetMatrix()(1);
+            if (contact_index == -1 || fabs(d.AngleTo(ring_pos[contact_index]) - PI / 2) <= PI / 10.0) {
+                d.Normalize();
+                fr = d * v.Dot(d);
+                S_vector n;
+                memcpy(&n, &fr, sizeof(n));
+                n.Normalize();
+                float f = -gravity.y;
+                f *= mass;
+                fr = n * (f * friction);
+                S_vector c;
+                c = v.Cross(d);
+                S_vector e = c.Cross(d);
+                S_vector n2 = e;
+                n2.Normalize();
+                S_vector t = n2 * v.Dot(n2);
+                fr += t * (0.01f / half_size.x * side_friction * f);
+                goto apply_friction;
+            }
         }
-        if (axis) {
-            // Normalize a copy so VC6 keeps d.x in x87 precision across both cross products.
-            S_vector d = *axis_dir;
-            d.Normalize();
-            fr = d * v.Dot(d);
-            S_vector n;
-            memcpy(&n, &fr, sizeof(n));
-            n.Normalize();
-            float f = -gravity.y;
-            f *= mass;
-            fr = n * (f * friction);
-            S_vector c;
-            c = v.Cross(d);
-            S_vector e = c.Cross(d);
-            S_vector n2 = e;
-            n2.Normalize();
-            S_vector t;
-            t = n2 * v.Dot(n2);
-            fr += t * (0.01f / half_size.x * side_friction * f);
-        } else {
+        {
             v.Normalize();
             float f = -gravity.y;
             f *= mass;
             fr = v * (f * friction);
         }
+    apply_friction:
         p.force -= fr;
-        for (int i = 0; i < num_support_points; i++)
-            p.torque -= (support_points[i] - p.pose.pos).Cross(fr * (1.0f / num_support_points));
+        if (num_support_points > 0) {
+            int i = 0;
+            do {
+                p.torque -= (support_points[i] - p.pose.pos).Cross((1.0f / num_support_points) * fr);
+            } while (++i < num_support_points);
+        }
         float ratio = (p.rot_velocity_local * inertia).Dot(p.rot_velocity_local) * 0.5f /
             (p.velocity.Dot(p.velocity) * mass * 0.5f);
         if (ratio < 0.1)
             ratio = 0.1f;
         else if (ratio > 10.0f)
             ratio = 10.0f;
-        p.torque += p.rot_velocity_local * inertia * (ratio * angular_drag * friction * -30.0f);
+        ratio *= angular_drag;
+        ratio *= friction;
+        p.torque += p.rot_velocity_local * inertia * (ratio * -30.0f);
     }
 }
 
@@ -558,90 +649,6 @@ bool C_dyn_object::LineVsBox(const S_vector &from, const S_vector &to, S_vector 
 fail:
     hit = to;
     return false;
-}
-
-// FUNCTION: GAME 0x416e20
-int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vector &input_half_a, const S_vector &input_half_b)
-{
-    // The references and the choice of matrix accessor affect VC6's order of additions.
-    // Reassociating the projected radii changes the result for nearly touching boxes.
-    const S_vector &half_a = input_half_a;
-    const S_vector &half_b = input_half_b;
-    S_matrix absR;
-    absR.Identity();
-    absR(0, 0) = fabs(rot.m[0][0]);
-    absR(0, 1) = fabs(rot.m[0][1]);
-    absR(0, 2) = fabs(rot.m[0][2]);
-    absR(1, 0) = fabs(rot.m[1][0]);
-    absR(1, 1) = fabs(rot.m[1][1]);
-    absR(1, 2) = fabs(rot.m[1][2]);
-    absR(2, 0) = fabs(rot.m[2][0]);
-    absR(2, 1) = fabs(rot.m[2][1]);
-    absR(2, 2) = fabs(rot.m[2][2]);
-    int ok = 1;
-    const float &bx = half_b.x;
-    const float &by = half_b.y;
-
-    // The six face normals.
-    ok &= fabs(dist.x) <= absR(0, 1) * by + absR(0, 2) * half_b.z + absR(0, 0) * bx + half_a.x;
-    if (!ok)
-        return false;
-    ok &= fabs(rot.m[0][0] * dist.x + dist.z * rot.m[2][0] + dist.y * rot.m[1][0]) <=
-          absR(1, 0) * half_a.y + absR(2, 0) * half_a.z + absR(0, 0) * half_a.x + bx;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.y) <= absR(1, 1) * by + absR(1, 2) * half_b.z + absR(1, 0) * bx + half_a.y;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z) <= absR(2, 2) * half_b.z + absR(2, 1) * by + absR(2, 0) * bx + half_a.z;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z * rot.m[2][1] + dist.y * rot.m[1][1] + dist.x * rot.m[0][1]) <=
-          absR(1, 1) * half_a.y + absR(2, 1) * half_a.z + absR(0, 1) * half_a.x + by;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z * rot.m[2][2] + dist.y * rot.m[1][2] + dist.x * rot.m[0][2]) <=
-          absR(2, 2) * half_a.z + absR(1, 2) * half_a.y + absR(0, 2) * half_a.x + half_b.z;
-    if (!ok)
-        return false;
-
-    // The nine cross products, grouped by the first box's X, Y and Z axes.
-    ok &= fabs(dist.z * rot.m[1][0] - dist.y * rot.m[2][0]) <=
-          absR.m[2][0] * half_a.y + absR.m[0][2] * by + absR.m[0][1] * half_b.z + absR(1, 0) * half_a.z;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z * rot.m[1][1] - dist.y * rot.m[2][1]) <=
-          absR.m[0][2] * bx + absR.m[0][0] * half_b.z + absR.m[2][1] * half_a.y + absR(1, 1) * half_a.z;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z * rot.m[1][2] - dist.y * rot.m[2][2]) <=
-          absR.m[0][1] * bx + absR.m[0][0] * by + absR.m[1][2] * half_a.z + absR(2, 2) * half_a.y;
-    if (!ok)
-        return false;
-
-    ok &= fabs(dist.x * rot.m[2][0] - dist.z * rot.m[0][0]) <=
-          absR(1, 1) * half_b.z + absR(1, 2) * by + absR(0, 0) * half_a.z + absR(2, 0) * half_a.x;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.x * rot.m[2][1] - dist.z * rot.m[0][1]) <=
-          absR(1, 0) * half_b.z + absR(0, 1) * half_a.z + absR(2, 1) * half_a.x + absR(1, 2) * bx;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.x * rot.m[2][2] - dist.z * rot.m[0][2]) <=
-          absR(1, 0) * by + absR(0, 2) * half_a.z + absR(2, 2) * half_a.x + absR(1, 1) * bx;
-    if (!ok)
-        return false;
-
-    ok &= fabs(dist.y * rot.m[0][0] - dist.x * rot.m[1][0]) <=
-          absR(2, 2) * by + absR(2, 1) * half_b.z + absR(0, 0) * half_a.y + absR(1, 0) * half_a.x;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.y * rot.m[0][1] - dist.x * rot.m[1][1]) <=
-          absR(0, 1) * half_a.y + absR(2, 0) * half_b.z + absR(1, 1) * half_a.x + absR(2, 2) * bx;
-    if (!ok)
-        return false;
-    return ok & (fabs(dist.y * rot.m[0][2] - dist.x * rot.m[1][2]) <=
-          absR(0, 2) * half_a.y + absR(2, 0) * by + absR(1, 2) * half_a.x + absR(2, 1) * bx);
 }
 
 // Whether the object's box and another's overlap: both world matrices without the translations and scales, the second
@@ -1074,7 +1081,9 @@ I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, uint user)
 {
     if (frm->GetType() == FRAME_DUMMY)
     {
-        const char *name = frm->GetProperty();
+        const char *name = frm->m_pProperty;
+        if (!name)
+            name = "";
         // STRING: GAME 0x6322b4
         if (!_strnicmp(name, "dyn", 3) && frm->GetParent())
         {
@@ -1150,11 +1159,13 @@ I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, uint user)
                 obj->coll.flags = DYNCOLLF_PHTHING;
                 ((I3D_bsphere &)obj->coll.bsphere).pos = frm->GetWorldPos();
                 obj->coll.bbox = ((I3D_dummy *)frm)->bbox;
-                float size = (obj->coll.bbox.max.x - obj->coll.bbox.min.x) * frm->GetWorldScale().x;
-                const float max_y = obj->coll.bbox.max.y;
-                size = Max(size, (max_y - obj->coll.bbox.min.y) * frm->GetWorldScale().y);
+                // Each component comes from a fresh scaled extent. VC6 then compares
+                // the stored diameter with the next product still on the x87 stack.
+                const I3D_bbox &bounds = obj->coll.bbox;
+                float size = ((bounds.max - bounds.min) * frm->GetWorldScale()).x;
+                size = Max(size, ((bounds.max - bounds.min) * frm->GetWorldScale()).y);
                 ((I3D_bsphere &)obj->coll.bsphere).radius =
-                    Max(size, (obj->coll.bbox.max.z - obj->coll.bbox.min.z) * frm->GetWorldScale().z) * .5;
+                    Max(size, ((bounds.max - bounds.min) * frm->GetWorldScale()).z) * .5;
                 obj->matrix = frm->GetMatrix();
                 obj->inv_matrix = obj->matrix;
                 obj->inv_matrix.Invert();
@@ -1170,13 +1181,6 @@ I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, uint user)
     }
     return I3DENUMRET_OK;
 }
-
-// The function's code ends at `ret 0x8` 0x41959c; its `nop` hotpatch 0x41959f and switch/lookup tables run through
-// 0x4195e3. The twelve bytes 0x4195e4-0x4195ef are alignment fill before C_dyn_object::GameInit at 0x4195f0; they are
-// inside reccmp's compared window and decode as nops the recompiled body does not have. The marker ends the window at
-// the real code end. Annotation only: no statement, call, field, type or codegen change.
-// GLOBAL: GAME 0x4195e4
-// C_dyn_object_unknown_4195e4
 
 // The object put into the game at rest: its mass, the frame's rotation orthonormalized into the two current parts,
 // the inverse matrices cleared, the corners of the box (the ends of the axis for a cylinder), the sums and velocities

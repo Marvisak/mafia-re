@@ -9,6 +9,7 @@
 
 #define GAME_TRAFFIC_TAKEOVER
 #define GAME_S_VECTOR_NORMALIZE_SAVED_X
+#define GAME_S_VECTOR_COLLISION_ZYX
 #include "ui/racing.h"
 
 #include "actors/C_actor.h"
@@ -2253,14 +2254,20 @@ void C_opponent::Ojed(C_car *other)
 {
     ojed_flags = 0;
     ojed_car = other;
+    // Separate the two directions from the displacement. With this lifetime VC6
+    // adds the X and Z terms of the first route test before Y (0x555200-0x55521a).
+    S_vector2 v;
+    S_vector2 other_dir;
     do {
-        S_vector2 v(ojed_car->GetPos().x - car->GetPos().x, ojed_car->GetPos().z - car->GetPos().z);
-        S_vector2 other_dir(ojed_car->GetDir().x, ojed_car->GetDir().z);
+        v = S_vector2(ojed_car->GetPos().x - car->GetPos().x, ojed_car->GetPos().z - car->GetPos().z);
+        other_dir = S_vector2(ojed_car->GetDir().x, ojed_car->GetDir().z);
         float angle1 = AngleTo2(other_dir, v);
         if (angle1 < 0.0f)
             angle1 += 2 * PI;
-        v = S_vector2(car->GetDir().x, car->GetDir().z);
-        float angle2 = AngleTo2(other_dir, v);
+        S_vector2 heading;
+        heading.x = car->GetDir().x;
+        heading.y = car->GetDir().z;
+        float angle2 = AngleTo2(other_dir, heading);
         if (angle2 < 0.0f)
             angle2 += 2 * PI;
 
@@ -2332,9 +2339,9 @@ void C_opponent::Ojed(C_car *other)
             dot = (driver->path[GetNextDriverRoute()].pos[0] - driver->GetPath()[driver->GetNextNode()].pos[0])
                       .Dot(driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]);
             node_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]).Magnitude2();
-            ojed_skipped++;
             car_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - car->GetPos()).Magnitude2()
                         - (ojed_car->GetPos() - car->GetPos()).Magnitude2();
+            ojed_skipped++;
         }
 
         uint k = ojed_test_node;
@@ -2367,7 +2374,7 @@ void C_opponent::Ojed(C_car *other)
 
     S_car_node *node = &driver->path[driver->next_node];
     float dist2 = (node->pos[0] - car->GetAIPos(true)).Magnitude2();
-    S_vector to_node = node->pos[0] - car->GetPos();
+    S_vector to_node = driver->path[driver->next_node].pos[0] - car->GetPos();
     ojed_steps = 0;
     float reach2 = driver->path[driver->next_node].reach_radius * driver->path[driver->next_node].reach_radius;
     while (dist2 < reach2 || to_node.Dot(car->GetVelocityRef()) < 0.0f)
@@ -2376,7 +2383,8 @@ void C_opponent::Ojed(C_car *other)
         bool at_end = driver->next_node == driver->path.size();
         if (at_end)
             driver->next_node = 0;
-        dist2 = (driver->path[driver->next_node].pos[0] - car->GetAIPos(true)).Magnitude2();
+        // The second distance test sums Z and Y before X (0x555ba4-0x555bcf).
+        dist2 = (driver->path[driver->next_node].pos[0] - car->GetAIPos(true)).Magnitude2ZYX();
         to_node = driver->path[driver->next_node].pos[0] - car->GetAIPos(true);
         ojed_steps++;
         if (ojed_steps == 2)

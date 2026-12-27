@@ -4,6 +4,7 @@
 #define GAME_S_VECTOR_NORMALIZE_TANGENT
 #define GAME_S_VECTOR_HEAD_PLANE
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #define GAME_S_VECTOR_CROSS_SAVED_Y
 #include "actors/C_PhThings.h"
 
@@ -784,17 +785,7 @@ void C_PhThing::MoveCount(float input_time, const S_vector &input_move)
     frame->SetDir1(dir, dir_y);
 }
 
-// The attempt donor's dead guarded inline bodies (de7efb78 C_PhThings.cpp): the inliner expands the guarded call
-// before the constant fold removes it, so each body-head call spends CollisionCount's inline budget and moves the
-// later inline/out-of-line draw toward the original's. Every call passes 0, so no instruction survives.
-static inline void Spend1366Budget(int n)
-{
-    if (n)
-    {
-        S_vector(0.0f, 0.0f, 0.0f).Magnitude2();
-    }
-}
-
+// VC6 considers these calls for inlining before discarding the dead branch.
 static inline void SpendInlineBudget(int n)
 {
     if (n)
@@ -812,63 +803,58 @@ static inline void SpendInlineBudget(int n)
 void C_PhThing::CollisionCount(S_vector &vel, S_vector &rot_vel, S_vector &normal, S_vector &point, float time,
     ushort index, C_actor *act)
 {
-    Spend1366Budget(0);
-    Spend1366Budget(0);
-    Spend1366Budget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    S_vector imp, tang;
-    S_vector r = point - center;
+    S_vector a, cr;
+    S_vector r(point.x - center.x, point.y - center.y, point.z - center.z);
+    // VC6 inlines the subtraction above, then calls the vector constructor seven times.
+    VC6_INLINE_BUDGET(19, SpendInlineBudget(0));
     S_vector rel = velocity - rot_velocity.Cross(r);
-    S_vector a;
     a = r.Cross(normal);
     a *= inv_rot_matrix;
     a *= inv_inertia;
     a *= rot_matrix;
-    // The original sums both dots y, z, x (0x45e685-0x45e69b and 0x45e6c5-0x45e733), and keeps 1/weight in the
-    // local after e for the impulse's linear term; a.Cross(r) is its own named temporary (frame 0x60).
+    // Both dot products accumulate Y, Z, X (0x45e685 and 0x45e71b).
     float vn = (rel.y * normal.y + rel.z * normal.z) + rel.x * normal.x;
     if (vn < 0.0f)
     {
         float e = (-bounce) * vn;   // the parentheses keep the negation: -bounce * vn gives other code
-        S_vector cr = a.Cross(r);
+        cr = a.Cross(r);
         float invweight = 1.0f / weight;
         float d = (cr.y * normal.y + cr.z * normal.z) + cr.x * normal.x;
         d += invweight;
         if (fabs(d) < 1e-6f)
             d = 1e-6f;
         float j = e / d;
-        imp = normal * j;
-        vel += imp * invweight;
-        a = r.Cross(imp);
+        S_vector impulse = normal * j;
+        S_vector response = impulse;
+        // VC6 loads the stored reciprocal once at 0x45e778 for all three products.
+        double scale = invweight;
+        vel += scale * impulse;
+        a = r.Cross(response);
         a *= inv_rot_matrix;
         a *= inv_inertia;
         a *= rot_matrix;
         rot_vel -= a;
-        float mag = imp.Magnitude();
+        // The hit test at 0x45e8a4 adds X and Y before Z.
+        float mag = response.MagnitudeXYZ();
         if (mag > hit_impulse)
         {
             hit_impulse = mag;
             hit_index = index;
             hit_point = point;
         }
-        tang = rel;
-        tang.NormalizeSavedXYZ();
-        tang = tang.Cross(normal).Cross(normal);
-        tang.NormalizeSavedXYZ();
+        response = rel;
+        response.NormalizeSavedXYZ();
+        response = response.Cross(normal).Cross(normal);
+        response.NormalizeSavedXYZ();
         float fr = mag * friction * sin(rel.AngleTo(normal));
-        float cap = gravity * friction * weight * 3.0f;
+        float cap = gravity * friction;
+        cap *= weight;
+        cap *= 3.0f;
         if (fr > cap)
             fr = cap;
-        tang *= fr;
-        vel += tang * (1.0f / weight);
-        a = tang.Cross(r);
+        response *= fr;
+        vel += response * (1.0f / weight);
+        a = response.Cross(r);
         a *= inv_rot_matrix;
         a *= inv_inertia;
         a *= rot_matrix;
