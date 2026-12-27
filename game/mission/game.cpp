@@ -6499,26 +6499,20 @@ void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_v
     S_cache_model_inbb *found = NULL;
     if (!base_cache.IsOpen())
         return;
-    for (int i = base_cache.GetBlocks().size(); i--;)
+    std::vector<S_cache_base_block> &blocks = base_cache.GetBlocks();
+    for (int i = blocks.size(); i--;)
     {
-        if (!base_cache.GetBlocks()[i].active)
+        if (!blocks[i].active)
             continue;
-        std::vector<S_cache_model_inbb> &models = base_cache.GetBlocks()[i].models;
-        const std::vector<ushort> &signals = signal_mark_idx;
-        int count = models.size();
-        for (int j = count; j--;)
+        for (int j = blocks[i].models.size(); j--;)
         {
-            const bool &hidden = !models.begin()[j].visible;
-            if (hidden)
+            if (!blocks[i].models[j].visible)
                 continue;
-            // The original walks the signal IDs with a descending address and a separate count.
-            std::vector<ushort>::const_iterator signal = signals.end();
-            for (int k = signals.size(); k--;)
+            for (int k = signal_mark_idx.size(); k--;)
             {
-                --signal;
-                if (models.begin()[j].model == *signal && models.begin()[j].visible)
+                if (blocks[i].models[j].model == signal_mark_idx[k] && blocks[i].models[j].visible)
                 {
-                    S_vector d = models.begin()[j].pos;
+                    S_vector d = blocks[i].models[j].pos;
                     d -= pos;
                     if (d.y * d.y < 25.0f)
                     {
@@ -6526,7 +6520,7 @@ void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_v
                         float dist = d.Magnitude2();
                         if (dist < best)
                         {
-                            found = &models.begin()[j];
+                            found = &blocks[i].models[j];
                             best = dist;
                         }
                     }
@@ -7538,7 +7532,7 @@ void C_game::InterCity_GameDoneInGameDone()
 // $E109
 
 // SYNTHETIC: GAME 0x5bcbe0
-// $E125
+// $E124
 
 // SYNTHETIC: GAME 0x5bcc00
-// $E124
+// $E123

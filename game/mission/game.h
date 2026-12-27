@@ -1351,7 +1351,7 @@ public:
 // ?erase@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEPAUS_i_show@C_game@@PAU34@0@Z
 
 // TEMPLATE: GAME 0x5bc0f0
-// ?insert@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@QAEXPAUS_i_show@C_game@@IABU34@@Z
+// ?insert@?$vector@US_stop_sounds@C_game@@V?$allocator@US_stop_sounds@C_game@@@std@@@std@@QAEXPAUS_stop_sounds@C_game@@IABU34@@Z
 
 // TEMPLATE: GAME 0x5bc3f0
 // ?insert@?$vector@US_RoadBlock@C_game@@V?$allocator@US_RoadBlock@C_game@@@std@@@std@@QAEXPAUS_RoadBlock@C_game@@IABU34@@Z
@@ -1386,7 +1386,7 @@ public:
 // ?_Ufill@?$vector@US_DEFORM_ZONE@@V?$allocator@US_DEFORM_ZONE@@@std@@@std@@IAEXPAUS_DEFORM_ZONE@@IABU3@@Z
 
 // TEMPLATE: GAME 0x4d2a10
-// ?_Ufill@?$vector@US_LIGHT@@V?$allocator@US_LIGHT@@@std@@@std@@IAEXPAUS_LIGHT@@IABU3@@Z
+// ?_Ufill@?$vector@UI3D_vertex@@V?$allocator@UI3D_vertex@@@std@@@std@@IAEXPAUI3D_vertex@@IABU3@@Z
 
 // SYNTHETIC: GAME 0x5bca20
 // ??4S_RoadBlock@C_game@@QAEAAU01@ABU01@@Z

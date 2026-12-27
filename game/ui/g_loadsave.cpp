@@ -1292,8 +1292,8 @@ S_item_def *G_Inventory::GetWeaponInLeftHand()
     return gameItemTable;
 }
 
-// The kinds' code in the source order of the jump table's targets (the car's before the items'). The items' drop is
-// insert(end(), x) and its swap written out: only that insert is inlined in the original.
+// Save the hand first on each swap. Separate the empty-hand cases so VC6 shares the two transfer
+// paths for the car and the big weapon (0x607e25 and 0x607ead). Only the item drop inlines insert.
 // FUNCTION: GAME 0x607bc0
 bool G_Inventory::Select(uint index, uint kind, std::vector<S_GameItem> *dropped)
 {
@@ -1301,40 +1301,61 @@ bool G_Inventory::Select(uint index, uint kind, std::vector<S_GameItem> *dropped
     case INVENTORY_HAND:
         return true;
     case INVENTORY_POCKET:
-        if (right_hand.id && !Insert(&right_hand, true)) {
-            if (IsItem(right_hand) || IsBig(right_hand)) {
-                if (in_car && !car_item.id)
-                    car_item = right_hand;
-                else if (dropped)
-                    dropped->push_back(right_hand);
-            } else {
-                std::swap(pockets[index], right_hand);
-                return true;
-            }
+        if (!right_hand.id || Insert(&right_hand, true)) {
+            right_hand = pockets[index];
+            pockets[index].id = 0;
+            _Sesyp();
+            return true;
         }
-        right_hand = pockets[index];
-        pockets[index].id = 0;
-        _Sesyp();
-        return true;
+        if (IsItem(right_hand) || IsBig(right_hand)) {
+            if (in_car && !car_item.id)
+                car_item = right_hand;
+            else if (dropped)
+                dropped->push_back(right_hand);
+            right_hand = pockets[index];
+            pockets[index].id = 0;
+            _Sesyp();
+            return true;
+        } else {
+            S_GameItem tmp;
+            tmp = right_hand;
+            right_hand = pockets[index];
+            pockets[index] = tmp;
+            return true;
+        }
     case INVENTORY_BIG_WEAPON:
-        if (right_hand.id) {
-            if (IsBig(right_hand) && (can_have_big_weapon || IsShort(right_hand))) {
-                std::swap(right_hand, big_weapon);
-                return true;
-            }
-            if (!Insert(&right_hand, true)) {
-                if (in_car && !car_item.id)
-                    car_item = right_hand;
-                else if (dropped)
-                    dropped->push_back(right_hand);
-            }
+        if (!right_hand.id) {
+            right_hand = big_weapon;
+            big_weapon.id = 0;
+            return true;
+        }
+        if (IsBig(right_hand) && (can_have_big_weapon || IsShort(right_hand))) {
+            S_GameItem tmp;
+            tmp = right_hand;
+            right_hand = big_weapon;
+            big_weapon = tmp;
+            return true;
+        }
+        if (!Insert(&right_hand, true)) {
+            if (in_car && !car_item.id)
+                car_item = right_hand;
+            else if (dropped)
+                dropped->push_back(right_hand);
         }
         right_hand = big_weapon;
         big_weapon.id = 0;
         return true;
     case INVENTORY_CAR:
-        if (right_hand.id && !Insert(&right_hand, true)) {
-            std::swap(right_hand, car_item);
+        if (!right_hand.id) {
+            right_hand = car_item;
+            car_item.id = 0;
+            return true;
+        }
+        if (!Insert(&right_hand, true)) {
+            S_GameItem tmp;
+            tmp = right_hand;
+            right_hand = car_item;
+            car_item = tmp;
             return true;
         }
         right_hand = car_item;
@@ -1353,7 +1374,8 @@ bool G_Inventory::Select(uint index, uint kind, std::vector<S_GameItem> *dropped
                     return true;
                 }
             } else {
-                S_GameItem tmp = right_hand;
+                S_GameItem tmp;
+                tmp = right_hand;
                 right_hand = items[index];
                 items[index] = tmp;
                 return true;

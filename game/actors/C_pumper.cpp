@@ -128,7 +128,6 @@ void C_pumper::DuplicateFrom(C_actor *act)
 // The cigarettes' models of the attendant's frame are taken off, and made again in the hands: PS2 only has the
 // scene's own made ones. Then the hose, the animations, the web's nodes and the collisions.
 // VC6 puts the name buffer before the bound volume and keeps the two S_vector constructors out of line.
-// Open: the first connection's node index is masked after the load instead of zero-extended before it.
 // FUNCTION: GAME 0x47caa0
 void C_pumper::GameInit()
 {
@@ -312,8 +311,10 @@ void C_pumper::GameInit()
     last_node = &act_mission->GetWebPath()->nodes[home];
     if (last_node->NumConns() > 0)
     {
-        ushort dest = last_node->GetConn(0)->GetNode();
-        node = &act_mission->GetWebPath()->nodes[dest];
+        // At 0x47e113 the 16-bit index is widened before the mission pointer is read again.
+        uint dest = last_node->GetConn(0)->node;
+        C_mission *mission = (C_mission *const volatile &)act_mission;
+        node = &mission->GetWebPath()->nodes[dest];
     }
     if (node && last_node)
     {

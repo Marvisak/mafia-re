@@ -8,6 +8,7 @@
 #include "I3D/I3d_math.h"
 #include "actors/C_dyn_object.h"
 #include "collision/dot_zyx.h"
+#include "vc6_inlining.h"
 
 #include "C_chunk.h"
 #include "mission/C_recorder.h"
@@ -703,9 +704,9 @@ int C_dyn_object::FindContacts(int part)
     hit_time = -1.0f;
     num_hits = 0;
     hits_n = 0;
-    int last_corner = -1;
-    int n;
     int i;
+    int n;
+    int last_corner = -1;
     S_dyn_part *p = &parts[part];
     if (!is_cylinder) {
         for (i = 0; i < DYN_NUM_CORNERS; i++) {
@@ -713,7 +714,7 @@ int C_dyn_object::FindContacts(int part)
             for (n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
                 if (ring_pos[idx] == S_vector(0.0f, 0.0f, 0.0f))
                     continue;
-                const float &dist = ring_pos[idx].Dot(world_corners[i]) + ring_time[idx];
+                const float &dist = world_corners[i].Dot(ring_pos[idx]) + ring_time[idx];
                 if (dist < -0.001f) {
                     float dist_prev = ring_pos[idx].Dot(prev_world_corners[i]) + ring_time[idx];
                     if (dist_prev < -0.001f) {
@@ -749,8 +750,8 @@ int C_dyn_object::FindContacts(int part)
                             hit_state = 1;
                             if (last_corner != i && num_hits < DYN_MAX_HITS) {
                                 hit_contact[num_hits] = idx;
-                                last_corner = i;
                                 hit_pos[num_hits] = world_corners[i];
+                                last_corner = i;
                                 num_hits++;
                             }
                         }
@@ -762,11 +763,13 @@ int C_dyn_object::FindContacts(int part)
         bool transposed = false;
         S_matrix rot;
         for (i = 0; i < 2; i++) {
-            int idx = ring_start;
-            for (n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
+            int next = ring_start;
+            for (n = ring_count; n != 0; next = (next + 1) % DYN_NUM_RING, n--) {
+                const int idx = next;
                 if (ring_pos[idx] == S_vector(0.0f, 0.0f, 0.0f))
                     continue;
-                S_vector point = world_corners[i] - ring_pos[idx] * half_size.x;
+                const float &radius = half_size.x;
+                S_vector point = world_corners[i] - ring_pos[idx] * radius;
                 S_vector rel = world_corners[i] - p->pose.pos;
                 S_vector off = point - world_corners[i];
                 S_vector perp = off + rel * -(off.Dot(rel) / rel.Dot(rel));
@@ -777,7 +780,8 @@ int C_dyn_object::FindContacts(int part)
                     point = world_corners[i];
                 float dist = point.Dot(ring_pos[idx]) + ring_time[idx];
                 if (dist < -0.001f) {
-                    S_vector point_prev = prev_world_corners[i] - ring_pos[idx] * half_size.x;
+                    const float &previous_radius = half_size.x;
+                    S_vector point_prev = prev_world_corners[i] - ring_pos[idx] * previous_radius;
                     S_vector rel_prev = prev_world_corners[i] - parts[cur_part].pose.pos;
                     S_vector off_prev = point_prev - prev_world_corners[i];
                     S_vector perp_prev = off_prev + rel_prev * -(off_prev.Dot(rel_prev) / rel_prev.Dot(rel_prev));
@@ -825,7 +829,7 @@ int C_dyn_object::FindContacts(int part)
                         v.y = 0.0f;
                         v = v.RotateByMatrix(p->pose.matrix);
                         v = v.Cross(rel_hit) + p->velocity;
-                        if (v.x * plane.x + v.y * plane.y + v.z * plane.z < 0.0f) {
+                        if (v.Dot(plane) < 0.0f) {
                             hit_state = 1;
                             if (num_hits < DYN_MAX_HITS) {
                                 hit_contact[num_hits] = idx;
@@ -866,8 +870,10 @@ int C_dyn_object::ResolveContacts(int part)
         int idx = hits_ring_indices[k];
         int c = hits_corner_idx[k];
         if (!is_cylinder) {
-            float dist = ring_time[idx] + ring_pos[idx].Dot(world_corners[c]);
+            float dist = world_corners[c].Dot(ring_pos[idx]) + ring_time[idx];
             if (dist < 0.001f) {
+                // At 0x418892 the cylinder path still calls S_vector::operator+ out of line.
+                VC6_LIMIT_INLINING(1);
                 S_vector rel = world_corners[c] - p->pose.pos;
                 S_vector v = p->rot_velocity_local.Cross(rel) + p->velocity;
                 if (v.Dot(ring_pos[idx]) < 0.0f) {
@@ -898,11 +904,12 @@ int C_dyn_object::ResolveContacts(int part)
                 v.y = 0.0f;
                 v = v.RotateByMatrix(p->pose.matrix);
                 S_vector vel = p->velocity + v.Cross(rel_hit);
-                if (vel.Dot(ring_pos[idx]) < 0.0f) {
+                const S_vector &plane = ring_pos[idx];
+                if (vel.x * plane.x + vel.y * plane.y + vel.z * plane.z < 0.0f) {
                     hit_state = 1;
-                    if (last_corner != c && num_hits < DYN_MAX_HITS) {
+                    // A cylinder end can touch multiple planes. Only box corners are deduplicated.
+                    if (num_hits < DYN_MAX_HITS) {
                         hit_contact[num_hits] = idx;
-                        last_corner = c;
                         hit_pos[num_hits] = point;
                         num_hits++;
                     }

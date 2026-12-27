@@ -788,7 +788,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
     temp_cars.clear();
     int fast_find = driver->GetState(RS_FAST_FIND);
     driver->SetState(RS_FAST_FIND, 0);
-    bridge_nodes.resize(0);
+    bridge_nodes.clear();
     C_roads *roads = act_mission->GetRoads();
     std::vector<C_actor *> &actors = act_mission->GetActors();
     for (int i = actors.size(); i--;)
@@ -874,7 +874,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                     {
                         if (model_cache.Open(model, name, 0, NULL, NULL, NULL) == I3D_OK)
                         {
-                            char buf[16];
+                            char buf[32];
                             sprintf(buf, "road_bl_C_%i", i);
                             model->SetName(buf);
                             item.car = new C_car;
