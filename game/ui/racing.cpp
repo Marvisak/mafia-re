@@ -946,11 +946,10 @@ void C_opponent::CreateDriverPath(bool at_start)
         float cur_width = seg->GetWidth(j);
         S_vector cur_pos = seg->GetPos(j);
         j++;
-        const int &last_point = j == seg->GetCount() - 1;
-        if (last_point)
+        if (j == seg->GetCount() - 1)
         {
-            seg_i++;
             j = 0;
+            seg_i++;
         }
         if (first)
         {
@@ -961,24 +960,25 @@ void C_opponent::CreateDriverPath(bool at_start)
         memset(&node, 0, sizeof(node));
         if (at_start && i == 0)
         {
-            node.pos[0] = pa[i]->GetPos() + (pb[i]->pos - pa[i]->GetPos()) * track_pos;
+            node.pos[0] = track_pos * (pb[i]->pos - pa[i]->GetPos()) + pa[i]->GetPos();
             node.pos[0].y = cur_pos.y;
         }
         else if (at_start && i == pa.size() - 1)
         {
-            node.pos[0] = pa[i]->GetPos() + (pb[i]->pos - pa[i]->GetPos()) * track_pos;
+            S_vector across = pb[i]->pos - pa[i]->GetPos();
+            node.pos[0] = across * track_pos + pa[i]->pos;
             node.pos[0].y = cur_pos.y;
         }
         else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)start_lane_length > total)
         {
-            node.pos[0] = pa[i]->pos + (pb[i]->pos - pa[i]->GetPos()) * track_pos;
+            node.pos[0] = track_pos * (pb[i]->pos - pa[i]->GetPos()) + pa[i]->pos;
             node.pos[0].y = cur_pos.y;
             total += (node.pos[0] - last_pos).Magnitude2();
         }
         else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)(start_lane_length + 500) > total)
         {
             float k = (total - (float)(uint)start_lane_length) / 500.0f;
-            S_vector mid = (pb[i]->GetPos() - pa[i]->GetPos()) * track_pos + pa[i]->pos;
+            S_vector mid = track_pos * (pb[i]->GetPos() - pa[i]->GetPos()) + pa[i]->pos;
             node.pos[0] = (cur_pos - mid) * k + mid;
             node.pos[0].y = cur_pos.y;
             total += (node.pos[0] - last_pos).Magnitude2();
@@ -3846,7 +3846,7 @@ bool C_champ_circuit::LoadBestTimes(int stream)
 // $E74
 
 // SYNTHETIC: GAME 0x559950
-// $E78
+// $E77
 
 // SYNTHETIC: GAME 0x559970
-// $E77
+// $E76

@@ -17,14 +17,16 @@ C_web_node::~C_web_node()
 }
 
 // Grows the connections' array to num (PS2's takes the path too, for its help memory)
-// Volatile keeps the capacity check on the 16-bit argument and the allocation count byte-sized in VC6.
+// Compare all 16 bits of the request, then allocate by the byte-sized capacity stored in the node.
 // FUNCTION: GAME 0x549fc0
-void C_web_node::Resize(volatile ushort num)
+void C_web_node::Resize(ushort num)
 {
-    bool grow = max_conns < num;
-    if (grow) {
+    const ushort capacity = max_conns;
+    if (num > capacity)
+    {
         max_conns = (uchar)num;
-        C_web_connection *c = new C_web_connection[max_conns];
+        const uchar &count = max_conns;
+        C_web_connection *c = new C_web_connection[count];
         for (uint i = 0; i < num_conns; i++)
             c[i] = conns[i];
         delete[] conns;

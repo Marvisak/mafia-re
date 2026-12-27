@@ -472,6 +472,8 @@ struct S_car_savegame
 // VTABLE: GAME 0x6236b0 C_Vehicle
 class C_car : public C_actor, public C_Vehicle
 {
+    void SetEngineSoundPriority(uint priority);
+
 public:
     // A seat (PS2 C_car::S_INPOINT), 0xa0 bytes (PS2's 0xd0)
     struct S_INPOINT

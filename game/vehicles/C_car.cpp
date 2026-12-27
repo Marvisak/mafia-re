@@ -610,6 +610,23 @@ void C_car::ConvertTyres(S_TSRFC *src, S_SRFC *dst)
     dst->curve[1].rolling_friction = src->curve[1].rolling_friction;
 }
 
+__forceinline void C_car::SetEngineSoundPriority(uint priority)
+{
+    I3D_sound **obj;
+    int i;
+    for (i = 5, obj = engine_snd_1_a; i--; obj++)
+        if (*obj != NULL)
+            (*obj)->priority = priority;
+    for (i = 5, obj = engine_snd_2_a; i--; obj++)
+        if (*obj != NULL)
+            (*obj)->priority = priority;
+    for (i = 5, obj = engine_snd_reverse_a; i--; obj++)
+        if (*obj != NULL)
+            (*obj)->priority = priority;
+    if (idle_snd_a)
+        idle_snd_a->priority = priority;
+}
+
 // The actor into a seat, NULL to empty it (PS2 name and parameters; the names are ours): false for a seat the car
 // hasn't, or for a taken one. The driver's seat makes the car a driven one (the player's gets the sounds' priority
 // and the force feedback's effects running), a front seat the pedestrians' get-in action, the first two seats
@@ -617,52 +634,9 @@ void C_car::ConvertTyres(S_TSRFC *src, S_SRFC *dst)
 // FUNCTION: GAME 0x41d810
 bool C_car::SetOwner(C_actor *act, int seat, float mass)
 {
-    I3D_sound **obj;
-    int i;
-    if (seat < 0 || seat >= v_seats.size() || !v_seats[seat].occupied)
+    if (seat < 0 || seat >= v_seats.size() || !v_seats[seat].occupied || (act && v_seats[seat].owner))
         return false;
-    if (act) {
-        if (v_seats[seat].owner)
-            return false;
-        SetSeatMass(seat, mass);
-        if (seat == 0) {
-            has_driver = true;
-            if (act == act_mission->GetGame()->GetPlayer()) {
-                ff_impact_force = 0;
-                ff_tire_gain = 0;
-                ff_steering_strength = 0;
-                ff_steer_offset = 0;
-                driven_by_player = true;
-                for (i = 5, obj = engine_snd_1_a; i--; obj++)
-                    if (*obj != NULL)
-                        (*obj)->priority = CAR_SOUND_PRIORITY_PLAYER;
-                for (i = 5, obj = engine_snd_2_a; i--; obj++)
-                    if (*obj != NULL)
-                        (*obj)->priority = CAR_SOUND_PRIORITY_PLAYER;
-                for (i = 5, obj = engine_snd_reverse_a; i--; obj++)
-                    if (*obj != NULL)
-                        (*obj)->priority = CAR_SOUND_PRIORITY_PLAYER;
-                if (idle_snd_a)
-                    idle_snd_a->priority = CAR_SOUND_PRIORITY_PLAYER;
-            } else {
-                driven_by_player = false;
-                for (i = 5, obj = engine_snd_1_a; i--; obj++)
-                    if (*obj != NULL)
-                        (*obj)->priority = 0;
-                for (i = 5, obj = engine_snd_2_a; i--; obj++)
-                    if (*obj != NULL)
-                        (*obj)->priority = 0;
-                for (i = 5, obj = engine_snd_reverse_a; i--; obj++)
-                    if (*obj != NULL)
-                        (*obj)->priority = 0;
-                if (idle_snd_a)
-                    idle_snd_a->priority = 0;
-            }
-        }
-        v_seats[seat].using_object.item.ammo_loaded = USING_ACTION_HIJACK_CAR;
-        if (seat < 2 && v_seats.size() > 1 && v_seats[1].occupied)
-            act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
-    } else {
+    if (!act) {
         SetSeatMass(seat, 0.0f);
         if (seat == 0) {
             if (v_seats[0].owner && driven_by_player) {
@@ -677,17 +651,7 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
             driver_killed = false;
             horn = false;
             v_seats[0].using_object.item.ammo_loaded = USING_ACTION_GET_IN_FRONT;
-            for (i = 5, obj = engine_snd_1_a; i--; obj++)
-                if (*obj != NULL)
-                    (*obj)->priority = 0;
-            for (i = 5, obj = engine_snd_2_a; i--; obj++)
-                if (*obj != NULL)
-                    (*obj)->priority = 0;
-            for (i = 5, obj = engine_snd_reverse_a; i--; obj++)
-                if (*obj != NULL)
-                    (*obj)->priority = 0;
-            if (idle_snd_a)
-                idle_snd_a->priority = 0;
+            SetEngineSoundPriority(0);
         } else {
             if (seat > 1)
                 v_seats[seat].using_object.item.ammo_loaded = USING_ACTION_GET_IN_BACK;
@@ -698,12 +662,33 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
             !(seats[1].mass > 0.0f) && !enter_protected && (enter_protect & 2)) {
             act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[1].using_object_2);
         }
+    } else {
+        SetSeatMass(seat, mass);
+        if (seat == 0) {
+            has_driver = true;
+            if (act == act_mission->GetGame()->GetPlayer()) {
+                ff_impact_force = 0;
+                ff_tire_gain = 0;
+                ff_steering_strength = 0;
+                ff_steer_offset = 0;
+                driven_by_player = true;
+                SetEngineSoundPriority(CAR_SOUND_PRIORITY_PLAYER);
+            } else {
+                // The NPC branch clears the flag after the last priority store (0x41dabb).
+                SetEngineSoundPriority(0);
+                driven_by_player = false;
+            }
+        }
+        v_seats[seat].using_object.item.ammo_loaded = USING_ACTION_HIJACK_CAR;
+        if (seat < 2 && v_seats.size() > 1 && v_seats[1].occupied)
+            act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
     }
     v_seats[seat].owner = (C_human *)act;
     SetActState(ACTSTATE_ACTIVE);
     wake_request = true;
     return true;
 }
+
 
 // False for a seat the car hasn't (PS2 name; the bools' meanings aren't known, the last opens the door in
 // C_human::Movement)

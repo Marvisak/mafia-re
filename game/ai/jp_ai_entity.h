@@ -2049,6 +2049,14 @@ public:
 private:
     __forceinline void TickGuard(uint time, float fallback, uint flags);
 
+    // The two exits from the police leave event share this cleanup in the original.
+    void DismissPoliceAction()
+    {
+        action_manager.Clear(false);
+        ai_substate = ENTITY_SUB_POLICE_IDLE;
+        ai_state_flags |= AISTATEF_DISMISSED;
+    }
+
     uint ai_state;                      // 0xf40 (PS2 0x1128), ENTITY_STATE_* added
     int ai_substate;                    // 0xf44, ai_state's substate, AI's second switch (ForceAI's second parameter)
     // 0xf48 (PS2 0x1130), AISTATEF_*: ForceAI stores its third parameter there when it changes ai_state, and

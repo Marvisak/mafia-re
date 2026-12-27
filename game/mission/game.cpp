@@ -13,6 +13,7 @@
 // advanced by 11). TickShoot: registers, its sorted frame and the x87 loads of two Normalize copies and the hole's
 // position.
 
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #include "mission/game.h"
 #include "mission/Mission.h"
 #include "mission/C_recorder.h"
@@ -2882,6 +2883,13 @@ bool C_game::NewShoot(C_actor *actor, S_vector pos, S_vector dir, float power, i
     return true;
 }
 
+// At 0x5a8f54 the shot uses (X squared + Y squared) + Z squared. The other
+// normalizations below are separate inline copies with their own order.
+static __forceinline void NormalizeShotDirection(S_vector &dir)
+{
+    dir.NormalizeStepwise();
+}
+
 // The shots in flight (PS2 name), each moved along its direction by 0.3 a ms: one that hits nothing goes on in the next
 // frame; one that hits an actor's collision hits the actor (its Hit), whose false lets the shot through, the actor's
 // collisions left out of the test, which runs again for the same shot; one that hit or reached the end of its range
@@ -2903,10 +2911,11 @@ void C_game::TickShoot(uint time)
         if (move)
         {
             len2 = shoots[i].dir.Magnitude2();
-            S_vector dir(shoots[i].dir.x, shoots[i].dir.y, shoots[i].dir.z);
-            dir.Normalize();
+            S_vector dir = shoots[i].dir;
+            NormalizeShotDirection(dir);
             float step = time * .3;
-            new_pos = shoots[i].curr_pos + dir * step;
+            S_vector travel(dir.x * step, dir.y * step, dir.z * step);
+            new_pos = shoots[i].curr_pos + travel;
             old_pos = shoots[i].curr_pos;
             delta = new_pos - old_pos;
             shoots[i].curr_pos = new_pos;
@@ -2933,9 +2942,10 @@ void C_game::TickShoot(uint time)
         tDynamicCollObject *hit = gifCollision.TestLineHDynamic(old_pos, delta, &hit_pos, &hit_normal, DYNCOLLF_LOWER);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         S_vector diff;
-        diff.x = new_pos.x - shoots[i].pos.x;
-        diff.y = new_pos.y - shoots[i].pos.y;
-        diff.z = new_pos.z - shoots[i].pos.z;
+        const S_vector &origin = shoots[i].pos;
+        diff.x = new_pos.x - origin.x;
+        diff.y = new_pos.y - origin.y;
+        diff.z = new_pos.z - origin.z;
         bool end = diff.Magnitude2() + 1.0f > len2;
         if (!hit && !end)
         {
