@@ -4,11 +4,10 @@
 // path's RecompilePath and PreparePath, TickDriver and Tick, which the game's Tick calls, the status' functions,
 // VypicujMiToyotu, which C_game::InvalidateActor calls, DevaaateeeZasNeznaCas and the saved game's three. Open:
 // RecompilePath's lane loop and register allocation, SaveGameSave's and
-// SaveGameLoad's registers, AddCarEscape's (car and this swapped), and Tick: at 18 KB it is in VC6's large-function
-// regime, where more source means less inlining at the end. The original calls helpers out of line from the 0x800
-// branch's side search on (its first, an S_vector operator- at 0x4a76fc) that ours inlines; what it had more of before
-// that is most likely inline calls (accessors) rather than source. Its frame is 0x714, the original's 0x744.
+// SaveGameLoad's registers, AddCarEscape's (car and this swapped), and the side searches' registers in Tick.
 
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #include "ai/C_sledovacka.h"
 
 #include "actors/C_actor.h"
@@ -954,7 +953,8 @@ void C_sledovacka::TickDriver(int index, uint time)
 // FUNCTION: GAME 0x4a3e70
 void C_sledovacka::Tick(uint time)
 {
-    VC6_LIMIT_INLINING(10);
+    // The first side search at 0x4a76fc calls the vector subtraction out of line.
+    VC6_INLINE_BUDGET(53, elements.size());
     if (time > 83)
         time = 83;
     int i;
@@ -980,7 +980,7 @@ void C_sledovacka::Tick(uint time)
         bool near_target = false;
         if (e.flags & SLEDF_ROADS)
         {
-            if (e.driver->next_node >= e.driver->GetPath().size() - 1 || !e.driver->GetPath().size())
+            if (e.driver->next_node >= e.driver->path.size() - 1 || !e.driver->path.size())
             {
                 ushort from = road_net->GetNearNode(e.car->GetPos()) | NEARNODE_FLAG;
                 ushort to;
@@ -992,39 +992,43 @@ void C_sledovacka::Tick(uint time)
                 {
                     std::vector<ushort> path;
                     road_net->FindPath(from, to, path);
-                    e.driver->GetPath().clear();
+                    e.driver->path.clear();
                     for (uint j = 0; j < path.size(); j++)
                     {
                         S_car_node node;
                         memset(&node, 0, sizeof(node));
+                        std::vector<S_car_node> *nodes = &e.driver->path;
                         node.road_node = path[j];
-                        e.driver->GetPath().push_back(node);
+                        std::vector<S_car_node>::iterator pos = nodes->end();
+#pragma inline_depth(0)
+                        nodes->insert(pos, node);
+#pragma inline_depth()
                     }
                     if (PreparePath(i))
                     {
                         if (!RecompilePath(i))
                         {
-                            e.driver->GetPath().clear();
+                            e.driver->path.clear();
                             e.driver->next_node = 0;
                         }
                     }
                     else
                     {
-                        e.driver->GetPath().clear();
+                        e.driver->path.clear();
                         e.driver->next_node = 0;
                     }
-                    for (int k = e.driver->GetPath().size(); k--;)
-                        e.driver->GetPath()[k].speed = 1000.0f;
+                    for (int k = e.driver->path.size(); k--;)
+                        e.driver->path[k].speed = 1000.0f;
                     S_car_node node;
                     memset(&node, 0, sizeof(node));
-                    node.pos[0] = e.car->GetVehiclePos();
+                    node.pos[0] = e.car->world_pos;
                     node.cur_lane = 0;
                     node.num_lanes = 1;
                     node.num_type2 = 1;
                     node.speed = 1000.0f;
                     node.reach_radius = 1.5f;
                     node.priority = true;
-                    e.driver->GetPath().insert(e.driver->GetPath().begin(), node);
+                    e.driver->path.insert(e.driver->path.begin(), node);
                     if (!e.chased)
                     {
                         node.cur_lane = 0;
@@ -1187,7 +1191,7 @@ void C_sledovacka::Tick(uint time)
             {
                 while (e.driver->next_node > 4)
                 {
-                    e.driver->path.erase(e.driver->path.begin(), e.driver->path.begin() + 1);
+                    e.driver->path.erase(e.driver->path.begin());
                     e.driver->next_node--;
                     e.limit2 -= 1.0f;
                 }
@@ -1202,7 +1206,7 @@ void C_sledovacka::Tick(uint time)
                     if (e.chased->GetType() == ACTOR_CAR)
                         dist = (node.pos[0] - ((C_car *)e.chased)->world_pos).Magnitude();
                     else
-                        dist = (node.pos[0] - e.chased->GetWorldPos()).Magnitude();
+                        dist = (node.pos[0] - e.chased->GetWorldPos()).MagnitudeXYZ();
                     if (dist > max_dist)
                     {
                         if (e.chased->GetType() == ACTOR_CAR)
@@ -1235,9 +1239,10 @@ void C_sledovacka::Tick(uint time)
                         if (e.chased->GetType() == ACTOR_CAR)
                             dir = ((C_car *)e.chased)->world_pos - e.car->world_pos;
                         else
-                            dir = (e.chased->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f)) - e.car->GetVehiclePos();
-                        if (dir.Magnitude() < 100.0f &&
-                            !gifCollision.TestLineHStatic(e.car->GetVehiclePos(), dir, NULL, NULL, 0))
+                            dir = (e.chased->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f)) - e.car->world_pos;
+                        // At 0x4a4fd0 the distance test adds X and Y before Z.
+                        if (dir.MagnitudeXYZ() < 100.0f &&
+                            !gifCollision.TestLineHStatic(e.car->world_pos, dir, NULL, NULL, 0))
                         {
                             e.timer = 0;
                             e.limit2 = 100000.0f;
@@ -1280,7 +1285,7 @@ void C_sledovacka::Tick(uint time)
                 else
                     dist = 8.0f;
                 dist *= dist;
-                if ((node.pos[0] - e.car->GetVehiclePos()).Magnitude2() < dist)
+                if ((node.pos[0] - e.car->world_pos).Magnitude2() < dist)
                 {
                     e.timer = 0;
                     e.timer2 = 0;
@@ -1294,7 +1299,7 @@ void C_sledovacka::Tick(uint time)
             // Further than 100 m away the car is invisible, without its dynamic collisions
             if (e.chased)
             {
-                if (!e.car->GetRendered() && (e.chased->GetWorldPos() - e.car->GetVehiclePos()).Magnitude2() > 10000.0f)
+                if (!e.car->GetRendered() && (e.chased->GetWorldPos() - e.car->world_pos).Magnitude2() > 10000.0f)
                 {
                     e.car->invisible = true;
                     e.car->SetDynamicCollsOff(true);
@@ -1307,7 +1312,7 @@ void C_sledovacka::Tick(uint time)
             }
             else
             {
-                if (!e.car->GetRendered() && (e.target_pos - e.car->GetVehiclePos()).Magnitude2() > 10000.0f)
+                if (!e.car->GetRendered() && (e.target_pos - e.car->world_pos).Magnitude2() > 10000.0f)
                 {
                     e.car->invisible = true;
                     e.car->SetDynamicCollsOff(true);
@@ -1331,7 +1336,7 @@ void C_sledovacka::Tick(uint time)
             e.car->SetShowEnergy(show);
             if (e.chased)
             {
-                if ((e.chased->GetWorldPos() - e.car->GetVehiclePos()).Magnitude2() < 2500.0f)
+                if ((e.chased->GetWorldPos() - e.car->world_pos).Magnitude2() < 2500.0f)
                     near_target = true;
             }
             else
@@ -1380,7 +1385,7 @@ void C_sledovacka::Tick(uint time)
                 node.speed = 1000.0f;
                 node.reach_radius = 2.0f;
                 node.priority = true;
-                e.driver->GetPath().clear();
+                e.driver->path.clear();
                 e.driver->path.push_back(node);
                 float max_dist;
                 if (e.chased && e.chased->GetType() == ACTOR_CAR && e.car->GetSpeed() > 8.0f)
@@ -1439,7 +1444,7 @@ void C_sledovacka::Tick(uint time)
                     e.car->collision_actor = NULL;
                     if (stopped == e.chased && dist_sq < 64.0f)
                     {
-                        e.car->SetCollisionActor(e.chased);
+                        e.car->collision_actor = e.chased;
                         e.car->SetBrake(1.0f);
                         e.flags &= ~SLEDF_ROBERTEK_ONCE;
                     }
@@ -1545,7 +1550,7 @@ void C_sledovacka::Tick(uint time)
                                 {
                                     e.driver->path[1].pos[0] = node.pos[0];
                                     e.driver->path[1].distance[0] =
-                                        (node.pos[0] - e.driver->path[0].pos[0]).Magnitude();
+                                        (node.pos[0] - e.driver->path[0].pos[0]).MagnitudeXYZ();
                                     if (e.flags & SLEDF_BOKOVKA)
                                     {
                                         if ((((C_car *)e.chased)->GetAIPos(true) - e.car->GetAIPos(true))
@@ -1673,7 +1678,7 @@ void C_sledovacka::Tick(uint time)
                                 e.driver->ignored_target = e.target;
                                 e.driver->ignored_chased = e.chased;
                                 e.driver->chased = NULL;
-                                S_vector dir = ((C_car *)e.chased)->GetVelocityRef();
+                                S_vector dir = ((C_car *)e.chased)->velocity;
                                 dir.Normalize();
                                 dir *= e.car->GetVehicleSize(false).z + 5.0f;
                                 node.pos[0] = dir + ((C_car *)e.chased)->GetAIPos(true);
@@ -1682,7 +1687,7 @@ void C_sledovacka::Tick(uint time)
                                     (node.pos[0] - e.driver->path[0].pos[0]).Magnitude();
                                 e.driver->Tick(time);
                                 if ((e.car->GetPos() - ((C_car *)e.chased)->GetAIPos(true))
-                                    .AngleTo(((C_car *)e.chased)->GetVelocityRef()) < 0.25f)
+                                    .AngleTo(((C_car *)e.chased)->velocity) < 0.25f)
                                     e.car->SetBrake(1.0f);
                                 if ((e.chased->GetPos() - e.car->GetAIPos(false)).Dot(e.car->GetVelocityRef())
                                     > 0.0f)
@@ -1698,8 +1703,8 @@ void C_sledovacka::Tick(uint time)
                                 if (!(e.flags & SLEDF_LEFT_SIDE))
                                     p1 = p2;
                                 p1 *= e.chased->GetFrame()->GetMatrix();
-                                S_vector dir = ((C_car *)e.chased)->GetVelocityRef();
-                                dir.Normalize();
+                                S_vector dir = ((C_car *)e.chased)->velocity;
+                                dir.NormalizeStepwise();
                                 dir *= e.car->GetVehicleSize(false).z;
                                 node.pos[0] = p1 + dir;
                                 dir = node.pos[0] - e.car->GetAIPos(true);
@@ -1710,10 +1715,10 @@ void C_sledovacka::Tick(uint time)
                                     e.driver->path[1].distance[0] =
                                         (node.pos[0] - e.driver->path[0].pos[0]).Magnitude();
                                     if ((((C_car *)e.chased)->GetAIPos(true) - e.car->GetAIPos(false))
-                                        .Dot(((C_car *)e.chased)->GetVelocityRef()) < 0.0f)
+                                        .Dot(((C_car *)e.chased)->velocity) < 0.0f)
                                     {
                                         e.flags &= ~SLEDF_TO_SIDE;
-                                        if (((C_car *)e.chased)->GetVelocityRef().AngleTo(e.car->velocity) < 0.5f)
+                                        if (((C_car *)e.chased)->velocity.AngleTo(e.car->velocity) < 0.5f)
                                             e.flags |= SLEDF_IN_FRONT;
                                     }
                                     e.driver->Tick(time);
@@ -1727,14 +1732,13 @@ void C_sledovacka::Tick(uint time)
                             else
                             {
                                 // The chases' side search without the other cars (PS2 runs the driver after it)
-                                if (((C_car *)e.chased)->GetVelocityRef().AngleTo(e.car->velocity) < 0.5f &&
+                                if (((C_car *)e.chased)->velocity.AngleTo(e.car->velocity) < 0.5f &&
                                     (e.chased->GetPos() - e.car->GetPos()).Dot(e.car->velocity) > 0.0f)
                                 {
                                     S_vector p1, p2, p3, p4;
                                     ((C_car *)e.chased)->GetNavigationPoints(e.car->GetVehicleSize(false).x + 0.15f,
                                         p1, p2, p3, p4);
-                                    S_vector dir;
-                                    dir = e.car->GetModelRight() * -5.0f;
+                                    S_vector dir = e.car->GetModelRight() * -5.0f;
                                     S_vector from = e.car->world_pos;
                                     S_vector hit;
                                     hit = from + dir;
@@ -1745,9 +1749,7 @@ void C_sledovacka::Tick(uint time)
                                         p3 *= e.chased->GetFrame()->GetMatrix();
                                         dir = p1 - p3;
                                         dir.Normalize();
-#pragma inline_depth(0)
                                         float speed = e.car->GetSpeed();
-#pragma inline_depth()
                                         dir *= speed * e.car->GetSpeed() * 0.04f;
                                         if (!gifCollision.TestLineH(p3, dir, &hit, NULL, CHASE_COLL_FLAGS, 0))
                                             e.flags |= (SLEDF_LEFT_SIDE | SLEDF_TO_SIDE);
@@ -1944,7 +1946,7 @@ void C_sledovacka::Tick(uint time)
                 {
                     C_traffic_car::S_ELEMENT *&te = elems[k];
                     S_vector dir = te->car->GetPos() - e.car->GetPos();
-                    float f = e.car->GetSpeed() / 28.0f;
+                    float f = e.car->GetSpeed() * (1.0f / 28.0f);
                     if (f > 1.0f)
                         f = 1.0f;
                     f *= 2500.0f;

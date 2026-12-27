@@ -252,14 +252,13 @@ void C_dog::GameDone()
 }
 
 // The dog's head off: its model is made again in front of the dog's "f" frame, which is scaled to nothing, and thrown
-// as a dropped weapon along the hit's direction. Open: the inlined cache Open keeps its 1 in ebx where ours keeps the
-// EH states' -1.
+// as a dropped weapon along the hit's direction. OpenFrame keeps the eviction check and unwind state in ebx.
 // FUNCTION: GAME 0x434cd0
 void C_dog::LoseHead(const S_vector &hit_dir)
 {
     I3D_model *head = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
     // STRING: GAME 0x63247c
-    if (model_cache.Open(head, "hlavapsa.I3D", 0, NULL, NULL, NULL) != I3D_OK)
+    if (model_cache.OpenFrame(head, "hlavapsa.I3D", 0, NULL, NULL, NULL) != I3D_OK)
         return;
     I3D_frame *f = frame->FindChildFrame("f", ENUMF_ALL);
     if (f)

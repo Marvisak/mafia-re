@@ -6,11 +6,13 @@
 // them (C_seagull, from 0x59e7e0). It starts with a zero vector's initializer (0x5983e0, nothing reads the vector; as
 // files 9's and 92's) and ends with the std::ctype<unsigned short>::id initializer every game file ends with (0x5a0730).
 // Open: RecLoadFull (the entries' three induction pointers), RecSaveFull, HasTCK (its frame is 0x18 bytes larger in the
-// original, and it calls two vector destructors out of line), the seagulls' GameInit (the ring walk keeps GetConn's
-// bound tests in the original, and its push_back's calls), registers in Tick, AI and the two interpolations;
+// original, and it calls two vector destructors out of line), the seagulls' GameInit (instruction order),
+// registers in Tick, AI and the two interpolations;
 // GetActors' atexit helper isn't annotated (C_recorder.h).
 
+#define GAME_PLANE_NORMAL_XZY
 #include "mission/C_recorder.h"
+#include "vc6_inlining.h"
 #include "I3D_cache.h"
 #include "IGraph/IGraph.h"
 #include "C_chunk.h"
@@ -2603,31 +2605,34 @@ void C_seagull::NetDirect(uint time)
 // to two, with a wall through each pair of the ring's neighbours, its floor and its ceiling; a box collision of it;
 // and five seagulls at random places in it, each flying its random way. The walls go into planes from the first on,
 // so the floor and the ceiling replace the first two (as the original does).
-// Open: VC6 knows num_conns is 2 after the walk's test and drops GetConn's tests, which the original keeps; the
-// push_back's nested calls, which the original calls out of line (size, _Ucopy, _Ufill, _Destroy), as one more inline
-// call after it would give; and registers.
+// Keep GetNormal out of line at 0x59ea8e and the vector helpers out of line
+// from 0x59f4dd. Reading the node through the web path retains the bounds
+// tests on the connection selected by the previous node.
 // FUNCTION: GAME 0x59e890
 void C_seagull::GameInit()
 {
+    VC6_INLINE_BUDGET(19, SpendInlineBudget(0));
     C_actor::GameInit();
     bbox.min = S_vector(FLT_MAX, FLT_MAX, FLT_MAX);
     bbox.max = S_vector(-FLT_MAX, -FLT_MAX, -FLT_MAX);
     not_saved = true;
     num_planes = 0;
-    int first = act_mission->GetWebPath()->GetNearNode(frame->GetWorldPos(), -1.0f, WEBF_STOP);
+    int first = act_mission->web_path->GetNearNode(frame->GetWorldPos(), -1.0f, WEBF_STOP);
     int cur = first;
-    int prev = act_mission->GetWebPath()->GetNodes()[first].NumConns() ?
-        act_mission->GetWebPath()->GetNodes()[first].GetConn(0)->GetNode() : first;
     int next = -2;
+    int prev = act_mission->web_path->nodes[first].num_conns ? act_mission->web_path->nodes[first].GetConn(0)->node :
+        first;
     S_vector p1, p2;
-    while (next != first)
+    while (true)
     {
-        C_web_node &node = act_mission->GetWebPath()->nodes[cur];
-        if (node.num_conns != 2)
+        if (next == first)
             break;
-        next = node.GetConn(0)->node == prev ? node.GetConn(1)->node : node.GetConn(0)->node;
-        p1 = node.GetPos();
-        p2 = act_mission->GetWebPath()->nodes[next].GetPos();
+        if (act_mission->web_path->nodes[cur].num_conns != 2)
+            break;
+        next = (act_mission->web_path->nodes[cur].GetConn(0)->node == prev ?
+            act_mission->web_path->nodes[cur].GetConn(1) : act_mission->web_path->nodes[cur].GetConn(0))->node;
+        p1 = act_mission->web_path->nodes[cur].GetPos();
+        p2 = act_mission->web_path->nodes[next].GetPos();
         S_plane pl;
         pl.ComputePlane(p1, p2, S_vector(p2.x, p2.y + 1.0f, p2.z));
         planes[num_planes] = pl;
@@ -2670,8 +2675,8 @@ void C_seagull::GameInit()
     coll.matrix = &matrix;
     coll.inv_matrix = &matrix;
     ((I3D_bsphere &)coll.bsphere).radius = (bbox.max - bbox.min).Magnitude() * .5f;
+    ((I3D_bsphere &)coll.bsphere).pos = (bbox.min + bbox.max) * .5f;
     coll.flags = DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_4 | DYNCOLLF_SEAGULL;
-    ((I3D_bsphere &)coll.bsphere).pos = (bbox.max + bbox.min) * .5f;
     for (int i = 0; i < 5; i++)
     {
         S_seagull gull;
@@ -2680,17 +2685,17 @@ void C_seagull::GameInit()
         gull.model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
         gull.model->SetPos(0.0f, 0.0f, (float)i);
         gull.model->SetDir(S_vector((float)(5 - i), 0.0f, 0.0f), 0.0f);
-        gull.model->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
+        gull.model->LinkTo(act_mission->scene->GetPrimarySector(), 0);
         gull.model->Update();
-        act_mission->scene->SetFrameSector(gull.model);
+        act_mission->GetScene()->SetFrameSector(gull.model);
         // STRING: GAME 0x636fe0
         model_cache.Open(gull.model, "racek.i3d", 0, NULL, NULL, NULL);
         gull.unknown_30 = S_vector(1.0f, 0.0f, 0.0f);
         gull.unknown_48 = S_vector(0.0f, 0.0f, 1.0f);
         S_vector pos;
-        pos.x = (rand() / (float)RAND_MAX) * (bbox.max.x - bbox.min.x) + bbox.min.x;
-        pos.y = (rand() / (float)RAND_MAX) * (bbox.max.y - bbox.min.y) + bbox.min.y;
-        pos.z = (rand() / (float)RAND_MAX) * (bbox.max.z - bbox.min.z) + bbox.min.z;
+        pos.x = (rand() * (1.0f / RAND_MAX)) * (bbox.max.x - bbox.min.x) + bbox.min.x;
+        pos.y = (rand() * (1.0f / RAND_MAX)) * (bbox.max.y - bbox.min.y) + bbox.min.y;
+        pos.z = (rand() * (1.0f / RAND_MAX)) * (bbox.max.z - bbox.min.z) + bbox.min.z;
         gull.target = pos;
         gull.dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, (rand() % 100 - 100) * .01f);
         gull.dir.Normalize();
@@ -2699,6 +2704,7 @@ void C_seagull::GameInit()
         gull.next_dir.Normalize();
         gull.model->SetPos(S_vector(pos.x, pos.y + 1.0f, pos.z));
         gull.model->Update();
+        VC6_INLINE_BUDGET(13, SpendInlineBudget(0));
         gulls.push_back(gull);
     }
 }

@@ -3085,26 +3085,32 @@ void C_railway::Place(int time)
     }
 }
 
-// Puts the frame where the vehicle is and moves a sphere along the way it has come: what it meets is hit by the vehicle
-// (a person is pushed aside, a car or a dynamic object takes the vehicle's impulse). The impulse's c and u + a are
-// scaled and summed in place (the original inlines both whole where the other products' constructors are calls)
+// At 0x49084b, (u + a).Dot(normal) adds and multiplies each component on
+// the FPU. Constructing the sum as an S_vector rounds it before the dot.
+static __forceinline float RailContactDot(const S_vector &u, const S_vector &a, const S_vector &normal)
+{
+    return ((u.x + a.x) * normal.x + (u.y + a.y) * normal.y) + (u.z + a.z) * normal.z;
+}
+
+// Moves a sphere along the vehicle's path. The old position and the start
+// of the sweep share one slot. The movement length adds Y and X before Z.
 // FUNCTION: GAME 0x490140
 void C_railway::Collide()
 {
-    S_vector old_pos = frame->GetPos();
+    S_vector from = frame->GetPos();
     frame->GetRot();
     frame->SetPos(pos);
     frame->SetDir(dir, 0.0f);
     act_mission->GetScene()->SetFrameSector(frame);
     frame->Update();
     frame->UpdateWMatrix();
-    S_vector move = pos - old_pos;
-    float len = move.Magnitude();
+    S_vector move = pos - from;
+    float len = move.MagnitudeStepwise();
     if (!(len > 0.0001f))
         return;
     S_vector ndir = move / len;
     gifCollision.DynSetNextCollOwner(colls, NULL);
-    S_vector from = front_pos;
+    from = front_pos;
     from.y += 0.7f;
     S_vector hitpos;
     S_vector normal;
@@ -3141,22 +3147,23 @@ void C_railway::Collide()
         S_vector r = hitpos - pos;
         float rel = (move_velocity - o2).Dot(normal);
         S_vector c = r.Cross(normal) * inv_inertia;
+        // Keep the three cross-product constructors out of line from here.
+        VC6_LIMIT_INLINING(2);
         S_vector a = c.Cross(r);
         S_vector t = o1.Cross(normal);
         S_vector u = (t * m).Cross(o1);
         float inv_m = 1.0f / vehicle_mass;
-        float den = (u + a).Dot(normal) + 1.0f / mass + inv_m;
+        float den = RailContactDot(u, a, normal) + 1.0f / mass + inv_m;
         if (fabs(den) < 1e-5f)
             den = 1e-5f;
         float j = rel / den;
-        S_vector v = normal * j;
-        // The target inlines `w * mass` through the constructor and `v += y` as three adds.
+        S_vector v;
+        v = normal * j;
+        S_vector result = v;
         S_vector w = v * inv_m;
-        S_vector y(w.x * mass, w.y * mass, w.z * mass);
-        v.x += y.x;
-        v.y += y.y;
-        v.z += y.z;
-        owner->Collision(this, hitpos, v, normal, vehicle_mass, NULL);
+        S_vector y = w * mass;
+        result += y;
+        owner->Collision(this, hitpos, result, normal, vehicle_mass, NULL);
         break;
     }
     case ACTOR_PLAYER:
@@ -4205,9 +4212,10 @@ bool C_railway::GetOuterEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
     return true;
 }
 
-// The entry of the wagon, from 1, 0 for the vehicle itself: where outside it stands, and the horizontal direction in
+// The entry index comes first. The second argument selects the vehicle (0) or
+// a wagon (1 and up), as in the frame lookup at 0x4957cc.
 // FUNCTION: GAME 0x495780
-bool C_railway::GetOuterEntry(uint wagon, uint entry, S_vector *pos, S_vector *dir)
+bool C_railway::GetOuterEntry(uint entry, uint wagon, S_vector *pos, S_vector *dir)
 {
     if (wagon > num_wagons || entry >= entries.num_entries || !entries.num_entries)
         return false;

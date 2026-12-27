@@ -102,7 +102,7 @@ void C_rail_generator::GameInit()
         if (!model)
         {
             model = (I3D_model *)::driver->CreateFrame(FRAME_MODEL);
-            if (model_cache.Open(model, "salina.i3d", 0, NULL, NULL, NULL) != I3D_OK)
+            if (model_cache.OpenFrame(model, "salina.i3d", 0, NULL, NULL, NULL) != I3D_OK)
             {
                 model->Release();
                 model = NULL;

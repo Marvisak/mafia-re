@@ -901,7 +901,7 @@ void UnloadPatchFiles();
 // ?_Construct@std@@YIXPAUS_GameItem@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@IAEXPAUblocked_con@@IABU3@@Z
+// ?_Ufill@?$vector@UG_DabingMorphObj@@V?$allocator@UG_DabingMorphObj@@@std@@@std@@IAEXPAUG_DabingMorphObj@@IABU3@@Z
 
 // The guard change_progs' destructor tests and sets (0x63d774), as our PDB names it. A .CRT$XCU entry has the name too,
 // Main.cpp's (0x62e260), and reccmp pairs globals of one name in address order, so both are annotated: the names hold

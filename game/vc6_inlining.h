@@ -23,6 +23,19 @@ static inline void AdjustVC6Inlining(int n)
 #define VC6_INLINE_COST_7 VC6_INLINE_COST_6 VC6_INLINE_COST_1
 #define VC6_INLINE_COST_10 VC6_INLINE_COST_5 VC6_INLINE_COST_5
 #define VC6_LIMIT_INLINING(count) VC6_INLINE_COST_##count
+
+// These expressions need finer control than AdjustVC6Inlining provides.
+// Use only inline calls that VC6 can discard entirely. A loop would count
+// as one call, regardless of its trip count.
+#define VC6_REPEAT_2(x) x; x
+#define VC6_REPEAT_4(x) VC6_REPEAT_2(x); VC6_REPEAT_2(x)
+#define VC6_REPEAT_8(x) VC6_REPEAT_4(x); VC6_REPEAT_4(x)
+#define VC6_REPEAT_16(x) VC6_REPEAT_8(x); VC6_REPEAT_8(x)
+#define VC6_REPEAT_13(x) VC6_REPEAT_8(x); VC6_REPEAT_4(x); x
+#define VC6_REPEAT_19(x) VC6_REPEAT_16(x); VC6_REPEAT_2(x); x
+#define VC6_REPEAT_53(x) VC6_REPEAT_16(x); VC6_REPEAT_16(x); VC6_REPEAT_16(x); VC6_REPEAT_4(x); x
+#define VC6_INLINE_BUDGET(count, expr) VC6_REPEAT_##count(expr)
 #else
 #define VC6_LIMIT_INLINING(count) ((void)0)
+#define VC6_INLINE_BUDGET(count, expr) ((void)0)
 #endif

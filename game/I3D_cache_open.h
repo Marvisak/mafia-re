@@ -1,7 +1,12 @@
-// Shared by Open and the traffic takeover's copy. VC6 inlines the
-// latter's EraseCachedItem wrapper and keeps vector::erase as a call.
+// Frame caches can read the reference count directly. In the dog's copy,
+// this lets VC6 keep 1 for both the unwind state and the eviction check.
+// The traffic takeover uses a separate EraseCachedItem wrapper so that
+// vector::erase remains a call.
 template<class T>
-#ifdef GAME_CACHE_ERASE_CALL
+#ifdef GAME_CACHE_DIRECT_REF
+LS3D_RESULT C_I3D_cache<T>::OpenFrame(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
+    void *context, void *reserved)
+#elif defined(GAME_CACHE_ERASE_CALL)
 LS3D_RESULT C_I3D_cache<T>::OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
     void *context, void *reserved)
 #else
@@ -47,7 +52,11 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
             continue;
         if (items.size() >= (uint)cache_size) {
             for (uint m = 0; m < items.size(); m++) {
+#ifdef GAME_CACHE_DIRECT_REF
+                if (items[m].obj->m_RefCount == 1) {
+#else
                 if (GetRefCount(items[m].obj) == 1) {
+#endif
                     items[m].obj->Release();
                     items.erase(items.begin() + m);
                     break;

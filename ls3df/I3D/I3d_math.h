@@ -1227,7 +1227,12 @@ inline void S_plane::ComputePlane(const S_vector &v0, const S_vector &v1, const 
 // the plane's Dot then takes for the point's x (CullThruPortal's first plane). (The name is a guess: nothing names it.)
 __forceinline void S_plane::NormalizeNormal()
 {
+#ifdef GAME_PLANE_NORMAL_XZY
+    // C_seagull::GameInit computes the wall normal's horizontal length first (0x59ea93).
+    float sq = (normal.x * normal.x + normal.z * normal.z) + normal.y * normal.y;
+#else
     float sq = normal.x * normal.x + normal.y * normal.y + normal.z * normal.z;
+#endif
     if (fabs(sq - 1.0f) < MRG_ZERO)
         return;
     if (sq < MRG_ZERO) {

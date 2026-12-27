@@ -16,6 +16,7 @@
 // 0x402530, Magnitude 0x402550, DistanceToLine 0x402570) come right after it, as the original's do, and
 // IsBlockInRange's copy needs Magnitude's compiled before it; under /YX ours are deferred past it.
 #pragma hdrstop
+#define GAME_CHUNK_RASCEND_INSERT
 #include "mission/m_cache.h"
 
 #include "I3D/I3D.h"
@@ -117,13 +118,14 @@ I3DENUMRET __stdcall C_cache_base_block::S_hlp::cbDupl(I3D_frame *frm, uint user
 // its visual children until the block is active), then a chunk for each of the block's models, loaded through the
 // model cache. The name buffer grows as longer names come. A missing model is reported in a message box (Czech
 // "Chybi model", the model is missing); 0rek23.i3d is replaced by 0rek17.i3d.
-// Open: the original calls blocks.size() out of line (0x4036c0) where ours inlines it: its budget is a little smaller
-// (no spelling of the count gives it without inlining ~S_cache_base_block, which the original calls), and three reload
-// orders (name_size, name, this) are the reverse of ours (c2's build ids: the original numbers name and name_size after
-// this)
+// Use the two-argument chunk stack insert at 0x401468 and the out-of-line
+// block count at 0x401afd. The member pointer keeps VC6 from inlining size().
+// Open: the name buffer, capacity and this are reloaded in a different order.
 // FUNCTION: GAME 0x4013f0
 int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
 {
+    uint (std::vector<S_cache_base_block>::*block_count)() const =
+        &std::vector<S_cache_base_block>::size;
     Close();
     PrepareScene();
     ushort type;
@@ -134,8 +136,8 @@ int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
     chunk->Read(&version, sizeof(version));
     if (version != CACHE_VERSION)
         return CACHE_OPEN_BAD_VERSION;
-    int name_size = 0;
     char *name = NULL;
+    int name_size = 0;
     while (chunk->Size())
     {
         chunk->RAscend(type);
@@ -224,7 +226,7 @@ int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
                     chunk->Read(&m.unknown_30, sizeof(m.unknown_30));
                     chunk->Read(&m.visual_scale, sizeof(m.visual_scale));
                     m.visible = true;
-                    m.block = blocks.size();
+                    m.block = (blocks.*block_count)();
                     block.models.push_back(m);
                 }
                 chunk->Descend();

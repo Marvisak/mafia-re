@@ -723,7 +723,7 @@ void C_wagon::GameInit()
         {
             wagon_angles[i + 1] = rnd() * PI;
             wagon_frames[i] = (I3D_frame *)::driver->CreateFrame(FRAME_MODEL);
-            if (model_cache.Open((I3D_model *)wagon_frames[i], name, 0, NULL, NULL, NULL) == I3D_OK)
+            if (model_cache.OpenFrame((I3D_model *)wagon_frames[i], name, 0, NULL, NULL, NULL) == I3D_OK)
             {
                 float off = (float)((i + 1) * 5);
                 wagon_pos[i] = S_vector(pos.x, off + pos.y, pos.z);

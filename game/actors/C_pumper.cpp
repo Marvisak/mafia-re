@@ -126,14 +126,13 @@ void C_pumper::DuplicateFrom(C_actor *act)
 }
 
 // The cigarettes' models of the attendant's frame are taken off, and made again in the hands: PS2 only has the
-// scene's own made ones. Then the hose, the animations, the web's nodes and the collisions. Open: the inline budget
-// near the end, which every decision before the collisions matches: the original inlines the two new
-// tDynamicCollObjects' constructors (only their I3D_bbox's empty one out of line) and the upper sphere's operator- and
-// operator* (their S_vector constructors out of line), ours calls the constructors and the operators.
+// scene's own made ones. Then the hose, the animations, the web's nodes and the collisions.
+// VC6 puts the name buffer before the bound volume and keeps the two S_vector constructors out of line.
+// Open: the first connection's node index is masked after the load instead of zero-extended before it.
 // FUNCTION: GAME 0x47caa0
 void C_pumper::GameInit()
 {
-    char buf[0x38];
+    char buf[50];
     sprintf(buf, "_pumpa_cigaro%i", id);
     cigaro = (I3D_model *)frame->FindChildFrame(buf, ENUMF_ALL);
     if (cigaro)
@@ -157,7 +156,7 @@ void C_pumper::GameInit()
 
     cigaro = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
     // STRING: GAME 0x6344a0
-    if (model_cache.Open(cigaro, "FMVcigareta2.I3D", 0, NULL, NULL, NULL) == I3D_OK)
+    if (model_cache.OpenFrame(cigaro, "FMVcigareta2.I3D", 0, NULL, NULL, NULL) == I3D_OK)
     {
         I3D_frame *hand = frame->FindChildFrame("r_hand", ENUMF_ALL);
         cigaro->LinkTo(hand, 0);
@@ -173,7 +172,7 @@ void C_pumper::GameInit()
 
     cigaro_box = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
     // STRING: GAME 0x634490
-    if (model_cache.Open(cigaro_box, "FMVcigara.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+    if (model_cache.OpenFrame(cigaro_box, "FMVcigara.i3d", 0, NULL, NULL, NULL) == I3D_OK)
     {
         I3D_frame *hand = frame->FindChildFrame("r_hand", ENUMF_ALL);
         cigaro_box->LinkTo(hand, 0);
@@ -188,7 +187,7 @@ void C_pumper::GameInit()
     }
 
     xcigaro = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-    if (model_cache.Open(xcigaro, "FMVcigareta2.I3D", 0, NULL, NULL, NULL) == I3D_OK)
+    if (model_cache.OpenFrame(xcigaro, "FMVcigareta2.I3D", 0, NULL, NULL, NULL) == I3D_OK)
     {
         I3D_frame *hand = frame->FindChildFrame("neck", ENUMF_ALL);
         xcigaro->LinkTo(hand, 0);
@@ -203,7 +202,7 @@ void C_pumper::GameInit()
     }
 
     xcigaro_box = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-    if (model_cache.Open(xcigaro_box, "FMVcigara.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+    if (model_cache.OpenFrame(xcigaro_box, "FMVcigara.i3d", 0, NULL, NULL, NULL) == I3D_OK)
     {
         I3D_frame *hand = frame->FindChildFrame("l_hand", ENUMF_ALL);
         xcigaro_box->LinkTo(hand, 0);
@@ -309,9 +308,13 @@ void C_pumper::GameInit()
         pump_time = 1000;
 
     // The web's nodes the attendant stands at and looks to
-    last_node = &act_mission->GetWebPath()->nodes[act_mission->GetWebPath()->FindNodeID(home_node_id)];
+    int home = act_mission->GetWebPath()->FindNodeID(home_node_id);
+    last_node = &act_mission->GetWebPath()->nodes[home];
     if (last_node->NumConns() > 0)
-        node = &act_mission->GetWebPath()->nodes[last_node->GetConn(0)->GetNode()];
+    {
+        ushort dest = last_node->GetConn(0)->GetNode();
+        node = &act_mission->GetWebPath()->nodes[dest];
+    }
     if (node && last_node)
     {
         pos = last_node->GetPos();
@@ -342,11 +345,9 @@ void C_pumper::GameInit()
     colls[1]->bbox = bv.bbox;
     colls[1]->matrix = (S_matrix *)&frame->GetMatrix();
     colls[1]->inv_matrix = &inv_matrix;
-    S_vector half = bv.bbox.max - bv.bbox.min;
-    half.x *= .5f;
-    half.y *= .5f;
-    half.z *= .5f;
-    ((I3D_bsphere &)colls[0]->bsphere).pos = half + bv.bbox.min;
+    S_vector full = bv.bbox.max - bv.bbox.min;
+    const S_vector &half = S_vector(full.x * .5f, full.y * .5f, full.z * .5f);
+    ((I3D_bsphere &)colls[0]->bsphere).pos = bv.bbox.min + half;
     ((I3D_bsphere &)colls[1]->bsphere).pos = pos;
     gifCollision.DynInsert(colls[0]);
     gifCollision.DynInsert(colls[1]);
@@ -1484,7 +1485,7 @@ int C_pumper::ScriptCanPump(uint id)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x481900
-// $E58
+// $E59
 
 // SYNTHETIC: GAME 0x0051adb0
 // $E57
@@ -1496,4 +1497,4 @@ int C_pumper::ScriptCanPump(uint id)
 // $E57
 
 // SYNTHETIC: GAME 0x481920
-// $E57
+// $E58

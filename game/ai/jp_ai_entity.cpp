@@ -697,75 +697,79 @@ void ai_vis_logs::Tick()
             next += 200;
             entries[n].next_time = next;
         }
-        if (!(self->GetVisibleRange() > entries[n].distance)) {
-            self->GetSensors()->CancelVisualCon(act);
-            continue;
-        }
-        entries[n].bone = (entries[n].bone + 1) % VISLOG_BONES;
-        I3D_frame *part = act->GetFrame()->FindChildFrame(VisBoneNames[entries[n].bone], ENUMF_ALL);
-        if (!part)
-            part = act->GetFrame();
-        diff = part->GetWorldPos() - head;
-        bool visible = true;
-        if (gifCollision.TestLineH(head, diff, NULL, NULL, COLF_ALL, COLF2_SEE_THROUGH))
-            visible = false;
-        else if (gifCollision.FindDynamicCollsInLine(head, diff, colls, WATCH_COLL_FLAGS) > 0) {
-            for (uint j = 0; j < colls.size(); j++) {
-                C_actor *o = colls[j]->owner;
-                if (!o || o == act || self->GetCar() == o)
-                    continue;
-                if ((act->GetType() == ACTOR_PLAYER || act->GetType() == ACTOR_ENTITY) && ((C_human *)act)->GetCar() == o)
-                    continue;
-                switch (o->GetType()) {
-                case ACTOR_CAR:
-                case ACTOR_DOOR:
-                case ACTOR_RAILWAY:
-                    if (!act_mission->GetScene()->TestColHierarchy(head, diff, o->GetFrame(), col, COLF_COLORKEY, NULL, 0, NULL))
+        ai_sensors *sensors;
+        if (self->GetVisibleRange() > entries[n].distance) {
+            entries[n].bone = (entries[n].bone + 1) % VISLOG_BONES;
+            I3D_frame *part = act->GetFrame()->FindChildFrame(VisBoneNames[entries[n].bone], ENUMF_ALL);
+            if (!part)
+                part = act->GetFrame();
+            diff = part->GetWorldPos() - head;
+            bool visible = true;
+            if (gifCollision.TestLineH(head, diff, NULL, NULL, COLF_ALL, COLF2_SEE_THROUGH))
+                visible = false;
+            else if (gifCollision.FindDynamicCollsInLine(head, diff, colls, WATCH_COLL_FLAGS) > 0) {
+                for (uint j = 0; j < colls.size(); j++) {
+                    C_actor *o = colls[j]->owner;
+                    if (!o || o == act || self->GetCar() == o)
                         continue;
-                    visible = false;
-                    break;
-                default:
-                    visible = false;
-                    break;
+                    if ((act->GetType() == ACTOR_PLAYER || act->GetType() == ACTOR_ENTITY) && ((C_human *)act)->GetCar() == o)
+                        continue;
+                    switch (o->GetType()) {
+                    case ACTOR_CAR:
+                    case ACTOR_DOOR:
+                    case ACTOR_RAILWAY:
+                        if (!act_mission->GetScene()->TestColHierarchy(head, diff, o->GetFrame(), col, COLF_COLORKEY, NULL, 0, NULL))
+                            continue;
+                        visible = false;
+                        break;
+                    default:
+                        visible = false;
+                        break;
+                    }
+                    if (!visible)
+                        break;
                 }
-                if (!visible)
-                    break;
             }
-        }
-        // PS2 the same: the test takes !visible_bits, not the bit's absence
-        if (visible) {
-            if (entries[n].visible_bits & (1 << entries[n].bone))
-                entries[n].next_time += 334;
-            entries[n].visible_bits |= 1 << entries[n].bone;
-        } else {
-            if (!entries[n].visible_bits & (1 << entries[n].bone))
-                entries[n].next_time += 334;
-            entries[n].visible_bits &= ~(1 << entries[n].bone);
-        }
-        con.level = 0.0f;
-        for (uint k = 0; k < VISLOG_BONES; k++) {
-            if (entries[n].visible_bits & (1 << k))
-                con.level += body_w[k];
-        }
-        diff = act->GetFrame()->GetWorldPos() - head;
-        diff.Normalize();
-        act->GetActorSpeed(v);
-        float d = entries[n].distance;
-        con.level = (d < 4.0f ? 2.0f - d * .25f : 1.0f - (d - 4.0f) / 100.0f) * con.level;
-        con.level = self->GetHeadDir().Dot(diff) * con.level;
-        float speed = v.Magnitude();
-        con.level *= speed < 1.0f ? speed + 1.0f : speed < 2.0f ? (speed - 1.0f) * 0.1111f + 2.0f : 3.0f;
-        if (con.level > 1.0f)
-            con.level = 1.0f;
-        else if (con.level < 0.0f)
+            // PS2 the same: the test takes !visible_bits, not the bit's absence
+            if (visible) {
+                if (entries[n].visible_bits & (1 << entries[n].bone))
+                    entries[n].next_time += 334;
+                entries[n].visible_bits |= 1 << entries[n].bone;
+            } else {
+                if (!entries[n].visible_bits & (1 << entries[n].bone))
+                    entries[n].next_time += 334;
+                entries[n].visible_bits &= ~(1 << entries[n].bone);
+            }
             con.level = 0.0f;
-        con.act = act;
-        con.first_time = time;
-        con.time = time;
-        if (1.05f - self->GetCharacter().GetZrak() < con.level)
-            self->GetSensors()->NewVisualCon(&con);
-        else
-            self->GetSensors()->CancelVisualCon(act);
+            for (uint k = 0; k < VISLOG_BONES; k++) {
+                if (entries[n].visible_bits & (1 << k))
+                    con.level += body_w[k];
+            }
+            diff = act->GetFrame()->GetWorldPos() - head;
+            diff.Normalize();
+            act->GetActorSpeed(v);
+            float d = entries[n].distance;
+            con.level = (d < 4.0f ? 2.0f - d * .25f : 1.0f - (d - 4.0f) / 100.0f) * con.level;
+            con.level = self->GetHeadDir().Dot(diff) * con.level;
+            float speed = v.Magnitude();
+            con.level *= speed < 1.0f ? speed + 1.0f : speed < 2.0f ? (speed - 1.0f) * 0.1111f + 2.0f : 3.0f;
+            if (con.level > 1.0f)
+                con.level = 1.0f;
+            else if (con.level < 0.0f)
+                con.level = 0.0f;
+            con.act = act;
+            con.first_time = time;
+            con.time = time;
+            float threshold = 1.05f - self->GetCharacter().GetZrak();
+            sensors = self->GetSensors();
+            if (threshold < con.level) {
+                sensors->NewVisualCon(&con);
+                continue;
+            }
+        } else {
+            sensors = self->GetSensors();
+        }
+        sensors->CancelVisualCon(act);
     }
     if (corpse_time < time) {
         corpse_time = time + 2000;

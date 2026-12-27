@@ -4,6 +4,7 @@
 // DeactivateElem ClearBlocking, and AI calls their copies.
 
 #define GAME_TRAFFIC_TAKEOVER
+#define GAME_S_VECTOR_LENGTH_XZY
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include "vehicles/C_trf_c.h"
 #include "vc6_inlining.h"
@@ -1127,41 +1128,50 @@ bool C_traffic_car::GetNewPosInfo(ushort &node, ushort &crossing)
     return FindNodesIndex(node, crossing, dir);
 }
 
+// This copy of IsInReach adds X and Z first at 0x4afb44. The order can
+// change which crossing is just outside the camera radius.
+static __forceinline bool CrossingInReach(const S_vector &pos, float radius, const S_vector &cam_pos,
+    const S_vector &cam_dir)
+{
+    S_vector diff = pos - cam_pos;
+    float dist = diff.MagnitudeXZY();
+    float angle = cam_dir.AngleTo(diff);
+    return radius * (angle < 1.571f ? (float)((1.0f - sin(angle)) * 0.3f + 0.7f) : 0.7f) > (double)dist;
+}
+
 // Walks the road web from a crossing away from the heading, one crossing at a time, until it is out of reach of the
 // camera: crossing becomes the last one and dir the road it was entered by, false for none (PS2 name and parameters;
 // PS2's returns void and counts 300 turns)
 // FUNCTION: GAME 0x4af6a0
 bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
 {
-    // The attempt donor's measured frame device (de7efb78, CYCLE 1528a): the original's frame is 0xa4 here
-    // against this body's 0xa0, and the four-byte pad shifts cand/argument slots onto the original's offsets.
-    volatile char frame_pad[4];
-    frame_pad[0] = 0;
     std::vector<ushort> visited;
     // insert, not push_back: the original has only insert's copies (push_back adds more)
     visited.insert(visited.end(), crossing);
-    // The original keeps the current position and the fourth candidate in one 12-byte slot
-    // [esp+0x74]: cand[0..3] are at [esp+0x50/0x5c/0x68/0x74], the fourth expression reading pos
-    // before overwriting it; the next iteration reassigns pos before the distance test.
+    // The fourth candidate overwrites pos after its last read. A new pos is
+    // assigned below before the distance check and the next iteration.
     S_vector cand[4];
     S_vector &pos = cand[3];
     pos = roads->GetCrossings()[crossing].pos;
     for (;;)
     {
+        float best_angle = 3.14159f;
+        float second_angle = 3.14159f;
+        int first_dir = -1;
+        int second_dir = -1;
         int cur = crossing;
         ushort cand_cross[4];
         int n = 0;
+        // Keep the count in its own slot without adding a stack write.
+        int *const &count = &n;
         ushort c;
-        const int &found_crossing = (c = roads->GetCrossings()[cur].lanes[0].cross) != NEARNODE_NONE;
-        const bool &has_first_crossing = found_crossing != 0;
-        if (has_first_crossing)
+        if ((c = roads->GetCrossings()[cur].lanes[0].cross) != NEARNODE_NONE)
         {
             cand_cross[n] = c;
             cand[n] = roads->GetCrossings()[c].pos - pos;
             n++;
         }
-        const bool &has_second_crossing = (c = roads->GetCrossings()[cur].lanes[1].cross) != NEARNODE_NONE;
-        if (has_second_crossing)
+        if ((c = roads->GetCrossings()[cur].lanes[1].cross) != NEARNODE_NONE)
         {
             cand_cross[n] = c;
             cand[n] = roads->GetCrossings()[c].pos - pos;
@@ -1181,11 +1191,7 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
         }
         if (n == 0)
             return false;
-        int first_dir = -1;
-        int second_dir = -1;
-        float best_angle = 3.14159f;
-        float second_angle = 3.14159f;
-        int i = n;
+        int i = *count;
         do
         {
             --i;
@@ -1233,7 +1239,7 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
         crossing = next;
         visited.insert(visited.end(), crossing);
         pos = roads->GetCrossings()[crossing].pos;
-        if (!IsInReach(pos, reach))
+        if (!CrossingInReach(pos, reach, cam_pos, cam_dir))
             return true;
     }
 }
@@ -3853,7 +3859,7 @@ C_car *C_traffic_car::SebraliMiKaaaruSvine(C_car *car)
             {
                 char name[128];
                 sprintf(name, "%s0%d.i3d", v_elems[i]->car->GetModelName(), v_elems[i]->car->GetColor());
-                if (model_cache.Open(model, name, 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.OpenFrame(model, name, 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     char model_name[128];
                     // STRING: GAME 0x634ac8
@@ -3920,13 +3926,8 @@ int C_traffic_car::GetBridgeCarCount(C_actor *bridge)
     return count;
 }
 
-// Tail boundary from donor de7efb780's C_trf_c.cpp cycle 840 (c) end-of-body batch (marker GLOBAL 0x4ba92b, name
-// C_traffic_car_SebraliMiKaaaruSvine_unknown_4ba92b; donor measured 0x4ba300 69.23 -> 69.61, gate 0 worse / 0
-// missing / 1 better). The original 0x4ba300 row's last instruction is the jmp 0x4ba39a at 0x4ba926 (0x4ba39a is
-// the shared epilogue inside this body); 0x4ba92b is the first byte past it, five 0x90 aligner bytes before the next
-// original row 0x4ba930. No branch in the body and no table entry targets 0x4ba92b-0x4ba92f. Our compiled copy
-// (0x631 bytes) is longer than the original's true 0x62b bytes, so the scored window had been carrying the fill;
-// this GLOBAL bounds it at the body's own end. Annotation only: no statement, call, field or codegen change.
+// The final jump at 0x4ba926 returns to the shared epilogue at 0x4ba39a.
+// Five alignment bytes separate the 0x62b-byte body from GetBridgeCarCount.
 // GLOBAL: GAME 0x4ba92b
 // C_traffic_car_SebraliMiKaaaruSvine_unknown_4ba92b
 
@@ -4350,7 +4351,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E118
+// $E116
 
 // SYNTHETIC: GAME 0x4bc350
-// $E117
+// $E115
