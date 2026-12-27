@@ -348,22 +348,36 @@ void C_dyn_object::Orthonormalize(S_matrix &m)
 // FUNCTION: GAME 0x4160e0
 void C_dyn_object::IntegrateStep(float dt)
 {
-    S_dyn_part *const &cur = &parts[cur_part];
+    // Keep both position constructors out of line, as at 0x41613a and 0x416165.
+    VC6_LIMIT_INLINING(1);
+    S_dyn_part &cur = parts[cur_part];
     S_dyn_part &next = parts[next_part];
-    next.pose.pos = cur->pose.pos + cur->velocity * dt;
-    RotateMatrix(&next.pose.matrix, &cur->pose.matrix, &cur->rot_velocity_local, dt);
-    next.velocity = cur->force * (dt * inv_mass) + cur->velocity;
-    next.rot_velocity = cur->torque * dt + cur->rot_velocity;
+    next.pose.pos = cur.pose.pos + cur.velocity * dt;
+    RotateMatrix(&next.pose.matrix, &cur.pose.matrix, &cur.rot_velocity_local, dt);
+    next.velocity = cur.force * (dt * inv_mass) + cur.velocity;
+    next.rot_velocity = cur.torque * dt + cur.rot_velocity;
     step_count++;
     if (step_count % 3 == 0)
         ClampMatrix(&next.pose.matrix);
     Orthonormalize(next.pose.matrix);
     ClampMatrix(&next.inv_matrix);
-    S_matrix &rot = next.pose.matrix;
-    for (int i = 0; i < 3; i++) {
-        next.inv_matrix(i, 0) = (rot(2, 0) * rot(2, i) + rot(0, 0) * rot(0, i) + rot(1, 0) * rot(1, i)) * inv_inertia.x;
-        next.inv_matrix(i, 1) = (rot(2, 1) * rot(2, i) + rot(1, 1) * rot(1, i) + rot(0, 1) * rot(0, i)) * inv_inertia.y;
-        next.inv_matrix(i, 2) = (rot(0, 2) * rot(0, i) + rot(2, 2) * rot(2, i) + rot(1, 2) * rot(1, i)) * inv_inertia.z;
+    // With a separate rotation matrix reference VC6 sums the Y products in a different order.
+    // The original adds rows 2 and 1 before row 0 at 0x4162e7.
+    for (int i = 0; i < 3; i++)
+    {
+        const float &m00 = next.pose.matrix(0, 0);
+        next.inv_matrix(i, 0) =
+            (next.pose.matrix(2, 0) * next.pose.matrix(2, i) +
+                m00 * next.pose.matrix(0, i) +
+                next.pose.matrix(1, 0) * next.pose.matrix(1, i)) * inv_inertia.x;
+        next.inv_matrix(i, 1) =
+            (next.pose.matrix(2, 1) * next.pose.matrix(2, i) +
+                next.pose.matrix(1, 1) * next.pose.matrix(1, i) +
+                next.pose.matrix(0, 1) * next.pose.matrix(0, i)) * inv_inertia.y;
+        next.inv_matrix(i, 2) =
+            (next.pose.matrix(0, 2) * next.pose.matrix(0, i) +
+                next.pose.matrix(2, 2) * next.pose.matrix(2, i) +
+                next.pose.matrix(1, 2) * next.pose.matrix(1, i)) * inv_inertia.z;
     }
     next.rot_velocity_local = next.rot_velocity * next.inv_matrix;
 }
@@ -1766,7 +1780,7 @@ void C_dyn_object::PlayRecord(int time)
 // $E22
 
 // SYNTHETIC: GAME 0x416760
-// $E23
+// $E22
 
 // SYNTHETIC: GAME 0x004f85b0
 // $E21
@@ -1778,22 +1792,22 @@ void C_dyn_object::PlayRecord(int time)
 // $E21
 
 // SYNTHETIC: GAME 0x416770
-// $E22
+// $E21
 
 // SYNTHETIC: GAME 0x416780
-// $E26
-
-// SYNTHETIC: GAME 0x416790
 // $E25
 
+// SYNTHETIC: GAME 0x416790
+// $E24
+
 // SYNTHETIC: GAME 0x41bb20
-// $E37
+// $E36
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E36
+// $E35
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its

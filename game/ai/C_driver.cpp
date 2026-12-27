@@ -5,6 +5,7 @@
 // original's do, and the functions behind them are compiled knowing them (PredvidaciKolize).
 #define GAME_S_VECTOR_NORMALIZE_SAVED_X
 #define GAME_S_VECTOR_AI_DISTANCE
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #include "I3D/I3d_math.h"
 #include "ai/C_driver.h"
 #include "ai/road_web.h"
@@ -1209,6 +1210,10 @@ static inline float TestSphereSphereInline(const S_vector &p0, const S_vector &d
 // FUNCTION: GAME 0x441420
 void C_driver::PredvidaciKolize(float time)
 {
+    // Keep the sphere test inline and its four Dot calls out of line (0x442177 through 0x4421e3).
+    VC6_LIMIT_INLINING(10);
+    VC6_LIMIT_INLINING(2);
+    S_vector offset;
     blocking_car = NULL;
     look_from = car_pos;
     state &= ~(DRIVER_STATE_ONCOMING | DRIVER_STATE_BLOCKED);
@@ -1240,7 +1245,7 @@ void C_driver::PredvidaciKolize(float time)
         return;
     }
     if (car->IsPossibleCollAll(look_from, look_ahead, 0.9f, hit_pos, (C_actor **)&blocking_car) &&
-        (look_from - hit_pos).Magnitude() < brake_path + 1.0f &&
+        (look_from - hit_pos).MagnitudeStepwiseXZY() < brake_path + 1.0f &&
         blocking_car != ignored_target && blocking_car != ignored_chased)
     {
         if (chased == blocking_car)
@@ -1251,7 +1256,7 @@ void C_driver::PredvidaciKolize(float time)
             throttle = 0.0f;
         }
         to_target.Normalize();
-        to_target *= (hit_pos - look_from).Magnitude();
+        to_target *= (hit_pos - look_from).MagnitudeZYX();
         if (to_target.Magnitude2() < 3.0f)
             car_axis |= VEHDETAIL_BODY_COLLS;
         if (blocking_car)
@@ -1268,13 +1273,16 @@ void C_driver::PredvidaciKolize(float time)
         curve.clear();
         pt.pos = car_pos;
         pt.t = 0.0f;
-        curve.push_back(pt);
-        float acc = (path[next_node].pos[path[next_node].cur_lane] - car_pos).Magnitude();
+        curve.insert(curve.end(), pt);
+        float acc = (path[next_node].pos[path[next_node].cur_lane] - car_pos).MagnitudeYZX();
         if (acc > time)
         {
-            pt.pos = car_pos + (path[next_node].pos[path[next_node].cur_lane] - car_pos) * (time / acc);
+            // The product rounds to three floats before the origin is added (0x441ccc and 0x441ec6).
+            offset = (path[next_node].pos[path[next_node].cur_lane] - car_pos) * (time / acc);
+            offset += car_pos;
+            pt.pos = offset;
             pt.t = 1.0f;
-            curve.push_back(pt);
+            curve.insert(curve.end(), pt);
         }
         else
         {
@@ -1283,30 +1291,34 @@ void C_driver::PredvidaciKolize(float time)
             {
                 const S_vector &prev = path[i - 1].pos[path[i - 1].cur_lane];
                 const S_vector &cur = path[i].pos[path[i].cur_lane];
-                float len = (cur - prev).Magnitude();
+                float len = (cur - prev).MagnitudeZYX();
                 float total = acc + len;
-                if (!(total > time))    // not total <= time: that scores lower
+                if (!(total > time))    // Include a point exactly at the horizon.
                 {
-                    acc = total;
-                    pt.pos = cur;
+                    acc += len;
+                    pt.pos = path[i].pos[path[i].cur_lane];
                     pt.t = acc / time;
-                    curve.push_back(pt);
+                    curve.insert(curve.end(), pt);
                 }
                 else
                 {
-                    pt.pos = prev + (cur - prev) * ((time - acc) / len);
+                    offset = (path[i].pos[path[i].cur_lane] - path[i - 1].pos[path[i - 1].cur_lane]) *
+                        ((time - acc) / len);
+                    offset += path[i - 1].pos[path[i - 1].cur_lane];
+                    pt.pos = offset;
                     pt.t = 1.0f;
-                    curve.push_back(pt);
+                    curve.insert(curve.end(), pt);
                     break;
                 }
             }
             if (i >= num_nodes)
             {
-                pt.pos = path[i - 1].pos[path[i - 1].cur_lane];
+                pt.pos = S_vector(path[i - 1].pos[path[i - 1].cur_lane]);
                 pt.t = 1.0f;
-                curve.push_back(pt);
+                curve.insert(curve.end(), pt);
             }
         }
+        VC6_LIMIT_INLINING(4);
         S_vector vel;
         if (blocking_car->type == ACTOR_CAR)
             vel = ((C_car *)blocking_car)->velocity * 6.0f;
@@ -1315,8 +1327,7 @@ void C_driver::PredvidaciKolize(float time)
             blocking_car->GetActorSpeed(vel);
             vel *= 6.0f;
         }
-        S_vector bpos;
-        bpos = blocking_car->pos;
+        S_vector bpos = blocking_car->pos;
         float best = 1000.0f;
         if (curve.size() >= 2)
         {
@@ -1324,9 +1335,11 @@ void C_driver::PredvidaciKolize(float time)
             while (a1 < curve.end())
             {
                 float dt = a1->t - a->t;
-                S_vector seg;
-                seg = a1->pos - a->pos;
-                float t = TestSphereSphereInline(bpos + vel * a->t, vel * dt, 0.9f, a->pos, seg, 0.9f) * dt + a->t;
+                S_vector seg = a1->pos - a->pos;
+                // VC6 loads dt first for X and second for Y and Z (0x4420a6).
+                float dt_x = dt;
+                float t = TestSphereSphereInline(bpos + vel * a->t,
+                    S_vector(dt_x * vel.x, vel.y * dt, vel.z * dt), 0.9f, a->pos, seg, 0.9f) * dt + a->t;
                 if (t >= 0.0f)
                 {
                     if (t < best)

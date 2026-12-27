@@ -2371,14 +2371,11 @@ inline void C_traffic_car::ClearBlocking(int index, int i)
     }
 }
 
-// The lanes of a road of a crossing that lead to the crossing (the name is ours): their indices into list, and how
-// many. A road without a crossing at its end counts all four lanes. An inline function with the road by reference:
-// the original's LockCrossing keeps the roads it passes (to, p) in memory, each assignment stored at once, and a
-// macro's or a value parameter's code is far from it.
-static inline int GetRoadLanes(C_roads *roads, S_road_crossing *crossing, const S_LOCKCROSS &lock, const int &road,
-    int *list)
+// Append the lane indices leading to the crossing, from the opposite end of the road. A road without a
+// crossing at its other end contributes all four lanes. The caller resets n before each group of alternatives.
+static inline void AppendRoadLanes(S_road_crossing *crossings, S_road_crossing *crossing, const S_LOCKCROSS &lock,
+    int road, int *list, int &n)
 {
-    int n = 0;
     ushort other = crossing->lanes[road].cross;
     if (other == NEARNODE_NONE)
     {
@@ -2387,7 +2384,7 @@ static inline int GetRoadLanes(C_roads *roads, S_road_crossing *crossing, const 
     }
     else
     {
-        S_road_crossing *back = &roads->GetCrossings()[other];
+        S_road_crossing *back = &crossings[other];
         int j;
         for (j = 0; j < 4; j++)
         {
@@ -2400,15 +2397,13 @@ static inline int GetRoadLanes(C_roads *roads, S_road_crossing *crossing, const 
                 list[n++] = l;
         }
     }
-    return n;
 }
 
 // The lanes of the crossing at a node of the car's path that the car holds while it drives through (PS2 name and
 // parameters: the element and the node's index in its driver's path): counted in the crossing's lanes and kept as a
 // lock of the driver, which ClearBlocking puts back. Only for crossings of three or four roads. The locks' two
-// statements are written at each site: as inline helpers they take the budget GetRoadLanes' 17 calls need. Open: the
-// original stores to and p to their homes at every assignment and reads n from its home in the loops (ours keeps
-// them in registers), and reaches the crossings' array through the value it loaded at the start.
+// statements are written at each site to leave room for all 17 calls to AppendRoadLanes to inline. Open:
+// the original spills more of the road indices and lane counts and reloads the crossing array after writes.
 // FUNCTION: GAME 0x4b3ea0
 void C_traffic_car::LockCrossing(int index, int i)
 {
@@ -2416,7 +2411,8 @@ void C_traffic_car::LockCrossing(int index, int i)
     int num_lanes = 0;
     S_car_node *const &node = &driver->GetPath()[i];
     const ushort &cross = node->road_node;
-    S_road_crossing *const &crossing = &roads->GetCrossings()[cross];
+    S_road_crossing *crossings = &roads->GetCrossings()[0];
+    S_road_crossing *const &crossing = &crossings[cross];
     S_LOCKCROSS lock;
     int lanes[4];
     int j;
@@ -2468,7 +2464,8 @@ void C_traffic_car::LockCrossing(int index, int i)
             int p = from - 1;
             if (p < 0)
                 p = 2;
-            n = GetRoadLanes(roads, crossing, lock, p, lanes);
+            n = 0;
+            AppendRoadLanes(crossings, crossing, lock, p, lanes, n);
             if (fabs(crossing->lanes[p].angle + crossing->lanes[to].angle - PI) < 0.35f)
             {
                 for (j = 0; j < n; j++)
@@ -2521,9 +2518,12 @@ void C_traffic_car::LockCrossing(int index, int i)
                     }
                 }
             }
+            // When the remaining road makes a straight pair, the outgoing road also takes every first lock
+            // and all but the last second lock (0x4b4348 through 0x4b4423).
+            n = 0;
             if (fabs(crossing->lanes[p].angle + crossing->lanes[to].angle - PI) < 0.35f)
             {
-                n = GetRoadLanes(roads, crossing, lock, to, lanes);
+                AppendRoadLanes(crossings, crossing, lock, to, lanes, n);
                 for (j = 0; j < n; j++)
                 {
                     crossing->lanes[to].lane[lanes[j]].count[1]++;
@@ -2537,16 +2537,21 @@ void C_traffic_car::LockCrossing(int index, int i)
             }
             else if (fabs(crossing->lanes[p].angle - PI) < 0.35f)
             {
-                n = GetRoadLanes(roads, crossing, lock, to, lanes);
-                if (n != 0)
+                AppendRoadLanes(crossings, crossing, lock, to, lanes, n);
+                for (j = 0; j < n; j++)
                 {
-                    lock.second[to][lanes[0]] = true;
-                    crossing->lanes[to].lane[lanes[0]].count[0]++;
+                    crossing->lanes[to].lane[lanes[j]].count[1]++;
+                    lock.first[to][lanes[j]] = true;
+                    if (j < n - 1)
+                    {
+                        lock.second[to][lanes[j]] = true;
+                        crossing->lanes[to].lane[lanes[j]].count[0]++;
+                    }
                 }
             }
             else if (fabs(crossing->lanes[to].angle - PI) < 0.35f)
             {
-                n = GetRoadLanes(roads, crossing, lock, to, lanes);
+                AppendRoadLanes(crossings, crossing, lock, to, lanes, n);
                 if (n != 0)
                 {
                     lock.second[to][lanes[0]] = true;
@@ -2555,7 +2560,7 @@ void C_traffic_car::LockCrossing(int index, int i)
             }
             else
             {
-                n = GetRoadLanes(roads, crossing, lock, to, lanes);
+                AppendRoadLanes(crossings, crossing, lock, to, lanes, n);
                 if (n != 0)
                 {
                     lock.second[to][lanes[0]] = true;
@@ -2568,9 +2573,10 @@ void C_traffic_car::LockCrossing(int index, int i)
             int p = from + 1;
             if (p > 2)
                 p = 0;
+            n = 0;
             if (fabs(crossing->lanes[p].angle + crossing->lanes[to].angle - PI) < 0.35f)
             {
-                n = GetRoadLanes(roads, crossing, lock, p, lanes);
+                AppendRoadLanes(crossings, crossing, lock, p, lanes, n);
                 for (j = 0; j < n; j++)
                 {
                     crossing->lanes[p].lane[lanes[j]].count[1]++;
@@ -2584,7 +2590,7 @@ void C_traffic_car::LockCrossing(int index, int i)
             }
             else if (fabs(crossing->lanes[to].angle - PI) < 0.35f)
             {
-                n = GetRoadLanes(roads, crossing, lock, p, lanes);
+                AppendRoadLanes(crossings, crossing, lock, p, lanes, n);
                 if (n != 0)
                 {
                     crossing->lanes[p].lane[lanes[n - 1]].count[1]++;
@@ -2593,7 +2599,7 @@ void C_traffic_car::LockCrossing(int index, int i)
             }
             else if (fabs(crossing->lanes[p].angle - PI) < 0.35f)
             {
-                n = GetRoadLanes(roads, crossing, lock, p, lanes);
+                AppendRoadLanes(crossings, crossing, lock, p, lanes, n);
                 if (n != 0 && num_lanes < 2)
                 {
                     lock.second[p][lanes[0]] = true;
@@ -2602,7 +2608,7 @@ void C_traffic_car::LockCrossing(int index, int i)
             }
             else
             {
-                n = GetRoadLanes(roads, crossing, lock, p, lanes);
+                AppendRoadLanes(crossings, crossing, lock, p, lanes, n);
                 if (n != 0 && num_lanes < 2)
                 {
                     lock.second[p][lanes[0]] = true;
@@ -2634,7 +2640,8 @@ void C_traffic_car::LockCrossing(int index, int i)
         }
         if (((from - 1) & 3) == to)
         {
-            n = GetRoadLanes(roads, crossing, lock, others[0], lanes);
+            n = 0;
+            AppendRoadLanes(crossings, crossing, lock, others[0], lanes, n);
             if (num_lanes > 1)
             {
                 if (n != 0)
@@ -2651,7 +2658,8 @@ void C_traffic_car::LockCrossing(int index, int i)
                     lock.first[others[0]][lanes[j]] = true;
                 }
             }
-            n = GetRoadLanes(roads, crossing, lock, others[1], lanes);
+            n = 0;
+            AppendRoadLanes(crossings, crossing, lock, others[1], lanes, n);
             if (num_lanes < 2 && n != 0)
             {
                 lock.second[others[1]][lanes[0]] = true;
@@ -2660,7 +2668,8 @@ void C_traffic_car::LockCrossing(int index, int i)
         }
         else if (((from + 1) & 3) == to)
         {
-            n = GetRoadLanes(roads, crossing, lock, others[0], lanes);
+            n = 0;
+            AppendRoadLanes(crossings, crossing, lock, others[0], lanes, n);
             if (num_lanes < 2)
             {
                 for (j = 0; j < n; j++)
@@ -2684,7 +2693,8 @@ void C_traffic_car::LockCrossing(int index, int i)
                     }
                 }
             }
-            n = GetRoadLanes(roads, crossing, lock, others[1], lanes);
+            n = 0;
+            AppendRoadLanes(crossings, crossing, lock, others[1], lanes, n);
             if (num_lanes > 1)
             {
                 if (n != 0)
@@ -2708,7 +2718,8 @@ void C_traffic_car::LockCrossing(int index, int i)
                     }
                 }
             }
-            n = GetRoadLanes(roads, crossing, lock, to, lanes);
+            n = 0;
+            AppendRoadLanes(crossings, crossing, lock, to, lanes, n);
             for (j = 0; j < n; j++)
             {
                 crossing->lanes[to].lane[lanes[j]].count[1]++;
@@ -2722,7 +2733,8 @@ void C_traffic_car::LockCrossing(int index, int i)
         }
         else
         {
-            n = GetRoadLanes(roads, crossing, lock, others[0], lanes);
+            n = 0;
+            AppendRoadLanes(crossings, crossing, lock, others[0], lanes, n);
             for (j = 0; j < n; j++)
             {
                 crossing->lanes[others[0]].lane[lanes[j]].count[1]++;
@@ -2733,7 +2745,8 @@ void C_traffic_car::LockCrossing(int index, int i)
                     crossing->lanes[others[0]].lane[lanes[0]].count[0]++;
                 }
             }
-            n = GetRoadLanes(roads, crossing, lock, others[1], lanes);
+            n = 0;
+            AppendRoadLanes(crossings, crossing, lock, others[1], lanes, n);
             for (j = 0; j < n; j++)
             {
                 crossing->lanes[others[1]].lane[lanes[j]].count[1]++;
@@ -2744,7 +2757,8 @@ void C_traffic_car::LockCrossing(int index, int i)
                     crossing->lanes[others[1]].lane[lanes[j]].count[0]++;
                 }
             }
-            n = GetRoadLanes(roads, crossing, lock, to, lanes);
+            n = 0;
+            AppendRoadLanes(crossings, crossing, lock, to, lanes, n);
             if (n != 0)
             {
                 lock.second[to][lanes[0]] = true;

@@ -503,9 +503,9 @@ ai_path *ai_wayfind::GetOptimalPath()
                 end_miss = true;
             else
             {
-                uint node = n->GetConn(i)->GetNode();
-                if (path_nodes[0] != node)
-                    path_nodes.push_back(node);
+                // The original checks the connection again before appending it (0x4face0).
+                if (path_nodes[0] != n->GetConn(i)->GetNode())
+                    path_nodes.push_back(n->GetConn(i)->node);
                 end_ok = true;
             }
         }

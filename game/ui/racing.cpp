@@ -3584,6 +3584,8 @@ inline C_opponent *C_racing::GetOpponentFromCar(C_car *car)
     return result;
 }
 
+// Both passes look up the driver in reverse opponent order. A driver already passing this car is skipped
+// before either curve test (0x558abd, 0x558da4).
 // FUNCTION: GAME 0x5588a0
 C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
 {
@@ -3602,7 +3604,7 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
     while (i)
     {
         C_actor *actor = game->GetActiveActors()[--i];
-        if (actor->GetType() == ACTOR_CAR && actor != car)
+        if (actor->GetType() == ACTOR_CAR && car != actor)
         {
             float car_speed = car->GetSpeed() * 3.6f;
             float other_speed = ((C_car *)actor)->GetSpeed() * 3.6f;
@@ -3611,15 +3613,19 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
             if ((car_pos - other_pos).Magnitude() < other_speed + car_speed)
             {
                 C_driver *other_driver = NULL;
-                C_opponent *opponent = GetOpponentFromCar((C_car *)actor);
-                if (opponent)
+                for (uint n = opponent_count; n--;)
                 {
-                    other_driver = opponent->GetDriver();
-                    if (other_driver && opponent->GetOjedCar() == car)
-                        continue;
+                    if (opponents[n]->GetCar() == (C_car *)game->GetActiveActors()[i])
+                    {
+                        C_opponent *opponent = opponents[n];
+                        other_driver = opponent->GetDriver();
+                        if (other_driver && opponent->GetOjedCar() == car)
+                            goto next_active;
+                        break;
+                    }
                 }
                 float radius = 0.95f;
-                if (((C_car *)actor)->GetSpeed() < 0.5f)
+                if (((C_car *)game->GetActiveActors()[i])->GetSpeed() < 0.5f)
                     radius = 1.1f;
                 FillDriverCurve((C_car *)game->GetActiveActors()[i], other_driver, &other_curve, false, radius);
                 float t = gifCollision.TestCurveCurve(&own_curve, 0.95f, &other_curve, radius);
@@ -3637,6 +3643,7 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
                 }
             }
         }
+next_active:;
     }
     std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
     FillDriverCurve(car, driver, &own_curve, true, 0.95f);
@@ -3644,7 +3651,7 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
     while (i)
     {
         C_actor *actor = inactive[--i];
-        if (actor->GetType() == ACTOR_CAR && actor != car)
+        if (actor->GetType() == ACTOR_CAR && car != actor)
         {
             float car_speed = car->GetSpeed() * 3.6f;
             float other_speed = ((C_car *)actor)->GetSpeed() * 3.6f;
@@ -3653,12 +3660,16 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
             if ((car_pos - other_pos).Magnitude() < other_speed + car_speed)
             {
                 C_driver *other_driver = NULL;
-                C_opponent *opponent = GetOpponentFromCar((C_car *)actor);
-                if (opponent)
+                for (uint n = opponent_count; n--;)
                 {
-                    other_driver = opponent->GetDriver();
-                    if (other_driver && opponent->GetOjedCar() == car)
-                        continue;
+                    if (opponents[n]->GetCar() == (C_car *)inactive[i])
+                    {
+                        C_opponent *opponent = opponents[n];
+                        other_driver = opponent->GetDriver();
+                        if (other_driver && opponent->GetOjedCar() == car)
+                            goto next_inactive;
+                        break;
+                    }
                 }
                 FillDriverCurve((C_car *)inactive[i], other_driver, &other_curve, false, 1.1f);
                 float t = gifCollision.TestCurveCurve(&own_curve, 0.95f, &other_curve, 1.1f);
@@ -3676,18 +3687,10 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
                 }
             }
         }
+next_inactive:;
     }
     return result;
 }
-
-// TestniPredvidaciKolize's tail: its last `ret 8` is 0x558f0b-0x558f0d, and the two 0x90 bytes 0x558f0e-0x558f0f are
-// the aligner's fill inside the original row 0x5588a0-0x558f10 (no branch or call target in the body reaches the fill;
-// the next original row, C_racing::FillDriverCurve, starts at 0x558f10). Our compiled copy (0x673 bytes) is longer than
-// the 0x670-byte original row, so min(orig_max, recomp) had kept the two nops in the scored window. The donor
-// (attempt de7efb780, game/ui/racing.cpp:7509) records the same body end at 0x558f0c. Annotation only; no body, call
-// or codegen change.
-// GLOBAL: GAME 0x558f0e
-// C_racing_TestniPredvidaciKolize_unknown_558f0e
 
 // Both path lengths in FillDriverCurve accumulate the squares in Z, Y, X order.
 static inline float CurveLength(const S_vector &v)

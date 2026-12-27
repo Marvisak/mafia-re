@@ -644,6 +644,32 @@ struct S_vector {
             return 1.0f;
         return (float)sqrt(sq);
     }
+
+    // PredvidaciKolize starts the length of the first segment with Y at 0x441c04.
+    float MagnitudeYZX() const
+    {
+        float sq = y * y;
+        sq += z * z;
+        sq += x * x;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+
+    // PredvidaciKolize compares the hit distance after adding the squares in X, Z, Y order (0x441827).
+    __forceinline float MagnitudeStepwiseXZY() const
+    {
+        float sq = x * x;
+        sq += z * z;
+        sq += y * y;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
 #endif
 
 #ifdef GAME_S_VECTOR_NORMALIZE_STEPWISE
