@@ -6,6 +6,9 @@ template<class T>
 #ifdef GAME_CACHE_DIRECT_REF
 LS3D_RESULT C_I3D_cache<T>::OpenFrame(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
     void *context, void *reserved)
+#elif defined(GAME_CACHE_DRIVER_SOUND)
+LS3D_RESULT C_I3D_cache<T>::OpenDriverSound(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
+    void *context, void *reserved)
 #elif defined(GAME_CACHE_ERASE_CALL)
 LS3D_RESULT C_I3D_cache<T>::OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
     void *context, void *reserved)
@@ -26,8 +29,12 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
         items.erase(items.begin() + i);
 #endif
     for (uint j = 0; j < items.size(); j++) {
+#ifdef GAME_CACHE_DRIVER_SOUND
+        if (!items[j].name.Match(name))
+#else
         const char *nm = name;
         if (!items[j].name.Match(nm))
+#endif
             continue;
         Duplicate(obj, items[j].obj);
         return I3D_OK;
@@ -40,7 +47,12 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
     if (cb)
         fl |= I3DLOAD_ERRORS;
     for (uint k = 0; k < dirs.size(); k++) {
+#ifdef GAME_CACHE_DRIVER_SOUND
+        // The driver's voice in C_human inlines the conversion of the path, even this far into the function.
+        ret = obj->Open((dirs[k] + name).StrSite(), fl, LoadCallback, &c);
+#else
         ret = obj->Open(dirs[k] + name, fl, LoadCallback, &c);
+#endif
         switch (ret) {
         case I3DERR_NOFILE:
             continue;

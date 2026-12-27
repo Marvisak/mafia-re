@@ -5,6 +5,7 @@
 
 // The engine's math first: the original has the vector operators' copies among the file's functions (behind
 // CalcForces, BoxesOverlap), where under /YX they come due only with the math header at the stream's front.
+#define GAME_DYN_OBJECT_BOX
 #include "I3D/I3d_math.h"
 #include "actors/C_dyn_object.h"
 #include "collision/dot_zyx.h"
@@ -557,8 +558,8 @@ static S_vector slide_normal[DYN_MAX_SLIDE];
 // The initializers of two file-level objects with empty constructors ($E 0x416760 and 0x416780) lie here; the objects
 // aren't known yet
 
-// The dead inline-budget unit used at LineVsBox's head (donor mixed BoxContact):
-// the inliner expands the guarded call before the constant fold removes it.
+// VC6 considers this call before folding the zero argument. It leaves the vector
+// constructors in LineVsBox out of line at the same sites as the original.
 static inline void SpendInlineBudget(int n)
 {
     if (n)
@@ -582,15 +583,16 @@ bool C_dyn_object::LineVsBox(const S_vector &from, const S_vector &to, S_vector 
     m = frame->GetMatrix();
     S_vector scale = frame->GetScale();
 
+    VC6_INLINE_BUDGET(8, SpendInlineBudget(0));
     SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
+
     S_vector axis[6];
-    S_vector neg0 = -m(2);
+    const S_vector &neg0 = -m(2);
     axis[0] = neg0 / scale.z;
     // This reciprocal stays on the x87 stack for all three products.
-    axis[1] = m(0) * (1.0f / scale.x);
+    float sx = scale.x;
+    sx = 1.0f / sx;
+    axis[1] = m(0) * sx;
     axis[2] = -axis[0];
     axis[3] = -axis[1];
     axis[4] = m(1) / scale.y;
@@ -604,30 +606,34 @@ bool C_dyn_object::LineVsBox(const S_vector &from, const S_vector &to, S_vector 
     dist[0] = -axis[0].Dot(corner_min);
     dist[1] = -axis[1].Dot(corner_max);
     dist[2] = -axis[2].Dot(corner_max);
-    // 0x416b06 adds Z and Y before X for the fourth side.
+    // Both 0x416b06 and 0x416b2b add Z and Y before X.
     dist[3] = -PlaneDotZYX(axis[3], corner_min);
-    dist[4] = -axis[4].Dot(corner_max);
+    dist[4] = -axis[4].PlaneDot(corner_max);
     dist[5] = -axis[5].Dot(corner_min);
 
     for (int i = 0; i < 4; i++)
     {
         S_vector nrm = axis[i];
-        const S_vector &dir = to - from;
-        if (nrm.AngleTo(dir) > 1.5707964f)
+        if (nrm.AngleTo(to - from) > 1.5707964f)
         {
             // The angle and the intersection have separate direction temporaries.
             float t = -(nrm.Dot(from) + dist[i]) / nrm.Dot(to - from);
             if (t > 1.0f)
             {
-                S_vector over = (to - from) * (t - 1.0f);
+                const S_vector &delta = to - from;
+                float excess = t - 1.0f;
+                S_vector over = delta * excess;
                 float sq = over.z * over.z;
                 sq += over.y * over.y;
                 sq += over.x * over.x;
                 if (!IsMrgZeroLess(sq) && (fabs(sq - 1.0f) < 1e-8f || (float)sqrt(sq) > 0.001f))
                     continue;
             }
-            S_vector pt;
-            pt = (to - from) * t + from;
+
+            // VC6 calls both vector operators here (0x416d33 and 0x416d3a).
+            S_vector (S_vector::*const scale_by)(const float &) const = &S_vector::operator*;
+            S_vector (S_vector::*const offset_by)(const S_vector &) const = &S_vector::operator+;
+            S_vector pt = (((to - from).*scale_by)(t).*offset_by)(from);
             int j;
             for (j = 0; j < 4; j++)
             {
@@ -1805,13 +1811,13 @@ void C_dyn_object::PlayRecord(int time)
 // $E24
 
 // SYNTHETIC: GAME 0x41bb20
-// $E36
+// $E37
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E35
+// $E36
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its

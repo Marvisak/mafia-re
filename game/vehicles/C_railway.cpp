@@ -4231,29 +4231,20 @@ bool C_railway::GetOuterEntry(uint entry, uint wagon, S_vector *pos, S_vector *d
     if (wagon > num_wagons || entry >= entries.num_entries || !entries.num_entries)
         return false;
     S_matrix m;
-    if (wagon)
-    {
-        m = wagon_frames[wagon - 1]->GetMatrix();
-        *pos = entries.entries[entry].outer_pos * m;
-        S_vector d;
-        d = entries.entries[entry].inner_pos * m;
-        d -= *pos;
-        d.y = 0.0f;
-        d.Normalize();
-        *dir = d;
+    S_vector d;
+    // Keep all four products in one expression so VC6 gives each result its own stack slot.
+    // The condition selects the wagon exit. Both paths succeed, but a single return moves
+    // the saves of esi and edi past the range checks.
+    if (wagon
+            ? (m = wagon_frames[wagon - 1]->GetMatrix(),
+               *pos = entries.entries[entry].outer_pos * m,
+               d = entries.entries[entry].inner_pos * m,
+               d -= *pos, d.y = 0.0f, d.Normalize(), *dir = d, true)
+            : (m = frame->GetMatrix(),
+               *pos = entries.entries[entry].outer_pos * m,
+               d = entries.entries[entry].inner_pos * m,
+               d -= *pos, d.y = 0.0f, d.Normalize(), *dir = d, false))
         return true;
-    }
-    else
-    {
-        m = frame->GetMatrix();
-        *pos = entries.entries[entry].outer_pos * m;
-        S_vector d;
-        d = entries.entries[entry].inner_pos * m;
-        d -= *pos;
-        d.y = 0.0f;
-        d.Normalize();
-        *dir = d;
-    }
     return true;
 }
 

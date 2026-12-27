@@ -1595,14 +1595,12 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
     // The node read as a ushort where it indexes, kept whole (the original's registers)
     uint node = game->GetRoadBlocks()[index].node;
     ushort cross[2];
-    // The searches' distance, which nothing reads, in a block of its own: the frame reuses its slot after it
-    {
-        float dist;
-        cross[0] = act_mission->GetRoads()->FindCrossingFromNode(node | NEARNODE_FLAG,
-            act_mission->GetRoads()->GetNodes()[(ushort)node].conns[0], dist);
-        cross[1] = act_mission->GetRoads()->FindCrossingFromNode(node | NEARNODE_FLAG,
-            act_mission->GetRoads()->GetNodes()[(ushort)node].conns[1], dist);
-    }
+    // The crossing searches write the distance. The lane loop reuses it as the offset from the road centre.
+    float dist;
+    cross[0] = act_mission->GetRoads()->FindCrossingFromNode(node | NEARNODE_FLAG,
+        act_mission->GetRoads()->GetNodes()[(ushort)node].conns[0], dist);
+    cross[1] = act_mission->GetRoads()->FindCrossingFromNode(node | NEARNODE_FLAG,
+        act_mission->GetRoads()->GetNodes()[(ushort)node].conns[1], dist);
     if (cross[0] == NEARNODE_NONE || cross[1] == NEARNODE_NONE)
         return;
     int lanes[2];
@@ -1619,7 +1617,7 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
     int cars = 0;
     for (int s = 0; s < 2; s++)
     {
-        float offset = 0.0f;
+        dist = 0.0f;
         float along = 1.5f;
         if (!s)
             along = -1.5f;
@@ -1631,16 +1629,16 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                 int kind = rnd(3);
                 if (cars < 2 && kind == 2)
                     kind = 1;
+                uint enemyId;
                 switch (kind)
                 {
                 case 0:
                 case 1:
                 {
                     S_vector pos = act_mission->GetRoads()->GetNodes()[game->GetRoadBlocks()[index].node].pos;
-                    pos += side * (road.lane[l].width * 0.5f + offset);
+                    pos += side * (road.lane[l].width * 0.5f + dist);
                     pos += dir * along;
-                    S_vector d;
-                    d = side * (float)(rnd(2) ? 1 : -1);
+                    S_vector d = side * (float)(rnd(2) ? 1 : -1);
                     RotateDir(d, rnd() - 0.5f);
                     C_car *car = CreateCar(pos, d, false);
                     if (car)
@@ -1654,7 +1652,7 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                 case 2:
                 {
                     S_vector pos = act_mission->GetRoads()->GetNodes()[game->GetRoadBlocks()[index].node].pos;
-                    pos += side * (road.lane[l].width * 0.5f + offset);
+                    pos += side * (road.lane[l].width * 0.5f + dist);
                     pos += dir * along * 0.5f;
                     S_vector d = side * (float)(rnd(2) ? 1 : -1);
                     RotateDir(d, rnd() * 0.4f - 0.2f);
@@ -1668,16 +1666,18 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                 }
                 }
                 S_vector pos = act_mission->GetRoads()->GetNodes()[game->GetRoadBlocks()[index].node].pos;
-                pos += side * (road.lane[l].width * 0.5f + offset);
+                pos += side * (road.lane[l].width * 0.5f + dist);
                 C_entity *enemy = CreateEnemy(pos, dir);
                 if (enemy)
                 {
-                    game->GetRoadBlocks()[index].actors.push_back((uint)enemy);
-                    enemies.push_back(enemy);
+                    enemyId = (uint)enemy;
+                    game->GetRoadBlocks()[index].actors.push_back(enemyId);
+                    C_actor *actor = enemy;
+                    enemies.push_back(actor);
                     AddNasrany(human, enemy);
                 }
             }
-            offset += road.lane[l].width;
+            dist += road.lane[l].width;
         }
         side *= -1.0f;
     }

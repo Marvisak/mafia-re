@@ -120,6 +120,10 @@ public:
         void *reserved);
     LS3D_RESULT OpenFrame(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
         void *reserved);
+#ifdef GAME_DRIVER_SOUND
+    LS3D_RESULT OpenDriverSound(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+#endif
 #ifdef GAME_TRAFFIC_TAKEOVER
     LS3D_RESULT OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
         void *reserved);
@@ -232,6 +236,11 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 #define GAME_CACHE_DIRECT_REF
 #include "I3D_cache_open.h"
 #undef GAME_CACHE_DIRECT_REF
+#ifdef GAME_DRIVER_SOUND
+#define GAME_CACHE_DRIVER_SOUND
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_DRIVER_SOUND
+#endif
 #ifdef GAME_TRAFFIC_TAKEOVER
 #define GAME_CACHE_ERASE_CALL
 #include "I3D_cache_open.h"

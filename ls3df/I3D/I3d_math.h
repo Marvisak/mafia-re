@@ -220,6 +220,14 @@ struct S_vector {
         return S_vector(x * v.x, y * v.y, z * v.z);
     }
 
+#ifdef GAME_DYN_OBJECT_BOX
+    // LineVsBox's fifth plane at 0x416b2b uses the Z and Y products first.
+    float PlaneDot(const S_vector &v) const
+    {
+        return x * v.x + (z * v.z + y * v.y);
+    }
+#endif
+
     // PS2 has it out of line (Dot__8S_vectorCFRC8S_vector). After the binary operator-, as in H&D's header: the
     // camera file's out-of-line copies come in that order
     // FUNCTION: LS3DF 0x1000ddb0

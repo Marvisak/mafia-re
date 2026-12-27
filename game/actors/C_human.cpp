@@ -3,6 +3,8 @@
 // (0x56efd0), then PS2's functions in PS2's order (PS2's Hit* helpers and SetWaitAnim are inline). RecompileDeathPos's
 // three static helpers come after their first callers, where VC6 puts a static function it doesn't inline.
 
+#define GAME_C_STR_SITE_INLINE
+#define GAME_DRIVER_SOUND
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #define GAME_S_VECTOR_COLLISION_ZYX
 #define GAME_S_VECTOR_NORMALIZE_YZX
@@ -8339,40 +8341,42 @@ bool C_human::Do_ThrowCocotFromCar(C_car *car, int seat)
     bool b1, b2, b3, b4;
     if (!car->GetSeatProperty(seat, b1, b2, b3, b4))
         return false;
-    S_vector car_dir;
-    car_dir = car->GetWorldDir();
-    S_vector side;
-    side = S_vector(car_dir.z, 0.0f, -car_dir.x);
-    if (b1)
-        side *= -1.0f;
-    side.Normalize();
-    // Beside the seat's door
-    S_vector p;
-    if (b2) {
-        switch (seat) {
-        case 1:
-        case 3:
-            p = S_vector(1.581f, 0.0f, .251f);
-            break;
-        case 2:
-        default:
-            p = S_vector(-1.2517f, 0.0f, -.6723f);
+    {
+        S_vector v;
+        v = car->GetWorldDir();
+        S_vector side;
+        side = S_vector(v.z, 0.0f, -v.x);
+        if (b1)
+            side *= -1.0f;
+        side.Normalize();
+
+        // With the side fixed, reuse v for the position beside the door.
+        if (b2) {
+            switch (seat) {
+            case 1:
+            case 3:
+                v = S_vector(1.581f, 0.0f, .251f);
+                break;
+            case 2:
+            default:
+                v = S_vector(-1.2517f, 0.0f, -.6723f);
+            }
+        } else {
+            switch (seat) {
+            case 1:
+            case 3:
+                v = S_vector(1.343f, 0.0f, 1.148f);
+                break;
+            case 2:
+            default:
+                v = S_vector(-1.364f, 0.0f, .231f);
+            }
         }
-    } else {
-        switch (seat) {
-        case 1:
-        case 3:
-            p = S_vector(1.343f, 0.0f, 1.148f);
-            break;
-        case 2:
-        default:
-            p = S_vector(-1.364f, 0.0f, .231f);
-        }
+        v += car->GetVSeats()[seat].pos;
+        v *= car->GetFrame()->GetMatrix();
+        pos = v;
+        dir = side;
     }
-    p += car->GetVSeats()[seat].pos;
-    p *= car->GetFrame()->GetMatrix();
-    pos = p;
-    dir = side;
     pos.y += _get_delta_nodyn_y_(pos);
     frame->SetPos(pos);
     frame->SetDir(dir, 0.0f);
@@ -8486,7 +8490,7 @@ bool C_human::Do_ThrowCocotFromCar(C_car *car, int seat)
                         sprintf(name, "%08lu.wav", sound);
                         I3D_sound *snd = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
                         if (snd) {
-                            if (sound_cache.Open(snd, name, 0, NULL, NULL, NULL) == I3D_OK) {
+                            if (sound_cache.OpenDriverSound(snd, name, 0, NULL, NULL, NULL) == I3D_OK) {
                                 snd->SetLoop(false);
                                 snd->SetPos(driver_model->GetWorldPos());
                                 snd->Update();

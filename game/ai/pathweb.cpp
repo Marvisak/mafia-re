@@ -884,7 +884,6 @@ std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost
 {
     std::vector<uint> *result = NULL;
     C_web_node *n = &act_mission->GetWebPath()->nodes[from];
-    float len = 0.0f;
     for (uint i = 0; i < n->NumConns(); i++) {
         if (n->GetConn(i)->GetFlags() & (WEBF_ONEWAY | WEBF_BLOCKED))
             continue;
@@ -893,12 +892,12 @@ std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost
             continue;
         if (act_mission->GetWebPath()->GetNodes()[to].GetFlags() & WEBF_BLOCKED)
             continue;
-        len = cost(from, to, i);
+        float len = cost(from, to, i);
         switch (end(to)) {
         case 0: {
-            len += add;
-            if (!(len > *distance)) {
-                std::vector<uint> *sub = nodeproc(to, from, end, cost, distance, len);
+            float total = len + add;
+            if (!(total > *distance)) {
+                std::vector<uint> *sub = nodeproc(to, from, end, cost, distance, total);
                 if (sub) {
                     if (result) {
                         result->clear();
@@ -911,8 +910,8 @@ std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost
             continue;
         }
         case 1: {
-            len += add;
-            if (len < *distance) {
+            float total = len + add;
+            if (total < *distance) {
                 std::vector<uint> *v = new std::vector<uint>;
                 v->push_back(from);
                 v->push_back(to);
@@ -921,7 +920,7 @@ std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost
                     delete result;
                 }
                 result = v;
-                *distance = len;
+                *distance = total;
             }
             continue;
         }
