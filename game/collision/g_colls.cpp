@@ -7,6 +7,7 @@
 
 #define GAME_S_VECTOR_HEAD_PLANE
 #include "collision/g_c_glob.h"
+#include "collision/dot_zyx.h"
 
 #include "actors/C_human.h"
 #include "vc6_inlining.h"
@@ -192,16 +193,6 @@ int g_collision::TestPanak2(tgcPanak2 *p)
     return hit;
 }
 
-// The vehicle contacts use Z and Y before X at 0x5d6659, 0x5d68a0 and 0x5d6b3d.
-// Keeping the three products in that order affects the next sphere query at
-// single precision. The other TestPanak2 has a different order for the head.
-static __forceinline float DotVehicleContact(const S_vector &a, const S_vector &b)
-{
-    float dot = a.z * b.z;
-    dot += a.y * b.y;
-    return dot + a.x * b.x;
-}
-
 // Up to four passes against the vehicle. The constructor for the legs and the
 // inlining limit keep the Z correction on the x87 stack until the final sum.
 // FUNCTION: GAME 0x5d6430
@@ -253,7 +244,7 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
         case 1:
             move = pos0 - legs;
             pl0.normal = n0;
-            pl0.d = -DotVehicleContact(pos0, n0);
+            pl0.d = -PlaneDotZYX(pos0, n0);
             if (!pl0.Intersection(S_vector(legs.x + dir.x, legs.y + dir.y, legs.z + dir.z), n0, to0))
                 to0 = legs + dir;
             dir = to0 - pos0 + n0 * .01f;
@@ -261,7 +252,7 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
         case 2:
             move = pos1 - body;
             pl1.normal = n1;
-            pl1.d = -DotVehicleContact(pos1, n1);
+            pl1.d = -PlaneDotZYX(pos1, n1);
             if (!pl1.Intersection(body + dir, n1, to1))
                 to1 = body + dir;
             dir = to1 - pos1 + n1 * .01f;
@@ -269,7 +260,7 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
         case 3:
             move = pos2 - head;
             pl2.normal = n2;
-            pl2.d = -DotVehicleContact(pos2, n2);
+            pl2.d = -PlaneDotZYX(pos2, n2);
             {
                 S_vector start = head + dir;
                 if (!pl2.Intersection(start, n2, to2))

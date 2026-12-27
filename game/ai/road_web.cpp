@@ -133,9 +133,6 @@ bool C_roads::MergeData(C_chunk *chunk)
 // FUNCTION: GAME 0x55a620
 void C_roads::RecompileDistances()
 {
-    // The original's frame is 0x14 bytes larger; the volatile pad matches VC6's stack layout.
-    volatile char frame_pad[0x14];
-    frame_pad[0] = 0;
     int i, j;
     for (i = nodes.size(); i--; )
     {
@@ -147,18 +144,19 @@ void C_roads::RecompileDistances()
     {
         for (j = ROAD_CROSSING_CONNS; j--; )
         {
-            const int &no_connection = crossings[i].conns[j] == NEARNODE_NONE;
+            bool no_connection = crossings[i].conns[j] == NEARNODE_NONE;
             if (no_connection || crossings[i].lanes[j].cross == NEARNODE_NONE)
                 continue;
             std::vector<int> path;
             ushort cur = crossings[i].conns[j];
             ushort last = NEARNODE_NONE;
             ushort prev = i;
-            int idx = cur & NEARNODE_INDEX;
+            const int &first = cur & NEARNODE_INDEX;
+            int idx = first;
             float dist = (crossings[i].pos - nodes[idx].pos).Magnitude();
             while (true)
             {
-                const bool &near_node = (cur & NEARNODE_FLAG) != 0;
+                bool near_node = (cur & NEARNODE_FLAG) != 0;
                 if (near_node)
                 {
                     nodes[idx].cross0 = i;
@@ -221,7 +219,8 @@ void C_roads::RecompileDistances()
         if (crossings[i].conns[0] == NEARNODE_NONE)
             continue;
         S_vector v;
-        S_vector2 ref, cur;
+        // Keep the initial and current headings together. VC6 aligns the frame to eight bytes.
+        S_vector2 heading[2];
         S_road_node &n0 = nodes[crossings[i].conns[0] & NEARNODE_INDEX];
         if (n0.conns[0] != NEARNODE_NONE && n0.conns[1] != NEARNODE_NONE)
         {
@@ -232,7 +231,8 @@ void C_roads::RecompileDistances()
         }
         else
             v = crossings[i].pos - n0.pos;
-        ref = S_vector2(v.x, v.z);
+        heading[0].x = v.x;
+        heading[0].y = v.z;
         float a[3];
         ushort c;
         for (j = 1; j < ROAD_CROSSING_CONNS; j++)
@@ -249,8 +249,8 @@ void C_roads::RecompileDistances()
             }
             else
                 v = n.pos - crossings[i].pos;
-            cur = S_vector2(v.x, v.z);
-            a[j - 1] = AngleTo2(cur, ref);
+            heading[1] = S_vector2(v.x, v.z);
+            a[j - 1] = AngleTo2(heading[1], heading[0]);
         }
         if (j > 2)
         {
@@ -350,8 +350,8 @@ void C_roads::RecompileDistances()
             }
             else
                 v = n.pos - crossings[i].pos;
-            cur = S_vector2(v.x, v.z);
-            angle = AngleTo2(cur, ref);
+            heading[1] = S_vector2(v.x, v.z);
+            angle = AngleTo2(heading[1], heading[0]);
             crossings[i].lanes[j].angle = angle + PI - prevangle;
             prevangle = angle + PI;
         }
@@ -1030,7 +1030,7 @@ void C_roads::DestroyAllOffPaths()
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x55cf10
-// $E27
+// $E26
 
 // SYNTHETIC: GAME 0x55cf30
-// $E26
+// $E25

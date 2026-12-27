@@ -591,7 +591,7 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
     if (use_blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             blocked_con &bc = (*blocked_cons)[i];
-            if (bc.time < act_mission->GetGame()->game_time)
+            if (bc.time < act_mission->GetGame()->GetGameTime())
                 blocked_cons->erase(blocked_cons->begin() + i);
             else {
                 act_mission->GetWebPath()->GetNode(bc.blocked_node).flags |= WEBF_BLOCKED;
@@ -631,7 +631,9 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
     }
     C_web_node *node = &act_mission->GetWebPath()->GetNode(start_node);
     S_vector e = pos - node->GetPos();
-    if (e.Magnitude2() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
+    // The start offset has its own slot in the original 0x60-byte frame.
+    const S_vector *const &offset = &e;
+    if (offset->Magnitude2() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
         bool matched = false;
         for (int j = 0; j < node->NumConns(); j++) {
             uint cn = node->GetConn(j)->GetNode();
@@ -3224,7 +3226,7 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
 // $E45
 
 // SYNTHETIC: GAME 0x5053d0
-// $E52
+// $E53
 
 // SYNTHETIC: GAME 0x5053f0
-// $E51
+// $E52

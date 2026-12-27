@@ -7,6 +7,7 @@
 // CalcForces, BoxesOverlap), where under /YX they come due only with the math header at the stream's front.
 #include "I3D/I3d_math.h"
 #include "actors/C_dyn_object.h"
+#include "collision/dot_zyx.h"
 
 #include "C_chunk.h"
 #include "mission/C_recorder.h"
@@ -467,8 +468,6 @@ static inline void SpendInlineBudget(int n)
 // FUNCTION: GAME 0x4167a0
 bool C_dyn_object::LineVsBox(const S_vector &from, const S_vector &to, S_vector &hit, S_vector &normal)
 {
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
     if (is_cylinder)
         goto fail;
 
@@ -479,41 +478,50 @@ bool C_dyn_object::LineVsBox(const S_vector &from, const S_vector &to, S_vector 
 
     SpendInlineBudget(0);
     SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
     S_vector axis[6];
     S_vector neg0 = -m(2);
     axis[0] = neg0 / scale.z;
-    axis[1] = m(0) / scale.x;
+    // This reciprocal stays on the x87 stack for all three products.
+    axis[1] = m(0) * (1.0f / scale.x);
     axis[2] = -axis[0];
     axis[3] = -axis[1];
     axis[4] = m(1) / scale.y;
     axis[5] = -axis[4];
 
-    S_vector corner_min = corners[0] * m;
-    S_vector corner_max = corners[6] * m;
+    S_vector corner_min, corner_max;
+    corner_min = corners[0] * m;
+    corner_max = corners[6] * m;
 
     float dist[6];
     dist[0] = -axis[0].Dot(corner_min);
     dist[1] = -axis[1].Dot(corner_max);
     dist[2] = -axis[2].Dot(corner_max);
-    dist[3] = -axis[3].Dot(corner_min);
+    // 0x416b06 adds Z and Y before X for the fourth side.
+    dist[3] = -PlaneDotZYX(axis[3], corner_min);
     dist[4] = -axis[4].Dot(corner_max);
     dist[5] = -axis[5].Dot(corner_min);
 
     for (int i = 0; i < 4; i++)
     {
         S_vector nrm = axis[i];
-        S_vector dir = to - from;
+        const S_vector &dir = to - from;
         if (nrm.AngleTo(dir) > 1.5707964f)
         {
-            float t = -(nrm.Dot(from) + dist[i]) / nrm.Dot(dir);
+            // The angle and the intersection have separate direction temporaries.
+            float t = -(nrm.Dot(from) + dist[i]) / nrm.Dot(to - from);
             if (t > 1.0f)
             {
                 S_vector over = (to - from) * (t - 1.0f);
-                float sq = over.Magnitude2();
+                float sq = over.z * over.z;
+                sq += over.y * over.y;
+                sq += over.x * over.x;
                 if (!IsMrgZeroLess(sq) && (fabs(sq - 1.0f) < 1e-8f || (float)sqrt(sq) > 0.001f))
                     continue;
             }
-            S_vector pt = (to - from) * t + from;
+            S_vector pt;
+            pt = (to - from) * t + from;
             int j;
             for (j = 0; j < 4; j++)
             {
@@ -1750,13 +1758,13 @@ void C_dyn_object::PlayRecord(int time)
 // $E25
 
 // SYNTHETIC: GAME 0x41bb20
-// $E37
+// $E38
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E36
+// $E37
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its

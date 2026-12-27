@@ -1382,8 +1382,7 @@ void G_IndicatorsClass::ConsoleAddTextByID(uint id, uint color)
 }
 
 // A quad of 2blood.bmp centred at x, y (on 800x600), size wide, turned by a random angle, shown for five seconds
-// (PC only, the name is ours): only at the highest levels of blood, and MAX_CREW_QUADS at most. Open: the angle's sine
-// and cosine (the original keeps the angle in memory and the four products on the FPU stack, its frame a dword larger).
+// (PC only, the name is ours): only at the highest levels of blood, and MAX_CREW_QUADS at most.
 // FUNCTION: GAME 0x5f9e10
 void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
 {
@@ -1395,22 +1394,23 @@ void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
     y *= screen_scale.y;
     size *= screen_scale.x;
     float angle = rand() * (2 * PI / RAND_MAX);
+    // 0x5f9ea0 and 0x5f9ebe use the x87 angle for sine and its stored float for cosine.
+    S_vector2 b;
+    b.x = sin(angle);
     crew_times[crew_quads] = 5.0f;
     int n = crew_quads * 6;
-    // the quad's two edges from its first corner
-    float sn, cs;
-    sn = sin(angle);
-    cs = cos(angle);
-    float bx = sn;
-    float by = cs;
-    float ax = by;
-    float ay = -bx;
-    bx *= size;
-    by *= size;
-    ax *= size;
-    ay *= size;
-    x -= (ax + bx) * .5f;
-    y -= (ay + by) * .5f;
+    const volatile float &rotation = angle;
+    b.y = cos(rotation);
+    // The other three components of the two edges round to float before scaling.
+    const volatile S_vector2 &stored_b = b;
+    S_vector2 a(b.y, -b.x);
+    b.x *= size;
+    b.y = stored_b.y * size;
+    const volatile S_vector2 &stored_a = a;
+    a.x = stored_a.x * size;
+    a.y = stored_a.y * size;
+    x -= (a.x + b.x) * .5f;
+    y -= (a.y + b.y) * .5f;
     TLVERTEX *vert;
     vert = &_VtxCrew[n++];
     vert->x = x;
@@ -1421,30 +1421,31 @@ void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
     vert->u = 0.0f;
     vert->v = 0.0f;
     vert = &_VtxCrew[n++];
-    vert->x = x + ax;
-    vert->y = y + ay;
+    vert->x = x + a.x;
+    vert->y = y + a.y;
     vert->z = 0.0f;
     vert->rhw = 1.0f;
     vert->color = 0xffffffff;
     vert->u = 1.0f;
     vert->v = 0.0f;
     vert = &_VtxCrew[n++];
-    vert->x = x + bx;
-    vert->y = y + by;
+    vert->x = x + b.x;
+    vert->y = y + b.y;
     vert->z = 0.0f;
     vert->rhw = 1.0f;
     vert->color = 0xffffffff;
     vert->u = 0.0f;
     vert->v = 1.0f;
-    const int fourth = n++;
-    _VtxCrew[fourth].x = x + (ax + bx);
+    const int fourth = n;
+    _VtxCrew[fourth].x = x + (a.x + b.x);
     vert = &_VtxCrew[fourth];
-    vert->y = y + (ay + by);
+    vert->y = y + (a.y + b.y);
     vert->z = 0.0f;
     vert->rhw = 1.0f;
     vert->color = 0xffffffff;
     vert->u = 1.0f;
     vert->v = 1.0f;
+    n++;
     _VtxCrew[n] = _VtxCrew[n - 2];
     n++;
     _VtxCrew[n] = _VtxCrew[n - 4];
@@ -4102,8 +4103,9 @@ void G_IndicatorsClass::ResolutionChanged()
     S_vector2 pos, size;
     pos = tachometr_pos + S_vector2(78.0f, 63.0f) * hud_scale;
     size = tachometr_pos + S_vector2(103.0f, 77.0f) * hud_scale - pos;
-    SetRectVertices(pos, size, (GetDisplayColumn() + 22.0f) / 256.0f, 199 / 256.0f,
-        (GetDisplayColumn() + 43.0f - 2.0f) / 256.0f, 210 / 256.0f, 0x70ffffff, &_VtxTachometrCiselnik[48]);
+    const float &u1 = (GetDisplayColumn() + 43.0f - 2.0f) / 256.0f;
+    const float &u0 = (GetDisplayColumn() + 22.0f) / 256.0f;
+    SetRectVertices(pos, size, u0, 199 / 256.0f, u1, 210 / 256.0f, 0x70ffffff, &_VtxTachometrCiselnik[48]);
     // Its row of five digits
     SetRectVertices(tachometr_pos + S_vector2(62.0f, 104.0f) * hud_scale, hud_scale * 12.0f, 1 / 256.0f, 1 / 256.0f,
         180 / 256.0f, 180 / 256.0f, 0x70ffffff, &_VtxTachometrCiselnik[36]);
@@ -5032,7 +5034,7 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E37
 
 // SYNTHETIC: GAME 0x604e30
-// $E51
+// $E53
 
 // SYNTHETIC: GAME 0x005d8830
 // $E48
@@ -5044,4 +5046,4 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E48
 
 // SYNTHETIC: GAME 0x604e50
-// $E50
+// $E52

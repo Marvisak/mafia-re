@@ -3,7 +3,7 @@
 // game's Init and Done call, HoniMiHoNekdoZKanclu, the AI's AddCarHunt, AddCarEscape and AddCarMoveTo, RemoveCar, the
 // path's RecompilePath and PreparePath, TickDriver and Tick, which the game's Tick calls, the status' functions,
 // VypicujMiToyotu, which C_game::InvalidateActor calls, DevaaateeeZasNeznaCas and the saved game's three. Open:
-// RecompilePath's frame (the original's ebp frame aligned to 8, whose trigger isn't known), SaveGameSave's and
+// RecompilePath's lane loop and register allocation, SaveGameSave's and
 // SaveGameLoad's registers, AddCarEscape's (car and this swapped), and Tick: at 18 KB it is in VC6's large-function
 // regime, where more source means less inlining at the end. The original calls helpers out of line from the 0x800
 // branch's side search on (its first, an S_vector operator- at 0x4a76fc) that ours inlines; what it had more of before
@@ -503,13 +503,11 @@ static const int phase_colors[10] = {
 // lanes); a crossing's positions moved to where the lanes from the nodes before and after it meet; the semaphores'
 // phases of the nodes before a crossing with a semaphore (a bridge's own, or C_game's two by the road's direction);
 // and each position's distance from the previous node's. Always true.
-// Keep the original frame pointer. The extra eight-byte stack alignment remains open.
-#pragma optimize("y", off)
 // FUNCTION: GAME 0x4a1da0
 bool C_sledovacka::RecompilePath(int index)
 {
     std::vector<S_car_node> &path = elements[index].driver->GetPath();
-    int i;
+    int i, k;
     for (i = 0; i < path.size(); i++)
     {
         if (path[i].road_node & NEARNODE_FLAG)
@@ -553,7 +551,6 @@ bool C_sledovacka::RecompilePath(int index)
                 path[i].fixed = true;
         }
         S_vector2 pts[2];
-        int k;
         for (k = 0; k < 2; k++)
         {
             S_vector p = road_net->GetPos(path[ends[k]].road_node);
@@ -583,8 +580,8 @@ bool C_sledovacka::RecompilePath(int index)
                 no_lanes = false;
                 break;
             }
-            const bool &is_inner_lane = lanes->lane[k].type == LANE_INNER;
-            if (is_inner_lane)
+            // The first inner lane rules out the fallback to lane zero.
+            if (lanes->lane[k].type == LANE_INNER && no_lanes)
                 no_lanes = false;
         }
         if (no_lanes)
@@ -599,7 +596,8 @@ bool C_sledovacka::RecompilePath(int index)
         {
             for (k = 0; k < 4; k++)
             {
-                if (lanes->lane[k].type == LANE_TRAFFIC || lanes->lane[k].type == LANE_SIDE || no_23 && lanes->lane[k].type == LANE_INNER)
+                const uchar &kind = lanes->lane[k].type;
+                if (kind == LANE_TRAFFIC || kind == LANE_SIDE || no_23 && kind == LANE_INNER)
                 {
                     offset += lanes->lane[k].width * 0.5f;
                     S_vector2 off = n * offset;
@@ -620,37 +618,38 @@ bool C_sledovacka::RecompilePath(int index)
     }
     // A crossing: each lane's position where the line along the previous two nodes meets the line along the next two
     S_vector p;
-    S_vector2 a, b, c, d, r;
+    // As in the traffic cars, two pairs of points and directions share an array with the intersection.
+    S_vector2 v[5];
     for (i = 2; i < path.size(); i++)
     {
         if (!path[i].fixed && i < path.size() - 2)
         {
             p = elements[index].driver->GetPath()[i - 1].pos[elements[index].driver->GetPath()[i - 1].cur_lane];
-            a = S_vector2(p.x, p.z);
+            v[0] = S_vector2(p.x, p.z);
             p -= elements[index].driver->GetPath()[i - 2].pos[elements[index].driver->GetPath()[i - 2].cur_lane];
-            b = S_vector2(p.x, p.z);
-            for (int k = 0; k < elements[index].driver->GetPath()[i + 1].num_lanes; k++)
+            v[1] = S_vector2(p.x, p.z);
+            for (k = 0; k < elements[index].driver->GetPath()[i + 1].num_lanes; k++)
             {
                 p = elements[index].driver->GetPath()[i + 1].pos[k];
-                c = S_vector2(p.x, p.z);
+                v[2] = S_vector2(p.x, p.z);
                 p = path[i + 1].pos[k] - path[i + 2].pos[k];
-                d = S_vector2(p.x, p.z);
-                float angle = (float)fabs(AngleTo2(d, b));
+                v[3] = S_vector2(p.x, p.z);
+                float angle = (float)fabs(AngleTo2(v[3], v[1]));
                 if (angle < 2.65f && angle > 0.35f)
                 {
-                    r.Intersection(a, b, c, d);
+                    v[4].Intersection(v[0], v[1], v[2], v[3]);
                     // A sharp turn: nearer to the lanes' nodes
                     if (angle < 1.35f)
                     {
-                        d = c - r;
-                        d *= 0.55f;
-                        b = a - r;
-                        b *= 0.1f;
-                        r += b;
-                        r += d;
+                        v[3] = v[2] - v[4];
+                        v[3] *= 0.55f;
+                        v[1] = v[0] - v[4];
+                        v[1] *= 0.1f;
+                        v[4] += v[1];
+                        v[4] += v[3];
                     }
-                    p.x = r.x;
-                    p.z = r.y;
+                    p.x = v[4].x;
+                    p.z = v[4].y;
                     p.y = path[i].pos[k].y;
                     path[i].pos[k] = p;
                 }
@@ -658,7 +657,7 @@ bool C_sledovacka::RecompilePath(int index)
             path[i].fixed = true;
         }
     }
-    // The semaphores: the node before a crossing that has one waits at its phase
+    // The semaphores: the node before v[0] crossing that has one waits at its phase
     for (i = path.size(); i--;)
     {
         if (!(path[i].road_node & NEARNODE_FLAG) && i > 0 && road_net->GetCrossings()[path[i].road_node].semaphore)
@@ -686,12 +685,11 @@ bool C_sledovacka::RecompilePath(int index)
     // Each lane's distance from the previous node's position on it
     for (i = 0; i < path.size() - 1; i++)
     {
-        for (int k = path[i + 1].num_lanes; k--;)
+        for (k = path[i + 1].num_lanes; k--;)
             path[i + 1].distance[k] = (path[i].pos[k] - path[i + 1].pos[k]).Magnitude();
     }
     return true;
 }
-#pragma optimize("", on)
 
 // Each node's road from the first one on (PS2 name), the road's lanes towards the next node: the first node's
 // crossing found past the road nodes at the path's start, then each node's lanes those of its crossing's road towards
@@ -2417,10 +2415,10 @@ bool C_sledovacka::SaveGameLoad(void **buf)
 // $E56
 
 // SYNTHETIC: GAME 0x4aa280
-// $E57
+// $E56
 
 // SYNTHETIC: GAME 0x0041bb50
 // $E55
 
 // SYNTHETIC: GAME 0x4aa2a0
-// $E56
+// $E55

@@ -264,8 +264,10 @@ record:
         S_dropout_record *rec = (S_dropout_record *)AddRecord(records, DROPOUT_REC_TYPE);
         rec->time = time;
         rec->type = DROPOUT_REC_TYPE;
-        rec->rot = rot;
         rec->pos = pos;
+        // Keep the four rotation words together on the stack. VC6 holds pos.x and time across AddRecord.
+        const S_quat *const &saved = &rot;
+        rec->rot = *saved;
         return DROPOUT_REC_TYPE;
     }
     return -1;
@@ -282,7 +284,7 @@ void C_DropOut::PlayRecord(int time)
 // $E29
 
 // SYNTHETIC: GAME 0x444400
-// $E29
+// $E30
 
 // SYNTHETIC: GAME 0x444420
-// $E28
+// $E29
