@@ -300,6 +300,15 @@ public:
         return dir;
     }
 
+#ifdef GAME_RAILWAY_PASSENGER
+    S_vector GetPassengerWorldDir()
+    {
+        S_vector dir = GetMatrix()(2);
+        dir.NormalizePassenger();
+        return dir;
+    }
+#endif
+
 #ifdef GAME_I3D_FRAME_WORLD_DIR_XYZ
     // The truck's throw direction (0x42f74b) and the head axis in C_entity::AI (0x50818d) sum X, Y, Z.
     S_vector GetWorldDirXYZ()

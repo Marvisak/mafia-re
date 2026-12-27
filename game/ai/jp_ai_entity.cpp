@@ -10052,7 +10052,12 @@ void C_entity::Process(uint time)
                     {
                         break;
                     }
-                    if ((GetFrame()->GetWorldPos() - actor_regs[p->reg]->GetFrame()->GetWorldPos()).Magnitude2() < 9.0f)
+                    // Match the X, Z, Y sum at 0x520331. Rounding can put a car on either side of the entry limit.
+                    S_vector delta = GetFrame()->GetWorldPos() - actor_regs[p->reg]->GetFrame()->GetWorldPos();
+                    float sq = delta.x * delta.x;
+                    sq += delta.z * delta.z;
+                    sq += delta.y * delta.y;
+                    if (sq < 9.0f)
                     {
                         Use_Actor(actor_regs[p->reg], HUMAN_USE_IN, p->seat, 0);
                         break;

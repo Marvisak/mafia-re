@@ -6,6 +6,7 @@
 // The engine's math first: the original has the vector operators' copies behind NextNode and AI_fly (under /YX they
 // came due there), and GetEnginesPos, compiled after them, knows them. Our usual order leaves them for the file's end.
 #define GAME_S_VECTOR_LENGTH_XZY
+#define GAME_AIRPLANE_TURN
 #include "I3D/I3d_math.h"
 #include "vehicles/C_airplane.h"
 
@@ -304,17 +305,17 @@ void C_airplane::NextNode()
     }
     prev_node = node;
     node = next;
-    C_web_node *after = NULL;
+    next = NULL;
     for (i = node->num_conns; i--; )
     {
         if (!(node->GetConn(i)->flags & WEBF_ONEWAY))
-            after = &act_mission->web_path->nodes[node->GetConn(i)->node];
+            next = &act_mission->web_path->nodes[node->GetConn(i)->node];
     }
-    if (after)
+    if (next)
     {
         S_vector node_pos;
         node_pos = node->GetPos();
-        S_vector after_pos = S_vector(after->pos.x, after->pos.y, after->pos.z);
+        S_vector after_pos = S_vector(next->pos.x, next->pos.y, next->pos.z);
         S_vector prev_pos = S_vector(prev_node->pos.x, prev_node->pos.y, prev_node->pos.z);
         node_pos.y = 0.0f;
         prev_pos.y = 0.0f;
@@ -331,7 +332,7 @@ void C_airplane::NextNode()
             rot_pitch.Make(frame->GetLocalMatrix()(0), -0.24f);
         frame->SetDir(dir, 0.0f);
         if (state != AIRPLANE_STATE_STANDING)
-            rot_to = rot_to * rot_pitch * turn;
+            rot_to = rot_to.ApplyPitch(rot_pitch) * turn;
     }
     rot_from = rot;
 }

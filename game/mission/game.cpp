@@ -4417,36 +4417,37 @@ void C_game::InvalidateActor(C_actor *act, bool keep_regs)
     if (!act)
         return;
     int i;
-    for (i = C_actor::global_actors.size(); i--;)
+    const std::vector<C_actor *> &actors = C_actor::global_actors;
+    for (i = actors.size(); i--;)
     {
-        switch (C_actor::global_actors[i]->GetType())
+        switch (actors[i]->GetType())
         {
         case ACTOR_DETECTOR:
             if (!keep_regs)
-                ((C_detector *)C_actor::global_actors[i])->InvalidateActorReg(act);
+                ((C_detector *)actors[i])->InvalidateActorReg(act);
             break;
         case ACTOR_ENTITY:
             if (!keep_regs)
-                ((C_entity *)C_actor::global_actors[i])->InvalidateActorReg(act);
-            ((C_entity *)C_actor::global_actors[i])->InvalidateActor(act);
-            ((C_entity *)C_actor::global_actors[i])->SetMoveColl(NULL);
-            if (((C_entity *)C_actor::global_actors[i])->GetKiller() == act)
-                ((C_entity *)C_actor::global_actors[i])->SetKiller(NULL);
+                ((C_entity *)actors[i])->InvalidateActorReg(act);
+            ((C_entity *)actors[i])->InvalidateActor(act);
+            ((C_entity *)actors[i])->SetMoveColl(NULL);
+            if (((C_entity *)actors[i])->GetKiller() == act)
+                ((C_entity *)actors[i])->SetKiller(NULL);
             // and as a player's
         case ACTOR_PLAYER:
-            if (((C_human *)C_actor::global_actors[i])->GetKiller() == act)
-                ((C_human *)C_actor::global_actors[i])->SetKiller(NULL);
-            if (((C_human *)C_actor::global_actors[i])->GetCar() == act)
-                ((C_human *)C_actor::global_actors[i])->SetCar(NULL);
-            if (((C_human *)C_actor::global_actors[i])->GetUsingCar() == act)
-                ((C_human *)C_actor::global_actors[i])->SetUsingCar(NULL);
+            if (((C_human *)actors[i])->GetKiller() == act)
+                ((C_human *)actors[i])->SetKiller(NULL);
+            if (((C_human *)actors[i])->GetCar() == act)
+                ((C_human *)actors[i])->SetCar(NULL);
+            if (((C_human *)actors[i])->GetUsingCar() == act)
+                ((C_human *)actors[i])->SetUsingCar(NULL);
             break;
         case ACTOR_DROP_OUT:
         case ACTOR_BOX_NEW:
         case ACTOR_CRASH_OBJ:
         case ACTOR_PUBLIC_PHYSICS:
         case ACTOR_DROP_IN_WEAPON:
-            ((C_PhThing *)C_actor::global_actors[i])->InvalidateActor(act);
+            ((C_PhThing *)actors[i])->InvalidateActor(act);
             break;
         }
     }

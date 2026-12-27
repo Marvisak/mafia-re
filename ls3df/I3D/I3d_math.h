@@ -102,6 +102,15 @@ struct S_vector {
         return S_vector(x * f, y * f, z * f);
     }
 
+#ifdef GAME_AIRPLANE_TURN
+    // NextNode loads the pitch scalar first for X at 0x40ace7.
+    S_vector ScaleForPitch(const float &f) const
+    {
+        float scale_x = f;
+        return S_vector(x * scale_x, y * f, z * f);
+    }
+#endif
+
     // Insanity3D's, component by component (the game's out-of-line copy follows C_PhThing::CollisionCount)
     // FUNCTION: GAME 0x45ed00
     S_vector &operator*=(const S_vector &v)
@@ -173,6 +182,18 @@ struct S_vector {
         z += v.z;
         return *this;
     }
+
+#ifdef GAME_RAILWAY_PASSENGER
+    // Add the scaled Z to the neck position in the original order at 0x485ff9.
+    S_vector &AddPassengerOffset(const S_vector &v)
+    {
+        x += v.x;
+        y += v.y;
+        float prev_z = z;
+        z = prev_z + v.z;
+        return *this;
+    }
+#endif
 
     // The out-of-line copy the linker kept is in camera code
     // FUNCTION: LS3DF 0x1000dd80
@@ -322,6 +343,33 @@ struct S_vector {
         y *= sq;
         z *= sq;
     }
+
+#ifdef GAME_RAILWAY_PASSENGER
+    // Store Z on each normalization path in trafficAI (0x484b51, 0x484c76).
+    __forceinline void NormalizePassenger()
+    {
+        float sq = x * x + y * y + z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        // The reference keeps the final multiply on the x87 stack. A named scale preserves VC6's
+        // initializer numbers in C_railway.cpp.
+        const double scale = sq;
+        const double &factor_z = scale;
+        z *= factor_z;
+    }
+#endif
 
 #ifdef GAME_S_VECTOR_LOADED_UP
     // LoadVehicleState starts the overturned model's squared length with Z and X
@@ -612,6 +660,20 @@ struct S_vector {
         float sq = y * y;
         sq += x * x;
         sq += z * z;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+
+    // GameInit inlines this sum when choosing a traffic generator (0x48c067).
+    // Forcing the other Z, Y, X lengths inline would change FillCurve and PreduceMovement.
+    __forceinline float MagnitudeStepwiseZYX() const
+    {
+        float sq = z * z;
+        sq += y * y;
+        sq += x * x;
         if (IsMrgZeroLess(sq))
             return 0.0f;
         if (fabs(sq - 1.0f) < MRG_ZERO)
@@ -922,6 +984,13 @@ struct S_quat {
     {
         return S_quat(s * q.s - v.Dot(q.v), q.v * s + v * q.s + v.Cross(q.v));
     }
+
+#ifdef GAME_AIRPLANE_TURN
+    S_quat ApplyPitch(const S_quat &q) const
+    {
+        return S_quat(s * q.s - v.Dot(q.v), q.v * s + v.ScaleForPitch(q.s) + v.Cross(q.v));
+    }
+#endif
 
     I3D_MATH_API S_matrix __stdcall RotationMatrix() const;
     I3D_MATH_API S_vector __stdcall GetDir() const;

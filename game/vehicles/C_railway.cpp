@@ -13,6 +13,7 @@
 // before it (under /YX they then come due in the file's middle, not at its end).
 #define GAME_S_VECTOR_ROW_LENGTH
 #define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_RAILWAY_PASSENGER
 #include "I3D/I3d_math.h"
 #include "vehicles/C_railway.h"
 
@@ -694,9 +695,9 @@ void C_railway::trafficAI(uint time)
             m.Invert();
             S_matrix anim_m = m;
             S_vector pos = p->frame_model->GetWorldPos();
-            S_vector dir = p->frame_model->GetWorldDir();
+            S_vector dir = p->frame_model->GetPassengerWorldDir();
             dir.y = 0.0f;
-            dir.Normalize();
+            dir.NormalizePassenger();
             pos *= m;
             m(3).x = m(3).y = m(3).z = 0.0f;
             dir *= m;
@@ -889,7 +890,10 @@ void C_railway::trafficAI(uint time)
             fp *= f->GetLocalMatrix();
             S_vector d = np - fp;
             d.Normalize();
-            np += d * 0.2f;
+            // Name the temporary bound to step. An anonymous one moves VC6's numbered initializers.
+            S_vector offset = d * 0.2f;
+            const S_vector &step = offset;
+            np.AddPassengerOffset(step);
             S_vector delta(0.0f, 0.0f, 0.0f);
             if (np.x > bound.bbox.max.x)
                 delta.x = bound.bbox.max.x - np.x;
@@ -2375,7 +2379,7 @@ void C_railway::GameInit()
         C_actor *act = act_mission->GetActors()[a];
         if (act->type == ACTOR_TRAFFIC_GENERATOR)
         {
-            if ((act->GetPos() - pos).MagnitudeStepwise() < 1000000.0f)
+            if ((act->GetPos() - pos).MagnitudeStepwiseZYX() < 1000000.0f)
                 gen = act;
         }
     }

@@ -2445,8 +2445,9 @@ void C_human::Update(uint time)
         S_matrix m;
         m.Identity();
         float angle = time * turn_speed * .001f;
+        float sine = (float)sin(angle);
         m(0, 0) = m(2, 2) = (float)cos(angle);
-        m(2, 0) = -(m(0, 2) = (float)sin(angle));
+        m(2, 0) = -(m(0, 2) = sine);
         dir = dir.RotateByMatrix(m);
     }
     Movement(time);
@@ -2525,8 +2526,9 @@ void C_human::Update(uint time)
                                         act_mission->GetGame()->GetShvestky()->DriveCar(this, c);
                                 }
                                 dir = S_vector(0.0f, 0.0f, 1.0f);
+                                // VC6 keeps one seat pointer for the actor and frame copies at 0x57314e.
                                 const S_vector &seat_pos = c->GetVSeats()[seat].pos;
-                                pos = seat_pos;
+                                pos = c->GetVSeats()[seat].pos;
                                 frame->SetPos(seat_pos);
                                 frame->SetDir(dir, 0.0f);
                                 frame->Update();
@@ -2564,32 +2566,34 @@ void C_human::Update(uint time)
 
     // The frame's animation, and in a car its shots' animations
     if (!(act_flags & ACTF_CUTSCENE)) {
-        if (!car || car->GetType() != ACTOR_CAR || seat == -1 || anim_machine.IsActive() || car_stance_time >= 0)
+        // An inactive seated character with an expired timer skips both updates (0x5732ea).
+        if (!car || car->GetType() != ACTOR_CAR || seat == -1 || anim_machine.IsActive() || car_stance_time >= 0) {
             frame->Tick(time);
-        if (car && car->GetType() == ACTOR_CAR && seat != -1 && IsReady()) {
-            car_stance_time -= time;
-            if (car_stance_time < 0 && (car_stance == HUMAN_CARSTANCE_AIMED || car_stance == HUMAN_CARSTANCE_SEATED)) {
-                if (car_stance == HUMAN_CARSTANCE_AIMED) {
-                    next_anim_id = ANIM_AUTO_FIRE01_L;
-                    if (!car->IsSeatLeft(seat))
-                        next_anim_id += 3;
-                    if (weapon_kind != WEAPON_KIND_PISTOL)
-                        next_anim_id += 6;
-                    if (!seat)
-                        next_anim_id = ANIM_AUTO_FIRE03_L;
-                } else {
-                    next_anim_id = !seat ? (car->IsFormula() ? ANIM_FORMULE_STATIV : ANIM_AUTO_RIDIC_STATIV) :
-                        ANIM_AUTO_SPOL_STATIV;
-                    if (weapon_model)
-                        weapon_model->SetOn(false);
+            if (car && car->GetType() == ACTOR_CAR && seat != -1 && IsReady()) {
+                car_stance_time -= time;
+                if (car_stance_time < 0 && (car_stance == HUMAN_CARSTANCE_AIMED || car_stance == HUMAN_CARSTANCE_SEATED)) {
+                    if (car_stance == HUMAN_CARSTANCE_AIMED) {
+                        next_anim_id = ANIM_AUTO_FIRE01_L;
+                        if (!car->IsSeatLeft(seat))
+                            next_anim_id += 3;
+                        if (weapon_kind != WEAPON_KIND_PISTOL)
+                            next_anim_id += 6;
+                        if (!seat)
+                            next_anim_id = ANIM_AUTO_FIRE03_L;
+                    } else {
+                        next_anim_id = !seat ? (car->IsFormula() ? ANIM_FORMULE_STATIV : ANIM_AUTO_RIDIC_STATIV) :
+                            ANIM_AUTO_SPOL_STATIV;
+                        if (weapon_model)
+                            weapon_model->SetOn(false);
+                    }
+                    PersonAnim(0.0f, true, false);
+                    car_aim = .5f;
+                    uint anim_time, length;
+                    anim_machine.GetActiveAnimTime(anim_time, length);
+                    car_anim_length = (float)length;
+                    car_anim_index = anim_machine.GetAnimIndex();
+                    frame->Tick(0);
                 }
-                PersonAnim(0.0f, true, false);
-                car_aim = .5f;
-                uint anim_time, length;
-                anim_machine.GetActiveAnimTime(anim_time, length);
-                car_anim_length = (float)length;
-                car_anim_index = anim_machine.GetAnimIndex();
-                frame->Tick(0);
             }
         }
     }
@@ -2631,22 +2635,24 @@ void C_human::Update(uint time)
         switch (track_test) {
         case 1:
             {
-            S_vector d;
-            d.x = pos.x - track_test_pos.x;
-            d.y = pos.y - track_test_pos.y;
-            d.z = pos.z - track_test_pos.z;
-            S_vector to;
-            int hit;
-            if (car)
-                hit = TestMoveCollInOwner(track_test_pos, d, to);
-            else
-                hit = TestMoveColl(track_test_pos, d, to);
-            if (hit) {
-                S_vector off = to - (track_test_pos + d);
-                off.y = 0.0f;
-                anim_machine.GetTrackOffset() += off;
-            }
-            pos = track_test_pos = to;
+                const S_vector &previous = track_test_pos;
+                S_vector d;
+                d.x = pos.x - previous.x;
+                d.y = pos.y - previous.y;
+                d.z = pos.z - previous.z;
+                S_vector to;
+                int hit;
+                if (car)
+                    hit = TestMoveCollInOwner(previous, d, to);
+                else
+                    hit = TestMoveColl(previous, d, to);
+                if (hit) {
+                    d += previous;
+                    S_vector off = to - d;
+                    off.y = 0.0f;
+                    anim_machine.GetTrackOffset() += off;
+                }
+                pos = track_test_pos = to;
             }
             break;
         }

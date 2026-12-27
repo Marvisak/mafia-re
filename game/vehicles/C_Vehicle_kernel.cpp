@@ -27,7 +27,6 @@ void C_Vehicle::Tick(uint time)
     float force_f;
     float dt;
     float force_r;
-    float value;
     int i;
     bool can_shift;
     int j;
@@ -102,8 +101,8 @@ void C_Vehicle::Tick(uint time)
         else
             handbrake_snd_played = false;
     }
-    value = power_forward;
-    power_forward_applied = value;
+    float throttle = power_forward;
+    power_forward_applied = throttle;
     power_reverse_applied = power_reverse;
     if (analog_clutch)
         clutch_smoothed = clutch_value;
@@ -135,14 +134,14 @@ void C_Vehicle::Tick(uint time)
         }
     }
     i = gear + 1;
-    if ((!(detail_flags & VEHDETAIL_DAMAGE) || gearbox_energy > 0.0f) && engine_on && auto_gearing && has_driver &&
-        !(vehicle_flags & VEHF_AUTO_BRAKE) && (clutch_engagement > 0.9f || (gear_flags & GEARF_IDLE)) &&
-                gear != 0 &&
+    if ((((detail_flags & VEHDETAIL_DAMAGE) && gearbox_energy > 0.0f) || !(detail_flags & VEHDETAIL_DAMAGE)) &&
+        engine_on && auto_gearing && has_driver && !(vehicle_flags & VEHF_AUTO_BRAKE) &&
+        (clutch_engagement > 0.9f || (gear_flags & GEARF_IDLE)) && gear != 0 &&
         (drive_wheel_grounded || has_strips) && !(gear_flags & ~(GEARF_IDLE | GEARF_CLUTCH_ON)))
     {
         if (gear > 0)
         {
-            if (velocity_angle > PI / 2 && value < 0.3f && !(vehicle_flags & VEHF_GEAR_HOLD) &&
+            if (velocity_angle > PI / 2 && throttle < 0.3f && !(vehicle_flags & VEHF_GEAR_HOLD) &&
                 (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING) &&
                 speed > 1.0f)
             {
@@ -156,10 +155,11 @@ void C_Vehicle::Tick(uint time)
                 {
                     S_vector v = model_dir;
                     v.y = 0.0f;
-                    force_r = sin(model_dir.AngleTo(v)) * mass * gravity;
-                    _GetMaxMomentByRot(downshift_rotations[i] * 60.0f, &value, gear + 1, false);
-                    value = value / drive_wheel_radius;
-                    if (value > force_r)
+                    float slope_force = sin(model_dir.AngleTo(v)) * mass * gravity;
+                    float moment;
+                    _GetMaxMomentByRot(downshift_rotations[i] * 60.0f, &moment, gear + 1, false);
+                    moment = moment / drive_wheel_radius;
+                    if (moment > slope_force)
                         SetGear(gear + 1);
                 }
                 else
@@ -170,11 +170,11 @@ void C_Vehicle::Tick(uint time)
                 j = 2;
                 if (i > 2)
                 {
-                    value = 1.0f / gear_ratios[i - 1];
+                    float ratio = 1.0f / gear_ratios[i - 1];
                     do
                     {
-                        if ((value * gear_ratios[j - 1]) * rotations >= downshift_rotations[j - 1] &&
-                            (value * gear_ratios[j - 1]) * rotations < upshift_rotations[j - 1])
+                        if ((ratio * gear_ratios[j - 1]) * rotations >= downshift_rotations[j - 1] &&
+                            (ratio * gear_ratios[j - 1]) * rotations < upshift_rotations[j - 1])
                             break;
                         j++;
                     } while (j < i);
@@ -183,7 +183,7 @@ void C_Vehicle::Tick(uint time)
             }
             else if (gear > 1 && upshift_rotations[gear - 1] -
                      (upshift_rotations[gear - 1] - downshift_rotations[gear - 1]) * 0.25f > rotations &&
-                     value > 0.3f && prev_power_forward < 0.3f &&
+                     throttle > 0.3f && prev_power_forward < 0.3f &&
                      (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING))
                 SetGear(gear - 1);
             else if (min_rotations + 0.01f >= rotations &&
@@ -197,7 +197,7 @@ void C_Vehicle::Tick(uint time)
         }
         else if (gear < 0)
         {
-            if (velocity_angle < PI / 2 && value < 0.3f && !(vehicle_flags & (VEHF_AT_REST | VEHF_GEAR_HOLD)) &&
+            if (velocity_angle < PI / 2 && throttle < 0.3f && !(vehicle_flags & (VEHF_AT_REST | VEHF_GEAR_HOLD)) &&
                 speed > 1.0f)
             {
                 gear = 1;
@@ -217,14 +217,19 @@ void C_Vehicle::Tick(uint time)
     prev_power_reverse = power_reverse_applied;
     if (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING)
     {
-        force_r = MotorForce(dt, power_forward_applied) * 0.5f;
-        force_f = force_r;
+        force_f = MotorForce(dt, power_forward_applied) * 0.5f;
+        force_r = force_f;
         if (auto_gearing && (gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)) && !(gear_flags & GEARF_SLIPPING))
         {
             float twice = force_f * 2;
             float limit = gear_ratios[gear] * clutch_engagement * clutch_moment * power_boost;
             if ((twice > limit && !(gear_flags & GEARF_ENGAGING)) || twice * 0.8f > limit)
-                force_f = force_r = force_f * (limit / twice);
+            {
+                // Keep the rear force in the FPU through both multiplications (0x4e02bf).
+                float factor = limit / twice;
+                force_f *= factor;
+                force_r *= factor;
+            }
         }
     }
     else if (control_mode == VEHCONTROL_TRACKS)
@@ -278,7 +283,7 @@ void C_Vehicle::Tick(uint time)
     {
         if (gear != 0)
         {
-            value = speed / drive_wheel_circumference * gear_ratios[gear];
+            float drive_rotations = speed / drive_wheel_circumference * gear_ratios[gear];
             gear_flags &= ~GEARF_IDLE;
             if (rotations <= min_rotations)
             {
@@ -287,12 +292,13 @@ void C_Vehicle::Tick(uint time)
                 if (power_forward_applied > idle_throttle)
                 {
                     if (auto_gearing && !(gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)) &&
-                        value < downshift_rotations[gear] && gear > 1)
+                        drive_rotations < downshift_rotations[gear] && gear > 1)
                     {
                         j = gear;
                         do
                         {
-                            if (1.0f / gear_ratios[gear] * gear_ratios[j - 1] * value >= downshift_rotations[j - 1] &&
+                            if (1.0f / gear_ratios[gear] * gear_ratios[j - 1] * drive_rotations >=
+                                    downshift_rotations[j - 1] &&
                                 rotations / gear_ratios[i - 1] * gear_ratios[j - 1] < upshift_rotations[j - 1])
                                 break;
                             j--;
@@ -325,7 +331,7 @@ void C_Vehicle::Tick(uint time)
             {
                 if (gear_flags & GEARF_SLIPPING)
                 {
-                    if (value < clutch_full_rotations)
+                    if (drive_rotations < clutch_full_rotations)
                     {
                         gear_flags &= ~GEARF_ENGAGING;
                         if (rotations < clutch_full_rotations && slip_engagement < 0.0f)
@@ -355,8 +361,9 @@ void C_Vehicle::Tick(uint time)
                                     gear_flags |= GEARF_SLIP_HOLD;
                                     slip_engagement = -1.0f;
                                 }
-                                else if (value > clutch_bite_rotations)
-                                    clutch_engagement = (1.0f - (clutch_full_rotations - value) / (clutch_full_rotations - clutch_bite_rotations)) *
+                                else if (drive_rotations > clutch_bite_rotations)
+                                    clutch_engagement = (1.0f - (clutch_full_rotations - drive_rotations) /
+                                            (clutch_full_rotations - clutch_bite_rotations)) *
                                                       (1.0f - slip_engagement) +
                                                   slip_engagement;
                                 else
@@ -405,9 +412,9 @@ void C_Vehicle::Tick(uint time)
             gear_flags |= GEARF_ENGAGING;
         }
     }
-    prev_roll_speed = roll_speed;
     prev_rotations = rotations;
     prev_speed = speed;
+    prev_roll_speed = roll_speed;
     if (!(vehicle_flags & VEHF_LOCKED))
         Engine(dt, force_f, force_r);
     if (engine_stalled)
@@ -2139,7 +2146,10 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
         for (emitter_index = h->emitors.size(); emitter_index--;)
         {
             s.index = emitter_index;
-            s.dist = (v - h->emitors[emitter_index].pos).Magnitude() - h->emitors[emitter_index].radius;
+            // The order of the squares at 0x4e9169 can break ties in the emitter sort.
+            S_vector delta;
+            delta = v - h->emitors[emitter_index].pos;
+            s.dist = delta.MagnitudeXZY() - h->emitors[emitter_index].radius;
             int n = sorted_emitors.size();
             int k = n;
             while (k--)
