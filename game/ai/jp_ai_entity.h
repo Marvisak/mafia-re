@@ -2038,8 +2038,7 @@ private:
     ai_modifier ohrozeni_scale;
     // AI's three ticks (the name is ours, and the helper is a guess): the original inlines the first and calls the
     // other two, which only calls nested in an inline function do at AI's start; written in AI itself, all three
-    // inline whatever follows them. Open: ours calls only the third, the second follows with some 17 to 20 more
-    // inline calls after it in AI.
+    // inline whatever follows them. The three guard cases also affect the inlining of the second tick.
 public:
     void TickScales(uint time)
     {
@@ -2048,6 +2047,8 @@ public:
         ohrozeni_scale.Tick(time);
     }
 private:
+    __forceinline void TickGuard(uint time, float fallback, uint flags);
+
     uint ai_state;                      // 0xf40 (PS2 0x1128), ENTITY_STATE_* added
     int ai_substate;                    // 0xf44, ai_state's substate, AI's second switch (ForceAI's second parameter)
     // 0xf48 (PS2 0x1130), AISTATEF_*: ForceAI stores its third parameter there when it changes ai_state, and

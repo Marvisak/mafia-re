@@ -1,7 +1,7 @@
 // The wagons (PS2 C_wagon.cpp), file 47 of docs/game-files.md: 0x4f1b50-0x4f5dbc, in PS2's order: the elevated
 // railway's scripted train, a rail vehicle of its own whose path functions are C_railway's twins (IsStopPoint folded
 // with C_railway's copy). GameInit's frame walker (S_hlp::cbEnumFrame) follows GameInit, its local struct's.
-// Open: Update's S_quat product (one pair of factors loaded in reverse order), GameInit's and AI's registers
+// Open: Update's S_quat product (one pair of factors loaded in reverse order), AI's registers
 // and frames, FindBackPos's operator*(float) and CreateForwardVector's load order (the budget), RecompileNewPath's
 // registers.
 
@@ -725,17 +725,15 @@ void C_wagon::GameInit()
             wagon_frames[i] = (I3D_frame *)::driver->CreateFrame(FRAME_MODEL);
             if (model_cache.OpenFrame((I3D_model *)wagon_frames[i], name, 0, NULL, NULL, NULL) == I3D_OK)
             {
-                float off = (float)((i + 1) * 5);
-                wagon_pos[i] = S_vector(pos.x, off + pos.y, pos.z);
+                wagon_pos[i] = S_vector(0.0f, (float)((i + 1) * 5), 0.0f) + pos;
                 wagon_dirs[i] = dir;
                 wagon_frames[i]->SetPos(pos);
                 wagon_frames[i]->SetDir(dir, 0.0f);
                 wagon_frames[i]->Update();
                 sprintf(buf, "%s_vagon%i", vehicle->GetName(), i);
                 wagon_frames[i]->SetName(buf);
-                I3D_frame *wf = wagon_frames[i];    // the two locals keep the original's order of the templates
-                I3D_scene *scene = act_mission->scene;
-                scene->SetFrameSector(wf);
+                I3D_scene *scene = act_mission->GetScene();
+                scene->SetFrameSector(wagon_frames[i]);
                 C_actor::DebustizeFrame(wagon_frames[i]);
             }
             else
@@ -753,9 +751,9 @@ void C_wagon::GameInit()
     stopped = false;
     back_dist = (float)(num_wagons + 1) * wagon_length + 30.0f;
     dir.Normalize();
-    float half = vehicle_length * .5f;
-    front_pos = pos + dir * half;
-    back_pos = pos - dir * half;
+    // Each end rounds all three components of the scaled direction before adding or subtracting.
+    front_pos = pos + dir * (vehicle_length * .5f);
+    back_pos = pos - dir * (vehicle_length * .5f);
     back_nodes.clear();
     forward_nodes.clear();
     found_next = true;
@@ -792,8 +790,7 @@ void C_wagon::GameInit()
     S_vector ext = frame->GetWorldScale();
     float mx = Max(ext.x, Max(ext.y, ext.z));
     ((I3D_bsphere &)coll.bsphere).radius = mx * bvol.bsphere.radius;
-    S_vector sphere_center = bvol.bsphere.pos * frame->GetMatrix();
-    ((I3D_bsphere &)coll.bsphere).pos = sphere_center;
+    ((I3D_bsphere &)coll.bsphere).pos = bvol.bsphere.pos * frame->GetMatrix();
     coll.flags = DYNCOLLF_RAIL;
     coll.matrix = (S_matrix *)&frame->GetMatrix();
     coll_matrix = *coll.matrix;

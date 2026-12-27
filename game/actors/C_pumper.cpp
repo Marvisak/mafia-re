@@ -713,9 +713,8 @@ void C_pumper::SetAnim(float start)
 }
 
 // The attendant's next step, where the state's animation or speech has ended (PS2 name): the idle animations and the
-// smoking in turn, the walk to the pump's node and the refuelling, the talks, and the way back. Open: the original
-// zeroes ebx in the cases that need it where ours does it once at the start, a few stores' order, and the shared tail
-// of stand (NUDA_WAIT's jump into SMOKE_TOSS's case).
+// smoking in turn, the walk to the pump's node and the refuelling, the talks, and the way back.
+// Ending the wait and tossing the cigarette both return to idle. VC6 shares their timer and animation code.
 // FUNCTION: GAME 0x47f950
 void C_pumper::ChooseNextAction()
 {
@@ -742,7 +741,15 @@ void C_pumper::ChooseNextAction()
         }
         break;
     case PUMPER_STATE_NUDA_WAIT:
-        if (repeats)
+        if (!repeats)
+        {
+            state = PUMPER_STATE_IDLE;
+            anim_once = false;
+            anim_use_track = false;
+            wait_timer.Reset(rnd(3000) + 1000);
+            next_anim = GetAnimIndex(ANIM_BREATH01A);
+        }
+        else
         {
             repeats--;
             state = PUMPER_STATE_NUDA_PLAY;
@@ -763,8 +770,6 @@ void C_pumper::ChooseNextAction()
                 break;
             }
         }
-        else
-            goto stand;
         break;
     case PUMPER_STATE_SMOKE_LOOP:
         anim_use_track = false;
@@ -798,7 +803,6 @@ void C_pumper::ChooseNextAction()
         next_anim = PUMPER_ANIM_KURAK_LOOP;
         break;
     case PUMPER_STATE_SMOKE_TOSS:
-    stand:
         state = PUMPER_STATE_IDLE;
         anim_once = false;
         anim_use_track = false;

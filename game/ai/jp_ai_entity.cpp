@@ -1073,6 +1073,14 @@ bool C_entity::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
     float damage = f;
     if (act) {
         switch (act->GetType()) {
+        // The PC table lists humans and dogs separately from the default, with a shared event handler.
+        case ACTOR_HUMAN:
+        case ACTOR_DOG:
+            Event(act, ENTITY_EVENT_ATTACKED, &damage);
+            break;
+        default:
+            Event(act, ENTITY_EVENT_ATTACKED, &damage);
+            break;
         case ACTOR_PLAYER:
         case ACTOR_ENTITY: {
             ai_character_log *log = logs.GetLog(act);
@@ -1080,12 +1088,10 @@ bool C_entity::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
                 return true;
             Event(act, ENTITY_EVENT_ATTACKED, &damage);
             if (faction == ENTITY_FACTION_POLICE) {
-                int number = police_action_id;
-                ai_police_action *action = AIManager.GetPolice().MamCisloDejAkci(number);
+                ai_police_action *action = AIManager.GetPolice().MamCisloDejAkci(police_action_id);
                 if (action && action->suspect == act) {
                     AIManager.GetPolice().PanoveKokotPremistujePrdel(act, NULL, true);
-                    C_actor *const &target = action->suspect;
-                    AIManager.GetPolice().PlukovnikuRadsiHoSejmemNebudemSeSrat(target);
+                    AIManager.GetPolice().PlukovnikuRadsiHoSejmemNebudemSeSrat(action->suspect);
                     return true;
                 }
             }
@@ -1122,13 +1128,6 @@ bool C_entity::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vec
             }
             break;
         }
-        case ACTOR_HUMAN:
-        case ACTOR_DON_OCAS:
-            goto hit_event;
-        default:
-        hit_event:
-            Event(act, ENTITY_EVENT_ATTACKED, &damage);
-            break;
         }
     }
     return true;
@@ -1151,7 +1150,7 @@ void C_entity::cbHitInfo(int type, float f, C_actor *act)
 }
 
 // The senses' tick of the entity's AI (the name is ours): what it remembers of the characters, what it sees, what it
-// hears. No PS2 counterpart (PS2's AI doesn't tick the visual logs); written out at its 17 sites it lowers AI
+// hears. No PS2 counterpart (PS2's AI doesn't tick the visual logs); written out at its call sites it lowers AI
 static inline void SensesTick(C_entity *e)
 {
     e->GetLogs()->Tick();
@@ -1159,18 +1158,61 @@ static inline void SensesTick(C_entity *e)
     act_mission->GetGame()->GetSoundArena().GetSounds(e);
 }
 
+// Dispatch selects the guard's defaults before the ticks can change ai_substate. The range override, on
+// the other hand, is read after ForceMode. VC6 inlines this at 0x50872c, 0x5088ba and 0x508a2e.
+__forceinline void C_entity::TickGuard(uint time, float fallback, uint flags)
+{
+    SensesTick(this);
+    WeaponChoose();
+    if (script_flags & ESCRIPTF_JOB_DONE)
+    {
+        CallProcess(time);
+        scriptTick(time);
+        if (script_flags & ESCRIPTF_JOB_RUNNING)
+        {
+            actionsTick(time);
+            talkman.Tick();
+        }
+    }
+    else
+    {
+        actionsTick(time);
+        talkman.Tick();
+    }
+    if (fight_target != party_target)
+    {
+        if (party_target)
+            AIManager.GetFight().LeaveParty(this, party_target);
+        AIManager.GetFight().JoinParty(this, fight_target);
+        party_target = fight_target;
+    }
+    party_time = act_mission->GetGame()->GetGameTime();
+    ai_action *job = action_manager.GetBaseJob();
+    if (car)
+    {
+        if (!(job && job->type == AIACTION_FIRE &&
+                ((ai_fire_params *)job->params)->target == fight_target))
+            action_manager.NewJob(action_manager.NewFire(fight_target, -1.0f,
+                (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? FIREF_NO_SEAT_SWITCH : 0, 0));
+        return;
+    }
+    fight_modes.ForceMode(1, fight_target);
+    if (job && job->type == AIACTION_CROUCHFIGHT &&
+        ((ai_crouchfight_params *)job->params)->target == fight_target)
+        return;
+    float range = ai_state_param;
+    if (!(range > 0.0f))
+        range = fallback;
+    action_manager.NewJob(action_manager.NewCrouchFight(fight_target, this, range, flags, 0));
+}
+
 // The entity's AI (PS2 name) by its state, ai_state, and its substate, ai_substate: the senses, the script, the jobs,
 // the fights' parties, StateSwitcher. The states' cases are in the order of the original's jump table's blocks, which
 // PS2's code has too: the script's, the fight's, the fear's, the hostile's, then the police's, whose own substates
 // have 1 before 0 and 5 before 4. A case that ends goes to the one StateSwitcher at the end (VC6 copies it into the
 // cases' unconditional exits; the police's cases return without it).
-// Open: the fight's three guard substates are three blocks in the original and on PS2 (in the order guard, stand, no
-// hostile, each with its own range and flags), one merged block here: written as three cases the calls match, but VC6
-// cross-jumps their NewFire and NewCrouchFight tails (the original's into the car substate's NewFire and the guard's
-// NewCrouchFight) only between byte-identical copies, and ours differ in registers (the original keeps the job in
-// ebp and its function-wide zero in edi from the start). TickScales' second and third ticks (jp_ai_entity.h) are
-// inlined here and called in the original. The original copies the range of a fight or a search through the FPU
-// (fld; fstp), ours with integer moves; the head's direction comes from two temporaries in the original, one here.
+// Open: the compiler shares different tails for NewFire and NewCrouchFight. The head's two temporaries,
+// the range loads and the registers used for the current job still differ.
 // FUNCTION: GAME 0x508150
 void C_entity::AI(uint time)
 {
@@ -1308,54 +1350,14 @@ void C_entity::AI(uint time)
             fight_modes.Tick(info);
             fight_modes.Select();
             break;
-        case ENTITY_SUB_FIGHT_GUARD_NOHOSTILE:
         case ENTITY_SUB_FIGHT_GUARD:
+            TickGuard(time, 6.0f, CROUCHFIGHTF_GUARD);
+            break;
         case ENTITY_SUB_FIGHT_GUARD_STAND:
-            SensesTick(this);
-            WeaponChoose();
-            if (script_flags & ESCRIPTF_JOB_DONE)
-            {
-                CallProcess(time);
-                scriptTick(time);
-                if (script_flags & ESCRIPTF_JOB_RUNNING)
-                {
-                    actionsTick(time);
-                    talkman.Tick();
-                }
-            }
-            else
-            {
-                actionsTick(time);
-                talkman.Tick();
-            }
-            if (fight_target != party_target)
-            {
-                if (party_target)
-                    AIManager.GetFight().LeaveParty(this, party_target);
-                AIManager.GetFight().JoinParty(this, fight_target);
-                party_target = fight_target;
-            }
-            party_time = act_mission->GetGame()->GetGameTime();
-            job = action_manager.GetBaseJob();
-            if (car)
-            {
-                if (!(job && job->type == AIACTION_FIRE &&
-                        ((ai_fire_params *)job->params)->target == fight_target))
-                    action_manager.NewJob(action_manager.NewFire(fight_target, -1.0f,
-                        (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? FIREF_NO_SEAT_SWITCH : 0, 0));
-                break;
-            }
-            fight_modes.ForceMode(1, fight_target);
-            if (job && job->type == AIACTION_CROUCHFIGHT &&
-                ((ai_crouchfight_params *)job->params)->target == fight_target)
-                break;
-            {
-                float range = ai_state_param > 0.0f ? ai_state_param
-                    : (ai_substate == ENTITY_SUB_FIGHT_GUARD ? 6.0f : 5.0f);
-                uint flags = ai_substate == ENTITY_SUB_FIGHT_GUARD_NOHOSTILE ? CROUCHFIGHTF_GUARD | CROUCHFIGHTF_NOHOSTILE
-                    : ai_substate == ENTITY_SUB_FIGHT_GUARD ? CROUCHFIGHTF_GUARD : CROUCHFIGHTF_GUARD | CROUCHFIGHTF_STAND;
-                action_manager.NewJob(action_manager.NewCrouchFight(fight_target, this, range, flags, 0));
-            }
+            TickGuard(time, 5.0f, CROUCHFIGHTF_GUARD | CROUCHFIGHTF_STAND);
+            break;
+        case ENTITY_SUB_FIGHT_GUARD_NOHOSTILE:
+            TickGuard(time, 5.0f, CROUCHFIGHTF_GUARD | CROUCHFIGHTF_NOHOSTILE);
             break;
         case ENTITY_SUB_FIGHT_PARTY:
             SensesTick(this);
@@ -17041,7 +17043,7 @@ void C_entity::AddBlockedCon(blocked_con *con)
 // $E69
 
 // SYNTHETIC: GAME 0x530360
-// $E72
+// $E71
 
 // SYNTHETIC: GAME 0x005bce00
 // $E68
@@ -17050,7 +17052,7 @@ void C_entity::AddBlockedCon(blocked_con *con)
 // $E68
 
 // SYNTHETIC: GAME 0x530380
-// $E71
+// $E70
 
 // Event's body and switch table end at 0x524647; the eight bytes 0x524648-0x52464f are the aligner's 0x90 fill
 // inside the original row's extent before the next entity at 0x524650, and no branch of the body (0x5240a0-0x524647,

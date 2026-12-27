@@ -2027,19 +2027,24 @@ static inline void SetStripOffsets(float &dst_u, float &dst_v, float u, float v)
     dst_v = v;
 }
 
-// The strips between the wheels (PS2 UpdateStrips; its strips are meshes whose vertices it moves, the PC's frames
-// it stretches and turns): each strip with STRIPF_DYNAMIC stretches from the vehicle's wheel (or from the strip's own
-// frame) to the next wheel; then the texture's scroll. Each branch turns a into a new difference (the original copies it
-// from a temporary and normalizes that, so its three normalizations stay apart). Open: the original calls more of the
-// vector helpers out of line: the front strip's wheel point is a nested constructor (w->pos + S_vector(0.0f, -(radius +
-// compression), 0.0f) gives the front branch's calls, with too little budget for the rest)
+// Keep the lookup after SetDir. A frame callback can change the strip.
+static __forceinline void OrientStrip(const std::vector<S_STRIP> &strips, int i, const S_vector &direction)
+{
+    strips[i].frame->SetDir(direction, 0.0f);
+    strips[i].frame->Update();
+}
+
+// The PC stretches and turns a frame for each dynamic strip between the wheels, then scrolls its texture.
+// Each branch sets its own direction. VC6 builds the left front point and separation (0x4dc22a, 0x4dc278)
+// and the two left directions (0x4dc399, 0x4dc6ac) with out-of-line vector constructors.
+// Open differences include stack slots, register choices and which normalization paths share a tail.
 // FUNCTION: GAME 0x4dc170
 void C_Vehicle::UpdateStrips(float time)
 {
     int i;
     for (i = strips_l.size(); i--;)
     {
-        S_vector a;
+        S_vector a, b;
         if (strips_l[i].kind & STRIPF_DYNAMIC)
         {
             if (strips_l[i].kind & STRIPF_FRONT)
@@ -2048,15 +2053,19 @@ void C_Vehicle::UpdateStrips(float time)
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_l[i].number];
                 float d0 = -(w->radius + w->compression);
-                S_vector b;
-                // VC6 leaves this constructor out of line (0x4dc22a).
 #pragma inline_depth(0)
-                b = S_vector(w->pos.x, d0 + w->pos.y, w->pos.z);
-#pragma inline_depth()
+                const S_vector &point = S_vector(w->pos.x, d0 + w->pos.y, w->pos.z);
+                b = point;
                 b.x = 0.0f;
-                strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).MagnitudeZYX() * (1.0f / strips_l[i].length)));
-                a = a - b;
+                const S_vector &separation = S_vector(a.x - b.x, a.y - b.y, a.z - b.z);
+#pragma inline_depth()
+                strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, separation.MagnitudeZYX() * (1.0f / strips_l[i].length)));
+#pragma inline_depth(0)
+                const S_vector &direction = S_vector(a.x - b.x, a.y - b.y, a.z - b.z);
+#pragma inline_depth()
+                a = direction;
                 a.Normalize();
+                OrientStrip(strips_l, i, a);
             }
             else if (strips_l[i].kind & STRIPF_BACK)
             {
@@ -2064,12 +2073,16 @@ void C_Vehicle::UpdateStrips(float time)
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_l[i].number];
                 float d1 = -(w->radius + w->compression);
-                S_vector b = S_vector(w->pos.x, d1 + w->pos.y, w->pos.z);
+                b = S_vector(w->pos.x, d1 + w->pos.y, w->pos.z);
                 // Keep the zero as a load. Folding b.x - a.x to -a.x passes negative zero to SetDir.
                 b.x = (const volatile float &)a.x;
                 strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
-                a = b - a;
+#pragma inline_depth(0)
+                const S_vector &slope = S_vector(b.x - a.x, b.y - a.y, b.z - a.z);
+#pragma inline_depth()
+                a = slope;
                 a.NormalizeStepwise();
+                OrientStrip(strips_l, i, a);
             }
             else
             {
@@ -2079,20 +2092,19 @@ void C_Vehicle::UpdateStrips(float time)
                 a.x = 0.0f;
                 w = wheels[strips_l[i].number + 2];
                 float d3 = -(w->radius + w->compression);
-                S_vector b = S_vector(w->pos.x, d3 + w->pos.y, w->pos.z);
+                b = S_vector(w->pos.x, d3 + w->pos.y, w->pos.z);
                 b.x = 0.0f;
                 strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
                 strips_l[i].frame->SetPos(S_vector(strips_l[i].frame->GetPos().x, a.y, a.z));
                 a = a - b;
                 a.NormalizeZYX();
+                OrientStrip(strips_l, i, a);
             }
-            strips_l[i].frame->SetDir(a, 0.0f);
-            strips_l[i].frame->Update();
         }
     }
     for (i = strips_r.size(); i--;)
     {
-        S_vector a;
+        S_vector a, b;
         if (strips_r[i].kind & STRIPF_DYNAMIC)
         {
             if (strips_r[i].kind & STRIPF_FRONT)
@@ -2101,11 +2113,12 @@ void C_Vehicle::UpdateStrips(float time)
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_r[i].number];
                 float d4 = -(w->radius + w->compression);
-                S_vector b = S_vector(w->pos.x, d4 + w->pos.y, w->pos.z);
+                b = S_vector(w->pos.x, d4 + w->pos.y, w->pos.z);
                 b.x = 0.0f;
                 strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
                 a = a - b;
-                a.Normalize();
+                a.NormalizeZXY();
+                OrientStrip(strips_r, i, a);
             }
             else if (strips_r[i].kind & STRIPF_BACK)
             {
@@ -2113,11 +2126,12 @@ void C_Vehicle::UpdateStrips(float time)
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_r[i].number];
                 float d5 = -(w->radius + w->compression);
-                S_vector b = S_vector(w->pos.x, d5 + w->pos.y, w->pos.z);
+                b = S_vector(w->pos.x, d5 + w->pos.y, w->pos.z);
                 b.x = (const volatile float &)a.x;
                 strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
                 a = b - a;
                 a.NormalizeZXY();
+                OrientStrip(strips_r, i, a);
             }
             else
             {
@@ -2127,15 +2141,14 @@ void C_Vehicle::UpdateStrips(float time)
                 a.x = 0.0f;
                 w = wheels[strips_r[i].number + 2];
                 float d7 = -(w->radius + w->compression);
-                S_vector b = S_vector(w->pos.x, d7 + w->pos.y, w->pos.z);
+                b = S_vector(w->pos.x, d7 + w->pos.y, w->pos.z);
                 b.x = 0.0f;
                 strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
                 strips_r[i].frame->SetPos(S_vector(strips_r[i].frame->GetPos().x, a.y, a.z));
                 a = a - b;
                 a.NormalizeZXY();
+                OrientStrip(strips_r, i, a);
             }
-            strips_r[i].frame->SetDir(a, 0.0f);
-            strips_r[i].frame->Update();
         }
     }
     if (strips_l.size())
@@ -2572,7 +2585,7 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4df970
-// $E31
+// $E35
 
 // SYNTHETIC: GAME 0x4df990
-// $E30
+// $E34
