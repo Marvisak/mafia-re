@@ -8,6 +8,7 @@
 
 #define GAME_WRECK_CACHE
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
+#define GAME_S_VECTOR_COLLISION_ZYX
 #include "vehicles/C_car.h"
 #include "vc6_inlining.h"
 #include "actors/C_animations.h"
@@ -3022,15 +3023,17 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
     {
         if (car->speed > 0.1f && (hdr->flags & (COLLHF_DYNAMIC | COLLHF_NONFACE)))
         {
+            const S_vector &velocity = car->velocity;
             // The original materialises the negated velocity through S_vector's constructor out of line
             // (0x4263a5 call 0x402a30); the pragma keeps that one construction out of line.
 #pragma inline_depth(0)
-            S_vector dir(-car->velocity.x, -car->velocity.y, -car->velocity.z);
+            S_vector dir(-velocity.x, -velocity.y, -velocity.z);
 #pragma inline_depth()
             dir.NormalizeStepwise();
-            S_vector pos = point + dir * 3.0f;
-            S_vector vel = car->velocity;
-            CreateCrashModel(hdr->frame, pos, vel, 2.0f);
+            dir *= 3.0f;
+            dir += point;
+            S_vector vel = velocity;
+            CreateCrashModel(hdr->frame, dir, vel, 2.0f);
             return NULL;
         }
         return other;
@@ -3134,11 +3137,11 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
         {
             for (int i = car->num_wheels; i--; )
             {
-                if (!(car->wheels[i]->flags & WHEELF_PUNCTURED) &&
-                    ((C_irenka *)hdr->owner)->ZapichameSi(car->wheels[i]->contact_pos,
-                        car->wheels[i]->contact_pos - car->wheels[i]->ground_velocity))
+                if (!(car->GetWheel(i)->flags & WHEELF_PUNCTURED) &&
+                    ((C_irenka *)hdr->owner)->ZapichameSi(car->GetWheel(i)->contact_pos,
+                        car->GetWheel(i)->contact_pos - car->GetWheel(i)->ground_velocity))
                 {
-                    car->wheels[i]->flags |= WHEELF_PUNCTURED;
+                    car->GetWheel(i)->flags |= WHEELF_PUNCTURED;
                     car->TyreBreakSnd(i);
                     return NULL;
                 }
@@ -3146,13 +3149,15 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
         }
         return other;
     }
-    if ((hdr->flags & COLLHF_CONTROL_SIGNAL) &&!car->seats.empty() && car->GetSpeed() > 6.0f)
+    if ((hdr->flags & COLLHF_CONTROL_SIGNAL) && !car->seats.empty() && car->GetSpeed() > 6.0f)
     {
-        S_vector dir = -car->velocity;
-        dir.Normalize();
-        S_vector from = point + dir * 3.0f;
-        S_vector pos(point.x, point.y, point.z);
+        S_vector from = -car->velocity;
+        // The control signal sums the squares from Z to X at 0x426be9.
+        from.NormalizeZYX();
+        from *= 3.0f;
+        from += point;
         S_vector vel = car->velocity;
+        S_vector pos = point;
         act_mission->GetGame()->DestroyControlSignal((uint *)other, pos, from, vel, car->GetOwner(0));
         return NULL;
     }

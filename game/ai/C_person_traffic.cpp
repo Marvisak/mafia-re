@@ -971,10 +971,8 @@ static inline float DistToLine(const S_vector &orig, const S_vector &dir, const 
 // s, nobody in it or stealing it, no other pedestrian walking to it) within 20 m and ahead of it, if the car lies within
 // 5 m of the line it walks along: the way to the car's placement and two of its navigation points, each put on the
 // ground. One pedestrian at most, as PS2's.
-// The car's mask is a local (the original calls it first). p2 is the car's position, then the navigation point and
-// the ground's hit: one variable, as PS2's. Open: the code generator's temporaries take another register from the
-// placement call on, the first navigation point's square comes x, z, y where the original's comes z, y, x, and the
-// position's third word is copied after the element's frame is loaded.
+// Read the mask first. Keep the parked position separate from the navigation points.
+// The ground test reuses p2 after the waypoints have been copied.
 // FUNCTION: GAME 0x44f0e0
 void C_traffic_generator::TryGoToAssHole()
 {
@@ -1008,13 +1006,13 @@ void C_traffic_generator::TryGoToAssHole()
             }
             if (best_i > -1)
             {
-                S_vector p2 = parking[best_i]->frame->GetWorldPos();
+                S_vector park_pos = parking[best_i]->frame->GetWorldPos();
                 S_vector dir = array[i]->target - array[i]->frame->GetWorldPos();
-                if (DistToLine(array[i]->target, dir, p2) < 5.0f &&
+                if (DistToLine(array[i]->target, dir, park_pos) < 5.0f &&
                     parking[best_i]->car->GetPlacementFromTCK1(0, array[i]->way[0], array[i]->way_dir, true))
                 {
                     array[i]->car = parking[best_i]->car;
-                    S_vector p1, p3, p4;
+                    S_vector p1, p2, p3, p4;
                     parking[best_i]->car->GetNavigationPoints(0.5f, p1, p2, p3, p4);
                     p1 *= parking[best_i]->car->frame->GetMatrix();
                     p2 *= parking[best_i]->car->frame->GetMatrix();

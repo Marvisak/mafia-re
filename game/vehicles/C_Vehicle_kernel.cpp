@@ -6,6 +6,7 @@
 #define GAME_S_VECTOR_NORMALIZE_TANGENT
 #define GAME_S_VECTOR_DOT_ODOMETER
 #include "vehicles/C_Vehicle.h"
+#include "vc6_inlining.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -966,6 +967,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     float drive_speed = rotations / gear_ratios[gear] * drive_wheel_circumference;
     float sum_b = 0.0f;
     float sum_a = 0.0f;
+    // The volatile reads keep the original operand order for speed and grip in VC6.
     int i = num_wheels;
     if (i != 0)
     {
@@ -981,7 +983,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->spin_speed < drive_speed)
+                            if ((const volatile float &)speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
@@ -1003,8 +1005,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         }
                         if ((w->flags & WHEELF_HARD_SLIP) || (w->flags & WHEELF_LOCKED))
                         {
-                            w->grip_long *= w->flat_skid_factor;
-                            w->grip_lat *= w->flat_skid_factor;
+                            w->grip_long = (const volatile float &)w->grip_long * w->flat_skid_factor;
+                            w->grip_lat = (const volatile float &)w->grip_lat * w->flat_skid_factor;
                         }
                     }
                     else
@@ -1012,7 +1014,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->spin_speed < drive_speed)
+                            if ((const volatile float &)speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
@@ -1034,8 +1036,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         }
                         if ((w->flags & WHEELF_HARD_SLIP) || (w->flags & WHEELF_LOCKED))
                         {
-                            w->grip_long *= w->skid_factor;
-                            w->grip_lat *= w->skid_factor;
+                            w->grip_long = (const volatile float &)w->grip_long * w->skid_factor;
+                            w->grip_lat = (const volatile float &)w->grip_lat * w->skid_factor;
                         }
                     }
                 }
@@ -1046,7 +1048,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->spin_speed < drive_speed)
+                            if ((const volatile float &)speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
@@ -1085,7 +1087,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->spin_speed < drive_speed)
+                            if ((const volatile float &)speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
@@ -1120,8 +1122,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         }
                     }
                 }
-                w->grip_long += grip_bonus;
-                w->grip_lat += grip_bonus;
+                w->grip_long = (const volatile float &)w->grip_long + grip_bonus;
+                w->grip_lat = (const volatile float &)w->grip_lat + grip_bonus;
                 w->support_force = w->ground_normal * w->spring_force;
                 float dot = model_up.Dot(w->ground_normal);
                 if (dot < 0.5f)
@@ -1177,21 +1179,28 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     }
     if (detail_flags & VEHDETAIL_DOWNFORCE)
     {
-        S_vector pos_1;
-        pos_1 = downforce_front_pos * model_matrix;
-        force = down * downforce_front;
-        torque = force.Cross(pos_1 - world_pos);
-        S_vector pos_2;
-        pos_2 = downforce_rear_pos * model_matrix;
-#pragma inline_depth(0)
-        S_vector push_2 = down * downforce_rear;
-#pragma inline_depth()
+        S_vector pos_1 = downforce_front_pos * model_matrix;
+        // The front cross product uses the X force still on the x87 stack. Its Y and Z
+        // components have already been stored as floats. The rear force uses three floats.
+        double front_x = (double)down.x * downforce_front;
+        force.x = (float)front_x;
+        force.y = down.y * downforce_front;
+        force.z = down.z * downforce_front;
+        pos_1 -= world_pos;
+        S_vector moment(force.y * pos_1.z - force.z * pos_1.y,
+                        (float)(force.z * pos_1.x - front_x * pos_1.z),
+                        (float)(front_x * pos_1.y - force.y * pos_1.x));
+        torque = moment;
+        S_vector pos_2 = downforce_rear_pos * model_matrix;
+        S_vector push_2;
+        push_2 = down * downforce_rear;
         force += push_2;
         torque += push_2.Cross(pos_2 - world_pos);
     }
     float neg_drag = -drag_force;
     S_vector normal_sum(0.0f, 0.0f, 0.0f);
-    S_vector drag = velocity_dir * neg_drag;
+    S_vector drag;
+    drag = velocity_dir * neg_drag;
     float drive_f = force_f;
     force += drag;
     float max_drive = gear_ratios[gear] * clutch_engagement * clutch_moment * power_boost * 0.5f;
@@ -1275,16 +1284,15 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     S_vector local_angvel = angular_velocity * inv;
     S_vector dir;
     S_vector hold_force;
-    S_vector step;
     int j;
     float sum_up = 0.0f;
     drive_wheel_grounded = false;
     bool moved = false;
     odd = false;
-    i = num_wheels;
-    if (i != 0) {
+    int wheel_index = num_wheels;
+    if (wheel_index != 0) {
         do {
-        S_wheel *w = wheels[--i];
+        S_wheel *w = wheels[--wheel_index];
         w->flags &= ~(WHEELF_HARD_SLIP | WHEELF_SPINNING | WHEELF_LOCKED | WHEELF_SKIDDING);
         if ((w->flags & WHEELF_COLLISION) && !(w->flags & WHEELF_DROPPED_OUT)) {
             moved = true;
@@ -1331,7 +1339,14 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             rolling = rolling / w->radius * w->spring_force;
             if (w->flags & WHEELF_ROLLING_FORWARD)
                 rolling = -rolling;
-            dir += t * rolling;
+            // At 0x4e34ba X uses the running product. Y and Z reload the float.
+            float rounded = rolling;
+            t.x *= rolling;
+            t.y *= (const volatile float &)rounded;
+            t.z *= (const volatile float &)rounded;
+            S_vector combined;
+            combined = dir + t;
+            dir = combined;
             if (handbrake_value > 0.0f && (w->flags & WHEELF_HANDBRAKE)) {
                 if (handbrake_lock) {
                     dir = w->ground_velocity * -w->grip_long;
@@ -1351,7 +1366,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             bool released = false;
             if (stability_control) {
                 if (local_angvel.y > 0.0f) {
-                    if (i == 1) {
+                    if (wheel_index == 1) {
                         S_wheel *o = wheels[num_wheels - 2];
                         if (o->slip_angle + 0.01745328f < o->slip_sin) {
                             dir.Zero();
@@ -1359,7 +1374,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                             released = true;
                         }
                     }
-                } else if (i == 0) {
+                } else if (wheel_index == 0) {
                     S_wheel *o = wheels[num_wheels - 1];
                     if (o->slip_angle + 0.01745328f < o->slip_sin) {
                         dir.Zero();
@@ -1477,7 +1492,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             normal_sum += w->ground_normal;
         }
         odd = !odd;
-        } while (i != 0);
+        } while (wheel_index != 0);
     }
     antilock = saved_limiter;
     brake_value = saved_brake;
@@ -1489,12 +1504,12 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         S_vector vb(0.0f, 0.0f, 0.0f);
         float sum_a0 = 0.0f;
         float len = 0.0f;
-        for (j = num_wheels; j != 0;) {
-            S_wheel *w = wheels[--j];
+        for (i = num_wheels; i != 0;) {
+            S_wheel *w = wheels[--i];
             if ((w->flags & WHEELF_COLLISION) && !(w->flags & WHEELF_DROPPED_OUT)) {
                 vb += w->support_force;
-                sum_a0 += wheels[j]->grip_long;
-                len += wheels[j]->grip_lat;
+                sum_a0 += wheels[i]->grip_long;
+                len += wheels[i]->grip_lat;
             }
         }
         sum_up = sum_a0 - sum_up;
@@ -1529,7 +1544,6 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         force += hold_force;
     }
     force += weight_force;
-    S_vector &vel = velocity;
     velocity += force * (dt / mass);
     velocity_dir = velocity;
     velocity_dir.Normalize();
@@ -1547,17 +1561,19 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     tq *= inv_inertia;
     tq *= model_rot_matrix;
     angular_velocity += tq * dt;
-    step = S_vector(dt * vel.x, dt * vel.y, dt * vel.z);
+    S_vector step = velocity * dt;
     step_distance += step.Magnitude();
     S_vector old_dir, old_up, old_right;
     S_vector old_pos = model_pos;
     old_dir = model_dir;
     old_up = model_up;
     old_right = model_right;
+    // Keep the cross products in both quaternion updates out of line in VC6.
+    VC6_LIMIT_INLINING(5);
     S_quat q, t;
     {
         S_vector turn, spin;
-        turn = S_vector(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
+        turn = angular_velocity * dt;
         spin = turn * inv;
         t.Make(model_right, spin.x);
         q = t;
@@ -1616,7 +1632,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             model_right = old_right;
             model_frame->SetPos(model_pos);
             model_frame->SetDir1(model_dir, model_up);
-            S_vector disp2(dt * vel.x, dt * vel.y, dt * vel.z);
+            S_vector disp2(dt * velocity.x, dt * velocity.y, dt * velocity.z);
             S_vector turn2;
             turn2 = S_vector(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
             S_matrix rm = start_inv_matrix;

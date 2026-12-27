@@ -5120,10 +5120,7 @@ void C_human::Movement(uint time)
 void C_human::MovementIntern(uint time)
 {
     VC6_LIMIT_INLINING(1);
-    // The donor's frame device (attempt de7efb78, C_human.cpp cycle 814): the original's frame is larger.
-    volatile char frame_pad[0x2];
-    frame_pad[0] = 0;
-    float t = time * .001f;
+    const float &t = time * .001f;
     S_vector move;
     if (velocity.IsNull())
         move = last_velocity * velocity_ramp * t;
@@ -5156,8 +5153,9 @@ void C_human::MovementIntern(uint time)
             else {
                 S_vector d = move;
                 d.Normalize();
+                d *= .3f;
                 gifCollision.SetStepActor(this);
-                coll = (g_collision_header *)gifCollision.TestLineV(pos + S_vector(0.0f, .5f, 0.0f) + d * .3f,
+                coll = (g_collision_header *)gifCollision.TestLineV(pos + S_vector(0.0f, .5f, 0.0f) + d,
                     S_vector(0.0f, -1.5f, 0.0f), &hitpos, &ground_normal,
                     DYNCOLLF_DROPPED | DYNCOLLF_UPPER, COLF2_VEHICLE_ONLY);
             }
@@ -5194,8 +5192,9 @@ void C_human::MovementIntern(uint time)
             }
             ground_material = coll->material;
             if (type == ACTOR_PLAYER && ground_material == MAT_DEATH) {
-                act_mission->GetGame()->SetGameFailed(true);
-                act_mission->GetGame()->WFall_Player();
+                C_game *game = act_mission->GetGame();
+                game->SetGameFailed(true);
+                game->WFall_Player();
                 mafiaIndicators.PlayerSetLives(0);
             }
             if (hitpos.y * hitpos.y - pos.y * pos.y < .09f)
@@ -5242,7 +5241,8 @@ void C_human::MovementIntern(uint time)
                     act_mission->GetEffects()->CreateParticle(PARTICLE_WATER_SPLASH, frame->GetWorldPos(),
                         S_vector(0.0f, 0.0f, 1.0f), 0, NULL);
                 if (act_mission->GetOptions().game_sounds >= OPTION_MEDIUM &&
-                    (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Magnitude2() < 900.0f) {
+                    (act_mission->GetScene()->GetActiveCamera()->GetWorldPos() - frame->GetWorldPos()).Magnitude2ZYX() <
+                        900.0f) {
                     I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
                     if (sound) {
                         sound->SetPos(frame->GetWorldPos());
@@ -5324,15 +5324,17 @@ void C_human::MovementIntern(uint time)
                 case ACTOR_GRENADE: {
                     S_vector d = dir;
                     d.Normalize();
-                    act->Collision(this, newpos, d * 10.0f, dir, properties[HUMAN_PROPERTY_MASS], NULL);
+                    d *= 10.0f;
+                    act->Collision(this, newpos, d, dir, properties[HUMAN_PROPERTY_MASS], NULL);
                     break;
                 }
                 case ACTOR_CAR:
                 case ACTOR_BRIDGE:
                     if (!car) {
                         S_vector d = dir;
-                        act->Collision(this, newpos, d * -1.0f, dir, properties[HUMAN_PROPERTY_MASS],
-                            NULL);
+                        d *= -1.0f;
+                        // Unlike the bottle and grenade case, the original passes dir before the scaled copy.
+                        act->Collision(this, newpos, dir, d, properties[HUMAN_PROPERTY_MASS], NULL);
                     }
                     break;
                 case ACTOR_ENTITY:
@@ -10303,10 +10305,10 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
 // $E79
 
 // SYNTHETIC: GAME 0x58e320
-// $E81
+// $E82
 
 // SYNTHETIC: GAME 0x0044c5a0
 // $E78
 
 // SYNTHETIC: GAME 0x58e340
-// $E80
+// $E81
