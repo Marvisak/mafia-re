@@ -252,21 +252,6 @@ struct S_vector {
     }
 #endif
 
-#ifdef GAME_S_VECTOR_CHECKPOINT_LENGTH
-    // fxForward2FuncV1 adds Y and Z first for the length at 0x4f8e97.
-    float MagnitudeYZX() const
-    {
-        float sq = y * y;
-        sq += z * z;
-        sq += x * x;
-        if (IsMrgZeroLess(sq))
-            return 0.0f;
-        if (fabs(sq - 1.0f) < MRG_ZERO)
-            return 1.0f;
-        return (float)sqrt(sq);
-    }
-#endif
-
 #ifdef GAME_S_VECTOR_LENGTH_XZY
     // Truck bounds and the checkpoint width test add X and Z first (0x42eb6b and 0x4fb98e).
     float Magnitude2XZY() const
@@ -750,6 +735,15 @@ struct S_vector {
     {
         return S_vector(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
     }
+
+#ifdef GAME_S_VECTOR_CROSS_SAVED_Y
+    // MoveCount at 0x45e109 loads the up vector's Y before the forward vector's X for the last product.
+    S_vector CrossSavedY(const S_vector &v) const
+    {
+        float dy = y;
+        return S_vector(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - dy * v.x);
+    }
+#endif
 
     // Insanity3D's
     float Sum() const

@@ -4,6 +4,7 @@
 #define GAME_S_VECTOR_NORMALIZE_TANGENT
 #define GAME_S_VECTOR_HEAD_PLANE
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_S_VECTOR_CROSS_SAVED_Y
 #include "actors/C_PhThings.h"
 
 #include "collision/dot_zyx.h"
@@ -750,15 +751,14 @@ void C_PhThing::MoveCount(float input_time, const S_vector &input_move)
     q.Make(dir_x, w.x);
     S_quat acc = q;
     q.Make(dir_y, w.y);
-    acc *= q;
+    S_quat &rotation = (acc *= q);
     q.Make(dir, w.z);
-    acc *= q;
-    S_matrix rm = acc.RotationMatrix();
+    rotation *= q;
+    S_matrix rm = rotation.RotationMatrix();
     dir *= rm;
     dir_y *= rm;
-    const int &use_offset = has_center_offset;
-    bool rotate_about_center = use_offset != 0;
-    if (rotate_about_center)
+    const uchar &use_offset = has_center_offset;
+    if (use_offset)
     {
         S_matrix m1, m2;
         m1.Identity();
@@ -772,7 +772,7 @@ void C_PhThing::MoveCount(float input_time, const S_vector &input_move)
         pos *= rm;
     }
     S_vector t, u;
-    t = dir_y.Cross(dir);
+    t = dir_y.CrossSavedY(dir);
     dir_x = t;
     u = dir.Cross(dir_x);
     dir_y = u;

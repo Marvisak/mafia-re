@@ -29,7 +29,7 @@
 // definition's.
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_S_VECTOR_LENGTH_XZY
-#define GAME_S_VECTOR_CHECKPOINT_LENGTH
+#define GAME_S_VECTOR_AI_DISTANCE
 #define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
@@ -150,7 +150,7 @@ int fxForward2EndFuncV1(ushort node)
     return 0;
 }
 
-// One shared vector for the three cases. The last connection uses fresh endpoint positions.
+// The last connection rereads the destination and adds Y and Z first for its length (0x4f8e97).
 // At 0x4f8faa the distance check adds X and Z first. Rounding can change the selected route.
 // FUNCTION: GAME 0x4f8dc0
 float fxForward2FuncV1(ushort from, ushort to, uchar conn)
@@ -160,17 +160,18 @@ float fxForward2FuncV1(ushort from, ushort to, uchar conn)
     C_web_node *b = &nodes[to];
     int first = AIManager.wayfind.target_node;
     int last = AIManager.wayfind.target_node2;
+    S_vector dest;
     float result;
     S_vector diff;
-    S_vector d = b->GetPos();
-    d -= AIManager.wayfind.to;
-    const float &sq = d.Magnitude2();
+    const S_vector &point = b->GetPos();
+    S_vector d = point - AIManager.wayfind.to;
+    float sq = d.Magnitude2();
     if (to == last && first != last && from != first)
     {
         AIManager.wayfind.forward_state = 2;
-        S_vector dest = b->GetPos();
+        dest = b->GetPos();
         diff = dest - AIManager.wayfind.to;
-        result = diff.MagnitudeYZX() + a->GetConn(conn)->distance - (float)sqrt(sq);
+        result = diff.MagnitudeGroupedYZX() + a->GetConn(conn)->distance - (float)sqrt(sq);
     }
     else if (to == first || to == last)
     {

@@ -9640,7 +9640,8 @@ static bool PushOutOfWalls(I3D_frame *frm, S_vector *pts, int num)
         dir = hit - p;
         float len = dir.Magnitude();
         dir.Normalize();
-        dir *= len + .3f;
+        best_dist = len + .3f;
+        dir *= best_dist;
         fpos += dir;
         frm->SetPos(fpos);
         frm->Update();
