@@ -195,34 +195,36 @@ void GameLoopSingle1()
         if (base_cache.IsOpen())
             base_cache.Tick(time);
         cutscene.Tick(time);
-        if (CRacing)
+        // The Space test at 0x5497bb also runs during a race unless Escape opened the menu.
+        C_racing *race = CRacing;
+        if (race)
+            race->StartTimer();
+        if (race && key == DIK_ESCAPE)
         {
-            CRacing->StartTimer();
-            if (key == DIK_ESCAPE)
+            act_mission->GetGame()->PauseAllSounds();
+            GM_GameMenuRacing *menu = new GM_GameMenuRacing;
+            int choice = GM_Menu::ExecuteMenu(menu, false, true);
+            act_mission->GetGame()->PlayAllSounds(true);
+            switch (choice)
             {
-                act_mission->GetGame()->PauseAllSounds();
-                GM_GameMenuRacing *menu = new GM_GameMenuRacing;
-                int choice = GM_Menu::ExecuteMenu(menu, false, true);
-                act_mission->GetGame()->PlayAllSounds(true);
-                switch (choice)
+            case GAMEMENU_RESULT_CONTROLS:
+                act_mission->GetGame()->UpdateControls();
+                CRacing->AddElapsedTime();
+                break;
+            case GAMEMENU_RESULT_EXIT:
+                mafiaLoadSave.ReplaySet(false, false);
+                return;
+            case GAMEMENURACING_RESULT_SKIP:
+                if (CRacing)
                 {
-                case GAMEMENU_RESULT_CONTROLS:
-                    act_mission->GetGame()->UpdateControls();
+                    CRacing->GetHumanOpponent().SetDeath(true);
                     CRacing->AddElapsedTime();
                     break;
-                case GAMEMENURACING_RESULT_SKIP:
-                    if (CRacing)
-                        CRacing->GetHumanOpponent().SetDeath(true);
-                    CRacing->AddElapsedTime();
-                    break;
-                default:    // the exit is tested here: as a case it compiles differently
-                    if (choice == GAMEMENU_RESULT_EXIT)
-                    {
-                        mafiaLoadSave.ReplaySet(false, false);
-                        return;
-                    }
-                    CRacing->AddElapsedTime();
                 }
+                // Fall through to the timer call at 0x5497ae.
+            default:
+                CRacing->AddElapsedTime();
+                break;
             }
         }
         else if (key == DIK_SPACE && cutscene.IsPlaying())

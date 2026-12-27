@@ -509,10 +509,12 @@ void g_collision::DynWipeOut()
         {
             for (uint x = 0; x < dyn_grid->width; x++)
             {
-                if (dyn_grid->cells[x + y * dyn_grid->width] &&
-                    dyn_grid->cells[x + y * dyn_grid->width]->objects.size())
+                if (!dyn_grid->cells[x + y * dyn_grid->width])
+                    continue;
+                std::vector<tDynamicCollObject *> &objects = dyn_grid->cells[x + y * dyn_grid->width]->objects;
+                if (objects.size())
                 {
-                    dyn_grid->cells[x + y * dyn_grid->width]->objects.clear();
+                    objects.clear();
                     dyn_queue.push_back(dyn_grid->cells[x + y * dyn_grid->width]);
                     dyn_grid->cells[x + y * dyn_grid->width] = NULL;
                 }
@@ -550,15 +552,6 @@ void g_collision::DynWipeOut()
         cells.clear();
     }
 }
-
-// g_collision::DynWipeOut's tail: its last `ret` is at 0x5c4013, the twelve bytes 0x5c4014-0x5c401f are dead 0x90
-// aligner residue inside the original row's extent (no branch in the image enters them), and the next original row
-// (g_collision::DynGetIn, 0x5c4020) follows. Donor de7efb780 GLOBAL 0x5c4014 marks the first fill byte so the scored
-// window ends at the function's own ret. Our compiled copy (recomp 0x5c2ee0, next symbol 0x5c3160, 0x280 bytes) equals
-// the 0x280-byte original row, so cutting the original window below our extent drops the fill. Annotation only; no body,
-// call or codegen change.
-// GLOBAL: GAME 0x5c4014
-// g_collision_DynWipeOut_unknown_5c4014
 
 // Takes the object out of the grid into the vector (a vehicle's, whose collisions a human in it is tested against)
 // FUNCTION: GAME 0x5c4020

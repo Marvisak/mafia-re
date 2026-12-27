@@ -805,8 +805,8 @@ bool C_car::LoadData(C_chunk *chunk)
 }
 
 // Version 1 of tables\vehicles.bin: each car has its size, name and levels, each level its size and saved structure.
-// The levels of the car whose name is the model's are read, the other cars skipped. buffer is never set, as in
-// LoadTyres
+// Read the levels of every record matching the model's name, skipping the others. The version and each record's
+// size use the same local at 0x41e2df and 0x41e32d. buffer is never set, as in LoadTyres.
 // FUNCTION: GAME 0x41e270
 bool C_car::LoadLevelTables()
 {
@@ -819,9 +819,9 @@ bool C_car::LoadLevelTables()
         delete[] buffer;
         return false;
     }
-    int version;
-    dtaRead(h, &version, 4);
-    if (version != 1)
+    int version_or_size;
+    dtaRead(h, &version_or_size, 4);
+    if (version_or_size != 1)
     {
         dtaClose(h);
         delete[] buffer;
@@ -831,8 +831,7 @@ bool C_car::LoadLevelTables()
     dtaRead(h, &num_cars, 4);
     while (num_cars--)
     {
-        int car_size;
-        dtaRead(h, &car_size, 4);
+        dtaRead(h, &version_or_size, 4);
         char name[32];
         dtaRead(h, name, sizeof(name));
         strupr(name);
@@ -847,11 +846,18 @@ bool C_car::LoadLevelTables()
                 char *data = new char[size];
                 if (!data)
                 {
+                    // The PC allocation failure jumps to 0x41e2f9, past dtaClose.
+                    // Keep the handle cleanup in builds outside the VC6 match.
+#if !defined(_MSC_VER) || _MSC_VER != 1200
                     dtaClose(h);
+#endif
                     delete[] buffer;
                     return false;
                 }
+#if defined(_MSC_VER) && _MSC_VER == 1200
+                // The same empty copy as in LoadTyres. VC6 just clears ECX and ESI here.
                 memcpy(data, buffer, 0);
+#endif
                 dtaRead(h, data, size);
                 S_CARINIT car_init;
                 ReadSaveStruct((STCars *)data, &car_init, false);
@@ -861,9 +867,9 @@ bool C_car::LoadLevelTables()
                 v_levels.push_back(level);
                 delete[] data;
             }
-            break;
         }
-        dtaSeek(h, car_size - sizeof(name), SEEK_CUR);
+        else
+            dtaSeek(h, version_or_size - sizeof(name), SEEK_CUR);
     }
     dtaClose(h);
     delete[] buffer;

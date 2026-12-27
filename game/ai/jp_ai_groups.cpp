@@ -1717,15 +1717,10 @@ void ai_fight_manager::Destroy()
 // their states, each locking its entity's substate with the state's number. Most distances are written out on a local
 // vector: VC6 then squares the components in the original's order (Square() gives other code). Open: the inline
 // budget leaves the call push_back nests inline in the party taking a car (the original calls the vector's
-// insert(P, x) out of line), the order of the squares of the distance to the player, and the frame (12 bytes larger
-// in the original).
+// insert(P, x) out of line), and offsets of the locals within the frame.
 // FUNCTION: GAME 0x5350b0
 void ai_fight_manager::Tick()
 {
-    // Frame device: the original's 0x94 frame is 12 bytes larger than the upstream 0x88. The donor's stored volatile
-    // pad reaches the original frame size (its note's 0x15-0x18 sweep plateau); the donor's 0x18 is measured here.
-    volatile char frame_pad[0x18];
-    frame_pad[0] = 0;
     uint time = act_mission->GetGame()->GetGameTime();
     for (int i = parties.size() - 1; i >= 0; i--)
     {
@@ -1822,7 +1817,13 @@ void ai_fight_manager::Tick()
                                 pos2 = m.entity->GetFrame()->GetWorldPos();
                                 // Far from the player, near the seat and the seat free: the member gets in
                                 S_vector cam = act_mission->GetGame()->GetPlayer()->GetFrame()->GetWorldPos();
-                                if ((cam - pos2).Magnitude2() > 100.0f * 100.0f)
+                                // At 0x535495 the X and Y squares are added first. The order can
+                                // change the seat entry decision at single precision.
+                                cam -= pos2;
+                                float squared = cam.x * cam.x;
+                                squared += cam.y * cam.y;
+                                squared += cam.z * cam.z;
+                                if (squared > 100.0f * 100.0f)
                                 {
                                     S_vector d = pos2 - pos;
                                     if (d.x * d.x + d.y * d.y + d.z * d.z < 20.0f * 20.0f && !party.car->GetOwner(j))
@@ -1940,6 +1941,8 @@ void ai_fight_manager::Tick()
                             if (pos.Magnitude2() > 20.0f * 20.0f && target_car->GetSpeed() > 3.0f)
                             {
                                 ai_group *g = AIManager.GetGroups().GetGroup(party.commander->GetGroupId());
+                                // GetCarClosestAndUsable currently leaves this flag alone.
+                                // Preserve the PC caller's check of its output at 0x535ea5.
                                 uint has_place = 0;
                                 if (g)
                                 {
@@ -1950,14 +1953,17 @@ void ai_fight_manager::Tick()
                                         ai_fight_followship *p = party.TakeCar(car);
                                         if (p)
                                         {
-                                            if (has_place)
+                                            if ((const volatile uint &)has_place)
                                             {
                                                 p->place_mode = 2;
-                                                p->car_place = place;
+                                                p->car_place = S_vector(place.x, place.y, place.z);
+                                                parties.push_back(*p);
                                             }
                                             else
+                                            {
                                                 p->place_mode = 1;
-                                            parties.push_back(*p);
+                                                parties.push_back(*p);
+                                            }
                                             delete p;
                                         }
                                     }

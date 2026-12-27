@@ -147,9 +147,11 @@ void C_airplane::GameInit()
     char name[100];
     C_actor::GameInit();
     rot_from = rot = rot_init = frame->GetRot();
-    S_quat q;
-    q.Make(frame->GetDir(), -0.24f);
-    rot_pitch = q;
+    {
+        S_quat q;
+        q.Make(frame->GetDir(), -0.24f);
+        rot_pitch = q;
+    }
     rot_to = rot_from;
     show_vrt = true;
     prev_node = NULL;
@@ -243,14 +245,6 @@ void C_airplane::GameInit()
     PlaySound(AIRPLANE_SOUND_IDLE);
     ShowDamageIndicator(false);
 }
-
-// GameInit's code ends with the `ret` at 0x40a7f6; 0x40a7f7-0x40a7ff are nine 0x90 aligner bytes before the next
-// report row 0x40a800 C_airplane::GameDone. No branch of 0x409b00-0x40a7f6 reaches 0x40a7f7 (highest 0x40a7f6),
-// and the recompiled body is 0xd0c bytes, so its scored window (min(extent 0xd00, recomp) = 0xd00) carries the
-// fill as nine unmatched nops. Boundary annotation only, as accepted for ai_path::StepOne (0x501097) and
-// C_railway::Update (0x48a381): no statement, call, type or codegen change.
-// GLOBAL: GAME 0x40a7f7
-// C_airplane_GameInit_unknown_40a7f7
 
 // FUNCTION: GAME 0x40a800
 void C_airplane::GameDone()

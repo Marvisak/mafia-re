@@ -2157,16 +2157,15 @@ int C_sledovacka::SaveGameGetSize()
 
 // The records first, then the nodes of the first num elements' paths (from the last of those), which are the saved
 // cars' only where none was left out
-// Open: the registers (the original keeps this in ebp and the record's pointer 8 bytes in, and tests the actors with
-// cmp byte ptr where ours loads the byte). The elements are indexed at each use: through a reference it is worse.
+// Take the record base from *buf after advancing past the header, as at 0x4a8a6e.
 // FUNCTION: GAME 0x4a8a50
 bool C_sledovacka::SaveGameSave(void **buf)
 {
     int num = 0;
-    uchar *p = (uchar *)*buf + sizeof(S_sledovacka_savegame_head);
     S_sledovacka_savegame_head *head = (S_sledovacka_savegame_head *)*buf;
     head->version = SLEDOVACKA_SAVEGAME_VERSION;
     *buf = (uchar *)*buf + sizeof(S_sledovacka_savegame_head);
+    uchar *const &p = (uchar *)*buf;
     S_sledovacka_savegame *rec = (S_sledovacka_savegame *)p;
     int i;
     for (i = elements.size(); i--;)
@@ -2197,8 +2196,10 @@ bool C_sledovacka::SaveGameSave(void **buf)
         rec->timer = elements[i].timer;
         rec->timer2 = elements[i].timer2;
         rec->driver_prev_pos = elements[i].driver->GetPrevPos();
-        memcpy(rec->driver_lights_flash, &elements[i].driver->GetLightsFlash(), sizeof(rec->driver_lights_flash));
-        memcpy(rec->driver_horn_flash, &elements[i].driver->GetHornFlash(), sizeof(rec->driver_horn_flash));
+        S_DRIVER_FLASH_LIGHTS &lights = elements[i].driver->GetLightsFlash();
+        memcpy(rec->driver_lights_flash, &lights, sizeof(rec->driver_lights_flash));
+        S_DRIVER_FLASH_HORN &horn = elements[i].driver->GetHornFlash();
+        memcpy(rec->driver_horn_flash, &horn, sizeof(rec->driver_horn_flash));
         rec->next_node = elements[i].driver->GetNextNode();
         rec->driver_prev_node = elements[i].driver->GetPrevNode();
         rec->driver_speed_limit = elements[i].driver->GetSpeedLimit();
@@ -2417,10 +2418,10 @@ bool C_sledovacka::SaveGameLoad(void **buf)
 // $E56
 
 // SYNTHETIC: GAME 0x4aa280
-// $E56
+// $E57
 
 // SYNTHETIC: GAME 0x0041bb50
 // $E55
 
 // SYNTHETIC: GAME 0x4aa2a0
-// $E55
+// $E56
