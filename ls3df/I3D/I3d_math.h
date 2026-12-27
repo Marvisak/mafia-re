@@ -240,6 +240,15 @@ struct S_vector {
     }
 
 #ifdef GAME_S_VECTOR_AI_DISTANCE
+    // FindEndCheckpoint adds the Z, X and Y squares in this order at 0x4fb98e.
+    float Magnitude2ZXY() const
+    {
+        float sq = z * z;
+        sq += x * x;
+        sq += y * y;
+        return sq;
+    }
+
     // Reverse steering (0x43c674) and the police speed test (0x53acba) both add X last.
     float MagnitudeGroupedYZX() const
     {
@@ -253,7 +262,7 @@ struct S_vector {
 #endif
 
 #ifdef GAME_S_VECTOR_LENGTH_XZY
-    // Truck bounds and the checkpoint width test add X and Z first (0x42eb6b and 0x4fb98e).
+    // The truck bounds test at 0x42eb6b adds X and Z first.
     float Magnitude2XZY() const
     {
         float sq = x * x + z * z;

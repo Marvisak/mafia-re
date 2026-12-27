@@ -308,7 +308,7 @@ public:
 // ?erase@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEPAUai_path_node@@PAU3@0@Z
 
 // TEMPLATE: GAME 0x504fd0
-// ?erase@?$vector@US_road_node@@V?$allocator@US_road_node@@@std@@@std@@QAEPAUS_road_node@@PAU3@0@Z
+// ?erase@?$vector@Uai_path_specnode@@V?$allocator@Uai_path_specnode@@@std@@@std@@QAEPAUai_path_specnode@@PAU3@0@Z
 
 // TEMPLATE: GAME 0x505070
 // ?insert@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@QAEXPAUai_path_node@@IABU3@@Z
@@ -367,7 +367,7 @@ public:
     S_vector end_pos;                   // 0x6c, FindEndCheckpoint's place
     uint place_flags;                   // 0x78, WAYFIND_*, GetPosition's found
     uint start_node;                    // 0x7c, the web's node at start_pos, -1 for none (GetPosition's node)
-    int end_node;                       // 0x80, the web's node at end_pos, -1 for none
+    uint end_node;                      // 0x80, passed to vector<uint>::insert by address at 0x4fb84d, -1 for none
 
     // PS2 names in PS2's order, which the PC's file keeps (the parameters' names are ours). The path's nodes from the
     // web's nodes, from three or from one and two places; the path the last search found; the web's nodes the search

@@ -3786,6 +3786,12 @@ void C_railway::Enumerate()
     }
 }
 
+// The first three appends call the vector's insert. VC6 inlines its growth code at the remaining sites.
+static __forceinline void AppendRailDummy(std::vector<raildummy> *dummies, const raildummy &rd)
+{
+    dummies->push_back(rd);
+}
+
 // Collects the model's dummies by their properties into the vector in user
 // FUNCTION: GAME 0x493a00
 I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
@@ -3797,7 +3803,7 @@ I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
     // STRING: GAME 0x6348dc
     char entry[] = "RAIL_ENTRY";
     std::vector<raildummy> *dummies = (std::vector<raildummy> *)user;
-    const char *name = frm->GetProperty();
+    const char *name = frm->m_pProperty ? frm->m_pProperty : "";
     int i, j, k;
     char *buf;
     raildummy rd;
@@ -3808,7 +3814,7 @@ I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
         rd.side = 0;
         rd.num = 0;
         rd.frame = frm;
-        dummies->insert(dummies->end(), rd);
+        AppendRailDummy(dummies, rd);
         return I3DENUMRET_OK;
     }
     // STRING: GAME 0x6348c0
@@ -3818,7 +3824,7 @@ I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
         rd.side = 0;
         rd.num = 0;
         rd.frame = frm;
-        dummies->insert(dummies->end(), rd);
+        AppendRailDummy(dummies, rd);
         return I3DENUMRET_OK;
     }
     // VC6 reloads the length from the stack in each separator scan (0x493b6e, 0x493c73, 0x494124).
@@ -3844,14 +3850,14 @@ I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
             if (c == 'S')
             {
                 rd.side = 0;
-                dummies->insert(dummies->end(), rd);
+                AppendRailDummy(dummies, rd);
                 delete[] buf;
                 return I3DENUMRET_OK;
             }
             else if (c == 'E')
             {
                 rd.side = 1;
-                dummies->insert(dummies->end(), rd);
+                dummies->push_back(rd);
                 delete[] buf;
                 return I3DENUMRET_OK;
             }

@@ -6,13 +6,12 @@
 //
 // The searches read the mission's walking web and its nodes through accessors (C_mission::GetWebPath(),
 // C_web_path::GetNode(), C_web_node::GetWidth() but in FindWayFORWARD_V2), most of them the game's time through
-// C_game::GetGameTime(); FindStartCheckpoint and GetSpecNodeA/B read the members: the original's out-of-line calls fit
-// each choice.
+// C_game::GetGameTime(). GetSpecNodeA/B read the members directly.
 //
 // Open:
 // - The inline budget: the original still keeps more calls out of line than ours (S_vector's constructors in loops,
 //   the failure paths' clear() as erase, push_back's insert(P, x), its own size() and _Ucopy copies) in
-//   GetOptimalPath, FindEndCheckpoint, FindWayFORWARD_V3 (3 or 4 inline calls after its first blocked loop).
+//   GetOptimalPath and FindWayFORWARD_V3 (3 or 4 inline calls after its first blocked loop).
 //   GetSpecNodeA and C inline more than the original early (the line tests' S_vector constructors)
 //   and less at the end (the last push_back's insert copies): C's decisions are the original's with the same inline
 //   calls and an own source some 250 to 330 units larger, A's need more pending calls after its line tests too.
@@ -28,7 +27,6 @@
 // front of it: lean, its AddJob macro is missing and ai_action_manager::AddJob gets another name than its
 // definition's.
 #define GAME_S_VECTOR_NORMALIZE_YZX
-#define GAME_S_VECTOR_LENGTH_XZY
 #define GAME_S_VECTOR_AI_DISTANCE
 #define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
@@ -579,37 +577,36 @@ ai_path *ai_wayfind::GetOptimalPath()
 // after. start_node is the node, -1 for none; place_flags's bit 1 is set where pos is outside the node's width and
 // inside none of its neighbours' (the position is on a way between nodes). With use_blocked the entities' blocked ways
 // (blocked_cons) are dropped where expired, the others' nodes marked too. PS2's shape: the tries loop on a flag, the
-// node's test after it. Open: the frame (12 bytes smaller), the time compare's load order.
+// node's test after it.
 // FUNCTION: GAME 0x4fb220
 void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
 {
     std::vector<uint> marked;
-    uint tries = 0;
-    bool blocked = true;
     start_pos = pos;
     start_node = -1;
+    uint tries = 0;
+    bool blocked = true;
     marked.clear();
     if (use_blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
-            blocked_con &bc = (*blocked_cons)[i];
-            if (bc.time < act_mission->GetGame()->GetGameTime())
+            if ((*blocked_cons)[i].time < act_mission->GetGame()->GetGameTime())
                 blocked_cons->erase(blocked_cons->begin() + i);
             else {
-                act_mission->GetWebPath()->GetNode(bc.blocked_node).flags |= WEBF_BLOCKED;
-                marked.push_back(bc.blocked_node);
+                act_mission->GetWebPath()->GetNode((*blocked_cons)[i].blocked_node).flags |= WEBF_BLOCKED;
+                marked.push_back((*blocked_cons)[i].blocked_node);
             }
         }
     }
     S_vector p;
     p = pos;
     p.y += 0.5f;
+    S_vector to;
     while (blocked && tries < CHECKPOINT_TRIES) {
         start_node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, mode);
         if (start_node == -1)
             return;
         S_vector a;
         S_vector d;
-        S_vector to;
         a = act_mission->GetWebPath()->GetNode(start_node).GetPos();
         d = a - p;
         to = d;
@@ -631,10 +628,9 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
         return;
     }
     C_web_node *node = &act_mission->GetWebPath()->GetNode(start_node);
+    // VC6 keeps the Y and Z differences on the x87 stack for the width test at 0x4fb564.
     S_vector e = pos - node->GetPos();
-    // The start offset has its own slot in the original 0x60-byte frame.
-    const S_vector *const &offset = &e;
-    if (offset->Magnitude2() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
+    if (e.Magnitude2() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
         bool matched = false;
         for (int j = 0; j < node->NumConns(); j++) {
             uint cn = node->GetConn(j)->GetNode();
@@ -658,27 +654,26 @@ void ai_wayfind::FindStartCheckpoint(S_vector &pos, uint mode, bool use_blocked)
 }
 
 // FindStartCheckpoint's counterpart for the way's end (end_node, bit 2 of place_flags), which doesn't test the blocked
-// ways and unmarks before it tests the connections. Open: the original also calls the vector's _Destroy out of line at
-// the first return.
+// ways and unmarks before it tests the connections.
 // FUNCTION: GAME 0x4fb6e0
 void ai_wayfind::FindEndCheckpoint(S_vector &pos, uint mode, bool use_blocked)
 {
     std::vector<uint> marked;
+    end_pos = pos;
     uint tries = 0;
     bool blocked = true;
-    end_pos = pos;
     end_node = -1;
     marked.clear();
     S_vector p;
     p = pos;
     p.y += 0.5f;
+    S_vector to;
     while (blocked && tries < CHECKPOINT_TRIES) {
         end_node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, mode);
         if (end_node == -1)
             return;
         S_vector a;
         a = act_mission->GetWebPath()->GetNode(end_node).GetPos();
-        S_vector to;
         to = a - pos;
         to.y += 0.2f;
         if (!gifCollision.TestLineV(p, to, NULL, NULL, COLF_ALL, 0))
@@ -697,8 +692,10 @@ void ai_wayfind::FindEndCheckpoint(S_vector &pos, uint mode, bool use_blocked)
         return;
     }
     C_web_node *node = &act_mission->GetWebPath()->GetNode(end_node);
-    S_vector e = pos - node->GetPos();
-    if (e.Magnitude2XZY() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
+    // The end test reads all three components from the stored vector at 0x4fb98e.
+    S_vector e;
+    e = pos - node->GetPos();
+    if (e.Magnitude2ZXY() > (float)node->GetWidth() * (float)node->GetWidth() * 0.0001f) {
         for (uint j = 0; j < node->NumConns(); j++) {
             uint cn = node->GetConn(j)->node;
             C_web_node *other = &act_mission->GetWebPath()->GetNode(cn);
@@ -3229,7 +3226,7 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
 // $E45
 
 // SYNTHETIC: GAME 0x5053d0
-// $E53
+// $E52
 
 // SYNTHETIC: GAME 0x5053f0
-// $E52
+// $E51

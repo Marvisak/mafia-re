@@ -193,7 +193,7 @@ public:
 // ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEPAUS_ELEMENT@C_sledovacka@@PAU34@ABU34@@Z
 
 // TEMPLATE: GAME 0x4a9f10
-// ?insert@?$vector@US_FLASH@@V?$allocator@US_FLASH@@@std@@@std@@QAEXPAUS_FLASH@@IABU3@@Z
+// ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEXPAUS_ELEMENT@C_sledovacka@@IABU34@@Z
 
 // TEMPLATE: GAME 0x4a9750
 // ?insert@?$vector@GV?$allocator@G@std@@@std@@QAEPAGPAGABG@Z

@@ -5198,9 +5198,9 @@ void C_game::BoxPlacementDestAdd(I3D_frame *frm, int id)
 }
 
 // The player takes the box (on) or puts it down (PS2 name): "Drop box" at the last destination of the box's id while
-// he carries it, where the box was saved (BoxPlacement_SaveInfo), and the box's id returned; -1 and no "Drop box" when
-// he puts it down or the box has no destination. The destinations are compared with a copy of the box's id
-// (FindBoxDest's parameter): VC6 doesn't share it with the id returned, which stays in memory.
+// he carries it, where the box was saved (BoxPlacement_SaveInfo), and the box's id returned. Return -1 without
+// a "Drop box" action when he puts it down or the box has no destination. Both searches use the same counter.
+// VC6 reloads the id for the second search at 0x5b34be and keeps the return value on the stack.
 // FUNCTION: GAME 0x5b33f0
 int C_game::BoxPlacementDestSetOU(bool on, I3D_frame *frm)
 {
@@ -5210,8 +5210,8 @@ int C_game::BoxPlacementDestSetOU(bool on, I3D_frame *frm)
         return id;
     if (!on)
         return id;
-    int index = -1;
-    for (int i = boxes.size(); i--; )
+    int i, index = -1;
+    for (i = boxes.size(); i--; )
         if (boxes[i]->frame == frm)
         {
             id = boxes[i]->id;
@@ -5220,14 +5220,16 @@ int C_game::BoxPlacementDestSetOU(bool on, I3D_frame *frm)
         }
     if (index < 0)
         return -1;
-    int j = FindBoxDest(boxes[index]->id);
-    if (j < 0)
+    for (i = box_dests.size(); i--; )
+        if (boxes[index]->id == box_dests[i]->id)
+            break;
+    if (i < 0)
         return -1;
-    dest_object.pos = box_dests[j]->frame->GetWorldPos();
+    dest_object.pos = box_dests[i]->frame->GetWorldPos();
     dest_object.radius_sq = 1.0f;
     dest_object.matrix = NULL;
     dest_object.flags = 0;
-    dest_object.frame = box_dests[j]->frame;
+    dest_object.frame = box_dests[i]->frame;
     dest_object.actor = NULL;
     dest_object.item.id = GAMEITEM_SPECIAL_ACTION;
     dest_object.item.ammo_loaded = USING_ACTION_DROP_BOX;

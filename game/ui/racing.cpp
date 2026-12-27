@@ -7,6 +7,7 @@
 // menus' name functions (0x5564d0, 0x556f30, 0x556f40, 0x556f50, g_m_func.h's in-class copies, after the functions
 // that construct the menus) and the file's end (0x559950, 0x559970). C_racing's segments are C_racing_optimal_path.cpp's.
 
+#define GAME_TRAFFIC_TAKEOVER
 #define GAME_S_VECTOR_NORMALIZE_SAVED_X
 #include "ui/racing.h"
 
@@ -603,17 +604,19 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
     best_race_record = 0;
     start_lane_length = delay + (index * 5 + 10) * 10;
     recover_step = 5;
-    char start_name[0x20];
+    char start_name[0x34];
     // STRING: GAME 0x636358
     sprintf(start_name, "start%i", index);
     start_frame = act_mission->GetScene()->GetPrimarySector()->FindChildFrame(start_name, ENUMF_ALL);
-    const float &ax = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.x;
-    const float &az = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.z;
+    C_web_node *a = CRacing->GetCurrentCircuit()->GetLeftPath()[0];
+    S_vector2 origin(a->pos.x, a->pos.z);
     C_web_node *b = CRacing->GetCurrentCircuit()->GetRightPath()[0];
-    S_vector2 d(b->pos.x - ax, b->pos.z - az);
-    S_vector2 p(CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.x,
-        CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.z);
-    S_vector2 n(-d.y, d.x);
+    S_vector2 dv(b->GetPos().x - origin.x, b->GetPos().z - origin.y);
+    float pz = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->GetPos().z;
+    float px = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->GetPos().x;
+    S_vector2 p(px, pz);
+    S_vector2 d(dv.x, dv.y);
+    S_vector2 n(-dv.y, dv.x);
     S_vector2 q(start_frame->GetPos().x, start_frame->GetPos().z);
     S_vector2 hit;
     float t, s;
@@ -621,19 +624,23 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
         track_pos = t;
     else
         track_pos = 0.5f;
-    const bool &human_car = static_cast<bool>(is_player);
+    // The car model and the driver use the same flag, saved before CreateFrame (0x54ecf4).
+    bool human_car = is_player;
     car_model = (I3D_model *)::driver->CreateFrame(FRAME_MODEL);
     uint car_index, level, variant;
     char model_name[0x20];
     mafiaCarDatabase.GetCarParams(car_id, &car_index, &level, &variant);
     mafiaCarDatabase.GetCarModel(car_id, model_name, !human_car);
-    LS3D_RESULT res = model_cache.Open(car_model, model_name, 0, NULL, NULL, NULL);
-    if (res != I3D_OK)
+    // OpenForTakeover keeps vector::erase out of line at the first lookup.
+    bool model_failed;
+    if (model_cache.OpenForTakeover(car_model, model_name, 0, NULL, NULL, NULL) != I3D_OK)
     {
         mafiaCarDatabase.GetCarModel(car_id, model_name, false);
-        res = model_cache.Open(car_model, model_name, 0, NULL, NULL, NULL);
+        model_failed = model_cache.Open(car_model, model_name, 0, NULL, NULL, NULL) != I3D_OK;
     }
-    if (res == I3D_OK)
+    else
+        model_failed = false;
+    if (!model_failed)
     {
         char car_name[0x14];
         // STRING: GAME 0x636348
@@ -649,10 +656,9 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
         car->SetTrafficCar(false);
         if (car->Init(car_model))
         {
-            I3D_frame *const &frm = static_cast<I3D_frame *>(car->frame);
             float back = -car->GetAiPointFront().z;
-            frm->SetPos(frm->GetPos() + frm->GetDir() * back);
-            frm->Update();
+            car->frame->SetPos(car->frame->GetPos() + car->frame->GetDir() * back);
+            car->frame->Update();
             act_mission->GetGame()->AddTemporaryActor(car);
             car->SetActState(ACTSTATE_ACTIVE);
             car->SetActualLevel(level);
@@ -660,7 +666,8 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
                 car->unbreakable = CARF_UNBREAKABLE;
             car->CalmVehicle(20);
             car->SetEngineOn(true, false);
-            car->show_energy = 1;
+            C_car *vehicle = car;
+            vehicle->show_energy = 1;
         }
         else
         {
@@ -733,7 +740,8 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
                 person_model->StopAnimation(0);
             }
             human_model = person_model;
-            act_mission->game->AddDriverMan(person_model, car, 0, car->IsFormula());
+            act_mission->game->AddDriverMan(person_model, car, 0,
+                car->GetSeats().size() && !car->GetSeats()[0].door);
             CreateDriver(true);
             driver->next_node = 0;
         }
@@ -2739,7 +2747,7 @@ bool C_racing::EndRace()
         if (!human_opponent.IsDead())
         {
             human_opponent.CreateDriver(false);
-            human_opponent.GetDriver()->SetNextNode(1);
+            human_opponent.GetDriver()->next_node = 1;
         }
         ((C_player *)human_opponent.GetHuman())->LockControls(true);
         human_opponent.GetCar()->SetOwner(NULL, 0, 0.0f);
@@ -2820,6 +2828,7 @@ bool C_racing::EndRace()
     GM_Menu *menu = new GM_SingleRaceResults;
     while (menu)
     {
+        // The jump at 0x556dff uses the six entries at 0x556f18 through 0x556f2f.
         switch (GM_Menu::ExecuteMenu(menu, true, true))
         {
         case RACEMENU_RESULT_CONTINUE:
@@ -2864,11 +2873,6 @@ bool C_racing::EndRace()
     }
     return true;
 }
-// EndRace's body ends at its `ret` 0x556f16; the row's window ran on into its own switch table at 0x556f17
-// (data dwords pointing back into the function) before SetCurrentCircuit at 0x556f60. The marker bounds the row
-// at the true code end (donor cycle-829 verified boundary; no code change).
-// GLOBAL: GAME 0x556f17
-// C_racing_unknown_556b20_unknown_556f17
 
 // FUNCTION: GAME 0x556f60
 void C_racing::SetCurrentCircuit(C_circuit *circuit)

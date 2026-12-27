@@ -1158,41 +1158,38 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
     {
         float best_angle = 3.14159f;
         float second_angle = 3.14159f;
-        int first_dir = -1;
-        int second_dir = -1;
-        int cur = crossing;
         ushort cand_cross[4];
         int n = 0;
-        // Keep the count in its own slot without adding a stack write.
-        int *const &count = &n;
         ushort c;
-        if ((c = roads->GetCrossings()[cur].lanes[0].cross) != NEARNODE_NONE)
+        if ((c = roads->GetCrossings()[crossing].lanes[0].cross) != NEARNODE_NONE)
         {
-            cand_cross[n] = c;
             cand[n] = roads->GetCrossings()[c].pos - pos;
+            cand_cross[n] = c;
             n++;
         }
-        if ((c = roads->GetCrossings()[cur].lanes[1].cross) != NEARNODE_NONE)
+        if ((c = roads->GetCrossings()[crossing].lanes[1].cross) != NEARNODE_NONE)
         {
-            cand_cross[n] = c;
             cand[n] = roads->GetCrossings()[c].pos - pos;
+            cand_cross[n] = c;
             n++;
         }
-        if ((c = roads->GetCrossings()[cur].lanes[2].cross) != NEARNODE_NONE)
+        if ((c = roads->GetCrossings()[crossing].lanes[2].cross) != NEARNODE_NONE)
         {
-            cand_cross[n] = c;
             cand[n] = roads->GetCrossings()[c].pos - pos;
+            cand_cross[n] = c;
             n++;
         }
-        if ((c = roads->GetCrossings()[cur].lanes[3].cross) != NEARNODE_NONE)
+        if ((c = roads->GetCrossings()[crossing].lanes[3].cross) != NEARNODE_NONE)
         {
-            cand_cross[n] = c;
             cand[n] = roads->GetCrossings()[c].pos - pos;
+            cand_cross[n] = c;
             n++;
         }
         if (n == 0)
             return false;
-        int i = *count;
+        int first_dir = -1;
+        int second_dir = -1;
+        int i = n;
         do
         {
             --i;
@@ -4354,7 +4351,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E116
+// $E115
 
 // SYNTHETIC: GAME 0x4bc350
-// $E115
+// $E114
