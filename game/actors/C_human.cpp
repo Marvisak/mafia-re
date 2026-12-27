@@ -417,8 +417,15 @@ bool C_human::PlaceAtTime(int time)
     S_vector pos;
     S_quat rot;
     S_vector offset, dir;
-    char name[64];
-    S_matrix m;
+    // VC6 keeps these locals together, with an unused word before the link kind
+    // (esp+0x70 at 0x56c50a). The transform starts at esp+0xb4.
+    struct S_placement
+    {
+        uint reserved;
+        int kind;
+        char name[64];
+        S_matrix transform;
+    } placement;
     if (time <= prev->time)
     {
         pos = prev->pos;
@@ -474,9 +481,11 @@ bool C_human::PlaceAtTime(int time)
                 {
                     key = tck_time / tck.key_time;
                     f = (float)(tck_time % tck.key_time) / tck.key_time;
-                    offset.x = (tck.positions[key + 1].x - tck.positions[key].x) * f + tck.positions[key].x;
-                    offset.y = (tck.positions[key + 1].y - tck.positions[key].y) * f + tck.positions[key].y;
-                    offset.z = (tck.positions[key + 1].z - tck.positions[key].z) * f + tck.positions[key].z;
+                    const std::vector<S_vector> &positions = tck.positions;
+                    float next_x = positions[key + 1].x;
+                    offset.x = (next_x - positions[key].x) * f + positions[key].x;
+                    offset.y = (positions[key + 1].y - positions[key].y) * f + positions[key].y;
+                    offset.z = (positions[key + 1].z - positions[key].z) * f + positions[key].z;
                 }
                 if (tck.has_directions)
                 {
@@ -486,14 +495,15 @@ bool C_human::PlaceAtTime(int time)
                     else
                     {
                         dir.x = (tck.directions[key + 1].x - tck.directions[key].x) * f + tck.directions[key].x;
-                        dir.y = (tck.directions[key + 1].y - tck.directions[key].y) * f + tck.directions[key].y;
+                        float next_y = tck.directions[key + 1].y;
+                        dir.y = (next_y - tck.directions[key].y) * f + tck.directions[key].y;
                         dir.z = (tck.directions[key + 1].z - tck.directions[key].z) * f + tck.directions[key].z;
                     }
                 }
-                m.SetRot(rot);
-                pos += offset * m;
+                placement.transform.SetRot(rot);
+                pos += offset * placement.transform;
                 if (tck.has_directions)
-                    rot.SetDir(dir * m, 0.0f);
+                    rot.SetDir(dir * placement.transform, 0.0f);
             }
         }
         model->Tick(0);
@@ -506,23 +516,23 @@ bool C_human::PlaceAtTime(int time)
         act_mission->GetScene()->SetFrameSectorPos(frame, base_frame->GetWorldPos());
     else
         act_mission->GetScene()->SetFrameSectorPos(frame, frame->GetWorldPos() + S_vector(0.0f, .5f, 0.0f));
-    int kind = prev->anim >> HUMAN_REC_LINK_KIND_SHIFT & HUMAN_REC_LINK_KIND_MASK;
-    if (kind)
+    placement.kind = prev->anim >> HUMAN_REC_LINK_KIND_SHIFT & HUMAN_REC_LINK_KIND_MASK;
+    if (placement.kind)
     {
         int id = prev->anim >> HUMAN_REC_LINK_ID_SHIFT & HUMAN_REC_LINK_ID_MASK;
         if (id == HUMAN_REC_LINK_NONE)
-            SetCutsceneLink(NULL, kind);
+            SetCutsceneLink(NULL, placement.kind);
         else
         {
             id += 0x100;
-            strcpy(name, cutscene.GetAnimName(id));
+            strcpy(placement.name, cutscene.GetAnimName(id));
             C_actor *act = (C_actor *)cutscene.GetAnimValue(id);
             if (!act)
             {
                 for (uint i = 0; i < (act_mission->GetActors().begin() == NULL ? 0U :
                         act_mission->GetActors().end() - act_mission->GetActors().begin()); i++)
                 {
-                    if (!strcmp(act_mission->GetActors()[i]->GetFrame()->GetName(), name))
+                    if (!strcmp(act_mission->GetActors()[i]->GetFrame()->GetName(), placement.name))
                     {
                         act = act_mission->GetActors()[i];
                         cutscene.SetAnimValue(id, (int)act);
@@ -531,7 +541,7 @@ bool C_human::PlaceAtTime(int time)
                 }
             }
             if (act)
-                SetCutsceneLink(act, kind);
+                SetCutsceneLink(act, placement.kind);
         }
     }
     switch (prev->anim >> HUMAN_REC_POSE_SHIFT)
@@ -610,11 +620,11 @@ S_vector C_human::GetRecordPos(int time)
             break;
         rec = (S_human_record *)((uchar *)rec + records->GetRecordSize(rec->type));
     }
+    S_human_record *next = prev->time < records->GetLastKeyTime() ?
+        (S_human_record *)((uchar *)prev + records->GetRecordSize(prev->type)) : prev;
     S_human_record *timed = prev->type == HUMAN_REC_TYPE_TIMED ? prev : NULL;
     if (prev->type == HUMAN_REC_TYPE_POSED)
         timed = prev;
-    S_human_record *next = prev->time < records->GetLastKeyTime() ?
-        (S_human_record *)((uchar *)prev + records->GetRecordSize(prev->type)) : prev;
     S_vector pos;
     S_quat rot;
     if (time <= prev->time)
@@ -624,8 +634,8 @@ S_vector C_human::GetRecordPos(int time)
     }
     else if (next != prev && time < next->time)
     {
-        float f = (float)(time - prev->time) / (next->time - prev->time);
         blended = true;
+        float f = (float)(time - prev->time) / (next->time - prev->time);
         pos = prev->pos * (1.0f - f) + next->pos * f;
         rot = prev->rot;
         rot = rot.Slerp(next->rot, f, true);
@@ -641,10 +651,12 @@ S_vector C_human::GetRecordPos(int time)
         if (a)
         {
             if (timed)
-                anim_start = (int)((float)a->anim_set->GetEndTime() * (timed->anim_pos & HUMAN_REC_ANIM_POS_MASK) *
-                    .01f);
-            const int &has_animation = (flags & HUMAN_REC_ANIM_TCK) != 0;
-            if (has_animation && a->tck.length > 0)
+            {
+                // Read the key before the virtual call to GetEndTime.
+                uint fraction = timed->anim_pos & HUMAN_REC_ANIM_POS_MASK;
+                anim_start = (int)((float)a->anim_set->GetEndTime() * fraction * .01f);
+            }
+            if ((flags & HUMAN_REC_ANIM_TCK) && a->tck.length > 0)
                 tck_on = true;
             else
                 tck_on = false;
@@ -693,15 +705,20 @@ S_vector C_human::GetRecordPos(int time)
 // FUNCTION: GAME 0x56cc70
 S_quat C_human::GetRecordRot(int time)
 {
+    struct S_track_key
+    {
+        S_vector offset;
+        S_vector dir;
+    } sample_key;
     bool blended = false;
     int anim_start = 0;
     if (!records->GetFirstBlock())
         return S_quat(0.0f, 0.0f, 0.0f, 0.0f);
     S_human_record *rec = (S_human_record *)(records->GetFirstBlock() + RECORDS_BLOCK_HEADER);
+    S_human_record *prev = rec;
     int anim = rec->anim & HUMAN_REC_ANIM;
     uint flags = rec->anim & HUMAN_REC_ANIM_FLAGS;
     int anim_time = rec->time;
-    S_human_record *prev = rec;
     while (rec && rec->time <= records->GetLastKeyTime())
     {
         if (rec->time <= time)
@@ -729,8 +746,8 @@ S_quat C_human::GetRecordRot(int time)
         rot = prev->rot;
     else if (next != prev && time < next->time)
     {
-        float f = (float)(time - prev->time) / (next->time - prev->time);
         blended = true;
+        float f = (float)(time - prev->time) / (next->time - prev->time);
         rot = prev->rot;
         rot = rot.Slerp(next->rot, f, true);
     }
@@ -742,8 +759,11 @@ S_quat C_human::GetRecordRot(int time)
         if (a)
         {
             if (timed)
-                anim_start = (int)((float)a->anim_set->GetEndTime() * (timed->anim_pos & HUMAN_REC_ANIM_POS_MASK) *
-                    .01f);
+            {
+                // Read the key before the virtual call to GetEndTime.
+                uint fraction = timed->anim_pos & HUMAN_REC_ANIM_POS_MASK;
+                anim_start = (int)((float)a->anim_set->GetEndTime() * fraction * .01f);
+            }
             if ((flags & HUMAN_REC_ANIM_TCK) && a->tck.length > 0)
                 tck_on = true;
             else
@@ -757,34 +777,36 @@ S_quat C_human::GetRecordRot(int time)
                 tck_time = anim_start - anim_time + time;
                 int key, rest;
                 float f;
-                S_vector offset, dir;
                 if ((uint)tck_time >= tck.length)
-                    offset = tck.positions[tck.positions.size() - 1];
+                    sample_key.offset = tck.positions[tck.positions.size() - 1];
                 else
                 {
                     key = tck_time / tck.key_time;
                     rest = tck_time % tck.key_time;
                     if (!key && !rest)
                     {
-                        offset = S_vector(0.0f, 0.0f, 0.0f);
-                        dir = S_vector(0.0f, 0.0f, 1.0f);
+                        sample_key.offset = S_vector(0.0f, 0.0f, 0.0f);
+                        sample_key.dir = S_vector(0.0f, 0.0f, 1.0f);
                         goto placed;  // the direction's code in the else branches gives another layout
                     }
                     f = (float)rest / tck.key_time;
-                    offset.x = (tck.positions[key + 1].x - tck.positions[key].x) * f + tck.positions[key].x;
-                    offset.y = (tck.positions[key + 1].y - tck.positions[key].y) * f + tck.positions[key].y;
-                    offset.z = (tck.positions[key + 1].z - tck.positions[key].z) * f + tck.positions[key].z;
+                    int sample = key;
+                    float next_x = tck.positions[sample + 1].x;
+                    sample_key.offset.x = (next_x - tck.positions[sample].x) * f + tck.positions[sample].x;
+                    sample_key.offset.y = (tck.positions[sample + 1].y - tck.positions[sample].y) * f + tck.positions[sample].y;
+                    sample_key.offset.z = (tck.positions[sample + 1].z - tck.positions[sample].z) * f + tck.positions[sample].z;
                 }
                 if (tck.has_directions)
                 {
                     /// the original's slip: the last key by the count of the positions
                     if ((uint)tck_time >= tck.length)
-                        dir = tck.directions[tck.positions.size() - 1];
+                        sample_key.dir = tck.directions[tck.positions.size() - 1];
                     else
                     {
-                        dir.x = (tck.directions[key + 1].x - tck.directions[key].x) * f + tck.directions[key].x;
-                        dir.y = (tck.directions[key + 1].y - tck.directions[key].y) * f + tck.directions[key].y;
-                        dir.z = (tck.directions[key + 1].z - tck.directions[key].z) * f + tck.directions[key].z;
+                        sample_key.dir.x = (tck.directions[key + 1].x - tck.directions[key].x) * f + tck.directions[key].x;
+                        float next_y = tck.directions[key + 1].y;
+                        sample_key.dir.y = (next_y - tck.directions[key].y) * f + tck.directions[key].y;
+                        sample_key.dir.z = (tck.directions[key + 1].z - tck.directions[key].z) * f + tck.directions[key].z;
                     }
                 }
             placed:
@@ -792,10 +814,10 @@ S_quat C_human::GetRecordRot(int time)
                     rot = prev->rot;
                 S_matrix m;
                 m.SetRot(rot);
-                // The original turns the offset as GetRecordPos does and drops the result; the call stays
-                S_vector v = offset * m;
+                // The original transforms the offset as in GetRecordPos and discards the result.
+                sample_key.offset * m;
                 if (tck.has_directions)
-                    rot.SetDir(dir * m, 0.0f);
+                    rot.SetDir(sample_key.dir * m, 0.0f);
             }
         }
     }
@@ -828,12 +850,11 @@ uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE messa
             case NOTE_STEP_L:
             {
                 // A step's sound, at most every 300 ms, louder the faster he goes
-                C_game *game = act_mission->GetGame();
-                // The callback reads the clock again when it records the step.
-                uint now = (const volatile int &)game->game_time;
-                if (now - human->GetStepTime() <= 300)
+                if (act_mission->GetGame()->GetGameTime() - human->GetStepTime() <= 300)
                     break;
-                human->SetStepTime(game->GetGameTime());
+                // The callback reads the clock again when it records the step.
+                const volatile C_game *const &game = act_mission->game;
+                human->step_time = game->game_time;
                 float volume = human->GetVelocity().Magnitude() / human->GetProperty(HUMAN_PROPERTY_SPEED) / 2.4f;
                 if (volume > 1.0f)
                     volume = 1.0f;
@@ -10305,10 +10326,10 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
 // $E79
 
 // SYNTHETIC: GAME 0x58e320
-// $E82
+// $E81
 
 // SYNTHETIC: GAME 0x0044c5a0
 // $E78
 
 // SYNTHETIC: GAME 0x58e340
-// $E81
+// $E80
