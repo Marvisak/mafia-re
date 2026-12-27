@@ -5,6 +5,8 @@
 // C_actor.cpp's do.
 
 #define GAME_S_VECTOR_COLLISION_ZYX
+#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_I3D_FRAME_WORLD_DIR_XYZ
 
 // The engine's math first: under /YX the vector operators' copies then come due among the file's functions, as the
 // original's do, and the functions behind them are compiled knowing them (TryGoToAssHole, RailwayInStation).
@@ -12,6 +14,7 @@
 // sounds' is this file's, takes other registers.
 #include <windows.h>
 #include "I3D/I3d_math.h"
+#include "vc6_inlining.h"
 #include "ai/C_person_traffic.h"
 
 #include <float.h>
@@ -3364,11 +3367,10 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
 // collision, its usable object and its shadow added; the head of a dog and an umbrella, the latter in the rain, are
 // models of its own.
 // FUNCTION: GAME 0x4577f0
-bool C_traffic_element::Activate(bool forced, float input_near_dist, float far_dist)
+bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
 {
-    // The donor's measured frame device (attempt/mafia-re cycle 857): the 0x6 pad exists only while stored.
-    volatile char frame_pad[0x6];
-    frame_pad[0] = 0;
+    // The node search shares the original 0x114-byte frame with the camera calculations.
+    VC6_LIMIT_INLINING(10);
     web_flags = WEBF_PEDESTRIAN;
     float angle = 1.0 - cos(rnd() * (PI / 2));
     float speed = act_mission->GetGame()->GetPlayerSpeed();
@@ -3379,11 +3381,11 @@ bool C_traffic_element::Activate(bool forced, float input_near_dist, float far_d
     float r = speed;
     r /= 30.0f;
     float k = r * 0.3f + 1.0f;
-    float near_dist = input_near_dist * k;
+    near_dist *= k;
     far_dist *= k;
     angle = ((30.0f - speed) / 30.0f) * angle * PI;
     angle = (rnd(2) == 0 ? 1.0f : -1.0f) * angle;
-    dir = -act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
+    dir = -act_mission->GetScene()->GetActiveCamera()->GetWorldDirXYZ();
     dir.y = 0.0f;
     dir.Normalize();
     S_quat q;

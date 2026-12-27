@@ -1580,7 +1580,9 @@ bool ai_fight_followship::mustCarHunt()
             {
                 S_vector p = tc->GetFrame()->GetWorldPos();
                 S_vector delta = pos - p;
-                return delta.Magnitude2() > 10.0f * 10.0f;
+                if (!(delta.Magnitude2() > 10.0f * 10.0f))
+                    goto stay_on_foot;
+                return true;
             }
         case ACTOR_CAR:
             if (tc->GetSpeed() > 2.0f)
@@ -1596,11 +1598,15 @@ bool ai_fight_followship::mustCarHunt()
             return false;
         }
     }
-    S_vector p = frame->GetWorldPos();
-    float dx = p.x - pos.x;
-    float dz = p.z - pos.z;
-    if (dx * dx + dz * dz > 100.0f * 100.0f)
-        return true;
+    {
+        S_vector p = frame->GetWorldPos();
+        float dx = p.x - pos.x;
+        float dz = p.z - pos.z;
+        if (dx * dx + dz * dz > 100.0f * 100.0f)
+            return true;
+        return false;
+    }
+stay_on_foot:
     return false;
 }
 

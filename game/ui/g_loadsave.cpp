@@ -1545,8 +1545,9 @@ bool G_Inventory::HaveSpaceFor(uint id, bool with_hand)
     if (id <= GAMEITEM_SPECIAL_ACTION || id >= numOfGameItems)
         return false;
     if (IsItem(id)) {
+        // Keep this exit separate from space below. A matching pocket also returns here (0x608beb).
         if (with_hand && !right_hand.id)
-            return true;
+            goto free_hand;
         if (IsBig(id))
             return false;
         return num_items < INVENTORY_ITEMS ? true : false;
@@ -1582,6 +1583,8 @@ space:
         return true;
     }
     return false;
+free_hand:
+    return true;
 }
 
 // FUNCTION: GAME 0x608c40

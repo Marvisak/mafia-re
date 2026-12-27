@@ -574,8 +574,7 @@ void C_dog::AI(uint time)
 // Follows the path (PS2 name), a step of the dog's AI: 1 where the path has ended or a new way round a blocked one is
 // found, 2 where there is none, else 0. A closed door at the special point blocks the connection before it for three
 // seconds; AI_walk_run walks to each way point, and a blocked path is rebuilt by UnblockPath once its blocked way is
-// among the dog's. Open: the last push_back inlines all three of insert's size() calls in the original, which needs
-// 110 to 151 units less spent before the SPECIAL case's push_back (more own source flips the earlier push_backs).
+// among the dog's. The common walking exit lets VC6 inline all three size calls in the last push_back.
 // FUNCTION: GAME 0x435e60
 int C_dog::SolvePath(uint time)
 {
@@ -614,7 +613,7 @@ int C_dog::SolvePath(uint time)
         if (path->isLastNormalWaypoint() || !((pos - path->target).Magnitude2() < path->GetReachSq()))
         {
             if (!AI_walk_run(time, path->GetTarget()))
-                return 0;
+                goto walking;
         }
         path->GetNextNormalWaypoint(pos, true);
         switch (path->GetState())
@@ -628,24 +627,24 @@ int C_dog::SolvePath(uint time)
                 path->GetNextSpecWaypoint(pos);
             else if (result == AIPATH_BLOCKED)
                 return 2;
-            return 0;
+            goto walking;
         }
         case AIPATH_BLOCKED:
             blocked_cons.push_back(path->GetBlocked());
             return UnblockPath() ? 1 : 2;
         }
-        return 0;
+        goto walking;
     case AIPATH_SPECIAL:
         if (!AI_walk_run(time, path->GetTarget()))
-            return 0;
+            goto walking;
         path->GetNextSpecWaypoint(pos);
         if (path->GetState() != AIPATH_END)
-            return 0;
+            goto walking;
         switch (path->UpdateSpec(S_vector(move_dir.x * .5f, move_dir.y * .5f, move_dir.z * .5f) + pos, true, this))
         {
         case AIPATH_NORMAL:
             path->GetNormalWaypoint(pos);
-            return 0;
+            goto walking;
         case AIPATH_SPECIAL:
             path->GetNextSpecWaypoint(pos);
             return 2;
@@ -653,13 +652,14 @@ int C_dog::SolvePath(uint time)
             blocked_cons.push_back(path->GetBlocked());
             return UnblockPath() ? 1 : 2;
         }
-        return 0;
+        goto walking;
     case AIPATH_BLOCKED:
         blocked_cons.push_back(path->blocked);
         return UnblockPath() ? 1 : 2;
     case AIPATH_END:
         return 1;
     }
+walking:
     return 0;
 }
 

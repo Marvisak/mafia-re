@@ -30,6 +30,7 @@
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_S_VECTOR_LENGTH_XZY
 #define GAME_S_VECTOR_CHECKPOINT_LENGTH
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include <windows.h>
@@ -1491,8 +1492,12 @@ have_sel:
 void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *act, uint depth, C_actor *act2)
 {
     std::vector<S_vector2> points;
+    S_vector right;
+    S_vector hit;
+    S_vector hit2;
+    float len;
     if (depth > 8)
-        return;
+        goto end;
     switch (act->GetType()) {
     case ACTOR_DOG:
         gifCollision.DynSetNextCollOwnerMult(((C_dog *)act)->GetColls(), 2, 0);
@@ -1502,18 +1507,14 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
         break;
     }
 
-    S_vector right;
     right = to.Cross(UP);
-    float len = right.Magnitude();
-    const bool &short_segment = len < 0.001f;
-    if (short_segment)
+    len = right.MagnitudeZYX();
+    if (len < 0.001f)
         return;
     right *= SPEC_NODE_SHOULDER_WIDTH / len;
 
     tDynamicCollObject *obj;
     tDynamicCollObject *obj2;
-    S_vector hit;
-    S_vector hit2;
     if (stuck_count > 20) {
         obj = NULL;
         TestDetailLines(&from, &right, &to, &obj);
@@ -1600,7 +1601,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
     uint i;
     bool near1;
     near1 = true;
-    if (obj2 && obj != obj2) {
+    if (obj2 != obj && obj2) {
         if (obstacle) {
             for (i = 0; i < evading.size(); i++) {
                 if (evading[i].actor == obstacle) {
@@ -1620,14 +1621,11 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                 }
             }
         }
-        hit.x -= from.x;
-        hit.y -= from.y;
-        hit.z -= from.z;
-        hit2.x -= from.x;
-        hit2.y -= from.y;
-        hit2.z -= from.z;
-        near1 = hit.x * hit.x + hit.z * hit.z + hit.y * hit.y
-            < hit2.x * hit2.x + hit2.z * hit2.z + hit2.y * hit2.y;
+        hit -= from;
+        hit2 -= from;
+        // Compare XZ first. At 0x4ff287 and 0x4ff2a3 the vertical terms are added last.
+        near1 = (hit.x * hit.x + hit.z * hit.z) + hit.y * hit.y <
+            (hit2.x * hit2.x + hit2.z * hit2.z) + hit2.y * hit2.y;
     }
     if (near1) {
         hit_actor = obj->owner;
@@ -1642,9 +1640,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
             ok = hit_actor->GetBoundPoints2D(points, obj2->frame);
         else
             ok = GetBoundPoints2D(points, obj2->frame);
-#pragma inline_depth(0)
         hit_y = obj2->frame->GetWorldPos().y;
-#pragma inline_depth()
     }
     if (ok) {
         S_vector2 from2d = S_vector2(from.x, from.z);
@@ -3228,7 +3224,7 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
 // $E45
 
 // SYNTHETIC: GAME 0x5053d0
-// $E53
+// $E52
 
 // SYNTHETIC: GAME 0x5053f0
-// $E52
+// $E51

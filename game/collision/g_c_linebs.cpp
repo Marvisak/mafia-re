@@ -198,7 +198,9 @@ static inline float DistanceFromLineToPoint(const S_vector &point, const S_vecto
 uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &dir,
     std::vector<g_collision_header *> &colls, uint flags)
 {
-    colls.clear();
+    // VC6 inlines the range erase here and leaves the last insertion's three size calls out of line.
+    VC6_LIMIT_INLINING(6);
+    colls.erase(colls.begin(), colls.end());
     if (!dyn_grid)
         return 0;
     tCLineParam p;
@@ -212,7 +214,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
     p.min_z = Min(from.z, p.to.z);
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
-    p.dir_sq = dir.Magnitude2();
+    p.dir_sq = (dir.z * dir.z + dir.y * dir.y) + dir.x * dir.x;
     int x0 = (int)((p.min_x - dyn_grid->min_x) / dyn_grid->cell_size_x - 1.0f);
     int x1 = (int)((p.max_x - dyn_grid->min_x) / dyn_grid->cell_size_x + 2.0f);
     int z0 = (int)((p.min_z - dyn_grid->min_z) / dyn_grid->cell_size_z - 1.0f);
@@ -269,7 +271,8 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                     d = DYNCOLL_BSPHERE(obj).pos - p.from;
                     float b = d.Dot(p.dir);
                     float r = DYNCOLL_BSPHERE(obj).radius;
-                    float disc = b * b - (d.y * d.y + d.z * d.z + d.x * d.x - r * r) * p.dir_sq;
+                    // The discriminant at 0x5cabec combines X and Z first.
+                    float disc = b * b - ((d.x * d.x + d.z * d.z) + d.y * d.y - r * r) * p.dir_sq;
                     const int &misses_sphere = disc < 0.0f;
                     if (misses_sphere)
                         break;
