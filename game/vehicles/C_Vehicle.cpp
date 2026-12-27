@@ -5848,10 +5848,12 @@ bool C_Vehicle::PrepareBodyColls(std::vector<S_COLBODY_HEAD> *heads, const S_mat
 static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, uint user)
 {
     std::vector<S_DEFORM_ZONE> *zones = (std::vector<S_DEFORM_ZONE> *)user;
+    // VC6 inlines the last vector::size in insert at 0x4d1da9.
+    VC6_LIMIT_INLINING(5);
     S_DEFORM_ZONE zone;
     memset(&zone, 0, sizeof(S_DEFORM_ZONE));
     zone.frame = frm;
-    const char *prop = frm->GetProperty();
+    const char *prop = frm->m_pProperty ? frm->m_pProperty : "";
     uint len = strlen(prop);
     if (len > 11)
     {
@@ -5904,12 +5906,17 @@ static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, uint user)
                     I3D_mesh_object *src = ((I3D_object *)zone.frame)->GetMesh();
                     if (zone.mesh->Duplicate(src))
                         return I3DENUMRET_CANCEL;
+                    // The second null check at 0x4d1c96 shares the cancellation path.
                     if (zone.mesh)
                     {
                         ((I3D_object *)zone.frame)->SetMesh(zone.mesh, false);
                         zone.mesh->Release();
+                        zones->insert(zones->end(), 1, zone);
                     }
-                    zones->push_back(zone);
+                    else
+                    {
+                        return I3DENUMRET_CANCEL;
+                    }
                 }
             }
         }

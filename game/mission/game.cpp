@@ -6325,6 +6325,8 @@ void C_game::LoadTelephones()
     {
         for (int j = base_cache.GetBlocks()[i].models.size(); j--;)
         {
+            // The phone box test reloads the model list at 0x5b6f93.
+            const std::vector<S_cache_model_inbb> &models = base_cache.GetBlocks()[i].models;
             if (base_cache.GetBlocks()[i].models[j].model == alarm)
             {
                 S_Telephone t;
@@ -6333,7 +6335,7 @@ void C_game::LoadTelephones()
                 t.phone_box = false;
                 telephones.push_back(t);
             }
-            else if (base_cache.GetBlocks()[i].models[j].model == box)
+            else if (models[j].model == box)
             {
                 S_Telephone t;
                 t.frame = NULL;

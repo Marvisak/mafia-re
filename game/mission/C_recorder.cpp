@@ -1162,20 +1162,24 @@ bool C_recorder::RecSaveFull(const char *name)
     uchar *data = new uchar[header.data_size];
     uchar *keys_buf = new uchar[keys_size];
     uchar *p = data;
-    for (i = 0; i < recording.GetActors().size(); i++)
+    const std::vector<S_cutscene_actor> &actors = recording.GetActors();
+    S_cutscene_file_actor *entry = entries;
+    for (i = 0; i < actors.size(); entry++, i++)
     {
-        entries[i].type = recording.GetActors()[i].type;
-        entries[i].ended = recording.GetActors()[i].records->GetEnded();
-        entries[i].last_key_time = recording.GetActors()[i].records->GetLastKeyTime();
-        entries[i].size = recording.GetActors()[i].records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
-        entries[i].offset = i > 0 ? entries[i - 1].size + entries[i - 1].offset : 0;
+        // VC6 indexes the actor type directly and uses a separate index for the remaining fields.
+        const uint &index = i;
+        entry->type = recording.GetActors()[i].type;
+        entry->ended = actors[index].records->GetEnded();
+        entry->last_key_time = actors[index].records->GetLastKeyTime();
+        entry->size = actors[index].records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
+        entry->offset = i > 0 ? entry[-1].size + entry[-1].offset : 0;
         for (int j = 0; j < 4; j++)
-            entries[i].record_sizes[j] = recording.GetActors()[i].records->GetRecordSize(j);
-        strcpy(entries[i].frame_name,
-            recording.GetActors()[i].actor ? recording.GetActors()[i].actor->GetFrame()->GetName() : "<none>");
-        strcpy(entries[i].name, recording.GetActors()[i].records->GetName());
-        memcpy(p, recording.GetActors()[i].records->GetFirstBlock(), entries[i].size);
-        p += entries[i].size;
+            entry->record_sizes[j] = actors[index].records->GetRecordSize(j);
+        strcpy(entry->frame_name,
+            actors[index].actor ? actors[index].actor->GetFrame()->GetName() : "<none>");
+        strcpy(entry->name, actors[index].records->GetName());
+        memcpy(p, actors[index].records->GetFirstBlock(), entry->size);
+        p += entry->size;
     }
     uchar *q = keys_buf;
     for (i = 0; i < camera.num_keys; i++)
@@ -1207,9 +1211,9 @@ bool C_recorder::RecSaveFull(const char *name)
     q += speed_keys_size;
     memcpy(q, overlay.keys, overlay_size);
     q += overlay_size;
-    memcpy(q, programs.items, programs_size);
-    q += programs_size;
-    memcpy(q, sounds.items, sounds_size);
+    uchar *const program_data = q;
+    memcpy(program_data, programs.items, programs_size);
+    memcpy(program_data + programs_size, sounds.items, sounds_size);
     header.lists_size = lists_size;
     uint tracks_size = GetTracksSize();
     uchar *tracks = new uchar[tracks_size];

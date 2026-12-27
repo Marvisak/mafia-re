@@ -546,65 +546,87 @@ fail:
 }
 
 // FUNCTION: GAME 0x416e20
-int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vector &half_a, const S_vector &input_half_b)
+int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vector &input_half_a, const S_vector &input_half_b)
 {
+    // The references and the choice of matrix accessor affect VC6's order of additions.
+    // Reassociating the projected radii changes the result for nearly touching boxes.
+    const S_vector &half_a = input_half_a;
     const S_vector &half_b = input_half_b;
     S_matrix absR;
     absR.Identity();
-    absR.m[0][0] = fabs(rot.m[0][0]);
-    absR.m[0][1] = fabs(rot.m[0][1]);
-    absR.m[0][2] = fabs(rot.m[0][2]);
-    absR.m[1][0] = fabs(rot.m[1][0]);
-    absR.m[1][1] = fabs(rot.m[1][1]);
-    absR.m[1][2] = fabs(rot.m[1][2]);
-    absR.m[2][0] = fabs(rot.m[2][0]);
-    absR.m[2][1] = fabs(rot.m[2][1]);
-    absR.m[2][2] = fabs(rot.m[2][2]);
+    absR(0, 0) = fabs(rot.m[0][0]);
+    absR(0, 1) = fabs(rot.m[0][1]);
+    absR(0, 2) = fabs(rot.m[0][2]);
+    absR(1, 0) = fabs(rot.m[1][0]);
+    absR(1, 1) = fabs(rot.m[1][1]);
+    absR(1, 2) = fabs(rot.m[1][2]);
+    absR(2, 0) = fabs(rot.m[2][0]);
+    absR(2, 1) = fabs(rot.m[2][1]);
+    absR(2, 2) = fabs(rot.m[2][2]);
     int ok = 1;
-    ok &= fabs(dist.x) <= absR.m[0][1] * half_b.y + absR.m[0][2] * half_b.z + absR.m[0][0] * half_b.x + half_a.x;
-    const bool &missed_x = !ok;
-    if (missed_x)
-        return false;
-    ok &= fabs(rot.m[0][0] * dist.x + dist.z * rot.m[2][0] + dist.y * rot.m[1][0]) <= absR.m[1][0] * half_a.y + absR.m[2][0] * half_a.z + absR.m[0][0] * half_a.x + half_b.x;
+    const float &bx = half_b.x;
+    const float &by = half_b.y;
+
+    // The six face normals.
+    ok &= fabs(dist.x) <= absR(0, 1) * by + absR(0, 2) * half_b.z + absR(0, 0) * bx + half_a.x;
     if (!ok)
         return false;
-    ok &= fabs(dist.y) <= absR.m[1][1] * half_b.y + absR.m[1][2] * half_b.z + absR.m[1][0] * half_b.x + half_a.y;
+    ok &= fabs(rot.m[0][0] * dist.x + dist.z * rot.m[2][0] + dist.y * rot.m[1][0]) <=
+          absR(1, 0) * half_a.y + absR(2, 0) * half_a.z + absR(0, 0) * half_a.x + bx;
     if (!ok)
         return false;
-    ok &= fabs(dist.z) <= absR.m[2][2] * half_b.z + absR.m[2][1] * half_b.y + absR.m[2][0] * half_b.x + half_a.z;
+    ok &= fabs(dist.y) <= absR(1, 1) * by + absR(1, 2) * half_b.z + absR(1, 0) * bx + half_a.y;
     if (!ok)
         return false;
-    ok &= fabs(dist.z * rot.m[2][1] + dist.y * rot.m[1][1] + dist.x * rot.m[0][1]) <= absR.m[1][1] * half_a.y + absR.m[2][1] * half_a.z + absR.m[0][1] * half_a.x + half_b.y;
+    ok &= fabs(dist.z) <= absR(2, 2) * half_b.z + absR(2, 1) * by + absR(2, 0) * bx + half_a.z;
     if (!ok)
         return false;
-    ok &= fabs(dist.z * rot.m[2][2] + dist.y * rot.m[1][2] + dist.x * rot.m[0][2]) <= absR.m[2][2] * half_a.z + absR.m[1][2] * half_a.y + absR.m[0][2] * half_a.x + half_b.z;
+    ok &= fabs(dist.z * rot.m[2][1] + dist.y * rot.m[1][1] + dist.x * rot.m[0][1]) <=
+          absR(1, 1) * half_a.y + absR(2, 1) * half_a.z + absR(0, 1) * half_a.x + by;
     if (!ok)
         return false;
-    ok &= fabs(dist.z * rot.m[1][0] - dist.y * rot.m[2][0]) <= absR.m[1][0] * half_a.z + absR.m[0][1] * half_b.z + absR.m[0][2] * half_b.y + absR.m[2][0] * half_a.y;
+    ok &= fabs(dist.z * rot.m[2][2] + dist.y * rot.m[1][2] + dist.x * rot.m[0][2]) <=
+          absR(2, 2) * half_a.z + absR(1, 2) * half_a.y + absR(0, 2) * half_a.x + half_b.z;
     if (!ok)
         return false;
-    ok &= fabs(dist.z * rot.m[1][1] - dist.y * rot.m[2][1]) <= absR.m[1][1] * half_a.z + absR.m[2][1] * half_a.y + absR.m[0][0] * half_b.z + absR.m[0][2] * half_b.x;
+
+    // The nine cross products, grouped by the first box's X, Y and Z axes.
+    ok &= fabs(dist.z * rot.m[1][0] - dist.y * rot.m[2][0]) <=
+          absR.m[2][0] * half_a.y + absR.m[0][2] * by + absR.m[0][1] * half_b.z + absR(1, 0) * half_a.z;
     if (!ok)
         return false;
-    ok &= fabs(dist.z * rot.m[1][2] - dist.y * rot.m[2][2]) <= absR.m[2][2] * half_a.y + absR.m[1][2] * half_a.z + absR.m[0][0] * half_b.y + absR.m[0][1] * half_b.x;
+    ok &= fabs(dist.z * rot.m[1][1] - dist.y * rot.m[2][1]) <=
+          absR.m[0][2] * bx + absR.m[0][0] * half_b.z + absR.m[2][1] * half_a.y + absR(1, 1) * half_a.z;
     if (!ok)
         return false;
-    ok &= fabs(dist.x * rot.m[2][0] - dist.z * rot.m[0][0]) <= absR.m[1][1] * half_b.z + absR.m[1][2] * half_b.y + absR.m[0][0] * half_a.z + absR.m[2][0] * half_a.x;
+    ok &= fabs(dist.z * rot.m[1][2] - dist.y * rot.m[2][2]) <=
+          absR.m[0][1] * bx + absR.m[0][0] * by + absR.m[1][2] * half_a.z + absR(2, 2) * half_a.y;
     if (!ok)
         return false;
-    ok &= fabs(dist.x * rot.m[2][1] - dist.z * rot.m[0][1]) <= absR.m[1][0] * half_b.z + absR.m[0][1] * half_a.z + absR.m[2][1] * half_a.x + absR.m[1][2] * half_b.x;
+
+    ok &= fabs(dist.x * rot.m[2][0] - dist.z * rot.m[0][0]) <=
+          absR(1, 1) * half_b.z + absR(1, 2) * by + absR(0, 0) * half_a.z + absR(2, 0) * half_a.x;
     if (!ok)
         return false;
-    ok &= fabs(dist.x * rot.m[2][2] - dist.z * rot.m[0][2]) <= absR.m[1][0] * half_b.y + absR.m[0][2] * half_a.z + absR.m[2][2] * half_a.x + absR.m[1][1] * half_b.x;
+    ok &= fabs(dist.x * rot.m[2][1] - dist.z * rot.m[0][1]) <=
+          absR(1, 0) * half_b.z + absR(0, 1) * half_a.z + absR(2, 1) * half_a.x + absR(1, 2) * bx;
     if (!ok)
         return false;
-    ok &= fabs(dist.y * rot.m[0][0] - dist.x * rot.m[1][0]) <= absR.m[2][2] * half_b.y + absR.m[2][1] * half_b.z + absR.m[0][0] * half_a.y + absR.m[1][0] * half_a.x;
+    ok &= fabs(dist.x * rot.m[2][2] - dist.z * rot.m[0][2]) <=
+          absR(1, 0) * by + absR(0, 2) * half_a.z + absR(2, 2) * half_a.x + absR(1, 1) * bx;
     if (!ok)
         return false;
-    ok &= fabs(dist.y * rot.m[0][1] - dist.x * rot.m[1][1]) <= absR.m[0][1] * half_a.y + absR.m[2][0] * half_b.z + absR.m[1][1] * half_a.x + absR.m[2][2] * half_b.x;
+
+    ok &= fabs(dist.y * rot.m[0][0] - dist.x * rot.m[1][0]) <=
+          absR(2, 2) * by + absR(2, 1) * half_b.z + absR(0, 0) * half_a.y + absR(1, 0) * half_a.x;
     if (!ok)
         return false;
-    return ok & (fabs(dist.y * rot.m[0][2] - dist.x * rot.m[1][2]) <= absR.m[0][2] * half_a.y + absR.m[2][0] * half_b.y + absR.m[1][2] * half_a.x + absR.m[2][1] * half_b.x);
+    ok &= fabs(dist.y * rot.m[0][1] - dist.x * rot.m[1][1]) <=
+          absR(0, 1) * half_a.y + absR(2, 0) * half_b.z + absR(1, 1) * half_a.x + absR(2, 2) * bx;
+    if (!ok)
+        return false;
+    return ok & (fabs(dist.y * rot.m[0][2] - dist.x * rot.m[1][2]) <=
+          absR(0, 2) * half_a.y + absR(2, 0) * by + absR(1, 2) * half_a.x + absR(2, 1) * bx);
 }
 
 // Whether the object's box and another's overlap: both world matrices without the translations and scales, the second
@@ -1758,13 +1780,13 @@ void C_dyn_object::PlayRecord(int time)
 // $E25
 
 // SYNTHETIC: GAME 0x41bb20
-// $E38
+// $E37
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E37
+// $E36
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its

@@ -3808,7 +3808,7 @@ I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
         rd.side = 0;
         rd.num = 0;
         rd.frame = frm;
-        dummies->push_back(rd);
+        dummies->insert(dummies->end(), rd);
         return I3DENUMRET_OK;
     }
     // STRING: GAME 0x6348c0
@@ -3818,10 +3818,11 @@ I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
         rd.side = 0;
         rd.num = 0;
         rd.frame = frm;
-        dummies->push_back(rd);
+        dummies->insert(dummies->end(), rd);
         return I3DENUMRET_OK;
     }
-    int len = strlen(name);
+    // VC6 reloads the length from the stack in each separator scan (0x493b6e, 0x493c73, 0x494124).
+    const volatile int len = strlen(name);
     for (i = 0; i < strlen(entry); i++)
         if (entry[i] != name[i])
             goto next_entry;
@@ -3843,14 +3844,14 @@ I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
             if (c == 'S')
             {
                 rd.side = 0;
-                dummies->push_back(rd);
+                dummies->insert(dummies->end(), rd);
                 delete[] buf;
                 return I3DENUMRET_OK;
             }
             else if (c == 'E')
             {
                 rd.side = 1;
-                dummies->push_back(rd);
+                dummies->insert(dummies->end(), rd);
                 delete[] buf;
                 return I3DENUMRET_OK;
             }

@@ -2751,9 +2751,12 @@ bool C_racing::EndRace()
     switch (race_mode)
     {
     case RACE_MODE_PRACTICE:
-        laps = saved_laps;
+    {
+        const int saved = saved_laps;
+        laps = saved;
         repeat_race = false;
         return true;
+    }
     case RACE_MODE_QUALIFYING:
         GenerateQualification();
         if (human_opponent.IsDead())
@@ -2773,12 +2776,14 @@ bool C_racing::EndRace()
             current_champ_circuit->SetLockState(ER_LOCK_PASSED);
             for (i = 0; i < current_champ->GetCircuits().size(); i++)
             {
-                if (current_champ_circuit == current_champ->GetCircuits()[i])
+                const std::vector<C_champ_circuit *> &circuits = current_champ->GetCircuits();
+                if (current_champ_circuit == circuits[i])
                 {
-                    if (i + 1 < current_champ->GetCircuits().size())
+                    if (i + 1 < circuits.size())
                     {
                         C_champ_circuit *next = current_champ->GetCircuits()[i + 1];
-                        if (next->GetLockState())
+                        const int &lock = next->GetLockState();
+                        if (lock)
                             next->SetLockState(ER_LOCK_OPEN);
                     }
                     else
@@ -2788,24 +2793,22 @@ bool C_racing::EndRace()
                             uint j;
                             for (j = 0; j < champs.size(); j++)
                             {
-                                if (champs[j] == current_champ)
-                                    break;
-                            }
-                            if (j < champs.size())
-                            {
+                                if (champs[j] != current_champ)
+                                    continue;
                                 if (j + 1 < champs.size())
                                 {
                                     if (champs[j + 1]->GetLockState())
                                         champs[j + 1]->SetLockState(ER_LOCK_OPEN);
                                     if (champs[j + 1]->GetCircuits().size())
                                     {
-                                        const int &locked = champs[j + 1]->GetCircuits()[0]->GetLockState() != 0;
-                                        if (locked)
+                                        if (champs[j + 1]->GetCircuits()[0]->GetLockState())
                                             champs[j + 1]->GetCircuits()[0]->SetLockState(ER_LOCK_OPEN);
                                     }
                                 }
                                 champs[j]->SetLockState(ER_LOCK_PASSED);
-                                bonus_car = champs[j]->GetBonusCar();
+                                int reward = champs[j]->GetBonusCar();
+                                bonus_car = reward;
+                                break;
                             }
                         }
                         break;
@@ -2821,7 +2824,9 @@ bool C_racing::EndRace()
         switch (GM_Menu::ExecuteMenu(menu, true, true))
         {
         case RACEMENU_RESULT_CONTINUE:
-            laps = saved_laps;
+        {
+            const int saved = saved_laps;
+            laps = saved;
             if (race_mode == RACE_MODE_QUALIFYING)
             {
                 race_mode = RACE_MODE_RACE;
@@ -2835,6 +2840,7 @@ bool C_racing::EndRace()
             }
             menu = new GM_ChampionshipResults;
             break;
+        }
         case RACEMENU_RESULT_RETRY:
             repeat_race = true;
             return true;
