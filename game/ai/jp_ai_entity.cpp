@@ -6314,7 +6314,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             {
                 p->state_time = act_mission->GetGame()->GetGameTime();
                 p->last_dir = p->last_pos - GetFrame()->GetWorldPos();
-                p->last_dir.Normalize();
+                p->last_dir.NormalizeStepwiseYZX();
                 p->state = POLICEACTION_STATE_TURN;
                 return ACTIONRES_BUSY;
             }

@@ -3,6 +3,10 @@
 // deformation and the damage, the axles, the doors, the windows, the lights, the strips, the wheels' turning and the
 // particles.
 
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
+#define GAME_S_VECTOR_COLLISION_ZYX
+#define GAME_S_VECTOR_ROW_LENGTH
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_I3D_FRAME_WORLD_DIR_YZX
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
@@ -2038,16 +2042,19 @@ void C_Vehicle::UpdateStrips(float time)
         S_vector a;
         if (strips_l[i].kind & STRIPF_DYNAMIC)
         {
-            bool front_strip = (strips_l[i].kind & STRIPF_FRONT) != 0;
-            if (front_strip)
+            if (strips_l[i].kind & STRIPF_FRONT)
             {
                 a = strips_l[i].frame->GetPos();
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_l[i].number];
                 float d0 = -(w->radius + w->compression);
-                S_vector b = S_vector(w->pos.x, d0 + w->pos.y, w->pos.z);
+                S_vector b;
+                // VC6 leaves this constructor out of line (0x4dc22a).
+#pragma inline_depth(0)
+                b = S_vector(w->pos.x, d0 + w->pos.y, w->pos.z);
+#pragma inline_depth()
                 b.x = 0.0f;
-                strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
+                strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).MagnitudeZYX() * (1.0f / strips_l[i].length)));
                 a = a - b;
                 a.Normalize();
             }
@@ -2058,10 +2065,11 @@ void C_Vehicle::UpdateStrips(float time)
                 S_wheel *w = wheels[strips_l[i].number];
                 float d1 = -(w->radius + w->compression);
                 S_vector b = S_vector(w->pos.x, d1 + w->pos.y, w->pos.z);
-                b.x = 0.0f;
+                // Keep the zero as a load. Folding b.x - a.x to -a.x passes negative zero to SetDir.
+                b.x = (const volatile float &)a.x;
                 strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
                 a = b - a;
-                a.Normalize();
+                a.NormalizeStepwise();
             }
             else
             {
@@ -2076,7 +2084,7 @@ void C_Vehicle::UpdateStrips(float time)
                 strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
                 strips_l[i].frame->SetPos(S_vector(strips_l[i].frame->GetPos().x, a.y, a.z));
                 a = a - b;
-                a.Normalize();
+                a.NormalizeZYX();
             }
             strips_l[i].frame->SetDir(a, 0.0f);
             strips_l[i].frame->Update();
@@ -2101,16 +2109,15 @@ void C_Vehicle::UpdateStrips(float time)
             }
             else if (strips_r[i].kind & STRIPF_BACK)
             {
-                const S_vector &strip_pos = strips_r[i].frame->GetPos();
-                a = strip_pos;
+                a = strips_r[i].frame->GetPos();
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_r[i].number];
                 float d5 = -(w->radius + w->compression);
                 S_vector b = S_vector(w->pos.x, d5 + w->pos.y, w->pos.z);
-                b.x = 0.0f;
+                b.x = (const volatile float &)a.x;
                 strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
                 a = b - a;
-                a.Normalize();
+                a.NormalizeZXY();
             }
             else
             {
@@ -2125,7 +2132,7 @@ void C_Vehicle::UpdateStrips(float time)
                 strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
                 strips_r[i].frame->SetPos(S_vector(strips_r[i].frame->GetPos().x, a.y, a.z));
                 a = a - b;
-                a.Normalize();
+                a.NormalizeZXY();
             }
             strips_r[i].frame->SetDir(a, 0.0f);
             strips_r[i].frame->Update();

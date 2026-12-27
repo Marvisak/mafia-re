@@ -2,6 +2,8 @@
 // docs/game-files.md, whose functions are PS2's from Tick to BodyCollision, in PS2's order). The wheels are
 // S_wheel's, the engine's curve and clutch are the vehicle's own members.
 
+#define GAME_S_VECTOR_LENGTH_XZY
+#define GAME_S_VECTOR_NORMALIZE_TANGENT
 #define GAME_S_VECTOR_DOT_ODOMETER
 #include "vehicles/C_Vehicle.h"
 
@@ -2228,7 +2230,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     cc *= inv_inertia;
                     cc *= model_rot_matrix;
                     angular_velocity -= cc;
-                    mag = imp.Magnitude();
+                    mag = imp.MagnitudeXZY();
                     if (mag > max_force)
                     {
                         max_force = mag;
@@ -2247,7 +2249,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                         CrashSnd(mag, drive_wheel_grounded);
                     if (ok)
                     {
-                        if (push.Dot(push) > actor_push.Dot(actor_push))
+                        if (push.Magnitude2XZY() > actor_push.Dot(actor_push))
                             actor_push = push;
                     }
                 }
@@ -2294,7 +2296,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                         if (UpdateBodyParticles(em->particle_timer, &pos, material))
                             em->particle_timer = 0;
                     }
-                    if (push.Dot(push) > level_push.Dot(level_push))
+                    if (push.Magnitude2XZY() > level_push.Dot(level_push))
                     {
                         bool ok;
                         if (col_resp.owner)
@@ -2311,9 +2313,9 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     if (af && callback_CC1)
                         callback_CC1(callback_context, obj, pos, velocity, col_resp.normal);
                     S_vector tang = pvel;
-                    tang.Normalize();
+                    tang.NormalizeTangent();
                     tang = tang.Cross(col_resp.normal).Cross(col_resp.normal);
-                    tang.Normalize();
+                    tang.NormalizeTangent();
                     float fr;
                     if (own_body_material)
                         fr = imp.Magnitude() * body_friction;

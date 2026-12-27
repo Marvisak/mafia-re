@@ -16,7 +16,11 @@
 // CumNaNe, as the original's do. Compiled after them, the out-of-line constructor they call is unknown to VC6 when it
 // compiles them, and each vector the constructor makes keeps a stack slot of its own (CumNaNe's temporaries share
 // five in the original).
+#define GAME_S_VECTOR_CAMERA_HEADING
+#define GAME_S_VECTOR_ROW_LENGTH
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #include "I3D/I3d_math.h"
+#include "vc6_inlining.h"
 #include "camera/g_camera.h"
 
 #include "actors/C_human.h"
@@ -363,6 +367,16 @@ void G_Camera::LezeDoToyoty(bool on)
     }
 }
 
+// The mouse camera stores its sine at 0x5f1893 and constructs the offset at 0x5f18d0.
+// Read all three rounded components before adding them to the direction.
+static inline S_vector &AddCameraOffset(S_vector &dir, const volatile S_vector &offset)
+{
+    dir.x += offset.x;
+    dir.y += offset.y;
+    dir.z += offset.z;
+    return dir;
+}
+
 // The camera's frame, by its mode (the cameras' numbers, S_camera_params::id): PS2's cases in PS2's order. The car
 // cameras and the on-foot ones each have a switch of their own; every case ends in the tail that clears mode_changed,
 // which VC6 copies into the cases that end in a call. The S_vector constructors nested in the operators go out of line
@@ -370,6 +384,8 @@ void G_Camera::LezeDoToyoty(bool on)
 // FUNCTION: GAME 0x5ed4c0
 void G_Camera::Tick(uint time)
 {
+    // Keep the vector constructors used for the position filter and side offsets out of line.
+    VC6_LIMIT_INLINING(4);
     // The cases' shared vectors (PS2 keeps them at fixed places of its frame too): dir for the car cameras and on-foot
     // CAMERA_P_BEHIND and CAMERA_P_MOUSE, look for the car cameras' offset and the on-foot cameras' direction
     S_vector dir;
@@ -547,9 +563,12 @@ void G_Camera::Tick(uint time)
                 dir = car->GetDir() * (p[CAMV_C_HEADING] * 10.0f);
                 if (!mode_changed && car->GetSpeed() > 0.001f)
                     dir += car->GetVelocity() * (p[CAMV_C_VELOCITY] * 10.0f) / car->GetSpeed();
-                dir.y = (dir.y * f + (1.0f - f) * oldDirY) * faktorStability;
+                // At 0x5edfa4 the filter rounds 1 - f before multiplying the previous height.
+                dir.y *= f;
+                dir.y += (1.0f - f) * oldDirY;
+                dir.y *= faktorStability;
                 oldDirY = dir.y;
-                dir.Normalize();
+                dir.NormalizeZXY();
                 float c = (float)cos(look_around * PI);
                 float s = (float)sin(look_around * PI);
                 dir *= p[CAMV_C_ALONG] * 20.0f;
@@ -562,7 +581,7 @@ void G_Camera::Tick(uint time)
                 pos += oldPos * (1.0f - k * p[CAMV_POS_FILTER]);
                 oldPos = pos;
                 oldDir = dir;
-                dir.Normalize();
+                dir.NormalizeZXY();
                 dir *= p[CAMV_C_DISTANCE] * 10.0f;
                 S_vector side(car->GetDir().z, 0.0f, -car->GetDir().x);
                 side.Normalize();
@@ -600,7 +619,7 @@ void G_Camera::Tick(uint time)
                 }
                 dir = car->GetDir() * (p[CAMV_C_HEADING] * 10.0f);
                 oldDirY = dir.y;
-                dir.Normalize();
+                dir.NormalizeSavedZXY();
                 float angle = look_around * PI;
                 float c = (float)cos(angle);
                 float s = (float)sin(angle);
@@ -617,10 +636,10 @@ void G_Camera::Tick(uint time)
                 pos.y += (1.0f - t * p[CAMV_POS_FILTER]) * oldPos.y;
                 oldDir = dir;
                 oldPos = pos;
-                dir.Normalize();
+                dir.NormalizeZXY();
                 dir *= p[CAMV_C_DISTANCE] * 10.0f;
-                S_vector side;
-                side = S_vector(car->GetDir().z, 0.0f, -car->GetDir().x);
+                const S_vector &heading = car->GetDir();
+                S_vector side(heading.z, 0.0f, -heading.x);
                 side.Normalize();
                 look = dir * (1.0f - fabs(s));
                 look += side * p[CAMV_C_SIDE] * 10.0f * s;
@@ -650,13 +669,13 @@ void G_Camera::Tick(uint time)
                 dir.y += oldDirY * (1.0f - k);
                 dir.y *= faktorStability;
                 oldDirY = dir.y;
-                dir.Normalize();
+                dir.NormalizeZXY();
                 if (s > 1.0f)
                     s = 1.0f;
                 dir *= s;
                 dir += car->GetDir() * (car->GetSpeed() > 0.4f ? (car->GetVelocityAngle() < PI / 2 ? 1 : -1) : 0.0f) *
                     (1.0f - s);
-                dir.Normalize();
+                dir.NormalizeZXY();
                 float c = (float)cos(look_around * PI);
                 float sn = (float)sin(look_around * PI);
                 // PS2 computes it here and never reads it; VC6 drops it
@@ -671,7 +690,7 @@ void G_Camera::Tick(uint time)
                 pos += oldPos * (1.0f - t * p[CAMV_POS_FILTER]);
                 oldPos = pos;
                 oldDir = dir;
-                dir.Normalize();
+                dir.NormalizeZXY();
                 dir *= p[CAMV_C_DISTANCE] * 10.0f;
                 S_vector right(car->GetDir().z, 0.0f, -car->GetDir().x);
                 right.Normalize();
@@ -993,7 +1012,9 @@ void G_Camera::Tick(uint time)
                 dir = S_vector((float)sin(cameraDirRot), 0.0f, (float)cos(cameraDirRot));
                 S_vector side(dir.z, 0.0f, -dir.x);
                 dir *= (float)cos(look_around * PI);
-                dir += side * (float)sin(look_around * PI);
+                const volatile float turn = (float)sin(look_around * PI);
+                S_vector offset = side * (float)turn;
+                AddCameraOffset(dir, offset);
                 S_vector target;
                 target = dir * (p[CAMV_P_AHEAD] * 10.0f - 5.0f) +
                     S_vector(0.0f, p[CAMV_P_HEIGHT] * 5.0f - poklesVDrepu, 0.0f);
@@ -1028,7 +1049,7 @@ void G_Camera::Tick(uint time)
                 else
                 {
                     cam_dir = camf->m_LocalMatrix(2);
-                    cam_dir.Normalize();
+                    cam_dir.NormalizeStepwise();
                 }
                 cam_dir.y = 0.0f;
                 cam_dir.Normalize();
@@ -1720,15 +1741,26 @@ void G_Camera::SetSniperMode(bool on)
 // SYNTHETIC: GAME 0x5ecf80
 // $E56
 
+// Earlier uses of the same compiler names. The CRT entries at slots 150, 178 and 208 call
+// or jump to these helpers in Main, g_m_comps and g_m_comps2 before the camera's entries.
+// SYNTHETIC: GAME 0x005bcef0
+// $E70
+
+// SYNTHETIC: GAME 0x005d89d0
+// $E62
+
+// SYNTHETIC: GAME 0x005dd850
+// $E62
+
 // SYNTHETIC: GAME 0x5f4b30
-// $E69
+// $E70
 
 // SYNTHETIC: GAME 0x5f4b50
-// $E68
+// $E69
 
 // The empty helpers Tick registers with atexit for its statics oldS and oldSpeed, in that order (after Tick)
 // SYNTHETIC: GAME 0x5f20e0
-// $E61
+// $E62
 
 // SYNTHETIC: GAME 0x5f20f0
-// $E60
+// $E61

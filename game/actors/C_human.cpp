@@ -6656,7 +6656,7 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
         d.Normalize();
         d *= len + .5f;
         pos = wpos + d;
-        d.Normalize();
+        d.NormalizeStepwise();
         d *= .4f;
         S_vector side = S_vector(-d.z, 0.0f, d.x);
         if (c->IsSeatLeft(seat))

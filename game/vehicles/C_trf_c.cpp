@@ -3,8 +3,10 @@
 // for PrepareNextDir and ClearBlocking, which come after AI. Both are inline: ActivateElems inlines PrepareNextDir,
 // DeactivateElem ClearBlocking, and AI calls their copies.
 
+#define GAME_TRAFFIC_TAKEOVER
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include "vehicles/C_trf_c.h"
+#include "vc6_inlining.h"
 #include "actors/C_animations.h"
 #include "actors/C_bridge.h"
 #include "actors/C_human.h"
@@ -274,6 +276,8 @@ void C_traffic_car::NetDirect(uint time)
 // FUNCTION: GAME 0x4ab140
 void C_traffic_car::DeactivateElem(int index, bool game_done)
 {
+    // VC6 inlines both ClearBlocking and the range erase in lock_crosses.clear() here.
+    VC6_LIMIT_INLINING(1);
     int i;
     for (i = v_car_corovacka.size(); i--;)
     {
@@ -292,18 +296,18 @@ void C_traffic_car::DeactivateElem(int index, bool game_done)
     if (elems[index]->driver->GetRoadConn() < 4)
         roads->GetCrossings()[elems[index]->driver->GetRoadCrossing()]
             .lanes[elems[index]->driver->GetRoadConn()].count--;
-    int last = elems[index]->driver->GetPath().size() - 1;
+    int last = elems[index]->driver->path.size() - 1;
     for (int j = 0; j < last; j++)
     {
         C_driver *driver = elems[index]->driver;
-        if (!(driver->GetPath()[j].road_node & NEARNODE_FLAG) &&
-            driver->GetPath()[j].road_node != driver->GetRoadCrossing())
+        if (!(driver->path[j].road_node & NEARNODE_FLAG) &&
+            driver->path[j].road_node != driver->GetRoadCrossing())
         {
             for (int k = 0; k < 4; k++)
             {
                 if (roads->crossings[driver->path[j].road_node].conns[k] == driver->path[j + 1].road_node)
                 {
-                    roads->crossings[driver->GetPath()[j].road_node].lanes[k].count--;
+                    roads->crossings[driver->path[j].road_node].lanes[k].count--;
                     break;
                 }
             }
@@ -312,7 +316,7 @@ void C_traffic_car::DeactivateElem(int index, bool game_done)
     if (last >= 0)
     {
         C_driver *driver = elems[index]->driver;
-        roads->GetCrossings()[driver->GetPath()[last].road_node].lanes[driver->GetEndConn()].count--;
+        roads->GetCrossings()[driver->path[last].road_node].lanes[driver->GetEndConn()].count--;
     }
     if (!elems[index]->swapped)
     {
@@ -3457,24 +3461,25 @@ void C_traffic_car::HulaaaaaMuf(C_actor *act, std::vector<C_car *> &cars, int ma
             if (in_front)
             {
                 S_vector p = v_elems[index]->car->GetPos();
-                S_vector w = act->GetWorldPos();
-                S_vector d = w - p;
-                if (d.Magnitude2() > range_sq)
+                const S_vector &d = act->GetWorldPos() - p;
+                float distance_sq = d.Magnitude2();
+                if (distance_sq > range_sq)
                     continue;
-                if (d.y * v_elems[index]->car->model_dir.y + d.z * v_elems[index]->car->model_dir.z +
-                    d.x * v_elems[index]->car->model_dir.x < 0.0f)
+                const S_vector &dir = v_elems[index]->car->GetModelDir();
+                if ((d.y * dir.y + d.z * dir.z) + d.x * dir.x < 0.0f)
                     continue;
-                if (gifCollision.TestLineHStatic(v_elems[index]->car->world_pos, d, NULL, NULL, 0))
+                // Keep the front vector constructor at 0x4b8a54 out of line without splitting cars.push_back.
+                VC6_LIMIT_INLINING(1);
+                if (gifCollision.TestLineHStatic(v_elems[index]->car->GetVehiclePos(), d, NULL, NULL, 0))
                     continue;
             }
             else
             {
                 S_vector p = v_elems[index]->car->GetPos();
-                S_vector w = act->GetWorldPos();
-                S_vector d = w - p;
+                const S_vector &d = act->GetWorldPos() - p;
                 if (d.Magnitude2() > range_sq)
                     continue;
-                if (gifCollision.TestLineHStatic(v_elems[index]->car->world_pos, d, NULL, NULL, 0))
+                if (gifCollision.TestLineHStatic(v_elems[index]->car->GetVehiclePos(), d, NULL, NULL, 0))
                     continue;
             }
         }
@@ -3541,7 +3546,7 @@ void C_traffic_car::HulaaaaaMuf(C_actor *act, std::vector<C_car *> &cars, int ma
             new_car->Reset(0.0f, true);
             new_car->SetFuel(new_car->GetTankSize());
             new_car->SetVelocity(v_elems[index]->car->GetVelocityRef());
-            new_car->SetAngularVelocity(v_elems[index]->car->angular_velocity);
+            new_car->SetAngularVelocity(v_elems[index]->car->GetAngularVelocity());
             new_car->reset_at_rest = false;
             new_car->SetEngineOn(true, true);
             v_elems[index]->taken_over = true;
@@ -3638,7 +3643,7 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
             {
                 char model_file[128];
                 sprintf(model_file, "%s0%d.i3d", v_elems.begin()[i]->car->GetModelName(), v_elems.begin()[i]->car->GetColor());
-                if (model_cache.Open(model, model_file, 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.OpenForTakeover(model, model_file, 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     char car_name[128];
                     // STRING: GAME 0x634ab8
@@ -4345,7 +4350,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E116
+// $E118
 
 // SYNTHETIC: GAME 0x4bc350
-// $E115
+// $E117

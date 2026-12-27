@@ -19,9 +19,7 @@
 // - GetSpecNodeA/B/C: the original adds the line tests' lift vector's zero x and z from memory (ours folds them),
 //   and squares a door's dx before its dz.
 // - Frames: GetSpecNodeA/B/C and GetOptimalPath have other sizes than the original (the original goes through memory
-//   temporaries where ours keeps the x87 stack, and the reverse), GetLR smaller. UpdateSpec's
-//   is 0x1c larger: its A block's plane and a 12-byte temporary have slots of their own, where the original's share
-//   the B block's plane and side.
+//   temporaries where ours keeps the x87 stack, and the reverse), GetLR smaller.
 // - Tick's human and its temporaries in each other's registers.
 // - The tables' .bss: the original's is in their definition order, ours in VC6's hash order.
 
@@ -2143,7 +2141,10 @@ chosen:
 // FUNCTION: GAME 0x5010a0
 int ai_path::UpdateSpec(S_vector pos, bool force, C_actor *act)
 {
+    // The two searches pass the same plane slot. VC6 leaves the specnodes cleanup out of line.
+    VC6_LIMIT_INLINING(4);
     S_vector dir, side, normal;
+    S_plane plane;
     std::vector<g_collision_header *> colls;
     if (!nodes.size() || node_index < 0)
     {
@@ -2182,7 +2183,8 @@ int ai_path::UpdateSpec(S_vector pos, bool force, C_actor *act)
             side = dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
             normal = dir.Cross(side);
             normal.Normalize();
-            S_plane plane(normal, -normal.Dot(pos));
+            plane.normal = normal;
+            plane.d = -normal.Dot(pos);
             GetSpecNodeB(pos, dir, plane, act, 0, NULL);
             search_time = act_mission->GetGame()->GetGameTime() + 1000;
             if (obstacle && obstacle->GetType() == ACTOR_DOOR && act->GetType() == ACTOR_ENTITY)
@@ -2209,7 +2211,8 @@ int ai_path::UpdateSpec(S_vector pos, bool force, C_actor *act)
         side = dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
         normal = dir.Cross(side);
         normal.Normalize();
-        S_plane plane(normal, -normal.Dot(pos));
+        plane.normal = normal;
+        plane.d = -normal.Dot(pos);
         spec_found = false;
         GetSpecNodeA(pos, dir, plane, act, colls, 0, NULL);
         search_time = act_mission->GetGame()->GetGameTime() + 1000;

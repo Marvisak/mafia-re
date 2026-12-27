@@ -118,6 +118,14 @@ public:
     virtual void SetCacheSize(int size);
     virtual LS3D_RESULT Open(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
         void *reserved);
+#ifdef GAME_TRAFFIC_TAKEOVER
+    LS3D_RESULT OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+    void EraseCachedItem(int i)
+    {
+        items.erase(items.begin() + i);
+    }
+#endif
     virtual LS3D_RESULT Create(const char *name, T **obj, I3D_CACHE_CB_PROC *cb, void *context);
 
     // Releases every object, the last loaded first (PS2's, whose names are char arrays it frees here too)
@@ -218,63 +226,12 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 // new one); the game is built with NDEBUG, so they would compile out. Not it: Insanity3D's success block and
 // aggregate context, the unused parameter ((void)reserved moves other decisions), a default case, casts, the match
 // loop's and flags' locals. CarExplosion's difference isn't the budget.
-template<class T>
-LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
-    void *reserved)
-{
-    int i = items.size();
-    while (i--) {
-        if (items[i].obj == obj)
-            break;
-    }
-    if (i != -1)
-        items.erase(items.begin() + i);
-    for (uint j = 0; j < items.size(); j++) {
-        const char *nm = name;
-        if (!items[j].name.Match(nm))
-            continue;
-        Duplicate(obj, items[j].obj);
-        return I3D_OK;
-    }
-    LS3D_RESULT ret = I3DERR_NOFILE;
-    S_cache_cb_context c;
-    c.cb = cb;
-    c.context = context;
-    uint fl = flags | I3DLOAD_BUILD_SECTORS;
-    if (cb)
-        fl |= I3DLOAD_ERRORS;
-    for (uint k = 0; k < dirs.size(); k++) {
-        ret = obj->Open(dirs[k] + name, fl, LoadCallback, &c);
-        switch (ret) {
-        case I3DERR_NOFILE:
-            continue;
-        case I3DERR_OUTOFMEM:
-        case I3DERR_FILECORRUPTED:
-            return ret;
-        }
-        if (ret < I3D_OK)
-            continue;
-        if (items.size() >= (uint)cache_size) {
-            for (uint m = 0; m < items.size(); m++) {
-                if (GetRefCount(items[m].obj) == 1) {
-                    items[m].obj->Release();
-                    items.erase(items.begin() + m);
-                    break;
-                }
-            }
-        }
-        items.push_back(S_itm());
-        items.back().name = name;
-        T *copy = CreateNew();
-        Duplicate(copy, obj);
-        items.back().obj = copy;
-        return ret;
-    }
-    if (cb)
-        // STRING: GAME 0x632248
-        cb(C_fstr("Failed to open file: %s", name), context);
-    return ret;
-}
+#include "I3D_cache_open.h"
+#ifdef GAME_TRAFFIC_TAKEOVER
+#define GAME_CACHE_ERASE_CALL
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_ERASE_CALL
+#endif
 
 // The cached object of a name, or a new one loaded from the first folder that has the file, which the cache then keeps
 // (after releasing the first object nobody else holds if the cache is full): a reference for the caller either way.

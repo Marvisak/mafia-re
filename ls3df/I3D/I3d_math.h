@@ -316,6 +316,30 @@ struct S_vector {
         z *= sq;
     }
 
+#ifdef GAME_S_VECTOR_NORMALIZE_TANGENT
+    // BodyCollision adds the Y and Z squares before X in both tangent normalizations.
+    // Reusing sq makes VC6 reload the rounded reciprocal for Y and Z at 0x4ea5e5.
+    __forceinline void NormalizeTangent()
+    {
+        float sq = (y * y + z * z) + x * x;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
 #ifdef GAME_S_VECTOR_NORMALIZE_CORNER
     // Slaif sums Y, Z, X separately and keeps the reciprocal through all three products (0x4d39c3).
     __forceinline void NormalizeCorner()
@@ -375,6 +399,33 @@ struct S_vector {
         y *= sq;
         z *= sq;
     }
+
+#ifdef GAME_S_VECTOR_CAMERA_HEADING
+    // G_Camera::Tick rounds the reciprocal before scaling X (0x5eec7f).
+    // Saving X and scaling Y first makes VC6 reload that factor for all three products.
+    __forceinline void NormalizeSavedZXY()
+    {
+        float sq = z * z + x * x;
+        sq += y * y;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        float vx = x;
+        const float reciprocal = 1.0f / (float)sqrt(sq);
+        const float &factor = reciprocal;
+        y *= factor;
+        x = vx * factor;
+        z *= factor;
+    }
+#endif
 #endif
 
 #ifdef GAME_WAGON_WHEEL_ROTATION
