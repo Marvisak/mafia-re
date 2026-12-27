@@ -124,6 +124,21 @@ public:
     LS3D_RESULT OpenDriverSound(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
         void *reserved);
 #endif
+#ifdef GAME_WRECK_CACHE
+    LS3D_RESULT OpenWreck(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+#if defined(_MSC_VER) && _MSC_VER == 1200
+    // Read the start of the vector by reference so VC6 loads it before forming the temporary name.
+    struct S_entries : std::vector<S_itm>
+    {
+        static S_itm *const &Read(const std::vector<S_itm> &list)
+        {
+            return list.*(&S_entries::_First);
+        }
+    };
+#endif
+    static const char *GetFileName(const C_str &path) { return path; }
+#endif
 #ifdef GAME_TRAFFIC_TAKEOVER
     LS3D_RESULT OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
         void *reserved);
@@ -216,11 +231,9 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 // others, which is the code generator's choice of register, not the source's).
 // Animation cache eviction uses the out-of-line copy in C_actor.cpp, leaving room for VC6 to inline the
 // destruction of the last item. The range erase in Clear still uses the ordinary mutable iterators.
-// Open: where Open or Create is inlined, the original keeps an unwind state for Match's C_str temporary in some objects
-// and not in others: Match declared throw() drops it everywhere, which gives C_car::CarExplosion (67 -> 93%) but costs
-// C_mission::OpenBin, C_rail_generator::GameInit and C_player::AI_walk (11 to 16 points each). So it is per object,
-// most likely whether VC6 already knows Match's out-of-line callees can't throw there (their copies compiled before
-// the caller, which /YX decides).
+// C_car::CarExplosion omits the unwind state for the Match temporary. LoadParticles in the same file needs it.
+// Only the car translation unit tells VC6 Match cannot throw. OpenWreck calls Match directly there, while the
+// ordinary cache goes through a member pointer so VC6 keeps the cleanup in the particle loader.
 // The errors that end the search are a switch, as Insanity3D's Open has them: the original's copies send both to the
 // caller's test of the result, where an if chain lets VC6 thread one of them past it and a return per case both
 // (OpenModel, CreateCrashActors, HulaaaaaMuf, CreatePodium, CarExplosion, C_pumper::GameInit, SaveGameLoad).
@@ -233,6 +246,11 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 // aggregate context, the unused parameter ((void)reserved moves other decisions), a default case, casts, the match
 // loop's and flags' locals. CarExplosion's difference isn't the budget.
 #include "I3D_cache_open.h"
+#ifdef GAME_WRECK_CACHE
+#define GAME_CACHE_WRECK
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_WRECK
+#endif
 #define GAME_CACHE_DIRECT_REF
 #include "I3D_cache_open.h"
 #undef GAME_CACHE_DIRECT_REF
@@ -460,14 +478,14 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 // ?_Destroy@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@IAEXPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@0@Z
 
 // TEMPLATE: GAME 0x409260
-// ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU23@00@Z
+// ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU23@00@Z
 
 // The items' insert's helpers, C_actor.cpp's copies too: copy_backward and the copy constructor's _Construct
 // TEMPLATE: GAME 0x4092c0
 // ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x409320
-// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_model@@@@ABU23@@Z
 
 // The items' erase, which C_mission::UnInit's inlined Clear calls out of line (CloseSystem's inlines it); the original
 // kept Mission.cpp's copy.
@@ -521,15 +539,15 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 
 // The loader's callback, the three caches' folded into one
 // TEMPLATE: GAME 0x410c50
-// ?LoadCallback@?$C_I3D_cache@VI3D_sound@@@@CGXW4LS3D_CALLBACK_MESSAGE@@IIPAX@Z
+// ?LoadCallback@?$C_I3D_cache@VI3D_model@@@@CGXW4LS3D_CALLBACK_MESSAGE@@IIPAX@Z
 
 // The model cache's items' helpers that LoadParticles' inlined Open calls (vehicles/C_car.cpp), folded with the other
 // caches': the default constructor, size, erase of one item and push_back's insert(P, x)
 // SYNTHETIC: GAME 0x403730
-// ??0S_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAE@XZ
+// ??0S_itm@?$C_I3D_cache@VI3D_sound@@@@QAE@XZ
 
 // TEMPLATE: GAME 0x47bbb0
-// ?size@?$vector@US_invisible_actor@C_game@@V?$allocator@US_invisible_actor@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_car_snd@@V?$allocator@US_car_snd@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x481890
 // ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU34@@Z
@@ -591,7 +609,7 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 // ??1?$vector@VC_str@@V?$allocator@VC_str@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: GAME 0x5c24b0
-// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAE@XZ
+// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAE@XZ
 
 // The abstract base's vtables, which the caches' constructors store first, and its scalar deleting destructors
 // VTABLE: GAME 0x625c90

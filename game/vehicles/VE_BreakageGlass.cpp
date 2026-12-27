@@ -412,13 +412,10 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
         frm->SetOn(false);
         memset(&dice, 0, sizeof(dice));
         S_matrix m = frm->GetMatrix();
-        S_vector pos;
-        pos = m(3);
-        S_vector ground;
-        ground = pos - S_vector(0.0f, -10000.0f, 0.0f);
+        S_vector pos = m(3);
+        S_vector ground = pos - S_vector(0.0f, -10000.0f, 0.0f);
         S_vector normal(0.0f, 1.0f, 0.0f);
-        S_vector down(0.0f, -500.0f, 0.0f);
-        gifCollision.TestLineV(pos, down, &ground, &normal, SHARD_COLL_FLAGS, 0);
+        gifCollision.TestLineV(pos, S_vector(0.0f, -500.0f, 0.0f), &ground, &normal, SHARD_COLL_FLAGS, 0);
         ground.y += .05f;
         std::vector<I3D_vertex> verts;
         std::vector<I3D_triface> faces;
@@ -445,8 +442,10 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
             dice.objs[i].velocity.Zero();
             if (dir)
             {
-                float f = (rand() % 100 - 20) * .01f;
-                dice.objs[i].velocity = *dir * f;
+                // Copy the impact direction before drawing the random scale. VC6 then keeps the scale on the x87 stack.
+                S_vector velocity = *dir;
+                float scale = (rand() % 100 - 20) * .01f;
+                dice.objs[i].velocity = velocity * scale;
             }
             dice.objs[i].roll = 0.0f;
             dice.objs[i].roll_speed = (rand() % 120 + 20) * .1f;

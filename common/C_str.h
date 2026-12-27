@@ -234,6 +234,10 @@ public:
     // al, which switch (*cp2) merges into one register, and the local spends the budget after which the caches' Create
     // calls C_rep's constructor out of line. The loop left with a break to return !*cp1 after it gives the sound
     // cache's Open another layout of Match's result.
+#if defined(GAME_WRECK_CACHE) && defined(_MSC_VER) && _MSC_VER == 1200
+    // The mask comparison only reads the strings. In the car's copy VC6 discards the extra unwind state for the mask.
+    __declspec(nothrow)
+#endif
     // FUNCTION: GAME 0x4035d0
     bool Match(const C_str &s) const
     {

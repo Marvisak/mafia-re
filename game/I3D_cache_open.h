@@ -9,6 +9,9 @@ LS3D_RESULT C_I3D_cache<T>::OpenFrame(T *obj, const char *name, uint flags, I3D_
 #elif defined(GAME_CACHE_DRIVER_SOUND)
 LS3D_RESULT C_I3D_cache<T>::OpenDriverSound(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
     void *context, void *reserved)
+#elif defined(GAME_CACHE_WRECK)
+LS3D_RESULT C_I3D_cache<T>::OpenWreck(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
+    void *context, void *reserved)
 #elif defined(GAME_CACHE_ERASE_CALL)
 LS3D_RESULT C_I3D_cache<T>::OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
     void *context, void *reserved)
@@ -28,8 +31,16 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
 #else
         items.erase(items.begin() + i);
 #endif
+#if defined(GAME_WRECK_CACHE) && !defined(GAME_CACHE_WRECK)
+    bool (C_str::*const matches)(const C_str &) const = &C_str::Match;
+#endif
     for (uint j = 0; j < items.size(); j++) {
-#ifdef GAME_CACHE_DRIVER_SOUND
+#if defined(GAME_WRECK_CACHE) && !defined(GAME_CACHE_WRECK)
+        const char *nm = name;
+        if (!(items[j].name.*matches)(nm))
+#elif defined(GAME_CACHE_WRECK) && defined(_MSC_VER) && _MSC_VER == 1200
+        if (!S_entries::Read(items)[j].name.Match(name))
+#elif defined(GAME_CACHE_DRIVER_SOUND)
         if (!items[j].name.Match(name))
 #else
         const char *nm = name;
@@ -50,6 +61,9 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
 #ifdef GAME_CACHE_DRIVER_SOUND
         // The driver's voice in C_human inlines the conversion of the path, even this far into the function.
         ret = obj->Open((dirs[k] + name).StrSite(), fl, LoadCallback, &c);
+#elif defined(GAME_CACHE_WRECK)
+        // The wreck's copy calls the string conversion before loading the model.
+        ret = obj->Open(GetFileName(dirs[k] + name), fl, LoadCallback, &c);
 #else
         ret = obj->Open(dirs[k] + name, fl, LoadCallback, &c);
 #endif

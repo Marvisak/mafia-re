@@ -1,9 +1,7 @@
 // The wagons (PS2 C_wagon.cpp), file 47 of docs/game-files.md: 0x4f1b50-0x4f5dbc, in PS2's order: the elevated
 // railway's scripted train, a rail vehicle of its own whose path functions are C_railway's twins (IsStopPoint folded
 // with C_railway's copy). GameInit's frame walker (S_hlp::cbEnumFrame) follows GameInit, its local struct's.
-// Open: Update's S_quat product (one pair of factors loaded in reverse order), AI's registers
-// and frames, FindBackPos's operator*(float) and CreateForwardVector's load order (the budget), RecompileNewPath's
-// registers.
+// Open: SaveGameSave's register choices, and two loads after AI's collision sweep.
 
 // The wheel rotation at 0x4f4c56 accumulates the vector product in Z, X, Y order.
 #define GAME_WAGON_WHEEL_ROTATION
@@ -25,6 +23,7 @@
 #include "tools.h"
 #include "vehicles/C_car.h"
 #include "vehicles/C_Vehicle.h"
+#include "vehicles/rail_nodes.h"
 
 // The most nodes of a wagon's two paths, and how long it waits at a stop in ms (the names are ours)
 #define WAGON_MAX_NODES 100
@@ -502,18 +501,17 @@ void C_wagon::AI(uint time)
     // behind it on the rails
     if (back_nodes.size())
     {
-        uint *first = back_nodes.begin();
         S_vector d = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
         if (node_dir.IsNull())
             node_dir = d;
         if (d.AngleTo(node_dir) >= PI / 2 || d.Magnitude() < .1f)
         {
-            if (IsStopPoint(*first))
+            if (IsStopPoint(back_nodes[0]))
                 safe_speed = 0.0f;
-            C_web_node *node = &act_mission->web_path->nodes[*first];
+            C_web_node *node = &act_mission->web_path->nodes[back_nodes[0]];
             if (!forward_nodes.empty())
             {
-                back_nodes.insert(first, forward_nodes.front());
+                back_nodes.insert(back_nodes.begin(), forward_nodes.front());
                 forward_nodes.erase(forward_nodes.begin());
             }
             else
@@ -526,9 +524,10 @@ void C_wagon::AI(uint time)
                         ushort i = (ushort)--remaining;
                         if (node->GetConn(i)->GetFlags() & WEBF_ONEWAY)
                             continue;
-                        if (back_nodes.size() >= 2 && first[back_nodes.size() - 2] == node->GetConn(i)->GetNode())
+                        if (back_nodes.size() >= 2 &&
+                            back_nodes[back_nodes.size() - 2] == node->GetConn(i)->GetNode())
                             continue;
-                        back_nodes.insert(first, node->GetConn(i)->GetNode());
+                        back_nodes.insert(back_nodes.begin(), node->GetConn(i)->GetNode());
                         break;
                     } while (remaining);
                 }
@@ -539,8 +538,13 @@ void C_wagon::AI(uint time)
                 back = front_pos - act_mission->GetWebPath()->GetNodes()[back_nodes.back()].GetPos();
                 if (!(back.Magnitude() > back_dist))
                     break;
+#if defined(_MSC_VER) && _MSC_VER == 1200
+                S_vector back2 = front_pos - ((C_mission *const volatile &)act_mission)->web_path->nodes[
+                    S_rail_nodes::Read(back_nodes)[back_nodes.size() - 2]].GetPos();
+#else
                 S_vector back2 = front_pos -
                     act_mission->GetWebPath()->nodes[back_nodes[back_nodes.size() - 2]].GetPos();
+#endif
                 if (!(back2.Magnitude() > back_dist))
                     break;
                 back_nodes.pop_back();
@@ -548,14 +552,15 @@ void C_wagon::AI(uint time)
             d = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
             node_dir = d;
         }
-        float brake_dist = drive_speed * drive_speed / (2.0f * acceleration);
+        float brake_dist = (drive_speed * drive_speed) / (acceleration * 2.0f);
         if (found_next)
             CreateForwardVector(back_nodes[0], brake_dist);
         d.Normalize();
         float step = time * drive_speed * .001f;
         d *= step;
         Collide(d);
-        d = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
+        d = ((C_web_path *const volatile &)act_mission->web_path)->GetNodes()[back_nodes[0]].GetPos() -
+            front_pos;
         float angle = d.AngleTo(node_dir);
         if (forward_nodes.empty())
         {
@@ -620,8 +625,8 @@ void C_wagon::AI(uint time)
     else
     {
         // Not on a path yet: start at the nearest rail node
-        int node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEBF_RAIL | WEBF_STOP);
-        if (node != -1)
+        uint node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEBF_RAIL | WEBF_STOP);
+        if (node != (uint)-1)
         {
             back_nodes.push_back(node);
             S_vector delta = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;

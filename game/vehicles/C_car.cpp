@@ -4,10 +4,12 @@
 // Update and the cutscenes' replay of its state), the explosion and the resets, the hits and collisions, the vehicle's
 // callbacks and the parts that fall off, the saved structure, the accessors, the car encyclopedia's models, the saved
 // games and the cutscenes' records (PC only); CbEnumRoof last, C_actor::GetRecordRot's copy (C_actor.cpp) before it.
-// Open: Update, CarExplosion, PrepareCarToShow, IsPossibleColl, SetOwner and the callbacks.
+// Open: Update, PrepareCarToShow, IsPossibleColl, SetOwner and the callbacks.
 
+#define GAME_WRECK_CACHE
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #include "vehicles/C_car.h"
+#include "vc6_inlining.h"
 #include "actors/C_animations.h"
 #include "actors/C_crash_obj.h"
 #include "actors/C_DropOut.h"
@@ -1906,7 +1908,7 @@ bool C_car::CarExplosion(uint unused)
         if (model)
         {
             const char *wreck_name = mafiaCarDatabase.GetWreckageByModel(model_name);
-            if (wreck_name && model_cache.Open(model, wreck_name, 0, NULL, NULL, NULL) == I3D_OK)
+            if (wreck_name && model_cache.OpenWreck(model, wreck_name, 0, NULL, NULL, NULL) == I3D_OK)
             {
                 // STRING: GAME 0x6323ac
                 model->SetName("aaaaa");
@@ -1936,11 +1938,11 @@ bool C_car::CarExplosion(uint unused)
                     wreck->SetNotSaved(true);
                     if (!net_direct)
                     {
+                        const uint &wheel_mask = WHEELF_DROPPED_OUT;
                         i = num_wheels;
                         while (i--)
                         {
-                            int wheel_attached = !(wheels[i]->flags & WHEELF_DROPPED_OUT);
-                            if (wheel_attached)
+                            if (!(wheels[i]->flags & wheel_mask))
                             {
                                 S_vector dir = wheels[i]->world_pos - world_pos;
                                 dir.Normalize();
@@ -2316,7 +2318,7 @@ int C_car::GetMaterialID(I3D_frame *frm)
 // explosion pushes it and a fire burns it. A hit on a traffic car's frame tells the traffic.
 // FUNCTION: GAME 0x423600
 bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act, uint u,
-    I3D_frame *frm)
+    I3D_frame *volatile frm)
 {
     switch (type)
     {
@@ -2428,9 +2430,11 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
     }
     case HIT_EXPLOSION:
     {
+        // Preserve the inline decisions for the two impact cases. The original copies the contact point as a vector.
+        VC6_LIMIT_INLINING(2);
         S_vector d = world_pos - v2;
         d.Normalize();
-        d *= f * 18.0f;
+        d *= (const float &)(f * 18.0f);
         S_vector p = world_pos;
         if (d.Dot(model_up) > 0.0f)
             p += model_up * 0.25f;
@@ -2475,10 +2479,12 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         }
         float len = d.Magnitude() * 10.0f;
         car_energy -= (len - (car_absorb_pct * 0.01f) * len) / car_energy_params.x * car_energy_params.z;
+        // A non-negative result shares the stroke's tail. On underflow the flags precede the clamp.
+        if (!(car_energy < 0.0f))
+            goto energy_taken;
         car_energy_taken = true;
         wake_request = true;
-        if (car_energy < 0.0f)
-            car_energy = 0.0f;
+        car_energy = 0.0f;
         SetActState(ACTSTATE_ACTIVE);
         break;
     }
@@ -2491,20 +2497,24 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         S_vector m = v1;
         m.Normalize();
         m *= f * 20.0f;
-        S_vector pos(v2.x, v2.y, v2.z);
+        S_vector pos;
+        pos = v2;
         ExternalImpuls(m, pos, 1, S_vector(1.0f, 0.0f, 1.0f));
-        if ((detail_flags & VEHDETAIL_DAMAGE) && !car_energy_taken)
+        if (!(detail_flags & VEHDETAIL_DAMAGE) || car_energy_taken)
+            goto wake;
         {
             float e = mass * 4.0f;
             car_energy -= (e - (car_absorb_pct * 0.01f) * e) / car_energy_params.x * car_energy_params.z;
             if (car_energy < 0.0f)
                 car_energy = 0.0f;
-            car_energy_taken = true;
         }
+    }
+    energy_taken:
+        car_energy_taken = true;
+    wake:
         wake_request = true;
         SetActState(ACTSTATE_ACTIVE);
         break;
-    }
     case HIT_FIRE:
         if (!(detail_flags & VEHDETAIL_DAMAGE))
             break;
@@ -5022,7 +5032,7 @@ static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x42e210
-// $E69
+// $E70
 
 // SYNTHETIC: GAME 0x42e230
-// $E68
+// $E69

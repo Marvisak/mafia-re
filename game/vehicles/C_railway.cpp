@@ -38,6 +38,7 @@
 #include "ui/g_indicators.h"
 #include "vehicles/C_car.h"
 #include "vehicles/C_trf_c.h"
+#include "vehicles/rail_nodes.h"
 #include "vehicles/VE_BreakageGlass.h"
 #include "vc6_inlining.h"
 
@@ -2818,7 +2819,11 @@ void C_railway::FillCurve(std::vector<g_collision::gcol_CurveSphereStruct> *curv
     curve->push_back(pt);
     S_vector d, diff;                   // diff declared in the loop leaves the loop's GetPos constructor out of line
     float rem = reach;
+#if defined(_MSC_VER) && _MSC_VER == 1200
+    S_vector cur = ((C_mission *const volatile &)act_mission)->web_path->nodes[*S_rail_nodes::Read(back_nodes)].GetPos();
+#else
     S_vector cur = GetCheckpoints()->GetNodes()[back_nodes[0]].GetPos();
+#endif
     float len = (cur - pt.pos).Magnitude();
     if (len > rem)
     {
@@ -2834,6 +2839,8 @@ void C_railway::FillCurve(std::vector<g_collision::gcol_CurveSphereStruct> *curv
     pt.pos = cur;
     pt.t = 1.0f / (reach / (reach - rem));
     curve->push_back(pt);
+    // Retain the out-of-line constructor for the next node while inlining the last vector addition.
+    VC6_INLINE_BUDGET(2, back_nodes.begin());
     uint i = 0;
     cur = GetCheckpoints()->nodes[forward_nodes[i]].GetPos();
     len = (cur - pt.pos).Magnitude();
