@@ -945,10 +945,9 @@ bool C_Vehicle::Engine(float dt, float force_f, float force_r)
 // towards a target, the wheels' collisions and the engine's revolutions. The tyre's curve is written out at each use,
 // not through a reference.
 // FUNCTION: GAME 0x4e2090
-bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float input_downforce_rear, float force_f,
+bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float downforce_rear, float force_f,
                      float force_r)
 {
-    float downforce_rear = input_downforce_rear;
     float max_force = 0.0f;
     S_vector max_dir(0.0f, 0.0f, 0.0f);
     S_vector down;
@@ -1268,7 +1267,6 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float in
     inv(3).z = 0.0f;
     S_vector local_angvel = angular_velocity * inv;
     S_vector dir;
-    float len;
     S_vector hold_force;
     S_vector step;
     int j;
@@ -1314,7 +1312,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float in
                 }
             }
             dir *= w->grip_lat;
-            len = dir.Magnitude();
+            float len = dir.Magnitude();
             S_vector t = w->roll_dir;
             float rolling;
             if (w->tyre == 0)
@@ -1483,7 +1481,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float in
         im(3).Zero();
         S_vector vb(0.0f, 0.0f, 0.0f);
         float sum_a0 = 0.0f;
-        len = 0.0f;
+        float len = 0.0f;
         for (j = num_wheels; j != 0;) {
             S_wheel *w = wheels[--j];
             if ((w->flags & WHEELF_COLLISION) && !(w->flags & WHEELF_DROPPED_OUT)) {
@@ -1544,8 +1542,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float in
     angular_velocity += tq * dt;
     step = S_vector(dt * vel.x, dt * vel.y, dt * vel.z);
     step_distance += step.Magnitude();
-    S_vector old_pos, old_dir, old_up, old_right;
-    old_pos = model_pos;
+    S_vector old_dir, old_up, old_right;
+    S_vector old_pos = model_pos;
     old_dir = model_dir;
     old_up = model_up;
     old_right = model_right;
@@ -1689,14 +1687,16 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float in
         SetSteer(steer);
         UpdateSteeringWheels(dt * 1000.0f);
     }
+    S_vector roll_dir;
     roll_speed = 0;
     if (!(velocity.Magnitude() > 0.01f) && !(angular_velocity.Magnitude() > 0.015f) && drive_wheel_grounded && !wake_request) {
         velocity_dir = velocity;
         velocity_dir.Normalize();
         speed = velocity.Magnitude();
-        S_vector roll_dir = DoWheelsCollision(dt, down, true);
-        if (roll_dir.Magnitude2() > 0.5f) {
-            roll_dir.Normalize();
+        roll_dir = DoWheelsCollision(dt, down, true);
+        // At rest the size test and normalization add X last (0x4e65ef).
+        if (roll_dir.Magnitude2YZX() > 0.5f) {
+            roll_dir.NormalizeTangent();
             roll_speed = fabs(roll_dir.Dot(velocity_dir)) * speed;
         } else
             roll_speed = speed;
@@ -1711,7 +1711,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float in
         velocity_dir = velocity;
         velocity_dir.Normalize();
         speed = velocity.Magnitude();
-        S_vector roll_dir = DoWheelsCollision(dt, down, true);
+        roll_dir = DoWheelsCollision(dt, down, true);
         if (roll_dir.Magnitude2() > 0.5f) {
             roll_dir.Normalize();
             roll_speed = fabs(roll_dir.Dot(velocity_dir)) * speed;

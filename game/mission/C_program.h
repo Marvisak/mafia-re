@@ -889,7 +889,7 @@ void UnloadPatchFiles();
 // The changes' push_back calls insert out of line, and insert its helpers; the linker folded _Ucopy, _Construct and
 // _Ufill with those of every other 16-byte type, whose earlier files' copies the original kept
 // TEMPLATE: GAME 0x47be20
-// ?size@?$vector@US_i_show_fade@C_game@@V?$allocator@US_i_show_fade@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_driver_man@C_game@@V?$allocator@US_driver_man@C_game@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x47be40
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert

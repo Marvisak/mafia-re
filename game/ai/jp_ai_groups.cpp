@@ -4,8 +4,7 @@
 // game's record and InvalidateActor. The copies of the implicit functions they call (ai_group's and
 // ai_fight_followship's operator= and destructors, the vectors' helpers) are compiler-generated.
 //
-// Open: ai_group::GetCarClosestAndUsable, ai_fight_manager::Tick, ai_fight_followship::CountFreeSeats, TakeCar and
-// mustCarHunt.
+// Open: ai_group::GetCarClosestAndUsable, ai_fight_manager::Tick, ai_fight_followship::CountFreeSeats and TakeCar.
 
 #include "ai/jp_ai_groups.h"
 
@@ -1557,17 +1556,24 @@ void ai_fight_followship::ComputePosition()
     }
 }
 
+// Only these actor types have a car to read at 0x53499b. A valid target can be on foot.
+static __forceinline bool GetHuntCar(C_human *target, C_car *&car)
+{
+    if (target->GetType() != ACTOR_PLAYER && target->GetType() != ACTOR_ENTITY)
+        return false;
+    car = target->GetCar();
+    return true;
+}
+
 // Whether the party's car hunts the target (PS2 name): the target (the player or an entity) in a car that moves and
 // has left the party by more than its spread, in a car of the party's kind or on foot further than 100 m, or on the
 // rails further than 10 m
 // FUNCTION: GAME 0x534980
 bool ai_fight_followship::mustCarHunt()
 {
-    // Reading the car here keeps this in ESI and the car in EDI. The original
-    // loads the car just after the type check at 0x53499b.
     C_human *t = target;
-    C_car *tc = t->GetCar();
-    if (t->GetType() != ACTOR_PLAYER && t->GetType() != ACTOR_ENTITY)
+    C_car *tc;
+    if (!GetHuntCar(t, tc))
         return false;
     I3D_frame *frame;
     if (!tc)

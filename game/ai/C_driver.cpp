@@ -4,6 +4,7 @@
 // The engine's math first: under /YX the vector operators' copies then come due among the file's functions, as the
 // original's do, and the functions behind them are compiled knowing them (PredvidaciKolize).
 #define GAME_S_VECTOR_NORMALIZE_SAVED_X
+#define GAME_S_VECTOR_AI_DISTANCE
 #include "I3D/I3d_math.h"
 #include "ai/C_driver.h"
 #include "ai/road_web.h"
@@ -197,7 +198,7 @@ bool C_driver::Tick(uint time)
         speed_limit = 3.0f;
         steer = 0.0f;
         bool negative = false;
-        if (to_target.Magnitude() > 0.2f)
+        if (to_target.MagnitudeGroupedYZX() > 0.2f)
         {
             steer_dir = to_target.Cross(up).Cross(up);
             steer = steer_dir.AngleTo(forward);

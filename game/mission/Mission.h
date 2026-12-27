@@ -379,7 +379,7 @@ void ShowProgress(C_chunk *chunk);
 // ?_Ufill@?$vector@Uai_substate_lock@@V?$allocator@Uai_substate_lock@@@std@@@std@@IAEXPAUai_substate_lock@@IABU3@@Z
 
 // TEMPLATE: GAME 0x5470a0
-// ?size@?$vector@US_MAFIAN@C_traffic_car@@V?$allocator@US_MAFIAN@C_traffic_car@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_vector@@V?$allocator@US_vector@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x5490b0
 // ?_Construct@std@@YIXPAUS_con_register@@ABU2@@Z

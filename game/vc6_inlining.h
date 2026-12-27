@@ -22,6 +22,7 @@ static inline void AdjustVC6Inlining(int n)
 #define VC6_INLINE_COST_6 VC6_INLINE_COST_4 VC6_INLINE_COST_2
 #define VC6_INLINE_COST_7 VC6_INLINE_COST_6 VC6_INLINE_COST_1
 #define VC6_INLINE_COST_10 VC6_INLINE_COST_5 VC6_INLINE_COST_5
+#define VC6_INLINE_COST_30 VC6_INLINE_COST_10 VC6_INLINE_COST_10 VC6_INLINE_COST_10
 #define VC6_LIMIT_INLINING(count) VC6_INLINE_COST_##count
 
 // These expressions need finer control than AdjustVC6Inlining provides.

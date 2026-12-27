@@ -27,6 +27,7 @@
 #include "vehicles/C_car.h"
 #include "vehicles/C_railway.h"
 #include "vehicles/C_trf_c.h"
+#include "vc6_inlining.h"
 
 // The horizontal plane's eight unit directions (PS2 name; tools.cpp's comment has PS2's header statics): this file's
 // copy. The original registers its initializer before world_up's, while its code comes after actionTick's helpers,
@@ -12407,6 +12408,9 @@ void ai_action_manager::DestroyAction(ai_action *action)
     case AIACTION_HOSTILECOVERAGE: {
         ai_hostilecoverage_params *params = (ai_hostilecoverage_params *)action->params;
         if (params->actors) {
+            // clear and erase inline, but the original calls copy (0x524897),
+            // _Destroy and the vector destructor (0x5248b9) out of line.
+            VC6_LIMIT_INLINING(30);
             params->actors->clear();
             delete params->actors;
         }

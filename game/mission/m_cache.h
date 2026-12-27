@@ -209,7 +209,7 @@ extern C_cache_base_block base_cache;
 // ?fill@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@0ABU23@@Z
 
 // TEMPLATE: GAME 0x404810
-// ?_Construct@std@@YIXPAUS_cache_model_inbb@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_ELEMENT@C_sledovacka@@ABU23@@Z
 
 // TEMPLATE: GAME 0x404840
 // ?_Construct@std@@YIXPAUS_cache_base_block@@ABU2@@Z

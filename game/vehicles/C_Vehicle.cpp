@@ -4,6 +4,7 @@
 // forces and collisions, the seats' masses, the doors, the dynamic collisions, the saved state, the frame enumerations'
 // callbacks and the SetCallback* setters.
 
+#define GAME_S_VECTOR_LOADED_UP
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_I3D_FRAME_GETDIR_YZX
 #include "vehicles/C_Vehicle.h"
@@ -5439,7 +5440,7 @@ bool C_Vehicle::LoadVehicleState(void *input_buf)
         model_up = -m(1);
         model_right = model_up.Cross(model_dir);
         model_dir = model_right.Cross(model_up);
-        model_up.Normalize();
+        model_up.NormalizeLoadedUp();
         model_dir.Normalize();
         model_frame->SetDir1(model_dir, model_up);
         model_frame->Update();

@@ -8,11 +8,12 @@
 // Open:
 // - Tick: the registers the head leaves live across the switch (the suspect in ecx, his car in eax), which the cases
 //   reuse and ours reload; the head's store to member_walks, which the original has too; std::copy in the members'
-//   erase, which the original calls out of line; the order of the sums of squares in the kill and fine cases; the
-//   frame.
+//   erase, which the original calls out of line; the frame.
 // - PanoveKokotPremistujePrdel: a frame 4 bytes smaller than the original's, and its zero register.
 // The sums of squares are written out where Square() compiles other code.
 
+#define GAME_S_VECTOR_AI_DISTANCE
+#define GAME_S_VECTOR_COLLISION_ZYX
 #include "ai/jp_ai_prislusnici.h"
 
 #include "I3D/I3D.h"
@@ -308,7 +309,7 @@ void ai_police_action::Tick(uint time)
                                     delta = phones[j].frame->GetWorldPos() - officer_pos;
                                 else
                                     delta = phones[j].cache_model->pos - officer_pos;
-                                if (delta.Magnitude2() < 40.0f * 40.0f) {
+                                if (delta.Magnitude2ZYX() < 40.0f * 40.0f) {
                                     next_call_time += 10000;
                                     officer->Event(NULL, ENTITY_EVENT_POLICE_CALL, &j);
                                     break;
@@ -430,7 +431,8 @@ void ai_police_action::Tick(uint time)
                                     diff = phones[phone].frame->GetWorldPos() - member_pos;
                                 else
                                     diff = phones[phone].cache_model->pos - member_pos;
-                                if (diff.y * diff.y + diff.z * diff.z + diff.x * diff.x < 40.0f * 40.0f) {
+                                // VC6 adds Z and Y before X here (0x539f3f).
+                                if (diff.x * diff.x + diff.y * diff.y + diff.z * diff.z < 40.0f * 40.0f) {
                                     next_call_time += 10000;
                                     member->Event(NULL, ENTITY_EVENT_POLICE_CALL, &phone);
                                     break;
@@ -510,7 +512,7 @@ void ai_police_action::Tick(uint time)
                                 diff = phones[phone].frame->GetWorldPos() - member_pos;
                             else
                                 diff = phones[phone].cache_model->pos - member_pos;
-                            if (diff.Magnitude2() < 40.0f * 40.0f) {
+                            if (diff.Magnitude2ZYX() < 40.0f * 40.0f) {
                                 next_call_time += 10000;
                                 ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_CALL, &phone);
                                 break;
@@ -568,7 +570,7 @@ void ai_police_action::Tick(uint time)
                                     diff = phones[phone].frame->GetWorldPos() - member_pos;
                                 else
                                     diff = phones[phone].cache_model->pos - member_pos;
-                                if (diff.Magnitude2() < 40.0f * 40.0f) {
+                                if (diff.Magnitude2ZYX() < 40.0f * 40.0f) {
                                     next_call_time += 10000;
                                     ((C_entity *)member)->Event(NULL, ENTITY_EVENT_POLICE_CALL, &phone);
                                     break;
@@ -641,7 +643,7 @@ void ai_police_action::Tick(uint time)
                 {
                     S_vector velocity;
                     human->GetCar()->GetActorSpeed(velocity);
-                    speed = velocity.Magnitude();
+                    speed = velocity.MagnitudeGroupedYZX();
                 }
                 }
             }

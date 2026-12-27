@@ -239,6 +239,19 @@ struct S_vector {
         return (float)sqrt(sq);
     }
 
+#ifdef GAME_S_VECTOR_AI_DISTANCE
+    // Reverse steering (0x43c674) and the police speed test (0x53acba) both add X last.
+    float MagnitudeGroupedYZX() const
+    {
+        float sq = (y * y + z * z) + x * x;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+#endif
+
 #ifdef GAME_S_VECTOR_CHECKPOINT_LENGTH
     // fxForward2FuncV1 adds Y and Z first for the length at 0x4f8e97.
     float MagnitudeYZX() const
@@ -316,7 +329,38 @@ struct S_vector {
         z *= sq;
     }
 
+#ifdef GAME_S_VECTOR_LOADED_UP
+    // LoadVehicleState starts the overturned model's squared length with Z and X
+    // at 0x4cfcc1. Saving Z keeps VC6's three component loads in Z, Y, X order.
+    __forceinline void NormalizeLoadedUp()
+    {
+        float vz = z;
+        float sq = vz * vz + x * x + y * y;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
 #ifdef GAME_S_VECTOR_NORMALIZE_TANGENT
+    float Magnitude2YZX() const
+    {
+        float sq = (y * y + z * z) + x * x;
+        return sq;
+    }
+
     // BodyCollision adds the Y and Z squares before X in both tangent normalizations.
     // Reusing sq makes VC6 reload the rounded reciprocal for Y and Z at 0x4ea5e5.
     __forceinline void NormalizeTangent()
