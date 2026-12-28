@@ -2458,7 +2458,7 @@ bool ai_path::isInCheckpoint(const S_vector &pos, const S_vector2 &dir, float ra
 }
 
 // FUNCTION: GAME 0x5026c0
-void ai_path::Tick(uint time, C_human *volatile actor, bool run, bool turning)
+void ai_path::Tick(volatile uint time, C_human *volatile actor, bool run, bool turning)
 {
     // The PC loads the walker once into edi at 0x5026c7, before fetching its frame.
     C_human *human = actor;
@@ -2498,8 +2498,8 @@ void ai_path::Tick(uint time, C_human *volatile actor, bool run, bool turning)
         {
             if (spec_index >= 0)
             {
-                ai_path_specnode *node = &specnodes[spec_index];
                 uint now = act_mission->GetGame()->GetGameTime();
+                ai_path_specnode *node = &specnodes[spec_index];
                 C_actor *act = node->actor;
                 if (act)
                 {
@@ -2517,7 +2517,10 @@ void ai_path::Tick(uint time, C_human *volatile actor, bool run, bool turning)
                     }
                 }
             }
-            if (HumanMoveTo(human, target, time, run, stuck_count, false, true))
+            // Keep the frame time in its argument slot until the ghost has been added (0x502846).
+            uint count = stuck_count;
+            uint delta = time;
+            if (HumanMoveTo(human, target, delta, run, count, false, true))
                 return;
             if (!isInNextConn(pos))
             {

@@ -6,6 +6,9 @@
 #define GAME_C_STR_SITE_INLINE
 #define GAME_DRIVER_SOUND
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
+#define GAME_S_VECTOR_ROW_LENGTH
+#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_I3D_FRAME_WORLD_DIR_XYZ
 #define GAME_S_VECTOR_COLLISION_ZYX
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
@@ -7494,11 +7497,8 @@ inline void C_human::ShootingInCar()
 // note_fire), the shot spread about the line to throw_dir by the weapon's accuracy and the human's shooting, the
 // pellets of a close range weapon, the weapon's fire steps started, the round taken, the sound, the force feedback and
 // the hands' fire animation
-// Open: the original calls S_vector's three-float constructor out of line eight times, each nested in an inlined
-// body (ShootingInCar's up, the cheat's operator- and operator+, shot_dir's two operator* and two operator+), ours
-// inlines them: the original spends some 16 to 32 statements of budget more at or before ShootingInCar (dead code in
-// its body gives the original's calls), which the accessors it has copies of (GetPlayer, GetGameTime, GetShvestky,
-// GetOptions, GetCar, GetFrame) don't make up.
+// The grenade and the test for firing behind the human use different orders for the squared components.
+// Open: the stack layout and some instruction scheduling, particularly in the car and spread calculations.
 // FUNCTION: GAME 0x584620
 void C_human::Shooting()
 {
@@ -7533,14 +7533,11 @@ void C_human::Shooting()
         }
         // The cheat's Magnum fires grenades
         if (inventory.GetItemInRightHand(NULL) == GAMEITEM_SW_MAGNUM &&
-            act_mission->GetGame()->GetCheats() & GAMEF_GRENADE_GUN) {
+            (bool)(act_mission->GetGame()->GetCheats() & GAMEF_GRENADE_GUN)) {
             S_vector d = throw_dir - shot_frame->GetWorldPos();
-            d.Normalize();
-            S_vector pos;
-            pos = d + shot_frame->GetWorldPos();
-#pragma inline_depth(0)
+            d.NormalizeZXY();
+            S_vector pos = d + shot_frame->GetWorldPos();
             d *= 50.0f;
-#pragma inline_depth()
             act_mission->GetGame()->NewGrenade(NEWGRENADE_SHOT, pos, d, true, NULL);
             fire_action = inventory.GetWeaponInRightHand()->fire;
             fire_step = 0;
@@ -7551,7 +7548,7 @@ void C_human::Shooting()
             throw_dir = fire_target->GetWorldPos();
         S_vector d = throw_dir - shot_frame->GetWorldPos();
         // Not behind the human, unless note_fire
-        if (d.AngleTo(frame->GetWorldDir()) > PI / 2 && !note_fire)
+        if (d.AngleTo(frame->GetWorldDirXYZ()) > PI / 2 && !note_fire)
             return;
         if (act_mission->GetGame()->GetShvestky()->GetActive())
             act_mission->GetGame()->GetShvestky()->Firing(this);
@@ -7560,22 +7557,30 @@ void C_human::Shooting()
         S_vector n;
         n = d;
         n.NormalizeStepwise();
-        S_vector up;
-        up = S_vector(n.z, n.y, -n.x);
+        const S_vector &seed = S_vector(n.z, n.y, -n.x);
         S_vector side;
-        side = n.Cross(up);
+        side = n.Cross(seed);
+        S_vector up;
         up = side.Cross(n);
         float a = rnd() * (PI * 2.0f);
         float acc = weapon->accuracy;
         if (act_mission->GetGame()->GetPlayer() == this)
-            acc = 1.0f - ((C_player *)this)->GetRecoil() * (1.0f - acc);
+        {
+            float recoil = ((C_player *)this)->GetRecoil();
+            acc = 1.0f - recoil * (1.0f - acc);
+        }
         float r = rnd() * (1.0f - acc * properties[HUMAN_PROPERTY_SHOOTING]);
         float c = (float)cos(a);
         float s = (float)sin(a);
-        S_vector shot_dir;
-        shot_dir = n + side * s * r + up * c * r;
+        // The PC scales the vertical offset in place. Its four remaining vector constructors are calls.
+        VC6_LIMIT_INLINING(5);
+        VC6_LIMIT_INLINING(4);
+        up *= c;
+        up *= r;
+        S_vector shot_dir = n + side * s * r + up;
         shot_dir.NormalizeStepwise();
-        shot_dir *= weapon->range;
+        const float &range = weapon->range;
+        shot_dir *= range;
         // The player in the railway's vehicle shoots from the camera
         I3D_frame *from;
         if (act_mission->GetGame()->GetPlayer() == this && (sniper_mode || car && car->GetType() == ACTOR_RAILWAY))
@@ -10330,10 +10335,10 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
 // $E79
 
 // SYNTHETIC: GAME 0x58e320
-// $E81
+// $E82
 
 // SYNTHETIC: GAME 0x0044c5a0
 // $E78
 
 // SYNTHETIC: GAME 0x58e340
-// $E80
+// $E81

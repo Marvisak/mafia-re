@@ -7,8 +7,7 @@
 // No precompiled header (#pragma hdrstop before the includes): the vector helpers' out-of-line copies then follow
 // their first caller, SphereInDynamics, so they are compiled before the other tests, which VC6 needs to give their
 // temporaries the original's slots (SphereInEdge's frame is 0x4c only so) and to propagate SphereInAABox's face
-// normals. Open: SphereInFace's, SphereInAABox's and SphereInNonface's frames and an inline decision each in the last
-// two (see their comments).
+// normals. SphereInAABox and SphereInNonface still differ in their frames and an inline decision each.
 
 #pragma hdrstop
 
@@ -383,6 +382,40 @@ bool g_collision::SphereInEdge(const S_vector &v0, const S_vector &v1, tCSphereP
     return false;
 }
 
+// SphereInFace accumulates its products in several orders. At a shared edge the last rounding can decide
+// whether to test the edge or accept a contact on the face.
+static inline float TriangleWeight(const S_vector &a, const S_vector &b)
+{
+    float w = a.z * b.z;
+    w += a.y * b.y;
+    w += a.x * b.x;
+    return w;
+}
+
+static inline float ContactOffset(const S_vector &a, const S_vector &b)
+{
+    float dot = a.x * b.x;
+    dot += a.z * b.z;
+    dot += a.y * b.y;
+    return dot;
+}
+
+static inline float FaceDistanceSquared(const S_vector &v)
+{
+    float sq = v.x * v.x;
+    sq += v.y * v.y;
+    sq += v.z * v.z;
+    return sq;
+}
+
+static inline float FacePlane(const S_vector &a, const S_vector &b)
+{
+    float d = a.y * b.y;
+    d += a.z * b.z;
+    d += a.x * b.x;
+    return d;
+}
+
 // The sphere moving along p.dir against a face (PS2's, which builds the face's plane from its vertices, the PC's level
 // has it stored): none where the move doesn't head into the face (dir_n against its normal, which points into the
 // solid) or the center is in front of its plane. A sphere already touching the plane at from (the center within the
@@ -394,9 +427,8 @@ bool g_collision::SphereInEdge(const S_vector &v0, const S_vector &v1, tCSphereP
 // of the edge opposite it) is tested as a point the sphere hits (where the line along dir_n passes within the radius).
 // A hit puts the distance's square, the center's place and the normal into p and the face into p.hit. unused is never
 // read or written (PS2 neither; SphereInTreeLevel passes a local). fabsf (math.h's inline one) for t's test, which is
-// the inline call the original's budget has there (with fabs, two later cases inline more). Open: the frame (0x9c for
-// the original's 0x84: the moving case's c and q keep areas of their own, s1, s2 and this sit elsewhere) and the
-// operand order of several products (the first plane distance, the crosses).
+// the inline call the original's budget has there (with fabs, two later cases inline more).
+// Open: some products load their factors in reverse order, and a flag test and an address calculation move.
 // FUNCTION: GAME 0x5cc470
 bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unused)
 {
@@ -407,20 +439,20 @@ bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unu
         return false;
     S_vector rn = vol->normal * p.radius;
     S_vector q = *vol->vertices[0] - rn;
-    float d = -q.Dot(vol->normal);
-    float dist = vol->normal.Dot(p.from) + vol->d;
+    const float &d = -q.Dot(vol->normal);
+    float dist = FacePlane(vol->normal, p.from) + vol->d;
     if (dist > 0.0f)
         return false;
     if (dist > -p.radius) {
-        S_vector c = vol->normal.Cross(p.from);
-        float w0 = vol->normal.Dot(vol->vertices[0]->Cross(*vol->vertices[1]));
-        float e0 = (*vol->vertices[0] - *vol->vertices[1]).Dot(c);
+        const S_vector &c = vol->normal.Cross(p.from);
+        float w0 = TriangleWeight(vol->normal, vol->vertices[0]->Cross(*vol->vertices[1]));
+        float e0 = ContactOffset(*vol->vertices[0] - *vol->vertices[1], c);
         float s0 = w0 + e0;
-        float w1 = vol->normal.Dot(vol->vertices[1]->Cross(*vol->vertices[2]));
-        float e1 = (*vol->vertices[1] - *vol->vertices[2]).Dot(c);
+        float w1 = TriangleWeight(vol->normal, vol->vertices[1]->Cross(*vol->vertices[2]));
+        float e1 = ContactOffset(*vol->vertices[1] - *vol->vertices[2], c);
         float s1 = w1 + e1;
-        float w2 = vol->normal.Dot(vol->vertices[2]->Cross(*vol->vertices[0]));
-        float e2 = (*vol->vertices[2] - *vol->vertices[0]).Dot(c);
+        float w2 = TriangleWeight(vol->normal, vol->vertices[2]->Cross(*vol->vertices[0]));
+        float e2 = ContactOffset(*vol->vertices[2] - *vol->vertices[0], c);
         float s2 = w2 + e2;
         if (side == 0 && s0 <= 0.0f && s1 <= 0.0f && s2 <= 0.0f ||
             side == FACE_EDGES && s0 >= 0.0f && s1 >= 0.0f && s2 >= 0.0f) {
@@ -431,12 +463,24 @@ bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unu
             return true;
         }
     }
-    S_vector c = p.dir.Cross(p.from + vol->normal * p.radius);
-    if (vol->vertices[0]->Cross(*vol->vertices[1]).Dot(p.dir) + (*vol->vertices[0] - *vol->vertices[1]).Dot(c) > 0.0f)
+    // Keep the moving contact and the cross product together in the PC's 0x84-byte frame.
+    struct Contact
+    {
+        S_vector position;
+        S_vector cross;
+    } contact;
+    contact.cross = p.dir.Cross(p.from + vol->normal * p.radius);
+    float plane0 = vol->vertices[0]->Cross(*vol->vertices[1]).Dot(p.dir);
+    float offset0 = contact.cross.Dot(*vol->vertices[0] - *vol->vertices[1]);
+    if (plane0 + offset0 > 0.0f)
         side ^= FACE_EDGE_01;
-    if (vol->vertices[1]->Cross(*vol->vertices[2]).Dot(p.dir) + (*vol->vertices[1] - *vol->vertices[2]).Dot(c) > 0.0f)
+    float plane1 = vol->vertices[1]->Cross(*vol->vertices[2]).Dot(p.dir);
+    float offset1 = contact.cross.Dot(*vol->vertices[1] - *vol->vertices[2]);
+    if (plane1 + offset1 > 0.0f)
         side ^= FACE_EDGE_12;
-    if (vol->vertices[2]->Cross(*vol->vertices[0]).Dot(p.dir) + (*vol->vertices[2] - *vol->vertices[0]).Dot(c) > 0.0f)
+    float plane2 = vol->vertices[2]->Cross(*vol->vertices[0]).Dot(p.dir);
+    float offset2 = contact.cross.Dot(*vol->vertices[2] - *vol->vertices[0]);
+    if (plane2 + offset2 > 0.0f)
         side ^= FACE_EDGE_20;
     float t = vol->normal.Dot(p.dir);
     // The original compares t in double (fcompl against the widened 1e-8f at 0x5ccab9); the file's other tests use
@@ -444,17 +488,16 @@ bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unu
     if (fabsf(t) < (double)MRG_ZERO)
         return false;
     t = -(vol->normal.Dot(p.from) + d) / t;
-    S_vector hp = p.from + p.dir * t;
+    contact.position = p.from + p.dir * t;
     if (!side) {
         if (t < 0.0f)
             return false;
-        S_vector v;
-        v = hp - p.from;
-        float dist_sq = v.x * v.x + v.y * v.y + v.z * v.z;
+        S_vector v = contact.position - p.from;
+        float dist_sq = FaceDistanceSquared(v);
         if (dist_sq >= p.dist_sq)
             return false;
         p.dist_sq = dist_sq;
-        p.pos = hp;
+        p.pos = contact.position;
         p.normal = vol->normal;
         p.hit = (g_collision_header *)vol;
         return true;
@@ -484,7 +527,8 @@ bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unu
         float disc = p.radius * p.radius - (a.Dot(a) - dot * dot);
         if (disc < 0.0f)
             return false;
-        float t = dot - (float)sqrt(disc);
+        float t = dot;
+        t -= (float)sqrt(disc);
         if (t * t >= p.dist_sq)
             return false;
         p.pos = p.from + p.dir_n * t;
@@ -500,7 +544,8 @@ bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unu
         float disc = p.radius * p.radius - (a.Dot(a) - dot * dot);
         if (disc < 0.0f)
             return false;
-        float t = dot - (float)sqrt(disc);
+        float t = dot;
+        t -= (float)sqrt(disc);
         if (t * t >= p.dist_sq)
             return false;
         p.pos = p.from + p.dir_n * t;
@@ -516,7 +561,8 @@ bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unu
         float disc = p.radius * p.radius - (a.Dot(a) - dot * dot);
         if (disc < 0.0f)
             return false;
-        float t = dot - (float)sqrt(disc);
+        float t = dot;
+        t -= (float)sqrt(disc);
         if (t * t >= p.dist_sq)
             return false;
         p.pos = p.from + p.dir_n * t;
@@ -1789,7 +1835,7 @@ int g_collision::TestSphereInVehicle(std::vector<tDynamicCollObject *> *colls, c
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x5d58d0
-// $E25
+// $E27
 
 // SYNTHETIC: GAME 0x5d58f0
-// $E24
+// $E26
