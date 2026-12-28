@@ -5432,10 +5432,9 @@ bool C_Vehicle::SaveVehicleState(void *buf)
 // Reads back what SaveVehicleState wrote: the placement and the motion, the state by value, then the doors', the
 // deform zones', the seats' and the wheels' records, each with a count in the header (PS2 name)
 // FUNCTION: GAME 0x4cfab0
-bool C_Vehicle::LoadVehicleState(void *input_buf)
+bool C_Vehicle::LoadVehicleState(void *buf)
 {
     uint idx;
-    void *buf = input_buf;
     VC6_LIMIT_INLINING(1);
     S_VEHICLE_STATE *s = (S_VEHICLE_STATE *)buf;
     if (s->version != VEHICLE_STATE_VERSION)
@@ -5571,11 +5570,11 @@ bool C_Vehicle::LoadVehicleState(void *input_buf)
         }
     }
 
-    int num_zones = s->num_zones;
     uchar *zp = (uchar *)(s + 1) + lamps_size;
-    int zones_size = num_zones * sizeof(S_VEHICLE_STATE_ZONE);
-    const bool &too_many_zones = num_zones > deform_zones.size();
-    if (too_many_zones)
+    // The seat records start after the stored zone headers, even when fewer zones are available.
+    int zones_size = s->num_zones * sizeof(S_VEHICLE_STATE_ZONE);
+    int num_zones = s->num_zones;
+    if (num_zones > deform_zones.size())
         num_zones = deform_zones.size();
     for (i = 0; i < num_zones; i++)
     {
@@ -5591,14 +5590,15 @@ bool C_Vehicle::LoadVehicleState(void *input_buf)
             if ((deform_zones[zone].flags & DEFZONEF_HIDDEN) && deform_zones[i].type != DEFZONE_BODY)
                 deform_zones[zone].frame->SetOn(false);
             deform_zones[zone].energy = z->energy;
+            int vertex_count;
             uint *delta = (uint *)(zp + sizeof(S_VEHICLE_STATE_ZONE));
             {
-                int n = z->num_lod0;
+                vertex_count = z->num_lod0;
                 orig_level = deform_zones_orig[i].mesh->GetLOD(0);
                 level = deform_zones[i].mesh->GetLOD(0);
                 orig_verts = orig_level->LockVertices(0);
                 verts = level->LockVertices(0);
-                while (n--)
+                for (int n = vertex_count; n--;)
                 {
                     idx = delta[n] >> 18;
                     verts[idx].pos.x = orig_verts[idx].pos.x + VEHICLE_STATE_DELTA(delta[n] >> 12) * 0.02f;
@@ -5614,12 +5614,12 @@ bool C_Vehicle::LoadVehicleState(void *input_buf)
             if (deform_zones_orig[i].mesh->NumLODs() > 1)
             {
                 uint *delta1 = delta + z->num_lod0;
-                int n = z->num_lod1;
+                vertex_count = z->num_lod1;
                 orig_level = deform_zones_orig[i].mesh->GetLOD(1);
                 level = deform_zones[i].mesh->GetLOD(1);
                 orig_verts = orig_level->LockVertices(0);
                 verts = level->LockVertices(0);
-                while (n--)
+                for (int n = vertex_count; n--;)
                 {
                     idx = delta1[n] >> 18;
                     verts[idx].pos.x = orig_verts[idx].pos.x + VEHICLE_STATE_DELTA(delta1[n] >> 12) * 0.02f;
@@ -5637,9 +5637,7 @@ bool C_Vehicle::LoadVehicleState(void *input_buf)
         zp += sizeof(S_VEHICLE_STATE_ZONE) + (z->num_lod0 + z->num_lod1) * 4;
     }
 
-    // The seat byte count reuses the stack slot for the zone count after the last zone record.
-    num_zones = s->num_seats * sizeof(S_VEHICLE_STATE_SEAT);
-    const int &seats_size = num_zones;
+    int seats_size = s->num_seats * sizeof(S_VEHICLE_STATE_SEAT);
     S_VEHICLE_STATE_SEAT *seat_rec = (S_VEHICLE_STATE_SEAT *)((uchar *)(s + 1) + zones_size + lamps_size);
     for (i = s->num_seats; i--;)
     {
@@ -5681,7 +5679,9 @@ bool C_Vehicle::LoadVehicleState(void *input_buf)
             wheels[i]->parent->SetPos(wheels[i]->pos.x, wheels[i]->pos.y - wheels[i]->compression, wheels[i]->pos.z);
             wheels[i]->parent->Update();
             wheels[i]->world_pos = wheels[i]->frame->GetWorldPos();
-            wheels[i]->contact_pos = wheels[i]->world_pos - model_up * wheels[i]->radius;
+            const S_vector &up = model_up;
+            const S_vector &offset = up * wheels[i]->radius;
+            wheels[i]->contact_pos = wheels[i]->world_pos - offset;
             if (wheels[i]->flags & WHEELF_DROPPED_OUT)
                 wheels[i]->frame->SetOn(false);
         }
