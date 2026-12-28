@@ -503,7 +503,8 @@ static const int phase_colors[10] = {
 bool C_sledovacka::RecompilePath(int index)
 {
     std::vector<S_car_node> &path = elements[index].driver->GetPath();
-    int i, k;
+    int i;
+    uint k, lane;
     for (i = 0; i < path.size(); i++)
     {
         if (path[i].road_node & NEARNODE_FLAG)
@@ -514,7 +515,11 @@ bool C_sledovacka::RecompilePath(int index)
             path[i].reach_radius = 2.5f;
         else
             path[i].reach_radius = 4.1f;
-        path[i].pos[0] = road_net->GetPos(path[i].road_node);
+        // At 0x4a1e70 the selected position is copied directly into the first lane.
+        S_car_node &node = path[i];
+        node.pos[0] = (node.road_node & NEARNODE_FLAG)
+            ? road_net->GetNodes()[node.road_node & NEARNODE_INDEX].pos
+            : road_net->GetCrossings()[node.road_node].pos;
         path[i].pos[1] = path[i].pos[0];
         path[i].pos[2] = path[i].pos[0];
         path[i].pos[3] = path[i].pos[0];
@@ -547,13 +552,12 @@ bool C_sledovacka::RecompilePath(int index)
                 path[i].fixed = true;
         }
         S_vector2 pts[2];
-        for (k = 0; k < 2; k++)
+        for (k = 0; (int)k < 2; k++)
         {
             S_vector p = road_net->GetPos(path[ends[k]].road_node);
             pts[k] = S_vector2(p.x, p.z);
         }
-        S_vector2 dir;
-        dir = pts[1] - pts[0];
+        const S_vector2 &dir = pts[1] - pts[0];
         S_vector2 n(dir.y, -dir.x);
         float len = n.Magnitude();
         if (len > MRG_ZERO)
@@ -566,18 +570,17 @@ bool C_sledovacka::RecompilePath(int index)
         float offset = 0.0f;
         int num = 0;
         int num2 = 0;
-        bool no_23 = true;
+        volatile bool no_23 = true;
         bool no_lanes = true;
-        for (k = 0; k < 4; k++)
+        for (lane = 0; (int)lane < 4; lane++)
         {
-            if (lanes->lane[k].type == LANE_TRAFFIC || lanes->lane[k].type == LANE_SIDE)
+            if (lanes->lane[lane].type == LANE_TRAFFIC || lanes->lane[lane].type == LANE_SIDE)
             {
                 no_23 = false;
                 no_lanes = false;
                 break;
             }
-            // The first inner lane rules out the fallback to lane zero.
-            if (lanes->lane[k].type == LANE_INNER && no_lanes)
+            if (lanes->lane[lane].type == LANE_INNER)
                 no_lanes = false;
         }
         if (no_lanes)
@@ -590,22 +593,25 @@ bool C_sledovacka::RecompilePath(int index)
         }
         else
         {
-            for (k = 0; k < 4; k++)
+            for (lane = 0; (int)lane < 4; lane++)
             {
-                const uchar &kind = lanes->lane[k].type;
-                if (kind == LANE_TRAFFIC || kind == LANE_SIDE || no_23 && kind == LANE_INNER)
+                // VC6 saves the lane type at 0x4a21ba before testing the traffic flag.
+                const uchar &kind = (uchar)lanes->lane[lane].type;
+                volatile uchar saved_kind = kind;
+                if (kind == LANE_TRAFFIC || kind == LANE_SIDE || (no_23 && saved_kind == LANE_INNER))
                 {
-                    offset += lanes->lane[k].width * 0.5f;
+                    offset += lanes->lane[lane].width * 0.5f;
                     S_vector2 off = n * offset;
                     path[i].pos[num].x += off.x;
                     path[i].pos[num].z += off.y;
-                    path[i].lane[num++] = k;
-                    offset += lanes->lane[k].width * 0.5f;
-                    if (lanes->lane[k].type == LANE_TRAFFIC)
+                    // The lane number is read back from its own slot at 0x4a2208.
+                    path[i].lane[num++] = (const volatile uint &)lane;
+                    offset += lanes->lane[lane].width * 0.5f;
+                    if (lanes->lane[lane].type == LANE_TRAFFIC)
                         num2++;
                 }
                 else
-                    offset += lanes->lane[k].width;
+                    offset += lanes->lane[lane].width;
             }
         }
         path[i].cur_lane = 0;
@@ -625,7 +631,7 @@ bool C_sledovacka::RecompilePath(int index)
                 v[0] = S_vector2(p.x, p.z);
                 p -= elements[index].driver->GetPath()[i - 2].pos[elements[index].driver->GetPath()[i - 2].cur_lane];
                 v[1] = S_vector2(p.x, p.z);
-                for (k = 0; k < elements[index].driver->GetPath()[i + 1].num_lanes; k++)
+                for (k = 0; (int)k < elements[index].driver->GetPath()[i + 1].num_lanes; k++)
                 {
                     p = elements[index].driver->GetPath()[i + 1].pos[k];
                     v[2] = S_vector2(p.x, p.z);
@@ -2417,10 +2423,10 @@ bool C_sledovacka::SaveGameLoad(void **buf)
 // $E56
 
 // SYNTHETIC: GAME 0x4aa280
-// $E57
+// $E58
 
 // SYNTHETIC: GAME 0x0041bb50
 // $E55
 
 // SYNTHETIC: GAME 0x4aa2a0
-// $E56
+// $E57

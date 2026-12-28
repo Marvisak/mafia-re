@@ -29,7 +29,6 @@
 #if defined(_MSC_VER) && _MSC_VER == 1200
 #define GAME_S_VECTOR_CTOR_OUTOFLINE
 #endif
-#define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_S_VECTOR_AI_DISTANCE
 #define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
@@ -323,6 +322,8 @@ inline S_vector::S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
 // FUNCTION: GAME 0x4f9be0
 ai_path *ai_wayfind::GetOptimalPath()
 {
+    C_web_node *prev;
+    S_vector d;
     bool begin_ok = false;
     bool end_miss = false;
     bool end_ok = false;
@@ -440,16 +441,16 @@ ai_path *ai_wayfind::GetOptimalPath()
             end_ok = true;
         for (uint i = 0; i < path_nodes.size(); i++)
         {
-            C_web_node *prev = i == 0 ? NULL : &act_mission->GetWebPath()->GetNode(path_nodes[i - 1]);
-            C_web_node *cur = &act_mission->GetWebPath()->GetNode(path_nodes[i]);
-            C_web_node *next = i == path_nodes.size() - 1 ? NULL : &act_mission->GetWebPath()->GetNode(path_nodes[i + 1]);
+            C_mission *mission = act_mission;
+            prev = i == 0 ? NULL : &act_mission->GetWebPath()->GetNode(path_nodes[i - 1]);
+            C_web_node *cur = &mission->GetWebPath()->GetNode(path_nodes[i]);
+            C_web_node *next = i == path_nodes.size() - 1 ? NULL : &mission->GetWebPath()->GetNode(path_nodes[i + 1]);
             GetPathNode(prev, cur, next, &pn);
             pn.web_node = path_nodes[i];
             path->GetNodes().push_back(pn);
         }
         if (end_miss)
         {
-            S_vector d;
             d = end_pos - path->GetNodes()[path->nodes.size() - 1].pos;
             d.Normalize();
             pn.web_node = -1;
@@ -500,7 +501,7 @@ ai_path *ai_wayfind::GetOptimalPath()
             bool found = false;
             for (i = 0; i < n->num_conns; i++)
             {
-                C_web_node *m = &act_mission->GetWebPath()->GetNode(n->GetConn(i)->node);
+                C_web_node *m = &act_mission->GetWebPath()->GetNode(n->GetConn(i)->GetNode());
                 if (ai_path::isInConnection(n->GetPos(), m->GetPos(), end_pos, n->GetWidth() * 0.01f,
                         m->GetWidth() * 0.01f))
                 {
@@ -524,7 +525,7 @@ ai_path *ai_wayfind::GetOptimalPath()
         {
             for (uint i = 0; i < path_nodes.size(); i++)
             {
-                C_web_node *prev = i == 0 ? NULL : &act_mission->GetWebPath()->GetNode(path_nodes[i - 1]);
+                prev = i == 0 ? NULL : &act_mission->GetWebPath()->GetNode(path_nodes[i - 1]);
                 C_web_node *cur = &act_mission->GetWebPath()->GetNode(path_nodes[i]);
                 C_web_node *next = i == path_nodes.size() - 1 ? NULL : &act_mission->GetWebPath()->GetNode(path_nodes[i + 1]);
                 GetPathNode(prev, cur, next, &pn);
@@ -543,9 +544,8 @@ ai_path *ai_wayfind::GetOptimalPath()
         {
             if (path->nodes.size())
             {
-                S_vector d;
                 d = end_pos - path->nodes[path->nodes.size() - 1].pos;
-                d.NormalizeStepwiseYZX();
+                d.Normalize();
                 pn.left = end_pos;
                 pn.right = end_pos;
                 pn.pos = end_pos;
@@ -557,15 +557,14 @@ ai_path *ai_wayfind::GetOptimalPath()
             }
             else
             {
-                S_vector d;
                 d = S_vector(1.0f, 0.0f, 0.0f);
                 pn.left = end_pos;
                 pn.right = end_pos;
                 pn.pos = end_pos;
                 pn.dir = d;
-                pn.width = 0.5f;
-                pn.type = AIPATHNODE_STRAIGHT;
                 pn.web_node = -1;
+                pn.type = AIPATHNODE_STRAIGHT;
+                pn.width = 0.5f;
                 path->nodes.push_back(pn);
             }
         }

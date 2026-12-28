@@ -1067,9 +1067,9 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
 // As the original: the corners are fresh temporaries at each use (PS2 constructs them anew too), the face tests' sums
 // keep their two dot products apart (parenthesized), the downward move's contact point, its sides' product and its hit
 // are declared and then assigned (the original's frame has their slots among the out-of-line constructors'
-// temporaries), and the corner test is a block of its own (its vector shares the spilled temporaries' slot). Open: one
-// inline decision (the corner switch's second constructor is inlined, the original calls it), the FPU operand order
-// of the upward hit's `sp.dir * t` and of the XTOBB's Normalize, and the frame (0x348 to the original's 0x354).
+// temporaries), and the corner test is a block of its own (its vector shares the spilled temporaries' slot).
+// VC6 calls the vector constructor for the last three corners, starting at 0x5d32b1. Resume inlining for the
+// extended box's direction. The upward hit's scale and some local offsets still differ.
 // FUNCTION: GAME 0x5d15a0
 bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
 {
@@ -1088,14 +1088,14 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             return false;
         float inv = 1.0f / len;
         d *= inv;
-        dot = a.Dot(d);
-        if (dot <= 0.0f)
+        float projection = a.Dot(d);
+        if (projection <= 0.0f)
             return false;
         float r = cyl->radius + p.radius;
-        float disc = r * r - (a.Dot(a) - dot * dot);
+        float disc = r * r - (a.Dot(a) - projection * projection);
         if (disc <= 0.0f)
             return false;
-        float t = dot - sqrt(disc);
+        float t = projection - sqrt(disc);
         t *= inv;
         if (t < -p.radius)
             return false;
@@ -1248,7 +1248,8 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             if ((sp.dir.Dot(S_vector(bbox.max.x, 0.0f, bbox.max.z).Cross(S_vector(bbox.max.x, 0.0f, bbox.min.z)))) +
                 (m.Dot(S_vector(bbox.max.x, 0.0f, bbox.max.z) - S_vector(bbox.max.x, 0.0f, bbox.min.z))) > 0.0f)
                 flags |= OBB_EDGE_MAX_X;
-            if ((sp.dir.Dot(S_vector(bbox.max.x, 0.0f, bbox.min.z).Cross(S_vector(bbox.min.x, 0.0f, bbox.min.z)))) +
+            if ((TriangleWeight(sp.dir, S_vector(bbox.max.x, 0.0f, bbox.min.z).Cross(
+                    S_vector(bbox.min.x, 0.0f, bbox.min.z)))) +
                 (m.Dot(S_vector(bbox.max.x, 0.0f, bbox.min.z) - S_vector(bbox.min.x, 0.0f, bbox.min.z))) > 0.0f)
                 flags |= OBB_EDGE_MIN_Z;
             if (!(flags & OBB_EDGES)) {
@@ -1314,11 +1315,9 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             case OBB_CORNER_MIN_MIN:
                 corner = S_vector(bbox.min.x, 0.0f, bbox.min.z);
                 break;
-            case OBB_CORNER_MAX_MIN:
-                // The original reaches the out-of-line S_vector ctor at 0x5d32b1 here; keep this copy out of line.
 #pragma inline_depth(0)
+            case OBB_CORNER_MAX_MIN:
                 corner = S_vector(bbox.max.x, 0.0f, bbox.min.z);
-#pragma inline_depth()
                 break;
             case OBB_CORNER_MAX_MAX:
                 corner = S_vector(bbox.max.x, 0.0f, bbox.max.z);
@@ -1384,6 +1383,7 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
         sp.from *= box->inv_matrix;
         sp.to *= box->inv_matrix;
         sp.dir = sp.to - sp.from;
+#pragma inline_depth()
         sp.dir_n = sp.dir;
         sp.dir_n.Normalize();
         if (SphereInAABox(box->extents.min, box->extents.max, sp)) {

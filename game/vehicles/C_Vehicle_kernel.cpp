@@ -1778,6 +1778,7 @@ static inline bool RayPlane(const S_vector &from, const S_vector &dir, const S_v
 // FUNCTION: GAME 0x4e6af0
 S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool settle)
 {
+    uint flags;
     int front_hit = 0;
     int back_hit = 0;
     S_vector result(0.0f, 0.0f, 0.0f);
@@ -1917,7 +1918,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             else
                 r += model_up * (w->radius + w->bump.z);
             w->flags |= WHEELF_COLLISION;
-            uint flags = w->flags;
+            flags = w->flags;
             int material = ((g_collision_header *)hit)->material;
             if (w->material != material)
             {
@@ -1948,8 +1949,9 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         {
             // Keep the vector constructor calls at 0x4e7ab2, 0x4e7b05 and 0x4e7b40.
             VC6_LIMIT_INLINING(4);
-            uint flags = w->flags;
-            w->contact_pos = from + dir + model_up * w->bump.z;
+            flags = w->flags;
+            const float &bump_z = w->bump.z;
+            w->contact_pos = from + dir + model_up * bump_z;
             if (flags & WHEELF_PUNCTURED)
                 r = model_up * (w->radius_2 + w->bump.z) + dir;
             else
@@ -2003,7 +2005,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     cr *= model_rot_matrix;
                     S_vector response = cr.Cross(rel);
                     float inv_mass = 1.0f / mass;
-                    float den = response.Dot(w->ground_normal) + inv_mass;
+                    float den = w->ground_normal.Dot(response) + inv_mass;
                     if (fabs(den) < 1e-6f)
                         den = 1e-6f;
                     float j = closing / den;
