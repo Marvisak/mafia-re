@@ -1190,7 +1190,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     C_door *door;
     I3D_frame *frm;
     S_vector d;
-    uint i;
+    uint i, j;
     ai_actor_evading ev;
     if (depth > 8)
         return;
@@ -1406,7 +1406,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             blocked.node = nodes[node_index - 1].web_node;
             blocked.blocked_node = nodes[node_index].web_node;
             C_web_node *wn = &act_mission->GetWebPath()->nodes[blocked.node];
-            for (uint j = 0; j < wn->NumConns(); j++) {
+            for (j = 0; j < wn->NumConns(); j++) {
                 if (wn->GetConn(j)->GetNode() == blocked.blocked_node) {
                     blocked.conn = j;
                     blocked.time = act_mission->GetGame()->GetGameTime() + delay;
@@ -1430,8 +1430,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             goto have_sel;
         }
         if (oa && oa->GetType() == ACTOR_CAR) {
-            for (uint k = 0; k < evading.size(); k++) {
-                C_actor *other = evading[k].actor;
+            for (j = 0; j < evading.size(); j++) {
+                C_actor *other = evading[j].actor;
                 if (other->GetType() != ACTOR_CAR)
                     continue;
                 a = oa->GetFrame()->GetWorldPos();
@@ -1442,7 +1442,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
                     ev.time = act_mission->GetGame()->GetGameTime();
                     ev.depth = depth;
                     ev.actor = oa;
-                    if (evading[k].side == AIEVADE_LEFT) {
+                    if (evading[j].side == AIEVADE_LEFT) {
                         sel = max_i;
                         ev.side = AIEVADE_LEFT;
                     } else {

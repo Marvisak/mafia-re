@@ -84,7 +84,6 @@
 #define SINGLERACESECOND_TIME_VALUES 0x514
 #define SINGLERACESECOND_COMPETITORS 0x5dc      // the competitors' numbers
 #define SINGLERACESECOND_COMPETITOR_NAMES 0x640
-#define SINGLERACESECOND_NAME_OFFSET 0x64       // the names' items are the numbers' + this, the times' + 0xc8
 #define SINGLERACESECOND_TIME_OFFSET 0xc8
 
 // The text database's "Damage on" and "Damage off" (the names are guesses, after the item's id)
@@ -821,27 +820,27 @@ int GM_SingleRaceSecond::OnCreate()
         SetHidden(SINGLERACESECOND_TIME_NAMES, false);
         SetHidden(SINGLERACESECOND_TIME_VALUES, false);
     }
-    uint m = 2;
-    uint i = 0;
-    uint id_number = SINGLERACESECOND_COMPETITORS;
-    SetDword(SINGLERACESECOND_COMPETITORS, 1);
-    C_opponent &driver = CRacing->GetHumanOpponent();
-    sprintf(text, "%s/%s", driver.GetName(), mafiaCarDatabase.GetCarName(driver.GetCarId()));
+    uint place = 1;
+    SetDword(SINGLERACESECOND_COMPETITORS, place++);
+    sprintf(text, "%s/%s", CRacing->GetHumanOpponent().GetName(),
+        mafiaCarDatabase.GetCarName(CRacing->GetHumanOpponent().car_id));
     SetText(SINGLERACESECOND_COMPETITOR_NAMES, (uchar *)text);
-    while (i < CRacing->GetOpponentCount())
+    uint id_number = SINGLERACESECOND_COMPETITORS;
+    uint id_name = SINGLERACESECOND_COMPETITOR_NAMES;
+    uint i;
+    for (i = 0; i < CRacing->GetOpponentCount(); i++)
     {
         PridejComponentPod(id_number, id_number + 1, 0, 0, 0, 0);
-        PridejComponentPod(id_number + SINGLERACESECOND_NAME_OFFSET,
-            id_number + SINGLERACESECOND_NAME_OFFSET + 1, 0, 0, 0, 0);
-        i++;
+        PridejComponentPod(id_name, id_name + 1, 0, 0, 0, 0);
         id_number++;
-        SetDword(id_number, m++);
+        id_name++;
+        SetDword(id_number, place++);
     }
-    for (uint j = 0; j < CRacing->GetOpponentCount(); j++)
+    for (i = 0; i < CRacing->GetOpponentCount(); i++)
     {
-        C_opponent *opponent = CRacing->GetChampOpponent(j);
-        sprintf(text, "%s/%s", opponent->GetName(), mafiaCarDatabase.GetCarName(opponent->GetCarId()));
-        SetText(SINGLERACESECOND_COMPETITOR_NAMES + 1 + j, (uchar *)text);
+        C_opponent *opponent = CRacing->GetChampOpponent(i);
+        sprintf(text, "%s/%s", opponent->GetName(), mafiaCarDatabase.GetCarName(opponent->car_id));
+        SetText(SINGLERACESECOND_COMPETITOR_NAMES + 1 + i, (uchar *)text);
     }
     sprintf(singleRacePicture, "circuit%d.bmp", CRacing->GetCurrentCircuitID());
     SetString(SINGLERACESECOND_PICTURE, (uchar *)singleRacePicture);

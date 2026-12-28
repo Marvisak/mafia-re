@@ -4998,7 +4998,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             }
             GetFightModes()->PrefferMode(1, 10.0f);
             HumanLookTo(this, other, time, true, false);
-            if (GetFaction() != 2)
+            if (faction != ENTITY_FACTION_POLICE)
             {
                 p->state = NORMALFIGHT_STATE_GIVE_UP;
                 return ACTIONRES_BUSY;

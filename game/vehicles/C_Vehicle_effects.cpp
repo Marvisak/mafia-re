@@ -2086,7 +2086,7 @@ void C_Vehicle::UpdateStrips(float time)
                 a = strips_l[i].frame->GetPos();
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_l[i].number];
-                float d1 = -(w->radius + w->compression);
+                const float &d1 = -(w->radius + w->compression);
                 b = S_vector(w->pos.x, d1 + w->pos.y, w->pos.z);
                 b.x = 0.0f;
                 strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
@@ -2600,7 +2600,7 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4df970
-// $E36
+// $E37
 
 // SYNTHETIC: GAME 0x4df990
-// $E35
+// $E36
