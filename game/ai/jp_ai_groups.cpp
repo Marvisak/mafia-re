@@ -2104,7 +2104,7 @@ void ai_fight_manager::Tick()
                         pos = party.car->GetFrame()->GetWorldPos() - party.pos;
                         pos.y = 0.0f;
                         pos *= 0.8f;
-                        float dist = pos.Magnitude2();
+                        const float &dist = pos.Magnitude2();
                         uint j;
                         if (party.commander->GetCar() == party.car)
                         {
@@ -2234,7 +2234,7 @@ void (__cdecl *g_keep_ai_followship_force_536490)(S_followship_vector *, ai_figh
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x538550
-// $E58
+// $E59
 
 // SYNTHETIC: GAME 0x538570
-// $E57
+// $E58

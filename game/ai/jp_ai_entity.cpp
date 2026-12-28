@@ -17047,6 +17047,10 @@ void C_entity::AddBlockedCon(blocked_con *con)
 
 // The file's initializers by their compiler names: the original's .CRT$XCU entries and what they call, in the
 // table's order
+// The entity initializer at 0x505400 jumps here, before the groups file uses the same $E number.
+// SYNTHETIC: GAME 0x505410
+// $E59
+
 // SYNTHETIC: GAME 0x0044c530
 // $E69
 

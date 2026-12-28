@@ -2080,11 +2080,12 @@ void C_Vehicle::UpdateStrips(float time)
                 S_wheel *w = wheels[strips_l[i].number];
                 float d1 = -(w->radius + w->compression);
                 b = S_vector(w->pos.x, d1 + w->pos.y, w->pos.z);
-                // Keep the zero as a load. Folding b.x - a.x to -a.x passes negative zero to SetDir.
-                b.x = (const volatile float &)a.x;
+                b.x = 0.0f;
                 strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
 #pragma inline_depth(0)
-                const S_vector &slope = S_vector(b.x - a.x, b.y - a.y, b.z - a.z);
+                // Load the stored zero here. Folding the subtraction to -a.x gives SetDir negative zero.
+                const volatile float &bx = b.x;
+                const S_vector &slope = S_vector(bx - a.x, b.y - a.y, b.z - a.z);
 #pragma inline_depth()
                 a = slope;
                 a.NormalizeStepwise();

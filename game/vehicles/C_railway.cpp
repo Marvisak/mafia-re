@@ -4003,13 +4003,15 @@ I3DENUMRET __stdcall cbEnumLights(I3D_frame *frm, uint user)
             elem.rot = frm->GetRot();
             elem.frame = proj;
             elem.parent = ctx->frame;
-            S_vector world_pos = elem.pos * ctx->frame->GetMatrix();
-            S_quat q = elem.rot;
-            q.RotateByMatrix(ctx->frame->GetMatrix());
-            proj->SetPos(world_pos);
-            proj->SetRot(q);
-            proj->SetScale(S_vector(4.0f, 10.0f, 9.0f));
-            proj->SetColor(S_vector(1.0f, 1.0f, 1.0f));
+            {
+                S_vector world_pos = elem.pos * ctx->frame->GetMatrix();
+                S_quat q = elem.rot;
+                q.RotateByMatrix(ctx->frame->GetMatrix());
+                proj->SetPos(world_pos);
+                proj->SetRot(q);
+                proj->SetScale(S_vector(4.0f, 10.0f, 9.0f));
+                proj->SetColor(S_vector(1.0f, 1.0f, 1.0f));
+            }
             proj->SetMode(PROJECTOR_MODE_ADD_FADE);
             proj->LinkTo(ctx->frame->GetParent(), 0);
             ITexture *tex;

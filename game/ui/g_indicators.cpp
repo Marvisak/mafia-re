@@ -3807,7 +3807,7 @@ void G_IndicatorsClass::DrawAll()
                 #pragma inline_depth()
                 pos.x -= size.x * .5;
                 float u = race_start_flag & 1 ? .5f : 0.0f;
-                float v = race_start_flag & 2 ? .5f : 0.0f;
+                const float &v = race_start_flag & 2 ? .5f : 0.0f;
                 verts[0].x = pos.x;
                 verts[0].y = pos.y;
                 verts[0].z = 0.0f;
@@ -5046,7 +5046,7 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E37
 
 // SYNTHETIC: GAME 0x604e30
-// $E53
+// $E54
 
 // SYNTHETIC: GAME 0x005d8830
 // $E48
@@ -5058,4 +5058,4 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E48
 
 // SYNTHETIC: GAME 0x604e50
-// $E52
+// $E53

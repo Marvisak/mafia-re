@@ -477,7 +477,7 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
     I3D_material *mat, S_matrix &m)
 {
     std::vector<uint> list;
-    I3D_triface f1, f2;
+    I3D_triface halves[2];
     I3D_mesh_level *lod = ((I3D_object *)frm)->GetMesh()->GetLOD(0);
     I3D_vertex *vertices = lod->LockVertices(0);
     I3D_face_group *fg = lod->GetFGroup(0);
@@ -505,6 +505,8 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
         (*verts)[i].pos *= m;
         (*verts)[i].normal.RotateByMatrix(m);
     }
+    // Round each summed normal into the new vertex before normalizing it.
+    I3D_vertex nv;
     bool cut;
     do
     {
@@ -519,7 +521,8 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
             S_vector c = (*verts)[face.vi[2]].pos;
             float l1 = (a - b).Magnitude();
             float l2 = (b - c).Magnitude();
-            float l3 = (c - a).MagnitudeStepwise();
+            // The closing edge adds X and Z first at 0x562c0c. This affects the .7f cutoff.
+            float l3 = (c - a).MagnitudeStepwiseXZY();
             if (l2 + l3 + l1 > .7f)
             {
                 int longest = 2;
@@ -532,50 +535,60 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
                     longest = 1;
                 float t = (rand() % 100) * .01f;
                 t = t * .5f + .25f;
-                I3D_vertex nv;
                 switch (longest)
                 {
                 case 0:
                     nv.pos = a + (b - a) * t;
-                    nv.normal.SetNormalized((*verts)[face.vi[0]].normal + (*verts)[face.vi[1]].normal);
+                    nv.normal = (*verts)[face.vi[0]].normal + (*verts)[face.vi[1]].normal;
+                    nv.normal.Normalize();
                     nv.tex.u = ((*verts)[face.vi[1]].tex.u - (*verts)[face.vi[0]].tex.u) * t + (*verts)[face.vi[0]].tex.u;
                     nv.tex.v = ((*verts)[face.vi[1]].tex.v - (*verts)[face.vi[0]].tex.v) * t + (*verts)[face.vi[0]].tex.v;
-                    f1.vi[0] = face.vi[0];
-                    f1.vi[1] = (ushort)verts->size();
-                    f1.vi[2] = face.vi[2];
-                    f2.vi[0] = (ushort)verts->size();
-                    f2.vi[1] = face.vi[1];
-                    f2.vi[2] = face.vi[2];
-                    faces->insert(faces->end(), f1);
-                    (*faces)[i] = f2;
+                    halves[0].vi[0] = face.vi[0];
+                    halves[0].vi[1] = (ushort)verts->size();
+                    halves[0].vi[2] = face.vi[2];
+                    halves[1].vi[0] = (ushort)verts->size();
+                    halves[1].vi[1] = face.vi[1];
+                    halves[1].vi[2] = face.vi[2];
+                    faces->insert(faces->end(), halves[0]);
+                    (*faces)[i] = halves[1];
                     break;
                 case 1:
                     nv.pos = b + (c - b) * t;
-                    nv.normal.SetNormalized((*verts)[face.vi[1]].normal + (*verts)[face.vi[2]].normal);
+                    {
+                        const I3D_vertex &first = (*verts)[face.vi[1]];
+                        const I3D_vertex &second = (*verts)[face[2]];
+                        nv.normal = first.normal + second.normal;
+                        nv.normal.Normalize();
+                    }
                     nv.tex.u = ((*verts)[face.vi[2]].tex.u - (*verts)[face.vi[1]].tex.u) * t + (*verts)[face.vi[1]].tex.u;
                     nv.tex.v = ((*verts)[face.vi[2]].tex.v - (*verts)[face.vi[1]].tex.v) * t + (*verts)[face.vi[1]].tex.v;
-                    f1.vi[0] = face.vi[0];
-                    f1.vi[1] = face.vi[1];
-                    f1.vi[2] = (ushort)verts->size();
-                    f2.vi[0] = (ushort)verts->size();
-                    f2.vi[1] = face.vi[2];
-                    f2.vi[2] = face.vi[0];
-                    faces->insert(faces->end(), f1);
-                    (*faces)[i] = f2;
+                    halves[0].vi[0] = face.vi[0];
+                    halves[0].vi[1] = face.vi[1];
+                    halves[0].vi[2] = (ushort)verts->size();
+                    halves[1].vi[0] = (ushort)verts->size();
+                    halves[1].vi[1] = face.vi[2];
+                    halves[1].vi[2] = face.vi[0];
+                    faces->insert(faces->end(), halves[0]);
+                    (*faces)[i] = halves[1];
                     break;
                 case 2:
                     nv.pos = c + (a - c) * t;
-                    nv.normal.SetNormalized((*verts)[face.vi[2]].normal + (*verts)[face.vi[0]].normal);
+                    {
+                        const I3D_vertex &first = (*verts)[face.vi[2]];
+                        const I3D_vertex &second = (*verts)[face[0]];
+                        nv.normal = first.normal + second.normal;
+                        nv.normal.Normalize();
+                    }
                     nv.tex.u = ((*verts)[face.vi[0]].tex.u - (*verts)[face.vi[2]].tex.u) * t + (*verts)[face.vi[2]].tex.u;
                     nv.tex.v = ((*verts)[face.vi[0]].tex.v - (*verts)[face.vi[2]].tex.v) * t + (*verts)[face.vi[2]].tex.v;
-                    f1.vi[0] = face.vi[0];
-                    f1.vi[1] = face.vi[1];
-                    f1.vi[2] = (ushort)verts->size();
-                    f2.vi[0] = face.vi[1];
-                    f2.vi[1] = face.vi[2];
-                    f2.vi[2] = (ushort)verts->size();
-                    faces->insert(faces->end(), f1);
-                    (*faces)[i] = f2;
+                    halves[0].vi[0] = face.vi[0];
+                    halves[0].vi[1] = face.vi[1];
+                    halves[0].vi[2] = (ushort)verts->size();
+                    halves[1].vi[0] = face.vi[1];
+                    halves[1].vi[1] = face.vi[2];
+                    halves[1].vi[2] = (ushort)verts->size();
+                    faces->insert(faces->end(), halves[0]);
+                    (*faces)[i] = halves[1];
                     break;
                 }
                 verts->insert(verts->end(), nv);

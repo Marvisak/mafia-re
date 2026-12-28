@@ -4,6 +4,7 @@
 
 #define GAME_S_VECTOR_LENGTH_XZY
 #define GAME_S_VECTOR_NORMALIZE_TANGENT
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #define GAME_S_VECTOR_DOT_ODOMETER
 #include "vehicles/C_Vehicle.h"
 #include "vc6_inlining.h"
@@ -2040,20 +2041,26 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             if (w->flags & WHEELF_STEERED)
             {
                 S_vector axis = w->parent->GetMatrix()(2);
-                axis.Normalize();
+                // Accumulate the squared axle components X, Y, Z at 0x4e8649.
+                axis.NormalizeStepwise();
+                // The steered wheel calls Cross twice at 0x4e8787 and 0x4e878e.
+#pragma inline_depth(0)
                 w->roll_dir = model_up.Cross(axis).Cross(w->ground_normal);
             }
             else
                 w->roll_dir = model_right.Cross(w->ground_normal);
+#pragma inline_depth()
         }
         else
         {
             S_vector rel = w->world_pos - world_pos;
+#pragma inline_depth(0)
             w->ground_velocity = model_up.Cross((velocity - angular_velocity.Cross(rel)).Cross(model_up));
             if (w->flags & WHEELF_STEERED)
                 w->roll_dir = w->parent->GetWorldDir();
             else
                 w->roll_dir = model_dir;
+#pragma inline_depth()
         }
         if (w->bend_angle > 0.0f)
         {
@@ -2062,6 +2069,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             w->roll_dir *= q.RotationMatrix();
         }
         w->roll_dir.Normalize();
+#pragma inline_depth(0)
         if (w->roll_dir.Dot(w->ground_velocity) < 0.0f)
             w->flags &= ~WHEELF_ROLLING_FORWARD;
         else
@@ -2076,6 +2084,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         velocity += dvel_sum;
         angular_velocity += dang_sum;
     }
+#pragma inline_depth()
     return result;
 }
 
