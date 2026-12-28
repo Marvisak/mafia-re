@@ -1673,7 +1673,7 @@ void C_car::Update(uint time)
         SetBrake(0.0f);
         SetPower(0.0f, true);
     }
-    int result = C_Vehicle::Update(time);
+    const int &result = C_Vehicle::Update(time);
     if (!(act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY))) {
         if (sector != model_sector) {
             // STRING: GAME 0x63239c
@@ -4542,7 +4542,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
 
     for (i = middle.size(); i--; )
     {
-        int k = middle[i].index * 2;
+        const int &k = middle[i].index * 2;
         S_vector off = middle[i].pos;
         off.x = -off.x;
         S_vector p1 = off + sorted[k + 1]->GetPos() * sorted[k + 1]->GetParent()->GetLocalMatrix();
@@ -5022,7 +5022,7 @@ static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x42e210
-// $E69
+// $E71
 
 // SYNTHETIC: GAME 0x42e230
-// $E68
+// $E70

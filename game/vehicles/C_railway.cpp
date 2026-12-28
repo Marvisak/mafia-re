@@ -3162,7 +3162,7 @@ void C_railway::Collide()
         VC6_LIMIT_INLINING(2);
         S_vector a = c.Cross(r);
         S_vector t = o1.Cross(normal);
-        S_vector u = (t * m).Cross(o1);
+        const S_vector &u = (t * m).Cross(o1);
         float inv_m = 1.0f / vehicle_mass;
         float den = RailContactDot(u, a, normal) + 1.0f / mass + inv_m;
         if (fabs(den) < 1e-5f)
@@ -3171,7 +3171,9 @@ void C_railway::Collide()
         S_vector v;
         v = normal * j;
         S_vector result = v;
-        S_vector w = v * inv_m;
+        // At 0x4908e0 VC6 keeps one copy of the inverse mass on the FPU for all three products.
+        const double scale = inv_m;
+        S_vector w = v * scale;
         S_vector y = w * mass;
         result += y;
         owner->Collision(this, hitpos, result, normal, vehicle_mass, NULL);
@@ -5161,7 +5163,7 @@ void C_railway::NetDirect(uint time)
 // $E87
 
 // SYNTHETIC: GAME 0x499060
-// $E114
+// $E115
 
 // SYNTHETIC: GAME 0x499080
-// $E113
+// $E114

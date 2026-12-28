@@ -1149,6 +1149,7 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
     std::vector<ushort> visited;
     // insert, not push_back: the original has only insert's copies (push_back adds more)
     visited.insert(visited.end(), crossing);
+    ushort cand_cross[4];
     // The fourth candidate overwrites pos after its last read. A new pos is
     // assigned below before the distance check and the next iteration.
     S_vector cand[4];
@@ -1158,7 +1159,6 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
     {
         float best_angle = 3.14159f;
         float second_angle = 3.14159f;
-        ushort cand_cross[4];
         int n = 0;
         ushort c;
         if ((c = roads->GetCrossings()[crossing].lanes[0].cross) != NEARNODE_NONE)
@@ -1189,6 +1189,8 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
             return false;
         int first_dir = -1;
         int second_dir = -1;
+        // Keep the four crossing IDs at the original stack offset for the visited checks.
+        const ushort *const &ids = cand_cross;
         int i = n;
         do
         {
@@ -1198,7 +1200,7 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
             if (angle < best_angle)
             {
                 for (j = (int)visited.size(); j--;)
-                    if (visited[j] == cand_cross[i])
+                    if (visited[j] == ids[i])
                         break;
                 if (j >= 0)
                     continue;
@@ -1209,7 +1211,7 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
             else if (angle < second_angle)
             {
                 for (j = (int)visited.size(); j--;)
-                    if (visited[j] == cand_cross[i])
+                    if (visited[j] == ids[i])
                         break;
                 if (j >= 0)
                     continue;
@@ -1219,14 +1221,10 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
         } while (i);
         if (first_dir < 0)
             return false;
+        if (second_dir >= 0 && rnd() > 0.65f)
+            first_dir = second_dir;
         ushort old = crossing;
-        ushort next;
-        if (second_dir < 0)
-            next = cand_cross[first_dir];
-        else if (rnd() > 0.65f)
-            next = cand_cross[second_dir];
-        else
-            next = cand_cross[first_dir];
+        ushort next = cand_cross[first_dir];
         // The original stores the lane inside the matching iteration (0x4afa8b je -> 0x4afaaa store)
         // and leaves dir untouched on the no-match return.
         int lane;
@@ -4373,7 +4371,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E115
+// $E116
 
 // SYNTHETIC: GAME 0x4bc350
-// $E114
+// $E115

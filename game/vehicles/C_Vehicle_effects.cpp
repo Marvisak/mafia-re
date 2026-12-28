@@ -58,10 +58,10 @@ void C_Vehicle::Slaif(int wheel)
         prev_i = w->slaifs.size() - 1;
     if (!w->slaifs[cur].laying)
         w->slaifs[cur].model_1->SetOn(true);
+    S_vector dir;
     if (w->slaifs[cur].laying)
     {
         S_vector prev = w->slaif_pos;
-        S_vector dir;
         dir = w->ground_normal * .05f + w->contact_pos - prev;
         float dist = dir.Magnitude();
         if (dist < .05f)
@@ -2132,7 +2132,7 @@ void C_Vehicle::UpdateStrips(float time)
                 a = strips_r[i].frame->GetPos();
                 a.x = 0.0f;
                 S_wheel *w = wheels[strips_r[i].number];
-                float d5 = -(w->radius + w->compression);
+                const float &d5 = -(w->radius + w->compression);
                 b = S_vector(w->pos.x, d5 + w->pos.y, w->pos.z);
                 b.x = (const volatile float &)a.x;
                 strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
@@ -2592,7 +2592,7 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4df970
-// $E35
+// $E36
 
 // SYNTHETIC: GAME 0x4df990
-// $E34
+// $E35

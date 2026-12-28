@@ -222,7 +222,7 @@ void C_rail_generator::GameInit()
             continue;
         for (int c = 0; c < (int)act_mission->GetRoads()->crossings.size(); c++)
         {
-            S_road_crossing *crossing = &act_mission->GetRoads()->crossings[(ushort)c];
+            S_road_crossing *const &crossing = &act_mission->GetRoads()->crossings[(ushort)c];
             if (!crossing->semaphore)
                 continue;
             for (int k = 0; k < 4; k++)
@@ -546,7 +546,7 @@ C_railway *C_rail_generator::GetFreeTram()
 // $E62
 
 // SYNTHETIC: GAME 0x5983b0
-// $E73
+// $E74
 
 // SYNTHETIC: GAME 0x5983d0
-// $E72
+// $E73
