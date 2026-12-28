@@ -1219,10 +1219,14 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
         } while (i);
         if (first_dir < 0)
             return false;
-        if (second_dir >= 0 && rnd() > 0.65f)
-            first_dir = second_dir;
         ushort old = crossing;
-        ushort next = cand_cross[first_dir];
+        ushort next;
+        if (second_dir < 0)
+            next = cand_cross[first_dir];
+        else if (rnd() > 0.65f)
+            next = cand_cross[second_dir];
+        else
+            next = cand_cross[first_dir];
         // The original stores the lane inside the matching iteration (0x4afa8b je -> 0x4afaaa store)
         // and leaves dir untouched on the no-match return.
         int lane;
@@ -1894,7 +1898,9 @@ void C_traffic_car::AI(uint time)
                 }
                 continue;
             }
-            elems[i]->car->entry_pos = S_vector(0.0f, -900000.0f, 0.0f);
+            S_vector off_map;
+            off_map = S_vector(0.0f, -900000.0f, 0.0f);
+            elems[i]->car->entry_pos = off_map;
             int car_flags = 0;
             if (elems[i]->car->IsVehicleUnstable())
                 car_flags = VEHDETAIL_BODY_COLLS;

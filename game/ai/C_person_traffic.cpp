@@ -5,6 +5,7 @@
 // C_actor.cpp's do.
 
 #define GAME_S_VECTOR_COLLISION_ZYX
+#define GAME_S_VECTOR_LENGTH_XZY
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
 #define GAME_I3D_FRAME_WORLD_DIR_XYZ
 
@@ -2002,6 +2003,16 @@ inline void C_traffic_element::EndOfAnim()
     }
 }
 
+// DistanceToLine for the pedestrian's sidestep. The final length adds X and Z first at 0x45614b.
+static __forceinline float SideStepDistance(const S_vector &point, const S_vector &start, const S_vector &seg)
+{
+    float len = seg.Magnitude2();
+    if (len < MRG_ZERO)
+        return -1e+16f;
+    float u = seg.Dot(point - start) / len;
+    return (start + seg * u - point).MagnitudeXZY();
+}
+
 // The pedestrian by the time passed: falling, the model's animations and the track's collisions, the panic, the cars
 // that come near (a car is driven while its driver's seat has a mass), the walk along the web's nodes with its detours
 // around the player, the cars and the other pedestrians
@@ -2130,9 +2141,9 @@ void C_traffic_element::Tick(uint time)
                 return;
             }
             hit_wait = false;
-            for (int i = C_actor::global_actors.size(); i--;)
+            for (actor_index = C_actor::global_actors.size(); actor_index--;)
             {
-                C_actor *a = C_actor::global_actors[i];
+                C_actor *a = C_actor::global_actors[actor_index];
                 if (a->type == ACTOR_CAR && a->act_state != ACTSTATE_NONE)
                 {
                     const S_vector &cp = a->GetFrame()->GetWorldPos();
@@ -2607,9 +2618,9 @@ neck_done:
                     }
                     else if (!on_sidewalk)
                     {
-                        for (int i = act_mission->game->GetActiveActors().size(); i--;)
+                        for (actor_index = act_mission->game->GetActiveActors().size(); actor_index--;)
                         {
-                            C_actor *a = act_mission->game->GetActiveActors()[i];
+                            C_actor *a = act_mission->game->GetActiveActors()[actor_index];
                             if (a->type != ACTOR_TRAFFIC_CAR)
                                 continue;
                             S_vector nd = dir;
@@ -2783,25 +2794,26 @@ neck_done:
                                 node_width = (act_mission->web_path->nodes[node].width & 0xffff) / 100.0f;
                             }
                         }
-                        for (int j = C_actor::global_actors.size(); j--;)
+                        for (actor_index = C_actor::global_actors.size(); actor_index--;)
                         {
-                            C_actor *a = C_actor::global_actors[j];
+                            C_actor *a = C_actor::global_actors[actor_index];
                             if (a->act_state == ACTSTATE_NONE || a->type != ACTOR_CAR)
                                 continue;
-                            const S_vector &fp = frame->GetWorldPos();
-                            S_vector my_pos = fp;
+                            S_vector my_pos = S_vector(frame->GetWorldPos());
                             const S_vector &cp = a->GetFrame()->GetWorldPos();
-                            S_vector d3;
-                            d3.x = cp.x - my_pos.x;
-                            d3.y = cp.y - my_pos.y;
-                            d3.z = cp.z - my_pos.z;
+                            S_vector d3(cp.x - my_pos.x, cp.y - my_pos.y, cp.z - my_pos.z);
                             if (car == (C_car *)a)
                                 continue;
-                            if (!(d3.z * d3.z + d3.y * d3.y + d3.x * d3.x < 9.0f))
+                            // Sum Y, Z and X in order for the three-metre cutoff.
+                            float distance_sq = d3.y * d3.y;
+                            distance_sq += d3.z * d3.z;
+                            distance_sq += d3.x * d3.x;
+                            if (!(distance_sq < 9.0f))
                                 continue;
-                            S_vector cdir = a->GetFrame()->GetMatrix()(2);
-                            cdir.Normalize();
-                            if (!(d3.AngleTo(cdir) < 1.5f && aang < 0.5f))
+                            // Test the pedestrian's forward direction against the offset to the car.
+                            S_vector facing = frame->GetMatrix()(2);
+                            facing.Normalize();
+                            if (!(d3.AngleTo(facing) < 1.5f && aang < 0.5f))
                                 continue;
                             my_pos.y += 0.8f;
                             d3.y = 0.0f;
@@ -2881,15 +2893,15 @@ neck_done:
                             const S_vector &la = act_mission->web_path->nodes[prev_node].pos;
                             const S_vector &lb = act_mission->web_path->nodes[node].pos;
                             S_vector seg;
-                            seg.x = lb.x - la.x;
-                            seg.y = lb.y - la.y;
                             seg.z = lb.z - la.z;
+                            seg.y = lb.y - la.y;
+                            seg.x = lb.x - la.x;
                             seg.Normalize();
                             S_vector np;
                             np.x = side.x + pos.x;
                             np.y = side.y + pos.y;
                             np.z = side.z + pos.z;
-                            if (np.DistanceToLine(la, seg) <= node_width)
+                            if (SideStepDistance(np, la, seg) <= node_width)
                                 pos = np;
                         }
                     }

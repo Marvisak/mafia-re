@@ -1806,7 +1806,9 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     continue;
                 S_vector n = w->ground_normal;
                 float d = -n.Dot(w->contact_pos);
-                from = (S_vector(1.0f, 0.0f, 0.0f) * w->cam_offset + w->pos) * model_matrix;
+                S_vector lateral_axis;
+                lateral_axis = S_vector(1.0f, 0.0f, 0.0f);
+                from = (lateral_axis * w->cam_offset + w->pos) * model_matrix;
                 if (w->flags & WHEELF_PUNCTURED)
                     dir = gravity * (w->radius_2 + w->spring_length + w->bump.z);
                 else

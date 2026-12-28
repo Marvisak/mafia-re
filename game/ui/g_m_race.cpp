@@ -741,6 +741,9 @@ int GM_SelectOpponents::OnClick(uint id)
 
 // The best times of the circuit (the human's among them marked in the alternate color and style), the opponents and
 // the circuit's picture, the car and the damage's setting
+// GLOBAL: GAME 0x6bd7f0
+static char singleRacePicture[0x40];
+
 // FUNCTION: GAME 0x5e5e30
 int GM_SingleRaceSecond::OnCreate()
 {
@@ -840,10 +843,8 @@ int GM_SingleRaceSecond::OnCreate()
         sprintf(text, "%s/%s", opponent->GetName(), mafiaCarDatabase.GetCarName(opponent->GetCarId()));
         SetText(SINGLERACESECOND_COMPETITOR_NAMES + 1 + j, (uchar *)text);
     }
-    // GLOBAL: GAME 0x6bd7f0
-    static char picture[0x40];
-    sprintf(picture, "circuit%d.bmp", CRacing->GetCurrentCircuitID());
-    SetString(SINGLERACESECOND_PICTURE, (uchar *)picture);
+    sprintf(singleRacePicture, "circuit%d.bmp", CRacing->GetCurrentCircuitID());
+    SetString(SINGLERACESECOND_PICTURE, (uchar *)singleRacePicture);
     SetText(SINGLERACESECOND_CIRCUIT, (uchar *)CRacing->GetCurrentCircuit()->GetName());
     SetText(SINGLERACESECOND_CAR, (uchar *)mafiaCarDatabase.GetCarName(car));
     if (CRacing->IsDamage())

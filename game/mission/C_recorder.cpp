@@ -2777,8 +2777,6 @@ bool C_seagull::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
 // FUNCTION: GAME 0x59f920
 void C_seagull::AI(uint time)
 {
-    // VC6 evaluates the direction components from Z to X. Draw the next direction's Z first.
-    float next_z;
     float ticks = (float)time;
     S_seagull *g = gulls.begin();
     S_seagull *end = gulls.end();
@@ -2809,10 +2807,12 @@ void C_seagull::AI(uint time)
                 }
             } while (!ok);
             g->target = pos;
-            g->dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, (rand() % 100 - 100) * .01f);
+            // Draw the direction components in the original VC6 order, from Z to X.
+            const float dir_z = (rand() % 100 - 100) * .01f;
+            g->dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, dir_z);
             g->dir.Normalize();
             g->turn_time = 1.0f;
-            next_z = (rand() % 100 - 100) * .01f;
+            const float next_z = (rand() % 100 - 100) * .01f;
             g->next_dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, next_z);
             g->next_dir.Normalize();
             g->model->SetPos(S_vector(pos.x, pos.y + 1.0f, pos.z));
@@ -2850,21 +2850,24 @@ void C_seagull::AI(uint time)
                         float dist = (g->target.Dot(planes[i].normal) + planes[i].d) / dot;
                         if (dist < best)
                         {
-                            best = dist;
+                            // Storing the distance in each branch keeps VC6's original stack layout.
                             if (i < 2)
                             {
+                                best = dist;
                                 g->next_dir = g->dir;
                                 g->next_dir.y *= -1.0f;
-                                g->next_dir += S_vector((rand() % 100 - 100) * .001f, (rand() % 100 - 100) * .001f,
-                                    (rand() % 100 - 100) * .001f);
+                                const float drift_z = (rand() % 100 - 100) * .001f;
+                                const float drift_y = (rand() % 100 - 100) * .001f;
+                                g->next_dir += S_vector((rand() % 100 - 100) * .001f, drift_y, drift_z);
                                 g->next_dir.Normalize();
                             }
                             else
                             {
+                                best = dist;
                                 g->next_dir = planes[i].normal * -2.0f;
-                                next_z = (rand() % 100 - 100) * .001f;
-                                g->next_dir += S_vector((rand() % 100 - 100) * .001f, (rand() % 100 - 100) * .001f,
-                                    next_z);
+                                const float drift_z = (rand() % 100 - 100) * .001f;
+                                const float drift_y = (rand() % 100 - 100) * .001f;
+                                g->next_dir += S_vector((rand() % 100 - 100) * .001f, drift_y, drift_z);
                                 g->next_dir.Normalize();
                             }
                         }
