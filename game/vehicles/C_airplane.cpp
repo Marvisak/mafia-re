@@ -343,18 +343,17 @@ void C_airplane::NextNode()
 void C_airplane::AI_fly(uint time)
 {
     S_vector target = node->GetPos();
-    S_vector pos2;
 
     if (prev_node)
     {
         const float &blend = turn_progress;
-        pos2 = prev_node->GetPos() + (node->GetPos() - prev_node->GetPos()) * blend;
+        S_vector pos2 = prev_node->GetPos() + blend * (node->GetPos() - prev_node->GetPos());
         S_vector seg = node->GetPos() - prev_node->GetPos();
         seg.Normalize();
-        pos2 = pos2 + (seg * speed * (float)time * 0.001f);
-        float next_blend = (pos2 - prev_node->GetPos()).MagnitudeXZY() /
+        S_vector advance = seg * speed * (float)time * 0.001f;
+        pos2 += advance;
+        turn_progress = (pos2 - prev_node->GetPos()).MagnitudeXZY() /
             (node->GetPos() - prev_node->GetPos()).MagnitudeXZY();
-        turn_progress = next_blend;
 
         C_web_node *next = NULL;
         for (int i = node->NumConns(); i--; )
@@ -368,7 +367,7 @@ void C_airplane::AI_fly(uint time)
             S_vector next_pos;
             next_pos = next->GetPos();
             S_vector node_pos = node->GetPos();
-            dir = node_pos + (next_pos - node_pos) * next_blend - pos;
+            dir = node_pos + turn_progress * (next_pos - node_pos) - pos;
         }
         else
             dir = target - pos;
@@ -380,10 +379,12 @@ void C_airplane::AI_fly(uint time)
     S_vector disp = dir * speed * (float)time * 0.001f;
 
     gifCollision.DynSetNextCollOwnerMult(&coll_engine_left, 6, NULL);
-    S_vector from = pos + S_vector(0.0f, 0.3f, 4.4f) * frame->GetRot().RotationMatrix();
+    const S_quat &rotation = frame->GetRot();
+    // VC6 calls the vector constructor and addition here, but inlines the empty constructors below.
 #pragma inline_depth(0)
-    S_vector hit_pos, hit_normal;
+    S_vector from = pos + S_vector(0.0f, 0.3f, 4.4f) * rotation.RotationMatrix();
 #pragma inline_depth()
+    S_vector hit_pos, hit_normal;
     tDynamicCollObject *obj;
     g_collision_header *hit = (g_collision_header *)gifCollision.TestSphereB(from, disp, 2.7f, &hit_pos, &hit_normal,
         0, COLF_ALL);
@@ -399,20 +400,25 @@ void C_airplane::AI_fly(uint time)
             frm->UpdateWMatrix();
             S_vector actor_pos = frm->m_Matrix(3);
             S_vector2 p(actor_pos.x, actor_pos.z);
-            S_vector2 line(from.x, from.z);
             S_vector2 dir2(disp.x, disp.z);
-            float dist = p.DistanceToLine(line, dir2);
+            S_vector2 line(from.x, from.z);
             S_vector side;
+            // DistanceToLine and the side constructors stay out of line. Normalize is inlined.
+#pragma inline_depth(0)
+            float dist = p.DistanceToLine(line, dir2);
             if (dist < 0.0f)
                 side = S_vector(disp.z, disp.y, -disp.x);
             else
                 side = S_vector(-disp.z, disp.y, disp.x);
+#pragma inline_depth()
             side.Normalize();
+#pragma inline_depth(0)
             side *= 5.0f;
             owner->Collision(this, from, side, hit_normal, 4000.0f, frame);
         }
     }
     pos += disp;
+#pragma inline_depth()
 }
 
 // FUNCTION: GAME 0x40ba70

@@ -965,85 +965,89 @@ void C_opponent::CreateDriverPath(bool at_start)
     std::vector<C_racing_osegment *> *segs = &CRacing->GetOsegment(GetSegmentIdFromCarIdG(car_id));
     std::vector<C_web_node *> &pa = CRacing->GetCurrentCircuit()->GetLeftPath();
     std::vector<C_web_node *> &pb = CRacing->GetCurrentCircuit()->GetRightPath();
-    S_vector last_pos(0.0f, 0.0f, 0.0f);
-    int seg_i = 0;
-    uint j = 0;
-    float total = 0.0f;
-    for (uint i = 0; i < pa.size(); i++)
+
+    // Scoping the path locals preserves the order of the three GetCarParams output slots in VC6.
     {
-        S_vector prev_pos(0.0f, 0.0f, 0.0f);
-        float prev_width = 0.0f;
-        bool first = false;
-        if (j == 0)
+        S_vector last_pos(0.0f, 0.0f, 0.0f);
+        int seg_i = 0;
+        uint j = 0;
+        float total = 0.0f;
+        for (uint i = 0; i < pa.size(); i++)
         {
-            first = true;
-            int p = seg_i - 1;
-            if (p < 0)
-                p = segs->size() - 1;
-            C_racing_osegment *ps = (*segs)[p];
-            prev_pos = ps->GetPos(ps->GetCount() - 1);
-            prev_width = ps->GetWidth(ps->GetCount() - 1);
+            S_vector prev_pos(0.0f, 0.0f, 0.0f);
+            float prev_width = 0.0f;
+            bool first = false;
+            if (j == 0)
+            {
+                first = true;
+                int p = seg_i - 1;
+                if (p < 0)
+                    p = segs->size() - 1;
+                C_racing_osegment *ps = (*segs)[p];
+                prev_pos = ps->GetPos(ps->GetCount() - 1);
+                prev_width = ps->GetWidth(ps->GetCount() - 1);
+            }
+            C_racing_osegment *seg = (*segs)[seg_i];
+            float cur_width = seg->GetWidth(j);
+            S_vector cur_pos = seg->GetPos(j);
+            j++;
+            if (j == seg->GetCount() - 1)
+            {
+                j = 0;
+                seg_i++;
+            }
+            if (first)
+            {
+                cur_pos = (prev_pos - cur_pos) * 0.5f + cur_pos;
+                cur_width = (prev_width - cur_width) * 0.5f + cur_width;
+            }
+            S_car_node node;
+            memset(&node, 0, sizeof(node));
+            if (at_start && i == 0)
+            {
+                node.pos[0] = pa[i]->GetPos() + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
+                node.pos[0].y = cur_pos.y;
+            }
+            else if (at_start && i == pa.size() - 1)
+            {
+                node.pos[0] = LanePoint(pa[i]) + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
+                node.pos[0].y = cur_pos.y;
+            }
+            else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)start_lane_length > total)
+            {
+                node.pos[0] = LanePoint(pa[i]) + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
+                node.pos[0].y = cur_pos.y;
+                total += (node.pos[0] - last_pos).Magnitude2();
+            }
+            else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)(start_lane_length + 500) > total)
+            {
+                float k = (total - (float)(uint)start_lane_length) / 500.0f;
+                S_vector mid = LanePoint(pa[i]) + track_pos * (pb[i]->GetPos() - pa[i]->GetPos());
+                node.pos[0] = (cur_pos - mid) * k + mid;
+                node.pos[0].y = cur_pos.y;
+                total += (node.pos[0] - last_pos).Magnitude2();
+            }
+            else
+            {
+                node.pos[0] = cur_pos;
+            }
+            node.speed = cur_width;
+            if (i != 0)
+                node.distance[0] = (last_pos - node.pos[0]).Magnitude();
+            last_pos = node.pos[0];
+            if (pa.size() > i)
+                node.pos[1] = pa[i]->GetPos();
+            if (pb.size() > i)
+                node.pos[2] = pb[i]->GetPos();
+            node.cur_lane = 0;
+            node.num_lanes = 1;
+            node.num_type2 = 1;
+            node.reach_radius = 3.0f;
+            node.priority = false;
+            driver->GetPath().push_back(node);
         }
-        C_racing_osegment *seg = (*segs)[seg_i];
-        float cur_width = seg->GetWidth(j);
-        S_vector cur_pos = seg->GetPos(j);
-        j++;
-        if (j == seg->GetCount() - 1)
-        {
-            j = 0;
-            seg_i++;
-        }
-        if (first)
-        {
-            cur_pos = (prev_pos - cur_pos) * 0.5f + cur_pos;
-            cur_width = (prev_width - cur_width) * 0.5f + cur_width;
-        }
-        S_car_node node;
-        memset(&node, 0, sizeof(node));
-        if (at_start && i == 0)
-        {
-            node.pos[0] = pa[i]->GetPos() + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
-            node.pos[0].y = cur_pos.y;
-        }
-        else if (at_start && i == pa.size() - 1)
-        {
-            node.pos[0] = LanePoint(pa[i]) + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
-            node.pos[0].y = cur_pos.y;
-        }
-        else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)start_lane_length > total)
-        {
-            node.pos[0] = LanePoint(pa[i]) + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
-            node.pos[0].y = cur_pos.y;
-            total += (node.pos[0] - last_pos).Magnitude2();
-        }
-        else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)(start_lane_length + 500) > total)
-        {
-            float k = (total - (float)(uint)start_lane_length) / 500.0f;
-            S_vector mid = LanePoint(pa[i]) + track_pos * (pb[i]->GetPos() - pa[i]->GetPos());
-            node.pos[0] = (cur_pos - mid) * k + mid;
-            node.pos[0].y = cur_pos.y;
-            total += (node.pos[0] - last_pos).Magnitude2();
-        }
-        else
-        {
-            node.pos[0] = cur_pos;
-        }
-        node.speed = cur_width;
-        if (i != 0)
-            node.distance[0] = (last_pos - node.pos[0]).Magnitude();
-        last_pos = node.pos[0];
-        if (pa.size() > i)
-            node.pos[1] = pa[i]->GetPos();
-        if (pb.size() > i)
-            node.pos[2] = pb[i]->GetPos();
-        node.cur_lane = 0;
-        node.num_lanes = 1;
-        node.num_type2 = 1;
-        node.reach_radius = 3.0f;
-        node.priority = false;
-        driver->GetPath().push_back(node);
+        driver->GetPath()[0].distance[0] = (last_pos - driver->GetPath()[0].pos[0]).Magnitude();
     }
-    driver->GetPath()[0].distance[0] = (last_pos - driver->GetPath()[0].pos[0]).Magnitude();
     if (driver->GetNextNode() == driver->GetPath().size())
         driver->SetNextNode(0);
 }
