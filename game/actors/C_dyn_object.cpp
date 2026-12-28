@@ -735,6 +735,11 @@ int C_dyn_object::FindContacts(int part)
     int n;
     int last_corner = -1;
     S_dyn_part *p = &parts[part];
+    // The box and cylinder paths share this stack slot in VC6.
+    union {
+        float box_dist_prev;
+        int cylinder_idx;
+    };
     if (!is_cylinder) {
         for (i = 0; i < DYN_NUM_CORNERS; i++) {
             int idx = ring_start;
@@ -743,16 +748,16 @@ int C_dyn_object::FindContacts(int part)
                     continue;
                 const float &dist = world_corners[i].Dot(ring_pos[idx]) + ring_time[idx];
                 if (dist < -0.001f) {
-                    float dist_prev = ring_pos[idx].Dot(prev_world_corners[i]) + ring_time[idx];
-                    if (dist_prev < -0.001f) {
+                    box_dist_prev = ring_pos[idx].Dot(prev_world_corners[i]) + ring_time[idx];
+                    if (box_dist_prev < -0.001f) {
                         C_actor *other = ring_actor[idx];
                         if (other && (other->GetType() == ACTOR_DYN_OBJECT || other->GetType() == ACTOR_CAR)) {
                             if (!BoxesOverlap((C_dyn_object *)other))
                                 continue;
                         }
-                        if (dist_prev < -0.4)
+                        if (box_dist_prev < -0.4)
                             continue;
-                        push_offset = ring_pos[idx] * dist_prev;
+                        push_offset = ring_pos[idx] * box_dist_prev;
                         hit_state = 3;
                         return hit_state;
                     }
@@ -763,8 +768,8 @@ int C_dyn_object::FindContacts(int part)
                         hits_n++;
                     }
                     float t;
-                    if (dist_prev >= 0.001f)
-                        t = dist_prev / (dist_prev - dist);
+                    if (box_dist_prev >= 0.001f)
+                        t = box_dist_prev / (box_dist_prev - dist);
                     else
                         t = 0.00001f;
                     if (t < hit_time || hit_time == -1.0f)
@@ -790,9 +795,9 @@ int C_dyn_object::FindContacts(int part)
         bool transposed = false;
         S_matrix rot;
         for (i = 0; i < 2; i++) {
-            int next = ring_start;
-            for (n = ring_count; n != 0; next = (next + 1) % DYN_NUM_RING, n--) {
-                const int idx = next;
+            cylinder_idx = ring_start;
+            for (n = ring_count; n != 0; cylinder_idx = (cylinder_idx + 1) % DYN_NUM_RING, n--) {
+                const int idx = cylinder_idx;
                 if (ring_pos[idx] == S_vector(0.0f, 0.0f, 0.0f))
                     continue;
                 const float &radius = half_size.x;
@@ -1811,13 +1816,13 @@ void C_dyn_object::PlayRecord(int time)
 // $E24
 
 // SYNTHETIC: GAME 0x41bb20
-// $E37
+// $E38
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E36
+// $E37
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its
