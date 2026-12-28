@@ -2,9 +2,8 @@
 // mafiaIndicators' initializers, the constructor, the loads and the setters in PS2's order (the subtitles, the intro's
 // and the cutscenes' subtitles, the mission's help, the console, the blood splashes, the wide screen, the fades, the
 // radar's cars and objects, the races' setters), DrawAll, ResolutionChanged with the dials' vertex helpers, Tick, the
-// texts' functions and the PC's own (the menus' cursor, the camera's field of view, ParheliaSetCenter). Open: DrawAll
-// and OutText, AddBloodSplash (the angle's sines and cosines on the FPU stack), SubtitlesAdd, Tick, ResolutionChanged,
-// TachometrSetValues and WideScreenSetOn (registers), and the .bss order (below).
+// texts' functions and the PC's own (the menus' cursor, the camera's field of view, ParheliaSetCenter). Open: DrawAll,
+// OutText, Tick, ResolutionChanged and the .bss order (below).
 
 #include "ui/g_indicators.h"
 #include "ai/pathweb.h"
@@ -1395,15 +1394,17 @@ void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
     size *= screen_scale.x;
     float angle = rand() * (2 * PI / RAND_MAX);
     // 0x5f9ea0 and 0x5f9ebe use the x87 angle for sine and its stored float for cosine.
-    S_vector2 b;
-    b.x = sin(angle);
+    S_vector2 a, b;
+    double sine = sin(angle);
     crew_times[crew_quads] = 5.0f;
     int n = crew_quads * 6;
+    b.x = sine;
     const volatile float &rotation = angle;
     b.y = cos(rotation);
+    a.x = b.y;
+    a.y = (float)(-sine);
     // The other three components of the two edges round to float before scaling.
     const volatile S_vector2 &stored_b = b;
-    S_vector2 a(b.y, -b.x);
     b.x *= size;
     b.y = stored_b.y * size;
     const volatile S_vector2 &stored_a = a;
@@ -1412,24 +1413,30 @@ void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
     x -= (a.x + b.x) * .5f;
     y -= (a.y + b.y) * .5f;
     TLVERTEX *vert;
-    vert = &_VtxCrew[n++];
-    vert->x = x;
-    vert->y = y;
+    const int first = n;
+    vert = &_VtxCrew[first];
+    ++n;
     vert->z = 0.0f;
-    vert->rhw = 1.0f;
     vert->color = 0xffffffff;
     vert->u = 0.0f;
     vert->v = 0.0f;
-    vert = &_VtxCrew[n++];
-    vert->x = x + a.x;
+    _VtxCrew[first].x = x;
+    vert->y = y;
+    vert->rhw = 1.0f;
+    const int second = n;
+    vert = &_VtxCrew[second];
+    ++n;
+    _VtxCrew[second].x = x + a.x;
     vert->y = y + a.y;
     vert->z = 0.0f;
     vert->rhw = 1.0f;
     vert->color = 0xffffffff;
     vert->u = 1.0f;
     vert->v = 0.0f;
-    vert = &_VtxCrew[n++];
-    vert->x = x + b.x;
+    const int third = n;
+    vert = &_VtxCrew[third];
+    ++n;
+    _VtxCrew[third].x = x + b.x;
     vert->y = y + b.y;
     vert->z = 0.0f;
     vert->rhw = 1.0f;

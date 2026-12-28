@@ -5,9 +5,7 @@
 // the object's initializer (0x59cc20) and inline constructor mid-file, the recording, the show, and the seagulls after
 // them (C_seagull, from 0x59e7e0). It starts with a zero vector's initializer (0x5983e0, nothing reads the vector; as
 // files 9's and 92's) and ends with the std::ctype<unsigned short>::id initializer every game file ends with (0x5a0730).
-// Open: RecLoadFull (the entries' three induction pointers), RecSaveFull, HasTCK (its frame is 0x18 bytes larger in the
-// original, and it calls two vector destructors out of line), the seagulls' GameInit (instruction order),
-// registers in Tick, AI and the two interpolations;
+// Open: RecLoadFull (the entries' three induction pointers), Tick and C_seagull::AI.
 // GetActors' atexit helper isn't annotated (C_recorder.h).
 
 #define GAME_PLANE_NORMAL_XZY
@@ -73,6 +71,7 @@ float Ease(float u, float a, float b)
 // The camera's key between two keys for the time (the names are ours): the time between their key times eased,
 // the position on the spline (Hermite's basis functions, as C_actor::PlayStep), the roll and the field of view in
 // a straight line by the first two of them. Its time, flags and ease stay as they were.
+// The explicit casts in both interpolations keep VC6's register restores ahead of the third vector's stores.
 // FUNCTION: GAME 0x5984e0
 void C_recorder::InterpolateCamera(S_cutscene_camera_key *out, const S_cutscene_camera_key *k1,
     const S_cutscene_camera_key *k2, uint time)
@@ -81,12 +80,12 @@ void C_recorder::InterpolateCamera(S_cutscene_camera_key *out, const S_cutscene_
     if (k2->key_time != k1->key_time)
         f = (float)(time - k1->key_time) / (k2->key_time - k1->key_time);
     float s = Ease(f, k1->ease_out, k2->ease_in);
-    float s2 = s * s;
-    float s3 = s2 * s;
-    float h1 = 2.0f * s3 - 3.0f * s2 + 1.0f;
-    float h2 = 3.0f * s2 - 2.0f * s3;
-    float h3 = s3 - 2.0f * s2 + s;
-    float h4 = s3 - s2;
+    float s2 = (float)(s * s);
+    float s3 = (float)(s2 * s);
+    float h1 = (float)(2.0f * s3 - 3.0f * s2 + 1.0f);
+    float h2 = (float)(3.0f * s2 - 2.0f * s3);
+    float h3 = (float)(s3 - 2.0f * s2 + s);
+    float h4 = (float)(s3 - s2);
     out->pos = k1->pos * h1;
     out->pos += k2->pos * h2;
     out->pos += k1->tangent_out * h3;
@@ -106,12 +105,12 @@ void C_recorder::InterpolateTarget(S_cutscene_target_key *out, const S_cutscene_
     if (k2->key_time != k1->key_time)
         f = (float)(time - k1->key_time) / (k2->key_time - k1->key_time);
     float s = Ease(f, k1->ease_out, k2->ease_in);
-    float s2 = s * s;
-    float s3 = s2 * s;
-    float h1 = 2.0f * s3 - 3.0f * s2 + 1.0f;
-    float h2 = 3.0f * s2 - 2.0f * s3;
-    float h3 = s3 - 2.0f * s2 + s;
-    float h4 = s3 - s2;
+    float s2 = (float)(s * s);
+    float s3 = (float)(s2 * s);
+    float h1 = (float)(2.0f * s3 - 3.0f * s2 + 1.0f);
+    float h2 = (float)(3.0f * s2 - 2.0f * s3);
+    float h3 = (float)(s3 - 2.0f * s2 + s);
+    float h4 = (float)(s3 - s2);
     out->pos = k1->pos * h1;
     out->pos += k2->pos * h2;
     out->pos += k1->tangent_out * h3;
@@ -2778,6 +2777,8 @@ bool C_seagull::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
 // FUNCTION: GAME 0x59f920
 void C_seagull::AI(uint time)
 {
+    // VC6 evaluates the direction components from Z to X. Draw the next direction's Z first.
+    float next_z;
     float ticks = (float)time;
     S_seagull *g = gulls.begin();
     S_seagull *end = gulls.end();
@@ -2811,7 +2812,8 @@ void C_seagull::AI(uint time)
             g->dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, (rand() % 100 - 100) * .01f);
             g->dir.Normalize();
             g->turn_time = 1.0f;
-            g->next_dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, (rand() % 100 - 100) * .01f);
+            next_z = (rand() % 100 - 100) * .01f;
+            g->next_dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, next_z);
             g->next_dir.Normalize();
             g->model->SetPos(S_vector(pos.x, pos.y + 1.0f, pos.z));
             g->model->Update();
@@ -2822,9 +2824,7 @@ void C_seagull::AI(uint time)
         {
             S_vector to;
             to = g->target - g->model->GetPos();
-            // The donor's cycle-1056 spelling (de7efb78 C_recorder.cpp): a default-constructed local assigned
-            // from GetDir(), not a copy-init. That reproduces the original's Dot/GetDir instruction stream
-            // (object rs-masked 100.00/914, measured 97.16 -> 97.37).
+            // Assign GetDir() after construction to keep the original Dot and GetDir instruction order.
             S_vector dir;
             dir = g->model->GetDir();
             g->model->SetPos(g->model->GetPos() + dir * t);
@@ -2862,8 +2862,9 @@ void C_seagull::AI(uint time)
                             else
                             {
                                 g->next_dir = planes[i].normal * -2.0f;
+                                next_z = (rand() % 100 - 100) * .001f;
                                 g->next_dir += S_vector((rand() % 100 - 100) * .001f, (rand() % 100 - 100) * .001f,
-                                    (rand() % 100 - 100) * .001f);
+                                    next_z);
                                 g->next_dir.Normalize();
                             }
                         }

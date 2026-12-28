@@ -176,24 +176,26 @@ uint g_collision::FindCollsByFrame(I3D_frame *frm, std::vector<g_collision_heade
     return colls.size();
 }
 
-// The distance from point to the line through from along dir: DistanceToLine's value with its squared length and its
-// quotient kept in one scalar, so the caller gives them the original's single stack slot (attempt/mafia-re
-// g_c_linebs.cpp has the same helper; its note records the caller's frame 0x128 -> 0x124 with it).
+// DistanceToLine with the squared length and the quotient in the same slot. The PC adds the Y and Z
+// products first at 0x5caa67 and 0x5caae0. The references keep both sums on the x87 stack in VC6.
 static inline float DistanceFromLineToPoint(const S_vector &point, const S_vector &from, const S_vector &dir)
 {
-    float projection = dir.Magnitude2();
+    float projection = (dir.z * dir.z + dir.y * dir.y) + dir.x * dir.x;
     if (projection < MRG_ZERO)
         return -1e+16f;
-    projection = dir.Dot(point - from) / projection;
+    const S_vector &delta = point - from;
+    const float &yz = delta.y * dir.y + delta.z * dir.z;
+    float x_term = dir.x;
+    x_term *= delta.x;
+    const float &dot = yz + x_term;
+    projection = dot / projection;
     return (from + dir * projection - point).Magnitude();
 }
 
 // The moving objects the line from from along dir hits, into colls (PS2's), and their number: those in the grid's
 // cells under the line's bounds and a cell around them, but those with one of flags and the next test's owners, whose
 // bounding sphere the line passes within its radius and overlaps in x and z, tested as LineInDynamics tests them (the
-// tracks left out), each against the whole line. Open: the original keeps DistanceToLine's quotient, whose address the
-// out-of-line operator* takes, in len_2's slot (LineInDynamicsInnerDyn, with the same inline, gives it a slot of its
-// own), so ours has a frame 4 bytes larger, and the sphere's dot product sums its terms in another order.
+// tracks left out), each against the whole line.
 // FUNCTION: GAME 0x5ca790
 uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &dir,
     std::vector<g_collision_header *> &colls, uint flags)
@@ -231,12 +233,14 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
     {
         for (int x = x0; x < x1; x++)
         {
-            tDynamicPolicko *const &cell = dyn_grid->cells[x + z * dyn_grid->width];
+            // Keep this cell for the whole inner loop, even if the grid entry changes.
+            tDynamicPolicko *cell = dyn_grid->cells[x + z * dyn_grid->width];
             if (!cell)
                 continue;
-            for (uint i = 0; i < cell->objects.size(); i++)
+            const std::vector<tDynamicCollObject *> &objects = cell->objects;
+            for (uint i = 0; i < objects.size(); i++)
             {
-                tDynamicCollObject *obj = cell->objects[i];
+                tDynamicCollObject *obj = objects[i];
                 p.t = 1.0f;
                 if (obj->flags & p.flags)
                     continue;
@@ -258,7 +262,9 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                     continue;
                 if (DYNCOLL_BSPHERE(obj).pos.x - DYNCOLL_BSPHERE(obj).radius > p.max_x)
                     continue;
-                if (DYNCOLL_BSPHERE(obj).pos.z + DYNCOLL_BSPHERE(obj).radius < p.min_z)
+                // At 0x5cab63 VC6 loads the radius first for the near Z bound.
+                const float radius = DYNCOLL_BSPHERE(obj).radius;
+                if (radius + DYNCOLL_BSPHERE(obj).pos.z < p.min_z)
                     continue;
                 if (DYNCOLL_BSPHERE(obj).pos.z - DYNCOLL_BSPHERE(obj).radius > p.max_z)
                     continue;
@@ -272,7 +278,8 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                     float b = d.Dot(p.dir);
                     float r = DYNCOLL_BSPHERE(obj).radius;
                     // The discriminant at 0x5cabec combines X and Z first.
-                    float disc = b * b - ((d.x * d.x + d.z * d.z) + d.y * d.y - r * r) * p.dir_sq;
+                    float x_sq = d.x * d.x;
+                    float disc = b * b - ((x_sq + d.z * d.z) + d.y * d.y - r * r) * p.dir_sq;
                     const int &misses_sphere = disc < 0.0f;
                     if (misses_sphere)
                         break;
@@ -308,7 +315,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x5caf80
-// $E21
+// $E24
 
 // SYNTHETIC: GAME 0x5cafa0
-// $E20
+// $E23
