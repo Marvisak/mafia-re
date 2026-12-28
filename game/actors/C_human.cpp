@@ -6677,8 +6677,7 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
         return;
     const S_vector &ai_front = c->GetAIPos(true);
     const S_vector &ai_back = c->GetAIPos(false);
-    S_vector wpos;
-    wpos = c->GetWorldPos();
+    S_vector wpos = c->GetWorldPos();
     dir = c->GetWorldDir();
     d = ai_front - wpos;
     float len = d.Magnitude();
@@ -6687,15 +6686,19 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
     pos = wpos + d;
     d.Normalize();
     d *= .4f;
-    S_vector side = S_vector(-d.z, 0.0f, d.x);
+    S_vector side(0.0f, 0.0f, 0.0f);
+    side.x = -d.z;
+    side.z = d.x;
     if (!c->IsSeatLeft(seat))
         side *= -1.0f;
     pos += side;
     pos.y += _get_delta_y_(pos);
-    S_vector up(0.0f, .5f, 0.0f);
-    int coll1 = gifCollision.TestSphereB(pos + up - dir * 1.3f, dir * 1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
-    int coll2 = gifCollision.TestSphereB(pos + up, up, .3f, NULL, NULL,
-        DYNCOLLF_UPPER, 0);
+    // The first offset is inlined, then the probe vectors call the constructor at 0x58161a and below.
+    VC6_LIMIT_INLINING(1);
+    S_vector from = pos + S_vector(0.0f, .5f, 0.0f) - dir * 1.3f;
+    int coll1 = gifCollision.TestSphereB(from, dir * 1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
+    int coll2 = gifCollision.TestSphereB(pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, .5f, 0.0f), .3f,
+        NULL, NULL, DYNCOLLF_UPPER, 0);
     if (coll1 || coll2) {
         // Beside the other point, on the other side
         d = ai_back - wpos;
@@ -6703,18 +6706,19 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
         d.Normalize();
         d *= len + .5f;
         pos = wpos + d;
-        d.NormalizeStepwise();
+        d.Normalize();
         d *= .4f;
-        S_vector side = S_vector(-d.z, 0.0f, d.x);
+        side.x = -d.z;
+        side.y = 0.0f;
+        side.z = d.x;
         if (c->IsSeatLeft(seat))
             side *= -1.0f;
         pos += side;
         pos.y += _get_delta_y_(pos);
-        S_vector up(0.0f, .5f, 0.0f);
-        S_vector from2 = pos + up + dir * 1.3f;
-        coll1 = gifCollision.TestSphereB(from2, dir * -1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
-        coll2 = gifCollision.TestSphereB(pos + up, up, .3f, NULL, NULL,
-            DYNCOLLF_UPPER, 0);
+        from = pos + S_vector(0.0f, .5f, 0.0f) + dir * 1.3f;
+        coll1 = gifCollision.TestSphereB(from, dir * -1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
+        coll2 = gifCollision.TestSphereB(pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, .5f, 0.0f), .3f,
+            NULL, NULL, DYNCOLLF_UPPER, 0);
         if (coll1 || coll2) {
             // On the roof
             pos = c->v_seats[seat].pos;
@@ -6736,14 +6740,13 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
     GetFrame()->Update();
     GetFrame()->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
     if (base_frame)
-        act_mission->scene->SetFrameSectorPos(GetFrame(), base_frame->GetWorldPos());
+        act_mission->GetScene()->SetFrameSectorPos(frame, base_frame->GetWorldPos());
     if (act_mission->GetGame()->player == this)
         mafiaIndicators.show_flags &= ~(INDF_TACHOMETR | INDF_SPEED_LIMITER | INDF_CAR_DAMAGE | INDF_MAP);
     c->SetOwner(NULL, seat, 0.0f);
-    const int &initialized = act_mission->GetGame()->initialized != 0;
-    if (initialized) {
+    if (act_mission->GetGame()->IsInitialized()) {
         ActivateColls(HUMAN_COLLS_ALL);
-        shadow = act_mission->GetGame()->AddFrameForShadow(GetFrame(), SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
+        shadow = act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN, SHADOW_TYPE_HUMAN, NULL, NULL);
     }
     if (act_mission->GetGame()->player == this) {
         ((C_player *)this)->IndicatorSetAimed();
@@ -10343,10 +10346,10 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
 // $E79
 
 // SYNTHETIC: GAME 0x58e320
-// $E83
+// $E82
 
 // SYNTHETIC: GAME 0x0044c5a0
 // $E78
 
 // SYNTHETIC: GAME 0x58e340
-// $E82
+// $E81
