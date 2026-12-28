@@ -359,6 +359,30 @@ struct S_vector {
         z *= sq;
     }
 
+#ifdef GAME_S_VECTOR_NORMALIZE_XY_FIRST
+    // SphereInNonface accumulates X and Y before Z in the transformed box path at 0x5d3614.
+    __forceinline void NormalizeXYFirst()
+    {
+        float xy = x * x + y * y;
+        float sq = xy + z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
 #ifdef GAME_RAILWAY_PASSENGER
     // VC6 duplicates the reciprocal for X at 0x490c72 and retains it for Y and Z.
     __forceinline void NormalizeTrainHit()

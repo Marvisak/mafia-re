@@ -7,11 +7,12 @@
 // No precompiled header (#pragma hdrstop before the includes): the vector helpers' out-of-line copies then follow
 // their first caller, SphereInDynamics, so they are compiled before the other tests, which VC6 needs to give their
 // temporaries the original's slots (SphereInEdge's frame is 0x4c only so) and to propagate SphereInAABox's face
-// normals. SphereInAABox and SphereInNonface still differ in their frames and an inline decision each.
+// normals. SphereInAABox still differs in its frame and an inline decision. SphereInNonface differs in frame slots.
 
 #pragma hdrstop
 
 #define GAME_S_VECTOR_FACE_LENGTH
+#define GAME_S_VECTOR_NORMALIZE_XY_FIRST
 #include "collision/g_c_glob.h"
 
 #include <float.h>
@@ -1188,8 +1189,10 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
                 }
             }
             S_vector q = sp.from + n * sp.radius;
-            float x = q.x - q.y * sp.dir_n.x / sp.dir_n.y;
-            float z = q.z - q.y * sp.dir_n.z / sp.dir_n.y;
+            // At 0x5d21c7 and 0x5d21d8 the reciprocal is multiplied by the height before either direction.
+            const float &height = q.y;
+            float x = q.x - sp.dir_n.x * height / sp.dir_n.y;
+            float z = q.z - sp.dir_n.z * height / sp.dir_n.y;
             if (x < bbox.min.x)
                 flags |= OBB_EDGE_MIN_X;
             if (x > bbox.max.x)
@@ -1392,7 +1395,7 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
         sp.dir = sp.to - sp.from;
 #pragma inline_depth()
         sp.dir_n = sp.dir;
-        sp.dir_n.Normalize();
+        sp.dir_n.NormalizeXYFirst();
         if (SphereInAABox(box->extents.min, box->extents.max, sp)) {
             p.pos = sp.pos;
             p.pos *= box->matrix;

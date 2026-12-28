@@ -4038,9 +4038,8 @@ static C_actor **NewFrameActor(I3D_frame *frm);
 // becomes an entity that reads a human's data. The frame's types come in the order model, sound, light (the original
 // inlines the model's and the sound's cache Open and calls the light's Reads out of line), and the scale's vector, the
 // name's length and the light's type and count are one variable each, as the original's frame has them.
-// Open: the original has about seven more pending inline calls after the sound's type (they give its out-of-line
-// size() in the frame's fifth Read, its inlined Read of the sound's type and its out-of-line ~C_chunk at the end); and
-// it puts the created frame's block after the model Open's first loop, where ours follows the found frame's
+// Open: the original places frame creation after the model cache lookup. Our copy places it after the
+// found frame's actor check. The cache paths and frame slots also differ.
 // FUNCTION: GAME 0x5ae480
 void C_game::LoadDiffData(const char *name)
 {
@@ -4073,9 +4072,9 @@ void C_game::LoadDiffData(const char *name)
                 ck.Read(&pos, sizeof(pos));
                 ck.Read(&vec, sizeof(vec));
                 ck.Read(&rot, sizeof(rot));
-#pragma inline_depth(0)
                 ck.Read(&len, sizeof(len));
-#pragma inline_depth()
+                // VC6 inlines both reads here and calls size() at 0x5ae887 and 0x5ae8e6.
+                VC6_INLINE_BUDGET(2, ck.IsOpen());
                 ck.Read(buf, len);
                 buf[len] = 0;
                 bool created = true;
