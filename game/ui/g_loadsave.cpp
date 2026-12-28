@@ -29,16 +29,6 @@
 #include "ISound/ISound.h"
 #include "rw_data.h"
 
-// Per-function inliner-budget device (the railway/recorder TUs')
-static inline void SpendInlineBudget(int n)
-{
-    if (n)
-    {
-        dtaSeek(0, 0, 1);
-        dtaSeek(0, 0, 1);
-    }
-}
-
 // GLOBAL: GAME 0x639320
 bool profileIgnoreSave = true;
 
@@ -3158,7 +3148,8 @@ static inline void PleaseWait()
     igraph->Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
     igraph->BeginScene();
     igraph->SetState(DXS_ALPHA, ALPHASTATE_BLEND);
-    mafiaIndicators.OutText(textDatabase.GetText(TEXT_PLEASE_WAIT),
+    const char *text = textDatabase.GetText(TEXT_PLEASE_WAIT);
+    mafiaIndicators.OutText(text,
         mafiaIndicators.GetScreenScale().x * 780.0f + levyOkraj.x, mafiaIndicators.GetScreenScale().y * 545.0f,
         mafiaIndicators.GetScreenScale().x * 0.0f, mafiaIndicators.GetScreenScale().y * 40.0f, (uint)-1, OUTTEXT_RIGHT,
         1, NULL);
@@ -3176,11 +3167,6 @@ static inline void PleaseWait()
 // FUNCTION: GAME 0x60c640
 void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
 {
-    // The donor's per-function inliner budget: three dead units at the body head (attempt g_loadsave.cpp,
-    // cycle 1316 (b): object 89.57 -> 90.32, linked 0x60c640 86.80 -> 87.78, gate 0 worse / 0 missing)
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
     std::vector<S_garage_item> items;
     S_garage_item *p;
     S_garage_item item;
@@ -3208,7 +3194,29 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
     // The garage's cars: those without an actor, the usable ones and the mission's
     for (int i = 0; i < MAX_GARAGE_CARS; i++)
     {
-        if (!garage[i].actor)
+        if (garage[i].actor)
+        {
+            bool mission_car = false;
+            if (cars)
+            {
+                C_car **it;
+                for (it = cars->begin(); it < cars->end(); it++)
+                {
+                    if (*it == garage[i].actor)
+                        break;
+                }
+                if (it < cars->end())
+                    mission_car = true;
+            }
+            if (!mission_car && !garage[i].actor->IsCarUsable(1))
+                continue;
+            item.actor = garage[i].actor;
+            item.car = garage[i].car & ~CAR_LEVEL_MASK;
+            item.slot = i;
+            items.insert(items.end(), item);
+            RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
+        }
+        else
         {
             if (garage[i].car)
             {
@@ -3217,36 +3225,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
                 item.slot = i;
                 items.insert(items.end(), item);
             }
-            continue;
         }
-        // The donor's second copy of the add block for the mission-car path (attempt cycle 579: the target
-        // branches into its own push_back + RaceCarsEnable at 0x60c9c6 and continues; the shared-tail
-        // mission_car flag measures 84.74, this duplicated block 86.80)
-        if (cars)
-        {
-            C_car **it;
-            for (it = cars->begin(); it < cars->end(); it++)
-            {
-                if (*it == garage[i].actor)
-                    break;
-            }
-            if (it < cars->end())
-            {
-                item.actor = garage[i].actor;
-                item.car = garage[i].car & ~CAR_LEVEL_MASK;
-                item.slot = i;
-                items.push_back(item);
-                RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
-                continue;
-            }
-        }
-        if (!garage[i].actor->IsCarUsable(1))
-            continue;
-        item.actor = garage[i].actor;
-        item.car = garage[i].car & ~CAR_LEVEL_MASK;
-        item.slot = i;
-        items.push_back(item);
-        RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
     }
 
     // The mission's cars in the garage's box, of its actors and of the garage's cars
@@ -3429,21 +3408,21 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
                     owner->Intern_FromCar(garage[n].actor->GetFrame());
             }
         }
-        game = act_mission->GetGame();
-        for (C_actor **a = game->GetActiveActors().begin(); a < game->GetActiveActors().end(); a++)
+        std::vector<C_actor *> &active = act_mission->GetGame()->GetActiveActors();
+        for (C_actor **a = active.begin(); a < active.end(); a++)
         {
             if (*a == garage[n].actor)
             {
-                game->GetActiveActors().erase(a);
+                active.erase(a);
                 a--;
             }
         }
-        game = act_mission->GetGame();
-        for (C_actor **b = game->GetInactiveActors().begin(); b < game->GetInactiveActors().end(); b++)
+        std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
+        for (C_actor **b = inactive.begin(); b < inactive.end(); b++)
         {
             if (*b == garage[n].actor)
             {
-                game->GetInactiveActors().erase(b);
+                inactive.erase(b);
                 b--;
             }
         }

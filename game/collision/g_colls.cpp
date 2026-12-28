@@ -267,10 +267,10 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
                     to2 = head + dir;
             }
             {
-                S_vector correction(n2.x * .01f, n2.y * .01f, n2.z * .01f);
+                // The last two constructors, the division and all three position updates are calls on PC.
 #pragma inline_depth(0)
+                S_vector correction(n2.x * .01f, n2.y * .01f, n2.z * .01f);
                 S_vector rest(to2.x - pos2.x, to2.y - pos2.y, to2.z - pos2.z);
-#pragma inline_depth()
                 dir = rest + correction;
             }
             break;
@@ -280,6 +280,7 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
         legs += move;
         body += move;
         head += move;
+#pragma inline_depth()
     }
     p->pos_out = legs;
     return hit;

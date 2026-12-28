@@ -481,6 +481,7 @@ class C_opponent
     friend class C_program;
     friend class C_racing;
     friend class GM_ChampionshipRace;
+    friend class GM_ChampionshipResults;
     friend class GM_SingleRaceResults;
     friend class GM_SingleRaceSecond;
     friend class G_Camera;

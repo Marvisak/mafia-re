@@ -941,10 +941,11 @@ int GM_SingleRaceResults::OnCreate()
         SetHidden(SINGLERACERESULTS_RECORD_TIME, false);
     }
     C_best_time **it = times.begin();
+    uint standing;
     if (times.size())
     {
-        uint n = 1;
-        SetDword(SINGLERACERESULTS_TIMES, n++);
+        standing = 1;
+        SetDword(SINGLERACERESULTS_TIMES, standing++);
         SetDword(SINGLERACERESULTS_TIME_VALUES, (*it)->GetTime());
         if (CRacing->IsMissionRace() && !strncmp((*it)->GetName(), "Martin Lichtenberg", sizeof((*it)->name)))
             sprintf(text, "%s", "Georgio Popino");
@@ -957,41 +958,29 @@ int GM_SingleRaceResults::OnCreate()
             record_name = SINGLERACERESULTS_TIME_NAMES;
             record_time = SINGLERACERESULTS_TIME_VALUES;
         }
-        uint id_number = SINGLERACERESULTS_TIMES;
-        uint id_name = SINGLERACERESULTS_TIME_NAMES;
-        uint id_time = SINGLERACERESULTS_TIME_VALUES;
+        uint row = 0;
         i = 1;
-        for (it++; it < times.end() && i < CRacing->NumOpponents(); it++, i++)
+        for (it++; it < times.end() && i < CRacing->NumOpponents(); i++, it++)
         {
+            const uint id_number = SINGLERACERESULTS_TIMES + row;
+            const uint id_time = SINGLERACERESULTS_TIME_VALUES + row;
             PridejComponentPod(id_number, id_number + 1, 0, 0, 0, 0);
-            PridejComponentPod(id_name, id_name + 1, 0, 0, 0, 0);
+            PridejComponentPod(SINGLERACERESULTS_TIME_NAMES + row, SINGLERACERESULTS_TIME_NAMES + row + 1, 0, 0, 0, 0);
             PridejComponentPod(id_time, id_time + 1, 0, 0, 0, 0);
-            id_number++;
-            SetDword(id_number, n++);
-            id_name++;
-            id_time++;
-            SetDword(id_time, (*it)->GetTime());
+            row++;
+            SetDword(SINGLERACERESULTS_TIMES + row, standing++);
+            SetDword(SINGLERACERESULTS_TIME_VALUES + row, (*it)->GetTime());
             if (CRacing->IsMissionRace() && !strncmp((*it)->GetName(), "Martin Lichtenberg", sizeof((*it)->name)))
                 sprintf(text, "%s", "Georgio Popino");
             else
                 sprintf(text, "%s", (*it)->GetName());
-            SetText(id_name, (uchar *)text);
-            const int &same_record = *it == record;
-            if (same_record)
+            SetText(SINGLERACERESULTS_TIME_NAMES + row, (uchar *)text);
+            if (*it == record)
             {
-                record_number = id_number;
-                record_name = id_name;
-                record_time = id_time;
+                record_number = SINGLERACERESULTS_TIMES + row;
+                record_name = SINGLERACERESULTS_TIME_NAMES + row;
+                record_time = SINGLERACERESULTS_TIME_VALUES + row;
             }
-        }
-        if (record_number)
-        {
-            SetAlternateColor(record_number, false);
-            SetAlternateColor(record_name, false);
-            SetAlternateColor(record_time, false);
-            SetAlternateStyle(record_number, true);
-            SetAlternateStyle(record_name, true);
-            SetAlternateStyle(record_time, true);
         }
     }
     else
@@ -1000,23 +989,34 @@ int GM_SingleRaceResults::OnCreate()
         SetHidden(SINGLERACERESULTS_TIME_NAMES, false);
         SetHidden(SINGLERACERESULTS_TIME_VALUES, false);
     }
+    if (record_number)
+    {
+        SetAlternateColor(record_number, false);
+        SetAlternateColor(record_name, false);
+        SetAlternateColor(record_time, false);
+        SetAlternateStyle(record_number, true);
+        SetAlternateStyle(record_name, true);
+        SetAlternateStyle(record_time, true);
+    }
     if (CRacing->GetRaceMode() != RACE_MODE_QUALIFYING && CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
         SetHidden(SINGLERACERESULTS_TOTAL_TIMES, false);
     else
         SetHidden(SINGLERACERESULTS_POINTS, false);
-    uint m = 1;
+    uint grid_row = 0;
+    standing = 1;
     if (CRacing->NumOpponents())
     {
-        SetDword(SINGLERACERESULTS_COMPETITORS, m++);
+        SetDword(SINGLERACERESULTS_COMPETITORS, standing++);
         for (i = 1; i < CRacing->NumOpponents(); i++)
         {
-            PridejComponentPod(SINGLERACERESULTS_COMPETITORS + i - 1, SINGLERACERESULTS_COMPETITORS + i, 0, 0, 0, 0);
-            PridejComponentPod(SINGLERACERESULTS_COMPETITOR_NAMES + i - 1, SINGLERACERESULTS_COMPETITOR_NAMES + i, 0, 0, 0, 0);
+            PridejComponentPod(SINGLERACERESULTS_COMPETITORS + grid_row, SINGLERACERESULTS_COMPETITORS + grid_row + 1, 0, 0, 0, 0);
+            PridejComponentPod(SINGLERACERESULTS_COMPETITOR_NAMES + grid_row, SINGLERACERESULTS_COMPETITOR_NAMES + grid_row + 1, 0, 0, 0, 0);
             if (CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP && CRacing->GetRaceMode() != RACE_MODE_QUALIFYING)
-                PridejComponentPod(SINGLERACERESULTS_POINTS + i - 1, SINGLERACERESULTS_POINTS + i, 0, 0, 0, 0);
+                PridejComponentPod(SINGLERACERESULTS_POINTS + grid_row, SINGLERACERESULTS_POINTS + grid_row + 1, 0, 0, 0, 0);
             else
-                PridejComponentPod(SINGLERACERESULTS_TOTAL_TIMES + i - 1, SINGLERACERESULTS_TOTAL_TIMES + i, 0, 0, 0, 0);
-            SetDword(SINGLERACERESULTS_COMPETITORS + i, m++);
+                PridejComponentPod(SINGLERACERESULTS_TOTAL_TIMES + grid_row, SINGLERACERESULTS_TOTAL_TIMES + grid_row + 1, 0, 0, 0, 0);
+            grid_row++;
+            SetDword(SINGLERACERESULTS_COMPETITORS + grid_row, standing++);
         }
     }
     else
@@ -1029,12 +1029,12 @@ int GM_SingleRaceResults::OnCreate()
     for (i = 0; i < CRacing->NumOpponents(); i++)
     {
         C_opponent *opponent = CRacing->GetOpponents()[i];
-        uint place = opponent->GetId();
-        if (place)
+        standing = opponent->GetId();
+        if (standing)
         {
-            uint name_id = SINGLERACERESULTS_COMPETITOR_NAMES + place - 1;
-            uint time_id = SINGLERACERESULTS_TOTAL_TIMES + place - 1;
-            uint points_id = SINGLERACERESULTS_POINTS + place - 1;
+            uint name_id = SINGLERACERESULTS_COMPETITOR_NAMES + standing - 1;
+            uint points_id = SINGLERACERESULTS_POINTS + standing - 1;
+            uint time_id = SINGLERACERESULTS_TOTAL_TIMES + standing - 1;
             if (opponent->IsDead())
             {
                 SetTextID(points_id, TEXT_DNF);
@@ -1045,18 +1045,20 @@ int GM_SingleRaceResults::OnCreate()
             else
             {
                 SetDword(points_id, opponent->GetRacePoints());
-                SetDword(time_id,
-                    CRacing->GetRaceMode() == RACE_MODE_QUALIFYING ? opponent->GetQtime() : opponent->GetRaceTime());
+                if (CRacing->GetRaceMode() == RACE_MODE_QUALIFYING)
+                    SetDword(time_id, opponent->GetQtime());
+                else
+                    SetDword(time_id, opponent->GetRaceTime());
             }
             sprintf(text, "%s/%s", opponent->GetName(), mafiaCarDatabase.GetCarName(opponent->car_id));
             SetText(name_id, (uchar *)text);
             if (opponent == &CRacing->GetHumanOpponent())
             {
-                SetAlternateColor(SINGLERACERESULTS_COMPETITORS + place - 1, false);
+                SetAlternateColor(SINGLERACERESULTS_COMPETITORS + standing - 1, false);
                 SetAlternateColor(name_id, false);
                 SetAlternateColor(points_id, false);
                 SetAlternateColor(time_id, false);
-                SetAlternateStyle(SINGLERACERESULTS_COMPETITORS + place - 1, true);
+                SetAlternateStyle(SINGLERACERESULTS_COMPETITORS + standing - 1, true);
                 SetAlternateStyle(name_id, true);
                 SetAlternateStyle(points_id, true);
                 SetAlternateStyle(time_id, true);
@@ -1583,6 +1585,7 @@ int GM_ChampionshipResults::OnCreate()
         DeleteComponent(CHAMPRESULTS_RECORD_TEXT);
         DeleteComponent(CHAMPRESULTS_RECORD_TIME);
     }
+    uint index;
     if (times.size())
     {
         uint row = 0;
@@ -1598,12 +1601,14 @@ int GM_ChampionshipResults::OnCreate()
             time_name = CHAMPRESULTS_TIME_NAME + row;
             time_time = CHAMPRESULTS_TIME + row;
         }
-        uint i = 1;
-        for (it++; it < times.end() && i < CRacing->NumOpponents(); i++, it++)
+        index = 1;
+        for (it++; it < times.end() && index < CRacing->NumOpponents(); index++, it++)
         {
-            PridejComponentPod(CHAMPRESULTS_TIME_PLACE + row, CHAMPRESULTS_TIME_PLACE + row + 1, 0, 0, 0, 0);
+            const uint place_id = CHAMPRESULTS_TIME_PLACE + row;
+            const uint time_id = CHAMPRESULTS_TIME + row;
+            PridejComponentPod(place_id, place_id + 1, 0, 0, 0, 0);
             PridejComponentPod(CHAMPRESULTS_TIME_NAME + row, CHAMPRESULTS_TIME_NAME + row + 1, 0, 0, 0, 0);
-            PridejComponentPod(CHAMPRESULTS_TIME + row, CHAMPRESULTS_TIME + row + 1, 0, 0, 0, 0);
+            PridejComponentPod(time_id, time_id + 1, 0, 0, 0, 0);
             row++;
             SetDword(CHAMPRESULTS_TIME_PLACE + row, time_rank++);
             SetDword(CHAMPRESULTS_TIME + row, (*it)->GetTime());
@@ -1616,21 +1621,21 @@ int GM_ChampionshipResults::OnCreate()
                 time_time = CHAMPRESULTS_TIME + row;
             }
         }
-        if (time_place)
-        {
-            SetAlternateStyle(time_place, true);
-            SetAlternateStyle(time_name, true);
-            SetAlternateStyle(time_time, true);
-            SetAlternateColor(time_place, false);
-            SetAlternateColor(time_name, false);
-            SetAlternateColor(time_time, false);
-        }
     }
     else
     {
         DeleteComponent(CHAMPRESULTS_TIME_PLACE);
         DeleteComponent(CHAMPRESULTS_TIME_NAME);
         DeleteComponent(CHAMPRESULTS_TIME);
+    }
+    if (time_place)
+    {
+        SetAlternateStyle(time_place, true);
+        SetAlternateStyle(time_name, true);
+        SetAlternateStyle(time_time, true);
+        SetAlternateColor(time_place, false);
+        SetAlternateColor(time_name, false);
+        SetAlternateColor(time_time, false);
     }
     if (CRacing->NumOpponents())
     {
@@ -1652,9 +1657,9 @@ int GM_ChampionshipResults::OnCreate()
         DeleteComponent(CHAMPRESULTS_STANDING_NAME);
         DeleteComponent(CHAMPRESULTS_STANDING_POINTS);
     }
-    for (uint i = 0; i < CRacing->NumOpponents(); i++)
+    for (index = 0; index < CRacing->NumOpponents(); index++)
     {
-        C_opponent *opponent = CRacing->GetOpponents()[i];
+        C_opponent *opponent = CRacing->GetOpponents()[index];
         uint standing = CRacing->GetCurrentChamp()->GetChampionshipPos(opponent);
         uint place_id = standing + CHAMPRESULTS_STANDING_PLACE - 1;
         uint name_id = standing + CHAMPRESULTS_STANDING_NAME - 1;
@@ -1662,7 +1667,7 @@ int GM_ChampionshipResults::OnCreate()
         if (opponent->IsFinished())
         {
             SetDword(points_id, CRacing->GetCurrentChamp()->GetResults(opponent));
-            sprintf(text, "%s/%s", opponent->GetName(), mafiaCarDatabase.GetCarName(opponent->GetCarId()));
+            sprintf(text, "%s/%s", opponent->GetName(), mafiaCarDatabase.GetCarName(opponent->car_id));
             SetText(name_id, (uchar *)text);
             if (opponent == &CRacing->GetHumanOpponent())
             {
@@ -1681,7 +1686,9 @@ int GM_ChampionshipResults::OnCreate()
             SetHidden(points_id, false);
         }
     }
+    {
     SetDword(CHAMPRESULTS_BEST_LAP, CRacing->GetHumanOpponent().GetBestLapTime());
+    }
     SetDword(CHAMPRESULTS_TOTAL_TIME, CRacing->GetHumanOpponent().GetRaceTime());
     return 0;
 }
@@ -1857,7 +1864,7 @@ int GM_BonusCar::OnClick(uint id)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x5e8490
-// $E50
+// $E49
 
 // SYNTHETIC: GAME 0x5e84b0
-// $E49
+// $E48
