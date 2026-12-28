@@ -2527,7 +2527,7 @@ neck_done:
                     side.Normalize();
                     if (side.Dot(pp) - cp2.Dot(side) < 0.0f)
                         anim_next++;
-                    if (anim != anim_next)
+                    if (anim_next != anim)
                         SetAnim();
                     C_traffic_generator::ElementNewScream(voice, rnd(6) + VOICE_JUMP_ASIDE, pos, 5.0f, 40.0f, 0.5f,
                         0.4f);

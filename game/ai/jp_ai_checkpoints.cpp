@@ -1415,7 +1415,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         sel = max_i;
     } else {
         for (i = 0; i < evading.size(); i++) {
-            if (evading[i].actor == oa)
+            if (oa == evading[i].actor)
                 break;
         }
         if (i < evading.size()) {
@@ -2048,7 +2048,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
     } else {
         uint i;
         for (i = 0; i < evading.size(); i++) {
-            if (evading[i].actor == owner)
+            if (owner == evading[i].actor)
                 break;
         }
         if (i < evading.size()) {
@@ -3053,7 +3053,7 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
     d *= width2;
     pnode->left = *b + d;
     pnode->right = *b - d;
-    pnode->pos = *b + d * (1.2f - dot);
+    pnode->pos = *b + (1.2f - dot) * d;
 }
 
 // The point beside the line from from to to (width1 wide at from, width2 at to) nearest to pos: the line's nearest

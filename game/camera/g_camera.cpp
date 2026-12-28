@@ -957,7 +957,7 @@ void G_Camera::Tick(uint time)
                     S_vector(0.0f, p[CAMV_P_HEIGHT] * 5.0f - poklesVDrepu, 0.0f);
                 S_vector behind = target + dir * c * p[CAMV_P_BEHIND] * -5.0f +
                     S_vector(0.0f, s * p[CAMV_P_ABOVE] * 5.0f, 0.0f);
-                S_vector d = dir * s;
+                S_vector d = s * dir;
                 d.y = c;
                 S_vector eye = behind + d * (p[CAMV_P_ALONG] * 10.0f - 5.0f);
                 I3D_frame *neck = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);

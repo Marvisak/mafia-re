@@ -177,27 +177,26 @@ void C_Debris::GenerateFlash(S_FLASH_INIT *init)
         dir.y = 0.0f;
     if (fabs(dir.z) < .001f)
         dir.z = 0.0f;
-    S_vector across1(-dir.y, dir.x, dir.z);
-    S_vector across3 = across1;
-    // Comparing the copy (across3) materialises the constructor's three stores and the copy before the test,
-    // as the original does; the values are identical at this point.
-    if (across3.x == dir.x && across3.y == dir.y && across3.z == dir.z)
-        across1 = across3 = S_vector(-dir.z, dir.y, dir.x);
-    S_vector across2(dir.x, -dir.z, dir.y);
-    if (across2.x == dir.x && across2.y == dir.y && across2.z == dir.z
-        || across2.x == across3.x && across2.y == across3.y && across2.z == across3.z)
-        across1 = across2 = S_vector(-dir.z, dir.y, dir.x);
+    // The first random draw uses the second direction, both for position and velocity.
+    S_vector across_a;
+    S_vector across_b;
+    across_a = S_vector(-dir.y, dir.x, dir.z);
+    if (across_a == dir)
+        across_a = S_vector(-dir.z, dir.y, dir.x);
+    across_b = S_vector(dir.x, -dir.z, dir.y);
+    if (across_b == dir || across_b == across_a)
+        across_b = S_vector(-dir.z, dir.y, dir.x);
     float speed_range = init->speed_max - init->speed_min;
     float time_range = init->time_max - init->time_min;
     for (int i = init->count; i--;)
     {
         f.head = *init->pos;
-        f.head += across1 * (((rand() % 200 - 100) * 0.01f) * init->pos_spread);
-        f.head += across3 * (((rand() % 200 - 100) * 0.01f) * init->pos_spread);
+        f.head += across_b * (((rand() % 200 - 100) * 0.01f) * init->pos_spread);
+        f.head += across_a * (((rand() % 200 - 100) * 0.01f) * init->pos_spread);
         f.tail = *init->pos;
         f.head_speed = dir;
-        f.head_speed += across1 * (((rand() % 200 - 100) * 0.01f) * init->dir_spread);
-        f.head_speed += across3 * (((rand() % 200 - 100) * 0.01f) * init->dir_spread);
+        f.head_speed += across_b * (((rand() % 200 - 100) * 0.01f) * init->dir_spread);
+        f.head_speed += across_a * (((rand() % 200 - 100) * 0.01f) * init->dir_spread);
         f.head_speed.Normalize();
         f.head_speed *= init->speed_min + (rand() % 100 / 100) * speed_range;
         f.tail_speed = f.head_speed;
@@ -207,11 +206,7 @@ void C_Debris::GenerateFlash(S_FLASH_INIT *init)
             f.drift = S_vector(0.0f, 0.0f, 0.0f);
         f.time = 0.0f;
         f.life_time = init->time_min + (rand() % 100) * time_range * 0.01f;
-        // The insert stays out of line, as the original's (end() is taken first so that it still inlines)
-        S_FLASH *flash_end = flashes.end();
-#pragma inline_depth(0)
-        flashes.insert(flash_end, 1, f);
-#pragma inline_depth()
+        flashes.push_back(f);
     }
 }
 

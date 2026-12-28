@@ -669,7 +669,7 @@ void C_recorder::Tick(uint time)
                     fade = 1.0f;
                     color = k->color;
                     if (flags & OVERLAYF_TEXTURE)
-                        texture = k->texture;
+                        texture = keys[overlay.cur_key].texture;
                     opaque = flags & OVERLAYF_OPAQUE ? true : false;
                 }
                 else
