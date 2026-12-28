@@ -1873,7 +1873,7 @@ void C_traffic_element::MavaNaTaxi(uint time)
         }
         I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
         // The original reads game directly here, not through GetGame()
-        act_mission->GetGame()->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
+        act_mission->game->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
         model->Duplicate(frame);
         E_shadow_type shadow = (E_shadow_type)(model_type[0] == 1 ? SHADOW_MODEL_WOMAN : SHADOW_MODEL_MAN);
         act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN, shadow, NULL, NULL);

@@ -1947,7 +1947,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
             }
         }
         hit -= from;
-        hit2 = hit2 - from;
+        hit2 -= from;
         if (hit.Magnitude2() < hit2.Magnitude2()) {
             owner = obj->owner;
             if (owner)
