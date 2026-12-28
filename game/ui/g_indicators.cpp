@@ -4110,8 +4110,8 @@ void G_IndicatorsClass::ResolutionChanged()
     S_vector2 pos, size;
     pos = tachometr_pos + S_vector2(78.0f, 63.0f) * hud_scale;
     size = tachometr_pos + S_vector2(103.0f, 77.0f) * hud_scale - pos;
-    const float &u1 = (GetDisplayColumn() + 43.0f - 2.0f) / 256.0f;
-    const float &u0 = (GetDisplayColumn() + 22.0f) / 256.0f;
+    const float &u1 = (float)((display_column + 43.0f - 2.0f) / 256.0f);
+    const float &u0 = (float)((display_column + 22.0f) / 256.0f);
     SetRectVertices(pos, size, u0, 199 / 256.0f, u1, 210 / 256.0f, 0x70ffffff, &_VtxTachometrCiselnik[48]);
     // Its row of five digits
     SetRectVertices(tachometr_pos + S_vector2(62.0f, 104.0f) * hud_scale, hud_scale * 12.0f, 1 / 256.0f, 1 / 256.0f,
@@ -4269,8 +4269,8 @@ static inline void SetIntervalVertices(const S_vector2 &center, const S_vector2 
     }
     S_vector2 p;
     p = center + S_vector2(sin(start), -cos(start)) * radius;
+    _VtxTimerInterval[n].x = p.x;
     TLVERTEX &v = _VtxTimerInterval[n];
-    v.x = p.x;
     v.y = p.y;
     v.z = 0.0f;
     v.rhw = 1.0f;
@@ -4324,7 +4324,7 @@ void G_IndicatorsClass::Tick(uint time)
         timer_second %= 60;
         timer_hour += timer_minute / 60;
         timer_minute %= 60;
-        if ((float)timer_minute != timer_minutes.value)
+        if (timer_minutes.value != (float)timer_minute)
         {
             timer_minutes.value = (float)timer_minute;
             _SpocitejRafiku2(&timerDefMinutes, &timer_minutes, timer_pos, &_VtxTimerCifernik[12]);
@@ -4335,13 +4335,14 @@ void G_IndicatorsClass::Tick(uint time)
                 SetIntervalVertices(center, radius, interval_minute, timer_minutes.value);
             }
         }
+        G_RafickaValue &hour_hand = timer_hours;
         float hours = timer_minute / 60.0f + timer_hour;
-        if (hours != timer_hours.value)
+        if (hour_hand.value != hours)
         {
-            timer_hours.value = hours;
-            _SpocitejRafiku2(&timerDefHours, &timer_hours, timer_pos, &_VtxTimerCifernik[6]);
+            hour_hand.value = hours;
+            _SpocitejRafiku2(&timerDefHours, &hour_hand, timer_pos, &_VtxTimerCifernik[6]);
         }
-        if ((float)timer_second != timer_seconds.value)
+        if (timer_seconds.value != (float)timer_second)
         {
             timer_seconds.value = (float)timer_second;
             _SpocitejRafiku2(&timerDefSeconds, &timer_seconds, timer_pos, &_VtxTimerCifernik[18]);
@@ -4367,8 +4368,8 @@ void G_IndicatorsClass::Tick(uint time)
             if (display_column < gear_column)
                 display_column = gear_column;
         }
-        float v1 = (display_column + 114.0f - 2.0f) / 256.0f;
-        float v0 = (display_column + 91.0f) / 256.0f;
+        float v1 = (float)((display_column + 114.0f - 2.0f) / 256.0f);
+        float v0 = (float)((display_column + 91.0f) / 256.0f);
         _VtxTachometrCiselnik[48].v = v0;
         _VtxTachometrCiselnik[48].u = 252 / 256.0f;
         _VtxTachometrCiselnik[48].color = 0x70ffffff;
@@ -4663,6 +4664,7 @@ float G_IndicatorsClass::OutText(const char *text, float x, float y, float sx, f
     float size = sy * f->height;
     float spacing = sy * f->spacing;
     float char_width = size * f->width;
+    float cur_x;                        // The fitted width and then the running position share a slot.
     if (flags & (OUTTEXT_CENTER | OUTTEXT_RIGHT))
     {
         float text_size = TextSize(text, size, font, stop);
@@ -4677,7 +4679,8 @@ float G_IndicatorsClass::OutText(const char *text, float x, float y, float sx, f
             x += sy * .5f;
         if (flags & OUTTEXT_FIT)
         {
-            float text_size = TextSize(text, size, font, stop);
+            cur_x = TextSize(text, size, font, stop);
+            const float &text_size = cur_x;
             if (flags & OUTTEXT_INDENT)
             {
                 if (text_size > sx - sy)
@@ -4695,7 +4698,7 @@ float G_IndicatorsClass::OutText(const char *text, float x, float y, float sx, f
             }
         }
     }
-    float cur_x = x;
+    cur_x = x;
     int num = 0;
     float ch_width;
     uchar accent_code;
