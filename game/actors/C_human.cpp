@@ -1800,8 +1800,11 @@ void C_human::SoundsChange(int i)
 // FUNCTION: GAME 0x570740
 void C_human::AI(uint time)
 {
-    // Reuse storage across the reload and strike phases to place sound at the VC6 stack offset.
-    int action_value;
+    // The animation set is released before strikes are tested. Both use [esp+14h] in the original.
+    union U_action {
+        I3D_animation_set *as;
+        float damage;
+    } action;
     if (freeze_time > 0)
         return;
 
@@ -1850,8 +1853,10 @@ void C_human::AI(uint time)
     // The fire's steps
     if (fire_action[fire_step].action != FIRE_ACTION_END) {
         fire_time += time;
-        while (fire_time >= fire_action[fire_step].time) {
+        for (;;) {
             int ammo;
+            if (fire_time < fire_action[fire_step].time)
+                break;
             fire_time -= fire_action[fire_step].time;
             fire_step++;
             if (fire_action[fire_step].action == FIRE_ACTION_RELOAD && (inventory.GetAmmo(&ammo) || !ammo) &&
@@ -1884,13 +1889,13 @@ void C_human::AI(uint time)
                             // STRING: GAME 0x6369e4
                             sprintf(name, "gun0%i stoj Reload.i3d", gun);
                         if (gun != GUN_ANIM_SHOTGUN || anim_machine.GetExtId() != EXT_ID_SHOTGUN_RELOAD) {
-                            I3D_animation_set *as = NULL;
-                            anim_cache.Create(name, &as, NULL, NULL);
-                            if (as) {
-                                anim_machine.SetExtendedAnim(as, 1.0f, 4.0f, gun != GUN_ANIM_SHOTGUN);
+                            action.as = NULL;
+                            anim_cache.Create(name, &action.as, NULL, NULL);
+                            if (action.as) {
+                                anim_machine.SetExtendedAnim(action.as, 1.0f, 4.0f, gun != GUN_ANIM_SHOTGUN);
                                 if (gun == GUN_ANIM_SHOTGUN)
                                     anim_machine.SetExtId(EXT_ID_SHOTGUN_RELOAD);
-                                as->Release();
+                                action.as->Release();
                             }
                         }
                     }
@@ -1919,7 +1924,7 @@ void C_human::AI(uint time)
         reload_effects = false;
         S_GameItem *item;
         uint id = inventory.GetItemInRightHand(&item);
-        int &spare = action_value;
+        int spare;
         // The (bool) casts read the cheat bit as a bool; without them AI compiles worse
         if ((bool)(act_mission->GetGame()->GetCheats() & GAMEF_INFINITE_AMMO) && item)
             spare = item->ammo_spare;
@@ -1939,9 +1944,14 @@ void C_human::AI(uint time)
         if (!aimed)
             aimed = true;
         if (fire_action[fire_step].action == FIRE_ACTION_END) {
-            if (inventory.GetRightHand().id == GAMEITEM_SHOTGUN && inventory.MuzeNabitJeden())
+            G_Inventory *inv = &inventory;
+            // Keep the two exits separate here. VC6 merges their animation cleanup at 0x570c56.
+            if (inv->GetRightHand().id != GAMEITEM_SHOTGUN) {
+                loading_shells = false;
+                anim_machine.DelExtendedAnim(4.0f);
+            } else if (inv->MuzeNabitJeden()) {
                 Do_Reload();
-            else {
+            } else {
                 loading_shells = false;
                 anim_machine.DelExtendedAnim(4.0f);
             }
@@ -1952,10 +1962,8 @@ void C_human::AI(uint time)
     if (!striking)
         return;
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-    int &sound = action_value;
-    sound = -1;
+    int sound = -1;
     for (int i = 0; i < num_strike_frames; i++) {
-        S_vector glass_dir;
         S_vector cur = strike_frames[i]->GetWorldPos();
         S_vector d = cur - strike_pos[i];
         S_vector hit_pos, normal;
@@ -2002,45 +2010,46 @@ void C_human::AI(uint time)
                         }
                         break;
                     }
-                    float damage = 5.0f;
+                    action.damage = 5.0f;
                     switch (inventory.GetRightHand().id) {
                     case GAMEITEM_NONE:
-                        damage = 4.0f;
+                        action.damage = 4.0f;
                         break;
                     case GAMEITEM_KNUCKLEDUSTER:
-                        damage = 7.0f;
+                        action.damage = 7.0f;
                         break;
                     case GAMEITEM_KNIFE:
-                        damage = 6.0f;
+                        action.damage = 6.0f;
                         break;
                     case GAMEITEM_BASEBALL_BAT:
-                        damage = 10.0f;
+                        action.damage = 10.0f;
                         break;
                     case GAMEITEM_SWORD:
-                        damage = 50.0f;
+                        action.damage = 50.0f;
                         break;
                     }
                     if (act->GetType() == ACTOR_PLAYER || act->GetType() == ACTOR_ENTITY) {
                         if (Can_Hit_FilterHumanType(this, (C_human *)act) &&
                             ((C_human *)act)->TestShotCollision(strike_pos[i], d, FLT_MAX)) {
-                            damage *= properties[HUMAN_PROPERTY_STRENGTH];
+                            action.damage *= properties[HUMAN_PROPERTY_STRENGTH];
                             if (strike_index == -1) {
-                                damage *= 2.0f;
+                                action.damage *= 2.0f;
                                 // From behind with these: the human's energy and more
-                                if (inventory.GetRightHand().id == GAMEITEM_BASEBALL_BAT ||
-                                    inventory.GetRightHand().id == GAMEITEM_KNIFE) {
+                                const ushort &held = inventory.GetRightHand().id;
+                                if (held == GAMEITEM_BASEBALL_BAT || inventory.GetRightHand().id == GAMEITEM_KNIFE) {
                                     float angle = GetWorldDir().AngleTo(act->GetWorldDir());
-                                    float angle_to = GetWorldDir().AngleTo(act->GetWorldPos() - GetWorldPos());
+                                    S_vector bearing = act->GetWorldPos() - GetWorldPos();
+                                    float angle_to = GetWorldDir().AngleTo(bearing);
                                     if (angle < PI * .4f && angle_to < PI * .3f) {
-                                        damage = ((C_human *)act)->properties[HUMAN_PROPERTY_ENERGY] + 1.0f;
-                                        if (inventory.GetRightHand().id == GAMEITEM_BASEBALL_BAT)
+                                        action.damage = ((C_human *)act)->properties[HUMAN_PROPERTY_ENERGY] + 1.0f;
+                                        if (held == GAMEITEM_BASEBALL_BAT)
                                             sound = SOUND_STRIKE_BACK;
                                     }
                                 }
                             }
                             if (act_mission->GetOptions().particles >= OPTION_MEDIUM)
                                 act_mission->GetEffects()->CreateParticle(SHOTPARTICLE_BODY, hit_pos, normal, 0, NULL);
-                            act->Hit(HIT_STROKE, d, hit_pos, normal, damage, this, rnd(2) + HIT_PART_BODY, NULL);
+                            act->Hit(HIT_STROKE, d, hit_pos, normal, action.damage, this, rnd(2) + HIT_PART_BODY, NULL);
                             if (act_mission->GetGame()->GetShvestky()->GetActive())
                                 act_mission->GetGame()->GetShvestky()->HumanBoxing(this);
                             striking = false;
@@ -2051,7 +2060,7 @@ void C_human::AI(uint time)
                     } else {
                         if (act_mission->GetGame()->GetShvestky()->GetActive() && act->GetType() == ACTOR_DON_OCAS)
                             act_mission->GetGame()->GetShvestky()->HumanBoxing(this);
-                        act->Hit(HIT_STROKE, d, hit_pos, normal, damage * properties[HUMAN_PROPERTY_STRENGTH], this, 0,
+                        act->Hit(HIT_STROKE, d, hit_pos, normal, action.damage * properties[HUMAN_PROPERTY_STRENGTH], this, 0,
                             coll->frame);
                         striking = false;
                         break;
@@ -2090,7 +2099,7 @@ void C_human::AI(uint time)
                 } else if (coll->material == MAT_GLASS) {
                     if (weapon->kind != WEAPON_KIND_KNIFE) {
                         coll->flags |= COLLHF_DISABLED;
-                        glass_dir = d;
+                        S_vector glass_dir = d;
                         glass_dir.NormalizeWithFactor();
                         glass_dir *= .3f;
                         act_mission->GetGame()->GetGlass().BreakGlass(coll->frame, &glass_dir, "lustr1.wav", true);
