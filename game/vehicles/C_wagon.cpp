@@ -92,15 +92,15 @@ bool C_wagon::SaveGameSave(void **buf)
     s->stop_time = stop_time;
     s->drive_speed = drive_speed;
     s->safe_speed = safe_speed;
-    int number = -1;                    // one local for both actors' numbers
     if (blocker)
         s->blocker_number = blocker->GetNumber();
     else
-        s->blocker_number = number;
+        s->blocker_number = -1;
     s->event_id = event_id;
     if (event_program && event_program->GetActor())
-        number = event_program->GetActor()->GetNumber();
-    s->event_actor_number = number;
+        s->event_actor_number = event_program->GetActor()->GetNumber();
+    else
+        s->event_actor_number = -1;
     s->num_forward_nodes = forward_nodes.size();
     s->num_back_nodes = back_nodes.size();
     s->node_dir = node_dir;

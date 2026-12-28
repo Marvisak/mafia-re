@@ -14433,19 +14433,16 @@ void C_entity::StateSwitcher()
 // FUNCTION: GAME 0x5297e0
 void C_entity::SpawnPolice(C_human *human, uint substate, uint action_mode, float radius, uint action_id)
 {
-    ai_blob *blob;
-    ai_smell_contact *con;
     ai_action *job;
     Event(human, ENTITY_EVENT_SPAWN_POLICE, NULL);
     fight_modes.SetEnemy(human);
     police_action_id = action_id;
-    blob = human->GetBlobLog().GetBlob(0);
-    ai_sensors *sens = &sensors;
+    ai_blob *blob = human->GetBlobLog().GetBlob(0);
     if (blob != NULL) {
-        con = sens->AnalyzeBlob(blob);
+        ai_smell_contact *con = sensors.AnalyzeBlob(blob);
         if (con != NULL) {
             if (con->level > 0.0f)
-                sens->NewSmellCon(con);
+                sensors.NewSmellCon(con);
             if (con->blob != NULL) {
                 delete con->blob;
                 con->blob = NULL;
@@ -14476,13 +14473,16 @@ void C_entity::SpawnPolice(C_human *human, uint substate, uint action_mode, floa
         break;
     case ENTITY_SUB_POLICE_ACTION:
         job = action_manager.GetBaseJob();
-        if (job == NULL || job->type != AIACTION_POLICEACTION ||
-                ((ai_policeaction_params *)job->params)->target != human ||
-                ((ai_policeaction_params *)job->params)->mode != (int)action_mode) {
-            job = action_manager.NewPoliceAction(human, action_mode, 5.0f, ENTITY_AI_WEBF, 0);
-            action_manager.NewJob(job);
-            action_manager.AddModifier(action_manager.NewCarJump(CARJUMPF_ASKED, job->uid));
+        if (job != NULL && job->type == AIACTION_POLICEACTION) {
+            ai_policeaction_params *p = (ai_policeaction_params *)job->params;
+            if (p->target == human && p->mode == (int)action_mode) {
+                ForceAI(ENTITY_STATE_POLICE, ENTITY_SUB_POLICE_ACTION, 0, 0.0f);
+                break;
+            }
         }
+        job = action_manager.NewPoliceAction(human, action_mode, 5.0f, ENTITY_AI_WEBF, 0);
+        action_manager.NewJob(job);
+        action_manager.AddModifier(action_manager.NewCarJump(CARJUMPF_ASKED, job->uid));
         ForceAI(ENTITY_STATE_POLICE, ENTITY_SUB_POLICE_ACTION, 0, 0.0f);
         break;
     }
