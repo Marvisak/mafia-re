@@ -1491,33 +1491,34 @@ void C_dyn_object::AI(uint time)
             {
                 S_vector *vel = new S_vector[num_hits];
                 S_dyn_part &part = parts[next_part];
-                for (int i = 0; i < num_hits; i++)
+                int hit_index;
+                for (hit_index = 0; hit_index < num_hits; hit_index++)
                 {
                     S_vector rel;
-                    rel = hit_pos[i] - part.pose.pos;
-                    vel[i] = part.rot_velocity_local.Cross(rel) + part.velocity;
+                    rel = hit_pos[hit_index] - part.pose.pos;
+                    vel[hit_index] = part.rot_velocity_local.Cross(rel) + part.velocity;
                 }
-                for (int j = 0; j < num_hits; j++)
+                for (hit_index = 0; hit_index < num_hits; hit_index++)
                 {
                     hit_any = true;
                     num_support_points = 0;
-                    int idx = hit_contact[j];
+                    int idx = hit_contact[hit_index];
                     C_actor *act = ring_actor[idx];
                     if (act && (act->GetType() == ACTOR_CAR || (act->GetType() == ACTOR_DYN_OBJECT && idx != contact_index)))
                     {
                         if (act->GetType() == ACTOR_DYN_OBJECT)
                         {
-                            if (ContactDyn(next_part, &ring_pos[idx], &hit_pos[j], &vel[j], (C_dyn_object *)act))
+                            if (ContactDyn(next_part, &ring_pos[idx], &hit_pos[hit_index], &vel[hit_index], (C_dyn_object *)act))
                             {
-                                RemoveContact(hit_contact[j]);
+                                RemoveContact(hit_contact[hit_index]);
                                 tick = 0;
                             }
                         }
-                        else if (ContactActor(next_part, &ring_pos[idx], &hit_pos[j], &vel[j], act))
+                        else if (ContactActor(next_part, &ring_pos[idx], &hit_pos[hit_index], &vel[hit_index], act))
                         {
-                            if (hit_contact[j] == contact_index)
+                            if (hit_contact[hit_index] == contact_index)
                                 contact_index = -1;
-                            RemoveContact(hit_contact[j]);
+                            RemoveContact(hit_contact[hit_index]);
                             tick = 0;
                         }
                     }
@@ -1525,14 +1526,14 @@ void C_dyn_object::AI(uint time)
                     {
                         if (act && act->GetType() == ACTOR_DYN_OBJECT)
                             support = (C_dyn_object *)act;
-                        ApplyContact(next_part, &ring_pos[idx], &hit_pos[j], &vel[j]);
+                        ApplyContact(next_part, &ring_pos[idx], &hit_pos[hit_index], &vel[hit_index]);
                         if (num_support_points < DYN_NUM_RING)
                         {
-                            support_points[num_support_points] = hit_pos[j];
+                            support_points[num_support_points] = hit_pos[hit_index];
                             num_support_points++;
                         }
                         if (act && act->GetType() != ACTOR_DYN_OBJECT && act->GetType() != ACTOR_CAR)
-                            act->Collision(this, hit_pos[j], vel[j], ring_pos[hit_contact[j]], mass, NULL);
+                            act->Collision(this, hit_pos[hit_index], vel[hit_index], ring_pos[hit_contact[hit_index]], mass, NULL);
                     }
                 }
                 delete[] vel;

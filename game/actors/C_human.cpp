@@ -7433,7 +7433,7 @@ inline void C_human::ShootingInCar()
         if (fire_target)
             throw_dir = fire_target->GetWorldPos();
         S_vector d = throw_dir - shot_frame->GetWorldPos();
-        S_vector2 d2(d.x, d.z);
+        const S_vector2 &d2 = S_vector2(d.x, d.z);
         S_vector dir = frame->GetWorldDir();
         S_vector2 look2(dir.x, dir.z);
         float angle = AngleTo2(look2, d2);
@@ -7560,8 +7560,7 @@ void C_human::Shooting()
         const S_vector &seed = S_vector(n.z, n.y, -n.x);
         S_vector side;
         side = n.Cross(seed);
-        S_vector up;
-        up = side.Cross(n);
+        S_vector up = side.Cross(n);
         float a = rnd() * (PI * 2.0f);
         float acc = weapon->accuracy;
         if (act_mission->GetGame()->GetPlayer() == this)
@@ -7579,7 +7578,7 @@ void C_human::Shooting()
         up *= r;
         S_vector shot_dir = n + side * s * r + up;
         shot_dir.NormalizeStepwise();
-        const float &range = weapon->range;
+        float range = weapon->range;
         shot_dir *= range;
         // The player in the railway's vehicle shoots from the camera
         I3D_frame *from;
@@ -10335,10 +10334,10 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
 // $E79
 
 // SYNTHETIC: GAME 0x58e320
-// $E82
+// $E83
 
 // SYNTHETIC: GAME 0x0044c5a0
 // $E78
 
 // SYNTHETIC: GAME 0x58e340
-// $E81
+// $E82

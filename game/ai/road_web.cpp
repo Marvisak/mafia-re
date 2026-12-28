@@ -145,42 +145,39 @@ void C_roads::RecompileDistances()
     {
         for (j = ROAD_CROSSING_CONNS; j--; )
         {
-            bool no_connection = crossings[i].conns[j] == NEARNODE_NONE;
-            if (no_connection || crossings[i].lanes[j].cross == NEARNODE_NONE)
+            if (crossings[i].conns[j] == NEARNODE_NONE || crossings[i].lanes[j].cross == NEARNODE_NONE)
                 continue;
             std::vector<int> path;
             ushort cur = crossings[i].conns[j];
-            ushort last = NEARNODE_NONE;
             ushort prev = i;
-            const int &first = cur & NEARNODE_INDEX;
-            idx = first;
+            idx = cur & NEARNODE_INDEX;
             float dist = (crossings[i].pos - nodes[idx].pos).Magnitude();
+            ushort last = NEARNODE_NONE;
             while (true)
             {
-                bool near_node = (cur & NEARNODE_FLAG) != 0;
-                if (near_node)
+                if (cur & NEARNODE_FLAG)
                 {
                     nodes[idx].cross0 = i;
-                    path.push_back(idx);
+                    path.push_back(cur & NEARNODE_INDEX);
                 }
-                ushort next = nodes[idx].conns[0];
-                if (next == prev || next == NEARNODE_NONE)
-                    next = nodes[idx].conns[1];
-                if (next == prev || next == NEARNODE_NONE)
+                ushort old = cur;
+                cur = nodes[idx].conns[0];
+                if (cur == prev || cur == NEARNODE_NONE)
+                    cur = nodes[old & NEARNODE_INDEX].conns[1];
+                if (cur == prev || cur == NEARNODE_NONE)
                     break;
-                prev = cur;
-                if (next & NEARNODE_FLAG)
+                prev = old;
+                if (cur & NEARNODE_FLAG)
                 {
-                    idx = next & NEARNODE_INDEX;
+                    idx = cur & NEARNODE_INDEX;
                     // The segment between two nodes adds Z and Y before X (0x55a8e5).
-                    dist += (nodes[idx].pos - nodes[cur & NEARNODE_INDEX].pos).MagnitudeZYX();
-                    cur = next;
+                    dist += (nodes[idx].pos - nodes[prev & NEARNODE_INDEX].pos).MagnitudeZYX();
                     continue;
                 }
-                dist += (nodes[cur & NEARNODE_INDEX].pos - crossings[next].pos).Magnitude();
-                last = next;
+                dist += (nodes[prev & NEARNODE_INDEX].pos - crossings[cur].pos).Magnitude();
+                last = cur;
                 for (uint k = path.size(); k > 0; k--)
-                    nodes[path[k - 1]].cross1 = next;
+                    nodes[path[k - 1]].cross1 = cur;
                 break;
             }
             crossings[i].lanes[j].distance = dist;
@@ -219,9 +216,12 @@ void C_roads::RecompileDistances()
         }
         if (crossings[i].conns[0] == NEARNODE_NONE)
             continue;
-        S_vector v;
         // Keep the initial and current headings together. VC6 aligns the frame to eight bytes.
         S_vector2 heading[2];
+        S_vector2 &initial = heading[0];
+        S_vector2 &current = heading[1];
+        S_vector v;
+        float a[3];
         S_road_node &n0 = nodes[crossings[i].conns[0] & NEARNODE_INDEX];
         if (n0.conns[0] != NEARNODE_NONE && n0.conns[1] != NEARNODE_NONE)
         {
@@ -232,9 +232,7 @@ void C_roads::RecompileDistances()
         }
         else
             v = crossings[i].pos - n0.pos;
-        heading[0].x = v.x;
-        heading[0].y = v.z;
-        float a[3];
+        initial = S_vector2(v.x, v.z);
         ushort c;
         for (j = 1; j < ROAD_CROSSING_CONNS; j++)
         {
@@ -250,8 +248,8 @@ void C_roads::RecompileDistances()
             }
             else
                 v = n.pos - crossings[i].pos;
-            heading[1] = S_vector2(v.x, v.z);
-            a[j - 1] = AngleTo2(heading[1], heading[0]);
+            current = S_vector2(v.x, v.z);
+            a[j - 1] = AngleTo2(current, initial);
         }
         if (j > 2)
         {
@@ -336,7 +334,9 @@ void C_roads::RecompileDistances()
         }
         // Each road's angle from the one before it
         crossings[i].lanes[0].angle = 0.0f;
-        float angle, prevangle = 0.0f;
+        // The sort is finished. Reuse its first two angles for the current and previous headings.
+        float &angle = a[0], &prevangle = a[1];
+        prevangle = 0.0f;
         for (j = 1; j < ROAD_CROSSING_CONNS; j++)
         {
             if (crossings[i].conns[j] == NEARNODE_NONE)
@@ -351,8 +351,8 @@ void C_roads::RecompileDistances()
             }
             else
                 v = n.pos - crossings[i].pos;
-            heading[1] = S_vector2(v.x, v.z);
-            angle = AngleTo2(heading[1], heading[0]);
+            current = S_vector2(v.x, v.z);
+            angle = AngleTo2(current, initial);
             crossings[i].lanes[j].angle = angle + PI - prevangle;
             prevangle = angle + PI;
         }
@@ -1031,7 +1031,7 @@ void C_roads::DestroyAllOffPaths()
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x55cf10
-// $E26
+// $E25
 
 // SYNTHETIC: GAME 0x55cf30
-// $E25
+// $E24
