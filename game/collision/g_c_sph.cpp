@@ -1119,8 +1119,11 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
         {
             S_vector to = sp.from + sp.dir;
             S_vector from = sp.from;
-            S_vector lo = bbox.min - S_vector(p.radius, p.radius, p.radius);
-            S_vector hi = bbox.max + S_vector(p.radius, p.radius, p.radius);
+            // Keep the two radius vectors separate for the lower and upper bounds in VC6.
+            S_vector lower_margin(p.radius, p.radius, p.radius);
+            S_vector lo = bbox.min - lower_margin;
+            S_vector upper_margin(p.radius, p.radius, p.radius);
+            S_vector hi = bbox.max + upper_margin;
             if (to.x > from.x) {
                 if (to.x < lo.x || from.x > hi.x)
                     return false;
@@ -1198,7 +1201,7 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             if (!(flags & OBB_EDGES)) {
                 float t = (sp.from.y + sp.radius) * (-1.0f / sp.dir.y);
                 if (t >= 0.0f) {
-                    S_vector hit = sp.from + sp.dir * t;
+                    S_vector hit = sp.from + S_vector(t * sp.dir.x, t * sp.dir.y, t * sp.dir.z);
                     float sq = (hit - sp.from).Magnitude2();
                     if (sq < sp.dist_sq) {
                         p.dist_sq = sq;
@@ -1239,14 +1242,18 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             S_vector q, m, hit;
             q = sp.from + n * sp.radius;
             m = sp.dir.Cross(q);
-            if ((sp.dir.Dot(S_vector(bbox.min.x, 0.0f, bbox.min.z).Cross(S_vector(bbox.min.x, 0.0f, bbox.max.z)))) +
-                (m.Dot(S_vector(bbox.min.x, 0.0f, bbox.min.z) - S_vector(bbox.min.x, 0.0f, bbox.max.z))) > 0.0f)
+            // All four edge weights accumulate in z, y, x order. The offsets accumulate in x, z, y order.
+            if ((TriangleWeight(sp.dir, S_vector(bbox.min.x, 0.0f, bbox.min.z).Cross(
+                    S_vector(bbox.min.x, 0.0f, bbox.max.z)))) +
+                (ContactOffset(S_vector(bbox.min.x, 0.0f, bbox.min.z) - S_vector(bbox.min.x, 0.0f, bbox.max.z), m)) > 0.0f)
                 flags |= OBB_EDGE_MIN_X;
-            if ((sp.dir.Dot(S_vector(bbox.min.x, 0.0f, bbox.max.z).Cross(S_vector(bbox.max.x, 0.0f, bbox.max.z)))) +
-                (m.Dot(S_vector(bbox.min.x, 0.0f, bbox.max.z) - S_vector(bbox.max.x, 0.0f, bbox.max.z))) > 0.0f)
+            if ((TriangleWeight(sp.dir, S_vector(bbox.min.x, 0.0f, bbox.max.z).Cross(
+                    S_vector(bbox.max.x, 0.0f, bbox.max.z)))) +
+                (ContactOffset(S_vector(bbox.min.x, 0.0f, bbox.max.z) - S_vector(bbox.max.x, 0.0f, bbox.max.z), m)) > 0.0f)
                 flags |= OBB_EDGE_MAX_Z;
-            if ((sp.dir.Dot(S_vector(bbox.max.x, 0.0f, bbox.max.z).Cross(S_vector(bbox.max.x, 0.0f, bbox.min.z)))) +
-                (m.Dot(S_vector(bbox.max.x, 0.0f, bbox.max.z) - S_vector(bbox.max.x, 0.0f, bbox.min.z))) > 0.0f)
+            if ((TriangleWeight(sp.dir, S_vector(bbox.max.x, 0.0f, bbox.max.z).Cross(
+                    S_vector(bbox.max.x, 0.0f, bbox.min.z)))) +
+                (ContactOffset(S_vector(bbox.max.x, 0.0f, bbox.max.z) - S_vector(bbox.max.x, 0.0f, bbox.min.z), m)) > 0.0f)
                 flags |= OBB_EDGE_MAX_X;
             if ((TriangleWeight(sp.dir, S_vector(bbox.max.x, 0.0f, bbox.min.z).Cross(
                     S_vector(bbox.min.x, 0.0f, bbox.min.z)))) +

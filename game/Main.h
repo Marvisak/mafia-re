@@ -63,7 +63,7 @@ extern bool _is_intro_;
 // ?_Destroy@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@IAEXPAUS_DEBRIS@@0@Z
 
 // TEMPLATE: GAME 0x563cc0
-// ?_Ucopy@?$vector@PAUS_shedule_item@@V?$allocator@PAUS_shedule_item@@@std@@@std@@IAEPAPAUS_shedule_item@@PBQAU3@0PAPAU3@@Z
+// ?_Ucopy@?$vector@PAUS_lightness@C_game@@V?$allocator@PAUS_lightness@C_game@@@std@@@std@@IAEPAPAUS_lightness@C_game@@PBQAU34@0PAPAU34@@Z
 
 // TEMPLATE: GAME 0x59e6d0
-// ?_Ufill@?$vector@PAVC_program@@V?$allocator@PAVC_program@@@std@@@std@@IAEXPAPAVC_program@@IABQAV3@@Z
+// ?_Ufill@?$vector@PAUS_lightness@C_game@@V?$allocator@PAUS_lightness@C_game@@@std@@@std@@IAEXPAPAUS_lightness@C_game@@IABQAU34@@Z

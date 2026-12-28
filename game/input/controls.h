@@ -157,4 +157,4 @@ extern std::vector<C_Joy *> joy;
 // ?insert@?$vector@US_garage_item@@V?$allocator@US_garage_item@@@std@@@std@@QAEXPAUS_garage_item@@IABU3@@Z
 
 // TEMPLATE: GAME 0x448cc0
-// ?insert@?$vector@PAUg_collision_header@@V?$allocator@PAUg_collision_header@@@std@@@std@@QAEXPAPAUg_collision_header@@IABQAU3@@Z
+// ?insert@?$vector@PAVC_traffic_element@@V?$allocator@PAVC_traffic_element@@@std@@@std@@QAEXPAPAVC_traffic_element@@IABQAV3@@Z

@@ -1,7 +1,7 @@
 // The rail vehicles' generator (PS2 C_rail_generator.cpp), file 87 of docs/game-files.md: 0x596420-0x5983dc, in PS2's
 // order: the statics' initializers, then the generator. GameInit has PS2's InitTracks and CreateTracks inlined, GameDone
 // DoneTracks; PS2's GetFreeMetro, GetFreeRailHuman, ISFree, ChangeSceneInit/Done and Get*TracksCount have no PC copy.
-// Open: GameInit's registers and frame slots and its first push_back's budget, AI's S_vector constructors (the budget).
+// Open: GameInit's frame slots, AI's S_vector constructors (the budget).
 
 #include "vehicles/C_rail_generator.h"
 
@@ -110,7 +110,7 @@ void C_rail_generator::GameInit()
         }
         if (model)
         {
-            char name[24];
+            char name[20];
             // STRING: GAME 0x636ee0
             sprintf(name, "Salina%u", i);
             model->SetName(name);
@@ -120,7 +120,11 @@ void C_rail_generator::GameInit()
             {
                 tram->SetNumWagons(0);
                 tram->GameInit();
-                actor_tram.push_back(tram);
+                // Both inserts call the single-element overload (0x4824c0), as does the track below.
+                std::vector<C_railway *>::iterator tail = actor_tram.end();
+#pragma inline_depth(0)
+                actor_tram.insert(tail, tram);
+#pragma inline_depth()
             }
             else
             {
@@ -143,7 +147,7 @@ void C_rail_generator::GameInit()
         }
         if (model)
         {
-            char name[24];
+            char name[20];
             // STRING: GAME 0x636ed8
             sprintf(name, "metro%u", m);
             model->SetName(name);
@@ -164,7 +168,8 @@ void C_rail_generator::GameInit()
     }
     // The tracks: the closed way through each stop (WEBF_STOP), the other plain stops on it taken off the list
     std::vector<C_web_node *> nodes;
-    for (i = 0; i < GetCheckpoints()->NumNodes(); i++)
+    uint num_nodes;
+    for (i = 0; (num_nodes = GetCheckpoints()->NumNodes(), i < num_nodes); i++)
     {
         C_web_node *node = &GetCheckpoints()->nodes[i];
         if (node->flags & WEBF_STOP)
@@ -190,7 +195,10 @@ void C_rail_generator::GameInit()
         {
             if (cur->id == RAIL_METRO_ID)
                 track->metro = true;
-            track->nodes.push_back(cur);
+            std::vector<C_web_node *>::iterator tail = track->nodes.end();
+#pragma inline_depth(0)
+            track->nodes.insert(tail, cur);
+#pragma inline_depth()
             if (cur->flags == WEBF_STOP)
             {
                 for (k = 0; k < nodes.size(); k++)
@@ -271,7 +279,8 @@ void C_rail_generator::GameInit()
         gen->no_range = true;
         for (j = 0; j < max_person_count; j++)
         {
-            const char *model_name = gen->models[rnd(gen->num_models)];
+            int model_index = rnd(gen->num_models);
+            const char *model_name = gen->models[model_index];
             I3D_model *mdl = act_mission->FrmActBuff_GetModel(model_name);
             if (!mdl)
             {
@@ -279,7 +288,7 @@ void C_rail_generator::GameInit()
                 if (model_cache.Open(mdl, model_name, 0, NULL, NULL, NULL) != I3D_OK)
                 {
                     mdl->Release();
-                    mdl = NULL;
+                    continue;
                 }
             }
             if (!mdl)
@@ -292,9 +301,9 @@ void C_rail_generator::GameInit()
                 if (strlen(prop) > 3)
                 {
                     strupr(prop);
-                    // The letters are the police's and the mafioso's kinds (TRAFFIC_KIND_*, which the pedestrians read
-                    // at [2]); this tests a seventh letter (the pedestrians' properties have six)
-                    if (prop[6] == 'B' || prop[6] == 'D' || prop[6] == 'E')
+                    // As in C_railway, the third letter excludes the police and the mafioso. The argument to
+                    // strupr is still on the stack at the load from [esp+0xbe] at 0x5976e4.
+                    if (prop[2] == 'B' || prop[2] == 'D' || prop[2] == 'E')
                     {
                         mdl->Release();
                         continue;
