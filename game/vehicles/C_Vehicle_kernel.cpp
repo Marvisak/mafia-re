@@ -1199,7 +1199,10 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         torque += push_2.Cross(pos_2 - world_pos);
     }
     float neg_drag = -drag_force;
-    S_vector normal_sum(0.0f, 0.0f, 0.0f);
+    S_vector normal_sum;
+    normal_sum.z = 0.0f;
+    normal_sum.y = 0.0f;
+    normal_sum.x = 0.0f;
     S_vector drag;
     drag = velocity_dir * neg_drag;
     float drive_f = force_f;

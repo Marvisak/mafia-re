@@ -1374,7 +1374,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     S_vector cur_pos = cur->pos;
     if (!isInConnection(prev_pos, cur_pos, pts[max_i], (float)prev->GetWidth() * .01f,
             (float)cur->GetWidth() * .01f)) {
-        S_vector dv(pts[max_i].x, from.y + .5f, pts[max_i].y);
+        S_vector dv;
+        dv = S_vector(pts[max_i].x, from.y + .5f, pts[max_i].y);
         dv -= from;
         if (gifCollision.TestLineHStatic(from, dv, NULL, NULL, 0))
             blk_max = true;
@@ -1649,7 +1650,8 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
             ok = hit_actor->GetBoundPoints2D(points, obj2->frame);
         else
             ok = GetBoundPoints2D(points, obj2->frame);
-        hit_y = obj2->frame->GetWorldPos().y;
+        S_vector hit_pos = obj2->frame->GetWorldPos();
+        hit_y = hit_pos.y;
     }
     if (ok) {
         S_vector2 from2d = S_vector2(from.x, from.z);
@@ -1974,7 +1976,9 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
 
     // Which of the points are the leftmost and the rightmost seen from from along to
     S_vector2 from2(from.x, from.z);
-    S_vector2 to2(to.x, to.z);
+    S_vector2 to2;
+    to2.x = to.x;
+    to2.y = to.z;
     S_vector2 dir2 = to2;
     float l = dir2.Magnitude();
     if (l > MRG_ZERO) {
@@ -3033,13 +3037,13 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
                 pnode->left.z = b->z - d1.x * width2;
                 pnode->left.y = b->y;
                 pnode->right.x = cross.x;
-                pnode->right.y = b->y;
                 pnode->right.z = cross.y;
+                pnode->right.y = b->y;
                 d = pnode->right - pnode->left;
                 d.Normalize();
                 S_vector half;
                 half = d * 0.5f;
-                pnode->pos = pnode->right - half;
+                pnode->pos = S_vector(pnode->right) - half;
                 return;
             }
         }

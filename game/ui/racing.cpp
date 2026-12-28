@@ -14,6 +14,7 @@
 #define GAME_S_VECTOR_CTOR_OUTOFLINE
 #endif
 #include "ui/racing.h"
+#include "vc6_inlining.h"
 
 #include "actors/C_actor.h"
 #include "actors/C_human.h"
@@ -938,10 +939,25 @@ void C_opponent::TickRecover(uint time)
 inline S_vector::S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
 #endif
 
+// At 0x550c12 the node loads all three coordinates before the lane subtraction.
+static __forceinline S_vector LanePoint(const C_web_node *node)
+{
+    const float x = node->pos.x;
+    const float y = node->pos.y;
+    const float z = node->pos.z;
+    S_vector result;
+    result.x = x;
+    result.y = y;
+    result.z = z;
+    return result;
+}
+
 // Fills the driver's path nodes from the circuit's segments and the two way point lists
 // FUNCTION: GAME 0x5508f0
 void C_opponent::CreateDriverPath(bool at_start)
 {
+    // The final distance calculation still calls the vector constructor at 0x551511.
+    VC6_LIMIT_INLINING(2);
     driver->GetPath().clear();
     uint half = CRacing->GetCurrentCircuit()->GetGates().size() / 2;
     uint index, level, variant;
@@ -950,9 +966,9 @@ void C_opponent::CreateDriverPath(bool at_start)
     std::vector<C_web_node *> &pa = CRacing->GetCurrentCircuit()->GetLeftPath();
     std::vector<C_web_node *> &pb = CRacing->GetCurrentCircuit()->GetRightPath();
     S_vector last_pos(0.0f, 0.0f, 0.0f);
-    float total = 0.0f;
     int seg_i = 0;
     uint j = 0;
+    float total = 0.0f;
     for (uint i = 0; i < pa.size(); i++)
     {
         S_vector prev_pos(0.0f, 0.0f, 0.0f);
@@ -986,24 +1002,24 @@ void C_opponent::CreateDriverPath(bool at_start)
         memset(&node, 0, sizeof(node));
         if (at_start && i == 0)
         {
-            node.pos[0] = pa[i]->GetPos() + track_pos * (pb[i]->pos - pa[i]->GetPos());
+            node.pos[0] = pa[i]->GetPos() + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
             node.pos[0].y = cur_pos.y;
         }
         else if (at_start && i == pa.size() - 1)
         {
-            node.pos[0] = track_pos * (pb[i]->pos - pa[i]->GetPos()) + pa[i]->pos;
+            node.pos[0] = LanePoint(pa[i]) + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
             node.pos[0].y = cur_pos.y;
         }
         else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)start_lane_length > total)
         {
-            node.pos[0] = track_pos * (pb[i]->pos - pa[i]->GetPos()) + pa[i]->pos;
+            node.pos[0] = LanePoint(pa[i]) + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
             node.pos[0].y = cur_pos.y;
             total += (node.pos[0] - last_pos).Magnitude2();
         }
         else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)(start_lane_length + 500) > total)
         {
             float k = (total - (float)(uint)start_lane_length) / 500.0f;
-            S_vector mid = track_pos * (pb[i]->GetPos() - pa[i]->GetPos()) + pa[i]->pos;
+            S_vector mid = LanePoint(pa[i]) + track_pos * (pb[i]->GetPos() - pa[i]->GetPos());
             node.pos[0] = (cur_pos - mid) * k + mid;
             node.pos[0].y = cur_pos.y;
             total += (node.pos[0] - last_pos).Magnitude2();

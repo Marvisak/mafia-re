@@ -454,7 +454,7 @@ void ai_police_action::Tick(uint time)
                 S_vector human_pos = suspect->GetFrame()->GetWorldPos();
                 for (uint i = 0; i < members.size(); i++) {
                     C_entity *member = (C_entity *)members[i];
-                    S_vector member_pos = member->GetFrame()->GetWorldPos();
+                    const S_vector &member_pos = member->GetFrame()->GetWorldPos();
                     S_vector d = member_pos - human_pos;
                     if (d.y * d.y + d.z * d.z + d.x * d.x > 20.0f * 20.0f || must_enter)
                         member->Event(NULL, ENTITY_EVENT_POLICE_NOCAR, NULL);

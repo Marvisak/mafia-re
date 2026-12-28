@@ -34,6 +34,12 @@ static inline uint FloatBits(float value)
     return bits.u;
 }
 
+// At 0x4d3adc the join test sums the Z and X products before adding Y.
+static __forceinline float SkidJoinDot(const S_vector &a, const S_vector &dir)
+{
+    return a.y * dir.y + (dir.z * a.z + dir.x * a.x);
+}
+
 // A wheel's skid marks (PS2 name): extends the mark being laid, and starts the next of the wheel's slaifs once it is
 // 0.3 long. Each branch places the join piece itself, as PS2 has it (VC6 merges the two ends).
 // In the start branch VC6 calls both constructors of slaif_pos out of line.
@@ -54,6 +60,8 @@ void C_Vehicle::Slaif(int wheel)
     S_vector side;
     S_vector wv;
     int prev_i = cur - 1;
+    // VC6 saves the current index after the bounds check and uses it when advancing the mark.
+    const volatile uint saved_index = cur;
     if (prev_i < 0)
         prev_i = w->slaifs.size() - 1;
     if (!w->slaifs[cur].laying)
@@ -71,7 +79,7 @@ void C_Vehicle::Slaif(int wheel)
             SlaifEnd(wheel);
             return;
         }
-        dir.Normalize();
+        dir.NormalizeSkid();
         S_vector heading = w->ground_velocity;
         if (heading.Dot(w->slaif_heading) < 0.0f)
         {
@@ -88,7 +96,7 @@ void C_Vehicle::Slaif(int wheel)
             a.NormalizeCorner();
             float half;
             float h;
-            if (a.Dot(dir) < 0.0f)
+            if (SkidJoinDot(a, dir) < 0.0f)
             {
                 prev = side * (w->width * .5f) + w->slaif_corner_right;
                 a += side;
@@ -125,7 +133,7 @@ void C_Vehicle::Slaif(int wheel)
             }
             dir = w->ground_normal * .05f + w->contact_pos - prev;
             dist = dir.Magnitude();
-            dir.Normalize();
+            dir.NormalizeSkid();
         }
         if (dist <= .3f)
         {
@@ -145,7 +153,7 @@ void C_Vehicle::Slaif(int wheel)
         w->slaifs[cur].model_1->Update();
         w->slaifs[cur].laying = false;
         w->slaifs[cur].starting = false;
-        uint next = cur + 1;
+        uint next = saved_index + 1;
         if (next >= w->slaifs.size())
             next = 0;
         w->next_slaif = next;
