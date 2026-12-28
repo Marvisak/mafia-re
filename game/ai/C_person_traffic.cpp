@@ -2521,9 +2521,7 @@ neck_done:
                         else
                             anim_next = ANIM_USKOK_FRONT_LEFT;
                     }
-                    S_vector2 pp;
-                    pp.x = pos.x;
-                    pp.y = pos.z;
+                    S_vector2 pp(pos.x, pos.z);
                     S_vector2 cp2(near_car->GetPos().x, near_car->GetPos().z);
                     S_vector2 side(-cd.z, cd.x);
                     side.Normalize();
