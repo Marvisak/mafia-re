@@ -5,6 +5,7 @@
 
 #define GAME_TRAFFIC_TAKEOVER
 #define GAME_I3D_FRAME_GETDIR_YZX
+#define GAME_I3D_FRAME_WORLD_DIR_YZX
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
@@ -1756,8 +1757,9 @@ void C_traffic_car::AI(uint time)
     float range = 3600.0f;
     if (spawn_enabled)
     {
-        cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
-        cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
+        cam_pos = act_mission->scene->GetActiveCamera()->GetWorldPos();
+        const S_vector heading = act_mission->scene->GetActiveCamera()->GetWorldDirYZX();
+        cam_dir = heading;
         spawn_timer += time;
         if (spawn_timer >= 350)
         {

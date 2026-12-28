@@ -7502,13 +7502,13 @@ inline void C_human::ShootingInCar()
 // FUNCTION: GAME 0x584620
 void C_human::Shooting()
 {
+    int spare;
     if (fire_action[fire_step].action != FIRE_ACTION_END)
         return;
     if (changing_weapon)
         ChangeWeaponModel();
     if (!inventory.GetAmmo(NULL)) {
         if (type == ACTOR_PLAYER) {
-            int spare;
             inventory.GetAmmo(&spare);
             if (spare)
                 Do_Reload();

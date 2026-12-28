@@ -133,6 +133,7 @@ bool C_roads::MergeData(C_chunk *chunk)
 // FUNCTION: GAME 0x55a620
 void C_roads::RecompileDistances()
 {
+    int idx;
     int i, j;
     for (i = nodes.size(); i--; )
     {
@@ -152,7 +153,7 @@ void C_roads::RecompileDistances()
             ushort last = NEARNODE_NONE;
             ushort prev = i;
             const int &first = cur & NEARNODE_INDEX;
-            int idx = first;
+            idx = first;
             float dist = (crossings[i].pos - nodes[idx].pos).Magnitude();
             while (true)
             {

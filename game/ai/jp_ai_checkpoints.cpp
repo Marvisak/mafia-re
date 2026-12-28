@@ -1180,6 +1180,12 @@ void ai_path::Destroy()
 void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *act,
     std::vector<g_collision_header *> &colls, uint depth, C_actor *act2)
 {
+    S_vector2 dmin;
+    S_vector2 dmax;
+    S_vector2 q;
+    S_vector b;
+    S_vector a;
+    S_vector2 dn;
     VC6_LIMIT_INLINING(5);
     std::vector<S_vector2> pts;
     C_door *door;
@@ -1349,7 +1355,6 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         float len = d.Magnitude();
         if (len <= .3f)
             continue;
-        S_vector2 dn;
         dn = d / len;
         float ang = AngleTo2(ndir, dn);
         if (ang <= min_ang) {
@@ -1430,8 +1435,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
                 C_actor *other = evading[k].actor;
                 if (other->GetType() != ACTOR_CAR)
                     continue;
-                S_vector a = oa->GetFrame()->GetWorldPos();
-                S_vector b = other->GetFrame()->GetWorldPos();
+                a = oa->GetFrame()->GetWorldPos();
+                b = other->GetFrame()->GetWorldPos();
                 float dist = (b - a).Magnitude() - ((I3D_bsphere &)((C_car *)oa)->GetDynColl().bsphere).radius -
                     ((I3D_bsphere &)((C_car *)other)->GetDynColl().bsphere).radius;
                 if (dist < 0.0f) {
@@ -1449,9 +1454,9 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
                 }
             }
         }
-        S_vector2 q = pos + dir;
-        S_vector2 dmax = q - pts[max_i];
-        S_vector2 dmin = q - pts[min_i];
+        q = pos + dir;
+        dmax = q - pts[max_i];
+        dmin = q - pts[min_i];
         sel = min_i;
         if (depth == 0) {
             if (dmax.Magnitude() - dmin.Magnitude() < 0.0f)

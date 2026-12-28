@@ -2122,6 +2122,20 @@ static inline float PlaneDistance(const S_vector &n, const S_vector &p, const S_
     return n.Dot(p) - w.Dot(n);
 }
 
+// The other body's inverse mass and both rotational terms of the two-body impulse denominator.
+// Keep the original accumulation order at 0x4e9949. Separate dot products change rounding at the 1e-6 clamp.
+static __forceinline float ContactAngularTerms(const S_vector &normal, const S_vector &t1, const S_vector &t2, float m1)
+{
+    float den = 1.0f / m1;
+    den += normal.z * t2.z;
+    den += normal.y * t2.y;
+    den += normal.z * t1.z;
+    den += normal.y * t1.y;
+    den += normal.x * t2.x;
+    den += normal.x * t1.x;
+    return den;
+}
+
 // The vehicle's body collisions (PS2 name and parameters; the PC's first is the list of the body collisions' frames,
 // PS2's one frame): each frame's sphere or box is tested against the level and the moving objects, nearest first to the
 // point ahead along the velocity, then its emitors' spheres, and each contact that moves against its surface pushes
@@ -2133,6 +2147,7 @@ static inline float PlaneDistance(const S_vector &n, const S_vector &p, const S_
 bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &level_push, S_vector &actor_push,
                               float &max_force, S_vector &max_dir, S_vector &box_pos, uint time)
 {
+    S_vector pos;
     uint head_index;
     bool result = false;
     S_SORT s;
@@ -2174,7 +2189,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
         bool deform = false;
         S_COLBODY_HEAD *h = &(*heads)[sorted_heads[head_index].index];
         int hit = 0;
-        S_vector pos = h->start_pos;
+        pos = h->start_pos;
         if (special_dynamic_colls)
             gifCollision.DynSetNextCollOwnerMult(&special_coll_ptrs[0], special_coll_ptrs.size(), NULL);
         else
@@ -2238,8 +2253,9 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                 col_resp.owner = obj->owner;
             else
                 col_resp.owner = NULL;
+            const float neg_radius = -em->radius;
             S_vector stop = pos;
-            pos = em->start_pos + col_resp.normal * -em->radius;
+            pos = em->start_pos + col_resp.normal * neg_radius;
             S_vector r = pos - world_pos;
             S_vector pvel;
             pvel = velocity - angular_velocity.Cross(r);
@@ -2272,7 +2288,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     cc *= model_rot_matrix;
                     S_vector t1 = cc.Cross(r);
                     S_vector t2 = ov1.Cross(rv1);
-                    den = (1.0f / m1 + col_resp.normal.Dot(t2)) + (1.0f / mass + col_resp.normal.Dot(t1));
+                    den = ContactAngularTerms(col_resp.normal, t1, t2, m1) + 1.0f / mass;
                     if (fabs(den) < 1e-6f)
                         den = 1e-6f;
                     S_vector imp;

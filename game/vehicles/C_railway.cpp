@@ -4170,14 +4170,22 @@ void C_railway::RemoveInnerEntries()
         act_mission->GetGame()->GetUsingObject().DelObject(&inner_entries[i]);
 }
 
+// The two searches keep four separate product results. In the VC6 x86 LS3DF ABI the matrix product takes
+// the result address between this and the matrix and returns it in eax. Make that slot explicit here so VC6
+// doesn't reuse one of the earlier products or the caller's position for the next result.
+#if defined(_MSC_VER) && _MSC_VER == 1200 && defined(_M_IX86)
+typedef S_vector (__stdcall S_vector::*EntryProduct)(const S_matrix &) const;
+typedef S_vector &(__stdcall S_vector::*EntryTransform)(S_vector &, const S_matrix &) const;
+#define TRANSFORM_ENTRY(point, matrix, result) \
+    (((point).*((EntryTransform)(EntryProduct)&S_vector::operator*))((result), (matrix)))
+#else
+#define TRANSFORM_ENTRY(point, matrix, result) ((result) = (point) * (matrix))
+#endif
+
 // The entry nearest the actor, outside: its place, the direction in and the wagon it is in (the vehicle's own for 0)
 // FUNCTION: GAME 0x495280
 bool C_railway::GetOuterEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *wagon)
 {
-    // The original frame is 0x8c (0x495280 sub $0x8c,%esp); the stored-volatile pad is the donor's measured
-    // frame-layout device (attempt/mafia-re cycle 797/798/811), not a decoded local.
-    volatile char frame_pad[0x22];
-    frame_pad[0] = 0;
     S_vector act_pos = act->frame->GetPos();
     *wagon = GetNearestVagon(&act_pos);
     if (*wagon > num_wagons || !entries.num_entries)
@@ -4187,12 +4195,13 @@ bool C_railway::GetOuterEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
     uint i;
     S_matrix m;
     S_vector p;
+    S_vector wagon_outer, wagon_inner, train_outer, train_inner;
     if (*wagon)
     {
         for (i = 0; i < entries.num_entries; i++)
         {
             m = wagon_frames[*wagon - 1]->GetMatrix();
-            p = entries.entries[i].outer_pos * m;
+            p = TRANSFORM_ENTRY(entries.entries[i].outer_pos, m, wagon_outer);
             S_vector d = p - act->GetFrame()->GetWorldPos();
             float dist = d.y * d.y + d.x * d.x + d.z * d.z;  // not Square(): the original's sum differs
             if (dist < best_dist)
@@ -4203,18 +4212,18 @@ bool C_railway::GetOuterEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
             }
         }
         S_vector d;
-        d = entries.entries[best].inner_pos * m;
+        d = TRANSFORM_ENTRY(entries.entries[best].inner_pos, m, wagon_inner);
         d -= *pos;
         d.NormalizeStepwiseYZX();
         *dir = d;
-        // The original has a single success epilogue (0x49575d/0x495763); both arms fall through to the final return.
+        return true;
     }
     else
     {
         for (i = 0; i < entries.num_entries; i++)
         {
             m = frame->GetMatrix();
-            p = entries.entries[i].outer_pos * m;
+            p = TRANSFORM_ENTRY(entries.entries[i].outer_pos, m, train_outer);
             // The original subtracts GetWorldPos by reference (fsubs 0x40(%esi) at 0x49538b), no copy.
             const S_vector &wp = act->GetFrame()->GetWorldPos();
             float dist = (p - wp).Magnitude2();
@@ -4226,7 +4235,7 @@ bool C_railway::GetOuterEntry(C_actor *act, S_vector *pos, S_vector *dir, uint *
             }
         }
         S_vector d;
-        d = entries.entries[best].inner_pos * m;
+        d = TRANSFORM_ENTRY(entries.entries[best].inner_pos, m, train_inner);
         d -= *pos;
         d.NormalizeStepwiseYZX();
         *dir = d;
@@ -4310,54 +4319,53 @@ bool C_railway::GetOuterEntry(S_vector pos, S_vector *out_pos, S_vector *dir, ui
     float best_dist = 1000.0f;
     uint i;
     S_matrix m;
-    S_matrix *pm = &m;
-    // Four array elements keep the inlined-product return slots distinct; the shared q[3] tail lets both arms'
-    // Normalize tails merge into the original's single success epilogue (0x4961c0-0x4961e7).
-    S_vector q[4];
+    S_vector p;
+    S_vector wagon_outer, wagon_inner, train_outer, train_inner;
     if (*wagon)
     {
         for (i = 0; i < entries.num_entries; i++)
         {
-            *pm = wagon_frames[*wagon - 1]->GetMatrix();
-            q[0] = entries.entries[i].outer_pos * *pm;
-            float dist = (q[0] - pos).Magnitude2();
+            m = wagon_frames[*wagon - 1]->GetMatrix();
+            p = TRANSFORM_ENTRY(entries.entries[i].outer_pos, m, wagon_outer);
+            float dist = (p - pos).Magnitude2();
             if (dist < best_dist && entries.entries[i].outer_pos.x > 0.0f)
             {
                 best_dist = dist;
-                *out_pos = q[0];
+                *out_pos = p;
                 best = i;
             }
         }
-        q[3] = entries.entries[best].inner_pos * *pm;
-        q[3].x -= out_pos->x;
-        q[3].z -= out_pos->z;
-        q[3].y = 0.0f;
-        q[3].Normalize();
-        *dir = q[3];
+        p = TRANSFORM_ENTRY(entries.entries[best].inner_pos, m, wagon_inner);
+        p -= *out_pos;
+        p.y = 0.0f;
+        p.Normalize();
+        *dir = p;
+        return true;
     }
     else
     {
         for (i = 0; i < entries.num_entries; i++)
         {
-            *pm = frame->GetMatrix();
-            q[2] = entries.entries[i].outer_pos * *pm;
-            float dist = (q[2] - pos).Magnitude2();
+            m = frame->GetMatrix();
+            p = TRANSFORM_ENTRY(entries.entries[i].outer_pos, m, train_outer);
+            float dist = (p - pos).Magnitude2();
             if (dist < best_dist && entries.entries[i].outer_pos.x > 0.0f)
             {
                 best_dist = dist;
-                *out_pos = q[2];
+                *out_pos = p;
                 best = i;
             }
         }
-        q[3] = entries.entries[best].inner_pos * *pm;
-        q[3].x -= out_pos->x;
-        q[3].z -= out_pos->z;
-        q[3].y = 0.0f;
-        q[3].Normalize();
-        *dir = q[3];
+        p = TRANSFORM_ENTRY(entries.entries[best].inner_pos, m, train_inner);
+        p -= *out_pos;
+        p.y = 0.0f;
+        p.Normalize();
+        *dir = p;
     }
     return true;
 }
+
+#undef TRANSFORM_ENTRY
 
 // The entry nearest the position, inside and on the vehicle's right: its place and the horizontal direction out
 // FUNCTION: GAME 0x496200
