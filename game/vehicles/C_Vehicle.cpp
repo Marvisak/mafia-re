@@ -1725,8 +1725,8 @@ void C_Vehicle::GameInit()
     world_pos = center_of_mass * model_matrix;
     scene->SetFrameSectorPos(model_frame, world_pos);
     float radius = 0.0f;
-    turn_radius = 0.0f;
     model_sector = model_frame->GetParent();
+    turn_radius = 0.0f;
 
     // The body's collision, a box with the sphere around it
     S_vector box[8];
@@ -1761,9 +1761,11 @@ void C_Vehicle::GameInit()
     dyn_coll.type = centre_coll_settings.type;
     ((I3D_bsphere &)dyn_coll.bsphere).pos = model_frame->GetWorldPos();
     ((I3D_bsphere &)dyn_coll.bsphere).radius = radius;
-    dyn_coll.bbox.min = S_vector(box_min.x + 0.1f, box_min.y + 0.1f, box_min.z + 0.1f);
+    dyn_coll.bbox.min = box_min + S_vector(0.1f, 0.1f, 0.1f);
     const float &max_x = box_max.x;
-    dyn_coll.bbox.max = S_vector(max_x - 0.1f, box_max.y - 0.1f, box_max.z - 0.1f);
+    const float &max_y = box_max.y;
+    const float &max_z = box_max.z;
+    dyn_coll.bbox.max = S_vector(max_x - 0.1f, max_y - 0.1f, max_z - 0.1f);
     model_matrix = model_frame->GetMatrix();
     dyn_coll.matrix = &model_matrix;
     inv_model_matrix = model_matrix;
@@ -1817,43 +1819,42 @@ void C_Vehicle::GameInit()
     box_min.y += 0.5f;
 
     // One more collision for each box the vehicle carries, and a pointer to each
-    for (i = 0; i < special_coll_boxes.size() / 2; i++)
+    // Each settings record consumes two consecutive corners, minimum then maximum.
+    int corner_pair = 0;
+    for (i = 0; i < special_coll_boxes.size() / 2; corner_pair += 2, i++)
     {
         tDynamicCollObject coll;
         radius = 0.0f;
-        box[0] = special_coll_boxes[i * 2];
-        box[1] = special_coll_boxes[i * 2 + 1];
-        box[2].x = special_coll_boxes[i * 2].x;
-        box[2].y = special_coll_boxes[i * 2].y;
-        box[2].z = special_coll_boxes[i * 2 + 1].z;
-        box[3].x = special_coll_boxes[i * 2].x;
-        box[3].y = special_coll_boxes[i * 2 + 1].y;
-        box[3].z = special_coll_boxes[i * 2].z;
-        box[4].x = special_coll_boxes[i * 2].x;
-        box[4].y = special_coll_boxes[i * 2 + 1].y;
-        box[4].z = special_coll_boxes[i * 2 + 1].z;
-        box[5].x = special_coll_boxes[i * 2 + 1].x;
-        box[5].y = special_coll_boxes[i * 2].y;
-        box[5].z = special_coll_boxes[i * 2].z;
-        box[6].x = special_coll_boxes[i * 2 + 1].x;
-        box[6].y = special_coll_boxes[i * 2].y;
-        box[6].z = special_coll_boxes[i * 2 + 1].z;
-        box[7].x = special_coll_boxes[i * 2 + 1].x;
-        box[7].y = special_coll_boxes[i * 2 + 1].y;
-        box[7].z = special_coll_boxes[i * 2].z;
+        box[0] = special_coll_boxes[corner_pair];
+        box[1] = special_coll_boxes[corner_pair + 1];
+        box[2].x = special_coll_boxes[corner_pair].x;
+        box[2].y = special_coll_boxes[corner_pair].y;
+        box[2].z = special_coll_boxes[corner_pair + 1].z;
+        box[3].x = special_coll_boxes[corner_pair].x;
+        box[3].y = special_coll_boxes[corner_pair + 1].y;
+        box[3].z = special_coll_boxes[corner_pair].z;
+        box[4].x = special_coll_boxes[corner_pair].x;
+        box[4].y = special_coll_boxes[corner_pair + 1].y;
+        box[4].z = special_coll_boxes[corner_pair + 1].z;
+        box[5].x = special_coll_boxes[corner_pair + 1].x;
+        box[5].y = special_coll_boxes[corner_pair].y;
+        box[5].z = special_coll_boxes[corner_pair].z;
+        box[6].x = special_coll_boxes[corner_pair + 1].x;
+        box[6].y = special_coll_boxes[corner_pair].y;
+        box[6].z = special_coll_boxes[corner_pair + 1].z;
+        box[7].x = special_coll_boxes[corner_pair + 1].x;
+        box[7].y = special_coll_boxes[corner_pair + 1].y;
+        box[7].z = special_coll_boxes[corner_pair].z;
         for (j = 8; j--;)
-        {
-            const S_vector &v = box[j];
-            if (v.Magnitude() > radius)
-                radius = v.Magnitude();
-        }
+            if (box[j].Magnitude() > radius)
+                radius = box[j].Magnitude();
         radius += 0.1f;
         memset(&coll, 0, sizeof(coll));
         coll.type = special_coll_settings[i].type;
         ((I3D_bsphere &)coll.bsphere).pos = model_frame->GetWorldPos();
         ((I3D_bsphere &)coll.bsphere).radius = radius;
-        coll.bbox.min = special_coll_boxes[i * 2];
-        coll.bbox.max = special_coll_boxes[i * 2 + 1];
+        coll.bbox.min = special_coll_boxes[corner_pair];
+        coll.bbox.max = special_coll_boxes[corner_pair + 1];
         coll.matrix = &model_matrix;
         coll.inv_matrix = &inv_model_matrix;
         coll.owner = (C_actor *)callback_context;
@@ -1949,11 +1950,12 @@ void C_Vehicle::GameInit()
         w->ground_velocity.Zero();
         w->roll_dir.Zero();
         w->roll_angle = 0.0f;
+        I3D_frame *wheel_frame = w->frame;
         w->material = 0;
         w->bump.Zero();
         w->bump_distance = 1000.0f;
         w->ground_coll = 0;
-        w->frame->SetOn(true);
+        wheel_frame->SetOn(true);
         w->particle_timer = 0.0f;
         w->surface = 0;
         w->spring_force = 0.0f;

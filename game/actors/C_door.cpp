@@ -305,21 +305,18 @@ void C_door::GameInit()
     I3D_bvolume bvol2;
     frame->GetHRBoundVolume(bvol2);
     ext = bvol2.bbox.max - bvol2.bbox.min;
-    // The sign is chosen in the constructor instead of a following `normal *= -1.0f`, as the original compares the
-    // two fabs values before it stores the normal (donor C_door::GameInit, cycle 922: 88.43 -> 93.89 object).
+    // The flip at 0x43a44a also negates the two zero components.
     if (ext.x > ext.z)
     {
-        if (fabs(bvol2.bbox.min.x) > fabs(bvol2.bbox.max.x))
-            normal = S_vector(0.0f, 0.0f, -1.0f);
-        else
-            normal = S_vector(0.0f, 0.0f, 1.0f);
+        normal = S_vector(0.0f, 0.0f, 1.0f);
+        if (fabs(bvol2.bbox.min.x) > (float)fabs(bvol2.bbox.max.x))
+            normal *= -1.0f;
     }
     else
     {
-        if (fabs(bvol2.bbox.min.z) < fabs(bvol2.bbox.max.z))
-            normal = S_vector(-1.0f, 0.0f, 0.0f);
-        else
-            normal = S_vector(1.0f, 0.0f, 0.0f);
+        normal = S_vector(1.0f, 0.0f, 0.0f);
+        if (fabs(bvol2.bbox.min.z) < (float)fabs(bvol2.bbox.max.z))
+            normal *= -1.0f;
     }
     S_matrix rotation = frame->GetMatrix();
     rotation(3, 0) = rotation(3, 1) = rotation(3, 2) = 0.0f;
@@ -339,10 +336,9 @@ void C_door::GameInit()
     // The leaf's far edge from the hinge: the box's side of the greatest distance along x or z, and the point 0.4 m
     // beyond it
     frame->GetHRBoundVolume(bvol);
-    S_vector edge;
     float reach = fabs(bvol.bbox.min.x);
     leaf_end = S_vector(bvol.bbox.min.x - .4f, 0.0f, 0.0f);
-    edge = S_vector(bvol.bbox.min.x, 0.0f, 0.0f);
+    S_vector edge(bvol.bbox.min.x, 0.0f, 0.0f);
     const float max_x = bvol.bbox.max.x;
     float t = fabs(max_x);
     if (t > reach)
