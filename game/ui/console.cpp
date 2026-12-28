@@ -140,16 +140,10 @@ void C_console::Render()
         int cx = base_x;
         float cy = line_y * scrn_sy;
         int j = right_aligned ? len - 1 : 0;
-        // Keep the advance flag's stack slot alongside the separate glyph read.
-        struct
-        {
-            char glyph;
-            bool advance;
-        } line_state;
-        line_state.advance = true;
+        bool advance = true;
         if (text_lines[i].x > 0.0f)
         {
-            line_state.advance = false;
+            advance = false;
             cx = (int)(igraph->Scrn_sx() * text_lines[i].x);
             cy = scrn_sy * text_lines[i].y;
         }
@@ -157,10 +151,7 @@ void C_console::Render()
         {
             if (j >= len || j < 0)
                 break;
-            float width_scale = (const volatile float &)size;
-            line_state.glyph = text_lines[i].text[j];
-            // Keep the zero test's height and signed character reads separate from the integer advance.
-            if (width_scale * fnt_table[(const volatile char &)line_state.glyph].width == 0.0f)
+            if (size * fnt_table[text_lines[i].text[j]].width == 0.0f)
             {
                 if (right_aligned)
                     cx -= (int)(size * .4);
@@ -169,26 +160,27 @@ void C_console::Render()
             }
             else
             {
-                int w = (int)(size * fnt_table[line_state.glyph].width);
+                const char glyph = text_lines[i].text[j];
+                int w = (int)(size * fnt_table[glyph].width);
                 if (right_aligned)
                     cx -= w;
                 SetCharVertex((float)cx, cy, color,
-                    fnt_table[line_state.glyph].left, fnt_table[line_state.glyph].top);
+                    fnt_table[glyph].left, fnt_table[glyph].top);
                 __vert_count++;
                 SetCharVertex((float)(cx + w), cy + size, color,
-                    fnt_table[line_state.glyph].right, fnt_table[line_state.glyph].bottom);
+                    fnt_table[glyph].right, fnt_table[glyph].bottom);
                 __vert_count++;
                 SetCharVertex((float)cx, cy + size, color,
-                    fnt_table[line_state.glyph].left, fnt_table[line_state.glyph].bottom);
+                    fnt_table[glyph].left, fnt_table[glyph].bottom);
                 __vert_count++;
                 SetCharVertex((float)cx, cy, color,
-                    fnt_table[line_state.glyph].left, fnt_table[line_state.glyph].top);
+                    fnt_table[glyph].left, fnt_table[glyph].top);
                 __vert_count++;
                 SetCharVertex((float)(cx + w), cy, color,
-                    fnt_table[line_state.glyph].right, fnt_table[line_state.glyph].top);
+                    fnt_table[glyph].right, fnt_table[glyph].top);
                 __vert_count++;
                 SetCharVertex((float)(cx + w), cy + size, color,
-                    fnt_table[line_state.glyph].right, fnt_table[line_state.glyph].bottom);
+                    fnt_table[glyph].right, fnt_table[glyph].bottom);
                 __vert_count++;
                 if (!right_aligned)
                     cx += w;
@@ -198,7 +190,7 @@ void C_console::Render()
             else
                 j++;
         }
-        if (line_state.advance)
+        if (advance)
         {
             if (upwards)
                 line_y -= sy;

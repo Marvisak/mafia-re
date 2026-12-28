@@ -550,7 +550,7 @@ bool C_game::Init()
         pos = frm->GetPos();
         S_vector dir = frm->GetDir();
         cam->SetDir(dir, 0.0f);
-        cam->SetPos(pos - dir * 2.0f + S_vector(0.0f, 2.0f, 0.0f));
+        cam->SetPos(pos - 2.0f * dir + S_vector(0.0f, 2.0f, 0.0f));
         cam->Update();
     }
     camera_human = player;

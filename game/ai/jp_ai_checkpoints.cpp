@@ -1211,7 +1211,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         TestDetailLines(&from, &side, &to, &obj);
         obj2 = obj;
     } else {
-        obj = gifCollision.TestLineHDynamic(from + side + S_vector(0.0f, .75f, 0.0f), to, &hit1, NULL, DYNCOLLF_UPPER);
+        obj = gifCollision.TestLineHDynamic(side + from + S_vector(0.0f, .75f, 0.0f), to, &hit1, NULL, DYNCOLLF_UPPER);
         if (obj && obj->owner && obj->owner == act2)
             obj = NULL;
         obj2 = gifCollision.TestLineHDynamic(from - side + S_vector(0.0f, .75f, 0.0f), to, &hit2, NULL, DYNCOLLF_UPPER);

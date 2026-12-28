@@ -19,6 +19,9 @@
 #define GAME_S_VECTOR_CAMERA_HEADING
 #define GAME_S_VECTOR_ROW_LENGTH
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
+// Keep the neck direction in CAMERA_P_IN normalized as (y*y + z*z) + x*x (0x5f0d0e).
+#define GAME_I3D_FRAME_WORLD_DIR_YZX
+#define GAME_S_VECTOR_NORMALIZE_YZX
 #include "I3D/I3d_math.h"
 #include "vc6_inlining.h"
 #include "camera/g_camera.h"
@@ -642,7 +645,7 @@ void G_Camera::Tick(uint time)
                 S_vector side(heading.z, 0.0f, -heading.x);
                 side.Normalize();
                 look = dir * (1.0f - fabs(s));
-                look += side * p[CAMV_C_SIDE] * 10.0f * s;
+                look += p[CAMV_C_SIDE] * side * 10.0f * s;
                 WantPosCar(car->world_pos + S_vector(0.0f, p[CAMV_C_HEIGHT] * 10.0f, 0.0f), look);
             }
             break;
@@ -683,7 +686,7 @@ void G_Camera::Tick(uint time)
                 dir *= p[CAMV_C_ALONG] * 20.0f;
                 dir -= S_vector(0.0f, p[CAMV_C_DOWN] * 10.0f, 0.0f);
                 S_vector pos;
-                pos = -dir + S_vector(0.0f, p[CAMV_C_HEIGHT] * 10.0f, 0.0f);
+                pos = S_vector(0.0f, p[CAMV_C_HEIGHT] * 10.0f, 0.0f) + (-dir);
                 dir *= k;
                 pos *= t * p[CAMV_POS_FILTER];
                 dir += oldDir * (1.0f - k);
@@ -830,7 +833,7 @@ void G_Camera::Tick(uint time)
                 side = S_vector(axis.z, 0.0f, -axis.x);
                 side.Normalize();
                 S_vector target = from * 0.7f + to * 0.3f;
-                target = target * 0.5f + (from + axis * 0.5f) * 0.5f;
+                target = target * 0.5f + 0.5f * (from + axis * 0.5f);
                 S_vector pos = from - axis * 0.3f + side * 0.5f * dialogSide + S_vector(0.0f, 0.3f, 0.0f);
                 S_vector d;
                 d = pos - target;
@@ -853,7 +856,8 @@ void G_Camera::Tick(uint time)
                 look = player->GetDir();
                 S_vector pos;
                 pos = player->GetPos() + S_vector(0.0f, EYE_HEIGHT - poklesVDrepu, 0.0f);
-                float amp = 0.0015f * (1.0 - poklesVDrepu * 0.5) * (1.0f + recoil * 2.0f);
+                // Scale the sway for crouching before applying recoil (0x5f09e1).
+                float amp = (float)(0.0015f * (1.0 - poklesVDrepu * 0.5)) * (1.0f + recoil * 2.0f);
                 look.x += look.z * amp * (float)sin(kl2);
                 look.z += look.x * amp * (float)sin(kl2);
                 look *= (float)sin(tilt * PI);
@@ -890,7 +894,7 @@ void G_Camera::Tick(uint time)
                 if (!frm)
                     look = player->GetDir();
                 else
-                    look = frm->GetWorldDir();
+                    look = frm->GetWorldDirYZX();
                 S_vector pos;
                 if (!frm)
                     pos = player->GetPos() + S_vector(0.0f, 1.75f, 0.0f);
@@ -957,7 +961,7 @@ void G_Camera::Tick(uint time)
                     S_vector(0.0f, p[CAMV_P_HEIGHT] * 5.0f - poklesVDrepu, 0.0f);
                 S_vector behind = target + dir * c * p[CAMV_P_BEHIND] * -5.0f +
                     S_vector(0.0f, s * p[CAMV_P_ABOVE] * 5.0f, 0.0f);
-                S_vector d = s * dir;
+                S_vector d = dir * s;
                 d.y = c;
                 S_vector eye = behind + d * (p[CAMV_P_ALONG] * 10.0f - 5.0f);
                 I3D_frame *neck = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);

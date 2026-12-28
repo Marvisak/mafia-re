@@ -785,19 +785,26 @@ void C_opponent::CreateDriver(bool at_start)
 // FUNCTION: GAME 0x54fcd0
 void C_opponent::Recover()
 {
-    if (recover_step == RECOVER_DONE && CRacing->GetRaceState() == RACE_STATE_RUN && car && !finished)
+    if (recover_step != RECOVER_DONE)
+        return;
+    C_racing *race = CRacing;
+    if (race->GetRaceState() == RACE_STATE_RUN && car && !finished)
     {
         C_racing_gate *cur_gate = gate;
         C_web_node *n0 = cur_gate->GetNode();
         S_vector2 a(n0->GetPos().x, n0->GetPos().z);
         S_vector d1 = cur_gate->GetPrev()->GetNode()->GetPos() - n0->GetPos();
-        S_vector2 p1 = S_vector2(d1.x, d1.z) * (1.0f - gate_progress) + a;
+        S_vector2 offset(d1.x, d1.z);
+        // Both sides use this factor. VC6 keeps it in the FPU for p1, then reloads the float for p2 (0x54fdcd).
+        volatile float weight = 1.0f - gate_progress;
+        S_vector2 p1;
+        p1 = offset * weight + a;
         C_web_node *n1 = cur_gate->GetSideNode();
         S_vector2 b(n1->GetPos().x, n1->GetPos().z);
         const S_vector &d2 = cur_gate->GetPrev()->GetSideNode()->GetPos() - n1->GetPos();
-        S_vector2 p2 = S_vector2(d2.x, d2.z) * (1.0f - gate_progress) + b;
+        S_vector2 p2 = S_vector2(d2.x, d2.z) * weight + b;
 
-        C_web_node *prev = CRacing->GetCurrentCircuit()->GetLeftPath()[0];
+        C_web_node *prev = race->GetCurrentCircuit()->GetLeftPath()[0];
         uint i = 1;
         for (; i < CRacing->GetCurrentCircuit()->GetLeftPath().size(); i++)
         {
@@ -815,13 +822,13 @@ void C_opponent::Recover()
             prev = cur;
         }
 
-        S_vector2 hit;
         prev = CRacing->GetCurrentCircuit()->GetLeftPath()[i - 1];
         for (; i < CRacing->GetCurrentCircuit()->GetLeftPath().size(); i++)
         {
             C_web_node *cur = CRacing->GetCurrentCircuit()->GetLeftPath()[i];
             S_vector2 q(prev->GetPos().x, prev->GetPos().z);
             S_vector2 r(cur->GetPos().x, cur->GetPos().z);
+            S_vector2 hit;
             if (PrusecikUsecek(q, r - q, p1, p2 - p1, hit, 0.0f, 1.0f, -1.0f, 2.0f))
             {
                 C_web_node *prev_b = CRacing->GetCurrentCircuit()->GetRightPath()[i - 1];
@@ -830,32 +837,40 @@ void C_opponent::Recover()
                 S_vector2 z(cur_b->GetPos().x, cur_b->GetPos().z);
                 S_vector2 hit_b;
                 hit_b.Intersection(y, z - y, p1, p2 - p1);
-                S_vector pos((hit_b.x - hit.x) * 0.5f + hit.x, car->GetPos().y, (hit_b.y - hit.y) * 0.5f + hit.y);
-                {
-                    S_vector dir;
-                    dir = S_vector(r.x - q.x, car->GetDir().y, r.y - q.y);
-                    DoRecover(pos, dir);
-                    if (driver)
-                        driver->SetNextNode(i);
-                    return;
-                }
+                S_vector2 centre((hit_b.x - hit.x) * 0.5f + hit.x, (hit_b.y - hit.y) * 0.5f + hit.y);
+                S_vector pos(centre.x, car->GetPos().y, centre.y);
+                S_vector dir;
+                dir.x = r.x - q.x;
+                dir.z = r.y - q.y;
+                dir.y = car->GetDir().y;
+                DoRecover(pos, dir);
+                if (driver)
+                    driver->SetNextNode(i);
+                return;
             }
             prev = cur;
         }
 
         C_web_node *first = CRacing->GetCurrentCircuit()->GetLeftPath()[0];
         S_vector2 q(prev->GetPos().x, prev->GetPos().z);
-        S_vector2 r(first->GetPos().x, first->pos.z);
+        // The closing segment takes z from an inlined copy and x from a separate GetPos (0x550460).
+        const S_vector first_pos(first->pos.x, first->pos.y, first->pos.z);
+        S_vector2 r(first->GetPos().x, first_pos.z);
+        S_vector2 hit;
         if (PrusecikUsecek(q, r - q, p1, p2 - p1, hit, 0.0f, 1.0f, -1.0f, 2.0f))
         {
             C_web_node *prev_b = CRacing->GetCurrentCircuit()->GetRightPath()[i - 1];
             C_web_node *first_b = CRacing->GetCurrentCircuit()->GetRightPath()[0];
-            S_vector2 y(prev_b->pos.x, prev_b->pos.z);
-            S_vector2 z(first_b->pos.x, first_b->pos.z);
+            S_vector2 y(prev_b->GetPos().x, prev_b->GetPos().z);
+            S_vector2 z(first_b->GetPos().x, first_b->GetPos().z);
             S_vector2 hit_b;
             hit_b.Intersection(y, z - y, p1, p2 - p1);
-            S_vector pos((hit_b.x - hit.x) * 0.5f + hit.x, car->GetPos().y, (hit_b.y - hit.y) * 0.5f + hit.y);
-            S_vector dir(r.x - q.x, car->GetDir().y, r.y - q.y);
+            S_vector2 centre((hit_b.x - hit.x) * 0.5f + hit.x, (hit_b.y - hit.y) * 0.5f + hit.y);
+            S_vector pos(centre.x, car->GetPos().y, centre.y);
+            S_vector dir;
+            dir.x = r.x - q.x;
+            dir.z = r.y - q.y;
+            dir.y = car->GetDir().y;
             DoRecover(pos, dir);
             if (driver)
                 driver->SetNextNode(i);
