@@ -442,8 +442,8 @@ struct S_vector {
 #endif
 
 #ifdef GAME_S_VECTOR_NORMALIZE_CORNER
-    // Slaif accumulates the squared direction in Z, Y, X order (0x4d36dc). Keep the reciprocal in sq.
-    __forceinline void NormalizeSkid()
+    // Slaif (0x4d36dc) and Move (0x4e4777) accumulate Z, Y, X. Keep the reciprocal in sq.
+    __forceinline void NormalizeStepwiseZYX()
     {
         float sq = z * z;
         sq += y * y;

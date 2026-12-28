@@ -1033,8 +1033,8 @@ int GM_SingleRaceResults::OnCreate()
         if (place)
         {
             uint name_id = SINGLERACERESULTS_COMPETITOR_NAMES + place - 1;
-            uint points_id = SINGLERACERESULTS_POINTS + place - 1;
             uint time_id = SINGLERACERESULTS_TOTAL_TIMES + place - 1;
+            uint points_id = SINGLERACERESULTS_POINTS + place - 1;
             if (opponent->IsDead())
             {
                 SetTextID(points_id, TEXT_DNF);

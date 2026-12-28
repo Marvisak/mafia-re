@@ -2,6 +2,9 @@
 // docs/game-files.md, whose functions are PS2's from Tick to BodyCollision, in PS2's order). The wheels are
 // S_wheel's, the engine's curve and clutch are the vehicle's own members.
 
+// Move sums the wheel contact normal at 0x4e4777 and the collision displacement at 0x4e5ed3 in Z, Y, X order.
+#define GAME_S_VECTOR_NORMALIZE_CORNER
+#define GAME_S_VECTOR_COLLISION_ZYX
 #define GAME_S_VECTOR_LENGTH_XZY
 #define GAME_S_VECTOR_NORMALIZE_TANGENT
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
@@ -964,6 +967,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     step_index++;
     S_vector force(0.0f, 0.0f, 0.0f);
     S_vector torque(0.0f, 0.0f, 0.0f);
+    float sum_up = 0.0f;
     bool odd = false;
     float drive_speed = rotations / gear_ratios[gear] * drive_wheel_circumference;
     float sum_b = 0.0f;
@@ -1289,7 +1293,6 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     S_vector dir;
     S_vector hold_force;
     int j;
-    float sum_up = 0.0f;
     drive_wheel_grounded = false;
     bool moved = false;
     odd = false;
@@ -1348,8 +1351,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             t.x *= rolling;
             t.y *= (const volatile float &)rounded;
             t.z *= (const volatile float &)rounded;
-            S_vector combined;
-            combined = dir + t;
+            S_vector combined = dir + t;
             dir = combined;
             if (handbrake_value > 0.0f && (w->flags & WHEELF_HANDBRAKE)) {
                 if (handbrake_lock) {
@@ -1553,7 +1555,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     velocity_dir.Normalize();
     if ((vehicle_flags & VEHF_GEAR_HOLD) && drive_wheel_grounded && !wake_request) {
         if (drive_r + drive_f < 0.0f) {
-            normal_sum.Normalize();
+            normal_sum.NormalizeStepwiseZYX();
             if (normal_sum.Dot(model_up) > 0.98f) {
                 velocity.Zero();
                 velocity_dir.Zero();
@@ -1672,7 +1674,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             model_pos += disp2;
             if (old_body_hit) {
                 bool moved = false;
-                if (normal_sum.Magnitude2() > 0.0025f) {
+                if (normal_sum.Magnitude2ZYX() > 0.0025f) {
                     model_pos += normal_sum;
                     moved = true;
                 }

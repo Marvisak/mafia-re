@@ -1979,7 +1979,7 @@ void C_Vehicle::GameInit()
         for (i = num_wheels; i--;)
         {
             const char *prop = wheels[i]->parent->GetProperty();
-            const uint &len = strlen(prop);
+            const uint len = strlen(prop);
             if (len > 2)
             {
                 uint n = 0;
@@ -6057,7 +6057,7 @@ void C_Vehicle::SetCallbackVR(VEH_CALLBACK_VR cb)
 // $E48
 
 // SYNTHETIC: GAME 0x4d3480
-// $E60
+// $E59
 
 // SYNTHETIC: GAME 0x4d34a0
-// $E59
+// $E58

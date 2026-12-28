@@ -7557,7 +7557,7 @@ void C_human::Shooting()
         S_vector n;
         n = d;
         n.NormalizeStepwise();
-        const S_vector &seed = S_vector(n.z, n.y, -n.x);
+        const S_vector seed = S_vector(n.z, n.y, -n.x);
         S_vector side;
         side = n.Cross(seed);
         S_vector up;
@@ -10335,10 +10335,10 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
 // $E79
 
 // SYNTHETIC: GAME 0x58e320
-// $E82
+// $E81
 
 // SYNTHETIC: GAME 0x0044c5a0
 // $E78
 
 // SYNTHETIC: GAME 0x58e340
-// $E81
+// $E80

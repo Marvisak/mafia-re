@@ -939,7 +939,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
         }
         // The car comes alive
         elems[slot]->active = true;
-        uint driver_flags = elems[slot]->driver->state & (DRIVER_STATE_TURN_LEFT | DRIVER_STATE_TURN_RIGHT);
+        const uint &driver_flags = elems[slot]->driver->state & (DRIVER_STATE_TURN_LEFT | DRIVER_STATE_TURN_RIGHT);
         elems[slot]->picked = 1;
         elems[slot]->frame->SetOn(true);
         if (index < 0)
@@ -4362,7 +4362,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E116
+// $E117
 
 // SYNTHETIC: GAME 0x4bc350
-// $E115
+// $E116

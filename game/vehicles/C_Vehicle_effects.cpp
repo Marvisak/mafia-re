@@ -79,7 +79,7 @@ void C_Vehicle::Slaif(int wheel)
             SlaifEnd(wheel);
             return;
         }
-        dir.NormalizeSkid();
+        dir.NormalizeStepwiseZYX();
         S_vector heading = w->ground_velocity;
         if (heading.Dot(w->slaif_heading) < 0.0f)
         {
@@ -133,7 +133,7 @@ void C_Vehicle::Slaif(int wheel)
             }
             dir = w->ground_normal * .05f + w->contact_pos - prev;
             dist = dir.Magnitude();
-            dir.NormalizeSkid();
+            dir.NormalizeStepwiseZYX();
         }
         if (dist <= .3f)
         {

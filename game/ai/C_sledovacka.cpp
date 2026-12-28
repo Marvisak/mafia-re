@@ -296,9 +296,8 @@ bool C_sledovacka::AddCarEscape(C_car *car, C_actor *target, const S_vector &pos
 
 // A car sent to pos, as PS2's: false for no car or a car already chased with. Backwards (the script's VZAD), it
 // drives straight there (SLEDF_MOVE_BACKWARDS: a path of two nodes, its place and pos); else along the roads
-// (SLEDF_MOVE_ROADS, with flags'
-// SLEDF_NATVRDO): the roads' nodes between the road nodes nearest to the car and to pos, the first and the last
-// dropped where the car or pos lies between them and the next, then the car's place before them and pos after.
+// (SLEDF_MOVE_ROADS with SLEDF_NATVRDO from flags). The nodes run between the ones nearest the car and pos, with the
+// first and last dropped if the car or pos lies between them and the next. The car's place and pos cap the path.
 // FUNCTION: GAME 0x4a1220
 bool C_sledovacka::AddCarMoveTo(C_car *car, const S_vector &pos, bool backwards, bool stop, uint flags)
 {
@@ -335,7 +334,7 @@ bool C_sledovacka::AddCarMoveTo(C_car *car, const S_vector &pos, bool backwards,
         node.speed = 2.5f;
         node.reach_radius = 2.0f;
         node.priority = true;
-        e.driver->GetPath().clear();
+        e.driver->path.clear();
         e.driver->path.push_back(node);
         node.pos[0] = pos;
         e.driver->path.push_back(node);
@@ -343,11 +342,13 @@ bool C_sledovacka::AddCarMoveTo(C_car *car, const S_vector &pos, bool backwards,
         e.driver->SetState(DRIVER_STATE_REVERSE_TO_NODE);
         return true;
     }
-    e.flags = SLEDF_MOVE_ROADS | (flags & SLEDF_NATVRDO);
+    // A separate mode lets VC6 share the setup for both inserts before the branch at 0x4a1366.
+    uint mode = SLEDF_MOVE_ROADS | (flags & SLEDF_NATVRDO);
+    e.flags = mode;
     elements.push_back(e);
-    e.driver->GetPath().clear();
+    e.driver->path.clear();
     if (!road_net)
-        road_net = act_mission->roads;
+        road_net = act_mission->GetRoads();
     ushort from = road_net->GetNearNode(car->GetPos()) | NEARNODE_FLAG;
     ushort to = road_net->GetNearNode(pos) | NEARNODE_FLAG;
     if (from != NEARNODE_NONE && to != NEARNODE_NONE)
@@ -446,11 +447,7 @@ bool C_sledovacka::AddCarMoveTo(C_car *car, const S_vector &pos, bool backwards,
     return true;
 }
 
-// TAIL BOUNDARY (attempt/mafia-re de7efb780, game/ai/C_sledovacka.cpp:519-524 CYCLE 964 (a)): C_sledovacka::AddCarMoveTo
-// (0x4a1220) ends in its `ret $0x14` at 0x4a1c1e; 0x4a1c21-0x4a1c2f is alignment fill before C_sledovacka::RemoveCar at
-// 0x4a1c30, and no branch in the body lands there. Our own body is 0xa10 = 2576 bytes (recomp 0x4a09f0 with its
-// `ret $0x14` at 0x4a13f0, next symbol RemoveCar 0x4a1400) against the 2561-byte distance to the marker, so the window
-// is not truncated to our length. Donor report 701/724 -> 701/723. Annotation only; no body, call or codegen change.
+// The ret at 0x4a1c1e ends the 2,561-byte function. The next 15 bytes align RemoveCar.
 // GLOBAL: GAME 0x4a1c21
 // C_sledovacka_AddCarMoveTo_unknown_4a1c21
 
