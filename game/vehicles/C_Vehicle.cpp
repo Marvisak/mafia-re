@@ -275,9 +275,9 @@ bool C_Vehicle::Init(I3D_frame *frm)
             {
                 if (atoi(doors[j]->GetName() + offset) == i)
                 {
-                    I3D_frame *tmp = doors[i];
-                    doors[i] = doors[j];
-                    doors[j] = tmp;
+                    I3D_frame *tmp = doors[j];
+                    doors[j] = doors[i];
+                    doors[i] = tmp;
                     break;
                 }
             }
@@ -305,19 +305,21 @@ bool C_Vehicle::Init(I3D_frame *frm)
                 k++;
             for (;;)
             {
+                char marker;
                 do
-                    k++;
-                while (prop[k] != 'I' && prop[k]);
-                if (prop[k] != 'I' || prop[k - 1] == ',' || prop[k - 1] == '[')
+                    marker = prop[++k];
+                while (prop[k] != 'I' && marker);
+                if (marker != 'I' || prop[k - 1] == ',' || prop[k - 1] == '[')
                     break;
             }
             if (prop[k] == 'I')
                 door.flags |= DOORF_I;
         }
         // STRING: GAME 0x634b20
-        door.window = door.frame->FindChildFrame("WINDOW*", ENUMF_VISUAL | ENUMF_WILDMASK);
-        if (door.window)
+        I3D_frame *window = door.frame->FindChildFrame("WINDOW*", ENUMF_VISUAL | ENUMF_WILDMASK);
+        if (window)
         {
+            door.window = window;
             door.window_pos = door.window->GetPos();
             door.window_pos_2.x = door.window_pos.x;
             door.window_pos_2.y = door.window_pos.y;
@@ -366,7 +368,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     std::vector<I3D_frame *> seat_frames;
     // STRING: GAME 0x634b0c
     model_frame->EnumFrames(CbEnumObj6, (uint)&seat_frames, ENUMF_DUMMY | ENUMF_WILDMASK, "SEAT*");
-    if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && seat_frames.empty())
+    if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && seat_frames.size() < 1)
         return false;
     offset = strlen(frame_name) + 5;
     for (i = 0; i < seat_frames.size(); i++)
@@ -377,9 +379,9 @@ bool C_Vehicle::Init(I3D_frame *frm)
             {
                 if (atoi(seat_frames[j]->GetName() + offset) == i)
                 {
-                    I3D_frame *tmp = seat_frames[i];
-                    seat_frames[i] = seat_frames[j];
-                    seat_frames[j] = tmp;
+                    I3D_frame *tmp = seat_frames[j];
+                    seat_frames[j] = seat_frames[i];
+                    seat_frames[i] = tmp;
                     break;
                 }
             }
@@ -414,30 +416,36 @@ bool C_Vehicle::Init(I3D_frame *frm)
     S_wheel *wheel;
     for (wheel = wheel_list; wheel; wheel = wheel->next)
     {
-        if (!isalpha(wheel->name[strlen(frame_name) + 3]))
-            return false;
-        I3D_frame *axle = wheel->frame->GetParent();
-        strcpy(buf, frame_name);
-        strcat(buf, ".DWHR");
-        int len = strlen(buf);
-        if (strncmp(axle->GetName(), buf, len))
+        if (isalpha(wheel->name[strlen(frame_name) + 3]))
         {
+            I3D_frame *axle = wheel->frame->GetParent();
             strcpy(buf, frame_name);
-            strcat(buf, ".DWHL");
-            if (strncmp(axle->GetName(), buf, len))
-                return false;
+            strcat(buf, ".DWHR");
+            // Both prefixes have the same length. VC6 reloads it before each comparison.
+            volatile int len = strlen(buf);
+            const char *axle_name = axle->GetName();
+            int right_len = len;
+            if (strncmp(axle_name, buf, right_len))
+            {
+                strcpy(buf, frame_name);
+                strcat(buf, ".DWHL");
+                if (strncmp(axle->GetName(), buf, len))
+                    return false;
+            }
+            wheel->parent = wheel->frame->GetParent();
+            wheel->flags = 0;
+            I3D_bvolume bvol = wheel->frame->GetHRBoundVolumeW();
+            wheel->radius = fabs(bvol.bbox.max.y - bvol.bbox.min.y) * 0.5;
+            wheel->radius_2 = wheel->radius * 0.8f;
+            wheel->width = fabs(bvol.bbox.max.x - bvol.bbox.min.x);
+            wheel->cam_offset = wheel->frame->GetPos().x;
+            i++;
         }
-        wheel->parent = wheel->frame->GetParent();
-        wheel->flags = 0;
-        I3D_bvolume bvol = wheel->frame->GetHRBoundVolumeW();
-        wheel->radius = fabs(bvol.bbox.max.y - bvol.bbox.min.y) * 0.5;
-        wheel->radius_2 = wheel->radius * 0.8f;
-        wheel->width = fabs(bvol.bbox.max.x - bvol.bbox.min.x);
-        wheel->cam_offset = wheel->frame->GetPos().x;
-        i++;
+        else
+            return false;
     }
     if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && (i < 4 || i % 2))
-        goto centre_failed;
+        return false;
     num_wheels = i;
     num_axles = i / 2;
     wheels = new S_wheel *[i];
@@ -470,17 +478,20 @@ bool C_Vehicle::Init(I3D_frame *frm)
     // STRING: GAME 0x634b04
     model_frame->EnumFrames(CbEnumObj1, (uint)&centre, ENUMF_DUMMY, "CENTRE");
     if (!centre)
-    {
-    // the wheels' check jumps here: the original has one exit (a plain return in the two places is worse)
-    centre_failed:
         return false;
-    }
     centre_coll_settings.type = DYNCOLL_OBB;
     centre_coll_settings.on = true;
-    // the original's slip: i, the wheels' count, is a byte offset into frames, the special collisions' list
-    const int &has_callback = callback_special_coll != 0;
-    if (has_callback)
-        callback_special_coll(callback_context, *(I3D_frame **)((char *)frames.begin() + i), &centre_coll_settings, -1);
+    // The PC code uses the wheel count to index SPECCOLL, even for the centre callback.
+    // Avoid reading past a short list on other builds.
+    if (callback_special_coll)
+    {
+#if defined(_MSC_VER) && _MSC_VER == 1200
+        I3D_frame *special = frames[i];
+#else
+        I3D_frame *special = i < frames.size() ? frames[i] : NULL;
+#endif
+        callback_special_coll(callback_context, special, &centre_coll_settings, -1);
+    }
     I3D_bbox bbox = ((I3D_dummy *)centre)->bbox;
     box_min = bbox.min * centre->GetLocalMatrix();
     box_max = bbox.max * centre->GetLocalMatrix();
@@ -496,7 +507,9 @@ bool C_Vehicle::Init(I3D_frame *frm)
     vehicle_size = model_frame->GetWorldScale() * vehicle_size_2;
     pivot_pos_2 = -bbox.min;
     pivot_pos = model_frame->GetWorldScale() * pivot_pos_2;
-    return InitRest();
+    if (InitRest())
+        return true;
+    return false;
 }
 
 // The rest of PS2's Init (PC only, the name is ours): the model's directions, the steering wheel, the motor's smoke,
@@ -6044,7 +6057,7 @@ void C_Vehicle::SetCallbackVR(VEH_CALLBACK_VR cb)
 // $E48
 
 // SYNTHETIC: GAME 0x4d3480
-// $E61
+// $E60
 
 // SYNTHETIC: GAME 0x4d34a0
-// $E60
+// $E59
