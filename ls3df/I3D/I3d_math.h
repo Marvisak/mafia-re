@@ -221,6 +221,13 @@ struct S_vector {
     }
 
 #ifdef GAME_DYN_OBJECT_BOX
+    // ContactDyn adds the X and Y products before Z at 0x41438e.
+    float ContactDot(const S_vector &v) const
+    {
+        const float &vz = v.z;
+        return x * v.x + y * v.y + z * vz;
+    }
+
     // LineVsBox's fifth plane at 0x416b2b uses the Z and Y products first.
     float PlaneDot(const S_vector &v) const
     {

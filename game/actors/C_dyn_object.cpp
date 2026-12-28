@@ -101,14 +101,11 @@ bool C_dyn_object::ContactDyn(int part, const S_vector *normal, const S_vector *
     S_vector their_rel = *point - theirs.pose.pos;
     S_vector their_vel = theirs.rot_velocity_local.Cross(their_rel) + theirs.velocity;
     S_vector rel = *point - mine.pose.pos;
-    S_vector dv = *vel - their_vel;
-    float j = dv.Dot(*normal);
-    S_vector their_torque = their_rel.Cross(*normal);
-    S_vector da = (their_torque * theirs.inv_matrix).Cross(their_rel);
-    S_vector torque = rel.Cross(*normal);
-    S_vector db = (torque * mine.inv_matrix).Cross(rel);
-    S_vector sum = da + db;
-    j = j / (normal->Dot(sum) + other->inv_mass + inv_mass);
+    float j = normal->ContactDot(*vel - their_vel);
+    // VC6 evaluates the other body's term first and reuses the relative velocity's stack slot.
+    j = j / (normal->Dot((rel.Cross(*normal) * mine.inv_matrix).Cross(rel) +
+                 (their_rel.Cross(*normal) * theirs.inv_matrix).Cross(their_rel)) +
+            other->inv_mass + inv_mass);
     S_vector impulse = *normal * j;
     float mag = impulse.Magnitude();   // unused, but the call stays: Magnitude's copy lies after CalcForces
     j = -(restitution + 1.0f);

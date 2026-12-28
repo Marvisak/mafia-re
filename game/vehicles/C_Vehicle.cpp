@@ -1350,15 +1350,13 @@ I3D_projector *C_Vehicle::CreateSpecialLightProjector(I3D_frame *frm, I3D_light 
                 if (n < len)
                 {
                     uint len3 = n - start3;
-                    char buf1[0x20];
-                    char buf2[0x20];
-                    char buf3[0x20];
-                    strncpy(buf1, name1, len1);
-                    buf1[len1] = 0;
-                    strncpy(buf2, name2, len2);
-                    buf2[len2] = 0;
-                    strncpy(buf3, name3, len3);
-                    buf3[len3] = 0;
+                    char texture_names[3][0x20];
+                    strncpy(texture_names[0], name1, len1);
+                    texture_names[0][len1] = 0;
+                    strncpy(texture_names[1], name2, len2);
+                    texture_names[1][len2] = 0;
+                    strncpy(texture_names[2], name3, len3);
+                    texture_names[2][len3] = 0;
                     I3D_projector *proj = (I3D_projector *)driver->CreateVisual(I3D_VISUAL_PROJECTOR);
                     if (proj)
                     {
@@ -1371,17 +1369,17 @@ I3D_projector *C_Vehicle::CreateSpecialLightProjector(I3D_frame *frm, I3D_light 
                         ITexture *tex1;
                         ITexture *tex2;
                         ITexture *tex3;
-                        if (igraph->CreateITexture(buf1, "", 0, &tex1))
+                        if (igraph->CreateITexture(texture_names[0], "", 0, &tex1))
                             proj->Release();
                         else
                         {
-                            if (igraph->CreateITexture(buf2, "", 0, &tex2))
+                            if (igraph->CreateITexture(texture_names[1], "", 0, &tex2))
                             {
                                 proj->Release();
                                 tex1->Release();
                                 return NULL;
                             }
-                            if (igraph->CreateITexture(buf3, "", 0, &tex3))
+                            if (igraph->CreateITexture(texture_names[2], "", 0, &tex3))
                             {
                                 proj->Release();
                                 tex1->Release();
