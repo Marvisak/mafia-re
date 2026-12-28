@@ -1367,8 +1367,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         return;
     bool blk_max = false;
     bool blk_min = false;
-    C_web_node *prev = &act_mission->web_path->nodes[nodes[node_index - 1].web_node];
-    C_web_node *cur = &act_mission->web_path->nodes[nodes[node_index].web_node];
+    C_web_node *prev = &act_mission->GetWebPath()->nodes[nodes[node_index - 1].web_node];
+    C_web_node *cur = &act_mission->GetWebPath()->nodes[nodes[node_index].web_node];
     S_vector prev_pos;
     memcpy(&prev_pos, &prev->pos, sizeof(prev_pos));
     S_vector cur_pos = cur->pos;
@@ -1401,7 +1401,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             blocked.time = 0;
             blocked.node = nodes[node_index - 1].web_node;
             blocked.blocked_node = nodes[node_index].web_node;
-            C_web_node *wn = &act_mission->web_path->nodes[blocked.node];
+            C_web_node *wn = &act_mission->GetWebPath()->nodes[blocked.node];
             for (uint j = 0; j < wn->NumConns(); j++) {
                 if (wn->GetConn(j)->GetNode() == blocked.blocked_node) {
                     blocked.conn = j;
@@ -1435,7 +1435,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
                 float dist = (b - a).Magnitude() - ((I3D_bsphere &)((C_car *)oa)->GetDynColl().bsphere).radius -
                     ((I3D_bsphere &)((C_car *)other)->GetDynColl().bsphere).radius;
                 if (dist < 0.0f) {
-                    ev.time = act_mission->game->game_time;
+                    ev.time = act_mission->GetGame()->GetGameTime();
                     ev.depth = depth;
                     ev.actor = oa;
                     if (evading[k].side == AIEVADE_LEFT) {
@@ -1464,7 +1464,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
                 goto have_sel;
         }
         ev.actor = oa;
-        ev.time = act_mission->game->game_time;
+        ev.time = act_mission->GetGame()->GetGameTime();
         ev.depth = depth;
         ev.side = (sel != max_i) + 1;
     push_ev:

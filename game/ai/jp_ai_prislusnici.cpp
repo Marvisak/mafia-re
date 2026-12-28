@@ -8,7 +8,6 @@
 // Open:
 // - Tick: the registers the head leaves live across the switch (the suspect in ecx, his car in eax), which the cases
 //   reuse and ours reload, the call to std::copy during member removal, and the frame.
-// - PanoveKokotPremistujePrdel: a frame 4 bytes smaller than the original's, and its zero register.
 // The sums of squares are written out where Square() compiles other code.
 
 #define GAME_S_VECTOR_AI_DISTANCE
@@ -1424,9 +1423,11 @@ void ai_police_nastenka::PanoveZmenaZabijteHoZmrda(C_actor *actor)
 // FUNCTION: GAME 0x53cd20
 void ai_police_nastenka::PanoveKokotPremistujePrdel(C_actor *actor, C_actor *car, bool force)
 {
-    uint now = act_mission->GetGame()->GetGameTime();
     uint i;
     uint j;
+    uint time;
+    S_vector dir;
+    S_vector pos;
 
     for (i = 0; i < actions.size(); i++)
     {
@@ -1438,23 +1439,21 @@ void ai_police_nastenka::PanoveKokotPremistujePrdel(C_actor *actor, C_actor *car
         {
             C_entity *member = (C_entity *)actions[i].members[j];
             ai_character_log *log;
-            S_vector mpos;
-            S_vector delta;
-            bool close;
-            bool seen = false;
 
             if (member->GetType() != ACTOR_ENTITY)
                 continue;
             log = member->GetLogs()->GetLog(actor);
+            bool close = false;
+            bool seen = false;
             if (!log)
                 continue;
-            close = false;
-            if (log->seen_time + 2000 > now)
+            // Read the clock after each log lookup, as at 0x53cddb.
+            if (log->seen_time + 2000 > act_mission->GetGame()->GetGameTime())
                 close = true;
-            mpos = member->GetFrame()->GetWorldPos();
-            delta = actor->GetFrame()->GetWorldPos() - mpos;
-            if (!gifCollision.TestLineHStatic(mpos, delta, NULL, NULL, 0))
-                seen = delta.Magnitude2() < 100.0f;
+            pos = member->GetFrame()->GetWorldPos();
+            dir = actor->GetFrame()->GetWorldPos() - pos;
+            if (!gifCollision.TestLineHStatic(pos, dir, NULL, NULL, 0) && dir.Magnitude2() < 100.0f)
+                seen = true;
             if (!close && !seen)
                 continue;
             if (car == (C_actor *)actions[i].suspect_car)
@@ -1498,9 +1497,6 @@ knowledge:
         for (j = 0; j < actions[i].members.size(); j++)
         {
             C_entity *member = (C_entity *)actions[i].members[j];
-            S_vector pos;
-            S_vector dir;
-            uint time;
 
             if (member->GetType() != ACTOR_ENTITY)
                 continue;

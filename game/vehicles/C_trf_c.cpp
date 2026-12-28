@@ -4,6 +4,10 @@
 // DeactivateElem ClearBlocking, and AI calls their copies.
 
 #define GAME_TRAFFIC_TAKEOVER
+#define GAME_I3D_FRAME_GETDIR_YZX
+#define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #define GAME_S_VECTOR_LENGTH_XZY
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include "vehicles/C_trf_c.h"
@@ -805,15 +809,16 @@ bool C_traffic_car::ActivateElems(bool update, int index)
         if (index < 0)
         {
             // A new car: a place along the first stretch of the path in sight of the camera, and not in anything
+            // The two unit vectors use the same X, Y, Z sum at 0x4ade13 and 0x4ae09e.
             S_vector back = dir;
-            back.NormalizeWithFactor();
+            back.NormalizeStepwise();
             S_vector pa = elems[slot]->car->ai_point_front;
             S_vector pb = elems[slot]->car->ai_point_back;
             back = back * -pa.z;
             float total = 0.0f;
             for (uint k = 2; k < elems[slot]->driver->path.size() - 1; k++)
                 total += elems[slot]->driver->path[k].distance[lane0];
-            float len = dir.Magnitude();
+            float len = dir.MagnitudeXYZ();
             if (len + total <= 5.0f)
             {
                 if (elems[slot]->external)
@@ -821,7 +826,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                 elems[slot] = NULL;
                 return false;
             }
-            dir.Normalize();
+            dir.NormalizeStepwise();
             float step = len * 0.1f;
             float t;
             float range = reach;
@@ -949,7 +954,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
             frm->SetPos(pos);
             frm->SetDir(dir, 0.0f);
             I3D_frame *fr = elems[slot]->frame;
-            act_mission->GetScene()->SetFrameSectorPos(fr, fr->GetWorldPos());
+            act_mission->scene->SetFrameSectorPos(fr, fr->GetWorldPos());
             elems[slot]->frame->Update();
         }
         if (!elems[slot]->external)
@@ -992,7 +997,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
         {
             // The three-argument insert, not push_back: the original's budget there
             v_elems.insert(v_elems.end(), 1, elems[slot]);
-            C_game *game = act_mission->game;
+            C_game *game = act_mission->GetGame();
             C_car *car = elems[slot]->car;
             game->AddFrameForShadow(elems[slot]->frame, (E_shadow_type)1, (E_shadow_type)4, car->shadow_frame,
                 (char *)mafiaCarDatabase.GetShadowByModel(car->model_name));
@@ -1004,7 +1009,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
             elems[slot]->door_anim_on = false;
             elems[slot]->driver_out = false;
             elems[slot]->car->OpenDoor(0, 0.0f, false);
-            act_mission->game->AddDriverMan(elems[slot]->driver_model, elems[slot]->car, 0, false);
+            act_mission->GetGame()->AddDriverMan(elems[slot]->driver_model, elems[slot]->car, 0, false);
             elems[slot]->car->analog_steer = true;
             elems[slot]->car->analog_power = true;
             elems[slot]->car->analog_brake = true;
@@ -1014,7 +1019,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
         elems[slot]->car->must_steal = true;
         elems[slot]->car->SetUnbreakable(VEHDETAIL_SLAIF | VEHDETAIL_PROJECTOR_LIGHTS);
         elems[slot]->driver->SetStopNode(-1);
-        if (act_mission->game->night_mission)
+        if (act_mission->GetGame()->night_mission)
         {
             elems[slot]->car->lights |= VLIGHT_MAIN;
             if (elems[slot]->car->wake_up)
@@ -1751,8 +1756,8 @@ void C_traffic_car::AI(uint time)
     float range = 3600.0f;
     if (spawn_enabled)
     {
-        cam_pos = act_mission->scene->GetActiveCamera()->GetWorldPos();
-        cam_dir = act_mission->scene->GetActiveCamera()->GetWorldDir();
+        cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
+        cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
         spawn_timer += time;
         if (spawn_timer >= 350)
         {
@@ -1804,12 +1809,12 @@ void C_traffic_car::AI(uint time)
         return;
     if (!spawn_enabled)
     {
-        cam_pos = act_mission->scene->GetActiveCamera()->GetWorldPos();
-        cam_dir = act_mission->scene->GetActiveCamera()->GetWorldDir();
+        cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
+        cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
     }
     S_vector player_pos(0.0f, 0.0f, 0.0f);
     if (!player)
-        player = act_mission->GetGame()->GetPlayer();
+        player = act_mission->game->GetPlayer();
     if (player)
         player_pos = player->GetWorldPos();
     lane_change_timer += time;
@@ -1839,7 +1844,7 @@ void C_traffic_car::AI(uint time)
                         elems[i]->door_anim_on = false;
                         elems[i]->car->OpenDoor(0, 0.0f, false);
                         elems[i]->passenger_model->LinkTo(elems[i]->frame, 1);
-                        act_mission->GetGame()->AddDriverMan(elems[i]->passenger_model, elems[i]->car, 0, false);
+                        act_mission->game->AddDriverMan(elems[i]->passenger_model, elems[i]->car, 0, false);
                         elems[i]->car->SetEngineOn(true, false);
                         elems[i]->car->SetEnterProtect1(0, true);
                         elems[i]->car->LockVehicle(false);
@@ -1874,7 +1879,7 @@ void C_traffic_car::AI(uint time)
                     right += elems[i]->car->GetModelRight() * 1.7f;
                     C_traffic_generator::AddFreePersonFromCar(elems[i]->anims.GetModel(), elems[i]->car, pos, right);
                     elems[i]->car->SetOwner(NULL, 0, 0.0f);
-                    act_mission->GetGame()->DelDriverMan(elems[i]->driver_model);
+                    act_mission->game->DelDriverMan(elems[i]->driver_model);
                     elems[i]->car->SetTimeParking();
                     v_elems_parking.push_back(elems[i]);
                     elems[i]->car->SetEnterProtect1(0, true);
@@ -1965,7 +1970,8 @@ void C_traffic_car::AI(uint time)
                     human->Duplicate(elems[i]->driver_model);
                     human->m_UserData = 0;
                     human->SetPos(elems[i]->driver_model->GetPos());
-                    human->SetDir(elems[i]->driver_model->GetDir(), 0.0f);
+                    const S_vector direction = elems[i]->driver_model->GetDirYZX();
+                    human->SetDir(direction, 0.0f);
                     human->LinkTo(elems[i]->driver_model->GetParent(), 0);
                     human->Update();
                     C_actor::DebustizeFrame(human);
@@ -2091,7 +2097,7 @@ void C_traffic_car::AI(uint time)
                     bool passed = drv->next_node > 0;
                     if (passed)
                         drv->next_node--;
-                    int count = elems[i]->driver->path.size() - elems[i]->driver->next_node;
+                    int count = elems[i]->driver->GetPath().size() - elems[i]->driver->next_node;
                     int j;
                     for (j = 0; j < count; j++)
                         elems[i]->driver->path[j] = elems[i]->driver->path[elems[i]->driver->next_node + j];
