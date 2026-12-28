@@ -5,9 +5,11 @@
 // test of the file at 0x5cafb0). Written whole; the file's last function is the std::ctype<unsigned short>::id
 // initializer every game file ends with (0x5d6e20, <string> through Main.h).
 
+// Let VC6 compile the vector helpers used by TestPanak2 before TestPanak2InVehicle.
+// This keeps their results in the original stack slots in both tests.
 #define GAME_S_VECTOR_HEAD_PLANE
+#pragma hdrstop
 #include "collision/g_c_glob.h"
-#include "collision/dot_zyx.h"
 
 #include "actors/C_human.h"
 #include "vc6_inlining.h"
@@ -193,14 +195,37 @@ int g_collision::TestPanak2(tgcPanak2 *p)
     return hit;
 }
 
+// Each contact plane adds the Z and Y products before the X product.
+// VC6 sorts the factors and the sums separately. Keep the point's X and
+// the head normal's Z in locals to retain the loads at 0x5d6659 and 0x5d6b3d.
+static __forceinline float LegPlaneOffset(const S_vector &point, const S_vector &normal)
+{
+    float x = point.x;
+    float yz = point.y * normal.y + point.z * normal.z;
+    return yz + x * normal.x;
+}
+
+static __forceinline float BodyPlaneOffset(const S_vector &point, const S_vector &normal)
+{
+    return point.y * normal.y + point.z * normal.z + point.x * normal.x;
+}
+
+static __forceinline float HeadPlaneOffset(const S_vector &point, const S_vector &normal)
+{
+    float ny = normal.y;
+    float z = normal.z;
+    float nz = z;
+    return point.z * nz + point.y * ny + point.x * normal.x;
+}
+
 // Up to four passes against the vehicle. The constructor for the legs and the
 // inlining limit keep the Z correction on the x87 stack until the final sum.
 // FUNCTION: GAME 0x5d6430
 int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, tgcPanak2 *p)
 {
     VC6_LIMIT_INLINING(7);
-    int hit = 0;
     int i = 4;
+    int hit = 0;
     int which = 4;
     S_vector legs;
     legs = p->legs;
@@ -244,7 +269,7 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
         case 1:
             move = pos0 - legs;
             pl0.normal = n0;
-            pl0.d = -PlaneDotZYX(pos0, n0);
+            pl0.d = -LegPlaneOffset(pos0, n0);
             if (!pl0.Intersection(S_vector(legs.x + dir.x, legs.y + dir.y, legs.z + dir.z), n0, to0))
                 to0 = legs + dir;
             dir = to0 - pos0 + n0 * .01f;
@@ -252,7 +277,7 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
         case 2:
             move = pos1 - body;
             pl1.normal = n1;
-            pl1.d = -PlaneDotZYX(pos1, n1);
+            pl1.d = -BodyPlaneOffset(pos1, n1);
             if (!pl1.Intersection(body + dir, n1, to1))
                 to1 = body + dir;
             dir = to1 - pos1 + n1 * .01f;
@@ -260,7 +285,7 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
         case 3:
             move = pos2 - head;
             pl2.normal = n2;
-            pl2.d = -PlaneDotZYX(pos2, n2);
+            pl2.d = -HeadPlaneOffset(pos2, n2);
             {
                 S_vector start = head + dir;
                 if (!pl2.Intersection(start, n2, to2))

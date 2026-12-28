@@ -895,7 +895,7 @@ void UnloadPatchFiles();
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@UG_DabingMorphObj@@V?$allocator@UG_DabingMorphObj@@@std@@@std@@IAEPAUG_DabingMorphObj@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@IAEPAUblocked_con@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bca00
 // ?_Construct@std@@YIXPAUS_GameItem@@ABU2@@Z

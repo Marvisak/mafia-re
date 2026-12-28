@@ -4,8 +4,12 @@
 #define GAME_S_VECTOR_NORMALIZE_TANGENT
 #define GAME_S_VECTOR_HEAD_PLANE
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_S_VECTOR_NORMALIZE_XY_FIRST
 #define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #define GAME_S_VECTOR_CROSS_SAVED_Y
+// Include the math header first so VC6 compiles the vector helpers after their first callers.
+// CollisionCount then reuses the same temporary vectors as the original.
+#include "I3D/I3d_math.h"
 #include "actors/C_PhThings.h"
 
 #include "collision/dot_zyx.h"
@@ -810,7 +814,8 @@ void C_PhThing::CollisionCount(S_vector &vel, S_vector &rot_vel, S_vector &norma
     // VC6 inlines the subtraction above, then calls the vector constructor seven times.
     VC6_INLINE_BUDGET(19, SpendInlineBudget(0));
     S_vector rel = velocity - rot_velocity.Cross(r);
-    a = r.Cross(normal);
+    S_vector moment = r.Cross(normal);
+    a = moment;
     a *= inv_rot_matrix;
     a *= inv_inertia;
     a *= rot_matrix;
@@ -826,37 +831,41 @@ void C_PhThing::CollisionCount(S_vector &vel, S_vector &rot_vel, S_vector &norma
         if (fabs(d) < 1e-6f)
             d = 1e-6f;
         float j = e / d;
-        S_vector impulse = normal * j;
-        S_vector response = impulse;
-        // VC6 loads the stored reciprocal once at 0x45e778 for all three products.
-        double scale = invweight;
-        vel += scale * impulse;
-        a = r.Cross(response);
-        a *= inv_rot_matrix;
-        a *= inv_inertia;
-        a *= rot_matrix;
-        rot_vel -= a;
-        // The hit test at 0x45e8a4 adds X and Y before Z.
-        float mag = response.MagnitudeXYZ();
-        if (mag > hit_impulse)
+        float mag;
         {
-            hit_impulse = mag;
-            hit_index = index;
-            hit_point = point;
+            S_vector impulse = normal * j;
+            // Keep the untransformed impulse for the hit test before applying friction.
+            moment = impulse;
+            // VC6 loads the stored reciprocal once at 0x45e778 for all three products.
+            double scale = invweight;
+            vel += scale * impulse;
+            a = r.Cross(moment);
+            a *= inv_rot_matrix;
+            a *= inv_inertia;
+            a *= rot_matrix;
+            rot_vel -= a;
+            // The hit test at 0x45e8a4 adds X and Y before Z.
+            mag = moment.MagnitudeXYZ();
+            if (mag > hit_impulse)
+            {
+                hit_impulse = mag;
+                hit_index = index;
+                hit_point = point;
+            }
         }
-        response = rel;
-        response.NormalizeSavedXYZ();
-        response = response.Cross(normal).Cross(normal);
-        response.NormalizeSavedXYZ();
+        S_vector slide = rel;
+        slide.NormalizeXYFirst();
+        slide = slide.Cross(normal).Cross(normal);
+        slide.NormalizeSavedXYZ();
         float fr = mag * friction * sin(rel.AngleTo(normal));
         float cap = gravity * friction;
         cap *= weight;
         cap *= 3.0f;
         if (fr > cap)
             fr = cap;
-        response *= fr;
-        vel += response * (1.0f / weight);
-        a = response.Cross(r);
+        slide *= fr;
+        vel += slide * (1.0f / weight);
+        a = slide.Cross(r);
         a *= inv_rot_matrix;
         a *= inv_inertia;
         a *= rot_matrix;
