@@ -360,6 +360,28 @@ struct S_vector {
     }
 
 #ifdef GAME_RAILWAY_PASSENGER
+    // VC6 duplicates the reciprocal for X at 0x490c72 and retains it for Y and Z.
+    __forceinline void NormalizeTrainHit()
+    {
+        float sq = x * x + y * y + z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        const float factor = sq;
+        x *= factor;
+        y *= sq;
+        z *= sq;
+    }
+
     // Store Z on each normalization path in trafficAI (0x484b51, 0x484c76).
     __forceinline void NormalizePassenger()
     {

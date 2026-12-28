@@ -3241,7 +3241,7 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
     case HIT_EXPLOSION:
     {
         S_vector pos = dir;
-        pos.Normalize();
+        pos.NormalizeTrainHit();
         pos *= drive_speed;
         pos += v1;
         for (i = 0; i < persons.size(); i++)
@@ -3290,13 +3290,19 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
         }
         if (wagon == -1)
         {
-            for (j = 0; j < person_colls.size(); j++)
+            for (uint slot = 0; slot < person_colls.size(); slot++)
             {
-                if (person_colls[j]->frame == frm)
+                if (person_colls[slot]->frame == frm)
                 {
                     for (k = 0; k < persons.size(); k++)
                     {
-                        if (persons[k]->frame_model == frm)
+                        // At 0x490f2d the frame check uses the collision slot. The
+                        // removal below uses the separate passenger index k.
+#if !defined(_MSC_VER) || _MSC_VER != 1200
+                        if (slot >= persons.size())
+                            break;
+#endif
+                        if (persons[slot]->frame_model == frm)
                         {
                             S_rail_human *person = persons[k];
                             seats.EmptySeat(person->seat_index, person);
@@ -3313,8 +3319,8 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
                             break;
                         }
                     }
-                    gifCollision.DynErase(person_colls[j]);
-                    person_colls.erase(person_colls.begin() + j);
+                    gifCollision.DynErase(person_colls[slot]);
+                    person_colls.erase(person_colls.begin() + slot);
                     break;
                 }
             }
@@ -3351,18 +3357,17 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
                 {
                     switch ((*pa)->GetType())
                     {
+                    case ACTOR_RAILWAY:
+                        material = MAT_METAL_STRUCTURE;
+                        hit = true;
+                        goto done_shot;
                     case ACTOR_PLAYER:
                     case ACTOR_HUMAN:
                     case ACTOR_UNKNOWN_7:
                     case ACTOR_ENTITY:
                         (*pa)->Hit(HIT_SHOT, v1, v2, v3, f, act, HIT_PART_BODY, NULL);
                         material = (*pa)->GetMaterialID(NULL);
-                        hit = true;
-                        break;
-                    case ACTOR_RAILWAY:
-                        material = MAT_METAL_STRUCTURE;
-                        hit = true;
-                        break;
+                        goto actor_hit;
                     }
                 }
                 else
@@ -3385,15 +3390,22 @@ bool C_railway::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
                         if (rlw_state != RLW_NO_DRIVER)
                             saved_rlw_state = rlw_state;
                         SetRLWState(RLW_NO_DRIVER);
+                        goto done_shot;
                     }
                 }
                 if (!hit)
                 {
-                    cur = cur->m_pOwner;
-                    if (!cur)
+                    I3D_frame *owner = cur->m_pOwner;
+                    if (owner)
+                        cur = owner;
+                    else
                         hit = true;
                 }
             }
+            break;
+        actor_hit:
+            hit = true;
+        done_shot:
             break;
         }
         for (i = 0; i < glass.num_windows; i++)
