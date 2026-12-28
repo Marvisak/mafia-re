@@ -2872,9 +2872,10 @@ inline float TestMovingCurve(const S_vector &pos, const S_vector &vel, float rad
     if (curve.size() < 2)
         return FLT_MAX;
     const g_collision::gcol_CurveSphereStruct *a1 = curve.begin(), *a = a1++;
+    float dt;
     while (a1 < curve.end())
     {
-        float dt = a1->t - a->t;
+        dt = a1->t - a->t;
         float t = gifCollision.TestSphereSphere(pos + vel * a->t, vel * dt, radius, a->pos, a1->pos - a->pos, 1.0f);
         t = t * dt + a->t;
         if (t >= 0.0f)
@@ -2911,9 +2912,9 @@ bool C_railway::PreduceMovement()
         reach = 4.0f;
     std::vector<g_collision::gcol_CurveSphereStruct> curve;
     FillCurve(&curve);
-    const float &margin = drive_speed * 6.0f + 0.2f;
     float best = FLT_MAX;
     C_game *game = act_mission->GetGame();
+    float margin = drive_speed * 6.0f + 0.2f;
     int i;
     for (i = game->active_actors.begin() == NULL ? 0U : game->active_actors.end() - game->active_actors.begin(); i--;)
     {
@@ -5183,7 +5184,7 @@ void C_railway::NetDirect(uint time)
 // $E87
 
 // SYNTHETIC: GAME 0x499060
-// $E115
+// $E114
 
 // SYNTHETIC: GAME 0x499080
-// $E114
+// $E113
