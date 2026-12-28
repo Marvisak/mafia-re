@@ -464,7 +464,7 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 // The items' helpers, which CloseSystem's inlined Clear calls. The linker folded the three caches' copies of each; the
 // original kept the first file's (Main.cpp's for the assignment).
 // SYNTHETIC: GAME 0x5c2540
-// ??4S_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAEAAU01@ABU01@@Z
+// ??4S_itm@?$C_I3D_cache@VI3D_sound@@@@QAEAAU01@ABU01@@Z
 
 // SYNTHETIC: GAME 0x410c30
 // ??1S_itm@?$C_I3D_cache@VI3D_model@@@@QAE@XZ
@@ -485,7 +485,7 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 // ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x409320
-// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_model@@@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@ABU23@@Z
 
 // The items' erase, which C_mission::UnInit's inlined Clear calls out of line (CloseSystem's inlines it); the original
 // kept Mission.cpp's copy.
@@ -550,7 +550,7 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 // ?size@?$vector@US_invisible_actor@C_game@@V?$allocator@US_invisible_actor@C_game@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x481890
-// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU34@@Z
+// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@@Z
 
 // TEMPLATE: GAME 0x410e80
 // ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU34@ABU34@@Z
@@ -570,7 +570,7 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 // ?Create@?$C_I3D_cache@VI3D_animation_set@@@@UAE?AW4LS3D_RESULT@@PBDPAPAVI3D_animation_set@@P6IX0PAX@Z2@Z
 
 // TEMPLATE: GAME 0x5c1050
-// ?Clear@?$C_I3D_cache@VI3D_animation_set@@@@UAEXXZ
+// ?Clear@?$C_I3D_cache@VI3D_sound@@@@UAEXXZ
 
 // The folders' functions, the three caches' folded but MakeRelative's
 // TEMPLATE: GAME 0x5c08f0
@@ -609,7 +609,7 @@ template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(Animatio
 // ??1?$vector@VC_str@@V?$allocator@VC_str@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: GAME 0x5c24b0
-// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAE@XZ
+// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAE@XZ
 
 // The abstract base's vtables, which the caches' constructors store first, and its scalar deleting destructors
 // VTABLE: GAME 0x625c90

@@ -112,7 +112,7 @@ void EndPodiumCutscene()
 void GameLoopSingle1()
 {
     igraph->NullTimer();
-    bool podium = false;
+    bool podium_active = false;
     uint frames = 0;
     while (act_mission->GetGame()->IsInitialized())
     {
@@ -146,6 +146,8 @@ void GameLoopSingle1()
             cutscene.ScaleTime((uint &)time);
         mafiaLoadSave.ReplayTick(time);
         act_mission->Tick(time);
+        // Keep the frame-local flag in BL across the finish and cutscene checks.
+        bool podium = podium_active;
         if (CRacing && CRacing->GetHumanOpponent().IsFinished())
         {
             if (!podium)
@@ -192,6 +194,7 @@ void GameLoopSingle1()
                 return;
         }
     race:
+        podium_active = podium;
         if (base_cache.IsOpen())
             base_cache.Tick(time);
         cutscene.Tick(time);
@@ -209,23 +212,19 @@ void GameLoopSingle1()
             {
             case GAMEMENU_RESULT_CONTROLS:
                 act_mission->GetGame()->UpdateControls();
-                CRacing->AddElapsedTime();
                 break;
-            case GAMEMENU_RESULT_EXIT:
-                mafiaLoadSave.ReplaySet(false, false);
-                return;
             case GAMEMENURACING_RESULT_SKIP:
                 if (CRacing)
-                {
                     CRacing->GetHumanOpponent().SetDeath(true);
-                    CRacing->AddElapsedTime();
-                    break;
-                }
-                // Fall through to the timer call at 0x5497ae.
-            default:
-                CRacing->AddElapsedTime();
                 break;
             }
+            // Exit is checked after the controls and skip cases at 0x5497a5.
+            if (choice == GAMEMENU_RESULT_EXIT)
+            {
+                mafiaLoadSave.ReplaySet(false, false);
+                return;
+            }
+            CRacing->AddElapsedTime();
         }
         else if (key == DIK_SPACE && cutscene.IsPlaying())
             cutscene.Stop();

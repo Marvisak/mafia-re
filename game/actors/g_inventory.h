@@ -245,4 +245,4 @@ public:
 // The items' erase, which C_using_object::FindNearObjects' clear calls: the original's copy is in jp_ai_entity.cpp's
 // range
 // TEMPLATE: GAME 0x505020
-// ?erase@?$vector@Uai_actor_evading@@V?$allocator@Uai_actor_evading@@@std@@@std@@QAEPAUai_actor_evading@@PAU3@0@Z
+// ?erase@?$vector@US_GameItem@@V?$allocator@US_GameItem@@@std@@@std@@QAEPAUS_GameItem@@PAU3@0@Z

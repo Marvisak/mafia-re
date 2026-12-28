@@ -1505,6 +1505,7 @@ have_sel:
 // FUNCTION: GAME 0x4feb80
 void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *act, uint depth, C_actor *act2)
 {
+    C_actor *const &target_actor = act;
     std::vector<S_vector2> points;
     S_vector right;
     S_vector hit;
@@ -1512,7 +1513,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
     float len;
     if (depth > 8)
         goto end;
-    switch (act->GetType()) {
+    switch (target_actor->GetType()) {
     case ACTOR_DOG:
         gifCollision.DynSetNextCollOwnerMult(((C_dog *)act)->GetColls(), 2, 0);
         break;
@@ -1563,7 +1564,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
         if (door->GetState() != C_door::STATE_OPEN)
             obj = NULL;
         if (door->GetState() == C_door::STATE_CLOSED) {
-            if (act->GetType() == ACTOR_DOG) {
+            if (target_actor->GetType() == ACTOR_DOG) {
                 blocked.time = 0;
                 goto block_way;
             }
@@ -1579,7 +1580,7 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
         if (door->GetState() != C_door::STATE_OPEN)
             obj2 = NULL;
         if (door->GetState() == C_door::STATE_CLOSED) {
-            if (act->GetType() == ACTOR_DOG) {
+            if (target_actor->GetType() == ACTOR_DOG) {
                 blocked.time = 0;
                 goto block_way;
             }

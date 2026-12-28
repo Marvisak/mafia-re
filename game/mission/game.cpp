@@ -284,7 +284,14 @@ bool C_game::Init()
     stacks_clear = true;
     death_fade_time = 7000;
     actor_lightness = false;
-    carried_actors.clear();
+    // VC6 calls the range erase overload here (0x5a098c) and at 0x5a0c2c.
+    {
+        C_actor **first = carried_actors.begin();
+        C_actor **last = carried_actors.end();
+#pragma inline_depth(0)
+        carried_actors.erase(first, last);
+#pragma inline_depth()
+    }
     AIManager.GetPolice().ZacatekSmeny();
     AIManager.GetGroups().Init();
     AIManager.GetFollow().Init();
@@ -328,7 +335,13 @@ bool C_game::Init()
     anim_preload = true;
     film_music_streams.clear();
     npc_kill_events.clear();
-    C_actor::posscoll_frame.clear();
+    {
+        C_actor::S_posscoll_frame *last = C_actor::posscoll_frame.end();
+        C_actor::S_posscoll_frame *first = C_actor::posscoll_frame.begin();
+#pragma inline_depth(0)
+        C_actor::posscoll_frame.erase(first, last);
+#pragma inline_depth()
+    }
     shvestky.GameInit();
     C_traffic_generator::EnableTaxiDriver(false);
     C_traffic_generator::PlayerInTaxi(NULL);
@@ -518,18 +531,18 @@ bool C_game::Init()
     std::vector<C_actor *> &actors = act_mission->GetActors();
     player = NULL;
     int i;
-    for (i = actors.size(); i--;)
+    for (int player_index = actors.size(); player_index--;)
     {
-        if (actors[i]->GetType() == ACTOR_PLAYER && !(actors[i]->GetActFlags() & ACTF_CUTSCENE))
+        if (actors[player_index]->GetType() == ACTOR_PLAYER && !(actors[player_index]->GetActFlags() & ACTF_CUTSCENE))
         {
-            player = (C_human *)actors[i];
+            player = (C_human *)actors[player_index];
             break;
         }
     }
-    for (i = actors.size(); i--;)
+    for (int radar_index = actors.size(); radar_index--;)
     {
-        if (actors[i]->GetType() == ACTOR_CAR)
-            mafiaIndicators.RadarAddCar((C_car *)actors[i], (uint)-1);
+        if (actors[radar_index]->GetType() == ACTOR_CAR)
+            mafiaIndicators.RadarAddCar((C_car *)actors[radar_index], (uint)-1);
     }
     I3D_camera *cam = act_mission->GetScene()->GetActiveCamera();
     player_pos = S_vector(0.0f, 0.0f, 0.0f);
