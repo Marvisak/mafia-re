@@ -920,7 +920,8 @@ void C_entity::GameInit()
     action_manager.Clear(true);
     int param;
     if (IsEventID(EVENT_USE_AB, &param)) {
-        using_object.pos = S_vector(0.0f, 1.0f, 0.0f);
+        S_vector up(0.0f, 1.0f, 0.0f);
+        using_object.pos = up;
         using_object.radius_sq = 0.7f;
         using_object.matrix = &frame->GetMatrix();
         using_object.flags = 0;

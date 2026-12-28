@@ -1451,15 +1451,15 @@ void C_car::Update(uint time)
             S_vector vel = velocity;
             S_vector accel = vel - ff_velocity;
             ff_velocity = vel;
-            float strength = accel.Magnitude() * 0.2f;
-            if (strength > 1.0f)
-                strength = 1.0f;
-            if (strength > 0.4f) {
+            float gain = accel.Magnitude() * 0.2f;
+            if (gain > 1.0f)
+                gain = 1.0f;
+            if (gain > 0.4f) {
                 if (!ff_manager.GetEffect(ff_impact)->IsPlaying())
                     ff_impact_force = 0.0f;
-                strength = ff_collisions * ff_volume * strength;
-                if (strength - ff_impact_force > 0.1f) {
-                    ff_manager.SetGain(ff_impact, strength);
+                gain = ff_collisions * ff_volume * gain;
+                if (gain - ff_impact_force > 0.1f) {
+                    ff_manager.SetGain(ff_impact, gain);
                     if (!ff_manager.IsWheel(ff_impact)) {
                         accel *= inv_model_rot_matrix;
                         S_vector2 a2, b2;
@@ -1475,7 +1475,7 @@ void C_car::Update(uint time)
                             ff_manager.SetDirection(ff_impact, PI / 2.0f);
                     }
                     ff_manager.Stop(ff_impact);
-                    ff_impact_force = strength;
+                    ff_impact_force = gain;
                     if (!ff_manager.GetEffect(ff_impact)->IsPlaying())
                         ff_manager.Start(ff_impact);
                 }
@@ -1589,7 +1589,7 @@ void C_car::Update(uint time)
             if (engine_on) {
                 if (ff_engine_time > 120) {
                     ff_engine_time = 0;
-                    float gain = ff_revs * ff_volume * 0.4f;
+                    gain = ff_revs * ff_volume * 0.4f;
                     if (fabs(ff_manager.GetEffect(ff_engine)->gain - gain) > 0.04f ||
                         (gain == 0.0f && ff_manager.GetEffect(ff_engine)->gain > 0.0f))
                         ff_manager.SetGain(ff_engine, gain);
@@ -1614,7 +1614,8 @@ void C_car::Update(uint time)
                 if (fabs((float)((C_ff_manager::S_periodic_effect *)ff_manager.GetEffect(ff_road))->period - period) >
                     20000.0)
                     ff_manager.SetPeriodicForce(ff_road, 1.0f, 0.0f, 0.0f, (uint)period);
-                bump = (ff_suspension * ff_volume * load) * roughness * bump;
+                // Keep the VC6 product order. Applying bump before roughness can change the road gain.
+                bump = bump * (roughness * (load * (ff_suspension * ff_volume)));
                 if (fabs(ff_manager.GetEffect(ff_road)->gain - bump) > 0.05f ||
                     (bump == 0.0f && ff_manager.GetEffect(ff_road)->gain > 0.0f))
                     ff_manager.SetGain(ff_road, bump);

@@ -1797,6 +1797,8 @@ void C_human::SoundsChange(int i)
 // FUNCTION: GAME 0x570740
 void C_human::AI(uint time)
 {
+    // Reuse storage across the reload and strike phases to place sound at the VC6 stack offset.
+    int action_value;
     if (freeze_time > 0)
         return;
 
@@ -1914,7 +1916,7 @@ void C_human::AI(uint time)
         reload_effects = false;
         S_GameItem *item;
         uint id = inventory.GetItemInRightHand(&item);
-        int spare;
+        int &spare = action_value;
         // The (bool) casts read the cheat bit as a bool; without them AI compiles worse
         if ((bool)(act_mission->GetGame()->GetCheats() & GAMEF_INFINITE_AMMO) && item)
             spare = item->ammo_spare;
@@ -1947,8 +1949,10 @@ void C_human::AI(uint time)
     if (!striking)
         return;
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-    int sound = -1;
+    int &sound = action_value;
+    sound = -1;
     for (int i = 0; i < num_strike_frames; i++) {
+        S_vector glass_dir;
         S_vector cur = strike_frames[i]->GetWorldPos();
         S_vector d = cur - strike_pos[i];
         S_vector hit_pos, normal;
@@ -2083,7 +2087,7 @@ void C_human::AI(uint time)
                 } else if (coll->material == MAT_GLASS) {
                     if (weapon->kind != WEAPON_KIND_KNIFE) {
                         coll->flags |= COLLHF_DISABLED;
-                        S_vector glass_dir = d;
+                        glass_dir = d;
                         glass_dir.NormalizeWithFactor();
                         glass_dir *= .3f;
                         act_mission->GetGame()->GetGlass().BreakGlass(coll->frame, &glass_dir, "lustr1.wav", true);

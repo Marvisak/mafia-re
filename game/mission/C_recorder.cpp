@@ -979,22 +979,22 @@ bool C_recorder::RecLoadFull(const char *name)
     RemoveActors();
     anim_names.LoadDta(handle);
     uint lists_size = header.lists_size;
-    uint tracks_size = header.tracks_size;
+    uint block_size = header.tracks_size;
     uint keys_size = header.num_keys * sizeof(S_cutscene_camera_key) +
         header.num_targets * sizeof(S_cutscene_target_key);
     S_cutscene_file_actor *entries = new S_cutscene_file_actor[header.num_actors];
     records_data = new uchar[header.data_size];
     keys_data = keys_size ? new uchar[keys_size] : NULL;
     lists_data = lists_size ? new uchar[lists_size] : NULL;
-    tracks_data = tracks_size ? new uchar[tracks_size] : NULL;
+    tracks_data = block_size ? new uchar[block_size] : NULL;
     dtaRead(handle, entries, header.num_actors * sizeof(S_cutscene_file_actor));
     dtaRead(handle, records_data, header.data_size);
     if (keys_size)
         dtaRead(handle, keys_data, keys_size);
     if (lists_size)
         dtaRead(handle, lists_data, lists_size);
-    if (tracks_size)
-        dtaRead(handle, tracks_data, tracks_size);
+    if (block_size)
+        dtaRead(handle, tracks_data, block_size);
     dtaClose(handle);
     uchar *data = records_data;
     bool shared = recording.SetData(data) ? true : false;
@@ -1059,11 +1059,11 @@ bool C_recorder::RecLoadFull(const char *name)
         uint speed_keys_size = ((uint *)p)[0];
         uint overlay_size = ((uint *)p)[1];
         uint programs_size = ((uint *)p)[2];
-        uint sounds_size = ((uint *)p)[3];
+        block_size = ((uint *)p)[3];
         speed_keys.num_keys = speed_keys_size / sizeof(S_cutscene_speed_key);
         overlay.num_keys = overlay_size / sizeof(S_cutscene_overlay_key);
         programs.num_items = programs_size / sizeof(S_cutscene_program);
-        sounds.num_items = sounds_size / sizeof(S_cutscene_sound);
+        sounds.num_items = block_size / sizeof(S_cutscene_sound);
         speed_keys.keys = NULL;
         overlay.keys = NULL;
         programs.items = NULL;
@@ -1083,10 +1083,10 @@ bool C_recorder::RecLoadFull(const char *name)
             programs.items = p + pos;
             pos += programs_size;
         }
-        if (sounds_size)
+        if (block_size)
         {
             sounds.items = p + pos;
-            pos += sounds_size;
+            pos += block_size;
         }
     }
     programs.last = -1;

@@ -969,13 +969,12 @@ void C_opponent::CreateDriverPath(bool at_start)
         memset(&node, 0, sizeof(node));
         if (at_start && i == 0)
         {
-            node.pos[0] = track_pos * (pb[i]->pos - pa[i]->GetPos()) + pa[i]->GetPos();
+            node.pos[0] = pa[i]->GetPos() + track_pos * (pb[i]->pos - pa[i]->GetPos());
             node.pos[0].y = cur_pos.y;
         }
         else if (at_start && i == pa.size() - 1)
         {
-            S_vector across = pb[i]->pos - pa[i]->GetPos();
-            node.pos[0] = across * track_pos + pa[i]->pos;
+            node.pos[0] = track_pos * (pb[i]->pos - pa[i]->GetPos()) + pa[i]->pos;
             node.pos[0].y = cur_pos.y;
         }
         else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)start_lane_length > total)

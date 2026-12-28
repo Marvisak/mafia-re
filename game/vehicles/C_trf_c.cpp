@@ -2822,6 +2822,7 @@ void C_traffic_car::Update(uint time)
 // FUNCTION: GAME 0x4b54a0
 void C_traffic_car::GameInit()
 {
+    int slot;
     spawn_enabled = true;
     C_actor::GameInit();
     elems = NULL;
@@ -2871,15 +2872,17 @@ void C_traffic_car::GameInit()
     {
         float scale = 1.0f / total;
         int k = 0;
-        int m = 0;
-        while (m < TRAFFIC_NAME_ORDER_SIZE)
+        slot = 0;
+        while (slot < TRAFFIC_NAME_ORDER_SIZE)
         {
             float x = scale * names[k].weight;
             if (names[k].police)
                 x *= police_coefff;
             else if (names[k].mafia)
                 x *= mafian_coefff;
-            acc[k] += x;
+            // VC6 must round the accumulator to float before the threshold test.
+            float &weight = acc[k];
+            weight += x;
             // The negated compare is the original's (its x87 test)
             if (!(acc[k] >= 1.0f))
             {
@@ -2888,10 +2891,10 @@ void C_traffic_car::GameInit()
                 continue;
             }
             acc[k] -= 1.0f;
-            name_order[m] = k;
+            name_order[slot] = k;
             if (++k >= num_names)
                 k = 0;
-            m++;
+            slot++;
         }
     }
     pool_sizes = new int[num_names];
@@ -2921,13 +2924,12 @@ void C_traffic_car::GameInit()
         int ncolors = mafiaCarDatabase.GetCarMaxColor(mafiaCarDatabase.GetIDByModel(names[i].name, 0, 0) & 0xffff) + 1;
         for (int k2 = ncolors; k2--;)
             colors[k2] = true;
-        int last;
-        for (last = 10; last--;)
+        for (slot = 10; slot--;)
         {
-            if (colors[last])
+            if (colors[slot])
                 break;
         }
-        if (last < 0)
+        if (slot < 0)
         {
             if (as1)
                 as1->Release();
