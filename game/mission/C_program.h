@@ -898,7 +898,7 @@ void UnloadPatchFiles();
 // ?_Ucopy@?$vector@Uai_seg_stat@@V?$allocator@Uai_seg_stat@@@std@@@std@@IAEPAUai_seg_stat@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bca00
-// ?_Construct@std@@YIXPAUS_frame_actor_buffer@C_mission@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_GameItem@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
 // ?_Ufill@?$vector@Ugcol_CurveSphereStruct@g_collision@@V?$allocator@Ugcol_CurveSphereStruct@g_collision@@@std@@@std@@IAEXPAUgcol_CurveSphereStruct@g_collision@@IABU34@@Z

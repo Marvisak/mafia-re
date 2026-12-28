@@ -1221,7 +1221,10 @@ void C_entity::AI(uint time)
     if (!alive)
         return;
     // The head's direction and place, from the head's frame or else the entity's own
-    head_dir = neck ? neck->GetWorldDirXYZ() : S_vector(0.0f, 0.0f, 1.0f);
+    if (neck)
+        head_dir = neck->GetWorldDirXYZ();
+    else
+        head_dir = S_vector(0.0f, 0.0f, 1.0f);
     I3D_frame *head = neck ? neck : frame;
     S_vector world_pos;
     world_pos = head->GetWorldPos();

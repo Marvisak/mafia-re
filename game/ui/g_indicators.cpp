@@ -4715,7 +4715,9 @@ float G_IndicatorsClass::OutText(const char *text, float x, float y, float sx, f
         {
             accent_code = (code >> 8) & 0x7f;
             float cy = y;
-            *(volatile uchar *)&accent_code = accent_code;
+            // Keep the high byte in DL while VC6 copies the baseline through EBX.
+            volatile uchar &accent_byte = accent_code;
+            accent_byte = accent_code;
             G_FontChar *accent = &f->chars[accent_code];
             float accent_width = char_width * accent->width;
             G_FontChar *ch = &f->chars[code & 0xff];

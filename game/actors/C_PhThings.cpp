@@ -547,9 +547,11 @@ void C_PhThing::MoveWheel(float time)
                 {
                     S_vector axis = dir_x;
                     float half = width * 0.5f;
-                    if (contact_normal.Dot(dir_x) > 0.0f)
-                        half = -half;
-                    axis *= half;
+                    if (contact_normal.Dot(dir_x) > 0.0f) {
+                        axis *= -half;
+                    } else {
+                        axis *= half;
+                    }
                     axis += pos;
                     p3 = axis;
                 }
@@ -949,10 +951,11 @@ void C_PhThing::InitBox(S_THING_BOX *box)
     box_points[7] = S_vector(bb.max.x, bb.max.y, bb.min.z);
     box_points[8] = S_vector((bb.max.x - bb.min.x) * .5f + bb.min.x, (bb.max.y - bb.min.y) * .5f + bb.min.y, bb.min.z);
     box_points[9] = S_vector((bb.max.x - bb.min.x) * .5f + bb.min.x, (bb.max.y - bb.min.y) * .5f + bb.min.y, bb.max.z);
-    box_points[10] = S_vector((bb.max.x - bb.min.x) * .5f + bb.min.x, bb.min.y, (bb.max.z - bb.min.z) * .5f + bb.min.z);
-    box_points[11] = S_vector((bb.max.x - bb.min.x) * .5f + bb.min.x, bb.max.y, (bb.max.z - bb.min.z) * .5f + bb.min.z);
-    box_points[12] = S_vector(bb.min.x, (bb.max.y - bb.min.y) * .5f + bb.min.y, (bb.max.z - bb.min.z) * .5f + bb.min.z);
-    box_points[13] = S_vector(bb.max.x, (bb.max.y - bb.min.y) * .5f + bb.min.y, (bb.max.z - bb.min.z) * .5f + bb.min.z);
+    float half_z = (bb.max.z - bb.min.z) * .5f;
+    box_points[10] = S_vector((bb.max.x - bb.min.x) * .5f + bb.min.x, bb.min.y, half_z + bb.min.z);
+    box_points[11] = S_vector((bb.max.x - bb.min.x) * .5f + bb.min.x, bb.max.y, half_z + bb.min.z);
+    box_points[12] = S_vector(bb.min.x, (bb.max.y - bb.min.y) * .5f + bb.min.y, half_z + bb.min.z);
+    box_points[13] = S_vector(bb.max.x, (bb.max.y - bb.min.y) * .5f + bb.min.y, half_z + bb.min.z);
     gravity_force = S_vector(0.0f, -1.0f, 0.0f) * weight * gravity;
     bounce = 1.01f;
     contact_reach = .04f;

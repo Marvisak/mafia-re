@@ -167,11 +167,14 @@ static const int semaphore_colors[10] = {
 // FUNCTION: GAME 0x43c4f0
 bool C_driver::Tick(uint time)
 {
+    // The branch scopes and inline budget keep the first detour insertion calling _Construct.
     VC6_LIMIT_INLINING(6);
     car->steer_to_point = false;
     num_nodes = path.size();
     if (num_nodes < 1 || next_node >= num_nodes || !car)
+    {
         return false;
+    }
     drive_time += time;
     bool moved = false;                 // the car went on along its path (PS2's too; the name is ours)
     car->SetHandbrake(false);
@@ -185,7 +188,9 @@ bool C_driver::Tick(uint time)
         FillStartValues(time, false);
         NevimJakToNazvat();
         if (car->mass * 2.0f > grip)
+        {
             return true;
+        }
         car->auto_gearing = false;
         car->SetGear(-1);
         if (car->gear != -1)
@@ -194,7 +199,9 @@ bool C_driver::Tick(uint time)
             brake = 1.0f;
         }
         if (mode == DRIVER_MODE_TRAFFIC)
+        {
             max_speed = end_speed;
+        }
         UtekloPraseZase();
         speed_limit = 3.0f;
         steer = 0.0f;
@@ -204,14 +211,22 @@ bool C_driver::Tick(uint time)
             steer_dir = to_target.Cross(up).Cross(up);
             steer = steer_dir.AngleTo(forward);
             if (steer > car->GetSteerMax())
+            {
                 steer = car->GetSteerMax();
+            }
             if (side.Dot(to_target) < 0.0f)
+            {
                 negative = true;
+            }
         }
         if (negative)
+        {
             steer = (-1.0f / car->GetSteerMax()) * steer;
+        }
         else
+        {
             steer = steer / car->GetSteerMax();
+        }
         if (mode == DRIVER_MODE_CHASE)
         {
             if (next_node > inserted_node || (car->hit_rear_static && car->gear == -1))
@@ -279,7 +294,9 @@ bool C_driver::Tick(uint time)
             OptimizeNextCheckpoints();
             NevimJakToNazvat();
             if (car->mass * 2.0f > grip)
+            {
                 return true;
+            }
             TakNaCemToUbrzdim();
             LastRouteInBrakePathPlusToleranciaLaskaASvoboda(15.0f);
             MinSOld(time * 0.001f);
@@ -294,7 +311,9 @@ bool C_driver::Tick(uint time)
                     (node.turn_count && (state & (DRIVER_STATE_SIGNAL_LEFT | DRIVER_STATE_SIGNAL_RIGHT)) &&
                      *node.turn_count > 0) ||
                     stop_node == next_node)
+                {
                     max_speed = 0.0f;
+                }
                 to_target.Normalize();
                 // The members one by one (the inline operator and Zero() cost budget Tick lacks)
                 to_target.x *= brake_distance;
@@ -312,9 +331,13 @@ bool C_driver::Tick(uint time)
                 !(path[next_node + 1].road_node & NEARNODE_FLAG))
             {
                 if (state & DRIVER_STATE_SIGNAL_LEFT)
+                {
                     signals |= DRIVER_SIGNAL_LEFT;
+                }
                 else if (state & DRIVER_STATE_SIGNAL_RIGHT)
+                {
                     signals |= DRIVER_SIGNAL_RIGHT;
+                }
             }
             if (!(signals & DRIVER_SIGNAL_FLASH) && (state & DRIVER_STATE_ONCOMING))
             {
@@ -349,9 +372,13 @@ bool C_driver::Tick(uint time)
             if ((traffic_orders & DRIVER_ORDER_PARK) && (state & DRIVER_STATE_LANE_CHANGE))
             {
                 if (max_speed > 4.0f)
+                {
                     max_speed = 4.0f;
+                }
                 if (speed_limit > 4.0f)
+                {
                     speed_limit = 4.0f;
+                }
             }
             SnizRychlostVzatacce();
             if (state & DRIVER_STATE_PARKING)
@@ -362,29 +389,45 @@ bool C_driver::Tick(uint time)
                 max_speed = 0.0f;
             }
             if (next_node >= num_nodes - 1 && max_speed > end_speed)
+            {
                 max_speed = end_speed;
+            }
             UtekloPraseZase();
             if (car->speed < 0.3f)
+            {
                 brake = 0.0f;
+            }
             if (car->speed < 2.0f && brake > 0.0f && car->gear > 0)
+            {
                 car->auto_gearing = false;
+            }
             else
+            {
                 car->auto_gearing = true;
+            }
             Zatoc();
             clear_time += time;
             if (gifCollision.TestLineHStatic(car_pos, to_target, NULL, NULL, 0))
+            {
                 clear_time = 0;
+            }
             if (state & DRIVER_STATE_ONCOMING)
+            {
                 drive_time = blocking_car->type != ACTOR_PLAYER ? -1500 : -3000;
+            }
             break;
         }
         case DRIVER_MODE_CHASE:
         {
             car->SetBrakeLightAuto(false);
             if (state & DRIVER_STATE_REVERSING)
+            {
                 FillStartValues(time, false);
+            }
             else
+            {
                 FillStartValues(time, true);
+            }
             state &= ~DRIVER_STATE_CROSSING_PASSED;
             if (state & DRIVER_STATE_REVERSING)
             {
@@ -393,28 +436,42 @@ bool C_driver::Tick(uint time)
                 steer_dir = to_target.Cross(up).Cross(up);
                 steer = steer_dir.AngleTo(forward);
                 if (steer > car->steer_max)
+                {
                     steer = car->steer_max;
+                }
                 if (to_target.Dot(side) < 0.0f)
+                {
                     steer = steer / car->steer_max;
+                }
                 else
+                {
                     steer = -1.0f / car->steer_max * steer;
+                }
                 car->auto_gearing = false;
                 car->SetGear(-1);
                 throttle = 1.0f;
                 if (car->gear != -1)
+                {
                     throttle = 0.0f;
+                }
                 brake = 0.0f;
                 if (forward.AngleTo(to_target) < 0.34f && car->gear == -1 || car->hit_rear_static)
+                {
                     state &= ~DRIVER_STATE_REVERSING;
+                }
                 moved = true;
             }
             else
             {
                 if (!(flags & DRIVER_FLAGS_INSERTED_NODE))
+                {
                     OptimizeNextCheckpoints();
+                }
                 NevimJakToNazvat();
                 if (car->mass * 2.0f > grip)
+                {
                     return true;
+                }
                 TakNaCemToUbrzdim();
                 LastRouteInBrakePathPlusToleranciaLaskaASvoboda(15.0f);
                 MinSOld(time * 0.001f);
@@ -422,7 +479,9 @@ bool C_driver::Tick(uint time)
                 MinV();
                 max_speed *= 1.5f;
                 if (brake_path > 30.0f)
+                {
                     brake_path = 30.0f;
+                }
                 float brake_dist = LastRouteInBrakePath();
                 if (!(flags & DRIVER_FLAGS_INSERTED_NODE))
                 {
@@ -435,7 +494,9 @@ bool C_driver::Tick(uint time)
                                 float t = (brake_dist - brake_path) /
                                     path[brake_node].distance[path[brake_node].cur_lane];
                                 if (t > 1.0f)
+                                {
                                     t = 1.0f;
+                                }
                                 target_pos = path[brake_node].pos[path[brake_node].cur_lane]
                                     + (path[brake_node - 1].pos[path[brake_node - 1].cur_lane]
                                         - path[brake_node].pos[path[brake_node].cur_lane]) * t;
@@ -464,26 +525,38 @@ bool C_driver::Tick(uint time)
                 flags &= ~DRIVER_FLAGS_CHASED_IN_WAY;
                 PredvidaciKolize(car->speed * 6.0f);
                 if (SnizRychlostVzatacce() && car->GetSpeed() > 2.0f && (float)clear_time > 1000.0f)
+                {
                     car->SetHandbrake(true);
+                }
                 if (next_node >= num_nodes - 1 && max_speed > end_speed)
+                {
                     max_speed = end_speed;
+                }
                 UtekloPraseZase();
                 if (car->speed < 2.0f && brake > 0.0f && car->gear > 0)
+                {
                     car->auto_gearing = false;
+                }
                 else
+                {
                     car->auto_gearing = true;
+                }
                 Zatoc();
                 clear_time += time;
                 const S_vector &size = car->GetVehicleSize(false);
                 S_vector d = side * size.x * 0.5f;
                 if (car->steer < 0.0f)
+                {
                     d = -d;
+                }
                 S_vector pos, nrm;
                 if (gifCollision.TestLineHStatic(d + car_pos, to_target, NULL, &nrm, 0) && fabs(nrm.y) < 0.5)
                 {
                     clear_time = 0;
                     if (car->speed > 10.0f)
+                    {
                         brake = 1.0f;
+                    }
                 }
                 if (flags & DRIVER_FLAGS_INSERTED_NODE)
                 {
@@ -509,7 +582,9 @@ bool C_driver::Tick(uint time)
                     {
                         if (gifCollision.TestSphereB(wp, forward, probe_radius, &pos, &nrm,
                                 DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
+                        {
                             state |= DRIVER_STATE_REVERSING;
+                        }
                     }
                     else
                     {
@@ -520,12 +595,16 @@ bool C_driver::Tick(uint time)
                             from = wp + side * 3.0f;
                             if (gifCollision.TestSphereB(from, forward * 2.0f, probe_radius, &pos, &nrm,
                                     DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
+                            {
                                 goto case1_end;
+                            }
                         }
                         if (gifCollision.TestLineV(S_vector(from.x, from.y + 4.0f, from.z),
                                 S_vector(0.0f, -10.0f, 0.0f),
                                 &pos, &nrm, COLF_ALL, 0))
+                        {
                             from = S_vector(pos.x, pos.y + 0.3f, pos.z);
+                        }
                         S_car_node node;
                         memset(&node, 0, sizeof(node));
                         node.pos[0] = from;
@@ -565,7 +644,9 @@ bool C_driver::Tick(uint time)
                 }
             case1_end:
                 if (state & DRIVER_STATE_ONCOMING)
+                {
                     moved = true;
+                }
             }
             break;
         }
@@ -583,28 +664,42 @@ bool C_driver::Tick(uint time)
                 steer_dir = to_target.Cross(up).Cross(up);
                 steer = steer_dir.AngleTo(forward);
                 if (steer > car->steer_max)
+                {
                     steer = car->steer_max;
+                }
                 if (to_target.Dot(side) < 0.0f)
+                {
                     steer = steer / car->steer_max;
+                }
                 else
+                {
                     steer = -1.0f / car->steer_max * steer;
+                }
                 car->SetAutoGearing(false);
                 car->SetGear(-1);
                 throttle = 1.0f;
                 if (car->GetGear() != -1)
+                {
                     throttle = 0.0f;
+                }
                 brake = 0.0f;
                 if (forward.AngleTo(to_target) < 0.34f && car->GetGear() == -1 || car->IsHitRearStatic())
+                {
                     state &= ~DRIVER_STATE_REVERSING;
+                }
                 moved = true;
             }
             else
             {
                 if (!(flags & DRIVER_FLAGS_INSERTED_NODE))
+                {
                     OptimizeNextCheckpoints();
+                }
                 NevimJakToNazvat();
                 if (car->GetMass() * 2.0f > grip)
+                {
                     return true;
+                }
                 TakNaCemToUbrzdim();
                 LastRouteInBrakePathPlusToleranciaLaskaASvoboda(15.0f);
                 MinSOld(time * 0.001f);
@@ -615,24 +710,34 @@ bool C_driver::Tick(uint time)
                 PredvidaciKolize(car->GetSpeed() * 6.0f);
                 SnizRychlostVzatacce();
                 if (next_node >= num_nodes - 1 && max_speed > end_speed)
+                {
                     max_speed = end_speed;
+                }
                 UtekloPraseZase();
                 if (car->speed < 2.0f && brake > 0.0f && car->GetGear() > 0)
+                {
                     car->SetAutoGearing(false);
+                }
                 else
+                {
                     car->SetAutoGearing(true);
+                }
                 Zatoc();
                 clear_time += time;
                 const S_vector &size = car->GetVehicleSize(false);
                 S_vector d = side * size.x * 0.5f;
                 if (car->steer < 0.0f)
+                {
                     d = -d;
+                }
                 S_vector pos, nrm;
                 if (gifCollision.TestLineHStatic(d + car_pos, to_target, NULL, &nrm, 0) && fabs(nrm.y) < 0.5)
                 {
                     clear_time = 0;
                     if (car->speed > 10.0f)
+                    {
                         brake = 1.0f;
+                    }
                 }
                 if (flags & DRIVER_FLAGS_INSERTED_NODE)
                 {
@@ -658,7 +763,9 @@ bool C_driver::Tick(uint time)
                     {
                         if (gifCollision.TestSphereB(wp, forward, probe_radius, &pos, &nrm,
                                 DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
+                        {
                             state |= DRIVER_STATE_REVERSING;
+                        }
                     }
                     else
                     {
@@ -678,7 +785,9 @@ bool C_driver::Tick(uint time)
                             from = S_vector(d.x, d.y + 4.0f, d.z);
                             S_vector down(0.0f, -10.0f, 0.0f);
                             if (gifCollision.TestLineV(from, down, &pos, &nrm, COLF_ALL, 0))
+                            {
                                 d = S_vector(pos.x, pos.y + 0.3f, pos.z);
+                            }
                             S_car_node node;
                             memset(&node, 0, sizeof(node));
                             node.pos[0] = d;
@@ -727,16 +836,24 @@ bool C_driver::Tick(uint time)
         }
     }
     if (moved)
+    {
         moving_time += time;
+    }
     else
+    {
         moving_time = 0;
+    }
     car->SetAnalogInputs(true, true, true, false);
     car->SetSpeedLimit(speed_limit);
     car->SetSteeringLinearity(1.0f);
     if (drive_time > 0 && car->IsCarUsable(4))
+    {
         car->SetPower(power_factor * throttle, true);
+    }
     else
+    {
         car->SetPower(0.0f, true);
+    }
     car->SetBrake(brake);
     car->SetSteer(steer);
     steer = car->steer_max * steer;

@@ -1715,9 +1715,8 @@ void ai_fight_manager::Destroy()
 // when its target drives away, a party in a car tells its members where the target is and, once all are in, hunts it
 // through the chases (C_sledovacka), or gets them out. Between those the members of a party in a car go through
 // their states, each locking its entity's substate with the state's number. Most distances are written out on a local
-// vector: VC6 then squares the components in the original's order (Square() gives other code). Open: the inline
-// budget leaves the call push_back nests inline in the party taking a car (the original calls the vector's
-// insert(P, x) out of line), and offsets of the locals within the frame.
+// vector: VC6 then squares the components in the original's order (Square() gives other code). The original calls the two-argument
+// insert at 0x536490 when it recruits a car party. Limit inlining only for that call. Local offsets still differ.
 // FUNCTION: GAME 0x5350b0
 void ai_fight_manager::Tick()
 {
@@ -1946,8 +1945,7 @@ void ai_fight_manager::Tick()
                                 uint has_place = 0;
                                 if (g)
                                 {
-                                    S_vector place;
-                                    C_car *car = g->GetCarClosestAndUsable(&party.pos, &place, &has_place);
+                                    C_car *car = g->GetCarClosestAndUsable(&party.pos, &pos2, &has_place);
                                     if (car)
                                     {
                                         ai_fight_followship *p = party.TakeCar(car);
@@ -1956,13 +1954,19 @@ void ai_fight_manager::Tick()
                                             if ((const volatile uint &)has_place)
                                             {
                                                 p->place_mode = 2;
-                                                p->car_place = S_vector(place.x, place.y, place.z);
-                                                parties.push_back(*p);
+                                                p->car_place = pos2;
+                                                ai_fight_followship *tail = parties.end();
+                                                #pragma inline_depth(0)
+                                                parties.insert(tail, *p);
+                                                #pragma inline_depth()
                                             }
                                             else
                                             {
                                                 p->place_mode = 1;
-                                                parties.push_back(*p);
+                                                ai_fight_followship *tail = parties.end();
+                                                #pragma inline_depth(0)
+                                                parties.insert(tail, *p);
+                                                #pragma inline_depth()
                                             }
                                             delete p;
                                         }

@@ -2427,7 +2427,12 @@ void C_railway::GameInit()
             person->should_keep_sitting = rnd(200) + 5;
             person->wagon_index = rnd(num_wagons + 1);
             person->seat_index = seats.FindFreeSeat(person->wagon_index, NULL, 0.0f);
-            if (person->seat_index != RSEAT_NONE)
+            if (person->seat_index == RSEAT_NONE)
+            {
+                delete person;
+                mdl->Release();
+            }
+            else
             {
                 seats.ReserveSeat(person->seat_index, person);
                 person->should_keep_sitting = rnd(5) + 3;
@@ -2458,11 +2463,6 @@ void C_railway::GameInit()
                 person->anim_container->Init((I3D_model *)person->frame_model);
                 person->SetAnim(500);
                 persons.push_back(person);
-            }
-            else
-            {
-                delete person;
-                mdl->Release();
             }
         }
     }

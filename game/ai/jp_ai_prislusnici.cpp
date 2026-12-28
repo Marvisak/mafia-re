@@ -425,11 +425,9 @@ void ai_police_action::Tick(uint time)
                         if (d.y * d.y + d.z * d.z + d.x * d.x > 20.0f * 20.0f || must_enter) {
                             std::vector<C_game::S_Telephone> &phones = act_mission->GetGame()->GetTelephones();
                             for (uint phone = 0; phone < phones.size(); phone++) {
-                                S_vector diff;
-                                if (phones[phone].frame)
-                                    diff = phones[phone].frame->GetWorldPos() - member_pos;
-                                else
-                                    diff = phones[phone].cache_model->pos - member_pos;
+                                S_vector diff = phones[phone].frame
+                                    ? phones[phone].frame->GetWorldPos() - member_pos
+                                    : phones[phone].cache_model->pos - member_pos;
                                 // VC6 adds Z and Y before X here (0x539f3f).
                                 if (diff.x * diff.x + diff.y * diff.y + diff.z * diff.z < 40.0f * 40.0f) {
                                     next_call_time += 10000;
