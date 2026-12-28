@@ -4,11 +4,15 @@
 // Update and the cutscenes' replay of its state), the explosion and the resets, the hits and collisions, the vehicle's
 // callbacks and the parts that fall off, the saved structure, the accessors, the car encyclopedia's models, the saved
 // games and the cutscenes' records (PC only); CbEnumRoof last, C_actor::GetRecordRot's copy (C_actor.cpp) before it.
-// Open: Update, PrepareCarToShow, IsPossibleColl, SetOwner and the callbacks.
+// Open: Update, IsPossibleColl, SetOwner and the callbacks.
 
 #define GAME_WRECK_CACHE
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #define GAME_S_VECTOR_COLLISION_ZYX
+#define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
+#define GAME_S_VECTOR_ROW_LENGTH
+#define GAME_I3D_FRAME_GETDIR_YZX
 #include "vehicles/C_car.h"
 #include "vc6_inlining.h"
 #include "actors/C_animations.h"
@@ -4339,9 +4343,12 @@ uint C_car::GetTimeParking()
 // DWHL and DWHR dummies they hang under), the wheels' frames are lowered a little, the model is lifted by its own up
 // axis, and the axles (AXIS* frames, found as C_Vehicle::InitAxis does) are put between their wheels: the side axles'
 // frame turned to the wheel, the wheel turned to the axle
+// The first two squares in the middle axle direction and the two final frame address sums commute.
 // FUNCTION: GAME 0x429e70
 void C_car::PrepareCarToShow(I3D_model *model)
 {
+    // The sorted wheel insertion calls the single-element insert at 0x42a274.
+    VC6_LIMIT_INLINING(2);
     char *name = new char[strlen(model->GetName()) + 2];
     strcpy(name, model->GetName());
 
@@ -4362,60 +4369,80 @@ void C_car::PrepareCarToShow(I3D_model *model)
     for (uint w = wheels.size(); w;)
     {
         w--;
-        if (!isalpha(wheels[w]->GetName()[strlen(name) + 3]))
-            return;
-        I3D_frame *const &parent = wheels[w]->m_pParent;
-        strcpy(buf, name);
-        // STRING: GAME 0x6323e0
-        strcat(buf, ".DWHR");
-        int len = strlen(buf);
-        if (strncmp(parent->GetName(), buf, len) != 0)
+        if (isalpha(wheels[w]->GetName()[strlen(name) + 3]))
         {
+            I3D_frame *parent = wheels[w]->GetParent();
             strcpy(buf, name);
-            // STRING: GAME 0x6323d8
-            strcat(buf, ".DWHL");
+            // STRING: GAME 0x6323e0
+            strcat(buf, ".DWHR");
+            int len = strlen(buf);
             if (strncmp(parent->GetName(), buf, len) != 0)
-                return;
+            {
+                strcpy(buf, name);
+                // STRING: GAME 0x6323d8
+                strcat(buf, ".DWHL");
+                if (strncmp(parent->GetName(), buf, len) != 0)
+                    return;
+            }
         }
+        else
+            return;
     }
 
-    const int &n = wheels.size();
+    const int n = wheels.size();
     int half = n / 2;
     std::vector<I3D_frame *> sorted;
     bool left = true;
-    int idx = n;
+    // The original assumes that every pass finds a wheel on the expected side.
+    int idx;
     for (int c = n; c; c--)
     {
-        double best = -1000.0;
+#if !defined(_MSC_VER) || _MSC_VER != 1200
+        idx = -1;
+#endif
+        float best = -1000.0f;
         for (uint j = wheels.size(); j;)
         {
             j--;
             I3D_frame *p = wheels[j]->GetParent();
             if (best < p->GetPos().z)
             {
-                if (left ? p->GetPos().x < 0.0f : p->GetPos().x > 0.0f)
+                if (left)
+                {
+                    if (p->GetPos().x < 0.0f)
+                    {
+                        best = p->GetPos().z;
+                        idx = j;
+                    }
+                }
+                else if (p->GetPos().x > 0.0f)
                 {
                     best = p->GetPos().z;
                     idx = j;
                 }
             }
         }
-        sorted.insert(sorted.end(), wheels[idx]);
+#if !defined(_MSC_VER) || _MSC_VER != 1200
+        if (idx < 0)
+            return;
+#endif
+        sorted.push_back(wheels[idx]);
         wheels.erase(wheels.begin() + idx);
         left = !left;
     }
     for (uint s = n; s;)
     {
         s--;
-        I3D_frame *const &p = sorted[s]->GetParent();
+        I3D_frame *p = sorted[s]->GetParent();
         p->SetPos(p->GetPos().x, p->GetPos().y - 0.13f, p->GetPos().z);
     }
 
-    S_vector shift;
-    shift = model->GetMatrix()(1) * 0.13f;
-    S_vector pos;
-    pos = shift + model->GetWorldPos();
-    model->SetWorldPos(pos);
+    {
+        S_vector shift = model->GetMatrix()(1);
+        shift = shift * 0.13f;
+        S_vector pos = shift + model->GetWorldPos();
+        model->SetWorldPos(pos);
+    }
     model->Update();
 
     std::vector<I3D_frame *> frames;
@@ -4517,8 +4544,8 @@ void C_car::PrepareCarToShow(I3D_model *model)
 
     for (i = side.size(); i--; )
     {
-        int k = side[i].left ? side[i].index * 2 : side[i].index * 2 + 1;
-        S_vector d = side[i].pos + sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() -
+        const int &k = side[i].left ? side[i].index * 2 : side[i].index * 2 + 1;
+        S_vector d = sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() + side[i].pos -
             side[i].frame->GetPos();
         side[i].frame->SetScale(S_vector(1.0f, 1.0f, d.Magnitude()));
         d.Normalize();
@@ -4528,14 +4555,12 @@ void C_car::PrepareCarToShow(I3D_model *model)
             if (side[i].left)
             {
                 S_vector c = d.Cross(S_vector(0.0f, 0.0f, 1.0f));
-                I3D_frame *wf = sorted[k]->GetParent();
-                wf->SetDir1(wf->GetDir(), c);
+                sorted[k]->GetParent()->SetDir1(sorted[k]->GetParent()->GetDirYZX(), c);
             }
             else
             {
-                const S_vector &c = d.Cross(S_vector(0.0f, 0.0f, -1.0f));
-                I3D_frame *wf = sorted[k]->GetParent();
-                wf->SetDir1(wf->GetDir(), c);
+                S_vector c = d.Cross(S_vector(0.0f, 0.0f, -1.0f));
+                sorted[k]->GetParent()->SetDir1(sorted[k]->GetParent()->GetDirYZX(), c);
             }
         }
     }
@@ -4546,20 +4571,22 @@ void C_car::PrepareCarToShow(I3D_model *model)
         S_vector off = middle[i].pos;
         off.x = -off.x;
         S_vector p1 = off + sorted[k + 1]->GetPos() * sorted[k + 1]->GetParent()->GetLocalMatrix();
-        S_vector dv = middle[i].pos + sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() - p1;
-        middle[i].frame->SetPos(p1);
+        S_vector dv = sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() + middle[i].pos - p1;
         S_vector d = sorted[k]->GetParent()->GetPos() - sorted[k + 1]->GetParent()->GetPos();
-        middle[i].frame->SetScale(S_vector(1.0f, 1.0f, dv.Magnitude()));
-        d.Normalize();
+        middle[i].frame->SetPos(p1);
+        // The middle axle length at 0x42b27d adds the Y and X squares before Z.
+        dv.z = dv.MagnitudeStepwise();
+        dv.x = 1.0f;
+        dv.y = 1.0f;
+        middle[i].frame->SetScale(dv);
+        d.NormalizeZXY();
         middle[i].frame->SetDir(d, 0.0f);
         if (middle[i].single)
         {
             S_vector c1 = d.Cross(S_vector(0.0f, 0.0f, 1.0f));
-            I3D_frame *wf1 = sorted[k]->GetParent();
-            wf1->SetDir1(wf1->GetDir(), c1);
+            sorted[k]->GetParent()->SetDir1(sorted[k]->GetParent()->GetDir(), c1);
             S_vector c2 = d.Cross(S_vector(0.0f, 0.0f, 1.0f));
-            I3D_frame *wf2 = sorted[k + 1]->GetParent();
-            wf2->SetDir1(wf2->GetDir(), c2);
+            sorted[k + 1]->GetParent()->SetDir1(sorted[k + 1]->GetParent()->GetDir(), c2);
         }
     }
 
@@ -5022,7 +5049,7 @@ static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x42e210
-// $E71
+// $E70
 
 // SYNTHETIC: GAME 0x42e230
-// $E70
+// $E69
