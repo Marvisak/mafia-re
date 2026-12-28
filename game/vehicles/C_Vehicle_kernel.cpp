@@ -6,8 +6,10 @@
 #define GAME_S_VECTOR_NORMALIZE_CORNER
 #define GAME_S_VECTOR_COLLISION_ZYX
 #define GAME_S_VECTOR_LENGTH_XZY
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #define GAME_S_VECTOR_NORMALIZE_TANGENT
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
+#define GAME_S_VECTOR_NORMALIZE_XY_FIRST
 #define GAME_S_VECTOR_DOT_ODOMETER
 #include "vehicles/C_Vehicle.h"
 #include "vc6_inlining.h"
@@ -1778,6 +1780,7 @@ static inline bool RayPlane(const S_vector &from, const S_vector &dir, const S_v
 // FUNCTION: GAME 0x4e6af0
 S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool settle)
 {
+    S_vector axis;
     uint flags;
     int front_hit = 0;
     int back_hit = 0;
@@ -2004,22 +2007,23 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     cr *= inv_inertia;
                     cr *= model_rot_matrix;
                     S_vector response = cr.Cross(rel);
-                    float inv_mass = 1.0f / mass;
-                    float den = w->ground_normal.Dot(response) + inv_mass;
+                    const float inv_mass = 1.0f / mass;
+                    const float &linear_term = inv_mass;
+                    float den = w->ground_normal.Dot(response) + linear_term;
                     if (fabs(den) < 1e-6f)
                         den = 1e-6f;
                     float j = closing / den;
                     impuls = w->ground_normal * j;
                     double scale = inv_mass;
                     dvel_sum += impuls * scale;
-                    S_vector d;
-                    d = rel.Cross(impuls);
-                    d *= inv_model_rot_matrix;
-                    d *= inv_inertia;
-                    d *= model_rot_matrix;
-                    dang_sum -= d;
+
+                    response = rel.Cross(impuls);
+                    response *= inv_model_rot_matrix;
+                    response *= inv_inertia;
+                    response *= model_rot_matrix;
+                    dang_sum -= response;
                     count++;
-                    float force = impuls.Magnitude();
+                    float force = impuls.MagnitudeXYZ();
                     if (detail_flags & VEHDETAIL_DEFORM)
                         Deform(w->world_pos, model_up,0.2f, force, 0, NULL);
                     if (detail_flags & VEHDETAIL_DAMAGE)
@@ -2030,7 +2034,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     }
                     if (detail_flags & VEHDETAIL_PLAYER && sounds_enabled)
                     {
-                        if (impuls.Magnitude() * (1.0f / mass) > 1.4f)
+                        if (impuls.MagnitudeXYZ() * (1.0f / mass) > 1.4f)
                             WheelSnd();
                     }
                 }
@@ -2059,9 +2063,9 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             w->ground_velocity = w->ground_normal.Cross(vw.Cross(w->ground_normal));
             if (w->flags & WHEELF_STEERED)
             {
-                S_vector axis = w->parent->GetMatrix()(2);
+                axis = w->parent->GetMatrix()(2);
                 // Accumulate the squared axle components X, Y, Z at 0x4e8649.
-                axis.NormalizeStepwise();
+                axis.NormalizeXYFirst();
                 S_vector axle;
                 axle = axis;
                 // The steered wheel calls Cross twice at 0x4e8787 and 0x4e878e.
@@ -2172,7 +2176,8 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
     for (head_index = heads->size(); head_index--;)
     {
         s.index = head_index;
-        s.dist = (v - (*heads)[head_index].pos).Magnitude() - (*heads)[head_index].radius;
+        // Accumulate Z, Y, X here (0x4e8e91). A different order can move a head across a tie.
+        s.dist = (v - (*heads)[head_index].pos).MagnitudeStepwiseZYX() - (*heads)[head_index].radius;
         int n = sorted_heads.size();
         int k = n;
         while (k--)
@@ -2186,11 +2191,12 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
         else
             sorted_heads.insert(sorted_heads.begin() + k, s);
     }
-    for (head_index = sorted_heads.size(); head_index--;)
+    for (head_index = sorted_heads.size(); head_index;)
     {
-        bool deform = false;
-        S_COLBODY_HEAD *h = &(*heads)[sorted_heads[head_index].index];
-        int hit = 0;
+        bool deform;
+        int hit;
+        hit = deform = false;
+        S_COLBODY_HEAD *h = &(*heads)[sorted_heads[--head_index].index];
         pos = h->start_pos;
         if (special_dynamic_colls)
             gifCollision.DynSetNextCollOwnerMult(&special_coll_ptrs[0], special_coll_ptrs.size(), NULL);
@@ -2205,15 +2211,20 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         if (!hit && !deform)
             continue;
-        sorted_emitors.clear();
+        {
+            // BodyCollision calls the range erase at 0x4e90f7, as it does for the list of heads.
+            std::vector<S_SORT>::iterator first = sorted_emitors.begin();
+            std::vector<S_SORT>::iterator last = sorted_emitors.end();
+#pragma inline_depth(0)
+            sorted_emitors.erase(first, last);
+#pragma inline_depth()
+        }
         uint emitter_index;
         for (emitter_index = h->emitors.size(); emitter_index--;)
         {
             s.index = emitter_index;
             // The order of the squares at 0x4e9169 can break ties in the emitter sort.
-            S_vector delta;
-            delta = v - h->emitors[emitter_index].pos;
-            s.dist = delta.MagnitudeXZY() - h->emitors[emitter_index].radius;
+            s.dist = (v - h->emitors[emitter_index].pos).MagnitudeXZY() - h->emitors[emitter_index].radius;
             int n = sorted_emitors.size();
             int k = n;
             while (k--)
@@ -2258,17 +2269,17 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
             const float neg_radius = -em->radius;
             S_vector stop = pos;
             pos = em->start_pos + col_resp.normal * neg_radius;
-            S_vector r = pos - world_pos;
-            S_vector pvel;
-            pvel = velocity - angular_velocity.Cross(r);
+            S_vector r;
+            r = pos - world_pos;
+            S_vector pvel = velocity - angular_velocity.Cross(r);
             if (pvel.Dot(col_resp.normal) < 0.0f)
             {
-                deform = true;
                 bool af = false;
-                S_vector w = stop - col_resp.normal * em->radius;
                 S_vector push(0.0f, 0.0f, 0.0f);
+                S_vector w = stop - col_resp.normal * em->radius;
+                deform = true;
                 S_vector cc;
-                float den, vn, mag;
+                float den;
                 float depth = em->radius - PlaneDistance(col_resp.normal, em->start_pos, w);
                 if (depth > 0.05f)
                     push = col_resp.normal * depth;
@@ -2283,7 +2294,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     if (!callback_ACI(obj, pos, col_resp.normal, &rv1, &rv2, &m1, &ov1, &f2, ok))
                         continue;
                     S_vector rel = pvel - rv2;
-                    vn = rel.Dot(col_resp.normal);
+                    float vn = rel.Dot(col_resp.normal);
                     cc = r.Cross(col_resp.normal);
                     cc *= inv_model_rot_matrix;
                     cc *= inv_inertia;
@@ -2296,16 +2307,14 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     S_vector imp;
                     imp = col_resp.normal * (vn / den);
                     callback_CC(callback_context, obj, stop, imp, col_resp.normal, mass);
-                    imp.x *= f2;
-                    imp.y *= f2;
-                    imp.z *= f2;
+                    imp *= f2;
                     velocity += imp * (1.0f / mass);
                     cc = r.Cross(imp);
                     cc *= inv_model_rot_matrix;
                     cc *= inv_inertia;
                     cc *= model_rot_matrix;
                     angular_velocity -= cc;
-                    mag = imp.MagnitudeXZY();
+                    float mag = imp.MagnitudeStepwiseXZY();
                     if (mag > max_force)
                     {
                         max_force = mag;
@@ -2330,8 +2339,10 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                 }
                 else
                 {
-                    vn = pvel.Dot(col_resp.normal);
-                    vn = vn * -(own_body_material ? body_bounce : v_materials[s_material_conv_tbl[material]].bounce);
+                    float vn = pvel.Dot(col_resp.normal);
+                    float neg_bounce =
+                        -(own_body_material ? body_bounce : v_materials[s_material_conv_tbl[material]].bounce);
+                    vn *= neg_bounce;
                     cc = r.Cross(col_resp.normal);
                     cc *= inv_model_rot_matrix;
                     cc *= inv_inertia;
@@ -2348,7 +2359,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     cc *= inv_inertia;
                     cc *= model_rot_matrix;
                     angular_velocity -= cc;
-                    mag = imp.Magnitude();
+                    float mag = imp.MagnitudeStepwiseZYX();
                     if (mag > max_force)
                     {
                         max_force = mag;
@@ -2391,20 +2402,25 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
                     tang.NormalizeTangent();
                     tang = tang.Cross(col_resp.normal).Cross(col_resp.normal);
                     tang.NormalizeTangent();
-                    float fr;
+                    // Apply the material coefficient before scaling by the sine of the incidence angle.
                     if (own_body_material)
-                        fr = imp.Magnitude() * body_friction;
+                    {
+                        tang *= imp.MagnitudeStepwiseZYX() * body_friction;
+                    }
                     else
-                        fr = imp.Magnitude() * v_materials[s_material_conv_tbl[material]].friction;
-                    tang *= fr;
+                    {
+                        tang *= imp.MagnitudeStepwiseZYX() * v_materials[s_material_conv_tbl[material]].friction;
+                    }
                     float sn = (float)sin(pvel.AngleTo(col_resp.normal));
-                    S_vector g = tang * sn;
+                    S_vector g = sn * tang;
                     velocity += g * (1.0f / mass);
-                    cc = g.Cross(r);
+                    S_vector angular_delta = g.Cross(r);
+                    cc = angular_delta;
                     cc *= inv_model_rot_matrix;
                     cc *= inv_inertia;
                     cc *= model_rot_matrix;
-                    angular_velocity += cc;
+                    angular_delta = cc;
+                    angular_velocity += angular_delta;
                 }
                 result = true;
             }
