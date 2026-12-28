@@ -1777,7 +1777,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
     int back_hit = 0;
     S_vector result(0.0f, 0.0f, 0.0f);
     bool resting = false;
-    S_vector dir, from, p, lp, impuls, nrm, front_normal, back_normal, dvel_sum, dang_sum, r;
+    S_vector dir, from, p, impuls, nrm, front_normal, back_normal, dvel_sum, dang_sum, r;
     float front_d, back_d;
     int i, count;
     if (num_wheels && !(vehicle_flags & VEHF_ON_BRIDGE))
@@ -1817,17 +1817,18 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                 if (!RayPlane(from, dir, n, d, p))
                     continue;
                 S_vector diff = p - from;
-                if (diff.Magnitude2() > dir.Magnitude2())
+                // An unordered distance also fails the reach test at 0x4e6e79.
+                if (!(diff.Magnitude2() <= dir.Magnitude2()))
                     continue;
                 w->flags |= WHEELF_RESTING;
                 w->contact_pos = p;
                 r = p - from;
                 if (w->flags & WHEELF_PUNCTURED)
-                    r = model_up * (w->radius_2 + w->bump.z) + r;
+                    r += model_up * (w->radius_2 + w->bump.z);
                 else
-                    r = model_up * (w->radius + w->bump.z) + r;
-                r = from + r;
-                w->roll_travel = w->roll_travel + (r - w->world_pos);
+                    r += model_up * (w->radius + w->bump.z);
+                r += from;
+                w->roll_travel += r - w->world_pos;
                 w->rest_travel += r - w->world_pos;
                 w->world_pos = r;
             }
@@ -1907,11 +1908,11 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             w->contact_pos = p;
             r = p - from;
             if (w->flags & WHEELF_PUNCTURED)
-                r = model_up * (w->radius_2 + w->bump.z) + r;
+                r += model_up * (w->radius_2 + w->bump.z);
             else
-                r = model_up * (w->radius + w->bump.z) + r;
-            uint flags = w->flags | WHEELF_COLLISION;
-            w->flags = flags;
+                r += model_up * (w->radius + w->bump.z);
+            w->flags |= WHEELF_COLLISION;
+            uint flags = w->flags;
             int material = ((g_collision_header *)hit)->material;
             if (w->material != material)
             {
@@ -1940,6 +1941,8 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         }
         else
         {
+            // Keep the vector constructor calls at 0x4e7ab2, 0x4e7b05 and 0x4e7b40.
+            VC6_LIMIT_INLINING(4);
             uint flags = w->flags;
             w->contact_pos = from + dir + model_up * w->bump.z;
             if (flags & WHEELF_PUNCTURED)
@@ -1948,10 +1951,13 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                 r = model_up * (w->radius + w->bump.z) + dir;
             w->flags = flags & ~WHEELF_COLLISION;
         }
-        r = from + r;
-        w->roll_travel += S_vector(r.x - w->world_pos.x, r.y - w->world_pos.y, r.z - w->world_pos.z);
+        // At 0x4e7b73 Y stays on the x87 stack. Reload the stored X and Z.
+        r.x = (const volatile float &)r.x + from.x;
+        r.y += from.y;
+        r.z = (const volatile float &)r.z + from.z;
+        w->roll_travel += r - w->world_pos;
         w->world_pos = r;
-        w->rest_travel.x = w->rest_travel.y = w->rest_travel.z = 0.0f;
+        w->rest_travel.Zero();
     }
 
     count = 0;
@@ -1962,6 +1968,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         S_wheel *w = wheels[i];
         if (!(w->flags & WHEELF_DROPPED_OUT))
         {
+        S_vector lp;
         lp = w->world_pos * inv_model_matrix;
         lp.x = w->pos.x;
         lp.z = w->pos.z;
@@ -1976,9 +1983,12 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             if (!(w->flags & WHEELF_BOTTOMED))
             {
                 w->flags |= WHEELF_BOTTOMED;
-                S_vector vp = velocity;
                 S_vector rel = w->contact_pos - world_pos;
-                vp -= angular_velocity.Cross(rel);
+                S_vector vp = velocity;
+                // The cross product at 0x4e7dc5 keeps its first two components in x87 registers.
+                vp -= S_vector(angular_velocity.y * rel.z - angular_velocity.z * rel.y,
+                               angular_velocity.z * rel.x - angular_velocity.x * rel.z,
+                               angular_velocity.x * rel.y - angular_velocity.y * rel.x);
                 if (vp.Dot(w->ground_normal) < 0.0f)
                 {
                     float closing = fabs(vp.Dot(w->ground_normal) * -1.0f);
@@ -1986,13 +1996,15 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     cr *= inv_model_rot_matrix;
                     cr *= inv_inertia;
                     cr *= model_rot_matrix;
+                    S_vector response = cr.Cross(rel);
                     float inv_mass = 1.0f / mass;
-                    float den = cr.Cross(rel).Dot(w->ground_normal) + inv_mass;
+                    float den = response.Dot(w->ground_normal) + inv_mass;
                     if (fabs(den) < 1e-6f)
                         den = 1e-6f;
                     float j = closing / den;
-                    impuls = S_vector(j * w->ground_normal.x, j * w->ground_normal.y, j * w->ground_normal.z);
-                    dvel_sum += impuls * inv_mass;
+                    impuls = w->ground_normal * j;
+                    double scale = inv_mass;
+                    dvel_sum += impuls * scale;
                     S_vector d;
                     d = rel.Cross(impuls);
                     d *= inv_model_rot_matrix;
@@ -2043,9 +2055,11 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                 S_vector axis = w->parent->GetMatrix()(2);
                 // Accumulate the squared axle components X, Y, Z at 0x4e8649.
                 axis.NormalizeStepwise();
+                S_vector axle;
+                axle = axis;
                 // The steered wheel calls Cross twice at 0x4e8787 and 0x4e878e.
 #pragma inline_depth(0)
-                w->roll_dir = model_up.Cross(axis).Cross(w->ground_normal);
+                w->roll_dir = model_up.Cross(axle).Cross(w->ground_normal);
             }
             else
                 w->roll_dir = model_right.Cross(w->ground_normal);
@@ -2053,9 +2067,10 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         }
         else
         {
-            S_vector rel = w->world_pos - world_pos;
+            S_vector air = w->world_pos - world_pos;
 #pragma inline_depth(0)
-            w->ground_velocity = model_up.Cross((velocity - angular_velocity.Cross(rel)).Cross(model_up));
+            air = velocity - angular_velocity.Cross(air);
+            w->ground_velocity = model_up.Cross(air.Cross(model_up));
             if (w->flags & WHEELF_STEERED)
                 w->roll_dir = w->parent->GetWorldDir();
             else

@@ -233,29 +233,31 @@ void C_rail_generator::GameInit()
                 if (!rail_tracks[j]->nodes.size())
                     continue;
                 S_road_node *rn = &act_mission->GetRoads()->nodes[cn & NEARNODE_INDEX];
-                C_web_node *best = rail_tracks[j]->nodes[0];
-                float best_len = (rn->pos - best->GetPos()).Magnitude2();
-                for (uint n = 0; n < rail_tracks[j]->nodes.size(); n++)
                 {
-                    C_web_node *cur = rail_tracks[j]->nodes[n];
-                    const S_vector delta = rn->pos - cur->GetPos();
-                    float len = delta.z * delta.z;
-                    len += delta.y * delta.y;
-                    len += delta.x * delta.x;
-                    if (best_len > len)
+                    C_web_node *best = rail_tracks[j]->nodes[0];
+                    float best_len = (rn->pos - best->GetPos()).Magnitude2();
+                    for (uint n = 0; n < rail_tracks[j]->nodes.size(); n++)
                     {
-                        best_len = len;
-                        best = cur;
+                        C_web_node *cur = rail_tracks[j]->nodes[n];
+                        const S_vector delta = rn->pos - cur->GetPos();
+                        float len = delta.z * delta.z;
+                        len += delta.y * delta.y;
+                        len += delta.x * delta.x;
+                        if (best_len > len)
+                        {
+                            best_len = len;
+                            best = cur;
+                        }
                     }
-                }
-                const S_vector track_dir = best->GetPos() - GetPrevTrackNode(best)->GetPos();
-                const S_vector approach = crossing->pos - rn->pos;
-                float angle = approach.AngleTo(track_dir);
-                if (best_len < 6.0f && angle > -.5f && angle < .5f)
-                {
-                    best->flags |= WEBF_SEMAPHORE;
-                    S_rail_semaphore *sema = new S_rail_semaphore(crossing, best);
-                    C_railway::semaphores.push_back(sema);
+                    const S_vector track_dir = best->GetPos() - GetPrevTrackNode(best)->GetPos();
+                    const S_vector approach = crossing->pos - rn->pos;
+                    float angle = approach.AngleTo(track_dir);
+                    if (best_len < 6.0f && angle > -.5f && angle < .5f)
+                    {
+                        best->flags |= WEBF_SEMAPHORE;
+                        S_rail_semaphore *sema = new S_rail_semaphore(crossing, best);
+                        C_railway::semaphores.push_back(sema);
+                    }
                 }
             }
         }

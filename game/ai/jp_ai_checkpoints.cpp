@@ -2117,19 +2117,21 @@ chosen:
     S_vector dir = np - from;
     obstacle = owner;
     obstacle_corner = idx;
-    S_vector spos = np;
-    spos.y -= 0.3f;
-    if (owner && owner->frame)
-        obstacle_pos = owner->GetFrame()->GetWorldPos();
-    GetSpecNodeC(from, dir, act, depth + 1, owner);
-    if (spec_found)
-        return;
-    ai_path_specnode sn;
-    sn.pos = spos;
-    sn.unknown_c = 1;
-    sn.actor = owner;
-    sn.coll = obj;
-    specnodes.insert(specnodes.end(), sn);
+    {
+        S_vector spos = np;
+        spos.y -= 0.3f;
+        if (owner && owner->frame)
+            obstacle_pos = owner->GetFrame()->GetWorldPos();
+        GetSpecNodeC(from, dir, act, depth + 1, owner);
+        if (spec_found)
+            return;
+        ai_path_specnode sn;
+        sn.pos = spos;
+        sn.unknown_c = 1;
+        sn.actor = owner;
+        sn.coll = obj;
+        specnodes.insert(specnodes.end(), sn);
+    }
     spec_found = true;
 }
 // GetSpecNodeC's body ends at its `ret 0x24` 0x501094; the row's window ran on through the aligner's nine `nop`s at

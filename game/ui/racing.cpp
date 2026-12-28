@@ -831,12 +831,14 @@ void C_opponent::Recover()
                 S_vector2 hit_b;
                 hit_b.Intersection(y, z - y, p1, p2 - p1);
                 S_vector pos((hit_b.x - hit.x) * 0.5f + hit.x, car->GetPos().y, (hit_b.y - hit.y) * 0.5f + hit.y);
-                S_vector dir;
-                dir = S_vector(r.x - q.x, car->GetDir().y, r.y - q.y);
-                DoRecover(pos, dir);
-                if (driver)
-                    driver->SetNextNode(i);
-                return;
+                {
+                    S_vector dir;
+                    dir = S_vector(r.x - q.x, car->GetDir().y, r.y - q.y);
+                    DoRecover(pos, dir);
+                    if (driver)
+                        driver->SetNextNode(i);
+                    return;
+                }
             }
             prev = cur;
         }

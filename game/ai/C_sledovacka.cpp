@@ -618,42 +618,44 @@ bool C_sledovacka::RecompilePath(int index)
     // A crossing: each lane's position where the line along the previous two nodes meets the line along the next two
     S_vector p;
     // As in the traffic cars, two pairs of points and directions share an array with the intersection.
-    S_vector2 v[5];
-    for (i = 2; i < path.size(); i++)
     {
-        if (!path[i].fixed && i < path.size() - 2)
+        S_vector2 v[5];
+        for (i = 2; i < path.size(); i++)
         {
-            p = elements[index].driver->GetPath()[i - 1].pos[elements[index].driver->GetPath()[i - 1].cur_lane];
-            v[0] = S_vector2(p.x, p.z);
-            p -= elements[index].driver->GetPath()[i - 2].pos[elements[index].driver->GetPath()[i - 2].cur_lane];
-            v[1] = S_vector2(p.x, p.z);
-            for (k = 0; k < elements[index].driver->GetPath()[i + 1].num_lanes; k++)
+            if (!path[i].fixed && i < path.size() - 2)
             {
-                p = elements[index].driver->GetPath()[i + 1].pos[k];
-                v[2] = S_vector2(p.x, p.z);
-                p = path[i + 1].pos[k] - path[i + 2].pos[k];
-                v[3] = S_vector2(p.x, p.z);
-                float angle = (float)fabs(AngleTo2(v[3], v[1]));
-                if (angle < 2.65f && angle > 0.35f)
+                p = elements[index].driver->GetPath()[i - 1].pos[elements[index].driver->GetPath()[i - 1].cur_lane];
+                v[0] = S_vector2(p.x, p.z);
+                p -= elements[index].driver->GetPath()[i - 2].pos[elements[index].driver->GetPath()[i - 2].cur_lane];
+                v[1] = S_vector2(p.x, p.z);
+                for (k = 0; k < elements[index].driver->GetPath()[i + 1].num_lanes; k++)
                 {
-                    v[4].Intersection(v[0], v[1], v[2], v[3]);
-                    // A sharp turn: nearer to the lanes' nodes
-                    if (angle < 1.35f)
+                    p = elements[index].driver->GetPath()[i + 1].pos[k];
+                    v[2] = S_vector2(p.x, p.z);
+                    p = path[i + 1].pos[k] - path[i + 2].pos[k];
+                    v[3] = S_vector2(p.x, p.z);
+                    float angle = (float)fabs(AngleTo2(v[3], v[1]));
+                    if (angle < 2.65f && angle > 0.35f)
                     {
-                        v[3] = v[2] - v[4];
-                        v[3] *= 0.55f;
-                        v[1] = v[0] - v[4];
-                        v[1] *= 0.1f;
-                        v[4] += v[1];
-                        v[4] += v[3];
+                        v[4].Intersection(v[0], v[1], v[2], v[3]);
+                        // A sharp turn: nearer to the lanes' nodes
+                        if (angle < 1.35f)
+                        {
+                            v[3] = v[2] - v[4];
+                            v[3] *= 0.55f;
+                            v[1] = v[0] - v[4];
+                            v[1] *= 0.1f;
+                            v[4] += v[1];
+                            v[4] += v[3];
+                        }
+                        p.x = v[4].x;
+                        p.z = v[4].y;
+                        p.y = path[i].pos[k].y;
+                        path[i].pos[k] = p;
                     }
-                    p.x = v[4].x;
-                    p.z = v[4].y;
-                    p.y = path[i].pos[k].y;
-                    path[i].pos[k] = p;
                 }
+                path[i].fixed = true;
             }
-            path[i].fixed = true;
         }
     }
     // The semaphores: the node before v[0] crossing that has one waits at its phase

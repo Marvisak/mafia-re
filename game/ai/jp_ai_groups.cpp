@@ -4,7 +4,7 @@
 // game's record and InvalidateActor. The copies of the implicit functions they call (ai_group's and
 // ai_fight_followship's operator= and destructors, the vectors' helpers) are compiler-generated.
 //
-// Open: ai_group::GetCarClosestAndUsable, ai_fight_manager::Tick, ai_fight_followship::CountFreeSeats and TakeCar.
+// Open: ai_fight_manager::Tick and ai_fight_followship::CountFreeSeats.
 
 #include "ai/jp_ai_groups.h"
 
@@ -1422,21 +1422,23 @@ ai_fight_followship *ai_fight_followship::TakeCar(C_car *car)
         return NULL;
     uint taken[8];
     uint count = 0;
-    for (uint i = 0; i < members.size() && count < seats; i++)
+    for (uint i = 0; i < members.size(); i++)
     {
-        C_entity *e = members[i].entity;
+        // VC6 computes the member address before the seat check and loads the entity only after it.
+        const ai_fight_member *const &member = &members[i];
+        if (count >= seats)
+            break;
+        C_entity *e = member->entity;
         if ((!e->GetCar() || e->GetCar() == car) && e->GetFaction() != ENTITY_FACTION_POLICE &&
             commander->GetGroupId() == e->GetGroupId())
         {
             if (commander != e)
             {
                 if (commander_taken)
-                    taken[count++] = i;
+                    taken[count] = i;
                 else
-                {
                     taken[count + 1] = i;
-                    count++;
-                }
+                count++;
             }
             else
             {
@@ -2234,7 +2236,7 @@ void (__cdecl *g_keep_ai_followship_force_536490)(S_followship_vector *, ai_figh
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x538550
-// $E59
+// $E60
 
 // SYNTHETIC: GAME 0x538570
-// $E58
+// $E59
