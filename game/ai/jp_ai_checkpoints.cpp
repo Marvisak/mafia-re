@@ -26,6 +26,9 @@
 // original's do, and the functions behind them are compiled knowing them (FindEndCheckpoint). windows.h whole in
 // front of it: lean, its AddJob macro is missing and ai_action_manager::AddJob gets another name than its
 // definition's.
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#define GAME_S_VECTOR_CTOR_OUTOFLINE
+#endif
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_S_VECTOR_AI_DISTANCE
 #define GAME_S_VECTOR_MAGNITUDE_STEPWISE
@@ -307,6 +310,12 @@ void ai_wayfind::GetPathNode(C_web_node *node, const S_vector &a, const S_vector
     pnode->right = node->GetPos() - side;
     pnode->type = AIPATHNODE_STRAIGHT;
 }
+
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// VC6 needs the three-float constructor here so GetPathNode keeps its original code and
+// GetOptimalPath sees its definition when allocating the vector temporaries.
+inline S_vector::S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
+#endif
 
 // The way the last search found, as an ai_path: the web's nodes of the way (path_nodes) become the path's nodes, with
 // the places the search started at and ended in added at the ends where they aren't on the way's first and last

@@ -1,10 +1,13 @@
 // The dogs (PS2 C_dog.cpp), file 14 of docs/game-files.md: 0x433fe0-0x43923c, the functions in the original's order,
-// which is PS2's but for ChangeSceneInit and ChangeSceneDone (not on the PC). The range starts with five functions of
-// C_detector.cpp's (its in-class copies after its end marker); the file's own end is two inline copies the precompiled
-// header defers (C_web_node::GetPos, 0x438ee0, which its callers in other files share, and the insert(P, n, x) of the
+// except for TestCollision below TestEnemy. PS2 adds ChangeSceneInit and ChangeSceneDone. The range starts with five
+// functions from C_detector.cpp. Two inline copies at the end of the dog code come from the precompiled
+// header (C_web_node::GetPos, 0x438ee0, which its callers in other files share, and the insert(P, n, x) of the
 // blocked ways' vector, 0x438f00, folded with other 16-byte elements') and the initializers of the file's end
 // (0x439210, 0x439230). ai_path's destructor copy the dog's delete calls is the next file's first function (0x439240).
 
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#define GAME_S_VECTOR_CTOR_OUTOFLINE
+#endif
 #define GAME_S_VECTOR_COLLISION_ZYX
 #define GAME_I3D_FRAME_GETDIR_ZYX
 #include "actors/C_dog.h"
@@ -31,6 +34,12 @@
 #define DOG_NOTE_STEP_4 4
 #define DOG_NOTE_STEP_5 5
 #define DOG_NOTE_BARK 90
+
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// TestEnemy emits the out-of-line constructor before TestCollision. VC6 then reuses the normal's
+// stack space for the result of the short-move correction.
+inline S_vector::S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
+#endif
 
 // FUNCTION: GAME 0x434030
 C_dog::C_dog()
@@ -975,33 +984,6 @@ void C_dog::SetAnim(float start)
     anim = next_anim;
 }
 
-// Moves the dog by the vector where the way is free (PS2 name): a sphere test from a step ahead of its middle (.3
-// along the move's direction on the ground, .55 up) along the move and a step more. Where the sphere hits, the move
-// becomes the way to the hit, or a small push off the surface where that is nothing. False for no hit. Open: the
-// original calls the last product's S_vector constructor out of line, 107 to 153 units more spent before it; PS2's
-// lift is a local (0, 1, 0) * .55f, which gives that, but ours then keeps a 12-byte slot nothing uses.
-// FUNCTION: GAME 0x4376b0
-bool C_dog::TestCollision(S_vector &move)
-{
-    S_vector dir = move;
-    dir.y = 0.0f;
-    dir.Normalize();
-    S_vector from = pos + dir * .3f + S_vector(0.0f, .55f, 0.0f);
-    S_vector to = move + dir * .3f;
-    gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
-    S_vector hit, normal;
-    int coll = gifCollision.TestSphereB(from, to, .27f, &hit, &normal, DYNCOLLF_UPPER, 0);
-    gifCollision.DynSetNextCollOwner(NULL, NULL);
-    if (coll)
-    {
-        move = hit - from;
-        if (move.Magnitude2() < 0.0001)
-            move = normal * .02f;
-        return true;
-    }
-    return false;
-}
-
 // FUNCTION: GAME 0x437950
 void C_dog::ChooseNextCheckPoint(bool second)
 {
@@ -1351,6 +1333,32 @@ bool C_dog::TestEnemy()
         }
     }
     ReturnFromAttackAI();
+    return false;
+}
+
+// Moves the dog by the vector where the way is free (PS2 name): a sphere test from a step ahead of its middle (.3
+// along the move's direction on the ground, .55 up) along the move and a step more. Where the sphere hits, the move
+// becomes the way to the hit, or a small push off the surface where that is nothing. False for no hit.
+// FUNCTION: GAME 0x4376b0
+bool C_dog::TestCollision(S_vector &move)
+{
+    S_vector dir = move;
+    dir.y = 0.0f;
+    dir.Normalize();
+    S_vector lift = S_vector(0.0f, 1.0f, 0.0f) * .55f;
+    S_vector from = pos + dir * .3f + lift;
+    S_vector to = move + dir * .3f;
+    gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
+    S_vector hit, normal;
+    int coll = gifCollision.TestSphereB(from, to, .27f, &hit, &normal, DYNCOLLF_UPPER, 0);
+    gifCollision.DynSetNextCollOwner(NULL, NULL);
+    if (coll)
+    {
+        move = hit - from;
+        if (move.Magnitude2() < 0.0001)
+            move = normal * .02f;
+        return true;
+    }
     return false;
 }
 

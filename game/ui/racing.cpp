@@ -10,6 +10,9 @@
 #define GAME_TRAFFIC_TAKEOVER
 #define GAME_S_VECTOR_NORMALIZE_SAVED_X
 #define GAME_S_VECTOR_COLLISION_ZYX
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#define GAME_S_VECTOR_CTOR_OUTOFLINE
+#endif
 #include "ui/racing.h"
 
 #include "actors/C_actor.h"
@@ -911,6 +914,12 @@ void C_opponent::TickRecover(uint time)
         alpha = 1.0f;
     car->SetTransparency(alpha);
 }
+
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// Keep the constructor out of Recover. VC6 needs its definition for the inlined vector
+// operations in CreateDriverPath.
+inline S_vector::S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
+#endif
 
 // Fills the driver's path nodes from the circuit's segments and the two way point lists
 // FUNCTION: GAME 0x5508f0

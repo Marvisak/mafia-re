@@ -5203,7 +5203,7 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     S_VEHICLE_STATE *state = (S_VEHICLE_STATE *)buf;
     int i;
     uint v;
-    uint *code;
+    uint *volatile code;
     I3D_mesh_level *a, *b;
     I3D_vertex *va, *vb;
     state->version = VEHICLE_STATE_VERSION;
@@ -5308,6 +5308,9 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     S_VEHICLE_STATE_ZONE *zone = (S_VEHICLE_STATE_ZONE *)((uchar *)(state + 1) + lamps_size);
     for (int z = 0; z < (int)state->num_zones; z++)
     {
+        // Both LODs write the shifted index, then X, Y and Z to the same word. Keep each partial
+        // result across the float-to-int conversions at 0x4cf559 and 0x4cf790.
+        volatile uint packed;
         zone->code = CodeIndexDan(z);
         zone->flags = deform_zones[z].flags;
         zone->energy = deform_zones[z].energy;
@@ -5330,14 +5333,12 @@ bool C_Vehicle::SaveVehicleState(void *buf)
             S_vector d = vb[v].pos - va[v].pos;
             if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
             {
-                // Mixed donor 89837a24 C_Vehicle.cpp:7580-7592: the original stores the packed delta through a
-                // volatile pointer slot (its 0x4CF771 chain), keeping the staged word stores.
-                uint *volatile p2 = code;
-                *--p2 = (uint)v;
-                *p2 = (*p2 << 6) | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f);
-                *p2 = (*p2 << 6) | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f);
-                *p2 = (*p2 << 6) | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
-                code = p2;
+                uint *volatile word = code;
+                packed = *--word = (uint)v << 6;
+                packed = *word = (packed | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
+                packed = *word = (packed | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
+                packed = *word = packed | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
+                code = word;
             }
         }
         a->UnlockVertices();
@@ -5361,14 +5362,12 @@ bool C_Vehicle::SaveVehicleState(void *buf)
                 S_vector d = vb[v].pos - va[v].pos;
                 if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
                 {
-                    // Mixed donor 89837a24 C_Vehicle.cpp:7580-7592: the original stores the packed delta through a
-                    // volatile pointer slot (its 0x4CF771 chain), keeping the staged word stores.
-                    uint *volatile p2 = code;
-                    *--p2 = (uint)v;
-                    *p2 = (*p2 << 6) | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f);
-                    *p2 = (*p2 << 6) | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f);
-                    *p2 = (*p2 << 6) | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
-                    code = p2;
+                    uint *volatile word = code;
+                    packed = *--word = (uint)v << 6;
+                    packed = *word = (packed | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
+                    packed = *word = (packed | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
+                    packed = *word = packed | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
+                    code = word;
                 }
             }
             a->UnlockVertices();
@@ -5623,7 +5622,9 @@ bool C_Vehicle::LoadVehicleState(void *input_buf)
         zp += sizeof(S_VEHICLE_STATE_ZONE) + (z->num_lod0 + z->num_lod1) * 4;
     }
 
-    int seats_size = s->num_seats * sizeof(S_VEHICLE_STATE_SEAT);
+    // The seat byte count reuses the stack slot for the zone count after the last zone record.
+    num_zones = s->num_seats * sizeof(S_VEHICLE_STATE_SEAT);
+    const int &seats_size = num_zones;
     S_VEHICLE_STATE_SEAT *seat_rec = (S_VEHICLE_STATE_SEAT *)((uchar *)(s + 1) + zones_size + lamps_size);
     for (i = s->num_seats; i--;)
     {
