@@ -6,6 +6,10 @@
 // Init and Done run, CreateSParticle, which LoadStaticParticles runs, CreateParticle, which the scripts call,
 // DestroyParticle, and ClientTick, IsParticleAlive and PauseParticle, which C_game::Tick calls.
 
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#define GAME_S_VECTOR_CTOR_OUTOFLINE
+#endif
+#define GAME_EFFECTS_MODEL_NAME
 #define GAME_CHUNK_RASCEND_INSERT
 #include "mission/C_effects.h"
 #include "mission/C_Particle.h"
@@ -126,16 +130,14 @@ int C_effects::CreateParticle(int effect, const S_vector &pos, const S_vector &d
 
 // CreateSParticle's at a position and a direction: the emitter goes among those in use, under the next number. A part
 // whose variant is above 0 is left out where the argument is above 0 and differs (the names are guesses). The early
-// failures share one return (an || in the original). Open: as CreateSParticle's (below), the S_vector copy, the inlined
-// Open and the registers.
+// failures share one return. SetFlags and SetBlend keep the original register order after Init.
 // FUNCTION: GAME 0x4496e0
 int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &dir, int variant, I3D_frame *frm)
 {
     if (!e || !e->GetParts().size() || !e->GetModel().Size())
         return -1;
     I3D_model *mod = (I3D_model *)I3DGetDriver()->CreateFrame(FRAME_MODEL);
-    const bool &load_failed = model_cache.Open(mod, &e->model[0], 0, NULL, NULL, NULL) < I3D_OK;
-    if (load_failed)
+    if (model_cache.Open(mod, e->model.MutableData(), 0, NULL, NULL, NULL) < I3D_OK)
     {
         mod->Release();
         return -1;
@@ -170,17 +172,17 @@ int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &
                     type = new C_ParticleType;
                 type->Init(frm, f, part->offset, part->offset_spread, part->burst, part->rate,
                     part->rate_fall, (int)part->fall_delay, (int)part->repeats, (int)part->restart_delay);
-                type->flags = part->flags;
+                type->SetFlags(part->flags);
                 type->scale = part->scale;
                 type->scale_spread = part->scale_spread;
                 type->SetTransparency(part->transparency, part->transparency_spread);
-                type->blend = part->blend;
+                type->SetBlend(part->blend);
                 type->SetSpeed(part->speed, part->speed_spread);
                 type->dir = part->dir;
                 type->dir_spread = part->dir_spread;
                 for (uint j = 0; j < part->subparts.size(); j++)
                 {
-                    C_effect_subpart *const &sub = part->subparts[j];
+                    C_effect_subpart *sub = part->subparts[j];
                     S_particle_subpart *subpart;
                     if (particle_subparts.size())
                     {
@@ -195,9 +197,9 @@ int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &
                     subpart->scale_range = sub->scale_range;
                     subpart->SetTransparency(sub->transparency, sub->transparency_range);
                     subpart->SetMotion(sub->speed_change, sub->speed_change_range, sub->gravity);
-                    type->subparts.push_back(subpart);
+                    type->AddSubpart(subpart);
                 }
-                emitter->types.push_back(type);
+                emitter->AddType(type);
             }
         }
     }
@@ -336,16 +338,16 @@ void C_effects::Clear()
     effects.clear();
 }
 
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// VC6 sees the three-float constructor's body between the two particle factories.
+// Only CreateSParticle can omit the cleanup states for calls to this nonthrowing constructor.
+inline S_vector::S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
+#endif
+
 // An emitter of the effect at a frame: the effect's model loaded through the cache (Open inlined, I3D_cache.h), and a
 // part of the emitter for each of the effect's parts that has subparts and a frame in the model, which goes into the
 // scene. The emitter, its parts and their subparts are the free ones where there are any; an emitter without parts goes
 // back to them. The model is released either way: the cache keeps its own copy.
-// Open: the original compiled S_vector(float, float, float)'s copy before this function, after CreateParticle's copy
-// (0x4496e0), which calls it out of line as this one does. Ours compiles it after both, so VC6 doesn't know that the
-// part's constructor's calls of it can't throw: ours sets an EH state after the part's second vector, and its stores
-// and the registers around them differ (CreateParticle's the same). The inlined Open differs as its other copies do
-// (I3D_cache.h): its match loop's body comes after the folders' loop, and the folder's name is converted inline, which
-// the original calls. The registers differ throughout.
 // FUNCTION: GAME 0x44a3a0
 void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
 {
@@ -359,7 +361,7 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
     if (!e->model.Size())
         return;
     I3D_model *mod = (I3D_model *)I3DGetDriver()->CreateFrame(FRAME_MODEL);
-    if (model_cache.Open(mod, &e->model[0], 0, NULL, NULL, NULL) < I3D_OK)
+    if (model_cache.Open(mod, e->model.MutableData(), 0, NULL, NULL, NULL) < I3D_OK)
     {
         mod->Release();
         return;
@@ -403,7 +405,7 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
                 type->dir_spread = part->dir_spread;
                 for (uint j = 0; j < part->subparts.size(); j++)
                 {
-                    C_effect_subpart *const &sub = part->subparts[j];
+                    C_effect_subpart *sub = part->subparts[j];
                     S_particle_subpart *subpart;
                     if (particle_subparts.size())
                     {
@@ -418,9 +420,9 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
                     subpart->scale_range = sub->scale_range;
                     subpart->SetTransparency(sub->transparency, sub->transparency_range);
                     subpart->SetMotion(sub->speed_change, sub->speed_change_range, sub->gravity);
-                    type->subparts.push_back(subpart);
+                    type->AddSubpart(subpart);
                 }
-                emitter->types.push_back(type);
+                emitter->AddType(type);
             }
         }
     }
@@ -534,7 +536,7 @@ void C_effects::LoadStaticParticles()
 // $E30
 
 // SYNTHETIC: GAME 0x44b4a0
-// $E42
+// $E41
 
 // SYNTHETIC: GAME 0x44b4c0
-// $E41
+// $E40

@@ -289,4 +289,4 @@ public:
 // ?insert@?$vector@IV?$C_chunk_allocator@H@@@std@@QAEXPAHIABI@Z
 
 // TEMPLATE: GAME 0x598390
-// ?size@?$vector@PAVC_railway@@V?$allocator@PAVC_railway@@@std@@@std@@QBEIXZ
+// ?size@?$vector@PAVC_web_node@@V?$allocator@PAVC_web_node@@@std@@@std@@QBEIXZ

@@ -17,6 +17,9 @@ class C_ParticleEmitter
 {
     friend class C_effects;
 private:
+    // The emitter takes the pointer by value before inserting it in the list.
+    void AddType(C_ParticleType *type) { types.push_back(type); }
+
     I3D_frame *parent;                  // 0x0, the frame the effect is at (LoadStaticParticles')
     std::vector<C_ParticleType *> types;  // 0x4
     ushort id;                          // 0x14, the driver's count of emitters

@@ -147,6 +147,21 @@ public:
         return ret;
     }
 
+#ifdef GAME_EFFECTS_MODEL_NAME
+    // Both particle factories check Size() before taking a writable model name.
+    // VC6 loads the reference count into a register here, unlike operator[] below.
+    char *MutableData()
+    {
+        const int refs = rep->ref;
+        if (refs != 1) {
+            C_rep *new_rep = new (rep->Size()) C_rep(rep->data, rep->Size());
+            rep->Release();
+            rep = new_rep;
+        }
+        return rep->data;
+    }
+#endif
+
     // A character to change: the buffer is made the string's own first, its length read through Size() for new and
     // the copy alike, as H&D's MakeUniqueCopy. Open: OpenBin's copy (past the inline cap) passes rep->size to the copy.
     // FUNCTION: GAME 0x44b170
@@ -278,7 +293,7 @@ public:
 // ??2C_rep@C_str@@SIPAXII@Z
 
 // FUNCTION: GAME 0x4033a0
-// ??1C_str@@QAE@XZ
+// ??1C_fstr@@QAE@XZ
 
 // The conversion's first copy is m_cache.cpp's, ToUpper's C_actor.cpp's (the model cache's Open)
 // FUNCTION: GAME 0x4033c0
