@@ -93,6 +93,7 @@ inline C_web_path *C_rail_generator::GetCheckpoints()
 // FUNCTION: GAME 0x596860
 void C_rail_generator::GameInit()
 {
+    // The track and passenger loops reuse the two vehicle counters.
     uint k;
     uint i, m;
     for (i = 0; i < num_vehicles; i++)
@@ -223,14 +224,13 @@ void C_rail_generator::GameInit()
             delete track;
     }
     // The semaphores: the nodes of a tram's track nearest the road crossings with a light
-    uint j;
-    for (j = 0; j < rail_tracks.size(); j++)
+    for (i = 0; i < rail_tracks.size(); i++)
     {
-        if (rail_tracks[j]->metro)
+        if (rail_tracks[i]->metro)
             continue;
-        for (int c = 0; c < (int)act_mission->GetRoads()->crossings.size(); c++)
+        for (m = 0; (int)m < (int)act_mission->GetRoads()->crossings.size(); m++)
         {
-            S_road_crossing *const &crossing = &act_mission->GetRoads()->crossings[(ushort)c];
+            S_road_crossing *const &crossing = &act_mission->GetRoads()->crossings[(ushort)m];
             if (!crossing->semaphore)
                 continue;
             for (int k = 0; k < 4; k++)
@@ -238,15 +238,15 @@ void C_rail_generator::GameInit()
                 ushort cn = crossing->conns[k];
                 if (cn == NEARNODE_NONE)
                     continue;
-                if (!rail_tracks[j]->nodes.size())
+                if (!rail_tracks[i]->nodes.size())
                     continue;
                 S_road_node *rn = &act_mission->GetRoads()->nodes[cn & NEARNODE_INDEX];
                 {
-                    C_web_node *best = rail_tracks[j]->nodes[0];
+                    C_web_node *best = rail_tracks[i]->nodes[0];
                     float best_len = (rn->pos - best->GetPos()).Magnitude2();
-                    for (uint n = 0; n < rail_tracks[j]->nodes.size(); n++)
+                    for (uint n = 0; n < rail_tracks[i]->nodes.size(); n++)
                     {
-                        C_web_node *cur = rail_tracks[j]->nodes[n];
+                        C_web_node *cur = rail_tracks[i]->nodes[n];
                         const S_vector delta = rn->pos - cur->GetPos();
                         float len = delta.z * delta.z;
                         len += delta.y * delta.y;
@@ -277,7 +277,7 @@ void C_rail_generator::GameInit()
         if (gen->GetType() != ACTOR_TRAFFIC_GENERATOR)
             continue;
         gen->no_range = true;
-        for (j = 0; j < max_person_count; j++)
+        for (m = 0; m < max_person_count; m++)
         {
             int model_index = rnd(gen->num_models);
             const char *model_name = gen->models[model_index];
