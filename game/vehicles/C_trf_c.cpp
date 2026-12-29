@@ -1257,8 +1257,10 @@ static int effects_level;
 // direction). AI's, in the driving branch and the arriving one (the name is a guess).
 inline bool C_traffic_car::CheckCameraDistance(int index, const S_vector &pos)
 {
-    S_vector d(pos.x - cam_pos.x, pos.y - cam_pos.y, pos.z - cam_pos.z);
+    // The driving check calls S_vector's constructor and Magnitude (0x4b0904 and 0x4b0910).
+    // The arrival check inlines both, adding the squared Z and Y components first.
     float max_dist = remove_dist;
+    S_vector d = pos - cam_pos;
     float dist = d.Magnitude();
     if (index > -1)
         elems[index]->camera_dist = dist;
@@ -1370,11 +1372,14 @@ inline void C_traffic_car::RecompilePath(int slot)
                 S_vector d = network->nodes[prev].pos - network->nodes[nb & NEARNODE_INDEX].pos;
                 heading = S_vector2(d.x, d.z);
             }
-            S_vector2 pts[2];
+            // AI constructs both endpoints and looks up their positions inline.
+            S_vector2 pts[2] = {S_vector2(), S_vector2()};
             int k;
             for (k = 0; k < 2; k++)
             {
-                S_vector p = network->GetPos((*path)[ends[k]].road_node);
+                ushort idx = (*path)[ends[k]].road_node;
+                const S_vector &p = (idx & NEARNODE_FLAG) ?
+                    network->nodes[idx & NEARNODE_INDEX].pos : network->crossings[idx].pos;
                 pts[k] = S_vector2(p.x, p.z);
             }
             S_vector2 dir = pts[1] - pts[0];
@@ -1388,11 +1393,13 @@ inline void C_traffic_car::RecompilePath(int slot)
             {
                 if (lanes->lane[k].type == LANE_TRAFFIC || lanes->lane[k].type == LANE_SIDE)
                 {
-                    S_vector2 off = nrm * (lanes->lane[k].width * 0.5f + offset);
+                    // Round the centre at the scale call, then add the second half for the next lane.
+                    offset += lanes->lane[k].width * 0.5f;
+                    S_vector2 off = nrm * offset;
                     (*path)[n].pos[num].x += off.x;
                     (*path)[n].pos[num].z += off.y;
                     (*path)[n].lane[num++] = k;
-                    offset = lanes->lane[k].width * 0.5f + (lanes->lane[k].width * 0.5f + offset);
+                    offset += lanes->lane[k].width * 0.5f;
                     if (lanes->lane[k].type == LANE_TRAFFIC)
                         num2++;
                 }
@@ -1812,7 +1819,7 @@ void C_traffic_car::AI(uint time)
     if (!spawn_enabled)
     {
         cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
-        cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
+        cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDirYZX();
     }
     S_vector player_pos(0.0f, 0.0f, 0.0f);
     if (!player)
@@ -1874,9 +1881,11 @@ void C_traffic_car::AI(uint time)
                     S_vector pos = elems[i]->frame->GetPos();
                     const S_vector &pivot = elems[i]->car->GetVehiclePivotPos(false);
                     const S_vector &size = elems[i]->car->GetVehicleSize(false);
-                    S_vector d = size - pivot;
-                    pos += elems[i]->car->GetModelDir() * (d.z + 1.2f);
-                    S_vector right = pos;
+                    // The Z clearance goes through the same vector as the right exit (0x4b052b).
+                    S_vector right;
+                    right = size - pivot;
+                    pos += elems[i]->car->GetModelDir() * (right.z + 1.2f);
+                    right = pos;
                     pos -= elems[i]->car->GetModelRight() * 1.7f;
                     right += elems[i]->car->GetModelRight() * 1.7f;
                     C_traffic_generator::AddFreePersonFromCar(elems[i]->anims.GetModel(), elems[i]->car, pos, right);
@@ -1909,7 +1918,8 @@ void C_traffic_car::AI(uint time)
             int car_flags = 0;
             if (elems[i]->car->IsVehicleUnstable())
                 car_flags = VEHDETAIL_BODY_COLLS;
-            S_vector car_pos = elems[i]->frame->GetPos();
+            S_vector car_pos;
+            car_pos = elems[i]->frame->GetPos();
             if (elems[i]->driver->stop_node < 0)
             {
                 if (!CheckCameraDistance(i, car_pos))
@@ -2017,8 +2027,8 @@ void C_traffic_car::AI(uint time)
                             node->cur_lane < node->num_lanes - 1 &&
                             node->lanes->lane[node->lane[node->cur_lane + 1]].type == 3)
                         {
-                            S_vector d(node->pos[node->cur_lane].x - car_pos.x, node->pos[node->cur_lane].y - car_pos.y,
-                                node->pos[node->cur_lane].z - car_pos.z);
+                            const S_vector &d = S_vector(node->pos[node->cur_lane].x - car_pos.x,
+                                node->pos[node->cur_lane].y - car_pos.y, node->pos[node->cur_lane].z - car_pos.z);
                             float dist = d.Magnitude();
                             if (dist > 25.0f)
                             {
@@ -2109,7 +2119,8 @@ void C_traffic_car::AI(uint time)
                     if (passed)
                         elems[i]->driver->next_node++;
                 }
-                if (!(last_node & NEARNODE_FLAG) && (prev_node & NEARNODE_FLAG) &&
+                const uint node_mask = NEARNODE_FLAG;
+                if (!(last_node & node_mask) && (prev_node & node_mask) &&
                     act_mission->GetRoads()->NPC_FindPathToNextCross1(last_node, elems[i]->driver->end_conn,
                         &elems[i]->driver->path))
                 {
@@ -4370,7 +4381,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E117
+// $E118
 
 // SYNTHETIC: GAME 0x4bc350
-// $E116
+// $E117
