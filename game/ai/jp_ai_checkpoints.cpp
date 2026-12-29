@@ -411,10 +411,8 @@ ai_path *ai_wayfind::GetOptimalPath()
         {
             C_web_node *n1 = &act_mission->GetWebPath()->GetNode(path_nodes[count - 2]);
             C_web_node *n0 = &act_mission->GetWebPath()->GetNode(path_nodes[count - 1]);
-            if (ai_path::isInConnection(n1->GetPos(), n0->GetPos(), end_pos, n1->GetWidth() * 0.01f,
+            if (!ai_path::isInConnection(n1->GetPos(), n0->GetPos(), end_pos, n1->GetWidth() * 0.01f,
                     n0->GetWidth() * 0.01f))
-                end_ok = true;
-            else
             {
                 uint i;
                 bool found = false;
@@ -436,6 +434,8 @@ ai_path *ai_wayfind::GetOptimalPath()
                 else
                     end_miss = true;
             }
+            else
+                end_ok = true;
         }
         else
             end_ok = true;
