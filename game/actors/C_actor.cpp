@@ -4,10 +4,9 @@
 // actors' list, the constructor, Init, GameInit and GameDone, Tick, the saved games, the possible collisions with the
 // frames of posscoll_frame, the 2D bounds, the world direction and the free helpers (rnd, AngleTo2, RotateDir). The
 // out-of-line copies after UnlinkAllFrameChild are the headers' (the model cache's Open, I3D_cache.h, and its helpers;
-// Release and the class's constant functions, C_actor.h). Open: IsPossibleCollAll (see its comment), whose S_vector
-// copies the original compiled before it and ours at the file's end (/YX), the model cache's Open and the order of the
-// copies after UnlinkAllFrameChild. GetRecordRot, whose copy lies in C_car.cpp's range, is at the end; C_actor's
-// records functions are in C_cutscene_records.cpp.
+// Release and the class's constant functions, C_actor.h). See IsPossibleCollAll for the remaining road lookup
+// difference. GetRecordRot, whose copy lies in C_car.cpp's range, is at the end. C_actor's records functions are in
+// C_cutscene_records.cpp.
 
 // The engine's math first (behind windows.h whole: lean, the caches' Open takes other registers): under /YX the
 // vector operators' copies then come due behind IsPossibleCollAll, as the original's do.
@@ -1439,10 +1438,8 @@ static inline float PossibleCollSphere(float add, S_vector center, const S_vecto
 // active their road blocks that are up (a sphere of radius + 40 around each one's node) and the frames of
 // posscoll_frame (a sphere of radius + the frame's), each list from the last one. out is the nearest such place, coll
 // the actor there (the don's tail for the road blocks and the frames, as PS2's). The vectors by value, PS2's by
-// reference. Open: the road blocks' loop holds the block in eax where the original has ecx, and loads the mission's
-// roads before the node; the frames' loop reads the radius after the S_vector constructor's call only where VC6 has
-// compiled the constructor's copy before this function, which /YX does in the original (its S_vector copies come right
-// after it, 0x407540) and at the file's end in ours.
+// reference. Binding the roads pointer by reference keeps the road block in ecx through the active check. The
+// lookup still reads the mission's roads before the node index, where the original reads the index first.
 // FUNCTION: GAME 0x406df0
 bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vector &out, C_actor **coll)
 {
@@ -1511,7 +1508,8 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
             C_game::S_RoadBlock &rb = game->road_blocks[i];
             if (!rb.active)
                 continue;
-            float t = PossibleCollSphere(40.0f, act_mission->GetRoads()->nodes[rb.node].pos, pos, dir, radius);
+            const C_roads *const &roads = act_mission->GetRoads();
+            float t = PossibleCollSphere(40.0f, roads->nodes[rb.node].pos, pos, dir, radius);
             if (t < best && t >= 0.0f)
             {
                 best = t;
@@ -1953,10 +1951,10 @@ S_quat C_actor::GetRecordRot(int time)
 // $E50
 
 // SYNTHETIC: GAME 0x409360
-// $E50
+// $E51
 
 // SYNTHETIC: GAME 0x00596420
 // $E49
 
 // SYNTHETIC: GAME 0x409380
-// $E49
+// $E50
