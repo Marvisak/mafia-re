@@ -1301,8 +1301,9 @@ void C_dyn_object::AI(uint time)
     }
     bool tested = false;
     int passes = 1;
-    float dt = time * .001;
-    if (dt > .06f)
+    const float duration = time * .001;
+    float dt = duration;
+    if (duration > .06f)
     {
         dt *= .5f;
         passes = 2;
@@ -1390,14 +1391,14 @@ void C_dyn_object::AI(uint time)
                         {
                             if (!(hit->flags & COLLHF_DYNAMIC))
                                 hit = NULL;
-                            float d = -normal.Dot(pos);
+                            C_actor *act = NULL;
+                            float d = -pos.Dot(normal);
                             S_vector &p0 = parts[cur_part].pose.pos;
                             S_vector &p1 = parts[next_part].pose.pos;
                             if (!(p0.Dot(normal) + d <= radius + .2) && !(p1.Dot(normal) + d <= radius + .2))
                                 ground_ok = false;
                             else
                             {
-                                C_actor *act = NULL;
                                 if (hit && hit->owner)
                                     act = hit->owner;
                                 contact_index = AddContact(normal, d, act);
@@ -1442,27 +1443,28 @@ void C_dyn_object::AI(uint time)
             PlaceFrame(parts[cur_part].pose);
             FindContacts(next_part);
             PlaceFrame(parts[next_part].pose);
-            if (hit_state != 3)
+            if (hit_state == 3)
+                goto push_out;
+            do
             {
-                while (hit_state == 0)
+                if (hit_state == 0)
                 {
-                    if (fabs(step) > 1e-5)
+                    // An unordered step retries the contact, just like a nonzero step above the threshold.
+                    if (fabs(step) <= 1e-5)
                     {
-                        t_end = step * hit_time + t_cur;
-                        step = t_end - t_cur;
-                        IntegrateStep(step);
-                        PlaceFrame(parts[next_part].pose);
-                        S_matrix m = frame->GetMatrix();
-                        for (int i = 0; i < (is_cylinder ? 2 : 8); i++)
-                            world_corners[i] = corners[i] * m;
-                        ResolveContacts(next_part);
-                        if (hit_state == 3)
-                            break;
-                    }
-                    else
-                    {
-                        parts[cur_part].pose.pos = S_vector(parts[cur_part].pose.pos.x,
-                            parts[cur_part].pose.pos.y + .001f, parts[cur_part].pose.pos.z);
+#if defined(_MSC_VER) && _MSC_VER == 1200
+                        // VC6 copies both horizontal coordinates with integer moves, even for a vertical lift.
+                        S_vector &pos = parts[cur_part].pose.pos;
+                        const S_vector *const &previous = &parts[cur_part].pose.pos;
+                        const S_vector &lift = S_vector(0.0f, .001f, 0.0f);
+                        float z;
+                        memcpy(&z, &previous->z, sizeof(z));
+                        pos.y = previous->y + lift.y;
+                        memcpy(&pos.z, &z, sizeof(z));
+                        pos.x += lift.x;
+#else
+                        parts[cur_part].pose.pos.y += .001f;
+#endif
                         woke = true;
                         awake = false;
                         SetActState(ACTSTATE_INACTIVE);
@@ -1474,19 +1476,30 @@ void C_dyn_object::AI(uint time)
                         torque_sum = S_vector(0.0f, 0.0f, 0.0f);
                         goto place_back;
                     }
+                    t_end = step * hit_time + t_cur;
+                    step = t_end - t_cur;
+                    IntegrateStep(step);
+                    PlaceFrame(parts[next_part].pose);
+                    S_matrix m = frame->GetMatrix();
+                    for (int i = 0; i < (is_cylinder ? 2 : 8); i++)
+                        world_corners[i] = corners[i] * m;
+                    ResolveContacts(next_part);
                 }
-            }
-            if (hit_state == 3)
-            {
-                need_prev = true;
-                need_forces = true;
-                parts[cur_part].pose.pos -= push_offset;
-            place_back:
-                PlaceFrame(parts[cur_part].pose);
-                if (stuck)
-                    break;
-                continue;
-            }
+                else
+                    goto handle_contacts;
+            } while (hit_state != 3);
+
+        push_out:
+            need_prev = true;
+            need_forces = true;
+            parts[cur_part].pose.pos -= push_offset;
+        place_back:
+            PlaceFrame(parts[cur_part].pose);
+            if (stuck)
+                break;
+            continue;
+
+        handle_contacts:
             if (hit_state == 1)
             {
                 S_vector *vel = new S_vector[num_hits];
@@ -1572,14 +1585,15 @@ void C_dyn_object::AI(uint time)
         bool dead = false;
         if (ring_count != 0 && sleep_delay == 0 && ground_ok)
         {
-            float angle = ring_pos[contact_index].AngleTo(is_cylinder ? frame->GetMatrix()(1) : frame->GetDir());
+            const S_vector axis = is_cylinder ? frame->GetMatrix()(1) : frame->GetDir();
+            float angle = ring_pos[contact_index].AngleTo(axis);
             if (angle <= PI * .04f || angle >= PI * .96f || fabs(angle - PI / 2) <= PI * .04)
             {
                 float speed = parts[cur_part].velocity.Magnitude();
                 float rot_speed = parts[cur_part].rot_velocity_local.Magnitude();
                 if (parts[cur_part].velocity.Dot(ring_pos[ring_start]) < .09 && rot_speed < 1.2 && speed < .7)
                 {
-                    float d = -parts[cur_part].pose.pos.Dot(ring_pos[contact_index]);
+                    float d = -ring_pos[contact_index].Dot(parts[cur_part].pose.pos);
                     if (is_cylinder)
                     {
                         if (fabs(angle - PI / 2) <= PI * .04)
@@ -1814,13 +1828,13 @@ void C_dyn_object::PlayRecord(int time)
 // $E24
 
 // SYNTHETIC: GAME 0x41bb20
-// $E38
+// $E40
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E37
+// $E39
 
 // C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
 // are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its
