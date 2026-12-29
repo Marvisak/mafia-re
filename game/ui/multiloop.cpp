@@ -146,27 +146,26 @@ void GameLoopSingle1()
             cutscene.ScaleTime((uint &)time);
         mafiaLoadSave.ReplayTick(time);
         act_mission->Tick(time);
-        // Keep the frame-local flag in BL across the finish and cutscene checks.
-        bool podium = podium_active;
         if (CRacing && CRacing->GetHumanOpponent().IsFinished())
         {
-            if (!podium)
+            if (!podium_active)
             {
                 CRacing->EndRace();
                 CRacing->GetRcamTimer().Set(0);
                 if (CRacing->IsMissionRace() || CRacing->IsRepeatRace() || CRacing->GetRaceMode() != RACE_MODE_RACE)
                     return;
                 uint place = CRacing->GetHumanOpponent().GetId();
+                bool championship_final = false;
                 if (CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
                 {
                     if (CRacing->IsLastChampCircuit())
                     {
-                        podium = true;
+                        championship_final = true;
                         place = CRacing->GetCurrentChamp()->GetChampionshipPos(&CRacing->GetHumanOpponent());
                     }
                 }
                 CRacing->FakeFinalPositions();
-                if (podium)
+                if (championship_final)
                 {
                     if (place == 1)
                         PlayMovie();
@@ -176,15 +175,15 @@ void GameLoopSingle1()
                     return;
                 CRacing->CreatePodium();
                 StartPodiumCutscene();
-                podium = true;
+                podium_active = true;
             }
         }
-        else if (!podium && CRacing)
+        else if (!podium_active && CRacing)
             goto race;
         frames++;
         if (!cutscene.IsPlaying())
         {
-            if (podium)
+            if (podium_active)
             {
                 EndPodiumCutscene();
                 CRacing->DeletePodium();
@@ -194,7 +193,6 @@ void GameLoopSingle1()
                 return;
         }
     race:
-        podium_active = podium;
         if (base_cache.IsOpen())
             base_cache.Tick(time);
         cutscene.Tick(time);
