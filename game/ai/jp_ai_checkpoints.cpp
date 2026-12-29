@@ -9,16 +9,9 @@
 // C_game::GetGameTime(). GetSpecNodeA/B read the members directly.
 //
 // Open:
-// - The inline budget: the original still keeps more calls out of line than ours (S_vector's constructors in loops,
-//   the failure paths' clear() as erase, push_back's insert(P, x), its own size() and _Ucopy copies) in
-//   GetOptimalPath and FindWayFORWARD_V3 (3 or 4 inline calls after its first blocked loop).
-//   GetSpecNodeA and C inline more than the original early (the line tests' S_vector constructors)
-//   and less at the end (the last push_back's insert copies): C's decisions are the original's with the same inline
-//   calls and an own source some 250 to 330 units larger, A's need more pending calls after its line tests too.
-// - GetSpecNodeA/B/C: the original adds the line tests' lift vector's zero x and z from memory (ours folds them),
-//   and squares a door's dx before its dz.
-// - Frames: GetSpecNodeA/B/C and GetOptimalPath have other sizes than the original (the original goes through memory
-//   temporaries where ours keeps the x87 stack, and the reverse).
+// - The three GetSpecNode searches still differ in their vector temporaries, register use and inlining.
+//   For example, the original adds the lift vector's zero x and z from memory. VC6 folds some of those
+//   additions here. GetSpecNodeB and C also have different frame sizes.
 // - Tick's human and its temporaries in each other's registers.
 // - The tables' .bss: the original's is in their definition order, ours in VC6's hash order.
 
@@ -1185,12 +1178,12 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     S_vector b;
     S_vector a;
     S_vector2 dn;
-    VC6_LIMIT_INLINING(5);
+    VC6_LIMIT_INLINING(1);
     std::vector<S_vector2> pts;
     C_door *door;
     I3D_frame *frm;
     S_vector d;
-    uint i, j;
+    uint i;
     ai_actor_evading ev;
     if (depth > 8)
         return;
@@ -1202,7 +1195,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         gifCollision.DynSetNextCollOwnerMult(((C_dog *)act)->GetColls(), 2, NULL);
         break;
     }
-    S_vector side = to.Cross(UP);
+    S_vector side;
+    side = to.Cross(UP);
     float len = side.Magnitude();
     if (len < .001f)
         return;
@@ -1224,7 +1218,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             obj2 = NULL;
         const bool &upper_path_clear = !obj && !obj2;
         if (upper_path_clear) {
-            obj = gifCollision.TestLineHDynamic(from + side + S_vector(0.0f, .25f, 0.0f), to, &hit1, NULL,
+            obj = gifCollision.TestLineHDynamic(side + from + S_vector(0.0f, .25f, 0.0f), to, &hit1, NULL,
                 DYNCOLLF_UPPER);
             if (obj && obj->owner && obj->owner == act2)
                 obj = NULL;
@@ -1241,10 +1235,11 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             obj = NULL;
         if (door->GetState() == C_door::STATE_CLOSED) {
             if (act->GetType() == ACTOR_DOG) {
-                blocked.node = nodes[node_index].web_node;
-                blocked.blocked_node = nodes[node_index].web_node;
+                const uint &index = node_index;
                 state = AIPATH_BLOCKED;
                 blocked.time = 0;
+                blocked.node = nodes[index].web_node;
+                blocked.blocked_node = nodes[index].web_node;
                 blocked.conn = BLOCKED_CON_NODE;
                 blocked.time = act_mission->GetGame()->GetGameTime() + 30000;
                 return;
@@ -1273,10 +1268,11 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
                 if (!door->IsLocked())
                     return;
             blocked_door:
-                blocked.node = nodes[node_index].web_node;
-                blocked.blocked_node = nodes[node_index].web_node;
+                const uint &index = node_index;
                 state = AIPATH_BLOCKED;
                 blocked.time = 0;
+                blocked.node = nodes[index].web_node;
+                blocked.blocked_node = nodes[index].web_node;
                 blocked.conn = BLOCKED_CON_NODE;
                 blocked.time = act_mission->GetGame()->GetGameTime() + 30000;
                 return;
@@ -1288,7 +1284,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             return;
         obj = obj2;
     }
-    float oy;
+    float obstacle_y;
     C_actor *oa;
     bool ok;
     if (obj2 && obj != obj2) {
@@ -1300,13 +1296,13 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
                             obj->owner->GetBoundPoints2D(pts, obj->frame);
                         else
                             GetBoundPoints2D(pts, obj->frame);
-                        oy = obj->frame->GetWorldPos().y;
+                        obstacle_y = obj->frame->GetWorldPos().y;
                     } else {
                         if (obj2->owner)
                             obj2->owner->GetBoundPoints2D(pts, obj2->frame);
                         else
                             GetBoundPoints2D(pts, obj2->frame);
-                        oy = obj2->frame->GetWorldPos().y;
+                        obstacle_y = obj2->frame->GetWorldPos().y;
                     }
                 }
             }
@@ -1315,26 +1311,17 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         hit2 -= from;
         if (hit1.Magnitude2() < hit2.Magnitude2()) {
             oa = obj->owner;
-            if (oa)
-                ok = oa->GetBoundPoints2D(pts, obj->frame);
-            else
-                ok = GetBoundPoints2D(pts, obj->frame);
-            oy = obj->frame->GetWorldPos().y;
+            ok = oa ? oa->GetBoundPoints2D(pts, obj->frame) : GetBoundPoints2D(pts, obj->frame);
+            obstacle_y = obj->frame->GetWorldPos().y;
         } else {
             oa = obj2->owner;
-            if (oa)
-                ok = oa->GetBoundPoints2D(pts, obj2->frame);
-            else
-                ok = GetBoundPoints2D(pts, obj2->frame);
-            oy = obj2->frame->GetWorldPos().y;
+            ok = oa ? oa->GetBoundPoints2D(pts, obj2->frame) : GetBoundPoints2D(pts, obj2->frame);
+            obstacle_y = obj2->frame->GetWorldPos().y;
         }
     } else {
         oa = obj->owner;
-        if (oa)
-            ok = oa->GetBoundPoints2D(pts, obj->frame);
-        else
-            ok = GetBoundPoints2D(pts, obj->frame);
-        oy = obj->frame->GetWorldPos().y;
+        ok = oa ? oa->GetBoundPoints2D(pts, obj->frame) : GetBoundPoints2D(pts, obj->frame);
+        obstacle_y = obj->frame->GetWorldPos().y;
     }
     if (!ok)
         return;
@@ -1373,22 +1360,19 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     bool blk_min = false;
     C_web_node *prev = &act_mission->GetWebPath()->nodes[nodes[node_index - 1].web_node];
     C_web_node *cur = &act_mission->GetWebPath()->nodes[nodes[node_index].web_node];
-    S_vector prev_pos;
-    memcpy(&prev_pos, &prev->pos, sizeof(prev_pos));
-    S_vector cur_pos = cur->pos;
-    if (!isInConnection(prev_pos, cur_pos, pts[max_i], (float)prev->GetWidth() * .01f,
+    // Aim both visibility rays half a unit above the selected object's frame (0x4fe257 and 0x4fe356).
+    if (!isInConnection(S_vector(prev->pos), S_vector(cur->pos), pts[max_i], (float)prev->GetWidth() * .01f,
             (float)cur->GetWidth() * .01f)) {
         S_vector dv;
-        dv = S_vector(pts[max_i].x, from.y + .5f, pts[max_i].y);
+        dv = S_vector(pts[max_i].x, obstacle_y + .5f, pts[max_i].y);
         dv -= from;
         if (gifCollision.TestLineHStatic(from, dv, NULL, NULL, 0))
             blk_max = true;
     }
-    const S_vector &prev_pos2 = S_vector(prev->pos);
-    S_vector cur_pos2 = cur->pos;
-    if (!isInConnection(prev_pos2, cur_pos2, pts[min_i], (float)prev->GetWidth() * .01f,
+    if (!isInConnection(S_vector(prev->pos), S_vector(cur->pos), pts[min_i], (float)prev->GetWidth() * .01f,
             (float)cur->GetWidth() * .01f)) {
-        S_vector dv(pts[min_i].x, from.y + .5f, pts[min_i].y);
+        S_vector dv;
+        dv = S_vector(pts[min_i].x, obstacle_y + .5f, pts[min_i].y);
         dv -= from;
         if (gifCollision.TestLineHStatic(from, dv, NULL, NULL, 0))
             blk_min = true;
@@ -1406,7 +1390,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             blocked.node = nodes[node_index - 1].web_node;
             blocked.blocked_node = nodes[node_index].web_node;
             C_web_node *wn = &act_mission->GetWebPath()->nodes[blocked.node];
-            for (j = 0; j < wn->NumConns(); j++) {
+            for (uint j = 0; j < wn->NumConns(); j++) {
                 if (wn->GetConn(j)->GetNode() == blocked.blocked_node) {
                     blocked.conn = j;
                     blocked.time = act_mission->GetGame()->GetGameTime() + delay;
@@ -1430,7 +1414,7 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
             goto have_sel;
         }
         if (oa && oa->GetType() == ACTOR_CAR) {
-            for (j = 0; j < evading.size(); j++) {
+            for (uint j = 0; j < evading.size(); j++) {
                 C_actor *other = evading[j].actor;
                 if (other->GetType() != ACTOR_CAR)
                     continue;
@@ -1475,7 +1459,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         evading.push_back(ev);
     }
 have_sel:
-    S_vector w = S_vector(pts[sel].x, 0.0f, pts[sel].y);
+    S_vector w;
+    w = S_vector(pts[sel].x, 0.0f, pts[sel].y);
     w.y = -((w.x * plane.normal.x + w.z * plane.normal.z + plane.d) / plane.normal.y);
     S_vector dv = w - from;
     obstacle = oa;
@@ -1837,19 +1822,21 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
     tDynamicCollObject *obj2;
     S_vector hit;
     S_vector hit2;
-    S_vector lift(0.0f, 0.75f, 0.0f);
     if (stuck_count > 20) {
         obj = NULL;
         TestDetailLines(&from, &right, &to, &obj);
         obj2 = obj;
     } else {
+        S_vector lift;
+        lift = S_vector(0.0f, 0.75f, 0.0f);
         obj = gifCollision.TestLineHDynamic((right + from) + lift, to, &hit, NULL, DYNCOLLF_UPPER);
         if (obj && obj->owner && obj->owner == act2)
             obj = NULL;
         obj2 = gifCollision.TestLineHDynamic((from - right) + lift, to, &hit2, NULL, DYNCOLLF_UPPER);
         if (obj2 && obj2->owner && obj2->owner == act2)
             obj2 = NULL;
-        if (!obj && !obj2) {
+        const bool &clear = !obj && !obj2;
+        if (clear) {
             lift.y = 0.25f;
             obj = gifCollision.TestLineHDynamic((right + from) + lift, to, &hit, NULL, DYNCOLLF_UPPER);
             if (obj && obj->owner && obj->owner == act2)
@@ -1862,26 +1849,31 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
     gifCollision.DynSetNextCollOwner(0, 0);
 
     // A door in the way: a shut one ends the way (state 3) for a dog, or where it is near enough and locked
+    // Keep the dog and locked-door exits separate here. VC6 merges their common stores after allocation.
     if (obj && obj->owner && obj->owner->GetType() == ACTOR_DOOR) {
         C_door *door = (C_door *)obj->owner;
-        const S_vector *fp;
         float dx, dz;
         if (door->GetState() != C_door::STATE_OPEN)
             obj = NULL;
         if (door->GetState() == C_door::STATE_CLOSED) {
             if (act->GetType() == ACTOR_DOG) {
                 blocked.time = 0;
-                goto block_way;
+                state = AIPATH_BLOCKED;
+                blocked.node = nodes[node_index].web_node;
+                blocked.blocked_node = nodes[node_index].web_node;
+                blocked.conn = BLOCKED_CON_NODE;
+                blocked.time = act_mission->GetGame()->game_time + 30000;
+                return;
             }
-            fp = &door->GetFrame()->GetWorldPos();
-            dx = from.x - fp->x;
-            dz = from.z - fp->z;
+            I3D_frame *frame = door->GetFrame();
+            const S_vector &pos = frame->GetWorldPos();
+            dx = from.x - pos.x;
+            dz = from.z - pos.z;
             if (dx * dx + dz * dz < 2.25f) {
                 obstacle = door;
                 if (!door->IsLocked())
                     return;
                 blocked.time = 0;
-            block_way:
                 state = AIPATH_BLOCKED;
                 blocked.node = nodes[node_index].web_node;
                 blocked.blocked_node = nodes[node_index].web_node;
@@ -1893,24 +1885,28 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
     }
     if (obj2 && obj2->owner && obj2->owner->GetType() == ACTOR_DOOR) {
         C_door *door = (C_door *)obj2->owner;
-        const S_vector *fp;
         float dx, dz;
         if (door->GetState() != C_door::STATE_OPEN)
             obj2 = NULL;
         if (door->GetState() == C_door::STATE_CLOSED) {
             if (act->GetType() == ACTOR_DOG) {
                 blocked.time = 0;
-                goto block_way2;
+                state = AIPATH_BLOCKED;
+                blocked.node = nodes[node_index].web_node;
+                blocked.blocked_node = nodes[node_index].web_node;
+                blocked.conn = BLOCKED_CON_NODE;
+                blocked.time = act_mission->GetGame()->game_time + 30000;
+                return;
             }
-            fp = &door->GetFrame()->GetWorldPos();
-            dx = from.x - fp->x;
-            dz = from.z - fp->z;
+            I3D_frame *frame = door->GetFrame();
+            const S_vector &pos = frame->GetWorldPos();
+            dx = from.x - pos.x;
+            dz = from.z - pos.z;
             if (dx * dx + dz * dz < 2.25f) {
                 obstacle = door;
                 if (!door->IsLocked())
                     return;
                 blocked.time = 0;
-            block_way2:
                 state = AIPATH_BLOCKED;
                 blocked.node = nodes[node_index].web_node;
                 blocked.blocked_node = nodes[node_index].web_node;
@@ -2020,18 +2016,20 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
     if (!found)
         return;
 
-    // Whether the web's first node can be seen past each of them
+    // Test visibility past each corner. Both rays round the height to float before subtracting from.y.
     bool max_blocked = false;
     bool min_blocked = false;
     C_web_node *wnode = &act_mission->GetWebPath()->GetNode(nodes[0].web_node);
     uint idx;
     if (!isInCheckpoint(wnode->GetPos(), points[max_idx], wnode->GetWidth() * 0.01f)) {
-        S_vector pt(points[max_idx].x, obj_y + 0.5f, points[max_idx].y);
+        const float &height = obj_y + 0.5f;
+        S_vector pt(points[max_idx].x, height, points[max_idx].y);
         if (gifCollision.TestLineHStatic(from, pt - from, NULL, NULL, 0))
             max_blocked = true;
     }
     if (!isInCheckpoint(wnode->GetPos(), points[min_idx], wnode->GetWidth() * 0.01f)) {
-        S_vector pt(points[min_idx].x, obj_y + 0.5f, points[min_idx].y);
+        const float &height = obj_y + 0.5f;
+        S_vector pt(points[min_idx].x, height, points[min_idx].y);
         if (gifCollision.TestLineHStatic(from, pt - from, NULL, NULL, 0))
             min_blocked = true;
     }
@@ -3248,7 +3246,7 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
 // $E45
 
 // SYNTHETIC: GAME 0x5053d0
-// $E50
+// $E54
 
 // SYNTHETIC: GAME 0x5053f0
-// $E49
+// $E53
