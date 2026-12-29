@@ -2896,13 +2896,6 @@ bool C_game::NewShoot(C_actor *actor, S_vector pos, S_vector dir, float power, i
     return true;
 }
 
-// At 0x5a8f54 the shot uses (X squared + Y squared) + Z squared. The other
-// normalizations below are separate inline copies with their own order.
-static __forceinline void NormalizeShotDirection(S_vector &dir)
-{
-    dir.NormalizeStepwise();
-}
-
 // The shots in flight (PS2 name), each moved along its direction by 0.3 a ms: one that hits nothing goes on in the next
 // frame; one that hits an actor's collision hits the actor (its Hit), whose false lets the shot through, the actor's
 // collisions left out of the test, which runs again for the same shot; one that hit or reached the end of its range
@@ -2925,10 +2918,11 @@ void C_game::TickShoot(uint time)
         {
             len2 = shoots[i].dir.Magnitude2();
             S_vector dir = shoots[i].dir;
-            NormalizeShotDirection(dir);
+            // The flight direction sums X and Y before Z at 0x5a8f54.
+            dir.NormalizeStepwise();
             float step = time * .3;
-            S_vector travel(dir.x * step, dir.y * step, dir.z * step);
-            new_pos = shoots[i].curr_pos + travel;
+            dir *= step;
+            new_pos = shoots[i].curr_pos + dir;
             old_pos = shoots[i].curr_pos;
             delta = new_pos - old_pos;
             shoots[i].curr_pos = new_pos;
@@ -2956,8 +2950,10 @@ void C_game::TickShoot(uint time)
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         S_vector diff;
         const S_vector &origin = shoots[i].pos;
-        diff.x = new_pos.x - origin.x;
-        diff.y = new_pos.y - origin.y;
+        const float x = new_pos.x - origin.x;
+        const float y = new_pos.y - origin.y;
+        diff.x = x;
+        diff.y = y;
         diff.z = new_pos.z - origin.z;
         bool end = diff.Magnitude2() + 1.0f > len2;
         if (!hit && !end)
@@ -3101,10 +3097,15 @@ void C_game::TickShoot(uint time)
                             holes[num_holes]->Duplicate(hole_models[model]);
                             S_vector d = delta;
                             d.Normalize();
-                            S_vector pos = old_pos + d * col.dist;
+                            // Keep the impact point separate from the offset along the surface normal.
+                            const float shot_x = d.x * col.dist;
+                            const float shot_y = d.y * col.dist;
+                            const float shot_z = d.z * col.dist;
+                            S_vector impact = old_pos + S_vector(shot_x, shot_y, shot_z);
                             const float normal_y = col.normal.y;
                             const float normal_z = col.normal.z;
-                            pos += S_vector(col.normal.x * .02f, normal_y * .02f, normal_z * .02f);
+                            S_vector pos;
+                            pos = impact + S_vector(col.normal.x * .02f, normal_y * .02f, normal_z * .02f);
                             holes[num_holes]->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
                             holes[num_holes]->SetPos(pos);
                             holes[num_holes]->SetDir(col.normal, 0.0f);
