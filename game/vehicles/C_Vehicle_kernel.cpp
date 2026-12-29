@@ -2133,6 +2133,7 @@ static inline float PlaneDistance(const S_vector &n, const S_vector &p, const S_
 
 // The other body's inverse mass and both rotational terms of the two-body impulse denominator.
 // Keep the original accumulation order at 0x4e9949. Separate dot products change rounding at the 1e-6 clamp.
+// A single return expression for the X terms lets VC6 consume t2.x without duplicating it on the x87 stack.
 static __forceinline float ContactAngularTerms(const S_vector &normal, const S_vector &t1, const S_vector &t2, float m1)
 {
     float den = 1.0f / m1;
@@ -2140,9 +2141,7 @@ static __forceinline float ContactAngularTerms(const S_vector &normal, const S_v
     den += normal.y * t2.y;
     den += normal.z * t1.z;
     den += normal.y * t1.y;
-    den += normal.x * t2.x;
-    den += normal.x * t1.x;
-    return den;
+    return den + (normal.x * t2.x) + (normal.x * t1.x);
 }
 
 // The friction paths share the Z and Y products before testing the material flag at 0x4ea6c0.
