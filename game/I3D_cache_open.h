@@ -12,6 +12,12 @@ LS3D_RESULT C_I3D_cache<T>::OpenDriverSound(T *obj, const char *name, uint flags
 #elif defined(GAME_CACHE_WRECK)
 LS3D_RESULT C_I3D_cache<T>::OpenWreck(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
     void *context, void *reserved)
+#elif defined(GAME_CACHE_TRAFFIC_MODEL)
+LS3D_RESULT C_I3D_cache<T>::OpenTrafficModel(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
+    void *context, void *reserved)
+#elif defined(GAME_CACHE_TRAFFIC_DRIVER)
+LS3D_RESULT C_I3D_cache<T>::OpenTrafficDriver(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
+    void *context, void *reserved)
 #elif defined(GAME_CACHE_ERASE_CALL)
 LS3D_RESULT C_I3D_cache<T>::OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
     void *context, void *reserved)
@@ -26,7 +32,11 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
     void *reserved)
 #endif
 {
+#if defined(GAME_CACHE_TRAFFIC_DRIVER) && defined(_MSC_VER) && _MSC_VER == 1200
+    int i = S_traffic_entries::Size(items);
+#else
     int i = items.size();
+#endif
     while (i--) {
 #ifdef GAME_CACHE_RACE_FALLBACK
         // Naming this entry keeps the destination model in EBX across the second lookup in C_opponent::GameInit.
@@ -46,7 +56,12 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
 #if defined(GAME_WRECK_CACHE) && !defined(GAME_CACHE_WRECK)
     bool (C_str::*const matches)(const C_str &) const = &C_str::Match;
 #endif
+#ifdef GAME_CACHE_SHARE_INDEX
+    uint j;
+    for (j = 0; j < items.size(); j++) {
+#else
     for (uint j = 0; j < items.size(); j++) {
+#endif
 #if defined(GAME_WRECK_CACHE) && !defined(GAME_CACHE_WRECK)
         const char *nm = name;
         if (!(items[j].name.*matches)(nm))
@@ -69,7 +84,11 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
     uint fl = flags | I3DLOAD_BUILD_SECTORS;
     if (cb)
         fl |= I3DLOAD_ERRORS;
+#ifdef GAME_CACHE_SHARE_INDEX
+    for (j = 0; j < dirs.size(); j++) {
+#else
     for (uint k = 0; k < dirs.size(); k++) {
+#endif
 #ifdef GAME_CACHE_DRIVER_SOUND
         // The driver's voice in C_human inlines the conversion of the path, even this far into the function.
         ret = obj->Open((dirs[k] + name).StrSite(), fl, LoadCallback, &c);
@@ -80,6 +99,8 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
         // The fourth model lookup in C_game::Init stops inlining at dirs.begin() (0x5a31e1).
 #pragma inline_depth(0)
         ret = obj->Open(dirs.begin()[k] + name, fl, LoadCallback, &c);
+#elif defined(GAME_CACHE_SHARE_INDEX)
+        ret = obj->Open(dirs[j] + name, fl, LoadCallback, &c);
 #else
         ret = obj->Open(dirs[k] + name, fl, LoadCallback, &c);
 #endif

@@ -2883,7 +2883,7 @@ void C_traffic_car::GameInit()
         float scale = 1.0f / total;
         int k = 0;
         slot = 0;
-        while (slot < TRAFFIC_NAME_ORDER_SIZE)
+        for (;;)
         {
             float x = scale * names[k].weight;
             if (names[k].police)
@@ -2904,7 +2904,8 @@ void C_traffic_car::GameInit()
             name_order[slot] = k;
             if (++k >= num_names)
                 k = 0;
-            slot++;
+            if (++slot >= TRAFFIC_NAME_ORDER_SIZE)
+                break;
         }
     }
     pool_sizes = new int[num_names];
@@ -2952,13 +2953,17 @@ void C_traffic_car::GameInit()
             GameDone();
             return;
         }
-        if (ncolors > names[i].max_colors)
+        const int max_colors = names[i].max_colors;
+        if (ncolors > max_colors)
         {
             if (i % 2)
-                memset(colors + names[i].max_colors, 0, 10 - names[i].max_colors);
+            {
+                for (int c = max_colors; c < 10; c++)
+                    colors[c] = false;
+            }
             else
             {
-                for (int k3 = 0; k3 < ncolors - names[i].max_colors; k3++)
+                for (int k3 = ncolors - max_colors; k3--;)
                     colors[k3] = false;
             }
         }
@@ -2986,7 +2991,7 @@ void C_traffic_car::GameInit()
             else
             {
                 pools[i][j].frame = driver->CreateFrame(FRAME_MODEL);
-                model_cache.Open((I3D_model *)pools[i][j].frame, buff, 0, NULL, NULL, NULL);
+                model_cache.OpenTrafficModel((I3D_model *)pools[i][j].frame, buff, 0, NULL, NULL, NULL);
                 created = true;
             }
             pools[i][j].police = names[i].police;
@@ -3026,7 +3031,7 @@ void C_traffic_car::GameInit()
                 pools[i][j].car->SetPoliceCar(true);
                 pools[i][j].driver_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                 // STRING: GAME 0x634a64
-                if (model_cache.Open(pools[i][j].driver_model, "pol01.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.OpenTrafficModel(pools[i][j].driver_model, "pol01.i3d", 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     C_actor::DebustizeFrame(pools[i][j].driver_model);
                     C_actor::NoShadowFrame(pools[i][j].driver_model);
@@ -3052,7 +3057,8 @@ void C_traffic_car::GameInit()
                 if (pools[i][j].car->GetNumSeats() > 1)
                 {
                     pools[i][j].passenger_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-                    if (model_cache.Open(pools[i][j].passenger_model, "pol11.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+                    if (model_cache.OpenTrafficModel(
+                            pools[i][j].passenger_model, "pol11.i3d", 0, NULL, NULL, NULL) == I3D_OK)
                     {
                         C_actor::DebustizeFrame(pools[i][j].passenger_model);
                         C_actor::NoShadowFrame(pools[i][j].passenger_model);
@@ -3089,7 +3095,8 @@ void C_traffic_car::GameInit()
                     model_name = models[rand() % num_models];
                 else
                     model_name = "czena06.i3d";
-                if (model_cache.Open(pools[i][j].driver_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.OpenTrafficDriver(
+                        pools[i][j].driver_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     C_actor::DebustizeFrame(pools[i][j].driver_model);
                     C_actor::NoShadowFrame(pools[i][j].driver_model);
@@ -3114,12 +3121,14 @@ void C_traffic_car::GameInit()
                 }
                 if (pools[i][j].car->GetNumSeats() > 1)
                 {
-                    pools[i][j].passenger_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+                    // Pick the passenger before CreateFrame, as at 0x4b7271.
                     if (num_models)
-                        model_name = models.begin()[rand() % num_models];
+                        model_name = models[rand() % num_models];
                     else
                         model_name = "czena06.i3d";
-                    if (model_cache.Open(pools[i][j].passenger_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
+                    pools[i][j].passenger_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+                    if (model_cache.OpenTrafficModel(
+                            pools[i][j].passenger_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
                     {
                         C_actor::DebustizeFrame(pools[i][j].passenger_model);
                         C_actor::NoShadowFrame(pools[i][j].passenger_model);
@@ -3147,15 +3156,16 @@ void C_traffic_car::GameInit()
             {
                 pools[i][j].driver_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                 std::vector<char *> models;
-                mafiaCarDatabase.GetPlayersByCivilMask(
-                    mafiaCarDatabase.GetCivilMaskByModel(pools[i][j].car->GetModelName()), &models);
+                const uint civil_mask = mafiaCarDatabase.GetCivilMaskByModel(pools[i][j].car->GetModelName());
+                mafiaCarDatabase.GetPlayersByCivilMask(civil_mask, &models);
                 int num_models = models.size();
                 const char *model_name;
                 if (num_models)
                     model_name = models[rand() % num_models];
                 else
                     model_name = "czena06.i3d";
-                if (model_cache.Open(pools[i][j].driver_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.OpenTrafficDriver(
+                        pools[i][j].driver_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     C_actor::DebustizeFrame(pools[i][j].driver_model);
                     C_actor::NoShadowFrame(pools[i][j].driver_model);
@@ -3211,29 +3221,35 @@ void C_traffic_car::GameInit()
         std::vector<C_actor *> &all = act_mission->GetActors();
         for (int n2 = all.size(); n2--;)
         {
-            C_actor *const &actor = all[n2];
-            if (actor->GetType() != ACTOR_BRIDGE)
-                continue;
-            S_BRIDGE bridge;
-            bridge.bridge = actor;
-            ushort node = roads->GetNearNode(all[n2]->GetWorldPos()) & NEARNODE_INDEX;
-            S_vector d0 = roads->crossings[roads->nodes[node].cross0].pos;
-            d0 -= all[n2]->GetWorldPos();
-            S_vector d1 = roads->crossings[roads->nodes[node].cross1].pos - all[n2]->GetWorldPos();
-            // Group X with Z before adding Y (0x4b7e4d). The nearer crossing can change on a tie.
-            if ((d0.x * d0.x + d0.z * d0.z) + d0.y * d0.y < (d1.z * d1.z + d1.x * d1.x) + d1.y * d1.y)
-                bridge.node = roads->nodes[node & NEARNODE_INDEX].cross0;
-            else
-                bridge.node = roads->nodes[node & NEARNODE_INDEX].cross1;
-            v_bridges.push_back(bridge);
+            if (all[n2]->GetType() == ACTOR_BRIDGE)
+            {
+                S_BRIDGE bridge;
+                C_actor *const *list = all.begin();
+                bridge.bridge = list[n2];
+                ushort node = roads->GetNearNode(list[n2]->GetWorldPos()) & NEARNODE_INDEX;
+                // Reload the actors after GetNearNode. Keep a reference to the crossing so
+                // GetWorldPos runs before its coordinates are read (0x4b7de1).
+                list = all.begin();
+                const S_vector &point = roads->crossings[roads->nodes[node].cross0].pos;
+                const S_vector d0 = point - list[n2]->GetWorldPos();
+                const S_vector d1 = roads->crossings[roads->nodes[node].cross1].pos - all[n2]->GetWorldPos();
+                // Group X with Z before adding Y (0x4b7e4d). The nearer crossing can change on a tie.
+                if ((d0.z * d0.z + d0.x * d0.x) + d0.y * d0.y <
+                    (d1.z * d1.z + d1.x * d1.x) + d1.y * d1.y)
+                    bridge.node = roads->nodes[node & NEARNODE_INDEX].cross0;
+                else
+                    bridge.node = roads->nodes[node & NEARNODE_INDEX].cross1;
+                v_bridges.push_back(bridge);
+            }
         }
     }
     for (int n3 = C_actor::GetGlobalActors().size(); n3--;)
     {
-        if (C_actor::GetGlobalActors()[n3]->GetType() == ACTOR_CAR)
+        std::vector<C_actor *> &roster = C_actor::GetGlobalActors();
+        if (roster[n3]->GetType() == ACTOR_CAR)
         {
             // STRING: GAME 0x634a1c
-            if (!strncmp("Corle auto", C_actor::GetGlobalActors()[n3]->GetFrame()->GetName(), 10))
+            if (!strncmp("Corle auto", roster[n3]->GetFrame()->GetName(), 10))
             {
                 const int &v = atoi(C_actor::GetGlobalActors()[n3]->GetFrame()->GetName() + 10);
                 if (v > cores_count)

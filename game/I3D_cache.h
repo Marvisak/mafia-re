@@ -144,6 +144,24 @@ public:
     static const char *GetFileName(const C_str &path) { return path; }
 #endif
 #ifdef GAME_TRAFFIC_TAKEOVER
+    // GameInit reuses the cache search index for the directory search in all six model lookups.
+    LS3D_RESULT OpenTrafficModel(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+    LS3D_RESULT OpenTrafficDriver(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+#if defined(_MSC_VER) && _MSC_VER == 1200
+    // The two driver lookups load the vector end here (0x4b6e3b, 0x4b7794) and again
+    // when erasing an entry. Keep VC6 from carrying the first read in EBX.
+    struct S_traffic_entries : std::vector<S_itm>
+    {
+        static uint Size(const std::vector<S_itm> &list)
+        {
+            const S_itm *first = list.begin();
+            S_itm *const volatile &last = list.*(&S_traffic_entries::_Last);
+            return first == 0 ? 0 : (uint)(last - first);
+        }
+    };
+#endif
     LS3D_RESULT OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
         void *reserved);
     LS3D_RESULT OpenRaceFallback(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
@@ -271,6 +289,14 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 #undef GAME_CACHE_DRIVER_SOUND
 #endif
 #ifdef GAME_TRAFFIC_TAKEOVER
+#define GAME_CACHE_SHARE_INDEX
+#define GAME_CACHE_TRAFFIC_MODEL
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_TRAFFIC_MODEL
+#define GAME_CACHE_TRAFFIC_DRIVER
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_TRAFFIC_DRIVER
+#undef GAME_CACHE_SHARE_INDEX
 #define GAME_CACHE_ERASE_CALL
 #include "I3D_cache_open.h"
 #undef GAME_CACHE_ERASE_CALL
