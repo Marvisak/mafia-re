@@ -22,6 +22,7 @@
 #include "ui/g_m_func.h"
 #include "vehicles/C_car.h"
 #include "vehicles/C_trf_c.h"
+#include "vc6_inlining.h"
 
 #include <stdio.h>
 
@@ -798,14 +799,17 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
             ushort node = roads->GetNearNode(actors[i]->GetWorldPos());
             S_vector d0 = roads->GetCrossings()[roads->GetNodes()[node].cross0].pos - actors[i]->GetWorldPos();
             S_vector d1 = roads->GetCrossings()[roads->GetNodes()[node].cross1].pos - actors[i]->GetWorldPos();
-            bridge_nodes.push_back(d0.Magnitude2() < d1.Magnitude2() ? roads->GetNodes()[node & NEARNODE_INDEX].cross0
-                                                             : roads->GetNodes()[node & NEARNODE_INDEX].cross1);
+            if (d0.Magnitude2() < d1.Magnitude2())
+                bridge_nodes.push_back(roads->GetNodes()[node & NEARNODE_INDEX].cross0);
+            else
+                bridge_nodes.push_back(roads->GetNodes()[node & NEARNODE_INDEX].cross1);
         }
     }
     if (on)
     {
-        if (act_mission->GetGame()->GetPlayer())
-            AddPerson(act_mission->GetGame()->GetPlayer());
+        C_human *player = act_mission->GetGame()->GetPlayer();
+        if (player)
+            AddPerson(player);
         else
         {
             for (int i = 0; i < 2; i++)
@@ -872,7 +876,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                     I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                     if (model)
                     {
-                        if (model_cache.Open(model, name, 0, NULL, NULL, NULL) == I3D_OK)
+                        if (model_cache.OpenFrame(model, name, 0, NULL, NULL, NULL) == I3D_OK)
                         {
                             char buf[32];
                             sprintf(buf, "road_bl_C_%i", i);
@@ -887,11 +891,12 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                                     item.car->SetTemporary(true);
                                     item.car->GameInit();
                                     item.car->DeactivateCar(0);
-                                    model->Release();
-                                    goto car_made;
                                 }
-                                item.car->Release();
-                                item.car = NULL;
+                                else
+                                {
+                                    item.car->Release();
+                                    item.car = NULL;
+                                }
                             }
                         }
                         model->Release();
@@ -899,7 +904,6 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                 }
                 else
                     item.car->DeactivateCar(0);
-            car_made:
                 if (item.car)
                 {
                     item.car->SetNotSaved(true);
@@ -919,7 +923,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                 if (model)
                 {
                     // STRING: GAME 0x6349c0
-                    if (model_cache.Open(model, "barrier.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+                    if (model_cache.OpenFrame(model, "barrier.i3d", 0, NULL, NULL, NULL) == I3D_OK)
                     {
                         // STRING: GAME 0x6349b4
                         model->SetName("road_bl_I");
@@ -932,21 +936,23 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                                 item.actor->SetNotSaved(true);
                                 item.actor->road_block = true;
                                 item.actor->Deactivate();
-                                goto iris_made;
                             }
-                            item.actor->Release();
-                            item.actor = NULL;
-                            continue;
+                            else
+                            {
+                                item.actor->Release();
+                                item.actor = NULL;
+                            }
                         }
-                        continue;
                     }
-                    model->Release();
+                    else
+                        model->Release();
                 }
-            iris_made:
                 if (item.actor)
                     road_block_irises.push_back(item);
             }
         }
+        // Keep the directory size and path conversion calls in the three model loads out of line in VC6.
+        VC6_LIMIT_INLINING(3);
         if (road_block_enemies.size() == 0)
         {
             for (int n = 0; n < 36; n++)
@@ -975,7 +981,7 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                     I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                     if (model)
                     {
-                        if (model_cache.Open(model, name, 0, NULL, NULL, NULL) == I3D_OK)
+                        if (model_cache.OpenFrame(model, name, 0, NULL, NULL, NULL) == I3D_OK)
                         {
                             // STRING: GAME 0x634984
                             model->SetName("road_bl_E");
@@ -999,11 +1005,12 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                                     item.actor->GameInit();
                                     item.actor->Deactivate();
                                     item.actor->ResetState();
-                                    model->Release();
-                                    goto enemy_made;
                                 }
-                                item.actor->Release();
-                                item.actor = NULL;
+                                else
+                                {
+                                    item.actor->Release();
+                                    item.actor = NULL;
+                                }
                             }
                         }
                         model->Release();
@@ -1011,7 +1018,6 @@ void C_shvestky::SetActive(bool on, int text, bool modern)
                 }
                 else
                     ((C_human *)item.actor)->Deactivate();
-            enemy_made:
                 if (item.actor)
                 {
                     item.actor->human_type = HUMAN_TYPE_POLICE;
