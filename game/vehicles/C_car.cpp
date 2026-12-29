@@ -1454,10 +1454,10 @@ void C_car::Update(uint time)
     // section 3: the force feedback (PC only)
     if (ff_steering != -1 && v_seats.size() && v_seats[0].owner && driven_by_player) {
         if (analog_steer) {
-            ff_road_time += time;
-            ff_engine_time += time;
             ff_steering_time += time;
             ff_tires_time += time;
+            ff_road_time += time;
+            ff_engine_time += time;
             // the impact: the change of the velocity
             S_vector vel = velocity;
             S_vector accel = vel - ff_velocity;
@@ -1468,7 +1468,7 @@ void C_car::Update(uint time)
             if (gain > 0.4f) {
                 if (!ff_manager.GetEffect(ff_impact)->IsPlaying())
                     ff_impact_force = 0.0f;
-                gain = ff_collisions * ff_volume * gain;
+                gain = ff_volume * ff_collisions * gain;
                 if (gain - ff_impact_force > 0.1f) {
                     ff_manager.SetGain(ff_impact, gain);
                     if (!ff_manager.IsWheel(ff_impact)) {
@@ -1493,14 +1493,14 @@ void C_car::Update(uint time)
             }
             // how much the wheels carry, and what they roll on
             float surface = 0.0f;
-            float load = 0.0f;
+            float wheel_force = 0.0f;
             int num = num_wheels;
             if (num) {
                 int i = num;
                 S_wheel **pw = &wheels[num];
                 do {
                     S_wheel *w = *--pw;
-                    load += w->grip_lat_max * w->spring_force;
+                    wheel_force += w->grip_lat_max * w->spring_force;
                     switch (w->material) {
                     case MAT_PAVING:
                     case MAT_GRAVEL:
@@ -1528,9 +1528,9 @@ void C_car::Update(uint time)
                 } while (--i);
             }
             float roughness = surface / (float)num;
-            if (load < 0.0f)
-                load = 0.0f;
-            load = load / (mass * gravity * 1.1f);
+            if (wheel_force < 0.0f)
+                wheel_force = 0.0f;
+            float load = wheel_force / (mass * gravity * 1.1f);
             if (load > 1.0f)
                 load = 1.0f;
             S_condition cond[2];
@@ -1541,17 +1541,15 @@ void C_car::Update(uint time)
                 float grip = 1.0f - speed / 6.0f;
                 if (grip < 0.034f)
                     grip = 0.034f;
-                grip = (ff_tire_grip * ff_volume * load) * grip;
+                grip = (load * (ff_tire_grip * ff_volume)) * grip;
                 if (fabs(ff_tire_gain - grip) > 0.05f || (grip == 0.0f && ff_tire_gain > 0.0f)) {
                     ff_tire_gain = grip;
                     cond[0].offset = 0.0f;
-                    cond[0].pos_coeff = grip;
-                    cond[0].neg_coeff = grip;
+                    cond[0].pos_coeff = cond[0].neg_coeff = grip;
                     cond[0].pos_sat = 1.0f;
                     cond[0].neg_sat = 1.0f;
                     cond[1].offset = 0.0f;
-                    cond[1].pos_coeff = 0.0f;
-                    cond[1].neg_coeff = 0.0f;
+                    cond[1].pos_coeff = cond[1].neg_coeff = 0.0f;
                     cond[1].pos_sat = 1.0f;
                     cond[1].neg_sat = 1.0f;
                     ff_manager.SetCondition(ff_tires, &cond[0], &cond[1]);
@@ -1568,26 +1566,23 @@ void C_car::Update(uint time)
                 float f = speed * 0.5f;
                 if (f > 1.0f)
                     f = 1.0f;
-                float force = (ff_tire_grip * ff_volume * load) * f;
+                float force = (load * (ff_tire_grip * ff_volume)) * f;
                 float offset = steer_angle / steer_max;
                 if (offset > 1.0f)
                     offset = 1.0f;
-                if (model_right.Dot(velocity) < 0.0f)
+                float side = model_right.Dot(velocity);
+                if (side < 0.0f)
                     offset = -offset;
                 if (fabs(ff_steering_strength - force) > 0.05f || (force == 0.0f && ff_steering_strength > 0.0f) ||
                     fabs(ff_steer_offset - offset) > 0.05f) {
                     if (force > 0.1f || ff_steering_strength > 0.1f) {
                         memset(cond, 0, sizeof(cond));
                         cond[0].offset = offset;
-                        cond[0].pos_coeff = force;
-                        cond[0].neg_coeff = force;
-                        cond[0].pos_sat = 1.0f;
-                        cond[0].neg_sat = 1.0f;
+                        cond[0].pos_coeff = cond[0].neg_coeff = force;
+                        cond[0].pos_sat = cond[0].neg_sat = 1.0f;
                         cond[1].offset = 0.0f;
-                        cond[1].pos_coeff = force;
-                        cond[1].neg_coeff = force;
-                        cond[1].pos_sat = 1.0f;
-                        cond[1].neg_sat = 1.0f;
+                        cond[1].pos_coeff = cond[1].neg_coeff = force;
+                        cond[1].pos_sat = cond[1].neg_sat = 1.0f;
                         ff_manager.SetCondition(ff_steering, &cond[0], &cond[1]);
                     }
                     ff_steering_strength = force;
@@ -1705,8 +1700,10 @@ void C_car::Update(uint time)
     }
     if (tank_hits_left < tank_hit_count) {
         float fuel = tank_fuel;
-        if (fuel > 2.0f)
-            SetFuel(fuel - (float)((tank_hit_count - tank_hits_left) * time) * 0.0005f);
+        if (fuel > 2.0f) {
+            fuel -= (float)((tank_hit_count - tank_hits_left) * time) * 0.0005f;
+            SetFuel(fuel);
+        }
     }
     car_energy_taken = false;
     maslovka_handled = false;
@@ -1715,13 +1712,16 @@ void C_car::Update(uint time)
     if (v_seats.size()) {
         int i = v_seats.size();
         while (i--) {
-            if (v_seats[i].damage > 0.0f) {
-                if (v_seats[i].owner) {
-                    v_seats[i].owner->Hit(HIT_IN_CAR, S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 0.0f),
-                        S_vector(0.0f, 0.0f, 0.0f), v_seats[i].damage, this, 0, NULL);
-                    seats_damage += v_seats[i].damage;
+            // Keep the unsigned seat index separate from the countdown. VC6
+            // forms the damage addresses from the index first at 0x4210de.
+            const uint &seat_index = i;
+            if (v_seats[seat_index].damage > 0.0f) {
+                if (v_seats[seat_index].owner) {
+                    v_seats[seat_index].owner->Hit(HIT_IN_CAR, S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 0.0f),
+                        S_vector(0.0f, 0.0f, 0.0f), v_seats[seat_index].damage, this, 0, NULL);
+                    seats_damage += v_seats[seat_index].damage;
                 }
-                v_seats[i].damage = 0.0f;
+                v_seats[seat_index].damage = 0.0f;
             }
         }
     }
@@ -1739,11 +1739,10 @@ void C_car::Update(uint time)
         } else {
             S_vector hit_pos;
             S_vector normal;
-            S_vector down(0.0f, -10.0f, 0.0f);
-            if (gifCollision.TestLineV(world_pos, down, &hit_pos, &normal,
+            S_vector u(0.0f, -10.0f, 0.0f);
+            if (gifCollision.TestLineV(world_pos, u, &hit_pos, &normal,
                 DYNCOLLF_UPPER | DYNCOLLF_HUMAN | DYNCOLLF_VEHICLE | DYNCOLLF_BOTTLE |
                 DYNCOLLF_PHTHING, 0)) {
-                S_vector u;
                 u = normal.Cross(model_dir.Cross(normal));
                 u.Normalize();
                 shadow_frame->SetPos(hit_pos - (pivot_pos.z * u + empty_center_of_mass.z * u) + 0.05f * normal);
@@ -1752,8 +1751,7 @@ void C_car::Update(uint time)
                 C_Vehicle::scene->SetFrameSector(shadow_frame);
                 shadow_frame->Update();
             } else {
-                S_vector off(0.0f, -1000.0f, 0.0f);
-                shadow_frame->SetPos(off);
+                shadow_frame->SetPos(S_vector(0.0f, -1000.0f, 0.0f));
                 shadow_frame->Update();
             }
         }
@@ -1775,9 +1773,13 @@ void C_car::Update(uint time)
         if (found) {
             int j = v_seats.size();
             while (j--) {
-                C_human *owner = v_seats[j].owner;
+                const uint &seat_index = j;
+                // VC6 reloads the owner for the hit after checking its type.
+                C_human *const &owner = v_seats[seat_index].owner;
                 // the original compares the owner pointer with 100 too (PS2 as well)
-                if (owner && (int)owner > 100 && (owner->GetType() == ACTOR_PLAYER || owner->GetType() == ACTOR_ENTITY))
+                if (v_seats[seat_index].owner && (int)v_seats[seat_index].owner > 100 &&
+                    (v_seats[seat_index].owner->GetType() == ACTOR_PLAYER ||
+                        v_seats[seat_index].owner->GetType() == ACTOR_ENTITY))
                     owner->Hit(HIT_IN_CAR, dir, dir, dir, owner->GetProperty(HUMAN_PROPERTY_ENERGY) + 1.0f, NULL,
                         HIT_PART_BODY, NULL);
             }
@@ -1813,18 +1815,18 @@ void C_car::Update(uint time)
                         if (d.Dot(model_right) < 0.0f)
                             behind = false;
                         S_vector tdir = elems[k]->car->dir;
-                        if (tdir.Dot(dir) < 0.0f)
+                        if (dir.Dot(tdir) < 0.0f)
                             behind = !behind;
-                        elems[k]->car->give_way = true;
-                        elems[k]->car->give_way_right = behind;
+                        C_car *other = elems[k]->car;
+                        other->give_way = true;
+                        other->give_way_right = behind;
                     }
                 }
             }
         }
     }
     prev_pos = pos;
-    const int &wrecked = replaced_by_wreck != 0;
-    if (wrecked != 0)
+    if (replaced_by_wreck)
         SetActState(ACTSTATE_NONE);
     collided = false;
 }
@@ -5056,7 +5058,7 @@ static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x42e210
-// $E70
+// $E71
 
 // SYNTHETIC: GAME 0x42e230
-// $E69
+// $E70
