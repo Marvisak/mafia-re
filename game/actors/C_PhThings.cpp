@@ -911,6 +911,13 @@ void C_PhThing::InitWheel(S_THING_WHEEL *wheel)
     stiffness = gravity * weight * 37.03704f;
 }
 
+// Each pair of face centres uses half the edge length measured from the lower bound.
+static inline float BoxMidpoint(float lo, float hi)
+{
+    float half = (hi - lo) * .5f;
+    return half + lo;
+}
+
 // The thing set up as a box from the struct and the frame's bound box: the box's centre, its inertia (one value
 // for a roughly cubic box, else from its longest edge), its eight corners and six face centres, the gravity's
 // force and the constants of the collision response. A thing without velocity starts inactive.
@@ -971,13 +978,12 @@ void C_PhThing::InitBox(S_THING_BOX *box)
     box_points[5] = S_vector(bb.min.x, bb.max.y, bb.min.z);
     box_points[6] = S_vector(bb.min.x, bb.max.y, bb.max.z);
     box_points[7] = S_vector(bb.max.x, bb.max.y, bb.min.z);
-    box_points[8] = S_vector((bb.max.x - bb.min.x) * .5f + bb.min.x, (bb.max.y - bb.min.y) * .5f + bb.min.y, bb.min.z);
-    box_points[9] = S_vector((bb.max.x - bb.min.x) * .5f + bb.min.x, (bb.max.y - bb.min.y) * .5f + bb.min.y, bb.max.z);
-    float half_z = (bb.max.z - bb.min.z) * .5f;
-    box_points[10] = S_vector((bb.max.x - bb.min.x) * .5f + bb.min.x, bb.min.y, half_z + bb.min.z);
-    box_points[11] = S_vector((bb.max.x - bb.min.x) * .5f + bb.min.x, bb.max.y, half_z + bb.min.z);
-    box_points[12] = S_vector(bb.min.x, (bb.max.y - bb.min.y) * .5f + bb.min.y, half_z + bb.min.z);
-    box_points[13] = S_vector(bb.max.x, (bb.max.y - bb.min.y) * .5f + bb.min.y, half_z + bb.min.z);
+    box_points[8] = S_vector(BoxMidpoint(bb.min.x, bb.max.x), BoxMidpoint(bb.min.y, bb.max.y), bb.min.z);
+    box_points[9] = S_vector(BoxMidpoint(bb.min.x, bb.max.x), BoxMidpoint(bb.min.y, bb.max.y), bb.max.z);
+    box_points[10] = S_vector(BoxMidpoint(bb.min.x, bb.max.x), bb.min.y, BoxMidpoint(bb.min.z, bb.max.z));
+    box_points[11] = S_vector(BoxMidpoint(bb.min.x, bb.max.x), bb.max.y, BoxMidpoint(bb.min.z, bb.max.z));
+    box_points[12] = S_vector(bb.min.x, BoxMidpoint(bb.min.y, bb.max.y), BoxMidpoint(bb.min.z, bb.max.z));
+    box_points[13] = S_vector(bb.max.x, BoxMidpoint(bb.min.y, bb.max.y), BoxMidpoint(bb.min.z, bb.max.z));
     gravity_force = S_vector(0.0f, -1.0f, 0.0f) * weight * gravity;
     bounce = 1.01f;
     contact_reach = .04f;
