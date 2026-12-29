@@ -14236,6 +14236,19 @@ void C_entity::AddUsingObject()
     }
 }
 
+static inline bool FightNeedsEnemy(uint substate)
+{
+    switch (substate) {
+    case ENTITY_SUB_FIGHT_DOGFIGHT:
+    case ENTITY_SUB_FIGHT_GUARD_NOHOSTILE:
+    case ENTITY_SUB_FIGHT_GUARD:
+    case ENTITY_SUB_FIGHT_GUARD_STAND:
+        return true;
+    default:
+        return false;
+    }
+}
+
 // FUNCTION: GAME 0x5291d0
 void C_entity::StateSwitcher()
 {
@@ -14308,10 +14321,7 @@ void C_entity::StateSwitcher()
                 substate = 0;
                 lock_time = 0.0f;
                 hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
-                // The original's shared substate test at 0x529408 (cases 4/5/6 and 3). The range form over the
-                // unsigned substate (donor de7efb780 C_entity::Check, cycles 919/923) emits a different compare
-                // sequence, which keeps this copy from being merged with the case 0 one at 0x5296cc.
-                if (substate == ENTITY_SUB_FIGHT_DOGFIGHT || (uint)(substate - ENTITY_SUB_FIGHT_GUARD_NOHOSTILE) <= 2)
+                if (FightNeedsEnemy(substate))
                     fight_modes.SetEnemy(fight_target);
                 ForceAI(ENTITY_STATE_FIGHT, substate, 0, lock_time);
                 return;
@@ -14359,10 +14369,7 @@ void C_entity::StateSwitcher()
                 substate = 0;
                 lock_time = 0.0f;
                 hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
-                // The original's shared substate test at 0x529408 (cases 4/5/6 and 3). The range form over the
-                // unsigned substate (donor de7efb780 C_entity::Check, cycles 919/923) emits a different compare
-                // sequence, which keeps this copy from being merged with the case 0 one at 0x5296cc.
-                if (substate == ENTITY_SUB_FIGHT_DOGFIGHT || (uint)(substate - ENTITY_SUB_FIGHT_GUARD_NOHOSTILE) <= 2)
+                if (FightNeedsEnemy(substate))
                     fight_modes.SetEnemy(fight_target);
                 ForceAI(ENTITY_STATE_FIGHT, substate, 0, lock_time);
                 break;
@@ -14405,16 +14412,14 @@ void C_entity::StateSwitcher()
             }
             if (diff > hi) {
                 substate = 0;
-                lock_time = 0.0f;
-                hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
-                // The original keeps its own copy of the substate test at 0x5296cc (the case 4/5/6 and case 3 copies
-                // share the 0x529408 block). This second spelling (donor de7efb780 C_entity::Check, cycles 919/923)
-                // emits the same unsigned compares as the switch and keeps C2 from merging the two copies.
-                if (substate == ENTITY_SUB_FIGHT_DOGFIGHT ||
-                    ((uint)substate > ENTITY_SUB_FIGHT_GUARD_NOHOSTILE - 1 && (uint)substate <= ENTITY_SUB_FIGHT_GUARD_STAND))
+                // The original has a second SetEnemy path at 0x5296cc. A local duration
+                // keeps VC6 from merging it with the one at 0x52943b.
+                float fight_time = 0.0f;
+                hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &fight_time);
+                if (FightNeedsEnemy(substate))
                     fight_modes.SetEnemy(fight_target);
-                ForceAI(ENTITY_STATE_FIGHT, substate, 0, lock_time);
-                break;
+                ForceAI(ENTITY_STATE_FIGHT, substate, 0, fight_time);
+                return;
             }
             if (diff < lo) {
                 if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
