@@ -5,7 +5,7 @@
 // the object's initializer (0x59cc20) and inline constructor mid-file, the recording, the show, and the seagulls after
 // them (C_seagull, from 0x59e7e0). It starts with a zero vector's initializer (0x5983e0, nothing reads the vector; as
 // files 9's and 92's) and ends with the std::ctype<unsigned short>::id initializer every game file ends with (0x5a0730).
-// Open: RecLoadFull (the entries' three induction pointers), Tick and C_seagull::AI.
+// Open: Tick.
 // GetActors' atexit helper isn't annotated (C_recorder.h).
 
 #define GAME_PLANE_NORMAL_XZY
@@ -960,9 +960,6 @@ void C_recorder::RecordActor(C_actor *actor, uint time)
 // FUNCTION: GAME 0x59a3c0
 bool C_recorder::RecLoadFull(const char *name)
 {
-    // The donor's frame device (attempt de7efb78 C_recorder.cpp): the original's frame is larger than ours.
-    volatile char frame_pad[0x8];
-    frame_pad[0] = 0;
     std::vector<C_actor *> &mission_actors = act_mission->GetActors();
     S_cutscene_placement placement;
     int handle = dtaOpen(name, false);
@@ -978,65 +975,76 @@ bool C_recorder::RecLoadFull(const char *name)
     recording.Clear();
     RemoveActors();
     anim_names.LoadDta(handle);
+    uint keys_size = header.num_targets * sizeof(S_cutscene_target_key) +
+        header.num_keys * sizeof(S_cutscene_camera_key);
     uint lists_size = header.lists_size;
-    uint block_size = header.tracks_size;
-    uint keys_size = header.num_keys * sizeof(S_cutscene_camera_key) +
-        header.num_targets * sizeof(S_cutscene_target_key);
+    uint tracks_size = header.tracks_size;
     S_cutscene_file_actor *entries = new S_cutscene_file_actor[header.num_actors];
     records_data = new uchar[header.data_size];
     keys_data = keys_size ? new uchar[keys_size] : NULL;
     lists_data = lists_size ? new uchar[lists_size] : NULL;
-    tracks_data = block_size ? new uchar[block_size] : NULL;
+    tracks_data = tracks_size ? new uchar[tracks_size] : NULL;
     dtaRead(handle, entries, header.num_actors * sizeof(S_cutscene_file_actor));
     dtaRead(handle, records_data, header.data_size);
     if (keys_size)
         dtaRead(handle, keys_data, keys_size);
     if (lists_size)
         dtaRead(handle, lists_data, lists_size);
-    if (block_size)
-        dtaRead(handle, tracks_data, block_size);
+    if (tracks_size)
+        dtaRead(handle, tracks_data, tracks_size);
     dtaClose(handle);
     uchar *data = records_data;
-    bool shared = recording.SetData(data) ? true : false;
+    // The file uses one interleaved entry per actor. Keep separate cursors for the entry,
+    // the sizes and the name, as VC6 advances all three at 0x59a758. Advancing them in each
+    // arm keeps both the named and the unbound records on the same stride.
+    const S_cutscene_file_actor *entry = entries;
+    // Retaining the converted flag also preserves the VC6 initializer labels in this file.
+    const bool &shared = recording.SetData(data) ? true : false;
+    const S_cutscene_file_actor *sizes = entries;
+    const S_cutscene_file_actor *names = entries;
     for (uint i = 0; i < header.num_actors; i++)
     {
-        S_cutscene_file_actor &e = entries[i];
         // STRING: GAME 0x636148
-        const int &unnamed_frame = !strcmp(e.frame_name, "<none>");
-        if (unnamed_frame)
+        if (!strcmp(entry->frame_name, "<none>"))
         {
             C_cutscene_records *rec = new C_cutscene_records;
-            rec->SetEnded(e.ended);
-            rec->SetLastKeyTime(e.last_key_time);
+            rec->SetEnded(entry->ended);
+            rec->SetLastKeyTime(entry->last_key_time);
             for (int j = 0; j < 4; j++)
-                rec->SetRecordSize(j, e.record_sizes[j]);
+                rec->SetRecordSize(j, sizes->record_sizes[j]);
             rec->SetCur(rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL);
             rec->SetFirstBlock(data);
             rec->SetLastBlock(data);
-            strcpy(rec->GetName(), e.name);
-            recording.AddEntry(true, shared, rec->GetName(), NULL, rec, e.type);
-            data += e.size;
+            strcpy(rec->GetName(), names->name);
+            recording.AddEntry(true, shared, rec->GetName(), NULL, rec, entry->type);
+            data += entry->size;
+            ++entry;
+            ++sizes;
+            ++names;
         }
         else
         {
             for (uint j = 0; j < mission_actors.size(); j++)
             {
                 C_actor *act = mission_actors[j];
-                if (!strcmp(act->GetFrame()->GetName(), e.frame_name))
+                if (!strcmp(act->GetFrame()->GetName(), entry->frame_name))
                 {
                     C_cutscene_records *rec = new C_cutscene_records;
-                    rec->SetEnded(e.ended);
-                    rec->SetLastKeyTime(e.last_key_time);
+                    rec->SetEnded(entry->ended);
+                    rec->SetLastKeyTime(entry->last_key_time);
                     for (int k = 0; k < 4; k++)
-                        rec->SetRecordSize(k, e.record_sizes[k]);
+                        rec->SetRecordSize(k, sizes->record_sizes[k]);
                     rec->SetCur(rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL);
                     rec->SetFirstBlock(data);
                     rec->SetLastBlock(data);
-                    strcpy(rec->GetName(), e.name);
-                    recording.AddEntry(true, shared, rec->GetName(), act, rec, e.type);
+                    strcpy(rec->GetName(), names->name);
+                    recording.AddEntry(true, shared, rec->GetName(), act, rec, entry->type);
                 }
             }
-            data += e.size;
+            data += entry->size;
+            ++entry;
+            ++sizes;
+            ++names;
         }
     }
     if (records_data == RECORDS_DATA_NONE)
@@ -1054,16 +1062,16 @@ bool C_recorder::RecLoadFull(const char *name)
     camera.keys = (S_cutscene_camera_key *)keys_data;
     if (lists_size)
     {
-        uchar *p = lists_data;
         uint pos = 4 * sizeof(uint);
+        uchar *p = lists_data;
         uint speed_keys_size = ((uint *)p)[0];
         uint overlay_size = ((uint *)p)[1];
         uint programs_size = ((uint *)p)[2];
-        block_size = ((uint *)p)[3];
+        uint sound_size = ((uint *)p)[3];
         speed_keys.num_keys = speed_keys_size / sizeof(S_cutscene_speed_key);
         overlay.num_keys = overlay_size / sizeof(S_cutscene_overlay_key);
         programs.num_items = programs_size / sizeof(S_cutscene_program);
-        sounds.num_items = block_size / sizeof(S_cutscene_sound);
+        sounds.num_items = sound_size / sizeof(S_cutscene_sound);
         speed_keys.keys = NULL;
         overlay.keys = NULL;
         programs.items = NULL;
@@ -1083,10 +1091,10 @@ bool C_recorder::RecLoadFull(const char *name)
             programs.items = p + pos;
             pos += programs_size;
         }
-        if (block_size)
+        if (sound_size)
         {
             sounds.items = p + pos;
-            pos += block_size;
+            pos += sound_size;
         }
     }
     programs.last = -1;
