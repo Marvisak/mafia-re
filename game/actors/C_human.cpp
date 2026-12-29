@@ -7,8 +7,6 @@
 #define GAME_DRIVER_SOUND
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #define GAME_S_VECTOR_ROW_LENGTH
-#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
-#define GAME_I3D_FRAME_WORLD_DIR_XYZ
 #define GAME_S_VECTOR_COLLISION_ZYX
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
@@ -7437,6 +7435,39 @@ inline void C_human::SetFreeBoxingAnim(uint id)
 }
 
 
+// The car shot and grenade sum X, Z, Y. The facing check sums X, Y, Z.
+// Keep the original axis fallback for a direction too short to normalize.
+static __forceinline void NormalizeFireDirection(S_vector &v, bool xz_first)
+{
+    float sq;
+    if (xz_first) {
+        sq = v.x * v.x;
+        sq += v.z * v.z;
+        sq += v.y * v.y;
+    } else {
+        sq = v.x * v.x + v.y * v.y + v.z * v.z;
+    }
+    if (fabs(sq - 1.0f) < MRG_ZERO)
+        return;
+    if (sq < MRG_ZERO) {
+        if (v.x != 0.0f) {
+            if (v.x < 0.0f)
+                v.x = -1.0f;
+            else
+                v.x = 1.0f;
+        } else if (v.z != 0.0f)
+            v.z = v.z < 0.0f ? -1.0f : 1.0f;
+        else
+            v.y = v.y < 0.0f ? -1.0f : 1.0f;
+        return;
+    }
+    sq = 1.0f / (float)sqrt(sq);
+    v.x *= sq;
+    v.y *= sq;
+    v.z *= sq;
+}
+
+
 // The shot from a car's seat, to its side only (Shooting's; inline, as the starved nested calls of its vector
 // operators show: the name is ours)
 inline void C_human::ShootingInCar()
@@ -7445,7 +7476,7 @@ inline void C_human::ShootingInCar()
         if (fire_target)
             throw_dir = fire_target->GetWorldPos();
         S_vector d = throw_dir - shot_frame->GetWorldPos();
-        const S_vector2 &d2 = S_vector2(d.x, d.z);
+        S_vector2 d2(d.x, d.z);
         S_vector dir = frame->GetWorldDir();
         S_vector2 look2(dir.x, dir.z);
         float angle = AngleTo2(look2, d2);
@@ -7471,9 +7502,9 @@ inline void C_human::ShootingInCar()
         else
             r = rnd() * (1.0f - weapon->accuracy * properties[HUMAN_PROPERTY_SHOOTING] * .95f);
         float c = (float)cos(a);
-        float s = (float)sin(a);
-        dir = n + side * s * r + up * c * r;
-        dir.Normalize();
+        dir = n + side * (float)sin(a) * r + up * c * r;
+        S_vector &aim = dir;
+        NormalizeFireDirection(aim, true);
         dir *= weapon->range;
         act_mission->GetGame()->NewShoot(this, shot_frame->GetWorldPos(), dir, weapon->power, muzzle,
             shot_frame, 1);
@@ -7504,23 +7535,28 @@ inline void C_human::ShootingInCar()
 }
 
 
-// The shot of the weapon in the right hand once its fire's last steps are over (PS2 name): without ammunition the
-// player reloads; from a car's seat only to the seat's side, else unless the target is behind the human (or
-// note_fire), the shot spread about the line to throw_dir by the weapon's accuracy and the human's shooting, the
-// pellets of a close range weapon, the weapon's fire steps started, the round taken, the sound, the force feedback and
-// the hands' fire animation
-// The grenade and the test for firing behind the human use different orders for the squared components.
-// Open: the stack layout and some instruction scheduling, particularly in the car and spread calculations.
+static inline S_vector FiringDirection(I3D_frame *frm)
+{
+    S_vector dir = frm->GetMatrix()(2);
+    S_vector &unit = dir;
+    NormalizeFireDirection(unit, false);
+    return dir;
+}
+
+
+// Fire the weapon in the right hand once the fire animation reaches its last step (PS2 name).
+// A player with an empty weapon reloads. A seated shooter can only fire to that side of the car.
+// On foot, note_fire allows firing behind the human. The spread depends on weapon accuracy and skill.
 // FUNCTION: GAME 0x584620
 void C_human::Shooting()
 {
-    int spare;
     if (fire_action[fire_step].action != FIRE_ACTION_END)
         return;
     if (changing_weapon)
         ChangeWeaponModel();
     if (!inventory.GetAmmo(NULL)) {
         if (type == ACTOR_PLAYER) {
+            int spare;
             inventory.GetAmmo(&spare);
             if (spare)
                 Do_Reload();
@@ -7532,156 +7568,159 @@ void C_human::Shooting()
     if (car && car->GetType() == ACTOR_CAR && seat != -1) {
         // From the car's seat, to its side only
         ShootingInCar();
-    } else {
-        if (weapon_displaced)
-            RepairWeaponPosition();
-        idle_time = rnd(5000) + 5000;
-        breath_time = -1;
-        uint anim = anim_id & ANIM_BASE;
-        if (anim >= ANIM_BREATH01B && anim <= ANIM_BREATH01D) {
-            fire_action = _fire_action_aimed_;
-            fire_step = 0;
-            return;
-        }
-        // The cheat's Magnum fires grenades
-        if (inventory.GetItemInRightHand(NULL) == GAMEITEM_SW_MAGNUM &&
-            (bool)(act_mission->GetGame()->GetCheats() & GAMEF_GRENADE_GUN)) {
-            S_vector d = throw_dir - shot_frame->GetWorldPos();
-            d.NormalizeZXY();
-            S_vector pos = d + shot_frame->GetWorldPos();
-            d *= 50.0f;
-            act_mission->GetGame()->NewGrenade(NEWGRENADE_SHOT, pos, d, true, NULL);
-            fire_action = inventory.GetWeaponInRightHand()->fire;
-            fire_step = 0;
-            fire_time = 0;
-            return;
-        }
-        if (fire_target)
-            throw_dir = fire_target->GetWorldPos();
+        return;
+    }
+    if (weapon_displaced)
+        RepairWeaponPosition();
+    idle_time = rnd(5000) + 5000;
+    breath_time = -1;
+    uint anim = anim_id & ANIM_BASE;
+    if (anim >= ANIM_BREATH01B && anim <= ANIM_BREATH01D) {
+        fire_action = _fire_action_aimed_;
+        fire_step = 0;
+        return;
+    }
+    // The cheat's Magnum fires grenades
+    if (inventory.GetItemInRightHand(NULL) == GAMEITEM_SW_MAGNUM &&
+        (bool)(act_mission->GetGame()->GetCheats() & GAMEF_GRENADE_GUN)) {
         S_vector d = throw_dir - shot_frame->GetWorldPos();
-        // Not behind the human, unless note_fire
-        if (d.AngleTo(frame->GetWorldDirXYZ()) > PI / 2 && !note_fire)
-            return;
-        if (act_mission->GetGame()->GetShvestky()->GetActive())
-            act_mission->GetGame()->GetShvestky()->Firing(this);
-        last_fire_time = act_mission->GetGame()->GetGameTime();
-        S_item_def *weapon = inventory.GetWeaponInRightHand();
-        S_vector n;
-        n = d;
-        n.NormalizeStepwise();
-        const S_vector &seed = S_vector(n.z, n.y, -n.x);
-        S_vector side;
-        side = n.Cross(seed);
-        S_vector up = side.Cross(n);
-        float a = rnd() * (PI * 2.0f);
-        float acc = weapon->accuracy;
-        if (act_mission->GetGame()->GetPlayer() == this)
-        {
-            float recoil = ((C_player *)this)->GetRecoil();
-            acc = 1.0f - recoil * (1.0f - acc);
-        }
-        float r = rnd() * (1.0f - acc * properties[HUMAN_PROPERTY_SHOOTING]);
-        float c = (float)cos(a);
-        float s = (float)sin(a);
-        // The PC scales the vertical offset in place. Its four remaining vector constructors are calls.
-        VC6_LIMIT_INLINING(5);
-        VC6_LIMIT_INLINING(4);
-        up *= c;
-        up *= r;
-        S_vector shot_dir = n + side * s * r + up;
-        shot_dir.NormalizeStepwise();
-        float range = weapon->range;
-        shot_dir *= range;
-        // The player in the railway's vehicle shoots from the camera
-        I3D_frame *from;
-        if (act_mission->GetGame()->GetPlayer() == this && (sniper_mode || car && car->GetType() == ACTOR_RAILWAY))
-            from = act_mission->GetScene()->GetActiveCamera();
-        else
-            from = shot_frame;
-        S_vector from_pos;
-        from_pos = from->GetWorldPos();
-        // In the railway's vehicle the shot hits its wagon first
-        C_railway *rail = (C_railway *)car;
-        int count = (weapon->flags & ITEMF_CLOSE_RANGE) ? 10 : 1;
-        I3D_frame *wagon_frm;
-        if (!rail || rail->GetType() != ACTOR_RAILWAY || !(wagon_frm = rail->GetVagon(wagon)) ||
-            !rail->Hit(HIT_SHOT, shot_dir, from_pos, -shot_dir, weapon->power, this, 0, wagon_frm)) {
-            act_mission->GetGame()->NewShoot(this, from_pos, shot_dir, weapon->power, muzzle, shot_frame,
-                count);
-            if (!car && act_mission->GetOptions().game_effects >= OPTION_HIGH)
-                act_mission->GetGame()->AddShootLight(from_pos, 7.0f, 50, 0);
-        }
-        shots += count;
-        velocity_ramp *= .3f;
-        if (act_mission->GetGame()->GetPlayer() == this)
-            ((C_player *)this)->ShootDeAimed(weapon);
-        fire_action = weapon->fire;
+        S_vector &grenade = d;
+        NormalizeFireDirection(grenade, true);
+        S_vector pos = d + shot_frame->GetWorldPos();
+        d *= 50.0f;
+        act_mission->GetGame()->NewGrenade(NEWGRENADE_SHOT, pos, d, true, NULL);
+        fire_action = inventory.GetWeaponInRightHand()->fire;
         fire_step = 0;
         fire_time = 0;
-        inventory.Vystrel();
-        reload_forced = false;
-        if (inventory.GetItemInRightHand(NULL) == GAMEITEM_SHOTGUN) {
-            if (inventory.GetAmmo(NULL))
-                pump_time = 500;
-            else if (inventory.MuzeNabitJeden())
-                loading_shells = true;
-        }
-        if (inventory.GetItemInRightHand(NULL) == GAMEITEM_COLT_1911) {
-            if (inventory.GetAmmo(NULL))
-                StartWeaponEffect(WEAPON_EFFECT_SHOT);
-            else
-                StartWeaponEffect(WEAPON_EFFECT_LAST_SHOT);
-        }
-        if (act_mission->GetGame()->GetPlayer() == this && ff_manager.HasEffects(true)) {
-            ff_manager.Start(ff_shot);
-            ff_manager.SetGain(ff_shot, mafiaLoadSave.settings.ff_player_movement);
-        }
-        if (weapon_sound) {
-            if (car && car->GetType() == ACTOR_CAR && seat == -1)
-                weapon_sound->SetPos(S_vector(0.0f, 1.2f, 2.0f));
-            else if (crouching)
-                weapon_sound->SetPos(S_vector(0.0f, .6f, 1.0f));
-            else
-                weapon_sound->SetPos(S_vector(0.0f, 1.3f, 1.0f));
-            weapon_sound->Update();
-            weapon_sound->SetOn(false, true);
-            weapon_sound->SetOn(true, true);
-        }
-        S_GameItem *item;
-        uint id = inventory.GetItemInRightHand(&item);
-        if (item && !item->ammo_loaded && item->ammo_spare)
-            reload_effects = true;
-        if (crouching && id == GAMEITEM_THOMPSON)
-            return;
-        // The hands' fire animation, sideways in the strafes
-        int gun = weapon->fire_anim;
-        uint walk = anim_id & ANIM_BASE;
-        bool strafe = walk == ANIM_STRAFL1 || walk == ANIM_STRAFR1;
-        char name[56];
-        name[0] = 0;
-        if (crouching) {
-            if ((gun == GUN_ANIM_RIFLE || gun == GUN_ANIM_THOMPSON || gun == GUN_ANIM_SAWED_OFF) && strafe)
-                // STRING: GAME 0x636c8c
-                sprintf(name, "gun0%i drep Fire Straf.i3d", gun);
-            else
-                // STRING: GAME 0x636c74
-                sprintf(name, "gun0%i drep Fire.i3d", gun);
-        } else {
-            if ((gun == GUN_ANIM_RIFLE || gun == GUN_ANIM_THOMPSON || gun == GUN_ANIM_SAWED_OFF ||
-                gun == GUN_ANIM_SHOTGUN) && strafe)
-                // STRING: GAME 0x636c58
-                sprintf(name, "gun0%i stoj Fire Straf.i3d", gun);
-            else
-                // STRING: GAME 0x636c40
-                sprintf(name, "gun0%i stoj Fire.i3d", gun);
-        }
-        if (strlen(name)) {
-            I3D_animation_set *as = NULL;
-            anim_cache.Create(name, &as, NULL, NULL);
-            if (as) {
-                anim_machine.SetExtendedAnim(as, .25f, 4.0f, true);
-                as->Release();
-            }
+        return;
+    }
+    if (fire_target)
+        throw_dir = fire_target->GetWorldPos();
+    S_vector d = throw_dir - shot_frame->GetWorldPos();
+    // Not behind the human, unless note_fire
+    if (d.AngleTo(FiringDirection(frame)) > PI / 2 && !note_fire)
+        return;
+    if (act_mission->GetGame()->GetShvestky()->GetActive())
+        act_mission->GetGame()->GetShvestky()->Firing(this);
+    last_fire_time = act_mission->GetGame()->GetGameTime();
+    S_item_def *weapon = inventory.GetWeaponInRightHand();
+    S_vector n;
+    n = d;
+    n.Normalize();
+    const S_vector &seed = S_vector(n.z, n.y, -n.x);
+    S_vector side;
+    side = n.Cross(seed);
+    S_vector up = side.Cross(n);
+    float a = rnd() * (PI * 2.0f);
+    float acc = weapon->accuracy;
+    if (act_mission->GetGame()->GetPlayer() == this)
+    {
+        float recoil = ((C_player *)this)->GetRecoil();
+        acc = 1.0f - recoil * (1.0f - acc);
+    }
+    float r = rnd() * (1.0f - acc * properties[HUMAN_PROPERTY_SHOOTING]);
+    double c = cos(a);
+    double s = sin(a);
+    // Keep the last four vector constructors out of line, as at 0x585495 through 0x585522.
+    VC6_INLINE_BUDGET(4, S_vector());
+    VC6_LIMIT_INLINING(5);
+    VC6_LIMIT_INLINING(3);
+    S_vector shot_dir = n + side * (float)s * r + up * (float)c * r;
+    shot_dir.NormalizeStepwise();
+    shot_dir *= weapon->range;
+    // The player in the railway's vehicle shoots from the camera
+    I3D_frame *from;
+    if (act_mission->GetGame()->GetPlayer() == this && (sniper_mode || car && car->GetType() == ACTOR_RAILWAY))
+        from = act_mission->GetScene()->GetActiveCamera();
+    else
+        from = shot_frame;
+    S_vector from_pos;
+    from_pos = from->GetWorldPos();
+    // A wagon can absorb the shot. Both paths count the pellets. VC6 merges the two increments
+    // after keeping the count in EBP and the weapon in EBX.
+    C_railway *rail = (C_railway *)car;
+    int count = (weapon->flags & ITEMF_CLOSE_RANGE) ? 10 : 1;
+    I3D_frame *wagon_frm;
+    if (!rail || rail->GetType() != ACTOR_RAILWAY || !(wagon_frm = rail->GetVagon(wagon)) ||
+        !rail->Hit(HIT_SHOT, shot_dir, from_pos, -shot_dir, weapon->power, this, 0, wagon_frm)) {
+        act_mission->GetGame()->NewShoot(this, from_pos, shot_dir, weapon->power, muzzle, shot_frame,
+            count);
+        if (!car && act_mission->GetOptions().game_effects >= OPTION_HIGH)
+            act_mission->GetGame()->AddShootLight(from_pos, 7.0f, 50, 0);
+        shots += count;
+    } else {
+        shots += count;
+    }
+    velocity_ramp *= .3f;
+    if (act_mission->GetGame()->GetPlayer() == this)
+        ((C_player *)this)->ShootDeAimed(weapon);
+    fire_action = weapon->fire;
+    fire_step = 0;
+    fire_time = 0;
+    inventory.Vystrel();
+    reload_forced = false;
+    if (inventory.GetItemInRightHand(NULL) == GAMEITEM_SHOTGUN) {
+        if (inventory.GetAmmo(NULL))
+            pump_time = 500;
+        else if (inventory.MuzeNabitJeden())
+            loading_shells = true;
+    }
+    if (inventory.GetItemInRightHand(NULL) == GAMEITEM_COLT_1911) {
+        if (inventory.GetAmmo(NULL))
+            StartWeaponEffect(WEAPON_EFFECT_SHOT);
+        else
+            StartWeaponEffect(WEAPON_EFFECT_LAST_SHOT);
+    }
+    if (act_mission->GetGame()->GetPlayer() == this && ff_manager.HasEffects(true)) {
+        ff_manager.Start(ff_shot);
+        ff_manager.SetGain(ff_shot, mafiaLoadSave.settings.ff_player_movement);
+    }
+    if (weapon_sound) {
+        if (car && car->GetType() == ACTOR_CAR && seat == -1)
+            weapon_sound->SetPos(S_vector(0.0f, 1.2f, 2.0f));
+        else if (crouching)
+            weapon_sound->SetPos(S_vector(0.0f, .6f, 1.0f));
+        else
+            weapon_sound->SetPos(S_vector(0.0f, 1.3f, 1.0f));
+        weapon_sound->Update();
+        weapon_sound->SetOn(false, true);
+        weapon_sound->SetOn(true, true);
+    }
+    S_GameItem *item;
+    uint id = inventory.GetItemInRightHand(&item);
+    if (item && !item->ammo_loaded && item->ammo_spare)
+        reload_effects = true;
+    if (crouching && id == GAMEITEM_THOMPSON)
+        return;
+    // The hands' fire animation, sideways in the strafes
+    int gun = weapon->fire_anim;
+    uint walk = anim_id & ANIM_BASE;
+    bool strafe = walk == ANIM_STRAFL1 || walk == ANIM_STRAFR1;
+    // The longer strafing names only use single-digit gun animation IDs.
+    char name[32];
+    name[0] = 0;
+    if (crouching) {
+        if ((gun == GUN_ANIM_RIFLE || gun == GUN_ANIM_THOMPSON || gun == GUN_ANIM_SAWED_OFF) && strafe)
+            // STRING: GAME 0x636c8c
+            sprintf(name, "gun0%i drep Fire Straf.i3d", gun);
+        else
+            // STRING: GAME 0x636c74
+            sprintf(name, "gun0%i drep Fire.i3d", gun);
+    } else {
+        if ((gun == GUN_ANIM_RIFLE || gun == GUN_ANIM_THOMPSON || gun == GUN_ANIM_SAWED_OFF ||
+            gun == GUN_ANIM_SHOTGUN) && strafe)
+            // STRING: GAME 0x636c58
+            sprintf(name, "gun0%i stoj Fire Straf.i3d", gun);
+        else
+            // STRING: GAME 0x636c40
+            sprintf(name, "gun0%i stoj Fire.i3d", gun);
+    }
+    if (strlen(name)) {
+        I3D_animation_set *as = NULL;
+        anim_cache.Create(name, &as, NULL, NULL);
+        if (as) {
+            anim_machine.SetExtendedAnim(as, .25f, 4.0f, true);
+            as->Release();
         }
     }
 }
@@ -10346,10 +10385,10 @@ bool C_human::Can_Hit_FilterHumanType(C_human *shooter, C_human *human)
 // $E79
 
 // SYNTHETIC: GAME 0x58e320
-// $E82
+// $E81
 
 // SYNTHETIC: GAME 0x0044c5a0
 // $E78
 
 // SYNTHETIC: GAME 0x58e340
-// $E81
+// $E80
