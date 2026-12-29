@@ -18,7 +18,7 @@
 // - GetSpecNodeA/B/C: the original adds the line tests' lift vector's zero x and z from memory (ours folds them),
 //   and squares a door's dx before its dz.
 // - Frames: GetSpecNodeA/B/C and GetOptimalPath have other sizes than the original (the original goes through memory
-//   temporaries where ours keeps the x87 stack, and the reverse), GetLR smaller.
+//   temporaries where ours keeps the x87 stack, and the reverse).
 // - Tick's human and its temporaries in each other's registers.
 // - The tables' .bss: the original's is in their definition order, ours in VC6's hash order.
 
@@ -2951,6 +2951,17 @@ bool ai_wayfind::Compute2DIntersection(S_vector2 *out, S_vector2 *p1, S_vector2 
     return true;
 }
 
+// At 0x503b41 VC6 keeps the reciprocal on the x87 stack for both components.
+static inline void NormalizePathEdge(S_vector2 &dir)
+{
+    float len = (float)sqrt(dir.x * dir.x + dir.y * dir.y);
+    if (len > MRG_ZERO) {
+        const double r = 1.0f / len;
+        dir.x *= (float)r;
+        dir.y *= (float)r;
+    }
+}
+
 // The left and right edges of the way point at b between a and c, (width1 wide at a, width2 at b, width3 at c) and where
 // the walker heads (the parameters' names are ours): in a sharp turn the edges' lines meet at the corner
 // FUNCTION: GAME 0x5039e0
@@ -2974,23 +2985,22 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
     S_vector d;
     float dot = d2.Dot(d1);
     if (!(dot > 0.707f)) {
+        // At 0x503fce the second edge still has its Y component on the x87 stack.
+        // Normalize the first edge before constructing the second in either turn.
+        S_vector2 p1, p2, dir1, dir2;
         if (AngleTo2(d1, d2) < 0.0f) {
-            S_vector2 p1(d1.y * width1 + a->x, a->z - d1.x * width1);
-            S_vector2 dir1 = S_vector2(d1.y * width2 + b->x, b->z - d1.x * width2) - p1;
-            float l1 = (float)sqrt(dir1.x * dir1.x + dir1.y * dir1.y);
-            if (l1 > MRG_ZERO) {
-                l1 = 1.0f / l1;
-                dir1.x *= l1;
-                dir1.y *= l1;
-            }
-            S_vector2 p2(d2.y * width2 + b->x, b->z - d2.x * width2);
-            S_vector2 dir2 = S_vector2(d2.y * width3 + c->x, c->z - d2.x * width3) - p2;
-            float l2 = (float)sqrt(dir2.x * dir2.x + dir2.y * dir2.y);
-            if (l2 > MRG_ZERO) {
-                l2 = 1.0f / l2;
-                dir2.x *= l2;
-                dir2.y *= l2;
-            }
+            p1.x = d1.y * width1 + a->x;
+            p1.y = a->z - d1.x * width1;
+            const S_vector2 end1(d1.y * width2 + b->x, b->z - d1.x * width2);
+            dir1.x = end1.x - p1.x;
+            dir1.y = end1.y - p1.y;
+            NormalizePathEdge(dir1);
+            p2.x = d2.y * width2 + b->x;
+            p2.y = b->z - d2.x * width2;
+            const S_vector2 end2(d2.y * width3 + c->x, c->z - d2.x * width3);
+            dir2.x = end2.x - p2.x;
+            dir2.y = end2.y - p2.y;
+            NormalizePathEdge(dir2);
             S_vector2 cross;
             if (Compute2DIntersection(&cross, &p1, &p2, &dir1, &dir2)) {
                 pnode->type = AIPATHNODE_CORNER_LEFT;
@@ -3006,31 +3016,22 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
                 pnode->left.z = cross.y;
                 d = pnode->left - pnode->right;
                 d.Normalize();
-                S_vector half;
-                half = d * 0.5f;
-                pnode->pos = S_vector(pnode->left.x - half.x, pnode->left.y - half.y,
-                    pnode->left.z - half.z);
+                pnode->pos = pnode->left - 0.5f * d;
                 return;
             }
         } else {
-            // Compute and normalize the first edge before constructing the second.
-            // At 0x503fce the second edge still has its Y component on the x87 stack.
-            S_vector2 p1(a->x - d1.y * width1, d1.x * width1 + a->z);
-            S_vector2 dir1 = S_vector2(b->x - d1.y * width2, d1.x * width2 + b->z) - p1;
-            float l1 = (float)sqrt(dir1.x * dir1.x + dir1.y * dir1.y);
-            if (l1 > MRG_ZERO) {
-                const float &r = 1.0f / l1;
-                dir1.x *= r;
-                dir1.y *= r;
-            }
-            S_vector2 p2(b->x - d2.y * width2, d2.x * width2 + b->z);
-            S_vector2 dir2 = S_vector2(c->x - d2.y * width3, d2.x * width3 + c->z) - p2;
-            float l2 = (float)sqrt(dir2.x * dir2.x + dir2.y * dir2.y);
-            if (l2 > MRG_ZERO) {
-                const float &r = 1.0f / l2;
-                dir2.x *= r;
-                dir2.y *= r;
-            }
+            p1.x = a->x - d1.y * width1;
+            p1.y = d1.x * width1 + a->z;
+            const S_vector2 end1(b->x - d1.y * width2, d1.x * width2 + b->z);
+            dir1.x = end1.x - p1.x;
+            dir1.y = end1.y - p1.y;
+            NormalizePathEdge(dir1);
+            p2.x = b->x - d2.y * width2;
+            p2.y = d2.x * width2 + b->z;
+            const S_vector2 end2(c->x - d2.y * width3, d2.x * width3 + c->z);
+            dir2.x = end2.x - p2.x;
+            dir2.y = end2.y - p2.y;
+            NormalizePathEdge(dir2);
             S_vector2 cross;
             if (Compute2DIntersection(&cross, &p1, &p2, &dir1, &dir2)) {
                 pnode->type = AIPATHNODE_CORNER_RIGHT;
@@ -3042,13 +3043,11 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
                 pnode->left.z = b->z - d1.x * width2;
                 pnode->left.y = b->y;
                 pnode->right.x = cross.x;
-                pnode->right.z = cross.y;
                 pnode->right.y = b->y;
+                pnode->right.z = cross.y;
                 d = pnode->right - pnode->left;
                 d.Normalize();
-                S_vector half;
-                half = d * 0.5f;
-                pnode->pos = S_vector(pnode->right) - half;
+                pnode->pos = pnode->right - 0.5f * d;
                 return;
             }
         }
@@ -3249,7 +3248,7 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
 // $E45
 
 // SYNTHETIC: GAME 0x5053d0
-// $E52
+// $E50
 
 // SYNTHETIC: GAME 0x5053f0
-// $E51
+// $E49
