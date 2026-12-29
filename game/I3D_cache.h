@@ -142,6 +142,8 @@ public:
 #ifdef GAME_TRAFFIC_TAKEOVER
     LS3D_RESULT OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
         void *reserved);
+    LS3D_RESULT OpenRaceFallback(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
     void EraseCachedItem(int i)
     {
         items.erase(items.begin() + i);
@@ -263,6 +265,9 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 #define GAME_CACHE_ERASE_CALL
 #include "I3D_cache_open.h"
 #undef GAME_CACHE_ERASE_CALL
+#define GAME_CACHE_RACE_FALLBACK
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_RACE_FALLBACK
 #endif
 
 // The cached object of a name, or a new one loaded from the first folder that has the file, which the cache then keeps

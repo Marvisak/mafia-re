@@ -636,15 +636,15 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
     mafiaCarDatabase.GetCarParams(car_id, &car_index, &level, &variant);
     mafiaCarDatabase.GetCarModel(car_id, model_name, !human_car);
     // OpenForTakeover keeps vector::erase out of line at the first lookup.
-    bool model_failed;
+    LS3D_RESULT result;
     if (model_cache.OpenForTakeover(car_model, model_name, 0, NULL, NULL, NULL) != I3D_OK)
     {
         mafiaCarDatabase.GetCarModel(car_id, model_name, false);
-        model_failed = model_cache.Open(car_model, model_name, 0, NULL, NULL, NULL) != I3D_OK;
+        result = model_cache.OpenRaceFallback(car_model, model_name, 0, NULL, NULL, NULL);
     }
     else
-        model_failed = false;
-    if (!model_failed)
+        result = I3D_OK;
+    if (result == I3D_OK)
     {
         char car_name[0x14];
         // STRING: GAME 0x636348
@@ -667,11 +667,13 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
             car->SetActState(ACTSTATE_ACTIVE);
             car->SetActualLevel(level);
             if (!CRacing->IsDamage())
-                car->unbreakable = CARF_UNBREAKABLE;
+            {
+                C_car *race_car = car;
+                race_car->unbreakable = CARF_UNBREAKABLE;
+            }
             car->CalmVehicle(20);
             car->SetEngineOn(true, false);
-            C_car *vehicle = car;
-            vehicle->show_energy = 1;
+            car->SetShowEnergy(1);
         }
         else
         {

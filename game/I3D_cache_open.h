@@ -15,6 +15,9 @@ LS3D_RESULT C_I3D_cache<T>::OpenWreck(T *obj, const char *name, uint flags, I3D_
 #elif defined(GAME_CACHE_ERASE_CALL)
 LS3D_RESULT C_I3D_cache<T>::OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
     void *context, void *reserved)
+#elif defined(GAME_CACHE_RACE_FALLBACK)
+LS3D_RESULT C_I3D_cache<T>::OpenRaceFallback(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
+    void *context, void *reserved)
 #else
 LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
     void *reserved)
@@ -22,7 +25,13 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
 {
     int i = items.size();
     while (i--) {
+#ifdef GAME_CACHE_RACE_FALLBACK
+        // Naming this entry keeps the destination model in EBX across the second lookup in C_opponent::GameInit.
+        T *cached = items[i].obj;
+        if (cached == obj)
+#else
         if (items[i].obj == obj)
+#endif
             break;
     }
     if (i != -1)
