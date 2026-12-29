@@ -3323,10 +3323,11 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
             float ang = e->GetDir().AngleTo(other->GetPos() - from->GetPos());
             if (ang < best)
             {
-                to = other;
-                e->SetNode(conn->GetNode());
                 best = ang;
-                e->SetNodeWidth((web->GetNodes()[conn->GetNode()].width & 0xffff) / 100.0f);
+                to = other;
+                const int node = conn->GetNode();
+                e->SetNode(node);
+                e->SetNodeWidth((web->GetNodes()[node].width & 0xffff) / 100.0f);
             }
         }
     }
@@ -3334,8 +3335,8 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
         return false;
     e->SetPrevNode(start);
     e->SetTarget(to->GetPos());
-    float d1 = (e->GetPos() - from->GetPos()).Magnitude();
-    S_vector way_vec;
+    S_vector way_vec = e->GetPos() - from->GetPos();
+    float d1 = way_vec.Magnitude();
     way_vec = to->GetPos() - from->GetPos();
     float t = way_vec.Magnitude();
     if (t > d1)
@@ -3345,12 +3346,18 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
     e->SetPos(from->GetPos() + way_vec * t);
     if (C_traffic_generator::GetNearElementDist2(e->pos) < 4.0f)
         return false;
-    std::vector<C_actor *> &actors = act_mission->GetGame()->GetActiveActors();
-    for (int j = actors.size(); j--;)
+    const std::vector<C_actor *> &actors = act_mission->GetGame()->GetActiveActors();
+    int count = actors.size();
+    if (count)
     {
-        S_vector p = actors[j]->GetPos();
-        if ((p - e->GetPos()).Magnitude2() < 25.0f)
-            return false;
+        std::vector<C_actor *>::const_iterator it = actors.begin() + count;
+        while (count--)
+        {
+            S_vector p = (*--it)->GetPos();
+            S_vector delta = p - e->GetPos();
+            if (delta.Magnitude2() < 25.0f)
+                return false;
+        }
     }
     if (!b && e->GetGenerator())
     {
@@ -3379,8 +3386,6 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
 // FUNCTION: GAME 0x4577f0
 bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
 {
-    // The node search shares the original 0x114-byte frame with the camera calculations.
-    VC6_LIMIT_INLINING(10);
     web_flags = WEBF_PEDESTRIAN;
     float angle = 1.0 - cos(rnd() * (PI / 2));
     float speed = act_mission->GetGame()->GetPlayerSpeed();
@@ -3410,10 +3415,10 @@ bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
         dist_cam = rnd() * (far_dist - near_dist) + near_dist;
     pos -= dir * dist_cam;
     float a = rnd() * (2.0f * PI);
+    dir = S_vector((float)cos(a), 0.0f, (float)sin(a));
     dog_head = NULL;
     umbrella = NULL;
     waving = false;
-    dir = S_vector((float)cos(a), 0.0f, (float)sin(a));
     if (PlaceOk(this, forced))
     {
         active = true;
@@ -3425,7 +3430,8 @@ bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
         frame->SetDir(dir, 0.0f);
         frame->Update();
         I3D_scene *scene = act_mission->GetScene();
-        scene->SetFrameSectorPos(frame, frame->GetWorldPos());
+        I3D_frame *placed = frame;
+        scene->SetFrameSectorPos(placed, placed->GetWorldPos());
         frame->Tick(1);
         machine = C_traffic_generator::AddElement(this);
         if (machine)
