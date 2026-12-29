@@ -5,7 +5,6 @@
 // the object's initializer (0x59cc20) and inline constructor mid-file, the recording, the show, and the seagulls after
 // them (C_seagull, from 0x59e7e0). It starts with a zero vector's initializer (0x5983e0, nothing reads the vector; as
 // files 9's and 92's) and ends with the std::ctype<unsigned short>::id initializer every game file ends with (0x5a0730).
-// Open: Tick.
 // GetActors' atexit helper isn't annotated (C_recorder.h).
 
 #define GAME_PLANE_NORMAL_XZY
@@ -530,8 +529,7 @@ std::vector<C_actor *> *C_recorder::GetActors()
 // The cutscene's tick: the camera from its keys and the target's (a key of CUTSCENE_END_FOV whose time has come stops
 // the cutscene), the overlay, the global programs and the sound frames whose times have come, the actors played or
 // recorded by the state, then the next item of the dubbing, the subtitles and the morphs, the show and the dubbing's
-// frames. The state's cases are in the order of the original's jump table targets. The overlay's last key index is a
-// local of the overlay's block (in the branch that uses it, every register of the function comes out otherwise).
+// frames. The state's cases are in the order of the original's jump table targets.
 // FUNCTION: GAME 0x599610
 void C_recorder::Tick(uint time)
 {
@@ -646,17 +644,25 @@ void C_recorder::Tick(uint time)
             act_mission->GetScene()->SetFrameSector(cam);
         }
     }
-    if (overlay.num_keys)
+    // Clearing the overlay leaves just this block. VC6 puts the empty case after the
+    // keyed path at 0x599d89 and keeps the last index local to the key search.
+    do
     {
+        if (!overlay.num_keys)
+        {
+            mafiaIndicators.SetOverlayTexture(NULL, false, false);
+            mafiaIndicators.SetOverlayFade(0.0f, 0);
+            break;
+        }
         float fade = 0.0f;
         uint color = 0;
         const char *texture = NULL;
         bool opaque = false;
         S_cutscene_overlay_key *keys = overlay.keys;
         uint first = keys[0].flags;
-        uint last = overlay.num_keys - 1;
         if (cur_time > (first & OVERLAYF_TIME))
         {
+            const uint last = overlay.num_keys - 1;
             while (overlay.cur_key < last &&
                 (keys[overlay.cur_key + 1].flags & OVERLAYF_TIME) <= cur_time)
                 overlay.cur_key++;
@@ -742,12 +748,7 @@ void C_recorder::Tick(uint time)
             fade = 0.0f;
         mafiaIndicators.SetOverlayTexture(texture, opaque, false);
         mafiaIndicators.SetOverlayFade(fade, color);
-    }
-    else
-    {
-        mafiaIndicators.SetOverlayTexture(NULL, false, false);
-        mafiaIndicators.SetOverlayFade(0.0f, 0);
-    }
+    } while (false);
     if (programs.num_items)
     {
         while (programs.last < programs.num_items - 1 &&
