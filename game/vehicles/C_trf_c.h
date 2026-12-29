@@ -170,6 +170,7 @@ public:
 
 private:
     void RecompilePath(int slot);
+    bool ChoosePooledCar(int slot);
 
     // The members (the names are ours)
     // 0x70, GameInit sets it, nothing clears it; AI activates and culls cars every 350 ms only while it is set, and
