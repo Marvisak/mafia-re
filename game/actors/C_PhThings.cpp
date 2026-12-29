@@ -2,7 +2,6 @@
 // and wheels the physics moves, which the public physics, C_box_new, C_crash_obj and C_drop_in_weapon derive from.
 
 #define GAME_S_VECTOR_NORMALIZE_TANGENT
-#define GAME_S_VECTOR_HEAD_PLANE
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
 #define GAME_S_VECTOR_NORMALIZE_XY_FIRST
 #define GAME_S_VECTOR_MAGNITUDE_STEPWISE
@@ -590,15 +589,25 @@ void C_PhThing::MoveWheel(float time)
     center = pos;
 }
 
+// The facing test at 0x45d4cf adds the X and Z products before Y.
+// Keep references to the components so VC6 reads the ray first in each product.
+static inline float BoxMotionDot(const S_vector &ray, const S_vector &speed)
+{
+    const float &sx = speed.x;
+    const float &rz = ray.z;
+    const float &ry = ray.y;
+    return ray.x * sx + rz * speed.z + ry * speed.y;
+}
+
 // A step of a box's physics: the weight's force into the velocity, the move, then the box's points against the level and
 // the actors, where they went in the thing is moved out and each point's impulse is counted
 // FUNCTION: GAME 0x45d210
 void C_PhThing::MoveBox(float time)
 {
-    float t = time / weight;
     test_all_points = !test_all_points;
-    velocity += gravity_force * t;
+    velocity += gravity_force * (time / weight);
 
+    const S_vector &motion = velocity * time;
     S_vector old_pos;
     memcpy(&old_pos, &pos, sizeof(old_pos));
     S_vector old_dir;
@@ -607,7 +616,7 @@ void C_PhThing::MoveBox(float time)
     S_vector old_dir_x = dir_x;
     S_vector origin;
     S_vector old_center = center;
-    MoveCount(time, velocity * time);
+    MoveCount(time, motion);
 
     S_matrix wm = frame->GetMatrix();
     if (has_center_offset)
@@ -625,18 +634,19 @@ void C_PhThing::MoveBox(float time)
         test_all_points = true;
 
     contact_mask = 0;
+    S_vector v;
     bool found = false;
     int i;
     for (i = PHTHING_BOX_POINTS; i--;)
     {
         world[i] = box_points[i] * wm;
-        S_vector v;
         v = world[i] - old_center;
-        if (!(v.DotHeadPlane(velocity) > 0.0f || test_all_points))
+        if (!(BoxMotionDot(v, velocity) > 0.0f || test_all_points))
             continue;
         S_vector n = v;
         n.Normalize();
-        v += n * 0.3f;
+        n *= 0.3f;
+        v += n;
         origin = old_center;
         gifCollision.DynSetNextCollOwner(&coll, 0);
         int hit = gifCollision.TestLineV(origin, v, &hit_pos[i], &contact_normal, DYNCOLLF_UPPER, 0);
@@ -740,7 +750,10 @@ void C_PhThing::MoveBox(float time)
     rot_matrix(3).Zero();
     inv_rot_matrix = inv_matrix;
     inv_rot_matrix(3).Zero();
-    center = has_center_offset ? center_offset * matrix : pos;
+    if (has_center_offset)
+        center = center_offset * matrix;
+    else
+        center = S_vector(pos);
 }
 
 // Turns the thing by its rotation velocity over the time, about its own axes one after the other, and moves it by move:
@@ -1184,7 +1197,7 @@ void C_PhThing::NetDirect(uint time)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4609f0
-// $E26
+// $E27
 
 // SYNTHETIC: GAME 0x460a10
-// $E25
+// $E26
