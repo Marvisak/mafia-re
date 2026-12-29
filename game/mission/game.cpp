@@ -7250,13 +7250,13 @@ void C_game::TickCarSoundManager()
         return;
     std::vector<S_car_snd> cars;
     S_vector pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
-    for (int i = C_actor::global_actors.size(); i--;)
+    const std::vector<C_actor *> &actors = C_actor::GetGlobalActors();
+    for (int i = actors.size(); i--;)
     {
-        C_actor *act = C_actor::global_actors[i];
-        if (act->GetType() == ACTOR_CAR && act->GetActState() != ACTSTATE_NONE)
+        if (actors[i]->GetType() == ACTOR_CAR && actors[i]->GetActState() != ACTSTATE_NONE)
         {
             S_car_snd s;
-            s.car = (C_car *)act;
+            s.car = (C_car *)actors[i];
             s.dist = (s.car->GetFrame()->GetWorldPos() - pos).Magnitude2();
             cars.push_back(s);
         }
@@ -7275,8 +7275,9 @@ void C_game::TickCarSoundManager()
     }
     else
     {
+        int j = car_sounds;
         int n = cars.size();
-        for (int j = car_sounds; j < n; j++)
+        for (; j < n; j++)
         {
             if (cars[j].car->SoundsEnabled())
                 cars[j].car->SoundsChange(0);
@@ -7284,11 +7285,7 @@ void C_game::TickCarSoundManager()
     }
 }
 
-// C_game::TickCarSoundManager's tail: its last `ret` ends at 0x5ba30e, the byte 0x5ba30f is the aligner's 0x90 fill
-// inside the original row's extent (no branch enters it), and the next original row (C_game::ItemBlurDone, 0x5ba310)
-// follows. Donor de7efb780 GLOBAL 0x5ba30f marks the first fill byte so the scored window ends at the function's own
-// ret. Our compiled copy (recomp 0x5b8460, next symbol 0x5b8670, 0x210 bytes) is longer than the 0x200-byte original
-// row, so min(orig_max, recomp) kept the fill before this marker. Annotation only; no body, call or codegen change.
+// A single alignment byte follows the return at 0x5ba30e, before ItemBlurDone at 0x5ba310.
 // GLOBAL: GAME 0x5ba30f
 // C_game_unknown_5ba30f
 
