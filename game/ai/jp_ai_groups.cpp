@@ -1731,7 +1731,18 @@ void ai_fight_manager::Tick()
             parties.erase(parties.begin() + i);
             continue;
         }
-        S_vector pos, pos2;
+        // Grouping these vectors and the place flags keeps VC6's stack layout, including
+        // the separate return buffers for GetWorldPos and GetWorldDir below.
+        struct CarPoints
+        {
+            S_vector player;
+            S_vector place;
+        } nearby;
+        struct Positions
+        {
+            S_vector from;
+            S_vector to;
+        } points;
         if (party.check_time >= time)
         {
             switch (party.GetType())
@@ -1740,8 +1751,10 @@ void ai_fight_manager::Tick()
                 {
                     // The members' states, which the part below sets too: recent_shot and recent_seen whether the
                     // entity's log of the target has it shooting within the last 2 s and seen within the last 3 s
-                    bool mode1 = party.place_mode == 1;
-                    bool mode2 = party.place_mode == 2;
+                    struct PlaceMode
+                    {
+                        bool automatic, specified;
+                    } mode = {party.place_mode == 1, party.place_mode == 2};
                     for (uint j = 0; j < party.members.size(); j++)
                     {
                         ai_fight_member &m = party.members[j];
@@ -1778,9 +1791,9 @@ void ai_fight_manager::Tick()
                             break;
                         case FIGHTSTATE_GOTO_CAR:
                             {
-                                pos = m.entity->GetFrame()->GetWorldPos();
-                                pos2 = party.car->GetFrame()->GetWorldPos();
-                                S_vector d = pos2 - pos;
+                                points.from = m.entity->GetFrame()->GetWorldPos();
+                                points.to = party.car->GetFrame()->GetWorldPos();
+                                S_vector d = points.to - points.from;
                                 float dist = d.x * d.x + d.y * d.y + d.z * d.z;
                                 if (recent_shot && recent_seen)
                                 {
@@ -1808,25 +1821,25 @@ void ai_fight_manager::Tick()
                                 m.state = FIGHTSTATE_CROUCH;
                                 break;
                             }
-                            if (mode2)
+                            if (mode.specified)
                             {
                                 m.state = FIGHTSTATE_CROUCH;
                                 break;
                             }
-                            if (party.car->GetPlacementFromTCK1(j, pos, pos2, false))
+                            if (party.car->GetPlacementFromTCK1(j, points.from, points.to, false))
                             {
-                                pos2 = m.entity->GetFrame()->GetWorldPos();
+                                points.to = m.entity->GetFrame()->GetWorldPos();
                                 // Far from the player, near the seat and the seat free: the member gets in
-                                S_vector cam = act_mission->GetGame()->GetPlayer()->GetFrame()->GetWorldPos();
+                                nearby.player = act_mission->GetGame()->GetPlayer()->GetFrame()->GetWorldPos();
                                 // At 0x535495 the X and Y squares are added first. The order can
                                 // change the seat entry decision at single precision.
-                                cam -= pos2;
-                                float squared = cam.x * cam.x;
-                                squared += cam.y * cam.y;
-                                squared += cam.z * cam.z;
+                                nearby.player -= points.to;
+                                float squared = nearby.player.x * nearby.player.x;
+                                squared += nearby.player.y * nearby.player.y;
+                                squared += nearby.player.z * nearby.player.z;
                                 if (squared > 100.0f * 100.0f)
                                 {
-                                    S_vector d = pos2 - pos;
+                                    S_vector d = points.to - points.from;
                                     if (d.x * d.x + d.y * d.y + d.z * d.z < 20.0f * 20.0f && !party.car->GetOwner(j))
                                     {
                                         m.entity->Intern_UseCar(party.car, j);
@@ -1836,7 +1849,7 @@ void ai_fight_manager::Tick()
                                         break;
                                     }
                                 }
-                                S_vector d = pos2 - pos;
+                                S_vector d = points.to - points.from;
                                 d.y = 0.0f;
                                 if (d.x * d.x + d.y * d.y + d.z * d.z < 0.16f)
                                     m.state = party.car->GetOwner(j) ? FIGHTSTATE_SEAT_TAKEN : FIGHTSTATE_GET_IN;
@@ -1860,10 +1873,10 @@ void ai_fight_manager::Tick()
                                 m.state = FIGHTSTATE_GET_OUT;
                                 break;
                             }
-                            if (party.car->GetPlacementFromTCK1(j, pos, pos2, false))
+                            if (party.car->GetPlacementFromTCK1(j, points.from, points.to, false))
                             {
-                                pos2 = m.entity->GetFrame()->GetWorldPos();
-                                S_vector d = pos2 - pos;
+                                points.to = m.entity->GetFrame()->GetWorldPos();
+                                S_vector d = points.to - points.from;
                                 d.y = 0.0f;
                                 if (d.x * d.x + d.y * d.y + d.z * d.z > 1.0f)
                                 {
@@ -1895,7 +1908,7 @@ void ai_fight_manager::Tick()
                                 m.state = FIGHTSTATE_CROUCH;
                                 break;
                             }
-                            if (mode1)
+                            if (mode.automatic)
                             {
                                 m.state = FIGHTSTATE_TO_SEAT;
                                 break;
@@ -1936,10 +1949,14 @@ void ai_fight_manager::Tick()
                     if (target->GetType() == ACTOR_PLAYER || target->GetType() == ACTOR_ENTITY)
                     {
                         C_car *target_car = target->GetCar();
-                        if (target_car && target_car->GetType() == ACTOR_CAR)
+                        if (!target_car)
+                            break;
+                        // VC6 folds the lower bound into the equality and keeps the type in EAX at 0x535dc4.
+                        const int type = target_car->GetType();
+                        if (type >= ACTOR_CAR && type == ACTOR_CAR)
                         {
-                            pos = target_car->GetFrame()->GetWorldPos() - party.pos;
-                            if (pos.Magnitude2() > 20.0f * 20.0f && target_car->GetSpeed() > 3.0f)
+                            points.from = target_car->GetFrame()->GetWorldPos() - party.pos;
+                            if (points.from.Magnitude2() > 20.0f * 20.0f && target_car->GetSpeed() > 3.0f)
                             {
                                 ai_group *g = AIManager.GetGroups().GetGroup(party.commander->GetGroupId());
                                 // GetCarClosestAndUsable currently leaves this flag alone.
@@ -1947,7 +1964,8 @@ void ai_fight_manager::Tick()
                                 uint has_place = 0;
                                 if (g)
                                 {
-                                    C_car *car = g->GetCarClosestAndUsable(&party.pos, &pos2, &has_place);
+                                    C_car *car = g->GetCarClosestAndUsable(&party.pos, &nearby.place,
+                                        &has_place);
                                     if (car)
                                     {
                                         ai_fight_followship *p = party.TakeCar(car);
@@ -1956,7 +1974,7 @@ void ai_fight_manager::Tick()
                                             if ((const volatile uint &)has_place)
                                             {
                                                 p->place_mode = 2;
-                                                p->car_place = pos2;
+                                                p->car_place = nearby.place;
                                                 ai_fight_followship *tail = parties.end();
                                                 #pragma inline_depth(0)
                                                 parties.insert(tail, *p);
@@ -1982,7 +2000,7 @@ void ai_fight_manager::Tick()
             case FIGHTPARTY_IN_CAR:
                 {
                     // The members told where the target is, counting those in the car
-                    uint in_car = 0;
+                    uint count = 0;
                     ai_blob *blob = new ai_blob;
                     blob->pos = party.target->GetWorldPos();
                     blob->dir = party.target->GetWorldDir();
@@ -1993,7 +2011,7 @@ void ai_fight_manager::Tick()
                     for (uint j = 0; j < num; j++)
                     {
                         if (party.members[j].entity->GetCar() == party.car)
-                            in_car++;
+                            count++;
                         ai_blob *b = new ai_blob;
                         memcpy(b, blob, sizeof(ai_blob));
                         party.members[j].entity->Event(NULL, ENTITY_EVENT_SNIFF, b);
@@ -2001,7 +2019,7 @@ void ai_fight_manager::Tick()
                     delete blob;
                     if (party.stand_time < FIGHT_HUNT_ENDED)
                     {
-                        if (num == in_car && party.car->GetSpeed() < 2.0f)
+                        if (num == count && party.car->GetSpeed() < 2.0f)
                             party.stand_time += 2000;
                         else
                             party.stand_time = 4000;
@@ -2012,17 +2030,17 @@ void ai_fight_manager::Tick()
                             C_sledovacka::STATUS_FAILED);
                         party.stand_time = FIGHT_HUNT_ENDED;
                     }
-                    if (num == in_car)
+                    if (num == count)
                     {
                         // All in: a target on foot near the car or the car standing gets them out, else the car
                         // hunts it
                         C_human *target = party.target;
                         if ((target->GetType() == ACTOR_PLAYER || target->GetType() == ACTOR_ENTITY) && !target->GetCar())
                         {
-                            pos = party.car->GetFrame()->GetWorldPos();
-                            pos2 = target->GetFrame()->GetWorldPos();
+                            points.from = party.car->GetFrame()->GetWorldPos();
+                            points.to = target->GetFrame()->GetWorldPos();
                             S_vector d;
-                            d = pos2 - pos;
+                            d = points.to - points.from;
                             if (d.Magnitude2() < 25.0f * 25.0f)
                                 act_mission->GetGame()->GetSledovacka()->RemoveCar(party.car);
                             if (party.car->GetSpeed() < 0.5f)
@@ -2103,10 +2121,10 @@ void ai_fight_manager::Tick()
                         if (party.car->GetSpeed() > 0.5f)
                             break;
                         party.stand_time = 0;
-                        pos = party.car->GetFrame()->GetWorldPos() - party.pos;
-                        pos.y = 0.0f;
-                        pos *= 0.8f;
-                        const float &dist = pos.Magnitude2();
+                        points.from = party.car->GetFrame()->GetWorldPos() - party.pos;
+                        points.from.y = 0.0f;
+                        points.from *= 0.8f;
+                        const float &dist = points.from.Magnitude2();
                         uint j;
                         if (party.commander->GetCar() == party.car)
                         {
@@ -2151,7 +2169,7 @@ void ai_fight_manager::Tick()
                         act_mission->GetGame()->GetSledovacka()->RemoveCar(party.car);
                         if (party.car->GetSpeed() < 0.5f)
                         {
-                            int waiting = 0;
+                            count = 0;
                             for (uint j = 0; j < party.members.size(); j++)
                             {
                                 if (party.members[j].entity->GetCar())
@@ -2159,9 +2177,9 @@ void ai_fight_manager::Tick()
                                 if (!party.members[j].entity->GetCar() && party.members[j].state != FIGHTSTATE_GET_IN)
                                     party.members[j].state = FIGHTSTATE_FIGHT;
                                 if (party.members[j].state == FIGHTSTATE_GET_IN)
-                                    waiting++;
+                                    count++;
                             }
-                            if (!waiting)
+                            if (!count)
                                 DisbandCarParty(&party, false);
                         }
                         return;
