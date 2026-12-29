@@ -3191,41 +3191,46 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
         box_max = MaxVector(area_a->GetWorldPos(), area_b->GetWorldPos());
     }
 
-    // The garage's cars: those without an actor, the usable ones and the mission's
+    // Keep stored cars, usable cars and mission cars. The single pass per slot lets both paths break early.
+    // VC6 then places the mission-car lookup at 0x60c9c6, outside the path for cars without an actor.
     for (int i = 0; i < MAX_GARAGE_CARS; i++)
     {
-        if (garage[i].actor)
+        do
         {
-            bool mission_car = false;
-            if (cars)
+            if (!garage[i].actor)
             {
-                C_car **it;
-                for (it = cars->begin(); it < cars->end(); it++)
+                if (garage[i].car)
                 {
-                    if (*it == garage[i].actor)
-                        break;
+                    item.car = garage[i].car & ~CAR_LEVEL_MASK;
+                    item.actor = garage[i].actor;
+                    item.slot = i;
+                    items.insert(items.end(), item);
+                    break;
                 }
-                if (it < cars->end())
-                    mission_car = true;
             }
-            if (!mission_car && !garage[i].actor->IsCarUsable(1))
-                continue;
-            item.actor = garage[i].actor;
-            item.car = garage[i].car & ~CAR_LEVEL_MASK;
-            item.slot = i;
-            items.insert(items.end(), item);
-            RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
-        }
-        else
-        {
-            if (garage[i].car)
+            else
             {
-                item.car = garage[i].car & ~CAR_LEVEL_MASK;
+                bool mission_car = false;
+                if (cars)
+                {
+                    C_car **it;
+                    for (it = cars->begin(); it < cars->end(); it++)
+                    {
+                        if (*it == garage[i].actor)
+                            break;
+                    }
+                    if (it < cars->end())
+                        mission_car = true;
+                }
+                if (!mission_car && !garage[i].actor->IsCarUsable(1))
+                    break;
                 item.actor = garage[i].actor;
+                item.car = garage[i].car & ~CAR_LEVEL_MASK;
                 item.slot = i;
                 items.insert(items.end(), item);
+                RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
             }
-        }
+        } while (false);
     }
 
     // The mission's cars in the garage's box, of its actors and of the garage's cars
