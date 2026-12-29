@@ -395,7 +395,7 @@ void ShowProgress(C_chunk *chunk);
 
 // The folded group of the frames' and the programs' push_back (named after the copy our linker keeps)
 // TEMPLATE: GAME 0x546ef0
-// ?push_back@?$vector@PAVC_actor@@V?$allocator@PAVC_actor@@@std@@@std@@QAEXABQAVC_actor@@@Z
+// ?push_back@?$vector@PAVC_program@@V?$allocator@PAVC_program@@@std@@@std@@QAEXABQAVC_program@@@Z
 
 // TEMPLATE: GAME 0x547170
 // ??A?$map@VC_str@@PAVI3D_frame@@U?$less@VC_str@@@std@@V?$allocator@PAVI3D_frame@@@4@@std@@QAEAAPAVI3D_frame@@ABVC_str@@@Z

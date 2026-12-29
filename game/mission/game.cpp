@@ -4039,8 +4039,8 @@ static C_actor **NewFrameActor(I3D_frame *frm);
 // becomes an entity that reads a human's data. The frame's types come in the order model, sound, light (the original
 // inlines the model's and the sound's cache Open and calls the light's Reads out of line), and the scale's vector, the
 // name's length and the light's type and count are one variable each, as the original's frame has them.
-// Open: the original places frame creation after the model cache lookup. Our copy places it after the
-// found frame's actor check. The cache paths and frame slots also differ.
+// Open: in the model and sound filename reads VC6 keeps len in EBX and the chunk stack's end in ESI.
+// The original uses ESI for len and EBX for the end (0x5aec04 and 0x5aef36).
 // FUNCTION: GAME 0x5ae480
 void C_game::LoadDiffData(const char *name)
 {
@@ -4080,16 +4080,23 @@ void C_game::LoadDiffData(const char *name)
                 buf[len] = 0;
                 bool created = true;
                 frm = act_mission->GetScene()->FindFrame(buf, ENUMF_ALL);
-                if (frm)
+                // A frame without an actor can be reused. Leaving the check here keeps CreateFrame
+                // after the model lookup in VC6 (0x5aed04) and the duplicate exit at 0x5af7ec.
+                do
                 {
-                    C_actor **p = GetFrameActor(frm);
-                    if (p && *p)
+                    if (frm)
+                    {
+                        C_actor **p = GetFrameActor(frm);
+                        if (!p || !*p)
+                        {
+                            created = false;
+                            break;
+                        }
                         frm = NULL;
+                    }
                     else
-                        created = false;
-                }
-                else
-                    frm = driver->CreateFrame((I3D_FRAME_TYPE)frame_type);
+                        frm = driver->CreateFrame((I3D_FRAME_TYPE)frame_type);
+                } while (false);
                 if (!frm)
                     goto fail;
                 frm->SetPos(pos);
@@ -4113,10 +4120,10 @@ void C_game::LoadDiffData(const char *name)
                     break;
                 case FRAME_SOUND:
                 {
-                    I3D_sound *snd = (I3D_sound *)frm;
                     ck.Read(&len, sizeof(len));
                     ck.Read(buf, len);
                     buf[len] = 0;
+                    I3D_sound *snd = (I3D_sound *)frm;
                     sound_cache.Open(snd, buf, 0, NULL, NULL, NULL);
                     int stype;
                     ck.Read(&stype, sizeof(stype));
@@ -4183,7 +4190,7 @@ void C_game::LoadDiffData(const char *name)
                     break;
                 }
                 }
-                diff_frames.insert(diff_frames.end(), frm);
+                diff_frames.push_back(frm);
                 act_mission->GetScene()->AddFrame(frm);
                 if (created)
                     frm->Release();
@@ -4241,20 +4248,21 @@ void C_game::LoadDiffData(const char *name)
                             act->GameInit();
                             active_actors.push_back(act);
                             act_mission->AddActor(act, true);
-                            diff_actors.insert(diff_actors.end(), act);
-                            act->not_saved = true;
+                            diff_actors.push_back(act);
+                            act->SetNotSaved(true);
                         }
                     }
                 }
             }
-            else if (type == CT_DIFF_PROGRAMS)
+            if (type == CT_DIFF_PROGRAMS)
             {
                 while (ck.Size())
                 {
                     C_program *prog = new C_program;
                     prog->LoadSourceCode(&ck);
                     prog->Init();
-                    diff_programs.push_back(prog);
+                    std::vector<C_program *> &programs = diff_programs;
+                    programs.insert(programs.end(), prog);
                 }
             }
             ck.Descend();
