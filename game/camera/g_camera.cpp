@@ -370,27 +370,13 @@ void G_Camera::LezeDoToyoty(bool on)
     }
 }
 
-// The mouse camera stores its sine at 0x5f1893 and constructs the offset at 0x5f18d0.
-// Read all three rounded components before adding them to the direction.
-static inline S_vector &AddCameraOffset(S_vector &dir, const volatile S_vector &offset)
-{
-    dir.x += offset.x;
-    dir.y += offset.y;
-    dir.z += offset.z;
-    return dir;
-}
-
-// The camera's frame, by its mode (the cameras' numbers, S_camera_params::id): PS2's cases in PS2's order. The car
-// cameras and the on-foot ones each have a switch of their own; every case ends in the tail that clears mode_changed,
-// which VC6 copies into the cases that end in a call. The S_vector constructors nested in the operators go out of line
-// (0x402a30) once the inline budget runs out, from the car cameras on.
+// The modes follow the PS2 order, with separate switches for the car and on-foot views.
+// VC6 duplicates the mode_changed reset in cases ending with a call. Its decisions to inline
+// S_vector constructors affect when camera coordinates round to single precision.
 // FUNCTION: GAME 0x5ed4c0
 void G_Camera::Tick(uint time)
 {
-    // Keep the vector constructors used for the position filter and side offsets out of line.
-    VC6_LIMIT_INLINING(4);
-    // The cases' shared vectors (PS2 keeps them at fixed places of its frame too): dir for the car cameras and on-foot
-    // CAMERA_P_BEHIND and CAMERA_P_MOUSE, look for the car cameras' offset and the on-foot cameras' direction
+    // The car and on-foot cases share two vectors. In dialogue mode dir holds the weighted target.
     S_vector dir;
     S_vector look;
     // The camera entry's values, read from the start
@@ -436,8 +422,8 @@ void G_Camera::Tick(uint time)
             d.y = 0.0f;
             d.x = (float)sin(rot);
             d.z = (float)cos(rot);
-            WantPos(player->GetPos() + S_vector(0.0f, 2.0f, 0.0f), player->GetPos() + S_vector(0.0f, 2.0f, 0.0f) - d, d,
-                dt);
+            WantPos(player->GetPos() + S_vector(0.0f, 2.0f, 0.0f),
+                player->GetPos() + (S_vector(0.0f, 2.0f, 0.0f) - d), d, dt);
         }
         return;
     // The player's death: the camera stays where it was and turns to the killer's neck
@@ -590,7 +576,7 @@ void G_Camera::Tick(uint time)
                 side.Normalize();
                 if (c >= 0.0f)
                 {
-                    look = dir * (1.0f - fabs(s));
+                    look = (1.0f - fabs(s)) * dir;
                     look += side * p[CAMV_C_SIDE] * 10.0f * s;
                 }
                 else
@@ -824,6 +810,8 @@ void G_Camera::Tick(uint time)
                     break;
                 if (!dialogLookTo)
                     break;
+                // Inline the weighted sums so the products round in the same order as at 0x5f05ac.
+                VC6_INLINE_BUDGET(9, GetMode());
                 S_vector from = dialogLookFrom->GetPos() + S_vector(0.0f, 1.7f, 0.0f);
                 S_vector to = dialogLookTo->GetPos() + S_vector(0.0f, 1.7f, 0.0f);
                 S_vector axis;
@@ -832,11 +820,11 @@ void G_Camera::Tick(uint time)
                 S_vector side;
                 side = S_vector(axis.z, 0.0f, -axis.x);
                 side.Normalize();
-                S_vector target = from * 0.7f + to * 0.3f;
-                target = target * 0.5f + 0.5f * (from + axis * 0.5f);
-                S_vector pos = from - axis * 0.3f + side * 0.5f * dialogSide + S_vector(0.0f, 0.3f, 0.0f);
+                dir = from * 0.7f + to * 0.3f;
+                dir = dir * 0.5f + 0.5f * (from + axis * 0.5f);
+                S_vector pos = from - axis * 0.3f + dialogSide * (side * 0.5f) + S_vector(0.0f, 0.3f, 0.0f);
                 S_vector d;
-                d = pos - target;
+                d = pos - dir;
                 camera->SetPos(pos);
                 camera->SetDir(-d, 0.0f);
                 camera->Update();
@@ -854,8 +842,7 @@ void G_Camera::Tick(uint time)
                 if (kl2 > 2 * PI)
                     kl2 -= 2 * PI;
                 look = player->GetDir();
-                S_vector pos;
-                pos = player->GetPos() + S_vector(0.0f, EYE_HEIGHT - poklesVDrepu, 0.0f);
+                S_vector pos = player->GetPos() + S_vector(0.0f, EYE_HEIGHT - poklesVDrepu, 0.0f);
                 // Scale the sway for crouching before applying recoil (0x5f09e1).
                 float amp = (float)(0.0015f * (1.0 - poklesVDrepu * 0.5)) * (1.0f + recoil * 2.0f);
                 look.x += look.z * amp * (float)sin(kl2);
@@ -953,13 +940,15 @@ void G_Camera::Tick(uint time)
         // direction for the move into the head
         case CAMERA_P_BEHIND:
             {
+                // Keep the sine on the x87 stack across the cosine at 0x5f1291.
+                VC6_INLINE_BUDGET(7, GetMode());
                 (S_vector &)up = S_vector(0.0f, 1.0f, 0.0f);
                 float s = (float)sin(tilt * PI);
                 float c = (float)cos(tilt * PI);
                 dir = player->GetDir();
                 S_vector target = dir * (p[CAMV_P_AHEAD] * 10.0f - 5.0f) +
                     S_vector(0.0f, p[CAMV_P_HEIGHT] * 5.0f - poklesVDrepu, 0.0f);
-                S_vector behind = target + dir * c * p[CAMV_P_BEHIND] * -5.0f +
+                S_vector behind = target + p[CAMV_P_BEHIND] * (dir * c) * -5.0f +
                     S_vector(0.0f, s * p[CAMV_P_ABOVE] * 5.0f, 0.0f);
                 S_vector d = dir * s;
                 d.y = c;
@@ -979,11 +968,14 @@ void G_Camera::Tick(uint time)
         // turn cameraDirRot and tilt cameraDirUpDown; the player turns with the camera
         case CAMERA_P_MOUSE:
             {
+                const S_profile_settings &profile = mafiaLoadSave.settings;
+                // The mouse offset still passes through S_vector's constructor at 0x5f18d0.
+                VC6_LIMIT_INLINING(1);
                 static float cameraDirRot = 0.0f;
                 static float cameraDirUpDown = 0.0f;
                 filteringBuffer[filteringLastPos][0] = (float)igraph->Mouse_rx();
                 filteringBuffer[filteringLastPos][1] = (float)igraph->Mouse_ry();
-                filteringBuffer[filteringLastPos][2] = time / 1000.0f;
+                filteringBuffer[filteringLastPos][2] = dt;
                 filteringLastPos++;
                 if (filteringLastPos >= FILTERING_SIZE)
                     filteringLastPos = 0;
@@ -997,11 +989,11 @@ void G_Camera::Tick(uint time)
                     sumY += weight * filteringBuffer[i][1];
                     sumTime += filteringBuffer[i][2];
                     sumWeight += weight;
-                    weight *= (float)pow(mafiaLoadSave.GetSettings().mouse_filter_base,
-                        mafiaLoadSave.GetSettings().mouse_filter_rate * sumTime * 100.0f);
+                    weight *= (float)pow(profile.mouse_filter_base,
+                        profile.mouse_filter_rate * sumTime * 100.0f);
                 }
-                cameraDirRot += (sumX / sumWeight) * mafiaLoadSave.GetSettings().aiming_sensitivity_x * 0.02f;
-                cameraDirUpDown += (sumY / sumWeight) * mafiaLoadSave.GetSettings().aiming_sensitivity_y * 0.007f;
+                cameraDirRot += (sumX / sumWeight) * profile.aiming_sensitivity_x * 0.02f;
+                cameraDirUpDown += (sumY / sumWeight) * profile.aiming_sensitivity_y * 0.007f;
                 if (cameraDirRot > 2 * PI)
                     cameraDirRot -= 2 * PI;
                 if (cameraDirRot < 0.0f)
@@ -1016,9 +1008,7 @@ void G_Camera::Tick(uint time)
                 dir = S_vector((float)sin(cameraDirRot), 0.0f, (float)cos(cameraDirRot));
                 S_vector side(dir.z, 0.0f, -dir.x);
                 dir *= (float)cos(look_around * PI);
-                const volatile float turn = (float)sin(look_around * PI);
-                S_vector offset = side * (float)turn;
-                AddCameraOffset(dir, offset);
+                dir += side * (float)sin(look_around * PI);
                 S_vector target;
                 target = dir * (p[CAMV_P_AHEAD] * 10.0f - 5.0f) +
                     S_vector(0.0f, p[CAMV_P_HEIGHT] * 5.0f - poklesVDrepu, 0.0f);
@@ -1037,27 +1027,25 @@ void G_Camera::Tick(uint time)
                 camInDir.y = (float)cos(tilt * PI);
                 mode_changed = true;
                 WantPos(target + player->GetPos(), eye + player->GetPos(), d, dt);
-                // The original inlines I3D_frame::GetDir at this one site (the MAT_VALID test, the out-of-line
-                // S_quat::Normalize/SetRot3 calls, and, in the valid branch, the inlined row normalize), while this
-                // TU's budget leaves a plain `camera->GetDir()` out of line; the body is written here to get the
-                // original's split.
+                // GetDir is inlined here (0x5f1da8). Only an already valid matrix needs the
+                // normalized row copy. Both paths flatten and normalize the resulting direction.
                 I3D_frame *camf = camera;
-                S_vector cam_dir;
                 if (!(camf->m_FrmFlags & FRMFLAGS_MAT_VALID))
                 {
                     camf->m_FrmFlags |= FRMFLAGS_MAT_VALID;
                     camf->m_Rot.Normalize();
                     camf->m_LocalMatrix.SetRot3(camf->m_Rot);
-                    cam_dir = camf->m_LocalMatrix(2);
+                    dir = camf->m_LocalMatrix(2);
                 }
                 else
                 {
-                    cam_dir = camf->m_LocalMatrix(2);
-                    cam_dir.NormalizeStepwise();
+                    S_vector forward = camf->m_LocalMatrix(2);
+                    forward.NormalizeStepwise();
+                    dir = forward;
                 }
-                cam_dir.y = 0.0f;
-                cam_dir.Normalize();
-                player->dir = cam_dir;
+                dir.y = 0.0f;
+                dir.Normalize();
+                player->dir = dir;
             }
             break;
         }

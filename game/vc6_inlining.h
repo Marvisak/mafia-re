@@ -30,7 +30,9 @@ static inline void AdjustVC6Inlining(int n)
 // as one call, regardless of its trip count.
 #define VC6_REPEAT_2(x) x; x
 #define VC6_REPEAT_4(x) VC6_REPEAT_2(x); VC6_REPEAT_2(x)
+#define VC6_REPEAT_7(x) VC6_REPEAT_4(x); VC6_REPEAT_2(x); x
 #define VC6_REPEAT_8(x) VC6_REPEAT_4(x); VC6_REPEAT_4(x)
+#define VC6_REPEAT_9(x) VC6_REPEAT_8(x); x
 #define VC6_REPEAT_16(x) VC6_REPEAT_8(x); VC6_REPEAT_8(x)
 #define VC6_REPEAT_13(x) VC6_REPEAT_8(x); VC6_REPEAT_4(x); x
 #define VC6_REPEAT_19(x) VC6_REPEAT_16(x); VC6_REPEAT_2(x); x
