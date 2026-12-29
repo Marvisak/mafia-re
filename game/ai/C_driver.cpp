@@ -1150,18 +1150,16 @@ void C_driver::PathCorrection()
     }
     else if (mode != DRIVER_MODE_TRAFFIC && !(flags & DRIVER_FLAGS_INSERTED_NODE) && follow_path)
     {
-        uint i = next_node;
-        if (dist < 10.0f && i < num_nodes - 1)
+        if (dist < 10.0f && next_node < num_nodes - 1)
         {
-            do
+            uint i;
+            for (i = next_node; i < num_nodes - 1; ++i)
             {
-                const uchar current_lane = path[i].cur_lane;
-                const uchar next_lane = path[i + 1].cur_lane;
-                S_vector delta = path[i + 1].pos[next_lane] - path[i].pos[current_lane];
+                S_vector delta = path[i + 1].pos[path[i + 1].cur_lane] - path[i].pos[path[i].cur_lane];
                 acc += delta.Magnitude();
                 if (acc >= 10.0f)
                     break;
-            } while (++i < num_nodes - 1);
+            }
             if (acc >= 10.0f)
             {
                 float k = acc - 10.0f;
