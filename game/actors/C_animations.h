@@ -324,7 +324,7 @@ public:
 // ?capacity@?$vector@US_vector@@V?$allocator@US_vector@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x411b80
-// ?copy@std@@YIPAUS_find_actor@C_game@@PAU23@00@Z
+// ?copy@std@@YIPAUS_vector@@PBU2@0PAU2@@Z
 
 // The guard the destructors of C_animations.cpp's static vectors test and set (0x63d2d4), a bit each, as our PDB names
 // it. Two .CRT$XCU entries have the name too, C_Vehicle.cpp's (0x62e120) and C_bridge.cpp's (0x62e200), and reccmp

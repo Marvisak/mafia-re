@@ -5,14 +5,15 @@
 // lightness and the lights, the talks, the scratches on the cars, the dead humans, the hydrants, the cars' sounds, the
 // item blur and the inter-city boxes, in the original's order; PS2's names but where said.
 // Open: the consoles' globals (0x647a74, 0x647ab0) are here for now; the templates after the file's last function
-// (0x5bbbf0-0x5bcbc0) aren't annotated yet. Init's inline budget and frame (the original's 0xc8, ours 0xe8) differ:
-// the original calls its early erases and the push_back of I3D_frame pointers (0x546ef0) out of line. cbLight,
+// (0x5bbbf0-0x5bcbc0) aren't annotated yet. Init has the original's 0xc8 frame and call sequence. The local offsets,
+// the traffic activation registers and two string instructions still differ. cbLight,
 // cbPauseSounds and TickCarSoundManager each lack one pending inline call after their push_back. Tick: registers, the
 // inline budget (TickEffects' size() and the second clear()'s std::copy are out of line in the original), the speed's
 // squares (the original sums x, z, y, a nested Square() most likely) and the city music's name (read through a pointer
 // advanced by 11). TickShoot: registers, its sorted frame and the x87 loads of two Normalize copies and the hole's
 // position.
 
+#define GAME_HOLE_MODELS
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #include "mission/game.h"
 #include "mission/Mission.h"
@@ -286,10 +287,11 @@ bool C_game::Init()
     actor_lightness = false;
     // VC6 calls the range erase overload here (0x5a098c) and at 0x5a0c2c.
     {
-        C_actor **first = carried_actors.begin();
-        C_actor **last = carried_actors.end();
+        std::vector<C_actor *> &entries = carried_actors;
+        C_actor **last = entries.end();
+        C_actor **first = entries.begin();
 #pragma inline_depth(0)
-        carried_actors.erase(first, last);
+        entries.erase(first, last);
 #pragma inline_depth()
     }
     AIManager.GetPolice().ZacatekSmeny();
@@ -366,6 +368,8 @@ bool C_game::Init()
         C_human::InitFFEffects();
     if (ff_manager.IsCarEffects())
         C_car::InitFFEffects();
+    // Keep driver_men's copy out of line while inlining the shadow list's first size check.
+    VC6_INLINE_BUDGET(8, diff_frames.size());
     diff_frames.clear();
     diff_actors.clear();
     clear_diff_data = false;
@@ -563,7 +567,7 @@ bool C_game::Init()
         pos = frm->GetPos();
         S_vector dir = frm->GetDir();
         cam->SetDir(dir, 0.0f);
-        cam->SetPos(pos - 2.0f * dir + S_vector(0.0f, 2.0f, 0.0f));
+        cam->SetPos(pos - dir * 2.0f + S_vector(0.0f, 2.0f, 0.0f));
         cam->Update();
     }
     camera_human = player;
@@ -579,7 +583,7 @@ bool C_game::Init()
 
     // The actors' GameInit, the loading bar moving from 0.1 to 0.7 over them, twenty times at most
     float step = 0.0f;
-    if (actors.begin() != actors.end())
+    if (actors.size())
         step = .6f / actors.size();
     const int &every = actors.size() > 20 ? actors.size() / 20 : actors.size();
     int count = 0;
@@ -602,8 +606,15 @@ bool C_game::Init()
             _show_progress_(i * step + .1f);
         }
     }
-    active_actors.clear();
-    inactive_actors.clear();
+    // The full ranges leave the same inlining budget for the three model loads below.
+    {
+        std::vector<C_actor *> &entries = active_actors;
+        entries.erase(entries.begin(), entries.end());
+    }
+    {
+        std::vector<C_actor *> &entries = inactive_actors;
+        entries.erase(entries.begin(), entries.end());
+    }
     dead_humans.clear();
     for (i = actors.size(); i--;)
         active_actors.push_back(actors[i]);
@@ -612,7 +623,10 @@ bool C_game::Init()
     InterCity_GameInit();
     traffic_timer.Reset(6000);
     SetActiveTrafficP(traffic_timer.period + 1);
-    fires.clear();
+    {
+        std::vector<C_fire *> &entries = fires;
+        entries.erase(entries.begin(), entries.end());
+    }
     camera.Reset();
     camera.SetCamera(act_mission->GetScene()->GetActiveCamera());
     camera.SetPlayer(player);
@@ -624,7 +638,10 @@ bool C_game::Init()
     debris.Init(10.0f);
     game_failed = false;
     compass.Activate(NULL);
-    removed_actors.clear();
+    {
+        std::vector<C_actor *> &entries = removed_actors;
+        entries.erase(entries.begin(), entries.end());
+    }
     semaphore_phase_x = 0;
     semaphore_phase_z = 5;
     LoadSemaphores();
@@ -798,17 +815,18 @@ bool C_game::Init()
                         for (i = 0; i < MAX_CARTRIDGES; i++)
                         {
                             I3D_frame *obj = driver->CreateVisual(I3D_VISUAL_OBJECT);
-                            if (!obj)
-                                continue;
-                            obj->Duplicate(line);
-                            C_cartridge *c = new C_cartridge;
-                            if (c->Init(obj))
+                            if (obj)
                             {
-                                c->GameInit();
-                                cartridges[i] = c;
+                                obj->Duplicate(line);
+                                C_cartridge *c = new C_cartridge;
+                                if (c->Init(obj))
+                                {
+                                    c->GameInit();
+                                    cartridges[i] = c;
+                                }
+                                else
+                                    c->Release();
                             }
-                            else
-                                c->Release();
                         }
                     }
                 }
@@ -831,17 +849,18 @@ bool C_game::Init()
                         for (i = 0; i < MAX_SHOTGUN_SHELLS; i++)
                         {
                             I3D_frame *obj = driver->CreateVisual(I3D_VISUAL_OBJECT);
-                            if (!obj)
-                                continue;
-                            obj->Duplicate(line);
-                            C_cartridge *c = new C_cartridge;
-                            if (c->Init(obj))
+                            if (obj)
                             {
-                                c->GameInit();
-                                shotgun_shells[i] = c;
+                                obj->Duplicate(line);
+                                C_cartridge *c = new C_cartridge;
+                                if (c->Init(obj))
+                                {
+                                    c->GameInit();
+                                    shotgun_shells[i] = c;
+                                }
+                                else
+                                    c->Release();
                             }
-                            else
-                                c->Release();
                         }
                     }
                 }
@@ -856,7 +875,7 @@ bool C_game::Init()
         {
             I3D_model *mod = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             const char *n = hole_model_names[i];
-            if (model_cache.Open(mod, n, 0, NULL, NULL, NULL) == I3D_OK)
+            if (model_cache.OpenHole(mod, n, 0, NULL, NULL, NULL) == I3D_OK)
             {
                 // STRING: GAME 0x6371a8
                 I3D_frame *rect = mod->FindChildFrame("Rectangle01", ENUMF_ALL);
@@ -879,13 +898,13 @@ bool C_game::Init()
         }
         num_holes = 0;
         memset(holes, 0, sizeof(holes));
-        for (i = 0; i < MAX_HOLES; i++)
+        for (uint hole_index = 0; hole_index < MAX_HOLES; hole_index++)
         {
-            holes[i] = driver->CreateVisual(I3D_VISUAL_OBJECT);
-            if (holes[i])
+            holes[hole_index] = driver->CreateVisual(I3D_VISUAL_OBJECT);
+            if (holes[hole_index])
             {
-                holes[i]->SetName("dUra_fiRe");
-                holes[i]->LinkTo(NULL, 0);
+                holes[hole_index]->SetName("dUra_fiRe");
+                holes[hole_index]->LinkTo(NULL, 0);
             }
         }
         _show_progress_(.86f);
@@ -922,7 +941,8 @@ bool C_game::Init()
             }
         }
 
-        // The sheet and the money
+        // The remaining calls, starting with the sheet and the money, are out of line in Init.
+#pragma inline_depth(0)
         unknown_365c = NULL;
         sheet = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
         if (sheet)
@@ -1045,6 +1065,7 @@ bool C_game::Init()
             frm->SetOn(false);
     }
     return true;
+#pragma inline_depth()
 }
 // Init's body ends at its `ret` 0x5a395b; the row's window ran on through the aligner's four `nop`s at
 // 0x5a395c-0x5a395f before _show_progress_ at 0x5a3960. The marker bounds the row at the body's end

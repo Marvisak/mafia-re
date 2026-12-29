@@ -468,6 +468,10 @@ private:
     void OFFD_CountFrames_();
 
 public:
+#ifdef GAME_HOLE_MODELS
+    // The inlined cache lookup in C_game::Init calls this accessor at 0x5a32a9.
+    const int &GetReferenceCount() const { return m_RefCount; }
+#endif
     int m_RefCount;                     // 0x04
     uint m_UserData;                    // 0x08
     char *m_pProperty;                  // 0x0c, SetProperty's

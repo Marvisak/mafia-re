@@ -15,6 +15,9 @@ LS3D_RESULT C_I3D_cache<T>::OpenWreck(T *obj, const char *name, uint flags, I3D_
 #elif defined(GAME_CACHE_ERASE_CALL)
 LS3D_RESULT C_I3D_cache<T>::OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
     void *context, void *reserved)
+#elif defined(GAME_CACHE_HOLE)
+LS3D_RESULT C_I3D_cache<T>::OpenHole(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
+    void *context, void *reserved)
 #elif defined(GAME_CACHE_RACE_FALLBACK)
 LS3D_RESULT C_I3D_cache<T>::OpenRaceFallback(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb,
     void *context, void *reserved)
@@ -73,6 +76,10 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
 #elif defined(GAME_CACHE_WRECK)
         // The wreck's copy calls the string conversion before loading the model.
         ret = obj->Open(GetFileName(dirs[k] + name), fl, LoadCallback, &c);
+#elif defined(GAME_CACHE_HOLE)
+        // The fourth model lookup in C_game::Init stops inlining at dirs.begin() (0x5a31e1).
+#pragma inline_depth(0)
+        ret = obj->Open(dirs.begin()[k] + name, fl, LoadCallback, &c);
 #else
         ret = obj->Open(dirs[k] + name, fl, LoadCallback, &c);
 #endif
@@ -87,13 +94,19 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
             continue;
         if (items.size() >= (uint)cache_size) {
             for (uint m = 0; m < items.size(); m++) {
-#ifdef GAME_CACHE_DIRECT_REF
+#ifdef GAME_CACHE_HOLE
+                if (items[m].obj->GetReferenceCount() == 1) {
+#elif defined(GAME_CACHE_DIRECT_REF)
                 if (items[m].obj->m_RefCount == 1) {
 #else
                 if (GetRefCount(items[m].obj) == 1) {
 #endif
                     items[m].obj->Release();
+#ifdef GAME_CACHE_HOLE
+                    items.erase(&items[m]);
+#else
                     items.erase(items.begin() + m);
+#endif
                     break;
                 }
             }
@@ -103,6 +116,9 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
         T *copy = CreateNew();
         Duplicate(copy, obj);
         items.back().obj = copy;
+#ifdef GAME_CACHE_HOLE
+#pragma inline_depth()
+#endif
         return ret;
     }
     if (cb)
