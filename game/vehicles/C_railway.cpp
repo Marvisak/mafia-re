@@ -3812,7 +3812,8 @@ void C_railway::Enumerate()
     }
 }
 
-// The first three appends call the vector's insert. VC6 inlines its growth code at the remaining sites.
+// Group the two fixed names here. VC6 calls insert for these and the first entry side,
+// then inlines the vector growth code for the remaining markers.
 static __forceinline void AppendRailDummy(std::vector<raildummy> *dummies, const raildummy &rd)
 {
     dummies->push_back(rd);
@@ -3829,7 +3830,7 @@ I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
     // STRING: GAME 0x6348dc
     char entry[] = "RAIL_ENTRY";
     std::vector<raildummy> *dummies = (std::vector<raildummy> *)user;
-    const char *name = frm->m_pProperty ? frm->m_pProperty : "";
+    const char *name = frm->GetProperty();
     int i, j, k;
     char *buf;
     raildummy rd;
@@ -3876,7 +3877,7 @@ I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
             if (c == 'S')
             {
                 rd.side = 0;
-                AppendRailDummy(dummies, rd);
+                dummies->push_back(rd);
                 delete[] buf;
                 return I3DENUMRET_OK;
             }
@@ -3906,23 +3907,27 @@ next_entry:
         buf[j - i] = '\n';
         rd.num = atoi(buf);
         j++;
-        if (j < len)
+        // Handle a missing suffix before reading its side. VC6 merges this cleanup
+        // with the unknown-side case after assigning registers, here and for doors.
+        if (j >= len)
         {
-            char c = name[j];
-            if (c == 'S')
-            {
-                rd.side = 0;
-                dummies->push_back(rd);
-                delete[] buf;
-                return I3DENUMRET_OK;
-            }
-            if (c == 'E')
-            {
-                rd.side = 1;
-                dummies->push_back(rd);
-                delete[] buf;
-                return I3DENUMRET_OK;
-            }
+            delete[] buf;
+            goto next_row;
+        }
+        char c = name[j];
+        if (c == 'S')
+        {
+            rd.side = 0;
+            dummies->push_back(rd);
+            delete[] buf;
+            return I3DENUMRET_OK;
+        }
+        if (c == 'E')
+        {
+            rd.side = 1;
+            dummies->push_back(rd);
+            delete[] buf;
+            return I3DENUMRET_OK;
         }
         delete[] buf;
     }
@@ -3942,23 +3947,25 @@ next_row:
         buf[j - i] = '\n';
         rd.num = atoi(buf);
         j++;
-        if (j < len)
+        if (j >= len)
         {
-            char c = name[j];
-            if (c == 'R')
-            {
-                rd.side = 0;
-                dummies->push_back(rd);
-                delete[] buf;
-                return I3DENUMRET_OK;
-            }
-            if (c == 'L')
-            {
-                rd.side = 1;
-                dummies->push_back(rd);
-                delete[] buf;
-                return I3DENUMRET_OK;
-            }
+            delete[] buf;
+            return I3DENUMRET_OK;
+        }
+        char c = name[j];
+        if (c == 'R')
+        {
+            rd.side = 0;
+            dummies->push_back(rd);
+            delete[] buf;
+            return I3DENUMRET_OK;
+        }
+        if (c == 'L')
+        {
+            rd.side = 1;
+            dummies->push_back(rd);
+            delete[] buf;
+            return I3DENUMRET_OK;
         }
         delete[] buf;
     }
