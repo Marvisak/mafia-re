@@ -98,7 +98,7 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
 #elif defined(GAME_CACHE_HOLE)
         // The fourth model lookup in C_game::Init stops inlining at dirs.begin() (0x5a31e1).
 #pragma inline_depth(0)
-        ret = obj->Open(dirs.begin()[k] + name, fl, LoadCallback, &c);
+        ret = obj->Open(dirs.begin()[j] + name, fl, LoadCallback, &c);
 #elif defined(GAME_CACHE_SHARE_INDEX)
         ret = obj->Open(dirs[j] + name, fl, LoadCallback, &c);
 #else

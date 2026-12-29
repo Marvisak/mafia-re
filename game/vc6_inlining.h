@@ -29,6 +29,7 @@ static inline void AdjustVC6Inlining(int n)
 // Use only inline calls that VC6 can discard entirely. A loop would count
 // as one call, regardless of its trip count.
 #define VC6_REPEAT_2(x) x; x
+#define VC6_REPEAT_3(x) VC6_REPEAT_2(x); x
 #define VC6_REPEAT_4(x) VC6_REPEAT_2(x); VC6_REPEAT_2(x)
 #define VC6_REPEAT_7(x) VC6_REPEAT_4(x); VC6_REPEAT_2(x); x
 #define VC6_REPEAT_8(x) VC6_REPEAT_4(x); VC6_REPEAT_4(x)

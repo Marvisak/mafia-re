@@ -5,12 +5,9 @@
 // lightness and the lights, the talks, the scratches on the cars, the dead humans, the hydrants, the cars' sounds, the
 // item blur and the inter-city boxes, in the original's order; PS2's names but where said.
 // Open: the consoles' globals (0x647a74, 0x647ab0) are here for now; the templates after the file's last function
-// (0x5bbbf0-0x5bcbc0) aren't annotated yet. Init has the original's 0xc8 frame and call sequence. The local offsets,
-// the traffic activation registers and two string instructions still differ. cbLight,
-// cbPauseSounds and TickCarSoundManager each lack one pending inline call after their push_back. Tick: registers, the
-// inline budget (TickEffects' size() and the second clear()'s std::copy are out of line in the original), the speed's
-// squares (the original sums x, z, y, a nested Square() most likely) and the city music's name (read through a pointer
-// advanced by 11). TickShoot: registers, its sorted frame and the x87 loads of two Normalize copies and the hole's
+// (0x5bbbf0-0x5bcbc0) aren't annotated yet. cbLight, cbPauseSounds and TickCarSoundManager each lack one
+// pending inline call after their push_back. Tick still differs in its register use, stack layout and some inlining.
+// TickShoot: registers, its sorted frame and the x87 loads of two Normalize copies and the hole's
 // position.
 
 #define GAME_HOLE_MODELS
@@ -98,13 +95,14 @@ static const S_semaphore_lights semaphore_lights[10] = {
 
 // The holes' models, whose dUra_fiRe Init copies (PC only, the name is ours)
 // GLOBAL: GAME 0x636ff0
-const char *hole_model_names[3] = {
+const char *hole_model_names[4] = {
     // STRING: GAME 0x63715c
     "hole1.i3d",
     // STRING: GAME 0x637150
     "hole2.i3d",
     // STRING: GAME 0x637144
     "hole3.i3d",
+    NULL, // Init compares against this address (0x636ffc). The zero word may also be padding.
 };
 
 // The file's static helpers, defined after Init (where VC6 puts a static function it doesn't inline: after its first
@@ -140,9 +138,8 @@ inline void C_game::TickShadows(uint time)
     human_shadows_next = !humans;
     if (!list->size())
         return;
-    float ahead = 3.0f; // a local: in the product Tick's inlined copy matches less
-    I3D_frame *cam = act_mission->GetScene()->current_camera;
-    S_vector pos = cam->GetWorldPos() + cam->GetWorldDir() * ahead;
+    I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
+    S_vector pos = cam->GetWorldPos() + cam->GetWorldDir() * 3.0f;
     int i;
     for (i = list->size(); i--;)
     {
@@ -185,7 +182,7 @@ inline void C_game::SetActiveTrafficP(uint time)
 {
     if (!traffic_timer.Tick(time))
         return;
-    I3D_frame *cam = act_mission->scene->current_camera;
+    I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
     S_vector pos = cam->GetWorldPos();
     float best = 1e30f;
     bool in_range = false;
@@ -227,20 +224,26 @@ inline void C_game::PreloadAnims()
     timeGetTime(); // the original calls it, the result unused
     for (int i = 0; _anim_info_[i].id != 0xffff; i++)
     {
-        const char *name;
-        if (strchr(_anim_info_[i].name, '?'))
+        const char *found = strchr(_anim_info_[i].name, '?');
+        if (found)
         {
+            // Keep both loads inside the lifetime of the copied name.
             char buf[128];
-            strcpy(buf, _anim_info_[i].name);
+            const char *src = _anim_info_[i].name;
+            char *dst = buf;
+            char c;
+            do
+            {
+                c = *dst++ = *src++;
+            } while (c);
             char *side = strchr(buf, '?');
             *side = 'L';
             S_hlp::PreloadAnim(buf);
             *side = 'R';
-            name = buf;
+            S_hlp::PreloadAnim(buf);
         }
         else
-            name = _anim_info_[i].name;
-        S_hlp::PreloadAnim(name);
+            S_hlp::PreloadAnim(_anim_info_[i].name);
     }
     if (!C_animations_machine_de_luxe::base_track)
         C_animations_machine_de_luxe::base_track = C_animations_machine_de_luxe::tracks.size();
@@ -369,7 +372,8 @@ bool C_game::Init()
     if (ff_manager.IsCarEffects())
         C_car::InitFFEffects();
     // Keep driver_men's copy out of line while inlining the shadow list's first size check.
-    VC6_INLINE_BUDGET(8, diff_frames.size());
+    VC6_LIMIT_INLINING(1);
+    VC6_INLINE_BUDGET(3, diff_frames.size());
     diff_frames.clear();
     diff_actors.clear();
     clear_diff_data = false;
@@ -549,7 +553,8 @@ bool C_game::Init()
             mafiaIndicators.RadarAddCar((C_car *)actors[radar_index], (uint)-1);
     }
     I3D_camera *cam = act_mission->GetScene()->GetActiveCamera();
-    player_pos = S_vector(0.0f, 0.0f, 0.0f);
+    const S_vector zero(0.0f, 0.0f, 0.0f);
+    player_pos = zero;
     if (player)
     {
         I3D_frame *frm = player->GetFrame();
@@ -762,16 +767,18 @@ bool C_game::Init()
         // The smoke trails
         num_smoke_trails = 0;
         memset(smoke_trails, 0, sizeof(smoke_trails));
+        // The smoke and shotgun loads share a local. The cartridge load has its own.
+        I3D_model *fx_model;
         if (anim_preload)
         {
-            I3D_model *mod = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-            if (mod)
+            fx_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+            if (fx_model)
             {
                 // STRING: GAME 0x6371dc
-                if (model_cache.Open(mod, "2stone.i3d", 0, NULL, NULL, NULL) == I3D_OK && mod->NumChildren() &&
-                    mod->GetChild(0)->GetType() == FRAME_VISUAL)
+                if (model_cache.Open(fx_model, "2stone.i3d", 0, NULL, NULL, NULL) == I3D_OK && fx_model->NumChildren() &&
+                    fx_model->GetChild(0)->GetType() == FRAME_VISUAL)
                 {
-                    I3D_frame *vis = mod->GetChild(0);
+                    I3D_frame *vis = fx_model->GetChild(0);
                     if (vis)
                     {
                         for (i = 0; i < MAX_SMOKE_TRAILS; i++)
@@ -792,7 +799,7 @@ bool C_game::Init()
                         }
                     }
                 }
-                mod->Release();
+                fx_model->Release();
             }
         }
         _show_progress_(.8f);
@@ -837,13 +844,13 @@ bool C_game::Init()
         memset(shotgun_shells, 0, sizeof(shotgun_shells));
         if (anim_preload)
         {
-            I3D_model *mod = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-            if (mod)
+            fx_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+            if (fx_model)
             {
                 // STRING: GAME 0x6371b4
-                if (model_cache.Open(mod, "2nabojniceb.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.Open(fx_model, "2nabojniceb.i3d", 0, NULL, NULL, NULL) == I3D_OK)
                 {
-                    I3D_frame *line = mod->FindChildFrame("Line01", ENUMF_ALL);
+                    I3D_frame *line = fx_model->FindChildFrame("Line01", ENUMF_ALL);
                     if (line)
                     {
                         for (i = 0; i < MAX_SHOTGUN_SHELLS; i++)
@@ -864,14 +871,14 @@ bool C_game::Init()
                         }
                     }
                 }
-                mod->Release();
+                fx_model->Release();
             }
         }
         _show_progress_(.83f);
 
         // The holes: a dUra_fiRe of each model, and the copies that are shown
         hole_models.clear();
-        for (i = 0; i < 3; i++)
+        for (i = 0; i < (int)(sizeof(hole_model_names) / sizeof(*hole_model_names)) - 1; i++)
         {
             I3D_model *mod = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             const char *n = hole_model_names[i];
@@ -1648,7 +1655,8 @@ inline void C_game::TickEffects(uint time)
         return;
     for (uint i = 0; i < sound_play.size();)
     {
-        if (sound_play[i].sound->IsPlaying(false))
+        const bool &playing = sound_play[i].sound->IsPlaying(false);
+        if (playing)
         {
             if (!sound_play[i].sound->GetLoop())
             {
@@ -1837,9 +1845,8 @@ inline void C_game::TickCityMusic(uint time)
                 city_music_area = area;
                 // The two letters after city_music_
                 const char *name = area->GetName() + 11;
-                char music[3];
-                music[0] = name[0];
-                music[1] = name[1];
+                char music[4];
+                memcpy(music, name, 2);
                 music[2] = 0;
                 char file[128];
                 // STRING: GAME 0x637748
@@ -2086,7 +2093,10 @@ void C_game::Tick(uint time)
 
     // The camera, turned to the four sides in the first frames (the scene's textures loaded), then the rotation a
     // script set
-    camera.SetTilt(player ? player->GetTilt() - ((C_player *)player)->GetRecoil() * .1f : .5f);
+    if (player)
+        camera.SetTilt(player->tilt - ((C_player *)player)->GetRecoil() * .1f);
+    else
+        camera.SetTilt(.5f);
     camera.Tick(time);
     if (init_frames < 7)
     {
@@ -7584,7 +7594,7 @@ void C_game::InterCity_GameDoneInGameDone()
 // $E109
 
 // SYNTHETIC: GAME 0x5bcbe0
-// $E124
+// $E125
 
 // SYNTHETIC: GAME 0x5bcc00
-// $E123
+// $E124

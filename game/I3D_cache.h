@@ -280,7 +280,9 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 #undef GAME_CACHE_DIRECT_REF
 #ifdef GAME_HOLE_MODELS
 #define GAME_CACHE_HOLE
+#define GAME_CACHE_SHARE_INDEX
 #include "I3D_cache_open.h"
+#undef GAME_CACHE_SHARE_INDEX
 #undef GAME_CACHE_HOLE
 #endif
 #ifdef GAME_DRIVER_SOUND
