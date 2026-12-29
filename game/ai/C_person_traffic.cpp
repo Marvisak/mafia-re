@@ -1842,15 +1842,15 @@ void C_traffic_element::MavaNaTaxi(uint time)
         dir.Normalize();
         anim_next = ANIM_BREATH01A;
     }
-    else if (angle > 0.0f)
-    {
-        turn *= -1.0f;
-        anim_next = ANIM_RIGHT1;
-        RotateDir(dir, turn);
-    }
     else
     {
-        anim_next = ANIM_LEFT1;
+        if (angle > 0.0f)
+        {
+            turn *= -1.0f;
+            anim_next = ANIM_RIGHT1;
+        }
+        else
+            anim_next = ANIM_LEFT1;
         RotateDir(dir, turn);
     }
     dir = to_car;
@@ -1867,16 +1867,19 @@ void C_traffic_element::MavaNaTaxi(uint time)
         I3D_frame *back = frame->FindChildFrame("back1", ENUMF_ALL);
         if (back)
         {
-            strcpy(name, back->m_pProperty ? back->m_pProperty : "");
-            if (strlen(name) >= 3 && (uchar)(name[0] - 'A') == 1)
-                male = false;
+            strcpy(name, back->GetProperty());
+            if (strlen(name) >= 3)
+            {
+                uchar kind = (uchar)(name[0] - 'A');
+                if (kind == 1)
+                    male = false;
+            }
         }
         I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-        // The original reads game directly here, not through GetGame()
-        act_mission->game->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
+        act_mission->GetGame()->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
         model->Duplicate(frame);
-        E_shadow_type shadow = (E_shadow_type)(model_type[0] == 1 ? SHADOW_MODEL_WOMAN : SHADOW_MODEL_MAN);
-        act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN, shadow, NULL, NULL);
+        act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN,
+            (E_shadow_type)(model_type[0] == 1 ? SHADOW_MODEL_WOMAN : SHADOW_MODEL_MAN), NULL, NULL);
         model->SetPos(frame->GetPos());
         model->SetRot(frame->GetRot());
         model->LinkTo(frame->GetParent(), 0);
@@ -1888,6 +1891,7 @@ void C_traffic_element::MavaNaTaxi(uint time)
             entity->voice_type = (male ? HUMAN_VOICE_TRAFFIC_MALE : HUMAN_VOICE_TRAFFIC_FEMALE) + rnd(3);
             entity->SetHumanType(HUMAN_TYPE_CIVILIAN);
             C_chunk chunk;
+            // STRING: GAME 0x6326f8
             if (chunk.OpenFile("system\\taxi_pas.dat", false))
             {
                 entity->LoadSourceCode(&chunk);
