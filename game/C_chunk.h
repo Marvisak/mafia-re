@@ -109,22 +109,15 @@ public:
     // FUNCTION: GAME 0x404d80
     bool Read(void *buffer, int len)
     {
-        assert(!IsWrite());
-        if (!IsOpen())
-            return false;
-        if (!IsWrite())
-        {
-            if (stack.size())
-            {
-                if (len > Max(0, stack.back() - GetPos()))
-                    return false;
-            }
-            if ((int)dtaRead(handle, buffer, len) < len)
-                return false;
-            return true;
-        }
-        return false;
+#include "C_chunk_read.h"
     }
+
+#ifdef GAME_CHUNK_READ_HEADER
+    __forceinline bool ReadHeader(void *buffer, int len)
+    {
+#include "C_chunk_read.h"
+    }
+#endif
 
     // Writes len bytes into a file open for writing (the name is ours)
     void Write(const void *buffer, int len)
@@ -289,4 +282,4 @@ public:
 // ?insert@?$vector@IV?$C_chunk_allocator@H@@@std@@QAEXPAHIABI@Z
 
 // TEMPLATE: GAME 0x598390
-// ?size@?$vector@PAUS_lightness@C_game@@V?$allocator@PAUS_lightness@C_game@@@std@@@std@@QBEIXZ
+// ?size@?$vector@PAVC_web_node@@V?$allocator@PAVC_web_node@@@std@@@std@@QBEIXZ

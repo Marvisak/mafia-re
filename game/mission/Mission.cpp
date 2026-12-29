@@ -6,9 +6,8 @@
 // The copy of C_str's buffer's operator new that OpenBin calls (0x5454c0) adds its two parameters, the buffer's size 9
 // (packed, common/C_str.h) and the length.
 
-// GAME-only site copies for OpenBin's model-name assignment: common/C_str.h's guarded AtSite/AssignSite/StrSite
-// reproduce the original's inlined operator[], conversion and operator=(const char *) at 0x54211a-0x5421db.
-#define GAME_C_STR_SITE_INLINE
+// Keep enough of VC6's inline budget for the nested object reads in OpenBin.
+#define GAME_CHUNK_READ_HEADER
 
 // The engine's headers first (behind windows.h whole): under /YX two more of their copies then come in the
 // original's order among the file's.
@@ -20,6 +19,8 @@
 #pragma inline_recursion(off)
 #include "mission/Mission.h"
 #include "I3D_cache.h"
+// Including the chunk methods before game.h keeps both car-vector cleanups inline in ~C_game.
+#include "C_chunk.h"
 #include "mission/game.h"
 #include "mission/tshift.h"
 #include "ai/pathweb.h"
@@ -58,7 +59,6 @@
 #include "ui/g_m_func.h"
 #include "ui/g_indicators.h"
 #include "ui/Load_progress.h"
-#include "C_chunk.h"
 #include "C_fstr.h"
 #include "Winstuff.h"
 
@@ -868,9 +868,9 @@ static inline S_quat ReadQuatOld(C_chunk &chunk)
 // directly, no call can have been. The chunk methods' accessors (C_chunk.h) give the budget the rest of the function
 // spends. A single value is read through the chunk's ReadDword and ReadFloat, whose nested Read and Descend the budget
 // leaves out of line (PS2's the same), the light's mode too.
-// Open: a little budget before the model's chunk: the original inlines the frame name's Release, the light's cone's and
-// range's size() and the model's name[i - 1] and name = (const char *)name (all but the new buffer's operator new),
-// which ours call; the strings' copy loop's registers; most stack slots.
+// ReadHeader lets VC6 inline the five scene header reads without charging the usual cost. That leaves room for
+// the frame name's Release, the light cone and range size checks and all three accesses to the model name.
+// Open: register choices, stack slots and the sharing of chunk cleanup paths.
 // FUNCTION: GAME 0x541030
 int C_mission::OpenBin(const char *dir, uint flags)
 {
@@ -919,16 +919,16 @@ int C_mission::OpenBin(const char *dir, uint flags)
             switch (type)
             {
             case CT_VERSION:
-                chunk.Read(&version, sizeof(version));
-                chunk.Read(&version_minor, sizeof(version_minor));
+                chunk.ReadHeader(&version, sizeof(version));
+                chunk.ReadHeader(&version_minor, sizeof(version_minor));
                 break;
             case CT_MISSION_DATA:
-                chunk.Read(&unknown_0, sizeof(unknown_0) + sizeof(unknown_4));
+                chunk.ReadHeader(&unknown_0, sizeof(unknown_0) + sizeof(unknown_4));
                 break;
             case CT_BG_COLOR:
             {
                 S_vector color;
-                chunk.Read(&color, sizeof(color));
+                chunk.ReadHeader(&color, sizeof(color));
                 color = S_vector(0.0f, 0.0f, 0.0f);
                 scene->bg_color = color;
                 break;
@@ -938,7 +938,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
             case CT_CAMERA_ORTHO_SCALE:
             {
                 float value;
-                chunk.Read(&value, sizeof(value));
+                chunk.ReadHeader(&value, sizeof(value));
                 switch (type)
                 {
                 case CT_CAMERA_FOV:
@@ -1349,12 +1349,10 @@ int C_mission::OpenBin(const char *dir, uint flags)
                             // The file's name without its extension: an empty one removes the model. The model's frames
                             // are added to the map.
                             case CT_MODEL:
-                                if (frm && frm->GetType() == FRAME_MODEL)
+                                if (frm && frm->m_Type == FRAME_MODEL)
                                 {
                                     chunk.ReadString(name);
-#pragma inline_depth(0)
                                     if (!name[0])
-#pragma inline_depth()
                                     {
                                         frm->m_RefCount++;
                                         scene->DeleteFrame(frm);
@@ -1369,8 +1367,8 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                             break;
                                     }
                                     if (i)
-                                        name.AtSite(i - 1) = 0;
-                                    name.AssignSite(name.StrSite());
+                                        name[i - 1] = 0;
+                                    name = (const char *)name;
                                     // Copied again, so the string's size is the shortened length
                                     // STRING: GAME 0x63620c
                                     name += ".i3d";

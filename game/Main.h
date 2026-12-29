@@ -8,7 +8,7 @@
 // The static's destructor helper, which those initializers register with atexit: empty, so the linker folded it with
 // the other empty functions of its kind, and the name our PDB keeps for the group changes with the build (foldfix)
 // SYNTHETIC: GAME 0x404990
-// ??1C_web_connection@@QAE@XZ
+// ??3@YAXPAX0@Z
 
 #include <settings.h>
 
@@ -57,10 +57,10 @@ extern bool _is_intro_;
 // The joysticks' vector (Main.cpp's joy): its inlined push_back calls these helpers, which the linker folded with the
 // other vectors of pointers'; the original kept earlier files' copies
 // TEMPLATE: GAME 0x499050
-// ?_Construct@std@@YIXPAPAVC_racing_osegment@@ABQAV2@@Z
+// ?_Construct@std@@YIXPAHABH@Z
 
 // TEMPLATE: GAME 0x4d2040
-// ?_Destroy@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@IAEXPAUS_DEBRIS@@0@Z
+// ?_Destroy@?$vector@Uai_path_node@@V?$allocator@Uai_path_node@@@std@@@std@@IAEXPAUai_path_node@@0@Z
 
 // TEMPLATE: GAME 0x563cc0
 // ?_Ucopy@?$vector@PAVGM_Component@@V?$allocator@PAVGM_Component@@@std@@@std@@IAEPAPAVGM_Component@@PBQAV3@0PAPAV3@@Z

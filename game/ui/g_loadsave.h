@@ -776,12 +776,12 @@ struct S_garage_item
 
 // ProfileCreate's push_back calls it; the original's copy is a folded one in the file at 0x4f6a60
 // TEMPLATE: GAME 0x4f7cf0
-// ?insert@?$vector@Uai_character_log@@V?$allocator@Uai_character_log@@@std@@@std@@QAEXPAUai_character_log@@IABU3@@Z
+// ?insert@?$vector@UG_Profile_FileHead@@V?$allocator@UG_Profile_FileHead@@@std@@@std@@QAEXPAUG_Profile_FileHead@@IABU3@@Z
 
 // The saved games' vector's helpers, which SaveGameEnumFiles' inlined push_back and SaveGameCreate call: the
 // original's copies are folded ones in other files' ranges
 // TEMPLATE: GAME 0x5bc800
-// ?_Ucopy@?$vector@Uai_path_specnode@@V?$allocator@Uai_path_specnode@@@std@@@std@@IAEPAUai_path_specnode@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_AXLE@@V?$allocator@US_AXLE@@@std@@@std@@IAEPAUS_AXLE@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x4d2a70
 // ?_Ufill@?$vector@US_hydrant@C_game@@V?$allocator@US_hydrant@C_game@@@std@@@std@@IAEXPAUS_hydrant@C_game@@IABU34@@Z
@@ -792,7 +792,7 @@ struct S_garage_item
 // The garage items' insert(P, x), which CarManager's push_backs call (their insert(P, n, x) is the folded copy at
 // 0x60f1f0, named after the controls')
 // TEMPLATE: GAME 0x60efd0
-// ?insert@?$vector@US_vector@@V?$allocator@US_vector@@@std@@@std@@QAEPAUS_vector@@PAU3@ABU3@@Z
+// ?insert@?$vector@US_garage_item@@V?$allocator@US_garage_item@@@std@@@std@@QAEPAUS_garage_item@@PAU3@ABU3@@Z
 
 // ProfileGetList's code (mov eax, ecx; ret) is the cutscene's CutsceneTime's too, which the linker folds it with:
 // by name, as which copy our linker keeps changes with the link

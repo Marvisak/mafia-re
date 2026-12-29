@@ -176,35 +176,7 @@ public:
     }
 
 #ifdef GAME_C_STR_SITE_INLINE
-    // GAME-only per-TU site copies for C_mission::OpenBin's model-name assignment (Mission.cpp): the original
-    // inlines operator[]'s COW clone, the conversion to `const char *` and operator=(const char *) there
-    // (0x54211a-0x5421db), while that 4700-instruction body's inline budget leaves all three out of line. Keeping
-    // __forceinline on these guarded copies confines the inlining to the sites that call them; the normal members
-    // above remain unchanged for every other TU and for LS3DF. The conversion keeps the ternary spelling the inlined
-    // site needs (the member's `rep != NULL` form makes its nested calls budget-bound).
-    __forceinline char &AtSite(int pos)
-    {
-        if (rep->ref != 1) {
-            C_rep *new_rep = new (rep->size) C_rep(rep->data, rep->size);
-            rep->Release();
-            rep = new_rep;
-        }
-        return rep->data[pos];
-    }
-    __forceinline C_str &AssignSite(const char *cp)
-    {
-        C_rep *new_rep;
-        if (!cp)
-            new_rep = NULL;
-        else {
-            int len = strlen(cp);
-            new_rep = new (len) C_rep(cp, len);
-        }
-        if (rep)
-            rep->Release();
-        rep = new_rep;
-        return *this;
-    }
+    // The driver's sound cache (C_human.cpp) inlines the conversion inside OpenDriverSound.
     __forceinline const char *StrSite() const
     {
         return rep ? rep->data : (const char *)&rep;
