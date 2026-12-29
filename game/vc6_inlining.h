@@ -36,6 +36,7 @@ static inline void AdjustVC6Inlining(int n)
 #define VC6_REPEAT_16(x) VC6_REPEAT_8(x); VC6_REPEAT_8(x)
 #define VC6_REPEAT_13(x) VC6_REPEAT_8(x); VC6_REPEAT_4(x); x
 #define VC6_REPEAT_19(x) VC6_REPEAT_16(x); VC6_REPEAT_2(x); x
+#define VC6_REPEAT_24(x) VC6_REPEAT_16(x); VC6_REPEAT_8(x)
 #define VC6_REPEAT_53(x) VC6_REPEAT_16(x); VC6_REPEAT_16(x); VC6_REPEAT_16(x); VC6_REPEAT_4(x); x
 #define VC6_INLINE_BUDGET(count, expr) VC6_REPEAT_##count(expr)
 #else

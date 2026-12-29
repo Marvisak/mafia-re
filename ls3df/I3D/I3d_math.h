@@ -360,7 +360,7 @@ struct S_vector {
     }
 
 #ifdef GAME_S_VECTOR_NORMALIZE_XY_FIRST
-    // SphereInNonface accumulates X and Y before Z in the transformed box path at 0x5d3614.
+    // CollisionCount and DoWheelsCollision accumulate the squares of X and Y before Z.
     __forceinline void NormalizeXYFirst()
     {
         float xy = x * x + y * y;

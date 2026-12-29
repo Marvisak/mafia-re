@@ -7,17 +7,17 @@
 // No precompiled header (#pragma hdrstop before the includes): the vector helpers' out-of-line copies then follow
 // their first caller, SphereInDynamics, so they are compiled before the other tests, which VC6 needs to give their
 // temporaries the original's slots (SphereInEdge's frame is 0x4c only so) and to propagate SphereInAABox's face
-// normals. SphereInAABox still differs in its frame and an inline decision. SphereInNonface differs in frame slots.
+// normals. SphereInAABox still differs in its frame and an inline decision.
 
 #pragma hdrstop
 
 #define GAME_S_VECTOR_FACE_LENGTH
-#define GAME_S_VECTOR_NORMALIZE_XY_FIRST
 #include "collision/g_c_glob.h"
 
 #include <float.h>
 
 #include "actors/C_scatter.h"
+#include "vc6_inlining.h"
 
 // SphereInNonface's oriented box, a rectangle at y = 0 in its own space (the names are ours): its edges, a bit each,
 // the one at the lower z (its corners MIN_MIN to MAX_MIN), the higher x, the higher z and the lower x, which the move
@@ -1046,6 +1046,16 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
     return true;
 }
 
+// The downward sweep uses dir.Cross(point). Saving Y and Z orders the two products
+// with point.x as in VC6 at 0x5d2915 and 0x5d2930.
+static inline S_vector SweepCross(const S_vector &dir, const S_vector &point)
+{
+    float dy = dir.y;
+    float dz = dir.z;
+    return S_vector(dir.y * point.z - dir.z * point.y, dz * point.x - dir.x * point.z,
+        dir.x * point.y - dy * point.x);
+}
+
 // A volume that isn't a face, by its type (the cell's entries' type byte, as LineInNonface tells them apart), and where
 // the sphere moving along p's move hits it nearer than p's hit, the square of the distance along the move, the place,
 // the normal and the volume into p:
@@ -1070,11 +1080,10 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
 // are declared and then assigned (the original's frame has their slots among the out-of-line constructors'
 // temporaries), and the corner test is a block of its own (its vector shares the spilled temporaries' slot).
 // VC6 calls the vector constructor for the last three corners, starting at 0x5d32b1. Resume inlining for the
-// extended box's direction. The upward hit's scale and some local offsets still differ.
+// extended box's direction.
 // FUNCTION: GAME 0x5d15a0
 bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
 {
-    float dot;
     switch (vol->flags & VOLF_TYPE)
     {
     case VOLTYPE_CYLINDER:
@@ -1116,36 +1125,37 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
         sp.from *= obb->inv_matrix;
         sp.to *= obb->inv_matrix;
         sp.dir = sp.to - sp.from;
-        I3D_bbox bbox(obb->extents.min, obb->extents.max);
-        {
-            S_vector to = sp.from + sp.dir;
-            S_vector from = sp.from;
-            // Keep the two radius vectors separate for the lower and upper bounds in VC6.
-            S_vector lower_margin(p.radius, p.radius, p.radius);
-            S_vector lo = bbox.min - lower_margin;
-            S_vector upper_margin(p.radius, p.radius, p.radius);
-            S_vector hi = bbox.max + upper_margin;
-            if (to.x > from.x) {
-                if (to.x < lo.x || from.x > hi.x)
-                    return false;
-            } else {
-                if (from.x < lo.x || to.x > hi.x)
-                    return false;
-            }
-            if (to.z > from.z) {
-                if (to.z < lo.z || from.z > hi.z)
-                    return false;
-            } else {
-                if (from.z < lo.z || to.z > hi.z)
-                    return false;
-            }
-            if (to.y > from.y) {
-                if (to.y < lo.y || from.y > hi.y)
-                    return false;
-            } else {
-                if (from.y < lo.y || to.y > hi.y)
-                    return false;
-            }
+        S_vector bmin = obb->extents.min;
+        S_vector bmax = obb->extents.max;
+        // Match the point where VC6 starts calling the vector constructor out of line.
+        VC6_INLINE_BUDGET(24, S_vector());
+        S_vector to = sp.from + sp.dir;
+        S_vector from = sp.from;
+        // Keep the two radius vectors separate for the lower and upper bounds in VC6.
+        S_vector lower_margin(p.radius, p.radius, p.radius);
+        S_vector lo = bmin - lower_margin;
+        S_vector upper_margin(p.radius, p.radius, p.radius);
+        S_vector hi = bmax + upper_margin;
+        if (to.x > from.x) {
+            if (to.x < lo.x || from.x > hi.x)
+                return false;
+        } else {
+            if (from.x < lo.x || to.x > hi.x)
+                return false;
+        }
+        if (to.z > from.z) {
+            if (to.z < lo.z || from.z > hi.z)
+                return false;
+        } else {
+            if (from.z < lo.z || to.z > hi.z)
+                return false;
+        }
+        if (to.y > from.y) {
+            if (to.y < lo.y || from.y > hi.y)
+                return false;
+        } else {
+            if (from.y < lo.y || to.y > hi.y)
+                return false;
         }
         uint vertex = 0;
         uint flags = 0;
@@ -1164,21 +1174,21 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             }
         } else if (sp.dir_n.y >= 0.0f) {
             S_vector n(0.0f, 1.0f, 0.0f);
-            float dist = (sp.from - S_vector(bbox.min.x, 0.0f, bbox.min.z)).Dot(n);
+            float dist = (sp.from - S_vector(bmin.x, 0.0f, bmin.z)).Dot(n);
             if (dist <= 0.0f && dist > -sp.radius) {
                 S_vector nxp = n.Cross(sp.from);
-                float d0 = (n.Dot(S_vector(bbox.min.x, 0.0f, bbox.min.z).Cross(
-                    S_vector(bbox.max.x, 0.0f, bbox.min.z)))) +
-                    ((S_vector(bbox.min.x, 0.0f, bbox.min.z) - S_vector(bbox.max.x, 0.0f, bbox.min.z)).Dot(nxp));
-                float d1 = (n.Dot(S_vector(bbox.max.x, 0.0f, bbox.min.z).Cross(
-                    S_vector(bbox.max.x, 0.0f, bbox.max.z)))) +
-                    ((S_vector(bbox.max.x, 0.0f, bbox.min.z) - S_vector(bbox.max.x, 0.0f, bbox.max.z)).Dot(nxp));
-                float d2 = (n.Dot(S_vector(bbox.max.x, 0.0f, bbox.max.z).Cross(
-                    S_vector(bbox.min.x, 0.0f, bbox.max.z)))) +
-                    ((S_vector(bbox.max.x, 0.0f, bbox.max.z) - S_vector(bbox.min.x, 0.0f, bbox.max.z)).Dot(nxp));
-                float d3 = (n.Dot(S_vector(bbox.min.x, 0.0f, bbox.max.z).Cross(
-                    S_vector(bbox.min.x, 0.0f, bbox.min.z)))) +
-                    ((S_vector(bbox.min.x, 0.0f, bbox.max.z) - S_vector(bbox.min.x, 0.0f, bbox.min.z)).Dot(nxp));
+                float d0 = (n.Dot(S_vector(bmin.x, 0.0f, bmin.z).Cross(
+                    S_vector(bmax.x, 0.0f, bmin.z)))) +
+                    ((S_vector(bmin.x, 0.0f, bmin.z) - S_vector(bmax.x, 0.0f, bmin.z)).Dot(nxp));
+                float d1 = (n.Dot(S_vector(bmax.x, 0.0f, bmin.z).Cross(
+                    S_vector(bmax.x, 0.0f, bmax.z)))) +
+                    ((S_vector(bmax.x, 0.0f, bmin.z) - S_vector(bmax.x, 0.0f, bmax.z)).Dot(nxp));
+                float d2 = (n.Dot(S_vector(bmax.x, 0.0f, bmax.z).Cross(
+                    S_vector(bmin.x, 0.0f, bmax.z)))) +
+                    ((S_vector(bmax.x, 0.0f, bmax.z) - S_vector(bmin.x, 0.0f, bmax.z)).Dot(nxp));
+                float d3 = (n.Dot(S_vector(bmin.x, 0.0f, bmax.z).Cross(
+                    S_vector(bmin.x, 0.0f, bmin.z)))) +
+                    ((S_vector(bmin.x, 0.0f, bmax.z) - S_vector(bmin.x, 0.0f, bmin.z)).Dot(nxp));
                 if (d0 <= 0.0f && d1 <= 0.0f && d2 <= 0.0f && d3 <= 0.0f) {
                     p.dist_sq = 0.0f;
                     p.pos = sp.from + n * (-dist - sp.radius);
@@ -1191,20 +1201,21 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             S_vector q = sp.from + n * sp.radius;
             // At 0x5d21c7 and 0x5d21d8 the reciprocal is multiplied by the height before either direction.
             const float &height = q.y;
-            float x = q.x - sp.dir_n.x * height / sp.dir_n.y;
-            float z = q.z - sp.dir_n.z * height / sp.dir_n.y;
-            if (x < bbox.min.x)
+            // Reuse the local start point for the projection onto the rectangle.
+            from.x = q.x - sp.dir_n.x * height / sp.dir_n.y;
+            from.z = q.z - sp.dir_n.z * height / sp.dir_n.y;
+            if (from.x < bmin.x)
                 flags |= OBB_EDGE_MIN_X;
-            if (x > bbox.max.x)
+            if (from.x > bmax.x)
                 flags |= OBB_EDGE_MAX_X;
-            if (z < bbox.min.z)
+            if (from.z < bmin.z)
                 flags |= OBB_EDGE_MIN_Z;
-            if (z > bbox.max.z)
+            if (from.z > bmax.z)
                 flags |= OBB_EDGE_MAX_Z;
             if (!(flags & OBB_EDGES)) {
                 float t = (sp.from.y + sp.radius) * (-1.0f / sp.dir.y);
                 if (t >= 0.0f) {
-                    S_vector hit = sp.from + S_vector(t * sp.dir.x, t * sp.dir.y, t * sp.dir.z);
+                    S_vector hit = sp.from + sp.dir * t;
                     float sq = (hit - sp.from).Magnitude2();
                     if (sq < sp.dist_sq) {
                         p.dist_sq = sq;
@@ -1218,21 +1229,22 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             }
         } else {
             S_vector n(0.0f, -1.0f, 0.0f);
-            float dist = (sp.from - S_vector(bbox.min.x, 0.0f, bbox.min.z)).Dot(n);
+            float dist = (sp.from - S_vector(bmin.x, 0.0f, bmin.z)).Dot(n);
             if (dist <= 0.0f && dist > -sp.radius) {
                 S_vector nxp = n.Cross(sp.from);
-                float d0 = (n.Dot(S_vector(bbox.min.x, 0.0f, bbox.min.z).Cross(
-                    S_vector(bbox.min.x, 0.0f, bbox.max.z)))) +
-                    ((S_vector(bbox.min.x, 0.0f, bbox.min.z) - S_vector(bbox.min.x, 0.0f, bbox.max.z)).Dot(nxp));
-                float d1 = (n.Dot(S_vector(bbox.min.x, 0.0f, bbox.max.z).Cross(
-                    S_vector(bbox.max.x, 0.0f, bbox.max.z)))) +
-                    ((S_vector(bbox.min.x, 0.0f, bbox.max.z) - S_vector(bbox.max.x, 0.0f, bbox.max.z)).Dot(nxp));
-                float d2 = (n.Dot(S_vector(bbox.max.x, 0.0f, bbox.max.z).Cross(
-                    S_vector(bbox.max.x, 0.0f, bbox.min.z)))) +
-                    ((S_vector(bbox.max.x, 0.0f, bbox.max.z) - S_vector(bbox.max.x, 0.0f, bbox.min.z)).Dot(nxp));
-                float d3 = (n.Dot(S_vector(bbox.max.x, 0.0f, bbox.min.z).Cross(
-                    S_vector(bbox.min.x, 0.0f, bbox.min.z)))) +
-                    ((S_vector(bbox.max.x, 0.0f, bbox.min.z) - S_vector(bbox.min.x, 0.0f, bbox.min.z)).Dot(nxp));
+                S_vector face = S_vector(bmin.x, 0.0f, bmin.z).Cross(
+                    S_vector(bmin.x, 0.0f, bmax.z));
+                float d0 = (n.x * face.x + n.y * face.y + n.z * face.z) +
+                    ((S_vector(bmin.x, 0.0f, bmin.z) - S_vector(bmin.x, 0.0f, bmax.z)).Dot(nxp));
+                float d1 = (n.Dot(S_vector(bmin.x, 0.0f, bmax.z).Cross(
+                    S_vector(bmax.x, 0.0f, bmax.z)))) +
+                    ((S_vector(bmin.x, 0.0f, bmax.z) - S_vector(bmax.x, 0.0f, bmax.z)).Dot(nxp));
+                float d2 = (n.Dot(S_vector(bmax.x, 0.0f, bmax.z).Cross(
+                    S_vector(bmax.x, 0.0f, bmin.z)))) +
+                    ((S_vector(bmax.x, 0.0f, bmax.z) - S_vector(bmax.x, 0.0f, bmin.z)).Dot(nxp));
+                float d3 = (n.Dot(S_vector(bmax.x, 0.0f, bmin.z).Cross(
+                    S_vector(bmin.x, 0.0f, bmin.z)))) +
+                    ((S_vector(bmax.x, 0.0f, bmin.z) - S_vector(bmin.x, 0.0f, bmin.z)).Dot(nxp));
                 if (d0 <= 0.0f && d1 <= 0.0f && d2 <= 0.0f && d3 <= 0.0f) {
                     p.dist_sq = 0.0f;
                     p.pos = sp.from + n * (-dist - sp.radius);
@@ -1244,28 +1256,28 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             }
             S_vector q, m, hit;
             q = sp.from + n * sp.radius;
-            m = sp.dir.Cross(q);
+            m = SweepCross(sp.dir, q);
             // All four edge weights accumulate in z, y, x order. The offsets accumulate in x, z, y order.
-            if ((TriangleWeight(sp.dir, S_vector(bbox.min.x, 0.0f, bbox.min.z).Cross(
-                    S_vector(bbox.min.x, 0.0f, bbox.max.z)))) +
-                (ContactOffset(S_vector(bbox.min.x, 0.0f, bbox.min.z) - S_vector(bbox.min.x, 0.0f, bbox.max.z), m)) > 0.0f)
+            if ((TriangleWeight(sp.dir, S_vector(bmin.x, 0.0f, bmin.z).Cross(
+                    S_vector(bmin.x, 0.0f, bmax.z)))) +
+                (ContactOffset(S_vector(bmin.x, 0.0f, bmin.z) - S_vector(bmin.x, 0.0f, bmax.z), m)) > 0.0f)
                 flags |= OBB_EDGE_MIN_X;
-            if ((TriangleWeight(sp.dir, S_vector(bbox.min.x, 0.0f, bbox.max.z).Cross(
-                    S_vector(bbox.max.x, 0.0f, bbox.max.z)))) +
-                (ContactOffset(S_vector(bbox.min.x, 0.0f, bbox.max.z) - S_vector(bbox.max.x, 0.0f, bbox.max.z), m)) > 0.0f)
+            if ((TriangleWeight(sp.dir, S_vector(bmin.x, 0.0f, bmax.z).Cross(
+                    S_vector(bmax.x, 0.0f, bmax.z)))) +
+                (ContactOffset(S_vector(bmin.x, 0.0f, bmax.z) - S_vector(bmax.x, 0.0f, bmax.z), m)) > 0.0f)
                 flags |= OBB_EDGE_MAX_Z;
-            if ((TriangleWeight(sp.dir, S_vector(bbox.max.x, 0.0f, bbox.max.z).Cross(
-                    S_vector(bbox.max.x, 0.0f, bbox.min.z)))) +
-                (ContactOffset(S_vector(bbox.max.x, 0.0f, bbox.max.z) - S_vector(bbox.max.x, 0.0f, bbox.min.z), m)) > 0.0f)
+            if ((TriangleWeight(sp.dir, S_vector(bmax.x, 0.0f, bmax.z).Cross(
+                    S_vector(bmax.x, 0.0f, bmin.z)))) +
+                (ContactOffset(S_vector(bmax.x, 0.0f, bmax.z) - S_vector(bmax.x, 0.0f, bmin.z), m)) > 0.0f)
                 flags |= OBB_EDGE_MAX_X;
-            if ((TriangleWeight(sp.dir, S_vector(bbox.max.x, 0.0f, bbox.min.z).Cross(
-                    S_vector(bbox.min.x, 0.0f, bbox.min.z)))) +
-                (m.Dot(S_vector(bbox.max.x, 0.0f, bbox.min.z) - S_vector(bbox.min.x, 0.0f, bbox.min.z))) > 0.0f)
+            if ((TriangleWeight(sp.dir, S_vector(bmax.x, 0.0f, bmin.z).Cross(
+                    S_vector(bmin.x, 0.0f, bmin.z)))) +
+                (m.Dot(S_vector(bmax.x, 0.0f, bmin.z) - S_vector(bmin.x, 0.0f, bmin.z))) > 0.0f)
                 flags |= OBB_EDGE_MIN_Z;
             if (!(flags & OBB_EDGES)) {
                 float t = sp.dir.Dot(n);
                 if (fabs(t) >= MRG_ZERO) {
-                    float d = -n.Dot(S_vector(bbox.max.x, 0.0f, bbox.max.z) - n * sp.radius);
+                    float d = -n.Dot(S_vector(bmax.x, 0.0f, bmax.z) - n * sp.radius);
                     t = -(n.Dot(sp.from) + d) / t;
                     hit = sp.from + sp.dir * t;
                     if (t >= 0.0f) {
@@ -1282,8 +1294,8 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
                 }
             }
         }
-        if (flags & OBB_EDGE_MIN_Z && SphereInEdge(S_vector(bbox.min.x, 0.0f, bbox.min.z),
-            S_vector(bbox.max.x, 0.0f, bbox.min.z), sp, vertex, OBB_CORNER_MIN_MIN, OBB_CORNER_MAX_MIN)) {
+        if (flags & OBB_EDGE_MIN_Z && SphereInEdge(S_vector(bmin.x, 0.0f, bmin.z),
+            S_vector(bmax.x, 0.0f, bmin.z), sp, vertex, OBB_CORNER_MIN_MIN, OBB_CORNER_MAX_MIN)) {
             p.pos = sp.pos;
             p.dist_sq = sp.dist_sq;
             p.pos *= obb->matrix;
@@ -1291,8 +1303,8 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             p.hit = (g_collision_header *)vol;
             return true;
         }
-        if (flags & OBB_EDGE_MAX_X && SphereInEdge(S_vector(bbox.max.x, 0.0f, bbox.min.z),
-            S_vector(bbox.max.x, 0.0f, bbox.max.z), sp, vertex, OBB_CORNER_MAX_MIN, OBB_CORNER_MAX_MAX)) {
+        if (flags & OBB_EDGE_MAX_X && SphereInEdge(S_vector(bmax.x, 0.0f, bmin.z),
+            S_vector(bmax.x, 0.0f, bmax.z), sp, vertex, OBB_CORNER_MAX_MIN, OBB_CORNER_MAX_MAX)) {
             p.pos = sp.pos;
             p.dist_sq = sp.dist_sq;
             p.pos *= obb->matrix;
@@ -1300,8 +1312,8 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             p.hit = (g_collision_header *)vol;
             return true;
         }
-        if (flags & OBB_EDGE_MAX_Z && SphereInEdge(S_vector(bbox.max.x, 0.0f, bbox.max.z),
-            S_vector(bbox.min.x, 0.0f, bbox.max.z), sp, vertex, OBB_CORNER_MAX_MAX, OBB_CORNER_MIN_MAX)) {
+        if (flags & OBB_EDGE_MAX_Z && SphereInEdge(S_vector(bmax.x, 0.0f, bmax.z),
+            S_vector(bmin.x, 0.0f, bmax.z), sp, vertex, OBB_CORNER_MAX_MAX, OBB_CORNER_MIN_MAX)) {
             p.pos = sp.pos;
             p.dist_sq = sp.dist_sq;
             p.pos *= obb->matrix;
@@ -1309,8 +1321,8 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             p.hit = (g_collision_header *)vol;
             return true;
         }
-        if (flags & OBB_EDGE_MIN_X && SphereInEdge(S_vector(bbox.min.x, 0.0f, bbox.max.z),
-            S_vector(bbox.min.x, 0.0f, bbox.min.z), sp, vertex, OBB_CORNER_MIN_MAX, OBB_CORNER_MIN_MIN)) {
+        if (flags & OBB_EDGE_MIN_X && SphereInEdge(S_vector(bmin.x, 0.0f, bmax.z),
+            S_vector(bmin.x, 0.0f, bmin.z), sp, vertex, OBB_CORNER_MIN_MAX, OBB_CORNER_MIN_MIN)) {
             p.pos = sp.pos;
             p.dist_sq = sp.dist_sq;
             p.pos *= obb->matrix;
@@ -1323,21 +1335,21 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
             switch (vertex)
             {
             case OBB_CORNER_MIN_MIN:
-                corner = S_vector(bbox.min.x, 0.0f, bbox.min.z);
+                corner = S_vector(bmin.x, 0.0f, bmin.z);
                 break;
 #pragma inline_depth(0)
             case OBB_CORNER_MAX_MIN:
-                corner = S_vector(bbox.max.x, 0.0f, bbox.min.z);
+                corner = S_vector(bmax.x, 0.0f, bmin.z);
                 break;
             case OBB_CORNER_MAX_MAX:
-                corner = S_vector(bbox.max.x, 0.0f, bbox.max.z);
+                corner = S_vector(bmax.x, 0.0f, bmax.z);
                 break;
             case OBB_CORNER_MIN_MAX:
-                corner = S_vector(bbox.min.x, 0.0f, bbox.max.z);
+                corner = S_vector(bmin.x, 0.0f, bmax.z);
                 break;
             }
             S_vector d = corner - sp.from;
-            dot = d.Dot(sp.dir_n);
+            float dot = d.Dot(sp.dir_n);
             if (dot <= 0.0f)
                 return false;
             float disc = sp.radius * sp.radius - (d.Dot(d) - dot * dot);
@@ -1359,7 +1371,7 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
     {
         g_volume_sphere *sph = (g_volume_sphere *)vol;
         S_vector a = sph->pos - p.from;
-        dot = a.Dot(p.dir_n);
+        float dot = a.Dot(p.dir_n);
         if (dot <= 0.0f)
             return false;
         float r = sph->radius + p.radius;
@@ -1395,7 +1407,7 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
         sp.dir = sp.to - sp.from;
 #pragma inline_depth()
         sp.dir_n = sp.dir;
-        sp.dir_n.NormalizeXYFirst();
+        sp.dir_n.Normalize();
         if (SphereInAABox(box->extents.min, box->extents.max, sp)) {
             p.pos = sp.pos;
             p.pos *= box->matrix;
