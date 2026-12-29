@@ -2145,6 +2145,18 @@ static __forceinline float ContactAngularTerms(const S_vector &normal, const S_v
     return den;
 }
 
+// The friction paths share the Z and Y products before testing the material flag at 0x4ea6c0.
+static inline float FrictionImpulseLength(const S_vector &v)
+{
+    float sq = v.z * v.z + v.y * v.y;
+    sq += v.x * v.x;
+    if (IsMrgZeroLess(sq))
+        return 0.0f;
+    if (fabs(sq - 1.0f) < MRG_ZERO)
+        return 1.0f;
+    return (float)sqrt(sq);
+}
+
 // The vehicle's body collisions (PS2 name and parameters; the PC's first is the list of the body collisions' frames,
 // PS2's one frame): each frame's sphere or box is tested against the level and the moving objects, nearest first to the
 // point ahead along the velocity, then its emitors' spheres, and each contact that moves against its surface pushes
@@ -2196,9 +2208,9 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
     }
     for (head_index = sorted_heads.size(); head_index;)
     {
-        bool deform;
+        bool box_hit;
         int hit;
-        hit = deform = false;
+        hit = box_hit = false;
         S_COLBODY_HEAD *h = &(*heads)[sorted_heads[--head_index].index];
         pos = h->start_pos;
         if (special_dynamic_colls)
@@ -2206,13 +2218,13 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
         else
             gifCollision.DynSetNextCollOwner(&dyn_coll, NULL);
         if (h->is_box)
-            deform = gifCollision.TestDBox(h->bbox, start_matrix, tm, h->track, box_pos, model_up,body_coll_flags,
-                                           body_coll_flags2);
+            box_hit = gifCollision.TestDBox(h->bbox, start_matrix, tm, h->track, box_pos, model_up, body_coll_flags,
+                                            body_coll_flags2);
         else
             hit = gifCollision.TestSphereB(h->start_pos, h->track, h->radius, &pos, &col_resp.normal, body_coll_flags,
-                                           body_coll_flags2);
+                                            body_coll_flags2);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
-        if (!hit && !deform)
+        if (!hit && !box_hit)
             continue;
         {
             // BodyCollision calls the range erase at 0x4e90f7, as it does for the list of heads.
@@ -2254,178 +2266,174 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
             g_collision_header *obj = (g_collision_header *)gifCollision.TestSphereB(
                 em->start_pos, em->track, em->radius, &pos, &col_resp.normal, body_coll_flags, body_coll_flags2);
             gifCollision.DynSetNextCollOwner(NULL, NULL);
-            if (callback_CFB)
-            {
-                if (!obj)
-                    continue;
+            if (callback_CFB && obj)
                 obj = (g_collision_header *)callback_CFB(callback_context, obj, pos, col_resp.normal);
-            }
-            if (!obj)
-                continue;
-            if (obj->flags & COLLHF_MOVING)
-                on_bridge = true;
-            uint material = obj->material;
-            if (obj->flags & COLLHF_DYNAMIC)
-                col_resp.owner = obj->owner;
-            else
-                col_resp.owner = NULL;
-            const float neg_radius = -em->radius;
-            S_vector stop = pos;
-            pos = em->start_pos + col_resp.normal * neg_radius;
-            S_vector r;
-            r = pos - world_pos;
-            S_vector pvel = velocity - angular_velocity.Cross(r);
-            if (pvel.Dot(col_resp.normal) < 0.0f)
+            if (obj)
             {
-                bool af = false;
-                S_vector push(0.0f, 0.0f, 0.0f);
-                S_vector w = stop - col_resp.normal * em->radius;
-                deform = true;
-                S_vector cc;
-                float den;
-                float depth = em->radius - PlaneDistance(col_resp.normal, em->start_pos, w);
-                if (depth > 0.05f)
-                    push = col_resp.normal * depth;
-                if (col_resp.owner)
-                    af = callback_AF(callback_context, obj, deform);
-                if (col_resp.owner && !af)
-                {
-                    stop += col_resp.normal * -em->radius;
-                    S_vector rv1, rv2, ov1;
-                    float m1, f2;
-                    bool ok;
-                    if (!callback_ACI(obj, pos, col_resp.normal, &rv1, &rv2, &m1, &ov1, &f2, ok))
-                        continue;
-                    S_vector rel = pvel - rv2;
-                    float vn = rel.Dot(col_resp.normal);
-                    cc = r.Cross(col_resp.normal);
-                    cc *= inv_model_rot_matrix;
-                    cc *= inv_inertia;
-                    cc *= model_rot_matrix;
-                    S_vector t1 = cc.Cross(r);
-                    S_vector t2 = ov1.Cross(rv1);
-                    den = ContactAngularTerms(col_resp.normal, t1, t2, m1) + 1.0f / mass;
-                    if (fabs(den) < 1e-6f)
-                        den = 1e-6f;
-                    S_vector imp;
-                    imp = col_resp.normal * (vn / den);
-                    callback_CC(callback_context, obj, stop, imp, col_resp.normal, mass);
-                    imp *= f2;
-                    velocity += imp * (1.0f / mass);
-                    cc = r.Cross(imp);
-                    cc *= inv_model_rot_matrix;
-                    cc *= inv_inertia;
-                    cc *= model_rot_matrix;
-                    angular_velocity -= cc;
-                    float mag = imp.MagnitudeStepwiseXZY();
-                    if (mag > max_force)
-                    {
-                        max_force = mag;
-                        max_dir = imp;
-                    }
-                    if (deform)
-                    {
-                        if (detail_flags & VEHDETAIL_DEFORM)
-                            Deform(pos, col_resp.normal, em->radius, max_force, 0, NULL);
-                        if (detail_flags & VEHDETAIL_DAMAGE)
-                            DamageVehicle(max_force);
-                    }
-                    if (callback_WC)
-                        callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, col_resp.owner, NULL, false);
-                    if (sounds_enabled)
-                        CrashSnd(mag, drive_wheel_grounded);
-                    if (ok)
-                    {
-                        if (push.Magnitude2XZY() > actor_push.Dot(actor_push))
-                            actor_push = push;
-                    }
-                }
+                if (obj->flags & COLLHF_MOVING)
+                    on_bridge = true;
+                uint material = obj->material;
+                if (obj->flags & COLLHF_DYNAMIC)
+                    col_resp.owner = obj->owner;
                 else
+                    col_resp.owner = NULL;
+                const float neg_radius = -em->radius;
+                S_vector stop = pos;
+                pos = em->start_pos + col_resp.normal * neg_radius;
+                S_vector r;
+                r = pos - world_pos;
+                S_vector pvel = velocity - angular_velocity.Cross(r);
+                if (pvel.Dot(col_resp.normal) < 0.0f)
                 {
-                    float vn = pvel.Dot(col_resp.normal);
-                    float neg_bounce =
-                        -(own_body_material ? body_bounce : v_materials[s_material_conv_tbl[material]].bounce);
-                    vn *= neg_bounce;
-                    cc = r.Cross(col_resp.normal);
-                    cc *= inv_model_rot_matrix;
-                    cc *= inv_inertia;
-                    cc *= model_rot_matrix;
-                    S_vector t1 = cc.Cross(r);
-                    den = 1.0f / mass + col_resp.normal.Dot(t1);
-                    if (fabs(den) < 1e-6f)
-                        den = 1e-6f;
-                    S_vector imp;
-                    imp = col_resp.normal * (vn / den);
-                    velocity += imp * (1.0f / mass);
-                    cc = r.Cross(imp);
-                    cc *= inv_model_rot_matrix;
-                    cc *= inv_inertia;
-                    cc *= model_rot_matrix;
-                    angular_velocity -= cc;
-                    float mag = imp.MagnitudeStepwiseZYX();
-                    if (mag > max_force)
+                    bool deform = true;
+                    bool af = false;
+                    S_vector push(0.0f, 0.0f, 0.0f);
+                    S_vector w = stop - col_resp.normal * em->radius;
+                    S_vector cc;
+                    float den;
+                    float depth = em->radius - PlaneDistance(col_resp.normal, em->start_pos, w);
+                    if (depth > 0.05f)
+                        push = col_resp.normal * depth;
+                    if (col_resp.owner)
+                        af = callback_AF(callback_context, obj, deform);
+                    if (col_resp.owner && !af)
                     {
-                        max_force = mag;
-                        max_dir = imp;
-                    }
-                    if (deform)
-                    {
-                        if (detail_flags & VEHDETAIL_DEFORM)
-                            Deform(pos, col_resp.normal, em->radius, max_force, 0, NULL);
-                        if (detail_flags & VEHDETAIL_DAMAGE)
-                            DamageVehicle(max_force);
-                    }
-                    if (callback_WC)
-                        callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, NULL, obj, false);
-                    if (sounds_enabled)
-                        CrashSnd(mag, drive_wheel_grounded);
-                    if (mag / mass > 5.0f || speed > 2.0f)
-                    {
-                        em->particle_timer += time;
-                        if (UpdateBodyParticles(em->particle_timer, &pos, material))
-                            em->particle_timer = 0;
-                    }
-                    if (push.Magnitude2XZY() > level_push.Dot(level_push))
-                    {
+                        stop += col_resp.normal * -em->radius;
+                        S_vector rv1, rv2, ov1;
+                        float m1, f2;
                         bool ok;
-                        if (col_resp.owner)
+                        if (!callback_ACI(obj, pos, col_resp.normal, &rv1, &rv2, &m1, &ov1, &f2, ok))
+                            continue;
+                        S_vector rel = pvel - rv2;
+                        float vn = rel.Dot(col_resp.normal);
+                        cc = r.Cross(col_resp.normal);
+                        cc *= inv_model_rot_matrix;
+                        cc *= inv_inertia;
+                        cc *= model_rot_matrix;
+                        S_vector t1 = cc.Cross(r);
+                        S_vector t2 = ov1.Cross(rv1);
+                        den = ContactAngularTerms(col_resp.normal, t1, t2, m1) + 1.0f / mass;
+                        if (fabs(den) < 1e-6f)
+                            den = 1e-6f;
+                        S_vector imp;
+                        imp = col_resp.normal * (vn / den);
+                        callback_CC(callback_context, obj, stop, imp, col_resp.normal, mass);
+                        imp *= f2;
+                        velocity += imp * (1.0f / mass);
+                        cc = r.Cross(imp);
+                        cc *= inv_model_rot_matrix;
+                        cc *= inv_inertia;
+                        cc *= model_rot_matrix;
+                        angular_velocity -= cc;
+                        float mag = imp.MagnitudeStepwiseXZY();
+                        if (mag > max_force)
                         {
-                            S_vector s1, s2, s3;
-                            float f1, f3;
-                            callback_ACI(obj, pos, col_resp.normal, &s1, &s2, &f1, &s3, &f3, ok);
-                            if (ok)
-                                level_push = push;
+                            max_force = mag;
+                            max_dir = imp;
                         }
-                        else
-                            level_push = push;
-                    }
-                    if (af && callback_CC1)
-                        callback_CC1(callback_context, obj, pos, velocity, col_resp.normal);
-                    S_vector tang = pvel;
-                    tang.NormalizeTangent();
-                    tang = tang.Cross(col_resp.normal).Cross(col_resp.normal);
-                    tang.NormalizeTangent();
-                    // Apply the material coefficient before scaling by the sine of the incidence angle.
-                    if (own_body_material)
-                    {
-                        tang *= imp.MagnitudeStepwiseZYX() * body_friction;
+                        if (deform)
+                        {
+                            if (detail_flags & VEHDETAIL_DEFORM)
+                                Deform(pos, col_resp.normal, em->radius, max_force, 0, NULL);
+                            if (detail_flags & VEHDETAIL_DAMAGE)
+                                DamageVehicle(max_force);
+                        }
+                        if (callback_WC)
+                            callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, col_resp.owner, NULL, false);
+                        if (sounds_enabled)
+                            CrashSnd(mag, drive_wheel_grounded);
+                        if (ok)
+                        {
+                            if (push.Magnitude2XZY() > actor_push.Dot(actor_push))
+                                actor_push = push;
+                        }
                     }
                     else
                     {
-                        tang *= imp.MagnitudeStepwiseZYX() * v_materials[s_material_conv_tbl[material]].friction;
+                        const double normal_speed = pvel.Dot(col_resp.normal);
+                        float vn = (float)normal_speed *
+                                   (-(own_body_material ? body_bounce : v_materials[s_material_conv_tbl[material]].bounce));
+                        cc = r.Cross(col_resp.normal);
+                        cc *= inv_model_rot_matrix;
+                        cc *= inv_inertia;
+                        cc *= model_rot_matrix;
+                        S_vector t1 = cc.Cross(r);
+                        den = 1.0f / mass + col_resp.normal.Dot(t1);
+                        if (fabs(den) < 1e-6f)
+                            den = 1e-6f;
+                        S_vector imp;
+                        imp = col_resp.normal * (vn / den);
+                        velocity += imp * (1.0f / mass);
+                        cc = r.Cross(imp);
+                        cc *= inv_model_rot_matrix;
+                        cc *= inv_inertia;
+                        cc *= model_rot_matrix;
+                        angular_velocity -= cc;
+                        float mag = imp.MagnitudeStepwiseZYX();
+                        if (mag > max_force)
+                        {
+                            max_force = mag;
+                            max_dir = imp;
+                        }
+                        if (deform)
+                        {
+                            if (detail_flags & VEHDETAIL_DEFORM)
+                                Deform(pos, col_resp.normal, em->radius, max_force, 0, NULL);
+                            if (detail_flags & VEHDETAIL_DAMAGE)
+                                DamageVehicle(max_force);
+                        }
+                        if (callback_WC)
+                            callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, NULL, obj, false);
+                        if (sounds_enabled)
+                            CrashSnd(mag, drive_wheel_grounded);
+                        if (mag / mass > 5.0f || speed > 2.0f)
+                        {
+                            em->particle_timer += time;
+                            if (UpdateBodyParticles(em->particle_timer, &pos, material))
+                                em->particle_timer = 0;
+                        }
+                        if (push.Magnitude2XZY() > level_push.Dot(level_push))
+                        {
+                            bool ok;
+                            if (col_resp.owner)
+                            {
+                                S_vector s1, s2, s3;
+                                float f1, f3;
+                                callback_ACI(obj, pos, col_resp.normal, &s1, &s2, &f1, &s3, &f3, ok);
+                                if (ok)
+                                    level_push = push;
+                            }
+                            else
+                                level_push = push;
+                        }
+                        if (af && callback_CC1)
+                            callback_CC1(callback_context, obj, pos, velocity, col_resp.normal);
+                        S_vector tang = pvel;
+                        tang.NormalizeTangent();
+                        tang = tang.Cross(col_resp.normal).Cross(col_resp.normal);
+                        tang.NormalizeTangent();
+                        // Apply the material coefficient before scaling by the sine of the incidence angle.
+                        if (own_body_material)
+                        {
+                            tang *= FrictionImpulseLength(imp) * body_friction;
+                        }
+                        else
+                        {
+                            tang *= FrictionImpulseLength(imp) * v_materials[s_material_conv_tbl[material]].friction;
+                        }
+                        float sn = (float)sin(pvel.AngleTo(col_resp.normal));
+                        S_vector g = sn * tang;
+                        velocity += g * (1.0f / mass);
+                        S_vector angular_delta = g.Cross(r);
+                        cc = angular_delta;
+                        cc *= inv_model_rot_matrix;
+                        cc *= inv_inertia;
+                        cc *= model_rot_matrix;
+                        angular_delta = cc;
+                        angular_velocity += angular_delta;
                     }
-                    float sn = (float)sin(pvel.AngleTo(col_resp.normal));
-                    S_vector g = sn * tang;
-                    velocity += g * (1.0f / mass);
-                    S_vector angular_delta = g.Cross(r);
-                    cc = angular_delta;
-                    cc *= inv_model_rot_matrix;
-                    cc *= inv_inertia;
-                    cc *= model_rot_matrix;
-                    angular_delta = cc;
-                    angular_velocity += angular_delta;
+                    result = true;
                 }
-                result = true;
             }
         }
         if (h->children.size())
