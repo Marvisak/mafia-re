@@ -1212,23 +1212,29 @@ __forceinline void C_entity::TickGuard(uint time, float fallback, uint flags)
 // PS2's code has too: the script's, the fight's, the fear's, the hostile's, then the police's, whose own substates
 // have 1 before 0 and 5 before 4. A case that ends goes to the one StateSwitcher at the end (VC6 copies it into the
 // cases' unconditional exits; the police's cases return without it).
-// Open: the compiler shares different tails for NewFire and NewCrouchFight. The head's two temporaries,
-// the range loads and the registers used for the current job still differ.
+// The fight and police inputs have separate slots. Saving the party's new jobs before submitting them lets
+// VC6 share the firing path at 0x508faf. Guard exits, some range loads and the police job registers still differ.
 // FUNCTION: GAME 0x508150
 void C_entity::AI(uint time)
 {
+    struct S_car_placement
+    {
+        S_vector pos, dir;
+    };
+
     int first;
+
+    struct S_fight_inputs
+    {
+        float fight[4];
+        float police[4];
+    } inputs;
+
     if (!alive)
         return;
     // The head's direction and place, from the head's frame or else the entity's own
-    if (neck)
-        head_dir = neck->GetWorldDirXYZ();
-    else
-        head_dir = S_vector(0.0f, 0.0f, 1.0f);
-    I3D_frame *head = neck ? neck : frame;
-    S_vector world_pos;
-    world_pos = head->GetWorldPos();
-    head_pos = world_pos;
+    head_dir = neck ? neck->GetWorldDirXYZ() : S_vector(0.0f, 0.0f, 1.0f);
+    head_pos = neck ? neck->GetWorldPos() : frame->GetWorldPos();
     if (ai_state >= ENTITY_STATE_STOPPED)
         Do_Breath();
     if (ai_state >= ENTITY_STATE_BLOCKED)
@@ -1242,7 +1248,6 @@ void C_entity::AI(uint time)
     ai_action *new_job;
     ai_police_action *act;
     ai_fight_followship *party;
-    uint index;
     switch (ai_state)
     {
     case ENTITY_STATE_SCRIPT:
@@ -1345,13 +1350,12 @@ void C_entity::AI(uint time)
             log = logs.GetLog(fight_target);
             if (!log)
                 break;
-            float info[4];
-            info[0] = log->anger;
-            info[1] = log->fear;
-            info[2] = log->ohrozeni;
-            info[3] = character.GetInteligence();
+            inputs.fight[0] = log->anger;
+            inputs.fight[1] = log->fear;
+            inputs.fight[2] = log->ohrozeni;
+            inputs.fight[3] = character.GetInteligence();
             fight_modes.SetEnemy(log->character);
-            fight_modes.Tick(info);
+            fight_modes.Tick(inputs.fight);
             fight_modes.Select();
             break;
         case ENTITY_SUB_FIGHT_GUARD:
@@ -1381,6 +1385,7 @@ void C_entity::AI(uint time)
                 actionsTick(time);
                 talkman.Tick();
             }
+            uint index;
             if (fight_target != party_target)
             {
                 if (!party_target)
@@ -1407,45 +1412,53 @@ void C_entity::AI(uint time)
             switch ((int)ai_state_param)
             {
             case 1:
+            {
                 if (job && job->type == AIACTION_MOVETOCAR)
                 {
                     ai_movetocar_params *p = (ai_movetocar_params *)job->params;
                     if (p->car == party->car && p->seat == (int)index)
                         break;
                 }
-                action_manager.NewJob(
-                    action_manager.NewMoveToCar(party->car, 100.0f, 0.3f, index, 1, ENTITY_AI_WEBF, NULL, 0));
+                ai_action *next = action_manager.NewMoveToCar(
+                    party->car, 100.0f, 0.3f, index, 1, ENTITY_AI_WEBF, NULL, 0);
+                action_manager.NewJob(next);
                 break;
+            }
             case 2:
                 log = logs.GetLog(fight_target);
                 if (!log)
                     break;
-                float info[4];
-                info[0] = log->anger;
-                info[1] = log->fear;
-                info[2] = log->ohrozeni;
-                info[3] = character.GetInteligence();
+                inputs.fight[0] = log->anger;
+                inputs.fight[1] = log->fear;
+                inputs.fight[2] = log->ohrozeni;
+                inputs.fight[3] = character.GetInteligence();
                 fight_modes.SetEnemy(log->character);
-                fight_modes.Tick(info);
+                fight_modes.Tick(inputs.fight);
                 fight_modes.Select();
                 break;
             case 3:
+            {
                 if (job && job->type == AIACTION_CROUCHFIGHT &&
                     ((ai_crouchfight_params *)job->params)->target == fight_target)
                     break;
-                action_manager.NewJob(
-                    action_manager.NewCrouchFight(fight_target, this, 5.0f, CROUCHFIGHTF_GUARD | CROUCHFIGHTF_NOHOSTILE, 0));
+                ai_action *next = action_manager.NewCrouchFight(
+                    fight_target, this, 5.0f, CROUCHFIGHTF_GUARD | CROUCHFIGHTF_NOHOSTILE, 0);
+                action_manager.NewJob(next);
                 break;
+            }
             case 4:
+            {
                 if (job && job->type == AIACTION_MOVETOCAR)
                 {
                     ai_movetocar_params *p = (ai_movetocar_params *)job->params;
                     if (p->car == party->car && p->seat == (int)index)
                         break;
                 }
-                action_manager.NewJob(
-                    action_manager.NewMoveToCar(party->car, 100.0f, 0.3f, index, 1, ENTITY_AI_WEBF, NULL, 0));
+                ai_action *next = action_manager.NewMoveToCar(
+                    party->car, 100.0f, 0.3f, index, 1, ENTITY_AI_WEBF, NULL, 0);
+                action_manager.NewJob(next);
                 break;
+            }
             case 5:
                 if (!IsReady())
                     break;
@@ -1470,12 +1483,15 @@ void C_entity::AI(uint time)
                 Do_Breath();
                 break;
             case 8:
+            {
                 if (job && job->type == AIACTION_FIRE &&
                     ((ai_fire_params *)job->params)->target == fight_target)
                     break;
-                action_manager.NewJob(action_manager.NewFire(fight_target, -1.0f,
-                    (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? FIREF_NO_SEAT_SWITCH : 0, 0));
+                ai_action *next = action_manager.NewFire(fight_target, -1.0f,
+                    (script_flags & ESCRIPTF_NAPRDELIVAUTE) ? FIREF_NO_SEAT_SWITCH : 0, 0);
+                action_manager.NewJob(next);
                 break;
+            }
             case 9:
                 if (job && job->type == AIACTION_CARSTOP)
                 {
@@ -1568,12 +1584,15 @@ void C_entity::AI(uint time)
         switch (ai_substate)
         {
         case ENTITY_SUB_HOSTILE_SEARCH:
+        {
             job = action_manager.GetBaseJob();
             if (job && job->type == AIACTION_SEARCH)
                 break;
-            action_manager.NewJob(action_manager.NewSearch(
-                this, ai_state_param > 0.0f ? ai_state_param : 100.0f, ENTITY_AI_WEBF, 0));
+            // Keep the selected float in a stack slot. Otherwise VC6 emits two calls to NewSearch.
+            volatile float range = ai_state_param > 0.0f ? ai_state_param : 100.0f;
+            action_manager.NewJob(action_manager.NewSearch(this, range, ENTITY_AI_WEBF, 0));
             break;
+        }
         case ENTITY_SUB_HOSTILE_HOSTILE:
             job = action_manager.GetBaseJob();
             if (job && job->type == AIACTION_HOSTILECOVERAGE)
@@ -1613,13 +1632,12 @@ void C_entity::AI(uint time)
                 C_car *other = act->suspect->GetCar();
                 if ((!other && act->on_foot) || other == act->suspect_car)
                 {
-                    float info[4];
-                    info[0] = log->anger;
-                    info[1] = log->fear;
-                    info[2] = log->ohrozeni;
-                    info[3] = character.GetInteligence();
+                    inputs.police[0] = log->anger;
+                    inputs.police[1] = log->fear;
+                    inputs.police[2] = log->ohrozeni;
+                    inputs.police[3] = character.GetInteligence();
                     fight_modes.SetEnemy(log->character);
-                    fight_modes.Tick(info);
+                    fight_modes.Tick(inputs.police);
                     fight_modes.Select();
                     return;
                 }
@@ -1774,12 +1792,12 @@ void C_entity::AI(uint time)
                     seat--;
                 else if (!odd && (act->flags & POLICEACT_F_EVEN_SEAT_UP))
                     seat++;
-                S_vector place, place_dir;
-                if (act->car->GetPlacementFromTCK1(seat, place, place_dir, false))
+                S_car_placement at;
+                if (act->car->GetPlacementFromTCK1(seat, at.pos, at.dir, false))
                 {
                     S_vector pos = frame->GetWorldPos();
-                    float dx = pos.x - place.x;
-                    float dz = pos.z - place.z;
+                    float dx = pos.x - at.pos.x;
+                    float dz = pos.z - at.pos.z;
                     if (dx * dx + dz * dz < 0.5f)
                     {
                         if (!(act->car->GetSpeed() < 0.5f))
@@ -1912,14 +1930,17 @@ void C_entity::AI(uint time)
                     seat--;
                 else if (!odd && (act->flags & POLICEACT_F_EVEN_SEAT_UP))
                     seat++;
-                S_vector place, place_dir;
-                if (act->car->GetPlacementFromTCK1(seat, place, place_dir, false))
+                S_car_placement at;
+                if (act->car->GetPlacementFromTCK1(seat, at.pos, at.dir, false))
                 {
                     if (act->car->GetSpeed() < 0.5f)
                     {
-                        S_vector d = frame->GetWorldPos() - place;
-                        float y = (d.y > -0.5f && d.y < 0.5f) ? 0.0f : d.y;
-                        if (d.x * d.x + y * y + d.z * d.z < 0.5f)
+                        // Assignment rounds the three differences before the seat distance test.
+                        S_vector d;
+                        d = frame->GetWorldPos() - at.pos;
+                        if (d.y > -0.5f && d.y < 0.5f)
+                            d.y = 0.0f;
+                        if ((d.x * d.x + d.y * d.y) + d.z * d.z < 0.5f)
                         {
                             if (act->car->GetOwner(seat))
                             {

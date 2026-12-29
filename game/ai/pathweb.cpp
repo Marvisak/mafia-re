@@ -22,7 +22,9 @@ C_web_node::~C_web_node()
 void C_web_node::Resize(ushort num)
 {
     const ushort capacity = max_conns;
-    if (num > capacity)
+    // Widening the saved capacity leaves the request in CX, so the allocation can reuse CL.
+    const uint size = capacity;
+    if ((ushort)size < num)
     {
         max_conns = (uchar)num;
         const uchar &count = max_conns;
