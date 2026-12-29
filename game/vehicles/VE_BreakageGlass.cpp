@@ -402,7 +402,13 @@ void C_Break_plain_glass::Tick(uint time)
 void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const char *sound, bool keep_frame)
 {
     S_DICE dice;
-    if (frm->GetType() == FRAME_VISUAL && ((I3D_visual *)frm)->GetVisualType() == I3D_VISUAL_OBJECT)
+    // Keep the two type checks and the final return separate. VC6 accounts for
+    // each exit when it places dice in the stack frame, before merging the cleanup.
+    if (frm->GetType() != FRAME_VISUAL)
+        return;
+    else if (((I3D_visual *)frm)->GetVisualType() != I3D_VISUAL_OBJECT)
+        return;
+    else
     {
         if (keep_frame)
         {
@@ -463,6 +469,7 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
         dices.push_back(dice);
         act_mission->GetGame()->Play3DSound(NULL, sound, I3DSOUND_POINT, frm->GetWorldPos(), 1.0f, 25.0f, 1.0f, false,
             .001f, false);
+        return;
     }
 }
 
