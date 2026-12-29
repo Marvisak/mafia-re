@@ -14272,25 +14272,28 @@ void C_entity::StateSwitcher()
     switch (faction) {
     case ENTITY_FACTION_DEFAULT:
         if (fear && fear->fear > 1.0f) {
-            if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
+            if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time)) {
                 ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
-            else
-                ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_RUNAWAY, 0, 0.0f);
+                return;
+            }
+            ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_RUNAWAY, 0, 0.0f);
             return;
         }
         if (fear && fear->fear > 0.4f) {
-            if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
+            if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time)) {
                 ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
-            else
-                ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_FREEZE, 0, 0.0f);
+                return;
+            }
+            ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_FREEZE, 0, 0.0f);
             return;
         }
         if (!(script_flags & ESCRIPTF_IGNORE_CORPSE) && death && death->ohrozeni > 0.5f) {
             flee_from = death->character;
-            if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
+            if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time)) {
                 ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
-            else
-                ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_RUNAWAY, 0, 0.0f);
+                break;
+            }
+            ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_RUNAWAY, 0, 0.0f);
             break;
         }
         flee_from = NULL;
@@ -14327,18 +14330,20 @@ void C_entity::StateSwitcher()
                 return;
             }
             if (diff < lo) {
-                if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
+                if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time)) {
                     ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
-                else
-                    ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_RUNAWAY, 0, 0.0f);
-                return;
+                    break;
+                }
+                ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_RUNAWAY, 0, 0.0f);
+                break;
             }
         } else if (!(script_flags & ESCRIPTF_IGNORE_CORPSE) && death && death->ohrozeni > 0.5f) {
             if (hasLockedSubstate(ENTITY_STATE_HOSTILE, &substate, &lock_time)) {
                 if (lock_time < 1000000.0f)
                     ForceAI(ENTITY_STATE_HOSTILE, substate, 0, lock_time);
-            } else
-                ForceAI(ENTITY_STATE_HOSTILE, ENTITY_SUB_HOSTILE_SEARCH, 0, 40.0f);
+                return;
+            }
+            ForceAI(ENTITY_STATE_HOSTILE, ENTITY_SUB_HOSTILE_SEARCH, 0, 40.0f);
             return;
         }
         flee_from = NULL;
@@ -14375,11 +14380,12 @@ void C_entity::StateSwitcher()
                 break;
             }
             if (diff < lo) {
-                if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
+                if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time)) {
                     ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
-                else
-                    ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_RUNAWAY, 0, 0.0f);
-                return;
+                    break;
+                }
+                ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_RUNAWAY, 0, 0.0f);
+                break;
             }
         }
         flee_from = NULL;
@@ -14412,21 +14418,20 @@ void C_entity::StateSwitcher()
             }
             if (diff > hi) {
                 substate = 0;
-                // The original has a second SetEnemy path at 0x5296cc. A local duration
-                // keeps VC6 from merging it with the one at 0x52943b.
-                float fight_time = 0.0f;
-                hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &fight_time);
+                lock_time = 0.0f;
+                hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
                 if (FightNeedsEnemy(substate))
                     fight_modes.SetEnemy(fight_target);
-                ForceAI(ENTITY_STATE_FIGHT, substate, 0, fight_time);
-                return;
+                ForceAI(ENTITY_STATE_FIGHT, substate, 0, lock_time);
+                break;
             }
             if (diff < lo) {
-                if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time))
+                if (hasLockedSubstate(ENTITY_STATE_PANIC, &substate, &lock_time)) {
                     ForceAI(ENTITY_STATE_PANIC, substate, 0, lock_time);
-                else
-                    ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_RUNAWAY, 0, 0.0f);
-                return;
+                    break;
+                }
+                ForceAI(ENTITY_STATE_PANIC, ENTITY_SUB_PANIC_RUNAWAY, 0, 0.0f);
+                break;
             }
         }
         flee_from = NULL;
