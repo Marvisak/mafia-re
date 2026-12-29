@@ -4,7 +4,7 @@
 // Update and the cutscenes' replay of its state), the explosion and the resets, the hits and collisions, the vehicle's
 // callbacks and the parts that fall off, the saved structure, the accessors, the car encyclopedia's models, the saved
 // games and the cutscenes' records (PC only); CbEnumRoof last, C_actor::GetRecordRot's copy (C_actor.cpp) before it.
-// Open: Update, IsPossibleColl, SetOwner and the callbacks.
+// Open: Update, IsPossibleColl and the callbacks.
 
 #define GAME_WRECK_CACHE
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
@@ -640,8 +640,34 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
 {
     if (seat < 0 || seat >= v_seats.size() || !v_seats[seat].occupied || (act && v_seats[seat].owner))
         return false;
-    if (!act) {
+
+    // Keep the mass change separate. VC6 then places the passenger exit after
+    // both driver paths, starting at 0x41db3f.
+    if (act)
+        SetSeatMass(seat, mass);
+    else
         SetSeatMass(seat, 0.0f);
+
+    if (act) {
+        if (seat == 0) {
+            has_driver = true;
+            if (act == act_mission->GetGame()->GetPlayer()) {
+                ff_impact_force = 0;
+                ff_tire_gain = 0;
+                ff_steering_strength = 0;
+                ff_steer_offset = 0;
+                driven_by_player = true;
+                SetEngineSoundPriority(CAR_SOUND_PRIORITY_PLAYER);
+            } else {
+                // The NPC branch clears the flag after the last priority store (0x41dabb).
+                SetEngineSoundPriority(0);
+                driven_by_player = false;
+            }
+        }
+        v_seats[seat].using_object.item.ammo_loaded = USING_ACTION_HIJACK_CAR;
+        if (seat < 2 && v_seats.size() > 1 && v_seats[1].occupied)
+            act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
+    } else {
         if (seat == 0) {
             if (v_seats[0].owner && driven_by_player) {
                 ff_manager.Stop(ff_tires);
@@ -666,27 +692,8 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
             !(seats[1].mass > 0.0f) && !enter_protected && (enter_protect & 2)) {
             act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[1].using_object_2);
         }
-    } else {
-        SetSeatMass(seat, mass);
-        if (seat == 0) {
-            has_driver = true;
-            if (act == act_mission->GetGame()->GetPlayer()) {
-                ff_impact_force = 0;
-                ff_tire_gain = 0;
-                ff_steering_strength = 0;
-                ff_steer_offset = 0;
-                driven_by_player = true;
-                SetEngineSoundPriority(CAR_SOUND_PRIORITY_PLAYER);
-            } else {
-                // The NPC branch clears the flag after the last priority store (0x41dabb).
-                SetEngineSoundPriority(0);
-                driven_by_player = false;
-            }
-        }
-        v_seats[seat].using_object.item.ammo_loaded = USING_ACTION_HIJACK_CAR;
-        if (seat < 2 && v_seats.size() > 1 && v_seats[1].occupied)
-            act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
     }
+
     v_seats[seat].owner = (C_human *)act;
     SetActState(ACTSTATE_ACTIVE);
     wake_request = true;
