@@ -949,17 +949,18 @@ bool C_pumper::Start(C_car *car)
         if (xcigaro_particle != -1)
             act_mission->GetEffects()->DestroyParticle(xcigaro_particle);
         car->Deactivate(0);
-        S_vector v = pump_frame->GetDir();
-        car->GetFrame()->SetDir(v, 0.0f);
+        car->GetFrame()->SetDir(pump_frame->GetDir(), 0.0f);
         car->GetFrame()->Update();
         car->Reset(0.0f, false);
         car->Deactivate(0);
-        v = car->GetFuelPos() * car->GetModelMatrix();
-        const S_vector &fp = pump_frame->GetPos();
-        v.x = car->GetFrame()->GetPos().x - (v.x - fp.x);
-        v.y = car->GetFrame()->GetPos().y;
-        v.z = car->GetFrame()->GetPos().z - (v.z - fp.z);
-        car->GetFrame()->SetPos(v);
+        S_vector fuel_offset;
+        fuel_offset = car->GetFuelPos() * car->GetModelMatrix();
+        const S_vector &pump_pos = pump_frame->GetPos();
+        fuel_offset.x -= pump_pos.x;
+        fuel_offset.z -= pump_pos.z;
+        const S_vector &pos = car->GetFrame()->GetPos();
+        S_vector place(pos.x - fuel_offset.x, pos.y, pos.z - fuel_offset.z);
+        car->GetFrame()->SetPos(place);
         car->Reset(0.0f, false);
         car->SetActState(ACTSTATE_ACTIVE);
         car->locks++;
@@ -968,8 +969,8 @@ bool C_pumper::Start(C_car *car)
         if (owner->GetType() == ACTOR_PLAYER)
             ((C_player *)owner)->LockControls(true);
         act_mission->GetGame()->GetCamera().PushMode();
-        const S_vector &look = camera_frame->GetPos();
-        act_mission->GetGame()->GetCamera().SetLookTo(look, frame->FindChildFrame("base", ENUMF_ALL));
+        C_game *game = act_mission->GetGame();
+        game->GetCamera().SetLookTo(camera_frame->GetPos(), frame->FindChildFrame("base", ENUMF_ALL));
         this->car = car;
         return true;
     }
@@ -1001,21 +1002,20 @@ int C_pumper::CanPump(C_car *car)
         mafiaIndicators.RaceFlashText(textDatabase.GetText(PUMPER_TEXT_POLICE), 4.0f);
         return PUMPER_BUSY;
     }
-    q = car->GetPos();
-    if ((p - q).Magnitude() <= PUMPER_CAR_RANGE)
+    S_vector car_pos = car->GetPos();
+    bool flash = false;
+    if (!((p - car_pos).Magnitude() <= PUMPER_CAR_RANGE))
+        flash = true;
+    else if (!(car->GetSpeed() <= PUMPER_CAR_SPEED))
+        return PUMPER_BUSY;
+    else if (!(car->GetDir().AngleTo(pump_frame->GetDir()) <= PUMPER_CAR_ANGLE))
+        flash = true;
+    if (flash)
     {
-        if (car->GetSpeed() <= PUMPER_CAR_SPEED)
-        {
-            q = pump_frame->GetDir();
-            p = car->GetDir();
-            if (p.AngleTo(q) <= PUMPER_CAR_ANGLE)
-                return PUMPER_CAN_PUMP;
-            mafiaIndicators.RaceFlashText(textDatabase.GetText(PUMPER_TEXT_PARK), 4.0f);
-        }
+        mafiaIndicators.RaceFlashText(textDatabase.GetText(PUMPER_TEXT_PARK), 4.0f);
         return PUMPER_BUSY;
     }
-    mafiaIndicators.RaceFlashText(textDatabase.GetText(PUMPER_TEXT_PARK), 4.0f);
-    return PUMPER_BUSY;
+    return PUMPER_CAN_PUMP;
 }
 
 // The notes of the attendant's animations, which the model's "notify" frame gets (PS2 name): the fuel's and the

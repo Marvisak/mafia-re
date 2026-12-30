@@ -1179,6 +1179,7 @@ struct ai_character_log
 // bytes
 class ai_logs
 {
+    friend class C_entity;
 private:
     uchar unknown_0[0x20];              // 0x0, which Init clears and the saved game keeps; nothing reads them
     std::vector<ai_character_log> logs; // 0x20
@@ -1884,8 +1885,8 @@ public:
     bool GetGroupPosition(C_actor *act, S_vector *pos);
     // Copy count elements of size bytes between the record and memory, and move the record's pointer past them (PS2
     // names)
-    void MemWrite(void **buf, void *src, uint count, uint size);
-    void MemRead(void **buf, void *dst, uint count, uint size);
+    void MemWrite(void **buf, const void *src, int count, int size);
+    void MemRead(void **buf, void *dst, int count, int size);
     int GetVisLogsSize();
     bool SaveVisLogs(void **buf);
     bool LoadVisLogs(void **buf);

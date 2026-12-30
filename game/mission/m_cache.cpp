@@ -242,6 +242,11 @@ int C_cache_base_block::Open(C_chunk *chunk, I3D_scene *scene)
     cam_pos = S_vector(0.0f, -1000.0f, 0.0f);
     return CACHE_OPEN_OK;
 }
+// Open's body ends at its `ret 8` 0x401c58; the row's window ran on through the aligner's five `nop`s at
+// 0x401c5b-0x401c5f before the compiler's `mov eax,ecx; ret` thunk at 0x401c60. The marker bounds the row at the
+// body's end (donor cycle-568/791 measured boundary; no code change).
+// GLOBAL: GAME 0x401c5b
+// C_cache_unknown_401c5b
 
 // A new set's model is named after its index and gets the copy the cache loaded
 // FUNCTION: GAME 0x401ca0

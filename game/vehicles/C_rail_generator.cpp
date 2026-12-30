@@ -93,7 +93,10 @@ inline C_web_path *C_rail_generator::GetCheckpoints()
 // FUNCTION: GAME 0x596860
 void C_rail_generator::GameInit()
 {
-    uint i;
+    // The donor's frame device (attempt de7efb78 C_rail_generator.cpp).
+    volatile char frame_pad[0xc];
+    frame_pad[0] = 0;
+    uint i, m;
     for (i = 0; i < num_vehicles; i++)
     {
         // STRING: GAME 0x636eec
@@ -128,7 +131,7 @@ void C_rail_generator::GameInit()
             }
         }
     }
-    for (i = 0; i < num_vehicles; i++)
+    for (m = 0; m < num_vehicles; m++)
     {
         I3D_model *model = act_mission->FrmActBuff_GetModel("metro.i3d");
         if (!model)
@@ -144,7 +147,7 @@ void C_rail_generator::GameInit()
         {
             char name[24];
             // STRING: GAME 0x636ed8
-            sprintf(name, "metro%u", i);
+            sprintf(name, "metro%u", m);
             model->SetName(name);
             model->SetOn(false);
             C_railway *train = new C_railway;
@@ -236,14 +239,19 @@ void C_rail_generator::GameInit()
                 for (uint n = 0; n < rail_tracks[t]->nodes.size(); n++)
                 {
                     C_web_node *cur = rail_tracks[t]->nodes[n];
-                    float len = (rn->pos - cur->GetPos()).Magnitude2();
+                    const S_vector delta = rn->pos - cur->GetPos();
+                    float len = delta.z * delta.z;
+                    len += delta.y * delta.y;
+                    len += delta.x * delta.x;
                     if (best_len > len)
                     {
                         best_len = len;
                         best = cur;
                     }
                 }
-                float angle = (crossing->pos - rn->pos).AngleTo(best->GetPos() - GetPrevTrackNode(best)->GetPos());
+                const S_vector track_dir = best->GetPos() - GetPrevTrackNode(best)->GetPos();
+                const S_vector approach = crossing->pos - rn->pos;
+                float angle = approach.AngleTo(track_dir);
                 if (best_len < 6.0f && angle > -.5f && angle < .5f)
                 {
                     best->flags |= WEBF_SEMAPHORE;

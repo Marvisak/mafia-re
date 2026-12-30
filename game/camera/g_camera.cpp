@@ -1010,7 +1010,24 @@ void G_Camera::Tick(uint time)
                 camInDir.y = (float)cos(tilt * PI);
                 mode_changed = true;
                 WantPos(target + player->GetPos(), eye + player->GetPos(), d, dt);
-                S_vector cam_dir = camera->GetDir();
+                // The original inlines I3D_frame::GetDir at this one site (the MAT_VALID test, the out-of-line
+                // S_quat::Normalize/SetRot3 calls, and, in the valid branch, the inlined row normalize), while this
+                // TU's budget leaves a plain `camera->GetDir()` out of line; the body is written here to get the
+                // original's split.
+                I3D_frame *camf = camera;
+                S_vector cam_dir;
+                if (!(camf->m_FrmFlags & FRMFLAGS_MAT_VALID))
+                {
+                    camf->m_FrmFlags |= FRMFLAGS_MAT_VALID;
+                    camf->m_Rot.Normalize();
+                    camf->m_LocalMatrix.SetRot3(camf->m_Rot);
+                    cam_dir = camf->m_LocalMatrix(2);
+                }
+                else
+                {
+                    cam_dir = camf->m_LocalMatrix(2);
+                    cam_dir.Normalize();
+                }
                 cam_dir.y = 0.0f;
                 cam_dir.Normalize();
                 player->dir = cam_dir;

@@ -61,6 +61,9 @@ private:
     __declspec(dllexport) void __stdcall UpdateHRBoundVolW();
 
 protected:
+#ifndef LS3DF_ENGINE
+    friend class C_Vehicle; // FindZoneByPos calls UpdateMatrix directly.
+#endif
     // Makes the local matrix from the scale and rotation, or the rotation from the matrix (PS2 name). The dummy file's
     // copy is the one linked (the game's, the airplane file's). Both branches scale the rows: the volume's UpdateV calls
     // S_vector::operator*= in each.
@@ -235,6 +238,26 @@ public:
         dir.Normalize();
         return dir;
     }
+
+#ifdef GAME_I3D_FRAME_GETDIR_STEPWISE
+    // The same body with the local z axis normalized by the stepwise sum, in the order S_rail_human::MoveTo's
+    // inlined expansion has (original 0x4836c4-0x4836ec): x2 (0x14), then y2 (0x18), then z2 (0x1c). The single
+    // expression above lets VC6 emit (y2 + z2) + x2 there, while it stays matching at this file's other callers that
+    // keep GetDir. Guarded for the translation unit that defines the switch (C_railway.cpp); a non-virtual member, so
+    // the class layout and the vtable are unchanged.
+    S_vector GetDirStepwise()
+    {
+        if (!(m_FrmFlags & FRMFLAGS_MAT_VALID)) {
+            m_FrmFlags |= FRMFLAGS_MAT_VALID;
+            m_Rot.Normalize();
+            m_LocalMatrix.SetRot3(m_Rot);
+            return m_LocalMatrix(2);
+        }
+        S_vector dir = m_LocalMatrix(2);
+        dir.NormalizeStepwise();
+        return dir;
+    }
+#endif
 
     // The world z axis, normalized (PS2 name; the game's out-of-line copy is at 0x47aa40 in Game.exe)
     // FUNCTION: GAME 0x47aa40

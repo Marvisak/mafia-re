@@ -20,7 +20,7 @@ C_web_node::~C_web_node()
 // FUNCTION: GAME 0x549fc0
 void C_web_node::Resize(ushort num)
 {
-    if (max_conns < num) {
+    if (num > max_conns) {
         max_conns = (uchar)num;
         C_web_connection *c = new C_web_connection[max_conns];
         for (uint i = 0; i < num_conns; i++)
@@ -390,7 +390,10 @@ bool C_web_path::FindPath_FastByRoads(uint from, uint to, std::vector<uint> *pat
         if (path->back() != tmp[j])
             path->push_back(tmp[j]);
     }
+    // The donor forces both local vectors' destructors out of line on this final path, as the original's calls are.
+#pragma inline_depth(0)
     return true;
+#pragma inline_depth()
 }
 
 // Breadth-first search for the shortest path from one node to another, 100 rounds at most; long ways between two

@@ -164,14 +164,25 @@ int g_collision::TestPanak2(tgcPanak2 *p)
             pl2.d = -n2.Dot(pos2);
             if (!pl2.Intersection(head + dir, n2, to2))
                 to2 = head + dir;
-            dir = to2 - pos2 + n2 * .01f;
+            {
+                S_vector correction = n2 * .01f;
+#pragma inline_depth(0)
+                S_vector rest(to2.x - pos2.x, to2.y - pos2.y, to2.z - pos2.z);
+#pragma inline_depth()
+                dir = rest + correction;
+            }
             break;
         }
         if (lastSphereDistance < 0.0f)
             dir = dir / 5.0f;
-        legs += move;
+        // Load each movement component before adding the saved leg position.
+        legs.x += (const volatile float &)move.x;
+        legs.y += (const volatile float &)move.y;
+        legs.z += (const volatile float &)move.z;
+#pragma inline_depth(0)
         body += move;
         head += move;
+#pragma inline_depth()
         i++;
     }
     p->pos_out = legs;
@@ -180,8 +191,9 @@ int g_collision::TestPanak2(tgcPanak2 *p)
 }
 
 // The same against the collisions of a vehicle the human is in (PS2 name; TestSphereInVehicle), up to four passes,
-// without the scattered objects, the passes' hits and the normal (PS2's counts i from 4 down as well). Open: the inline
-// budget at case 3's end (the original inlines n2 * .01f and to2 - pos2, their constructors out of line).
+// without the scattered objects, the passes' hits and the normal (PS2's counts i from 4 down as well). Case 3's end
+// keeps TestPanak2's device in this TU: correction = n2 * .01f, then the depth-0 rest(...) constructor call and
+// rest + correction, which gives the original's eleven S_vector constructor calls and three operator* calls.
 // FUNCTION: GAME 0x5d6430
 int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, tgcPanak2 *p)
 {
@@ -246,9 +258,18 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
             move = pos2 - head;
             pl2.normal = n2;
             pl2.d = -n2.Dot(pos2);
-            if (!pl2.Intersection(head + dir, n2, to2))
-                to2 = head + dir;
-            dir = to2 - pos2 + n2 * .01f;
+            {
+                S_vector start = head + dir;
+                if (!pl2.Intersection(start, n2, to2))
+                    to2 = head + dir;
+            }
+            {
+                S_vector correction(n2.x * .01f, n2.y * .01f, n2.z * .01f);
+#pragma inline_depth(0)
+                S_vector rest(to2.x - pos2.x, to2.y - pos2.y, to2.z - pos2.z);
+#pragma inline_depth()
+                dir = rest + correction;
+            }
             break;
         }
         if (lastSphereDistance < 0.0f)

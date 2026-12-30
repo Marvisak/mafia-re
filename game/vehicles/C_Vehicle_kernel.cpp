@@ -7,6 +7,17 @@
 #include <math.h>
 #include <stdlib.h>
 
+// BodyCollision's two scratch vectors, whose original addresses are the function-local statics' 16-byte objects
+// (allocator byte at +0, _First/_Last/_End at +4/+8/+0xc). Written here at file scope as the original addresses'
+// names: the function-scope marker form cannot pair the object, because BodyCollision is a line function with no
+// symbol for match_static_variables, so the original's +4/+8/+0xc operands stay unnamed. Pairing the object by name
+// lets reccmp resolve them from the recompiled 16-byte PDB type; the declarations themselves stay in the function.
+// GLOBAL: GAME 0x63d9fc
+// sorted_heads
+
+// GLOBAL: GAME 0x63d9ec
+// sorted_emitors
+
 // FUNCTION: GAME 0x4df9a0
 void C_Vehicle::Tick(uint time)
 {
@@ -207,13 +218,10 @@ void C_Vehicle::Tick(uint time)
         force_f = force_r;
         if (auto_gearing && (gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)) && !(gear_flags & GEARF_SLIPPING))
         {
+            float twice = force_f * 2;
             float limit = gear_ratios[gear] * clutch_engagement * clutch_moment * power_boost;
-            if ((force_f * 2 > limit && !(gear_flags & GEARF_ENGAGING)) || force_f * 2 * 0.8f > limit)
-            {
-                float k = limit / (force_f * 2);
-                force_f *= k;
-                force_r *= k;
-            }
+            if ((twice > limit && !(gear_flags & GEARF_ENGAGING)) || twice * 0.8f > limit)
+                force_f = force_r = force_f * (limit / twice);
         }
     }
     else if (control_mode == VEHCONTROL_TRACKS)
@@ -726,8 +734,14 @@ float C_Vehicle::MotorForce(float dt, float throttle)
         }
         return moment;
     }
-    if (velocity.Magnitude() < 0.5f && gear)
-        vehicle_flags |= VEHF_GEAR_HOLD;
+    float z = velocity.z;
+    float y = velocity.y;
+    float x = velocity.x;
+    float sq = x * x + y * y + z * z;
+    if (IsMrgZeroLess(sq) || (!(fabs(sq - 1.0f) < MRG_ZERO) && (float)sqrt(sq) < 0.5f)) {
+        if (gear != 0)
+            vehicle_flags |= VEHF_GEAR_HOLD;
+    }
     return 0.0f;
 }
 
@@ -2055,9 +2069,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
 {
     bool result = false;
     S_SORT s;
-    // GLOBAL: GAME 0x63d9fc
     static std::vector<S_SORT> sorted_heads;
-    // GLOBAL: GAME 0x63d9ec
     static std::vector<S_SORT> sorted_emitors;
     S_matrix tm = model_frame->GetMatrix();
     for (uint i = heads->size(); i--;)

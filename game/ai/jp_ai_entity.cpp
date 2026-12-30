@@ -939,8 +939,10 @@ void C_entity::GameInit()
     pause_duration = 1000;
     burst_duration_range = 2000;
     int now = act_mission->GetGame()->game_time;
-    burst_end_time = rnd(burst_duration_range) + now + burst_duration;
-    pause_end_time = rnd(pause_duration_range) + burst_end_time + pause_duration;
+    burst_end_time = rnd(burst_duration_range) + now;
+    burst_end_time += burst_duration;
+    pause_end_time = rnd(pause_duration_range) + burst_end_time;
+    pause_end_time += pause_duration;
     locked_state = ENTITY_STATE_NONE;
     locked_substate = 0;
     substate_locks.clear();
@@ -11719,6 +11721,11 @@ void C_entity::Process(uint time)
         command_time += time;
     }
 }
+// C_entity::Process's code ends at its final `jmp` 0x52323f; the row's window ran on into the 0x40-entry
+// command jump table at 0x523240 (data, not code). The marker bounds the row before the table
+// (donor boundary annotation; no code change).
+// GLOBAL: GAME 0x523240
+// C_entity_unknown_523240
 
 // FUNCTION: GAME 0x523540
 void C_entity::scriptTick(uint time)
@@ -14271,13 +14278,11 @@ void C_entity::StateSwitcher()
                 substate = 0;
                 lock_time = 0.0f;
                 hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
-                switch (substate) {
-                case ENTITY_SUB_FIGHT_DOGFIGHT:
-                case ENTITY_SUB_FIGHT_GUARD:
-                case ENTITY_SUB_FIGHT_GUARD_STAND:
-                case ENTITY_SUB_FIGHT_GUARD_NOHOSTILE:
+                // The original's shared substate test at 0x529408 (cases 4/5/6 and 3). The range form over the
+                // unsigned substate (donor de7efb780 C_entity::Check, cycles 919/923) emits a different compare
+                // sequence, which keeps this copy from being merged with the case 0 one at 0x5296cc.
+                if (substate == ENTITY_SUB_FIGHT_DOGFIGHT || (uint)(substate - ENTITY_SUB_FIGHT_GUARD_NOHOSTILE) <= 2)
                     fight_modes.SetEnemy(fight_target);
-                }
                 ForceAI(ENTITY_STATE_FIGHT, substate, 0, lock_time);
                 return;
             }
@@ -14324,13 +14329,11 @@ void C_entity::StateSwitcher()
                 substate = 0;
                 lock_time = 0.0f;
                 hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
-                switch (substate) {
-                case ENTITY_SUB_FIGHT_DOGFIGHT:
-                case ENTITY_SUB_FIGHT_GUARD:
-                case ENTITY_SUB_FIGHT_GUARD_STAND:
-                case ENTITY_SUB_FIGHT_GUARD_NOHOSTILE:
+                // The original's shared substate test at 0x529408 (cases 4/5/6 and 3). The range form over the
+                // unsigned substate (donor de7efb780 C_entity::Check, cycles 919/923) emits a different compare
+                // sequence, which keeps this copy from being merged with the case 0 one at 0x5296cc.
+                if (substate == ENTITY_SUB_FIGHT_DOGFIGHT || (uint)(substate - ENTITY_SUB_FIGHT_GUARD_NOHOSTILE) <= 2)
                     fight_modes.SetEnemy(fight_target);
-                }
                 ForceAI(ENTITY_STATE_FIGHT, substate, 0, lock_time);
                 break;
             }
@@ -14374,13 +14377,12 @@ void C_entity::StateSwitcher()
                 substate = 0;
                 lock_time = 0.0f;
                 hasLockedSubstate(ENTITY_STATE_FIGHT, &substate, &lock_time);
-                switch (substate) {
-                case ENTITY_SUB_FIGHT_DOGFIGHT:
-                case ENTITY_SUB_FIGHT_GUARD:
-                case ENTITY_SUB_FIGHT_GUARD_STAND:
-                case ENTITY_SUB_FIGHT_GUARD_NOHOSTILE:
+                // The original keeps its own copy of the substate test at 0x5296cc (the case 4/5/6 and case 3 copies
+                // share the 0x529408 block). This second spelling (donor de7efb780 C_entity::Check, cycles 919/923)
+                // emits the same unsigned compares as the switch and keeps C2 from merging the two copies.
+                if (substate == ENTITY_SUB_FIGHT_DOGFIGHT ||
+                    ((uint)substate > ENTITY_SUB_FIGHT_GUARD_NOHOSTILE - 1 && (uint)substate <= ENTITY_SUB_FIGHT_GUARD_STAND))
                     fight_modes.SetEnemy(fight_target);
-                }
                 ForceAI(ENTITY_STATE_FIGHT, substate, 0, lock_time);
                 break;
             }
@@ -14404,16 +14406,20 @@ void C_entity::StateSwitcher()
 // FUNCTION: GAME 0x5297e0
 void C_entity::SpawnPolice(C_human *human, uint substate, uint action_mode, float radius, uint action_id)
 {
+    ai_blob *blob;
+    ai_smell_contact *con;
+    ai_action *job;
     Event(human, ENTITY_EVENT_SPAWN_POLICE, NULL);
     fight_modes.SetEnemy(human);
     police_action_id = action_id;
-    ai_blob *blob = human->GetBlobLog().GetBlob(0);
-    if (blob) {
-        ai_smell_contact *con = sensors.AnalyzeBlob(blob);
-        if (con) {
+    blob = human->GetBlobLog().GetBlob(0);
+    ai_sensors *sens = &sensors;
+    if (blob != NULL) {
+        con = sens->AnalyzeBlob(blob);
+        if (con != NULL) {
             if (con->level > 0.0f)
-                sensors.NewSmellCon(con);
-            if (con->blob) {
+                sens->NewSmellCon(con);
+            if (con->blob != NULL) {
                 delete con->blob;
                 con->blob = NULL;
             }
@@ -14427,33 +14433,31 @@ void C_entity::SpawnPolice(C_human *human, uint substate, uint action_mode, floa
     case ENTITY_SUB_POLICE_FIRE:
         ForceAI(ENTITY_STATE_POLICE, ENTITY_SUB_POLICE_FIRE, 0, 0.0f);
         break;
-    case ENTITY_SUB_POLICE_BARRICADE: {
-        ai_action *base = action_manager.GetBaseJob();
-        if (!(base && base->type == AIACTION_BARRICADEFIGHT &&
-                ((ai_barricadefight_params *)base->params)->target == human)) {
-            ai_action *job = action_manager.NewBarricadeFight(human, this, 5.0f, radius, 0);
+    case ENTITY_SUB_POLICE_BARRICADE:
+        job = action_manager.GetBaseJob();
+        if (job == NULL || job->type != AIACTION_BARRICADEFIGHT ||
+                ((ai_barricadefight_params *)job->params)->target != human) {
+            job = action_manager.NewBarricadeFight(human, this, 5.0f, radius, 0);
             action_manager.NewJob(job);
             action_manager.AddModifier(action_manager.NewCarJump(CARJUMPF_ASKED, job->uid));
         }
         ForceAI(ENTITY_STATE_POLICE, ENTITY_SUB_POLICE_BARRICADE, 0, 0.0f);
         break;
-    }
     case ENTITY_SUB_POLICE_IN_CAR:
         action_manager.Clear(false);
         ForceAI(ENTITY_STATE_POLICE, ENTITY_SUB_POLICE_IN_CAR, 0, 0.0f);
         break;
-    case ENTITY_SUB_POLICE_ACTION: {
-        ai_action *base = action_manager.GetBaseJob();
-        if (!(base && base->type == AIACTION_POLICEACTION &&
-                ((ai_policeaction_params *)base->params)->target == human &&
-                ((ai_policeaction_params *)base->params)->mode == (int)action_mode)) {
-            ai_action *job = action_manager.NewPoliceAction(human, action_mode, 5.0f, ENTITY_AI_WEBF, 0);
+    case ENTITY_SUB_POLICE_ACTION:
+        job = action_manager.GetBaseJob();
+        if (job == NULL || job->type != AIACTION_POLICEACTION ||
+                ((ai_policeaction_params *)job->params)->target != human ||
+                ((ai_policeaction_params *)job->params)->mode != (int)action_mode) {
+            job = action_manager.NewPoliceAction(human, action_mode, 5.0f, ENTITY_AI_WEBF, 0);
             action_manager.NewJob(job);
             action_manager.AddModifier(action_manager.NewCarJump(CARJUMPF_ASKED, job->uid));
         }
         ForceAI(ENTITY_STATE_POLICE, ENTITY_SUB_POLICE_ACTION, 0, 0.0f);
         break;
-    }
     }
 }
 
@@ -14723,49 +14727,54 @@ int C_entity::GetLogsSize()
     return size + 0x24;
 }
 
-// The logs of the characters that are still there, each by the character's name and its values (PS2 names). They are
-// counted in a register and the count copied for MemWrite (PS2 counts in the written variable itself)
+// Copy the records and advance the save buffer by the number of bytes transferred.
+// FUNCTION: GAME 0x5334f0 FOLDED
+void C_entity::MemWrite(void **buf, const void *src, int count, int size)
+{
+    int n = count * size;
+    memcpy(*buf, src, n);
+    *buf = (uchar *)*buf + n;
+}
+
+// Write the count and records of characters included in the save, followed by the log's own state.
 // FUNCTION: GAME 0x52a5a0
 bool C_entity::SaveLogs(void **buf)
 {
-    char name[ENTITY_NAME_LEN];
-    uint count = logs.GetLogs().size();
-    uint num = 0;
-    uint i;
-    for (i = 0; i < count; i++)
+    uint count = logs.logs.size();
+    int num = 0;
+    for (uint i = 0; i < count; i++)
     {
-        if (!logs.GetLogs()[i].character->IsNotSaved())
+        if (!logs.logs[i].character->not_saved)
             num++;
     }
-    uint n = num;
-    MemWrite(buf, &n, 1, 4);
-    for (i = 0; i < logs.GetLogs().size(); i++)
+    MemWrite(buf, &num, 1, 4);
+    for (uint j = 0; j < logs.logs.size(); j++)
     {
-        if (!logs.GetLogs()[i].character->IsNotSaved())
-        {
-            sprintf(name, logs.GetLogs()[i].character->GetFrame()->GetName());
-            MemWrite(buf, name, ENTITY_NAME_LEN, 1);
-            MemWrite(buf, &logs.GetLogs()[i].encounters, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].relation, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].damage_dealt, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].damage_taken, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].provocation, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].contact_time, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].contact_end, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].event_time, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].seen_time, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].heard_time, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].smelled_time, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].armed_time, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].shot_time, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].tick_time, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].damage_rate, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].damage_rate_avg, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].hostility, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].ohrozeni, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].anger, 1, 4);
-            MemWrite(buf, &logs.GetLogs()[i].fear, 1, 4);
-        }
+        char name[ENTITY_NAME_LEN];
+        if (logs.logs[j].character->not_saved)
+            continue;
+        sprintf(name, logs.logs[j].character->frame->GetName());
+        MemWrite(buf, name, ENTITY_NAME_LEN, 1);
+        MemWrite(buf, &logs.logs[j].encounters, 1, 4);
+        MemWrite(buf, &logs.logs[j].relation, 1, 4);
+        MemWrite(buf, &logs.logs[j].damage_dealt, 1, 4);
+        MemWrite(buf, &logs.logs[j].damage_taken, 1, 4);
+        MemWrite(buf, &logs.logs[j].provocation, 1, 4);
+        MemWrite(buf, &logs.logs[j].contact_time, 1, 4);
+        MemWrite(buf, &logs.logs[j].contact_end, 1, 4);
+        MemWrite(buf, &logs.logs[j].event_time, 1, 4);
+        MemWrite(buf, &logs.logs[j].seen_time, 1, 4);
+        MemWrite(buf, &logs.logs[j].heard_time, 1, 4);
+        MemWrite(buf, &logs.logs[j].smelled_time, 1, 4);
+        MemWrite(buf, &logs.logs[j].armed_time, 1, 4);
+        MemWrite(buf, &logs.logs[j].shot_time, 1, 4);
+        MemWrite(buf, &logs.logs[j].tick_time, 1, 4);
+        MemWrite(buf, &logs.logs[j].damage_rate, 1, 4);
+        MemWrite(buf, &logs.logs[j].damage_rate_avg, 1, 4);
+        MemWrite(buf, &logs.logs[j].hostility, 1, 4);
+        MemWrite(buf, &logs.logs[j].ohrozeni, 1, 4);
+        MemWrite(buf, &logs.logs[j].anger, 1, 4);
+        MemWrite(buf, &logs.logs[j].fear, 1, 4);
     }
     MemWrite(buf, &logs, 8, 4);
     return true;
@@ -14860,6 +14869,14 @@ int C_entity::GetStateSize()
     return size;
 }
 
+// FUNCTION: GAME 0x532150 FOLDED
+void C_entity::MemRead(void **buf, void *dst, int count, int size)
+{
+    int n = count * size;
+    memcpy(dst, *buf, n);
+    *buf = (uchar *)*buf + n;
+}
+
 // The entity's state: its positions, its numbers, the name of its actor ("<none>" for none), its modifiers, the talk, the
 // blocked ways and the substate locks, the last two each by their count (PS2 names)
 // FUNCTION: GAME 0x52aca0
@@ -14867,9 +14884,8 @@ bool C_entity::SaveState(void **buf)
 {
     char name[ENTITY_NAME_LEN];
     uint n;
-    uint i;
     if (used_railway)
-        sprintf(name, used_railway->GetFrame()->GetName());
+        sprintf(name, used_railway->frame->GetName());
     else
         sprintf(name, "<none>");
     MemWrite(buf, &look_pos, 1, 12);
@@ -14893,16 +14909,16 @@ bool C_entity::SaveState(void **buf)
     MemWrite(buf, &head_dir, 1, 12);
     n = blocked_cons.size();
     MemWrite(buf, &n, 1, 4);
-    for (i = 0; i < blocked_cons.size(); i++)
+    for (uint i = 0; i < blocked_cons.size(); i++)
         MemWrite(buf, &blocked_cons[i], 1, sizeof(blocked_con));
     MemWrite(buf, &anger_scale, 1, 3 * sizeof(ai_modifier));
-    MemWrite(buf, talkman.GetSlots(), 4, sizeof(ai_talk_slot));
+    MemWrite(buf, talkman.slots, 4, sizeof(ai_talk_slot));
     MemWrite(buf, &locked_state, 1, 4);
     MemWrite(buf, &locked_substate, 1, 4);
     n = substate_locks.size();
     MemWrite(buf, &n, 1, 4);
-    for (i = 0; i < substate_locks.size(); i++)
-        MemWrite(buf, &substate_locks[i], 1, sizeof(ai_substate_lock));
+    for (uint j = 0; j < substate_locks.size(); j++)
+        MemWrite(buf, &substate_locks[j], 1, sizeof(ai_substate_lock));
     return true;
 }
 
@@ -14911,9 +14927,9 @@ bool C_entity::SaveState(void **buf)
 bool C_entity::LoadState(void **buf)
 {
     char name[ENTITY_NAME_LEN];
-    uint n;
     blocked_con con;
     ai_substate_lock lock;
+    uint n;
     MemRead(buf, &look_pos, 1, 12);
     MemRead(buf, &walk_target, 1, 12);
     MemRead(buf, &walk_dir, 1, 12);
@@ -14942,7 +14958,7 @@ bool C_entity::LoadState(void **buf)
         AddBlockedCon(&con);
     }
     MemRead(buf, &anger_scale, 1, 3 * sizeof(ai_modifier));
-    MemRead(buf, talkman.GetSlots(), 4, sizeof(ai_talk_slot));
+    MemRead(buf, talkman.slots, 4, sizeof(ai_talk_slot));
     substate_locks.clear();
     MemRead(buf, &locked_state, 1, 4);
     MemRead(buf, &locked_substate, 1, 4);
@@ -14955,24 +14971,6 @@ bool C_entity::LoadState(void **buf)
     }
     used_railway = (C_railway *)act_mission->FindActorByName(name);
     return true;
-}
-
-// The record's copies, count elements of size bytes, the record's pointer moved past them (PS2 names; PS2 has them
-// before GetVisLogsSize, the PC's come after LoadState: compiled before their first callers they change them). The
-// linker folds them with the other classes' identical ones: the original kept ai_follow_manager's MemWrite and
-// ai_groups' MemRead
-// FUNCTION: GAME 0x5334f0 FOLDED
-void C_entity::MemWrite(void **buf, void *src, uint count, uint size)
-{
-    memcpy(*buf, src, count * size);
-    *buf = (uchar *)*buf + count * size;
-}
-
-// FUNCTION: GAME 0x532150 FOLDED
-void C_entity::MemRead(void **buf, void *dst, uint count, uint size)
-{
-    memcpy(dst, *buf, count * size);
-    *buf = (uchar *)*buf + count * size;
 }
 
 // The size of the record a job of the type takes in the saved game, by the type's case of SaveActionMan (PS2's:
@@ -17036,3 +17034,10 @@ void C_entity::AddBlockedCon(blocked_con *con)
 
 // SYNTHETIC: GAME 0x530380
 // $E68
+
+// Event's body and switch table end at 0x524647; the eight bytes 0x524648-0x52464f are the aligner's 0x90 fill
+// inside the original row's extent before the next entity at 0x524650, and no branch of the body (0x5240a0-0x524647,
+// 18 targets, max 0x5245db) enters them. Donor de7efb780 GLOBAL 0x524648 marks the first fill byte so the scored
+// window ends at the body's own end; annotation only, no body, call or codegen change.
+// GLOBAL: GAME 0x524648
+// C_entity_Event_unknown_524648

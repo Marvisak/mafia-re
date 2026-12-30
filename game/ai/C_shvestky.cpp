@@ -2073,28 +2073,28 @@ bool C_shvestky::DalsiChalpiDoPartie(C_human *human, uint mode, float range)
     C_roads *roads = act_mission->GetRoads();
     if (!roads->GetNodes().size())
         return false;
-    int idx = -1;
-    for (int i = records.size(); i--;)
+    int i = records.size();
+    while (i--)
     {
         if (records[i]->human == human)
-        {
-            idx = i;
             break;
-        }
+        if (i == 0)
+            return false;
     }
-    if (idx < 0)
+    if (i < 0)
         return false;
     S_vector pos = human->GetFrame()->GetWorldPos();
-    float near_sq = range * 0.66f;
-    near_sq *= near_sq;
+    float radius = range * 0.66f;
     int tries = 10;
     for (; tries; tries--)
     {
         S_vector offset(0.0f, 0.0f, range);
         RotateDirNoNorm(offset, rnd() * (2.0f * PI));
         pos += offset;
-        pos = act_mission->GetRoads()->GetNodes()[act_mission->GetRoads()->GetNearNode(pos)].pos;
-        if ((pos - human->GetWorldPos()).Magnitude2() > near_sq)
+        ushort node = act_mission->GetRoads()->GetNearNode(pos);
+        pos = act_mission->GetRoads()->GetNodes()[node].pos;
+        S_vector diff = pos - human->GetWorldPos();
+        if (diff.Magnitude2() > radius * radius)
             break;
     }
     if (tries < 1)
@@ -2135,7 +2135,7 @@ bool C_shvestky::DalsiChalpiDoPartie(C_human *human, uint mode, float range)
         ((C_entity *)policemen[j])->ChangeWeaponModel();
         ((C_entity *)policemen[j])->Intern_UseCar(car, j);
         AddDoRiciActor(policemen[j]);
-        records[idx]->AddNasrany(policemen[j]);
+        records[i]->AddNasrany(policemen[j]);
     }
     AddDoRiciActor(car);
     car->SetPoliceCar(true);
@@ -2145,7 +2145,7 @@ bool C_shvestky::DalsiChalpiDoPartie(C_human *human, uint mode, float range)
     car->lights &= ~VLIGHT_INDICATOR_AUTO;
     mafiaIndicators.RadarAddCar(car, 0xffff0000);
     range += 20.0f;
-    AIManager.GetPolice().MamProVasAkciHosi(human, mode, policemen, (records[idx]->flags & SHVF_FORCE_ARREST) != 0,
+    AIManager.GetPolice().MamProVasAkciHosi(human, mode, policemen, (records[i]->flags & SHVF_FORCE_ARREST) != 0,
         &range);
     return true;
 }

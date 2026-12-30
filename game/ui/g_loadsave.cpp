@@ -28,6 +28,16 @@
 #include "ISound/ISound.h"
 #include "rw_data.h"
 
+// Per-function inliner-budget device (the railway/recorder TUs')
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        dtaSeek(0, 0, 1);
+        dtaSeek(0, 0, 1);
+    }
+}
+
 // GLOBAL: GAME 0x639320
 bool profileIgnoreSave = true;
 
@@ -1297,7 +1307,7 @@ bool G_Inventory::Select(uint index, uint kind, std::vector<S_GameItem> *dropped
                 else if (dropped)
                     dropped->push_back(right_hand);
             } else {
-                std::swap(right_hand, pockets[index]);
+                std::swap(pockets[index], right_hand);
                 return true;
             }
         }
@@ -1334,8 +1344,13 @@ bool G_Inventory::Select(uint index, uint kind, std::vector<S_GameItem> *dropped
             if (IsWeapon(right_hand)) {
                 if (in_car && !car_item.id)
                     car_item = right_hand;
-                else if (dropped)
+                else if (dropped) {
                     dropped->insert(dropped->end(), right_hand);
+                    right_hand = items[index];
+                    items[index].id = 0;
+                    _Sesyp();
+                    return true;
+                }
             } else {
                 S_GameItem tmp = right_hand;
                 right_hand = items[index];
@@ -1548,9 +1563,9 @@ bool G_Inventory::HaveSpaceFor(uint id, bool with_hand)
             return false;
         if (!right_hand.id)
             return true;
-        if (IsSmall(right_hand))
-            return true;
-        return false;
+        if (!IsSmall(right_hand))
+            return false;
+        goto space;
     }
     if (CanMerge(id)) {
         for (int i = 0; i < INVENTORY_POCKETS; i++)
@@ -1561,8 +1576,10 @@ bool G_Inventory::HaveSpaceFor(uint id, bool with_hand)
     }
     if (!pockets[INVENTORY_POCKETS - 1].id)
         return true;
-    if (with_hand && !right_hand.id)
+    if (with_hand && !right_hand.id) {
+space:
         return true;
+    }
     return false;
 }
 
@@ -1598,10 +1615,13 @@ bool G_Inventory::InsertFree(S_GameItem *item)
                 big_weapon = *item;
                 return true;
             }
+            // The big weapon's fail path shares the pocket-full return (donor attempt 0x608ce0).
+            goto fail_pockets;
+        }
+        if (pockets[INVENTORY_POCKETS - 1].id) {
+fail_pockets:
             return false;
         }
-        if (pockets[INVENTORY_POCKETS - 1].id)
-            return false;
         for (int i = 0; i < INVENTORY_POCKETS; i++)
             if (!pockets[i].id) {
                 pockets[i] = *item;
@@ -3114,6 +3134,11 @@ static inline void PleaseWait()
 // FUNCTION: GAME 0x60c640
 void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
 {
+    // The donor's per-function inliner budget: three dead units at the body head (attempt g_loadsave.cpp,
+    // cycle 1316 (b): object 89.57 -> 90.32, linked 0x60c640 86.80 -> 87.78, gate 0 worse / 0 missing)
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
     std::vector<S_garage_item> items;
     S_garage_item *p;
     S_garage_item item;
@@ -3152,7 +3177,9 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
             }
             continue;
         }
-        bool mission_car = false;
+        // The donor's second copy of the add block for the mission-car path (attempt cycle 579: the target
+        // branches into its own push_back + RaceCarsEnable at 0x60c9c6 and continues; the shared-tail
+        // mission_car flag measures 84.74, this duplicated block 86.80)
         if (cars)
         {
             C_car **it;
@@ -3162,9 +3189,16 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
                     break;
             }
             if (it < cars->end())
-                mission_car = true;
+            {
+                item.actor = garage[i].actor;
+                item.car = garage[i].car & ~CAR_LEVEL_MASK;
+                item.slot = i;
+                items.push_back(item);
+                RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
+                continue;
+            }
         }
-        if (!mission_car && !garage[i].actor->IsCarUsable(1))
+        if (!garage[i].actor->IsCarUsable(1))
             continue;
         item.actor = garage[i].actor;
         item.car = garage[i].car & ~CAR_LEVEL_MASK;

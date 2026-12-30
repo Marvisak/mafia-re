@@ -1419,74 +1419,94 @@ void ai_police_nastenka::PanoveZmenaZabijteHoZmrda(C_actor *actor)
 // FUNCTION: GAME 0x53cd20
 void ai_police_nastenka::PanoveKokotPremistujePrdel(C_actor *actor, C_actor *car, bool force)
 {
+    uint now = act_mission->GetGame()->GetGameTime();
     uint i;
-    for (i = 0; i < actions.size(); i++) {
-        if (actor == actions[i].suspect) {
-            if (force)
-                goto write;
-            for (uint j = 0; j < actions[i].members.size(); j++) {
-                C_entity *entity = (C_entity *)actions[i].members[j];
-                if (entity->GetType() == ACTOR_ENTITY) {
-                    ai_character_log *log = entity->GetLogs()->GetLog(actor);
-                    bool seen = false;
-                    bool close = false;
-                    if (log) {
-                        if (log->seen_time + 2000 > act_mission->GetGame()->GetGameTime())
-                            seen = true;
-                        S_vector pos, dir;
-                        pos = entity->GetFrame()->GetWorldPos();
-                        dir = actor->GetFrame()->GetWorldPos() - pos;
-                        if (!gifCollision.TestLineHStatic(pos, dir, NULL, NULL, 0)) {
-                            if (dir.x * dir.x + dir.y * dir.y + dir.z * dir.z < 10.0f * 10.0f)
-                                close = true;
-                        }
-                        if (seen || close) {
-                            if (car == actions[i].suspect_car)
-                                goto write;
-                            if (!((C_human *)actor)->GetCar() && actions[i].on_foot)
-                                goto write;
-                        }
-                    }
-                }
-            }
+    uint j;
+
+    for (i = 0; i < actions.size(); i++)
+    {
+        if (actor != (C_actor *)actions[i].suspect)
+            continue;
+        if (force)
+            goto mark;
+        for (j = 0; j < actions[i].members.size(); j++)
+        {
+            C_entity *member = (C_entity *)actions[i].members[j];
+            ai_character_log *log;
+            S_vector mpos;
+            S_vector delta;
+            bool close;
+            bool seen = false;
+
+            if (member->GetType() != ACTOR_ENTITY)
+                continue;
+            log = member->GetLogs()->GetLog(actor);
+            if (!log)
+                continue;
+            close = false;
+            if (log->seen_time + 2000 > now)
+                close = true;
+            mpos = member->GetFrame()->GetWorldPos();
+            delta = actor->GetFrame()->GetWorldPos() - mpos;
+            if (!gifCollision.TestLineHStatic(mpos, delta, NULL, NULL, 0))
+                seen = delta.Magnitude2() < 100.0f;
+            if (!close && !seen)
+                continue;
+            if (car == (C_actor *)actions[i].suspect_car)
+                goto mark;
+            if (((C_human *)actor)->GetCar())
+                continue;
+            if (actions[i].on_foot)
+                goto mark;
         }
     }
-    for (i = 0; i < actions.size(); i++) {
-        if (actor == actions[i].suspect) {
-            actions[i].last_pos_time = 0;
-            switch (actions[i].state) {
-            case POLICEACT_KILL_CAR:
-            case POLICEACT_FINE_CAR:
-            case POLICEACT_ARREST_CAR:
-                if (actions[i].substate == POLICEACT_SUB_CAR) {
-                    actions[i].last_pos = actor->GetFrame()->GetWorldPos();
-                    actions[i].last_dir = actor->GetFrame()->GetWorldDir();
-                    actions[i].last_pos_time = act_mission->GetGame()->GetGameTime();
-                    break;
-                }
-            default:
-                for (uint j = 0; j < actions[i].members.size(); j++) {
-                    C_entity *entity = (C_entity *)actions[i].members[j];
-                    if (entity->GetType() == ACTOR_ENTITY) {
-                        S_vector pos, dir;
-                        uint time;
-                        if (entity->GetSensors()->Sniff(actions[i].suspect, &pos, &dir, &time, NULL) &&
-                            time > actions[i].last_pos_time) {
-                            actions[i].last_pos = pos;
-                            actions[i].last_dir = dir;
-                            actions[i].last_pos_time = time;
-                        }
-                    }
-                }
-            }
-        }
+    goto knowledge;
+mark:
+    for (i = 0; i < actions.size(); i++)
+    {
+        if (actor != (C_actor *)actions[i].suspect)
+            continue;
+        actions[i].suspect_car = ((C_human *)actor)->GetCar();
+        actions[i].on_foot = true;
     }
     return;
-write:
-    for (i = 0; i < actions.size(); i++) {
-        if (actor == actions[i].suspect) {
-            actions[i].suspect_car = ((C_human *)actor)->GetCar();
-            actions[i].on_foot = true;
+knowledge:
+    for (i = 0; i < actions.size(); i++)
+    {
+        if (actor != (C_actor *)actions[i].suspect)
+            continue;
+        actions[i].last_pos_time = 0;
+        switch (actions[i].state)
+        {
+        case POLICEACT_KILL_CAR:
+        case POLICEACT_FINE_CAR:
+        case POLICEACT_ARREST_CAR:
+            if (actions[i].substate == POLICEACT_SUB_CAR)
+            {
+                actions[i].last_pos = actor->GetFrame()->GetWorldPos();
+                actions[i].last_dir = actor->GetFrame()->GetWorldDir();
+                actions[i].last_pos_time = act_mission->GetGame()->GetGameTime();
+                continue;
+            }
+            break;
+        }
+        for (j = 0; j < actions[i].members.size(); j++)
+        {
+            C_entity *member = (C_entity *)actions[i].members[j];
+            S_vector pos;
+            S_vector dir;
+            uint time;
+
+            if (member->GetType() != ACTOR_ENTITY)
+                continue;
+            if (!member->GetSensors()->Sniff((C_actor *)actions[i].suspect, &pos, &dir, &time, NULL))
+                continue;
+            if (time > actions[i].last_pos_time)
+            {
+                actions[i].last_pos = pos;
+                actions[i].last_dir = dir;
+                actions[i].last_pos_time = time;
+            }
         }
     }
 }

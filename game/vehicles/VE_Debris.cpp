@@ -9,6 +9,18 @@
 #include "mission/Mission.h"
 
 #include "I3D/I3D.h"
+#include "rw_data.h"
+
+// VC6 inlines these empty branches before deciding whether to inline vector::size.
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        dtaSeek(0, 0, SEEK_CUR);
+        dtaSeek(0, 0, SEEK_CUR);
+    }
+}
+
 
 // The gravity goes through a temporary, as PS2's
 // FUNCTION: GAME 0x564890
@@ -108,38 +120,43 @@ void C_Debris::GenerateDebris(const S_vector &pos, int num, float size, float sp
 {
     S_DEBRIS d;
     memset(&d, 0, sizeof(d));
-    bool flip = true;
+    bool side = true;
     for (int i = num; i--;)
     {
-        d.frame = driver->CreateVisual(I3D_VISUAL_OBJECT);
+        d.frame = (I3D_frame *)driver->CreateVisual(I3D_VISUAL_OBJECT);
         if (!d.frame)
-            break;
+            return;
         C_actor::DebustizeFrame(d.frame);
-        if (!PrepareObject((I3D_object *)d.frame, size * (rand() * (.3f / RAND_MAX) + .7f), dir))
-            break;
+        if (!PrepareObject((I3D_object *)d.frame, (rand() * (.3f / 32767.0f) + 0.7f) * size, dir))
+            return;
         d.frame->SetPos(pos);
         d.frame->SetDir(-act_mission->GetScene()->GetActiveCamera()->GetDir(), 0.0f);
-        act_mission->GetScene()->SetFrameSector(d.frame);
+        I3D_scene &scene = *act_mission->GetScene();
+        I3D_frame &frame = *d.frame;
+        scene.SetFrameSectorPos(&frame, frame.GetWorldPos());
         d.frame->SetOn(true);
         d.frame->Update();
         d.roll = 0.0f;
-        if (flip)
+        if (side)
         {
-            d.roll_speed = 3.6f * PI;
-            d.roll_speed *= rand() / (float)RAND_MAX + .7f;
+            d.roll_speed = 11.309733f;
+            d.roll_speed *= rand() / 32767.0f + 0.7f;
         }
         else
         {
-            d.roll_speed = -3.6f * PI;
-            d.roll_speed *= rand() / (float)RAND_MAX - .7f;
+            d.roll_speed = -11.309733f;
+            d.roll_speed *= rand() / 32767.0f - 0.7f;
         }
-        flip = !flip;
-        float z = (rand() * (2.0f / RAND_MAX) - 1.0f) * speed;
-        d.velocity = S_vector((rand() * (2.0f / RAND_MAX) - 1.0f) * speed, 1.0f, z);
+        side = !side;
+        d.velocity = S_vector((rand() * (2.0f / 32766.0f) - 1.0f) * speed, 1.0f,
+            (rand() * (2.0f / 32766.0f) - 1.0f) * speed);
         d.velocity.Normalize();
-        d.velocity *= (.3f * (rand() / (float)RAND_MAX) + .7f) * time;
+        float rand_unit = rand() / 32767.0f;
+        d.velocity *= (rand_unit * 0.3f + 0.7f) * time;
         d.alive = true;
-        debris.push_back(d);
+        SpendInlineBudget(0);
+        SpendInlineBudget(0);
+        debris.insert(debris.end(), 1, d);
     }
 }
 
@@ -150,48 +167,51 @@ void C_Debris::GenerateDebris(const S_vector &pos, int num, float size, float sp
 // FUNCTION: GAME 0x565720
 void C_Debris::GenerateFlash(S_FLASH_INIT *init)
 {
-    S_FLASH flash;
-    memset(&flash, 0, sizeof(flash));
-    S_vector d = *init->dir;
-    if (fabs(d.x) < .001f)
-        d.x = 0.0f;
-    if (fabs(d.y) < .001f)
-        d.y = 0.0f;
-    if (fabs(d.z) < .001f)
-        d.z = 0.0f;
-    S_vector a = S_vector(-d.y, d.x, d.z);
-    if (a == d)
-        a = S_vector(-d.z, d.y, d.x);
-    S_vector b = S_vector(d.x, -d.z, d.y);
-    if (b == d || b == a)
-        b = S_vector(-d.z, d.y, d.x);
+    S_FLASH f;
+
+    memset(&f, 0, sizeof(f));
+    S_vector dir = *init->dir;
+    if (fabs(dir.x) < .001f)
+        dir.x = 0.0f;
+    if (fabs(dir.y) < .001f)
+        dir.y = 0.0f;
+    if (fabs(dir.z) < .001f)
+        dir.z = 0.0f;
+    S_vector across1(-dir.y, dir.x, dir.z);
+    S_vector across3 = across1;
+    // Comparing the copy (across3) materialises the constructor's three stores and the copy before the test,
+    // as the original does; the values are identical at this point.
+    if (across3.x == dir.x && across3.y == dir.y && across3.z == dir.z)
+        across1 = across3 = S_vector(-dir.z, dir.y, dir.x);
+    S_vector across2(dir.x, -dir.z, dir.y);
+    if (across2.x == dir.x && across2.y == dir.y && across2.z == dir.z
+        || across2.x == across3.x && across2.y == across3.y && across2.z == across3.z)
+        across1 = across2 = S_vector(-dir.z, dir.y, dir.x);
     float speed_range = init->speed_max - init->speed_min;
     float time_range = init->time_max - init->time_min;
-    for (int i = init->count; i; i--)
+    for (int i = init->count; i--;)
     {
-        float f;
-        flash.head = *init->pos;
-        f = (rand() % 200 - 100) * .01f;
-        f *= init->pos_spread;
-        flash.head += b * f;
-        f = (rand() % 200 - 100) * .01f;
-        f *= init->pos_spread;
-        flash.head += a * f;
-        flash.tail = *init->pos;
-        flash.head_speed = d;
-        f = (rand() % 200 - 100) * .01f;
-        f *= init->dir_spread;
-        flash.head_speed += b * f;
-        f = (rand() % 200 - 100) * .01f;
-        f *= init->dir_spread;
-        flash.head_speed += a * f;
-        flash.head_speed.Normalize();
-        flash.head_speed *= (float)(rand() % 100 / 100) * speed_range + init->speed_min;
-        flash.tail_speed = flash.head_speed;
-        flash.drift = init->drift ? *init->drift : S_vector(0.0f, 0.0f, 0.0f);
-        flash.time = 0.0f;
-        flash.life_time = (rand() % 100) * time_range * .01f + init->time_min;
-        flashes.push_back(flash);
+        f.head = *init->pos;
+        f.head += across1 * (((rand() % 200 - 100) * 0.01f) * init->pos_spread);
+        f.head += across3 * (((rand() % 200 - 100) * 0.01f) * init->pos_spread);
+        f.tail = *init->pos;
+        f.head_speed = dir;
+        f.head_speed += across1 * (((rand() % 200 - 100) * 0.01f) * init->dir_spread);
+        f.head_speed += across3 * (((rand() % 200 - 100) * 0.01f) * init->dir_spread);
+        f.head_speed.Normalize();
+        f.head_speed *= init->speed_min + (rand() % 100 / 100) * speed_range;
+        f.tail_speed = f.head_speed;
+        if (init->drift)
+            f.drift = *init->drift;
+        else
+            f.drift = S_vector(0.0f, 0.0f, 0.0f);
+        f.time = 0.0f;
+        f.life_time = init->time_min + (rand() % 100) * time_range * 0.01f;
+        // The insert stays out of line, as the original's (end() is taken first so that it still inlines)
+        S_FLASH *flash_end = flashes.end();
+#pragma inline_depth(0)
+        flashes.insert(flash_end, 1, f);
+#pragma inline_depth()
     }
 }
 

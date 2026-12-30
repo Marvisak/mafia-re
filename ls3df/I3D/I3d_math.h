@@ -68,10 +68,14 @@ struct S_vector {
     // PS2 has it out of line (__ct__8S_vectorFv)
     S_vector() {}
 
+#if defined(GAME_S_VECTOR_CTOR_OUTOFLINE)
+    S_vector(float x, float y, float z);
+#else
     // The out-of-line copies of this constructor and Dot the linker kept are in camera code
     // FUNCTION: LS3DF 0x1000dd60
     // FUNCTION: LS3DF11 0x1000d900
     S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
+#endif
 
     // The game's (C_dyn_object's): Insanity3D's, component by component, its out-of-line copy after
     // C_dyn_object::BoxesOverlap
@@ -254,6 +258,106 @@ struct S_vector {
         y *= sq;
         z *= sq;
     }
+
+#ifdef GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
+    // Hit and isInConnection keep the reciprocal in a separate local. VC6 then
+    // uses the original x87 evaluation order without changing GetOptimalPath.
+    __forceinline void NormalizeWithFactor()
+    {
+        float sq = x * x + y * y + z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        float f = 1.0f / (float)sqrt(sq);
+        x *= f;
+        y *= f;
+        z *= f;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_MAGNITUDE_STEPWISE
+    // The same body with the sum forced in three statements, in the order S_rail_human::MoveTo's expansion of
+    // Magnitude has (original 0x4835be-0x4835e0): y2 (0x2c), then x2 (0x28), then z2 (0x30). The single expression
+    // above lets VC6 emit (y2 + z2) + x2 there, and enumerating x first swaps the first two squares. Addition is
+    // commutative, so only the instruction order changes. Declared only for the translation unit that defines the
+    // switch (C_railway.cpp): a member every translation unit sees would re-time their inlining.
+    __forceinline float MagnitudeStepwise() const
+    {
+        float sq = y * y;
+        sq += x * x;
+        sq += z * z;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_STEPWISE
+    // The same body with the sum forced left to right as three statements, in the order S_rail_human::MoveTo's
+    // inlined I3D_frame::GetDir has (original 0x4836c4-0x4836ec): x2 (0x14), then y2 (0x18), then z2 (0x1c). The
+    // single expression above lets VC6 emit (y2 + z2) + x2 there. Declared only for the translation unit that
+    // defines the switch (C_railway.cpp): a member every translation unit sees would re-time their inlining.
+    __forceinline void NormalizeStepwise()
+    {
+        float sq = x * x;
+        sq += y * y;
+        sq += z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        float f = 1.0f / (float)sqrt(sq);
+        x *= f;
+        y *= f;
+        z *= f;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_YZX
+    // The same body with the sum written as (y2 + z2) + x2: g_collision::_TestDBox's first site (original
+    // 0x5c49b2) squares z, then y, then x, while the single expression above lets VC6 emit (x2 + y2) + z2. The
+    // single expression y*y + z*z, not three `sq +=` statements, is what makes VC6 load the operands in that
+    // order. Declared only for the translation unit that defines the switch (g_c_glob.cpp): a member every
+    // translation unit sees would re-time their inlining. attempt/mafia-re cycle 1528 measured the same device at
+    // 97.27 -> 98.21 object and 97.08 -> 98.02 linked for this function.
+    __forceinline void NormalizeStepwiseYZX()
+    {
+        float sq = y * y + z * z;
+        sq += x * x;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        float f = 1.0f / (float)sqrt(sq);
+        x *= f;
+        y *= f;
+        z *= f;
+    }
+#endif
 
     // Sets the vector to v normalized (3.76's name). The out-of-line copy the linker kept is in collision code.
     // The sum is written out, as in Magnitude: through Dot, the math's callers leave that call out of line. The
@@ -846,7 +950,7 @@ S_vector *BBoxVertices(const I3D_bbox &bbox);
 // name in address order, so this one holds with every earlier file's annotated (I3d_scene.h).
 // GLOBAL: LS3DF 0x101c5290
 // GLOBAL: LS3DF11 0x101c2390
-// $S12
+// S12
 // SYNTHETIC: LS3DF 0x1006bc90
 // SYNTHETIC: LS3DF11 0x10068d20
 // $E13

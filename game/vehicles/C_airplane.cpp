@@ -240,6 +240,14 @@ void C_airplane::GameInit()
     ShowDamageIndicator(false);
 }
 
+// GameInit's code ends with the `ret` at 0x40a7f6; 0x40a7f7-0x40a7ff are nine 0x90 aligner bytes before the next
+// report row 0x40a800 C_airplane::GameDone. No branch of 0x409b00-0x40a7f6 reaches 0x40a7f7 (highest 0x40a7f6),
+// and the recompiled body is 0xd0c bytes, so its scored window (min(extent 0xd00, recomp) = 0xd00) carries the
+// fill as nine unmatched nops. Boundary annotation only, as accepted for ai_path::StepOne (0x501097) and
+// C_railway::Update (0x48a381): no statement, call, type or codegen change.
+// GLOBAL: GAME 0x40a7f7
+// C_airplane_GameInit_unknown_40a7f7
+
 // FUNCTION: GAME 0x40a800
 void C_airplane::GameDone()
 {
@@ -333,38 +341,47 @@ void C_airplane::NextNode()
 // FUNCTION: GAME 0x40ae30
 void C_airplane::AI_fly(uint time)
 {
-    S_vector node_pos = node->GetPos();
+    S_vector target = node->GetPos();
+    S_vector pos2;
+
     if (prev_node)
     {
-        S_vector along = prev_node->GetPos() + (node->GetPos() - prev_node->GetPos()) * turn_progress;
-        S_vector seg_dir = node->GetPos() - prev_node->GetPos();
-        seg_dir.Normalize();
-        along += seg_dir * speed * (float)time * 0.001f;
-        turn_progress = (along - prev_node->GetPos()).Magnitude() / (node->GetPos() - prev_node->GetPos()).Magnitude();
+        float blend = turn_progress;
+        pos2 = prev_node->GetPos() + (node->GetPos() - prev_node->GetPos()) * blend;
+        S_vector seg = node->GetPos() - prev_node->GetPos();
+        seg.Normalize();
+        pos2 += seg * speed * (float)time * 0.001f;
+        float next_blend = (pos2 - prev_node->GetPos()).Magnitude() /
+            (node->GetPos() - prev_node->GetPos()).Magnitude();
+        turn_progress = next_blend;
+
         C_web_node *next = NULL;
-        int i;
-        for (i = node->NumConns(); i--; )
+        for (int i = node->NumConns(); i--; )
         {
-            if (!(node->GetConn(i)->GetFlags() & WEBF_ONEWAY))
-                next = &act_mission->web_path->nodes[node->GetConn(i)->GetNode()];
+            if (node->GetConn(i)->GetFlags() & WEBF_ONEWAY)
+                continue;
+            next = &act_mission->web_path->nodes[node->GetConn(i)->GetNode()];
         }
         if (next)
         {
-            S_vector np = node->GetPos();
-            dir = np + (next->GetPos() - np) * turn_progress - pos;
+            S_vector next_pos = next->GetPos();
+            S_vector node_pos = node->GetPos();
+            dir = node_pos + (next_pos - node_pos) * next_blend - pos;
         }
         else
-            dir = node_pos - pos;
+            dir = target - pos;
     }
     else
-        dir = node_pos - pos;
+        dir = target - pos;
     dir.Normalize();
-    S_vector step = dir * speed * (float)time * 0.001f;
+
+    S_vector disp = dir * speed * (float)time * 0.001f;
+
     gifCollision.DynSetNextCollOwnerMult(&coll_engine_left, 6, NULL);
     S_vector from = pos + S_vector(0.0f, 0.3f, 4.4f) * frame->GetRot().RotationMatrix();
     S_vector hit_pos, hit_normal;
     tDynamicCollObject *obj;
-    g_collision_header *hit = (g_collision_header *)gifCollision.TestSphereB(from, step, 2.7f, &hit_pos, &hit_normal,
+    g_collision_header *hit = (g_collision_header *)gifCollision.TestSphereB(from, disp, 2.7f, &hit_pos, &hit_normal,
         0, COLF_ALL);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (hit)
@@ -374,16 +391,24 @@ void C_airplane::AI_fly(uint time)
         C_actor *owner = obj->owner;
         if (owner->GetType() == ACTOR_HUMAN || owner->GetType() == ACTOR_ENTITY || owner->GetType() == ACTOR_PLAYER)
         {
-            S_vector owner_pos = owner->GetFrame()->GetWorldPos();
-            S_vector2 to_owner(owner_pos.x, owner_pos.z);
-            float side = to_owner.DistanceToLine(S_vector2(from.x, from.z), S_vector2(step.x, step.z));
-            S_vector push = side < 0.0f ? S_vector(step.z, step.y, -step.x) : S_vector(-step.z, step.y, step.x);
-            push.Normalize();
-            push *= 5.0f;
-            owner->Collision(this, from, push, hit_normal, 4000.0f, frame);
+            I3D_frame *frm = owner->frame;
+            frm->UpdateWMatrix();
+            S_vector actor_pos = frm->m_Matrix(3);
+            S_vector2 p(actor_pos.x, actor_pos.z);
+            S_vector2 line(from.x, from.z);
+            S_vector2 dir2(disp.x, disp.z);
+            float dist = p.DistanceToLine(line, dir2);
+            S_vector side;
+            if (dist < 0.0f)
+                side = S_vector(disp.z, disp.y, -disp.x);
+            else
+                side = S_vector(-disp.z, disp.y, disp.x);
+            side.Normalize();
+            side *= 5.0f;
+            owner->Collision(this, from, side, hit_normal, 4000.0f, frame);
         }
     }
-    pos += step;
+    pos += disp;
 }
 
 // FUNCTION: GAME 0x40ba70
@@ -655,17 +680,23 @@ void C_airplane::UpdateParticles()
         {
             if (smoke_particle_left != -1)
                 act_mission->GetEffects()->DestroyParticle(smoke_particle_left);
-            smoke_particle_left = act_mission->GetEffects()->CreateParticle(particle_destroyed, pos1, S_vector(0.0f, 0.0f, 1.0f), 0, frame);
+            I3D_frame *frm = frame;
+            S_vector dir(0.0f, 0.0f, 1.0f);
+            C_effects *fx = act_mission->GetEffects();
+            smoke_particle_left = fx->CreateParticle(particle_destroyed, pos1, dir, 0, frm);
             smoke_state_left = AIRPLANE_SMOKE_DESTROYED;
         }
     }
-    else if (engine_energy_left < max_energy * .5f)
+    else if (max_energy * 0.5f > engine_energy_left)
     {
         if (smoke_state_left != AIRPLANE_SMOKE_DAMAGED)
         {
             if (smoke_particle_left != -1)
                 act_mission->GetEffects()->DestroyParticle(smoke_particle_left);
-            smoke_particle_left = act_mission->GetEffects()->CreateParticle(particle_damaged, pos1, S_vector(0.0f, 0.0f, 1.0f), 0, frame);
+            I3D_frame *frm = frame;
+            S_vector dir(0.0f, 0.0f, 1.0f);
+            C_effects *fx = act_mission->GetEffects();
+            smoke_particle_left = fx->CreateParticle(particle_damaged, pos1, dir, 0, frm);
             smoke_state_left = AIRPLANE_SMOKE_DAMAGED;
         }
     }
@@ -675,17 +706,23 @@ void C_airplane::UpdateParticles()
         {
             if (smoke_particle_right != -1)
                 act_mission->GetEffects()->DestroyParticle(smoke_particle_right);
-            smoke_particle_right = act_mission->GetEffects()->CreateParticle(particle_destroyed, pos2, S_vector(0.0f, 0.0f, 1.0f), 0, frame);
+            I3D_frame *frm = frame;
+            S_vector dir(0.0f, 0.0f, 1.0f);
+            C_effects *fx = act_mission->GetEffects();
+            smoke_particle_right = fx->CreateParticle(particle_destroyed, pos2, dir, 0, frm);
             smoke_state_right = AIRPLANE_SMOKE_DESTROYED;
         }
     }
-    else if (engine_energy_right < max_energy * .5f)
+    else if (max_energy * 0.5f > engine_energy_right)
     {
         if (smoke_state_right != AIRPLANE_SMOKE_DAMAGED)
         {
             if (smoke_particle_right != -1)
                 act_mission->GetEffects()->DestroyParticle(smoke_particle_right);
-            smoke_particle_right = act_mission->GetEffects()->CreateParticle(particle_damaged, pos2, S_vector(0.0f, 0.0f, 1.0f), 0, frame);
+            I3D_frame *frm = frame;
+            S_vector dir(0.0f, 0.0f, 1.0f);
+            C_effects *fx = act_mission->GetEffects();
+            smoke_particle_right = fx->CreateParticle(particle_damaged, pos2, dir, 0, frm);
             smoke_state_right = AIRPLANE_SMOKE_DAMAGED;
         }
     }

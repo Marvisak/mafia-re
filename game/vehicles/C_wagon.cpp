@@ -312,8 +312,8 @@ S_vector C_wagon::FindBackPos(S_vector pos, float dist, int *index)
     S_vector d;
     for (; i <= size; i++)
     {
-        d = GetCheckpoints()[back_nodes[i]].GetPos() - pos;
-        if (d.Magnitude() > dist + .001f)
+        d = act_mission->web_path->nodes[back_nodes[i]].GetPos() - pos;
+        if (d.Magnitude() > dist + 0.001f)
             break;
     }
     if (i == size)
@@ -326,20 +326,28 @@ S_vector C_wagon::FindBackPos(S_vector pos, float dist, int *index)
     }
     else
     {
-        S_vector a = GetCheckpoints()[back_nodes[i - 1]].GetPos() - pos;
-        S_vector b = GetCheckpoints()[back_nodes[i]].GetPos() - pos;
-        S_vector c = GetCheckpoints()[back_nodes[i]].GetPos() - GetCheckpoints()[back_nodes[i - 1]].GetPos();
+        S_vector a = act_mission->web_path->nodes[back_nodes[i - 1]].GetPos() - pos;
+        S_vector b = act_mission->web_path->nodes[back_nodes[i]].GetPos() - pos;
+        S_vector c = act_mission->web_path->nodes[back_nodes[i]].GetPos() -
+                     act_mission->web_path->nodes[back_nodes[i - 1]].GetPos();
         float len_a = a.Magnitude();
         float len_b = b.Magnitude();
         float delta = len_b - len_a;
         if (delta < MRG_ZERO)
         {
-            result = GetCheckpoints()[back_nodes[i]].GetPos();
+            result = act_mission->web_path->nodes[back_nodes[i]].GetPos();
         }
         else
         {
-            S_vector v = c * ((dist - len_a) / delta);
-            result = GetCheckpoints()[back_nodes[i - 1]].GetPos() + v;
+            // The original calls the vector constructor, GetPos and operator+ out of line here.
+            float scale = (dist - len_a) / delta;
+#pragma inline_depth(0)
+            S_vector v(c.x * scale, c.y * scale, c.z * scale);
+#pragma inline_depth()
+            uint previous_node_index = back_nodes[i - 1];
+#pragma inline_depth(0)
+            result = act_mission->web_path->nodes[previous_node_index].GetPos() + v;
+#pragma inline_depth()
             *index = i;
         }
     }
@@ -498,12 +506,12 @@ void C_wagon::AI(uint time)
     // behind it on the rails
     if (back_nodes.size())
     {
+        uint *first = back_nodes.begin();
         S_vector d = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
         if (node_dir.IsNull())
             node_dir = d;
         if (d.AngleTo(node_dir) >= PI / 2 || d.Magnitude() < .1f)
         {
-            uint *first = back_nodes.begin();
             if (IsStopPoint(*first))
                 safe_speed = 0.0f;
             C_web_node *node = &act_mission->web_path->nodes[*first];
@@ -514,14 +522,19 @@ void C_wagon::AI(uint time)
             }
             else
             {
-                for (ushort i = node->NumConns(); i--;)
+                uint remaining = node->NumConns();
+                if (remaining)
                 {
-                    if (node->GetConn(i)->GetFlags() & WEBF_ONEWAY)
-                        continue;
-                    if (back_nodes.size() >= 2 && first[back_nodes.size() - 2] == node->GetConn(i)->GetNode())
-                        continue;
-                    back_nodes.insert(first, node->GetConn(i)->GetNode());
-                    break;
+                    do
+                    {
+                        ushort i = (ushort)--remaining;
+                        if (node->GetConn(i)->GetFlags() & WEBF_ONEWAY)
+                            continue;
+                        if (back_nodes.size() >= 2 && first[back_nodes.size() - 2] == node->GetConn(i)->GetNode())
+                            continue;
+                        back_nodes.insert(first, node->GetConn(i)->GetNode());
+                        break;
+                    } while (remaining);
                 }
             }
             while (back_nodes.size() > 2)
@@ -684,7 +697,7 @@ void C_wagon::NetDirect(uint time)
 void C_wagon::GameInit()
 {
     int i;
-    char buf[100];
+    char buf[0x80];
     C_actor::GameInit();
     node_dir.Zero();
     wagon_angles = new float[num_wagons + 1];
@@ -724,7 +737,7 @@ void C_wagon::GameInit()
                 sprintf(buf, "%s_vagon%i", vehicle->GetName(), i);
                 wagon_frames[i]->SetName(buf);
                 I3D_frame *wf = wagon_frames[i];    // the two locals keep the original's order of the templates
-                I3D_scene *scene = act_mission->GetScene();
+                I3D_scene *scene = act_mission->scene;
                 scene->SetFrameSector(wf);
                 C_actor::DebustizeFrame(wagon_frames[i]);
             }
@@ -782,7 +795,8 @@ void C_wagon::GameInit()
     S_vector ext = frame->GetWorldScale();
     float mx = Max(ext.x, Max(ext.y, ext.z));
     ((I3D_bsphere &)coll.bsphere).radius = mx * bvol.bsphere.radius;
-    ((I3D_bsphere &)coll.bsphere).pos = bvol.bsphere.pos * frame->GetMatrix();
+    S_vector sphere_center = bvol.bsphere.pos * frame->GetMatrix();
+    ((I3D_bsphere &)coll.bsphere).pos = sphere_center;
     coll.flags = DYNCOLLF_RAIL;
     coll.matrix = (S_matrix *)&frame->GetMatrix();
     coll_matrix = *coll.matrix;

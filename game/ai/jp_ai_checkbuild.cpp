@@ -19,15 +19,21 @@ extern S_vector Dir8TableN[8];
 // FUNCTION: GAME 0x4f8030
 uint ai_manager::TestSpace8RExt(S_vector &pos, float range, float *threshold)
 {
+    // The original's frame is 0x60; the unreferenced 8-byte slot makes VC6 allocate it (attempt/mafia-re 0x4f8030)
+    volatile char frame_pad[0x8];
+    frame_pad[0] = 0;
     uint space = 0;
     float sum = 0.0f;
     float lens[8];
-    for (uint i = 0; i < 8; i++)
+    S_vector hit;
+    S_vector dir;
+    float len0, len1;
+    uint i;
+    const S_vector *dirs = Dir8TableN;
+    float *lp = lens;
+    for (i = 8; i != 0; i--, dirs++, lp++)
     {
-        S_vector hit;
-        float len0, len1, len2;
-        S_vector dir;
-        dir = Dir8TableN[i] * range;
+        dir = *dirs * range;
         if (gifCollision.TestLineV(pos, dir, &hit, NULL, COLF_ALL, 0))
             len0 = (hit - pos).Magnitude();
         else
@@ -38,22 +44,21 @@ uint ai_manager::TestSpace8RExt(S_vector &pos, float range, float *threshold)
         else
             len1 = range;
         RotateVect(dir, -0.5f);
-        if (gifCollision.TestLineV(pos, dir, &hit, NULL, COLF_ALL, 0))
-            len2 = (hit - pos).Magnitude();
-        else
-            len2 = range;
-        lens[i] = (len2 + len1 + len0) * 0.3334f;
+        *lp = (len0 + len1
+            + (gifCollision.TestLineV(pos, dir, &hit, NULL, COLF_ALL, 0) ? (hit - pos).Magnitude() : range))
+            * 0.3334f;
     }
-    for (uint j = 0; j < 8; j++)
-        sum += lens[j];
-    float limit = sum / 8.0f - 0.25f;
-    for (uint k = 0; k < 8; k++)
+    for (i = 0; i < 8; i++)
+        sum += lens[i];
+    sum *= 0.125f;
+    sum -= 0.25f;
+    for (i = 0; i < 8; i++)
     {
-        if (limit <= lens[k])
-            space |= 1 << k;
+        if (sum <= lens[i])
+            space |= 1 << i;
     }
     if (threshold)
-        *threshold = limit;
+        *threshold = sum;
     return space;
 }
 

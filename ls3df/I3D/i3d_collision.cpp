@@ -1648,3 +1648,7 @@ float I3D_scene::SphereToSphereD(float radius1, const S_vector &from1, const S_v
     }
     return -1.0f;
 }
+
+// TestColHierarchy retNormal initialization guard; original accesses at 0x10011b30 and 0x10011b4a.
+// GLOBAL: LS3DF 0x100af829
+// S22

@@ -60,204 +60,185 @@ bool HumanLookTo(C_human *human, const S_vector &pos, uint time, bool step, bool
 // place it steps sideways or back towards it, or turns to it first; farther away it turns to the place and walks or
 // runs. A run_limit above 20 stops the run; snap takes the place loosely (within 2) and puts the human on it where it
 // arrives; straight skips the steps near the place (the names are guesses, PS2's are lost)
+// Adopted from the attempt donor's MovementGoTo (the same original function; attempt 0.8374 against this source's
+// 0.6459). The donor's measured expression, slot and branch shapes are kept; only its names are adapted to upstream
+// (MovementTurnTo is HumanLookTo; the donor's walk/turning are this header's snap/straight). No header, layout or
+// call-site change. Original 0x446470-0x446ee7: `sub esp,0x4c`, `ret 0x14`, 826 instructions, 10 HumanLookTo calls,
+// 2 AngleTo2, 5 RotateDir, 1 Do_Breath and the twelve Go_* sites; the 6 nops at 0x446eea-0x446eef are outside the body.
 // FUNCTION: GAME 0x446470
 bool HumanMoveTo(C_human *human, S_vector &pos, uint time, bool run, uint run_limit, bool snap, bool straight)
 {
-    if (human->GetCar())
+    float angle;
+    if (human->car != NULL)
         return true;
-    S_vector cur = human->GetFrame()->GetWorldPos();
-    S_vector v = human->GetFrame()->GetWorldDir();
-    S_vector d(pos.x - cur.x, pos.y - cur.y, pos.z - cur.z);
-    float dist2 = d.x * d.x + d.z * d.z;
-    float d2e = dist2 + 0.0001f;
+    S_vector wpos = human->frame->GetMatrix()(3);
+    S_vector wdir = human->frame->GetMatrix()(2);
+    wdir.Normalize();
+    S_vector dir = wdir;
+    S_vector diff = pos - wpos;
+    float dist2 = diff.x * diff.x + diff.z * diff.z;
+    float close = dist2 + 0.0001f;
     if (run_limit > 20)
         run = false;
-    if (d2e < 0.001f && (float)fabs(d.y) < 2.0f)
-    {
+    if (close < 0.001f && (float)fabs(diff.y) < 2.0f) {
         if (!snap)
             human->Go_Front(run);
         return false;
     }
-    float thr = snap ? 4.0f : 0.64f;
-    if (!straight && d2e < thr && (float)fabs(d.y) < 1.5f)
-    {
+    float near_dist = snap ? 4.0f : 0.64f;
+    float t = (float)time;
+    if (!straight && close < near_dist && (float)fabs(diff.y) < 1.5f) {
         run = false;
-        S_vector2 dir2;
-        dir2.x = v.x;
-        dir2.y = v.z;
-        float len = (float)sqrt(dir2.x * dir2.x + dir2.y * dir2.y);
-        if (len > MRG_ZERO)
-        {
-            dir2.x = v.x / len;
-            dir2.y = v.z / len;
+        S_vector2 hdir;
+        hdir.x = wdir.x;
+        hdir.y = wdir.z;
+        float hlen = hdir.Magnitude();
+        if (hlen > MRG_ZERO) {
+            float r = 1.0f / hlen;
+            hdir.x = wdir.x * r;
+            hdir.y = wdir.z * r;
         }
         float dist = (float)sqrt(dist2);
-        S_vector2 to;
-        to.x = d.x;
-        to.y = d.z;
-        to *= 1.0f / dist;
-        float angle = AngleTo2(to, dir2);
-        float t = (float)time;
-        float step = (human->GetProperty(HUMAN_PROPERTY_SPEED) * 0.003f + 0.0001f) * t;
-        if (((human->GetProperty(HUMAN_PROPERTY_SPEED) * 1.7f) * t) * 0.001f >= dist)
-        {
-            if (snap)
-            {
-                pos.y = cur.y;
+        S_vector2 tdir(diff.x / dist, diff.z / dist);
+        angle = AngleTo2(tdir, hdir);
+        float speed = human->properties[HUMAN_PROPERTY_SPEED];
+        float limit = (human->properties[HUMAN_PROPERTY_SPEED] * 0.003f + 0.0001f) * t;
+        float v = speed * 1.7f;
+        if (v * t * 0.001f >= dist) {
+            if (snap) {
+                pos.y = wpos.y;
                 human->pos = pos;
-            }
-            else if (angle > -0.087f && angle < 0.087f)
+            } else if (angle > -0.087f && angle < 0.087f) {
                 human->Go_Front(false);
-            human->SetVelocityRamp(0.0f);
-            human->GetLastVelocity().Zero();
+            }
+            human->velocity_ramp = 0.0f;
+            human->last_velocity.Zero();
             return false;
         }
-        if (angle >= 0.0f)
-        {
-            if (!(step >= angle))
+        if (angle >= 0.0f) {
+            if (limit >= angle)
+                goto go_tail;
             {
-                if ((float)fabs(angle - PI / 4.0f) < 0.07f)
-                {
+                if ((float)fabs(angle - PI / 4) < 0.07f) {
                     human->Go_FrontRight(false);
                     return true;
                 }
-                if ((float)fabs(angle - PI / 2.0f) < 0.07f)
-                {
+                if ((float)fabs(angle - PI / 2) < 0.07f) {
                     human->Go_Right(false);
                     return true;
                 }
-                if ((float)fabs(angle - PI * 3.0f / 4.0f) < 0.07f)
-                {
+                if ((float)fabs(angle - 3 * PI / 4) < 0.07f) {
                     human->Go_BackRight();
                     return true;
                 }
-                if ((float)fabs(angle - PI) < 0.07f)
-                {
+                if ((float)fabs(angle - PI) < 0.07f) {
                     human->Go_Back();
                     return true;
                 }
-                if (angle < PI / 8.0f)
-                {
+                if (angle < PI / 8) {
                     HumanLookTo(human, pos, time * 4, snap, false);
                     return true;
                 }
-                if (angle < PI * 3.0f / 8.0f)
-                {
-                    RotateDir(v, PI / 4.0f - angle);
-                    HumanLookTo(human, cur + v, time * 4, snap, false);
-                    return true;
-                }
-                if (angle < PI * 5.0f / 8.0f)
-                {
-                    // Negated twice: the original has both fchs
-                    RotateDir(v, -(-(PI / 2.0f - angle)));
-                    HumanLookTo(human, cur + v, time * 4, snap, false);
-                    return true;
-                }
-                if (angle < PI * 7.0f / 8.0f)
-                {
-                    RotateDir(v, PI * 3.0f / 4.0f - angle);
-                    HumanLookTo(human, cur + v, time * 4, snap, false);
-                    return true;
-                }
-                RotateDir(v, PI - angle);
-                HumanLookTo(human, cur + v, time * 4, snap, false);
+                if (angle < 3 * PI / 8)
+                    RotateDir(dir, PI / 4 - angle);
+                else if (angle < 5 * PI / 8)
+                    RotateDir(dir, PI / 2 - angle);
+                else if (angle < 7 * PI / 8)
+                    RotateDir(dir, 3 * PI / 4 - angle);
+                else
+                    RotateDir(dir, PI - angle);
+                HumanLookTo(human, wpos + dir, time * 4, snap, false);
                 return true;
             }
-        }
-        else
-        {
-            if (!(step >= -angle))
+        } else {
+            float na = -angle;
+            if (limit >= na)
+                goto go_tail;
             {
-                if ((float)fabs(angle + PI / 4.0f) < 0.07f)
-                {
+                if ((float)fabs(angle + PI / 4) < 0.07f) {
                     human->Go_FrontLeft(false);
                     return true;
                 }
-                if ((float)fabs(angle + PI / 2.0f) < 0.07f)
-                {
+                if ((float)fabs(angle + PI / 2) < 0.07f) {
                     human->Go_Left(false);
                     return true;
                 }
-                if ((float)fabs(angle + PI * 3.0f / 4.0f) < 0.07f)
-                {
+                if ((float)fabs(angle + 3 * PI / 4) < 0.07f) {
                     human->Go_BackLeft();
                     return true;
                 }
-                if ((float)fabs(angle + PI) < 0.07f)
-                {
+                if ((float)fabs(angle + PI) < 0.07f) {
                     human->Go_Back();
                     return true;
                 }
-                if (-angle < PI / 8.0f)
-                {
+                if (na < PI / 8) {
                     HumanLookTo(human, pos, time * 4, snap, false);
                     return true;
                 }
-                if (-angle < PI * 3.0f / 8.0f)
-                {
-                    RotateDir(v, -(angle + PI / 4.0f));
-                    HumanLookTo(human, cur + v, time * 4, snap, false);
+                if (na < 3 * PI / 8) {
+                    RotateDir(dir, -(angle + PI / 4));
+                    HumanLookTo(human, wpos + dir, time * 4, snap, false);
                     return true;
                 }
-                if (-angle < PI * 5.0f / 8.0f)
-                {
-                    RotateDir(v, -(angle + PI / 2.0f));
-                    HumanLookTo(human, cur + v, time * 4, snap, false);
+                if (na < 5 * PI / 8) {
+                    RotateDir(dir, -(angle + PI / 2));
+                    HumanLookTo(human, wpos + dir, time * 4, snap, false);
                     return true;
                 }
-                if (-angle < PI * 7.0f / 8.0f)
-                {
-                    RotateDir(v, -(angle + PI * 3.0f / 4.0f));
-                    HumanLookTo(human, cur + v, time * 4, snap, false);
+                if (na < 7 * PI / 8) {
+                    RotateDir(dir, -(angle + 3 * PI / 4));
+                    HumanLookTo(human, wpos + dir, time * 4, snap, false);
                     return true;
                 }
-                RotateDir(v, -(angle + PI));
-                HumanLookTo(human, cur + v, time * 4, snap, false);
-                return true;
+                {
+                    RotateDir(dir, -(angle + PI));
+                    HumanLookTo(human, wpos + dir, time * 4, snap, false);
+                    return true;
+                }
             }
         }
     }
-    S_vector2 to = S_vector2(d.x, d.z) / d2e;
-    S_vector2 dir2(v.x, v.z);
-    float angle = (float)fabs(AngleTo2(to, dir2));
-    if (angle > 1.3f)
-    {
+go_tail: ;
+    float inv_close = 1.0f / (close * 1.0f);
+    S_vector2 dir2;
+    dir2.x = diff.x * inv_close;
+    diff.z *= inv_close;
+    dir2.y = diff.z;
+    angle = (float)fabs(AngleTo2(dir2, S_vector2(dir.x, dir.z)));
+    if (angle > 1.3f) {
         human->velocity.Zero();
         if (!HumanLookTo(human, pos, time * 2, true, straight))
             human->Do_Breath();
         return true;
     }
-    float dist = (float)sqrt(d2e);
-    float turn_time = angle / (human->GetProperty(HUMAN_PROPERTY_SPEED) * 3.0f + 0.0001f);
-    float walk_time = dist / ((human->GetProperty(HUMAN_PROPERTY_SPEED) + 0.0001f) * (run ? 5.2f : 1.9f));
-    if (turn_time > walk_time)
-    {
-        human->SetVelocityRamp(0.0f);
-        human->GetLastVelocity().Zero();
+    float d = (float)sqrt(close);
+    float turn_time = angle / (human->properties[HUMAN_PROPERTY_SPEED] * 3.0f + 0.0001f);
+    if (d / ((human->properties[HUMAN_PROPERTY_SPEED] + 0.0001f) * (run ? 5.2f : 1.9f)) < turn_time) {
+        human->velocity_ramp = 0.0f;
+        human->last_velocity.Zero();
         human->velocity.Zero();
         HumanLookTo(human, pos, time, true, straight);
         return true;
     }
-    if ((float)time * 0.001f * (run ? 5.0f : 1.7f) * human->GetProperty(HUMAN_PROPERTY_SPEED) > dist)
-    {
-        if (snap)
-        {
+    float seconds = (float)time * 0.001f;
+    float speed = (run ? 5.0f : 1.7f) * human->properties[HUMAN_PROPERTY_SPEED];
+    if (speed * seconds > d) {
+        if (snap) {
             HumanLookTo(human, pos, time, true, straight);
-            pos.y = cur.y;
-            human->SetPos(pos);
-            human->SetVelocityRamp(0.0f);
-            human->GetLastVelocity().Zero();
+            pos.y = wpos.y;
+            human->pos = pos;
+            human->velocity_ramp = 0.0f;
+            human->last_velocity.Zero();
             human->velocity.Zero();
-            return false;
+        } else {
+            HumanLookTo(human, pos, time, false, straight);
+            human->Go_Front(run);
         }
-        HumanLookTo(human, pos, time, false, straight);
-        human->Go_Front(run);
         return false;
     }
-    float speed = run ? 5.0f : 1.7f;
-    S_vector dirc = human->GetDir();
-    human->SetVelocity(dirc * speed * human->GetProperty(HUMAN_PROPERTY_SPEED));
+    float sc = run ? 5.0f : 1.7f;
+    S_vector vd = human->dir;
+    human->velocity = vd * sc * human->properties[HUMAN_PROPERTY_SPEED];
     HumanLookTo(human, pos, time, false, straight);
     human->Go_Front(run);
     return true;

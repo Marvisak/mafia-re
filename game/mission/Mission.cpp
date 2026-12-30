@@ -6,6 +6,10 @@
 // The copy of C_str's buffer's operator new that OpenBin calls (0x5454c0) adds its two parameters, the buffer's size 9
 // (packed, common/C_str.h) and the length.
 
+// GAME-only site copies for OpenBin's model-name assignment: common/C_str.h's guarded AtSite/AssignSite/StrSite
+// reproduce the original's inlined operator[], conversion and operator=(const char *) at 0x54211a-0x5421db.
+#define GAME_C_STR_SITE_INLINE
+
 // The engine's headers first (behind windows.h whole): under /YX two more of their copies then come in the
 // original's order among the file's.
 #include <windows.h>
@@ -1359,9 +1363,9 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                             break;
                                     }
                                     if (i)
-                                        name[i - 1] = 0;
+                                        name.AtSite(i - 1) = 0;
+                                    name.AssignSite(name.StrSite());
                                     // Copied again, so the string's size is the shortened length
-                                    name = (const char *)name;
                                     // STRING: GAME 0x63620c
                                     name += ".i3d";
                                     if (model_cache.Open((I3D_model *)frm, name, 0, NULL, NULL, NULL) >= I3D_OK)

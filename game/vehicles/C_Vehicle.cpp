@@ -168,7 +168,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
 {
     int i;
     int j;
-    char buf[0x74];
+    char buf[0x80];
     I3D_frame *centre;
     int w;
     model_frame = (I3D_model *)frm;
@@ -1562,8 +1562,12 @@ void C_Vehicle::Reset(float start_speed, bool repair)
         w->parent->SetPos(w->pos);
         w->parent->Update();
     }
-    model_matrix = inv_model_matrix = model_frame->GetMatrix();
-    inv_model_matrix.Invert();
+    model_matrix = model_frame->GetMatrix();
+    inv_model_matrix = model_matrix;
+    // The original's Inverse argument temp is copied from inv_model_matrix (0x4c39a5); a named reference stops
+    // VC6 forwarding the GetMatrix source pointer, as Invert()'s S_matrix(*this) lets it.
+    S_matrix &im = inv_model_matrix;
+    im.Inverse(S_matrix(im));
     model_rot_matrix = model_matrix;
     inv_model_rot_matrix = inv_model_matrix;
     model_rot_matrix(3).Zero();
@@ -4457,6 +4461,11 @@ void C_Vehicle::SetSeatMass(int seat, float mass)
         wake_request = true;
     }
 }
+// SetSeatMass's body ends at its `ret 8` 0x4cca30; the row's window ran on through the aligner's fill
+// 0x4cca33-0x4cca3f before CodePos's prologue at 0x4cca40. The marker bounds the row at the body's end
+// (boundary carryover from the donor's measured batch; no code change).
+// GLOBAL: GAME 0x4cca39
+// C_Vehicle_unknown_4cca39
 
 // Packs a position, relative to the vehicle's size, into bits' bits: x and y a third each, z the rest (PS2 name)
 // FUNCTION: GAME 0x4cca40
@@ -4571,64 +4580,72 @@ int C_Vehicle::FindZoneByPos(int bits, uint code, ushort type, bool visible_only
 {
     S_vector target = DecodePos(bits, code);
     float best = 1000.0f;
-    int result = -1;
+    int best_index = -1;
+    int i;
+
     if (type > 0)
     {
         if (!visible_only)
         {
-            for (int i = deform_zones.size(); i--;)
+            for (i = deform_zones.size(); i--; )
             {
-                if (deform_zones[i].type == type)
+                if (deform_zones[i].type != type)
+                    continue;
+                I3D_frame *parent = deform_zones[i].frame->GetParent();
+                S_vector p;
+                if (parent == model_frame)
+                    p = deform_zones[i].frame->GetPos();
+                else
                 {
-                    S_vector pos;
-                    I3D_frame *parent = deform_zones[i].frame->GetParent();
-                    if (parent == model_frame)
-                        pos = deform_zones[i].frame->GetPos();
-                    else
-                    {
-                        pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                        parent = parent->GetParent();
-                        while (parent != model_frame)
-                        {
-                            pos *= parent->GetLocalMatrix();
-                            parent = parent->GetParent();
-                        }
-                    }
-                    float dist = (pos - target).Magnitude2();
-                    if (dist < best)
-                    {
-                        best = dist;
-                        result = i;
-                    }
+#pragma inline_depth(0)
+                    parent->UpdateMatrix();
+#pragma inline_depth()
+                    p = deform_zones[i].frame->GetPos() * parent->m_LocalMatrix;
+                    while ((parent = parent->GetParent()) != model_frame)
+                        p *= parent->GetLocalMatrix();
+                }
+                float dx = p.x - target.x;
+                float dy = p.y - target.y;
+                float dz = p.z - target.z;
+                float d = dx * dx + (dy * dy + dz * dz);
+                if (d < best)
+                {
+                    best = d;
+                    best_index = i;
                 }
             }
         }
         else
         {
-            for (int i = deform_zones.size(); i--;)
+            for (i = deform_zones.size(); i--; )
             {
-                if (deform_zones[i].type == type && !(deform_zones[i].flags & DEFZONEF_HIDDEN))
+                if (deform_zones[i].type != type)
+                    continue;
+                if (deform_zones[i].flags & DEFZONEF_HIDDEN)
+                    continue;
+                I3D_frame *parent = deform_zones[i].frame->GetParent();
+                S_vector p;
+                if (parent == model_frame)
+                    p = deform_zones[i].frame->GetPos();
+                else
                 {
-                    S_vector pos;
-                    I3D_frame *parent = deform_zones[i].frame->GetParent();
-                    if (parent == model_frame)
-                        pos = deform_zones[i].frame->GetPos();
-                    else
-                    {
-                        pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                        parent = parent->GetParent();
-                        while (parent != model_frame)
-                        {
-                            pos *= parent->GetLocalMatrix();
-                            parent = parent->GetParent();
-                        }
-                    }
-                    float dist = (pos - target).Magnitude2();
-                    if (dist < best)
-                    {
-                        best = dist;
-                        result = i;
-                    }
+#pragma inline_depth(0)
+                    parent->UpdateMatrix();
+#pragma inline_depth()
+                    p = deform_zones[i].frame->GetPos() * parent->m_LocalMatrix;
+                    while ((parent = parent->GetParent()) != model_frame)
+                        p *= parent->GetLocalMatrix();
+                }
+                float dx = p.x - target.x;
+                float dy = p.y - target.y;
+                float dz = p.z - target.z;
+                float d = dx * dx;
+                d += dz * dz;
+                d += dy * dy;
+                if (d < best)
+                {
+                    best = d;
+                    best_index = i;
                 }
             }
         }
@@ -4637,61 +4654,68 @@ int C_Vehicle::FindZoneByPos(int bits, uint code, ushort type, bool visible_only
     {
         if (!visible_only)
         {
-            for (int i = deform_zones.size(); i--;)
+            for (i = deform_zones.size(); i--; )
             {
-                S_vector pos;
                 I3D_frame *parent = deform_zones[i].frame->GetParent();
+                S_vector p;
                 if (parent == model_frame)
-                    pos = deform_zones[i].frame->GetPos();
+                    p = deform_zones[i].frame->GetPos();
                 else
                 {
-                    pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                    parent = parent->GetParent();
-                    while (parent != model_frame)
-                    {
-                        pos *= parent->GetLocalMatrix();
-                        parent = parent->GetParent();
-                    }
+#pragma inline_depth(0)
+                    parent->UpdateMatrix();
+#pragma inline_depth()
+                    p = deform_zones[i].frame->GetPos() * parent->m_LocalMatrix;
+                    while ((parent = parent->GetParent()) != model_frame)
+                        p *= parent->GetLocalMatrix();
                 }
-                float dist = (pos - target).Magnitude2();
-                if (dist < best)
+                float dx = p.x - target.x;
+                float dy = p.y - target.y;
+                float dz = p.z - target.z;
+                float d = dx * dx;
+                d += dz * dz;
+                d += dy * dy;
+                if (d < best)
                 {
-                    best = dist;
-                    result = i;
+                    best = d;
+                    best_index = i;
                 }
             }
         }
         else
         {
-            for (int i = deform_zones.size(); i--;)
+            for (i = deform_zones.size(); i--; )
             {
-                if (!(deform_zones[i].flags & DEFZONEF_HIDDEN))
+                if (deform_zones[i].flags & DEFZONEF_HIDDEN)
+                    continue;
+                I3D_frame *parent = deform_zones[i].frame->GetParent();
+                S_vector p;
+                if (parent == model_frame)
+                    p = deform_zones[i].frame->GetPos();
+                else
                 {
-                    S_vector pos;
-                    I3D_frame *parent = deform_zones[i].frame->GetParent();
-                    if (parent == model_frame)
-                        pos = deform_zones[i].frame->GetPos();
-                    else
-                    {
-                        pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                        parent = parent->GetParent();
-                        while (parent != model_frame)
-                        {
-                            pos *= parent->GetLocalMatrix();
-                            parent = parent->m_pParent; // the member here too
-                        }
-                    }
-                    float dist = (pos - target).Magnitude2();
-                    if (dist < best)
-                    {
-                        best = dist;
-                        result = i;
-                    }
+#pragma inline_depth(0)
+                    parent->UpdateMatrix();
+#pragma inline_depth()
+                    p = deform_zones[i].frame->GetPos() * parent->m_LocalMatrix;
+                    while ((parent = parent->GetParent()) != model_frame)
+                        p *= parent->GetLocalMatrix();
+                }
+                float dx = p.x - target.x;
+                float dy = p.y - target.y;
+                float dz = p.z - target.z;
+                float d = dx * dx;
+                d += dz * dz;
+                d += dy * dy;
+                if (d < best)
+                {
+                    best = d;
+                    best_index = i;
                 }
             }
         }
     }
-    return result;
+    return best_index;
 }
 
 // The engine's revolutions a minute, 0 while it is off (PS2 name)
@@ -5296,13 +5320,14 @@ bool C_Vehicle::SaveVehicleState(void *buf)
             S_vector d = vb[v].pos - va[v].pos;
             if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
             {
-                uint c = v << 6;
-                *--code = c;
-                c = (c | ((int)((vb[v].pos.x - va[v].pos.x) / 0.02f) & 0x3f)) << 6;
-                *code = c;
-                c = (c | ((int)((vb[v].pos.y - va[v].pos.y) / 0.02f) & 0x3f)) << 6;
-                *code = c;
-                *code = c | ((int)((vb[v].pos.z - va[v].pos.z) / 0.02f) & 0x3f);
+                // Mixed donor 89837a24 C_Vehicle.cpp:7580-7592: the original stores the packed delta through a
+                // volatile pointer slot (its 0x4CF771 chain), keeping the staged word stores.
+                uint *volatile p2 = code;
+                *--p2 = (uint)v;
+                *p2 = (*p2 << 6) | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f);
+                *p2 = (*p2 << 6) | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f);
+                *p2 = (*p2 << 6) | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
+                code = p2;
             }
         }
         a->UnlockVertices();
@@ -5326,13 +5351,14 @@ bool C_Vehicle::SaveVehicleState(void *buf)
                 S_vector d = vb[v].pos - va[v].pos;
                 if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
                 {
-                    uint c = v << 6;
-                    *--code = c;
-                    c = (c | ((int)((vb[v].pos.x - va[v].pos.x) / 0.02f) & 0x3f)) << 6;
-                    *code = c;
-                    c = (c | ((int)((vb[v].pos.y - va[v].pos.y) / 0.02f) & 0x3f)) << 6;
-                    *code = c;
-                    *code = c | ((int)((vb[v].pos.z - va[v].pos.z) / 0.02f) & 0x3f);
+                    // Mixed donor 89837a24 C_Vehicle.cpp:7580-7592: the original stores the packed delta through a
+                    // volatile pointer slot (its 0x4CF771 chain), keeping the staged word stores.
+                    uint *volatile p2 = code;
+                    *--p2 = (uint)v;
+                    *p2 = (*p2 << 6) | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f);
+                    *p2 = (*p2 << 6) | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f);
+                    *p2 = (*p2 << 6) | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
+                    code = p2;
                 }
             }
             a->UnlockVertices();

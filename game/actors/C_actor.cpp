@@ -1530,6 +1530,11 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
         out = pos + dir * best;
     return ret;
 }
+// IsPossibleCollAll's body ends at its `ret 4` 0x407536; the row's window ran on through the next function's
+// folded epilogue bytes at 0x407539 and unannotated tail code before GetBoundPoints2D at 0x4075a0. The marker
+// bounds the row at the body's end (donor cycle-791 measured boundary; no code change).
+// GLOBAL: GAME 0x407539
+// C_actor_unknown_407539
 
 // The frame's outline seen from above, as world points in x and z (PS2 name; frm unused, as PS2's), false without a
 // frame. An upright frame (its y axis within 45 degrees of the world's) gives the four corners of its hierarchy's box

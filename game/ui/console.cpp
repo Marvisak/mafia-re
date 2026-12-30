@@ -141,10 +141,16 @@ void C_console::Render()
         int cx = base_x;
         float cy = line_y * scrn_sy;
         int j = right_aligned ? len - 1 : 0;
-        bool advance = true;
+        // Keep the advance flag's stack slot alongside the separate glyph read.
+        struct
+        {
+            char glyph;
+            bool advance;
+        } line_state;
+        line_state.advance = true;
         if (text_lines[i].x > 0.0f)
         {
-            advance = false;
+            line_state.advance = false;
             cx = (int)(igraph->Scrn_sx() * text_lines[i].x);
             cy = scrn_sy * text_lines[i].y;
         }
@@ -152,8 +158,10 @@ void C_console::Render()
         {
             if (j >= len || j < 0)
                 break;
-            char c = text_lines[i].text[j];
-            if (size * fnt_table[c].width == 0.0f)
+            float width_scale = (const volatile float &)size;
+            line_state.glyph = text_lines[i].text[j];
+            // Keep the zero test's height and signed character reads separate from the integer advance.
+            if (width_scale * fnt_table[(const volatile char &)line_state.glyph].width == 0.0f)
             {
                 if (right_aligned)
                     cx -= (int)(size * .4);
@@ -162,20 +170,26 @@ void C_console::Render()
             }
             else
             {
-                int w = (int)(size * fnt_table[c].width);
+                int w = (int)(size * fnt_table[line_state.glyph].width);
                 if (right_aligned)
                     cx -= w;
-                SetCharVertex(__vert_count, (float)cx, cy, color, fnt_table[c].left, fnt_table[c].top);
+                SetCharVertex(__vert_count, (float)cx, cy, color,
+                    fnt_table[line_state.glyph].left, fnt_table[line_state.glyph].top);
                 __vert_count++;
-                SetCharVertex(__vert_count, (float)(cx + w), cy + size, color, fnt_table[c].right, fnt_table[c].bottom);
+                SetCharVertex(__vert_count, (float)(cx + w), cy + size, color,
+                    fnt_table[line_state.glyph].right, fnt_table[line_state.glyph].bottom);
                 __vert_count++;
-                SetCharVertex(__vert_count, (float)cx, cy + size, color, fnt_table[c].left, fnt_table[c].bottom);
+                SetCharVertex(__vert_count, (float)cx, cy + size, color,
+                    fnt_table[line_state.glyph].left, fnt_table[line_state.glyph].bottom);
                 __vert_count++;
-                SetCharVertex(__vert_count, (float)cx, cy, color, fnt_table[c].left, fnt_table[c].top);
+                SetCharVertex(__vert_count, (float)cx, cy, color,
+                    fnt_table[line_state.glyph].left, fnt_table[line_state.glyph].top);
                 __vert_count++;
-                SetCharVertex(__vert_count, (float)(cx + w), cy, color, fnt_table[c].right, fnt_table[c].top);
+                SetCharVertex(__vert_count, (float)(cx + w), cy, color,
+                    fnt_table[line_state.glyph].right, fnt_table[line_state.glyph].top);
                 __vert_count++;
-                SetCharVertex(__vert_count, (float)(cx + w), cy + size, color, fnt_table[c].right, fnt_table[c].bottom);
+                SetCharVertex(__vert_count, (float)(cx + w), cy + size, color,
+                    fnt_table[line_state.glyph].right, fnt_table[line_state.glyph].bottom);
                 __vert_count++;
                 if (!right_aligned)
                     cx += w;
@@ -185,7 +199,7 @@ void C_console::Render()
             else
                 j++;
         }
-        if (advance)
+        if (line_state.advance)
         {
             if (upwards)
                 line_y -= sy;
@@ -199,6 +213,11 @@ void C_console::Render()
         __vert_count = 0;
     }
 }
+
+// CYCLE 1058 (a): Render's body ends at the `ret` 0x4f6583; 0x4f6584-0x4f658f are the next
+// row's head bytes. Boundary marker at the first byte past the body (the cycle-964/1050 device).
+// GLOBAL: GAME 0x4f6584
+// C_console_Render_unknown_4f6584
 
 // A console registered again counts one more (PS2's flag, which VC6 threads into a return)
 // FUNCTION: GAME 0x4f6590

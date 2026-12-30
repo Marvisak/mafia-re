@@ -130,6 +130,8 @@ add_executable(game WIN32
     ui/unnamed_114.cpp
     ui/unnamed_115.cpp
     ui/g_textdb.cpp
+    # Append the extra object to preserve the original order of CRT initializers.
+    actors/C_PhThings_hit.cpp
     res/game.rc
 )
 # The resources and the version information name the executable

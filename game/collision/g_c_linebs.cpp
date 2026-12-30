@@ -56,7 +56,10 @@ void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, 
     {
         g_volume_aabb *box = (g_volume_aabb *)vol;
         S_vector half = (box->bbox.max - box->bbox.min) / 2.0f;
-        S_vector center = (box->bbox.min + box->bbox.max) / 2.0f;
+        // The original names the sum before halving it, which puts the center in the slot it uses
+        // (attempt/mafia-re cycle 752 measured 93.53 with this form alone).
+        S_vector sum = box->bbox.min + box->bbox.max;
+        S_vector center = sum / 2.0f;
         float r = half.Magnitude() + radius;
         if ((pos - center).Magnitude2() > r * r)
             break;
@@ -174,6 +177,18 @@ uint g_collision::FindCollsByFrame(I3D_frame *frm, std::vector<g_collision_heade
     return colls.size();
 }
 
+// The distance from point to the line through from along dir: DistanceToLine's value with its squared length and its
+// quotient kept in one scalar, so the caller gives them the original's single stack slot (attempt/mafia-re
+// g_c_linebs.cpp has the same helper; its note records the caller's frame 0x128 -> 0x124 with it).
+static inline float DistanceFromLineToPoint(const S_vector &point, const S_vector &from, const S_vector &dir)
+{
+    float projection = dir.Magnitude2();
+    if (projection < MRG_ZERO)
+        return -1e+16f;
+    projection = dir.Dot(point - from) / projection;
+    return (from + dir * projection - point).Magnitude();
+}
+
 // The moving objects the line from from along dir hits, into colls (PS2's), and their number: those in the grid's
 // cells under the line's bounds and a cell around them, but those with one of flags and the next test's owners, whose
 // bounding sphere the line passes within its radius and overlaps in x and z, tested as LineInDynamics tests them (the
@@ -235,8 +250,8 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                 }
                 if (owner)
                     continue;
-                if (DYNCOLL_BSPHERE(obj).pos.DistanceToLine(p.from, p.dir) >
-                    DYNCOLL_BSPHERE(obj).radius)
+                float dl = DistanceFromLineToPoint(DYNCOLL_BSPHERE(obj).pos, p.from, p.dir);
+                if (dl > DYNCOLL_BSPHERE(obj).radius)
                     continue;
                 if (DYNCOLL_BSPHERE(obj).pos.x + DYNCOLL_BSPHERE(obj).radius < p.min_x)
                     continue;
@@ -254,7 +269,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                     S_vector d = DYNCOLL_BSPHERE(obj).pos - p.from;
                     float b = d.Dot(p.dir);
                     float r = DYNCOLL_BSPHERE(obj).radius;
-                    float disc = b * b - (d.x * d.x + d.y * d.y + d.z * d.z - r * r) * p.dir_sq;
+                    float disc = b * b - (d.y * d.y + d.z * d.z + d.x * d.x - r * r) * p.dir_sq;
                     if (disc < 0.0f)
                         break;
                     float t = (b - sqrt(disc)) / p.dir_sq;

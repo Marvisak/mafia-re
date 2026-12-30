@@ -3,6 +3,7 @@
 // (0x56efd0), then PS2's functions in PS2's order (PS2's Hit* helpers and SetWaitAnim are inline). RecompileDeathPos's
 // three static helpers come after their first callers, where VC6 puts a static function it doesn't inline.
 
+#define GAME_S_VECTOR_NORMALIZE_YZX
 #include "actors/C_human.h"
 
 #include "I3D_cache.h"
@@ -249,15 +250,23 @@ void C_human::PlayRecord(int time)
 // Plays the records for a step of the time (the first step after PlayRecord is cutscene_step's): the frame placed
 // between the current record and the next by the cutscene's time, the two channels' blend moved, the .tck's offset
 // and direction added, the model ticked; the frame's sector by its "base" frame
+// The three dead budget units at the body head and the volatile read of cutscene_step are the donor's measured
+// devices (mixed 89837a24 C_human.cpp:253-321): they reproduce the original's inliner allocation and keep the
+// step's load at its test, after rec/records are read. The helper is dead at n = 0.
+static inline void SpendInlineBudget(int n);
 // FUNCTION: GAME 0x56b8d0
 void C_human::PlayStep(int time)
 {
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
     S_cutscene_anim *a = NULL;
     I3D_model *model = (I3D_model *)frame;
-    S_human_record *rec = (S_human_record *)records->GetCur();
-    S_human_record *next = (S_human_record *)records->GetNext();
+    S_human_record *rec = (S_human_record *)records->cur;
+    S_human_record *next = (S_human_record *)records->next;
     int dt;
-    if (cutscene_step > 0)
+    // The original reads cutscene_step at this test; the volatile read keeps VC6's load here instead of hoisting it.
+    if (*(volatile int *)&cutscene_step > 0)
     {
         dt = cutscene_step;
         cutscene_step = -1;
@@ -402,6 +411,8 @@ bool C_human::PlaceAtTime(int time)
     S_vector pos;
     S_quat rot;
     S_vector offset, dir;
+    char name[64];
+    S_matrix m;
     if (time <= prev->time)
     {
         pos = prev->pos;
@@ -473,7 +484,6 @@ bool C_human::PlaceAtTime(int time)
                         dir.z = (tck.directions[key + 1].z - tck.directions[key].z) * f + tck.directions[key].z;
                     }
                 }
-                S_matrix m;
                 m.SetRot(rot);
                 pos += offset * m;
                 if (tck.has_directions)
@@ -499,7 +509,6 @@ bool C_human::PlaceAtTime(int time)
         else
         {
             id += 0x100;
-            char name[64];
             strcpy(name, cutscene.GetAnimName(id));
             C_actor *act = (C_actor *)cutscene.GetAnimValue(id);
             if (!act)
@@ -594,11 +603,11 @@ S_vector C_human::GetRecordPos(int time)
             break;
         rec = (S_human_record *)((uchar *)rec + records->GetRecordSize(rec->type));
     }
-    S_human_record *next = prev->time < records->GetLastKeyTime() ?
-        (S_human_record *)((uchar *)prev + records->GetRecordSize(prev->type)) : prev;
     S_human_record *timed = prev->type == HUMAN_REC_TYPE_TIMED ? prev : NULL;
     if (prev->type == HUMAN_REC_TYPE_POSED)
         timed = prev;
+    S_human_record *next = prev->time < records->GetLastKeyTime() ?
+        (S_human_record *)((uchar *)prev + records->GetRecordSize(prev->type)) : prev;
     S_vector pos;
     S_quat rot;
     if (time <= prev->time)
@@ -1117,6 +1126,13 @@ void ai_loc::Update()
             return;
     }
     uint found;
+    // Keep the segment and special locals in function scope for the original VC6 stack layout.
+    check_seg *seg;
+    uint n;
+    bool in;
+    uint j;
+    uint type;
+    void *special;
     AIManager.GetWayfind().GetPosition(pos, &node, &found, 3);
     flags = 0;
     this->pos = pos;
@@ -1126,8 +1142,8 @@ void ai_loc::Update()
         for (uint i = 0; i < n->NumConns(); i++) {
             C_web_node *o = &act_mission->web_path->nodes[n->GetConn(i)->GetNode()];
             if (ai_path::isInConnection(n->GetPos(), o->GetPos(), pos, (n->width & 0xffff) * .01f, (o->width & 0xffff) * .01f)) {
-                conn = i;
                 other_node = o - act_mission->GetWebPath()->nodes;
+                conn = i;
                 flags |= AILOC_CONN | AILOC_UPDATED;
                 goto segments;  // a break with a flag test after the loop compiles differently
             }
@@ -1137,11 +1153,11 @@ void ai_loc::Update()
         flags |= AILOC_UPDATED;
 segments:
     for (uint i = 0; i < AIManager.GetSegments().NumSegments(); i++) {
-        check_seg *seg = AIManager.GetSegments().GetSegment(i);
-        uint n = seg->NumIndexes();
+        seg = AIManager.GetSegments().GetSegment(i);
+        n = seg->NumIndexes();
         if (!n)
             continue;
-        bool in = false;
+        in = false;
         if (flags & AILOC_CONN) {
             if (seg->existIndex(node, 0, n - 1) || seg->existIndex(other_node, 0, n - 1))
                 in = true;
@@ -1149,9 +1165,7 @@ segments:
             in = true;
         if (!in)
             continue;
-        for (uint j = 0; j < seg->NumSpecials(); j++) {
-            uint type;
-            void *special;
+        for (j = 0; j < seg->NumSpecials(); j++) {
             seg->GetSpecial(j, &type, &special);
             if (seg->isInSpecial(pos))
                 AddSegment(type, special);
@@ -1689,6 +1703,14 @@ bool C_human::SaveGameLoad(void **buf)
     return true;
 }
 
+// TAIL BOUNDARY (attempt/mafia-re de7efb780, game/actors/C_human.cpp:10631-10635 CYCLE 866):
+// C_human::SaveGameLoad has no original symbol size; its `ret $4` ends at 0x57055e, where the
+// 0x8b 0xff aligner and the wingman switch's own dword table begin. Nothing in the body branches
+// there, so the original row's trailing table bytes are not part of the function. Annotation only;
+// no body, call or codegen change.
+// GLOBAL: GAME 0x57055e
+// C_human_SaveGameLoad_unknown_57055e
+
 // PS2's, without its fake shadow; the collisions go off for good (PS2 passes false)
 // FUNCTION: GAME 0x570570
 void C_human::Death()
@@ -2006,15 +2028,17 @@ void C_human::AI(uint time)
                     }
                 }
             } else {
-                // The level's: crash objects, glass, the surface's sound
-                S_item_def *weapon = inventory.GetWeaponInRightHand();
+                // The level's: crash objects, glass, the surface's sound. The original keeps &inventory in EDI
+                // (lea edi,[esi+0x480] at 0x570ec5) and reads right_hand.id through it at 0x570fb8/0x571231.
+                G_Inventory *inv = &inventory;
+                S_item_def *weapon = inv->GetWeaponInRightHand();
                 if (coll->material == MAT_CRASH) {
                     if (weapon->kind == WEAPON_KIND_BAT) {
                         S_vector crash_dir = d;
                         crash_dir.Normalize();
                         crash_dir *= 2.0f;
                         float f = 5.0f;
-                        switch (inventory.GetRightHand().id) {
+                        switch (inv->GetRightHand().id) {
                         case GAMEITEM_NONE:
                             f = 4.0f;
                             break;
@@ -2042,7 +2066,7 @@ void C_human::AI(uint time)
                         act_mission->GetGame()->GetGlass().BreakGlass(coll->frame, &glass_dir, "lustr1.wav", true);
                     }
                 } else {
-                    switch (inventory.GetRightHand().id) {
+                    switch (inv->GetRightHand().id) {
                     case GAMEITEM_NONE:
                     case GAMEITEM_KNUCKLEDUSTER:
                         sound = materialList[coll->material].strike_sounds[2];
@@ -2111,9 +2135,10 @@ void C_human::Intern_UseCar(bool in)
         c->LockVehicle(false);
         c->SetEnterProtect1(seat, true);
         dir = S_vector(0.0f, 0.0f, 1.0f);
-        const S_vector &seat_pos = c->GetVSeats()[seat].pos;
-        pos = seat_pos;
-        frame->SetPos(seat_pos);
+        // The original keeps no seat reference local: pos is copied straight from the seat and SetPos takes pos
+        // (mixed donor 89837a24 measures 0.9971 for 0x5716d0 with this form).
+        pos = c->GetVSeats()[seat].pos;
+        frame->SetPos(pos);
         frame->SetDir(dir, 0.0f);
         frame->Update();
         frame->LinkTo(car->GetFrame(), 0);
@@ -2562,8 +2587,8 @@ void C_human::Update(uint time)
                 car_aim = .5f;
                 uint anim_time, length;
                 anim_machine.GetActiveAnimTime(anim_time, length);
-                car_anim_index = anim_machine.GetAnimIndex();
                 car_anim_length = (float)length;
+                car_anim_index = anim_machine.GetAnimIndex();
                 frame->Tick(0);
             }
         }
@@ -4730,6 +4755,14 @@ bool C_human::PoseSetPoseAimed(S_vector pos)
     return true;
 }
 
+// TAIL BOUNDARY (attempt/mafia-re de7efb780, game/actors/C_human.cpp:10620-10628 CYCLE 775): C_human::PoseSetPoseAimed
+// (0x579ea0) ends in its `ret $0xc` at 0x57a55b; the two bytes 0x57a55e-0x57a55f are 0x90 alignment fill before the
+// next original entity at 0x57a560, and nothing in the body branches into them. Our own body is longer than that
+// distance (this build: recomp 0x577d20, `ret $0xc` at 0x5783e7, six fill bytes to the next symbol 0x5783f0 = 0x6d0
+// bytes vs the 0x6be-byte distance to the marker). Donor report removes the trailing-only line (443/460 -> 443/459).
+// Annotation only; no body, call or codegen change.
+// GLOBAL: GAME 0x57a55e
+// C_human_unknown_57a55e
 
 // FUNCTION: GAME 0x57a560
 void C_human::PoseNullRotate()
@@ -5013,11 +5046,14 @@ void C_human::Movement(uint time)
             break;
         }
         if (!car_stance && !seat) {
+            C_car *c = car;
             car_stance = HUMAN_CARSTANCE_STEERING;
-            next_anim_id = car->IsFormula() ? ANIM_FORMULE_VOLANT : ANIM_AUTO_RIDIC_VOLANT;
+            bool formula = c->seats.size() && !c->seats[0].door;
+            next_anim_id = formula ? ANIM_FORMULE_VOLANT : ANIM_AUTO_RIDIC_VOLANT;
             PersonAnim(0.0f, true, false);
-            car_anim_index = anim_machine.GetAnimIndex();
-            if (anim_machine.IsStageBlending()) {
+            // VC6 must store the index before reading the blend flag.
+            static_cast<volatile int &>(car_anim_index) = anim_machine.anim_index;
+            if (static_cast<const volatile bool &>(anim_machine.stage_blending)) {
                 if (anim_machine.GetBlendSpeed() > 0.0f)
                     anim_machine.SetBlend(1.0f);
                 else
@@ -5027,7 +5063,7 @@ void C_human::Movement(uint time)
         // The steering wheel's animation by the car's steering
         if (car_stance == HUMAN_CARSTANCE_STEERING) {
             ((I3D_model *)frame)->SetAnimTime(car_anim_index,
-                (int)(((car->GetSteer() / car->GetSteerMax() + 1.0f) * .5f) *
+                (int)(((car->steer / car->steer_max + 1.0f) * .5f) *
                 act_mission->GetGame()->GetWheelAnimTime()));
             frame->Tick(0);
         }
@@ -5035,12 +5071,15 @@ void C_human::Movement(uint time)
         if (car_stance == HUMAN_CARSTANCE_AIMED) {
             float t = .5f;
             if (shot_frame) {
-                S_vector dir = GetFrame()->GetWorldDir();
+                // In this inline copy VC6 accumulates the squared length in y, z, x order.
+                S_vector tmp = GetFrame()->GetMatrix()(2);
+                tmp.NormalizeStepwiseYZX();
+                S_vector dir = tmp;
                 S_vector d = throw_dir - shot_frame->GetWorldPos();
                 if (d.Magnitude2() < 1.0f)
                     t = car_aim;
                 else
-                    t = dir.AngleTo(d) / PI;
+                    t = dir.AngleTo(d) * (1.0f / PI);
             }
             float step = (float)time * .003f;
             if (fabs(t - car_aim) <= step)
@@ -5066,6 +5105,9 @@ void C_human::Movement(uint time)
 // FUNCTION: GAME 0x57b660
 void C_human::MovementIntern(uint time)
 {
+    // The donor's frame device (attempt de7efb78, C_human.cpp cycle 814): the original's frame is larger.
+    volatile char frame_pad[0x2];
+    frame_pad[0] = 0;
     float t = time * .001f;
     S_vector move;
     if (velocity.IsNull())
@@ -6204,7 +6246,8 @@ bool C_human::DropOutItems(std::vector<S_GameItem> &items)
     bool dropped = false;
     for (int i = items.size(); i--;)
     {
-        const char *name = gameItemTable[items[i].id].model;
+        const S_item_def &def = gameItemTable[items[i].id];
+        const char *name = def.model;
         if (strlen(name))
         {
             I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
@@ -6214,17 +6257,18 @@ bool C_human::DropOutItems(std::vector<S_GameItem> &items)
                 {
                     DebustizeFrame(model);
                     NoShadowFrame(model);
-                    if (!crouching)
-                        model->SetPos(right_hand->GetWorldPos());
-                    else
+                    if (crouching)
                     {
                         const S_vector &pos = frame->GetWorldPos();
                         model->SetPos(S_vector(pos.x, pos.y + .6f, pos.z));
                     }
+                    else
+                        model->SetPos(right_hand->GetWorldPos());
                     model->SetDir(dir, 0.0f);
                     model->SetScale(S_vector(1.0f, 1.0f, 1.0f));
                     model->Update();
-                    act_mission->GetScene()->SetFrameSectorPos(model, model->GetWorldPos());
+                    I3D_scene *scene = act_mission->GetScene();
+                    scene->SetFrameSectorPos(model, model->GetWorldPos());
                     if (!items[i].ammo_loaded)
                         FakeWeaponEffect(model, items[i].id, true);
                     if (items[i].clip_out)
@@ -6276,11 +6320,20 @@ bool C_human::DropOutItems(std::vector<S_GameItem> &items)
                         }
                         S_THING_BOX thing_box;
                         thing_box.weight = 10.0f;
-                        thing_box.velocity = S_vector(dir.z, .2f, -dir.x);
                         thing_box.friction = .45f;
+                        thing_box.velocity = S_vector(dir.z, .2f, -dir.x);
                         weapon->InitBox(&thing_box);
                         weapon->item = items[i];
-                        TruncateAmmo(weapon->item);
+                        // The clamp written out here, not through TruncateAmmo: the original indexes
+                        // gameItemTable directly at this site and shares the entry's base pointer
+                        if (weapon->item.id > 1 && weapon->item.id < numOfGameItems)
+                        {
+                            const S_item_def &it = gameItemTable[weapon->item.id];
+                            if ((uint)weapon->item.ammo_loaded > it.ammo_max)
+                                weapon->item.ammo_loaded = it.ammo_max;
+                            if ((uint)weapon->item.ammo_spare > it.spare_max)
+                                weapon->item.ammo_spare = it.spare_max;
+                        }
                         act_mission->GetGame()->AddTemporaryActor(weapon);
                         dropped = true;
                     }
@@ -6584,9 +6637,9 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
         side *= -1.0f;
     pos += side;
     pos.y += _get_delta_y_(pos);
-    S_vector from = pos + S_vector(0.0f, .5f, 0.0f) - dir * 1.3f;
-    int coll1 = gifCollision.TestSphereB(from, dir * 1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
-    int coll2 = gifCollision.TestSphereB(pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, .5f, 0.0f), .3f, NULL, NULL,
+    S_vector up(0.0f, .5f, 0.0f);
+    int coll1 = gifCollision.TestSphereB(pos + up - dir * 1.3f, dir * 1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
+    int coll2 = gifCollision.TestSphereB(pos + up, up, .3f, NULL, NULL,
         DYNCOLLF_UPPER, 0);
     if (coll1 || coll2) {
         // Beside the other point, on the other side
@@ -6602,9 +6655,10 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
             side *= -1.0f;
         pos += side;
         pos.y += _get_delta_y_(pos);
-        from = pos + S_vector(0.0f, .5f, 0.0f) + dir * 1.3f;
-        coll1 = gifCollision.TestSphereB(from, dir * -1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
-        coll2 = gifCollision.TestSphereB(pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, .5f, 0.0f), .3f, NULL, NULL,
+        S_vector up(0.0f, .5f, 0.0f);
+        S_vector from2 = pos + up + dir * 1.3f;
+        coll1 = gifCollision.TestSphereB(from2, dir * -1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
+        coll2 = gifCollision.TestSphereB(pos + up, up, .3f, NULL, NULL,
             DYNCOLLF_UPPER, 0);
         if (coll1 || coll2) {
             // On the roof
@@ -7233,12 +7287,13 @@ bool C_human::Do_ThrowGrenade(S_vector &dir)
 // FUNCTION: GAME 0x584010
 C_human *C_human::Can_SpecialStroke()
 {
-    for (int i = C_actor::global_actors.size(); i--;)
+    std::vector<C_actor *> &actors = C_actor::global_actors;
+    for (int i = actors.size(); i--;)
     {
-        if (C_actor::global_actors[i]->GetActState() == ACTSTATE_ACTIVE &&
-            (C_actor::global_actors[i]->GetType() == ACTOR_ENTITY || C_actor::global_actors[i]->GetType() == ACTOR_PLAYER))
+        if (!actors[i]->act_state &&
+            (actors[i]->type == ACTOR_ENTITY || actors[i]->type == ACTOR_PLAYER))
         {
-            C_human *human = (C_human *)C_actor::global_actors[i];
+            C_human *human = (C_human *)actors[i];
             if (human != this && !human->crouching && human->IsReady() &&
                 properties[HUMAN_PROPERTY_STRENGTH] * 10.0f < human->properties[HUMAN_PROPERTY_ENERGY])
             {
@@ -7776,6 +7831,8 @@ void C_human::Do_Jump()
 // FUNCTION: GAME 0x586400
 bool C_human::Do_Climb()
 {
+    volatile char frame_pad[4];
+    (void)frame_pad;
     if (box || dead_body)
         return false;
     S_vector from = pos + S_vector(0.0f, .3f, 0.0f);
@@ -8226,6 +8283,18 @@ void C_human::cbCollTester(tDynamicCollObject *obj)
     }
 }
 
+
+// The dead inline-budget unit used by PlayStep's head (mixed 89837a24 C_human.cpp:8294-8301): the inliner expands
+// the guarded call before the constant fold removes it, so the three body-head calls spend the enclosing function's
+// budget and reproduce the original's allocation.
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        dtaSeek(0, 0, SEEK_CUR);
+        dtaSeek(0, 0, SEEK_CUR);
+    }
+}
 
 // The human (the player) throws the driver out of the car's seat ("cocot" is Czech slang): placed by the
 // seat's door, outside the car, turned to the side the door opens to, he plays the throw. A player's or an entity's
@@ -9570,34 +9639,42 @@ static bool SlideOffEdge(I3D_frame *frm, S_vector neck, S_vector base, S_vector 
     neck *= frm->GetMatrix();
     base *= frm->GetMatrix();
     feet *= frm->GetMatrix();
+    // The target stores best at frame 0x00 and on_base's byte at frame 0x01: one dword, because the
+    // all-false path (best) and the turn path (on_base) are branch-disjoint and the all-false path
+    // always returns. The union makes that storage explicit and is what brings the frame to 0x40.
+    union
+    {
+        float best;
+        struct { unsigned char best_unused; bool on_base; } packed;
+    } u;
     bool on_neck = gifCollision.TestLineV(neck, S_vector(0.0f, -.5f, 0.0f), NULL, NULL, COLF_ALL, 0) != 0;
-    bool on_base = gifCollision.TestLineV(base, S_vector(0.0f, -.5f, 0.0f), NULL, NULL, COLF_ALL, 0) != 0;
+    u.packed.on_base = gifCollision.TestLineV(base, S_vector(0.0f, -.5f, 0.0f), NULL, NULL, COLF_ALL, 0) != 0;
     bool on_feet = gifCollision.TestLineV(feet, S_vector(0.0f, -.5f, 0.0f), NULL, NULL, COLF_ALL, 0) != 0;
-    if (on_neck && on_base && on_feet)
+    if (on_neck && u.packed.on_base && on_feet)
         return false;
     if (on_neck && on_feet)
         return false;
-    if (!on_neck && !on_base && !on_feet) {
-        float best = 10000.0f;
+    if (!on_neck && !u.packed.on_base && !on_feet) {
+        u.best = 10000.0f;
         S_vector pos;
         if (gifCollision.TestLineV(neck, S_vector(0.0f, -50.0f, 0.0f), &pos, NULL, COLF_ALL, 0)) {
             float d = (neck - pos).Magnitude2();
-            if (d < best)
-                best = d;
+            if (d < u.best)
+                u.best = d;
         }
         if (gifCollision.TestLineV(base, S_vector(0.0f, -50.0f, 0.0f), &pos, NULL, COLF_ALL, 0)) {
             float d = (base - pos).Magnitude2();
-            if (d < best)
-                best = d;
+            if (d < u.best)
+                u.best = d;
         }
         if (gifCollision.TestLineV(feet, S_vector(0.0f, -50.0f, 0.0f), &pos, NULL, COLF_ALL, 0)) {
             float d = (feet - pos).Magnitude2();
-            if (d < best)
-                best = d;
+            if (d < u.best)
+                u.best = d;
         }
-        if (best < 9999.0f && best > .1f) {
+        if (u.best < 9999.0f && u.best > .1f) {
             S_vector p = frm->GetPos();
-            p.y -= (float)sqrt(best);
+            p.y -= (float)sqrt(u.best);
             frm->SetPos(p);
             frm->Update();
             return true;
@@ -9607,13 +9684,13 @@ static bool SlideOffEdge(I3D_frame *frm, S_vector neck, S_vector base, S_vector 
     S_vector from, dir;
     if (on_neck) {
         from = neck;
-        if (on_base)
+        if (u.packed.on_base)
             dir = base - feet;
         else
             dir = neck - feet;
     } else {
         from = feet;
-        if (on_base)
+        if (u.packed.on_base)
             dir = base - neck;
         else
             dir = feet - neck;
@@ -9622,7 +9699,9 @@ static bool SlideOffEdge(I3D_frame *frm, S_vector neck, S_vector base, S_vector 
     if (gifCollision.TestLineH(from, dir, &pos, NULL, COLF_ALL, 0))
         dir = pos - from;
     S_vector p = frm->GetPos();
-    p += dir;
+    p.x += dir.x;
+    p.y += dir.y;
+    p.z += dir.z;
     frm->SetPos(p);
     frm->Update();
     return true;

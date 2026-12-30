@@ -446,6 +446,14 @@ bool C_sledovacka::AddCarMoveTo(C_car *car, const S_vector &pos, bool backwards,
     return true;
 }
 
+// TAIL BOUNDARY (attempt/mafia-re de7efb780, game/ai/C_sledovacka.cpp:519-524 CYCLE 964 (a)): C_sledovacka::AddCarMoveTo
+// (0x4a1220) ends in its `ret $0x14` at 0x4a1c1e; 0x4a1c21-0x4a1c2f is alignment fill before C_sledovacka::RemoveCar at
+// 0x4a1c30, and no branch in the body lands there. Our own body is 0xa10 = 2576 bytes (recomp 0x4a09f0 with its
+// `ret $0x14` at 0x4a13f0, next symbol RemoveCar 0x4a1400) against the 2561-byte distance to the marker, so the window
+// is not truncated to our length. Donor report 701/724 -> 701/723. Annotation only; no body, call or codegen change.
+// GLOBAL: GAME 0x4a1c21
+// C_sledovacka_AddCarMoveTo_unknown_4a1c21
+
 // The car let go: what the chase changed back (its horn, its collisions on, the brakes unless its driver died, its
 // level where the tables change or in vole modes 3 and 4), then its element and its driver gone (PS2's the same)
 // FUNCTION: GAME 0x4a1c30
@@ -2141,10 +2149,11 @@ int C_sledovacka::SaveGameGetSize()
 bool C_sledovacka::SaveGameSave(void **buf)
 {
     int num = 0;
+    uchar *p = (uchar *)*buf + sizeof(S_sledovacka_savegame_head);
     S_sledovacka_savegame_head *head = (S_sledovacka_savegame_head *)*buf;
     head->version = SLEDOVACKA_SAVEGAME_VERSION;
     *buf = (uchar *)*buf + sizeof(S_sledovacka_savegame_head);
-    S_sledovacka_savegame *rec = (S_sledovacka_savegame *)*buf;
+    S_sledovacka_savegame *rec = (S_sledovacka_savegame *)p;
     int i;
     for (i = elements.size(); i--;)
     {
@@ -2245,16 +2254,23 @@ bool C_sledovacka::SaveGameLoad(void **buf)
     for (i = elements.size(); i--;)
         RemoveCar(elements[i].car);
     ushort *nodes = new ushort[head->num];
-    S_sledovacka_savegame *rec = (S_sledovacka_savegame *)*buf;
+    // The record base is the byte pointer *buf advanced through, so the compiler keeps that pointer
+    // across the allocation instead of reloading *buf (the original's store at 0x4a9043).
+    uchar *record = (uchar *)*buf;
+    S_sledovacka_savegame *rec = (S_sledovacka_savegame *)record;
     for (i = 0; i < head->num; i++, rec++)
     {
         S_ELEMENT e;
+        // The original loads rec->car into edx before the inlined memset and act_mission into ecx
+        // after it (0x4a9053/0x4a9063); reading the GUID into a local ahead of the memset keeps
+        // that order.
+        int guid_car = rec->car;
         memset(&e, 0, sizeof(e));
-        e.car = (C_car *)act_mission->GetGame()->GetActorFromGUID(rec->car);
+        e.car = (C_car *)act_mission->game->GetActorFromGUID(guid_car);
         if (rec->car)
-            e.chased = act_mission->GetGame()->GetActorFromGUID(rec->chased);
+            e.chased = act_mission->game->GetActorFromGUID(rec->chased);
         if (rec->target)
-            e.target = act_mission->GetGame()->GetActorFromGUID(rec->target);
+            e.target = act_mission->game->GetActorFromGUID(rec->target);
         e.flags = rec->flags;
         e.status = rec->status;
         e.vole_mode = rec->vole_mode;
@@ -2278,10 +2294,18 @@ bool C_sledovacka::SaveGameLoad(void **buf)
         e.driver->GetEndDir().x = rec->driver_end_dir.x;
         e.driver->GetEndDir().y = rec->driver_end_dir.y;
         e.driver->SetState(rec->driver_state);
+        // The original loads [act_mission] before the record's GUID at this site and the three below
+        // (0x4a9225/0x4a922b); binding the game first keeps that order.
         if (e.driver->GetBlockingCar())
-            e.driver->SetBlockingCar((C_car *)act_mission->GetGame()->GetActorFromGUID(rec->driver_blocking_car));
+        {
+            C_game *g = act_mission->game;
+            e.driver->SetBlockingCar((C_car *)g->GetActorFromGUID(rec->driver_blocking_car));
+        }
         if (e.driver->GetLaneBlocker())
-            e.driver->SetLaneBlocker(act_mission->GetGame()->GetActorFromGUID(rec->driver_lane_blocker));
+        {
+            C_game *g = act_mission->game;
+            e.driver->SetLaneBlocker(g->GetActorFromGUID(rec->driver_lane_blocker));
+        }
         e.driver->SetToleranceNode(rec->driver_tolerance_node);
         e.driver->SetCarAxis(rec->driver_car_axis);
         e.driver->SetTrafficOrders(rec->driver_traffic_orders);
@@ -2289,9 +2313,15 @@ bool C_sledovacka::SaveGameLoad(void **buf)
         e.driver->steer = rec->driver_steer;
         e.driver->end_speed = rec->driver_end_speed;
         if (e.driver->GetIgnoredTarget())
-            e.driver->SetIgnoredTarget(act_mission->GetGame()->GetActorFromGUID(rec->driver_ignored_target));
+        {
+            C_game *g = act_mission->game;
+            e.driver->SetIgnoredTarget(g->GetActorFromGUID(rec->driver_ignored_target));
+        }
         if (e.driver->GetIgnoredChased())
-            e.driver->SetIgnoredChased(act_mission->GetGame()->GetActorFromGUID(rec->driver_ignored_chased));
+        {
+            C_game *g = act_mission->game;
+            e.driver->SetIgnoredChased(g->GetActorFromGUID(rec->driver_ignored_chased));
+        }
         e.driver->SetMode(rec->driver_mode);
         nodes[i] = rec->num_nodes;
         e.limit = rec->limit;
@@ -2303,8 +2333,8 @@ bool C_sledovacka::SaveGameLoad(void **buf)
     *buf = (uchar *)*buf + head->num * sizeof(S_sledovacka_savegame);
     for (i = head->num; i--;)
     {
-        elements[i].driver->GetPath().resize(nodes[i]);
-        memcpy(elements[i].driver->GetPath().begin(), *buf, nodes[i] * sizeof(S_car_node));
+        elements[i].driver->path.resize(nodes[i]);
+        memcpy(elements[i].driver->path.begin(), *buf, nodes[i] * sizeof(S_car_node));
         *buf = (uchar *)*buf + nodes[i] * sizeof(S_car_node);
     }
     if (!road_net)
@@ -2313,24 +2343,24 @@ bool C_sledovacka::SaveGameLoad(void **buf)
     {
         if (elements[i].flags & (SLEDF_STRAIGHT | SLEDF_BESIDE | SLEDF_MOVE_BACKWARDS))
             continue;
-        if (elements[i].driver->GetPath().size() < 2)
+        if (elements[i].driver->path.size() < 2)
             continue;
-        ushort prev = elements[i].driver->GetPath()[1].road_node;
-        ushort n = elements[i].driver->GetPath()[0].road_node;
+        ushort prev = elements[i].driver->path[1].road_node;
+        ushort n = elements[i].driver->path[0].road_node;
         while (n & NEARNODE_FLAG)
         {
             ushort next;
-            if (road_net->GetNodes()[n & NEARNODE_INDEX].conns[0] == prev)
-                next = road_net->GetNodes()[n & NEARNODE_INDEX].conns[1];
+            if (road_net->nodes[n & NEARNODE_INDEX].conns[0] == prev)
+                next = road_net->nodes[n & NEARNODE_INDEX].conns[1];
             else
-                next = road_net->GetNodes()[n & NEARNODE_INDEX].conns[0];
+                next = road_net->nodes[n & NEARNODE_INDEX].conns[0];
             prev = n;
             n = next;
         }
         int k;
         for (k = 0; k < 4; k++)
         {
-            if (road_net->GetCrossings()[n].conns[k] == prev)
+            if (road_net->crossings[n].conns[k] == prev)
                 break;
         }
         if (k == 4)

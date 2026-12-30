@@ -6,6 +6,7 @@
 // Init and Done run, CreateSParticle, which LoadStaticParticles runs, CreateParticle, which the scripts call,
 // DestroyParticle, and ClientTick, IsParticleAlive and PauseParticle, which C_game::Tick calls.
 
+#define GAME_CHUNK_RASCEND_INSERT
 #include "mission/C_effects.h"
 #include "mission/C_Particle.h"
 #include "mission/C_ParticleEmitter.h"
@@ -212,6 +213,13 @@ int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &
     mod->Release();
     return p.guid;
 }
+
+// CreateParticle's last body instruction is the `jmp` at 0x44a0c8, ending at 0x44a0cd; 0x44a0cd-0x44a0cf are
+// three linker nops before ClientTick at 0x44a0d0, and the original symbol's extent includes them. Our recomp is
+// longer than the 2541-byte body, so bounding the original row here keeps the three non-body bytes out of the
+// comparison (donor de7efb78 C_effects.cpp, cycle 1059; body otherwise identical).
+// GLOBAL: GAME 0x44a0cd
+// C_effects_CreateParticle_unknown_44a0cd
 
 // The static emitters, then, once a mission has started, those in use: one whose Tick ends is reset and goes back to
 // the free ones (PS2's particle manager's the same, with one counter). The counter's decrement in the erase's argument
@@ -425,6 +433,11 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
         mod->Release();
     }
 }
+// CreateSParticle's body ends at its `ret 0xc` 0x44ad26; the row's window ran on through the aligner's seven
+// `nop`s at 0x44ad29-0x44ad2f before the next body at 0x44ad30. The marker bounds the row at the body's end
+// (donor cycle-568 verified boundary; no code change).
+// GLOBAL: GAME 0x44ad29
+// C_effects_unknown_44ad29
 
 // The mission's effects.bin: the effects started at frames of the scene, each with its matrix (PS2's reads two
 // versions of its own file). An effect's frame name is read with one Descend more than its chunks need. The counter is
@@ -451,7 +464,7 @@ void C_effects::LoadStaticParticles()
         return;
     }
     ushort type = 0;
-    chunk.RAscend(type);
+    chunk.RAscendInline(type);
     if (type != CT_EFFECTS_BIN)
     {
         // STRING: GAME 0x6325cc
@@ -464,7 +477,7 @@ void C_effects::LoadStaticParticles()
     int effect;
     while (chunk.Size())
     {
-        chunk.RAscend(type);
+        chunk.RAscendInline(type);
         if (type != CT_EFFECTS_BIN_EFFECT)
         {
             // STRING: GAME 0x6325a4

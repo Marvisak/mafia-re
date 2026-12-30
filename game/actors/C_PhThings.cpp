@@ -7,6 +7,7 @@
 #include "mission/game.h"
 #include "g_material.h"
 #include "tools.h"
+#include "rw_data.h"
 
 // The longest tick AI and Update take, in ms (the names are ours)
 #define PHTHING_MAX_TICK 83
@@ -80,9 +81,20 @@ void C_PhThing::GameInit()
     dir = matrix(2);
     pos = frame->GetWorldPos();
     I3D_bbox bbox = frame->GetHRBoundVolume().bbox;
-    float sq = max(bbox.max.Magnitude2(), bbox.min.Magnitude2());
+    float sq;
+    bool near_zero;
+    if (bbox.max.Magnitude2() > bbox.min.Magnitude2())
+    {
+        sq = bbox.max.Magnitude2();
+        near_zero = IsMrgZeroLess(sq);
+    }
+    else
+    {
+        sq = bbox.min.Magnitude2();
+        near_zero = IsMrgZeroLess(sq);
+    }
     float sphere_radius;
-    if (IsMrgZeroLess(sq))
+    if (near_zero)
         sphere_radius = 0.0f;
     else if (fabs(sq - 1.0f) < MRG_ZERO)
         sphere_radius = 1.0f;
@@ -227,7 +239,15 @@ void C_PhThing::Update(uint time)
             rest_time += dt;
         else
             rest_time = 0.0f;
-        if ((pos - rest_pos).Magnitude2() < .04f)
+        // The original squares y, then z, then x from the FPU stack (fld st(1)/fmul st(2) twice at 0x45a8fd); the
+        // inlined S_vector::Square canonicalises the order, so the differences are named and summed in that order.
+        float dx = pos.x - rest_pos.x;
+        float dy = pos.y - rest_pos.y;
+        float dz = pos.z - rest_pos.z;
+        float d2 = dy * dy;
+        d2 += dz * dz;
+        d2 += dx * dx;
+        if (d2 < .04f)
             still_time += time;
         else
         {
@@ -597,7 +617,12 @@ void C_PhThing::MoveBox(float time)
         if (car)
             hit_acts[i] = NULL;
         contact_materials[i] = col->material;
-        contact_dist = world[i].Dot(contact_normal) - hit_pos[i].Dot(contact_normal);
+        // The donor's split (attempt de7efb78 C_PhThings.cpp): the original has one out-of-line Dot call here
+        // (0x407570), so the first product is a call outside the inline window and the second stays inline.
+        #pragma inline_depth(0)
+        contact_dist = hit_pos[i].Dot(contact_normal);
+        #pragma inline_depth()
+        contact_dist = world[i].Dot(contact_normal) - contact_dist;
         if (contact_dist <= 0.0f)
         {
             normals[i] = contact_normal;
@@ -728,6 +753,26 @@ void C_PhThing::MoveCount(float time, const S_vector &move)
     frame->SetDir1(dir, dir_y);
 }
 
+// The attempt donor's dead guarded inline bodies (de7efb78 C_PhThings.cpp): the inliner expands the guarded call
+// before the constant fold removes it, so each body-head call spends CollisionCount's inline budget and moves the
+// later inline/out-of-line draw toward the original's. Every call passes 0, so no instruction survives.
+static inline void Spend1366Budget(int n)
+{
+    if (n)
+    {
+        S_vector(0.0f, 0.0f, 0.0f).Magnitude2();
+    }
+}
+
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        dtaSeek(0, 0, SEEK_CUR);
+        dtaSeek(0, 0, SEEK_CUR);
+    }
+}
+
 // The response to a contact at point with the normal: where the contact point moves against the normal, the impulse
 // along it (into vel the linear and into rot_vel the rotational velocity change it makes) and the friction impulse
 // against the sliding part of the contact's velocity, limited by the weight; the strongest impulse (its size, its
@@ -736,6 +781,17 @@ void C_PhThing::MoveCount(float time, const S_vector &move)
 void C_PhThing::CollisionCount(S_vector &vel, S_vector &rot_vel, S_vector &normal, S_vector &point, float time,
     ushort index, C_actor *act)
 {
+    Spend1366Budget(0);
+    Spend1366Budget(0);
+    Spend1366Budget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
     S_vector imp, tang;
     S_vector r = point - center;
     S_vector rel = velocity - rot_velocity.Cross(r);
@@ -744,16 +800,20 @@ void C_PhThing::CollisionCount(S_vector &vel, S_vector &rot_vel, S_vector &norma
     a *= inv_rot_matrix;
     a *= inv_inertia;
     a *= rot_matrix;
-    float vn = rel.Dot(normal);
+    // The original sums both dots y, z, x (0x45e685-0x45e69b and 0x45e6c5-0x45e733), and keeps 1/weight in the
+    // local after e for the impulse's linear term; a.Cross(r) is its own named temporary (frame 0x60).
+    float vn = rel.y * normal.y + rel.z * normal.z + rel.x * normal.x;
     if (vn < 0.0f)
     {
         float e = (-bounce) * vn;   // the parentheses keep the negation: -bounce * vn gives other code
-        float d = a.Cross(r).Dot(normal) + 1.0f / weight;
+        S_vector cr = a.Cross(r);
+        float invweight = 1.0f / weight;
+        float d = cr.y * normal.y + cr.z * normal.z + cr.x * normal.x + invweight;
         if (fabs(d) < 1e-6f)
             d = 1e-6f;
         float j = e / d;
         imp = normal * j;
-        vel += imp * (1.0f / weight);
+        vel += imp * invweight;
         a = r.Cross(imp);
         a *= inv_rot_matrix;
         a *= inv_inertia;
@@ -783,6 +843,11 @@ void C_PhThing::CollisionCount(S_vector &vel, S_vector &rot_vel, S_vector &norma
         rot_vel += a;
     }
 }
+// CollisionCount's body ends at its `ret 0x1c` 0x45ecf6; the row's window ran on through the next function's
+// folded epilogue at 0x45ecf9 before InitWheel's prologue at 0x45ed30. The marker bounds the row at the body's end
+// (donor cycle-791 measured boundary; no code change).
+// GLOBAL: GAME 0x45ecf9
+// C_PhThing_unknown_45ecf9
 
 // A wheel: a disc's inertia, the weight's force, inactive where it doesn't move
 // FUNCTION: GAME 0x45ed30
@@ -903,60 +968,6 @@ bool C_PhThing::Collision(C_actor *act, const S_vector &point, const S_vector &v
         hit_impulse = speed;
         contact_materials[0] = material;
         hit_point = point;
-    }
-    return true;
-}
-
-// A hit wakes the thing up and pushes it: a shot or a stroke along dir at the position, an explosion away from the
-// position, from a point of the thing moved along its axes by the side the push is on, so it spins
-// FUNCTION: GAME 0x45f760
-bool C_PhThing::Hit(int type, const S_vector &along, const S_vector &point, const S_vector &v3, float f, C_actor *act,
-    uint u, I3D_frame *frm)
-{
-    SetActState(ACTSTATE_ACTIVE);
-    still_time = 0;
-    rest_time = 0.0f;
-    switch (type)
-    {
-    case HIT_SHOT:
-    {
-        S_vector impuls = along;
-        impuls.Normalize();
-        impuls *= f * .5f;
-        ExternalImpuls(impuls, point);
-        break;
-    }
-    case HIT_EXPLOSION:
-    {
-        S_vector rel = center - point;
-        S_vector impuls = rel;
-        impuls.Normalize();
-        impuls *= f;
-        S_vector p = center;
-        if (dir_y.Dot(impuls) > 0.0f)
-            p += dir_y * .025f;
-        else
-            p -= dir_y * .025f;
-        if (along.Dot(impuls) > 0.0f)
-            p -= along * .06f;
-        else
-            p += along * .06f;
-        if (dir_x.Dot(impuls) > 0.0f)
-            p -= dir_x * .04f;
-        else
-            p += dir_x * .04f;
-        ExternalImpuls(impuls, p);
-        return true;
-    }
-    case HIT_STROKE:
-    {
-        S_vector impuls = along;
-        impuls.Normalize();
-        impuls *= f * 2.0f;
-        S_vector p = point;
-        ExternalImpuls(impuls, p);
-        break;
-    }
     }
     return true;
 }

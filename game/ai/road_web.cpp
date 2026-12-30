@@ -130,6 +130,9 @@ bool C_roads::MergeData(C_chunk *chunk)
 // FUNCTION: GAME 0x55a620
 void C_roads::RecompileDistances()
 {
+    // The original's frame is 0x14 bytes larger; the volatile pad matches VC6's stack layout.
+    volatile char frame_pad[0x14];
+    frame_pad[0] = 0;
     int i, j;
     for (i = nodes.size(); i--; )
     {
@@ -903,10 +906,36 @@ bool C_roads::FindPath(ushort from, ushort to, std::vector<ushort> &path)
     return true;
 }
 
+// The original keeps the connection slots in the sort below as a value load plus an explicit indexed store rather
+// than through a reference local. This dead guarded inline (every call passes constant 0) spends the inliner's
+// budget so that shape survives; the guard folds away, so no instruction survives at n = 0.
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        S_vector(0.0f, 0.0f, 0.0f).Magnitude2();
+    }
+}
+
 // Selection sort of the nodes by x; each swap renumbers the roads' references to the two nodes
 // FUNCTION: GAME 0x55c890
 void C_roads::SortNodesByX()
 {
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
     if (IsSorted())
         return;
     for (uint i = 0; i < nodes.size(); i++)
@@ -925,22 +954,22 @@ void C_roads::SortNodesByX()
         {
             for (int e = ROAD_NODE_CONNS; e--;)
             {
-                ushort &end = nodes[n].conns[e];
+                ushort end = nodes[n].conns[e];
                 if (end == a)
-                    end = b;
+                    nodes[n].conns[e] = b;
                 else if (end == b)
-                    end = a;
+                    nodes[n].conns[e] = a;
             }
         }
         for (int c = crossings.size(); c--;)
         {
             for (int e = ROAD_CROSSING_CONNS; e--;)
             {
-                ushort &conn = crossings[c].conns[e];
+                ushort conn = crossings[c].conns[e];
                 if (conn == a)
-                    conn = b;
+                    crossings[c].conns[e] = b;
                 else if (conn == b)
-                    conn = a;
+                    crossings[c].conns[e] = a;
             }
         }
         S_road_node *tmp = new S_road_node;

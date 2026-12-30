@@ -1128,68 +1128,81 @@ bool C_traffic_car::GetNewPosInfo(ushort &node, ushort &crossing)
 // FUNCTION: GAME 0x4af6a0
 bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
 {
+    // The attempt donor's measured frame device (de7efb78, CYCLE 1528a): the original's frame is 0xa4 here
+    // against this body's 0xa0, and the four-byte pad shifts cand/argument slots onto the original's offsets.
+    volatile char frame_pad[4];
+    frame_pad[0] = 0;
     std::vector<ushort> visited;
     // insert, not push_back: the original has only insert's copies (push_back adds more)
     visited.insert(visited.end(), crossing);
-    S_vector pos = roads->GetCrossings()[crossing].pos;
+    // The original keeps the current position and the fourth candidate in one 12-byte slot
+    // [esp+0x74]: cand[0..3] are at [esp+0x50/0x5c/0x68/0x74], the fourth expression reading pos
+    // before overwriting it; the next iteration reassigns pos before the distance test.
+    S_vector cand[4];
+    S_vector &pos = cand[3];
+    pos = roads->GetCrossings()[crossing].pos;
     for (;;)
     {
-        float best = 3.14159f, second = 3.14159f;
-        ushort cross[4];
-        S_vector to[3];
-        int count = 0;
-        if (roads->GetCrossings()[crossing].lanes[0].cross != NEARNODE_NONE)
+        int cur = crossing;
+        ushort cand_cross[4];
+        int n = 0;
+        ushort c;
+        if ((c = roads->GetCrossings()[cur].lanes[0].cross) != NEARNODE_NONE)
         {
-            cross[count] = roads->GetCrossings()[crossing].lanes[0].cross;
-            to[count++] = roads->GetCrossings()[roads->GetCrossings()[crossing].lanes[0].cross].pos - pos;
+            cand_cross[n] = c;
+            cand[n] = roads->GetCrossings()[c].pos - pos;
+            n++;
         }
-        if (roads->GetCrossings()[crossing].lanes[1].cross != NEARNODE_NONE)
+        if ((c = roads->GetCrossings()[cur].lanes[1].cross) != NEARNODE_NONE)
         {
-            cross[count] = roads->GetCrossings()[crossing].lanes[1].cross;
-            to[count++] = roads->GetCrossings()[roads->GetCrossings()[crossing].lanes[1].cross].pos - pos;
+            cand_cross[n] = c;
+            cand[n] = roads->GetCrossings()[c].pos - pos;
+            n++;
         }
-        if (roads->GetCrossings()[crossing].lanes[2].cross != NEARNODE_NONE)
+        if ((c = roads->GetCrossings()[cur].lanes[2].cross) != NEARNODE_NONE)
         {
-            cross[count] = roads->GetCrossings()[crossing].lanes[2].cross;
-            to[count++] = roads->GetCrossings()[roads->GetCrossings()[crossing].lanes[2].cross].pos - pos;
+            cand_cross[n] = c;
+            cand[n] = roads->GetCrossings()[c].pos - pos;
+            n++;
         }
-        if (roads->GetCrossings()[crossing].lanes[3].cross != NEARNODE_NONE)
+        if ((c = roads->GetCrossings()[cur].lanes[3].cross) != NEARNODE_NONE)
         {
-            cross[count] = roads->GetCrossings()[crossing].lanes[3].cross;
-            to[count++] = roads->GetCrossings()[roads->GetCrossings()[crossing].lanes[3].cross].pos - pos;
+            cand_cross[n] = c;
+            cand[n] = roads->GetCrossings()[c].pos - pos;
+            n++;
         }
-        if (!count)
+        if (n == 0)
             return false;
-        int first_dir = -1, second_dir = -1;
-        int i = count;
+        int first_dir = -1;
+        int second_dir = -1;
+        float best_angle = 3.14159f;
+        float second_angle = 3.14159f;
+        int i = n;
         do
         {
-            i--;
-            float angle = cam_dir.AngleTo(to[i]);
-            if (angle < best)
+            --i;
+            float angle = cand[i].AngleTo(cam_dir);
+            int j;
+            if (angle < best_angle)
             {
-                int j;
-                for (j = visited.size(); j--;)
-                    if (visited[j] == cross[i])
+                for (j = (int)visited.size(); j--;)
+                    if (visited[j] == cand_cross[i])
                         break;
-                if (j < 0)
-                {
-                    second_dir = first_dir;
-                    first_dir = i;
-                    best = angle;
-                }
+                if (j >= 0)
+                    continue;
+                second_dir = first_dir;
+                first_dir = i;
+                best_angle = angle;
             }
-            else if (angle < second)
+            else if (angle < second_angle)
             {
-                int j;
-                for (j = visited.size(); j--;)
-                    if (visited[j] == cross[i])
+                for (j = (int)visited.size(); j--;)
+                    if (visited[j] == cand_cross[i])
                         break;
-                if (j < 0)
-                {
-                    second = angle;
-                    second_dir = i;
-                }
+                if (j >= 0)
+                    continue;
+                second_dir = i;
+                second_angle = angle;
             }
         } while (i);
         if (first_dir < 0)
@@ -1197,13 +1210,17 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
         if (second_dir >= 0 && rnd() > 0.65f)
             first_dir = second_dir;
         ushort old = crossing;
-        ushort next = cross[first_dir];
-        int k = 4;
-        while (k--)
-            if (roads->GetCrossings()[next].lanes[k].cross == old)
+        ushort next = cand_cross[first_dir];
+        // The original stores the lane inside the matching iteration (0x4afa8b je -> 0x4afaaa store)
+        // and leaves dir untouched on the no-match return.
+        int lane;
+        for (lane = 4; lane--; )
+            if (roads->GetCrossings()[next].lanes[lane].cross == old)
+            {
+                dir = lane;
                 break;
-        dir = k;
-        if (dir < 0)
+            }
+        if (lane < 0)
             return false;
         crossing = next;
         visited.insert(visited.end(), crossing);
@@ -1212,7 +1229,6 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
             return true;
     }
 }
-
 // GLOBAL: GAME 0x63d87c
 static int effects_level;
 
@@ -2120,6 +2136,10 @@ void C_traffic_car::AI(uint time)
 // FUNCTION: GAME 0x4b30b0
 inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
 {
+    // The donor's measured frame device (attempt de7efb78, CYCLE 1431b): the original's frame is 0x74
+    // at 0x4b30b0 against this body's 0x6c; a volatile head pad sizes the frame to the original's.
+    volatile char frame_pad[0x18];
+    frame_pad[0] = 0;
     std::vector<S_car_node> &path0 = elems[index]->driver->GetPath();
     C_roads *roads = act_mission->GetRoads();
     ushort cross = path0[path0.size() - 1].road_node;
@@ -3887,6 +3907,16 @@ int C_traffic_car::GetBridgeCarCount(C_actor *bridge)
     return count;
 }
 
+// Tail boundary from donor de7efb780's C_trf_c.cpp cycle 840 (c) end-of-body batch (marker GLOBAL 0x4ba92b, name
+// C_traffic_car_SebraliMiKaaaruSvine_unknown_4ba92b; donor measured 0x4ba300 69.23 -> 69.61, gate 0 worse / 0
+// missing / 1 better). The original 0x4ba300 row's last instruction is the jmp 0x4ba39a at 0x4ba926 (0x4ba39a is
+// the shared epilogue inside this body); 0x4ba92b is the first byte past it, five 0x90 aligner bytes before the next
+// original row 0x4ba930. No branch in the body and no table entry targets 0x4ba92b-0x4ba92f. Our compiled copy
+// (0x631 bytes) is longer than the original's true 0x62b bytes, so the scored window had been carrying the fill;
+// this GLOBAL bounds it at the body's own end. Annotation only: no statement, call, field or codegen change.
+// GLOBAL: GAME 0x4ba92b
+// C_traffic_car_SebraliMiKaaaruSvine_unknown_4ba92b
+
 // FUNCTION: GAME 0x4ba9c0
 bool C_traffic_car::IsPossibleColl(C_actor *act, S_vector v1, S_vector v2, float f, float &dist, C_actor **coll)
 {
@@ -4308,3 +4338,24 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 
 // SYNTHETIC: GAME 0x4bc350
 // $E108
+
+// Original cache-item scalar deleting helper (0x4118e0): destroy, optionally free, return this.
+struct S_itm_deleting_dtor_mirror
+{
+    C_I3D_cache<I3D_model>::S_itm item;
+
+    void *DeletingDtor(unsigned flags);
+};
+
+// FUNCTION: GAME 0x4118e0
+void *S_itm_deleting_dtor_mirror::DeletingDtor(unsigned flags)
+{
+    item.~S_itm();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
+
+// Keep the helper in the link without exporting it or adding a CRT initializer.
+void *(S_itm_deleting_dtor_mirror::*g_cache_item_deleting_dtor)(unsigned) =
+    &S_itm_deleting_dtor_mirror::DeletingDtor;

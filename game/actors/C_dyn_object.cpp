@@ -121,21 +121,22 @@ bool C_dyn_object::ContactDyn(int part, const S_vector *normal, const S_vector *
 bool C_dyn_object::ContactActor(int part, const S_vector *normal, const S_vector *point, const S_vector *vel,
     C_actor *other)
 {
+    char frame_pad[4];
+    frame_pad[0] = 0;
     S_dyn_part &mine = parts[part];
-    S_vector other_vel;
-    S_matrix other_inv_matrix;
-    S_vector rel = *point - mine.pose.pos;
-    float speed = (*vel - other_vel).Dot(*normal);
-    S_vector da = (rel.Cross(*normal) * other_inv_matrix).Cross(rel);
-    S_vector db = (rel.Cross(*normal) * mine.inv_matrix).Cross(rel);
-    float den = normal->Dot(da + db) + 1.0f / speed + inv_mass;
-    float j = speed / den;
-    S_vector impulse = *normal * j;
-    float mag = impulse.Magnitude();   // unused as in ContactDyn
-    float k =-(restitution + 1.0f);
-    S_vector push = impulse * k;
-    mine.velocity += push * inv_mass;
-    mine.rot_velocity += rel.Cross(push);
+    S_vector arm = *point - mine.pose.pos;
+    S_vector rel;
+    float f = (*vel - rel).Dot(*normal);
+    S_vector t;
+    S_matrix m;
+    t = (arm.Cross(*normal) * mine.inv_matrix).Cross(arm)
+        + (arm.Cross(*normal) * m).Cross(arm);
+    float g = f / (t.Dot(*normal) + 1.0f / f + inv_mass);
+    S_vector impulse = *normal * g;
+    impulse.Magnitude();
+    S_vector imp = impulse * -(1.0f + restitution);
+    mine.velocity += imp * inv_mass;
+    mine.rot_velocity += arm.Cross(imp);
     mine.rot_velocity_local = mine.rot_velocity * mine.inv_matrix;
     other->Collision(this, *point, impulse, *normal, mass, NULL);
     return true;
@@ -241,7 +242,7 @@ void C_dyn_object::CalcForces(int part)
         bool axis = false;
         if (is_cylinder) {
             d = frame->GetMatrix()(1);
-            axis = contact_index == -1 || fabs(d.AngleTo(ring_pos[contact_index]) - PI / 2) <= 0.31415926535897931;   // PI / 10 as a double
+            axis = contact_index == -1 || fabs(d.AngleTo(ring_pos[contact_index]) - PI / 2) <= PI / 10.0;
         }
         if (axis) {
             d.Normalize();
@@ -440,55 +441,86 @@ static S_vector slide_normal[DYN_MAX_SLIDE];
 // The initializers of two file-level objects with empty constructors ($E 0x416760 and 0x416780) lie here; the objects
 // aren't known yet
 
+// The dead inline-budget unit used at LineVsBox's head (donor mixed BoxContact):
+// the inliner expands the guarded call before the constant fold removes it.
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        dtaSeek(0, 0, 1);
+        dtaSeek(0, 0, 1);
+    }
+}
+
 // A line against the object's box: where the line from `from` to `to` first enters it through one of the four side
 // faces (the planes' normals are the matrix's axes over the scale, through the box's corners 0 and 6), the entry
 // point and the face's normal; false (hit = to) where it doesn't, or for the cylinder
 // FUNCTION: GAME 0x4167a0
 bool C_dyn_object::LineVsBox(const S_vector &from, const S_vector &to, S_vector &hit, S_vector &normal)
 {
-    if (!is_cylinder) {
-        S_matrix m = frame->GetMatrix();
-        S_vector scale = frame->GetScale();
-        S_vector n[4];
-        float d[6];
-        n[0] = -m(2) / scale.z;
-        n[1] = m(0) / scale.x;
-        n[2] = -n[0];
-        n[3] = -n[1];
-        S_vector n4 = m(1) / scale.y;
-        S_vector n5 = -n4;
-        S_vector pmin = corners[0] * m;
-        S_vector pmax = corners[6] * m;
-        d[0] = -n[0].Dot(pmin);
-        d[1] = -n[1].Dot(pmax);
-        d[2] = -n[2].Dot(pmax);
-        d[3] = -n[3].Dot(pmin);
-        d[4] = -n4.Dot(pmax);
-        d[5] = -n5.Dot(pmin);
-        for (int i = 0; i < 4; i++) {
-            S_vector dir = to - from;
-            S_vector nrm = n[i];
-            if (nrm.AngleTo(dir) > PI / 2) {
-                S_vector v = to - from;
-                float t = -((nrm.x * from.x + d[i] + nrm.y * from.y + nrm.z * from.z) / v.Dot(nrm));
-                if (t <= 1.0f || (v * (t - 1.0f)).Magnitude() <= 0.001f) {
-                    S_vector pt = (to - from) * t + from;
-                    int j;
-                    for (j = 0; j < 4; j++) {
-                        if (j == i)
-                            continue;
-                        if (!(pt.Dot(n[j]) + d[j] < 0.0f))
-                            break;
-                    }
-                    if (j == 4) {
-                        hit = pt;
-                        normal = nrm;
-                        return true;
-                    }
-                }
+    if (is_cylinder)
+        goto fail;
+
+    {
+    S_matrix m = frame->GetMatrix();
+    S_vector scale = frame->GetScale();
+
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    S_vector axis[6];
+    S_vector neg0 = -m(2);
+    axis[0] = neg0 / scale.z;
+    axis[1] = m(0) / scale.x;
+    axis[2] = -axis[0];
+    axis[3] = -axis[1];
+    axis[4] = m(1) / scale.y;
+    axis[5] = -axis[4];
+
+    S_vector corner_min = corners[0] * m;
+    S_vector corner_max = corners[6] * m;
+
+    float dist[6];
+    dist[0] = -axis[0].Dot(corner_min);
+    dist[1] = -axis[1].Dot(corner_max);
+    dist[2] = -axis[2].Dot(corner_max);
+    dist[3] = -axis[3].Dot(corner_min);
+    dist[4] = -axis[4].Dot(corner_max);
+    dist[5] = -axis[5].Dot(corner_min);
+
+    for (int i = 0; i < 4; i++)
+    {
+        S_vector nrm = axis[i];
+        S_vector dir = to - from;
+        if (nrm.AngleTo(dir) > 1.5707964f)
+        {
+            float t = -(nrm.Dot(from) + dist[i]) / nrm.Dot(dir);
+            if (t > 1.0f)
+            {
+                S_vector over = (to - from) * (t - 1.0f);
+                float sq = over.Magnitude2();
+                if (!IsMrgZeroLess(sq) && (fabs(sq - 1.0f) < 1e-8f || (float)sqrt(sq) > 0.001f))
+                    continue;
+            }
+            S_vector pt = (to - from) * t + from;
+            int j;
+            for (j = 0; j < 4; j++)
+            {
+                if (j == i)
+                    continue;
+                if (pt.Dot(axis[j]) + dist[j] >= 0.0f)
+                    break;
+            }
+            if (j == 4)
+            {
+                hit = pt;
+                normal = nrm;
+                return true;
             }
         }
     }
+    }
+
+fail:
     hit = to;
     return false;
 }
@@ -762,6 +794,15 @@ int C_dyn_object::FindContacts(int part)
     }
     return hit_state;
 }
+
+// TAIL BOUNDARY (attempt/mafia-re de7efb780, game/actors/C_dyn_object.cpp:2780-2785 CYCLE 840 (c)): the original
+// unnamed 0x417860 (upstream C_dyn_object::FindContacts, 0x417860) ends at 0x4183e2; the 14 bytes 0x4183e2-0x4183ef
+// are 0x90 alignment fill before the next row 0x4183f0, and no branch in the body targets at or past 0x4183e2. Our
+// compiled body is 0xbc0 = 3008 bytes (recomp 0x4176f0, next symbol ResolveContacts 0x4182b0) against the 0xb82 =
+// 2946-byte distance to the marker, so the window had been carrying the nops. Annotation only; no body, call or
+// codegen change.
+// GLOBAL: GAME 0x4183e2
+// C_dyn_object_unknown_417860_unknown_4183e2
 
 // The hits of the global list, one by one: the corner against the contact's plane, and its velocity there into it:
 // hit_contact and hit_pos for the impulses, hit_state 1 for one at least
@@ -1042,6 +1083,13 @@ I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, uint user)
     }
     return I3DENUMRET_OK;
 }
+
+// The function's code ends at `ret 0x8` 0x41959c; its `nop` hotpatch 0x41959f and switch/lookup tables run through
+// 0x4195e3. The twelve bytes 0x4195e4-0x4195ef are alignment fill before C_dyn_object::GameInit at 0x4195f0; they are
+// inside reccmp's compared window and decode as nops the recompiled body does not have. The marker ends the window at
+// the real code end. Annotation only: no statement, call, field, type or codegen change.
+// GLOBAL: GAME 0x4195e4
+// C_dyn_object_unknown_4195e4
 
 // The object put into the game at rest: its mass, the frame's rotation orthonormalized into the two current parts,
 // the inverse matrices cleared, the corners of the box (the ends of the axis for a cylinder), the sums and velocities
@@ -1672,3 +1720,11 @@ void C_dyn_object::PlayRecord(int time)
 
 // SYNTHETIC: GAME 0x41bb40
 // $E33
+
+// C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
+// are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its
+// own ret, so reccmp's min(orig_max, recomp) had been charging the row's window for those nops. The donor de7efb780
+// GLOBAL 0x41461c bounds the scored window at the function's own ret. Annotation only; no body, call or codegen
+// change.
+// GLOBAL: GAME 0x41461c
+// C_dyn_object_unknown_414240_unknown_41461c

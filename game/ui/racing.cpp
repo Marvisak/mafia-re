@@ -1319,6 +1319,8 @@ void C_racing::AddOpponent(uint car_id, uint name_index)
 // FUNCTION: GAME 0x552360
 void C_racing::GenerateOpponents(uint count)
 {
+    C_opponent **race_cars = champ_opponents;
+    uint i, color;
     mafiaCarDatabase.LoadDetails();
     if (count == -1)
     {
@@ -1326,57 +1328,61 @@ void C_racing::GenerateOpponents(uint count)
             return;
         count = current_circuit->GetRacerCount();
     }
-    if (human_opponent.GetCarId() != -1 && human_opponent.GetCarId() != 0)
+    if (human_opponent.car_id == -1 || !human_opponent.car_id)
+        goto unload_details;
     {
-        std::vector<uint> cars;
         std::vector<uint> list;
+        std::vector<uint> cars;
         champ_opponent_count = 0;
-        if (mafiaCarDatabase.GetCarDetails(human_opponent.GetCarId())->carcyclopedia_mask != 0x2000000)
+        if (mafiaCarDatabase.GetCarDetails(human_opponent.car_id)->carcyclopedia_mask != 0x2000000)
             cars.push_back(human_opponent.car_id);
         else
         {
-            uint car_class = mafiaCarDatabase.GetCarClass(human_opponent.GetCarId());
-            for (uint bit = 0; bit < 0x20; bit++)
+            uint car_class = mafiaCarDatabase.GetCarClass(human_opponent.car_id);
+            uint mask = car_class;
+            for (i = 0; i < 0x20; i++)
             {
-                if (car_class & (1 << bit))
+                if (car_class & (1u << i))
                 {
-                    car_class = 1 << bit;
+                    mask = 1u << i;
                     break;
                 }
             }
-            mafiaCarDatabase.GetCarsByClass(car_class, &list, NULL);
-            uint color = 0;
-            bool found;
+            mafiaCarDatabase.GetCarsByClass(mask, &list, NULL);
+            bool any;
+            color = 0;
             do
             {
-                found = false;
-                for (uint i = 0; i < list.size(); i++)
+                any = false;
+                for (i = 0; i < list.size(); i++)
                 {
-                    if (color <= mafiaCarDatabase.GetCarMaxColor(list[i]))
-                    {
-                        found = true;
-                        uint id = mafiaCarDatabase.GetIDByParams(list[i], 0, color);
-                        cars.push_back(id);
-                    }
+                    if (color > mafiaCarDatabase.GetCarMaxColor(list[i]))
+                        continue;
+                    any = true;
+                    cars.push_back(mafiaCarDatabase.GetIDByParams(list[i], 0, color));
                 }
                 color++;
-            } while (found);
+            } while (any);
         }
-        for (uint i = 0; i < count; i++)
+        for (i = 0; i < count; i++)
         {
-            if (champ_opponents[i])
-                delete champ_opponents[i];
+            if (race_cars[i])
+                delete race_cars[i];
             uint car = cars[i % cars.size()];
             if (mission_race && i == 0)
                 car = MISSION_RACE_CAR;
             else if (!car)
                 continue;
             C_opponent *opponent = new C_opponent(car);
-            FillOpponentNameModel(opponent, mission_race && i == 0 ? i : -1);
-            champ_opponents[i] = opponent;
+            if (mission_race && i == 0)
+                FillOpponentNameModel(opponent, i);
+            else
+                FillOpponentNameModel(opponent, -1);
+            race_cars[i] = opponent;
             champ_opponent_count++;
         }
     }
+unload_details:
     mafiaCarDatabase.UnloadDetails();
 }
 
@@ -2835,6 +2841,11 @@ bool C_racing::EndRace()
     }
     return true;
 }
+// EndRace's body ends at its `ret` 0x556f16; the row's window ran on into its own switch table at 0x556f17
+// (data dwords pointing back into the function) before SetCurrentCircuit at 0x556f60. The marker bounds the row
+// at the true code end (donor cycle-829 verified boundary; no code change).
+// GLOBAL: GAME 0x556f17
+// C_racing_unknown_556b20_unknown_556f17
 
 // FUNCTION: GAME 0x556f60
 void C_racing::SetCurrentCircuit(C_circuit *circuit)
@@ -3263,15 +3274,43 @@ bool C_racing::InternTestGate(C_racing_gate *gate, S_vector &pos, float &t)
 // FUNCTION: GAME 0x558190
 void C_racing::DoGates(C_opponent *opponent)
 {
-    char text[0x24];
+    char text[0x34];
+    C_racing_gate *gate;
     switch (TestGate(opponent))
     {
-    case 1:
+    case GATE_NOT_FOUND:
     {
-        C_racing_gate *old_gate = opponent->GetGate();
-        if (old_gate->GetNumber() == GetCurrentCircuit()->GetGates().size() / 2)
-            opponent->SetRecreatePath(true);
-        if (opponent->GetGate() == GetCurrentCircuit()->GetFirstGate() && !opponent->IsStarting())
+        int index = TestAllGates(opponent);
+        if (index != -1)
+            opponent->SetGate(current_circuit->GetGates()[index]);
+        return;
+    }
+    case -1:
+    {
+        C_racing_gate *prev = opponent->GetGate()->GetPrev();
+        if (prev == GetCurrentCircuit()->GetFirstGate())
+        {
+            opponent->lap--;
+            if (opponent == &human_opponent)
+                mafiaIndicators.RaceSetLaps(human_opponent.GetLap() + 1, laps);
+            opponent->SetStarting(false);
+            opponent->SetLapStarted(false);
+        }
+        opponent->SetGate(prev);
+        return;
+    }
+    case 1:
+        break;
+    default:
+        return;
+    }
+
+    gate = opponent->GetGate();
+    if (gate->GetNumber() == GetCurrentCircuit()->GetGates().size() / 2)
+        opponent->SetRecreatePath(true);
+    if (opponent->GetGate() == GetCurrentCircuit()->GetFirstGate())
+    {
+        if (!opponent->IsStarting())
         {
             opponent->lap++;
             if (opponent == &human_opponent)
@@ -3290,66 +3329,41 @@ void C_racing::DoGates(C_opponent *opponent)
                 opponent->Finish(opponent->GetPosition(), race_time);
             }
         }
-        for (uint i = 0; i < current_circuit->GetGates().size(); i++)
-            current_circuit->GetGates()[i]->SetPassTime(0);
-        C_racing_gate *gate = opponent->GetGate();
-        if (gate->IsTimed())
+    }
+    for (uint i = 0; i < current_circuit->GetGates().size(); i++)
+        current_circuit->GetGates()[i]->SetPassTime(0);
+    if (opponent->GetGate()->IsTimed())
+    {
+        if (opponent->GetGate()->GetPassTime() == 0)
         {
-            if (gate->GetPassTime() == 0)
+            uint lap = race_time - opponent->GetLapStartTime();
+            opponent->GetGate()->SetPassTime(lap);
+            if (opponent == &human_opponent && !opponent->IsFinished())
             {
-                uint lap = race_time - opponent->GetLapStartTime();
-                gate->SetPassTime(lap);
-                if (opponent == &human_opponent && !opponent->IsFinished())
-                {
-                    sprintf(text, "%s %d:%02d:%03d", textDatabase.GetText(RACING_TEXT_CHECKPOINT), lap / 1000 / 60, lap / 1000 % 60, lap % 1000);
-                    if (!CRacing->human_opponent.IsFinished())
-                        mafiaIndicators.RaceFlashText(text, 2.0f);
-                }
-                opponent->GetGate()->SetPassTime(lap);
-            }
-            else if (opponent == &human_opponent && !opponent->IsFinished())
-            {
-                uint lap = race_time - opponent->GetLapStartTime();
-                uint diff = abs((int)(gate->GetPassTime() - lap));
-                uint ms = lap % 1000;
-                // STRING: GAME 0x636538
-                sprintf(text, "%s %d:%02d:%03d  -%d:%02d:%03d", textDatabase.GetText(RACING_TEXT_CHECKPOINT), lap / 1000 / 60, lap / 1000 % 60, ms, diff / 1000 / 60, diff / 1000 % 60, ms);
+                sprintf(text, "%s %d:%02d:%03d", textDatabase.GetText(RACING_TEXT_CHECKPOINT), lap / 1000 / 60, lap / 1000 % 60, lap % 1000);
                 if (!CRacing->human_opponent.IsFinished())
                     mafiaIndicators.RaceFlashText(text, 2.0f);
             }
+            opponent->GetGate()->SetPassTime(lap);
         }
-        C_racing_gate *next = old_gate->GetNext();
-        opponent->SetGate(next);
-        if (next == GetCurrentCircuit()->GetFirstGate()->GetNext()->GetNext())
+        else if (opponent == &human_opponent && !opponent->IsFinished())
         {
-            opponent->SetStarting(false);
-            opponent->SetLapStarted(true);
-            if (opponent->GetDriver())
-                opponent->SetRecreatePath(true);
+            uint lap = race_time - opponent->GetLapStartTime();
+            uint diff = abs((int)(opponent->GetGate()->GetPassTime() - lap));
+            uint ms = lap % 1000;
+            // STRING: GAME 0x636538
+            sprintf(text, "%s %d:%02d:%03d  -%d:%02d:%03d", textDatabase.GetText(RACING_TEXT_CHECKPOINT), lap / 1000 / 60, lap / 1000 % 60, ms, diff / 1000 / 60, diff / 1000 % 60, ms);
+            if (!CRacing->human_opponent.IsFinished())
+                mafiaIndicators.RaceFlashText(text, 2.0f);
         }
-        break;
     }
-    case -1:
+    opponent->SetGate(gate->GetNext());
+    if (opponent->GetGate() == GetCurrentCircuit()->GetFirstGate()->GetNext()->GetNext())
     {
-        C_racing_gate *prev = opponent->GetGate()->GetPrev();
-        if (prev == GetCurrentCircuit()->GetFirstGate())
-        {
-            opponent->lap--;
-            if (opponent == &human_opponent)
-                mafiaIndicators.RaceSetLaps(human_opponent.GetLap() + 1, laps);
-            opponent->SetStarting(false);
-            opponent->SetLapStarted(false);
-        }
-        opponent->SetGate(prev);
-        break;
-    }
-    case GATE_NOT_FOUND:
-    {
-        int index = TestAllGates(opponent);
-        if (index != -1)
-            opponent->SetGate(current_circuit->GetGates()[index]);
-        break;
-    }
+        opponent->SetStarting(false);
+        opponent->SetLapStarted(true);
+        if (opponent->GetDriver())
+            opponent->SetRecreatePath(true);
     }
 }
 
@@ -3639,6 +3653,15 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
     return result;
 }
 
+// TestniPredvidaciKolize's tail: its last `ret 8` is 0x558f0b-0x558f0d, and the two 0x90 bytes 0x558f0e-0x558f0f are
+// the aligner's fill inside the original row 0x5588a0-0x558f10 (no branch or call target in the body reaches the fill;
+// the next original row, C_racing::FillDriverCurve, starts at 0x558f10). Our compiled copy (0x673 bytes) is longer than
+// the 0x670-byte original row, so min(orig_max, recomp) had kept the two nops in the scored window. The donor
+// (attempt de7efb780, game/ui/racing.cpp:7509) records the same body end at 0x558f0c. Annotation only; no body, call
+// or codegen change.
+// GLOBAL: GAME 0x558f0e
+// C_racing_TestniPredvidaciKolize_unknown_558f0e
+
 // The curve of spheres of the car's way in the next seconds: its front or rear (an AI position moved by its direction,
 // margin out) at time 0, then each node of the driver's path it reaches within its speed's distance at the share of
 // that distance, and the end of it, which goes on in the direction of the last stretch, or of the velocity for a car
@@ -3698,6 +3721,15 @@ void C_racing::FillDriverCurve(C_car *car, C_driver *driver, std::vector<g_colli
         curve->insert(curve->end(), 1, pt);
     }
 }
+
+// C_racing::FillDriverCurve's tail: its last `ret 0x14` ends at 0x5595e6, and the ten bytes 0x5595e6-0x5595ef are
+// the aligner's 0x90 fill inside the original row's extent (no branch or call target in the body reaches 0x5595e6 or
+// later; the next original row, C_championship::SaveBestTimes, starts at 0x5595f0), so the scored window can end at
+// the function's own ret. Our compiled copy is 0x6fc bytes (PDB S_GPROC32) against the 0x6e0-byte original row, so
+// min(orig_max, recomp) keeps the fill; the donor (attempt de7efb780, same 0.6256306761 body) records no boundary
+// here. Annotation only; no body, call or codegen change.
+// GLOBAL: GAME 0x5595e6
+// C_racing_FillDriverCurve_unknown_5595e6
 
 // FUNCTION: GAME 0x5595f0
 bool C_championship::SaveBestTimes(int stream)

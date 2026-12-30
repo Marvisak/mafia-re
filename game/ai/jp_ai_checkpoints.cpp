@@ -30,6 +30,7 @@
 // original's do, and the functions behind them are compiled knowing them (FindEndCheckpoint). windows.h whole in
 // front of it: lean, its AddJob macro is missing and ai_action_manager::AddJob gets another name than its
 // definition's.
+#define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include <windows.h>
 #include "I3D/I3d_math.h"
 #include "ai/jp_ai_main.h"
@@ -236,8 +237,12 @@ void ai_wayfind::GetPathNode(C_web_node *prev, C_web_node *node, C_web_node *nex
         side = pnode->dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
         side *= node->GetWidth() * 0.01f;
         pnode->pos = node->GetPos();
-        pnode->left = pnode->pos + side;
-        pnode->right = pnode->pos - side;
+        S_vector sum;
+        sum = pnode->pos + side;
+        pnode->left = sum;
+        S_vector dif;
+        dif = pnode->pos - side;
+        pnode->right = dif;
         pnode->type = AIPATHNODE_STRAIGHT;
         return;
     }
@@ -257,13 +262,37 @@ void ai_wayfind::GetPathNode(C_web_node *prev, C_web_node *node, C_web_node *nex
         node->GetWidth() * 0.01f, next->GetWidth() * 0.01f);
 }
 
+// The original's inlined Normalize here sums y^2+z^2 before adding x^2 (0x4f998a-0x4f99a0), unlike S_vector::Normalize's
+// x^2+y^2+z^2; the donor's helper reproduces that order for this one call site.
+static __forceinline void NormalizePathNodeDirection(S_vector &dir)
+{
+    float square = dir.y * dir.y + dir.z * dir.z;
+    square += dir.x * dir.x;
+    if (fabs(square - 1.0f) < MRG_ZERO)
+        return;
+    if (square < MRG_ZERO)
+    {
+        if (dir.x != 0.0f)
+            dir.x = dir.x < 0.0f ? -1.0f : 1.0f;
+        else if (dir.z != 0.0f)
+            dir.z = dir.z < 0.0f ? -1.0f : 1.0f;
+        else
+            dir.y = dir.y < 0.0f ? -1.0f : 1.0f;
+        return;
+    }
+    float scale = 1.0f / (float)sqrt(square);
+    dir.x *= scale;
+    dir.y *= scale;
+    dir.z *= scale;
+}
+
 // The path's node at node, from the direction it heads in and the place it heads for
 // FUNCTION: GAME 0x4f9950
 void ai_wayfind::GetPathNode(C_web_node *node, const S_vector &a, const S_vector &b, ai_path_node *pnode)
 {
     pnode->pos = a;
     pnode->dir = b;
-    pnode->dir.Normalize();
+    NormalizePathNodeDirection(pnode->dir);
     S_vector side;
     side = pnode->dir.Cross(S_vector(0.0f, 1.0f, 0.0f));
     side *= node->GetWidth() * 0.01f;
@@ -640,8 +669,10 @@ void ai_wayfind::FindEndCheckpoint(S_vector &pos, uint mode, bool use_blocked)
         end_node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, mode);
         if (end_node == -1)
             return;
-        S_vector a = act_mission->GetWebPath()->GetNode(end_node).GetPos();
-        S_vector to = a - pos;
+        S_vector a;
+        a = act_mission->GetWebPath()->GetNode(end_node).GetPos();
+        S_vector to;
+        to = a - pos;
         to.y += 0.2f;
         if (!gifCollision.TestLineV(p, to, NULL, NULL, COLF_ALL, 0))
             blocked = false;
@@ -807,11 +838,22 @@ bool ai_wayfind::FindWayCORNERNEAR(S_vector &pos, S_vector &target, uint mode, a
     return false;
 }
 
+// The dead budget unit used by FindWayRUNAWAY_V1's head (mixed 89837a24 jp_ai_checkpoints.cpp:860-864): the inliner
+// expands the guarded call before the constant fold removes it; the three head calls spend the original's budget.
+static inline void SpendWayfindBoundBudget(int n)
+{
+    if (n)
+        S_vector(0.0f, 0.0f, 0.0f).Magnitude2();
+}
+
 // The way away from danger for the one at pos: the web's nodes of it into path_nodes, which ends dist (squared, at most
 // 20 m) from danger; blocked says the entity's blocked ways are left out
 // FUNCTION: GAME 0x4fc260
 bool ai_wayfind::FindWayRUNAWAY_V1(S_vector &danger, S_vector &pos, float dist, uint mode, bool blocked)
 {
+    SpendWayfindBoundBudget(0);
+    SpendWayfindBoundBudget(0);
+    SpendWayfindBoundBudget(0);
     path_nodes.clear();
     place_flags = 0;
     FindStartCheckpoint(pos, mode, blocked);
@@ -2056,6 +2098,11 @@ chosen:
     specnodes.push_back(sn);
     spec_found = true;
 }
+// GetSpecNodeC's body ends at its `ret 0x24` 0x501094; the row's window ran on through the aligner's nine `nop`s at
+// 0x501097-0x50109f before UpdateSpec at 0x5010a0. The marker bounds the row at the body's end
+// (donor cycle-775 carried boundary; no code change).
+// GLOBAL: GAME 0x501097
+// jp_ai_checkpoints_unknown_501097
 
 // The special part of the path's update: finds the special nodes around what is in the way from pos to the normal way
 // point the walker heads for (GetSpecNodeA, B or C, by the way point), unless the delay since the last search isn't over
@@ -2299,29 +2346,28 @@ bool ai_path::isInConnection(const S_vector &a, const S_vector &b, const S_vecto
 {
     S_vector n;
     n = (b - a).Cross(UP);
-    n.Normalize();
-    S_vector oa, ob, a1, a2, b1, b2;
-    oa = n * width_a;
-    a1 = a + oa;
-    a2 = a - oa;
-    ob = n * width_b;
-    b1 = b + ob;
-    b2 = b - ob;
-    if ((pos.x - a2.x) * (a1.z - a2.z) - (a1.x - a2.x) * (pos.z - a2.z) >= 0)
+    n.NormalizeWithFactor();
+    S_vector oa = n * width_a;
+    S_vector a1 = a + oa;
+    S_vector a2 = a - oa;
+    S_vector ob = n * width_b;
+    S_vector b1 = b + ob;
+    S_vector b2 = b - ob;
+    if ((pos.x - a2.x) * (a1.z - a2.z) - (a1.x - a2.x) * (pos.z - a2.z) >= 0.0f)
     {
-        if ((pos.x - a1.x) * (b1.z - a1.z) - (b1.x - a1.x) * (pos.z - a1.z) < 0)
+        if ((pos.x - a1.x) * (b1.z - a1.z) - (b1.x - a1.x) * (pos.z - a1.z) < 0.0f)
             return false;
-        if ((pos.x - b1.x) * (b2.z - b1.z) - (b2.x - b1.x) * (pos.z - b1.z) < 0)
+        if ((pos.x - b1.x) * (b2.z - b1.z) - (b2.x - b1.x) * (pos.z - b1.z) < 0.0f)
             return false;
-        if ((pos.x - b2.x) * (a2.z - b2.z) - (a2.x - b2.x) * (pos.z - b2.z) < 0)
+        if ((pos.x - b2.x) * (a2.z - b2.z) - (a2.x - b2.x) * (pos.z - b2.z) < 0.0f)
             return false;
         return true;
     }
-    if ((pos.x - a1.x) * (b1.z - a1.z) - (b1.x - a1.x) * (pos.z - a1.z) > 0)
+    if ((pos.x - a1.x) * (b1.z - a1.z) - (b1.x - a1.x) * (pos.z - a1.z) > 0.0f)
         return false;
-    if ((pos.x - b1.x) * (b2.z - b1.z) - (b2.x - b1.x) * (pos.z - b1.z) > 0)
+    if ((pos.x - b1.x) * (b2.z - b1.z) - (b2.x - b1.x) * (pos.z - b1.z) > 0.0f)
         return false;
-    if ((pos.x - b2.x) * (a2.z - b2.z) - (a2.x - b2.x) * (pos.z - b2.z) > 0)
+    if ((pos.x - b2.x) * (a2.z - b2.z) - (a2.x - b2.x) * (pos.z - b2.z) > 0.0f)
         return false;
     return true;
 }
@@ -2876,17 +2922,19 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
         if (AngleTo2(d1, d2) < 0.0f) {
             S_vector2 p1(d1.y * width1 + a->x, a->z - d1.x * width1);
             S_vector2 dir1 = S_vector2(d1.y * width2 + b->x, b->z - d1.x * width2) - p1;
-            len = (float)sqrt(dir1.x * dir1.x + dir1.y * dir1.y);
-            if (len > MRG_ZERO) {
-                dir1.x /= len;
-                dir1.y /= len;
+            float l1 = (float)sqrt(dir1.x * dir1.x + dir1.y * dir1.y);
+            if (l1 > MRG_ZERO) {
+                float r = 1.0f / l1;
+                dir1.x *= r;
+                dir1.y *= r;
             }
             S_vector2 p2(d2.y * width2 + b->x, b->z - d2.x * width2);
             S_vector2 dir2 = S_vector2(d2.y * width3 + c->x, c->z - d2.x * width3) - p2;
-            len = (float)sqrt(dir2.x * dir2.x + dir2.y * dir2.y);
-            if (len > MRG_ZERO) {
-                dir2.x /= len;
-                dir2.y /= len;
+            float l2 = (float)sqrt(dir2.x * dir2.x + dir2.y * dir2.y);
+            if (l2 > MRG_ZERO) {
+                float r = 1.0f / l2;
+                dir2.x *= r;
+                dir2.y *= r;
             }
             S_vector2 cross;
             if (Compute2DIntersection(&cross, &p1, &p2, &dir1, &dir2)) {
@@ -2901,26 +2949,27 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
                 pnode->left.x = cross.x;
                 pnode->left.y = b->y;
                 pnode->left.z = cross.y;
-                S_vector v;
-                v = pnode->left - pnode->right;
-                v.Normalize();
-                pnode->pos = pnode->left - v * 0.5f;
+                S_vector d;
+                d.SetNormalized(pnode->left - pnode->right);
+                S_vector half = d * 0.5f;
+                pnode->pos = S_vector(pnode->left.x - half.x, pnode->left.y - half.y,
+                    pnode->left.z - half.z);
                 return;
             }
         } else {
+            S_vector2 p2(b->x - d2.y * width2, d2.x * width2 + b->z);
             S_vector2 p1(a->x - d1.y * width1, d1.x * width1 + a->z);
+            S_vector2 dir2 = S_vector2(c->x - d2.y * width3, d2.x * width3 + c->z) - p2;
             S_vector2 dir1 = S_vector2(b->x - d1.y * width2, d1.x * width2 + b->z) - p1;
-            len = (float)sqrt(dir1.x * dir1.x + dir1.y * dir1.y);
-            if (len > MRG_ZERO) {
-                float r = 1.0f / len;
+            float l1 = (float)sqrt(dir1.x * dir1.x + dir1.y * dir1.y);
+            if (l1 > MRG_ZERO) {
+                float r = 1.0f / l1;
                 dir1.x *= r;
                 dir1.y *= r;
             }
-            S_vector2 p2(b->x - d2.y * width2, d2.x * width2 + b->z);
-            S_vector2 dir2 = S_vector2(c->x - d2.y * width3, d2.x * width3 + c->z) - p2;
-            len = (float)sqrt(dir2.x * dir2.x + dir2.y * dir2.y);
-            if (len > MRG_ZERO) {
-                float r = 1.0f / len;
+            float l2 = (float)sqrt(dir2.x * dir2.x + dir2.y * dir2.y);
+            if (l2 > MRG_ZERO) {
+                float r = 1.0f / l2;
                 dir2.x *= r;
                 dir2.y *= r;
             }
@@ -2932,15 +2981,18 @@ void ai_wayfind::GetLR(S_vector *a, S_vector *b, S_vector *c, ai_path_node *pnod
                 pnode->dir.z = d2.y + d1.y;
                 pnode->dir.Normalize();
                 pnode->left.x = d1.y * width2 + b->x;
-                pnode->left.z = b->z - d1.x * width2;
                 pnode->left.y = b->y;
+                pnode->left.z = b->z - d1.x * width2;
                 pnode->right.x = cross.x;
                 pnode->right.y = b->y;
                 pnode->right.z = cross.y;
-                S_vector v;
-                v = pnode->right - pnode->left;
-                v.Normalize();
-                pnode->pos = pnode->right - v * 0.5f;
+                S_vector d;
+                d.SetNormalized(S_vector(pnode->right.x - pnode->left.x, pnode->right.y - pnode->left.y,
+                    pnode->right.z - pnode->left.z));
+                S_vector half = d * 0.5f;
+                pnode->pos.x = pnode->right.x - half.x;
+                pnode->pos.y = pnode->right.y - half.y;
+                pnode->pos.z = pnode->right.z - half.z;
                 return;
             }
         }
@@ -2968,7 +3020,7 @@ void ai_wayfind::ComputeNearestPoint(S_vector *out, S_vector *from, S_vector *to
     d.y = to->z - pz;
     b.x = pos->x;
     b.y = pos->z;
-    float len = d.Magnitude();
+    float len = (float)sqrt(d.x * d.x + d.y * d.y);
     float r = 1.0f / len;
     d *= r;
     float t = (b.x - px) * d.x + (b.y - pz) * d.y;
@@ -2976,28 +3028,28 @@ void ai_wayfind::ComputeNearestPoint(S_vector *out, S_vector *from, S_vector *to
     n.x = px + t * d.x;
     n.y = pz + t * d.y;
     float ex = b.x - n.x;
+    float x, z;
     if (ex != 0.0f && d.x != 0.0f) {
         if ((ex > 0.0f && d.y > 0.0f) || (ex < 0.0f && d.y < 0.0f)) {
-            out->x = n.x + width * d.y;
-            out->y = 0.0f;
-            out->z = n.y - width * d.x;
+            x = n.x + width * d.y;
+            z = n.y - width * d.x;
         } else {
-            out->x = n.x - width * d.y;
-            out->y = 0.0f;
-            out->z = n.y + width * d.x;
+            x = n.x - width * d.y;
+            z = n.y + width * d.x;
         }
     } else {
         float ez = b.y - n.y;
         if ((ez > 0.0f && d.x > 0.0f) || (ez < 0.0f && d.x < 0.0f)) {
-            out->x = n.x - width * d.y;
-            out->y = 0.0f;
-            out->z = n.y + width * d.x;
+            x = n.x - width * d.y;
+            z = n.y + width * d.x;
         } else {
-            out->x = n.x + width * d.y;
-            out->y = 0.0f;
-            out->z = n.y - width * d.x;
+            x = n.x + width * d.y;
+            z = n.y - width * d.x;
         }
     }
+    out->x = x;
+    out->y = 0.0f;
+    out->z = z;
 }
 
 // The actors the path goes around are passed on the right (PS2 name)

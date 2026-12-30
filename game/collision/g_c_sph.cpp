@@ -18,6 +18,17 @@
 
 #include "actors/C_scatter.h"
 
+// The original keeps SphereInAABox's first face-plane store order and the later inline decisions below. This dead
+// guarded inline (every call passes constant 0) spends the inliner's budget for the shape; the guard folds away, so no
+// instruction survives at n = 0.
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        S_vector(0.0f, 0.0f, 0.0f).Magnitude2();
+    }
+}
+
 // SphereInNonface's oriented box, a rectangle at y = 0 in its own space (the names are ours): its edges, a bit each,
 // the one at the lower z (its corners MIN_MIN to MAX_MIN), the higher x, the higher z and the lower x, which the move
 // may leave the rectangle through, and its corners, which SphereInEdge reports when the nearest point of an edge lies
@@ -438,7 +449,9 @@ bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unu
     if (vol->vertices[2]->Cross(*vol->vertices[0]).Dot(p.dir) + (*vol->vertices[2] - *vol->vertices[0]).Dot(c) > 0.0f)
         side ^= FACE_EDGE_20;
     float t = vol->normal.Dot(p.dir);
-    if (fabsf(t) < MRG_ZERO)
+    // The original compares t in double (fcompl against the widened 1e-8f at 0x5ccab9); the file's other tests use
+    // the float compare.
+    if (fabsf(t) < (double)MRG_ZERO)
         return false;
     t = -(vol->normal.Dot(p.from) + d) / t;
     S_vector hp = p.from + p.dir * t;
@@ -538,6 +551,7 @@ bool g_collision::SphereInFace(g_volume_triface *vol, tCSphereParam &p, int &unu
 // FUNCTION: GAME 0x5cd040
 bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphereParam &p)
 {
+    SpendInlineBudget(0);
     {
         S_vector to = p.from + p.dir;
         S_vector from = p.from;
@@ -584,8 +598,8 @@ bool g_collision::SphereInAABox(const S_vector &min, const S_vector &max, tCSphe
             float s3 = n3 + ((S_vector(min.x, max.y, min.z) - min).Dot(nf));
             if (s0 <= 0.0f && s1 <= 0.0f && s2 <= 0.0f && s3 <= 0.0f) {
                 p.dist_sq = 0.0f;
-                p.pos = p.from + normal * (-d - p.radius);
                 p.normal = normal;
+                p.pos = p.from + normal * (-d - p.radius);
                 return true;
             }
         }
@@ -1263,7 +1277,10 @@ bool g_collision::SphereInNonface(g_volume_triface *vol, tCSphereParam &p)
                 corner = S_vector(bbox.min.x, 0.0f, bbox.min.z);
                 break;
             case OBB_CORNER_MAX_MIN:
+                // The original reaches the out-of-line S_vector ctor at 0x5d32b1 here; keep this copy out of line.
+#pragma inline_depth(0)
                 corner = S_vector(bbox.max.x, 0.0f, bbox.min.z);
+#pragma inline_depth()
                 break;
             case OBB_CORNER_MAX_MAX:
                 corner = S_vector(bbox.max.x, 0.0f, bbox.max.z);

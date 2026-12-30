@@ -316,17 +316,16 @@ bool C_dog::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
     {
         if (act_mission->GetOptions().game_effects > OPTION_LOW)
         {
-            float rx = rnd();
-            float ry = rnd();
-            float rz = rnd();
-            S_vector r = S_vector(rx, ry, rz) * .3f;
-            S_vector n = v1 + r;
-            n.Normalize();
-            S_vector blood_pos = v2 + n * .3f;
-            S_vector blood_dir = n * 3.0f;
-            blood_drops++;
-            if (blood_drops < 10)
-                act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, .7f, 0, false);
+            S_vector spread;
+            spread.x = rnd();
+            spread.y = rnd();
+            spread.z = rnd();
+            S_vector blood_dir = v1 + spread * 0.3f;
+            blood_dir.Normalize();
+            S_vector blood_pos = v2 + blood_dir * 0.3f;
+            blood_dir *= 3.0f;
+            if (++blood_drops < 10)
+                act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, 0.7f, 0, false);
         }
     }
     else if (type == HIT_EXPLOSION)
@@ -336,16 +335,17 @@ bool C_dog::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
     {
         S_vector blood_pos = frame->GetWorldPos() + S_vector(0.0f, .5f, 0.0f);
         S_vector blood_dir(0.0f, -1.0f, .01f);
-        blood_drops++;
-        if (blood_drops < 10)
+        if (++blood_drops < 10)
             act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, 1.5f, 0, false);
     }
     SetAnim(0.0f);
-    if (sounds[3] && !sounds[3]->IsPlaying(false))
+    I3D_sound *bark = sounds[3];
+    if (bark && !bark->IsPlaying(false))
     {
         InitSound(3);
-        if (sounds[3])
-            sounds[3]->SetOn(true, true);
+        bark = sounds[3];
+        if (bark)
+            bark->SetOn(true, true);
     }
     return true;
 }

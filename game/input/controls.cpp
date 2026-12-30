@@ -914,6 +914,15 @@ static void WideToChar(char *dst, const wchar_t *src, int size)
     }
 }
 
+// TAIL BOUNDARY (attempt/mafia-re de7efb780, I3d/../controls.cpp): C_controls::GetLastInput (0x4f11f0) ends in its
+// `ret 8` at 0x4f180d; the 32 bytes 0x4f1810-0x4f182f are its switch's jump table (offsets 0x4f1625, 0x4f162e,
+// 0x4f1637, ...), data the function reads but never falls through to as instructions. Our extent is longer (recomp
+// 1604 vs the original's max 1600), so the extra window bytes were scored as instructions. This marker binds that
+// address as a global and bounds the instruction window at the ret. Donor measured 92.09 -> 92.50 here, gate green;
+// the body is unchanged.
+// GLOBAL: GAME 0x4f1810
+// input_controls_unknown_4f1810
+
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4f1b20

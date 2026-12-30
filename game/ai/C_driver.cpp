@@ -1037,9 +1037,12 @@ void C_driver::PathCorrection()
             } while (++i < num_nodes - 1);
             if (acc >= 10.0f)
             {
-                dir = path[i].pos[path[i].cur_lane] - path[i + 1].pos[path[i + 1].cur_lane];
+                float k = acc - 10.0f;
+                const S_vector &point = path[i + 1].pos[path[i + 1].cur_lane];
+                dir = path[i].pos[path[i].cur_lane] - point;
                 dir.Normalize();
-                target_pos = dir * (acc - 10.0f) + path[i + 1].pos[path[i + 1].cur_lane];
+                dir *= k;
+                target_pos = point + dir;
             }
             else
             {

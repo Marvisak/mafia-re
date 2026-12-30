@@ -2380,3 +2380,7 @@ bool litLod::postProcess(I3D_mesh_level *level, bool loaded)
     }
     return true;
 }
+
+// m_AddFGroups colors initialization guard; original accesses at 0x100285e9 and 0x100285fc.
+// GLOBAL: LS3DF 0x101b4314
+// S13

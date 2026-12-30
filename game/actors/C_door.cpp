@@ -304,17 +304,21 @@ void C_door::GameInit()
     I3D_bvolume bvol2;
     frame->GetHRBoundVolume(bvol2);
     ext = bvol2.bbox.max - bvol2.bbox.min;
+    // The sign is chosen in the constructor instead of a following `normal *= -1.0f`, as the original compares the
+    // two fabs values before it stores the normal (donor C_door::GameInit, cycle 922: 88.43 -> 93.89 object).
     if (ext.x > ext.z)
     {
-        normal = S_vector(0.0f, 0.0f, 1.0f);
         if (fabs(bvol2.bbox.min.x) > fabs(bvol2.bbox.max.x))
-            normal *= -1.0f;
+            normal = S_vector(0.0f, 0.0f, -1.0f);
+        else
+            normal = S_vector(0.0f, 0.0f, 1.0f);
     }
     else
     {
-        normal = S_vector(1.0f, 0.0f, 0.0f);
         if (fabs(bvol2.bbox.min.z) < fabs(bvol2.bbox.max.z))
-            normal *= -1.0f;
+            normal = S_vector(-1.0f, 0.0f, 0.0f);
+        else
+            normal = S_vector(1.0f, 0.0f, 0.0f);
     }
     S_matrix rotation = frame->GetMatrix();
     rotation(3, 0) = rotation(3, 1) = rotation(3, 2) = 0.0f;

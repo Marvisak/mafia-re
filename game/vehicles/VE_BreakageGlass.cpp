@@ -166,6 +166,16 @@ bool PrepareGlassSingleObject(S_DICE &dice)
     return true;
 }
 
+// PrepareGlassSingleObject's original tail: its `ret` at 0x560da9 ends at 0x560daa, then 0x560daa-0x560daf
+// are six 0x90 aligner fill bytes before the next original row 0x560db0. No branch in 0x5605c0-0x560da9
+// targets at or past 0x560daa (49 unique targets, max 0x560d91) and no dword in the body points into the
+// fill, while our compiled body is 0x7ee bytes against the true 0x7ea, so reccmp's min(orig_max, recomp)
+// window had been carrying four of the fill bytes as unmatched nops. The donor de7efb780 C_railway.cpp
+// cycle 1068 records this address, inert there on its older body. Boundary annotation only, no statement,
+// call, field, type or codegen change.
+// GLOBAL: GAME 0x560daa
+// PrepareGlassSingleObject_unknown_560daa
+
 // The gravity goes through a temporary, as PS2's
 // FUNCTION: GAME 0x560db0
 bool C_Break_plain_glass::Init(int num)
@@ -593,13 +603,16 @@ bool C_Break_plain_glass::PrepareObject(int num, std::vector<I3D_triface> *faces
     v[0] = (*verts)[(*faces)[num].vi[0]];
     v[1] = (*verts)[(*faces)[num].vi[1]];
     v[2] = (*verts)[(*faces)[num].vi[2]];
-    S_vector center = (v[0].pos + v[1].pos + v[2].pos) / 3.0f;
+    // The donor's arithmetic: the original sums b+a+c and multiplies by 1/3 rather than dividing the a+b+c sum.
+    S_vector center = v[1].pos + v[0].pos + v[2].pos;
+    center *= 1.0f / 3.0f;
     S_vector normal = (v[0].pos - v[1].pos).Cross(v[2].pos - v[1].pos);
     normal.Normalize();
     obj->SetPos(center);
     obj->SetDir(normal, 0.0f);
     S_matrix inv = obj->GetMatrix();
-    inv.Invert();
+    S_matrix inv_src = inv;
+    inv.Inverse(inv_src);
     v[0].pos *= inv;
     v[1].pos *= inv;
     v[2].pos *= inv;
@@ -615,11 +628,11 @@ bool C_Break_plain_glass::PrepareObject(int num, std::vector<I3D_triface> *faces
     I3D_mesh_level *level = driver->CreateMeshLevel();
     if (!level)
     {
-        delete[] v;
+        operator delete(v);
         return false;
     }
     level->SetVertexMesh(v, 6);
-    delete[] v;
+    operator delete(v);
     level->AddFGroup(fg, false);
     level->mesh_flags &= ~MESHF_ENVMAP;
     level->UpdateBBox();

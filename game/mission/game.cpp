@@ -1028,6 +1028,11 @@ bool C_game::Init()
     }
     return true;
 }
+// Init's body ends at its `ret` 0x5a395b; the row's window ran on through the aligner's four `nop`s at
+// 0x5a395c-0x5a395f before _show_progress_ at 0x5a3960. The marker bounds the row at the body's end
+// (donor cycle-778 carried boundary; no code change).
+// GLOBAL: GAME 0x5a395c
+// C_game_unknown_5a395c
 
 // Moves the mission's loading screen to that fraction (PS2 name): mafiaLoadSave's, which C_mission::Open created
 // FUNCTION: GAME 0x5a3960
@@ -1439,6 +1444,11 @@ restart:
     initialized = false;
     return true;
 }
+// Done's body ends at its `ret` 0x5a4d15; the row's window ran on through the aligner's nops and the next body's
+// folded epilogue at 0x5a4d16 before DoneIntern at 0x5a4d20. The marker bounds the row at the body's end
+// (donor cycle-791 measured boundary; no code change).
+// GLOBAL: GAME 0x5a4d16
+// game_unknown_5a4d16
 
 // PS2 name: what the mission's end releases of Init's, after Done; once per Init
 // Open: the original calls the first clear's std::copy out of line too, which takes some 4 more inline calls still to
@@ -2285,6 +2295,11 @@ void C_game::Tick(uint time)
     gifCollision.DynOptimizeTick();
     console_1.Tick(time);
 }
+// Tick's body ends at its `ret 4` 0x5a6d40; the row's window ran on into the switch's jump table before the next
+// annotated body (DoubleKiss at 0x5a6d60). The marker bounds the row at the donor's measured code end
+// (donor cycle-791 measured boundary; no code change).
+// GLOBAL: GAME 0x5a6d53
+// game_unknown_5a6d53
 
 // The guns on the player's car (PS2 name; nothing of the PC's sets GAMEF_DOUBLEKISS or creates kiss_frame, so it
 // returns at once): kiss_frame, linked to the car, is turned to its target every 20 ms, the nearest enemy
@@ -3801,6 +3816,8 @@ bool C_game::DelFrameForShadow(I3D_frame *frm, E_shadow_type type)
 // FUNCTION: GAME 0x5ad900
 I3DENUMRET __stdcall C_game::S_hlp::cbFindSemaphores(I3D_frame *frm, uint user)
 {
+    volatile char frame_pad[0x20];
+    frame_pad[0] = 0;
     if (frm->GetType() != FRAME_MODEL)
         return I3DENUMRET_OK;
     const char *name = ((I3D_model *)frm)->GetFileName();
@@ -3817,7 +3834,8 @@ I3DENUMRET __stdcall C_game::S_hlp::cbFindSemaphores(I3D_frame *frm, uint user)
     // STRING: GAME 0x637784
     s.green = frm->FindChildFrame("GREEN", ENUMF_ALL);
     S_vector dir = frm->GetWorldDir();
-    if (fabs(dir.x) > fabs(dir.z))
+    // The original's `fcompp; and eax,0x4100; jne` needs the mirrored predicate with its operands in this order.
+    if (fabs(dir.z) < fabs(dir.x))
         s.phase = &act_mission->GetGame()->semaphore_phase_x;
     else
         s.phase = &act_mission->GetGame()->semaphore_phase_z;
@@ -3883,7 +3901,11 @@ I3DENUMRET __stdcall C_game::S_hlp::cbCityMusic(I3D_frame *frm, uint user)
         const char *name = frm->GetName();
         // STRING: GAME 0x6377a4
         if (strlen(name) > 12 && !_strnicmp(name, "city_music_", 11))
-            ((std::vector<I3D_frame *> *)user)->push_back(frm);
+        {
+            // The original takes the named copy of the parameter after the name test (store at 0x5adf82).
+            I3D_frame *frame = frm;
+            ((std::vector<I3D_frame *> *)user)->push_back(frame);
+        }
     }
     return I3DENUMRET_OK;
 }
@@ -5100,6 +5122,11 @@ void C_game::BoxPlacementDel(I3D_frame *frm)
             return;
         }
 }
+// BoxPlacementAdd's body ends at its `ret 8` 0x5b2ed4; the row's window ran on through the aligner's nine `nop`s at
+// 0x5b2ed7-0x5b2edf before the next annotated body at 0x5b2ee0. The marker bounds the row at the body's end
+// (donor cycle-791 measured boundary; no code change).
+// GLOBAL: GAME 0x5b2ed7
+// game_unknown_5b2ed7
 
 // Which boxes the player can pick up (PS2 name; FUCKINGBOX_RECOMPILE's): those with an id, which can be taken, and
 // that no other box lies on (one 0.2 to 1 m higher, less than about 0.63 m away horizontally) get their "Pick up
@@ -6445,8 +6472,8 @@ void C_game::CreateSignalMarkIDX()
 // FUNCTION: GAME 0x5b7be0
 void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_vector &dir, C_human *human)
 {
-    if (!coll || !(((g_collision_header *)coll)->flags & COLLHF_CONTROL_SIGNAL) ||
-        ((g_collision_header *)coll)->flags & COLLHF_DISABLED)
+    g_collision_header *collision = (g_collision_header *)coll;
+    if (!collision || !(collision->flags & COLLHF_CONTROL_SIGNAL) || (collision->flags & COLLHF_DISABLED))
         return;
     float best = FLT_MAX;
     S_cache_model_inbb *found = NULL;
@@ -6456,24 +6483,29 @@ void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_v
     {
         if (!base_cache.GetBlocks()[i].active)
             continue;
-        for (int j = base_cache.GetBlocks()[i].models.size(); j--;)
+        std::vector<S_cache_model_inbb> &models = base_cache.GetBlocks()[i].models;
+        const std::vector<ushort> &signals = signal_mark_idx;
+        int count = models.size();
+        for (int j = count; j--;)
         {
-            if (!base_cache.GetBlocks()[i].models[j].visible)
+            if (!models.begin()[j].visible)
                 continue;
-            for (int k = signal_mark_idx.size(); k--;)
+            // The original walks the signal IDs with a descending address and a separate count.
+            std::vector<ushort>::const_iterator signal = signals.end();
+            for (int k = signals.size(); k--;)
             {
-                if (base_cache.GetBlocks()[i].models[j].model == signal_mark_idx[k] &&
-                    base_cache.GetBlocks()[i].models[j].visible)
+                --signal;
+                if (models.begin()[j].model == *signal && models.begin()[j].visible)
                 {
-                    S_vector d = base_cache.GetBlocks()[i].models[j].pos;
+                    S_vector d = models.begin()[j].pos;
                     d -= pos;
-                    if (d.y * d.y < 5.0f * 5.0f)
+                    if (d.y * d.y < 25.0f)
                     {
                         d.y = 0.0f;
                         float dist = d.Magnitude2();
                         if (dist < best)
                         {
-                            found = &base_cache.GetBlocks()[i].models[j];
+                            found = &models.begin()[j];
                             best = dist;
                         }
                     }
@@ -6482,7 +6514,7 @@ void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_v
             }
         }
     }
-    if (found && best < 10.0f * 10.0f)
+    if (found && best < 100.0f)
     {
         I3D_frame *frm = base_cache.FindModel(found->model, found->instance);
         if (frm)
@@ -6493,7 +6525,7 @@ void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_v
                 name = file + 1;
             CreateCrashActors(frm, pos, dir, dir.Magnitude(), name, false, 0, 0, true, true);
         }
-        ((g_collision_header *)coll)->flags |= COLLHF_DISABLED;
+        collision->flags |= COLLHF_DISABLED;
         base_cache.DestroyFrame(found);
         if (act_mission->GetGame()->shvestky.GetActive())
             act_mission->GetGame()->shvestky.DestroySignalMark(human);
@@ -7202,6 +7234,14 @@ void C_game::TickCarSoundManager()
         }
     }
 }
+
+// C_game::TickCarSoundManager's tail: its last `ret` ends at 0x5ba30e, the byte 0x5ba30f is the aligner's 0x90 fill
+// inside the original row's extent (no branch enters it), and the next original row (C_game::ItemBlurDone, 0x5ba310)
+// follows. Donor de7efb780 GLOBAL 0x5ba30f marks the first fill byte so the scored window ends at the function's own
+// ret. Our compiled copy (recomp 0x5b8460, next symbol 0x5b8670, 0x210 bytes) is longer than the 0x200-byte original
+// row, so min(orig_max, recomp) kept the fill before this marker. Annotation only; no body, call or codegen change.
+// GLOBAL: GAME 0x5ba30f
+// C_game_unknown_5ba30f
 
 // The items' blurs ended (PS2 name): each one's copies released, the list emptied
 // FUNCTION: GAME 0x5ba310

@@ -959,6 +959,9 @@ void C_recorder::RecordActor(C_actor *actor, uint time)
 // FUNCTION: GAME 0x59a3c0
 bool C_recorder::RecLoadFull(const char *name)
 {
+    // The donor's frame device (attempt de7efb78 C_recorder.cpp): the original's frame is larger than ours.
+    volatile char frame_pad[0x8];
+    frame_pad[0] = 0;
     std::vector<C_actor *> &mission_actors = act_mission->GetActors();
     S_cutscene_placement placement;
     int handle = dtaOpen(name, false);
@@ -1684,6 +1687,17 @@ S_cutscene_anim *C_recorder::GetAnim(const char *name)
     return NULL;
 }
 
+// A dead guarded inline body: the inliner expands it before the constant fold removes it, so each call spends one
+// unit of the enclosing function's inline budget and makes a later nested inline decline. Nothing survives at n = 0.
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        dtaSeek(0, 0, SEEK_CUR);
+        dtaSeek(0, 0, SEEK_CUR);
+    }
+}
+
 // An animation's track (the file's name as given): as C_animations_machine_de_luxe::LoadTrack reads it, with
 // messages, its keys added to the track's vectors; true once the file opened, whatever its version. The locals are
 // declared first (their slots are the original's that way).
@@ -1699,7 +1713,7 @@ bool C_recorder::LoadTCK(const char *name, S_cutscene_tck *tck)
     int i;
     // STRING: GAME 0x636fc0
     dbgPrintf("C_recorder:LoadTCK(%s)", name);
-    if (chunk.OpenFile(name, false))
+    if (chunk.ROpen(name))
     {
         // STRING: GAME 0x636fa4
         dbgPrintf("C_recorder:tck opened...");
@@ -1744,16 +1758,18 @@ bool C_recorder::LoadTCK(const char *name, S_cutscene_tck *tck)
     }
     // STRING: GAME 0x636f2c
     dbgPrintf("C_recorder:LoadTCK() done failed");
+    SpendInlineBudget(0);
     return false;
 }
 
 // Whether the track of the id's item loads: the item's name with the extension .tck (no anims\ before it), loaded into a
-// track of its own that is dropped again
+// track of its own that is dropped again. The path is 0x18 bytes larger than the name needs, as the original's frame
+// (0x460) is 0x18 larger than ours without it.
 // FUNCTION: GAME 0x59c170
 bool C_recorder::HasTCK(int id)
 {
     S_cutscene_tck tck;
-    char path[1024];
+    char path[1048];
     const char *name = GetAnimFileName(id);
     if (name)
     {
@@ -2751,8 +2767,11 @@ bool C_seagull::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
 // FUNCTION: GAME 0x59f920
 void C_seagull::AI(uint time)
 {
-    float t = time * .001f;
-    for (S_seagull *g = gulls.begin(); g < gulls.end(); g++)
+    float ticks = (float)time;
+    S_seagull *g = gulls.begin();
+    S_seagull *end = gulls.end();
+    float t = ticks * .001f;
+    for (; g < end; end = gulls.end(), g++)
     {
         switch (g->state)
         {
@@ -2792,7 +2811,11 @@ void C_seagull::AI(uint time)
         {
             S_vector to;
             to = g->target - g->model->GetPos();
-            S_vector dir = g->model->GetDir();
+            // The donor's cycle-1056 spelling (de7efb78 C_recorder.cpp): a default-constructed local assigned
+            // from GetDir(), not a copy-init. That reproduces the original's Dot/GetDir instruction stream
+            // (object rs-masked 100.00/914, measured 97.16 -> 97.37).
+            S_vector dir;
+            dir = g->model->GetDir();
             g->model->SetPos(g->model->GetPos() + dir * t);
             g->model->SetDir(to, 0.0f);
             g->model->Update();

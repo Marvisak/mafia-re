@@ -151,7 +151,11 @@ float ai_group::GetCarFactor(C_car *car)
 // FUNCTION: GAME 0x530ad0
 C_car *ai_group::GetCarClosestAndUsable(S_vector *pos, S_vector *place, uint *has_place)
 {
+    // The original's three early-return sites read the empty PS2 leftover vector's _First from its stack slot
+    // (0x530bcc/0x530e47/0x530e6a); reserve(0) is a no-op but keeps that storage live so VC6 emits the loads
+    // instead of constant-folding the dtor argument to 0 (mixed donor 89837a24 game/ai/jp_ai_groups.cpp).
     std::vector<uint> unused;           // PS2 constructs and destroys one too
+    unused.reserve(0);
     float dist;
     C_car *best = NULL;
     float best_dist = 50.0f * 50.0f;
@@ -172,7 +176,11 @@ C_car *ai_group::GetCarClosestAndUsable(S_vector *pos, S_vector *place, uint *ha
     if (best)
         return best;
     best_dist = 50.0f * 50.0f;
-    std::vector<C_actor *> &active = act_mission->GetGame()->GetActiveActors();
+    // The original materialises the game pointer once and the active vector's base from it
+    // (0x530bfd mov ebp,[edx+0x24]; 0x530c00 add ebp,0xec); the void* cast blocks the load folding that would
+    // otherwise turn the accessor into a direct [game+0xf0] access (mixed donor 89837a24 jp_ai_groups.cpp).
+    C_game *gvol = (C_game *)(void *)act_mission->GetGame();
+    std::vector<C_actor *> &active = gvol->GetActiveActors();
     int j;
     for (j = active.size() - 1; j >= 0; j--)
     {
@@ -1553,11 +1561,15 @@ void ai_fight_followship::ComputePosition()
 // FUNCTION: GAME 0x534980
 bool ai_fight_followship::mustCarHunt()
 {
+    // The original draws this=esi and tc=edi around the entry type test (0x534984 mov esi,ecx; the car load at
+    // 0x53499b feeds the ACTOR_RAILWAY/ACTOR_CAR switch); taking the car above the test as a pure read reproduces
+    // that draw. The donor's simpler railway return is not taken: it compiles 32 bytes longer and relayouts the
+    // GAME link (measured on the preserved probe).
     C_human *t = target;
+    C_car *tc = t->GetCar();
     if (t->GetType() != ACTOR_PLAYER && t->GetType() != ACTOR_ENTITY)
         return false;
     I3D_frame *frame;
-    C_car *tc = t->GetCar();
     if (!tc)
         frame = t->GetFrame();
     else
@@ -1704,6 +1716,10 @@ void ai_fight_manager::Destroy()
 // FUNCTION: GAME 0x5350b0
 void ai_fight_manager::Tick()
 {
+    // Frame device: the original's 0x94 frame is 12 bytes larger than the upstream 0x88. The donor's stored volatile
+    // pad reaches the original frame size (its note's 0x15-0x18 sweep plateau); the donor's 0x18 is measured here.
+    volatile char frame_pad[0x18];
+    frame_pad[0] = 0;
     uint time = act_mission->GetGame()->GetGameTime();
     for (int i = parties.size() - 1; i >= 0; i--)
     {

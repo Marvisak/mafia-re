@@ -28,49 +28,57 @@ bool C_racing::TickSegments(uint time, const S_vector &pos, const S_vector &move
     for (;;)
     {
         uint index = segment_index * 9 + point_index;
+        S_vector d;
+        S_vector p;
+
         if (index >= current_circuit->GetLeftPath().size())
             index = 0;
-        S_vector p = pos;
-        S_vector m = move;
-        C_web_node *na = current_circuit->GetLeftPath()[index];
-        C_web_node *nb = current_circuit->GetRightPath()[index];
-        S_vector a;
-        a.x = na->pos.x;
-        a.z = na->pos.z;
-        S_vector d;
-        d.x = nb->pos.x - na->pos.x;
-        d.z = nb->pos.z - na->pos.z;
-        float cross = m.x * d.z - m.z * d.x;
-        if (IsAbsMrgZero(cross))
-            return true;
-        float t = ((p.z - a.z) * d.x - (p.x - a.x) * d.z) / cross;
-        if (t > 0.0f && t < 1.0f)
         {
-            S_vector e;
-            e.x = p.x + m.x * t;
-            e.z = p.z + m.z * t;
-            float g;
-            if (d.x != 0.0f)
-                g = (e.x - a.x) / d.x;
-            else if (d.z != 0.0f)
-                g = (e.z - a.z) / d.z;
+            C_web_node *node;
+            C_web_node *node2;
+            float dx;
+            float dz;
+            float cross;
+            float t;
+            float u;
+            S_vector hit;
+
+            p = pos;
+            d = move;
+            node = current_circuit->GetLeftPath()[index];
+            node2 = current_circuit->GetRightPath()[index];
+            S_vector npos(node->pos.x, node->pos.y, node->pos.z);
+            S_vector seg = node2->pos - node->pos;
+            dx = seg.x;
+            dz = seg.z;
+            cross = d.x * dz - d.z * dx;
+            if (IsAbsMrgZero(cross))
+                return true;
+            t = ((p.z - npos.z) * dx - (p.x - npos.x) * dz) / cross;
+            if (!(t > 0.0f))
+                return true;
+            if (!(t < 1.0f))
+                return true;
+            hit.x = d.x * t + p.x;
+            hit.z = d.z * t + p.z;
+            if (dx != 0.0f)
+                u = (hit.x - npos.x) / dx;
+            else if (dz != 0.0f)
+                u = (hit.z - npos.z) / dz;
             else
                 return true;
-            if (g > -0.2f && g < 1.2f)
-            {
-                current_segment.GetPos(point_index).x = e.x;
-                current_segment.GetPos(point_index).z = e.z;
-                current_segment.SetWidth(point_index, speed);
-                point_index++;
-                if (point_index == current_segment.GetCount())
-                {
-                    NextSegment(segment_index);
-                    TickSegments(0, pos, move, speed);
-                }
-                continue;
-            }
+            if (!(u > -0.2f))
+                return true;
+            if (!(u < 1.2f))
+                return true;
+            current_segment.GetPos(point_index).x = hit.x;
+            current_segment.GetPos(point_index).z = hit.z;
+            current_segment.SetWidth(point_index, speed);
         }
-        return true;
+        if (++point_index != current_segment.GetCount())
+            continue;
+        NextSegment(segment_index);
+        TickSegments(0, pos, move, speed);
     }
 }
 
@@ -108,6 +116,15 @@ void C_racing::CreateSegments()
             osegments[k].push_back(seg);
     }
 }
+
+// TAIL BOUNDARY (attempt/mafia-re de7efb780, game/ui/racing.cpp:893-899 CYCLE 919 (c)): C_racing::CreateSegments
+// (0x481b80) ends in its `ret` at 0x481e65; the ten bytes 0x481e66-0x481e6f are 0x90 alignment fill before the next
+// original entity at 0x481e70, and no branch enters them. Our own body is longer than that distance (this build:
+// recomp 0x480fa0, `ret` at 0x4812a9, six fill bytes to the next symbol 0x4812b0 = 0x310 bytes vs the 742-byte
+// distance to the marker), which is the condition the tail cut needs. Donor measured 68.05 -> 68.52 with gate
+// 0 worse / 0 missing. Annotation only; no body, call or codegen change.
+// GLOBAL: GAME 0x481e66
+// C_racing_unknown_481b80_unknown_481e66
 
 // FUNCTION: GAME 0x481e70
 bool C_racing::SaveSegments()
