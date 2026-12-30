@@ -1907,12 +1907,9 @@ static inline void SpendInlineBudget(int n)
     }
 }
 
-// The whole HUD, block by block in the flags' order, each block's quads written into one vertex array: the frame shows
-// 80 vertices at its bottom (esp + 0x8c), each block's other aggregates above them. The player's panel writes up to 88
-// into it, over the unused space above. The attempt donor's codegen devices are adopted below: the body-head inline
-// budget, the frame pad and the map/start-light call-site declinations. Open: the original's frame still has scalars in
-// another order, its vectors' begin(), end() and size() are called out of line at the end, and the two flag blocks'
-// quad stores remain (the donor's residue).
+// The whole HUD. DrawAll builds the quads in flag order, reusing one vertex array.
+// The original starts the next locals after 80 vertices. The player panel can use 88, so its full capacity is
+// reserved here. This shifts the radar locals by 0x100 bytes. The inline budget preserves the map arrow's calls.
 // FUNCTION: GAME 0x5fb060
 void G_IndicatorsClass::DrawAll()
 {
@@ -1938,20 +1935,13 @@ void G_IndicatorsClass::DrawAll()
     SpendInlineBudget(0);
     SpendInlineBudget(0);
     SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    SpendInlineBudget(0);
-    // The attempt donor's frame-layout device (de7efb78 g_indicators.cpp, cycles 812/1326): the original's frame is
-    // 0x14 larger in effect and most of its stack pairs sit 8 lower, so a `volatile char` pad (not a decoded local)
-    // lands this function's slots. 0x14 is the donor's sharply optimal size under the pragma set below.
+    // Keep the existing VC6 stack adjustment for the scalar slots. It puts the vertices at esp + 0x8c.
     volatile char frame_pad[0x14];
     frame_pad[0] = 0;
 
-    TLVERTEX verts[80];
+    // Five health values of three digits, two ammo values of three digits and the separator use 22 quads.
+    // The PC writes the last eight vertices into space later used for the radar viewport and corners.
+    TLVERTEX verts[88];
     igraph->SetState(DXS_ALPHA, ALPHASTATE_BLEND);
     driver->SetState(RS_USEZB, 0);
     // SetOverlayTexture's picture over the HUD's screen, a few pixels past its edges: drawn as it is with the fade over
@@ -2766,7 +2756,8 @@ void G_IndicatorsClass::DrawAll()
             verts[1].z = 0.0f;
             verts[1].rhw = 1.0f;
             verts[1].color = 0xffffffff;
-            verts[1].u = (float)(car_damage * .95 + .03) * 63.0f / 64.0f;
+            // At 0x5fcef3 VC6 scales the 63-texel result by 1/64 separately.
+            verts[1].u = ((float)(car_damage * .95 + .03) * 63.0f) / 64.0f;
             verts[1].v = 24 / 256.0f;
             verts[2].x = x;
             verts[2].y = y + h;
@@ -2780,7 +2771,7 @@ void G_IndicatorsClass::DrawAll()
             verts[3].z = 0.0f;
             verts[3].rhw = 1.0f;
             verts[3].color = 0xffffffff;
-            verts[3].u = (float)(car_damage * .95 + .03) * 63.0f / 64.0f;
+            verts[3].u = ((float)(car_damage * .95 + .03) * 63.0f) / 64.0f;
             verts[3].v = 48 / 256.0f;
             igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
         }
@@ -2921,7 +2912,6 @@ void G_IndicatorsClass::DrawAll()
             igraph->SetTexture(NULL);
             igraph->DrawPrimitiveList(PT_LINESTRIP, 4, verts, LS3D_STREAM_TLVERTEX);
             size.x *= thief_indicator;
-            uint color = 0xdf000000 | (uchar)(thief_indicator * 255.0f) << 16;
             verts[0].x = pos.x;
             verts[0].y = pos.y;
             verts[0].z = 0.0f;
@@ -2929,13 +2919,6 @@ void G_IndicatorsClass::DrawAll()
             verts[0].color = 0xdf3f0000;
             verts[0].u = 0.0f;
             verts[0].v = 0.0f;
-            verts[1].x = pos.x + size.x;
-            verts[1].y = pos.y;
-            verts[1].z = 0.0f;
-            verts[1].rhw = 1.0f;
-            verts[1].color = color;
-            verts[1].u = 1.0f;
-            verts[1].v = 0.0f;
             verts[2].x = pos.x;
             verts[2].y = pos.y + size.y;
             verts[2].z = 0.0f;
@@ -2943,6 +2926,14 @@ void G_IndicatorsClass::DrawAll()
             verts[2].color = 0xdf3f0000;
             verts[2].u = 0.0f;
             verts[2].v = 1.0f;
+            uint color = 0xdf000000 | (uchar)(thief_indicator * 255.0f) << 16;
+            verts[1].x = pos.x + size.x;
+            verts[1].y = pos.y;
+            verts[1].z = 0.0f;
+            verts[1].rhw = 1.0f;
+            verts[1].color = color;
+            verts[1].u = 1.0f;
+            verts[1].v = 0.0f;
             verts[3].x = pos.x + size.x;
             verts[3].y = pos.y + size.y;
             verts[3].z = 0.0f;
@@ -2995,7 +2986,6 @@ void G_IndicatorsClass::DrawAll()
             igraph->SetTexture(NULL);
             igraph->DrawPrimitiveList(PT_LINESTRIP, 4, verts, LS3D_STREAM_TLVERTEX);
             size.x *= refulling_indicator;
-            uint color = 0xdf000000 | (uchar)(refulling_indicator * 255.0f) << 16;
             verts[0].x = pos.x;
             verts[0].y = pos.y;
             verts[0].z = 0.0f;
@@ -3003,13 +2993,6 @@ void G_IndicatorsClass::DrawAll()
             verts[0].color = 0xdf3f0000;
             verts[0].u = 0.0f;
             verts[0].v = 0.0f;
-            verts[1].x = pos.x + size.x;
-            verts[1].y = pos.y;
-            verts[1].z = 0.0f;
-            verts[1].rhw = 1.0f;
-            verts[1].color = color;
-            verts[1].u = 1.0f;
-            verts[1].v = 0.0f;
             verts[2].x = pos.x;
             verts[2].y = pos.y + size.y;
             verts[2].z = 0.0f;
@@ -3017,6 +3000,14 @@ void G_IndicatorsClass::DrawAll()
             verts[2].color = 0xdf3f0000;
             verts[2].u = 0.0f;
             verts[2].v = 1.0f;
+            uint color = 0xdf000000 | (uchar)(refulling_indicator * 255.0f) << 16;
+            verts[1].x = pos.x + size.x;
+            verts[1].y = pos.y;
+            verts[1].z = 0.0f;
+            verts[1].rhw = 1.0f;
+            verts[1].color = color;
+            verts[1].u = 1.0f;
+            verts[1].v = 0.0f;
             verts[3].x = pos.x + size.x;
             verts[3].y = pos.y + size.y;
             verts[3].z = 0.0f;
@@ -3422,7 +3413,8 @@ void G_IndicatorsClass::DrawAll()
                 pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
             }
             // The world's x and z on the map texture, 0 to 1
-            pos = pos * S_vector(.00022986f, 0.0f, -.00050728f);
+            // As for the destination, keep X on the x87 stack until the offset is added (0x5ff5ad).
+            pos *= S_vector(.00022986f, 0.0f, -.00050728f);
             pos += S_vector(.7346424f, 0.0f, .470246f);
             dir.y = 0.0f;
             dir.Normalize();
@@ -3459,7 +3451,8 @@ void G_IndicatorsClass::DrawAll()
                 dest = S_vector2(dest_pos.x, dest_pos.z);
             }
             // The window of the map shown, .4 by .55 of it, centered on the player as far as the map goes
-            S_vector2 corner = map_pos - S_vector2(.2f, .275f);
+            S_vector2 corner;
+            corner = map_pos - S_vector2(.2f, .275f);
             if (corner.x < 0.0f)
                 corner.x = 0.0f;
             if (corner.y < 0.0f)
@@ -3469,7 +3462,8 @@ void G_IndicatorsClass::DrawAll()
             if (corner.y + .55f > 1.0f)
                 corner.y = 1.0f - .55f;
             // Drawn over the HUD's screen from .1 to .9 of its width and from .13 to .87 of its height
-            S_vector2 size = pravyOkraj - levyOkraj;
+            S_vector2 size;
+            size = pravyOkraj - levyOkraj;
             S_vector2 tl = levyOkraj + S_vector2(size.x * .1f, size.y * .13f);
             S_vector2 br = levyOkraj + S_vector2(size.x * .9f, size.y * .87f);
             verts[0].x = tl.x;
@@ -3677,7 +3671,9 @@ void G_IndicatorsClass::DrawAll()
                     e.y = .5f;
                     clipped = true;
                 }
-                S_vector2 m = levyOkraj + size * .5f + e * size * S_vector2(.8f, .74f);
+                // The assignment and the left edge first keep the 32-bit radius store at 0x6002fa.
+                S_vector2 m;
+                m = levyOkraj + size * .5f + e * size * S_vector2(.8f, .74f);
                 if (!clipped)
                 {
                     // The marker, a square of 20 pixels from the dials' texture
@@ -3689,13 +3685,6 @@ void G_IndicatorsClass::DrawAll()
                     verts[0].color = 0xbfffffff;
                     verts[0].u = 64 / 256.0f;
                     verts[0].v = 116 / 256.0f;
-                    verts[1].x = m.x + r;
-                    verts[1].y = m.y - r;
-                    verts[1].z = 0.0f;
-                    verts[1].rhw = 1.0f;
-                    verts[1].color = 0xbfffffff;
-                    verts[1].u = 91 / 256.0f;
-                    verts[1].v = 116 / 256.0f;
                     verts[2].x = m.x - r;
                     verts[2].y = m.y + r;
                     verts[2].z = 0.0f;
@@ -3703,6 +3692,13 @@ void G_IndicatorsClass::DrawAll()
                     verts[2].color = 0xbfffffff;
                     verts[2].u = 64 / 256.0f;
                     verts[2].v = 143 / 256.0f;
+                    verts[1].x = m.x + r;
+                    verts[1].y = m.y - r;
+                    verts[1].z = 0.0f;
+                    verts[1].rhw = 1.0f;
+                    verts[1].color = 0xbfffffff;
+                    verts[1].u = 91 / 256.0f;
+                    verts[1].v = 116 / 256.0f;
                     verts[3].x = m.x + r;
                     verts[3].y = m.y + r;
                     verts[3].z = 0.0f;
@@ -3719,7 +3715,9 @@ void G_IndicatorsClass::DrawAll()
                     dir = dest_pos - pos;
                     dir.y = 0.0f;
                     dir.Normalize();
-                    S_vector2 d(dir.x, dir.z), n(dir.z, -dir.x);
+                    S_vector2 d(dir.x, dir.z), n;
+                    n.x = dir.z;
+                    n.y = -dir.x;
                     S_vector2 a = d * (screen_scale.y * 8.0f);
                     S_vector2 b = n * (screen_scale.y * 5.0f);
                     S_vector2 q0 = m - b - a;
@@ -3806,7 +3804,8 @@ void G_IndicatorsClass::DrawAll()
                 S_vector2 pos = levyOkraj + S_vector2(400.0f, 20.0f) * screen_scale;
                 #pragma inline_depth()
                 pos.x -= size.x * .5;
-                float u = race_start_flag & 1 ? .5f : 0.0f;
+                // Matching both flag pairs keeps the intro subtitle scale in the original order at 0x6014c5.
+                const float &u = race_start_flag & 1 ? .5f : 0.0f;
                 const float &v = race_start_flag & 2 ? .5f : 0.0f;
                 verts[0].x = pos.x;
                 verts[0].y = pos.y;
@@ -3851,8 +3850,8 @@ void G_IndicatorsClass::DrawAll()
                 S_vector2 pos = levyOkraj + S_vector2(400.0f, 20.0f) * screen_scale;
                 #pragma inline_depth()
                 pos.x -= size.x * .5;
-                float u = race_start_flag_last & 1 ? .5f : 0.0f;
-                float v = race_start_flag_last & 2 ? .5f : 0.0f;
+                const float &u = race_start_flag_last & 1 ? .5f : 0.0f;
+                const float &v = race_start_flag_last & 2 ? .5f : 0.0f;
                 verts[0].x = pos.x;
                 verts[0].y = pos.y;
                 verts[0].z = 0.0f;
@@ -5046,7 +5045,7 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E37
 
 // SYNTHETIC: GAME 0x604e30
-// $E54
+// $E57
 
 // SYNTHETIC: GAME 0x005d8830
 // $E48
@@ -5058,4 +5057,4 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E48
 
 // SYNTHETIC: GAME 0x604e50
-// $E53
+// $E56
