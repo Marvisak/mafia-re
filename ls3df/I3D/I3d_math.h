@@ -487,6 +487,32 @@ struct S_vector {
     }
 #endif
 
+#ifdef GAME_S_VECTOR_NORMALIZE_STRIP
+    // UpdateStrips squares X, then Z, then Y on the right. Binding the first product by reference
+    // lets VC6 keep it on the FPU while it copies the direction back to the first endpoint.
+    __forceinline void NormalizeStripXZY()
+    {
+        const double &xx = x * x;
+        float sq = xx + z * z;
+        sq += y * y;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
 #ifdef GAME_S_VECTOR_NORMALIZE_CORNER
     // Slaif (0x4d36dc) and Move (0x4e4777) accumulate Z, Y, X. Keep the reciprocal in sq.
     __forceinline void NormalizeStepwiseZYX()

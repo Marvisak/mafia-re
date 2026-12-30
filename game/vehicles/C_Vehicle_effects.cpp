@@ -4,9 +4,7 @@
 // particles.
 
 #define GAME_S_VECTOR_MAGNITUDE_STEPWISE
-#define GAME_S_VECTOR_NORMALIZE_STEPWISE
-#define GAME_S_VECTOR_COLLISION_ZYX
-#define GAME_S_VECTOR_ROW_LENGTH
+#define GAME_S_VECTOR_NORMALIZE_STRIP
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_I3D_FRAME_WORLD_DIR_YZX
 #define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
@@ -2048,121 +2046,134 @@ static __forceinline void OrientStrip(const std::vector<S_STRIP> &strips, int i,
     strips[i].frame->Update();
 }
 
+// The left front offset and the two left directions call the vector constructor out of line.
+// Keep the arithmetic inline and limit the depth only for the constructor.
+static __forceinline S_vector StripOffset(const S_vector &a, const S_vector &b)
+{
+#pragma inline_depth(0)
+    return S_vector(a.x + b.x, a.y + b.y, a.z + b.z);
+#pragma inline_depth()
+}
+
+static __forceinline S_vector StripDifference(const S_vector &a, const S_vector &b)
+{
+#pragma inline_depth(0)
+    return S_vector(a.x - b.x, a.y - b.y, a.z - b.z);
+#pragma inline_depth()
+}
+
 // The PC stretches and turns a frame for each dynamic strip between the wheels, then scrolls its texture.
-// Each branch sets its own direction. VC6 builds the left front point and separation (0x4dc22a, 0x4dc278)
-// and the two left directions (0x4dc399, 0x4dc6ac) with out-of-line vector constructors.
-// Open differences include stack slots, register choices and which normalization paths share a tail.
+// Keep the endpoints together. Each pair shares one stack slot across all three cases on its side.
 // FUNCTION: GAME 0x4dc170
 void C_Vehicle::UpdateStrips(float time)
 {
     int i;
+    int j;
     for (i = strips_l.size(); i--;)
     {
-        S_vector a, b;
+        S_vector ends[2];
         if (strips_l[i].kind & STRIPF_DYNAMIC)
         {
             if (strips_l[i].kind & STRIPF_FRONT)
             {
-                a = strips_l[i].frame->GetPos();
-                a.x = 0.0f;
+                ends[0] = strips_l[i].frame->GetPos();
+                ends[0].x = 0.0f;
                 S_wheel *w = wheels[strips_l[i].number];
-                float d0 = -(w->radius + w->compression);
+                float drop = -(w->radius + w->compression);
+                ends[1] = StripOffset(w->pos, S_vector(0.0f, drop, 0.0f));
+                ends[1].x = 0.0f;
 #pragma inline_depth(0)
-                const S_vector &point = S_vector(w->pos.x, d0 + w->pos.y, w->pos.z);
-                b = point;
-                b.x = 0.0f;
-                const S_vector &separation = S_vector(a.x - b.x, a.y - b.y, a.z - b.z);
+                const S_vector &separation =
+                    S_vector(ends[0].x - ends[1].x, ends[0].y - ends[1].y, ends[0].z - ends[1].z);
 #pragma inline_depth()
-                strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, separation.MagnitudeZYX() * (1.0f / strips_l[i].length)));
-#pragma inline_depth(0)
-                const S_vector &direction = S_vector(a.x - b.x, a.y - b.y, a.z - b.z);
-#pragma inline_depth()
-                a = direction;
-                a.Normalize();
-                OrientStrip(strips_l, i, a);
+                strips_l[i].frame->SetScale(
+                    S_vector(1.0f, 1.0f, separation.MagnitudeZYX() * (1.0f / strips_l[i].length)));
+                ends[0] = StripDifference(ends[0], ends[1]);
+                ends[0].Normalize();
+                OrientStrip(strips_l, i, ends[0]);
             }
             else if (strips_l[i].kind & STRIPF_BACK)
             {
-                a = strips_l[i].frame->GetPos();
-                a.x = 0.0f;
+                ends[0] = strips_l[i].frame->GetPos();
+                ends[0].x = 0.0f;
                 S_wheel *w = wheels[strips_l[i].number];
-                const float &d1 = -(w->radius + w->compression);
-                b = S_vector(w->pos.x, d1 + w->pos.y, w->pos.z);
-                b.x = 0.0f;
-                strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
-#pragma inline_depth(0)
-                // Load the stored zero here. Folding the subtraction to -a.x gives SetDir negative zero.
-                const volatile float &bx = b.x;
-                const S_vector &slope = S_vector(bx - a.x, b.y - a.y, b.z - a.z);
-#pragma inline_depth()
-                a = slope;
-                a.NormalizeStepwise();
-                OrientStrip(strips_l, i, a);
+                const float &drop = -(w->radius + w->compression);
+                ends[1] = S_vector(w->pos.x, drop + w->pos.y, w->pos.z);
+                ends[1].x = 0.0f;
+                strips_l[i].frame->SetScale(
+                    S_vector(1.0f, 1.0f, (ends[0] - ends[1]).MagnitudeStepwise() * (1.0f / strips_l[i].length)));
+                ends[0] = StripDifference(ends[1], ends[0]);
+                ends[0].Normalize();
+                OrientStrip(strips_l, i, ends[0]);
             }
             else
             {
                 S_wheel *w = wheels[strips_l[i].number];
-                const float &d2 = -(w->radius + w->compression);
-                a = S_vector(w->pos.x, d2 + w->pos.y, w->pos.z);
-                a.x = 0.0f;
+                const float &drop = -(w->radius + w->compression);
+                ends[0] = S_vector(w->pos.x, drop + w->pos.y, w->pos.z);
+                ends[0].x = 0.0f;
                 w = wheels[strips_l[i].number + 2];
-                float d3 = -(w->radius + w->compression);
-                b = S_vector(w->pos.x, d3 + w->pos.y, w->pos.z);
-                b.x = 0.0f;
-                strips_l[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_l[i].length)));
-                strips_l[i].frame->SetPos(S_vector(strips_l[i].frame->GetPos().x, a.y, a.z));
-                a = a - b;
-                a.NormalizeZYX();
-                OrientStrip(strips_l, i, a);
+                const float &next_drop = -(w->radius + w->compression);
+                ends[1] = S_vector(w->pos.x, next_drop + w->pos.y, w->pos.z);
+                ends[1].x = 0.0f;
+                strips_l[i].frame->SetScale(
+                    S_vector(1.0f, 1.0f, (ends[0] - ends[1]).Magnitude() * (1.0f / strips_l[i].length)));
+                strips_l[i].frame->SetPos(S_vector(strips_l[i].frame->GetPos().x, ends[0].y, ends[0].z));
+                ends[0] = ends[0] - ends[1];
+                ends[0].NormalizeStepwiseYZX();
+                OrientStrip(strips_l, i, ends[0]);
             }
         }
     }
-    for (i = strips_r.size(); i--;)
+    for (j = strips_r.size(); j--;)
     {
-        S_vector a, b;
-        if (strips_r[i].kind & STRIPF_DYNAMIC)
+        S_vector ends[2];
+        if (strips_r[j].kind & STRIPF_DYNAMIC)
         {
-            if (strips_r[i].kind & STRIPF_FRONT)
+            if (strips_r[j].kind & STRIPF_FRONT)
             {
-                a = strips_r[i].frame->GetPos();
-                a.x = 0.0f;
-                S_wheel *w = wheels[strips_r[i].number];
-                float d4 = -(w->radius + w->compression);
-                b = S_vector(w->pos.x, d4 + w->pos.y, w->pos.z);
-                b.x = 0.0f;
-                strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
-                a = a - b;
-                a.NormalizeZXY();
-                OrientStrip(strips_r, i, a);
+                ends[0] = strips_r[j].frame->GetPos();
+                ends[0].x = 0.0f;
+                S_wheel *w = wheels[strips_r[j].number];
+                const float &drop = -(w->radius + w->compression);
+                ends[1] = S_vector(w->pos.x, drop + w->pos.y, w->pos.z);
+                ends[1].x = 0.0f;
+                strips_r[j].frame->SetScale(
+                    S_vector(1.0f, 1.0f, (ends[0] - ends[1]).Magnitude() * (1.0f / strips_r[j].length)));
+                ends[0] = ends[0] - ends[1];
+                ends[0].NormalizeStripXZY();
+                OrientStrip(strips_r, j, ends[0]);
             }
-            else if (strips_r[i].kind & STRIPF_BACK)
+            else if (strips_r[j].kind & STRIPF_BACK)
             {
-                a = strips_r[i].frame->GetPos();
-                a.x = 0.0f;
-                S_wheel *w = wheels[strips_r[i].number];
-                const float &d5 = -(w->radius + w->compression);
-                b = S_vector(w->pos.x, d5 + w->pos.y, w->pos.z);
-                b.x = (const volatile float &)a.x;
-                strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
-                a = b - a;
-                a.NormalizeZXY();
-                OrientStrip(strips_r, i, a);
+                ends[0] = strips_r[j].frame->GetPos();
+                ends[0].x = 0.0f;
+                S_wheel *w = wheels[strips_r[j].number];
+                const float &drop = -(w->radius + w->compression);
+                ends[1] = S_vector(w->pos.x, drop + w->pos.y, w->pos.z);
+                ends[1].x = 0.0f;
+                strips_r[j].frame->SetScale(
+                    S_vector(1.0f, 1.0f, (ends[0] - ends[1]).Magnitude() * (1.0f / strips_r[j].length)));
+                ends[0] = ends[1] - ends[0];
+                ends[0].NormalizeStripXZY();
+                OrientStrip(strips_r, j, ends[0]);
             }
             else
             {
-                S_wheel *w = wheels[strips_r[i].number];
-                float d6 = -(w->radius + w->compression);
-                a = S_vector(w->pos.x, d6 + w->pos.y, w->pos.z);
-                a.x = 0.0f;
-                w = wheels[strips_r[i].number + 2];
-                float d7 = -(w->radius + w->compression);
-                b = S_vector(w->pos.x, d7 + w->pos.y, w->pos.z);
-                b.x = 0.0f;
-                strips_r[i].frame->SetScale(S_vector(1.0f, 1.0f, (a - b).Magnitude() * (1.0f / strips_r[i].length)));
-                strips_r[i].frame->SetPos(S_vector(strips_r[i].frame->GetPos().x, a.y, a.z));
-                a = a - b;
-                a.NormalizeZXY();
-                OrientStrip(strips_r, i, a);
+                S_wheel *w = wheels[strips_r[j].number];
+                const float &drop = -(w->radius + w->compression);
+                ends[0] = S_vector(w->pos.x, drop + w->pos.y, w->pos.z);
+                ends[0].x = 0.0f;
+                w = wheels[strips_r[j].number + 2];
+                const float &next_drop = -(w->radius + w->compression);
+                ends[1] = S_vector(w->pos.x, next_drop + w->pos.y, w->pos.z);
+                ends[1].x = 0.0f;
+                strips_r[j].frame->SetScale(
+                    S_vector(1.0f, 1.0f, (ends[0] - ends[1]).Magnitude() * (1.0f / strips_r[j].length)));
+                strips_r[j].frame->SetPos(S_vector(strips_r[j].frame->GetPos().x, ends[0].y, ends[0].z));
+                ends[0] = ends[0] - ends[1];
+                ends[0].NormalizeStripXZY();
+                OrientStrip(strips_r, j, ends[0]);
             }
         }
     }
@@ -2600,7 +2611,7 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4df970
-// $E37
+// $E39
 
 // SYNTHETIC: GAME 0x4df990
-// $E36
+// $E38
