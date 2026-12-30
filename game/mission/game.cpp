@@ -6,7 +6,7 @@
 // item blur and the inter-city boxes, in the original's order; PS2's names but where said.
 // Open: the consoles' globals (0x647a74, 0x647ab0) are here for now; the templates after the file's last function
 // (0x5bbbf0-0x5bcbc0) aren't annotated yet. cbLight, cbPauseSounds and TickCarSoundManager each lack one
-// pending inline call after their push_back. Tick still differs in its register use, stack layout and some inlining.
+// pending inline call after their push_back. Tick still differs in its register use, stack layout and scheduling.
 // TickShoot: registers, its sorted frame and the x87 loads of two Normalize copies and the hole's
 // position.
 
@@ -1775,114 +1775,110 @@ inline void C_game::TickHydrant(uint time)
                 hydrants[i].frame->Release();
             }
         }
-        else if ((hydrants[i].pos - pos).Magnitude2() > 150.0f * 150.0f)
-        {
-            if (hydrants[i].frame)
-            {
-                hydrants[i].frame->SetOn(false);
-                hydrants[i].frame->Release();
-            }
-            act_mission->GetEffects()->DestroyParticle(hydrants[i].particle);
-        }
         else
         {
-            g_collision_header *c = (g_collision_header *)gifCollision.TestLineV(hydrants[i].pos,
-                S_vector(0.0f, 1.0f, 0.0f), NULL, NULL, DYNCOLLF_UPPER, COLF_ALL);
-            if (c && c->owner && c->owner->GetType() != ACTOR_CAR)
-                c = NULL;
-            if (c)
+            S_vector dir = hydrants[i].pos - pos;
+            if (dir.Magnitude2() > 150.0f * 150.0f)
             {
-                if (!hydrants[i].blocked)
+                if (hydrants[i].frame)
                 {
-                    hydrants[i].blocked = true;
-                    act_mission->GetEffects()->PauseParticle(hydrants[i].particle, false);
+                    hydrants[i].frame->SetOn(false);
+                    hydrants[i].frame->Release();
                 }
+                act_mission->GetEffects()->DestroyParticle(hydrants[i].particle);
             }
-            else if (hydrants[i].blocked)
+            else
             {
-                hydrants[i].blocked = false;
-                act_mission->GetEffects()->PauseParticle(hydrants[i].particle, true);
+                g_collision_header *c = (g_collision_header *)gifCollision.TestLineV(hydrants[i].pos,
+                    S_vector(0.0f, 1.0f, 0.0f), NULL, NULL, DYNCOLLF_UPPER, COLF_ALL);
+                if (c && c->owner && c->owner->GetType() != ACTOR_CAR)
+                    c = NULL;
+                if (c)
+                {
+                    if (!hydrants[i].blocked)
+                    {
+                        hydrants[i].blocked = true;
+                        act_mission->GetEffects()->PauseParticle(hydrants[i].particle, false);
+                    }
+                }
+                else if (hydrants[i].blocked)
+                {
+                    hydrants[i].blocked = false;
+                    act_mission->GetEffects()->PauseParticle(hydrants[i].particle, true);
+                }
+                i++;
+                continue;
             }
-            i++;
-            continue;
         }
         hydrants[i] = hydrants.back();
         hydrants.pop_back();
     }
 }
 
-// The city's music (PS2 name): every ten seconds, once no other video is playing, the music of the city_music_ area
-// the camera is in, its name's two letters after the prefix, faded in over the one before
-inline void C_game::TickCityMusic(uint time)
+// Tick checks the city's music every ten seconds. Once no other video is playing, fade in the music of the city_music_ area
+// containing the camera. The two letters after that prefix identify the track (TickCityMusic is the PS2 name).
+inline void C_game::TickCityMusic()
 {
-    if (city_music_time < 0)
+    int i;
+    for (i = i_shows.size(); i--;)
     {
-        city_music_time = 10000;
-        if (!city_music_areas.size())
-            return;
-        int i;
-        for (i = i_shows.size(); i--;)
+        if (i_shows[i].id != city_music && i_shows[i].id != city_music_old && i_shows[i].show)
         {
-            if (i_shows[i].id != city_music && i_shows[i].id != city_music_old && i_shows[i].show)
-            {
-                // The original calls it twice, the first result unused
-                i_shows[i].show->GetEvent();
-                if (!i_shows[i].show->GetEvent())
-                    return;
-            }
-        }
-        I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
-        if (!cam)
-            return;
-        S_vector pos = cam->GetWorldPos();
-        for (i = city_music_areas.size(); i--;)
-        {
-            if (((I3D_area *)city_music_areas[i])->CheckPoint(pos))
-            {
-                I3D_frame *area = city_music_areas[i];
-                if (!area || area == city_music_area)
-                    return;
-                city_music_area = area;
-                // The two letters after city_music_
-                const char *name = area->GetName() + 11;
-                char music[4];
-                memcpy(music, name, 2);
-                music[2] = 0;
-                char file[128];
-                // STRING: GAME 0x637748
-                sprintf(file, "sounds\\music\\city_music_%s.ogg", music);
-                for (int j = i_shows.size(); j--;)
-                {
-                    if (i_shows[j].id == city_music)
-                    {
-                        if (i_shows[j].name && !strcmp(file, i_shows[j].name))
-                            return;
-                        break;
-                    }
-                }
-                if (city_music_old > -1)
-                    DestroyIShow(city_music_old);
-                city_music_old = city_music;
-                if (GetIShow(city_music_old))
-                {
-                    IShowLoop(city_music_old, false);
-                    IShowFade(city_music_old, .5f, 0.0f, 5000);
-                }
-                city_music = CreateIShow(ISHOWF_CITY_MUSIC);
-                OpenIShow(file, city_music);
-                IShow *show = GetIShow(city_music);
-                if (show)
-                {
-                    show->Play();
-                    IShowLoop(city_music, true);
-                    IShowFade(city_music, 0.0f, .5f, 5000);
-                }
+            // The original calls it twice, the first result unused
+            i_shows[i].show->GetEvent();
+            if (!i_shows[i].show->GetEvent())
                 return;
-            }
         }
     }
-    else
-        city_music_time -= time;
+    I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
+    if (!cam)
+        return;
+    S_vector pos = cam->GetWorldPos();
+    for (i = city_music_areas.size(); i--;)
+    {
+        if (((I3D_area *)city_music_areas[i])->CheckPoint(pos))
+        {
+            I3D_frame *area = city_music_areas[i];
+            if (!area || area == city_music_area)
+                return;
+            city_music_area = area;
+            // The two letters after city_music_
+            const char *name = area->GetName() + 11;
+            char music[4];
+            memcpy(music, name, 2);
+            music[2] = 0;
+            char file[128];
+            // STRING: GAME 0x637748
+            sprintf(file, "sounds\\music\\city_music_%s.ogg", music);
+            for (int j = i_shows.size(); j--;)
+            {
+                if (i_shows[j].id == city_music)
+                {
+                    if (i_shows[j].name && !strcmp(file, i_shows[j].name))
+                        return;
+                    break;
+                }
+            }
+            if (city_music_old > -1)
+                DestroyIShow(city_music_old);
+            city_music_old = city_music;
+            if (GetIShow(city_music_old))
+            {
+                IShowLoop(city_music_old, false);
+                IShowFade(city_music_old, .5f, 0.0f, 5000);
+            }
+            city_music = CreateIShow(ISHOWF_CITY_MUSIC);
+            OpenIShow(file, city_music);
+            IShow *show = GetIShow(city_music);
+            if (show)
+            {
+                show->Play();
+                IShowLoop(city_music, true);
+                IShowFade(city_music, 0.0f, .5f, 5000);
+            }
+            return;
+        }
+    }
 }
 
 // The drivers' steering wheels (PS2 name), with the game effects on: each animation's time by its car's steering
@@ -1892,9 +1888,12 @@ inline void C_game::TickDriverMan()
         return;
     for (int i = driver_men.size(); i--;)
     {
-        driver_men[i].model->SetAnimTime(driver_men[i].anim,
-            (int)((driver_men[i].car->GetSteer() / driver_men[i].car->GetSteerMax() + 1.0f) * .5f *
-            (driver_men[i].formula ? wheel_anim_time_formula : wheel_anim_time)));
+        float phase = (driver_men[i].car->GetSteer() / driver_men[i].car->GetSteerMax() + 1.0f) * .5f;
+        if (driver_men[i].formula)
+            phase *= wheel_anim_time_formula;
+        else
+            phase *= wheel_anim_time;
+        driver_men[i].model->SetAnimTime(driver_men[i].anim, (int)phase);
         driver_men[i].model->Tick(0);
     }
 }
@@ -2093,10 +2092,8 @@ void C_game::Tick(uint time)
 
     // The camera, turned to the four sides in the first frames (the scene's textures loaded), then the rotation a
     // script set
-    if (player)
-        camera.SetTilt(player->tilt - ((C_player *)player)->GetRecoil() * .1f);
-    else
-        camera.SetTilt(.5f);
+    const float tilt = player ? player->tilt - ((C_player *)player)->GetRecoil() * .1f : 0.5;
+    camera.SetTilt(tilt);
     camera.Tick(time);
     if (init_frames < 7)
     {
@@ -2197,8 +2194,9 @@ void C_game::Tick(uint time)
             IShow *show = GetIShow(i_show_fades[m].id);
             if (show)
             {
-                const float &to = static_cast<float>(i_show_fades[m].to);
-                if (to < .005f && to < i_show_fades[m].from)
+                const S_i_show_fade &fade = i_show_fades[m];
+                const float &to = static_cast<float>(fade.to);
+                if (to < .005f && to < fade.from)
                 {
                     show->Stop();
                     if (i_show_fades[m].id == city_music_old)
@@ -2221,8 +2219,9 @@ void C_game::Tick(uint time)
             IShow *show = GetIShow(i_show_fades[m].id);
             if (show)
             {
-                float vol = (float)i_show_fades[m].time / (float)i_show_fades[m].length *
-                    (i_show_fades[m].to - i_show_fades[m].from) + i_show_fades[m].from;
+                const S_i_show_fade &fade = i_show_fades[m];
+                float vol = (float)fade.time / (float)fade.length *
+                    (fade.to - fade.from) + fade.from;
                 show->SetVolume(mafiaLoadSave.settings.music_volume * vol);
                 IShowStoreVolume(i_show_fades[m].id, vol);
             }
@@ -2257,7 +2256,16 @@ void C_game::Tick(uint time)
     }
 
     if (!city_music_paused)
-        TickCityMusic(time);
+    {
+        if (city_music_time < 0)
+        {
+            city_music_time = 10000;
+            if (city_music_areas.size())
+                TickCityMusic();
+        }
+        else
+            city_music_time -= time;
+    }
 
     // The fires, each deleted once it has burnt out
     for (uint f = 0; f < fires.size();)

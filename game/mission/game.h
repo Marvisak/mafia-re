@@ -809,7 +809,7 @@ public:
     void ShootLightTick(uint time);
     void LightCacheTick(uint time);
     void TickHydrant(uint time);
-    void TickCityMusic(uint time);
+    void TickCityMusic();
     void TickDriverMan();
     // PS2 names, of what Tick calls
     void FindActorsVect();
