@@ -331,10 +331,10 @@ public:
 // The helpers of the vectors of 0x14-byte elements, folded (the parties' members, the groups' events, the game's
 // streams, whose C_game::CreateIShow calls them, the semaphores): the copies the original kept are this file's
 // TEMPLATE: GAME 0x537050
-// ?_Ucopy@?$vector@Uai_group_event@@V?$allocator@Uai_group_event@@@std@@@std@@IAEPAUai_group_event@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_semaphore@@V?$allocator@US_semaphore@@@std@@@std@@IAEPAUS_semaphore@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x537090
-// ?_Ufill@?$vector@US_i_show@C_game@@V?$allocator@US_i_show@C_game@@@std@@@std@@IAEXPAUS_i_show@C_game@@IABU34@@Z
+// ?_Ufill@?$vector@UG_CameraDialog@@V?$allocator@UG_CameraDialog@@@std@@@std@@IAEXPAUG_CameraDialog@@IABU3@@Z
 
 // The parties' insert(P, x)'s helpers (above)
 // TEMPLATE: GAME 0x5370c0
@@ -353,7 +353,7 @@ public:
 // ?copy_backward@std@@YIPAUai_fight_followship@@PAU2@00@Z
 
 // TEMPLATE: GAME 0x537910
-// ?_Construct@std@@YIXPAUai_group_event@@ABU2@@Z
+// ?_Construct@std@@YIXPAUS_i_show@C_game@@ABU23@@Z
 
 // The groups' and the following groups' insert(P, n, x), which NewGroup's and AddFollower's push_backs call
 // TEMPLATE: GAME 0x5366c0
@@ -405,4 +405,4 @@ public:
 
 // A copy of 4-byte elements, folded with every other one: the original kept a later file's copy
 // TEMPLATE: GAME 0x564750
-// ?copy@std@@YIPAPAVI3D_frame@@PBQAV2@0PAPAV2@@Z
+// ?copy@std@@YIPAPAVC_fire@@PAPAV2@00@Z

@@ -1175,10 +1175,8 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     S_vector2 dmin;
     S_vector2 dmax;
     S_vector2 q;
-    S_vector b;
-    S_vector a;
     S_vector2 dn;
-    VC6_LIMIT_INLINING(1);
+    VC6_LIMIT_INLINING(2);
     std::vector<S_vector2> pts;
     C_door *door;
     I3D_frame *frm;
@@ -1210,19 +1208,21 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         TestDetailLines(&from, &side, &to, &obj);
         obj2 = obj;
     } else {
-        obj = gifCollision.TestLineHDynamic(side + from + S_vector(0.0f, .75f, 0.0f), to, &hit1, NULL, DYNCOLLF_UPPER);
+        S_vector lift(0.0f, .75f, 0.0f);
+        obj = gifCollision.TestLineHDynamic(side + from + lift, to, &hit1, NULL, DYNCOLLF_UPPER);
         if (obj && obj->owner && obj->owner == act2)
             obj = NULL;
-        obj2 = gifCollision.TestLineHDynamic(from - side + S_vector(0.0f, .75f, 0.0f), to, &hit2, NULL, DYNCOLLF_UPPER);
+        obj2 = gifCollision.TestLineHDynamic(from - side + lift, to, &hit2, NULL, DYNCOLLF_UPPER);
         if (obj2 && obj2->owner && obj2->owner == act2)
             obj2 = NULL;
-        const bool &upper_path_clear = !obj && !obj2;
+        bool upper_path_clear = !obj && !obj2;
         if (upper_path_clear) {
-            obj = gifCollision.TestLineHDynamic(side + from + S_vector(0.0f, .25f, 0.0f), to, &hit1, NULL,
+            lift.y = .25f;
+            obj = gifCollision.TestLineHDynamic(side + from + lift, to, &hit1, NULL,
                 DYNCOLLF_UPPER);
             if (obj && obj->owner && obj->owner == act2)
                 obj = NULL;
-            obj2 = gifCollision.TestLineHDynamic(from - side + S_vector(0.0f, .25f, 0.0f), to, &hit2, NULL,
+            obj2 = gifCollision.TestLineHDynamic(from - side + lift, to, &hit2, NULL,
                 DYNCOLLF_UPPER);
             if (obj2 && obj2->owner && obj2->owner == act2)
                 obj2 = NULL;
@@ -1337,21 +1337,27 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
     if (!mustEvade(oa, pos, dir))
         return;
     for (i = 0; i < pts.size(); i++) {
-        S_vector2 d = pts[i] - pos;
-        float len = d.Magnitude();
-        if (len <= .3f)
-            continue;
-        dn = d / len;
-        float ang = AngleTo2(ndir, dn);
-        if (ang <= min_ang) {
-            min_ang = ang;
-            min_i = i;
-            found = true;
-        }
-        if (ang >= max_ang) {
-            max_ang = ang;
-            max_i = i;
-            found = true;
+        dn = pts[i] - pos;
+        // At 0x4fe078 the x87 tests the full magnitude. The division at 0x4fe099 uses the stored float.
+        // Keep the positive test so unordered distances cannot reach AngleTo2.
+        volatile float distance = dn.Magnitude();
+        if (distance > 0.3f) {
+            // Reload both components at their stored precision before scaling.
+            const volatile float &dx = dn.x;
+            const volatile float &dy = dn.y;
+            float inv = 1.0f / distance;
+            dn = S_vector2(dx, dy) * inv;
+            float ang = AngleTo2(ndir, dn);
+            if (ang <= min_ang) {
+                min_ang = ang;
+                min_i = i;
+                found = true;
+            }
+            if (ang >= max_ang) {
+                max_ang = ang;
+                max_i = i;
+                found = true;
+            }
         }
     }
     if (!found)
@@ -1404,22 +1410,20 @@ void ai_path::GetSpecNodeA(S_vector from, S_vector to, S_plane &plane, C_actor *
         sel = max_i;
     } else {
         for (i = 0; i < evading.size(); i++) {
-            if (oa == evading[i].actor)
-                break;
-        }
-        if (i < evading.size()) {
-            if (evading[i].time == act_mission->GetGame()->GetGameTime() && evading[i].depth < depth)
-                evading[i].side = evading[i].side == AIEVADE_LEFT ? AIEVADE_RIGHT : AIEVADE_LEFT;
-            sel = evading[i].side == AIEVADE_LEFT ? max_i : min_i;
-            goto have_sel;
+            if (oa == evading[i].actor) {
+                if (evading[i].time == act_mission->GetGame()->GetGameTime() && evading[i].depth < depth)
+                    evading[i].side = evading[i].side == AIEVADE_LEFT ? AIEVADE_RIGHT : AIEVADE_LEFT;
+                sel = evading[i].side == AIEVADE_LEFT ? max_i : min_i;
+                goto have_sel;
+            }
         }
         if (oa && oa->GetType() == ACTOR_CAR) {
             for (uint j = 0; j < evading.size(); j++) {
                 C_actor *other = evading[j].actor;
                 if (other->GetType() != ACTOR_CAR)
                     continue;
-                a = oa->GetFrame()->GetWorldPos();
-                b = other->GetFrame()->GetWorldPos();
+                S_vector a = oa->GetFrame()->GetWorldPos();
+                S_vector b = other->GetFrame()->GetWorldPos();
                 float dist = (b - a).Magnitude() - ((I3D_bsphere &)((C_car *)oa)->GetDynColl().bsphere).radius -
                     ((I3D_bsphere &)((C_car *)other)->GetDynColl().bsphere).radius;
                 if (dist < 0.0f) {
@@ -1491,6 +1495,7 @@ have_sel:
 void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *act, uint depth, C_actor *act2)
 {
     C_actor *const &target_actor = act;
+    ai_actor_evading e;
     std::vector<S_vector2> points;
     S_vector right;
     S_vector hit;
@@ -1624,8 +1629,8 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
         hit -= from;
         hit2 -= from;
         // Compare XZ first. At 0x4ff287 and 0x4ff2a3 the vertical terms are added last.
-        near1 = (hit.x * hit.x + hit.z * hit.z) + hit.y * hit.y <
-            (hit2.x * hit2.x + hit2.z * hit2.z) + hit2.y * hit2.y;
+        near1 = (hit.z * hit.z + hit.x * hit.x) + hit.y * hit.y <
+            (hit2.z * hit2.z + hit2.x * hit2.x) + hit2.y * hit2.y;
     }
     if (near1) {
         hit_actor = obj->owner;
@@ -1633,7 +1638,8 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
             ok = hit_actor->GetBoundPoints2D(points, obj->frame);
         else
             ok = GetBoundPoints2D(points, obj->frame);
-        hit_y = obj->frame->GetWorldPos().y;
+        S_vector hit_pos = obj->frame->GetWorldPos();
+        hit_y = hit_pos.y;
     } else {
         hit_actor = obj2->owner;
         if (hit_actor)
@@ -1661,7 +1667,8 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
             for (i = 0; i < points.size(); i++) {
                 S_vector2 d;
                 d = points[i] - from2d;
-                float dl = d.Magnitude();
+                // As in GetSpecNodeA, the division at 0x4ff4b5 reads a rounded float.
+                volatile float dl = d.Magnitude();
                 if (dl > 0.3f) {
                     d = d / dl;
                     float angle = AngleTo2(dir2d, d);
@@ -1726,14 +1733,13 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                             if (dist - ((I3D_bsphere &)((C_car *)hit_actor)->GetDynColl().bsphere).radius -
                                 ((I3D_bsphere &)((C_car *)other)->GetDynColl().bsphere).radius < 0.0f)
                             {
-                                ai_actor_evading e;
                                 e.time = act_mission->game->game_time;
                                 e.depth = depth;
                                 e.actor = hit_actor;
                                 if (evading[i].side == AIEVADE_LEFT) {
                                     idx = imax;
                                     e.side = AIEVADE_LEFT;
-                                    evading.insert(evading.end(), e);
+                                    evading.push_back(e);
                                 } else {
                                     idx = imin;
                                     e.side = AIEVADE_RIGHT;
@@ -1759,7 +1765,6 @@ void ai_path::GetSpecNodeB(S_vector from, S_vector to, S_plane &plane, C_actor *
                         break;
                 }
                 if (i >= evading.size()) {
-                    ai_actor_evading e;
                     e.time = act_mission->game->game_time;
                     e.depth = depth;
                     e.side = (idx != imax) + 1;
@@ -1871,14 +1876,14 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
             dz = from.z - pos.z;
             if (dx * dx + dz * dz < 2.25f) {
                 obstacle = door;
-                if (!door->IsLocked())
-                    return;
-                blocked.time = 0;
-                state = AIPATH_BLOCKED;
-                blocked.node = nodes[node_index].web_node;
-                blocked.blocked_node = nodes[node_index].web_node;
-                blocked.conn = BLOCKED_CON_NODE;
-                blocked.time = act_mission->GetGame()->game_time + 30000;
+                if (door->IsLocked()) {
+                    blocked.time = 0;
+                    state = AIPATH_BLOCKED;
+                    blocked.node = nodes[node_index].web_node;
+                    blocked.blocked_node = nodes[node_index].web_node;
+                    blocked.conn = BLOCKED_CON_NODE;
+                    blocked.time = act_mission->GetGame()->game_time + 30000;
+                }
                 return;
             }
         }
@@ -1904,14 +1909,14 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
             dz = from.z - pos.z;
             if (dx * dx + dz * dz < 2.25f) {
                 obstacle = door;
-                if (!door->IsLocked())
-                    return;
-                blocked.time = 0;
-                state = AIPATH_BLOCKED;
-                blocked.node = nodes[node_index].web_node;
-                blocked.blocked_node = nodes[node_index].web_node;
-                blocked.conn = BLOCKED_CON_NODE;
-                blocked.time = act_mission->GetGame()->game_time + 30000;
+                if (door->IsLocked()) {
+                    blocked.time = 0;
+                    state = AIPATH_BLOCKED;
+                    blocked.node = nodes[node_index].web_node;
+                    blocked.blocked_node = nodes[node_index].web_node;
+                    blocked.conn = BLOCKED_CON_NODE;
+                    blocked.time = act_mission->GetGame()->game_time + 30000;
+                }
                 return;
             }
         }
@@ -1997,7 +2002,8 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
     S_vector2 v;
     for (uint i = 0; i < points.size(); i++) {
         v = points[i] - from2;
-        float vl = v.Magnitude();
+        // As in GetSpecNodeA, the division at 0x500700 reads a rounded float.
+        volatile float vl = v.Magnitude();
         if (vl > 0.3f) {
             v = v / vl;
             float angle = AngleTo2(dir2, v);
@@ -2055,15 +2061,15 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
     } else {
         uint i;
         for (i = 0; i < evading.size(); i++) {
-            if (owner == evading[i].actor)
-                break;
-        }
-        if (i < evading.size()) {
             ai_actor_evading &e = evading[i];
-            if (e.time == act_mission->GetGame()->game_time && e.depth < depth)
-                e.side = e.side == AIEVADE_LEFT ? AIEVADE_RIGHT : AIEVADE_LEFT;
-            idx = evading[i].side == AIEVADE_LEFT ? max_idx : min_idx;
-        } else {
+            if (owner == e.actor) {
+                if (e.time == act_mission->GetGame()->game_time && e.depth < depth)
+                    e.side = e.side == AIEVADE_LEFT ? AIEVADE_RIGHT : AIEVADE_LEFT;
+                idx = evading[i].side == AIEVADE_LEFT ? max_idx : min_idx;
+                goto chosen;
+            }
+        }
+        {
             idx = min_idx;
             if (owner && owner->GetType() == ACTOR_CAR) {
                 for (uint j = 0; j < evading.size(); j++) {
@@ -2116,7 +2122,7 @@ void ai_path::GetSpecNodeC(S_vector from, S_vector to, C_actor *act, uint depth,
             e.depth = depth;
             e.side = idx != max_idx ? AIEVADE_RIGHT : AIEVADE_LEFT;
             e.actor = owner;
-            evading.insert(evading.end(), e);
+            evading.push_back(e);
         }
     }
 chosen:
@@ -3246,7 +3252,7 @@ bool ai_path::isTurningNormalNode(S_vector &pos)
 // $E45
 
 // SYNTHETIC: GAME 0x5053d0
-// $E54
+// $E53
 
 // SYNTHETIC: GAME 0x5053f0
-// $E53
+// $E52
