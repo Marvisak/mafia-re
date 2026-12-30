@@ -2082,19 +2082,22 @@ static const float CORNERFIGHT_TABLE[5][8] = {
 uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
 {
     float dist;
+    float inverse_length;
     // The function-scope S_vectors, in the order the prologue constructs them (frame offsets 0x14, 0x38, 0x2c, 0x20,
     // 0x84, 0x6c; the names are by their role in the cases)
-    S_vector pos;           // 0x14, the entity's own position
+    S_vector pos;           // 0x14, also the aim point in AIACTION_CROUCHFIGHT
     S_vector other;         // 0x38
     S_vector v_2c;          // 0x2c
     S_vector diff;          // 0x20
     S_vector v_84;          // 0x84
     S_vector v_6c;          // 0x6c
-    // The function-scope scalars, by their frame offsets
+    // The negated comparisons preserve the unordered branches in the original x87 code.
+    // Offsets below refer to the original frame.
+    bool heard;
     bool visible_ok;        // 0x46
-    bool b_47;              // 0x47
+    bool target_visible;    // 0x47
     bool rerouted = false;  // 0x48, set where a path was thrown away, which the way finder is told
-    bool b_4d;              // 0x4d
+    bool b_4d;              // 0x4d, Sniff result for crouch fighting and police actions
     bool b_4e;              // 0x4e
     bool can_fire;          // 0x4f
     bool b_6b;              // 0x6b
@@ -2474,7 +2477,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             if (!found)
                 car = 0;
         }
-        bool visible_ok = true;
+        visible_ok = true;
         if (faction == ENTITY_FACTION_POLICE)
         {
             ai_police_action *police = AIManager.police.MamCisloDejAkci(police_action_id);
@@ -2572,7 +2575,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 if (car->GetSeatProperty(seat, left, unused, unused, unused) && !left)
                     v_84 *= -1.0f;
                 float dot = v_6c.Dot(v_84);
-                if (dot < -0.25f && !(fire->flags & FIREF_NO_SEAT_SWITCH) && (seat != 0 || car->GetSpeed() <= 0.5f))
+                if (dot < -0.25f && !(fire->flags & FIREF_NO_SEAT_SWITCH) && (seat != 0 || !(car->GetSpeed() > 0.5f)))
                 {
                     // To the seat on the other side (PS2's two calls; VC6 merges them into one)
                     if (!(seat & 1))
@@ -2735,7 +2738,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         switch (params->human->GetCar()->GetType())
         {
         case ACTOR_CAR:
-            if (params->human->GetCar()->GetSpeed() >= 0.5f)
+            if (!(params->human->GetCar()->GetSpeed() < 0.5f))
                 goto fail;
             break;
         case ACTOR_RAILWAY:
@@ -2894,9 +2897,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
     {
         ai_runawaydist_params *params = (ai_runawaydist_params *)action->params;
         bool seen;
-        bool heard;
         uint sniff_time;
-        float dist;
 
         params->timer += time;
         if ((script_flags & ESCRIPTF_FOLLOWPLAYER) ||
@@ -3200,7 +3201,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             C_car *car = GetCar();
 
             AIManager.follow.Event(1, this);
-            if (car->GetSpeed() >= 0.5f)
+            if (!(car->GetSpeed() < 0.5f))
                 return ACTIONRES_BUSY;
         }
         Use_Actor(GetCar(), HUMAN_USE_OUT, 0, 0);
@@ -3462,7 +3463,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         {
             place_delta = place_pos - params->pos;
             params->pos = place_pos;
-            if (place_delta.Magnitude2() <= params->end_dist_sq)
+            if (!(place_delta.Magnitude2() > params->end_dist_sq))
             {
                 if (params->path->specnodes.size() != 0 || params->path->stuck_count > 5)
                 {
@@ -4468,7 +4469,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 p->state = CORNERFIGHT_STATE_FACE;
                 return ACTIONRES_BUSY;
             }
-            pos /= dist;
+            // The distance stays on the FPU until the reciprocal is stored for operator*= (0x510d4b).
+            inverse_length = 1.0f / dist;
+            pos *= inverse_length;
             other = GetFrame()->GetWorldDir();
             v_2c = UpCross(other);
             float side = pos.Dot(v_2c);
@@ -4632,9 +4635,9 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 return ACTIONRES_BUSY;
             }
         }
-        pos = GetFrame()->GetWorldPos();
+        diff = GetFrame()->GetWorldPos();
         other = q->target->GetFrame()->GetWorldPos();
-        v_2c = other - pos;
+        v_2c = other - diff;
         float dist2 = v_2c.Magnitude2();
         if (faction == ENTITY_FACTION_POLICE) {
             ai_police_action *police_action = AIManager.police.MamCisloDejAkci(police_action_id);
@@ -4661,7 +4664,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     action_manager.AddModifier(action_manager.NewStepAway(q->target, action->uid));
             }
         } else {
-            if (dist2 > WeaponGetMaxRange() * WeaponGetMaxRange() * hit_ratio) {
+            float range_sq = WeaponGetMaxRange() * WeaponGetMaxRange() * hit_ratio;
+            if (dist2 > range_sq) {
                 Do_Aimed(false);
                 GetFightModes()->PrefferMode(1, -5.0f);
                 GetFightModes()->PrefferMode(2, -5.0f);
@@ -4697,7 +4701,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 }
             }
             v_2c.Normalize();
-            diff = GetFrame()->GetWorldDir();
+            pos = GetFrame()->GetWorldDir();
             if (q->flags & CROUCHFIGHTF_STAND) {
                 if (crouching)
                     Do_Crouched(false);
@@ -4708,8 +4712,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 q->hit_stat_change = GetFightModes()->GetHitStat(1) - q->hit_stat;
                 q->hit_stat += q->hit_stat_change;
                 q->hit_stat_time = act_mission->GetGame()->GetGameTime();
-                side = world_up.Cross(diff);
-                v_84 = pos - q->pos;
+                side = world_up.Cross(pos);
+                v_84 = diff - q->pos;
                 // How well each move fits, k1 to k4 for the right, left, front and back (the places a step away
                 // would reach, by their distance from the fight's place)
                 v_6c = v_84 + side;
@@ -4720,11 +4724,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 float k2 = 1.0f - v_6c.Magnitude2() / q->range_sq;
                 if (k2 < 0.0f)
                     k2 = 0.0f;
-                v_6c = v_84 + diff;
+                v_6c = v_84 + pos;
                 float k3 = 1.0f - v_6c.Magnitude2() / q->range_sq;
                 if (k3 < 0.0f)
                     k3 = 0.0f;
-                v_6c = v_84 - diff;
+                v_6c = v_84 - pos;
                 float k4 = 1.0f - v_6c.Magnitude2() / q->range_sq;
                 if (k4 < 0.0f)
                     k4 = 0.0f;
@@ -4732,7 +4736,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 int jump_chance;
                 if (!(q->flags & CROUCHFIGHTF_GUARD)) {
                     if (rnd(8) == 1)
-                        q->pos = pos;
+                        q->pos = diff;
                 }
                 if (q->hit_stat_change > 0.1f) {
                     jump_chance = 2;
@@ -4879,8 +4883,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 if (HumanLookTo(this, other, time, true, false)) {
                     *flags &= ~ACTIONSF_BREATHE;
                     v_2c.Normalize();
-                    diff = GetFrame()->GetWorldDir();
-                    if (v_2c.Dot(diff) <= 0.96f)
+                    pos = GetFrame()->GetWorldDir();
+                    if (!(v_2c.Dot(pos) > 0.96f))
                         return ACTIONRES_BUSY;
                 }
             }
@@ -4888,27 +4892,27 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         if (Can_Aimed())
             Do_Aimed(true);
         if (b_4e && can_fire && CanSafeShoot(q->target, true, false)) {
-            diff = q->aim_frame->GetWorldPos();
+            pos = q->aim_frame->GetWorldPos();
             if (q->target->GetType() == ACTOR_PLAYER || q->target->GetType() == ACTOR_ENTITY) {
                 C_car *car = ((C_human *)q->target)->GetCar();
                 if (car) {
                     I3D_frame *neck = q->target->GetFrame()->FindChildFrame("Neck", ENUMF_ALL);
                     if (neck)
-                        diff = neck->GetWorldPos();
+                        pos = neck->GetWorldPos();
                     if ((script_flags & ESCRIPTF_BLASTFIRE) && car->GetType() == ACTOR_CAR)
-                        car->GetTankPos(diff);
+                        car->GetTankPos(pos);
                 }
             }
             if (right_hand) {
-                v_2c = diff - right_hand->GetWorldPos();
+                v_2c = pos - right_hand->GetWorldPos();
                 v_2c.Normalize();
                 float aligned = v_2c.Dot(right_hand->GetWorldDir());
                 if (aligned < 0.0f)
                     aligned = -aligned;
-                if (aligned <= 0.707f)
+                if (!(aligned > 0.707f))
                     return ACTIONRES_BUSY;
             }
-            Do_Shoot_Timed(true, &diff, q->target);
+            Do_Shoot_Timed(true, &pos, q->target);
             Do_Shoot_Timed(false, NULL, NULL);
             return ACTIONRES_BUSY;
         }
@@ -4958,8 +4962,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         }
 
         // What the entity senses of the target
-        b_47 = GetSensors()->isVisible(p->target);
-        if (!b_47)
+        target_visible = GetSensors()->isVisible(p->target);
+        if (!target_visible)
         {
             b_6b = GetSensors()->isHearable(p->target, 0, true);
             b_4e = GetSensors()->Sniff(p->target, &p->last_pos, &p->last_dir, &p->last_pos_time, NULL);
@@ -4970,7 +4974,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             ((C_human *)p->target)->GetCar() != (C_car *)police->suspect_car)
         {
             visible_ok = false;
-            b_47 = false;
+            target_visible = false;
             b_6b = false;
             b_4e = false;
             p->last_pos_time = police->last_pos_time;
@@ -4981,7 +4985,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 p->last_dir = police->last_dir;
             }
         }
-        else if (b_47)
+        else if (target_visible)
             talkman.Say(2, 20000, 10000, 5000, 0, 25, 0);
         if (weapon_ready > 0.98f)
             talkman.Say(4, 0, 0, 400, 0, 5, 2);
@@ -5047,7 +5051,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 PoseNullRotate();
                 return ACTIONRES_BUSY;
             }
-            if (!b_47)
+            if (!target_visible)
             {
                 log = GetLogs()->GetLog(p->target);
                 if (!log)
@@ -5151,7 +5155,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 in_range = true;
             }
             visible_ok = CanSafeShoot(p->target, true, false);
-            if (b_47 && visible_ok && in_range)
+            if (target_visible && visible_ok && in_range)
             {
                 if (HumanLookTo(this, other, time, true, false))
                     *flags &= ~ACTIONSF_BREATHE;
@@ -5175,7 +5179,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     }
                     else
                     {
-                        p->path->Tick(time, this, true, !b_47);
+                        p->path->Tick(time, this, true, !target_visible);
                         p->path->Update(this);
                         if (!p->path->GetState())
                         {
@@ -5271,7 +5275,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 p->state = NORMALFIGHT_STATE_FINDWAY_CLOSE;
                 return ACTIONRES_BUSY;
             }
-            if (!b_47)
+            if (!target_visible)
             {
                 log = GetLogs()->GetLog(p->target);
                 if (!log)
@@ -5339,10 +5343,11 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             v_2c.y = 0.0f;
             diff = GetFrame()->GetWorldDir();
             len = v_2c.Magnitude() + 0.001f;
-            v_2c *= 1.0f / len;
+            inverse_length = 1.0f / len;
+            v_2c *= inverse_length;
             Do_Aimed(len < 1.5f);
             dot = v_2c.Dot(diff);
-            if ((b_47 && len < 2.0f) || b_4d)
+            if ((target_visible && len < 2.0f) || b_4d)
             {
                 if (p->turn_time + 150 < act_mission->GetGame()->GetGameTime())
                 {
@@ -5438,7 +5443,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         case NORMALFIGHT_STATE_LOST:
             // Lost sight of the target
             Do_Crouched(false);
-            if (b_47)
+            if (target_visible)
             {
                 *flags &= ~ACTIONSF_BREATHE;
                 if (p->path)
@@ -5552,7 +5557,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
 
         case NORMALFIGHT_STATE_HEARD:
             Do_Crouched(false);
-            if (b_47)
+            if (target_visible)
             {
                 *flags &= ~ACTIONSF_BREATHE;
                 if (p->path)
@@ -5646,7 +5651,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             return ACTIONRES_BUSY;
 
         case NORMALFIGHT_STATE_LOOK:
-            if (b_47)
+            if (target_visible)
             {
                 p->state = NORMALFIGHT_STATE_FIGHT;
                 talkman.Say(0, 0, 0, 0, 500, 25, SAYF_ONCE);
@@ -5713,10 +5718,10 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
 
         case NORMALFIGHT_STATE_WATCH:
             // Waits for the cover to be taken
-            if (GetFaction() == 2)
+            if (faction == ENTITY_FACTION_POLICE)
             {
                 GetFightModes()->PrefferMode(0, 3.0f);
-                if (b_47 || b_6b || (b_4e && visible_ok))
+                if (target_visible || b_6b || (b_4e && visible_ok))
                 {
                     action_manager.SignalToChilds(AIACTIONF_STOP, action->uid);
                     p->state = NORMALFIGHT_STATE_FIGHT;
@@ -5728,7 +5733,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     return ACTIONRES_BUSY;
                 }
             }
-            else if (b_47 || b_6b || b_4e)
+            else if (target_visible || b_6b || b_4e)
             {
                 talkman.Say(0, 0, 0, 500, 0, 25, SAYF_FREE | SAYF_ONCE);
                 p->state = NORMALFIGHT_STATE_FIGHT;
@@ -5902,20 +5907,20 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
     case AIACTION_POLICEACTION:
     {
         ai_policeaction_params *p = (ai_policeaction_params *)action->params;
-        bool sniffed = false;
-        bool heard = false;
+        b_4d = false;
+        heard = false;
         bool same_car = true;
-        bool visible = GetSensors()->isVisible(p->target);
+        target_visible = GetSensors()->isVisible(p->target);
         ai_police_action *police_action = AIManager.police.MamCisloDejAkci(police_action_id);
         if (GetFaction() != ENTITY_FACTION_POLICE && p->mode == POLICEACTION_MODE_ARREST)
         {
             mafiaIndicators.AddFlags(INDF_SYMBOL);
-            mafiaIndicators.SetSymbol(2, visible ? 1.0f : 0.4f);
+            mafiaIndicators.SetSymbol(2, target_visible ? 1.0f : 0.4f);
         }
-        if (!visible)
+        if (!target_visible)
         {
             heard = GetSensors()->isHearable(p->target, 0, true);
-            sniffed = GetSensors()->Sniff(p->target, &p->last_pos, &p->last_dir, &p->last_pos_time, NULL);
+            b_4d = GetSensors()->Sniff(p->target, &p->last_pos, &p->last_dir, &p->last_pos_time, NULL);
         }
         if (police_action)
         {
@@ -5923,13 +5928,13 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             if ((target->GetCar() || !police_action->on_foot) && target->GetCar() != police_action->suspect_car)
             {
                 same_car = false;
-                visible = false;
+                target_visible = false;
                 heard = false;
-                sniffed = false;
+                b_4d = false;
                 p->last_pos_time = police_action->last_pos_time;
                 if (p->last_pos_time > 0)
                 {
-                    sniffed = true;
+                    b_4d = true;
                     p->last_pos = police_action->last_pos;
                     p->last_dir = police_action->last_dir;
                 }
@@ -6096,7 +6101,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 PoseNullRotate();
                 return ACTIONRES_BUSY;
             }
-            if (!visible && log->seen_time + 2000 < act_mission->GetGame()->GetGameTime())
+            if (!target_visible && log->seen_time + 2000 < act_mission->GetGame()->GetGameTime())
             {
                 Do_Aimed(false);
                 PoseNullRotate();
@@ -6106,7 +6111,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     delete p->path;
                 }
                 p->path = NULL;
-                if (sniffed)
+                if (b_4d)
                 {
                     p->state_time = act_mission->GetGame()->GetGameTime();
                     p->state = POLICEACTION_STATE_GOTO_LAST;
@@ -6166,7 +6171,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
             }
             // dist2 takes how far the target may have moved from where the way leads (PC and PS2 both copy the
             // squared distance away here and put the tolerance in its place)
-            float dist = dist2;
+            dist = dist2;
             dist2 = dist2 > 100.0f ? 9.0f : 1.0f;
             if (!p->path || p->path->IsBlocked() || p->path->IsFailed())
             {
@@ -6186,7 +6191,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 p->state = POLICEACTION_STATE_FINDWAY;
                 return ACTIONRES_BUSY;
             }
-            p->path->Tick(time, this, dist > 4.0f, !visible);
+            p->path->Tick(time, this, dist > 4.0f, !target_visible);
             p->path->Update(this);
             if (p->path->GetState())
                 *flags &= ~ACTIONSF_BREATHE;
@@ -6209,7 +6214,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         case POLICEACTION_STATE_GOTO_LAST:
         {
             Do_Crouched(false);
-            if (visible)
+            if (target_visible)
             {
                 *flags &= ~ACTIONSF_BREATHE;
                 if (p->path)
@@ -6279,7 +6284,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 p->chase_timer += 5000;
                 return ACTIONRES_BUSY;
             }
-            if (!sniffed)
+            if (!b_4d)
             {
                 p->state = POLICEACTION_STATE_SEARCH;
                 return ACTIONRES_BUSY;
@@ -6324,7 +6329,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         case POLICEACTION_STATE_HEARD:
         {
             Do_Crouched(false);
-            if (visible)
+            if (target_visible)
             {
                 *flags &= ~ACTIONSF_BREATHE;
                 if (p->path)
@@ -6408,7 +6413,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         }
 
         case POLICEACTION_STATE_LOOK:
-            if (visible)
+            if (target_visible)
             {
                 p->call_time += 2000;
                 p->state = POLICEACTION_STATE_CHASE;
@@ -6440,7 +6445,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
         case POLICEACTION_STATE_SEARCH:
         {
             ai_action *modifier;
-            if (visible || heard || (sniffed && same_car))
+            if (target_visible || heard || (b_4d && same_car))
             {
                 p->call_time += 2000;
                 p->state = POLICEACTION_STATE_CHASE;
@@ -6789,6 +6794,8 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 params->back_look_timer = 0;
                 return ACTIONRES_BUSY;
             }
+            // The default path at 0x517392 returns zero for an unknown search state.
+            break;
         }
     case AIACTION_KICKDRIVER:
         {
