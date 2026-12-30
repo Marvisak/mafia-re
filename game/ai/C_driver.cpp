@@ -168,7 +168,7 @@ static const int semaphore_colors[10] = {
 bool C_driver::Tick(uint time)
 {
     // The branch scopes and inline budget keep the first detour insertion calling _Construct.
-    VC6_LIMIT_INLINING(6);
+    VC6_LIMIT_INLINING(7);
     car->steer_to_point = false;
     num_nodes = path.size();
     if (num_nodes < 1 || next_node >= num_nodes || !car)
@@ -543,19 +543,22 @@ bool C_driver::Tick(uint time)
                 }
                 Zatoc();
                 clear_time += time;
-                const S_vector &size = car->GetVehicleSize(false);
-                S_vector d = side * size.x * 0.5f;
-                if (car->steer < 0.0f)
+                S_vector nrm;
                 {
-                    d = -d;
-                }
-                S_vector pos, nrm;
-                if (gifCollision.TestLineHStatic(d + car_pos, to_target, NULL, &nrm, 0) && fabs(nrm.y) < 0.5)
-                {
-                    clear_time = 0;
-                    if (car->speed > 10.0f)
+                    S_vector wall_probe;
+                    wall_probe = side * car->GetVehicleSize(false).x * 0.5f;
+                    if (car->steer < 0.0f)
                     {
-                        brake = 1.0f;
+                        wall_probe = -wall_probe;
+                    }
+                    wall_probe += car_pos;
+                    if (gifCollision.TestLineHStatic(wall_probe, to_target, NULL, &nrm, 0) && fabs(nrm.y) < 0.5)
+                    {
+                        clear_time = 0;
+                        if (car->speed > 10.0f)
+                        {
+                            brake = 1.0f;
+                        }
                     }
                 }
                 if (flags & DRIVER_FLAGS_INSERTED_NODE)
@@ -577,6 +580,7 @@ bool C_driver::Tick(uint time)
                         flags &= ~DRIVER_FLAGS_INSERTED_NODE;
                         break;
                     }
+                    S_vector pos;
                     S_vector wp = front_probe * car->GetFrame()->GetMatrix();
                     if (forward.AngleTo(to_target) > 0.5f)
                     {
@@ -588,26 +592,26 @@ bool C_driver::Tick(uint time)
                     }
                     else
                     {
-                        S_vector from = wp - side * 3.0f;
-                        if (gifCollision.TestSphereB(from, forward * 2.0f, probe_radius, &pos, &nrm,
+                        S_vector candidate = wp - side * 3.0f;
+                        if (gifCollision.TestSphereB(candidate, forward * 2.0f, probe_radius, &pos, &nrm,
                                 DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
                         {
-                            from = wp + side * 3.0f;
-                            if (gifCollision.TestSphereB(from, forward * 2.0f, probe_radius, &pos, &nrm,
+                            candidate = wp + side * 3.0f;
+                            if (gifCollision.TestSphereB(candidate, forward * 2.0f, probe_radius, &pos, &nrm,
                                     DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
                             {
                                 goto case1_end;
                             }
                         }
-                        if (gifCollision.TestLineV(S_vector(from.x, from.y + 4.0f, from.z),
+                        if (gifCollision.TestLineV(S_vector(candidate.x, candidate.y + 4.0f, candidate.z),
                                 S_vector(0.0f, -10.0f, 0.0f),
                                 &pos, &nrm, COLF_ALL, 0))
                         {
-                            from = S_vector(pos.x, pos.y + 0.3f, pos.z);
+                            candidate = S_vector(pos.x, pos.y + 0.3f, pos.z);
                         }
                         S_car_node node;
                         memset(&node, 0, sizeof(node));
-                        node.pos[0] = from;
+                        node.pos[0] = candidate;
                         node.cur_lane = 0;
                         node.num_lanes = 1;
                         node.num_type2 = 1;
@@ -655,7 +659,14 @@ bool C_driver::Tick(uint time)
             car->grip_bonus = 0.3f;
             car->driver_power_coeff = car->rendered ? power_coeff : hidden_power_coeff;
             car->SetBrakeLightAuto(false);
-            FillStartValues(time, !(state & DRIVER_STATE_REVERSING));
+            if (state & DRIVER_STATE_REVERSING)
+            {
+                FillStartValues(time, false);
+            }
+            else
+            {
+                FillStartValues(time, true);
+            }
             state &= ~DRIVER_STATE_CROSSING_PASSED;
             if (state & DRIVER_STATE_REVERSING)
             {
@@ -724,14 +735,15 @@ bool C_driver::Tick(uint time)
                 }
                 Zatoc();
                 clear_time += time;
-                const S_vector &size = car->GetVehicleSize(false);
-                S_vector d = side * size.x * 0.5f;
+                S_vector probe;
+                probe = side * car->GetVehicleSize(false).x * 0.5f;
                 if (car->steer < 0.0f)
                 {
-                    d = -d;
+                    probe = -probe;
                 }
-                S_vector pos, nrm;
-                if (gifCollision.TestLineHStatic(d + car_pos, to_target, NULL, &nrm, 0) && fabs(nrm.y) < 0.5)
+                S_vector nrm;
+                probe += car_pos;
+                if (gifCollision.TestLineHStatic(probe, to_target, NULL, &nrm, 0) && fabs(nrm.y) < 0.5)
                 {
                     clear_time = 0;
                     if (car->speed > 10.0f)
@@ -758,6 +770,7 @@ bool C_driver::Tick(uint time)
                         flags &= ~DRIVER_FLAGS_INSERTED_NODE;
                         break;
                     }
+                    S_vector pos;
                     S_vector wp = front_probe * car->GetFrame()->GetMatrix();
                     if (forward.AngleTo(to_target) > 0.5f)
                     {
@@ -769,28 +782,25 @@ bool C_driver::Tick(uint time)
                     }
                     else
                     {
-                        S_vector from1 = wp - side * 3.0f;
-                        bool hit = gifCollision.TestSphereB(from1, forward * 2.0f, probe_radius, &pos, &nrm,
-                            DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0);
-                        if (hit)
+                        // The ground test at 0x43d12e and the first detour node both use the open side.
+                        probe = wp - side * 3.0f;
+                        if (gifCollision.TestSphereB(probe, forward * 2.0f, probe_radius, &pos, &nrm,
+                            DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
                         {
-                            S_vector from2;
-                            from2 = wp + side * 3.0f;
-                            hit = gifCollision.TestSphereB(from2, forward * 2.0f, probe_radius, &pos, &nrm,
-                                DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0);
+                            probe = wp + side * 3.0f;
+                            if (gifCollision.TestSphereB(probe, forward * 2.0f, probe_radius, &pos, &nrm,
+                                DYNCOLLF_LOWER | DYNCOLLF_UPPER, 0))
+                                goto race_done;
                         }
-                        if (!hit)
                         {
-                            S_vector from;
-                            from = S_vector(d.x, d.y + 4.0f, d.z);
-                            S_vector down(0.0f, -10.0f, 0.0f);
-                            if (gifCollision.TestLineV(from, down, &pos, &nrm, COLF_ALL, 0))
+                            if (gifCollision.TestLineV(S_vector(probe.x, probe.y + 4.0f, probe.z),
+                                S_vector(0.0f, -10.0f, 0.0f), &pos, &nrm, COLF_ALL, 0))
                             {
-                                d = S_vector(pos.x, pos.y + 0.3f, pos.z);
+                                probe = S_vector(pos.x, pos.y + 0.3f, pos.z);
                             }
                             S_car_node node;
                             memset(&node, 0, sizeof(node));
-                            node.pos[0] = d;
+                            node.pos[0] = probe;
                             node.cur_lane = 0;
                             node.num_lanes = 1;
                             node.num_type2 = 1;
@@ -801,8 +811,8 @@ bool C_driver::Tick(uint time)
                             memset(&node, 0, sizeof(node));
                             S_vector from3 = car->GetAIPos(false) - forward * 3.5f;
                             from3.y = car->world_pos.y;
-                            S_vector down2(0.0f, -5.0f, 0.0f);
-                            if (gifCollision.TestLineV(from3, down2, &node.pos[0], &nrm, COLF_ALL, 0))
+                            if (gifCollision.TestLineV(from3, S_vector(0.0f, -5.0f, 0.0f),
+                                &node.pos[0], &nrm, COLF_ALL, 0))
                             {
                                 node.pos[0].y += 0.5f;
                             }
@@ -828,6 +838,7 @@ bool C_driver::Tick(uint time)
                         }
                     }
                 }
+            race_done:
                 car->traction_control_gear = 0;
                 car->stability_control = true;
             }
