@@ -7,6 +7,9 @@
 
 // For tDynamicCollObject's I3D_bbox: every includer has the engine's math anyway, right after this header at the latest
 #include "I3D/I3d_math.h"
+#ifdef GAME_RAILWAY_PASSENGER
+#include "vc6_inlining.h"
+#endif
 
 class I3D_frame;
 
@@ -130,7 +133,14 @@ struct tDynamicCollObject
     C_actor *owner;                     // 0x44, the actor whose collision it is (the name is ours)
 
     // PS2's, which clears it
-    tDynamicCollObject() { memset(this, 0, sizeof(*this)); }
+    tDynamicCollObject()
+    {
+        memset(this, 0, sizeof(*this));
+#ifdef GAME_RAILWAY_PASSENGER
+        // GameInit calls the box constructor at 0x48ad62 before clearing each entry of the railway array.
+        VC6_INLINE_BUDGET(2, bbox.IsValid());
+#endif
+    }
 };
 
 // g_collision_header::flags (the name is ours, after the command): DISABLECOLLS sets it

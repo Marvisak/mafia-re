@@ -12,6 +12,7 @@
 // The engine's math first: FindBackPos is the original's code only when the vector operators' copies are compiled
 // before it (under /YX they then come due in the file's middle, not at its end).
 #define GAME_S_VECTOR_ROW_LENGTH
+#define GAME_S_VECTOR_LENGTH_XZY
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #define GAME_RAILWAY_PASSENGER
 #include "I3D/I3d_math.h"
@@ -2081,8 +2082,7 @@ void C_railway::GameInit()
     else
         name++;
     // STRING: GAME 0x6348b4
-    const bool &is_metro_model = strcmp(name, "metro.i3d") == 0;
-    if (is_metro_model)
+    if (strcmp(name, "metro.i3d") == 0)
         metro = true;
     node_dir.Zero();
     wagon_angles = new float[num_wagons + 1];
@@ -2192,16 +2192,16 @@ void C_railway::GameInit()
     colls[0].owner = this;
     // STRING: GAME 0x63489c
     coll_frame = frame->FindChildFrame("DUMMY_COL", ENUMF_DUMMY);
+    S_vector world_scale;
+    I3D_bvolume volume;
     if (!coll_frame)
     {
-        I3D_bvolume bvol;
-        frame->GetHRBoundVolume(bvol);
-        colls[0].bbox = bvol.bbox;
-        S_vector ext;
-        ext = frame->GetWorldScale();
-        float mx = Max(ext.x, Max(ext.y, ext.z));
-        ((I3D_bsphere &)colls[0].bsphere).radius = mx * bvol.bsphere.radius;
-        ((I3D_bsphere &)colls[0].bsphere).pos = bvol.bsphere.pos * frame->GetMatrix();
+        frame->GetHRBoundVolume(volume);
+        colls[0].bbox = volume.bbox;
+        world_scale = frame->GetWorldScale();
+        float mx = Max(world_scale.x, Max(world_scale.y, world_scale.z));
+        ((I3D_bsphere &)colls[0].bsphere).radius = mx * volume.bsphere.radius;
+        ((I3D_bsphere &)colls[0].bsphere).pos = volume.bsphere.pos * frame->GetMatrix();
         colls[0].matrix = (S_matrix *)&frame->GetMatrix();
         inv_matrices[0] = *colls[0].matrix;
         inv_matrices[0].Invert();
@@ -2219,12 +2219,14 @@ void C_railway::GameInit()
         inv_matrices[0] = coll_matrix;
         inv_matrices[0].Invert();
         I3D_bbox box = ((I3D_dummy *)coll_frame)->bbox;
-        S_vector ext = (box.max - box.min) * coll_frame->GetWorldScale();
-        float radius = ext.MagnitudeStepwise() * .5f;
-        const S_vector scale_min = coll_frame->GetWorldScale();
+        const S_vector ext_scale = coll_frame->GetWorldScale();
+        S_vector ext = (box.max - box.min) * ext_scale;
+        // The box diagonal adds X and Y before Z (0x48b1c8, 0x48b1d2).
+        float radius = ext.MagnitudeXYZ() * .5f;
+        S_vector scale_min;
+        scale_min = coll_frame->GetWorldScale();
         box.min *= scale_min;
-        const S_vector scale_max = coll_frame->GetWorldScale();
-        box.max *= scale_max;
+        box.max *= coll_frame->GetWorldScale();
         ((I3D_bsphere &)colls[0].bsphere).radius = radius;
         colls[0].bbox = box;
         ((I3D_bsphere &)colls[0].bsphere).pos = coll_frame->GetWorldPos();
@@ -2240,13 +2242,12 @@ void C_railway::GameInit()
         colls[i].type = DYNCOLL_OBB;
         colls[i].frame = wagon_frames[i - 1];
         colls[i].owner = this;
-        I3D_bvolume bvol;
-        wagon_frames[i - 1]->GetHRBoundVolume(bvol);
-        colls[i].bbox = bvol.bbox;
-        S_vector ext = wagon_frames[i - 1]->GetWorldScale();
-        float mx = Max(ext.x, Max(ext.y, ext.z));
-        ((I3D_bsphere &)colls[i].bsphere).radius = mx * bvol.bsphere.radius;
-        ((I3D_bsphere &)colls[i].bsphere).pos = bvol.bsphere.pos * frame->GetMatrix();
+        wagon_frames[i - 1]->GetHRBoundVolume(volume);
+        colls[i].bbox = volume.bbox;
+        world_scale = wagon_frames[i - 1]->GetWorldScale();
+        float mx = Max(world_scale.x, Max(world_scale.y, world_scale.z));
+        ((I3D_bsphere &)colls[i].bsphere).radius = mx * volume.bsphere.radius;
+        ((I3D_bsphere &)colls[i].bsphere).pos = volume.bsphere.pos * frame->GetMatrix();
         colls[i].flags = DYNCOLLF_RAIL;
         colls[i].matrix = (S_matrix *)&wagon_frames[i - 1]->GetMatrix();
         inv_matrices[i] = *colls[i].matrix;
@@ -2407,6 +2408,8 @@ void C_railway::GameInit()
             }
             if (!mdl)
                 continue;
+            // The passenger model lookup calls the cache vector's size at both 0x48c20e and 0x48c26e.
+            VC6_INLINE_BUDGET(9, GetFrame());
             I3D_frame *back = mdl->FindChildFrame("back1", ENUMF_ALL);
             if (back)
             {
@@ -2485,9 +2488,10 @@ void C_railway::GameInit()
                 S_road_node *rn = &act_mission->GetRoads()->nodes[cn & NEARNODE_INDEX];
                 start->flags |= WEBF_SEMA_SEARCHED;
                 C_web_node *best = start;
+                // Both distances add X and Z before Y (0x48c861, 0x48c966). Rounding can break a tie.
                 S_vector dv;
                 dv = rn->pos - start->GetPos();
-                float best_len = dv.MagnitudeStepwise();
+                float best_len = dv.MagnitudeXZY();
                 // Along the rail: each node's first connection that isn't the closed side of a one-way, round to the
                 // start again
                 C_web_node *cur = NULL;
@@ -2506,7 +2510,7 @@ void C_railway::GameInit()
                     cur->flags |= WEBF_SEMA_SEARCHED;
                     S_vector dc;
                     dc = rn->pos - cur->GetPos();
-                    float len = dc.MagnitudeStepwise();
+                    float len = dc.MagnitudeXZY();
                     if (best_len > len)
                     {
                         best_len = len;
@@ -3542,7 +3546,8 @@ bool C_railway::AddPerson(I3D_model *model, int wagon, int entry)
 {
     if (!model)
         return false;
-    S_vector pos = model->GetPos();
+    S_vector pos;
+    pos = model->GetPos();
     int wagon_num = GetNearestVagon(&pos);
     if (wagon >= 0 && wagon <= num_wagons)
         wagon_num = wagon;
@@ -3569,7 +3574,7 @@ bool C_railway::AddPerson(I3D_model *model, int wagon, int entry)
         target_n->SetOn(false);
     persons.push_back(rh);
     I3D_bvolume bvol;
-    rh->frame_model->GetHRBoundVolume(bvol);
+    bvol = rh->frame_model->GetHRBoundVolume();
     tDynamicCollObject *coll = new tDynamicCollObject;
     coll->type = DYNCOLL_SPHERE;
     coll->frame = rh->frame_model;
@@ -5191,7 +5196,7 @@ void C_railway::NetDirect(uint time)
 // $E87
 
 // SYNTHETIC: GAME 0x499060
-// $E114
+// $E113
 
 // SYNTHETIC: GAME 0x499080
-// $E113
+// $E112
