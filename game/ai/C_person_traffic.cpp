@@ -2333,7 +2333,8 @@ void C_traffic_element::Tick(uint time)
                     }
                     if (r & 1)
                     {
-                        if (anim_after == 0)
+                        const bool no_followup = anim_after == 0;
+                        if (no_followup)
                         {
                             EndOfAnim();
                             return;
@@ -2347,7 +2348,8 @@ void C_traffic_element::Tick(uint time)
 
             // The model's tick, while it is seen, moved by a track or in a timed state (anim_once): the neck
             // (dog_head is set) made small; a track again moves it (collisions) and that is all
-            if (visible || (machine && (machine->track != -1 || machine->prev_track != -1)) || anim_once)
+            if (visible || (GetMachine() && (GetMachine()->track != -1 || GetMachine()->prev_track != -1)) ||
+                anim_once)
             {
                 frame->Tick(time);
                 if (dog_head)
@@ -2364,7 +2366,7 @@ void C_traffic_element::Tick(uint time)
                     }
                 }
             }
-            if (machine && (machine->track != -1 || machine->prev_track != -1))
+            if (GetMachine() && (GetMachine()->track != -1 || GetMachine()->prev_track != -1))
             {
 #pragma inline_depth(0)
                 S_vector mv(pos.x - anim_pos.x, pos.y - anim_pos.y, pos.z - anim_pos.z);
@@ -2400,7 +2402,8 @@ void C_traffic_element::Tick(uint time)
             if (anim_once)
             {
                 anim_time -= time;
-                if (anim_time > 0)
+                const bool playing = anim_time > 0;
+                if (playing)
                     return;
                 EndOfAnim();
                 return;
@@ -2522,12 +2525,12 @@ neck_done:
                     C_actor *a = actors[actor_index];
                     if (a->type == ACTOR_CAR)
                     {
-                        float range = 10.0f;
+                        collision_distance = 10.0f;
                         if (((C_car *)a)->speed > 1.0f)
-                            range = 50.0f;
+                            collision_distance = 50.0f;
                         if (C_traffic_generator::t_horn <= 0)
-                            range = -1.0f;
-                        near_car = ((C_car *)a)->ChcesMeSejmout(pos, range);
+                            collision_distance = -1.0f;
+                        near_car = ((C_car *)a)->ChcesMeSejmout(pos, collision_distance);
                         if (near_car)
                         {
                             if (C_traffic_generator::t_horn)
@@ -2621,12 +2624,14 @@ wait_or_walk:
                 anim_next = ANIM_STRAFL1;
                 C_web_node *na = &act_mission->web_path->nodes[prev_node];
                 C_web_node *nb = &act_mission->web_path->nodes[node];
-                S_vector seg = nb->pos - na->pos;
+                S_vector waypoint;
+                S_vector seg = nb->GetPos() - na->GetPos();
                 S_vector mv = S_vector(-dir.z, 0.0f, dir.x) * t;
                 seg.Normalize();
-                d = mv + pos;
+                waypoint = mv + pos;
                 // DistanceToLine with the same out-of-line vector operations as 0x454ac8 and 0x454b05.
-                const S_vector origin = na->GetPos();
+                S_vector origin;
+                origin = na->GetPos();
                 float len2 = seg.Magnitude2();
                 float dl;
                 if (len2 < MRG_ZERO)
@@ -2634,15 +2639,15 @@ wait_or_walk:
                 else
                 {
 #pragma inline_depth(0)
-                    const S_vector &delta = d - origin;
+                    const S_vector delta = waypoint - origin;
 #pragma inline_depth()
                     // VC6 adds Z and Y before X here (0x454af6).
-                    float u = (seg.x * delta.x + seg.y * delta.y + seg.z * delta.z) / len2;
+                    float u = seg.Dot(delta) / len2;
 #pragma inline_depth(0)
-                    dl = (origin + seg * u - d).Magnitude();
+                    dl = (origin + seg * u - waypoint).Magnitude();
 #pragma inline_depth()
                 }
-                pos = d;
+                pos = waypoint;
                 if (dl > node_width)
                 {
                     // The original 0x454b4b-0x454b61 evaluates rnd(500)+500 and only then stores
@@ -2745,7 +2750,11 @@ wait_or_walk:
                 d.y = target.y - pos.y;
                 d.z = target.z - pos.z;
                 float tol = num_way > -1 ? 0.3f : node_width;
-                if (tol * tol > d.Magnitude2())
+                // At 0x455023 the X and Y squares are rounded first. The comparison uses the full
+                // Z product, then Normalize reuses all three stored squares (0x4550cc).
+                const float x2 = d.x * d.x;
+                const float y2 = d.y * d.y;
+                if (x2 + d.z * d.z + y2 < tol * tol)
                 {
                     if (generator && (act_mission->web_path->nodes[node].flags & WEBF_CROSSING) &&
                         !IS_POLICE_KIND(model_type[2]) && model_type[2] != TRAFFIC_KIND_MAFIOSO)
@@ -2899,7 +2908,7 @@ wait_or_walk:
                             distance_sq += d3.x * d3.x;
                             if (!(distance_sq < 9.0f))
                                 continue;
-                            // Test the pedestrian's forward direction against the offset to the car.
+                            // The pedestrian's forward direction uses Y, Z, X for the squared length at 0x455671.
                             S_vector facing = frame->GetMatrix()(2);
                             facing.Normalize();
                             if (!(d3.AngleTo(facing) < 1.5f && aang < 0.5f))
@@ -2986,10 +2995,13 @@ wait_or_walk:
                         }
                     }
 walk:
-                    // The step along its way, the walk's animation, now and then a call ("Karle_hoj")
-                    pos.x = d.x * spd + pos.x;
-                    pos.y = d.y * spd + pos.y;
-                    pos.z = d.z * spd + pos.z;
+                    // The step at 0x4561bf rounds Z before adding the position. X and Y stay on the x87 stack.
+                    d.x *= spd;
+                    d.y *= spd;
+                    d.z *= spd;
+                    pos.x += d.x;
+                    pos.y += d.y;
+                    pos.z += d.z;
                     anim_next = running ? ANIM_RUN1 : ANIM_WALK1;
                     if (greet_timer > 0)
                         greet_timer -= time;
@@ -4215,7 +4227,7 @@ void C_traffic_element::CreateMafianos(int type, const S_vector &hit_pos, uint p
 // $E91
 
 // SYNTHETIC: GAME 0x459e60
-// $E95
+// $E94
 
 // SYNTHETIC: GAME 0x459e80
-// $E94
+// $E93
