@@ -184,7 +184,7 @@ public:
 // ?_Ufill@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@IAEXPAUS_ELEMENT@C_sledovacka@@IABU34@@Z
 
 // TEMPLATE: GAME 0x538070
-// ??0?$vector@MV?$allocator@M@std@@@std@@QAE@ABV01@@Z
+// ??0?$vector@PAUS_ELEMENT@C_traffic_car@@V?$allocator@PAUS_ELEMENT@C_traffic_car@@@std@@@std@@QAE@ABV01@@Z
 
 // What the AddCar functions call out of line: the elements' insert(P, x) (AddCarEscape's and AddCarMoveTo's push_back)
 // and insert(P, n, x) (AddCarHunt's), and of the road nodes' vector its insert(P, x) (a push_back), insert(P, n, x), the
@@ -193,7 +193,7 @@ public:
 // ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEPAUS_ELEMENT@C_sledovacka@@PAU34@ABU34@@Z
 
 // TEMPLATE: GAME 0x4a9f10
-// ?insert@?$vector@US_ELEMENT@C_sledovacka@@V?$allocator@US_ELEMENT@C_sledovacka@@@std@@@std@@QAEXPAUS_ELEMENT@C_sledovacka@@IABU34@@Z
+// ?insert@?$vector@US_FLASH@@V?$allocator@US_FLASH@@@std@@@std@@QAEXPAUS_FLASH@@IABU3@@Z
 
 // TEMPLATE: GAME 0x4a9750
 // ?insert@?$vector@GV?$allocator@G@std@@@std@@QAEPAGPAGABG@Z

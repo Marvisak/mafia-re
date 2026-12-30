@@ -8,7 +8,7 @@
 // The static's destructor helper, which those initializers register with atexit: empty, so the linker folded it with
 // the other empty functions of its kind, and the name our PDB keeps for the group changes with the build (foldfix)
 // SYNTHETIC: GAME 0x404990
-// ??1C_web_connection@@QAE@XZ
+// ??3@YAXPAX0@Z
 
 #include <settings.h>
 
@@ -66,4 +66,4 @@ extern bool _is_intro_;
 // ?_Ucopy@?$vector@PAVC_program@@V?$allocator@PAVC_program@@@std@@@std@@IAEPAPAVC_program@@PBQAV3@0PAPAV3@@Z
 
 // TEMPLATE: GAME 0x59e6d0
-// ?_Ufill@?$vector@PAVI3D_frame@@V?$allocator@PAVI3D_frame@@@std@@@std@@IAEXPAPAVI3D_frame@@IABQAV3@@Z
+// ?_Ufill@?$vector@W4E_using_action@@V?$allocator@W4E_using_action@@@std@@@std@@IAEXPAW4E_using_action@@IABW43@@Z

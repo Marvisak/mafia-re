@@ -79,4 +79,4 @@ inline const S_matrix &I3D_visual::GetGeoMatrix()
 
 // The game's copy of the face group's material accessor (in the class in the game's view, I3d_mesh.h)
 // LIBRARY: GAME 0x47ad40
-// ?GetMaterial@I3D_face_group@@QBEABQAVI3D_material@@XZ
+// ?GetReferenceCount@I3D_frame@@QBEABHXZ
